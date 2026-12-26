@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-26 — kundarbete, perioder och betalningar
+
+Utökade lokala prov och rapport på granskningsgrenen med 13 provserier för kundlivscykel, 100 bolag per enhet, bankkort, team, periodisering, bokslut, SIE, lokala assistentinställningar, rapportfiler, tillägg, matchning och skattebetalning. Lade till sökbara tabeller för tider, knappar per vy och återstående metoder. Inga produktändringar. Se [sjunde omgången](../docs/audits/system/kundarbete.md).
+
 ## 2026-12-26 — registrering och bokslut
 
 Fyra parallella spår följde registrering, bolag, nyckeltal, dokument, bank och lön via v1, väntande beslut, bokslut, skatt, utdelning, SIE och årsredovisning. [1 102 nya kontroller](../docs/audits/system/underlag/ar-prov.tsv) och [metodtabellen](../docs/audits/system/underlag/ar-metoder.tsv) ingår i den frysta rapporten. Den bärbara versionen har sökbart prioritetsregister för 98 fynd.

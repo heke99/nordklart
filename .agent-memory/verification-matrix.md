@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-26 — kundarbete, perioder och betalningar
+
+1 147 steg gav 986 PASS, 158 FAIL och 3 BLOCKED. 392 HTTP-svar på 147 metoder, 29 med 5xx. Samlat 521/636 med jämförelse, 115 saknar svar. 200/200 centrerade byten stämde mot SQL men noll av 100 knappar gick att svepa fram på mobil. READBACK 56/56 med 17 rapportfiler. SQL 100 235 bokförda och vända verifikationer, 300 655 rader, noll i obalans. Ingen inlämnad AGI. [Nya steg](../docs/audits/system/underlag/extra-prov.tsv) och [SQL](../docs/audits/system/underlag/extra-kontroll.txt).
+
 ## 2026-12-26 — registrering och bokslut
 
 1 102 steg gav 950 PASS, 149 FAIL, 3 BLOCKED. 555 HTTP-svar i 143 metoder, 33 serverfel. Totalt 480/636 med svar inklusive nio lokala dokumentationsomdirigeringar och 420 med jämförelse. [SQL efter prov](../docs/audits/system/underlag/ar-kontroll.txt) visar 100 262 balanserade verifikationer men tre utanför årsgräns. 11/11 rapporttester godkända. Rapportfilter och länkar kontrollerades vid 1 440 och 390 pixlar.

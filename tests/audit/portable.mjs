@@ -10,6 +10,7 @@ const read = (path) => readFileSync(resolve(docs, path))
 const summary = JSON.parse(read('underlag/resultat.json'))
 const sections = new Map([
   ['README.md', ['oversikt', 'Översikt']],
+  ['kundarbete.md', ['kundarbete', 'Kundarbete och perioder']],
   ['bokslut.md', ['perioder', 'Registrering och bokslut']],
   ['bokningar.md', ['bokningar', 'Bokföring och betalningar']],
   ['integration.md', ['integration', 'Lön, flöden och API']],
@@ -95,7 +96,7 @@ figure{text-align:center}figcaption{margin-bottom:1rem}img{max-width:100%;height
 <header><small>NORDKLART &nbsp; / &nbsp; ${summary.commit.slice(0, 8)} &nbsp; / &nbsp; TESTMILJÖ</small>
 <h1>Systemgranskning</h1><div class="summary">
 <div class="red"><b>Avvakta</b>med godkännande</div><div><b>${summary.extended.pages} / ${summary.summary.pages}</b>sidmallar provade</div>
-<div><b>${summary.year.methods} / ${summary.summary.methods}</b>HTTP-metoder med svar</div><div><b>${Object.values(summary.year.steps).reduce((a, b) => a + b, 0)}</b>nya kontroller</div>
+<div><b>${summary.extraRound.methods} / ${summary.summary.methods}</b>HTTP-metoder med svar</div><div><b>${Object.values(summary.extraRound.steps).reduce((a, b) => a + b, 0)}</b>nya kontroller</div>
 </div><a href="#register">Filtrera alla fynd efter prioritet ↓</a> &nbsp; <a href="#tabeller">Sök i provresultat ↓</a></header>
 <nav aria-label="Innehåll">${nav}<a href="#bilder">Skärmbilder</a></nav>
 <main>${register(findings)}${contents}<section id="bilder"><h2>Skärmbilder från proven</h2></section>${[...images.values()].join('')}</main></body></html>`

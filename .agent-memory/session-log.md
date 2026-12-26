@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-26 — kundarbete, perioder och betalningar
+
+Ny lokal kopia efter omgång fyra, tre parallella granskare och egna kontroller i Chromium, API och PostgreSQL. F99–124 tillkom. Kontrollerade samtliga 1 147 steg mot resultatfilerna, 636 metodpar mot inventering och jämförde tidigare tabeller. 14 separata testfall för granskningsverktygen godkända. Rapporter provade vid 390 och 1 440 px. Teststacken avstängd. Inga ändringar av produkt, produktion eller externa konton. Ingen push eller publicering.
+
 ## 2026-12-26 — registrering och bokslut
 
 Utgick från en ny isolerad kopia efter fjärde omgången. Kontrollerade samtliga 13 provserier mot rapporttabellen, följde samma skattejustering till lokalt SRU-utkast och skilde SIE-dubblering från felaktiga årsdateringar. Tidigare kontroller förblev separata. Inga aktiva tillfälliga integrationer vid slutkontroll. Lokalt labb avstängt. Ingen ändring av drift, inga externa sändningar eller underskrifter.

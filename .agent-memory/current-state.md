@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-26 — kundarbete, perioder och betalningar
+
+Sjunde omgången på 1b1bee5 visar fel på belopp även vid balanserade verifikationer. Kontanträttelse öppnade betalda fakturor, LB-filen översteg AGI med 200 kr, tre periodiseringsvägar gav fel resultat och SIE rapporterade framgång efter fel. Avvakta med godkännande. Läs [F99–124](../docs/audits/system/kundarbete.md) och [samlad bedömning](../docs/audits/system/README.md). Produktkod, skarp databas och drift är oförändrade.
+
 ## 2026-12-26 — registrering och bokslut
 
 Sjätte omgången på 1b1bee5 visar bokning utanför räkenskapsåret, dubbel IB i SIE, saknat resultat efter låsning, dubbel skattejustering i SRU samt blockerad AGI för v1-anställda. Avvakta med godkännande. Läs [F71–98](../docs/audits/system/bokslut.md) och [samlad bedömning](../docs/audits/system/README.md). Produktionsmiljö och produktkod är oförändrade.

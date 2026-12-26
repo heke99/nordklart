@@ -20,3 +20,10 @@ test('finding links preserve priorities from headings, decisions and paragraphs'
   assert.throws(() => register(found), /Incomplete/)
   assert.throws(() => addFindings(html, 'Översikt', found), /Invalid/)
 })
+test('three-digit finding numbers remain navigable and unique', () => {
+  const list = []
+  const source = '<h3>F100 · P0 · Bokföring</h3>'
+  assert.match(addFindings(source, 'Test', list), /id="F100"/)
+  assert.equal(list[0].code, 'F100')
+  assert.throws(() => addFindings(source, 'Test', list), /Invalid/)
+})

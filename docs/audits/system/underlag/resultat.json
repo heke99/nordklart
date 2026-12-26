@@ -358,5 +358,72 @@
     "uniqueMissing": 91,
     "visibleMissing": 24,
     "mouse": 24
+  },
+  "extraRound": {
+    "steps": {
+      "BLOCKED": 3,
+      "FAIL": 158,
+      "PASS": 986
+    },
+    "groups": {
+      "rowmobile": {
+        "FAIL": 2,
+        "PASS": 103
+      },
+      "rowdesktop": {
+        "PASS": 105
+      },
+      "rowactions": {
+        "BLOCKED": 2,
+        "PASS": 77
+      },
+      "customerlife": {
+        "FAIL": 47,
+        "PASS": 63
+      },
+      "teamui": {
+        "FAIL": 26,
+        "PASS": 174
+      },
+      "accrualcycle": {
+        "FAIL": 13,
+        "PASS": 65
+      },
+      "yearapi": {
+        "BLOCKED": 1,
+        "FAIL": 10,
+        "PASS": 41
+      },
+      "yearopen": {
+        "FAIL": 5,
+        "PASS": 43
+      },
+      "assistprefs": {
+        "FAIL": 4,
+        "PASS": 65
+      },
+      "readback": {
+        "PASS": 56
+      },
+      "addon": {
+        "FAIL": 18,
+        "PASS": 46
+      },
+      "batchbook": {
+        "FAIL": 16,
+        "PASS": 57
+      },
+      "taxlocal": {
+        "FAIL": 17,
+        "PASS": 91
+      }
+    },
+    "responses": 392,
+    "methods": 521,
+    "compared": 521,
+    "newMethods": 41,
+    "testedMethods": 147,
+    "errors": 29,
+    "v1": 109
   }
 }

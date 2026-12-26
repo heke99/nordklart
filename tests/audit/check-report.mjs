@@ -6,6 +6,8 @@ import { out } from './inventory.mjs'
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 const folder = resolve(process.argv[2] || out + '/report')
+const extra = existsSync(resolve(folder, 'extra-prov.tsv'))
+const sixth = extra ? 'Metoder efter sex omgångar' : 'Senaste metodtäckning'
 const year = existsSync(resolve(folder, 'ar-prov.tsv'))
 const fifth = year ? 'Metoder efter fem omgångar' : 'Senaste metodtäckning'
 const get = (file) => readFileSync(resolve(folder, file), 'utf8')
@@ -18,10 +20,19 @@ try {
     await page.setContent(get('index.html'))
     for (const [name, file] of [
       ['API och databas', 'floden'],
+      ...(extra
+        ? [
+            ['Kundarbete och perioder', 'extra-prov'],
+            ['Bolagsbyten', 'extra-tider'],
+            ['Knappar per vy', 'extra-knappar'],
+            ['Återstående metoder', 'extra-kvar'],
+            ['Senaste metodtäckning', 'extra-metoder'],
+          ]
+        : []),
       ...(year
         ? [
             ['Registrering och bokslut', 'ar-prov'],
-            ['Senaste metodtäckning', 'ar-metoder'],
+            [sixth, 'ar-metoder'],
           ]
         : []),
       ...(existsSync(resolve(folder, 'flode-prov.tsv'))
@@ -105,11 +116,28 @@ try {
     }
     if (existsSync(resolve(folder, 'fort-metoder.tsv'))) {
       for (const [label, file, choice, accept] of [
+        ...(extra
+          ? [
+              ['Senaste metodtäckning', 'extra-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              [
+                'Senaste metodtäckning',
+                'extra-metoder',
+                'Enbart svar',
+                (r) => Number(r[4]) > 0 && r[5] === '0',
+              ],
+              ['Senaste metodtäckning', 'extra-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              ['Knappar per vy', 'extra-knappar', 'Utan namn', (r) => Number(r[6]) > 0],
+              ['Knappar per vy', 'extra-knappar', 'Utan säkert omprov', (r) => Number(r[12]) > 0],
+              ['Kundarbete och perioder', 'extra-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
+              ['Kundarbete och perioder', 'extra-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
+              ['Kundarbete och perioder', 'extra-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],
+            ]
+          : []),
         ...(year
           ? [
-              ['Senaste metodtäckning', 'ar-metoder', 'Saknar svar', (r) => r[4] === '0'],
-              ['Senaste metodtäckning', 'ar-metoder', 'Enbart svar', (r) => Number(r[4]) > 0 && r[5] === '0'],
-              ['Senaste metodtäckning', 'ar-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              [sixth, 'ar-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              [sixth, 'ar-metoder', 'Enbart svar', (r) => Number(r[4]) > 0 && r[5] === '0'],
+              [sixth, 'ar-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
               ['Registrering och bokslut', 'ar-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
               ['Registrering och bokslut', 'ar-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
               ['Registrering och bokslut', 'ar-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],

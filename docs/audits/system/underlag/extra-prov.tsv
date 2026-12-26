@@ -1,0 +1,1148 @@
+Prov	Resultat	Handling eller kontroll	Väntat	Utfall	Metod	Sökväg	HTTP	ms
+ROWMOBILE-001	PASS	Precis en Öppna på var och en av de 100 väntade raderna	[100,true,100]	[100,true,100]				—
+ROWMOBILE-002	FAIL	Öppna syns i sidled direkt eller efter vanlig horisontell rullning	100	0				—
+ROWMOBILE-003	FAIL	Hela åtgärdskolumnen nåbar utan programmatisk centrering	[0,100,true,false]	[0,0,false,true]				—
+ROWMOBILE-004	PASS	Första knappen syns efter centrerat omprov	100	100				—
+ROWMOBILE-005	PASS	Centrerad rad 1 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-006	PASS	Centrerad rad 2 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-007	PASS	Centrerad rad 3 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-008	PASS	Centrerad rad 4 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-009	PASS	Centrerad rad 5 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-010	PASS	Centrerad rad 6 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-011	PASS	Centrerad rad 7 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-012	PASS	Centrerad rad 8 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-013	PASS	Centrerad rad 9 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-014	PASS	Centrerad rad 10 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-015	PASS	Centrerad rad 11 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-016	PASS	Centrerad rad 12 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-017	PASS	Centrerad rad 13 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-018	PASS	Centrerad rad 14 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-019	PASS	Centrerad rad 15 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-020	PASS	Centrerad rad 16 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-021	PASS	Centrerad rad 17 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-022	PASS	Centrerad rad 18 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-023	PASS	Centrerad rad 19 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-024	PASS	Centrerad rad 20 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-025	PASS	Centrerad rad 21 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-026	PASS	Centrerad rad 22 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-027	PASS	Centrerad rad 23 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-028	PASS	Centrerad rad 24 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-029	PASS	Centrerad rad 25 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-030	PASS	Centrerad rad 26 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-031	PASS	Centrerad rad 27 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-032	PASS	Centrerad rad 28 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-033	PASS	Centrerad rad 29 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-034	PASS	Centrerad rad 30 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-035	PASS	Centrerad rad 31 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-036	PASS	Centrerad rad 32 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-037	PASS	Centrerad rad 33 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-038	PASS	Centrerad rad 34 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-039	PASS	Centrerad rad 35 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-040	PASS	Centrerad rad 36 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-041	PASS	Centrerad rad 37 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-042	PASS	Centrerad rad 38 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-043	PASS	Centrerad rad 39 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-044	PASS	Centrerad rad 40 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-045	PASS	Centrerad rad 41 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-046	PASS	Centrerad rad 42 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-047	PASS	Centrerad rad 43 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-048	PASS	Centrerad rad 44 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-049	PASS	Centrerad rad 45 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-050	PASS	Centrerad rad 46 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-051	PASS	Centrerad rad 47 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-052	PASS	Centrerad rad 48 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-053	PASS	Centrerad rad 49 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-054	PASS	Centrerad rad 50 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-055	PASS	Centrerad rad 51 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-056	PASS	Centrerad rad 52 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-057	PASS	Centrerad rad 53 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-058	PASS	Centrerad rad 54 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-059	PASS	Centrerad rad 55 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-060	PASS	Centrerad rad 56 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-061	PASS	Centrerad rad 57 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-062	PASS	Centrerad rad 58 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-063	PASS	Centrerad rad 59 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-064	PASS	Centrerad rad 60 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-065	PASS	Centrerad rad 61 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-066	PASS	Centrerad rad 62 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-067	PASS	Centrerad rad 63 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-068	PASS	Centrerad rad 64 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-069	PASS	Centrerad rad 65 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-070	PASS	Centrerad rad 66 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-071	PASS	Centrerad rad 67 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-072	PASS	Centrerad rad 68 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-073	PASS	Centrerad rad 69 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-074	PASS	Centrerad rad 70 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-075	PASS	Centrerad rad 71 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-076	PASS	Centrerad rad 72 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-077	PASS	Centrerad rad 73 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-078	PASS	Centrerad rad 74 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-079	PASS	Centrerad rad 75 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-080	PASS	Centrerad rad 76 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-081	PASS	Centrerad rad 77 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-082	PASS	Centrerad rad 78 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-083	PASS	Centrerad rad 79 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-084	PASS	Centrerad rad 80 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-085	PASS	Centrerad rad 81 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-086	PASS	Centrerad rad 82 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-087	PASS	Centrerad rad 83 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-088	PASS	Centrerad rad 84 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-089	PASS	Centrerad rad 85 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-090	PASS	Centrerad rad 86 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-091	PASS	Centrerad rad 87 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-092	PASS	Centrerad rad 88 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-093	PASS	Centrerad rad 89 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-094	PASS	Centrerad rad 90 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-095	PASS	Centrerad rad 91 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-096	PASS	Centrerad rad 92 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-097	PASS	Centrerad rad 93 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-098	PASS	Centrerad rad 94 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-099	PASS	Centrerad rad 95 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-100	PASS	Centrerad rad 96 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-101	PASS	Centrerad rad 97 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-102	PASS	Centrerad rad 98 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-103	PASS	Centrerad rad 99 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-104	PASS	Centrerad rad 100 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWMOBILE-105	PASS	Samtliga byten stämmer med databasen och nya vyn	100	100				—
+ROWDESKTOP-001	PASS	Precis en Öppna på var och en av de 100 väntade raderna	[100,true,100]	[100,true,100]				—
+ROWDESKTOP-002	PASS	Öppna syns i sidled direkt eller efter vanlig horisontell rullning	100	100				—
+ROWDESKTOP-003	PASS	Hela åtgärdskolumnen nåbar utan programmatisk centrering	[100,100,false,false]	[100,100,false,false]				—
+ROWDESKTOP-004	PASS	Första knappen syns efter centrerat omprov	100	100				—
+ROWDESKTOP-005	PASS	Centrerad rad 1 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-006	PASS	Centrerad rad 2 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-007	PASS	Centrerad rad 3 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-008	PASS	Centrerad rad 4 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-009	PASS	Centrerad rad 5 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-010	PASS	Centrerad rad 6 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-011	PASS	Centrerad rad 7 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-012	PASS	Centrerad rad 8 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-013	PASS	Centrerad rad 9 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-014	PASS	Centrerad rad 10 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-015	PASS	Centrerad rad 11 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-016	PASS	Centrerad rad 12 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-017	PASS	Centrerad rad 13 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-018	PASS	Centrerad rad 14 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-019	PASS	Centrerad rad 15 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-020	PASS	Centrerad rad 16 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-021	PASS	Centrerad rad 17 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-022	PASS	Centrerad rad 18 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-023	PASS	Centrerad rad 19 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-024	PASS	Centrerad rad 20 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-025	PASS	Centrerad rad 21 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-026	PASS	Centrerad rad 22 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-027	PASS	Centrerad rad 23 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-028	PASS	Centrerad rad 24 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-029	PASS	Centrerad rad 25 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-030	PASS	Centrerad rad 26 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-031	PASS	Centrerad rad 27 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-032	PASS	Centrerad rad 28 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-033	PASS	Centrerad rad 29 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-034	PASS	Centrerad rad 30 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-035	PASS	Centrerad rad 31 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-036	PASS	Centrerad rad 32 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-037	PASS	Centrerad rad 33 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-038	PASS	Centrerad rad 34 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-039	PASS	Centrerad rad 35 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-040	PASS	Centrerad rad 36 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-041	PASS	Centrerad rad 37 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-042	PASS	Centrerad rad 38 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-043	PASS	Centrerad rad 39 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-044	PASS	Centrerad rad 40 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-045	PASS	Centrerad rad 41 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-046	PASS	Centrerad rad 42 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-047	PASS	Centrerad rad 43 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-048	PASS	Centrerad rad 44 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-049	PASS	Centrerad rad 45 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-050	PASS	Centrerad rad 46 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-051	PASS	Centrerad rad 47 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-052	PASS	Centrerad rad 48 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-053	PASS	Centrerad rad 49 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-054	PASS	Centrerad rad 50 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-055	PASS	Centrerad rad 51 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-056	PASS	Centrerad rad 52 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-057	PASS	Centrerad rad 53 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-058	PASS	Centrerad rad 54 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-059	PASS	Centrerad rad 55 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-060	PASS	Centrerad rad 56 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-061	PASS	Centrerad rad 57 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-062	PASS	Centrerad rad 58 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-063	PASS	Centrerad rad 59 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-064	PASS	Centrerad rad 60 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-065	PASS	Centrerad rad 61 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-066	PASS	Centrerad rad 62 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-067	PASS	Centrerad rad 63 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-068	PASS	Centrerad rad 64 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-069	PASS	Centrerad rad 65 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-070	PASS	Centrerad rad 66 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-071	PASS	Centrerad rad 67 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-072	PASS	Centrerad rad 68 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-073	PASS	Centrerad rad 69 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-074	PASS	Centrerad rad 70 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-075	PASS	Centrerad rad 71 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-076	PASS	Centrerad rad 72 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-077	PASS	Centrerad rad 73 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-078	PASS	Centrerad rad 74 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-079	PASS	Centrerad rad 75 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-080	PASS	Centrerad rad 76 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-081	PASS	Centrerad rad 77 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-082	PASS	Centrerad rad 78 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-083	PASS	Centrerad rad 79 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-084	PASS	Centrerad rad 80 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-085	PASS	Centrerad rad 81 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-086	PASS	Centrerad rad 82 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-087	PASS	Centrerad rad 83 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-088	PASS	Centrerad rad 84 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-089	PASS	Centrerad rad 85 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-090	PASS	Centrerad rad 86 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-091	PASS	Centrerad rad 87 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-092	PASS	Centrerad rad 88 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-093	PASS	Centrerad rad 89 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-094	PASS	Centrerad rad 90 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-095	PASS	Centrerad rad 91 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-096	PASS	Centrerad rad 92 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-097	PASS	Centrerad rad 93 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-098	PASS	Centrerad rad 94 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-099	PASS	Centrerad rad 95 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-100	PASS	Centrerad rad 96 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-101	PASS	Centrerad rad 97 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-102	PASS	Centrerad rad 98 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-103	PASS	Centrerad rad 99 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-104	PASS	Centrerad rad 100 rätt vy, synligt namn och aktivt bolag i SQL	[true,true,true]	[true,true,true]				—
+ROWDESKTOP-105	PASS	Samtliga byten stämmer med databasen och nya vyn	100	100				—
+ROWACTIONS-001	PASS	Mobilens inkorg har 19 olika rader	[19,19]	[19,19]				—
+ROWACTIONS-002	PASS	Rad 1 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-003	PASS	Rad 1 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-004	PASS	Rad 1 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-005	PASS	Rad 1 Matcha mot befintlig verifikation öppnar rätt rad, avbrutet utan beslut	[true,true,true]	[true,true,true]				—
+ROWACTIONS-006	PASS	Rad 1 Dela öppnar rätt rad, avbrutet utan beslut	[true,true,true]	[true,true,true]				—
+ROWACTIONS-007	PASS	Rad 1 Ändra titel öppnar rätt rad, avbrutet utan beslut	[true,true,true]	[true,true,true]				—
+ROWACTIONS-008	PASS	Rad 2 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-009	PASS	Rad 2 Matcha kundfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-010	PASS	Rad 2 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-011	PASS	Rad 2 bilagans knapp hämtar metadata	true	true				—
+ROWACTIONS-012	BLOCKED	Rad 2 hämta tidigare bilaga		Endast metadata i den ursprungliga testdatabasen				—
+ROWACTIONS-013	PASS	Rad 2 Matcha mot befintlig verifikation öppnar rätt rad, avbrutet utan beslut	[true,true,true]	[true,true,true]				—
+ROWACTIONS-014	PASS	Rad 2 Dela öppnar rätt rad, avbrutet utan beslut	[true,true,true]	[true,true,true]				—
+ROWACTIONS-015	PASS	Rad 2 Ändra titel öppnar rätt rad, avbrutet utan beslut	[true,true,true]	[true,true,true]				—
+ROWACTIONS-016	PASS	Rad 3 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-017	PASS	Rad 3 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-018	PASS	Rad 3 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-019	PASS	Rad 4 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-020	PASS	Rad 4 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-021	PASS	Rad 4 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-022	PASS	Rad 5 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-023	PASS	Rad 5 Matcha kundfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-024	PASS	Rad 5 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-025	PASS	Rad 6 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-026	PASS	Rad 6 Matcha kundfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-027	PASS	Rad 6 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-028	PASS	Rad 7 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-029	PASS	Rad 7 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-030	PASS	Rad 7 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-031	PASS	Rad 8 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-032	PASS	Rad 8 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-033	PASS	Rad 8 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-034	PASS	Rad 9 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-035	PASS	Rad 9 Matcha kundfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-036	PASS	Rad 9 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-037	PASS	Rad 9 bilagans knapp hämtar metadata	true	true				—
+ROWACTIONS-038	BLOCKED	Rad 9 hämta tidigare bilaga		Endast metadata i den ursprungliga testdatabasen				—
+ROWACTIONS-039	PASS	Rad 10 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-040	PASS	Rad 10 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-041	PASS	Rad 10 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-042	PASS	Rad 11 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-043	PASS	Rad 11 Matcha kundfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-044	PASS	Rad 11 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-045	PASS	Rad 12 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-046	PASS	Rad 12 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-047	PASS	Rad 12 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-048	PASS	Rad 13 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-049	PASS	Rad 13 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-050	PASS	Rad 13 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-051	PASS	Rad 14 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-052	PASS	Rad 14 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-053	PASS	Rad 14 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-054	PASS	Rad 15 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-055	PASS	Rad 15 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-056	PASS	Rad 15 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-057	PASS	Rad 16 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-058	PASS	Rad 16 Matcha kundfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-059	PASS	Rad 16 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-060	PASS	Rad 17 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-061	PASS	Rad 17 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-062	PASS	Rad 17 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-063	PASS	Rad 18 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-064	PASS	Rad 18 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-065	PASS	Rad 18 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-066	PASS	Rad 19 Bokför synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-067	PASS	Rad 19 Matcha leverantörsfaktura synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-068	PASS	Rad 19 Fler åtgärder synlig knapp, rätt innehåll, rätt bankrad och stängning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-069	PASS	Antal utförda tryck i de återkommande knappgrupperna	[19,19,19,2]	[19,19,19,2]				—
+ROWACTIONS-070	PASS	Efter alla dialoger är samtliga bankrader oförändrade i SQL	true	true				—
+ROWACTIONS-071	PASS	Kategoriförslag hämtades via separat läsanrop	true	true				—
+ROWACTIONS-072	PASS	Inga fel i webbläsaren eller skrivande ekonomianrop	[0,0]	[0,0]				—
+ROWACTIONS-073	PASS	Plattformsidan visar minst en upprepad knapp för återkallelse	true	true				—
+ROWACTIONS-074	PASS	Rollrad 1 nåbar och tom orsak stoppas före sändning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-075	PASS	Rollrad 2 nåbar och tom orsak stoppas före sändning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-076	PASS	Rollrad 3 nåbar och tom orsak stoppas före sändning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-077	PASS	Rollrad 4 nåbar och tom orsak stoppas före sändning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-078	PASS	Rollrad 5 nåbar och tom orsak stoppas före sändning	[true,true,true,true]	[true,true,true,true]				—
+ROWACTIONS-079	PASS	Alla kontrollerade rollrader gick att nå utan att aktivera återkallelse	5	5				—
+CUSTOMERLIFE-001	PASS	Aktivera tillfällig integration i labbet	[200,true]	[200,true]	POST	/api/settings/api-keys	200	418
+CUSTOMERLIFE-002	PASS	Kontrollera att labbklienten listas	true	true	GET	/api/settings/api-keys	200	231
+CUSTOMERLIFE-003	FAIL	SQL det lokala kundschemat har alla tre fält som formulär och v1 behöver	3	0				—
+CUSTOMERLIFE-004	FAIL	Skapa svensk företagskund med enbart namn och typ	[200,true]	[500,false]	POST	/api/customers	500	278
+CUSTOMERLIFE-005	PASS	v1 förhandsgranska en ny kund	[200,true,30]	[200,true,30]	POST	/api/v1/companies/[companyId]/customers	200	148
+CUSTOMERLIFE-006	PASS	SQL förhandsvisning skapar ingen post	0	0				—
+CUSTOMERLIFE-007	FAIL	v1 skapa samma kund som förhandsvisades	[201,true]	[500,false]	POST	/api/v1/companies/[companyId]/customers	500	87
+CUSTOMERLIFE-008	PASS	SQL fem egna aktiva kunder inklusive reservdata för blockerad registrering	5	5				—
+CUSTOMERLIFE-009	PASS	Webb läs kundkort utan fakturor	[200,true,0]	[200,true,0]	GET	/api/customers/[id]	200	352
+CUSTOMERLIFE-010	PASS	Webb stoppar tomt namn	400	400	PATCH	/api/customers/[id]	400	190
+CUSTOMERLIFE-011	PASS	Webb stoppar felaktig e-post	400	400	PATCH	/api/customers/[id]	400	175
+CUSTOMERLIFE-012	PASS	Webb stoppar okänd kundtyp	400	400	PATCH	/api/customers/[id]	400	286
+CUSTOMERLIFE-013	PASS	Webb stoppar noll dagars betalningstid	400	400	PATCH	/api/customers/[id]	400	424
+CUSTOMERLIFE-014	PASS	Webb stoppar bruten Peppol-adress	400	400	PATCH	/api/customers/[id]	400	328
+CUSTOMERLIFE-015	PASS	SQL avvisade uppdateringar lämnade den egna posten intakt	1	1				—
+CUSTOMERLIFE-016	PASS	Webb ändra kontakt, adress, anteckning, organisation, språk och Peppol utan betalningsvillkor	[200,true]	[200,true]	PATCH	/api/customers/[id]	200	383
+CUSTOMERLIFE-017	PASS	SQL alla tio ändrade värden sparades	1	1				—
+CUSTOMERLIFE-018	PASS	Webb återläs de tio ändrade uppgifterna	[200,true,true]	[200,true,true]	GET	/api/customers/[id]	200	232
+CUSTOMERLIFE-019	FAIL	Webb komplettera enbart andra adressraden	[200,true]	[500,false]	PATCH	/api/customers/[id]	500	216
+CUSTOMERLIFE-020	FAIL	Webb byt enbart betalningsvillkor	[200,45]	[500,null]	PATCH	/api/customers/[id]	500	166
+CUSTOMERLIFE-021	PASS	Webb godkänd namnändring efter andra fältfel	[200,true,true]	[200,true,true]	PATCH	/api/customers/[id]	200	393
+CUSTOMERLIFE-022	PASS	SQL deländring bevarade övriga fält	1	1				—
+CUSTOMERLIFE-023	PASS	Webb rensa och återläs Peppol	[200,null]	[200,null]	PATCH	/api/customers/[id]	200	354
+CUSTOMERLIFE-024	PASS	Webb återställ Peppol utan att ändra språk	[200,"en",true]	[200,"en",true]	PATCH	/api/customers/[id]	200	398
+CUSTOMERLIFE-025	PASS	Webb växla till privatkund utan personuppgifter	[200,"individual"]	[200,"individual"]	PATCH	/api/customers/[id]	200	564
+CUSTOMERLIFE-026	PASS	Webb växla tillbaka till svenskt företag	[200,"swedish_business"]	[200,"swedish_business"]	PATCH	/api/customers/[id]	200	495
+CUSTOMERLIFE-027	FAIL	Webb avvisa namn som bara består av blanktecken	400	200	PATCH	/api/customers/[id]	200	299
+CUSTOMERLIFE-028	PASS	Återställ eget kundnamn med ordinarie webbmetod	200	200	PATCH	/api/customers/[id]	200	301
+CUSTOMERLIFE-029	FAIL	v1 filter med namn och kundtyp	[200,5]	[500,null]	GET	/api/v1/companies/[companyId]/customers	500	162
+CUSTOMERLIFE-030	FAIL	v1 hämta eget kundkort och öppna fakturor	[200,true,0]	[500,false,null]	GET	/api/v1/companies/[companyId]/customers/[id]	500	87
+CUSTOMERLIFE-031	PASS	v1 en tom ändring avvisas	400	400	PATCH	/api/v1/companies/[companyId]/customers/[id]	400	126
+CUSTOMERLIFE-032	PASS	v1 otillåtet antal betalningsdagar avvisas	400	400	PATCH	/api/v1/companies/[companyId]/customers/[id]	400	67
+CUSTOMERLIFE-033	FAIL	v1 förhandsgranska ny ort	[200,true,true]	[500,false,false]	PATCH	/api/v1/companies/[companyId]/customers/[id]	500	80
+CUSTOMERLIFE-034	PASS	SQL förhandsgranskad ort har inte sparats	1	1				—
+CUSTOMERLIFE-035	FAIL	v1 spara enbart ny ort	[200,true]	[500,false]	PATCH	/api/v1/companies/[companyId]/customers/[id]	500	153
+CUSTOMERLIFE-036	FAIL	SQL v1 har skrivit önskad ort	1	0				—
+CUSTOMERLIFE-037	FAIL	v1 ändra enbart Peppol enligt uppdateringsschemat	[200,1]	[400,0]	PATCH	/api/v1/companies/[companyId]/customers/[id]	400	129
+CUSTOMERLIFE-038	FAIL	v1 förhandsgranska arkivering	[200,true,true]	[500,false,false]	DELETE	/api/v1/companies/[companyId]/customers/[id]	500	103
+CUSTOMERLIFE-039	PASS	SQL ingen arkivering före bekräftelse	[1,1]	[1,1]				—
+CUSTOMERLIFE-040	PASS	v1 arkivera utan fakturor	[204,0]	[204,0]	DELETE	/api/v1/companies/[companyId]/customers/[id]	204	290
+CUSTOMERLIFE-041	PASS	SQL arkivering behåller raden och sätter tidsstämpel	[1,0]	[1,0]				—
+CUSTOMERLIFE-042	PASS	v1 återförsök med samma referens får inte arkivera en gång till	[true,true,true]	[true,true,true]	DELETE	/api/v1/companies/[companyId]/customers/[id]	200	132
+CUSTOMERLIFE-043	FAIL	v1 omarkivering ska lämna arkiveringstiden oförändrad	[204,0,true]	[204,0,false]	DELETE	/api/v1/companies/[companyId]/customers/[id]	204	178
+CUSTOMERLIFE-044	PASS	Webb hämtar arkivflaggan för detaljvyn	[200,true]	[200,true]	GET	/api/customers/[id]	200	333
+CUSTOMERLIFE-045	FAIL	v1 läs arkiverad kund enligt dokumenterat beteende	[200,true]	[500,false]	GET	/api/v1/companies/[companyId]/customers/[id]	500	147
+CUSTOMERLIFE-046	FAIL	v1 arkiverad kund ska saknas i standardfilter	[200,4]	[500,null]	GET	/api/v1/companies/[companyId]/customers	500	116
+CUSTOMERLIFE-047	FAIL	v1 sök inklusive arkiv	[200,5]	[500,null]	GET	/api/v1/companies/[companyId]/customers	500	73
+CUSTOMERLIFE-048	FAIL	Webblistans standardurval utesluter arkiverad kund	[200,false,true]	[200,true,true]	GET	/api/customers	200	389
+CUSTOMERLIFE-049	FAIL	Webblistan når även den sist sorterade provkunden	[200,true]	[200,false]	GET	/api/customers	200	219
+CUSTOMERLIFE-050	PASS	Registerexporten innehåller även aktiv kund bortom första tusentalet	[200,true]	[200,true]	GET	/api/export/customers	200	276
+CUSTOMERLIFE-051	FAIL	Utkast för helt ny kund, utan fakturanummer eller utskick	[200,"draft"]	[500,null]	POST	/api/invoices	500	276
+CUSTOMERLIFE-052	PASS	SQL eget utkast är kopplat men saknar verifikationsnummer	1	1				—
+CUSTOMERLIFE-053	PASS	Webb kundkort länkar till rätt utkast	[200,1,true]	[200,1,true]	GET	/api/customers/[id]	200	224
+CUSTOMERLIFE-054	FAIL	Dator hela det aktiva registret tillgängligt	1212	1000				—
+CUSTOMERLIFE-055	FAIL	Sist sorterade provkunden går att söka upp trots fler än tusen rader	[true,false]	[false,true]				—
+CUSTOMERLIFE-056	PASS	Dator sök på namn	[1,true]	[1,true]				—
+CUSTOMERLIFE-057	PASS	Dator sök på ort	[1,true]	[1,true]				—
+CUSTOMERLIFE-058	PASS	Dator sök på e-post	[1,true]	[1,true]				—
+CUSTOMERLIFE-059	PASS	Dator sök på anteckning	[1,true]	[1,true]				—
+CUSTOMERLIFE-060	PASS	Dator sök på organisationsnummer	[1,true]	[1,true]				—
+CUSTOMERLIFE-061	FAIL	Arkiverad kund ligger utanför den aktiva sökningen	[3,false]	[4,true]				—
+CUSTOMERLIFE-062	PASS	Sortering efter namn bevarar sökningen och uppdaterar länken	[true,true,true]	[true,true,true]				—
+CUSTOMERLIFE-063	PASS	Länk till rätt kundkort och kontaktuppgifter efter sortering	[true,true,1,true]	[true,true,1,true]				—
+CUSTOMERLIFE-064	FAIL	Tillbaka till kunder bevarar filter och ordning	[true,true]	[false,false]				—
+CUSTOMERLIFE-065	PASS	Klick utanför länken i raden öppnar samma kund och visar fakturautkast	[true,1]	[true,1]				—
+CUSTOMERLIFE-066	FAIL	Utkast på kundkortet förväxlas inte med obetald faktura	[true,false]	[true,true]				—
+CUSTOMERLIFE-067	FAIL	Raderingsdialogen för kopplat utkast anger konsekvens för fakturan	true	false				—
+CUSTOMERLIFE-068	PASS	Avbryt med utkast bevarar kundens fakturakoppling	1	1				—
+CUSTOMERLIFE-069	PASS	Redigering återger e-post, ort och företagsuppgifter	[true,true,true]	[true,true,true]				—
+CUSTOMERLIFE-070	FAIL	Redigering återger sparat engelskt fakturaspråk och Peppol-adress	[true,true]	[false,false]				—
+CUSTOMERLIFE-071	PASS	Escape återställer kundnamnet utan att skicka ändring	[true,0,1]	[true,0,1]				—
+CUSTOMERLIFE-072	PASS	Tomt namn ger fältfel före nätanrop	[true,0]	[true,0]				—
+CUSTOMERLIFE-073	PASS	Felaktig Peppol-adress ger synlig rättningshjälp	[true,0]	[true,0]				—
+CUSTOMERLIFE-074	FAIL	Noll dagars betalningstid stoppas med synligt fältfel	[0,true]	[0,false]				—
+CUSTOMERLIFE-075	FAIL	Dator spara namn, kontakt och betalningsvillkor	[200,45,"en"]	[500,null,null]	PATCH	/api/customers/[id]	500	1335
+CUSTOMERLIFE-076	FAIL	Tom e-post skickas som en uttrycklig rensning	[true,true]	[false,false]				—
+CUSTOMERLIFE-077	FAIL	Felbesked efter misslyckad ändring visar begriplig orsak och behåller texten	[true,false,true]	[true,true,true]				—
+CUSTOMERLIFE-078	PASS	SQL misslyckat formulärsparande lämnade föregående värden intakta	1	1				—
+CUSTOMERLIFE-079	FAIL	Kundkortet återger ändrat namn och ort efter omladdning	[true,true]	[false,false]				—
+CUSTOMERLIFE-080	FAIL	Spara enbart anteckning via kundformuläret	200	500	PATCH	/api/customers/[id]	500	785
+CUSTOMERLIFE-081	FAIL	En redigerad anteckning ska inte byta språk eller radera Peppol	[true,true]	[false,false]				—
+CUSTOMERLIFE-082	PASS	Kontroll av betalningsvillkor som skickas även när fältet inte ändrats	30	30				—
+CUSTOMERLIFE-083	FAIL	Kundkort visar tydligt när kunden är arkiverad	true	false				—
+CUSTOMERLIFE-084	FAIL	Kundväljaren vid ny faktura döljer den arkiverade kunden	0	1				—
+CUSTOMERLIFE-085	FAIL	Kundväljaren erbjuder även den aktiva sist sorterade provkunden	1	0				—
+CUSTOMERLIFE-086	FAIL	Arkiverad kund går inte att välja för ny faktura	false	true				—
+CUSTOMERLIFE-087	PASS	Mobil en träff i kompakt vy utan horisontell sidrullning	[1,0]	[1,0]				—
+CUSTOMERLIFE-088	FAIL	Mobil båda åtgärdsknapparna ryms i kundkortet	[true,true]	[true,false]				—
+CUSTOMERLIFE-089	PASS	Mobil redigeringsdialogen ryms på skärmen	true	true				—
+CUSTOMERLIFE-090	FAIL	Mobil spara via Enter i telefonfältet	[200,true]	[500,false]	PATCH	/api/customers/[id]	500	686
+CUSTOMERLIFE-091	FAIL	Mobil nytt telefonvärde finns i kundkort och SQL efter omladdning	[true,1]	[false,0]				—
+CUSTOMERLIFE-092	PASS	Mobil avbryt permanent borttagning	[1,1]	[1,1]				—
+CUSTOMERLIFE-093	PASS	Mobil stäng raderingsdialog med Escape	[1,1]	[1,1]				—
+CUSTOMERLIFE-094	PASS	Mobil bekräfta permanent borttagning av egen kund utan faktura	[200,true]	[200,true]	DELETE	/api/customers/[id]	200	784
+CUSTOMERLIFE-095	PASS	Mobil åter till listan och permanent borttagen rad	[true,0,0]	[true,0,0]				—
+CUSTOMERLIFE-096	PASS	Mobil sökning efter raderad kund visar inga träffar	true	true				—
+CUSTOMERLIFE-097	PASS	Mobil direktlänk till borttagen kund visar fel och leder tillbaka till listan	[true,true]	[true,true]				—
+CUSTOMERLIFE-098	FAIL	v1 återställ arkiverad kund med tomt arkiveringsdatum	[200,null]	[500,null]	PATCH	/api/v1/companies/[companyId]/customers/[id]	500	493
+CUSTOMERLIFE-099	FAIL	SQL återställd kund blir aktiv igen	[1,1]	[1,0]				—
+CUSTOMERLIFE-100	FAIL	v1 ny sökning efter återställning	[200,4]	[500,null]	GET	/api/v1/companies/[companyId]/customers	500	346
+CUSTOMERLIFE-101	FAIL	Webb neka borttagning av kund med fakturautkast	[409,"CUSTOMER_HAS_INVOICES"]	[200,null]	DELETE	/api/customers/[id]	200	597
+CUSTOMERLIFE-102	FAIL	SQL kund och utkast behåller länken vid raderingsförsök	[1,1,0]	[0,0,1]				—
+CUSTOMERLIFE-103	PASS	Webb ta bort egen kund utan faktura även utanför listans första sida	[200,true]	[200,true]	DELETE	/api/customers/[id]	200	615
+CUSTOMERLIFE-104	PASS	SQL webbens borttagning raderar raden permanent	[0,0]	[0,0]				—
+CUSTOMERLIFE-105	PASS	Direktlänk efter permanent borttagning ger saknad kund	[404,"CUSTOMER_NOT_FOUND"]	[404,"CUSTOMER_NOT_FOUND"]	GET	/api/customers/[id]	404	270
+CUSTOMERLIFE-106	PASS	Webb upprepad borttagning ger saknad kund	[404,"CUSTOMER_NOT_FOUND"]	[404,"CUSTOMER_NOT_FOUND"]	DELETE	/api/customers/[id]	404	376
+CUSTOMERLIFE-107	FAIL	Webb försök att redigera en borttagen post ger saknad kund	404	500	PATCH	/api/customers/[id]	500	523
+CUSTOMERLIFE-108	PASS	SQL redigering återskapade inte borttagen rad	[0,0]	[0,0]				—
+CUSTOMERLIFE-109	PASS	Avsluta den egna labbklienten	true	true	DELETE	/api/settings/api-keys/[id]	200	1957
+CUSTOMERLIFE-110	PASS	SQL visar avslutad labbklient	1	1				—
+TEAMUI-001	PASS	Lokala testvillkor för ny användare	true	true	POST	/api/legal/accept	200	47
+TEAMUI-002	PASS	Ägaren har ett eget lokalt team	true	true				—
+TEAMUI-003	PASS	Aktiv testägare har sitt nya kundföretag	true	true	GET	/api/company/current	200	176
+TEAMUI-004	PASS	Medlemslistan visar ägaren, fyra inbjudningar och sex förfrågningar	[200,1,4,6]	[200,1,4,6]	GET	/api/company/members	200	70
+TEAMUI-005	PASS	Förfrågningarna läses separat	[200,6]	[200,6]	GET	/api/company/access-requests	200	35
+TEAMUI-006	PASS	Byråns lista identifierar en utgången inbjudan	[200,4,1]	[200,4,1]	GET	/api/agency/staff/invite	200	32
+TEAMUI-007	PASS	Byråkopplingen väntar på beslut	[200,1,"pending"]	[200,1,"pending"]	GET	/api/company/agency-links	200	35
+TEAMUI-008	PASS	Teamvyn har bara den egna ägaren	[200,1,true]	[200,1,true]	GET	/api/team/members	200	32
+TEAMUI-009	PASS	Inloggning öppnar företagsinställningar	true	true				—
+TEAMUI-010	PASS	Tom adress kan inte skickas	true	true				—
+TEAMUI-011	FAIL	Rollväljaren har tillgängligt namn	1	0				—
+TEAMUI-012	PASS	Felaktig adress markeras av webbläsaren	true	true				—
+TEAMUI-013	PASS	Välj inbjudningsroll Läsbehörighet	true	true				—
+TEAMUI-014	PASS	Välj inbjudningsroll Medlem	true	true				—
+TEAMUI-015	PASS	Välj inbjudningsroll Revisor	true	true				—
+TEAMUI-016	PASS	Välj inbjudningsroll Redovisningskonsult	true	true				—
+TEAMUI-017	PASS	Välj inbjudningsroll Admin	true	true				—
+TEAMUI-018	PASS	Mobilens företagsvy ryms i fönstret	true	true				—
+TEAMUI-019	PASS	Adressfält rymmer exemplets text i pixlar vid 1440 px	95	95				—
+TEAMUI-020	FAIL	Adressfält rymmer exemplets text i pixlar vid 360 px	95	0				—
+TEAMUI-021	FAIL	Adressfält rymmer exemplets text i pixlar vid 430 px	95	43				—
+TEAMUI-022	FAIL	Adressfält rymmer exemplets text i pixlar vid 390 px	95	3				—
+TEAMUI-023	PASS	Omladdning nollställer rollvalet	true	true				—
+TEAMUI-024	PASS	Inbjudningsutkastet resulterade inte i något anrop	0	0				—
+TEAMUI-025	PASS	Inbjudan visar Revisor på svenska	true	true				—
+TEAMUI-026	FAIL	Knapp för att återkalla inbjudan 1 har tillgängligt namn	1	0				—
+TEAMUI-027	PASS	Återkalla inbjudan 1	[200,true]	[200,true]	DELETE	/api/company/members/invite/[id]	200	489
+TEAMUI-028	PASS	SQL visar återkallad inbjudan 1 med datum och beslutsfattare	1	1				—
+TEAMUI-029	PASS	Återkallad inbjudan 1 försvinner	0	0				—
+TEAMUI-030	FAIL	Redan utgången inbjudan identifieras som utgången	true	false				—
+TEAMUI-031	FAIL	Knapp för att återkalla inbjudan 2 har tillgängligt namn	1	0				—
+TEAMUI-032	PASS	Återkalla inbjudan 2	[200,true]	[200,true]	DELETE	/api/company/members/invite/[id]	200	242
+TEAMUI-033	PASS	SQL visar återkallad inbjudan 2 med datum och beslutsfattare	1	1				—
+TEAMUI-034	PASS	Återkallad inbjudan 2 försvinner	0	0				—
+TEAMUI-035	FAIL	Knapp för att återkalla inbjudan 4 har tillgängligt namn	1	0				—
+TEAMUI-036	PASS	Återkalla inbjudan 4	[200,true]	[200,true]	DELETE	/api/company/members/invite/[id]	200	293
+TEAMUI-037	PASS	SQL visar återkallad inbjudan 4 med datum och beslutsfattare	1	1				—
+TEAMUI-038	PASS	Återkallad inbjudan 4 försvinner	0	0				—
+TEAMUI-039	PASS	Läsbehörig har sex tillgängliga beslut	6	6				—
+TEAMUI-040	PASS	Läsbehörig visar en svensk roll	true	true				—
+TEAMUI-041	PASS	Klicka Läsbehörig på förfrågan	[200,true]	[200,true]	POST	/api/company/access-requests/[id]/approve	200	177
+TEAMUI-042	PASS	SQL bekräftar beslut Läsbehörig	1	1				—
+TEAMUI-043	PASS	SQL visar rätt medlemskap för Läsbehörig	1	1				—
+TEAMUI-044	PASS	Aktivt bolag efter Läsbehörig	1	1				—
+TEAMUI-045	PASS	Medlemslistan visar Läsbehörighet	true	true				—
+TEAMUI-046	PASS	Medlem har sex tillgängliga beslut	6	6				—
+TEAMUI-047	PASS	Medlem visar en svensk roll	true	true				—
+TEAMUI-048	PASS	Klicka Medlem på förfrågan	[200,true]	[200,true]	POST	/api/company/access-requests/[id]/approve	200	147
+TEAMUI-049	PASS	SQL bekräftar beslut Medlem	1	1				—
+TEAMUI-050	PASS	SQL visar rätt medlemskap för Medlem	1	1				—
+TEAMUI-051	PASS	Aktivt bolag efter Medlem	1	1				—
+TEAMUI-052	PASS	Medlemslistan visar Medlem	true	true				—
+TEAMUI-053	PASS	Revisor har sex tillgängliga beslut	6	6				—
+TEAMUI-054	PASS	Revisor visar en svensk roll	true	true				—
+TEAMUI-055	PASS	Klicka Revisor på förfrågan	[200,true]	[200,true]	POST	/api/company/access-requests/[id]/approve	200	347
+TEAMUI-056	PASS	SQL bekräftar beslut Revisor	1	1				—
+TEAMUI-057	PASS	SQL visar rätt medlemskap för Revisor	1	1				—
+TEAMUI-058	PASS	Aktivt bolag efter Revisor	1	1				—
+TEAMUI-059	PASS	Medlemslistan visar Revisor	true	true				—
+TEAMUI-060	PASS	Konsult har sex tillgängliga beslut	6	6				—
+TEAMUI-061	PASS	Konsult visar en svensk roll	true	true				—
+TEAMUI-062	PASS	Klicka Konsult på förfrågan	[200,true]	[200,true]	POST	/api/company/access-requests/[id]/approve	200	236
+TEAMUI-063	PASS	SQL bekräftar beslut Konsult	1	1				—
+TEAMUI-064	PASS	SQL visar rätt medlemskap för Konsult	1	1				—
+TEAMUI-065	PASS	Aktivt bolag efter Konsult	1	1				—
+TEAMUI-066	PASS	Medlemslistan visar Redovisningskonsult	true	true				—
+TEAMUI-067	PASS	Admin har sex tillgängliga beslut	6	6				—
+TEAMUI-068	PASS	Admin visar en svensk roll	true	true				—
+TEAMUI-069	PASS	Klicka Admin på förfrågan	[200,true]	[200,true]	POST	/api/company/access-requests/[id]/approve	200	181
+TEAMUI-070	PASS	SQL bekräftar beslut Admin	1	1				—
+TEAMUI-071	PASS	SQL visar rätt medlemskap för Admin	1	1				—
+TEAMUI-072	PASS	Aktivt bolag efter Admin	1	1				—
+TEAMUI-073	PASS	Medlemslistan visar Admin	true	true				—
+TEAMUI-074	PASS	Neka har sex tillgängliga beslut	6	6				—
+TEAMUI-075	PASS	Neka visar en svensk roll	true	true				—
+TEAMUI-076	PASS	Klicka Neka på förfrågan	[200,true]	[200,true]	POST	/api/company/access-requests/[id]/reject	200	393
+TEAMUI-077	PASS	SQL bekräftar beslut Neka	1	1				—
+TEAMUI-078	PASS	SQL visar rätt medlemskap för Neka	0	0				—
+TEAMUI-079	PASS	Nekad förfrågan försvinner	0	0				—
+TEAMUI-080	PASS	Aktiva medlemmar och kvarvarande inbjudan efter samtliga beslut	[200,6,1,0]	[200,6,1,0]	GET	/api/company/members	200	59
+TEAMUI-081	PASS	SQL efter samtliga beslut	[6,1,3]	[6,1,3]				—
+TEAMUI-082	PASS	Vald nivå Full service	true	true				—
+TEAMUI-083	PASS	Vald nivå Löpande bokföring	true	true				—
+TEAMUI-084	PASS	Vald nivå Revision (endast läsa)	true	true				—
+TEAMUI-085	PASS	Vald nivå Granskning (endast läsa)	true	true				—
+TEAMUI-086	PASS	Inget av nivåvalen har ännu aktiverats	1	1				—
+TEAMUI-087	PASS	Godkänn byråkoppling som granskning	[200,"active","review"]	[200,"active","review"]	PATCH	/api/company/agency-links/[id]	200	247
+TEAMUI-088	PASS	SQL visar rätt nivå, tidpunkt och godkännare	1	1				—
+TEAMUI-089	PASS	Byrå med kund testvillkor för mottagare	true	true	POST	/api/legal/accept	200	68
+TEAMUI-090	PASS	Byrå med kund mottagare öppnar förberedd lokal inbjudan	[200,"agency",false,true]	[200,"agency",false,true]	GET	/api/team/accept	200	558
+TEAMUI-091	PASS	Byrå med kund visar rätt knapp för redan inloggad mottagare	true	true				—
+TEAMUI-092	FAIL	Byrå med kund inbjudningssidan ryms på skärmen	390	398				—
+TEAMUI-093	PASS	Byrå med kund godtar lokal inbjudan utan utskick	200	200	POST	/api/team/accept	200	191
+TEAMUI-094	FAIL	Byrå med kund kommer in i rätt arbetsyta efter accept	byrå	offentlig startsida				—
+TEAMUI-095	PASS	Byrå med kund publik marknadsföring visades efter accept	true	true				—
+TEAMUI-096	PASS	Byrå med kund kan gå vidare manuellt till appen	true	true				—
+TEAMUI-097	PASS	Byrå med kund SQL visar registrerad accept	[1,1]	[1,1]				—
+TEAMUI-098	PASS	Byrå med kund SQL visar mottagarens arbetsyta	1	1				—
+TEAMUI-099	PASS	Byrå med kund SQL rätt aktiv kund	1	1				—
+TEAMUI-100	PASS	Öppna kundlistan visar kundstatus	true	true				—
+TEAMUI-101	PASS	Aktivt bolag har knapp för att öppna arbetsyta	true	true				—
+TEAMUI-102	FAIL	Kundstatus med aktiv kund ryms på mobil	390	643				—
+TEAMUI-103	FAIL	Kundtabell på mobil har plats eller rullning fram till Öppna	726	356				—
+TEAMUI-104	PASS	Kundtabell på dator har synlig eller nåbar öppningsknapp	true	true				—
+TEAMUI-105	PASS	Öppna från kundraden går till bolaget	true	true				—
+TEAMUI-106	PASS	SQL visar öppnat kundbolag	1	1				—
+TEAMUI-107	PASS	Byråns nivå är sparad på mobil	true	true				—
+TEAMUI-108	PASS	Avbryt i dialogen låter kopplingen ligga kvar	1	1				—
+TEAMUI-109	PASS	Mobil återkallar bekräftad byråkoppling	[200,"ended"]	[200,"ended"]	PATCH	/api/company/agency-links/[id]	200	152
+TEAMUI-110	PASS	SQL bevarar avslutad relation och slutdatum	1	1				—
+TEAMUI-111	PASS	Företagets lista visar tomt läge igen	true	true				—
+TEAMUI-112	PASS	Bolag testvillkor för mottagare	true	true	POST	/api/legal/accept	200	58
+TEAMUI-113	PASS	Bolag mottagare öppnar förberedd lokal inbjudan	[200,"company",false,true]	[200,"company",false,true]	GET	/api/team/accept	200	568
+TEAMUI-114	PASS	Bolag visar rätt knapp för redan inloggad mottagare	true	true				—
+TEAMUI-115	PASS	Bolag inbjudningssidan ryms på skärmen	1440	1440				—
+TEAMUI-116	PASS	Bolag godtar lokal inbjudan utan utskick	200	200	POST	/api/team/accept	200	68
+TEAMUI-117	FAIL	Bolag kommer in i rätt arbetsyta efter accept	bolag	offentlig startsida				—
+TEAMUI-118	PASS	Bolag publik marknadsföring visades efter accept	true	true				—
+TEAMUI-119	PASS	Bolag kan gå vidare manuellt till appen	true	true				—
+TEAMUI-120	PASS	Bolag SQL visar registrerad accept	[1,1]	[1,1]				—
+TEAMUI-121	PASS	Bolag SQL visar mottagarens arbetsyta	1	1				—
+TEAMUI-122	PASS	Mottagarens egen medlemsrad efter accept	[200,1]	[200,1]	GET	/api/company/members	200	71
+TEAMUI-123	PASS	Aktiva efter inbjudan	[200,7,0,0]	[200,7,0,0]	GET	/api/company/members	200	208
+TEAMUI-124	FAIL	Ta bort medlem 1 har tillgängligt namn	1	0				—
+TEAMUI-125	PASS	Ta bort provmedlem 1	[200,true]	[200,true]	DELETE	/api/company/members/[id]	200	119
+TEAMUI-126	PASS	Medlem 1 försvinner ur vyn	0	0				—
+TEAMUI-127	PASS	SQL bevarar medlem 1 och avslutsdatum	1	1				—
+TEAMUI-128	FAIL	Ta bort medlem 2 har tillgängligt namn	1	0				—
+TEAMUI-129	PASS	Ta bort provmedlem 2	[200,true]	[200,true]	DELETE	/api/company/members/[id]	200	232
+TEAMUI-130	PASS	Medlem 2 försvinner ur vyn	0	0				—
+TEAMUI-131	PASS	SQL bevarar medlem 2 och avslutsdatum	1	1				—
+TEAMUI-132	FAIL	Ta bort medlem 3 har tillgängligt namn	1	0				—
+TEAMUI-133	PASS	Ta bort provmedlem 3	[200,true]	[200,true]	DELETE	/api/company/members/[id]	200	91
+TEAMUI-134	PASS	Medlem 3 försvinner ur vyn	0	0				—
+TEAMUI-135	PASS	SQL bevarar medlem 3 och avslutsdatum	1	1				—
+TEAMUI-136	PASS	Aktiva efter tre avslut	[200,4,0,0]	[200,4,0,0]	GET	/api/company/members	200	97
+TEAMUI-137	PASS	Återanslut tidigare läsare efter ny förfrågan som medlem	[200,"member"]	[200,"member"]	POST	/api/company/access-requests/[id]/approve	200	177
+TEAMUI-138	PASS	SQL behåller en rad med ny roll och nollställda avslutsfält	[1,1]	[1,1]				—
+TEAMUI-139	PASS	Ny roll syns efter omladdning	true	true				—
+TEAMUI-140	PASS	Egna teamet visar ägaren	true	true				—
+TEAMUI-141	PASS	Dold teamsektion har ingen länk i inställningsmenyn	0	0				—
+TEAMUI-142	PASS	Ägare i två arbetsytor kan välja byrån i sidomenyn	true	true				—
+TEAMUI-143	PASS	Aktiv arbetsyta är markerad	[true,"page"]	[true,"page"]				—
+TEAMUI-144	PASS	Växla roll öppnar byrån	true	true				—
+TEAMUI-145	PASS	SQL visar byråläge och bevarat bolag	1	1				—
+TEAMUI-146	PASS	Byråläget är kvar efter omladdning	page	page				—
+TEAMUI-147	PASS	Byråns sidomeny har länk till Team	true	true				—
+TEAMUI-148	PASS	Team i byråmenyn går till teamadressen	true	true				—
+TEAMUI-149	FAIL	Team öppnar avsedd vy i stället för formulär för bolagsinbjudan	team	bolagsinbjudan				—
+TEAMUI-150	FAIL	Team i byråmenyn visar även den nya medarbetaren	true	false				—
+TEAMUI-151	PASS	SQL visar byråns aktiva personal inklusive ägaren	2	2				—
+TEAMUI-152	PASS	Omladdning på teamadressen hämtar det personliga teamet	[200,1]	[200,1]	GET	/api/team/members	200	968
+TEAMUI-153	PASS	Team visar ägaren efter omladdning	true	true				—
+TEAMUI-154	PASS	Omladdad teamadress saknar bolagets inbjudningsformulär	0	0				—
+TEAMUI-155	PASS	Byrån kan inte skicka med tom adress	true	true				—
+TEAMUI-156	FAIL	Byråns rollväljare har tillgängligt namn	1	0				—
+TEAMUI-157	PASS	Välj byråroll Lönekonsult	true	true				—
+TEAMUI-158	PASS	Välj byråroll Granskare	true	true				—
+TEAMUI-159	PASS	Välj byråroll Läsbehörighet	true	true				—
+TEAMUI-160	PASS	Välj byråroll Byråadministratör	true	true				—
+TEAMUI-161	PASS	Välj byråroll Redovisningskonsult	true	true				—
+TEAMUI-162	PASS	Escape stänger byråns dialog	false	false				—
+TEAMUI-163	PASS	Byråinbjudan 1 visar svensk roll	true	true				—
+TEAMUI-164	PASS	Byråns återkalla-knapp 1 har tillgängligt namn	1	1				—
+TEAMUI-165	PASS	Återkalla byråinbjudan 1	[200,true]	[200,true]	DELETE	/api/agency/staff/invite	200	173
+TEAMUI-166	PASS	SQL visar återkallad byråinbjudan 1	1	1				—
+TEAMUI-167	PASS	Byråns återkallade inbjudan 1 försvinner	0	0				—
+TEAMUI-168	PASS	Byråinbjudan 2 visar svensk roll	true	true				—
+TEAMUI-169	PASS	Utgången byråinbjudan har varning	true	true				—
+TEAMUI-170	PASS	Byråns återkalla-knapp 2 har tillgängligt namn	1	1				—
+TEAMUI-171	PASS	Återkalla byråinbjudan 2	[200,true]	[200,true]	DELETE	/api/agency/staff/invite	200	89
+TEAMUI-172	PASS	SQL visar återkallad byråinbjudan 2	1	1				—
+TEAMUI-173	PASS	Byråns återkallade inbjudan 2 försvinner	0	0				—
+TEAMUI-174	PASS	Byrån har en kvarvarande inbjudan	[200,1]	[200,1]	GET	/api/agency/staff/invite	200	54
+TEAMUI-175	PASS	Byråns startsida ryms på mobil	true	true				—
+TEAMUI-176	PASS	Visa kundstatus fungerar på mobil	true	true				—
+TEAMUI-177	FAIL	Avslutad relation visas inte som fortsatt kund utan statusmarkering	true	false				—
+TEAMUI-178	FAIL	Avslutad kund har ingen aktiv öppningsknapp	0	1				—
+TEAMUI-179	PASS	SQL bekräftar noll aktiva kunder och en avslutad relation	[0,1]	[0,1]				—
+TEAMUI-180	FAIL	Byråns kundlista ryms på mobil	390	643				—
+TEAMUI-181	PASS	Byråöversikt tar oss tillbaka på mobil	true	true				—
+TEAMUI-182	PASS	Mobilmenyn har knapp för bolag	true	true				—
+TEAMUI-183	PASS	Växla roll på mobil öppnar bolaget	true	true				—
+TEAMUI-184	FAIL	Mobilmenyn stängs efter växling tillbaka till bolag	0	1				—
+TEAMUI-185	PASS	SQL bekräftar bolagsläget och nollställt byråval	1	1				—
+TEAMUI-186	PASS	Byrå utan kund testvillkor för mottagare	true	true	POST	/api/legal/accept	200	35
+TEAMUI-187	PASS	Byrå utan kund mottagare öppnar förberedd lokal inbjudan	[200,"agency",false,true]	[200,"agency",false,true]	GET	/api/team/accept	200	564
+TEAMUI-188	PASS	Byrå utan kund visar rätt knapp för redan inloggad mottagare	true	true				—
+TEAMUI-189	FAIL	Byrå utan kund inbjudningssidan ryms på skärmen	390	405				—
+TEAMUI-190	PASS	Byrå utan kund godtar lokal inbjudan utan utskick	200	200	POST	/api/team/accept	200	105
+TEAMUI-191	PASS	Byrå utan kund kommer in i rätt arbetsyta efter accept	byrå	byrå				—
+TEAMUI-192	PASS	Byrå utan kund SQL visar registrerad accept	[1,1]	[1,1]				—
+TEAMUI-193	PASS	Byrå utan kund SQL visar mottagarens arbetsyta	1	1				—
+TEAMUI-194	PASS	Byrå utan kund SQL rätt aktiv kund	1	1				—
+TEAMUI-195	FAIL	Byråmedarbetaren utan aktiva kunder har byråläge i mobilmenyn	true	false				—
+TEAMUI-196	FAIL	Medarbetarens meny har byråöversikt och kunder	2	0				—
+TEAMUI-197	PASS	Byrån utan kunder har länk till kundstatus	true	true				—
+TEAMUI-198	PASS	Inga fler inbjudningar till byrån	[200,0]	[200,0]	GET	/api/agency/staff/invite	200	25
+TEAMUI-199	PASS	SQL för bolag och byrå efter samtliga beslut	[3,1,2,2]	[3,1,2,2]				—
+TEAMUI-200	PASS	Inga försök till utskick	0	0				—
+ACCRUALCYCLE-001	PASS	Skapa eget räkenskapsår i nytt provbolag	201	201	POST	/api/bookkeeping/fiscal-periods	201	966
+ACCRUALCYCLE-002	PASS	Ny svensk leverantör	200	200	POST	/api/suppliers	200	902
+ACCRUALCYCLE-003	PASS	Registrera leverantörsfaktura med tre framtida månader	[200,"registered",true]	[200,"registered",true]	POST	/api/supplier-invoices	200	3545
+ACCRUALCYCLE-004	FAIL	SQL registrerad rad har båda periodgränserna samt 1790	1	0				—
+ACCRUALCYCLE-005	FAIL	SQL registreringen skapade en periodisering med tre månader	1	0				—
+ACCRUALCYCLE-006	FAIL	SQL framtida kostnad ska ligga på 1790, inte 6110. Moms och skuld kvar	[240,0,60,-300]	[0,240,60,-300]				—
+ACCRUALCYCLE-007	FAIL	Ingen resultatpåverkan före första månaden	0	'-240	GET	/api/reports/resultatrapport	200	1756
+ACCRUALCYCLE-008	FAIL	Aktivt framtida schema syns direkt i listan	[200,1,0]	[200,0,0]	GET	/api/bookkeeping/accruals	200	654
+ACCRUALCYCLE-009	PASS	Endast SEK. Tom omvärdering vid öppna skulder	[200,0,0,0,0]	[200,0,0,0,0]	GET	/api/bookkeeping/fiscal-periods/[id]/currency-revaluation	200	714
+ACCRUALCYCLE-010	PASS	Omvärdera SEK utan valutaposter, försök 1	[200,true]	[200,true]	POST	/api/bookkeeping/fiscal-periods/[id]/currency-revaluation	200	585
+ACCRUALCYCLE-011	PASS	Omvärdera SEK utan valutaposter, försök 2	[200,true]	[200,true]	POST	/api/bookkeeping/fiscal-periods/[id]/currency-revaluation	200	712
+ACCRUALCYCLE-012	PASS	SQL omvärderingar ger inga verifikationer	1	1				—
+ACCRUALCYCLE-013	PASS	Kreditera hela den första fakturan	200	200	POST	/api/supplier-invoices/[id]/credit	200	5004
+ACCRUALCYCLE-014	PASS	SQL ursprungsfakturan och krediten nollar varandra	[0,0,0,0]	[0,0,0,0]				—
+ACCRUALCYCLE-015	PASS	Bokför förfallna innan provschemat läggs upp	[200,0,0,0,0]	[200,0,0,0,0]	POST	/api/bookkeeping/accruals/post-due	200	616
+ACCRUALCYCLE-016	PASS	Separat provunderlag bokfört på 1790, netto 400,01 kr	[200,"registered",true]	[200,"registered",true]	POST	/api/supplier-invoices	200	4671
+ACCRUALCYCLE-017	PASS	Syntetiskt schema. Fyra väntande delbelopp från förra månaden	[4,0,0,0,0]	[4,0,0,0,0]				—
+ACCRUALCYCLE-018	PASS	Aktiva, kronologiska belopp och öresrest över fyra månader	[200,1,2,[100.01,100,100,100]]	[200,1,2,[100.01,100,100,100]]	GET	/api/bookkeeping/accruals	200	372
+ACCRUALCYCLE-019	PASS	SQL konto 1790, 6110, 2641 och 2440 före upplösning	[400.01,0,100,-500.01]	[400.01,0,100,-500.01]				—
+ACCRUALCYCLE-020	PASS	UI två månader väntar på att bokföras	true	true				—
+ACCRUALCYCLE-021	PASS	UI länk pekar på provfakturan	true	true				—
+ACCRUALCYCLE-022	PASS	UI öppna rad med fyra väntande månader	4	4				—
+ACCRUALCYCLE-023	PASS	UI stäng raden	0	0				—
+ACCRUALCYCLE-024	PASS	UI Bokför förfallna	[200,2,0,0,0]	[200,2,0,0,0]	POST	/api/bookkeeping/accruals/post-due	200	4377
+ACCRUALCYCLE-025	PASS	UI två bokförda och två kvar med verifikationslänkar på bokförda	[2,2,2]	[2,2,2]				—
+ACCRUALCYCLE-026	PASS	UI två länkar till rätt bokföringsposter i månadsordning	true	true				—
+ACCRUALCYCLE-027	PASS	SQL två bokförda, två kvar, två verifikat, summa och antal fel	[2,2,2,200.01,0]	[2,2,2,200.01,0]				—
+ACCRUALCYCLE-028	PASS	SQL retroaktiv månad och aktuell månad bokförda tidigast på fakturadagen	2	2				—
+ACCRUALCYCLE-029	PASS	SQL 1790, 6110, moms och skuld efter två månader	[200,200.01,100,-500.01]	[200,200.01,100,-500.01]				—
+ACCRUALCYCLE-030	PASS	Rapport efter öresfördelning och bokföring av förfallna	'-200.01	'-200.01	GET	/api/reports/resultatrapport	200	995
+ACCRUALCYCLE-031	PASS	Kör förfallna igen utan nya poster	[200,0,0,0,0]	[200,0,0,0,0]	POST	/api/bookkeeping/accruals/post-due	200	224
+ACCRUALCYCLE-032	PASS	UI bekräftelse visar återstående 200 kronor	true	true				—
+ACCRUALCYCLE-033	PASS	Avbryt upplösning behåller två väntande	[2,2,2,200.01,0]	[2,2,2,200.01,0]				—
+ACCRUALCYCLE-034	PASS	UI Bekräfta Lös upp nu	[200,200,true]	[200,200,true]	POST	/api/bookkeeping/accruals/[id]/dissolve	200	2568
+ACCRUALCYCLE-035	PASS	UI aktiva töms efter bekräftelse	false	false				—
+ACCRUALCYCLE-036	PASS	UI Avslutade	[200,1,0]	[200,1,0]	GET	/api/bookkeeping/accruals	200	507
+ACCRUALCYCLE-037	PASS	UI avslutad saknar åtgärd för att lösa upp igen	0	0				—
+ACCRUALCYCLE-038	PASS	UI fyra bokförda delbelopp i avslutad rad	4	4				—
+ACCRUALCYCLE-039	PASS	UI Alla	[200,1,0]	[200,1,0]	GET	/api/bookkeeping/accruals	200	501
+ACCRUALCYCLE-040	PASS	UI Aktiva	[200,0,0]	[200,0,0]	GET	/api/bookkeeping/accruals	200	446
+ACCRUALCYCLE-041	FAIL	UI ny leverantörsfaktura erbjuder periodisering på rad som tomläget utlovar	true	false				—
+ACCRUALCYCLE-042	PASS	SQL alla rader bokförda. Två slutmånader delar samma sista verifikat	["completed",0,4,3,400.01,0]	["completed",0,4,3,400.01,0]				—
+ACCRUALCYCLE-043	PASS	SQL slutverifikat daterat idag med debet 200 på 6110	1	1				—
+ACCRUALCYCLE-044	PASS	Upprepa upplösning av avslutat schema	true	true	POST	/api/bookkeeping/accruals/[id]/dissolve	400	818
+ACCRUALCYCLE-045	PASS	SQL omförsök ger varken ny upplösning eller extra interimspost	[0,400.01,100,-500.01]	[0,400.01,100,-500.01]				—
+ACCRUALCYCLE-046	PASS	Rapport efter slutupplösning	'-400.01	'-400.01	GET	/api/reports/resultatrapport	200	1833
+ACCRUALCYCLE-047	PASS	Kreditera fullt upplöst faktura	200	200	POST	/api/supplier-invoices/[id]/credit	200	3503
+ACCRUALCYCLE-048	FAIL	SQL krediteringen ska makulera avslutat schema	cancelled	completed				—
+ACCRUALCYCLE-049	FAIL	SQL krediterad upplöst faktura nollar 1790, 6110, moms och skuld	[0,0,0,0]	[-400.01,400.01,0,0]				—
+ACCRUALCYCLE-050	FAIL	Efter full kredit ska resultatet vara noll	0	'-400.01	GET	/api/reports/resultatrapport	200	1983
+ACCRUALCYCLE-051	FAIL	Ny svensk kund utan e-post	200	500	POST	/api/customers	500	407
+ACCRUALCYCLE-052	PASS	Separat syntetisk svensk kund utan adress för utskick	1	1				—
+ACCRUALCYCLE-053	PASS	Kundfaktura nekas. Omvänd datumordning	400	400	POST	/api/invoices	400	233
+ACCRUALCYCLE-054	PASS	Kundfaktura nekas. Bara startdatum	400	400	POST	/api/invoices	400	278
+ACCRUALCYCLE-055	PASS	Kundfaktura nekas. Fel interimsklass	400	400	POST	/api/invoices	400	355
+ACCRUALCYCLE-056	PASS	Kundfaktura nekas. Negativ rad	400	400	POST	/api/invoices	400	363
+ACCRUALCYCLE-057	PASS	Ogiltiga kundunderlag påverkar varken kundfordran eller interimsbelopp	[0,0]	[0,0]				—
+ACCRUALCYCLE-058	FAIL	Skapa tre månaders kundfaktura med förutbetald intäkt	[200,"draft",450]	[500,null,null]	POST	/api/invoices	500	489
+ACCRUALCYCLE-059	PASS	Separat syntetiskt kundutkast, obokfört	1	1				—
+ACCRUALCYCLE-060	PASS	Aktivera periodisering på kundutkast via ordinarie ändring	[200,true,450]	[200,true,450]	PATCH	/api/invoices/[id]	200	2358
+ACCRUALCYCLE-061	PASS	SQL har radens period och 2970 före manuell markering	1	1				—
+ACCRUALCYCLE-062	PASS	Markera manuellt som levererad utan utskick	[200,"sent",true]	[200,"sent",true]	POST	/api/invoices/[id]/mark-sent	200	7960
+ACCRUALCYCLE-063	PASS	SQL första verifikatet på 1510, 2970, 2611	[450,-360,-90]	[450,-360,-90]				—
+ACCRUALCYCLE-064	FAIL	SQL kundfakturan ska starta ett tremånadersschema vid manuell leveransmarkering	1	0				—
+ACCRUALCYCLE-065	PASS	Förfallna intäkter efter manuell leverans	[200,0]	[200,0]	POST	/api/bookkeeping/accruals/post-due	200	578
+ACCRUALCYCLE-066	FAIL	SQL aktuell månad intäktsför 120, lämnar 240 på 2970	[450,-240,-120,-90]	[450,-360,0,-90]				—
+ACCRUALCYCLE-067	PASS	Manuell markering en andra gång nekas	true	true	POST	/api/invoices/[id]/mark-sent	400	642
+ACCRUALCYCLE-068	PASS	Manuellt omförsök fördubblar inte fordran eller momsen	[450,-90]	[450,-90]				—
+ACCRUALCYCLE-069	PASS	Tillfälligt saknat kostnadskonto, separat provunderlag	[200,"registered",true]	[200,"registered",true]	POST	/api/supplier-invoices	200	4113
+ACCRUALCYCLE-070	PASS	Samtidigt giltig månad på annat konto	[200,"registered",true]	[200,"registered",true]	POST	/api/supplier-invoices	200	3711
+ACCRUALCYCLE-071	PASS	Bokför förfallna med ett saknat och ett giltigt konto	[200,1,1,0,1]	[200,1,1,0,1]	POST	/api/bookkeeping/accruals/post-due	200	2722
+ACCRUALCYCLE-072	PASS	SQL saknat konto har väntande månad med fel	[1,0,0,0,1]	[1,0,0,0,1]				—
+ACCRUALCYCLE-073	PASS	SQL andra schemat bokförs trots felet	["completed",0,1,1,60,0]	["completed",0,1,1,60,0]				—
+ACCRUALCYCLE-074	PASS	Skapa saknat kostnadskonto i provbolaget	200	200	POST	/api/bookkeeping/accounts	200	402
+ACCRUALCYCLE-075	PASS	Försök igen efter tillägg av konto	[200,1,0,0,0]	[200,1,0,0,0]	POST	/api/bookkeeping/accruals/post-due	200	1792
+ACCRUALCYCLE-076	PASS	Efter omförsök är felet rensat och beloppet bokfört en gång	["completed",0,1,1,120,0]	["completed",0,1,1,120,0]				—
+ACCRUALCYCLE-077	PASS	SQL bägge nya konton har exakt rätt belopp	[120,60]	[120,60]				—
+ACCRUALCYCLE-078	PASS	Upprepa båda igen utan ombokning	[200,0,0,0,0]	[200,0,0,0,0]	POST	/api/bookkeeping/accruals/post-due	200	384
+YEARAPI-001	PASS	Aktivera tillfällig integration i labbet	[200,true]	[200,true]	POST	/api/settings/api-keys	200	160
+YEARAPI-002	PASS	Kontrollera att labbklienten listas	true	true	GET	/api/settings/api-keys	200	88
+YEARAPI-003	PASS	Eget räkenskapsår i testbolaget	201	201	POST	/api/bookkeeping/fiscal-periods	201	74
+YEARAPI-004	PASS	SQL årsskapande ger ett projekt	1	1				—
+YEARAPI-005	PASS	Läs det förberedda projektet	[200,1]	[200,1]	GET	/api/v1/companies/[companyId]/year-end/projects	200	55
+YEARAPI-006	FAIL	Förhandsvisning identifierar redan befintligt projekt	[409,null]	[201,"draft"]	POST	/api/v1/companies/[companyId]/year-end/projects	201	72
+YEARAPI-007	PASS	SQL förhandsvisning sparar ingenting	1	1				—
+YEARAPI-008	PASS	Samma projekt avvisas vid verklig lagring	true	true	POST	/api/v1/companies/[companyId]/year-end/projects	400	65
+YEARAPI-009	PASS	SQL fortfarande ett projekt	1	1				—
+YEARAPI-010	PASS	Stoppa stängning innan låsning	true	true	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/close	400	62
+YEARAPI-011	PASS	SQL öppet efter försök	[0,0,0]	[0,0,0]				—
+YEARAPI-012	PASS	Bokför försäljning 125 kr	200	200	POST	/api/bookkeeping/journal-entries	200	533
+YEARAPI-013	PASS	SQL bank, moms och årets resultat före bokslut	[125,-25,0]	[125,-25,0]				—
+YEARAPI-014	PASS	Manuell bankavstämning med lokal PDF	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	201	345
+YEARAPI-015	PASS	Valutaomvärdering utan utländska poster	202	202	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/currency-revaluation	202	97
+YEARAPI-016	PASS	Omvärderingen är klar utan post sökväg för uppföljning	true	true				—
+YEARAPI-017	PASS	Omvärderingen är klar utan post	[200,"succeeded",0,0,null]	[200,"succeeded",0,0,null]	GET	/api/v1/operations/[id]	200	44
+YEARAPI-018	PASS	SQL inga extra verifikationer	[1,1,0,0]	[1,1,0,0]				—
+YEARAPI-019	PASS	Bokslut utan förslag stoppas	true	true	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end	400	34
+YEARAPI-020	PASS	Hämta granskningsförslag i öppet år	[200,100,true]	[200,100,true]	GET	/api/bookkeeping/fiscal-periods/[id]/year-end	200	4100
+YEARAPI-021	PASS	Lås året enligt v1-flödet	[200,true,false]	[200,true,false]	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/lock	200	97
+YEARAPI-022	PASS	Låsning med samma referens	[200,true]	[200,true]	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/lock	200	40
+YEARAPI-023	PASS	SQL låst utan stängning	[1,0,0]	[1,0,0]				—
+YEARAPI-024	PASS	Stäng inte innan bokslutet är genomfört	true	true	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/close	409	45
+YEARAPI-025	PASS	SQL ingen ändring av låsning eller saldo	[[1,0,0],[125,-25,0]]	[[1,0,0],[125,-25,0]]				—
+YEARAPI-026	PASS	Läs kontroll av bokslutskrav direkt före genomförande	[200,true,0,true]	[200,true,0,true]	GET	/api/v1/companies/[companyId]/compliance/check	200	244
+YEARAPI-027	FAIL	Hämta bokslutsförslag efter låsning	[200,100,true]	[400,null,false]	GET	/api/bookkeeping/fiscal-periods/[id]/year-end	400	538
+YEARAPI-028	PASS	Genomför det granskade förslaget	202	202	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end	202	1934
+YEARAPI-029	PASS	Genomfört bokslut har bokning och överföring sökväg för uppföljning	true	true				—
+YEARAPI-030	FAIL	Genomfört bokslut har bokning och överföring	[200,"succeeded",true,true,true]	[200,"failed",false,false,null]	GET	/api/v1/operations/[id]	200	27
+YEARAPI-031	PASS	Nytt försök återanvänder samma operation	[true,true]	[true,true]	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end	200	23
+YEARAPI-032	FAIL	SQL exakt ett genomfört bokslut	1	0				—
+YEARAPI-033	FAIL	SQL årets slut och IB på bank, moms och resultat	[125,-25,-100]	[125,-25,0]				—
+YEARAPI-034	BLOCKED	Verifiera ingående balans		Nästa år saknas efter v1-bokslut				—
+YEARAPI-035	FAIL	Slutsteget close enligt trestegsbeskrivningen	[200,false]	[409,false]	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/close	409	39
+YEARAPI-036	FAIL	SQL stängd period och bokslutsverifikation	[1,1,1]	[1,0,0]				—
+YEARAPI-037	PASS	Upprepad stängning ger konflikt	true	true	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/close	409	33
+YEARAPI-038	PASS	Importera 2024 där nästa år redan låsts eller stängts	202	202	POST	/api/v1/companies/[companyId]/imports/sie	202	181
+YEARAPI-039	FAIL	Uppföljning av spärrad import ger misslyckad operation	[200,"failed",false]	[200,"succeeded",false]	GET	/api/v1/operations/[id]	200	25
+YEARAPI-040	FAIL	Slutstatus stämmer med resultatets egen flagga	false	true				—
+YEARAPI-041	PASS	SQL importen stoppas därför att nästa år redan låsts	1	1				—
+YEARAPI-042	PASS	Ingen ändring av ingående balans i året	[125,-25,0]	[125,-25,0]				—
+YEARAPI-043	FAIL	SQL operation efter spärrad import	failed/false	succeeded/false				—
+YEARAPI-044	PASS	SQL inga bokningar för den misslyckade importen	[0,0,0,0]	[0,0,0,0]				—
+YEARAPI-045	PASS	Kontrollimport året före med öppet efterföljande år	202	202	POST	/api/v1/companies/[companyId]/imports/sie	202	7990
+YEARAPI-046	PASS	Kontrollimporten slutfördes även enligt delresultatet sökväg för uppföljning	true	true				—
+YEARAPI-047	PASS	Kontrollimporten slutfördes även enligt delresultatet	[200,"succeeded",true,true]	[200,"succeeded",true,true]	GET	/api/v1/operations/[id]	200	34
+YEARAPI-048	PASS	SQL en importerad post med 175,35 kr	[[1,1,0,0],175.35]	[[1,1,0,0],175.35]				—
+YEARAPI-049	PASS	Identisk lyckad SIE-fil en gång till ger sakligt avslag	true	true	POST	/api/v1/companies/[companyId]/imports/sie	409	50
+YEARAPI-050	PASS	SQL bara ett original efter andra försöket	[1,1,0,0]	[1,1,0,0]				—
+YEARAPI-051	PASS	Avsluta den egna labbklienten	true	true	DELETE	/api/settings/api-keys/[id]	200	71
+YEARAPI-052	PASS	SQL visar avslutad labbklient	1	1				—
+YEAROPEN-001	PASS	Aktivera tillfällig integration i labbet	[200,true]	[200,true]	POST	/api/settings/api-keys	200	67
+YEAROPEN-002	PASS	Kontrollera att labbklienten listas	true	true	GET	/api/settings/api-keys	200	43
+YEAROPEN-003	PASS	Eget räkenskapsår i testbolaget	201	201	POST	/api/bookkeeping/fiscal-periods	201	52
+YEAROPEN-004	PASS	SQL årsskapande ger ett projekt	1	1				—
+YEAROPEN-005	PASS	Läs det förberedda projektet	[200,1]	[200,1]	GET	/api/v1/companies/[companyId]/year-end/projects	200	35
+YEAROPEN-006	FAIL	Förhandsvisning identifierar redan befintligt projekt	[409,null]	[201,"draft"]	POST	/api/v1/companies/[companyId]/year-end/projects	201	38
+YEAROPEN-007	PASS	SQL förhandsvisning sparar ingenting	1	1				—
+YEAROPEN-008	PASS	Samma projekt avvisas vid verklig lagring	true	true	POST	/api/v1/companies/[companyId]/year-end/projects	400	47
+YEAROPEN-009	PASS	SQL fortfarande ett projekt	1	1				—
+YEAROPEN-010	PASS	Stoppa stängning innan låsning	true	true	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/close	400	43
+YEAROPEN-011	PASS	SQL öppet efter försök	[0,0,0]	[0,0,0]				—
+YEAROPEN-012	PASS	Bokför försäljning 125 kr	200	200	POST	/api/bookkeeping/journal-entries	200	271
+YEAROPEN-013	PASS	SQL bank, moms och årets resultat före bokslut	[125,-25,0]	[125,-25,0]				—
+YEAROPEN-014	PASS	Manuell bankavstämning med lokal PDF	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	201	175
+YEAROPEN-015	PASS	Valutaomvärdering utan utländska poster	202	202	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/currency-revaluation	202	62
+YEAROPEN-016	PASS	Omvärderingen är klar utan post sökväg för uppföljning	true	true				—
+YEAROPEN-017	PASS	Omvärderingen är klar utan post	[200,"succeeded",0,0,null]	[200,"succeeded",0,0,null]	GET	/api/v1/operations/[id]	200	25
+YEAROPEN-018	PASS	SQL inga extra verifikationer	[1,1,0,0]	[1,1,0,0]				—
+YEAROPEN-019	PASS	Bokslut utan förslag stoppas	true	true	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end	400	30
+YEAROPEN-020	PASS	Hämta granskningsförslag i öppet år	[200,100,true]	[200,100,true]	GET	/api/bookkeeping/fiscal-periods/[id]/year-end	200	2881
+YEAROPEN-021	PASS	Läs kontroll av bokslutskrav direkt före genomförande	[200,true,0,true]	[200,true,0,true]	GET	/api/v1/companies/[companyId]/compliance/check	200	226
+YEAROPEN-022	PASS	Genomför det granskade förslaget	202	202	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end	202	2745
+YEAROPEN-023	PASS	Genomfört bokslut har bokning och överföring sökväg för uppföljning	true	true				—
+YEAROPEN-024	PASS	Genomfört bokslut har bokning och överföring	[200,"succeeded",true,true,true]	[200,"succeeded",true,true,true]	GET	/api/v1/operations/[id]	200	37
+YEAROPEN-025	PASS	Nytt försök återanvänder samma operation	[true,true]	[true,true]	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end	200	23
+YEAROPEN-026	PASS	SQL exakt ett genomfört bokslut	1	1				—
+YEAROPEN-027	PASS	SQL årets slut och IB på bank, moms och resultat	[125,-25,-100]	[125,-25,-100]				—
+YEAROPEN-028	PASS	SQL inledande post på nya året	[125,-25,-100]	[125,-25,-100]				—
+YEAROPEN-029	PASS	Inga dubbla ingående balanser till samma år	true	true	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/opening-balances	409	51
+YEAROPEN-030	PASS	SQL en öppningsverifikation efter omförsök	[1,1,0,0]	[1,1,0,0]				—
+YEAROPEN-031	FAIL	Slutsteget close enligt trestegsbeskrivningen	[200,false]	[409,true]	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/close	409	38
+YEAROPEN-032	PASS	SQL stängd period och bokslutsverifikation	[1,1,1]	[1,1,1]				—
+YEAROPEN-033	PASS	Upprepad stängning ger konflikt	true	true	POST	/api/v1/companies/[companyId]/fiscal-periods/[id]/close	409	39
+YEAROPEN-034	PASS	Importera 2024 där nästa år redan låsts eller stängts	202	202	POST	/api/v1/companies/[companyId]/imports/sie	202	204
+YEAROPEN-035	FAIL	Uppföljning av spärrad import ger misslyckad operation	[200,"failed",false]	[200,"succeeded",false]	GET	/api/v1/operations/[id]	200	27
+YEAROPEN-036	FAIL	Slutstatus stämmer med resultatets egen flagga	false	true				—
+YEAROPEN-037	PASS	SQL importen stoppas därför att nästa år redan låsts	1	1				—
+YEAROPEN-038	PASS	Ingen ändring av ingående balans i året	[125,-25,-100]	[125,-25,-100]				—
+YEAROPEN-039	FAIL	SQL operation efter spärrad import	failed/false	succeeded/false				—
+YEAROPEN-040	PASS	SQL inga bokningar för den misslyckade importen	[0,0,0,0]	[0,0,0,0]				—
+YEAROPEN-041	PASS	Kontrollimport året före med öppet efterföljande år	202	202	POST	/api/v1/companies/[companyId]/imports/sie	202	9828
+YEAROPEN-042	PASS	Kontrollimporten slutfördes även enligt delresultatet sökväg för uppföljning	true	true				—
+YEAROPEN-043	PASS	Kontrollimporten slutfördes även enligt delresultatet	[200,"succeeded",true,true]	[200,"succeeded",true,true]	GET	/api/v1/operations/[id]	200	67
+YEAROPEN-044	PASS	SQL en importerad post med 175,35 kr	[[1,1,0,0],175.35]	[[1,1,0,0],175.35]				—
+YEAROPEN-045	PASS	Identisk lyckad SIE-fil en gång till ger sakligt avslag	true	true	POST	/api/v1/companies/[companyId]/imports/sie	409	107
+YEAROPEN-046	PASS	SQL bara ett original efter andra försöket	[1,1,0,0]	[1,1,0,0]				—
+YEAROPEN-047	PASS	Avsluta den egna labbklienten	true	true	DELETE	/api/settings/api-keys/[id]	200	98
+YEAROPEN-048	PASS	SQL visar avslutad labbklient	1	1				—
+ASSISTPREFS-001	PASS	Ny användare kan se om profil saknas	[200,true]	[200,true]	GET	/api/agent/profile	200	50
+ASSISTPREFS-002	PASS	Saknad profil före lokal uppsättning	true	true	PATCH	/api/agent/profile	404	33
+ASSISTPREFS-003	PASS	Spara namn, beskrivning och verksamhet	[200,true,true]	[200,true,true]	PATCH	/api/agent/profile	200	82
+ASSISTPREFS-004	PASS	Ändra en annan uppgift och behåll första	[200,true,4]	[200,true,4]	PATCH	/api/agent/profile	200	97
+ASSISTPREFS-005	PASS	Läs det sparade namnet	[200,true]	[200,true]	GET	/api/agent/profile	200	58
+ASSISTPREFS-006	PASS	Tomt namn ska avvisas	true	true	PATCH	/api/agent/profile	400	27
+ASSISTPREFS-007	PASS	Bekräfta lokal testprofil 1	[200,true,true]	[200,true,true]	POST	/api/agent/profile/verify	200	74
+ASSISTPREFS-008	PASS	Bekräfta lokal testprofil 2	[200,true,true]	[200,true,true]	POST	/api/agent/profile/verify	200	65
+ASSISTPREFS-009	PASS	SQL en bekräftad profil med rätt namn	1	1				—
+ASSISTPREFS-010	PASS	Återställ till standardnamn	200	200	PATCH	/api/agent/profile	200	101
+ASSISTPREFS-011	PASS	Återläsning visar återställt namn	true	true	GET	/api/agent/profile	200	50
+ASSISTPREFS-012	PASS	Blank minnespost utan innehåll nekas	true	true	POST	/api/agent/memory	400	32
+ASSISTPREFS-013	FAIL	Mellanslag utan innehåll nekas	true	false	POST	/api/agent/memory	200	155
+ASSISTPREFS-014	FAIL	SQL inga tomma minnesposter	0	1				—
+ASSISTPREFS-015	PASS	Spara en lokal minnespost	[200,"preference",true]	[200,"preference",true]	POST	/api/agent/memory	200	73
+ASSISTPREFS-016	PASS	Fäst och uppdatera en minnespost	[200,true,true]	[200,true,true]	PATCH	/api/agent/memory/[id]	200	128
+ASSISTPREFS-017	PASS	Typsökning och fäst först	[200,1,true]	[200,1,true]	GET	/api/agent/memory	200	47
+ASSISTPREFS-018	PASS	Dölj minnet	[200,false]	[200,false]	PATCH	/api/agent/memory/[id]	200	130
+ASSISTPREFS-019	PASS	Visa dolda minnen av	[200,false]	[200,false]	GET	/api/agent/memory	200	96
+ASSISTPREFS-020	PASS	Visa dolda minnen på	[200,true]	[200,true]	GET	/api/agent/memory	200	84
+ASSISTPREFS-021	PASS	Återställ minne utan att fästa	[200,true,false]	[200,true,false]	PATCH	/api/agent/memory/[id]	200	147
+ASSISTPREFS-022	PASS	SQL uppdaterat minne efter återställning	1	1				—
+ASSISTPREFS-023	PASS	Spara titel och fäst	[200,true,true]	[200,true,true]	PATCH	/api/agent/conversations/[id]	200	161
+ASSISTPREFS-024	PASS	Separat detaljläsning på nytt	[200,true,0]	[200,true,0]	GET	/api/agent/conversations/[id]	200	98
+ASSISTPREFS-025	PASS	Arkivering på	[200,true]	[200,true]	PATCH	/api/agent/conversations/[id]	200	123
+ASSISTPREFS-026	PASS	Lista för arkiv	[200,true]	[200,true]	GET	/api/agent/conversations	200	89
+ASSISTPREFS-027	PASS	Lista för pågående	[200,false]	[200,false]	GET	/api/agent/conversations	200	41
+ASSISTPREFS-028	PASS	Arkivering av	[200,false]	[200,false]	PATCH	/api/agent/conversations/[id]	200	170
+ASSISTPREFS-029	PASS	Lista för arkiv	[200,false]	[200,false]	GET	/api/agent/conversations	200	118
+ASSISTPREFS-030	PASS	Lista för pågående	[200,true]	[200,true]	GET	/api/agent/conversations	200	80
+ASSISTPREFS-031	PASS	SQL konversationen återställd med ändrad titel	1	1				—
+ASSISTPREFS-032	PASS	Tom ändring avvisas	true	true	PATCH	/api/agent/conversations/[id]	400	75
+ASSISTPREFS-033	PASS	Lokala FAQ har indexerade svar	[200,true,true]	[200,true,true]	GET	/api/agent/faq	200	107
+ASSISTPREFS-034	PASS	Fråga från sökfältets hjälptext	[200,1,true,false]	[200,1,true,false]	POST	/api/agent/faq	200	125
+ASSISTPREFS-035	PASS	Orimligt kort fråga stoppas	true	true	POST	/api/agent/faq	400	19
+ASSISTPREFS-036	PASS	Okänd fråga ger varning	[200,true]	[200,true]	POST	/api/agent/faq	200	31
+ASSISTPREFS-037	PASS	Kompetenslistan kan hämtas	[200,true]	[200,true]	GET	/api/agent/skills	200	104
+ASSISTPREFS-038	PASS	1440 Rätt startflik	true	true				—
+ASSISTPREFS-039	PASS	1440 Tom text spärrar sparande	true	true				—
+ASSISTPREFS-040	PASS	1440 Avbryt sparar inget	0	0				—
+ASSISTPREFS-041	PASS	1440 Sparat minne i listan	true	true				—
+ASSISTPREFS-042	PASS	1440 Sparat minne i SQL	1	1				—
+ASSISTPREFS-043	PASS	1440 Fäst i SQL	1	1				—
+ASSISTPREFS-044	PASS	1440 Ny text efter redigering	true	true				—
+ASSISTPREFS-045	FAIL	1440 Dold post försvinner när Visa dolda är av	0	1				—
+ASSISTPREFS-046	PASS	1440 Dold i SQL	1	1				—
+ASSISTPREFS-047	PASS	1440 Dold även vid omladdning	0	0				—
+ASSISTPREFS-048	PASS	1440 Återställd i SQL	1	1				—
+ASSISTPREFS-049	PASS	1440 Kompetens fliken och adressen följs åt	true	true				—
+ASSISTPREFS-050	PASS	1440 FAQ fliken och adressen följs åt	true	true				—
+ASSISTPREFS-051	PASS	1440 Sökning i lokal FAQ via knappen Testa	200	200				—
+ASSISTPREFS-052	PASS	1440 Minne fliken och adressen följs åt	true	true				—
+ASSISTPREFS-053	PASS	1440 Ingen horisontell överbredd	0	0				—
+ASSISTPREFS-054	PASS	390 Rätt startflik	true	true				—
+ASSISTPREFS-055	PASS	390 Tom text spärrar sparande	true	true				—
+ASSISTPREFS-056	PASS	390 Avbryt sparar inget	0	0				—
+ASSISTPREFS-057	PASS	390 Sparat minne i listan	true	true				—
+ASSISTPREFS-058	PASS	390 Sparat minne i SQL	1	1				—
+ASSISTPREFS-059	PASS	390 Fäst i SQL	1	1				—
+ASSISTPREFS-060	PASS	390 Ny text efter redigering	true	true				—
+ASSISTPREFS-061	FAIL	390 Dold post försvinner när Visa dolda är av	0	1				—
+ASSISTPREFS-062	PASS	390 Dold i SQL	1	1				—
+ASSISTPREFS-063	PASS	390 Dold även vid omladdning	0	0				—
+ASSISTPREFS-064	PASS	390 Återställd i SQL	1	1				—
+ASSISTPREFS-065	PASS	390 Kompetens fliken och adressen följs åt	true	true				—
+ASSISTPREFS-066	PASS	390 FAQ fliken och adressen följs åt	true	true				—
+ASSISTPREFS-067	PASS	390 Sökning i lokal FAQ via knappen Testa	200	200				—
+ASSISTPREFS-068	PASS	390 Minne fliken och adressen följs åt	true	true				—
+ASSISTPREFS-069	PASS	390 Ingen horisontell överbredd	0	0				—
+READBACK-001	PASS	Skapa ett separat år	201	201	POST	/api/bookkeeping/fiscal-periods	201	50
+READBACK-002	PASS	En försäljning med moms	200	200	POST	/api/bookkeeping/journal-entries	200	287
+READBACK-003	PASS	SQL belopp före alla läsningar	["1930=125","2611=-25","3001=-100"]	["1930=125","2611=-25","3001=-100"]				—
+READBACK-004	PASS	Återläsning audit-trail	[200,24,true]	[200,24,true]	GET	/api/audit-trail	200	55
+READBACK-005	PASS	Återläsning bookkeeping/fiscal-periods/ID/reopen	[200,0]	[200,0]	GET	/api/bookkeeping/fiscal-periods/[id]/reopen	200	40
+READBACK-006	PASS	Återläsning bookkeeping/fix-cash-mismatch	[200,0]	[200,0]	GET	/api/bookkeeping/fix-cash-mismatch	200	38
+READBACK-007	PASS	Återläsning cash-accounts	[200,0]	[200,0]	GET	/api/cash-accounts	200	23
+READBACK-008	PASS	Återläsning company/access-requests	[200,0]	[200,0]	GET	/api/company/access-requests	200	26
+READBACK-009	PASS	Återläsning company/agency-links	[200,0]	[200,0]	GET	/api/company/agency-links	200	26
+READBACK-010	PASS	Återläsning company/check-org-number	[200,true,1,false]	[200,true,1,false]	GET	/api/company/check-org-number	200	52
+READBACK-011	PASS	Återläsning company/members	[200,1,"owner",true,0]	[200,1,"owner",true,0]	GET	/api/company/members	200	90
+READBACK-012	PASS	Återläsning company	[200,1,true,"owner"]	[200,1,true,"owner"]	GET	/api/company	200	24
+READBACK-013	PASS	Återläsning documents/inbox-available	[200,0]	[200,0]	GET	/api/documents/inbox-available	200	23
+READBACK-014	PASS	Återläsning events	[200,1,3]	[200,1,3]	GET	/api/events	200	32
+READBACK-015	PASS	Återläsning integrations/status	[200,0,"not_connected",0,0]	[200,0,"not_connected",0,0]	GET	/api/integrations/status	200	35
+READBACK-016	PASS	Återläsning invoices/next-number	[200,"001"]	[200,"001"]	GET	/api/invoices/next-number	200	31
+READBACK-017	PASS	Återläsning salary/tax-tables/status	[200,2025,true,true]	[200,2025,true,true]	GET	/api/salary/tax-tables/status	200	342
+READBACK-018	PASS	Återläsning supplier-invoices	[200,0]	[200,0]	GET	/api/supplier-invoices	200	42
+READBACK-019	PASS	Återläsning team/members	[200,false,true,0]	[200,false,true,0]	GET	/api/team/members	200	17
+READBACK-020	PASS	Återläsning worklist/counts	[200,1,1]	[200,1,1]	GET	/api/worklist/counts	200	62
+READBACK-021	PASS	Återläsning reports/ar-ledger/customer/ID/invoices	[200,true,0]	[200,true,0]	GET	/api/reports/ar-ledger/customer/[customerId]/invoices	200	46
+READBACK-022	PASS	Återläsning reports/supplier-ledger/supplier/ID/invoices	[200,true,0]	[200,true,0]	GET	/api/reports/supplier-ledger/supplier/[supplierId]/invoices	200	54
+READBACK-023	PASS	Återläsning reports/audit-trail	[200,24,true]	[200,24,true]	GET	/api/reports/audit-trail	200	54
+READBACK-024	PASS	Återläsning reports/avgifter-basis	[200,0,true]	[200,0,true]	GET	/api/reports/avgifter-basis	200	36
+READBACK-025	PASS	Återläsning reports/periodisk-sammanstallning	[200,"2025-03-31",0,0]	[200,"2025-03-31",0,0]	GET	/api/reports/periodisk-sammanstallning	200	44
+READBACK-026	PASS	Återläsning reports/salary-journal	[200,0,true]	[200,0,true]	GET	/api/reports/salary-journal	200	32
+READBACK-027	PASS	Återläsning reports/trial-balance/account/1930/sources	[200,1,125,0]	[200,1,125,0]	GET	/api/reports/trial-balance/account/[accountNumber]/sources	200	175
+READBACK-028	PASS	Återläsning reports/vacation-liability	[200,0,true]	[200,0,true]	GET	/api/reports/vacation-liability	200	50
+READBACK-029	PASS	Återläsning reports/vat-declaration/rc-basis-gaps	[200,0]	[200,0]	GET	/api/reports/vat-declaration/rc-basis-gaps	200	30
+READBACK-030	PASS	Återläsning reports/vat-declaration	[200,100,25,25]	[200,100,25,25]	GET	/api/reports/vat-declaration	200	293
+READBACK-031	PASS	Återläsning reports/vat-declaration/ruta/10/sources	[200,"ruta10",1,25]	[200,"ruta10",1,25]	GET	/api/reports/vat-declaration/ruta/[ruta]/sources	200	119
+READBACK-032	PASS	Återläsning reports/ar-ledger	[200,0,0,true,"2025-12-31"]	[200,0,0,true,"2025-12-31"]	GET	/api/reports/ar-ledger	200	216
+READBACK-033	PASS	Återläsning reports/income-statement	[200,100,0,100]	[200,100,0,100]	GET	/api/reports/income-statement	200	182
+READBACK-034	PASS	Återläsning reports/journal-register	[200,1,3,125,125]	[200,1,3,125,125]	GET	/api/reports/journal-register	200	270
+READBACK-035	PASS	Återläsning reports/kassaflodesanalys	[200,125,125,true]	[200,125,125,true]	GET	/api/reports/kassaflodesanalys	200	181
+READBACK-036	PASS	Återläsning reports/kpi	[200,100,125,25]	[200,100,125,25]	GET	/api/reports/kpi	200	318
+READBACK-037	PASS	Återläsning reports/monthly-breakdown	[200,12,100,100]	[200,12,100,100]	GET	/api/reports/monthly-breakdown	200	247
+READBACK-038	PASS	Återläsning reports/supplier-ledger	[200,0,0,true,"2025-12-31"]	[200,0,0,true,"2025-12-31"]	GET	/api/reports/supplier-ledger	200	245
+READBACK-039	PASS	Återläsning reports/ar-ledger/xlsx	[200,2,2,"Kund"]	[200,2,2,"Kund"]	GET	/api/reports/ar-ledger/xlsx	200	64
+READBACK-040	PASS	Återläsning reports/balance-sheet/xlsx	[200,125,25,125]	[200,125,25,125]	GET	/api/reports/balance-sheet/xlsx	200	200
+READBACK-041	PASS	Återläsning reports/balansrapport/xlsx	[200,125,-25,100]	[200,125,-25,100]	GET	/api/reports/balansrapport/xlsx	200	213
+READBACK-042	PASS	Återläsning reports/general-ledger/xlsx	[200,125,-25,-100]	[200,125,-25,-100]	GET	/api/reports/general-ledger/xlsx	200	347
+READBACK-043	PASS	Återläsning reports/income-statement/xlsx	[200,100,100]	[200,100,100]	GET	/api/reports/income-statement/xlsx	200	191
+READBACK-044	PASS	Återläsning reports/journal-register/xlsx	[200,3,125,125]	[200,3,125,125]	GET	/api/reports/journal-register/xlsx	200	287
+READBACK-045	PASS	Återläsning reports/kpi/xlsx	[200,100,125,25]	[200,100,125,25]	GET	/api/reports/kpi/xlsx	200	295
+READBACK-046	PASS	Återläsning reports/monthly-breakdown/xlsx	[200,12,100,100]	[200,12,100,100]	GET	/api/reports/monthly-breakdown/xlsx	200	308
+READBACK-047	PASS	Återläsning reports/resultatrapport/xlsx	[200,100,100]	[200,100,100]	GET	/api/reports/resultatrapport/xlsx	200	208
+READBACK-048	PASS	Återläsning reports/supplier-ledger/xlsx	[200,1,1,"Leverantör"]	[200,1,1,"Leverantör"]	GET	/api/reports/supplier-ledger/xlsx	200	58
+READBACK-049	PASS	Återläsning reports/trial-balance/xlsx	[200,125,125,125,125]	[200,125,125,125,125]	GET	/api/reports/trial-balance/xlsx	200	200
+READBACK-050	PASS	Återläsning reports/salary-journal/xlsx	[200,1,1,"Anställd"]	[200,1,1,"Anställd"]	GET	/api/reports/salary-journal/xlsx	200	50
+READBACK-051	PASS	Återläsning reports/vat-declaration/xlsx	[200,100,25,25]	[200,100,25,25]	GET	/api/reports/vat-declaration/xlsx	200	329
+READBACK-052	PASS	Återläsning reports/balansrapport/pdf	[200,125,-25,100]	[200,125,-25,100]	GET	/api/reports/balansrapport/pdf	200	301
+READBACK-053	PASS	Återläsning reports/income-statement/pdf	[200,100,100]	[200,100,100]	GET	/api/reports/income-statement/pdf	200	259
+READBACK-054	PASS	Återläsning reports/kassaflodesanalys/pdf	[200,125,125]	[200,125,125]	GET	/api/reports/kassaflodesanalys/pdf	200	296
+READBACK-055	PASS	Återläsning reports/resultatrapport/pdf	[200,100,100]	[200,100,100]	GET	/api/reports/resultatrapport/pdf	200	232
+READBACK-056	PASS	SQL saldon efter samtliga läsningar	["1930=125","2611=-25","3001=-100"]	["1930=125","2611=-25","3001=-100"]				—
+ADDON-001	PASS	Tomt bolag har ett tomt inställningsobjekt	[200,true]	[200,true]	GET	/api/extensions/[sector]/[slug]/settings	200	40
+ADDON-002	PASS	Tomt bolag saknar lagrade tilläggsdata	[200,0]	[200,0]	GET	/api/extensions/[sector]/[slug]/data	200	34
+ADDON-003	PASS	Saknad profil ger tomt urval	[200,0]	[200,0]	GET	/api/extensions/[sector]/[slug]/data	200	31
+ADDON-004	PASS	Nyckel krävs för att spara tilläggsdata	400	400	POST	/api/extensions/[sector]/[slug]/data	400	30
+ADDON-005	PASS	Nyckel krävs vid borttagning	400	400	DELETE	/api/extensions/[sector]/[slug]/data	400	31
+ADDON-006	PASS	SQL avvisade åtgärder sparade inget	0	0				—
+ADDON-007	PASS	SQL bekräftar unikt villkor för bolag, tillägg och nyckel	true	true				—
+ADDON-008	FAIL	SQL matchar konfliktmålet användare, tillägg och nyckel som båda API-anropen anger	true	false				—
+ADDON-009	FAIL	Spara nya inställningar genom PATCH, svar och konfliktdiagnos	[200,false,true]	[500,true,false]	PATCH	/api/extensions/[sector]/[slug]/settings	500	38
+ADDON-010	FAIL	SQL inställningarna finns efter första anropet	true	false				—
+ADDON-011	FAIL	Återläsning efter första PATCH utan reservdata	[200,true]	[200,false]	GET	/api/extensions/[sector]/[slug]/settings	200	25
+ADDON-012	FAIL	Spara syntetisk företagsprofil genom POST, svar och konfliktdiagnos	[200,false,true,true]	[500,true,false,false]	POST	/api/extensions/[sector]/[slug]/data	500	92
+ADDON-013	FAIL	SQL profil finns efter första POST	true	false				—
+ADDON-014	FAIL	Återläsning efter första POST utan reservdata	[200,1,true,true]	[200,0,false,false]	GET	/api/extensions/[sector]/[slug]/data	200	26
+ADDON-015	PASS	SQL egna reservinställningar för fortsatt ändringsprov	true	true				—
+ADDON-016	PASS	SQL egen reservprofil för läsning och visningsprov	true	true				—
+ADDON-017	PASS	Hämta förberedda inställningar från SQL	[200,true]	[200,true]	GET	/api/extensions/[sector]/[slug]/settings	200	60
+ADDON-018	PASS	Hämta förberedd användarprofil från SQL	[200,1,true,true]	[200,1,true,true]	GET	/api/extensions/[sector]/[slug]/data	200	43
+ADDON-019	FAIL	Ändra två inställningar och bevara utelämnade fält från SQL	[200,false,true]	[500,true,false]	PATCH	/api/extensions/[sector]/[slug]/settings	500	75
+ADDON-020	FAIL	Efter partiell ändring ska nya och tidigare värden finnas samtidigt	[200,true,5,true,true]	[200,false,10,true,true]	GET	/api/extensions/[sector]/[slug]/settings	200	34
+ADDON-021	FAIL	SQL partiell ändring är beständig i en enda post	[1,true]	[1,false]				—
+ADDON-022	PASS	SQL avvisad PATCH skadade inte ursprungliga inställningar	true	true				—
+ADDON-023	FAIL	Spara ändrad profil på samma nyckel från SQL	[200,false,true,true]	[500,true,false,false]	POST	/api/extensions/[sector]/[slug]/data	500	38
+ADDON-024	FAIL	SQL samma profilnyckel uppdaterad utan dubblett	[1,true]	[1,false]				—
+ADDON-025	PASS	SQL misslyckad omsparning bevarar hela tidigare profilen	true	true				—
+ADDON-026	PASS	SQL två egna reservposter för filtrering och borttagning	4	4				—
+ADDON-027	PASS	Alla förberedda nycklar går att hämta	[200,4,true]	[200,4,true]	GET	/api/extensions/[sector]/[slug]/data	200	41
+ADDON-028	PASS	Exakt nyckel bevarar lista, negativa ören och null	[200,1,true,true]	[200,1,true,true]	GET	/api/extensions/[sector]/[slug]/data	200	82
+ADDON-029	PASS	Sökning med skiftlägesoberoende prefix	[200,3,true]	[200,3,true]	GET	/api/extensions/[sector]/[slug]/data	200	144
+ADDON-030	FAIL	Bokstavligt prefix med understreck skiljer profil från nyckel med bindestreck	[200,2,false]	[200,3,true]	GET	/api/extensions/[sector]/[slug]/data	200	38
+ADDON-031	PASS	Exakt nyckel har företräde framför prefix	[200,1,true]	[200,1,true]	GET	/api/extensions/[sector]/[slug]/data	200	43
+ADDON-032	PASS	Okänt prefix ger inga träffar	[200,0]	[200,0]	GET	/api/extensions/[sector]/[slug]/data	200	91
+ADDON-033	PASS	Radering utan nyckel lämnar även ifylld lagring orörd	[400,4]	[400,4]	DELETE	/api/extensions/[sector]/[slug]/data	400	131
+ADDON-034	PASS	Radera endast egen förberedd historikpost från SQL	[200,true]	[200,true]	DELETE	/api/extensions/[sector]/[slug]/data	200	54
+ADDON-035	PASS	Borttagen nyckel saknas vid återläsning	[200,0]	[200,0]	GET	/api/extensions/[sector]/[slug]/data	200	26
+ADDON-036	PASS	SQL syskonpost, profil och inställningar oförändrade efter borttagning	[3,true,true,true]	[3,true,true,true]				—
+ADDON-037	PASS	SQL spårbar radering med rätt tidigare nyckel och aktör	1	1				—
+ADDON-038	PASS	Upprepad radering ger samma slutläge	[200,true]	[200,true]	DELETE	/api/extensions/[sector]/[slug]/data	200	43
+ADDON-039	PASS	SQL omförsöket skapade inte fler raderingshändelser	[3,1]	[3,1]				—
+ADDON-040	PASS	Detaljvyn erbjuder länk till Bolagsuppgifter	true	true				—
+ADDON-041	PASS	Dator klick på Öppna läser förberedd profil från SQL	[200,3,true]	[200,3,true]	GET	/api/extensions/[sector]/[slug]/data	200	754
+ADDON-042	PASS	Dator visar adress, verksamhet och den upprepade branschen bara en gång	[true,true,1]	[true,true,1]				—
+ADDON-043	PASS	Dator visar aktiva skatteregistreringar	[true,true,true]	[true,true,true]				—
+ADDON-044	PASS	Dator tusental i kronor för omsättning, negativt resultat och tillgångar	[true,true,true]	[true,true,true]				—
+ADDON-045	PASS	Dator årsrapporter i fallande ordning utan delår	[2,true,true,false]	[2,true,true,false]				—
+ADDON-046	PASS	Dator ingen horisontell överbredd i hela dokumentet	0	0				—
+ADDON-047	PASS	Mobil omladdning läser förberedd profil från SQL	[200,3,true]	[200,3,true]	GET	/api/extensions/[sector]/[slug]/data	200	792
+ADDON-048	PASS	Mobil visar adress, verksamhet och den upprepade branschen bara en gång	[true,true,1]	[true,true,1]				—
+ADDON-049	PASS	Mobil visar aktiva skatteregistreringar	[true,true,true]	[true,true,true]				—
+ADDON-050	PASS	Mobil tusental i kronor för omsättning, negativt resultat och tillgångar	[true,true,true]	[true,true,true]				—
+ADDON-051	PASS	Mobil årsrapporter i fallande ordning utan delår	[2,true,true,false]	[2,true,true,false]				—
+ADDON-052	PASS	Mobil ingen horisontell överbredd i hela dokumentet	0	0				—
+ADDON-053	PASS	Inga externa bolagsuppslag försöktes trots omladdning	0	0				—
+ADDON-054	PASS	SQL efter visning, inga ändrade värden eller verifikationer	[3,true,true,0]	[3,true,true,0]				—
+ADDON-055	PASS	Ta bort egen reservprofil inför visning utan sparad profil	[200,true]	[200,true]	DELETE	/api/extensions/[sector]/[slug]/data	200	56
+ADDON-056	FAIL	UI första visning, simulerad profil och faktisk lokal sparning	[200,false,true]	[500,true,true]	POST	/api/extensions/[sector]/[slug]/data	500	968
+ADDON-057	PASS	UI återger syntetiskt svar trots att leverantören är helt frånkopplad	1	1				—
+ADDON-058	FAIL	SQL UI-profil finns efter simulering	true	false				—
+ADDON-059	FAIL	UI markerar att visad profil inte gick att spara	true	false				—
+ADDON-060	PASS	UI ny hämtning vid omladdning efter misslyckad sparning, simulerat avbrott	[2,0,1]	[2,0,1]				—
+ADDON-061	FAIL	UI klick Försök igen, simulerad återhämtning och faktisk lokal sparning	[200,false,true]	[500,true,true]	POST	/api/extensions/[sector]/[slug]/data	500	193
+ADDON-062	PASS	UI återhämtning visar profil utan felvyn	[3,0]	[3,0]				—
+ADDON-063	FAIL	SQL profil finns efter omförsök	true	false				—
+ADDON-064	PASS	SQL övrig data oförändrad efter UI och inga verifikationer	[true,true,0]	[true,true,0]				—
+BATCHBOOK-001	PASS	Eget räkenskapsår i separat K2-bolag	201	201	POST	/api/bookkeeping/fiscal-periods	201	56
+BATCHBOOK-002	PASS	Manuell startpost på banken	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	512
+BATCHBOOK-003	PASS	SQL startpost, bank och eget kapital	[1000.25,-1000.25]	[1000.25,-1000.25]				—
+BATCHBOOK-004	PASS	Bankavstämning före märkning, ej matchad rörelse 1 000,25	[200,1000.25,0,1000.25,-1000.25,1,false]	[200,1000.25,0,1000.25,-1000.25,1,false]	GET	/api/reconciliation/bank/status	200	466
+BATCHBOOK-005	FAIL	Samma 1930 utan kassakoppling ska visa verifikatet som ingår i differensen	[200,1]	[400,null]	GET	/api/reconciliation/bank/unmatched-entries	400	39
+BATCHBOOK-006	PASS	Efter separat syntetisk koppling av 1930 visas verifikatet	[200,1]	[200,1]	GET	/api/reconciliation/bank/unmatched-entries	200	96
+BATCHBOOK-007	PASS	UI ett märkbart verifikat på 1930	1	1				—
+BATCHBOOK-008	PASS	UI Märk som IB i bankavstämningen	[200,true,"manual"]	[200,true,"manual"]	POST	/api/reconciliation/bank/mark-opening-balance	200	110
+BATCHBOOK-009	PASS	UI IB redovisas separat och knappen försvinner	0	0				—
+BATCHBOOK-010	PASS	SQL källan ändras till IB utan ändrat datum, nummer eller status	[1,true]	[1,true]				—
+BATCHBOOK-011	PASS	SQL spårbar märkning i revisionslogg	1	1				—
+BATCHBOOK-012	PASS	Bankavstämning behåller saldot och tar bort differensen	[200,1000.25,1000.25,0,0,0,true]	[200,1000.25,1000.25,0,0,0,true]	GET	/api/reconciliation/bank/status	200	313
+BATCHBOOK-013	PASS	Samma IB kan inte märkas igen	400	400	POST	/api/reconciliation/bank/mark-opening-balance	400	62
+BATCHBOOK-014	PASS	Nytt bankutkast	[200,"draft"]	[200,"draft"]	POST	/api/bookkeeping/journal-entries	200	207
+BATCHBOOK-015	PASS	Utkast kan inte märkas som IB	400	400	POST	/api/reconciliation/bank/mark-opening-balance	400	63
+BATCHBOOK-016	PASS	Verifikat utan bankrad	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	340
+BATCHBOOK-017	PASS	Verifikat utan bankkonto ska nekas	400	400	POST	/api/reconciliation/bank/mark-opening-balance	400	78
+BATCHBOOK-018	PASS	SQL avvisade försök lämnar bankens saldo och en IB	[1000.25,1]	[1000.25,1]				—
+BATCHBOOK-019	PASS	Inga avvikelser i tomt betalningsregister	[200,[]]	[200,[]]	GET	/api/bookkeeping/fix-cash-mismatch	200	60
+BATCHBOOK-020	PASS	Rätta tomt urval utan verifikation	[200,0,0,0]	[200,0,0,0]	POST	/api/bookkeeping/fix-cash-mismatch	200	91
+BATCHBOOK-021	PASS	Fordran 375 med moms	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	401
+BATCHBOOK-022	PASS	Återskapa äldre kontantbokning 375	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	551
+BATCHBOOK-023	PASS	Fordran 500 med moms	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	384
+BATCHBOOK-024	PASS	Återskapa äldre kontantbokning 500	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	400
+BATCHBOOK-025	PASS	Hitta båda syntetiska dubbelbokningarna	[200,[375,500]]	[200,[375,500]]	GET	/api/bookkeeping/fix-cash-mismatch	200	147
+BATCHBOOK-026	PASS	SQL ursprunglig kontantavvikelse 375 bank, fordran, intäkt och moms	[375,375,-600,-150]	[375,375,-600,-150]				—
+BATCHBOOK-027	PASS	SQL betald faktura 375 med betalningsrad och banklänk	["paid",375,0,1,1,1]	["paid",375,0,1,1,1]				—
+BATCHBOOK-028	PASS	SQL ursprunglig kontantavvikelse 500 bank, fordran, intäkt och moms	[500,500,-800,-200]	[500,500,-800,-200]				—
+BATCHBOOK-029	PASS	SQL betald faktura 500 med betalningsrad och banklänk	["paid",500,0,1,1,1]	["paid",500,0,1,1,1]				—
+BATCHBOOK-030	PASS	Enskild rättning	[200,1,0,1]	[200,1,0,1]	POST	/api/bookkeeping/fix-cash-mismatch	200	1070
+BATCHBOOK-031	PASS	Enskild rättning motsvarande betalning, storno och ny kvittning	[true,true,1,1]	[true,true,1,1]				—
+BATCHBOOK-032	PASS	Enskild rättning SQL bank, fordran, intäkt och moms efter storno	[375,0,-300,-75]	[375,0,-300,-75]				—
+BATCHBOOK-033	FAIL	Enskild rättning behåller betald faktura, belopp, rest och betalningsdatum	["paid",375,0,1]	["overdue",0,375,0]				—
+BATCHBOOK-034	FAIL	Enskild rättning bevarar betalningsrad och bankens fakturakoppling till rätt verifikation	[1,1]	[0,0]				—
+BATCHBOOK-035	FAIL	Enskild rättning antal betalningsrader och länk endast till nytt verifikat	[1,1]	[0,1]				—
+BATCHBOOK-036	PASS	Enskild rättning lämnar andra avvikelsen orörd	[200,[500]]	[200,[500]]	GET	/api/bookkeeping/fix-cash-mismatch	200	115
+BATCHBOOK-037	PASS	Rätta alla kvarvarande	[200,1,0,1]	[200,1,0,1]	POST	/api/bookkeeping/fix-cash-mismatch	200	1658
+BATCHBOOK-038	PASS	Rätta alla kvarvarande motsvarande betalning, storno och ny kvittning	[true,true,1,1]	[true,true,1,1]				—
+BATCHBOOK-039	PASS	Rätta alla kvarvarande SQL bank, fordran, intäkt och moms efter storno	[500,0,-400,-100]	[500,0,-400,-100]				—
+BATCHBOOK-040	FAIL	Rätta alla kvarvarande behåller betald faktura, belopp, rest och betalningsdatum	["paid",500,0,1]	["overdue",0,500,0]				—
+BATCHBOOK-041	FAIL	Rätta alla kvarvarande bevarar betalningsrad och bankens fakturakoppling till rätt verifikation	[1,1]	[0,0]				—
+BATCHBOOK-042	FAIL	Rätta alla kvarvarande antal betalningsrader och länk endast till nytt verifikat	[1,1]	[0,1]				—
+BATCHBOOK-043	PASS	Inga kvarvarande kontantavvikelser	[200,[]]	[200,[]]	GET	/api/bookkeeping/fix-cash-mismatch	200	103
+BATCHBOOK-044	PASS	Kör rättningen på nytt	[200,0,0,0]	[200,0,0,0]	POST	/api/bookkeeping/fix-cash-mismatch	200	166
+BATCHBOOK-045	PASS	SQL omförsök skapar inga extra verifikationer	11	11				—
+BATCHBOOK-046	PASS	SQL bank, kundfordringar, intäkter och moms efter båda rättningarna	[1875.25,0,-700,-175]	[1875.25,0,-700,-175]				—
+BATCHBOOK-047	PASS	Resultat efter rättning, endast försäljning en gång	700	700	GET	/api/reports/resultatrapport	200	602
+BATCHBOOK-048	FAIL	Kundreskontra mot huvudbok efter båda rättningarna	[200,0,0,0,0,true]	[200,875,875,0,875,false]	GET	/api/reports/ar-ledger	200	470
+BATCHBOOK-049	FAIL	Kör matchning på bankrader som redan har betalningsverifikationer	[200,0,0]	[200,2,2]	POST	/api/transactions/batch-match-invoices	200	401
+BATCHBOOK-050	FAIL	Betalda bankrader ska inte föreslås på nytt	0	2				—
+BATCHBOOK-051	PASS	Fordran 125 med moms	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	324
+BATCHBOOK-052	PASS	Fordran 250 med moms	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	325
+BATCHBOOK-053	PASS	Ny bankrad ignorerad	201	201	POST	/api/transactions	201	57
+BATCHBOOK-054	PASS	Ignorera senaste inbetalningen	200	200	POST	/api/transactions/[id]/ignore	200	87
+BATCHBOOK-055	PASS	Ny bankrad öppen betalning	201	201	POST	/api/transactions	201	56
+BATCHBOOK-056	PASS	Ny bankrad första beloppsmatchning	201	201	POST	/api/transactions	201	54
+BATCHBOOK-057	PASS	Ny bankrad andra med samma belopp	201	201	POST	/api/transactions	201	53
+BATCHBOOK-058	PASS	Ny bankrad utgift	201	201	POST	/api/transactions	201	54
+BATCHBOOK-059	PASS	Ny bankrad annan summa	201	201	POST	/api/transactions	201	56
+BATCHBOOK-060	FAIL	Massmatcha öppna inkomster, exkludera ignorerad och utgift	[200,4,2]	[200,5,2]	POST	/api/transactions/batch-match-invoices	200	302
+BATCHBOOK-061	FAIL	SQL ignorerad ska lämnas fri, rätt öppna rad ska få förslag	[0,1]	[1,0]				—
+BATCHBOOK-062	PASS	SQL endast senaste öppna raden på 125 får förslag i första omgången	[1,0,0,0]	[1,0,0,0]				—
+BATCHBOOK-063	FAIL	Upprepa massmatchning med samma underlag	[200,0]	[200,2]	POST	/api/transactions/batch-match-invoices	200	419
+BATCHBOOK-064	FAIL	SQL en aktiv reservation per kundfaktura över två körningar	[1,1,0]	[2,2,1]				—
+BATCHBOOK-065	PASS	Förslag påverkar varken bokföring, betalningar eller fakturastatus	[1875.25,375,-1000,-250,13,"sent","sent"]	[1875.25,375,-1000,-250,13,"sent","sent"]				—
+BATCHBOOK-066	PASS	Bekräfta en av föreslagna matchningar	[200,true,"paid"]	[200,true,"paid"]	POST	/api/transactions/[id]/match-invoice	200	398
+BATCHBOOK-067	PASS	SQL ordinarie matchning bokför bank mot fordran utan ny intäkt	[125,0,-100,-25]	[125,0,-100,-25]				—
+BATCHBOOK-068	FAIL	SQL annan bankrad ska inte föreslå den slutbetalda fakturan	0	1				—
+BATCHBOOK-069	PASS	Fordran 625 med moms	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	310
+BATCHBOOK-070	PASS	Ny bankrad äldre exakt träff	201	201	POST	/api/transactions	201	56
+BATCHBOOK-071	PASS	Massmatchning med 50 nyare rader utan träff, försök 1	[200,true]	[200,true]	POST	/api/transactions/batch-match-invoices	200	1985
+BATCHBOOK-072	PASS	Massmatchning med 50 nyare rader utan träff, försök 2	[200,true]	[200,true]	POST	/api/transactions/batch-match-invoices	200	1899
+BATCHBOOK-073	FAIL	SQL äldre exakt träff ska nås när massmatchning körs på nytt	1	0				—
+TAXLOCAL-001	PASS	Endast nytt lokalt lönebolag	true	true	GET	/api/company/current	200	23
+TAXLOCAL-002	PASS	Egen manuell frist före automatiska datum	200	200	POST	/api/deadlines	200	55
+TAXLOCAL-003	FAIL	Skapa skattefrister för eget arbetsgivarbolag	[200,true,true]	[500,false,false]	POST	/api/tax-deadlines/generate	500	66
+TAXLOCAL-004	FAIL	SQL visar automatiska AGI-datum	true	false				—
+TAXLOCAL-005	PASS	Slutför lokal systemfrist inför omgenerering	[200,true]	[200,true]	POST	/api/deadlines/[id]/complete	200	94
+TAXLOCAL-006	PASS	SQL före omgenerering visar en klar och en egen frist	[1,1]	[1,1]				—
+TAXLOCAL-007	FAIL	Generera på nytt med en redan avklarad systemfrist	[200,true,true]	[500,false,false]	POST	/api/tax-deadlines/generate	500	84
+TAXLOCAL-008	FAIL	Tidigare avklarad AGI-frist bevaras även vid misslyckad körning	1	0				—
+TAXLOCAL-009	PASS	Manuellt skapad frist bevaras	1	1				—
+TAXLOCAL-010	FAIL	Läs om avklarad AGI efter omgenerering	[200,1]	[200,0]	GET	/api/deadlines	200	26
+TAXLOCAL-011	PASS	Före AGI status	[200,true]	[200,true]	GET	/api/skatteverket/tax-payments/[period]	200	28
+TAXLOCAL-012	PASS	Före AGI /payment-file	404	404	GET	/api/skatteverket/tax-payments/[period]/payment-file	404	40
+TAXLOCAL-013	PASS	Före AGI /mark-paid	404	404	POST	/api/skatteverket/tax-payments/[period]/mark-paid	404	46
+TAXLOCAL-014	PASS	Öppna testår via ordinarie flöde	201	201	POST	/api/bookkeeping/fiscal-periods	201	55
+TAXLOCAL-015	PASS	Skapa syntetisk sidoinkomst utan tabell	201	201	POST	/api/salary/employees	201	163
+TAXLOCAL-016	PASS	Justerad månadslön	201	201	POST	/api/salary/runs	201	113
+TAXLOCAL-017	PASS	Justerad lägg till anställd	201	201	POST	/api/salary/runs/[id]/employees	201	128
+TAXLOCAL-018	PASS	Justerad räkna skatt och avgift	[200,6300,6598.2]	[200,6300,6598.2]	POST	/api/salary/runs/[id]/calculate	200	318
+TAXLOCAL-019	PASS	Justerad granska	200	200	POST	/api/salary/runs/[id]/review	200	264
+TAXLOCAL-020	PASS	Justera båda beloppen före attest	[200,6100,6500]	[200,6100,6500]	PATCH	/api/salary/runs/[id]/employees/[employeeId]	200	121
+TAXLOCAL-021	PASS	Justerad SQL effektiv skatt och avgift	[6100,6500]	[6100,6500]				—
+TAXLOCAL-022	PASS	Justerad attest	[200,"approved"]	[200,"approved"]	POST	/api/salary/runs/[id]/approve	200	130
+TAXLOCAL-023	PASS	Justerad lokal lönebekräftelse	[200,"paid"]	[200,"paid"]	POST	/api/salary/runs/[id]/paid	200	73
+TAXLOCAL-024	PASS	Justerad bokföring via appen	[200,"booked"]	[200,"booked"]	POST	/api/salary/runs/[id]/book	200	683
+TAXLOCAL-025	PASS	Justerad SQL på 2710 och 2731 samt balans	[6100,6500,0]	[6100,6500,0]				—
+TAXLOCAL-026	PASS	Justerad lokalt AGI-underlag utan inlämning	[200,true]	[200,true]	GET	/api/salary/runs/[id]/agi/xml	200	258
+TAXLOCAL-027	PASS	Justerad AGI-fält 497 och 487 mot bokföringen i hela kronor	[6100,6500]	[6100,6500]				—
+TAXLOCAL-028	FAIL	Justerad deklarationsrad i SQL mot effektiva belopp	[6100,6500]	[6300,6500]				—
+TAXLOCAL-029	FAIL	Justerad betalstatus mot effektiva belopp	[200,6100,6500,false,false]	[200,6300,6500,false,false]	GET	/api/skatteverket/tax-payments/[period]	200	45
+TAXLOCAL-030	PASS	Ordinarie månadslön	201	201	POST	/api/salary/runs	201	84
+TAXLOCAL-031	PASS	Ordinarie lägg till anställd	201	201	POST	/api/salary/runs/[id]/employees	201	118
+TAXLOCAL-032	PASS	Ordinarie räkna skatt och avgift	[200,6300,6598.2]	[200,6300,6598.2]	POST	/api/salary/runs/[id]/calculate	200	308
+TAXLOCAL-033	PASS	Ordinarie granska	200	200	POST	/api/salary/runs/[id]/review	200	104
+TAXLOCAL-034	PASS	Ordinarie SQL effektiv skatt och avgift	[6300,6598.2]	[6300,6598.2]				—
+TAXLOCAL-035	PASS	Ordinarie attest	[200,"approved"]	[200,"approved"]	POST	/api/salary/runs/[id]/approve	200	290
+TAXLOCAL-036	PASS	Ordinarie lokal lönebekräftelse	[200,"paid"]	[200,"paid"]	POST	/api/salary/runs/[id]/paid	200	83
+TAXLOCAL-037	PASS	Ordinarie bokföring via appen	[200,"booked"]	[200,"booked"]	POST	/api/salary/runs/[id]/book	200	721
+TAXLOCAL-038	PASS	Ordinarie SQL på 2710 och 2731 samt balans	[6300,6598.2,0]	[6300,6598.2,0]				—
+TAXLOCAL-039	PASS	Ordinarie lokalt AGI-underlag utan inlämning	[200,true]	[200,true]	GET	/api/salary/runs/[id]/agi/xml	200	253
+TAXLOCAL-040	PASS	Ordinarie AGI-fält 497 och 487 mot bokföringen i hela kronor	[6300,6598]	[6300,6598]				—
+TAXLOCAL-041	PASS	Ordinarie deklarationsrad i SQL mot effektiva belopp	[6300,6598.2]	[6300,6598.2]				—
+TAXLOCAL-042	PASS	Ordinarie betalstatus mot effektiva belopp	[200,6300,6598.2,false,false]	[200,6300,6598.2,false,false]	GET	/api/skatteverket/tax-payments/[period]	200	41
+TAXLOCAL-043	PASS	Lönelista i ny lokal webbsession	true	true				—
+TAXLOCAL-044	PASS	Justerad öppna från lönelistan och hämta betalstatus	[200,false]	[200,false]	GET	/api/skatteverket/tax-payments/[period]	200	1008
+TAXLOCAL-045	PASS	Justerad öppnar rätt period	true	true				—
+TAXLOCAL-046	FAIL	Justerad panelens skatt, avgift och total mot bokföringen	[6100,6500,12600]	[6300,6598.2,12898.2]				—
+TAXLOCAL-047	FAIL	Justerad visad förfallodag mot nästa bankdag enligt appens fristregler	2027-01-18	2027-01-12				—
+TAXLOCAL-048	PASS	Justerad länkar till skattekontot utan besök	1	1				—
+TAXLOCAL-049	PASS	Justerad panelens båda lokala knappar ryms i bredd	[true,true]	[true,true]				—
+TAXLOCAL-050	PASS	Utan bankgiro avvisas filen vid klick	[400,true]	[400,true]	GET	/api/skatteverket/tax-payments/[period]/payment-file	400	221
+TAXLOCAL-051	PASS	Vyn visar fel när bankgiro saknas	true	true				—
+TAXLOCAL-052	PASS	Utan bankgiro lagras inget	[0,0,0]	[0,0,0]				—
+TAXLOCAL-053	PASS	Felaktig sifferkontroll avvisar syntetisk avsändare	[400,true]	[400,true]	GET	/api/skatteverket/tax-payments/[period]/payment-file	400	89
+TAXLOCAL-054	PASS	Felaktig sifferkontroll lämnar betalningen orörd	[0,0,0]	[0,0,0]				—
+TAXLOCAL-055	PASS	Justerad ladda ned skattefil via knappen	200	200	GET	/api/skatteverket/tax-payments/[period]/payment-file	200	175
+TAXLOCAL-056	PASS	Justerad filnamn och bytevis likhet med andra nedladdningen	[200,true,true]	[200,true,true]	GET	/api/skatteverket/tax-payments/[period]/payment-file	200	154
+TAXLOCAL-057	PASS	Justerad tre LB-poster på 80 tecken	[["11","14","29"],[80,80,80]]	[["11","14","29"],[80,80,80]]				—
+TAXLOCAL-058	PASS	Justerad mottagare och syntetisk OCR-bas	[true,true]	[true,true]				—
+TAXLOCAL-059	FAIL	Justerad LB-belopp mot AGI i hela kronor	12600	12800				—
+TAXLOCAL-060	FAIL	Justerad LB-belopp mot panelens total	12898.2	12800				—
+TAXLOCAL-061	PASS	Justerad LB-slutpost mot betalraden	12800	12800				—
+TAXLOCAL-062	PASS	Justerad LB-datum i huvud och betalrad mot gränssnittet	["270112","270112"]	["270112","270112"]				—
+TAXLOCAL-063	PASS	Justerad betalfil anger vardag	true	true				—
+TAXLOCAL-064	PASS	Justerad genererat filformat och ingen betalning	[1,0,1]	[1,0,1]				—
+TAXLOCAL-065	PASS	Justerad visas som nedladdad i panelen	true	true				—
+TAXLOCAL-066	PASS	Justerad manuell bekräftelse från panel	[200,true]	[200,true]	POST	/api/skatteverket/tax-payments/[period]/mark-paid	200	198
+TAXLOCAL-067	PASS	Justerad SQL visar manuellt bekräftad betalning	[1,1,1]	[1,1,1]				—
+TAXLOCAL-068	PASS	Justerad vyn markerar betalningen	true	true				—
+TAXLOCAL-069	PASS	Justerad markeringen består efter omladdning	true	true				—
+TAXLOCAL-070	PASS	Justerad knappen för bekräftelse försvinner	0	0				—
+TAXLOCAL-071	PASS	Justerad återläsning efter markering	[200,"bg_lb",true]	[200,"bg_lb",true]	GET	/api/skatteverket/tax-payments/[period]	200	42
+TAXLOCAL-072	PASS	November är fortfarande orörd när december är klar	[0,0,0]	[0,0,0]				—
+TAXLOCAL-073	PASS	Justerad till lönelistan igen	true	true				—
+TAXLOCAL-074	PASS	Ordinarie öppna från lönelistan och hämta betalstatus	[200,false]	[200,false]	GET	/api/skatteverket/tax-payments/[period]	200	552
+TAXLOCAL-075	PASS	Ordinarie öppnar rätt period	true	true				—
+TAXLOCAL-076	PASS	Ordinarie panelens skatt, avgift och total mot bokföringen	[6300,6598.2,12898.2]	[6300,6598.2,12898.2]				—
+TAXLOCAL-077	FAIL	Ordinarie visad förfallodag mot nästa bankdag enligt appens fristregler	2026-12-14	2026-12-12				—
+TAXLOCAL-078	PASS	Ordinarie länkar till skattekontot utan besök	1	1				—
+TAXLOCAL-079	PASS	Ordinarie panelens båda lokala knappar ryms i bredd	[true,true]	[true,true]				—
+TAXLOCAL-080	PASS	Ordinarie ladda ned skattefil via knappen	200	200	GET	/api/skatteverket/tax-payments/[period]/payment-file	200	257
+TAXLOCAL-081	PASS	Ordinarie filnamn och bytevis likhet med andra nedladdningen	[200,true,true]	[200,true,true]	GET	/api/skatteverket/tax-payments/[period]/payment-file	200	319
+TAXLOCAL-082	PASS	Ordinarie tre LB-poster på 80 tecken	[["11","14","29"],[80,80,80]]	[["11","14","29"],[80,80,80]]				—
+TAXLOCAL-083	PASS	Ordinarie mottagare och syntetisk OCR-bas	[true,true]	[true,true]				—
+TAXLOCAL-084	FAIL	Ordinarie LB-belopp mot AGI i hela kronor	12898	12898.2				—
+TAXLOCAL-085	PASS	Ordinarie LB-belopp mot panelens total	12898.2	12898.2				—
+TAXLOCAL-086	PASS	Ordinarie LB-slutpost mot betalraden	12898.2	12898.2				—
+TAXLOCAL-087	PASS	Ordinarie LB-datum i huvud och betalrad mot gränssnittet	["261212","261212"]	["261212","261212"]				—
+TAXLOCAL-088	FAIL	Ordinarie betalfil anger vardag	true	false				—
+TAXLOCAL-089	PASS	Ordinarie genererat filformat och ingen betalning	[1,0,1]	[1,0,1]				—
+TAXLOCAL-090	PASS	Ordinarie visas som nedladdad i panelen	true	true				—
+TAXLOCAL-091	PASS	Ordinarie manuell bekräftelse från panel	[200,true]	[200,true]	POST	/api/skatteverket/tax-payments/[period]/mark-paid	200	219
+TAXLOCAL-092	PASS	Ordinarie SQL visar manuellt bekräftad betalning	[1,1,1]	[1,1,1]				—
+TAXLOCAL-093	PASS	Ordinarie vyn markerar betalningen	true	true				—
+TAXLOCAL-094	PASS	Ordinarie markeringen består efter omladdning	true	true				—
+TAXLOCAL-095	PASS	Ordinarie knappen för bekräftelse försvinner	0	0				—
+TAXLOCAL-096	PASS	Ordinarie återläsning efter markering	[200,"bg_lb",true]	[200,"bg_lb",true]	GET	/api/skatteverket/tax-payments/[period]	200	67
+TAXLOCAL-097	PASS	Ordinarie till lönelistan igen	true	true				—
+TAXLOCAL-098	PASS	Ingen ny verifikation via markering eller fil	4	4				—
+TAXLOCAL-099	PASS	Varken AGI-inlämning, betalningsverifikation eller bankanslutning	[0,0,0,0]	[0,0,0,0]				—
+TAXLOCAL-100	PASS	Upprepad manuell bekräftelse	true	true	POST	/api/skatteverket/tax-payments/[period]/mark-paid	200	83
+TAXLOCAL-101	FAIL	Upprepad bekräftelse bevarar redan registrerad tidpunkt	true	false				—
+TAXLOCAL-102	PASS	Kvittera systemfrist inför inställningsändring	[200,true]	[200,true]	POST	/api/deadlines/[id]/complete	200	81
+TAXLOCAL-103	PASS	SQL före inställningsändring visar klar systemfrist	1	1				—
+TAXLOCAL-104	PASS	Lägg till F-skatt via inställningar i det nya provbolaget	[200,true,true]	[200,true,true]	PUT	/api/settings	200	107
+TAXLOCAL-105	PASS	SQL visar sparad inställning med löner och F-skatt	1	1				—
+TAXLOCAL-106	FAIL	Sparade inställningar bevarar avklarad systemfrist	1	0				—
+TAXLOCAL-107	FAIL	Sparade inställningar ger kommande F-skattefrister	true	false				—
+TAXLOCAL-108	PASS	Sparade inställningar bevarar den manuella fristen	1	1				—

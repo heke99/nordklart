@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-26 — kundarbete, perioder och betalningar
+
+Nya P0 är F99, F100 och F103–107. Betald kundfaktura återöppnas, skattebelopp skiljer, systemfrist försvinner, periodisering och kreditering avviker, import visar fel slutstatus. Fyra anslutna Supabase-projektlistor saknade Nordklart. 115 metoder utan eget riktat svar, 37 sidmallar utan vanlig godkänd visning, två saknade testbilagor och ett stoppat årsskifte. Verkliga bank- och myndighetsflöden är fortfarande oprövade. [Kvar per metod](../docs/audits/system/underlag/extra-kvar.tsv).
+
 ## 2026-12-26 — registrering och bokslut
 
 F71–73, F81 och F84 tillkommer som P0. Samtliga fyra anslutna Supabase-konton saknade Nordklart vid förnyad kontroll. 156 metoder saknar riktat svar, 60 har enbart svar. Omöppning, verkliga luckor, signering, externt testköp, beständig filförvaring samt övriga leverantörskedjor är ofullständigt verifierade. Återstående kontroller finns i [matrisen](../docs/audits/system/matris.md).

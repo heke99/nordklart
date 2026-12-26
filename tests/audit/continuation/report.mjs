@@ -300,7 +300,7 @@ export function appendContinuation(ctx) {
   }
 }
 
-export function appendYear(ctx) {
+export function appendYear(ctx, coverage = 'Senaste metodtäckning') {
   const names = [
     'prices',
     'onboarding',
@@ -321,8 +321,200 @@ export function appendYear(ctx) {
     names,
     'ar',
     'Registrering och bokslut',
-    'Senaste metodtäckning',
+    coverage,
     'flode-metoder.tsv',
   )
   return roundTotals(rows, merged, names)
+}
+
+export function appendExtra(ctx) {
+  const names = [
+    'rowmobile',
+    'rowdesktop',
+    'rowactions',
+    'customerlife',
+    'teamui',
+    'accrualcycle',
+    'yearapi',
+    'yearopen',
+    'assistprefs',
+    'readback',
+    'addon',
+    'batchbook',
+    'taxlocal',
+  ]
+  const { rows, merged } = appendRound(
+    ctx,
+    names,
+    'extra',
+    'Kundarbete och perioder',
+    'Senaste metodtäckning',
+    'ar-metoder.tsv',
+  )
+  ctx.table(
+    'extra-kvar',
+    'Återstående metoder',
+    'Sökväg|Metod|Utfall|Område|Föreslaget acceptansprov|Fil',
+    remainingTests(merged),
+  )
+  const source = (file) =>
+    readFileSync(join(ctx.folder, file + '.tsv'), 'utf8')
+      .trimEnd()
+      .split('\n')
+      .slice(1)
+      .map((s) => s.split('\t'))
+  ctx.table(
+    'extra-knappar',
+    'Knappar per vy',
+    'Vy|Roll|Bredd|Första vy|Andra vy|Visade knappar|Utan namn|Överbredd px|Andra provet|Nåbara direkt|Inaktiva|Nåbara vid omprov|Utan säkert omprov|Uppföljning',
+    compareButtonViews(...['ui-vyer', 'fort-vyer', 'ui-reglage', 'fort-reglage'].map(source)),
+  )
+  const timings = [390, 1440].flatMap((width) => {
+    const name = width === 390 ? 'rowmobile' : 'rowdesktop'
+    const times = read('continuation/' + name + '-times')
+    if (
+      times.length !== 100 ||
+      times.some(([n, a, b], i) => n !== i + 1 || !Number.isInteger(a) || !Number.isInteger(b))
+    )
+      throw Error('Incomplete client test')
+    return times.map(([i, load, change]) => [width, i, i === 1 ? '' : load, change])
+  })
+  ctx.table('extra-tider', 'Bolagsbyten', 'Bredd|Kundrad|Lista ms|Byte ms', timings)
+  return roundTotals(rows, merged, names)
+}
+
+// These are suggested acceptance checks. No unmeasured result is inferred.
+export function remainingTests(merged) {
+  const cases = [
+    [
+      /\/cron$/,
+      'Schemalagt jobb',
+      'Kör två lokala jobb mot samma klockslag. Kontrollera antal, omstart och att inga poster behandlas dubbelt.',
+    ],
+    [
+      /webhooks?|deliveries/,
+      'Händelser',
+      'Isolerad mottagare. Stäm av leveransjournalen efter avbrott, nytt försök och dubbelt kvitto.',
+    ],
+    [
+      /tax-submissions|skatteverket|agi\/submit|vat-declaration|tax-tables|vat\/validate/,
+      'Skatt',
+      'Kontrollera period, summa, avrundning och kvittens mot testunderlag. Stäm av SQL efter avvisat svar.',
+    ],
+    [
+      /financing|bankgiro|bankid|enable-banking|currency\/rate/,
+      'Bank och finans',
+      'Använd leverantörens testflöde. Följ belopp, ändring, avbrott och slutstatus till reskontran.',
+    ],
+    [
+      /billing|stripe/,
+      'Köp',
+      'Testkonto med prisbyte och avbrutet köp. Kontrollera betald period, åtkomst och återställning.',
+    ],
+    [
+      /agency|members|team\//,
+      'Samarbete',
+      'Egen testorganisation med lokal brevlåda. Stäm av adressat, roll och medlemsstatus efter varje steg.',
+    ],
+    [
+      /account|auth|oauth|well-known|\/delete$/,
+      'Konto och anslutning',
+      'Separat tillfälligt konto. Följ skärmbilder, avbryt och slutför. Stäm av avsedd slutstatus och dokumenterat svar.',
+    ],
+    [
+      /send|reminders|peppol|support/,
+      'Meddelanden',
+      'Isolerad testmottagare. Kontrollera språk, bilagor, belopp, avbrott och att ett omförsök ger ett utskick.',
+    ],
+    [
+      /signatures|reopen/,
+      'Årsavslut',
+      'Skapa ett helt år i en kopia. Kontrollera underlag, beslut, historik och rätt år efter omladdning.',
+    ],
+    [
+      /lookup|bolagsverket/,
+      'Register',
+      'Testregister med känd träff, saknat företag och otillgänglig tjänst. Jämför fält och återhämtning.',
+    ],
+    [
+      /agent\//,
+      'Assistent',
+      'Syntetiskt ärende med testsvar. Verifiera förhandsvisning, avbrott och ett bekräftat resultat.',
+    ],
+    [
+      /extensions\//,
+      'Tillägg',
+      'Kör den installerade modulens eget testfall. Följ sparat värde och felmeddelande efter omladdning.',
+    ],
+    [
+      /platform|health|\/log$|sandbox\//,
+      'Drift och testmiljö',
+      'Isolerad instans. Jämför dokumenterad status mot känt testläge och återhämtning efter fel.',
+    ],
+  ]
+  return merged
+    .filter((row) => row[5] === 0)
+    .map(([path, method, , , total, , , , file]) => {
+      const item = cases.find(([re]) => re.test(path))
+      if (!item) throw Error('Missing acceptance check ' + path)
+      return [path, method, total ? 'Enbart svar' : 'Saknar svar', item[1], item[2], file]
+    })
+}
+
+// Compare views, never individual DOM indexes from different renders.
+export function compareButtonViews(views, repeated, seen, tried) {
+  const keyOf = (row) => JSON.stringify(row.slice(0, 3))
+  const index = new Map(repeated.map((r) => [keyOf(r), r]))
+  const first = new Set(views.map(keyOf))
+  if (
+    first.size !== views.length ||
+    index.size !== repeated.length ||
+    first.size !== index.size ||
+    [...first].some((k) => !index.has(k)) ||
+    [...seen, ...tried].some((r) => !first.has(keyOf(r)))
+  )
+    throw Error('Different view sets')
+  const rows = views.map((v) => {
+    const key = keyOf(v)
+    const second = index.get(key)
+    const buttons = seen.filter((r) => r[4] === 'button' && keyOf(r) === key)
+    const count = (fn) => buttons.filter(fn).reduce((n, r) => n + Number(r[15]), 0)
+    const tested = tried.filter((r) => r[6] === 'button' && keyOf(r) === key)
+    const ready = tested.filter((r) => r[8] === 'READY').length
+    const inactive = tested.filter((r) => r[8] === 'DISABLED').length
+    const retried = tested.filter(
+      (r) => ['TIMEOUT', 'CHANGED', 'BLOCKED'].includes(r[8]) && r[10] === 'READY',
+    ).length
+    const unmatched = tested.length - ready - inactive - retried
+    const missing = count((r) => r[8] === 'nej')
+    const notes = []
+    if (v[3] !== 'OPEN' || second[3] !== 'OPEN')
+      notes.push('Kontrollera avsedd destination och förutsättningar.')
+    if (missing) notes.push('Kontrollera knappnamn med hjälpmedel.')
+    if (Number(v[15]) > 0) notes.push('Kontrollera åtkomst utan centrering.')
+    if (unmatched)
+      notes.push(
+        {
+          '/agency/clients': 'Se F116 och ROWMOBILE eller ROWDESKTOP med konsult.',
+          '/transactions': 'Se ROWACTIONS 001–072. Två bilagor saknades.',
+          '/platform/access': 'Se ROWACTIONS 073–079. Ingen roll togs bort.',
+        }[v[0]] ?? 'Kräver separat omprov.',
+      )
+    if (!notes.length && tested.length) notes.push('Följ effekten per handling. Nåbarhet räcker inte.')
+    if (!notes.length) notes.push('Kontrollera länkar och andra vyer efter interaktion.')
+    return [
+      ...v.slice(0, 4),
+      second[3],
+      count(() => true),
+      missing,
+      v[15],
+      tested.length,
+      ready,
+      inactive,
+      retried,
+      unmatched,
+      notes.join(' '),
+    ]
+  })
+  return rows
 }
