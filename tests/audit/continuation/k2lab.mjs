@@ -7,7 +7,9 @@ import { provision, login } from '../extended/local.mjs'
 
 export async function makeK2(prefix, base) {
   if (
-    !/^(labclosing|labyearapi|labassistant|labreadback|labtaxlocal|labbatchbook|labaddon)$/.test(prefix) ||
+    !/^(labclosing|labyearapi|labassistant|labreadback|labtaxlocal|labbatchbook|labaddon|labfin|labinvitations|labannualfix|laboutbox|labjobs|labnotify|labstaff|labround|labinbox|labprovider|labslip|labregistry|laboffice)$/.test(
+      prefix,
+    ) ||
     !/^\d{6}$/.test(base)
   )
     throw Error('Local K2 fixture only')

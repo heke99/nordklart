@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-27 — leverans och avstämning
+
+Arbetade på granskningsgrenen med tre parallella granskare. Provade bland annat normala klick, negativa svar, omtag, tomma köer, simulerad leverans och återläsning av filer. En lokal miljöinställning behövde läsas in efter gemensam testkonfiguration innan jobben kunde provas. Endast avslutade provserier ingår i leverans-prov.tsv. Alla 874 rader jämfördes med källfilerna. Båda lokala provmiljöerna stoppades. Inga verkliga utskick, myndighetsinlämningar, publiceringar eller ändringar av produktkod.
+
 ## 2026-12-26 — kundarbete, perioder och betalningar
 
 Ny lokal kopia efter omgång fyra, tre parallella granskare och egna kontroller i Chromium, API och PostgreSQL. F99–124 tillkom. Kontrollerade samtliga 1 147 steg mot resultatfilerna, 636 metodpar mot inventering och jämförde tidigare tabeller. 14 separata testfall för granskningsverktygen godkända. Rapporter provade vid 390 och 1 440 px. Teststacken avstängd. Inga ändringar av produkt, produktion eller externa konton. Ingen push eller publicering.

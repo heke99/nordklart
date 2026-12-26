@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-27 — leverans och avstämning
+
+F125–132 stoppar berörda flöden för bokslut, moms, finansiering, påminnelser och skattefrister. Bland övriga avvikelser finns dolt Bankgiroformulär och lönebesked som saknas i arkivet. Fortfarande saknas jämförelse med produktionsschemat och fungerande anslutna testtjänster. 51 av 636 metodkombinationer saknar registrerat svar. 22 av 40 dokument saknade tillgänglig fil i den lokala minneslagringen. De två kopiorna ska inte summeras.
+
 ## 2026-12-26 — kundarbete, perioder och betalningar
 
 Nya P0 är F99, F100 och F103–107. Betald kundfaktura återöppnas, skattebelopp skiljer, systemfrist försvinner, periodisering och kreditering avviker, import visar fel slutstatus. Fyra anslutna Supabase-projektlistor saknade Nordklart. 115 metoder utan eget riktat svar, 37 sidmallar utan vanlig godkänd visning, två saknade testbilagor och ett stoppat årsskifte. Verkliga bank- och myndighetsflöden är fortfarande oprövade. [Kvar per metod](../docs/audits/system/underlag/extra-kvar.tsv).

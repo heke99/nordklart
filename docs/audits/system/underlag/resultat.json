@@ -425,5 +425,67 @@
     "testedMethods": 147,
     "errors": 29,
     "v1": 109
+  },
+  "delivery": {
+    "steps": {
+      "BLOCKED": 2,
+      "FAIL": 167,
+      "PASS": 705
+    },
+    "groups": {
+      "finlocal": {
+        "BLOCKED": 1,
+        "FAIL": 18,
+        "PASS": 92
+      },
+      "annualfix": {
+        "FAIL": 33,
+        "PASS": 108
+      },
+      "invitelocal": {
+        "FAIL": 10,
+        "PASS": 140
+      },
+      "inboxlocal": {
+        "FAIL": 20,
+        "PASS": 68
+      },
+      "outbox": {
+        "FAIL": 12,
+        "PASS": 42
+      },
+      "reminderlab": {
+        "FAIL": 23,
+        "PASS": 46
+      },
+      "jobcycle": {
+        "BLOCKED": 1,
+        "FAIL": 4,
+        "PASS": 30
+      },
+      "providerstates": {
+        "FAIL": 13,
+        "PASS": 24
+      },
+      "sliplocal": {
+        "FAIL": 11,
+        "PASS": 37
+      },
+      "registrylocal": {
+        "FAIL": 6,
+        "PASS": 55
+      },
+      "officelocal": {
+        "FAIL": 17,
+        "PASS": 63
+      }
+    },
+    "responses": 389,
+    "methods": 585,
+    "compared": 585,
+    "newMethods": 64,
+    "testedMethods": 113,
+    "errors": 25,
+    "v1": 115
   }
 }

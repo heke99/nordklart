@@ -327,7 +327,7 @@ export function appendYear(ctx, coverage = 'Senaste metodtäckning') {
   return roundTotals(rows, merged, names)
 }
 
-export function appendExtra(ctx) {
+export function appendExtra(ctx, historical = false) {
   const names = [
     'rowmobile',
     'rowdesktop',
@@ -348,12 +348,12 @@ export function appendExtra(ctx) {
     names,
     'extra',
     'Kundarbete och perioder',
-    'Senaste metodtäckning',
+    historical ? 'Metoder efter sju omgångar' : 'Senaste metodtäckning',
     'ar-metoder.tsv',
   )
   ctx.table(
     'extra-kvar',
-    'Återstående metoder',
+    historical ? 'Kvar efter sju omgångar' : 'Återstående metoder',
     'Sökväg|Metod|Utfall|Område|Föreslaget acceptansprov|Fil',
     remainingTests(merged),
   )
@@ -517,4 +517,35 @@ export function compareButtonViews(views, repeated, seen, tried) {
     ]
   })
   return rows
+}
+
+export function appendDelivery(ctx) {
+  const names = [
+    'finlocal',
+    'annualfix',
+    'invitelocal',
+    'inboxlocal',
+    'outbox',
+    'reminderlab',
+    'jobcycle',
+    'providerstates',
+    'sliplocal',
+    'registrylocal',
+    'officelocal',
+  ]
+  const { rows, merged } = appendRound(
+    ctx,
+    names,
+    'leverans',
+    'Leverans och avstämning',
+    'Senaste metodtäckning',
+    'extra-metoder.tsv',
+  )
+  ctx.table(
+    'leverans-kvar',
+    'Återstående metoder',
+    'Sökväg|Metod|Utfall|Område|Föreslaget acceptansprov|Fil',
+    remainingTests(merged),
+  )
+  return roundTotals(rows, merged, names)
 }

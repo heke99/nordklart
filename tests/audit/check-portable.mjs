@@ -26,17 +26,22 @@ try {
     assert.equal(facts.rows, 46)
     assert.equal(facts.images, 7)
     assert.equal(facts.broken.length, 0)
-    assert.equal(await page.locator('#issues a').count(), 124)
+    assert.equal(await page.locator('#issues a').count(), 162)
     for (const [rank, n] of [
-      ['P0', 29],
-      ['P1', 79],
-      ['P2', 15],
+      ['P0', 37],
+      ['P1', 102],
+      ['P2', 22],
       ['Utred', 1],
     ]) {
       await page.locator('#rank').selectOption(rank)
       assert.equal(await page.locator('#issues a:visible').count(), n)
     }
     await page.locator('#rank').selectOption('P0')
+    await page.locator('#find').fill('F125')
+    assert.equal(await page.locator('#issues a:visible').count(), 1)
+    await page.locator('#issues a:visible').click()
+    assert.equal(await page.evaluate(() => location.hash), '#F125')
+    assert.ok((await page.locator('#F125').innerText()).includes('Omöppning fördubblar'))
     await page.locator('#find').fill('F71')
     assert.equal(await page.locator('#issues a:visible').count(), 1)
     await page.locator('#issues a:visible').click()
@@ -53,13 +58,38 @@ try {
     await page.screenshot({ path: join(out, 'portable-' + width + '.png') })
     await page.locator('a[href="#tabeller"]').first().click()
     const f = page.frameLocator('iframe')
+    await f.locator('#type').selectOption({ label: 'Leverans och avstämning' })
+    assert.equal(await f.locator('tbody tr').count(), 874)
+    for (const [label, n] of [
+      ['Avvikelse', 167],
+      ['Blockerat', 2],
+      ['2xx med avvikelse', 46],
+      ['Minst en sekund', 9],
+      ['HTTP 5xx', 25],
+    ]) {
+      await f.locator('#status').selectOption({ label })
+      assert.equal(await f.locator('tbody tr').count(), n)
+    }
+    await f.locator('#query').fill('REMINDERLAB-043')
+    assert.equal(await f.locator('tbody tr').count(), 1)
+    await f.locator('#type').selectOption({ label: 'Senaste metodtäckning' })
+    for (const [label, n] of [
+      ['Saknar svar', 51],
+      ['Enbart svar', 0],
+      ['Med jämförelse', 585],
+    ]) {
+      await f.locator('#status').selectOption({ label })
+      assert.equal(await f.locator('tbody tr').count(), n)
+    }
+    await f.locator('#type').selectOption({ label: 'Återstående metoder' })
+    assert.equal(await f.locator('tbody tr').count(), 51)
     await f.locator('#type').selectOption({ label: 'Kundarbete och perioder' }, { timeout: 5000 })
     assert.equal(await f.locator('tbody tr').count(), 1147)
     await f.locator('#status').selectOption({ label: 'Avvikelse' })
     assert.equal(await f.locator('tbody tr').count(), 158)
     await f.locator('#query').fill('TAXLOCAL-059')
     assert.equal(await f.locator('tbody tr').count(), 1)
-    await f.locator('#type').selectOption({ label: 'Senaste metodtäckning' })
+    await f.locator('#type').selectOption({ label: 'Metoder efter sju omgångar' })
     for (const [label, n] of [
       ['Saknar svar', 115],
       ['Enbart svar', 0],
@@ -74,7 +104,7 @@ try {
     assert.equal(await f.locator('tbody tr').count(), 4)
     await f.locator('#type').selectOption({ label: 'Bolagsbyten' })
     assert.equal(await f.locator('tbody tr').count(), 200)
-    await f.locator('#type').selectOption({ label: 'Återstående metoder' })
+    await f.locator('#type').selectOption({ label: 'Kvar efter sju omgångar' })
     assert.equal(await f.locator('tbody tr').count(), 115)
     await f.locator('#type').selectOption({ label: 'Registrering och bokslut' }, { timeout: 5000 })
     assert.equal(await f.locator('tbody tr').count(), 1102)

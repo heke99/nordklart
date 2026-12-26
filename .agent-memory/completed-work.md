@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-27 — leverans och avstämning
+
+Genomförde 874 kontroller i två isolerade kopior med Chromium, API, avstämning mot SQL, PDF, ZIP och lokal mottagarsimulator. Alla 17 jobbrutter och fem metoder i inkorgens gemensamma tilläggsrutt fick svar. Kompletterade rapportens register, metodmatris och filter för väntetider och avvikelser vid lyckade HTTP-koder. Se docs/audits/system/leverans.md och tests/audit/README.md.
+
 ## 2026-12-26 — kundarbete, perioder och betalningar
 
 Utökade lokala prov och rapport på granskningsgrenen med 13 provserier för kundlivscykel, 100 bolag per enhet, bankkort, team, periodisering, bokslut, SIE, lokala assistentinställningar, rapportfiler, tillägg, matchning och skattebetalning. Lade till sökbara tabeller för tider, knappar per vy och återstående metoder. Inga produktändringar. Se [sjunde omgången](../docs/audits/system/kundarbete.md).

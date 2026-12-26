@@ -1,3 +1,4 @@
+import { matchRoute } from './match-route.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
 import { fixture, sql, login, uuid, origin } from '../extended/local.mjs'
@@ -10,23 +11,7 @@ const { routes } = JSON.parse(readFileSync(out + '/inventory.json', 'utf8'))
 export function template(method, path) {
   const url = new URL(path, origin)
   if (url.origin !== origin || !path.startsWith('/')) throw Error('Local path required')
-  const parts = url.pathname.split('/')
-  const matching = routes.filter((r) => {
-    if (!r.methods.includes(method)) return false
-    const p = r.path.split('/')
-    return (
-      p.length === parts.length &&
-      p.every(
-        (segment, i) =>
-          segment === parts[i] ||
-          (/^\[.+\]$/.test(segment) && parts[i]) ||
-          (segment === '[slug].md' && /^[a-z0-9-]+\.md$/.test(parts[i])),
-      )
-    )
-  })
-  const route = matching.find((r) => r.path === url.pathname) ?? (matching.length === 1 ? matching[0] : null)
-  if (!route) throw Error('Expected one inventoried method')
-  return route.path
+  return matchRoute(routes, method, url)
 }
 function fact(value) {
   if (value === undefined || value === null) return null

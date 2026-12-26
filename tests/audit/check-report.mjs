@@ -6,6 +6,8 @@ import { out } from './inventory.mjs'
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 const folder = resolve(process.argv[2] || out + '/report')
+const delivery = existsSync(resolve(folder, 'leverans-prov.tsv'))
+const seventh = delivery ? 'Metoder efter sju omgångar' : 'Senaste metodtäckning'
 const extra = existsSync(resolve(folder, 'extra-prov.tsv'))
 const sixth = extra ? 'Metoder efter sex omgångar' : 'Senaste metodtäckning'
 const year = existsSync(resolve(folder, 'ar-prov.tsv'))
@@ -20,13 +22,20 @@ try {
     await page.setContent(get('index.html'))
     for (const [name, file] of [
       ['API och databas', 'floden'],
+      ...(delivery
+        ? [
+            ['Leverans och avstämning', 'leverans-prov'],
+            ['Återstående metoder', 'leverans-kvar'],
+            ['Senaste metodtäckning', 'leverans-metoder'],
+          ]
+        : []),
       ...(extra
         ? [
             ['Kundarbete och perioder', 'extra-prov'],
             ['Bolagsbyten', 'extra-tider'],
             ['Knappar per vy', 'extra-knappar'],
-            ['Återstående metoder', 'extra-kvar'],
-            ['Senaste metodtäckning', 'extra-metoder'],
+            [delivery ? 'Kvar efter sju omgångar' : 'Återstående metoder', 'extra-kvar'],
+            [seventh, 'extra-metoder'],
           ]
         : []),
       ...(year
@@ -116,16 +125,33 @@ try {
     }
     if (existsSync(resolve(folder, 'fort-metoder.tsv'))) {
       for (const [label, file, choice, accept] of [
-        ...(extra
+        ...(delivery
           ? [
-              ['Senaste metodtäckning', 'extra-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              ['Senaste metodtäckning', 'leverans-metoder', 'Saknar svar', (r) => r[4] === '0'],
               [
                 'Senaste metodtäckning',
-                'extra-metoder',
+                'leverans-metoder',
                 'Enbart svar',
                 (r) => Number(r[4]) > 0 && r[5] === '0',
               ],
-              ['Senaste metodtäckning', 'extra-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              ['Senaste metodtäckning', 'leverans-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              ['Leverans och avstämning', 'leverans-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
+              ['Leverans och avstämning', 'leverans-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
+              [
+                'Leverans och avstämning',
+                'leverans-prov',
+                '2xx med avvikelse',
+                (r) => r[1] === 'FAIL' && r[7].startsWith('2'),
+              ],
+              ['Leverans och avstämning', 'leverans-prov', 'Minst en sekund', (r) => Number(r[8]) >= 1000],
+              ['Leverans och avstämning', 'leverans-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],
+            ]
+          : []),
+        ...(extra
+          ? [
+              [seventh, 'extra-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              [seventh, 'extra-metoder', 'Enbart svar', (r) => Number(r[4]) > 0 && r[5] === '0'],
+              [seventh, 'extra-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
               ['Knappar per vy', 'extra-knappar', 'Utan namn', (r) => Number(r[6]) > 0],
               ['Knappar per vy', 'extra-knappar', 'Utan säkert omprov', (r) => Number(r[12]) > 0],
               ['Kundarbete och perioder', 'extra-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],

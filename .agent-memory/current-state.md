@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-27 — leverans och avstämning
+
+Åttonde omgången på 1b1bee5 omfattar 11 provserier. [Rapporten](../docs/audits/system/leverans.md) redovisar F125–162. Avvakta med godkännande. Deklarationen visade 20 000 kr mot bokförda 10 000 kr efter omöppning. Ingående balans blev ny moms. Såld fordran kunde betalas igen. Tre påminnelseavgifter samma dag. Totalt 162 numrerade fynd inklusive 37 P0. Endast lokala syntetiska kopior och simulatorer, inga produktändringar.
+
 ## 2026-12-26 — kundarbete, perioder och betalningar
 
 Sjunde omgången på 1b1bee5 visar fel på belopp även vid balanserade verifikationer. Kontanträttelse öppnade betalda fakturor, LB-filen översteg AGI med 200 kr, tre periodiseringsvägar gav fel resultat och SIE rapporterade framgång efter fel. Avvakta med godkännande. Läs [F99–124](../docs/audits/system/kundarbete.md) och [samlad bedömning](../docs/audits/system/README.md). Produktkod, skarp databas och drift är oförändrade.

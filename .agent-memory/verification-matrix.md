@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-27 — leverans och avstämning
+
+874 steg gav 705 PASS, 167 FAIL och 2 BLOCKED. 389 svar på 113 metodkombinationer inklusive 25 med 5xx och 46 avvikelser med 2xx. Totalt 585/636 med jämförelse, varav 115/124 i v1. Två slutavstämningar omfattade 100 258 respektive 100 200 bokförda och vända verifikationer, utan obalans. Typkontroll och projektets nio kontroller godkända i byggkopian. 17/17 tester för granskningsverktygen godkända. Rapport och tabeller verifierade vid 390 och 1 440 px.
+
 ## 2026-12-26 — kundarbete, perioder och betalningar
 
 1 147 steg gav 986 PASS, 158 FAIL och 3 BLOCKED. 392 HTTP-svar på 147 metoder, 29 med 5xx. Samlat 521/636 med jämförelse, 115 saknar svar. 200/200 centrerade byten stämde mot SQL men noll av 100 knappar gick att svepa fram på mobil. READBACK 56/56 med 17 rapportfiler. SQL 100 235 bokförda och vända verifikationer, 300 655 rader, noll i obalans. Ingen inlämnad AGI. [Nya steg](../docs/audits/system/underlag/extra-prov.tsv) och [SQL](../docs/audits/system/underlag/extra-kontroll.txt).

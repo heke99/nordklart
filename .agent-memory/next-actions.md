@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-27 — leverans och avstämning
+
+Under fortsatt granskning, följ återstående metoder i docs/audits/system/underlag/leverans-kvar.tsv och knappar utan belagd effekt i respektive roll. Skilj användartester från återläsning av svarskoder. Vid godkänd rättningsfas, börja med F125–132 tillsammans med tidigare P0. Verifiera reskontra, moms, SRU, påminnelseavgifter och årsfrister efter omtag. Läsbart produktionsschema och leverantörernas testmiljöer krävs för extern verifiering.
+
 ## 2026-12-26 — kundarbete, perioder och betalningar
 
 Håll isär granskning och rättningsarbete. Vid fortsatt verifiering, utgå från [metodlistan](../docs/audits/system/underlag/extra-kvar.tsv) och [knappar per vy](../docs/audits/system/underlag/extra-knappar.tsv). Kontrollera produktionsschema med läsåtkomst när rätt projekt finns. Prioritera omprov för F99–100 och F103–107. Jämför reskontra, bank och SQL efter omförsök. Stäm av panel, AGI, deklarationsrad och betalfil mot samma belopp. Verifiera aktiva kunder, order på bokslutssteg och fysisk åtkomst på mobil.

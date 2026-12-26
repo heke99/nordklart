@@ -21,7 +21,7 @@ export function addFindings(html, area, findings) {
 }
 export function register(findings) {
   const codes = findings.map((f) => f.code).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
-  if (codes.length !== 124 || codes.some((c, i) => c !== 'F' + String(i + 1).padStart(2, '0')))
+  if (codes.length !== 162 || codes.some((c, i) => c !== 'F' + String(i + 1).padStart(2, '0')))
     throw Error('Incomplete finding list')
   const order = ['P0', 'P1', 'P2', 'Utred']
   const counts = order.map((p) => [p, findings.filter((f) => f.rank === p).length])
