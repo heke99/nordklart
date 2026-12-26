@@ -8,6 +8,7 @@ const read = (path) => readFileSync(resolve(docs, path))
 const summary = JSON.parse(read('underlag/resultat.json'))
 const sections = new Map([
   ['README.md', ['oversikt', 'Översikt']],
+  ['integration.md', ['integration', 'Lön, flöden och API']],
   ['granssnitt.md', ['granssnitt', 'Knappar och flöden']],
   ['fortsatt.md', ['fordjupning', 'Fördjupning']],
   ['fynd.md', ['fynd', 'Grundfynd']],
@@ -66,7 +67,7 @@ h2{font-size:clamp(1.7rem,3vw,2.4rem);margin:.5rem 0 1.5rem}h3{margin:2.4rem 0 .
 .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1.25rem}.summary div{border-top:1px solid #6b978b;padding:.75rem 0;font-size:.94rem;color:#daeee7}
 b{display:block;color:white;font-size:2rem;font-weight:500;line-height:1.3}.red b{color:#ffc49c}
 nav{display:flex;position:sticky;z-index:2;top:0;background:#fff;border-bottom:1px solid #d5dfd9;padding:1rem max(5%,calc((100vw - 1060px)/2));gap:1.45rem;overflow:auto;white-space:nowrap;font-size:.925rem}
-nav a{text-decoration:none;font-weight:650}nav a:hover,a:focus{color:#933018;text-decoration:underline}
+nav a{flex-shrink:0;text-decoration:none;font-weight:650}nav a:hover,a:focus{color:#933018;text-decoration:underline}
 section,figure{max-width:1060px;width:90%;margin:auto;padding:2.2rem 0;border-bottom:1px solid #bfd4ce;overflow-wrap:anywhere}
 #oversikt p:first-child{color:#94521a;font-size:.9rem}#oversikt p:nth-child(2){font-size:1.25rem;line-height:1.53}
 p,li{max-width:85ch}li{margin:.5rem 0}a{color:#06594c;text-underline-offset:.18em}
@@ -84,8 +85,8 @@ figure{text-align:center}figcaption{margin-bottom:1rem}img{max-width:100%;height
 <header><small>NORDKLART &nbsp; / &nbsp; ${summary.commit.slice(0, 8)} &nbsp; / &nbsp; TESTMILJÖ</small>
 <h1>Systemgranskning</h1><div class="summary">
 <div class="red"><b>Avvakta</b>med godkännande</div><div><b>${summary.extended.pages} / ${summary.summary.pages}</b>sidmallar provade</div>
-<div><b>${Object.values(summary.ui.steps).reduce((a, b) => a + b, 0)}</b>riktade UI-prov</div><div><b>39,7 s</b>p95 vid 250 byråkonton</div>
-</div></header>
+<div><b>${summary.continuation.methods} / ${summary.summary.methods}</b>HTTP-metoder med svar</div><div><b>${Object.values(summary.continuation.steps).reduce((a, b) => a + b, 0)}</b>nya kontroller</div>
+</div><a href="#tabeller">Sök i resultat och filtrera avvikelser ↓</a></header>
 <nav aria-label="Innehåll">${nav}<a href="#bilder">Skärmbilder</a></nav>
 <main>${contents}<section id="bilder"><h2>Skärmbilder från proven</h2></section>${[...images.values()].join('')}</main></body></html>`
 mkdirSync(out, { recursive: true })

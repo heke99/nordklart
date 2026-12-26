@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-26 — lön, flöden och API
+
+Arbetade på granskningsgrenen med separata prov för lön, transaktioner, planering, API och webb. Följde upp 21 000 kr i grundlön med en sjukdag som gav 19 449,24 kr vid omräkning. Avslutade lokala integrationsklienter, rensade egna löneutkast och avaktiverade provanställningar. [Prov och status](../docs/audits/system/integration.md).
+
 ## 2026-12-26 — granskning av gränssnitt och flöden
 
 Granskade UI, register och ekonomi parallellt i samma lokala labb. Fryste [resultat](../docs/audits/system/underlag/index.html) och uppdaterade matrisen. Första genomgångens tillfälliga löneutkast ersattes i omprovet av aprilkörningen. 16 696 reglageförekomster räknar upprepningar. Statisk kod, sidvisning och faktisk interaktion redovisas var för sig. Inga externa utskick, produktionsskrivningar eller rättningar.

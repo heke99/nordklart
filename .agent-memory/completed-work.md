@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-26 — lön, flöden och API
+
+Utökade granskningen med 791 kontroller och 161 tidigare obelagda metod- och vägkombinationer. Återskapade lönefel med riktiga klick i Chromium och SQL. Jämförde svar med OpenAPI, bank och kalender med SQL samt vilka reglage som går att nå på två bredder. [Samlat underlag](../docs/audits/system/README.md).
+
 ## 2026-12-26 — granskning av gränssnitt och flöden
 
 Utökade granskningen med 461 UI-steg, inventering på två bredder med 74 omprov, 36 separata breddmätningar, 18 SQL-mätningar och sex jämförelser av export och bank mot SQL. Testade konsultens kundbyte i två flikar, löneutkast och avbryt. Underlag och omprov finns i [UI-rapporten](../docs/audits/system/granssnitt.md).

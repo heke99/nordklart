@@ -74,6 +74,100 @@
     "methods": 187,
     "compared": 72
   },
+  "continuation": {
+    "steps": {
+      "BLOCKED": 5,
+      "FAIL": 77,
+      "PASS": 709
+    },
+    "groups": {
+      "screen": {
+        "FAIL": 4,
+        "PASS": 19
+      },
+      "payroll": {
+        "BLOCKED": 3,
+        "FAIL": 27,
+        "PASS": 133
+      },
+      "transactions": {
+        "FAIL": 11,
+        "PASS": 86
+      },
+      "planning": {
+        "FAIL": 15,
+        "PASS": 140
+      },
+      "registry": {
+        "BLOCKED": 2,
+        "FAIL": 10,
+        "PASS": 60
+      },
+      "preview": {
+        "FAIL": 5,
+        "PASS": 22
+      },
+      "read": {
+        "FAIL": 5,
+        "PASS": 65
+      },
+      "details": {
+        "PASS": 64
+      },
+      "help": {
+        "PASS": 120
+      }
+    },
+    "responses": 453,
+    "methods": 348,
+    "compared": 244,
+    "newMethods": 161,
+    "testedMethods": 179,
+    "errors": 12,
+    "v1": 77,
+    "schema": {
+      "FAIL required": 31,
+      "N/A": 7,
+      "OPEN": 12
+    },
+    "inner": {
+      "FAIL additionalProperties": 1,
+      "FAIL required": 2,
+      "FAIL type": 24,
+      "N/A": 7,
+      "OPEN": 12,
+      "PASS": 4
+    },
+    "views": {
+      "BLOCKED": 2,
+      "EXTERNAL": 18,
+      "OPEN": 284,
+      "REDIRECT": 48
+    },
+    "controls": {
+      "CHANGED": 6,
+      "DISABLED": 230,
+      "READY": 1651,
+      "TIMEOUT": 220
+    },
+    "repeatViews": {
+      "OPEN": 29,
+      "REDIRECT": 2
+    },
+    "repeatControls": {
+      "DISABLED": 49,
+      "READY": 397
+    },
+    "rechecked": {
+      "READY": 63
+    },
+    "buttons": {
+      "CHANGED": 2,
+      "DISABLED": 230,
+      "READY": 1365,
+      "TIMEOUT": 204
+    }
+  },
   "ui": {
     "views": 352,
     "pairs": 176,

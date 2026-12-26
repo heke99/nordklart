@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-26 — lön, flöden och API
+
+Fjärde omgången på 1b1bee5 visar dubbelt sjukavdrag, granskning av gammal lön och förlorade timmar vid avvisning. Avvakta med godkännande. Läs [F27–45 och rättningsordning](../docs/audits/system/integration.md). Produktkod, skarp databas och drift är oförändrade.
+
 ## 2026-12-26 — granskning av gränssnitt och flöden
 
 Tredje provomgången på 1b1bee5 finns i [Knappar och flöden](../docs/audits/system/granssnitt.md). Avvakta med godkännande. Huvudbok 3001 gav 16 konton i Excel via knappen, medan explicit filtrerad API-export stämde mot SQL. Kvitto till utlägg tappade privat förval. Ingen produktändring eller publicering.

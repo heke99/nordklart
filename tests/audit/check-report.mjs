@@ -16,6 +16,16 @@ try {
     await page.setContent(get('index.html'))
     for (const [name, file] of [
       ['API och databas', 'floden'],
+      ...(existsSync(resolve(folder, 'fort-prov.tsv'))
+        ? [
+            ['Lön, flöden och API', 'fort-prov'],
+            ['Samlad metodtäckning', 'fort-metoder'],
+            ['Svar mot OpenAPI', 'fort-kontrakt'],
+            ['Knappar före klick', 'fort-reglage'],
+            ['Nytt visningsprov', 'fort-vyer'],
+            ['Omprov före klick', 'fort-omprov'],
+          ]
+        : []),
       ['Webbläsare', 'webb'],
       ['Testfiler', 'tester'],
       ['HTTP-metoder', 'metoder'],
@@ -48,7 +58,7 @@ try {
         .trimEnd()
         .split('\n')
         .slice(1)
-      if (file === 'ui-reglage' && rows.length > 150) {
+      if (['ui-reglage', 'fort-reglage'].includes(file) && rows.length > 150) {
         const batch = await page.evaluate(() => {
           const text = []
           const readPage = () => {
@@ -77,6 +87,35 @@ try {
         await page.locator('tbody tr').count(),
         rows.filter((r) => r.includes('default_payment_terms')).length,
       )
+    }
+    if (existsSync(resolve(folder, 'fort-metoder.tsv'))) {
+      for (const [label, file, choice, accept] of [
+        ['Samlad metodtäckning', 'fort-metoder', 'Saknar svar', (r) => r[4] === '0'],
+        ['Samlad metodtäckning', 'fort-metoder', 'Enbart svar', (r) => Number(r[4]) > 0 && r[5] === '0'],
+        ['Samlad metodtäckning', 'fort-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+        ['Lön, flöden och API', 'fort-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
+        ['Lön, flöden och API', 'fort-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],
+        ['Svar mot OpenAPI', 'fort-kontrakt', 'Schemafel', (r) => r[7].startsWith('FAIL')],
+        [
+          'Knappar före klick',
+          'fort-reglage',
+          'Hinder utan säkert omprov',
+          (r) => ['TIMEOUT', 'CHANGED', 'BLOCKED'].includes(r[8]) && r[10] !== 'READY',
+        ],
+      ]) {
+        await page.selectOption('#type', { label })
+        await page.selectOption('#status', { label: choice })
+        const filtered = get(file + '.tsv')
+          .trimEnd()
+          .split('\n')
+          .slice(1)
+          .filter((row) => accept(row.split('\t')))
+        const visible = await page
+          .locator('tbody tr')
+          .evaluateAll((rows) => rows.map((r) => Array.from(r.cells, (c) => c.textContent).join('\t')))
+        assert.deepEqual(visible, file === 'fort-reglage' ? filtered.slice(0, 150) : filtered)
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
+      }
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
     assert.deepEqual(errors, [])

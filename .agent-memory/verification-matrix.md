@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-26 — lön, flöden och API
+
+791 nya steg gav 709 PASS, 77 FAIL, 5 BLOCKED. 453 HTTP-svar i omgången, samlat 348/636 metoder med svar och 244 med jämförelse. 31 JSON-svar avvek från 31 kontrollerande scheman för fullständigt svar. 2 107 reglage i 352 vyer, 31 omprov av vyer med 397 nåbara reglage och 49 inaktiva. [SQL efter prov](../docs/audits/system/underlag/fort-kontroll.txt) gav 100 146 verifikationer utan obalans.
+
 ## 2026-12-26 — granskning av gränssnitt och flöden
 
 461 riktade UI-steg gav 417 PASS, 42 FAIL och 2 BLOCKED. REG022 följdes upp separat med IBAN-01–06. EKB-01 kvarstår. 352 mätningar gav 284 öppnade vyer, 50 omdirigeringar och 18 externa mål. 279/281 menyprov gick igenom, båda FAQ-fallen klarade separat prov i dialogen. 6/6 jämförelser av export och bank mot SQL passerade. Testpaketets 7/7 prov samt lint och rapportkontroller på 390 och 1 440 px godkända.

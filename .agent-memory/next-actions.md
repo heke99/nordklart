@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-26 — lön, flöden och API
+
+Prioritera F27–30 tillsammans med tidigare P0. Kräv samma lön efter omräkning, skydd mot inaktuell granskning och bevarade poster vid avslag. Stäm av schema och F41–45 innan ny integrationskörning. Följ [flödesmatrisen](../docs/audits/system/matris.md) och filtrera [metodtabellen](../docs/audits/system/underlag/fort-metoder.tsv) efter återstående jämförelser.
+
 ## 2026-12-26 — granskning av gränssnitt och flöden
 
 Prioritera P0 enligt tidigare granskning och kontrollera skarpt schema skrivskyddat. Följ upp F18–24 i [UI-rapporten](../docs/audits/system/granssnitt.md). Jämför faktisk Excel-fil med skärmens tillämpade intervall och SQL. Kontrollera utlägg och bokföring i båda företagsformerna. Mät första användbara bankfilter samt fullständig avstämning under jämförbar belastning.

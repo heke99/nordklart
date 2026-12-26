@@ -1,6 +1,7 @@
 // Export only explicit fields from local artefacts. Never export fixture IDs, users or response bodies.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { appendContinuation } from './continuation/report.mjs'
 import { appendUi } from './ui/report.mjs'
 import { appendExtended } from './extended/report.mjs'
 import { out } from './inventory.mjs'
@@ -46,11 +47,12 @@ const tables = {}
 function table(key, title, head, rows, show = true) {
   const header = head.split('|')
   if (rows.some((r) => r.length !== header.length)) throw Error(key)
-  const data = [header, ...rows].map((r) => r.map(encode))
-  writeFileSync(
-    join(folder, key + '.tsv'),
-    data.map((r) => r.join('\t').replace(/\t$/, '\t—')).join('\n') + '\n',
-  )
+  const data = [header, ...rows].map((r) => {
+    const cells = r.map(encode)
+    if (cells.at(-1) === '') cells[cells.length - 1] = '—'
+    return cells
+  })
+  writeFileSync(join(folder, key + '.tsv'), data.map((r) => r.join('\t')).join('\n') + '\n')
   if (show) tables[title] = data
 }
 const ids = journeys.filter((r) => r.method).map((r) => r.method + ' ' + r.path)
@@ -236,7 +238,9 @@ const totals = {
 }
 const extra = appendExtended({ table, folder, linked, routes, journeys })
 if (extra) totals.extended = extra
-if (process.argv.includes('--ui')) totals.ui = appendUi({ table })
+const more = process.argv.includes('--continuation')
+if (more) totals.continuation = appendContinuation({ table, folder, routes })
+if (more || process.argv.includes('--ui')) totals.ui = appendUi({ table })
 writeFileSync(join(folder, 'resultat.json'), JSON.stringify(totals, null, 2) + '\n')
 console.log(totals)
 for (const name of [
@@ -264,13 +268,19 @@ label{min-width:0}output{padding:.75rem 0;color:#47675e}.scroll{border:1px solid
 table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-size:.925rem}td,th{padding:.68rem .8rem;border-bottom:1px solid #e3ebe9;vertical-align:top;min-width:5rem;overflow-wrap:anywhere}th{position:sticky;top:0;background:#e4ede8;color:#284a42;white-space:nowrap}td:first-child{min-width:13rem}tr:hover{background:#f1faf6}.FAIL{color:#a32222;font-weight:650}.PASS{color:#12654d;font-weight:650}.BLOCKED{color:#8e4d07;font-weight:650}
 </style>
 <header><small>NORDKLART &nbsp; / &nbsp; ${commit.slice(0, 8)} &nbsp; / &nbsp; LOKAL TESTMILJÖ</small><h1>Granskningsunderlag</h1>
-<p>${totals.ui ? 'Välj Riktade UI-prov för knappar och flöden eller Visade reglage för inventeringen. ' : ''}${extra ? `Grundprov och fördjupning täcker ${extra.pages} sidmallar och ${extra.methods} HTTP-metoder med registrerat svar. Grundprovet följer här. ` : ''}${totals.renderAttempted} av ${summary.pages} sidmallar har öppnats eller följts till en omdirigering. ${totals.renderPassedAtLeastOnce} klarade minst ett visningsprov. Ett grönt visningsprov gäller bara det testade steget.</p></header>
+<p>${more ? `Samlat finns svar för ${totals.continuation.methods} av ${summary.methods} HTTP-metoder. Välj Samlad metodtäckning och Saknar svar för att hitta nästa prov. ` : ''}${totals.ui ? 'Välj Riktade UI-prov för knappar och flöden eller Visade reglage för inventeringen. ' : ''}${extra ? `Grundprov och fördjupning täcker ${extra.pages} sidmallar och ${extra.methods} HTTP-metoder med registrerat svar. Grundprovet följer här. ` : ''}${totals.renderAttempted} av ${summary.pages} sidmallar har öppnats eller följts till en omdirigering. ${totals.renderPassedAtLeastOnce} klarade minst ett visningsprov. Ett grönt visningsprov gäller bara det testade steget.</p></header>
 <main><p id="help"></p>
-<section><label>Välj underlag<select id="type"></select></label><label>Filtrera rader<input type="search" id="query" placeholder="Sök på vy, kod eller status"></label><output id="num" aria-live="polite"></output><span id="pager" hidden><button type="button" id="prev">Föregående</button> <button type="button" id="next">Nästa</button></span></section>
+<section><label>Välj underlag<select id="type"></select></label><label id="filter" hidden>Visa<select id="status"></select></label><label>Filtrera rader<input type="search" id="query" placeholder="Sök på vy, kod eller status"></label><output id="num" aria-live="polite"></output><span id="pager" hidden><button type="button" id="prev">Föregående</button> <button type="button" id="next">Nästa</button></span></section>
 <div class="scroll" tabindex="0" role="region" aria-label="Testresultat"><table><thead></thead><tbody></tbody></table></div></main>
 <script>
 const data=${JSON.stringify(tables).replaceAll('<', '\\u003c')}
 const notes={
+'Lön, flöden och API':'Fjärde omgången. SCREEN följer sjukfrånvaro från webb till SQL. PREVIEW provar endast förhandsvisning. FAIL anger avvikelse i ett steg. Flera steg kan ha samma grundorsak. Tider i delat labb.',
+'Samlad metodtäckning':'Tidigare svar enligt Metodtäckning. Nya svar avser fjärde omgången. Jämförelse inkluderar avvikelser och avsiktliga avslag. Ett svar är inget godkännande.',
+'Svar mot OpenAPI':'Hela svaret jämförs med beskrivet schema. Enbart data tar bort omslaget för felsökning. OPEN innebär ett öppet schema, N/A en fil eller ett annat utfall än 200. Referenser i felsvar följs inte.',
+'Knappar före klick':'Playwright trial på dator och mobil. READY innebär att reglaget kunde nås utan att någon handling utlöstes. DISABLED var avaktiverat. CHANGED försvann vid omrendering. TIMEOUT och BLOCKED kräver omprov. Index gäller just denna vy.',
+'Omprov före klick':'Hela urvalet i de omprövade vyerna efter längre väntan och centrering. Index gäller bara omprovet. Jämförelse per kontroll i Knappar före klick kräver ett unikt namn i samma område, på samma vy och bredd och med samma roll.',
+'Nytt visningsprov':'Alla besök från kontrollen av reglage före klick. Även omdirigeringar och externa mål utan mätta knappar ingår. Se Knappar före klick för detaljer.',
 'Riktade UI-prov':'Ett steg kan omfatta flera klick, en avläsning eller en kontroll mot SQL. FAIL anger avvikelse i steget och BLOCKED att utfallet inte kunde verifieras. Flera steg kan ha samma grundorsak.',
 'Export och avstämning':'Excel visar konto, antal periodrader, debet och kredit i ören per konto. För 1930 med datum visas netto och rörelse i kronor. Båda jämförs med SQL.',
 'Mobil och surfplatta':'Koordinater innan rullning. Huvudreglage omfattar synliga knappar, länkar och fält i huvudinnehållet. Även avsiktligt rullbara tabeller kan ge träff. Tomt tryckprov innebär att inget sådant prov ingår.',
@@ -298,12 +308,27 @@ const notes={
 const q=s=>document.querySelector(s),type=q('#type'),query=q('#query')
 for(const name of Object.keys(data))type.add(new Option(name,name))
 function row(values,tag){const tr=document.createElement('tr');for(const v of values){const td=document.createElement(tag);td.textContent=v;if(['PASS','FAIL','BLOCKED'].includes(v))td.className=v;tr.append(td)}return tr}
-if(data['Riktade UI-prov'])type.value='Riktade UI-prov'
+if(data['Lön, flöden och API'])type.value='Lön, flöden och API'
+else if(data['Riktade UI-prov'])type.value='Riktade UI-prov'
 let offset=0
 const chunk=150
+const choice=q('#status')
+const filters={
+ 'Lön, flöden och API':{'Avvikelse':r=>r[1]==='FAIL','Blockerat':r=>r[1]==='BLOCKED','Godkänt':r=>r[1]==='PASS','HTTP 5xx':r=>Number(r[7])>=500},
+ 'Samlad metodtäckning':{'Saknar svar':r=>r[4]==='0','Enbart svar':r=>Number(r[4])>0&&r[5]==='0','Med jämförelse':r=>Number(r[5])>0,'HTTP 5xx':r=>Number(r[6])>0},
+ 'Knappar före klick':{'Nåbara':r=>r[8]==='READY','Inaktiva':r=>r[8]==='DISABLED','Hinder vid första provet':r=>['CHANGED','BLOCKED','TIMEOUT'].includes(r[8]),'Hinder utan säkert omprov':r=>['CHANGED','BLOCKED','TIMEOUT'].includes(r[8])&&r[10]!=='READY'},
+ 'Svar mot OpenAPI':{'Schemafel':r=>r[7].startsWith('FAIL'),'Öppet schema':r=>r[7]==='OPEN','Ej bedömt':r=>r[7]==='N/A'}
+}
+function chooseTable(){
+ const options=Object.keys(filters[type.value]||{})
+ choice.replaceChildren(new Option('Alla',''),...options.map(k=>new Option(k,k)))
+ q('#filter').hidden=options.length===0
+ query.value='';offset=0;update()
+}
 function update(){const [head,...all]=data[type.value],needle=query.value.toLowerCase().trim()
-const filtered=all.filter(r=>r.join(' ').toLowerCase().includes(needle))
-const pages=type.value==='Visade reglage'&&filtered.length>chunk
+const predicate=filters[type.value]?.[choice.value]
+const filtered=all.filter(r=>(!predicate||predicate(r))&&r.join(' ').toLowerCase().includes(needle))
+const pages=['Visade reglage','Knappar före klick'].includes(type.value)&&filtered.length>chunk
 const visible=pages?filtered.slice(offset,offset+chunk):filtered
 q('#pager').hidden=!pages
 q('#prev').disabled=offset===0
@@ -313,6 +338,6 @@ q('#num').textContent=(pages?(offset+1)+'–'+(offset+visible.length)+' av '+fil
 q('thead').replaceChildren(row(head,'th'));q('tbody').replaceChildren(...visible.map(r=>row(r,'td')));q('.scroll').scrollTop=0;q('.scroll').scrollLeft=0}
 q('#prev').onclick=()=>{offset-=chunk;update()}
 q('#next').onclick=()=>{offset+=chunk;update()}
-type.onchange=()=>{query.value='';offset=0;update()};query.oninput=()=>{offset=0;update()};update()
+type.onchange=chooseTable;choice.onchange=query.oninput=()=>{offset=0;update()};chooseTable()
 </script></html>`
 writeFileSync(join(folder, 'index.html'), html)

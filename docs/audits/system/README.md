@@ -1,30 +1,33 @@
 # Nordklart · Systemgranskning
 
-**26 december 2026 · Version 1b1bee5 · Grundprov, fördjupning och gränssnittsprov**
+**26 december 2026 · Version 1b1bee5 · Fyra provomgångar**
 
-**Avvakta med godkännande för skarp drift.** I labbet stoppas nyregistrering före lösenordsvalet. Ny kund och nytt fakturautkast ger HTTP 500. En delbetalning på 50 kr bokförde hela beloppet 125 kr när betalnings-API:t fick enbart belopp och datum. Webbformulärets konteringsrader gav rätt delbetalningar. Produktionsdatabasen har ännu inte kunnat granskas.
+**Avvakta med godkännande för skarp drift.** Lönekörningen gick till granskning med den gamla lönen efter en sparad sjukdag. Vid ny beräkning drogs karensbeloppet två gånger. En avvisad ändring kunde radera sparad arbetstid. I labbet stoppas nyregistrering före lösenordsvalet. Ny kund och nytt fakturautkast ger HTTP 500. En delbetalning på 50 kr bokförde hela beloppet 125 kr när betalnings-API:t fick enbart belopp och datum. Webbformulärets konteringsrader gav rätt delbetalningar. Produktionsdatabasen har ännu inte kunnat granskas.
 
-[Knappar och flöden F18–26](granssnitt.md) · [Fördjupning F10–17](fortsatt.md) · [Sök i resultat](underlag/index.html) · [Grundfynd F01–09](fynd.md) · [37 områden och nio kedjor](matris.md) · [Databas](databas.md) · [Prestanda](prestanda.md) · [Kör om testerna](../../../tests/audit/README.md)
+[Lön, flöden och API F27–45](integration.md) · [Knappar och flöden F18–26](granssnitt.md) · [Fördjupning F10–17](fortsatt.md) · [Sök i resultat](underlag/index.html) · [Grundfynd F01–09](fynd.md) · [37 områden och nio kedjor](matris.md) · [Databas](databas.md) · [Prestanda](prestanda.md) · [Kör om testerna](../../../tests/audit/README.md)
 
-## Resultat efter tre provomgångar
+## Resultat efter fyra provomgångar
 
 | Område | Vad vi vet | Kvar att verifiera |
 |---|---|---|
+| [Nya flödesprov](underlag/fort-prov.tsv) | 791 steg gav 709 godkända, 77 avvikelser och 5 blockerade. Grundlön 21 000 kr och en karensrad på −775,38 kr gav 19 449,24 kr i stället för 20 224,62 kr. | [F27–45](integration.md) omfattar även raderad tid, inaktuella förmåner, kalender, underlag och bankmatchning i EUR. |
+| [Integrations-API](underlag/fort-kontrakt.tsv) | Bolagslista och kunddata ger 500. Spara efter förhandsvisning kan ge 200 utan ny post. 31 av 31 fullständiga JSON-svar med kontrollerande schema avvek. | Kontrollera klientens verkliga svar och SQL efter sparande, omförsök och fel. |
 | [Knappar och flöden](underlag/ui-klick.tsv) | 461 riktade UI-steg gav 417 godkända, 42 avvikande och 2 blockerade. Huvudbokens export gav 16 konton i stället för ett. | Rätta exporten, utläggets förval, leverantörsformuläret och vägen till Bankgiro. [F18–26](granssnitt.md) beskriver omprov. |
+| [Knappar före klick](underlag/fort-reglage.tsv) | 2 107 reglage i ett nytt urval. Därav 1 801 knappar. I [omprov](underlag/fort-omprov.tsv) gick samtliga 397 aktiva reglage att nå efter centrering. | 163 tidigare hinder saknar entydig matchning vid omprov. Kontrollera även att varje knapp ger rätt effekt. |
 | [Visade reglage](underlag/ui-reglage.tsv) | 16 696 förekomster i 352 mätningar. Av 281 flik- och menyprov passerade 279. Båda FAQ-fallen gick igenom separat i den öppnade dialogen. | Följ varje relevant handling till sparat resultat. Menyer, listrader och samma vy på flera bredder räknas upprepade gånger. |
 | [Sidmallar](underlag/sidprov.tsv) | 151 av 151 provade. 114 klarade minst en vanlig visning. | 37 saknar sådan visning. Omdirigeringar och felbilder redovisas separat. Alla lägen och hela kedjor återstår även på öppnade sidor. |
-| [HTTP-metoder](underlag/tackning.tsv) | 187 av 636 har dokumenterat svar i riktade prov. 72 jämfördes mot minst ett villkor. | 449 saknar eget svar här. Kontrollera innehåll och sidoeffekter även för metoder med 2xx. |
+| [HTTP-metoder](underlag/fort-metoder.tsv) | 348 av 636 har dokumenterat svar i riktade prov. 244 jämfördes mot minst ett villkor. | 288 saknar eget svar här. Kontrollera innehåll och sidoeffekter även för metoder med 2xx. |
 | [Ekonomi](underlag/fordjupning.tsv) | Kontosumman 125 000 kr för 2025 skulle vara 12 500 000 kr. Tre register är ofullständiga. Serie B visas som tom. | Stäm av mot SQL även vid stora datamängder. Åtgärda F03–04 och F12. |
 | [Databas](underlag/slutprov.txt) | 100 146 verifikationer inklusive vända poster och 300 426 rader. Alla 23 kontrollrader matchade efter återläsning. Fem appkontroller passerade på kopian. | Produktionsschema, externa filer och full återställning. |
 | [Byrålast](underlag/byralast.tsv) | 250 av 250 kompletta svar i isolerat prov. Den 95:e percentilen var 39,66 sekunder. | Åtta ofullständiga svar med samtidig testtrafik. Testa blandat arbete i driftslik miljö. |
 
 ## Rättningsordning
 
-1. Kontrollera schema och driftskonfiguration med läsbehörighet. Rätta registrering, kund och utkast samt risken för felaktigt bokförd delbetalning. Kör sedan hela försäljningskedjan utan förinlagda utkast.
-2. Stäm av rapporturval, kontosummor, register och seriefilter mot databasen. Rätta kvitto, utlägg, bank och mobilnavigering. Följ upp dubbla anställda, omsparning av bokslut, periodlänkar och fel vid saknat deklarationsunderlag.
+1. Rätta dubbla löneavdrag och förlorade timmar. Spärra granskning och godkännande av inaktuell lön. Kontrollera schema och driftskonfiguration med läsbehörighet. Rätta registrering, kund och utkast samt risken för felaktigt bokförd delbetalning. Kör sedan hela försäljningskedjan utan förinlagda utkast.
+2. Kontrollera API-avtal och att rätt poster sparas vid omförsök. Stäm av bankens valutabelopp, dokumentlänkar och skattehändelser. Stäm av rapporturval, kontosummor, register och seriefilter mot databasen. Rätta kvitto, utlägg, bank och mobilnavigering. Följ upp dubbla anställda, omsparning av bokslut, periodlänkar och fel vid saknat deklarationsunderlag.
 3. Mät byråarbete och export på nytt efter optimering. Slutför återstående roller, enheter och externa kedjor i testmiljö. Följ upp övriga schema-, gränssnitts- och testavvikelser.
 
-De tre omgångarna använder samma produktversion. Byggena, enhetsproven och PostgreSQL-sviten nedan är resultaten från grundprovet. Fördjupningen tillförde [319 kontroller](underlag/fordjupning.tsv), 15 sidprov, inloggad belastning och en andra återläsning. Gränssnittsprovet tillförde 461 riktade steg, en separat inventering och jämförelser av export och bank mot SQL. Projektets produktkod och skarpa data är oförändrade.
+De fyra omgångarna använder samma produktversion. Byggena, enhetsproven och PostgreSQL-sviten nedan är resultaten från grundprovet. Fördjupningen tillförde [319 kontroller](underlag/fordjupning.tsv), 15 sidprov, inloggad belastning och en andra återläsning. Gränssnittsprovet tillförde 461 riktade steg, en separat inventering och jämförelser av export och bank mot SQL. Fjärde omgången utökade [metodtäckningen](underlag/fort-metoder.tsv) med 161 metoder och lade till [kontroller före klick](underlag/fort-reglage.tsv) på två bredder. Projektets produktkod och skarpa data är oförändrade.
 
 ## Grundprovet före fördjupningen
 
@@ -44,7 +47,7 @@ De tre omgångarna använder samma produktversion. Byggena, enhetsproven och Pos
 
 [Sidregister](underlag/sidor.tsv) · [Webbprov](underlag/webb.tsv) · [API-prov](underlag/floden.tsv) · [Sökning](underlag/sokning.tsv) · [Testfiler](underlag/tester.tsv) · [Tillgänglighet](underlag/tillganglighet.tsv) · [Databasskillnader](underlag/schemaavvikelser.tsv)
 
-- **Inventerat.** 496 route-filer, varav 481 under /api, med [636 exporterade HTTP-metoder](underlag/metoder.tsv), [26 serveråtgärder](underlag/serveratgarder.tsv), [3 130 möjliga interaktiva kodställen](underlag/kontroller.tsv), [3 381 anropsställen](underlag/anrop.tsv) och [494 migrationer](underlag/migrationer.tsv). OpenAPI 3.1 matchade 123/123 metoder och vägar för v1, exklusive själva specifikationen. Nyttolaster återstår att jämföra. 19 metoder har egna riktade prov i flödestabellen. Övriga kan förekomma i enhetstest eller sidbesök. Inventering är ingen körningsgaranti.
+- **Inventerat.** 496 route-filer, varav 481 under /api, med [636 exporterade HTTP-metoder](underlag/metoder.tsv), [26 serveråtgärder](underlag/serveratgarder.tsv), [3 130 möjliga interaktiva kodställen](underlag/kontroller.tsv), [3 381 anropsställen](underlag/anrop.tsv) och [494 migrationer](underlag/migrationer.tsv). OpenAPI 3.1 matchade 123/123 metoder och vägar för v1, exklusive själva specifikationen. Jämförelsen av [50 faktiska svar](underlag/fort-kontrakt.tsv) genomfördes i fjärde omgången. 19 metoder har egna riktade prov i flödestabellen. Övriga kan förekomma i enhetstest eller sidbesök. Inventering är ingen körningsgaranti.
 - **Automatisering.** 16 scheman i Vercel har motsvarande rutt. Den sjuttonde cron-rutten hör till ett inaktivt push-tillägg. Ett separat databasjobb för förfallna leverantörsfakturor fanns. Jobben kördes inte skarpt.
 - **Visningsprov.** Chromium, Firefox och WebKit provades på 26 publika adresser i tre bredder. Inloggade prov använder Chromium, främst dator samt utvalda mobilvyer. PASS avser den enskilda mätningen. Underanrop med 400 och tillgänglighetsträffar särredovisas även vid öppnad sida. BLOCKED omfattar avsiktliga omdirigeringar och externa dokumentationslänkar. Vid grundprovet saknade 15 mallar körning och ytterligare 31 godkänd visning. Den senare [sidtabellen](underlag/sidprov.tsv) täcker alla 151. En grön sida innebär inte att formulär, lagring och nästa steg fungerar.
 - **Återstår.** Det anslutna Supabase-utbudet innehöll inte Nordklarts projekt. Tidigare uppgifter i projektminnet bekräftar inte dagens schema. BankID, externa betalningar, dokumentlagring, e-post, myndighetskvittens och övriga leverantörskedjor kräver testmiljöer. Blandad inloggad last med flera arbetsuppgifter, samtliga roller, kontroller och varianter återstår. Inga verkliga transaktioner, utskick eller inlämningar har beställts.
@@ -52,4 +55,4 @@ De tre omgångarna använder samma produktversion. Byggena, enhetsproven och Pos
 
 ## Villkor för att godkänna granskningen
 
-Avstäm produktionsschemat skrivskyddat. Kräv godkända omtester av samtliga P0- och P1-fynd i [grundprovet](fynd.md), [fördjupningen](fortsatt.md) och [gränssnittsprovet](granssnitt.md), verifiera aktiva avvikelser i F05 och dokumentera kvarvarande risker med ansvarig och datum. Kör varje återstående steg i [flödesmatrisen](matris.md) med facit och bevis. Följ företag, period, belopp och spår genom hela kedjan. Mät prestanda under representativ last och genomför återställningsprov inklusive filer. Redovisa blockerade steg separat även efter rättning.
+Avstäm produktionsschemat skrivskyddat. Kräv godkända omtester av samtliga P0- och P1-fynd i [grundprovet](fynd.md), [fördjupningen](fortsatt.md), [gränssnittsprovet](granssnitt.md) och [löne- och integrationsproven](integration.md), verifiera aktiva avvikelser i F05 och dokumentera kvarvarande risker med ansvarig och datum. Kör varje återstående steg i [flödesmatrisen](matris.md) med facit och bevis. Följ företag, period, belopp och spår genom hela kedjan. Mät prestanda under representativ last och genomför återställningsprov inklusive filer. Redovisa blockerade steg separat även efter rättning.

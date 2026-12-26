@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-26 — lön, flöden och API
+
+F27–32 stoppar säkert godkännande av berörda löner. F34–40 påverkar förslag, bilagor och deadlines. Bolagslistan, kundfält och förhandsvisning i v1 kräver åtgärd enligt F41–45. Fyra anslutna Supabase-konton saknade rätt projekt. Verkliga kvittenser, lagring och 288 separata metodprov saknas fortfarande.
+
 ## 2026-12-26 — granskning av gränssnitt och flöden
 
 Utöver F01–17 kvarstår fel i exporturval, utlägg, valfritt leverantörskonto, bankavstämning, aktiveringsväg, tangentbord, språk och mobil. Utred SRU för 1930 innan deklarationsprov. Produktionsprojektet gick fortfarande inte att välja i Supabase. Riktig filförvaring, externa testkvittenser och alla tillstånd är ännu inte verifierade.

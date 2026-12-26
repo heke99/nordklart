@@ -23,7 +23,7 @@ function scrub(value) {
     .trim()
     .slice(0, 95)
 }
-function caption(c) {
+export function caption(c) {
   if (
     (c.type === 'a' && c.link.includes('[id]')) ||
     /^(kund |artikel |leverantör |lab |audit |[a-z]\d+ 20\d\d-)/i.test(c.label)

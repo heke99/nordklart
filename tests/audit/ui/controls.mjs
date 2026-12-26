@@ -75,13 +75,24 @@ if (![390, 1440].includes(width)) throw Error('Expected width')
 const subset = process.env.VIEWS ? new RegExp(process.env.VIEWS) : null
 const first = 'controls-' + width
 const recheck = process.env.UI_RECHECK === '1'
-const prefix = (subset ? 'sample-' : recheck ? 'recheck-' : '') + first
+const retry = process.env.UI_TRIAL_RECHECK === '1'
+const trial = retry || process.env.UI_TRIAL === '1'
+if (trial && (subset || recheck)) throw Error('Run actionability separately')
+const prefix = (retry ? 'retry-' : trial ? 'trial-' : subset ? 'sample-' : recheck ? 'recheck-' : '') + first
 const load = (name) => JSON.parse(readFileSync(out + '/ui/' + name + '.json'))
-const prior = recheck ? load(first) : []
+const prior = retry ? load('trial-' + first) : recheck ? load(first) : []
 const saved = process.env.UI_RESUME === '1' && existsSync(out + '/ui/' + prefix + '.json') ? load(prefix) : []
 const same = (x, y) => x.role === y.role && x.view === y.view
 function needsCheck(t) {
   if (saved.some((r) => same(t, r))) return false
+  if (retry) {
+    const row = prior.find((r) => same(t, r))
+    return (
+      row &&
+      (row.state === 'BLOCKED' ||
+        row.controls.some((c) => c.trial && !['READY', 'DISABLED'].includes(c.trial)))
+    )
+  }
   if (subset) return subset.test(t.view)
   if (!recheck) return true
   const r = prior.find((x) => same(x, t))
@@ -128,6 +139,7 @@ async function inspect(ctx, page, { role, path, view, url }) {
     await page.waitForLoadState('networkidle', { timeout: 4800 }).catch(() => {
       row.busy = true
     })
+    if (retry) await page.waitForTimeout(1000)
     if (recheck && ['/expenses/new', '/settings'].includes(view))
       await page.waitForURL((u) => u.pathname !== view, { timeout: 8500 }).catch(() => {})
     if (
@@ -286,6 +298,40 @@ async function inspect(ctx, page, { role, path, view, url }) {
       return result
     })
     for (const c of row.controls) c.hit = hits[c.idx] ?? null
+    if (trial) {
+      // Playwright checks scrolling, visibility, stability and hit testing.
+      // No handler, navigation or submission is invoked by trial clicks.
+      row.controls = row.controls.filter((c) =>
+        ['button', 'tab', 'combobox', 'switch', 'checkbox', 'radio', 'menuitem'].includes(c.type),
+      )
+      for (const c of row.controls) {
+        if (c.disabled) {
+          c.trial = 'DISABLED'
+          continue
+        }
+        const el = page.locator('[data-nk-test="' + c.idx + '"]')
+        const start = performance.now()
+        try {
+          if (retry)
+            await el.evaluate((e) =>
+              e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }),
+            )
+          if (width === 390) await el.tap({ trial: true, timeout: retry ? 6500 : 2400 })
+          else await el.click({ trial: true, timeout: retry ? 6500 : 2400 })
+          c.trial = 'READY'
+        } catch (e) {
+          if (retry)
+            c.note = /intercepts pointer events/.test(e.message)
+              ? 'Övertäckt'
+              : /not stable/.test(e.message)
+                ? 'Rörelse'
+                : 'Ej fastställt'
+          c.trial = (await el.count()) === 0 ? 'CHANGED' : e.name === 'TimeoutError' ? 'TIMEOUT' : 'BLOCKED'
+        }
+        c.ms = Math.round(performance.now() - start)
+      }
+      return row
+    }
     row.before = row.requests
     if (!modal)
       for (const c of row.controls) {
@@ -365,7 +411,7 @@ try {
       write(prefix, saved)
     }
   }
-  await Promise.all(Array.from({ length: recheck ? 1 : 2 }, () => worker()))
+  await Promise.all(Array.from({ length: recheck ? 1 : retry ? 2 : trial ? 3 : 2 }, () => worker()))
 } finally {
   await browser.close()
 }
