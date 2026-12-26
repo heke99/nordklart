@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-26 — granskning av gränssnitt och flöden
+
+Granskade UI, register och ekonomi parallellt i samma lokala labb. Fryste [resultat](../docs/audits/system/underlag/index.html) och uppdaterade matrisen. Första genomgångens tillfälliga löneutkast ersattes i omprovet av aprilkörningen. 16 696 reglageförekomster räknar upprepningar. Statisk kod, sidvisning och faktisk interaktion redovisas var för sig. Inga externa utskick, produktionsskrivningar eller rättningar.
+
 ## 2026-12-26 — fördjupad systemgranskning
 
 Fördjupade granskningen av 1b1bee5 med syntetiska testdata. Vercels loggar visade sex felposter för Server Action på startsidan under mätperioden. Produktionsprojektet saknades fortsatt i anslutna Supabase-konton. Byggen och fullständiga enhets- och pg-real-sviter återanvändes från grundprovet. Inga produktändringar, publiceringar eller skrivningar i drift. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).

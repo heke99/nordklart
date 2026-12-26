@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-26 — granskning av gränssnitt och flöden
+
+Prioritera P0 enligt tidigare granskning och kontrollera skarpt schema skrivskyddat. Följ upp F18–24 i [UI-rapporten](../docs/audits/system/granssnitt.md). Jämför faktisk Excel-fil med skärmens tillämpade intervall och SQL. Kontrollera utlägg och bokföring i båda företagsformerna. Mät första användbara bankfilter samt fullständig avstämning under jämförbar belastning.
+
 ## 2026-12-26 — fördjupad systemgranskning
 
 Bekräfta produktionsschema med läsbehörighet. Omtesta aktivering i driftlik testmiljö. Prioritera rättning av kund, utkast och beloppsstyrd delbetalning med kontroll av 1930 och 1510 efter varje delsteg. Följ sedan F03–04, F12–17 och resterande rader i flödesmatrisen. Ingen produktändring ingick i granskningen. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).

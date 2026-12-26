@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-26 — granskning av gränssnitt och flöden
+
+461 riktade UI-steg gav 417 PASS, 42 FAIL och 2 BLOCKED. REG022 följdes upp separat med IBAN-01–06. EKB-01 kvarstår. 352 mätningar gav 284 öppnade vyer, 50 omdirigeringar och 18 externa mål. 279/281 menyprov gick igenom, båda FAQ-fallen klarade separat prov i dialogen. 6/6 jämförelser av export och bank mot SQL passerade. Testpaketets 7/7 prov samt lint och rapportkontroller på 390 och 1 440 px godkända.
+
 ## 2026-12-26 — fördjupad systemgranskning
 
 Av 151 provade sidmallar har 114 minst en godkänd vanlig visning. 187/636 metoder har riktat svar, 72 minst ett villkorsprov. 319 nya steg gav 134 PASS, 27 FAIL, 138 HTTP_OK, 18 HTTP_OTHER och 2 BLOCKED. 23/23 kontrollrader matchade efter återläsning och 5/5 appkontroller passerade på kopian. Inloggad byrålast gav 250/250 med p95 39 656 ms i isolerat prov. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).

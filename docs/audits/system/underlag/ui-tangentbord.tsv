@@ -1,0 +1,25 @@
+Fil	Rad	Element	Tabindex	Tangenthanterare	Roll	Spridda attribut
+app/(dashboard)/invoices/recurring/page.tsx	193	div	nej	nej	nej	nej
+app/(dashboard)/pending/page.tsx	1051	div	nej	nej	nej	nej
+components/bookkeeping/DocumentUploadZone.tsx	207	div	nej	nej	nej	nej
+components/deadlines/DeadlineCard.tsx	100	div	nej	nej	nej	nej
+components/deadlines/DeadlineCard.tsx	138	div	nej	nej	nej	nej
+components/extensions/general/InvoiceInboxWorkspace.tsx	1061	div	nej	nej	nej	nej
+components/extensions/general/NordklartMigrationWorkspace.tsx	1092	div	nej	nej	nej	nej
+components/import/BankFileUploadStep.tsx	145	div	nej	nej	nej	nej
+components/import/SIEUploadStep.tsx	127	div	nej	nej	nej	nej
+components/reports/INK2DeclarationView.tsx	329	tr	nej	nej	nej	nej
+components/reports/NEDeclarationView.tsx	245	tr	nej	nej	nej	nej
+components/reports/views/index.tsx	297	td	nej	nej	nej	nej
+components/reports/views/index.tsx	300	td	nej	nej	nej	nej
+components/reports/views/index.tsx	306	td	nej	nej	nej	nej
+components/reports/views/index.tsx	345	td	nej	nej	nej	nej
+components/reports/views/index.tsx	348	td	nej	nej	nej	nej
+components/reports/views/index.tsx	354	td	nej	nej	nej	nej
+components/reports/views/index.tsx	760	tr	nej	nej	nej	nej
+components/reports/views/index.tsx	901	tr	nej	nej	nej	nej
+components/reports/views/index.tsx	986	tr	nej	nej	nej	nej
+components/reports/views/index.tsx	2138	tr	nej	nej	nej	nej
+components/reports/views/index.tsx	2474	tr	nej	nej	nej	nej
+components/ui/data-list.tsx	78	div	nej	nej	nej	nej
+components/ui/tag-input.tsx	78	div	nej	nej	nej	nej

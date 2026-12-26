@@ -1,16 +1,18 @@
 # Nordklart · Systemgranskning
 
-**26 december 2026 · Version 1b1bee5 · Grundprov och fördjupning**
+**26 december 2026 · Version 1b1bee5 · Grundprov, fördjupning och gränssnittsprov**
 
 **Avvakta med godkännande för skarp drift.** I labbet stoppas nyregistrering före lösenordsvalet. Ny kund och nytt fakturautkast ger HTTP 500. En delbetalning på 50 kr bokförde hela beloppet 125 kr när betalnings-API:t fick enbart belopp och datum. Webbformulärets konteringsrader gav rätt delbetalningar. Produktionsdatabasen har ännu inte kunnat granskas.
 
-[Läs fördjupningen med åtgärder F10–17](fortsatt.md) · [Sök i resultat](underlag/index.html) · [Grundfynd F01–09](fynd.md) · [37 områden och nio kedjor](matris.md) · [Databas](databas.md) · [Prestanda](prestanda.md) · [Kör om testerna](../../../tests/audit/README.md)
+[Knappar och flöden F18–26](granssnitt.md) · [Fördjupning F10–17](fortsatt.md) · [Sök i resultat](underlag/index.html) · [Grundfynd F01–09](fynd.md) · [37 områden och nio kedjor](matris.md) · [Databas](databas.md) · [Prestanda](prestanda.md) · [Kör om testerna](../../../tests/audit/README.md)
 
-## Resultat efter båda provomgångarna
+## Resultat efter tre provomgångar
 
 | Område | Vad vi vet | Kvar att verifiera |
 |---|---|---|
-| [Sidmallar](underlag/sidprov.tsv) | 151 av 151 provade. 114 klarade minst en vanlig visning. | 37 saknar sådan visning. Omdirigeringar och felbilder redovisas separat. Knappar och hela kedjor återstår även på öppnade sidor. |
+| [Knappar och flöden](underlag/ui-klick.tsv) | 461 riktade UI-steg gav 417 godkända, 42 avvikande och 2 blockerade. Huvudbokens export gav 16 konton i stället för ett. | Rätta exporten, utläggets förval, leverantörsformuläret och vägen till Bankgiro. [F18–26](granssnitt.md) beskriver omprov. |
+| [Visade reglage](underlag/ui-reglage.tsv) | 16 696 förekomster i 352 mätningar. Av 281 flik- och menyprov passerade 279. Båda FAQ-fallen gick igenom separat i den öppnade dialogen. | Följ varje relevant handling till sparat resultat. Menyer, listrader och samma vy på flera bredder räknas upprepade gånger. |
+| [Sidmallar](underlag/sidprov.tsv) | 151 av 151 provade. 114 klarade minst en vanlig visning. | 37 saknar sådan visning. Omdirigeringar och felbilder redovisas separat. Alla lägen och hela kedjor återstår även på öppnade sidor. |
 | [HTTP-metoder](underlag/tackning.tsv) | 187 av 636 har dokumenterat svar i riktade prov. 72 jämfördes mot minst ett villkor. | 449 saknar eget svar här. Kontrollera innehåll och sidoeffekter även för metoder med 2xx. |
 | [Ekonomi](underlag/fordjupning.tsv) | Kontosumman 125 000 kr för 2025 skulle vara 12 500 000 kr. Tre register är ofullständiga. Serie B visas som tom. | Stäm av mot SQL även vid stora datamängder. Åtgärda F03–04 och F12. |
 | [Databas](underlag/slutprov.txt) | 100 146 verifikationer inklusive vända poster och 300 426 rader. Alla 23 kontrollrader matchade efter återläsning. Fem appkontroller passerade på kopian. | Produktionsschema, externa filer och full återställning. |
@@ -19,10 +21,10 @@
 ## Rättningsordning
 
 1. Kontrollera schema och driftskonfiguration med läsbehörighet. Rätta registrering, kund och utkast samt risken för felaktigt bokförd delbetalning. Kör sedan hela försäljningskedjan utan förinlagda utkast.
-2. Stäm av kontosummor, register och seriefilter mot databasen. Följ upp dubbla anställda, omsparning av bokslut, periodlänkar och fel vid saknat deklarationsunderlag.
+2. Stäm av rapporturval, kontosummor, register och seriefilter mot databasen. Rätta kvitto, utlägg, bank och mobilnavigering. Följ upp dubbla anställda, omsparning av bokslut, periodlänkar och fel vid saknat deklarationsunderlag.
 3. Mät byråarbete och export på nytt efter optimering. Slutför återstående roller, enheter och externa kedjor i testmiljö. Följ upp övriga schema-, gränssnitts- och testavvikelser.
 
-De två omgångarna använder samma produktversion. Byggena, enhetsproven och PostgreSQL-sviten nedan är resultaten från grundprovet. Fördjupningen tillförde [319 kontroller](underlag/fordjupning.tsv), 15 sidprov, inloggad belastning och en andra återläsning. Projektets produktkod och skarpa data är oförändrade.
+De tre omgångarna använder samma produktversion. Byggena, enhetsproven och PostgreSQL-sviten nedan är resultaten från grundprovet. Fördjupningen tillförde [319 kontroller](underlag/fordjupning.tsv), 15 sidprov, inloggad belastning och en andra återläsning. Gränssnittsprovet tillförde 461 riktade steg, en separat inventering och jämförelser av export och bank mot SQL. Projektets produktkod och skarpa data är oförändrade.
 
 ## Grundprovet före fördjupningen
 
@@ -50,4 +52,4 @@ De två omgångarna använder samma produktversion. Byggena, enhetsproven och Po
 
 ## Villkor för att godkänna granskningen
 
-Avstäm produktionsschemat skrivskyddat. Kräv godkända omtester av samtliga P0- och P1-fynd i [grundprovet](fynd.md) och [fördjupningen](fortsatt.md), verifiera aktiva avvikelser i F05 och dokumentera kvarvarande risker med ansvarig och datum. Kör varje återstående steg i [flödesmatrisen](matris.md) med facit och bevis. Följ företag, period, belopp och spår genom hela kedjan. Mät prestanda under representativ last och genomför återställningsprov inklusive filer. Redovisa blockerade steg separat även efter rättning.
+Avstäm produktionsschemat skrivskyddat. Kräv godkända omtester av samtliga P0- och P1-fynd i [grundprovet](fynd.md), [fördjupningen](fortsatt.md) och [gränssnittsprovet](granssnitt.md), verifiera aktiva avvikelser i F05 och dokumentera kvarvarande risker med ansvarig och datum. Kör varje återstående steg i [flödesmatrisen](matris.md) med facit och bevis. Följ företag, period, belopp och spår genom hela kedjan. Mät prestanda under representativ last och genomför återställningsprov inklusive filer. Redovisa blockerade steg separat även efter rättning.

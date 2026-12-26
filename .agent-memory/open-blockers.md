@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-26 — granskning av gränssnitt och flöden
+
+Utöver F01–17 kvarstår fel i exporturval, utlägg, valfritt leverantörskonto, bankavstämning, aktiveringsväg, tangentbord, språk och mobil. Utred SRU för 1930 innan deklarationsprov. Produktionsprojektet gick fortfarande inte att välja i Supabase. Riktig filförvaring, externa testkvittenser och alla tillstånd är ännu inte verifierade.
+
 ## 2026-12-26 — fördjupad systemgranskning
 
 F01–02 kvarstår. F10–11 stoppar godkännande i labbet. F12 visar ofullständig debetsumma, F13 dubbla anställda och F14–16 problem med bokslut, periodlänkar och felhantering. F17 visar långsam byråvy och export. Produktionsschema och leverantörskedjor, däribland verkligt filarkiv, har ännu inte verifierats. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).

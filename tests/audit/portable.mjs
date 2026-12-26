@@ -8,6 +8,7 @@ const read = (path) => readFileSync(resolve(docs, path))
 const summary = JSON.parse(read('underlag/resultat.json'))
 const sections = new Map([
   ['README.md', ['oversikt', 'Översikt']],
+  ['granssnitt.md', ['granssnitt', 'Knappar och flöden']],
   ['fortsatt.md', ['fordjupning', 'Fördjupning']],
   ['fynd.md', ['fynd', 'Grundfynd']],
   ['matris.md', ['matris', 'Flöden']],
@@ -83,7 +84,7 @@ figure{text-align:center}figcaption{margin-bottom:1rem}img{max-width:100%;height
 <header><small>NORDKLART &nbsp; / &nbsp; ${summary.commit.slice(0, 8)} &nbsp; / &nbsp; TESTMILJÖ</small>
 <h1>Systemgranskning</h1><div class="summary">
 <div class="red"><b>Avvakta</b>med godkännande</div><div><b>${summary.extended.pages} / ${summary.summary.pages}</b>sidmallar provade</div>
-<div><b>${summary.extended.methods} / ${summary.summary.methods}</b>HTTP-metoder med svar</div><div><b>39,7 s</b>p95 vid 250 byråkonton</div>
+<div><b>${Object.values(summary.ui.steps).reduce((a, b) => a + b, 0)}</b>riktade UI-prov</div><div><b>39,7 s</b>p95 vid 250 byråkonton</div>
 </div></header>
 <nav aria-label="Innehåll">${nav}<a href="#bilder">Skärmbilder</a></nav>
 <main>${contents}<section id="bilder"><h2>Skärmbilder från proven</h2></section>${[...images.values()].join('')}</main></body></html>`

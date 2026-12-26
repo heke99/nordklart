@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-26 — granskning av gränssnitt och flöden
+
+Utökade granskningen med 461 UI-steg, inventering på två bredder med 74 omprov, 36 separata breddmätningar, 18 SQL-mätningar och sex jämförelser av export och bank mot SQL. Testade konsultens kundbyte i två flikar, löneutkast och avbryt. Underlag och omprov finns i [UI-rapporten](../docs/audits/system/granssnitt.md).
+
 ## 2026-12-26 — fördjupad systemgranskning
 
 Utökade lokala prov för ytterligare 15 sidmallar, aktiveringsmejl i lokal inkorg, SIE och bank, kundbetalning, lön, AGI, NE, rapporter, anläggningar, bokslutsjusteringar och 250 inloggade byråkonton. Andra återläsningen jämfördes och appen provades mot kopian. Sökbara resultat finns under docs/audits/system. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).

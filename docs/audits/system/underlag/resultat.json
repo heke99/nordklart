@@ -73,5 +73,45 @@
     "render": 114,
     "methods": 187,
     "compared": 72
+  },
+  "ui": {
+    "views": 352,
+    "pairs": 176,
+    "states": {
+      "EXTERNAL": 18,
+      "OPEN": 284,
+      "REDIRECT": 50
+    },
+    "controls": 16696,
+    "buttons": 1556,
+    "disabled": 233,
+    "unnamed": 184,
+    "unknown": 66,
+    "hiddenCenter": 7,
+    "small": 5612,
+    "overflow": 8,
+    "busy": 60,
+    "actions": {
+      "PASS": 279,
+      "TIMEOUT": 2
+    },
+    "mobile": 36,
+    "rechecked": 74,
+    "comparison": {
+      "PASS": 6
+    },
+    "steps": {
+      "BLOCKED": 2,
+      "FAIL": 42,
+      "PASS": 417
+    },
+    "files": 1721,
+    "inspected": 297,
+    "literal": 3521,
+    "dynamic": 70,
+    "language": 99,
+    "uniqueMissing": 91,
+    "visibleMissing": 24,
+    "mouse": 24
   }
 }

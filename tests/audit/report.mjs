@@ -1,6 +1,7 @@
 // Export only explicit fields from local artefacts. Never export fixture IDs, users or response bodies.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { appendUi } from './ui/report.mjs'
 import { appendExtended } from './extended/report.mjs'
 import { out } from './inventory.mjs'
 const folder = join(out, 'report')
@@ -235,6 +236,7 @@ const totals = {
 }
 const extra = appendExtended({ table, folder, linked, routes, journeys })
 if (extra) totals.extended = extra
+if (process.argv.includes('--ui')) totals.ui = appendUi({ table })
 writeFileSync(join(folder, 'resultat.json'), JSON.stringify(totals, null, 2) + '\n')
 console.log(totals)
 for (const name of [
@@ -256,18 +258,29 @@ const html = `<!doctype html>
 header{background:#103b33;color:white;padding:2rem max(4%,calc((100% - 1460px)/2))}
 main{max-width:1580px;padding:1.75rem 4%;margin:auto}h1{font-size:clamp(1.75rem,4vw,2.4rem);font-weight:550;margin:.5rem 0}p{margin:.5rem 0;max-width:84ch}
 small{font-size:.875rem;letter-spacing:.04em;color:#d2f3df}section{display:flex;gap:1rem;flex-wrap:wrap;margin:1.5rem 0;align-items:end}
+#pager button{font:inherit;color:#134138;padding:.58rem .8rem;border:1px solid #76968b;border-radius:.35rem;background:#fff;cursor:pointer}#pager button:disabled{opacity:.5;cursor:default}
 select,input{font:inherit;display:block;padding:.65rem;background:white;border:1px solid #76968b;border-radius:.35rem;max-width:100%;margin-top:.3rem}
 label{min-width:0}output{padding:.75rem 0;color:#47675e}.scroll{border:1px solid #d5e0dc;max-height:62vh;overflow:auto;background:white;border-radius:.4rem}
 table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-size:.925rem}td,th{padding:.68rem .8rem;border-bottom:1px solid #e3ebe9;vertical-align:top;min-width:5rem;overflow-wrap:anywhere}th{position:sticky;top:0;background:#e4ede8;color:#284a42;white-space:nowrap}td:first-child{min-width:13rem}tr:hover{background:#f1faf6}.FAIL{color:#a32222;font-weight:650}.PASS{color:#12654d;font-weight:650}.BLOCKED{color:#8e4d07;font-weight:650}
 </style>
 <header><small>NORDKLART &nbsp; / &nbsp; ${commit.slice(0, 8)} &nbsp; / &nbsp; LOKAL TESTMILJÖ</small><h1>Granskningsunderlag</h1>
-<p>${extra ? `Båda provomgångarna täcker ${extra.pages} sidmallar och ${extra.methods} HTTP-metoder med registrerat svar. Välj Fördjupning för de nya proven. Grundprovet följer här. ` : ''}${totals.renderAttempted} av ${summary.pages} sidmallar har öppnats eller följts till en omdirigering. ${totals.renderPassedAtLeastOnce} klarade minst ett visningsprov. Ett grönt visningsprov gäller bara det testade steget.</p></header>
+<p>${totals.ui ? 'Välj Riktade UI-prov för knappar och flöden eller Visade reglage för inventeringen. ' : ''}${extra ? `Grundprov och fördjupning täcker ${extra.pages} sidmallar och ${extra.methods} HTTP-metoder med registrerat svar. Grundprovet följer här. ` : ''}${totals.renderAttempted} av ${summary.pages} sidmallar har öppnats eller följts till en omdirigering. ${totals.renderPassedAtLeastOnce} klarade minst ett visningsprov. Ett grönt visningsprov gäller bara det testade steget.</p></header>
 <main><p id="help"></p>
-<section><label>Välj underlag<select id="type"></select></label><label>Filtrera rader<input type="search" id="query" placeholder="Sök på vy, kod eller status"></label><output id="num" aria-live="polite"></output></section>
+<section><label>Välj underlag<select id="type"></select></label><label>Filtrera rader<input type="search" id="query" placeholder="Sök på vy, kod eller status"></label><output id="num" aria-live="polite"></output><span id="pager" hidden><button type="button" id="prev">Föregående</button> <button type="button" id="next">Nästa</button></span></section>
 <div class="scroll" tabindex="0" role="region" aria-label="Testresultat"><table><thead></thead><tbody></tbody></table></div></main>
 <script>
 const data=${JSON.stringify(tables).replaceAll('<', '\\u003c')}
 const notes={
+'Riktade UI-prov':'Ett steg kan omfatta flera klick, en avläsning eller en kontroll mot SQL. FAIL anger avvikelse i steget och BLOCKED att utfallet inte kunde verifieras. Flera steg kan ha samma grundorsak.',
+'Export och avstämning':'Excel visar konto, antal periodrader, debet och kredit i ören per konto. För 1930 med datum visas netto och rörelse i kronor. Båda jämförs med SQL.',
+'Mobil och surfplatta':'Koordinater innan rullning. Huvudreglage omfattar synliga knappar, länkar och fält i huvudinnehållet. Även avsiktligt rullbara tabeller kan ge träff. Tomt tryckprov innebär att inget sådant prov ingår.',
+'Omprov av vyer':'Första och senaste mätning i samma labb. Den senaste används i tabellerna för vyer och reglage även vid försämrat utfall. Innehållet kan ändras under laddning.',
+'UI per vy':'OPEN innebär ett taget stickprov på sidan. Väntan bröts när nätverket inte hann bli stilla. Dynamiska reglage kan saknas. Varje vy och bredd räknas för sig. Granska felsvar och hinder separat.',
+'Visade reglage':'Likadana reglage i samma vy är grupperade. Antal räknar förekomster. Första index är nollbaserat i urvalet. Träff gäller mittpunkten efter rullning. Tomt klickprov betyder att detta automatiska prov saknas. Se även Riktade UI-prov.',
+'Flikar och menyer':'PASS gäller öppning eller valt läge. TIMEOUT kräver omprov. Alternativ i en öppnad meny och effekter på lagrade uppgifter kräver egna prov.',
+'Saknade texter':'Varje rad är ett kodställe. Synlig avser att nyckeln har påträffats i sidtexten på minst en vy, oavsett anropsställe.',
+'Tangentbord i kod':'Kandidater från statisk läsning av klickhanterare. Kontrollera även underordnade länkar och komponenternas slutliga HTML.',
+'Bankhistorik':'Tre SQL-körningar per urval. history sträcker sig till 26 december 2026. period börjar 1 januari 2026. first och last mäter första och sista sidan. aggregate summerar endast bokförda rader.',
 'Fördjupning':'PASS och FAIL gäller ett enskilt villkor. HTTP_OK och HTTP_OTHER gäller enbart svarskod. Ett avvikande steg kan bero på förutsättningar eller testmetod. Läs kommentar och omtest.',
 'Metodtäckning':'Unika metoder med registrerat svar i riktade prov. Jämförelse kan avse enbart status eller felkod. Ej belagd omfattar även anrop i sidbesök och enhetstest som saknar eget spår här.',
 'Samtliga sidmallar':'PASS gäller ett visningsprov. INVALID_OK gäller felmeddelande för ogiltig länk. REDIRECT_OK gäller rätt målsida. REDIRECT avser extern omdirigering som inte följts.',
@@ -285,10 +298,21 @@ const notes={
 const q=s=>document.querySelector(s),type=q('#type'),query=q('#query')
 for(const name of Object.keys(data))type.add(new Option(name,name))
 function row(values,tag){const tr=document.createElement('tr');for(const v of values){const td=document.createElement(tag);td.textContent=v;if(['PASS','FAIL','BLOCKED'].includes(v))td.className=v;tr.append(td)}return tr}
+if(data['Riktade UI-prov'])type.value='Riktade UI-prov'
+let offset=0
+const chunk=150
 function update(){const [head,...all]=data[type.value],needle=query.value.toLowerCase().trim()
 const filtered=all.filter(r=>r.join(' ').toLowerCase().includes(needle))
-q('#help').textContent=notes[type.value];q('#num').textContent=filtered.length+' av '+all.length+' rader'
-q('thead').replaceChildren(row(head,'th'));q('tbody').replaceChildren(...filtered.map(r=>row(r,'td')));q('.scroll').scrollTop=0}
-type.onchange=()=>{query.value='';update()};query.oninput=update;update()
+const pages=type.value==='Visade reglage'&&filtered.length>chunk
+const visible=pages?filtered.slice(offset,offset+chunk):filtered
+q('#pager').hidden=!pages
+q('#prev').disabled=offset===0
+q('#next').disabled=offset+chunk>=filtered.length
+q('#help').textContent=notes[type.value]
+q('#num').textContent=(pages?(offset+1)+'–'+(offset+visible.length)+' av '+filtered.length+' träffar · ':filtered.length+' av ')+all.length+' rader'
+q('thead').replaceChildren(row(head,'th'));q('tbody').replaceChildren(...visible.map(r=>row(r,'td')));q('.scroll').scrollTop=0;q('.scroll').scrollLeft=0}
+q('#prev').onclick=()=>{offset-=chunk;update()}
+q('#next').onclick=()=>{offset+=chunk;update()}
+type.onchange=()=>{query.value='';offset=0;update()};query.oninput=()=>{offset=0;update()};update()
 </script></html>`
 writeFileSync(join(folder, 'index.html'), html)

@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-26 — granskning av gränssnitt och flöden
+
+Tredje provomgången på 1b1bee5 finns i [Knappar och flöden](../docs/audits/system/granssnitt.md). Avvakta med godkännande. Huvudbok 3001 gav 16 konton i Excel via knappen, medan explicit filtrerad API-export stämde mot SQL. Kvitto till utlägg tappade privat förval. Ingen produktändring eller publicering.
+
 ## 2026-12-26 — fördjupad systemgranskning
 
 Fördjupningen på testgrenen använder samma produktversion 1b1bee5. Avvakta med godkännande. Utöver F01–02 fastnar registrering efter bekräftelse och beloppsbaserad delbetalning slutbetalar för mycket i labbet. Produktionsdatabasen var fortfarande inte tillgänglig i de fyra anslutna Supabase-kontona. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).

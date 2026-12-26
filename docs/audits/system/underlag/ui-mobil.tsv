@@ -1,0 +1,37 @@
+Vy	Roll	Bredd	Överbredd px	Huvudreglage	Minst delvis utanför	Helt till höger	Högerkant px	Tryckprov	Hinder
+/articles/[id]	owner	390	414	3	3	2	804		—
+/articles/[id]	owner	320	484	3	3	2	804		—
+/articles/[id]	owner	768	308	3	2	1	1076		—
+/articles/[id]	owner	1440	0	3	0	0			—
+/agency/clients	owner	390	259	102	100	100	737		—
+/agency/clients	owner	320	329	102	100	100	737		—
+/agency/clients	owner	768	153	102	101	100	1009		—
+/agency/clients	owner	1440	0	102	0	0			—
+/bookkeeping/[id]	owner	390	15	6	1	0	405		—
+/bookkeeping/[id]	owner	320	85	6	1	0	405		—
+/bookkeeping/[id]	owner	768	0	6	0	0			—
+/bookkeeping/[id]	owner	1440	0	6	0	0			—
+/reports/trial-balance	owner	390	19	21	0	0			—
+/reports/trial-balance	owner	320	89	21	0	0			—
+/reports/trial-balance	owner	768	4	21	1	0	772		—
+/reports/trial-balance	owner	1440	0	21	0	0			—
+/reports/resultatrapport	owner	390	36	9	0	0			—
+/reports/resultatrapport	owner	320	106	9	0	0			—
+/reports/resultatrapport	owner	768	66	9	1	0	834		—
+/reports/resultatrapport	owner	1440	0	9	0	0			—
+/skattekonto	owner	390	171	5	1	1	561		—
+/skattekonto	owner	320	241	5	2	1	561		—
+/skattekonto	owner	768	65	5	1	0	833		—
+/skattekonto	owner	1440	0	5	0	0			—
+/salary/employees	owner	390	0	4	0	0		PASS	—
+/salary/employees	owner	320	0	4	0	0			—
+/salary/employees	owner	768	0	4	0	0			—
+/salary/employees	owner	1440	0	4	0	0			—
+/platform/companies/[companyId]	admin	390	42	24	2	1	534		—
+/platform/companies/[companyId]	admin	320	112	24	18	1	534		—
+/platform/companies/[companyId]	admin	768	37	24	2	1	1036		—
+/platform/companies/[companyId]	admin	1440	0	24	0	0			—
+/platform/skatteverket	admin	390	11	3	0	0			—
+/platform/skatteverket	admin	320	81	3	0	0			—
+/platform/skatteverket	admin	768	97	3	0	0			—
+/platform/skatteverket	admin	1440	0	3	0	0			—

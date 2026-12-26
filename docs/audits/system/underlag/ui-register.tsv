@@ -1,0 +1,93 @@
+ID	Vy	Kontroll	Förväntat	Utfall	Status	ms
+REG001	Fakturalista	Filtrera Obetalda	Aktiv flik med 0 rader enligt SQL	0 rader, aktiv	PASS	745
+REG002	Fakturalista	Filtrera Betalda	Aktiv flik med 3 rader enligt SQL	3 rader, aktiv	PASS	742
+REG003	Fakturalista	Filtrera Utkast	Aktiv flik med 1 rad enligt SQL	1 rad, aktiv	PASS	529
+REG004	Fakturalista	Filtrera Proforma	Aktiv flik med 0 rader enligt SQL	0 rader, aktiv	PASS	590
+REG005	Fakturalista	Filtrera Följesedel	Aktiv flik med 0 rader enligt SQL	0 rader, aktiv	PASS	626
+REG006	Fakturalista	Filtrera Kredit	Aktiv flik med 0 rader enligt SQL	0 rader, aktiv	PASS	794
+REG007	Fakturalista	Filtrera Makulerade	Aktiv flik med 0 rader enligt SQL	0 rader, aktiv	PASS	652
+REG008	Fakturalista	Filtrera Alla	Aktiv flik med 4 rader enligt SQL	4 rader, aktiv	PASS	666
+REG009	Fakturalista	Sök och rensa	Inga falska träffar och rätt antal vid rensning	Nollställning fungerar	PASS	1246
+REG010	Fakturalista	Mobilfilter betalstatus	Betalda följer SQL i mobilvy	3 betalda	PASS	3522
+REG011	Ny faktura	Ny faktura	Formulär utan sparade uppgifter	Tom första rad	PASS	10255
+REG012	Ny faktura	Utkast utan kund och beskrivning	Båda felmeddelandena syns	Båda felen visas	PASS	1691
+REG013	Ny faktura	Skapa kund, avbryt med Escape	Kunddialog utan sparad kund	Ingen kund sparad	PASS	4713
+REG014	Ny faktura	Öppna kundväljare	Alla tillgängliga kunder kan väljas	1000 alternativ av 1202	FAIL	7481
+REG015	Ny faktura	Välj befintlig kund	Rätt kund och svensk moms	Kund vald och 25 %	PASS	5527
+REG016	Ny faktura	Fyll antal och à-pris	2 gånger 50 kr, moms 25 kr, totalt 125 kr	100 + 25 = 125 kr	PASS	2965
+REG017	Ny faktura	Lägg till fakturarad	Extra rad à 20 kr ger 150 kr	150 kr	PASS	3818
+REG018	Ny faktura	Läs tillgängligt namn på ta bort	Läsbar etikett för varje radknapp	2 knappar utan namn	FAIL	74
+REG019	Ny faktura	Ta bort andra raden	125 kr och sista kvarvarande raden skyddad	125 kr och spärrad borttagning	PASS	980
+REG020	Ny faktura	Växla moms 12 % och återställ	112 kr och därefter 125 kr	112 kr, sedan 125 kr	PASS	2857
+REG021	Ny faktura	Visa ROT och dölj igen	Fält för underlag visas och döljs	Fastighetsbeteckning visas och döljs	PASS	4480
+REG022	Ny faktura	Granska utan bankuppgifter	Betalningsdialog eller granskning utan bokning	Betalningsdialog visas, klick på Internationella betalningar tog för lång tid	BLOCKED	21034
+REG023	Ny faktura	Proformafaktura och avbryt	Dokumentspecifik granskning, inget sparas	Rätt dokument, åter till formuläret	PASS	5702
+REG024	Ny faktura	Följesedel och avbryt	Dokumentspecifik granskning, inget sparas	Rätt dokument, åter till formuläret	PASS	5112
+REG025	Ny faktura	Återgå till vanlig faktura	Utkastknapp och ursprunglig rad	Utkastknapp och rad kvar	PASS	1936
+REG026	Ny faktura	Spara som utkast	2xx och ett utkast med total 125 kr	HTTP 500, 0 fakturor	FAIL	2962
+REG027	Ny faktura	Utkast efter misslyckad sparning	Tydlig återkoppling och bibehållna uppgifter	Feltext visas, uppgifter kvar	PASS	178
+REG028	Ny faktura	Självfaktura och tillbaka	Externt nummer och mottagningsdatum växlar	Fälten växlar korrekt	PASS	1769
+REG029	Artikellista	Öppna register	Första testpost och sökruta	Första posten syns	PASS	9405
+REG030	Artikellista	Sortera artikelnummer	Vald rubrik styr sortering och URL	Stigande	PASS	9480
+REG031	Artikellista	Sortera benämning	Vald rubrik styr sortering och URL	Stigande	PASS	9464
+REG032	Artikellista	Sortera typ	Vald rubrik styr sortering och URL	Stigande	PASS	4390
+REG033	Artikellista	Sortera enhet	Vald rubrik styr sortering och URL	Stigande	PASS	4343
+REG034	Artikellista	Sortera pris exkl. moms	Vald rubrik styr sortering och URL	Stigande	PASS	3722
+REG035	Artikellista	Sortera moms	Vald rubrik styr sortering och URL	Stigande	PASS	3966
+REG036	Artikellista	Sök och rensa	Rätt post filtreras och listan återkommer	1 träff, 1000 efter rensning	PASS	4697
+REG037	Ny artikel	Öppna och stäng med kryss	Stängning sparar ingen rad och nästa formulär är rent	Inga kvarvarande uppgifter	PASS	13104
+REG038	Ny artikel	Spara utan namn	Fel vid namn, ingen post sparas	Obligatoriskt namn påpekas	PASS	1381
+REG039	Ny artikel	Ändra typ, enhet, moms	Vara, kg och 12 % visas	Vara/kg/12 %	PASS	4419
+REG040	Ny artikel	Avancerat, stäng och öppna igen	Inköpspris och notering finns kvar	Båda återställdes	PASS	2465
+REG041	Ny artikel	Spara ny post	2xx, en sparad rad och stängd dialog	HTTP 200, 1 rad, dialog stängd	PASS	13181
+REG042	Ny artikel	Sök direkt efter skapande	Nysparad post finns i listan	Rätt länk hittad	PASS	4552
+REG043	Ny artikel	Ladda om och sök igen	SQL-raden är fortfarande sökbar	Ingen träff trots sparad SQL-rad	FAIL	21600
+REG044	Artikelkort	Öppna direktlänk	Sparad post kan läsas tillbaka	Rätt namn i rubrik	PASS	7935
+REG045	Artikelkort	Svenska knapptexter	Åtgärder har läsbara svenska texter	16 synliga nycklar, t.ex. article_detail.back	FAIL	17
+REG046	Artikelkort	Läs alla sparade värden	Testvärden kvar i databas	Rätt uppgifter i SQL	PASS	218
+REG047	Artikelkort	Ångra ändring via Escape	Ursprungligt namn kvar efter återöppning	Namn oförändrat i UI och SQL	PASS	1806
+REG048	Artikelkort	Redigera och spara	2xx, uppdaterat namn i UI och SQL	HTTP 200, SQL ändrad, UI ändrat	PASS	2708
+REG049	Artikelkort	Återläs efter redigering	Nytt namn i rubrik och formulär	Ny uppgift kvar	PASS	6177
+REG050	Artikelkort	Avbryt borttagning	Inga ändringar efter Avbryt	Posten kvar	PASS	448
+REG051	Artikelkort	Bekräfta inaktivering	Korrekt status i SQL och återgång till lista	HTTP 200, SQL korrekt, lista ja	PASS	2962
+REG052	Leverantörslista	Öppna register	Första testpost och sökruta	Första posten syns	PASS	6313
+REG053	Leverantörslista	Sök och rensa	Rätt post filtreras och listan återkommer	1 träff, 1000 efter rensning	PASS	2601
+REG054	Ny leverantör	Öppna och stäng med kryss	Stängning sparar ingen rad och nästa formulär är rent	Inga kvarvarande uppgifter	PASS	5723
+REG055	Ny leverantör	Spara utan namn	Fel vid namn, ingen post sparas	Obligatoriskt namn påpekas	PASS	496
+REG056	Ny leverantör	Ogiltig e-post	Formuläret stoppar felaktig adress	Ogiltig adress stoppad	PASS	1321
+REG057	Ny leverantör	Etikett för standardvaluta	Valutafältet har egen valutaetikett	Standardkonto	FAIL	217
+REG058	Ny leverantör	Byt valuta	EUR valt	EUR	PASS	1207
+REG059	Ny leverantör	Spara utan valfritt standardkonto	2xx, en sparad rad och stängd dialog	HTTP 400, 0 rader, dialog öppen	FAIL	3264
+REG060	Ny leverantör	Spara med standardkonto 6110	2xx, en sparad rad och stängd dialog	HTTP 200, 1 rad, dialog stängd	PASS	3682
+REG061	Ny leverantör	Sök direkt efter skapande	Nysparad post finns i listan	Rätt länk hittad	PASS	379
+REG062	Ny leverantör	Ladda om och sök igen	SQL-raden är fortfarande sökbar	Ingen träff trots sparad SQL-rad	FAIL	11229
+REG063	Leverantörskort	Öppna direktlänk	Sparad post kan läsas tillbaka	Rätt namn i rubrik	PASS	8827
+REG064	Leverantörskort	Svenska knapptexter	Åtgärder har läsbara svenska texter	Redigering och borttagning namngivna	PASS	79
+REG065	Leverantörskort	Läs alla sparade värden	Testvärden kvar i databas	Rätt uppgifter i SQL	PASS	105
+REG066	Leverantörskort	Ångra ändring via Escape	Ursprungligt namn kvar efter återöppning	Namn oförändrat i UI och SQL	PASS	2453
+REG067	Leverantörskort	Redigera och spara	2xx, uppdaterat namn i UI och SQL	HTTP 200, SQL ändrad, UI ändrat	PASS	2850
+REG068	Leverantörskort	Återläs efter redigering	Nytt namn i rubrik och formulär	Ny uppgift kvar	PASS	12643
+REG069	Leverantörskort	Avbryt borttagning	Inga ändringar efter Avbryt	Posten kvar	PASS	1796
+REG070	Leverantörskort	Bekräfta borttagning	Korrekt status i SQL och återgång till lista	HTTP 200, SQL korrekt, lista ja	PASS	2623
+REG071	Kundlista	Öppna register	Första testpost och sökruta	Första posten syns	PASS	4755
+REG072	Kundlista	Sortera namn	Vald rubrik styr sortering och URL	Fallande	PASS	4181
+REG073	Kundlista	Sortera typ	Vald rubrik styr sortering och URL	Stigande	PASS	5509
+REG074	Kundlista	Sortera org.nr / personnummer	Vald rubrik styr sortering och URL	Stigande	PASS	3899
+REG075	Kundlista	Sortera e-post	Vald rubrik styr sortering och URL	Stigande	PASS	6175
+REG076	Kundlista	Sortera stad	Vald rubrik styr sortering och URL	Stigande	PASS	3969
+REG077	Kundlista	Sortera skapad	Vald rubrik styr sortering och URL	Stigande	PASS	3441
+REG078	Kundlista	Sök och rensa	Rätt post filtreras och listan återkommer	1 träff, 1000 efter rensning	PASS	7161
+REG079	Ny kund	Öppna och stäng med kryss	Stängning sparar ingen rad och nästa formulär är rent	Inga kvarvarande uppgifter	PASS	15855
+REG080	Ny kund	Spara utan namn	Fel vid namn, ingen post sparas	Obligatoriskt namn påpekas	PASS	865
+REG081	Ny kund	Ogiltig e-post	Formuläret stoppar felaktig adress	Ogiltig adress stoppad	PASS	1831
+REG082	Ny kund	Byt privatperson och företag	Fälten växlar med kundtyp	Rätt fält efter båda valen	PASS	5581
+REG083	Ny kund	Byt språk	Engelska valt	Engelska	PASS	2097
+REG084	Ny kund	Spara ny post	2xx, en sparad rad och stängd dialog	HTTP 500, 0 rader, dialog öppen	FAIL	6020
+REG085	Kundlista (förinlagd kund via SQL)	Ladda om och sök igen	SQL-raden är fortfarande sökbar	Ingen träff trots sparad SQL-rad	FAIL	18277
+REG086	Kundkort (förinlagt)	Öppna direktlänk	Sparad post kan läsas tillbaka	Rätt namn i rubrik	PASS	7822
+REG087	Kundkort (förinlagt)	Svenska knapptexter	Åtgärder har läsbara svenska texter	Redigering och borttagning namngivna	PASS	59
+REG088	Kundkort (förinlagt)	Ångra ändring via Escape	Ursprungligt namn kvar efter återöppning	Namn oförändrat i UI och SQL	PASS	1346
+REG089	Kundkort (förinlagt)	Redigera och spara	2xx, uppdaterat namn i UI och SQL	HTTP 500, SQL oförändrad, UI oförändrat	FAIL	5406
+REG090	Kundkort (förinlagt)	Återläs efter redigering	Nytt namn i rubrik och formulär	Tidigare namn kvar	FAIL	11794
+REG091	Kundkort (förinlagt)	Avbryt borttagning	Inga ändringar efter Avbryt	Posten kvar	PASS	1217
+REG092	Kundkort (förinlagt)	Bekräfta borttagning	Korrekt status i SQL och återgång till lista	HTTP 200, SQL korrekt, lista ja	PASS	4081
