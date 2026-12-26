@@ -16,7 +16,12 @@ export function template(method, path) {
     const p = r.path.split('/')
     return (
       p.length === parts.length &&
-      p.every((segment, i) => segment === parts[i] || (/^\[.+\]$/.test(segment) && parts[i]))
+      p.every(
+        (segment, i) =>
+          segment === parts[i] ||
+          (/^\[.+\]$/.test(segment) && parts[i]) ||
+          (segment === '[slug].md' && /^[a-z0-9-]+\.md$/.test(parts[i])),
+      )
     )
   })
   const route = matching.find((r) => r.path === url.pathname) ?? (matching.length === 1 ? matching[0] : null)

@@ -27,11 +27,11 @@ export async function integration(name, scopes, run) {
       const start = performance.now()
       const headers = { authorization: 'Bearer ' + local.key }
       if (method !== 'GET') headers['Idempotency-Key'] = ref
-      if (body) headers['Content-Type'] = 'application/json'
+      if (body && !(body instanceof FormData)) headers['Content-Type'] = 'application/json'
       const response = await fetch(origin + path, {
         method,
         headers,
-        body: body ? JSON.stringify(body) : undefined,
+        body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
         redirect: 'manual',
         signal: AbortSignal.timeout(180000),
       })

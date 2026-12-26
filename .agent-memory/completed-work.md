@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-26 — registrering och bokslut
+
+Fyra parallella spår följde registrering, bolag, nyckeltal, dokument, bank och lön via v1, väntande beslut, bokslut, skatt, utdelning, SIE och årsredovisning. [1 102 nya kontroller](../docs/audits/system/underlag/ar-prov.tsv) och [metodtabellen](../docs/audits/system/underlag/ar-metoder.tsv) ingår i den frysta rapporten. Den bärbara versionen har sökbart prioritetsregister för 98 fynd.
+
 ## 2026-12-26 — bokföring och betalningar
 
 Utökade granskningsgrenen med prov för bank, leverantörer, kundfakturor, lager, tillgångar, registerimport, kontoplan, rättelser, arkiv och last. [823 steg](../docs/audits/system/underlag/flode-prov.tsv) och [blandad byrålast](../docs/audits/system/underlag/flode-last.tsv) har egna tabeller. Ny SQL-kontroll omfattar länkar, belopp och tidsordning.

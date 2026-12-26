@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-26 — registrering och bokslut
+
+1 102 steg gav 950 PASS, 149 FAIL, 3 BLOCKED. 555 HTTP-svar i 143 metoder, 33 serverfel. Totalt 480/636 med svar inklusive nio lokala dokumentationsomdirigeringar och 420 med jämförelse. [SQL efter prov](../docs/audits/system/underlag/ar-kontroll.txt) visar 100 262 balanserade verifikationer men tre utanför årsgräns. 11/11 rapporttester godkända. Rapportfilter och länkar kontrollerades vid 1 440 och 390 pixlar.
+
 ## 2026-12-26 — bokföring och betalningar
 
 823 steg gav 653 PASS, 164 FAIL och 6 BLOCKED. 410 HTTP-svar i omgången, totalt 398/636 metoder med svar och 310 med jämförelse. Blandad last 415/415 rätt innehåll. Vid 250 samtidiga nådde kundbolagsgruppen p95 15,78 s. [Avstämning](../docs/audits/system/underlag/flode-kontroll.txt) visar 100 229 balanserade verifikationer i A trots beloppsfel. Rapportens tio enhetstester, lint och filter vid 1 440 och 390 pixlar passerade.

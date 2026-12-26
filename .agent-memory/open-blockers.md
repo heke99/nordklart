@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-26 — registrering och bokslut
+
+F71–73, F81 och F84 tillkommer som P0. Samtliga fyra anslutna Supabase-konton saknade Nordklart vid förnyad kontroll. 156 metoder saknar riktat svar, 60 har enbart svar. Omöppning, verkliga luckor, signering, externt testköp, beständig filförvaring samt övriga leverantörskedjor är ofullständigt verifierade. Återstående kontroller finns i [matrisen](../docs/audits/system/matris.md).
+
 ## 2026-12-26 — bokföring och betalningar
 
 F46–47, F49, F54, F65 och F67–68 blockerar godkännande utöver tidigare öppna fel. Förekomst i drift är okänd. Det aktuella Supabase-projektet saknades i fyra anslutna konton. 238 metod- och vägkombinationer saknar riktat svar, 88 har enbart svar. Externa testkedjor, fysisk inventering efter förkontroll och alla reglagevarianter återstår.

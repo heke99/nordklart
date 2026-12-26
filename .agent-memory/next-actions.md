@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-26 — registrering och bokslut
+
+Prioritera [F71–73, F81–84](../docs/audits/system/bokslut.md) tillsammans med tidigare P0. Samordna periodgränser och rapportunderlag. Stäm av överfört resultat, SIE, SRU, omföring vid avslag och skapande av anställning från två ingångar. Prova sedan förslag, kundflöden och inställningar på nytt. Använd [metodtabellen](../docs/audits/system/underlag/ar-metoder.tsv) och kontrollera produktionsschema med läsåtkomst.
+
 ## 2026-12-26 — bokföring och betalningar
 
 Börja med dubbelbokning, beloppsavstämning och bevarande av verifikationernas underlag. Validera decimaler, avyttringsdatum, samtidiga lagerförändringar och samtliga arkivfiler. Behåll tidigare prioritet för lön, registrering och betalningar. Följ [omprov per fynd](../docs/audits/system/bokningar.md) och [senaste metodtäckning](../docs/audits/system/underlag/flode-metoder.tsv). Kontrollera drift med läsåtkomst och externa kedjor i testmiljö.

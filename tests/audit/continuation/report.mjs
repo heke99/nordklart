@@ -116,7 +116,7 @@ function roundTotals(rows, merged, groups) {
     v1: methods.filter((r) => r[0].startsWith('/api/v1/')).length,
   }
 }
-export function appendFlows(ctx) {
+export function appendFlows(ctx, coverage = 'Senaste metodtäckning') {
   const names = [
     'banking',
     'supplier',
@@ -139,7 +139,7 @@ export function appendFlows(ctx) {
     names,
     'flode',
     'Bokföring och betalningar',
-    'Senaste metodtäckning',
+    coverage,
     'fort-metoder.tsv',
   )
   const mixed = read('continuation/mixed')
@@ -298,4 +298,31 @@ export function appendContinuation(ctx) {
       8,
     ),
   }
+}
+
+export function appendYear(ctx) {
+  const names = [
+    'prices',
+    'onboarding',
+    'documents',
+    'journalapi',
+    'bankfile',
+    'matchapi',
+    'wageapi',
+    'pending',
+    'periods',
+    'annual',
+    'closing',
+    'siecycle',
+    'redirects',
+  ]
+  const { rows, merged } = appendRound(
+    ctx,
+    names,
+    'ar',
+    'Registrering och bokslut',
+    'Senaste metodtäckning',
+    'flode-metoder.tsv',
+  )
+  return roundTotals(rows, merged, names)
 }

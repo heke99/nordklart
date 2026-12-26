@@ -1,0 +1,1103 @@
+Prov	Resultat	Handling eller kontroll	Väntat	Utfall	Metod	Sökväg	HTTP	ms
+PRICES-001	PASS	SQL tre företagsplaner och tre byråplaner	[3,3]	[3,3]				—
+PRICES-002	PASS	Prisuppslag utan version	400	400	GET	/api/public/price-plan	400	13
+PRICES-003	PASS	Prisuppslag för ej längre tillgänglig version	404	404	GET	/api/public/price-plan	404	64
+PRICES-004	PASS	Byrå Plus pris mot offentlig katalog	[200,true,"agency_plus","Byrå Plus",1999,"SEK","month","agency","Från 1999 kr/mån"]	[200,true,"agency_plus","Byrå Plus",1999,"SEK","month","agency","Från 1999 kr/mån"]	GET	/api/public/price-plan	200	46
+PRICES-005	PASS	Byrå Pro pris mot offentlig katalog	[200,true,"agency_pro","Byrå Pro",3999,"SEK","month","agency","Från 3999 kr/mån"]	[200,true,"agency_pro","Byrå Pro",3999,"SEK","month","agency","Från 3999 kr/mån"]	GET	/api/public/price-plan	200	93
+PRICES-006	PASS	Byrå Start pris mot offentlig katalog	[200,true,"agency_start","Byrå Start",799,"SEK","month","agency","Från 799 kr/mån"]	[200,true,"agency_start","Byrå Start",799,"SEK","month","agency","Från 799 kr/mån"]	GET	/api/public/price-plan	200	65
+PRICES-007	PASS	Företag Plus pris mot offentlig katalog	[200,true,"company_plus","Företag Plus",399,"SEK","month","company","Från 399 kr/mån"]	[200,true,"company_plus","Företag Plus",399,"SEK","month","company","Från 399 kr/mån"]	GET	/api/public/price-plan	200	50
+PRICES-008	PASS	Företag Pro pris mot offentlig katalog	[200,true,"company_pro","Företag Pro",799,"SEK","month","company","Från 799 kr/mån"]	[200,true,"company_pro","Företag Pro",799,"SEK","month","company","Från 799 kr/mån"]	GET	/api/public/price-plan	200	54
+PRICES-009	PASS	Företag Start pris mot offentlig katalog	[200,true,"company_start","Företag Start",199,"SEK","month","company","Från 199 kr/mån"]	[200,true,"company_start","Företag Start",199,"SEK","month","company","Från 199 kr/mån"]	GET	/api/public/price-plan	200	70
+PRICES-010	PASS	1440 Byrå Plus kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-011	PASS	1440 Byrå Plus länk till rätt version och arbetsyta	[true,"/register","agency","agency_plus",true]	[true,"/register","agency","agency_plus",true]				—
+PRICES-012	PASS	1440 Byrå Plus rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-013	PASS	1440 Byrå Plus ingen horisontell skroll	true	true				—
+PRICES-014	PASS	1440 Byrå Plus Tillbaka till priskorten	/priser	/priser				—
+PRICES-015	PASS	1440 Byrå Pro kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-016	PASS	1440 Byrå Pro länk till rätt version och arbetsyta	[true,"/register","agency","agency_pro",true]	[true,"/register","agency","agency_pro",true]				—
+PRICES-017	PASS	1440 Byrå Pro rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-018	PASS	1440 Byrå Pro ingen horisontell skroll	true	true				—
+PRICES-019	PASS	1440 Byrå Pro Tillbaka till priskorten	/priser	/priser				—
+PRICES-020	PASS	1440 Byrå Start kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-021	PASS	1440 Byrå Start länk till rätt version och arbetsyta	[true,"/register","agency","agency_start",true]	[true,"/register","agency","agency_start",true]				—
+PRICES-022	PASS	1440 Byrå Start rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-023	PASS	1440 Byrå Start ingen horisontell skroll	true	true				—
+PRICES-024	FAIL	1440 Byrå Start gammalt prisval försvinner vid byte av målgrupp	false	true				—
+PRICES-025	FAIL	1440 Byrå Start valt arbetsläge är maskinläsbart	true	false				—
+PRICES-026	FAIL	1440 Byrå Start inkompatibelt val följer inte med vid Fortsätt	true	false				—
+PRICES-027	FAIL	1440 Byrå Start begäran i webbläsaren efter bytet	["company",false,false]	["company",true,true]				—
+PRICES-028	PASS	1440 Byrå Start ingen registrering skapades i SQL	0	0				—
+PRICES-029	PASS	1440 Byrå Start Tillbaka till priskorten	/priser	/priser				—
+PRICES-030	PASS	1440 Företag Plus kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-031	PASS	1440 Företag Plus länk till rätt version och arbetsyta	[true,"/register","company","company_plus",true]	[true,"/register","company","company_plus",true]				—
+PRICES-032	PASS	1440 Företag Plus rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-033	PASS	1440 Företag Plus ingen horisontell skroll	true	true				—
+PRICES-034	PASS	1440 Företag Plus Tillbaka till priskorten	/priser	/priser				—
+PRICES-035	PASS	1440 Företag Pro kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-036	PASS	1440 Företag Pro länk till rätt version och arbetsyta	[true,"/register","company","company_pro",true]	[true,"/register","company","company_pro",true]				—
+PRICES-037	PASS	1440 Företag Pro rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-038	PASS	1440 Företag Pro ingen horisontell skroll	true	true				—
+PRICES-039	PASS	1440 Företag Pro Tillbaka till priskorten	/priser	/priser				—
+PRICES-040	PASS	1440 Företag Start kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-041	PASS	1440 Företag Start länk till rätt version och arbetsyta	[true,"/register","company","company_start",true]	[true,"/register","company","company_start",true]				—
+PRICES-042	PASS	1440 Företag Start rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-043	PASS	1440 Företag Start ingen horisontell skroll	true	true				—
+PRICES-044	FAIL	1440 Företag Start gammalt prisval försvinner vid byte av målgrupp	false	true				—
+PRICES-045	FAIL	1440 Företag Start valt arbetsläge är maskinläsbart	true	false				—
+PRICES-046	FAIL	1440 Företag Start inkompatibelt val följer inte med vid Fortsätt	true	false				—
+PRICES-047	FAIL	1440 Företag Start begäran i webbläsaren efter bytet	["agency",false,false]	["agency",true,true]				—
+PRICES-048	PASS	1440 Företag Start ingen registrering skapades i SQL	0	0				—
+PRICES-049	PASS	1440 Företag Start Tillbaka till priskorten	/priser	/priser				—
+PRICES-050	PASS	390 Byrå Plus kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-051	PASS	390 Byrå Plus länk till rätt version och arbetsyta	[true,"/register","agency","agency_plus",true]	[true,"/register","agency","agency_plus",true]				—
+PRICES-052	PASS	390 Byrå Plus rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-053	PASS	390 Byrå Plus ingen horisontell skroll	true	true				—
+PRICES-054	PASS	390 Byrå Plus Tillbaka till priskorten	/priser	/priser				—
+PRICES-055	PASS	390 Byrå Pro kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-056	PASS	390 Byrå Pro länk till rätt version och arbetsyta	[true,"/register","agency","agency_pro",true]	[true,"/register","agency","agency_pro",true]				—
+PRICES-057	PASS	390 Byrå Pro rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-058	PASS	390 Byrå Pro ingen horisontell skroll	true	true				—
+PRICES-059	PASS	390 Byrå Pro Tillbaka till priskorten	/priser	/priser				—
+PRICES-060	PASS	390 Byrå Start kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-061	PASS	390 Byrå Start länk till rätt version och arbetsyta	[true,"/register","agency","agency_start",true]	[true,"/register","agency","agency_start",true]				—
+PRICES-062	PASS	390 Byrå Start rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-063	PASS	390 Byrå Start ingen horisontell skroll	true	true				—
+PRICES-064	FAIL	390 Byrå Start gammalt prisval försvinner vid byte av målgrupp	false	true				—
+PRICES-065	FAIL	390 Byrå Start valt arbetsläge är maskinläsbart	true	false				—
+PRICES-066	FAIL	390 Byrå Start inkompatibelt val följer inte med vid Fortsätt	true	false				—
+PRICES-067	FAIL	390 Byrå Start begäran i webbläsaren efter bytet	["company",false,false]	["company",true,true]				—
+PRICES-068	PASS	390 Byrå Start ingen registrering skapades i SQL	0	0				—
+PRICES-069	PASS	390 Byrå Start Tillbaka till priskorten	/priser	/priser				—
+PRICES-070	PASS	390 Företag Plus kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-071	PASS	390 Företag Plus länk till rätt version och arbetsyta	[true,"/register","company","company_plus",true]	[true,"/register","company","company_plus",true]				—
+PRICES-072	PASS	390 Företag Plus rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-073	PASS	390 Företag Plus ingen horisontell skroll	true	true				—
+PRICES-074	PASS	390 Företag Plus Tillbaka till priskorten	/priser	/priser				—
+PRICES-075	PASS	390 Företag Pro kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-076	PASS	390 Företag Pro länk till rätt version och arbetsyta	[true,"/register","company","company_pro",true]	[true,"/register","company","company_pro",true]				—
+PRICES-077	PASS	390 Företag Pro rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-078	PASS	390 Företag Pro ingen horisontell skroll	true	true				—
+PRICES-079	PASS	390 Företag Pro Tillbaka till priskorten	/priser	/priser				—
+PRICES-080	PASS	390 Företag Start kort, rätt månadspris och antal planer	[1,true,6]	[1,true,6]				—
+PRICES-081	PASS	390 Företag Start länk till rätt version och arbetsyta	[true,"/register","company","company_start",true]	[true,"/register","company","company_start",true]				—
+PRICES-082	PASS	390 Företag Start rätt förval, plan och pris i formuläret	[true,true]	[true,true]				—
+PRICES-083	PASS	390 Företag Start ingen horisontell skroll	true	true				—
+PRICES-084	FAIL	390 Företag Start gammalt prisval försvinner vid byte av målgrupp	false	true				—
+PRICES-085	FAIL	390 Företag Start valt arbetsläge är maskinläsbart	true	false				—
+PRICES-086	FAIL	390 Företag Start inkompatibelt val följer inte med vid Fortsätt	true	false				—
+PRICES-087	FAIL	390 Företag Start begäran i webbläsaren efter bytet	["agency",false,false]	["agency",true,true]				—
+PRICES-088	PASS	390 Företag Start ingen registrering skapades i SQL	0	0				—
+PRICES-089	PASS	390 Företag Start Tillbaka till priskorten	/priser	/priser				—
+ONBOARDING-001	PASS	Lokala testvillkor för ny användare	true	true	POST	/api/legal/accept	200	46
+ONBOARDING-002	PASS	Utan bolag kan inget startval sparas	409	409	POST	/api/onboarding/select-path	409	109
+ONBOARDING-003	PASS	Utan bolag kan ingen arbetsyta slutföras	409	409	POST	/api/onboarding/complete-core	409	99
+ONBOARDING-004	PASS	Första inloggningen öppnar introduktion	true	true				—
+ONBOARDING-005	PASS	Steg ett kräver val av företagsform	true	true				—
+ONBOARDING-006	PASS	Tomt konto saknar genväg till tidigare bolag	0	0				—
+ONBOARDING-007	PASS	Enskild firma visar personnummer som ledtext	true	true				—
+ONBOARDING-008	PASS	Två obligatoriska fält visar var sitt fel	true	true				—
+ONBOARDING-009	PASS	Kort organisationsnummer stoppas	true	true				—
+ONBOARDING-010	PASS	12 siffror godtas i steg två	true	true				—
+ONBOARDING-011	FAIL	12 siffror ger svenskt momsnummer med SE och tolv siffror	14	16				—
+ONBOARDING-012	FAIL	12 siffror ger samma momsnummer som grundnumret	true	false				—
+ONBOARDING-013	PASS	12 siffror kontantmetoden avmarkerar faktureringsmetoden	false	false				—
+ONBOARDING-014	PASS	12 siffror tillbaka bevarar F-skatt	false	false				—
+ONBOARDING-015	PASS	12 siffror tillbaka bevarar företagsuppgifter	[true,true]	[true,true]				—
+ONBOARDING-016	PASS	10 siffror godtas i steg två	true	true				—
+ONBOARDING-017	PASS	10 siffror ger svenskt momsnummer med SE och tolv siffror	14	14				—
+ONBOARDING-018	PASS	10 siffror ger samma momsnummer som grundnumret	true	true				—
+ONBOARDING-019	PASS	10 siffror kontantmetoden avmarkerar faktureringsmetoden	false	false				—
+ONBOARDING-020	PASS	10 siffror tillbaka bevarar F-skatt	true	true				—
+ONBOARDING-021	PASS	10 siffror tillbaka bevarar företagsuppgifter	[true,true]	[true,true]				—
+ONBOARDING-022	PASS	Byte till enskild firma rensar namn och nummer	[0,0]	[0,0]				—
+ONBOARDING-023	PASS	Avbruten guide skapar inget bolag i SQL	0	0				—
+ONBOARDING-024	PASS	Testägaren har exakt det nya bolaget aktivt	true	true	GET	/api/company/current	200	24
+ONBOARDING-025	PASS	Fem alternativ visas utanför byrå	5	5				—
+ONBOARDING-026	PASS	Datorns startkort ryms i fönstret	true	true				—
+ONBOARDING-027	PASS	Välj senare öppnar översikten	[200,true]	[200,true]	POST	/api/onboarding/select-path	200	293
+ONBOARDING-028	PASS	Valet senare tar användaren till översikten	true	true				—
+ONBOARDING-029	PASS	SQL sparar en aktiv session för senare	1	1				—
+ONBOARDING-030	PASS	Omladdning visar senast valda startkort	true	true				—
+ONBOARDING-031	PASS	Mobilens startkort ryms i fönstret	true	true				—
+ONBOARDING-032	PASS	Mobil väljer bokföring i stället	[200,true]	[200,true]	POST	/api/onboarding/select-path	200	177
+ONBOARDING-033	PASS	Bokföringsval tar användaren till översikten	true	true				—
+ONBOARDING-034	PASS	Bokföringens sammanfattning visar rätt rubrik	true	true				—
+ONBOARDING-035	PASS	Välj annat senare går tillbaka till valen	true	true				—
+ONBOARDING-036	PASS	Mobil väljer bokslut	[200,true]	[200,true]	POST	/api/onboarding/select-path	200	495
+ONBOARDING-037	PASS	Startkortet för bokslut öppnar bokslut	true	true				—
+ONBOARDING-038	PASS	SQL har bara en session och ett startval efter tre val	[1,1,1]	[1,1,1]				—
+ONBOARDING-039	PASS	Bokslutets sammanfattning visas på mobil	true	true				—
+ONBOARDING-040	PASS	Öppna bokslut slutför introduktionen	[200,true]	[200,true]	POST	/api/onboarding/complete-core	200	302
+ONBOARDING-041	FAIL	Öppna bokslut leder till utlovad vy	Bokslut	Översikt				—
+ONBOARDING-042	PASS	SQL visar slutförd session 100 procent, bekräftelse och bolagssteg fem	[1,1,1]	[1,1,1]				—
+ONBOARDING-043	PASS	Upprepa avslut utan duplicering	200	200	POST	/api/onboarding/complete-core	200	147
+ONBOARDING-044	PASS	Upprepat avslut ger en enda bekräftelse	1	1				—
+ONBOARDING-045	PASS	Slutförd arbetsyta öppnar inte gammal sammanfattning	true	true				—
+ONBOARDING-046	PASS	Dator öppnar inställningar för nyckeltal	200	200	GET	/api/kpi/preferences	200	1180
+ONBOARDING-047	PASS	Sju nyckeltal kan slås av och på	7	7				—
+ONBOARDING-048	FAIL	Alla reglage för nyckeltal har tillgängliga namn	7	0				—
+ONBOARDING-049	PASS	Fyra standardkort aktiva	4	4				—
+ONBOARDING-050	PASS	Visa formel och konton för Resultat	[true,true]	[true,true]				—
+ONBOARDING-051	PASS	Visa formel och konton för Kassa	[true,true]	[true,true]				—
+ONBOARDING-052	PASS	Visa formel och konton för Kundfordringar	[true,true]	[true,true]				—
+ONBOARDING-053	PASS	Visa formel och konton för Moms	[true,true]	[true,true]				—
+ONBOARDING-054	PASS	Visa formel och konton för Bruttomarginal	[true,true]	[true,true]				—
+ONBOARDING-055	PASS	Visa formel och konton för Kostnadsandel	[true,true]	[true,true]				—
+ONBOARDING-056	PASS	Visa formel och konton för Betalningstid	[true,true]	[true,true]				—
+ONBOARDING-057	PASS	Ändra synliga kort före avbrott	[true,false]	[true,false]				—
+ONBOARDING-058	PASS	Avbryt återställer korten	[false,true]	[false,true]				—
+ONBOARDING-059	PASS	Inmatning för konton har tillgängligt namn	1	1				—
+ONBOARDING-060	FAIL	Skriv fyra siffror en efter en i kassans kontofält	4	0				—
+ONBOARDING-061	PASS	Mata in båda kontona som en hel sträng	true	true				—
+ONBOARDING-062	PASS	Återställ fält rensar eget kontoval	0	0				—
+ONBOARDING-063	PASS	Återställ allt återställer både fält och växlar	[false,true,0]	[false,true,0]				—
+ONBOARDING-064	PASS	Escape kastar osparat kontoval	0	0				—
+ONBOARDING-065	PASS	Ingen ändring efter Avbryt och Escape i SQL	0	0				—
+ONBOARDING-066	PASS	Dator visar ändringen i formuläret	[true,false,true]	[true,false,true]				—
+ONBOARDING-067	FAIL	Dator sparar synliga nyckeltal och kassakonton	200	500	PUT	/api/kpi/preferences	500	201
+ONBOARDING-068	FAIL	Dator får synlig felåterkoppling vid nekad sparning	true	false				—
+ONBOARDING-069	FAIL	Dator får behålla det osparade utkastet öppet	true	false				—
+ONBOARDING-070	PASS	Dator svar pekar på saknad databasnyckel	true	true				—
+ONBOARDING-071	FAIL	Dator har en sparad inställning i SQL	1	0				—
+ONBOARDING-072	FAIL	Dator får nya värden från separat API-inloggning	[true,false,true]	[false,true,false]	GET	/api/kpi/preferences	200	61
+ONBOARDING-073	PASS	Dator laddar om nyckeltal	200	200	GET	/api/kpi/preferences	200	868
+ONBOARDING-074	FAIL	Dator återser korten och kontona efter omladdning	[true,false,true]	[false,true,false]				—
+ONBOARDING-075	PASS	Mobil visar ändringen i formuläret	[true,false,true]	[true,false,true]				—
+ONBOARDING-076	FAIL	Mobil sparar synliga nyckeltal och kassakonton	200	500	PUT	/api/kpi/preferences	500	212
+ONBOARDING-077	FAIL	Mobil får synlig felåterkoppling vid nekad sparning	true	false				—
+ONBOARDING-078	FAIL	Mobil får behålla det osparade utkastet öppet	true	false				—
+ONBOARDING-079	PASS	Mobil svar pekar på saknad databasnyckel	true	true				—
+ONBOARDING-080	FAIL	Mobil har en sparad inställning i SQL	1	0				—
+ONBOARDING-081	FAIL	Mobil får nya värden från separat API-inloggning	[true,false,true]	[false,true,false]	GET	/api/kpi/preferences	200	27
+ONBOARDING-082	PASS	Mobil laddar om nyckeltal	200	200	GET	/api/kpi/preferences	200	776
+ONBOARDING-083	FAIL	Mobil återser korten och kontona efter omladdning	[true,false,true]	[false,true,false]				—
+ONBOARDING-084	PASS	Ofullständigt kontonummer avvisas av API	400	400	PUT	/api/kpi/preferences	400	66
+ONBOARDING-085	PASS	Kugghjulet i introduktionen öppnar kontot	true	true				—
+ONBOARDING-086	PASS	Mörkt läge väljs lokalt	dark	dark				—
+ONBOARDING-087	PASS	Mörkt läge överlever omladdning	true	true				—
+ONBOARDING-088	PASS	Ljust läge väljs lokalt	light	light				—
+ONBOARDING-089	PASS	Systemläge går att återställa	system	system				—
+ONBOARDING-090	PASS	Dator engelska sparar språk	[200,true]	[200,true]	POST	/api/user/locale	200	149
+ONBOARDING-091	PASS	Dator engelska visar bytt språk före omladdning	true	true				—
+ONBOARDING-092	PASS	Dator engelska html har rätt språk	true	true				—
+ONBOARDING-093	PASS	Dator engelska har rätt språk och bolag i SQL	1	1				—
+ONBOARDING-094	PASS	Dator engelska sparar språkinställning i webbläsaren	true	true				—
+ONBOARDING-095	PASS	Dator engelska finns kvar efter omladdning	true	true				—
+ONBOARDING-096	PASS	Dator engelska kontovyn ryms utan sidscroll	true	true				—
+ONBOARDING-097	PASS	Nyckeltal översätter rubrik och knapp efter språkbyte	true	true				—
+ONBOARDING-098	PASS	Mobil svenska sparar språk	[200,true]	[200,true]	POST	/api/user/locale	200	358
+ONBOARDING-099	PASS	Mobil svenska visar bytt språk före omladdning	true	true				—
+ONBOARDING-100	PASS	Mobil svenska html har rätt språk	true	true				—
+ONBOARDING-101	PASS	Mobil svenska har rätt språk och bolag i SQL	1	1				—
+ONBOARDING-102	PASS	Mobil svenska sparar språkinställning i webbläsaren	true	true				—
+ONBOARDING-103	PASS	Mobil svenska finns kvar efter omladdning	true	true				—
+ONBOARDING-104	PASS	Mobil svenska kontovyn ryms utan sidscroll	true	true				—
+ONBOARDING-105	PASS	Ej tillgängligt språk ger valideringsfel	400	400	POST	/api/user/locale	400	20
+ONBOARDING-106	PASS	Valideringsfel lämnar svenska oförändrat i SQL	1	1				—
+ONBOARDING-107	PASS	Mobilmenyn öppnar företagsinställningar	true	true				—
+ONBOARDING-108	PASS	Organisationsnummer är låst efter avslutad introduktion	true	true				—
+ONBOARDING-109	PASS	Företagsuppgifter ryms på mobil	true	true				—
+ONBOARDING-110	PASS	Omladdning slänger osparat företagsnamn	true	true				—
+ONBOARDING-111	PASS	Mobil sparar namn och ort i eget bolag	[200,true,true]	[200,true,true]	PUT	/api/settings	200	202
+ONBOARDING-112	PASS	Namn, ort och oförändrat organisationsnummer i API	[true,true,true]	[true,true,true]	GET	/api/settings	200	152
+ONBOARDING-113	PASS	Namn och ort i SQL	1	1				—
+ONBOARDING-114	PASS	Dator visar sparat namn och ort efter omladdning	[true,true]	[true,true]				—
+ONBOARDING-115	PASS	Återställ företagets namn och ort på dator	[200,true,true]	[200,true,true]	PUT	/api/settings	200	280
+ONBOARDING-116	PASS	SQL visar återställd företagsprofil	1	1				—
+ONBOARDING-117	PASS	Lokalt bolagsregister har ingen sparad ögonblicksbild	[200,true]	[200,true]	GET	/api/company-registry/bolagsverket/snapshot	200	67
+ONBOARDING-118	PASS	Borttagning av redan tom logotyp är idempotent	[200,true]	[200,true]	DELETE	/api/settings/logo	200	222
+ONBOARDING-119	PASS	SQL visar fortsatt tom logotyp	1	1				—
+ONBOARDING-120	PASS	Datorns meny öppnar automation	true	true				—
+ONBOARDING-121	PASS	Standardläge för det nya bolaget	[0.95,0.7,null]	[0.95,0.7,null]	GET	/api/automation/settings	200	91
+ONBOARDING-122	PASS	Standardvärden visas på dator	[95,70,null]	[95,70,null]				—
+ONBOARDING-123	PASS	Sex tillåtelseval har tillgängliga namn	6	6				—
+ONBOARDING-124	PASS	Växla och ångra tillåtelse 1	true	true				—
+ONBOARDING-125	PASS	Växla och ångra tillåtelse 2	true	true				—
+ONBOARDING-126	PASS	Växla och ångra tillåtelse 3	true	true				—
+ONBOARDING-127	PASS	Växla och ångra tillåtelse 4	true	true				—
+ONBOARDING-128	PASS	Växla och ångra tillåtelse 5	true	true				—
+ONBOARDING-129	PASS	Växla och ångra tillåtelse 6	true	true				—
+ONBOARDING-130	PASS	Fyra automationslägen kan väljas	4	4				—
+ONBOARDING-131	PASS	Stäng av läge 1	true	true				—
+ONBOARDING-132	PASS	Stäng av läge 2	true	true				—
+ONBOARDING-133	PASS	Stäng av läge 3	true	true				—
+ONBOARDING-134	PASS	Stäng av läge 4	true	true				—
+ONBOARDING-135	FAIL	Ange tröskeln 89 med siffertangenter	89	100				—
+ONBOARDING-136	PASS	Högre förslagströskel än bokningströskel avvisas	400	400	PUT	/api/automation/settings	400	116
+ONBOARDING-137	PASS	Begripligt tröskelfel i vyn	true	true				—
+ONBOARDING-138	PASS	SQL är orörd efter felaktiga trösklar	0	0				—
+ONBOARDING-139	PASS	Dator sparar nya gränser och avstängda lägen	[200,true]	[200,true]	PUT	/api/automation/settings	200	148
+ONBOARDING-140	PASS	Återkoppling efter sparning	true	true				—
+ONBOARDING-141	PASS	SQL visar båda trösklarna, belopp med ören och fyra avstängda lägen	1	1				—
+ONBOARDING-142	PASS	API läser tillbaka gränser med ören	[0.9,0.75,123.45]	[0.9,0.75,123.45]	GET	/api/automation/settings	200	33
+ONBOARDING-143	PASS	Mobil återser ändringarna efter omladdning	[90,75,123.45]	[90,75,123.45]				—
+ONBOARDING-144	PASS	Automationsvyn ryms utan sidscroll	true	true				—
+ONBOARDING-145	PASS	Mobil tar bort beloppsgränsen	200	200	PUT	/api/automation/settings	200	346
+ONBOARDING-146	PASS	SQL visar ingen gräns efter rensning	1	1				—
+ONBOARDING-147	PASS	Återställ ursprungliga inställningar	200	200	PUT	/api/automation/settings	200	84
+ONBOARDING-148	PASS	Mobil visar återställda inställningar	[95,70,null]	[95,70,null]				—
+ONBOARDING-149	PASS	Varje ursprungligt värde finns kvar	0	0	GET	/api/automation/settings	200	33
+ONBOARDING-150	PASS	Inga verifikationer skapades i det nya bolaget	0	0				—
+ONBOARDING-151	PASS	Bankautomation öppnar lokal informationssida	[200,true]	[200,true]	POST	/api/onboarding/select-path	200	212
+ONBOARDING-152	PASS	Bankautomation startkort leder rätt	true	true				—
+ONBOARDING-153	PASS	Bankautomation slutför introduktionen utan att ansöka	200	200	POST	/api/onboarding/complete-core	200	153
+ONBOARDING-154	FAIL	Bankautomation sammanfattning öppnar den utlovade sidan	Bankautomation	Översikt				—
+ONBOARDING-155	PASS	Bankgiro öppnar lokal informationssida	[200,true]	[200,true]	POST	/api/onboarding/select-path	200	183
+ONBOARDING-156	PASS	Bankgiro startkort leder rätt	true	true				—
+ONBOARDING-157	PASS	Bankgiro slutför introduktionen utan att ansöka	200	200	POST	/api/onboarding/complete-core	200	129
+ONBOARDING-158	FAIL	Bankgiro sammanfattning öppnar den utlovade sidan	Bankgiro	Översikt				—
+ONBOARDING-159	PASS	SQL visar inga bankkopplingar eller Bankgiroansökningar	[0,0]	[0,0]				—
+ONBOARDING-160	PASS	Alla tre introduktioner slutförda i egna sessioner	3	3				—
+ONBOARDING-161	FAIL	Automatisk momsuppgift följer svensk standard före skapande	14	16				—
+ONBOARDING-162	PASS	Vanlig bolagsguide avslutas med översikten	true	true				—
+ONBOARDING-163	PASS	SQL visar exakt ett nytt eget bolag med normaliserat organisationsnummer	1	1				—
+ONBOARDING-164	FAIL	Längd på lagrat momsnummer i SQL	14	16				—
+ONBOARDING-165	PASS	SQL har rätt momsperiod, bolagsnummer och slutförd guide	1	1				—
+ONBOARDING-166	PASS	Ny arbetsyta får ett räkenskapsår, kontoplan och noll verifikationer	[1,true,0]	[1,true,0]				—
+ONBOARDING-167	FAIL	API läser nytt bolag med korrekt momsnummer	[200,true,true]	[200,true,false]	GET	/api/settings	200	83
+ONBOARDING-168	FAIL	Skatteinställningar visar rätt momsnummer efter bolagsbyte	true	false				—
+ONBOARDING-169	PASS	Första bolagets uppgifter oförändrade efter bytet	1	1				—
+ONBOARDING-170	FAIL	Spara om skatteformuläret från guiden utan ändringar	200	400	PUT	/api/settings	400	215
+ONBOARDING-171	PASS	Det förifyllda värdet avvisas som ogiltigt momsnummer	true	true				—
+ONBOARDING-172	FAIL	Rätta momsnumret och spara i skatteinställningar	[200,true]	[500,false]	PUT	/api/settings	500	222
+ONBOARDING-173	FAIL	Korrekt nummer efter omladdning och i SQL	[true,1]	[false,0]				—
+ONBOARDING-174	PASS	Felmeddelandet pekar på kolumnen för preliminärskatt	true	true				—
+ONBOARDING-175	FAIL	Databasen innehåller kolumnen för preliminärskatt	1	0				—
+ONBOARDING-176	FAIL	Enbart formulärets tomma preliminärskatt kan sparas	200	500	PUT	/api/settings	500	121
+ONBOARDING-177	PASS	Rätta enbart momsnummer genom API utan preliminärskatt	[200,true]	[200,true]	PUT	/api/settings	200	172
+ONBOARDING-178	PASS	Efter isolerad korrigering visar vy och SQL rätt momsnummer	[true,1]	[true,1]				—
+ONBOARDING-179	PASS	Företagsväxlaren visar båda testbolagen	2	2				—
+ONBOARDING-180	PASS	Escape stänger bolagslistan utan att byta bolag	true	true				—
+ONBOARDING-181	PASS	Byt bolag går till översikten	Översikt	Översikt				—
+ONBOARDING-182	PASS	SQL visar att första bolaget är aktivt igen	1	1				—
+ONBOARDING-183	PASS	Aktivt bolag efter bytet i separat API-session	true	true	GET	/api/company/current	200	38
+ONBOARDING-184	PASS	Aktuella trösklar inför tangentbordsprov	200	200	GET	/api/automation/settings	200	44
+ONBOARDING-185	PASS	Spara efter att ha skrivit 89 från tangentbordet	200	200	PUT	/api/automation/settings	200	95
+ONBOARDING-186	FAIL	SQL lagrar den inskrivna tröskeln på 89 procent	89	100				—
+ONBOARDING-187	FAIL	API läser den inskrivna tröskeln på 89 procent	0.89	1	GET	/api/automation/settings	200	21
+ONBOARDING-188	FAIL	Automationsvyn visar 89 procent efter omladdning	89	100				—
+ONBOARDING-189	PASS	Återställ tröskeln efter tangentbordsprovet	200	200	PUT	/api/automation/settings	200	91
+ONBOARDING-190	PASS	SQL visar återställd gräns och noll verifikationer	[1,0]	[1,0]				—
+DOCUMENTS-001	PASS	Aktivera tillfällig integration i labbet	[200,true]	[200,true]	POST	/api/settings/api-keys	200	291
+DOCUMENTS-002	PASS	Kontrollera att labbklienten listas	true	true	GET	/api/settings/api-keys	200	192
+DOCUMENTS-003	PASS	Bokför provverifikation A	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	495
+DOCUMENTS-004	PASS	Bokför provverifikation B	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	566
+DOCUMENTS-005	PASS	Avvisa tomt filval	true	true	POST	/api/documents	400	95
+DOCUMENTS-006	PASS	Avvisa filtyp utanför dokumentformaten	true	true	POST	/api/documents	400	62
+DOCUMENTS-007	PASS	SQL inga poster från avvisade filer	0	0				—
+DOCUMENTS-008	PASS	Ladda upp PDF 1	[200,1,true,true]	[200,1,true,true]	POST	/api/documents	200	144
+DOCUMENTS-009	PASS	Läs dokumentmetadata och hämta exakt fil från testlagret	[200,true]	[200,true]	GET	/api/documents/[id]	200	56
+DOCUMENTS-010	PASS	Ta bort olänkat underlag	[200,true]	[200,true]	DELETE	/api/documents/[id]	200	104
+DOCUMENTS-011	PASS	Borttaget underlag kan inte längre öppnas	404	404	GET	/api/documents/[id]	404	54
+DOCUMENTS-012	PASS	SQL ingen rad för olänkat prov efter borttagning	0	0				—
+DOCUMENTS-013	PASS	Ladda upp PDF 2	[200,1,true,true]	[200,1,true,true]	POST	/api/documents	200	194
+DOCUMENTS-014	PASS	Koppla till verifikation och konteringsrad	[200,true,true]	[200,true,true]	POST	/api/documents/[id]/link	200	114
+DOCUMENTS-015	PASS	Aktuell originalrad i SQL	1	1				—
+DOCUMENTS-016	PASS	Radering av kopplat underlag stoppas	409	409	DELETE	/api/documents/[id]	409	57
+DOCUMENTS-017	FAIL	Nytt kopplingsförsök till annan egen bokförd verifikation stoppas	true	false	POST	/api/documents/[id]/link	500	77
+DOCUMENTS-018	PASS	SQL bibehåller den första kopplingen	1	1				—
+DOCUMENTS-019	PASS	Verifiera PDF 2 med integrity	[200,true]	[200,true]	GET	/api/documents/[id]/integrity	200	45
+DOCUMENTS-020	PASS	Verifiera PDF 2 med verify	[200,true]	[200,true]	POST	/api/documents/[id]/verify	200	76
+DOCUMENTS-021	PASS	Läs PDF 2 i webbläsarformat	[200,"application/pdf",true]	[200,"application/pdf",true]	GET	/api/documents/[id]/inline	200	49
+DOCUMENTS-022	PASS	Bredd 1440 alla tre namngivna åtgärder	[true,true,true]	[true,true,true]				—
+DOCUMENTS-023	FAIL	Bredd 1440 förhandsgranskning har namn	true	false				—
+DOCUMENTS-024	PASS	Bredd 1440 PDF för rätt dokument	true	true				—
+DOCUMENTS-025	PASS	Bredd 1440 fäll ihop förhandsgranskningen	0	0				—
+DOCUMENTS-026	PASS	Bredd 1440 sista knapp inom skärmbredd	true	true				—
+DOCUMENTS-027	PASS	Bredd 1440 Ta bort förklarar spärren	true	true				—
+DOCUMENTS-028	PASS	Bredd 1440 Stäng behåller kopplingen	1	1				—
+DOCUMENTS-029	PASS	Bredd 390 alla tre namngivna åtgärder	[true,true,true]	[true,true,true]				—
+DOCUMENTS-030	FAIL	Bredd 390 förhandsgranskning har namn	true	false				—
+DOCUMENTS-031	PASS	Bredd 390 PDF för rätt dokument	true	true				—
+DOCUMENTS-032	PASS	Bredd 390 fäll ihop förhandsgranskningen	0	0				—
+DOCUMENTS-033	PASS	Bredd 390 sista knapp inom skärmbredd	true	true				—
+DOCUMENTS-034	PASS	Bredd 390 Ta bort förklarar spärren	true	true				—
+DOCUMENTS-035	PASS	Bredd 390 Stäng behåller kopplingen	1	1				—
+DOCUMENTS-036	PASS	Klicka Ersätt med ny version och välj PDF	[200,2]	[200,2]	POST	/api/documents/[id]/versions	200	287
+DOCUMENTS-037	PASS	Endast aktuell version efter omladdning	[0,1]	[0,1]				—
+DOCUMENTS-038	PASS	Ersättning är ensam aktuell på samma konteringsrad	[0,1]	[0,1]				—
+DOCUMENTS-039	PASS	Verifiera PDF 3 med integrity	[200,true]	[200,true]	GET	/api/documents/[id]/integrity	200	37
+DOCUMENTS-040	PASS	Verifiera PDF 3 med verify	[200,true]	[200,true]	POST	/api/documents/[id]/verify	200	58
+DOCUMENTS-041	PASS	Läs PDF 3 i webbläsarformat	[200,"application/pdf",true]	[200,"application/pdf",true]	GET	/api/documents/[id]/inline	200	36
+DOCUMENTS-042	PASS	Verifiera PDF 2 med integrity	[404,null]	[404,null]	GET	/api/documents/[id]/integrity	404	31
+DOCUMENTS-043	PASS	Verifiera PDF 2 med verify	[200,true]	[200,true]	POST	/api/documents/[id]/verify	200	99
+DOCUMENTS-044	PASS	Läs PDF 2 i webbläsarformat	[200,"application/pdf",true]	[200,"application/pdf",true]	GET	/api/documents/[id]/inline	200	56
+DOCUMENTS-045	FAIL	Gammal flik får ett hanterbart konfliktbesked	true	false	POST	/api/documents/[id]/versions	500	73
+DOCUMENTS-046	PASS	Ingen tredje version efter försök mot gammalt underlag	2	2				—
+DOCUMENTS-047	PASS	Versionskedja från original	[200,[1,2],true]	[200,[1,2],true]	GET	/api/documents/[id]/versions	200	60
+DOCUMENTS-048	PASS	Versionskedja från ersättning	[200,[1,2],true]	[200,[1,2],true]	GET	/api/documents/[id]/versions	200	53
+DOCUMENTS-049	PASS	Radering också spärrad för ersättningen	409	409	DELETE	/api/documents/[id]	409	57
+DOCUMENTS-050	PASS	Räknaren visar enbart aktuellt underlag	1	1	GET	/api/documents/counts	200	57
+DOCUMENTS-051	PASS	Lista aktuell version	[200,1,1]	[200,1,1]	GET	/api/documents	200	69
+DOCUMENTS-052	PASS	Lista alla versioner	[200,2,2]	[200,2,2]	GET	/api/documents	200	56
+DOCUMENTS-053	PASS	v1 PDF utan koppling	[201,1,true]	[201,1,true]	POST	/api/v1/companies/[companyId]/documents	201	487
+DOCUMENTS-054	PASS	v1 hämta samma PDF	[200,true]	[200,true]	GET	/api/v1/companies/[companyId]/documents/[id]/download	200	94
+DOCUMENTS-055	PASS	v1 koppla rätt konteringsrad	[200,true,true]	[200,true,true]	POST	/api/v1/companies/[companyId]/documents/[id]/link	200	83
+DOCUMENTS-056	PASS	v1 SQL har egen kopplad PDF	1	1				—
+DOCUMENTS-057	PASS	Mobil välj från inkorgen och visa dialog	true	true				—
+DOCUMENTS-058	PASS	Mobil stäng med Escape utan ny koppling	1	1				—
+DOCUMENTS-059	FAIL	Mobil filval nås med tabbtangenten	true	false				—
+DOCUMENTS-060	PASS	Filväljaren tillåter flera bilagor	true	true				—
+DOCUMENTS-061	PASS	Mobil två lyckade uppladdningsanrop	[200,200]	[200,200]				—
+DOCUMENTS-062	PASS	Mobil båda filerna syns efter uppladdning	[true,true]	[true,true]				—
+DOCUMENTS-063	PASS	Mobil båda filerna syns efter omladdning	[true,true]	[true,true]				—
+DOCUMENTS-064	PASS	SQL två ytterligare bilagor på rätt verifikation	2	2				—
+DOCUMENTS-065	PASS	Mobil nedladdningsknapp ger rätt PDF i testlagret	[200,true]	[200,true]				—
+DOCUMENTS-066	PASS	Avsluta den egna labbklienten	true	true	DELETE	/api/settings/api-keys/[id]	200	61
+DOCUMENTS-067	PASS	SQL visar avslutad labbklient	1	1				—
+JOURNALAPI-001	PASS	Aktivera tillfällig integration i labbet	[200,true]	[200,true]	POST	/api/settings/api-keys	200	67
+JOURNALAPI-002	PASS	Kontrollera att labbklienten listas	true	true	GET	/api/settings/api-keys	200	49
+JOURNALAPI-003	PASS	Stoppa en differens på ett öre	true	true	POST	/api/v1/companies/[companyId]/journal-entries	400	43
+JOURNALAPI-004	PASS	SQL inget obalanserat utkast	0	0				—
+JOURNALAPI-005	PASS	Kund registrering skapa utkast	[201,"draft",2]	[201,"draft",2]	POST	/api/v1/companies/[companyId]/journal-entries	201	86
+JOURNALAPI-006	PASS	Kund registrering samma referens vid nytt försök	[true,true]	[true,true]	POST	/api/v1/companies/[companyId]/journal-entries	200	25
+JOURNALAPI-007	PASS	Kund registrering SQL ett enda utkast	1	1				—
+JOURNALAPI-008	PASS	Kund registrering bokför utkastet	[200,"posted",true]	[200,"posted",true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	65
+JOURNALAPI-009	PASS	Kund registrering försök igen med samma referens	[true,true,true]	[true,true,true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	24
+JOURNALAPI-010	PASS	Kund registrering stoppa ombokning med ny referens	true	true	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	400	37
+JOURNALAPI-011	PASS	Kund registrering läs resultatet	[200,"posted",true]	[200,"posted",true]	GET	/api/v1/companies/[companyId]/journal-entries/[id]	200	29
+JOURNALAPI-012	PASS	Kund registrering SQL belopp och konton	[2,126.33,126.33]	[2,126.33,126.33]				—
+JOURNALAPI-013	PASS	Kund avvisa registreringen som betalning	true	true	POST	/api/invoices/[id]/link-to-voucher	400	59
+JOURNALAPI-014	PASS	Kund SQL oförändrad efter avslag	["sent",0,126.33,0]	["sent",0,126.33,0]				—
+JOURNALAPI-015	PASS	Kund delbetalning skapa utkast	[201,"draft",2]	[201,"draft",2]	POST	/api/v1/companies/[companyId]/journal-entries	201	83
+JOURNALAPI-016	PASS	Kund delbetalning samma referens vid nytt försök	[true,true]	[true,true]	POST	/api/v1/companies/[companyId]/journal-entries	200	33
+JOURNALAPI-017	PASS	Kund delbetalning SQL ett enda utkast	1	1				—
+JOURNALAPI-018	PASS	Kund delbetalning bokför utkastet	[200,"posted",true]	[200,"posted",true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	57
+JOURNALAPI-019	PASS	Kund delbetalning försök igen med samma referens	[true,true,true]	[true,true,true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	27
+JOURNALAPI-020	PASS	Kund delbetalning stoppa ombokning med ny referens	true	true	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	400	31
+JOURNALAPI-021	PASS	Kund delbetalning läs resultatet	[200,"posted",true]	[200,"posted",true]	GET	/api/v1/companies/[companyId]/journal-entries/[id]	200	25
+JOURNALAPI-022	PASS	Kund delbetalning SQL belopp och konton	[2,51.21,51.21]	[2,51.21,51.21]				—
+JOURNALAPI-023	PASS	Kund delbetalning utanför träffgränsen	[200,false]	[200,false]	GET	/api/invoices/[id]/voucher-candidates	200	263
+JOURNALAPI-024	PASS	Kund delbetalning koppla befintlig post	[200,"partially_paid",51.21,75.12,51.21]	[200,"partially_paid",51.21,75.12,51.21]	POST	/api/invoices/[id]/link-to-voucher	200	181
+JOURNALAPI-025	PASS	Kund delbetalning avvisa samma verifikation en gång till	true	true	POST	/api/invoices/[id]/link-to-voucher	409	56
+JOURNALAPI-026	PASS	Kund delbetalning SQL efter omförsök	["partially_paid",51.21,75.12,1]	["partially_paid",51.21,75.12,1]				—
+JOURNALAPI-027	PASS	Kund delbetalning rätt verifikation och belopp	1	1				—
+JOURNALAPI-028	PASS	Kund delbetalning ingen ny bokning	0	0				—
+JOURNALAPI-029	PASS	Kund delbetalning förslaget försvinner	[200,false]	[200,false]	GET	/api/invoices/[id]/voucher-candidates	200	233
+JOURNALAPI-030	PASS	Kund slutbetalning skapa utkast	[201,"draft",2]	[201,"draft",2]	POST	/api/v1/companies/[companyId]/journal-entries	201	81
+JOURNALAPI-031	PASS	Kund slutbetalning samma referens vid nytt försök	[true,true]	[true,true]	POST	/api/v1/companies/[companyId]/journal-entries	200	24
+JOURNALAPI-032	PASS	Kund slutbetalning SQL ett enda utkast	1	1				—
+JOURNALAPI-033	PASS	Kund slutbetalning bokför utkastet	[200,"posted",true]	[200,"posted",true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	134
+JOURNALAPI-034	PASS	Kund slutbetalning försök igen med samma referens	[true,true,true]	[true,true,true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	32
+JOURNALAPI-035	PASS	Kund slutbetalning stoppa ombokning med ny referens	true	true	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	400	56
+JOURNALAPI-036	PASS	Kund slutbetalning läs resultatet	[200,"posted",true]	[200,"posted",true]	GET	/api/v1/companies/[companyId]/journal-entries/[id]	200	49
+JOURNALAPI-037	PASS	Kund slutbetalning SQL belopp och konton	[2,75.12,75.12]	[2,75.12,75.12]				—
+JOURNALAPI-038	PASS	Kund slutbetalning finns bland förslag	[200,true]	[200,true]	GET	/api/invoices/[id]/voucher-candidates	200	441
+JOURNALAPI-039	PASS	Kund slutbetalning koppla befintlig post	[200,"paid",126.33,0,75.12]	[200,"paid",126.33,0,75.12]	POST	/api/invoices/[id]/link-to-voucher	200	229
+JOURNALAPI-040	PASS	Kund slutbetalning avvisa samma verifikation en gång till	true	true	POST	/api/invoices/[id]/link-to-voucher	409	62
+JOURNALAPI-041	PASS	Kund slutbetalning SQL efter omförsök	["paid",126.33,0,2]	["paid",126.33,0,2]				—
+JOURNALAPI-042	PASS	Kund slutbetalning rätt verifikation och belopp	1	1				—
+JOURNALAPI-043	PASS	Kund slutbetalning ingen ny bokning	0	0				—
+JOURNALAPI-044	PASS	Kund slutbetalning förslaget försvinner	[200,false]	[200,false]	GET	/api/invoices/[id]/voucher-candidates	200	57
+JOURNALAPI-045	PASS	Leverantör registrering skapa utkast	[201,"draft",2]	[201,"draft",2]	POST	/api/v1/companies/[companyId]/journal-entries	201	92
+JOURNALAPI-046	PASS	Leverantör registrering samma referens vid nytt försök	[true,true]	[true,true]	POST	/api/v1/companies/[companyId]/journal-entries	200	28
+JOURNALAPI-047	PASS	Leverantör registrering SQL ett enda utkast	1	1				—
+JOURNALAPI-048	PASS	Leverantör registrering bokför utkastet	[200,"posted",true]	[200,"posted",true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	73
+JOURNALAPI-049	PASS	Leverantör registrering försök igen med samma referens	[true,true,true]	[true,true,true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	25
+JOURNALAPI-050	PASS	Leverantör registrering stoppa ombokning med ny referens	true	true	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	400	33
+JOURNALAPI-051	PASS	Leverantör registrering läs resultatet	[200,"posted",true]	[200,"posted",true]	GET	/api/v1/companies/[companyId]/journal-entries/[id]	200	27
+JOURNALAPI-052	PASS	Leverantör registrering SQL belopp och konton	[2,126.33,126.33]	[2,126.33,126.33]				—
+JOURNALAPI-053	PASS	Leverantör avvisa registreringen som betalning	true	true	POST	/api/supplier-invoices/[id]/link-to-voucher	400	61
+JOURNALAPI-054	PASS	Leverantör SQL oförändrad efter avslag	["registered",0,126.33,0]	["registered",0,126.33,0]				—
+JOURNALAPI-055	PASS	Leverantör delbetalning skapa utkast	[201,"draft",2]	[201,"draft",2]	POST	/api/v1/companies/[companyId]/journal-entries	201	77
+JOURNALAPI-056	PASS	Leverantör delbetalning samma referens vid nytt försök	[true,true]	[true,true]	POST	/api/v1/companies/[companyId]/journal-entries	200	27
+JOURNALAPI-057	PASS	Leverantör delbetalning SQL ett enda utkast	1	1				—
+JOURNALAPI-058	PASS	Leverantör delbetalning bokför utkastet	[200,"posted",true]	[200,"posted",true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	66
+JOURNALAPI-059	PASS	Leverantör delbetalning försök igen med samma referens	[true,true,true]	[true,true,true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	23
+JOURNALAPI-060	PASS	Leverantör delbetalning stoppa ombokning med ny referens	true	true	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	400	35
+JOURNALAPI-061	PASS	Leverantör delbetalning läs resultatet	[200,"posted",true]	[200,"posted",true]	GET	/api/v1/companies/[companyId]/journal-entries/[id]	200	25
+JOURNALAPI-062	PASS	Leverantör delbetalning SQL belopp och konton	[2,51.21,51.21]	[2,51.21,51.21]				—
+JOURNALAPI-063	PASS	Leverantör delbetalning utanför träffgränsen	[200,false]	[200,false]	GET	/api/supplier-invoices/[id]/voucher-candidates	200	254
+JOURNALAPI-064	PASS	Leverantör delbetalning koppla befintlig post	[200,"partially_paid",51.21,75.12,51.21]	[200,"partially_paid",51.21,75.12,51.21]	POST	/api/supplier-invoices/[id]/link-to-voucher	200	168
+JOURNALAPI-065	PASS	Leverantör delbetalning avvisa samma verifikation en gång till	true	true	POST	/api/supplier-invoices/[id]/link-to-voucher	409	57
+JOURNALAPI-066	PASS	Leverantör delbetalning SQL efter omförsök	["partially_paid",51.21,75.12,1]	["partially_paid",51.21,75.12,1]				—
+JOURNALAPI-067	PASS	Leverantör delbetalning rätt verifikation och belopp	1	1				—
+JOURNALAPI-068	PASS	Leverantör delbetalning ingen ny bokning	0	0				—
+JOURNALAPI-069	PASS	Leverantör delbetalning förslaget försvinner	[200,false]	[200,false]	GET	/api/supplier-invoices/[id]/voucher-candidates	200	259
+JOURNALAPI-070	PASS	Leverantör slutbetalning skapa utkast	[201,"draft",2]	[201,"draft",2]	POST	/api/v1/companies/[companyId]/journal-entries	201	78
+JOURNALAPI-071	PASS	Leverantör slutbetalning samma referens vid nytt försök	[true,true]	[true,true]	POST	/api/v1/companies/[companyId]/journal-entries	200	26
+JOURNALAPI-072	PASS	Leverantör slutbetalning SQL ett enda utkast	1	1				—
+JOURNALAPI-073	PASS	Leverantör slutbetalning bokför utkastet	[200,"posted",true]	[200,"posted",true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	63
+JOURNALAPI-074	PASS	Leverantör slutbetalning försök igen med samma referens	[true,true,true]	[true,true,true]	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	200	27
+JOURNALAPI-075	PASS	Leverantör slutbetalning stoppa ombokning med ny referens	true	true	POST	/api/v1/companies/[companyId]/journal-entries/[id]/commit	400	39
+JOURNALAPI-076	PASS	Leverantör slutbetalning läs resultatet	[200,"posted",true]	[200,"posted",true]	GET	/api/v1/companies/[companyId]/journal-entries/[id]	200	25
+JOURNALAPI-077	PASS	Leverantör slutbetalning SQL belopp och konton	[2,75.12,75.12]	[2,75.12,75.12]				—
+JOURNALAPI-078	PASS	Leverantör slutbetalning finns bland förslag	[200,true]	[200,true]	GET	/api/supplier-invoices/[id]/voucher-candidates	200	230
+JOURNALAPI-079	PASS	Leverantör slutbetalning koppla befintlig post	[200,"paid",126.33,0,75.12]	[200,"paid",126.33,0,75.12]	POST	/api/supplier-invoices/[id]/link-to-voucher	200	165
+JOURNALAPI-080	PASS	Leverantör slutbetalning avvisa samma verifikation en gång till	true	true	POST	/api/supplier-invoices/[id]/link-to-voucher	409	62
+JOURNALAPI-081	PASS	Leverantör slutbetalning SQL efter omförsök	["paid",126.33,0,2]	["paid",126.33,0,2]				—
+JOURNALAPI-082	PASS	Leverantör slutbetalning rätt verifikation och belopp	1	1				—
+JOURNALAPI-083	PASS	Leverantör slutbetalning ingen ny bokning	0	0				—
+JOURNALAPI-084	PASS	Leverantör slutbetalning förslaget försvinner	[200,false]	[200,false]	GET	/api/supplier-invoices/[id]/voucher-candidates	200	53
+JOURNALAPI-085	PASS	Sex verifikationer med olika nummer	[6,6]	[6,6]				—
+JOURNALAPI-086	PASS	SQL fordran, skuld och bank nettas	[0,0,0]	[0,0,0]				—
+JOURNALAPI-087	PASS	Bokfört nummer saknas i listan över luckor	[200,false]	[200,false]	GET	/api/bookkeeping/voucher-gaps	200	57
+JOURNALAPI-088	FAIL	Avvisa förklaring av upptaget nummer via v1	true	false	POST	/api/v1/companies/[companyId]/voucher-gap-explanations	201	43
+JOURNALAPI-089	FAIL	SQL ingen förklaring för upptaget nummer	0	1				—
+JOURNALAPI-090	PASS	Ingen synlig lucka efter sparförsöket	[200,false]	[200,false]	GET	/api/bookkeeping/voucher-gaps	200	58
+JOURNALAPI-091	PASS	Bokfört nummer saknas i listan över luckor	[200,false]	[200,false]	GET	/api/bookkeeping/voucher-gaps	200	60
+JOURNALAPI-092	PASS	Avslag på webbens sparförsök	true	true	POST	/api/bookkeeping/voucher-gaps	403	51
+JOURNALAPI-093	PASS	SQL ingen förklaring för upptaget nummer	0	0				—
+JOURNALAPI-094	PASS	Ingen synlig lucka efter sparförsöket	[200,false]	[200,false]	GET	/api/bookkeeping/voucher-gaps	200	61
+JOURNALAPI-095	BLOCKED	Validering av lucka i webbens API		403 före kontroll av numret				—
+JOURNALAPI-096	PASS	Avsluta den egna labbklienten	true	true	DELETE	/api/settings/api-keys/[id]	200	63
+JOURNALAPI-097	PASS	SQL visar avslutad labbklient	1	1				—
+BANKFILE-001	PASS	Aktivera tillfällig integration i labbet	[200,true]	[200,true]	POST	/api/settings/api-keys	200	103
+BANKFILE-002	PASS	Kontrollera att labbklienten listas	true	true	GET	/api/settings/api-keys	200	69
+BANKFILE-003	PASS	Första filen ta emot bankfil	[202,"import.bank",true,null]	[202,"import.bank",true,null]	POST	/api/v1/companies/[companyId]/imports/bank	202	653
+BANKFILE-004	PASS	Första filen rätt sökväg för uppföljning	true	true				—
+BANKFILE-005	PASS	Första filen läs slutresultat	[200,"succeeded",4,0,true]	[200,"succeeded",4,0,true]	GET	/api/v1/operations/[id]	200	54
+BANKFILE-006	PASS	SQL antal, unika referenser, total och bokningar	[4,4,-5426.1,0]	[4,4,-5426.1,0]				—
+BANKFILE-007	PASS	Samma fil igen ta emot bankfil	[202,"import.bank",true,null]	[202,"import.bank",true,null]	POST	/api/v1/companies/[companyId]/imports/bank	202	141
+BANKFILE-008	PASS	Samma fil igen rätt sökväg för uppföljning	true	true				—
+BANKFILE-009	PASS	Samma fil igen läs slutresultat	[200,"succeeded",0,4,true]	[200,"succeeded",0,4,true]	GET	/api/v1/operations/[id]	200	46
+BANKFILE-010	PASS	SQL identisk fil ändrar ingenting	[4,4,-5426.1,0]	[4,4,-5426.1,0]				—
+BANKFILE-011	PASS	Kategorisera första raden	[200,true,true]	[200,true,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/categorize	200	327
+BANKFILE-012	PASS	Bokfört på rätt konton	[-1346.01,1346.01]	[-1346.01,1346.01]				—
+BANKFILE-013	PASS	Upprepa första kategoriseringen	[200,true,true]	[200,true,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/categorize	200	102
+BANKFILE-014	PASS	SQL oförändrat efter omförsök	[-1346.01,1346.01]	[-1346.01,1346.01]				—
+BANKFILE-015	PASS	Ångra första kategoriseringen	[200,true]	[200,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/uncategorize	200	196
+BANKFILE-016	PASS	SQL ursprunglig verifikation vänd	reversed	reversed				—
+BANKFILE-017	PASS	SQL första raden är åter öppen	1	1				—
+BANKFILE-018	PASS	Stoppa ännu en återföring	true	true	POST	/api/v1/companies/[companyId]/transactions/[id]/uncategorize	400	61
+BANKFILE-019	PASS	SQL bokning och återföring tar ut varandra	[0,0]	[0,0]				—
+BANKFILE-020	PASS	Bokför samtliga via gruppval	[200,false,4,0,true]	[200,false,4,0,true]	POST	/api/v1/companies/[companyId]/transactions/batch-categorize	200	765
+BANKFILE-021	PASS	SQL fyra länkade original	[4,4,-5426.1,4]	[4,4,-5426.1,4]				—
+BANKFILE-022	PASS	SQL netto för rad 1	[-1346.01,1346.01]	[-1346.01,1346.01]				—
+BANKFILE-023	PASS	SQL netto för rad 2	[-1353.02,1353.02]	[-1353.02,1353.02]				—
+BANKFILE-024	PASS	SQL netto för rad 3	[-1360.03,1360.03]	[-1360.03,1360.03]				—
+BANKFILE-025	PASS	SQL netto för rad 4	[-1367.04,1367.04]	[-1367.04,1367.04]				—
+BANKFILE-026	PASS	Upprepa samma gruppreferens	[200,true,4,0,true]	[200,true,4,0,true]	POST	/api/v1/companies/[companyId]/transactions/batch-categorize	200	47
+BANKFILE-027	PASS	SQL fyra länkade original	[4,4,-5426.1,4]	[4,4,-5426.1,4]				—
+BANKFILE-028	PASS	SQL netto för rad 1	[-1346.01,1346.01]	[-1346.01,1346.01]				—
+BANKFILE-029	PASS	SQL netto för rad 2	[-1353.02,1353.02]	[-1353.02,1353.02]				—
+BANKFILE-030	PASS	SQL netto för rad 3	[-1360.03,1360.03]	[-1360.03,1360.03]				—
+BANKFILE-031	PASS	SQL netto för rad 4	[-1367.04,1367.04]	[-1367.04,1367.04]				—
+BANKFILE-032	PASS	Avstäm enbart provdagen	[200,0,0]	[200,0,0]	POST	/api/v1/companies/[companyId]/reconciliation/bank/run	200	120
+BANKFILE-033	PASS	SQL inga extra poster efter avstämning	[4,4,-5426.1,4]	[4,4,-5426.1,4]				—
+BANKFILE-034	PASS	Samma bankrader i omvänd ordning ta emot bankfil	[202,"import.bank",true,null]	[202,"import.bank",true,null]	POST	/api/v1/companies/[companyId]/imports/bank	202	453
+BANKFILE-035	PASS	Samma bankrader i omvänd ordning rätt sökväg för uppföljning	true	true				—
+BANKFILE-036	PASS	Samma bankrader i omvänd ordning läs slutresultat	[200,"succeeded",0,4,true]	[200,"succeeded",0,4,true]	GET	/api/v1/operations/[id]	200	108
+BANKFILE-037	PASS	SQL endast de fyra ursprungliga raderna efter omsortering	[4,4,-5426.1,4]	[4,4,-5426.1,4]				—
+BANKFILE-038	PASS	Två rader i överlappande period ta emot bankfil	[202,"import.bank",true,null]	[202,"import.bank",true,null]	POST	/api/v1/companies/[companyId]/imports/bank	202	257
+BANKFILE-039	PASS	Två rader i överlappande period rätt sökväg för uppföljning	true	true				—
+BANKFILE-040	PASS	Två rader i överlappande period läs slutresultat	[200,"succeeded",0,2,true]	[200,"succeeded",0,2,true]	GET	/api/v1/operations/[id]	200	154
+BANKFILE-041	PASS	SQL varje ursprungsrad bara en gång även vid överlappning	[4,4,-5426.1,4]	[4,4,-5426.1,4]				—
+BANKFILE-042	PASS	SQL bokfört belopp med återföring oavsett datum	'-5426.1	'-5426.1				—
+BANKFILE-043	PASS	SQL bankdag och tillhörande rättelser tillsammans	'-5426.1	'-5426.1				—
+BANKFILE-044	PASS	Avsluta den egna labbklienten	true	true	DELETE	/api/settings/api-keys/[id]	200	154
+BANKFILE-045	PASS	SQL visar avslutad labbklient	1	1				—
+MATCHAPI-001	PASS	Aktivera tillfällig integration i labbet	[200,true]	[200,true]	POST	/api/settings/api-keys	200	77
+MATCHAPI-002	PASS	Kontrollera att labbklienten listas	true	true	GET	/api/settings/api-keys	200	63
+MATCHAPI-003	PASS	Läs fyra egna betalningar	[200,4,0]	[200,4,0]	POST	/api/v1/companies/[companyId]/transactions/ingest	200	695
+MATCHAPI-004	PASS	Samma betalningar via ny begäran	[200,0,4]	[200,0,4]	POST	/api/v1/companies/[companyId]/transactions/ingest	200	79
+MATCHAPI-005	PASS	Kund bokför registreringen	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	260
+MATCHAPI-006	PASS	Kund stoppa bankrad med fel tecken	true	true	POST	/api/v1/companies/[companyId]/transactions/[id]/match-invoice	400	42
+MATCHAPI-007	PASS	Kund SQL ingen åtgärd vid fel tecken	["sent",0,126.33,0]	["sent",0,126.33,0]				—
+MATCHAPI-008	PASS	Kund delbetalning	[200,"partially_paid",51.21,75.12,true]	[200,"partially_paid",51.21,75.12,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/match-invoice	200	394
+MATCHAPI-009	PASS	Kund delbetalning återspela sparat resultat	[true,200,"partially_paid",51.21,75.12,true,true]	[true,200,"partially_paid",51.21,75.12,true,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/match-invoice	200	27
+MATCHAPI-010	PASS	Kund delbetalning ny referens får inte skapa ny betalning	true	true	POST	/api/v1/companies/[companyId]/transactions/[id]/match-invoice	409	88
+MATCHAPI-011	PASS	Kund delbetalning SQL rätt status, betalt och kvar	["partially_paid",51.21,75.12,1]	["partially_paid",51.21,75.12,1]				—
+MATCHAPI-012	PASS	Kund delbetalning SQL antal nya verifikationer	1	1				—
+MATCHAPI-013	PASS	Kund delbetalning SQL betalningskoppling	1	1				—
+MATCHAPI-014	PASS	Kund delbetalning SQL banklänk	1	1				—
+MATCHAPI-015	PASS	Kund delbetalning SQL bokfört på bank och motkonto	[51.21,-51.21]	[51.21,-51.21]				—
+MATCHAPI-016	PASS	Kund slutbetalning	[200,"paid",126.33,0,true]	[200,"paid",126.33,0,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/match-invoice	200	375
+MATCHAPI-017	PASS	Kund slutbetalning återspela sparat resultat	[true,200,"paid",126.33,0,true,true]	[true,200,"paid",126.33,0,true,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/match-invoice	200	23
+MATCHAPI-018	PASS	Kund slutbetalning ny referens får inte skapa ny betalning	true	true	POST	/api/v1/companies/[companyId]/transactions/[id]/match-invoice	400	49
+MATCHAPI-019	PASS	Kund slutbetalning SQL rätt status, betalt och kvar	["paid",126.33,0,2]	["paid",126.33,0,2]				—
+MATCHAPI-020	PASS	Kund slutbetalning SQL antal nya verifikationer	1	1				—
+MATCHAPI-021	PASS	Kund slutbetalning SQL betalningskoppling	1	1				—
+MATCHAPI-022	PASS	Kund slutbetalning SQL banklänk	1	1				—
+MATCHAPI-023	PASS	Kund slutbetalning SQL bokfört på bank och motkonto	[75.12,-75.12]	[75.12,-75.12]				—
+MATCHAPI-024	PASS	Leverantör bokför registreringen	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	298
+MATCHAPI-025	PASS	Leverantör stoppa bankrad med fel tecken	true	true	POST	/api/v1/companies/[companyId]/transactions/[id]/match-supplier-invoice	400	44
+MATCHAPI-026	PASS	Leverantör SQL ingen åtgärd vid fel tecken	["registered",0,126.33,0]	["registered",0,126.33,0]				—
+MATCHAPI-027	PASS	Leverantör delbetalning	[200,"partially_paid",51.21,75.12,true]	[200,"partially_paid",51.21,75.12,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/match-supplier-invoice	200	109
+MATCHAPI-028	PASS	Leverantör delbetalning återspela sparat resultat	[true,200,"partially_paid",51.21,75.12,true,true]	[true,200,"partially_paid",51.21,75.12,true,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/match-supplier-invoice	200	25
+MATCHAPI-029	PASS	Leverantör delbetalning ny referens får inte skapa ny betalning	true	true	POST	/api/v1/companies/[companyId]/transactions/[id]/match-supplier-invoice	409	79
+MATCHAPI-030	PASS	Leverantör delbetalning SQL rätt status, betalt och kvar	["partially_paid",51.21,75.12,1]	["partially_paid",51.21,75.12,1]				—
+MATCHAPI-031	PASS	Leverantör delbetalning SQL antal nya verifikationer	1	1				—
+MATCHAPI-032	PASS	Leverantör delbetalning SQL betalningskoppling	1	1				—
+MATCHAPI-033	PASS	Leverantör delbetalning SQL banklänk	1	1				—
+MATCHAPI-034	PASS	Leverantör delbetalning SQL bokfört på bank och motkonto	[-51.21,51.21]	[-51.21,51.21]				—
+MATCHAPI-035	PASS	Leverantör slutbetalning	[200,"paid",126.33,0,true]	[200,"paid",126.33,0,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/match-supplier-invoice	200	117
+MATCHAPI-036	PASS	Leverantör slutbetalning återspela sparat resultat	[true,200,"paid",126.33,0,true,true]	[true,200,"paid",126.33,0,true,true]	POST	/api/v1/companies/[companyId]/transactions/[id]/match-supplier-invoice	200	72
+MATCHAPI-037	PASS	Leverantör slutbetalning ny referens får inte skapa ny betalning	true	true	POST	/api/v1/companies/[companyId]/transactions/[id]/match-supplier-invoice	409	126
+MATCHAPI-038	PASS	Leverantör slutbetalning SQL rätt status, betalt och kvar	["paid",126.33,0,2]	["paid",126.33,0,2]				—
+MATCHAPI-039	PASS	Leverantör slutbetalning SQL antal nya verifikationer	1	1				—
+MATCHAPI-040	PASS	Leverantör slutbetalning SQL betalningskoppling	1	1				—
+MATCHAPI-041	PASS	Leverantör slutbetalning SQL banklänk	1	1				—
+MATCHAPI-042	PASS	Leverantör slutbetalning SQL bokfört på bank och motkonto	[-75.12,75.12]	[-75.12,75.12]				—
+MATCHAPI-043	PASS	Avsluta den egna labbklienten	true	true	DELETE	/api/settings/api-keys/[id]	200	63
+MATCHAPI-044	PASS	SQL visar avslutad labbklient	1	1				—
+WAGEAPI-001	PASS	Aktivera tillfällig integration i labbet	[200,true]	[200,true]	POST	/api/settings/api-keys	200	87
+WAGEAPI-002	PASS	Kontrollera att labbklienten listas	true	true	GET	/api/settings/api-keys	200	62
+WAGEAPI-003	PASS	Skapa månadslön med sidoinkomst	[201,21000,true]	[201,21000,true]	POST	/api/v1/companies/[companyId]/employees	201	82
+WAGEAPI-004	PASS	Upprepat anrop ger samma anställning	[200,true,true]	[200,true,true]	POST	/api/v1/companies/[companyId]/employees	200	58
+WAGEAPI-005	PASS	Höj lön med 500	[200,21500]	[200,21500]	PATCH	/api/v1/companies/[companyId]/employees/[id]	200	81
+WAGEAPI-006	PASS	SQL aktiv anställning med rätt lön	1	1				—
+WAGEAPI-007	PASS	Hämta uppdaterad lön via v1	[200,21500]	[200,21500]	GET	/api/v1/companies/[companyId]/employees/[id]	200	46
+WAGEAPI-008	FAIL	V1-anställd öppnas i webbens detalj-API	[200,true]	[500,false]	GET	/api/salary/employees/[id]	500	124
+WAGEAPI-009	PASS	Utkast för radering	[201,"draft"]	[201,"draft"]	POST	/api/v1/companies/[companyId]/salary-runs	201	64
+WAGEAPI-010	PASS	Radera tomt utkast	204	204	DELETE	/api/v1/companies/[companyId]/salary-runs/[id]	204	44
+WAGEAPI-011	PASS	Raderat utkast borta i SQL						—
+WAGEAPI-012	PASS	Skapa om samma löneperiod	[201,"draft"]	[201,"draft"]	POST	/api/v1/companies/[companyId]/salary-runs	201	59
+WAGEAPI-013	PASS	Ny betalningsdag och kommentar	[200,true]	[200,true]	PATCH	/api/v1/companies/[companyId]/salary-runs/[id]	200	44
+WAGEAPI-014	PASS	SQL betalningsdag och kommentar	1	1				—
+WAGEAPI-015	PASS	Stäng samma period för ytterligare utkast	true	true	POST	/api/v1/companies/[companyId]/salary-runs	400	63
+WAGEAPI-016	PASS	Spärra attest före beräkning	true	true	POST	/api/v1/companies/[companyId]/salary-runs/[id]/approve	400	49
+WAGEAPI-017	PASS	Spärra utbetalningsstatus före attest	true	true	POST	/api/v1/companies/[companyId]/salary-runs/[id]/mark-paid	400	49
+WAGEAPI-018	PASS	Spärra bokföring före betalning	true	true	POST	/api/v1/companies/[companyId]/salary-runs/[id]/book	400	52
+WAGEAPI-019	PASS	SQL ett tomt utkast	["draft",0]	["draft",0]				—
+WAGEAPI-020	PASS	Lägg till provanställd i webbens API	201	201	POST	/api/salary/runs/[id]/employees	201	121
+WAGEAPI-021	PASS	Beräkna och gå till granskning	[200,"review",21500,6450,15050]	[200,"review",21500,6450,15050]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/calculate	200	227
+WAGEAPI-022	PASS	SQL brutto, skatt och netto	[21500,6450,15050]	[21500,6450,15050]				—
+WAGEAPI-023	PASS	Upprepa samma beräkning med samma referens	[200,"review",21500,6450,15050]	[200,"review",21500,6450,15050]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/calculate	200	27
+WAGEAPI-024	PASS	Avvisa ny beräkning under pågående granskning	true	true	POST	/api/v1/companies/[companyId]/salary-runs/[id]/calculate	400	52
+WAGEAPI-025	PASS	Avvisa radering av granskad lön	true	true	DELETE	/api/v1/companies/[companyId]/salary-runs/[id]	400	59
+WAGEAPI-026	PASS	Ordinarie steg approve	[200,"approved"]	[200,"approved"]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/approve	200	116
+WAGEAPI-027	PASS	Upprepa med samma referens approve	[200,"approved"]	[200,"approved"]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/approve	200	59
+WAGEAPI-028	PASS	SQL status efter approve	["approved",1,[21500,6450,15050]]	["approved",1,[21500,6450,15050]]				—
+WAGEAPI-029	PASS	Ordinarie steg mark-paid	[200,"paid"]	[200,"paid"]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/mark-paid	200	57
+WAGEAPI-030	PASS	Upprepa med samma referens mark-paid	[200,"paid"]	[200,"paid"]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/mark-paid	200	49
+WAGEAPI-031	PASS	SQL status efter mark-paid	["paid",1,[21500,6450,15050]]	["paid",1,[21500,6450,15050]]				—
+WAGEAPI-032	PASS	Ordinarie steg book	[200,"booked"]	[200,"booked"]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/book	200	211
+WAGEAPI-033	PASS	Upprepa med samma referens book	[200,"booked"]	[200,"booked"]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/book	200	30
+WAGEAPI-034	PASS	SQL status efter book	["booked",1,[21500,6450,15050]]	["booked",1,[21500,6450,15050]]				—
+WAGEAPI-035	PASS	SQL bokförd löneverifikation	posted	posted				—
+WAGEAPI-036	PASS	SQL en balanserad lönepost och rätt bankbelopp	[1,0,15050]	[1,0,15050]				—
+WAGEAPI-037	PASS	Bokför inte samma körning igen	true	true	POST	/api/v1/companies/[companyId]/salary-runs/[id]/book	400	36
+WAGEAPI-038	PASS	Avvisa ändring av bokförd lönekörning	true	true	PATCH	/api/v1/companies/[companyId]/salary-runs/[id]	400	36
+WAGEAPI-039	FAIL	AGI som lokalt XML-underlag eller tydligt avslag på ofullständig bolagsdata	true	false	POST	/api/v1/companies/[companyId]/salary-runs/[id]/generate-agi	500	149
+WAGEAPI-040	FAIL	Samma AGI via webbens XML-väg	[200,true]	[500,false]	GET	/api/salary/runs/[id]/agi/xml	500	291
+WAGEAPI-041	FAIL	SQL genererat underlag före rättelse	1	0				—
+WAGEAPI-042	PASS	Korrigera endast ny syntetisk lönekörning	[201,"draft",true]	[201,"draft",true]	POST	/api/salary/runs/[id]/correct	201	201
+WAGEAPI-043	PASS	SQL gammal och ny status, kopierad medarbetare	["corrected","draft",1,"reversed"]	["corrected","draft",1,"reversed"]				—
+WAGEAPI-044	PASS	SQL lönepost och återföring tar ut varandra	[2,0,0]	[2,0,0]				—
+WAGEAPI-045	PASS	Samma rättelseförsök skapar inte ny lön	true	true	POST	/api/salary/runs/[id]/correct	400	117
+WAGEAPI-046	PASS	Räkna om rättelseutkastet utan ändringar	[200,"review",21500,6450,15050]	[200,"review",21500,6450,15050]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/calculate	200	195
+WAGEAPI-047	PASS	Oförändrade lönebelopp efter omräkning	[21500,6450,15050]	[21500,6450,15050]				—
+WAGEAPI-048	PASS	Jämförelse skapa motsvarande anställning i webbens API	201	201	POST	/api/salary/employees	201	249
+WAGEAPI-049	PASS	Jämförelse hämta den webbskapade anställningen	[200,true]	[200,true]	GET	/api/salary/employees/[id]	200	88
+WAGEAPI-050	PASS	Jämförelseutkast för webbskapad medarbetare	201	201	POST	/api/v1/companies/[companyId]/salary-runs	201	177
+WAGEAPI-051	PASS	Jämförelse lägg till exakt en medarbetare	201	201	POST	/api/salary/runs/[id]/employees	201	224
+WAGEAPI-052	PASS	Jämförelse belopp via exakt samma beräkning	[200,"review",21500,6450,15050]	[200,"review",21500,6450,15050]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/calculate	200	159
+WAGEAPI-053	PASS	Jämförelse attest med rätt belopp	[200,"approved"]	[200,"approved"]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/approve	200	52
+WAGEAPI-054	PASS	Jämförelse samma AGI-anrop med webbskapad anställning	[200,1,true]	[200,1,true]	POST	/api/v1/companies/[companyId]/salary-runs/[id]/generate-agi	200	219
+WAGEAPI-055	PASS	SQL kontrollunderlag genererat utan inlämning	1	1				—
+WAGEAPI-056	PASS	Avsluta den egna kontrollanställningen	true	true	DELETE	/api/salary/employees/[id]	200	182
+WAGEAPI-057	PASS	Inaktivera anställd försök 1	204	204	DELETE	/api/v1/companies/[companyId]/employees/[id]	204	136
+WAGEAPI-058	PASS	Inaktivera anställd försök 2	204	204	DELETE	/api/v1/companies/[companyId]/employees/[id]	204	78
+WAGEAPI-059	PASS	Inaktiv anställning bevaras i SQL	1	1				—
+WAGEAPI-060	PASS	Avsluta den egna labbklienten	true	true	DELETE	/api/settings/api-keys/[id]	200	164
+WAGEAPI-061	PASS	SQL visar avslutad labbklient	1	1				—
+PENDING-001	PASS	Lokala testvillkor för ny användare	true	true	POST	/api/legal/accept	200	129
+PENDING-002	PASS	Aktiv testägare har enbart sitt nya företag	true	true	GET	/api/company/current	200	30
+PENDING-003	PASS	SQL visar sex väntande och helt tomma register	[6,0,0,0]	[6,0,0,0]				—
+PENDING-004	PASS	Antal i fliken pending via API	[200,6,6]	[200,6,6]	GET	/api/pending-operations	200	60
+PENDING-005	PASS	Antal i fliken committed via API	[200,0,0]	[200,0,0]	GET	/api/pending-operations	200	30
+PENDING-006	PASS	Antal i fliken rejected via API	[200,0,0]	[200,0,0]	GET	/api/pending-operations	200	30
+PENDING-007	PASS	Tom ändring avvisas	400	400	PATCH	/api/pending-operations/[id]	400	34
+PENDING-008	PASS	Kundförslag kan inte ändras som transaktion	400	400	PATCH	/api/pending-operations/[id]	400	63
+PENDING-009	PASS	Grupp utan val avvisas	400	400	POST	/api/pending-operations/bulk-commit	400	52
+PENDING-010	PASS	Inloggning öppnar Granskning	true	true				—
+PENDING-011	PASS	Datorns lista visar alla sex förslag	6	6				—
+PENDING-012	PASS	Låg och medelhög risk kan markeras	5	5				—
+PENDING-013	PASS	Hög risk lämnas utanför gruppen	0	0				—
+PENDING-014	PASS	Listan ryms på dator	true	true				—
+PENDING-015	PASS	Före ändring visas ingående moms i debet på konto 2641	[true,true]	[true,true]				—
+PENDING-016	FAIL	Ändra förslaget till momsfri bankavgift	[200,"6570",0]	[500,null,null]	PATCH	/api/pending-operations/[id]	500	157
+PENDING-017	FAIL	Ändra tillbaka till momspliktig programvara	[200,"5420","1930",125,1]	[500,null,null,null,null]	PATCH	/api/pending-operations/[id]	500	159
+PENDING-018	FAIL	SQL visar ändrad kategori och rätt momsbelopp	1	0				—
+PENDING-019	PASS	Ändring stoppas av databasens låsning av ursprungliga parametrar	true	true				—
+PENDING-020	PASS	Direktlänk expanderar korrekt förslag	true	true				—
+PENDING-021	PASS	Återläst förhandsgranskning visar momskonto 2641	true	true				—
+PENDING-022	PASS	Återläst förhandsgranskning visar debet 25 kronor	true	true				—
+PENDING-023	PASS	Förhandsgranskningen visar enbart giltiga belopp	true	true				—
+PENDING-024	PASS	Bekräftelsen visar moms på rätt konto och i debet	[true,true,true]	[true,true,true]				—
+PENDING-025	PASS	Tillbaka lämnar förslag och verifikationer orörda	["pending",0]	["pending",0]				—
+PENDING-026	PASS	Avbryt lämnar förslaget väntande	pending	pending				—
+PENDING-027	PASS	Avbruten notering följer inte med	0	0				—
+PENDING-028	PASS	Dator avvisar kategoriseringsförslag	[200,"rejected"]	[200,"rejected"]	POST	/api/pending-operations/[id]/reject	200	228
+PENDING-029	PASS	SQL lagrar kategori, trimmad notering och tidpunkt	1	1				—
+PENDING-030	PASS	Avvisade visar noteringen	true	true				—
+PENDING-031	PASS	Redigering av redan avvisat förslag stoppas	409	409	PATCH	/api/pending-operations/[id]	409	63
+PENDING-032	PASS	Upprepad avvisning stoppas	409	409	POST	/api/pending-operations/[id]/reject	409	65
+PENDING-033	PASS	Avvisad kategorisering är obokförd	0	0				—
+PENDING-034	PASS	Granskning ryms på mobil	true	true				—
+PENDING-035	PASS	Kundbekräftelsen visar rätt namn	true	true				—
+PENDING-036	PASS	Avbrutet godkännande skapar ingen kund	0	0				—
+PENDING-037	FAIL	Mobil godkänner ett kundförslag	[200,true]	[500,false]	POST	/api/pending-operations/[id]/commit	500	237
+PENDING-038	FAIL	SQL binder beslut till en enda kund	1	0				—
+PENDING-039	PASS	Kundfelet gäller saknat fält för betalningsvillkor	true	true				—
+PENDING-040	FAIL	SQL visar att kundtabellen kan lagra föreslaget betalningsvillkor	1	0				—
+PENDING-041	FAIL	Tekniskt fel lämnar kundförslaget kvar för nytt försök	pending	rejected				—
+PENDING-042	PASS	Upprepat godkännande ska inte duplicera kunden	409	409	POST	/api/pending-operations/[id]/commit	409	75
+PENDING-043	PASS	Redan avgjort förslag kan inte avvisas	409	409	POST	/api/pending-operations/[id]/reject	409	61
+PENDING-044	FAIL	Exakt en kund efter omförsök	1	0				—
+PENDING-045	FAIL	Kundförslaget hamnar inte bland användarens avvisningar	true	false				—
+PENDING-046	FAIL	Leverantör visas med svensk typbeskrivning	true	false				—
+PENDING-047	PASS	Markera enbart de två kundförslagen	2	2				—
+PENDING-048	PASS	Avmarkera nollställer urvalet	0	0				—
+PENDING-049	PASS	Markera alla inkluderar tre tillåtna förslag	3	3				—
+PENDING-050	PASS	Gruppdialogen sammanfattar två kunder	true	true				—
+PENDING-051	FAIL	Gruppdialogen beskriver ny leverantör på svenska	true	false				—
+PENDING-052	PASS	Tillbaka bevarar urvalet och skapar inga poster	[3,0,0]	[3,0,0]				—
+PENDING-053	FAIL	Gruppbeslut skapar tre poster	[200,3,3,0,0,0]	[200,3,1,2,0,0]	POST	/api/pending-operations/bulk-commit	200	727
+PENDING-054	FAIL	SQL visar att gruppens båda kundförslag godkänts	["committed","committed"]	["rejected","rejected"]				—
+PENDING-055	PASS	Gruppens leverantör godkänd	committed	committed				—
+PENDING-056	PASS	Gruppsvaret och SQL visar samma antal skapade poster	1	1				—
+PENDING-057	FAIL	SQL visar exakt tre kunder och en leverantör	[3,1]	[0,1]				—
+PENDING-058	PASS	SQL visar leverantörens uttryckliga noll dagars betalningsvillkor	1	1				—
+PENDING-059	PASS	Högriskposten väntar fortfarande	pending	pending				—
+PENDING-060	PASS	Grupp med avgjorda och högriskförslag hoppas över	[200,3,0,0,3,0]	[200,3,0,0,3,0]	POST	/api/pending-operations/bulk-commit	200	75
+PENDING-061	PASS	SQL visar inga dubbletter efter upprepning	[0,1]	[0,1]				—
+PENDING-062	PASS	Godkänn en leverantör på mobil	[200,true]	[200,true]	POST	/api/pending-operations/[id]/commit	200	254
+PENDING-063	PASS	En leverantör tillkommer med 15 dagars betalningsvillkor	[1,1]	[1,1]				—
+PENDING-064	PASS	Godkända visar den nya leverantören	true	true				—
+PENDING-065	PASS	Upprepat godkännande stoppas med konflikt	409	409	POST	/api/pending-operations/[id]/commit	409	66
+PENDING-066	PASS	SQL visar ingen dubblerad leverantör	2	2				—
+PENDING-067	PASS	API räknar alla väntande och returnerar första sidan	[54,50]	[54,50]	GET	/api/pending-operations	200	53
+PENDING-068	PASS	API kan läsa de återstående förslagen	[4,true]	[4,true]	GET	/api/pending-operations	200	49
+PENDING-069	PASS	Fliken räknar alla väntande	true	true				—
+PENDING-070	FAIL	Äldsta förslaget går att nå från listan	true	false				—
+PENDING-071	FAIL	Riskfiltret hittar alla väntande markerade för enskilt beslut	2	1				—
+PENDING-072	FAIL	Direktlänk till det äldsta förslaget visar rätt post	true	false				—
+PENDING-073	PASS	Även efter omladdning finns alla väntande i SQL	54	54				—
+PENDING-074	PASS	Slutkontroll utan verifikationer, fakturor eller låsta beslut	[0,0,0]	[0,0,0]				—
+PERIODS-001	PASS	Nytt isolerat bolag utan perioder	[200,0,true]	[200,0,true]	GET	/api/bookkeeping/fiscal-periods	200	124
+PERIODS-002	PASS	Slut före start nekas	true	true	POST	/api/bookkeeping/fiscal-periods	400	32
+PERIODS-003	PASS	Nitton månaders räkenskapsår nekas	true	true	POST	/api/bookkeeping/fiscal-periods	400	49
+PERIODS-004	PASS	Skapa första räkenskapsåret via API	201	201	POST	/api/bookkeeping/fiscal-periods	201	56
+PERIODS-005	PASS	SQL öppet och utan bokningar	[1,0,0,0,0]	[1,0,0,0,0]				—
+PERIODS-006	PASS	Samma datumintervall igen ger samma år	true	true	POST	/api/bookkeeping/fiscal-periods	201	45
+PERIODS-007	PASS	Delvis överlappande år nekas	true	true	POST	/api/bookkeeping/fiscal-periods	409	41
+PERIODS-008	PASS	Nytt år med avbrott i datumföljden nekas	true	true	POST	/api/bookkeeping/fiscal-periods	400	42
+PERIODS-009	PASS	Namnbyte före bokföring	200	200	PATCH	/api/bookkeeping/fiscal-periods/[id]	200	90
+PERIODS-010	PASS	Slut mitt i månad nekas	true	true	PATCH	/api/bookkeeping/fiscal-periods/[id]	400	209
+PERIODS-011	PASS	Första år kortare än sex månader nekas vid ändring	true	true	PATCH	/api/bookkeeping/fiscal-periods/[id]	400	353
+PERIODS-012	PASS	Ändra tom period till elva månader	200	200	PATCH	/api/bookkeeping/fiscal-periods/[id]	200	383
+PERIODS-013	PASS	Återställ till tolv månader	200	200	PATCH	/api/bookkeeping/fiscal-periods/[id]	200	466
+PERIODS-014	PASS	Månadsslut i öppen period	[200,true,"open"]	[200,true,"open"]	GET	/api/bookkeeping/fiscal-periods/period-status	200	193
+PERIODS-015	FAIL	Ogiltig skottdag avvisas	[true,false]	[false,true]	GET	/api/bookkeeping/fiscal-periods/period-status	200	121
+PERIODS-016	PASS	Året kan inte stängas olåst	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/close	400	142
+PERIODS-017	PASS	Omöppning av öppet år ger klientfel	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/reopen	400	118
+PERIODS-018	PASS	UI föreslår kalenderår 2026	["2026-01-01","2026-12-31"]	["2026-01-01","2026-12-31"]				—
+PERIODS-019	PASS	UI avbryt skapar ingen period 2026	true	true				—
+PERIODS-020	PASS	UI skapa år 2026 från ny verifikation	409	409	POST	/api/bookkeeping/fiscal-periods	409	311
+PERIODS-021	FAIL	API anger blockorsak och blockerande år	[true,1]	[true,0]				—
+PERIODS-022	FAIL	UI förklarar öppet föregående år	true	false				—
+PERIODS-023	FAIL	UI visar Lås året och skapa	true	false				—
+PERIODS-024	FAIL	UI ger synlig återkoppling vid nekad period	true	false				—
+PERIODS-025	FAIL	Läs IB från svensk CSV med separata debet och kredit	[200,2,true,750,750]	[200,1,false,750,0]	POST	/api/import/opening-balance/parse	200	44
+PERIODS-026	FAIL	Läs IB med negativa nettobelopp och mellanslag	[200,2,true,1250.5,1250.5]	[200,2,true,1250,1250]	POST	/api/import/opening-balance/parse	200	30
+PERIODS-027	PASS	Citerade belopp i samma IB ger båda sidor	[200,2,true,750,750]	[200,2,true,750,750]	POST	/api/import/opening-balance/parse	200	76
+PERIODS-028	PASS	Citerade nettobelopp bevarar femtio öre	[200,1250.5,1250.5]	[200,1250.5,1250.5]	POST	/api/import/opening-balance/parse	200	63
+PERIODS-029	PASS	IB med resultatkonto avvisas	true	true	POST	/api/import/opening-balance/execute	400	204
+PERIODS-030	PASS	Obalanserad IB avvisas	true	true	POST	/api/import/opening-balance/execute	400	166
+PERIODS-031	PASS	SQL inga spår efter avvisade IB	[0,0,0,0]	[0,0,0,0]				—
+PERIODS-032	PASS	Importera balanserad IB	[200,true,2,750]	[200,true,2,750]	POST	/api/import/opening-balance/execute	200	505
+PERIODS-033	PASS	SQL kopplad IB och rätt tecken	[750,-750,0,0,0]	[750,-750,0,0,0]				—
+PERIODS-034	PASS	Samma IB en andra gång avvisas	true	true	POST	/api/import/opening-balance/execute	409	62
+PERIODS-035	PASS	Ingående balans första året	[750,-750,0,0,0]	[750,-750,0,0,0]	GET	/api/bookkeeping/fiscal-periods/[id]/opening-balances	200	127
+PERIODS-036	PASS	Bokför försäljning 2025-02-28	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	448
+PERIODS-037	PASS	Namn efter bokföring kan uppdateras	200	200	PATCH	/api/bookkeeping/fiscal-periods/[id]	200	106
+PERIODS-038	PASS	Datum efter bokföring kan inte ändras	true	true	PATCH	/api/bookkeeping/fiscal-periods/[id]	400	112
+PERIODS-039	PASS	Två poster med IB och försäljning	2	2	GET	/api/bookkeeping/fiscal-periods/[id]/entry-count	200	142
+PERIODS-040	PASS	Serie L saknar luckor	[0,0]	[0,0]	GET	/api/bookkeeping/voucher-gaps	200	84
+PERIODS-041	PASS	Omvänd lucka får inget sparat svar	true	true	POST	/api/bookkeeping/voucher-gaps	403	60
+PERIODS-042	PASS	Försök att spara befintligt nummer som lucka avvisas	true	true	POST	/api/bookkeeping/voucher-gaps	403	52
+PERIODS-043	PASS	SQL inga förklaringar för nummer som finns	0	0				—
+PERIODS-044	PASS	Visade luckor efter förklaringsförsök	[0,0]	[0,0]	GET	/api/bookkeeping/voucher-gaps	200	68
+PERIODS-045	BLOCKED	Validering av luckintervall och sparad förklaring		403 för ägare i testbolag utan team och ingen faktisk lucka				—
+PERIODS-046	PASS	Balansrapport före bokslut	[875,875]	[875,875]	GET	/api/reports/balance-sheet	200	192
+PERIODS-047	PASS	Resultatrapport före bokslut	100	100	GET	/api/reports/resultatrapport	200	180
+PERIODS-048	PASS	Råbalans före bokslut	true	true	GET	/api/reports/trial-balance	200	185
+PERIODS-049	PASS	Avstämning före bokslut	[1,875,false]	[1,875,false]	GET	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	200	83
+PERIODS-050	PASS	SQL manuell avstämning krävs	true	true				—
+PERIODS-051	FAIL	Bokslutsförslag med saknad avstämning ger blockorsak	[409,true]	[400,false]	GET	/api/bookkeeping/fiscal-periods/[id]/year-end	400	1810
+PERIODS-052	PASS	Balans med ett öres differens avvisas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	409	174
+PERIODS-053	PASS	Stäm av bank med lokalt underlag 875	[201,true]	[201,true]	POST	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	201	290
+PERIODS-054	PASS	Öppna underlag efter avstämning 875	307	307	GET	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation/[reconciliationId]/evidence	307	80
+PERIODS-055	PASS	Avstämning korrekt saldo	[1,875,true]	[1,875,true]	GET	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	200	73
+PERIODS-056	PASS	SQL inga blockerande villkor efter avstämning	0	0				—
+PERIODS-057	PASS	Bokslutsförslag första version	[200,true,true,100,true]	[200,true,true,100,true]	GET	/api/bookkeeping/fiscal-periods/[id]/year-end	200	3376
+PERIODS-058	PASS	Bokför försäljning 2025-11-01	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	583
+PERIODS-059	PASS	Äldre förslag efter ny bokföring avvisas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/year-end	409	206
+PERIODS-060	PASS	SQL inaktuellt förslag lämnar perioden öppen	[1,0,0,0,1]	[1,0,0,0,1]				—
+PERIODS-061	PASS	SQL aktuella saldon före bokslut	[900,-750,0,-30,-120]	[900,-750,0,-30,-120]				—
+PERIODS-062	PASS	Avstämning efter ytterligare bokföring	[1,900,false]	[1,900,false]	GET	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	200	131
+PERIODS-063	PASS	Stäm av bank med lokalt underlag 900	[201,true]	[201,true]	POST	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	201	452
+PERIODS-064	PASS	Öppna underlag efter avstämning 900	307	307	GET	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation/[reconciliationId]/evidence	307	129
+PERIODS-065	PASS	Bokslutsförslag uppdaterat efter försäljning	[200,true,true,120,true]	[200,true,true,120,true]	GET	/api/bookkeeping/fiscal-periods/[id]/year-end	200	3890
+PERIODS-066	PASS	Genomför bokslut från aktuellt förslag	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/year-end	200	3528
+PERIODS-067	PASS	SQL bokslut låser och stänger första året	[1,1,1,1,1]	[1,1,1,1,1]				—
+PERIODS-068	PASS	SQL nollställt resultatkonto och årets resultat på eget kapital	[900,-750,-120,-30,0]	[900,-750,-120,-30,0]				—
+PERIODS-069	PASS	SQL IB i efterföljande år	[900,-750,-120,-30,0]	[900,-750,-120,-30,0]				—
+PERIODS-070	PASS	SQL nästa period är öppen med länk till föregående år	[1,0,0,0,1]	[1,0,0,0,1]				—
+PERIODS-071	PASS	SQL länk till föregående år finns	true	true				—
+PERIODS-072	PASS	Periodstatus efter bokslut	[200,true,"closed"]	[200,true,"closed"]	GET	/api/bookkeeping/fiscal-periods/period-status	200	194
+PERIODS-073	PASS	Samma förslag genomförs bara en gång	[200,true]	[200,true]	POST	/api/bookkeeping/fiscal-periods/[id]/year-end	200	283
+PERIODS-074	PASS	SQL en IB efter upprepat bokslut	[1,1,0,0]	[1,1,0,0]				—
+PERIODS-075	PASS	Stängning av stängt år nekas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/close	400	142
+PERIODS-076	FAIL	Nya poster i stängt år ger klientfel	true	false	POST	/api/bookkeeping/journal-entries	500	217
+PERIODS-077	PASS	SQL ingen ny post i det stängda året	[4,4,0,0]	[4,4,0,0]				—
+PERIODS-078	PASS	Namnbyte i stängt år nekas	true	true	PATCH	/api/bookkeeping/fiscal-periods/[id]	400	177
+PERIODS-079	PASS	Balansrapport nästa år	[900,900]	[900,900]	GET	/api/reports/balance-sheet	200	296
+PERIODS-080	PASS	Resultatrapport nästa år	0	0	GET	/api/reports/resultatrapport	200	572
+PERIODS-081	PASS	Råbalans nästa år	true	true	GET	/api/reports/trial-balance	200	336
+PERIODS-082	PASS	Ingående balans nästa år	[900,-750,-120,-30,0]	[900,-750,-120,-30,0]	GET	/api/bookkeeping/fiscal-periods/[id]/opening-balances	200	219
+PERIODS-083	PASS	IB och UB stämmer mellan åren	[true,4]	[true,4]	GET	/api/reports/continuity-check	200	463
+PERIODS-084	PASS	Exakt en genomförd bokslutskörning	[1,true]	[1,true]	GET	/api/bookkeeping/fiscal-periods/[id]/year-end/runs	200	110
+PERIODS-085	PASS	Kvittera kontrollerad IB mot UB	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/year-end/runs/[runId]/acknowledge	200	57
+PERIODS-086	PASS	Kvittens synlig i bokslutshistorik	true	true	GET	/api/bookkeeping/fiscal-periods/[id]/year-end/runs	200	70
+PERIODS-087	FAIL	Simulerad redan inlämnad rapport blockerar omöppning	[409,"blocked"]	[500,null]	POST	/api/bookkeeping/fiscal-periods/[id]/reopen	500	65
+PERIODS-088	FAIL	Begär omöppning av eget bokslut	[201,"requested"]	[500,null]	POST	/api/bookkeeping/fiscal-periods/[id]/reopen	500	60
+PERIODS-089	FAIL	SQL antal sparade ansökningar om omöppning	2	0				—
+PERIODS-090	PASS	SQL misslyckad omöppning lämnar bokslut orört	[1,1,1,1,1]	[1,1,1,1,1]				—
+PERIODS-091	BLOCKED	Godkännande och bokslut på nytt		Begäran om omöppning gav inget ärende				—
+PERIODS-092	PASS	Framtida bokslut stoppas före årets slut	409	409	GET	/api/bookkeeping/fiscal-periods/[id]/year-end	409	132
+PERIODS-093	PASS	Nytt utkast 2026-09-10	[200,"draft",0]	[200,"draft",0]	POST	/api/bookkeeping/journal-entries	200	251
+PERIODS-094	FAIL	Periodlås med utkast ska ge PERIOD_LOCK_HAS_DRAFTS	[400,true]	[200,false]	POST	/api/bookkeeping/fiscal-periods/[id]/lock	200	152
+PERIODS-095	FAIL	SQL öppet så utkastet kan bokföras	0	1				—
+PERIODS-096	FAIL	Utkast som låsts in ska ge begripligt klientfel	true	false	POST	/api/bookkeeping/journal-entries/[id]/commit	500	63
+PERIODS-097	PASS	SQL efter försök att bokföra inlåst utkast	[2,1,1,0]	[2,1,1,0]				—
+PERIODS-098	PASS	Periodstatus låst 2026	[200,true,"locked"]	[200,true,"locked"]	GET	/api/bookkeeping/fiscal-periods/period-status	200	94
+PERIODS-099	PASS	Upprepat lås	409	409	POST	/api/bookkeeping/fiscal-periods/[id]/lock	409	70
+PERIODS-100	PASS	Stängning utan bokslutsverifikation nekas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/close	400	58
+PERIODS-101	PASS	Låst period kan inte byta namn	true	true	PATCH	/api/bookkeeping/fiscal-periods/[id]	400	77
+PERIODS-102	FAIL	Bokföring i låst period ger klientfel	true	false	POST	/api/bookkeeping/journal-entries	500	115
+PERIODS-103	PASS	SQL lås förhindrar ny bokföring	[2,1,1,0]	[2,1,1,0]				—
+PERIODS-104	PASS	Import av IB i låst period nekas	true	true	POST	/api/import/opening-balance/execute	400	56
+PERIODS-105	PASS	UI föreslår kalenderår 2027	["2027-01-01","2027-12-31"]	["2027-01-01","2027-12-31"]				—
+PERIODS-106	PASS	UI avbryt skapar ingen period 2027	true	true				—
+PERIODS-107	PASS	UI skapa år 2027 från ny verifikation	201	201	POST	/api/bookkeeping/fiscal-periods	201	280
+PERIODS-108	PASS	UI datum kvar efter periodskapande	2027-02-20	2027-02-20				—
+PERIODS-109	PASS	SQL 2027 länkar föregående år	true	true				—
+PERIODS-110	PASS	Avbrott vid ny period nekas	true	true	POST	/api/bookkeeping/fiscal-periods	400	47
+PERIODS-111	FAIL	Avbrott vid ändring av befintligt år nekas	true	false	PATCH	/api/bookkeeping/fiscal-periods/[id]	200	226
+PERIODS-112	FAIL	SQL obruten följd efter ändringsförsök	true	false				—
+PERIODS-113	PASS	Återställ januari i tomt år	200	200	PATCH	/api/bookkeeping/fiscal-periods/[id]	200	693
+PERIODS-114	PASS	Nytt utkast 2027-01-10	[200,"draft",0]	[200,"draft",0]	POST	/api/bookkeeping/journal-entries	200	195
+PERIODS-115	FAIL	Periodens start får inte flytta ut ett utkast	true	false	PATCH	/api/bookkeeping/fiscal-periods/[id]	200	222
+PERIODS-116	FAIL	SQL inget utkast före periodens nya start	0	1				—
+PERIODS-117	FAIL	Bokföring av utkast utanför aktuella datumgränser avvisas	true	false	POST	/api/bookkeeping/journal-entries/[id]/commit	200	186
+PERIODS-118	FAIL	SQL inga bokförda verifikationer utanför räkenskapsåret	0	1				—
+PERIODS-119	FAIL	Bokförd dags period kan hittas	[200,true,"open"]	[200,false,"open"]	GET	/api/bookkeeping/fiscal-periods/period-status	200	51
+PERIODS-120	FAIL	Balansrapport år med bokning utanför datumgräns	[1025,1025]	[1150,1050]	GET	/api/reports/balance-sheet	200	271
+PERIODS-121	PASS	Resultatrapport år med bokning utanför datumgräns	100	100	GET	/api/reports/resultatrapport	200	335
+PERIODS-122	FAIL	Råbalans år med bokning utanför datumgräns	true	false	GET	/api/reports/trial-balance	200	213
+PERIODS-123	FAIL	Årets SIE innehåller inga verifikationsdatum utanför perioden	[200,0]	[200,1]	GET	/api/reports/sie-export	200	402
+PERIODS-124	PASS	Lås eget 2027 utan utkast	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/lock	200	196
+PERIODS-125	PASS	SQL låst 2027 utan bokslut	[1,1,0,0,0]	[1,1,0,0,0]				—
+PERIODS-126	PASS	Samtidigt skapande av skottår 2	201	201	POST	/api/bookkeeping/fiscal-periods	201	55
+PERIODS-127	PASS	Samtidigt skapande av skottår 1	201	201	POST	/api/bookkeeping/fiscal-periods	201	62
+PERIODS-128	PASS	Dubbla anrop får samma period	true	true				—
+PERIODS-129	PASS	Skottdag kan användas	[200,true,"open"]	[200,true,"open"]	GET	/api/bookkeeping/fiscal-periods/period-status	200	87
+PERIODS-130	PASS	Bokför försäljning 2028-02-29	[200,"posted"]	[200,"posted"]	POST	/api/bookkeeping/journal-entries	200	404
+PERIODS-131	PASS	Årets sista dag i föregående period avvisas	true	true	POST	/api/bookkeeping/journal-entries	400	116
+PERIODS-132	PASS	Första dagen året efter avvisas	true	true	POST	/api/bookkeeping/journal-entries	400	56
+PERIODS-133	PASS	SQL endast skottdagen bokförd 2028	[1,1,0,0]	[1,1,0,0]				—
+PERIODS-134	PASS	Ingen nummerserielucka efter två felaktiga datum	[0,0]	[0,0]	GET	/api/bookkeeping/voucher-gaps	200	61
+PERIODS-135	PASS	Fyra år i fallande ordning med unika rader	[2028,2027,2026,2025]	[2028,2027,2026,2025]	GET	/api/bookkeeping/fiscal-periods	200	35
+PERIODS-136	PASS	SQL antal perioder, stängda och låsta år	[4,1,3]	[4,1,3]				—
+PERIODS-137	PASS	SQL bankkonto inklusive IB en gång 2025	900	900				—
+PERIODS-138	PASS	SQL samtliga bokningar ryms inom datum 2025	0	0				—
+PERIODS-139	PASS	Huvudbok bankkonto IB och UB 2025	[750,900]	[750,900]	GET	/api/reports/general-ledger	200	370
+PERIODS-140	FAIL	SIE bankkonto IB och UB 2025	[200,750,900]	[200,750,1650]	GET	/api/reports/sie-export	200	305
+PERIODS-141	PASS	SQL bankkonto inklusive IB en gång 2026	900	900				—
+PERIODS-142	PASS	SQL samtliga bokningar ryms inom datum 2026	0	0				—
+PERIODS-143	PASS	Huvudbok bankkonto IB och UB 2026	[900,900]	[900,900]	GET	/api/reports/general-ledger	200	324
+PERIODS-144	FAIL	SIE bankkonto IB och UB 2026	[200,900,900]	[200,900,1800]	GET	/api/reports/sie-export	200	309
+PERIODS-145	PASS	SQL bankräkning 2026 plus alla bokade rörelser en gång	[900,125,125]	[900,125,125]				—
+PERIODS-146	FAIL	Ingående balans 2027 mot föregående års UB	[900,-750,-120,-30,0]	[1025,-750,-120,-55,0]	GET	/api/bookkeeping/fiscal-periods/[id]/opening-balances	200	298
+PERIODS-147	FAIL	SIE bankkonto IB och UB 2027	[200,900,1025]	[200,1025,1150]	GET	/api/reports/sie-export	200	740
+PERIODS-148	PASS	Kontinuitetskontrollen varnar 2027	[200,false,2]	[200,false,2]	GET	/api/reports/continuity-check	200	375
+PERIODS-149	PASS	Kontinuitetskontrollen följer felet till 2028	[200,false,2]	[200,false,2]	GET	/api/reports/continuity-check	200	529
+PERIODS-150	PASS	SIE bankkonto IB och UB 2028	[200,1025,1150]	[200,1025,1150]	GET	/api/reports/sie-export	200	457
+PERIODS-151	FAIL	Råbalans 2028 balanserar	[true,1150,1150]	[false,1150,1050]	GET	/api/reports/trial-balance	200	456
+PERIODS-152	PASS	Kontroll nytt obrutet kalenderår 2025	201	201	POST	/api/bookkeeping/fiscal-periods	201	98
+PERIODS-153	PASS	Kontroll bokför 125 kr 2025	200	200	POST	/api/bookkeeping/journal-entries	200	428
+PERIODS-154	PASS	Kontroll råbalans 2025	[true,125,125]	[true,125,125]	GET	/api/reports/trial-balance	200	283
+PERIODS-155	PASS	Kontroll balansräkning 2025	[125,125]	[125,125]	GET	/api/reports/balance-sheet	200	413
+PERIODS-156	PASS	Kontroll lås utan utkast och bokslut	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/lock	200	270
+PERIODS-157	PASS	Kontroll nytt obrutet kalenderår 2026	201	201	POST	/api/bookkeeping/fiscal-periods	201	98
+PERIODS-158	PASS	Kontroll bokför 125 kr 2026	200	200	POST	/api/bookkeeping/journal-entries	200	575
+PERIODS-159	FAIL	Kontroll råbalans 2026	[true,250,250]	[false,250,150]	GET	/api/reports/trial-balance	200	352
+PERIODS-160	FAIL	Kontroll balansräkning 2026	[250,250]	[250,150]	GET	/api/reports/balance-sheet	200	368
+PERIODS-161	PASS	Kontroll kontinuitetskontroll visar om jämförbara balanskonton stämmer	[true,0]	[true,0]	GET	/api/reports/continuity-check	200	797
+PERIODS-162	PASS	SQL två bokningar, inga utkast eller datumfel i kontrollbolag	[2,0,0]	[2,0,0]				—
+ANNUAL-001	PASS	Föregående års K2-modell stämmer med ingående kapital	[200,105,125]	[200,105,125]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200	872
+ANNUAL-002	PASS	Öppet år i utkast, spärrat slutdokument och rätt jämförelseperiod	[200,"draft",false,false,true,true,null,null]	[200,"draft",false,false,true,true,null,null]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200	847
+ANNUAL-003	PASS	Signerare saknas på öppet utkast	[200,0]	[200,0]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/signatures	200	53
+ANNUAL-004	PASS	Inga slutversioner före redigering	[200,0]	[200,0]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/versions	200	38
+ANNUAL-005	PASS	Jämförelseunderlag vid start	[200,0]	[200,0]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	200	73
+ANNUAL-006	PASS	Sparade texter före redigering	[200,true]	[200,true]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	200	190
+ANNUAL-007	PASS	Omöjligt stämmodatum avvisas	400	400	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	400	22
+ANNUAL-008	PASS	Negativ skuld avvisas	400	400	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	400	23
+ANNUAL-009	PASS	För lång verksamhetsbeskrivning avvisas	400	400	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	400	32
+ANNUAL-010	PASS	SQL avvisade texter skapar inga bekräftelser	3	3				—
+ANNUAL-011	PASS	Ny version kräver motivering	400	400	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/versions	400	22
+ANNUAL-012	PASS	Ny utkastversion för öppet år	[201,"draft"]	[201,"draft"]	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/versions	201	174
+ANNUAL-013	PASS	SQL versionshändelse är spårbar och påverkar inte huvudboken	1	1				—
+ANNUAL-014	PASS	SQL rapportprojekt förblir olåst utkast utan slutversion	1	1				—
+ANNUAL-015	PASS	SQL återanvänd tidigare egen provverifikation för 2025	1	1				—
+ANNUAL-016	PASS	SQL en bokförd provverifikation, huvudsummor i balans, moms och bank i debet	[1,true,17.55,207.45]	[1,true,17.55,207.45]				—
+ANNUAL-017	PASS	K2-källrad och målrad före presentation	[200,-18,0]	[200,-18,0]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200	540
+ANNUAL-018	FAIL	Årsväljaren finns kvar för byte mellan två öppna räkenskapsår i rapporten	true	false				—
+ANNUAL-019	PASS	Sidan utan årsparameter öppnar automatiskt senaste period	true	true				—
+ANNUAL-020	PASS	Spara, färdigställ och lägg till undertecknare utan indata är spärrade	[true,true,true]	[true,true,true]				—
+ANNUAL-021	FAIL	Klick leder till inmatning eller import, Registrera verifierade jämförelsetal	[false,true]	[true,false]				—
+ANNUAL-022	FAIL	Klick leder till inmatning eller import, Importera fastställd årsredovisning	[false,true]	[true,false]				—
+ANNUAL-023	FAIL	Klick leder till inmatning eller import, Komplettera flerårsöversikten	[false,true]	[true,false]				—
+ANNUAL-024	PASS	Kontrollknappen rullar till relevant avsnitt, Hantera undertecknare	true	true				—
+ANNUAL-025	PASS	Kontrollknappen rullar till relevant avsnitt, Komplettera årsstämman	true	true				—
+ANNUAL-026	PASS	Ändringar indikeras och går att spara	[true,true]	[true,true]				—
+ANNUAL-027	PASS	Negativ skuld visar fel före nätanrop	[true,0]	[true,0]				—
+ANNUAL-028	PASS	Spara texten med svenskt decimalkomma och nio fält	[200,true,true,true,true,true,true,12345.67,true,true]	[200,true,true,true,true,true,true,12345.67,true,true]	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	200	664
+ANNUAL-029	PASS	SQL sparad berättelse, datum, säte och noter	[true,true,true,true,true,true,12345.67,true,true]	[true,true,true,true,true,true,12345.67,true,true]				—
+ANNUAL-030	PASS	SQL ny textbekräftelse med versionsnummer	1	1				—
+ANNUAL-031	PASS	Återläs samtliga sparade uppgifter	[200,true,true,true,true,true,true,12345.67,true,true]	[200,true,true,true,true,true,true,12345.67,true,true]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	200	174
+ANNUAL-032	PASS	Alla nio fält efter omladdning	[true,true,true,true,true,true,true,true,true]	[true,true,true,true,true,true,true,true,true]				—
+ANNUAL-033	PASS	Omladdad oförändrad text spärrar omsparning	true	true				—
+ANNUAL-034	PASS	PDF-utkast visar text, datumperiod, säkerheter, ansvar och skuld i kronor och ören	[true,true,true,true,true,true,true,true,true,true]	[true,true,true,true,true,true,true,true,true,true]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf	200	1433
+ANNUAL-035	PASS	Klick på PDF-utkast levererar PDF märkt som utkast	[200,"draft","application/pdf"]	[200,"draft","application/pdf"]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf	200	2460
+ANNUAL-036	FAIL	Klick på iXBRL-utkast ger fil eller rättningsbar validering	true	false	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl	500	2242
+ANNUAL-037	FAIL	Lokal iXBRL-validering ska ge resultat eller förklarad spärr	true	false	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/validate	500	949
+ANNUAL-038	PASS	Ändra en text och rensa en annan, behåll övriga noter	[200,true,null,true,true,true,12345.67,true,true]	[200,true,null,true,true,true,12345.67,true,true]	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	200	288
+ANNUAL-039	PASS	SQL två versioner av verksamhetsbeskrivningen	[1,1]	[1,1]				—
+ANNUAL-040	PASS	Deländringen överlever omladdning och föregående text syns inte	[true,true,false]	[true,true,false]				—
+ANNUAL-041	PASS	Nytt PDF-utkast återger ändringen utan tidigare eller rensade formuleringar	[true,false,false,true]	[true,false,false,true]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf	200	906
+ANNUAL-042	PASS	Ofullständig presentationsändring blockeras innan anrop	[true,0]	[true,0]				—
+ANNUAL-043	FAIL	Ett öre över faktiskt debetsaldo avvisas med valideringsfel	4xx	500	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	500	953
+ANNUAL-044	PASS	SQL överbelopp gav ingen aktiv omklassificering	0	0				—
+ANNUAL-045	PASS	Omklassificering i öppet år ger besked om lagring eller validering	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	201	2792
+ANNUAL-046	PASS	SQL omklassificeringen finns utan verifikation	1	1				—
+ANNUAL-047	PASS	Aktiv omklassificering går att läsa i separat lista	[200,1]	[200,1]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	200	44
+ANNUAL-048	FAIL	Årsredovisning är fortsatt läsbar efter sparad presentationsändring	200	500	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	500	539
+ANNUAL-049	FAIL	PDF fortsatt läsbar efter sparad presentationsändring	200	500	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf	500	473
+ANNUAL-050	FAIL	Återkalla kan nås även efter omladdning	true	false				—
+ANNUAL-051	PASS	Återkalla egen rad via API för öppet år	[200,true]	[200,true]	DELETE	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	200	54
+ANNUAL-052	PASS	Dubbelt återkallande avvisas	404	404	DELETE	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	404	46
+ANNUAL-053	PASS	SQL återkallandet sparas och ingen aktiv rad kvarstår	[1,0]	[1,0]				—
+ANNUAL-054	PASS	Årsredovisningen går att läsa efter återkallande	[200,-18,0,0]	[200,-18,0,0]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200	556
+ANNUAL-055	PASS	PDF åter tillgänglig efter återkallande	200	200	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf	200	1072
+ANNUAL-056	PASS	SQL årets huvudbok orörd av presentationsändringen	[3,7,292.55,292.55,17.55,207.45]	[3,7,292.55,292.55,17.55,207.45]				—
+ANNUAL-057	PASS	SQL återanvänd den tidigare egna provverifikationen för 2024	1	1				—
+ANNUAL-058	PASS	SQL föregående år i balans med 20 i debet på momskontot	[true,20,105]	[true,20,105]				—
+ANNUAL-059	PASS	Spara omklassificering med heltal i balanserat år	[201,20]	[201,20]	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	201	2695
+ANNUAL-060	PASS	Presentation flyttar hela avvikelsen från skuld till fordran	[200,0,20,125]	[200,0,20,125]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200	2029
+ANNUAL-061	FAIL	Livscykeln innehåller källposten som visas före pilen	true	false				—
+ANNUAL-062	FAIL	Källan syns före pilen i formuläret	true	false				—
+ANNUAL-063	PASS	Avbruten återkallelse bevarar tidigare omklassificering	1	1				—
+ANNUAL-064	PASS	Återkalla i gränssnittet med motivering	[200,true]	[200,true]	DELETE	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	200	2181
+ANNUAL-065	PASS	Avslutad omklassificering ligger kvar i historiken utan verifikation	1	1				—
+ANNUAL-066	PASS	SQL föregående års huvudbok förblir identisk	[2,145,145,20,105]	[2,145,145,20,105]				—
+ANNUAL-067	PASS	Tidigare års K2-modell återställd efter återkallande	[200,-20,0,105]	[200,-20,0,105]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200	1487
+ANNUAL-068	FAIL	Eget aktuellt år får inte utgöra sitt eget jämförelseår	4xx	500	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	500	97
+ANNUAL-069	FAIL	Saknad K2-modell ger kontrollerat valideringsfel	4xx	500	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	500	76
+ANNUAL-070	PASS	SQL felaktiga underlag lämnade historiken oförändrad	0	0				—
+ANNUAL-071	FAIL	Flerårsrad från fel år ska stoppas före verifiering	4xx	201	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	201	69
+ANNUAL-072	FAIL	Verifierade tal ska ge en användbar flerårsrad för rätt år	[200,"manually_verified",false]	[200,"manually_verified",true]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200	606
+ANNUAL-073	PASS	Spara manuellt verifierade jämförelsetal från rätt år	[201,true]	[201,true]	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	201	61
+ANNUAL-074	PASS	Ersätt jämförelsetalen med ny dokumenterad källa	[201,true]	[201,true]	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	201	53
+ANNUAL-075	PASS	SQL två nya underlag, exakt ett aktuellt, föregående historiserat	[2,1,1,1]	[2,1,1,1]				—
+ANNUAL-076	PASS	SQL två nya jämförelser ökar dokumentrevision två steg	2	2				—
+ANNUAL-077	PASS	Historiserade källor visas inte i aktuell jämförelselista	[200,1,true,119]	[200,1,true,119]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	200	42
+ANNUAL-078	PASS	Aktuell källa och ingående belopp i K2 samt inga saknade flerårstal	[200,true,105,-20,false,false,119]	[200,true,105,-20,false,false,119]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200	497
+ANNUAL-079	PASS	Flerårsöversikten visar tidigare års soliditet och tar bort markeringen Saknas	[1,1,0]	[1,1,0]				—
+ANNUAL-080	PASS	PDF jämför innevarande år med verifierad bankpost från tidigare år	[true,true,true]	[true,true,true]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf	200	786
+ANNUAL-081	FAIL	Saknad slutversion av pdf ger valideringsfel	4xx	500	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf	500	33
+ANNUAL-082	FAIL	Saknad slutversion av ixbrl ger valideringsfel	4xx	500	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl	500	91
+ANNUAL-083	PASS	Förkontrollen blockerar slutförande innan låsning	[200,true,true,true]	[200,true,true,true]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200	801
+ANNUAL-084	FAIL	Färdigställning utan låst huvudbok och underskrift ger valideringsfel	4xx	500	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/finalize	500	591
+ANNUAL-085	PASS	SQL spärrat projekt saknar slutversion och registrerar blockerare	1	1				—
+ANNUAL-086	PASS	Avvisad färdigställning lämnar versionslistan tom	[200,0]	[200,0]	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/versions	200	32
+ANNUAL-087	PASS	SQL ingen slutversion, signatur, inlämning eller aktiv omklassificering	[0,0,0,0]	[0,0,0,0]				—
+ANNUAL-088	PASS	SQL inga ytterligare huvudboksposter, belopp oförändrade för båda åren	[[3,7,292.55,292.55,17.55,207.45],[2,145,145,20,105]]	[[3,7,292.55,292.55,17.55,207.45],[2,145,145,20,105]]				—
+ANNUAL-089	PASS	Smal skärm utan horisontell sidrullning efter verifierade tal	0	0				—
+ANNUAL-090	PASS	Text och decimalbelopp återlästa i smal vy	[true,true]	[true,true]				—
+ANNUAL-091	PASS	Omladdning sparar inte utkastets osparade händelse	[true,true]	[true,true]				—
+CLOSING-001	PASS	Skapa räkenskapsår i separat K2-bolag	201	201	POST	/api/bookkeeping/fiscal-periods	201	47
+CLOSING-002	PASS	Bokför försäljning 10 000 och moms 2 500	200	200	POST	/api/bookkeeping/journal-entries	200	270
+CLOSING-003	PASS	SQL bank, försäljning och moms	[12500,-10000,-2500]	[12500,-10000,-2500]				—
+CLOSING-004	PASS	Resultat före dispositioner	10000	10000	GET	/api/reports/resultatrapport	200	255
+CLOSING-005	PASS	Lokal avstämning av bank	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	201	192
+CLOSING-006	PASS	Intern bokslutsnotering	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/historical-support	201	58
+CLOSING-007	PASS	Skapa ögonblicksbild för företaget	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/historical-support	201	61
+CLOSING-008	PASS	Historiskt underlag innehåller notering och låst bolagsbild	[200,1,true,10000]	[200,1,true,10000]	GET	/api/bookkeeping/fiscal-periods/[id]/historical-support	200	1286
+CLOSING-009	PASS	Inga dispositioner före start	[]	[]	GET	/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	200	257
+CLOSING-010	PASS	Omvänd inmatning av skatt och fondavsättning	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	200	268
+CLOSING-011	PASS	Fond 1 000 före bolagsskatt på 9 000	[1000,1854]	[1000,1854]	GET	/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	200	267
+CLOSING-012	PASS	Ersätt med bara bolagsskatt	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	200	227
+CLOSING-013	PASS	Skatt 20,6 procent utan fond	[2060]	[2060]	GET	/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	200	494
+CLOSING-014	FAIL	Samma bolagsskatt sparas en gång till	200	500	POST	/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	500	230
+CLOSING-015	PASS	Upprepning skapar ingen extra skatt	[2060]	[2060]	GET	/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	200	297
+CLOSING-016	PASS	SQL inga bokningar före genomfört bokslut	[1,1,0,0]	[1,1,0,0]				—
+CLOSING-017	PASS	Preliminär skatt ska inte ändra huvudboken	10000	10000	GET	/api/reports/resultatrapport	200	194
+CLOSING-018	PASS	Förhandsgranskning efter bolagsskatt	[200,7940,1]	[200,7940,1]	GET	/api/bookkeeping/fiscal-periods/[id]/year-end	200	2446
+CLOSING-019	PASS	Genomför bokslut med skatt	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/year-end	200	2441
+CLOSING-020	PASS	SQL bank, skatteskuld, årsresultat efter bokslut	[12500,-2060,7940]	[12500,-2060,7940]				—
+CLOSING-021	PASS	Bokslutsdispositioner på stängt år avvisas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	400	55
+CLOSING-022	PASS	Okänd INK2S-ruta nekas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/tax-declaration	400	39
+CLOSING-023	PASS	INK2 före manuell justering	[0,10000]	[0,10000]	GET	/api/bookkeeping/fiscal-periods/[id]/tax-declaration	200	137
+CLOSING-024	PASS	Spara justering och deklarationssvar lokalt	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/tax-declaration	200	59
+CLOSING-025	PASS	INK2S justerat överskott	[125,10125]	[125,10125]	GET	/api/bookkeeping/fiscal-periods/[id]/tax-declaration	200	134
+CLOSING-026	PASS	Spara oförändrad deklaration igen	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/tax-declaration	200	59
+CLOSING-027	FAIL	Samma belopp får inte räknas två gånger	[125,10125]	[250,10250]	GET	/api/bookkeeping/fiscal-periods/[id]/tax-declaration	200	141
+CLOSING-028	FAIL	SQL antal justeringar och summa för samma formulär och ruta	[1,125]	[2,250]				—
+CLOSING-029	PASS	SQL ett svar efter omförsök	1	1				—
+CLOSING-030	FAIL	Utdelning över tillgängligt kapital nekas	true	false	POST	/api/bookkeeping/fiscal-periods/[id]/historical-support	500	384
+CLOSING-031	FAIL	Utdelning med felaktigt antal aktier nekas	true	false	POST	/api/bookkeeping/fiscal-periods/[id]/historical-support	500	145
+CLOSING-032	PASS	Spara utdelningsförslag i lokal testdata	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/historical-support	201	113
+CLOSING-033	PASS	Beräknade belopp i förslag efter stängning	[7940,7940,1000,6940]	[7940,7940,1000,6940]	GET	/api/bookkeeping/fiscal-periods/[id]/historical-support	200	1002
+CLOSING-034	PASS	Betalning utan beslut avvisas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/dividend	404	54
+CLOSING-035	PASS	Beslut före fastställd balansräkning avvisas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/dividend	409	151
+CLOSING-036	FAIL	SQL avvisat utdelningsbeslut ändrar inte bokföringen	[1,1,0,0]	[3,2,0,0]				—
+CLOSING-037	FAIL	SQL årets resultat har inte flyttats efter avslag	[-7940,0]	[0,-7940]				—
+CLOSING-038	PASS	Lokal årsstämmouppgift i testbolag	200	200	POST	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	200	85
+CLOSING-039	PASS	Beslut över förslag utan motivering avvisas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/dividend	409	93
+CLOSING-040	PASS	Bokför utdelningsbeslut	[201,"posted"]	[201,"posted"]	POST	/api/bookkeeping/fiscal-periods/[id]/dividend	201	295
+CLOSING-041	PASS	SQL omföring och skuld efter beslut	[0,0,-6940,-1000]	[0,0,-6940,-1000]				—
+CLOSING-042	PASS	Samma beslut avvisas andra gången	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/dividend	409	133
+CLOSING-043	PASS	Lokal delbetalning av beslutad utdelning	[201,"posted",600]	[201,"posted",600]	POST	/api/bookkeeping/fiscal-periods/[id]/dividend	201	104
+CLOSING-044	PASS	Överbetalning avvisas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/dividend	409	107
+CLOSING-045	PASS	Lokal slutbetalning	[201,"posted",0]	[201,"posted",0]	POST	/api/bookkeeping/fiscal-periods/[id]/dividend	201	245
+CLOSING-046	PASS	Ny betalning efter slutreglering avvisas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/dividend	409	120
+CLOSING-047	PASS	SQL skuld noll och bank minskad exakt 1000	[0,11500]	[0,11500]				—
+CLOSING-048	PASS	Två registrerade betalningar med rätt summa	[2,1000]	[2,1000]	GET	/api/bookkeeping/fiscal-periods/[id]/dividend	200	411
+CLOSING-049	PASS	K2 tillåter inte retroaktiv rättelse över eget kapital	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/prior-period-correction	400	65
+CLOSING-050	PASS	Rättelse i stängt år avvisas	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/prior-period-correction	400	61
+CLOSING-051	PASS	Rättelse av föregående år i nytt öppet år	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/prior-period-correction	201	402
+CLOSING-052	PASS	Rättelsen länkad till ursprungsåret	[1,true]	[1,true]	GET	/api/bookkeeping/fiscal-periods/[id]/prior-period-correction	200	52
+CLOSING-053	PASS	Rättelsen påverkar endast nytt års resultat	'-55	'-55	GET	/api/reports/resultatrapport	200	560
+CLOSING-054	PASS	SQL tidigare års resultat oförändrat efter rättelse	7940	7940				—
+CLOSING-055	PASS	Öppen migrerad kundfordran	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/historical-support	201	79
+CLOSING-056	PASS	Upprepa samma historiska kundfordran	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/historical-support	201	54
+CLOSING-057	PASS	Samma historiska post registreras bara en gång	[1,70]	[1,70]	GET	/api/bookkeeping/fiscal-periods/[id]/historical-support	200	1054
+CLOSING-058	PASS	Koppla lokalt dokument till historisk post	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/historical-support/evidence	201	199
+CLOSING-059	PASS	SQL historisk post utan extra bokföring på 1510	0	0				—
+CLOSING-060	FAIL	INK2 efter omförsök över alla deklarationsvyer	[200,125,10125]	[200,250,10250]	GET	/api/reports/ink2	200	537
+CLOSING-061	PASS	Lokal SRU-fil som utkast, ingen inlämning	200	200	GET	/api/reports/ink2	200	357
+CLOSING-062	FAIL	SRU-utkast har ett påslag i 7663 och samma överskott i 7670 samt 7104	[125,10125,10125]	[250,10250,10250]				—
+CLOSING-063	PASS	SQL avvisade beslut och betalningar gav inga extra bokförda verifikationer	[1,2]	[1,2]				—
+CLOSING-064	PASS	Balansrapport efter utdelning och kostnadsrättelse	[11445,11445]	[11445,11445]	GET	/api/reports/balance-sheet	200	251
+CLOSING-065	PASS	Huvudbok bank efter utdelning och kostnadsrättelse	[12500,11445]	[12500,11445]	GET	/api/reports/general-ledger	200	475
+CLOSING-066	PASS	Öppen migrerad leverantörsskuld	201	201	POST	/api/bookkeeping/fiscal-periods/[id]/historical-support	201	84
+CLOSING-067	PASS	Öppna kund- och leverantörsposter har separat belopp	[1,1,70]	[1,1,70]	GET	/api/bookkeeping/fiscal-periods/[id]/historical-support	200	1574
+CLOSING-068	PASS	SQL ingen huvudboksbokning för historisk skuld	0	0				—
+CLOSING-069	FAIL	Två motstridiga deklarationssvar i samma sparning ger klientfel	true	false	POST	/api/bookkeeping/fiscal-periods/[id]/tax-declaration	500	69
+CLOSING-070	FAIL	SQL en avvisad sparning ändrar inga belopp	0	1				—
+CLOSING-071	FAIL	Ingen justering i 7661 efter misslyckad sparning	0	17	GET	/api/bookkeeping/fiscal-periods/[id]/tax-declaration	200	187
+SIECYCLE-001	PASS	Nytt bolag saknar tidigare importer och verifikationer	[0,0]	[0,0]				—
+SIECYCLE-002	PASS	Tom importlista	[200,0]	[200,0]	GET	/api/import/sie	200	85
+SIECYCLE-003	PASS	Skapa nästa öppna år före importen	201	201	POST	/api/bookkeeping/fiscal-periods	201	81
+SIECYCLE-004	PASS	Analysera SIE4-fil med två konton	[200,"match",2,1]	[200,"match",2,1]	POST	/api/import/sie/parse	200	117
+SIECYCLE-005	PASS	SQL arkiverad förhandsvisning utan bokning	[1,0]	[1,0]				—
+SIECYCLE-006	FAIL	Tomt kontourval ger valideringsfel	true	false	POST	/api/import/sie/create-accounts	500	93
+SIECYCLE-007	PASS	Skapa saknade balanskonton samt ränteintäkt och räntekostnad	[200,4]	[200,4]	POST	/api/import/sie/create-accounts	200	57
+SIECYCLE-008	PASS	Andra försöket skapar inga dubbletter	[200,0]	[200,0]	POST	/api/import/sie/create-accounts	200	44
+SIECYCLE-009	PASS	SQL 1930 har rätt kontotyp och normalsida	asset/debit	asset/debit				—
+SIECYCLE-010	PASS	SQL 2091 har rätt kontotyp och normalsida	equity/credit	equity/credit				—
+SIECYCLE-011	PASS	SQL 8310 har rätt kontotyp och normalsida	revenue/credit	revenue/credit				—
+SIECYCLE-012	FAIL	SQL 8410 har rätt kontotyp och normalsida	expense/debit	revenue/credit				—
+SIECYCLE-013	PASS	Bokför analysen inklusive nästa års ingående balans	[200,true,2,true]	[200,true,2,true]	POST	/api/import/sie/execute	200	12374
+SIECYCLE-014	PASS	SQL efter första filen för 2024, antal, differens, bank och eget kapital	[1,0,125.25,-125.25]	[1,0,125.25,-125.25]				—
+SIECYCLE-015	PASS	SQL efter första filen för 2025, antal, differens, bank och eget kapital	[1,0,125.25,-125.25]	[1,0,125.25,-125.25]				—
+SIECYCLE-016	PASS	SQL kommande år länkat med verifierad IB	1	1				—
+SIECYCLE-017	PASS	Läs originalets historik	[200,"completed",1]	[200,"completed",1]	GET	/api/import/sie/[id]	200	50
+SIECYCLE-018	PASS	SIE-export av utgående bank och eget kapital före ersättning	[200,125.25,-125.25]	[200,125.25,-125.25]	GET	/api/reports/sie-export	200	573
+SIECYCLE-019	PASS	Samma fil varnar om dubblett	[409,"SIE_DUPLICATE_FILE"]	[409,"SIE_DUPLICATE_FILE"]	POST	/api/import/sie/parse	409	100
+SIECYCLE-020	PASS	Direkt ersättning utan korrigerad fil blockeras	[409,"SIE_REPLACE_FILE_REQUIRED"]	[409,"SIE_REPLACE_FILE_REQUIRED"]	POST	/api/import/sie/[id]/replace	409	123
+SIECYCLE-021	PASS	Direktradering av bokförd import nekas	[409,"SIE_DELETE_POSTED_FORBIDDEN"]	[409,"SIE_DELETE_POSTED_FORBIDDEN"]	DELETE	/api/import/sie/[id]	409	151
+SIECYCLE-022	PASS	SQL spärrarna bevarar originalet	[1,2]	[1,2]				—
+SIECYCLE-023	FAIL	SIE-väljaren accepterar marknadsförd filändelse .si	[true,true]	[true,false]				—
+SIECYCLE-024	PASS	Korrigerad fil i UI upptäcker överlappande år	[409,"SIE_DUPLICATE_PERIOD",true]	[409,"SIE_DUPLICATE_PERIOD",true]	POST	/api/import/sie/parse	409	125
+SIECYCLE-025	PASS	Ersätt befintlig import öppnar ny analys	[200,"match",2,1]	[200,"match",2,1]	POST	/api/import/sie/parse	200	179
+SIECYCLE-026	PASS	SQL ersättningssession pekar på originalet och inga belopp har ändrats	[1,[1,0,125.25,-125.25]]	[1,[1,0,125.25,-125.25]]				—
+SIECYCLE-027	FAIL	Granskningen beskriver möjligheten att ångra genom storno	false	true				—
+SIECYCLE-028	PASS	Starta import bokför korrigerad fil via gränssnittet	[200,true,2,true]	[200,true,2,true]	POST	/api/import/sie/execute	200	7983
+SIECYCLE-029	PASS	Ersättning bekräftar två storneringar och exakt original	[2,true]	[2,true]				—
+SIECYCLE-030	PASS	SQL en aktiv rättelse med koppling till ersatt original	[1,1,1]	[1,1,1]				—
+SIECYCLE-031	PASS	SQL original, storno, dubbelriktade referenser och motsatta rader	[2,2,2,4]	[2,2,2,4]				—
+SIECYCLE-032	PASS	SQL efter korrigering för 2024, antal, differens, bank och eget kapital	[3,0,238.75,-238.75]	[3,0,238.75,-238.75]				—
+SIECYCLE-033	PASS	SQL efter korrigering för 2025, antal, differens, bank och eget kapital	[3,0,238.75,-238.75]	[3,0,238.75,-238.75]				—
+SIECYCLE-034	PASS	SIE-export av utgående bank och eget kapital efter korrigering	[200,238.75,-238.75]	[200,238.75,-238.75]	GET	/api/reports/sie-export	200	374
+SIECYCLE-035	PASS	Historiserat original kan läsas	[200,"replaced",1]	[200,"replaced",1]	GET	/api/import/sie/[id]	200	52
+SIECYCLE-036	PASS	Bokförd ersättningsfil kan läsas	[200,"completed",1]	[200,"completed",1]	GET	/api/import/sie/[id]	200	50
+SIECYCLE-037	PASS	Direktradering av ersatt import nekas	[409,"SIE_DELETE_POSTED_FORBIDDEN"]	[409,"SIE_DELETE_POSTED_FORBIDDEN"]	DELETE	/api/import/sie/[id]	409	47
+SIECYCLE-038	PASS	Ersatt original kan inte ångras igen	[400,"SIE_UNDO_FAILED"]	[400,"SIE_UNDO_FAILED"]	DELETE	/api/import/sie/[id]/undo	400	51
+SIECYCLE-039	PASS	Filtrering visar endast aktiv import	[200,1,true]	[200,1,true]	GET	/api/import/sie	200	47
+SIECYCLE-040	FAIL	Bekräftelsen beskriver storno utan att påstå radering	false	true				—
+SIECYCLE-041	PASS	Avbryt bevarar alla bokförda rader	[1,6]	[1,6]				—
+SIECYCLE-042	PASS	Ångra import med bekräftelse	[200,true,2]	[200,true,2]	DELETE	/api/import/sie/[id]/undo	200	187
+SIECYCLE-043	PASS	Guiden återgår till uppladdning efter ångring	true	true				—
+SIECYCLE-044	PASS	SQL ångrad import med båda original och båda spegelverifikationerna	[1,[2,2,2,4]]	[1,[2,2,2,4]]				—
+SIECYCLE-045	PASS	SQL efter ångring för 2024, antal, differens, bank och eget kapital	[4,0,0,0]	[4,0,0,0]				—
+SIECYCLE-046	PASS	SQL efter ångring för 2025, antal, differens, bank och eget kapital	[4,0,0,0]	[4,0,0,0]				—
+SIECYCLE-047	PASS	SQL inga kvarstående IB-hänvisningar eller markering om satt IB	0	0				—
+SIECYCLE-048	FAIL	SQL ingen verifierad överföring efter återtagen IB	0	1				—
+SIECYCLE-049	PASS	SIE-export av utgående bank och eget kapital efter ångring	[200,0,0]	[200,0,0]	GET	/api/reports/sie-export	200	939
+SIECYCLE-050	PASS	Direktradering av ångrad import nekas	[409,"SIE_DELETE_POSTED_FORBIDDEN"]	[409,"SIE_DELETE_POSTED_FORBIDDEN"]	DELETE	/api/import/sie/[id]	409	87
+SIECYCLE-051	PASS	Upprepad ångring blockeras	[400,"SIE_UNDO_FAILED"]	[400,"SIE_UNDO_FAILED"]	DELETE	/api/import/sie/[id]/undo	400	62
+SIECYCLE-052	PASS	Ångrad import syns i historiken	[200,"undone",1]	[200,"undone",1]	GET	/api/import/sie/[id]	200	59
+SIECYCLE-053	PASS	Ingen aktiv import återstår	[200,0]	[200,0]	GET	/api/import/sie	200	56
+SIECYCLE-054	PASS	SQL efter upprepade försök är varje storno och original bevarat	[8,4]	[8,4]				—
+SIECYCLE-055	PASS	Ny analys med tidigare ångrad fil	[200,"match",2,1]	[200,"match",2,1]	POST	/api/import/sie/parse	200	91
+SIECYCLE-056	PASS	Ofullständig kontomappning stoppas innan någon ny verifikation skapas	true	true	POST	/api/import/sie/execute	400	196
+SIECYCLE-057	PASS	SQL misslyckad import påverkar inte saldon eller antal verifikationer	[8,0,0]	[8,0,0]				—
+SIECYCLE-058	FAIL	Radera endast egen obokförd misslyckad provimport	[200,true]	[500,null]	DELETE	/api/import/sie/[id]	500	119
+SIECYCLE-059	FAIL	SQL borttagen obokförd provimport saknas	0	1				—
+SIECYCLE-060	FAIL	Detaljvyn saknar raderad metadata	[404,"SIE_IMPORT_NOT_FOUND"]	[200,null]	GET	/api/import/sie/[id]	200	130
+SIECYCLE-061	PASS	Försök på nytt efter avvisad mappning	[200,"match",2,1]	[200,"match",2,1]	POST	/api/import/sie/parse	200	296
+SIECYCLE-062	PASS	Återimportera samma fil efter ångring med kompletta mappningar	[200,true,2,true]	[200,true,2,true]	POST	/api/import/sie/execute	200	11397
+SIECYCLE-063	PASS	SQL efter återimport för 2024, antal, differens, bank och eget kapital	[5,0,238.75,-238.75]	[5,0,238.75,-238.75]				—
+SIECYCLE-064	PASS	SQL efter återimport för 2025, antal, differens, bank och eget kapital	[5,0,238.75,-238.75]	[5,0,238.75,-238.75]				—
+SIECYCLE-065	PASS	Ångra återimporten utan att påverka historiken	[200,true,2]	[200,true,2]	DELETE	/api/import/sie/[id]/undo	200	92
+SIECYCLE-066	PASS	SQL efter sista återtag för 2024, antal, differens, bank och eget kapital	[6,0,0,0]	[6,0,0,0]				—
+SIECYCLE-067	PASS	SQL efter sista återtag för 2025, antal, differens, bank och eget kapital	[6,0,0,0]	[6,0,0,0]				—
+SIECYCLE-068	PASS	SQL alla återtagna verifikationer och deras storno har kvar sina länkar	[2,2,2,4]	[2,2,2,4]				—
+REDIRECTS-001	PASS	Dokumentation changelog.md	[308,true]	[308,true]	GET	/docs/api/changelog.md	308	17
+REDIRECTS-002	PASS	Dokumentation connect claude.md	[308,true]	[308,true]	GET	/docs/api/connect-claude.md	308	24
+REDIRECTS-003	PASS	Dokumentation errors.md	[308,true]	[308,true]	GET	/docs/api/errors.md	308	4
+REDIRECTS-004	PASS	Dokumentation reference.md	[308,true]	[308,true]	GET	/docs/api/reference.md	308	7
+REDIRECTS-005	PASS	Dokumentation versioning.md	[308,true]	[308,true]	GET	/docs/api/versioning.md	308	23
+REDIRECTS-006	PASS	Dokumentation webhooks.md	[308,true]	[308,true]	GET	/docs/api/webhooks.md	308	73
+REDIRECTS-007	PASS	Dokumentation cookbook/quickstart.md	[308,true]	[308,true]	GET	/docs/api/cookbook/[slug].md	308	15
+REDIRECTS-008	PASS	Dokumentation cookbook/send first invoice.md	[308,true]	[308,true]	GET	/docs/api/cookbook/[slug].md	308	8
+REDIRECTS-009	PASS	Dokumentation cookbook/webhooks.md	[308,true]	[308,true]	GET	/docs/api/cookbook/[slug].md	308	8
+REDIRECTS-010	PASS	Dokumentation cookbook/set up webhooks and verify signatures.md	[308,true]	[308,true]	GET	/docs/api/cookbook/[slug].md	308	10
+REDIRECTS-011	PASS	Dokumentation cookbook/ingest bank transactions.md	[308,true]	[308,true]	GET	/docs/api/cookbook/[slug].md	308	22
+REDIRECTS-012	PASS	Dokumentation cookbook/file vat declaration.md	[308,true]	[308,true]	GET	/docs/api/cookbook/[slug].md	308	30
+REDIRECTS-013	PASS	Dokumentation cookbook/run payroll and agi.md	[308,true]	[308,true]	GET	/docs/api/cookbook/[slug].md	308	11
+REDIRECTS-014	PASS	Dokumentation cookbook/year end closing.md	[308,true]	[308,true]	GET	/docs/api/cookbook/[slug].md	308	13
+REDIRECTS-015	PASS	Dokumentation cookbook/invoice financing.md	[308,true]	[308,true]	GET	/docs/api/cookbook/[slug].md	308	10
+REDIRECTS-016	PASS	Dokumentation reference/companies.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	8
+REDIRECTS-017	PASS	Dokumentation reference/customers.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	18
+REDIRECTS-018	PASS	Dokumentation reference/invoices.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	14
+REDIRECTS-019	PASS	Dokumentation reference/suppliers.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	6
+REDIRECTS-020	PASS	Dokumentation reference/supplier invoices.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	24
+REDIRECTS-021	PASS	Dokumentation reference/transactions.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	5
+REDIRECTS-022	PASS	Dokumentation reference/reconciliation.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	4
+REDIRECTS-023	PASS	Dokumentation reference/journal entries.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	2
+REDIRECTS-024	PASS	Dokumentation reference/voucher gap explanations.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	14
+REDIRECTS-025	PASS	Dokumentation reference/fiscal periods.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	25
+REDIRECTS-026	PASS	Dokumentation reference/accounts.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	20
+REDIRECTS-027	PASS	Dokumentation reference/documents.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	9
+REDIRECTS-028	PASS	Dokumentation reference/employees.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	89
+REDIRECTS-029	PASS	Dokumentation reference/salary runs.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	71
+REDIRECTS-030	PASS	Dokumentation reference/reports.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	12
+REDIRECTS-031	PASS	Dokumentation reference/imports.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	9
+REDIRECTS-032	PASS	Dokumentation reference/compliance.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	5
+REDIRECTS-033	PASS	Dokumentation reference/webhooks.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	30
+REDIRECTS-034	PASS	Dokumentation reference/operations.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	12
+REDIRECTS-035	PASS	Dokumentation reference/articles.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	22
+REDIRECTS-036	PASS	Dokumentation reference/bank connections.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	4
+REDIRECTS-037	PASS	Dokumentation reference/audit logs.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	8
+REDIRECTS-038	PASS	Dokumentation reference/bankgiro applications.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	4
+REDIRECTS-039	PASS	Dokumentation reference/tax submissions.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	31
+REDIRECTS-040	PASS	Dokumentation reference/year end projects.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	3
+REDIRECTS-041	PASS	Dokumentation reference/invoice financing.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	7
+REDIRECTS-042	PASS	Dokumentation reference/events.md	[308,true]	[308,true]	GET	/docs/api/reference/[slug].md	308	5
+REDIRECTS-043	PASS	Dokumentation llms full.txt	[308,true]	[308,true]	GET	/llms-full.txt	308	8

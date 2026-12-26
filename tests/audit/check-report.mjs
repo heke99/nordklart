@@ -6,6 +6,8 @@ import { out } from './inventory.mjs'
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 const folder = resolve(process.argv[2] || out + '/report')
+const year = existsSync(resolve(folder, 'ar-prov.tsv'))
+const fifth = year ? 'Metoder efter fem omgångar' : 'Senaste metodtäckning'
 const get = (file) => readFileSync(resolve(folder, file), 'utf8')
 try {
   for (const width of [1440, 390]) {
@@ -16,11 +18,17 @@ try {
     await page.setContent(get('index.html'))
     for (const [name, file] of [
       ['API och databas', 'floden'],
+      ...(year
+        ? [
+            ['Registrering och bokslut', 'ar-prov'],
+            ['Senaste metodtäckning', 'ar-metoder'],
+          ]
+        : []),
       ...(existsSync(resolve(folder, 'flode-prov.tsv'))
         ? [
             ['Blandad byrålast', 'flode-last'],
             ['Bokföring och betalningar', 'flode-prov'],
-            ['Senaste metodtäckning', 'flode-metoder'],
+            [fifth, 'flode-metoder'],
           ]
         : []),
       ...(existsSync(resolve(folder, 'fort-prov.tsv'))
@@ -97,16 +105,21 @@ try {
     }
     if (existsSync(resolve(folder, 'fort-metoder.tsv'))) {
       for (const [label, file, choice, accept] of [
+        ...(year
+          ? [
+              ['Senaste metodtäckning', 'ar-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              ['Senaste metodtäckning', 'ar-metoder', 'Enbart svar', (r) => Number(r[4]) > 0 && r[5] === '0'],
+              ['Senaste metodtäckning', 'ar-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              ['Registrering och bokslut', 'ar-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
+              ['Registrering och bokslut', 'ar-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
+              ['Registrering och bokslut', 'ar-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],
+            ]
+          : []),
         ...(existsSync(resolve(folder, 'flode-prov.tsv'))
           ? [
-              ['Senaste metodtäckning', 'flode-metoder', 'Saknar svar', (r) => r[4] === '0'],
-              [
-                'Senaste metodtäckning',
-                'flode-metoder',
-                'Enbart svar',
-                (r) => Number(r[4]) > 0 && r[5] === '0',
-              ],
-              ['Senaste metodtäckning', 'flode-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              [fifth, 'flode-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              [fifth, 'flode-metoder', 'Enbart svar', (r) => Number(r[4]) > 0 && r[5] === '0'],
+              [fifth, 'flode-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
               ['Bokföring och betalningar', 'flode-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
               ['Bokföring och betalningar', 'flode-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
               ['Bokföring och betalningar', 'flode-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],

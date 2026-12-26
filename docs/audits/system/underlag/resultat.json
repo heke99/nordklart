@@ -252,6 +252,73 @@
       "passed": 415
     }
   },
+  "year": {
+    "steps": {
+      "BLOCKED": 3,
+      "FAIL": 149,
+      "PASS": 950
+    },
+    "groups": {
+      "prices": {
+        "FAIL": 16,
+        "PASS": 73
+      },
+      "onboarding": {
+        "FAIL": 32,
+        "PASS": 158
+      },
+      "documents": {
+        "FAIL": 5,
+        "PASS": 62
+      },
+      "journalapi": {
+        "BLOCKED": 1,
+        "FAIL": 2,
+        "PASS": 94
+      },
+      "bankfile": {
+        "PASS": 45
+      },
+      "matchapi": {
+        "PASS": 44
+      },
+      "wageapi": {
+        "FAIL": 4,
+        "PASS": 57
+      },
+      "pending": {
+        "FAIL": 17,
+        "PASS": 57
+      },
+      "periods": {
+        "BLOCKED": 2,
+        "FAIL": 33,
+        "PASS": 127
+      },
+      "annual": {
+        "FAIL": 19,
+        "PASS": 72
+      },
+      "closing": {
+        "FAIL": 12,
+        "PASS": 59
+      },
+      "siecycle": {
+        "FAIL": 9,
+        "PASS": 59
+      },
+      "redirects": {
+        "PASS": 43
+      }
+    },
+    "responses": 555,
+    "methods": 480,
+    "compared": 420,
+    "newMethods": 82,
+    "testedMethods": 143,
+    "errors": 33,
+    "v1": 100
+  },
   "ui": {
     "views": 352,
     "pairs": 176,

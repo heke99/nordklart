@@ -3,11 +3,14 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { repo, out } from './inventory.mjs'
+import { addFindings, register } from './findings.mjs'
+const findings = []
 const docs = join(repo, 'docs/audits/system')
 const read = (path) => readFileSync(resolve(docs, path))
 const summary = JSON.parse(read('underlag/resultat.json'))
 const sections = new Map([
   ['README.md', ['oversikt', 'Översikt']],
+  ['bokslut.md', ['perioder', 'Registrering och bokslut']],
   ['bokningar.md', ['bokningar', 'Bokföring och betalningar']],
   ['integration.md', ['integration', 'Lön, flöden och API']],
   ['granssnitt.md', ['granssnitt', 'Knappar och flöden']],
@@ -55,14 +58,20 @@ for (const [file, [id, name]] of sections) {
     .replace(/<h1[^>]*>/g, '<h2>')
     .replaceAll('</h1>', '</h2>')
     .replace(/<h2 id="[^"]+">(.*?)<\/h2>/g, '<h3>$1</h3>')
-  contents += `<section id="${id}">${html}</section>`
+  contents += `<section id="${id}">${addFindings(html, name, findings)}</section>`
+  if (id === 'oversikt') nav = '<a href="#register">Fynd och prioritet</a>' + nav
 }
 const result = `<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nordklart | Systemgranskning</title>
 <style>
 *{box-sizing:border-box}html{scroll-padding-top:6rem}body{margin:0;color:#173b36;background:#f5f7f5;font:17px/1.6 system-ui,sans-serif}
+.finding-filters{display:flex;align-items:end;gap:1rem;flex-wrap:wrap;margin:1.6rem 0}
+.finding-filters label{font-size:.92rem;font-weight:600;max-width:100%}.finding-filters select,.finding-filters input{display:block;max-width:100%;margin-top:.35rem;padding:.7rem;border:1px solid #76968b;border-radius:.4rem;font:inherit;color:inherit;background:#fff}.finding-filters input{width:24rem}
+#found{padding-bottom:.65rem}#issues{border:1px solid #d5dfd9;max-height:53vh;overflow:auto;background:white;border-radius:.6rem}#issues a:not([hidden]){display:grid;grid-template-columns:8rem 1fr;border-bottom:1px solid #d5dfd9;padding:.9rem 1rem;text-decoration:none;gap:.45rem}#issues a:hover,#issues a:focus-visible{background:#e8f4ec;text-decoration:underline}#issues a span:first-child{font-weight:650}#issues a[data-rank=P0] span:first-child{color:#953d1b}#issues small{display:block;color:#546963;margin-top:.25rem}
+:target:is(h3,strong){background:#ffdfb6}
+@media(max-width:700px){#issues a:not([hidden]){grid-template-columns:1fr;gap:.1rem}.finding-filters label{width:100%}}
 header{background:#113931;color:#fff;padding:3rem max(5%,calc((100vw - 1060px)/2))}
-header a{color:#fff}header small{letter-spacing:.14em;font-size:.81rem;color:#b9e6d6}
+header a{display:inline-block;color:#fff;padding:.2rem 0}header small{letter-spacing:.14em;font-size:.81rem;color:#b9e6d6}
 h1,h2,h3{line-height:1.19;letter-spacing:-.03em}h1{font-size:clamp(2rem,4.8vw,3.8rem);margin:.6rem 0 1.8rem;font-weight:550}
 h2{font-size:clamp(1.7rem,3vw,2.4rem);margin:.5rem 0 1.5rem}h3{margin:2.4rem 0 .9rem;font-size:1.38rem}
 .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1.25rem}.summary div{border-top:1px solid #6b978b;padding:.75rem 0;font-size:.94rem;color:#daeee7}
@@ -86,9 +95,9 @@ figure{text-align:center}figcaption{margin-bottom:1rem}img{max-width:100%;height
 <header><small>NORDKLART &nbsp; / &nbsp; ${summary.commit.slice(0, 8)} &nbsp; / &nbsp; TESTMILJÖ</small>
 <h1>Systemgranskning</h1><div class="summary">
 <div class="red"><b>Avvakta</b>med godkännande</div><div><b>${summary.extended.pages} / ${summary.summary.pages}</b>sidmallar provade</div>
-<div><b>${summary.flows.methods} / ${summary.summary.methods}</b>HTTP-metoder med svar</div><div><b>${Object.values(summary.flows.steps).reduce((a, b) => a + b, 0)}</b>nya kontroller</div>
-</div><a href="#tabeller">Sök i resultat och filtrera avvikelser ↓</a></header>
+<div><b>${summary.year.methods} / ${summary.summary.methods}</b>HTTP-metoder med svar</div><div><b>${Object.values(summary.year.steps).reduce((a, b) => a + b, 0)}</b>nya kontroller</div>
+</div><a href="#register">Filtrera alla fynd efter prioritet ↓</a> &nbsp; <a href="#tabeller">Sök i provresultat ↓</a></header>
 <nav aria-label="Innehåll">${nav}<a href="#bilder">Skärmbilder</a></nav>
-<main>${contents}<section id="bilder"><h2>Skärmbilder från proven</h2></section>${[...images.values()].join('')}</main></body></html>`
+<main>${register(findings)}${contents}<section id="bilder"><h2>Skärmbilder från proven</h2></section>${[...images.values()].join('')}</main></body></html>`
 mkdirSync(out, { recursive: true })
 writeFileSync(resolve(process.argv[2] || join(out, 'Nordklart-granskning.html')), result)

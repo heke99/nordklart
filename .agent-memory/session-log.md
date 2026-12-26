@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-26 — registrering och bokslut
+
+Utgick från en ny isolerad kopia efter fjärde omgången. Kontrollerade samtliga 13 provserier mot rapporttabellen, följde samma skattejustering till lokalt SRU-utkast och skilde SIE-dubblering från felaktiga årsdateringar. Tidigare kontroller förblev separata. Inga aktiva tillfälliga integrationer vid slutkontroll. Lokalt labb avstängt. Ingen ändring av drift, inga externa sändningar eller underskrifter.
+
 ## 2026-12-26 — bokföring och betalningar
 
 Arbetade på separat granskningsgren i en disponibel kopia av det lokala labbet. Upprepade bank- och lagerprov med kontroller i SQL. En tidigare begäran om 920 kr bokfördes 75 ms efter rättelsen till 950 kr. Dokumenterade [F46–70](../docs/audits/system/bokningar.md) och uppdaterade flödesmatrisen. Bokförda provspår bevarades i labbet. Ingen produktändring, extern leverans eller publicering.

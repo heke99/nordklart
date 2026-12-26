@@ -2,6 +2,15 @@
 import { createServer, request } from 'node:http'
 import { serveArchive } from './extended/storage.mjs'
 createServer((req, res) => {
+  if (
+    process.env.AUDIT_DOCUMENTS === '1' &&
+    /^\/storage\/v1\/(bucket|object)(\/(authenticated|sign))?\/documents(\/|$)/.test(req.url)
+  ) {
+    import('./continuation/localfiles.mjs')
+      .then(({ serveFiles }) => serveFiles(req, res))
+      .catch(() => res.writeHead(500).end())
+    return
+  }
   if (process.env.AUDIT_SIE_ARCHIVE === '1' && req.url.startsWith('/storage/v1/object/')) {
     serveArchive(req, res).catch(() => res.writeHead(500).end())
     return
