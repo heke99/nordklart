@@ -168,6 +168,90 @@
       "TIMEOUT": 204
     }
   },
+  "flows": {
+    "steps": {
+      "BLOCKED": 6,
+      "FAIL": 164,
+      "PASS": 653
+    },
+    "groups": {
+      "banking": {
+        "FAIL": 19,
+        "PASS": 114
+      },
+      "supplier": {
+        "FAIL": 9,
+        "PASS": 33
+      },
+      "transfers": {
+        "FAIL": 8,
+        "PASS": 26
+      },
+      "sales": {
+        "FAIL": 12,
+        "PASS": 70
+      },
+      "ledger": {
+        "FAIL": 17,
+        "PASS": 123
+      },
+      "imports": {
+        "BLOCKED": 1,
+        "FAIL": 14,
+        "PASS": 35
+      },
+      "importui": {
+        "FAIL": 38,
+        "PASS": 59
+      },
+      "assets": {
+        "BLOCKED": 2,
+        "FAIL": 16,
+        "PASS": 69
+      },
+      "stock": {
+        "BLOCKED": 1,
+        "FAIL": 1,
+        "PASS": 18
+      },
+      "stockretry": {
+        "BLOCKED": 2,
+        "FAIL": 4,
+        "PASS": 8
+      },
+      "stocktrace": {
+        "FAIL": 5,
+        "PASS": 8
+      },
+      "corrections": {
+        "FAIL": 11,
+        "PASS": 59
+      },
+      "archive": {
+        "FAIL": 5,
+        "PASS": 24
+      },
+      "estimates": {
+        "FAIL": 2,
+        "PASS": 1
+      },
+      "crosscheck": {
+        "FAIL": 3,
+        "PASS": 6
+      }
+    },
+    "responses": 410,
+    "methods": 398,
+    "compared": 310,
+    "newMethods": 50,
+    "testedMethods": 94,
+    "errors": 16,
+    "v1": 77,
+    "mixed": {
+      "responses": 415,
+      "passed": 415
+    }
+  },
   "ui": {
     "views": 352,
     "pairs": 176,

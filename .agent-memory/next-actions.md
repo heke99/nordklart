@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-26 — bokföring och betalningar
+
+Börja med dubbelbokning, beloppsavstämning och bevarande av verifikationernas underlag. Validera decimaler, avyttringsdatum, samtidiga lagerförändringar och samtliga arkivfiler. Behåll tidigare prioritet för lön, registrering och betalningar. Följ [omprov per fynd](../docs/audits/system/bokningar.md) och [senaste metodtäckning](../docs/audits/system/underlag/flode-metoder.tsv). Kontrollera drift med läsåtkomst och externa kedjor i testmiljö.
+
 ## 2026-12-26 — lön, flöden och API
 
 Prioritera F27–30 tillsammans med tidigare P0. Kräv samma lön efter omräkning, skydd mot inaktuell granskning och bevarade poster vid avslag. Stäm av schema och F41–45 innan ny integrationskörning. Följ [flödesmatrisen](../docs/audits/system/matris.md) och filtrera [metodtabellen](../docs/audits/system/underlag/fort-metoder.tsv) efter återstående jämförelser.

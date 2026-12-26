@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-26 — bokföring och betalningar
+
+Utökade granskningsgrenen med prov för bank, leverantörer, kundfakturor, lager, tillgångar, registerimport, kontoplan, rättelser, arkiv och last. [823 steg](../docs/audits/system/underlag/flode-prov.tsv) och [blandad byrålast](../docs/audits/system/underlag/flode-last.tsv) har egna tabeller. Ny SQL-kontroll omfattar länkar, belopp och tidsordning.
+
 ## 2026-12-26 — lön, flöden och API
 
 Utökade granskningen med 791 kontroller och 161 tidigare obelagda metod- och vägkombinationer. Återskapade lönefel med riktiga klick i Chromium och SQL. Jämförde svar med OpenAPI, bank och kalender med SQL samt vilka reglage som går att nå på två bredder. [Samlat underlag](../docs/audits/system/README.md).

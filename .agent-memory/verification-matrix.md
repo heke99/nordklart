@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-26 — bokföring och betalningar
+
+823 steg gav 653 PASS, 164 FAIL och 6 BLOCKED. 410 HTTP-svar i omgången, totalt 398/636 metoder med svar och 310 med jämförelse. Blandad last 415/415 rätt innehåll. Vid 250 samtidiga nådde kundbolagsgruppen p95 15,78 s. [Avstämning](../docs/audits/system/underlag/flode-kontroll.txt) visar 100 229 balanserade verifikationer i A trots beloppsfel. Rapportens tio enhetstester, lint och filter vid 1 440 och 390 pixlar passerade.
+
 ## 2026-12-26 — lön, flöden och API
 
 791 nya steg gav 709 PASS, 77 FAIL, 5 BLOCKED. 453 HTTP-svar i omgången, samlat 348/636 metoder med svar och 244 med jämförelse. 31 JSON-svar avvek från 31 kontrollerande scheman för fullständigt svar. 2 107 reglage i 352 vyer, 31 omprov av vyer med 397 nåbara reglage och 49 inaktiva. [SQL efter prov](../docs/audits/system/underlag/fort-kontroll.txt) gav 100 146 verifikationer utan obalans.

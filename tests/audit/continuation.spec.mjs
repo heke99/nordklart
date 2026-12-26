@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mergeCoverage, matchTrial } from './continuation/report.mjs'
+import { carryForward, mergeCoverage, matchTrial } from './continuation/report.mjs'
 const previous = [
   ['/a', 'GET', 'HTTP', 1, 0, 0, 'old', 'a.ts'],
   ['/a', 'POST', 'Ej belagd', 0, 0, 0, '', 'a.ts'],
@@ -41,4 +41,14 @@ test('match actionability across renders without pairing duplicate labels or dif
   ])
     assert.equal(matchTrial(r, c, { ...repeat, ...change }), null)
   assert.equal(matchTrial({ ...r, controls: [c, c] }, c, repeat), null)
+})
+test('carry totals to another round without counting old responses twice', () => {
+  const response = { path: '/a', method: 'GET', status: 'FAIL', group: 'suite', http: 500 }
+  const first = mergeCoverage(previous, [response])
+  const next = carryForward(first.map((row) => row.map(String)))
+  const second = mergeCoverage(next, [{ ...response, http: 200, status: 'PASS', group: 'later' }])
+  assert.deepEqual(second[0], ['/a', 'GET', 2, 1, 3, 2, 1, 'old, suite, later', 'a.ts'])
+  assert.deepEqual(second[1].slice(2, 7), [0, 0, 0, 0, 0])
+  assert.throws(() => carryForward(previous))
+  assert.throws(() => carryForward([['/a', 'GET', 1, 1, 1, 0, 0, '', 'a.ts']]))
 })

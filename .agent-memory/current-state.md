@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-26 — bokföring och betalningar
+
+Femte omgången på 1b1bee5 visar dubbelbokad bank, leverantörsskuld efter radering, felbelopp vid CSV-import, för tidig avyttring, fördröjd lagerbokning och ofullständigt arkiv. Avvakta med godkännande. Läs [F46–70 och omtest](../docs/audits/system/bokningar.md). Produktkod, skarp databas och drift är oförändrade.
+
 ## 2026-12-26 — lön, flöden och API
 
 Fjärde omgången på 1b1bee5 visar dubbelt sjukavdrag, granskning av gammal lön och förlorade timmar vid avvisning. Avvakta med godkännande. Läs [F27–45 och rättningsordning](../docs/audits/system/integration.md). Produktkod, skarp databas och drift är oförändrade.

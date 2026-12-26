@@ -1,0 +1,26 @@
+Samtidiga användare	Uppgift	Anrop	Innehåll OK	HTTP 200	Utan svar	p50 ms	p95 ms	Max ms
+5	Kundfakturor	1	1	1	0	616	616	616
+5	Leverantörsfakturor	1	1	1	0	500	500	500
+5	Kontoplan	1	1	1	0	323	323	323
+5	Verifikationer	1	1	1	0	541	541	541
+5	Kundbolag	1	1	1	0	835	835	835
+10	Kundfakturor	2	2	2	0	342	466	466
+10	Leverantörsfakturor	2	2	2	0	344	411	411
+10	Kontoplan	2	2	2	0	340	343	343
+10	Verifikationer	2	2	2	0	424	552	552
+10	Kundbolag	2	2	2	0	732	772	772
+50	Kundfakturor	10	10	10	0	1454	1945	1945
+50	Leverantörsfakturor	10	10	10	0	1440	1917	1917
+50	Kontoplan	10	10	10	0	1341	1685	1685
+50	Verifikationer	10	10	10	0	1614	2138	2138
+50	Kundbolag	10	10	10	0	3339	3417	3417
+100	Kundfakturor	20	20	20	0	2816	4380	4651
+100	Leverantörsfakturor	20	20	20	0	2906	4370	4600
+100	Kontoplan	20	20	20	0	3046	4599	4652
+100	Verifikationer	20	20	20	0	3048	4693	4951
+100	Kundbolag	20	20	20	0	2844	5446	5449
+250	Kundfakturor	50	50	50	0	6826	9225	9238
+250	Leverantörsfakturor	50	50	50	0	6769	9224	9247
+250	Kontoplan	50	50	50	0	8269	9208	9225
+250	Verifikationer	50	50	50	0	8290	9252	9263
+250	Kundbolag	50	50	50	0	15708	15782	15786

@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-26 — bokföring och betalningar
+
+Arbetade på separat granskningsgren i en disponibel kopia av det lokala labbet. Upprepade bank- och lagerprov med kontroller i SQL. En tidigare begäran om 920 kr bokfördes 75 ms efter rättelsen till 950 kr. Dokumenterade [F46–70](../docs/audits/system/bokningar.md) och uppdaterade flödesmatrisen. Bokförda provspår bevarades i labbet. Ingen produktändring, extern leverans eller publicering.
+
 ## 2026-12-26 — lön, flöden och API
 
 Arbetade på granskningsgrenen med separata prov för lön, transaktioner, planering, API och webb. Följde upp 21 000 kr i grundlön med en sjukdag som gav 19 449,24 kr vid omräkning. Avslutade lokala integrationsklienter, rensade egna löneutkast och avaktiverade provanställningar. [Prov och status](../docs/audits/system/integration.md).

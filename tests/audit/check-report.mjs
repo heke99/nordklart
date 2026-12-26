@@ -16,6 +16,13 @@ try {
     await page.setContent(get('index.html'))
     for (const [name, file] of [
       ['API och databas', 'floden'],
+      ...(existsSync(resolve(folder, 'flode-prov.tsv'))
+        ? [
+            ['Blandad byrålast', 'flode-last'],
+            ['Bokföring och betalningar', 'flode-prov'],
+            ['Senaste metodtäckning', 'flode-metoder'],
+          ]
+        : []),
       ...(existsSync(resolve(folder, 'fort-prov.tsv'))
         ? [
             ['Lön, flöden och API', 'fort-prov'],
@@ -90,6 +97,21 @@ try {
     }
     if (existsSync(resolve(folder, 'fort-metoder.tsv'))) {
       for (const [label, file, choice, accept] of [
+        ...(existsSync(resolve(folder, 'flode-prov.tsv'))
+          ? [
+              ['Senaste metodtäckning', 'flode-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              [
+                'Senaste metodtäckning',
+                'flode-metoder',
+                'Enbart svar',
+                (r) => Number(r[4]) > 0 && r[5] === '0',
+              ],
+              ['Senaste metodtäckning', 'flode-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              ['Bokföring och betalningar', 'flode-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
+              ['Bokföring och betalningar', 'flode-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
+              ['Bokföring och betalningar', 'flode-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],
+            ]
+          : []),
         ['Samlad metodtäckning', 'fort-metoder', 'Saknar svar', (r) => r[4] === '0'],
         ['Samlad metodtäckning', 'fort-metoder', 'Enbart svar', (r) => Number(r[4]) > 0 && r[5] === '0'],
         ['Samlad metodtäckning', 'fort-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],

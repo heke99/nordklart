@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-26 — bokföring och betalningar
+
+F46–47, F49, F54, F65 och F67–68 blockerar godkännande utöver tidigare öppna fel. Förekomst i drift är okänd. Det aktuella Supabase-projektet saknades i fyra anslutna konton. 238 metod- och vägkombinationer saknar riktat svar, 88 har enbart svar. Externa testkedjor, fysisk inventering efter förkontroll och alla reglagevarianter återstår.
+
 ## 2026-12-26 — lön, flöden och API
 
 F27–32 stoppar säkert godkännande av berörda löner. F34–40 påverkar förslag, bilagor och deadlines. Bolagslistan, kundfält och förhandsvisning i v1 kräver åtgärd enligt F41–45. Fyra anslutna Supabase-konton saknade rätt projekt. Verkliga kvittenser, lagring och 288 separata metodprov saknas fortfarande.

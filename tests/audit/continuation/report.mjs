@@ -50,7 +50,7 @@ export function matchTrial(r, c, repeat) {
   const found = repeat.controls.filter(same)
   return found.length === 1 ? found[0] : null
 }
-export function appendContinuation({ table, folder, routes }) {
+function appendRound({ table, folder, routes }, groups, prefix, title, coverage, prior) {
   const rows = groups.flatMap((group) =>
     read('continuation/' + group).map((r, i) => ({
       ...r,
@@ -60,23 +60,125 @@ export function appendContinuation({ table, folder, routes }) {
   )
   if (groups.some((g) => !rows.some((r) => r.group === g))) throw Error('Incomplete results')
   table(
-    'fort-prov',
-    'Lön, flöden och API',
+    prefix + '-prov',
+    title,
     'Prov|Resultat|Handling eller kontroll|Väntat|Utfall|Metod|Sökväg|HTTP|ms',
     rows.map((r) => [r.step, r.status, r.name, r.expected, r.actual, r.method, r.path, r.http, r.ms]),
   )
-  const previous = readFileSync(join(folder, 'tackning.tsv'), 'utf8')
+  const previous = readFileSync(join(folder, prior), 'utf8')
     .trimEnd()
     .split('\n')
     .slice(1)
     .map((s) => s.split('\t'))
-  const merged = mergeCoverage(previous, rows)
+  const merged = mergeCoverage(prior === 'tackning.tsv' ? previous : carryForward(previous), rows)
   if (merged.length !== routes.flatMap((r) => r.methods).length) throw Error('Incomplete coverage')
   table(
-    'fort-metoder',
-    'Samlad metodtäckning',
+    prefix + '-metoder',
+    coverage,
     'Sökväg|Metod|Tidigare svar|Nya svar|Totalt svar|Jämförelser|HTTP 5xx|Provsamling|Fil',
     merged,
+  )
+  return { rows, merged }
+}
+export function carryForward(previous) {
+  return previous.map((row) => {
+    if (
+      row.length !== 9 ||
+      !row.slice(2, 7).every((n) => /^\d+$/.test(n.toString())) ||
+      Number(row[2]) + Number(row[3]) !== Number(row[4]) ||
+      Number(row[5]) > Number(row[4]) ||
+      Number(row[6]) > Number(row[4])
+    )
+      throw Error('Invalid previous coverage')
+    const [path, method, , , total, compared, errors, sources, file] = row
+    return [path, method, '', total, compared, errors, sources, file]
+  })
+}
+function roundTotals(rows, merged, groups) {
+  const methods = merged.filter((r) => r[4] > 0)
+  return {
+    steps: by(rows, 'status'),
+    groups: Object.fromEntries(
+      groups.map((group) => [
+        group,
+        by(
+          rows.filter((r) => r.group === group),
+          'status',
+        ),
+      ]),
+    ),
+    responses: rows.filter((r) => r.http).length,
+    methods: methods.length,
+    compared: methods.filter((r) => r[5] > 0).length,
+    newMethods: methods.filter((r) => !r[2]).length,
+    testedMethods: methods.filter((r) => r[3] > 0).length,
+    errors: rows.filter((r) => r.http >= 500).length,
+    v1: methods.filter((r) => r[0].startsWith('/api/v1/')).length,
+  }
+}
+export function appendFlows(ctx) {
+  const names = [
+    'banking',
+    'supplier',
+    'transfers',
+    'sales',
+    'ledger',
+    'imports',
+    'importui',
+    'assets',
+    'stock',
+    'stockretry',
+    'stocktrace',
+    'corrections',
+    'archive',
+    'estimates',
+    'crosscheck',
+  ]
+  const { rows, merged } = appendRound(
+    ctx,
+    names,
+    'flode',
+    'Bokföring och betalningar',
+    'Senaste metodtäckning',
+    'fort-metoder.tsv',
+  )
+  const mixed = read('continuation/mixed')
+  if (
+    mixed.length !== 25 ||
+    mixed.some(
+      ([level, , n, pass, ok, miss, p50, p95, max], i) =>
+        level !== [5, 10, 50, 100, 250][Math.floor(i / 5)] ||
+        level !== n * 5 ||
+        pass > ok ||
+        ok + miss > n ||
+        p50 > p95 ||
+        p95 > max,
+    )
+  )
+    throw Error('Incomplete mixed load run')
+  ctx.table(
+    'flode-last',
+    'Blandad byrålast',
+    'Samtidiga användare|Uppgift|Anrop|Innehåll OK|HTTP 200|Utan svar|p50 ms|p95 ms|Max ms',
+    mixed,
+  )
+  return {
+    ...roundTotals(rows, merged, names),
+    mixed: {
+      responses: mixed.reduce((v, r) => v + r[2] - r[5], 0),
+      passed: mixed.reduce((v, r) => v + r[3], 0),
+    },
+  }
+}
+export function appendContinuation(ctx) {
+  const { table } = ctx
+  const { rows, merged } = appendRound(
+    ctx,
+    groups,
+    'fort',
+    'Lön, flöden och API',
+    'Samlad metodtäckning',
+    'tackning.tsv',
   )
   const schema = read('continuation/schema')
   if (schema.some((r) => !rows.some((a) => a.group === 'read' && a.path === r.route && a.http === r.http)))
@@ -179,25 +281,8 @@ export function appendContinuation({ table, folder, routes }) {
       retry.find((p) => p.width === r.width && p.role === r.role && p.view === r.view)?.state,
     ]),
   )
-  const methods = merged.filter((r) => r[4] > 0)
   return {
-    steps: by(rows, 'status'),
-    groups: Object.fromEntries(
-      groups.map((group) => [
-        group,
-        by(
-          rows.filter((r) => r.group === group),
-          'status',
-        ),
-      ]),
-    ),
-    responses: rows.filter((r) => r.http).length,
-    methods: methods.length,
-    compared: methods.filter((r) => r[5] > 0).length,
-    newMethods: methods.filter((r) => !r[2]).length,
-    testedMethods: methods.filter((r) => r[3] > 0).length,
-    errors: rows.filter((r) => r.http >= 500).length,
-    v1: methods.filter((r) => r[0].startsWith('/api/v1/')).length,
+    ...roundTotals(rows, merged, groups),
     schema: by(schema, 'outer'),
     inner: by(schema, 'inner'),
     views: by(trials, 'state'),
