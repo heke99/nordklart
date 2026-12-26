@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-26 — lokal systemgranskning
+
+Arbetade på separat testgren med `1b1bee5` som bas. Granskade lokala flöden och ekonomiskt facit med syntetiska data. Läste aggregerad Vercel-statistik. Bekräftade två lokala stoppfel och dokumenterade återstående luckor. [Rapport](../docs/audits/system/README.md) och [omkörning](../tests/audit/README.md). Inga ändringar i produkt eller drift.
+
 ## 2026-07-29
 
 - Läste hela målbeskrivningen, projektreglerna och befintlig bokslutsarkitektur.

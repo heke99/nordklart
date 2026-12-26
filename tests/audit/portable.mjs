@@ -1,0 +1,90 @@
+// Bundle the reviewed snapshot only. No raw requests, identities or environment files.
+import { execFileSync } from 'node:child_process'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { resolve, join } from 'node:path'
+import { repo, out } from './inventory.mjs'
+const docs = join(repo, 'docs/audits/system')
+const read = (path) => readFileSync(resolve(docs, path))
+const summary = JSON.parse(read('underlag/resultat.json'))
+const sections = new Map([
+  ['README.md', ['oversikt', 'Översikt']],
+  ['fynd.md', ['fynd', 'Fynd och rättningar']],
+  ['matris.md', ['matris', 'Flöden']],
+  ['databas.md', ['databas', 'Databas']],
+  ['prestanda.md', ['prestanda', 'Prestanda']],
+  ['underlag/index.html', ['tabeller', 'Sök i resultat']],
+  ['../../../tests/audit/README.md', ['tester', 'Omtest']],
+])
+const images = new Map()
+const escape = (s) =>
+  s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+function link(_, href, label) {
+  if (sections.has(href)) return `<a href="#${sections.get(href)[0]}">${label}</a>`
+  if (/^underlag\/[a-z-]+\.(tsv|txt)$/.test(href))
+    return `<a download="${href.slice(9)}" href="data:text/plain;charset=utf-8;base64,${read(href).toString('base64')}">${label} ↓</a>`
+  if (/^bilder\/[a-z-]+\.png$/.test(href)) {
+    const id = href.slice(7, -4)
+    images.set(
+      id,
+      `<figure id="bild-${id}"><figcaption>${label} · syntetiska testdata</figcaption><img loading="lazy" alt="${label}" src="data:image/png;base64,${read(href).toString('base64')}"></figure>`,
+    )
+    return `<a href="#bild-${id}">${label}</a>`
+  }
+  return `${label} <code class="ref">${escape(decodeURIComponent(href.replace(/^(\.\.\/)+/, '')))}</code>`
+}
+let contents = '',
+  nav = ''
+for (const [file, [id, name]] of sections) {
+  nav += `<a href="#${id}">${name}</a>`
+  if (id === 'tabeller') {
+    contents += `<section id="${id}" class="wide"><h2>Sök i resultat</h2><iframe title="Tabeller med sökbara testresultat" sandbox="allow-scripts" srcdoc="${escape(read(file).toString())}"></iframe></section>`
+    continue
+  }
+  const html = execFileSync('pandoc', ['-f', 'gfm-raw_html', '-t', 'html', '--wrap=none'], {
+    input: read(file),
+    encoding: 'utf8',
+  })
+    .replace(/<a href="([^"]+)">(.*?)<\/a>/g, link)
+    .replace(/<h1[^>]*>.*?<\/h1>/, id === 'oversikt' ? '' : '$&')
+    .replace(/<table>/g, '<div class="table" tabindex="0"><table>')
+    .replaceAll('</table>', '</table></div>')
+    .replace(/<h1[^>]*>/g, '<h2>')
+    .replaceAll('</h1>', '</h2>')
+    .replace(/<h2 id="[^"]+">(.*?)<\/h2>/g, '<h3>$1</h3>')
+  contents += `<section id="${id}">${html}</section>`
+}
+const result = `<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nordklart | Systemgranskning</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:6rem}body{margin:0;color:#173b36;background:#f5f7f5;font:17px/1.6 system-ui,sans-serif}
+header{background:#113931;color:#fff;padding:3rem max(5%,calc((100vw - 1060px)/2))}
+header a{color:#fff}header small{letter-spacing:.14em;font-size:.81rem;color:#b9e6d6}
+h1,h2,h3{line-height:1.19;letter-spacing:-.03em}h1{font-size:clamp(2rem,4.8vw,3.8rem);margin:.6rem 0 1.8rem;font-weight:550}
+h2{font-size:clamp(1.7rem,3vw,2.4rem);margin:.5rem 0 1.5rem}h3{margin:2.4rem 0 .9rem;font-size:1.38rem}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1.25rem}.summary div{border-top:1px solid #6b978b;padding:.75rem 0;font-size:.94rem;color:#daeee7}
+b{display:block;color:white;font-size:2rem;font-weight:500;line-height:1.3}.red b{color:#ffc49c}
+nav{display:flex;position:sticky;z-index:2;top:0;background:#fff;border-bottom:1px solid #d5dfd9;padding:1rem max(5%,calc((100vw - 1060px)/2));gap:1.45rem;overflow:auto;white-space:nowrap;font-size:.925rem}
+nav a{text-decoration:none;font-weight:650}nav a:hover,a:focus{color:#933018;text-decoration:underline}
+section,figure{max-width:1060px;width:90%;margin:auto;padding:2.2rem 0;border-bottom:1px solid #bfd4ce;overflow-wrap:anywhere}
+#oversikt p:first-child{color:#94521a;font-size:.9rem}#oversikt p:nth-child(2){font-size:1.25rem;line-height:1.53}
+p,li{max-width:85ch}li{margin:.5rem 0}a{color:#06594c;text-underline-offset:.18em}
+code{font: .85em ui-monospace,monospace;background:#e5eee9;padding:.07rem .2rem;border-radius:.2rem}code.ref{font-size:.77em}
+pre{overflow:auto;background:#e5eee9;padding:1rem}.table{overflow:auto;border:1px solid #dce5df;border-radius:.45rem;background:white}
+table{width:100%;border-collapse:collapse;font-size:.94rem;line-height:1.5;overflow-wrap:normal}
+th,td{text-align:left;padding:.8rem;border-bottom:1px solid #e0e9e3;min-width:6.4rem;vertical-align:top}th{background:#deede5}td:first-child{font-weight:550}
+#matris table td:last-child{min-width:16rem}#matris table td:nth-child(3){min-width:14rem}
+#matris td:first-child,#matris th:first-child{min-width:3rem}
+.wide{max-width:1350px}iframe{width:100%;height:88vh;min-height:720px;border:1px solid #c5d6cd}
+figure{text-align:center}figcaption{margin-bottom:1rem}img{max-width:100%;height:auto;border:1px solid #bbccc4}
+@media(max-width:700px){body{font-size:16px}header{padding-top:2rem;padding-bottom:1.4rem}.summary{grid-template-columns:1fr 1fr}.summary div{font-size:.84rem}b{font-size:1.5rem}}
+@media print{body{font-size:10pt;background:white}nav,.wide{display:none}header{background:white}header,header small,.summary div,b,.red b{color:#173b36}section{width:100%;break-before:page}#oversikt{break-before:auto}.table{overflow:visible}table{font-size:8pt}td,th,#matris table td{min-width:0!important;padding:.35rem}tr,figure{break-inside:avoid}h2,h3{break-after:avoid}}
+</style></head><body>
+<header><small>NORDKLART &nbsp; / &nbsp; ${summary.commit.slice(0, 8)} &nbsp; / &nbsp; TESTMILJÖ</small>
+<h1>Systemgranskning</h1><div class="summary">
+<div class="red"><b>2</b>stoppfel i försäljning</div><div><b>${summary.renderAttempted} / ${summary.summary.pages}</b>sidmallar provade</div>
+<div><b>100 121</b>verifikationer i grundprovet</div><div><b>250</b>samtidiga byråläsningar</div>
+</div></header>
+<nav aria-label="Innehåll">${nav}<a href="#bilder">Skärmbilder</a></nav>
+<main>${contents}<section id="bilder"><h2>Skärmbilder från proven</h2></section>${[...images.values()].join('')}</main></body></html>`
+mkdirSync(out, { recursive: true })
+writeFileSync(resolve(process.argv[2] || join(out, 'Nordklart-granskning.html')), result)

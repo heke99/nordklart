@@ -1,5 +1,11 @@
 # Aktuellt läge
 
+## 2026-12-26 — lokal systemgranskning
+
+Granskningsgrenen `audit/nordklart-floden-1b1bee5` innehåller [rapport och testunderlag](../docs/audits/system/README.md) för `1b1bee5`. Efter 494 lokala migrationer gav kundskapande och nytt fakturautkast HTTP 500. Vercels produktionsversion matchade koden. Produktionsdatabasen var inte ansluten. Produktkoden är oförändrad.
+
+## Äldre lägesbild
+
 Datum: 2026-07-30.
 
 Implementerat i aktuellt arbetspass:

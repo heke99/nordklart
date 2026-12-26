@@ -1,5 +1,11 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-26 — lokal systemgranskning
+
+[Lokala fynd](../docs/audits/system/fynd.md) på `1b1bee5`. Skapande av kund och fakturautkast stoppas av saknade kolumner. Tre register och seriefiltret missar poster. Produktionsschemat, externa kedjor och full inloggad byrålast återstår. Äldre produktionsuppgifter nedan tillhör respektive historisk körning.
+
+## Äldre lägesbild
+
 Uppdaterad 2026-08-12, efter att ledger-reconciliationen slutfördes.
 
 Allt nedan är verifierat mot den riktiga databasen i samma arbetspass.

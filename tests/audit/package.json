@@ -1,0 +1,17 @@
+{
+  "name": "nordklart-audit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "inventory": "node inventory.mjs",
+    "browser": "node browser.mjs",
+    "report": "node report.mjs",
+    "test": "node --test *.spec.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.10.3",
+    "pg": "8.21.0",
+    "playwright": "1.62.1",
+    "typescript": "5.9.3"
+  }
+}

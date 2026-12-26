@@ -1,0 +1,31 @@
+// Fixed loopback ports. No fallback to a remote Supabase or external mail.
+import { createServer, request } from 'node:http'
+createServer((req, res) => {
+  const auth = req.url.startsWith('/auth/v1/')
+  if (!auth && !req.url.startsWith('/rest/v1/')) {
+    res.writeHead(501).end()
+    return
+  }
+  const headers = {
+    'access-control-allow-origin': 'http://127.0.0.1:3420',
+    'access-control-allow-headers': req.headers['access-control-request-headers'] ?? '*',
+    'access-control-allow-methods': 'GET,POST,PATCH,PUT,HEAD,DELETE,OPTIONS',
+    'access-control-expose-headers': 'Content-Range,Range-Unit,Content-Profile',
+  }
+  if (req.method === 'OPTIONS') return res.writeHead(204, headers).end()
+  const upstream = request(
+    {
+      hostname: '127.0.0.1',
+      port: auth ? 58434 : 58435,
+      method: req.method,
+      path: req.url.slice(8),
+      headers: req.headers,
+    },
+    (r) => {
+      res.writeHead(r.statusCode, { ...r.headers, ...headers })
+      r.pipe(res)
+    },
+  )
+  upstream.on('error', () => res.writeHead(502, headers).end())
+  req.pipe(upstream)
+}).listen(58431, '127.0.0.1')

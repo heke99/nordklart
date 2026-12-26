@@ -1,5 +1,19 @@
 # Verifieringsmatris
 
+## 2026-12-26 — lokal systemgranskning
+
+| Kontroll | Utfall |
+|---|---|
+| Enhetstester | 6 563 godkända, 4 fel, 2 överhoppade. Riktat omtest 21/22 |
+| PostgreSQL | 901/903 svensk tidszon, 903/903 UTC. 494 migrationer |
+| Webbläsare | 136/151 mallar provade, 105 med minst ett godkänt visningsprov |
+| Riktade prov | 37/44 godkända API- och SQL-steg, 6 fel och 1 blockerat. 4 sök- och filterfel i UI |
+| Byggen och last | Två byggen passerade. k6 missade p95-gränsen från 50 användare |
+
+[Rapport och råvärden](../docs/audits/system/README.md). Produktionsdatabasen ingick inte i dessa lokala resultat.
+
+## Äldre lägesbild
+
 | Kontroll | Kommando/metod | Utfall |
 |---|---|---|
 | Typkontroll | `NODE_OPTIONS=--max-old-space-size=4096 npm run typecheck` | PASS, 0 fel |

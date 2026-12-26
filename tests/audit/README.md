@@ -1,0 +1,62 @@
+# Lokala granskningstester
+
+[Rapport och fryst underlag](../../docs/audits/system/README.md) för `1b1bee5`. Testerna lever i ett separat npm-paket och använder egna portar. Inga produktberoenden behöver ändras. Verktygen skapar testdata och är endast avsedda för ett nytt lokalt labb med syntetiska identiteter. Resultaten i `results/` ignoreras av Git. Kopiera endast granskade, avidentifierade rapportfiler till dokumentationen.
+
+## Förutsättningar
+
+Använd en ren arbetskopia av testgrenen, en tom miljö för tjänstevariabler och inga riktiga kunduppgifter. Kontrollera att inga produktionskonfigurationer laddas. Kör som vanlig användare i Linux med Bash, Node, npm, Git, curl och tar. Referensen använde Node 24.19.0, npm 11.9, PostgreSQL 17.12 med pgvector, pg_cron och contrib, GoTrue 2.177.0, PostgREST 12.2.12 och k6 1.3.0. Lägg PostgreSQL-verktygen och binärerna `auth`, `postgrest` och `k6` i PATH. GoTrue kräver sina matchande SQL-migrationer. Poppler används av PDF-testet.
+
+Kör följande i projektroten i den isolerade kopian.
+
+```bash
+npm ci
+npm ci --prefix tests/audit
+npm test --prefix tests/audit
+npm run inventory --prefix tests/audit
+(cd tests/audit && npx playwright install chromium firefox webkit)
+```
+
+Installera även webbläsarnas systembibliotek vid behov. `CHROMIUM` kan peka på en installerad binär. Playwright använder 1440 × 900, 820 × 1180 och 390 × 844 i svensk lokal tid. Externa webbläsaranrop blockeras. Servern kan försöka hämta publika data och byggresurser. Använd styrda testsvar för att verifiera externa beroenden.
+
+## Databas- och kodprov
+
+Kör följande från roten i en isolerad kopia. Kontrollera eventuella fel före nästa steg. PostgreSQL-provet skapar två nya instanser på 58432 och 28741, provar tom installation respektive uppgradering, jämför scheman och kör pg-real. Instanserna stängs efter respektive körning. De beständiga filerna ligger i en privat temporär katalog. Vissa baslinjeprov ger avsiktligt synlig felstatus för kvarvarande produkt- eller testfel.
+
+```bash
+npm run setup:extensions
+npm run typecheck
+npm run lint
+npm run check:lint
+npm run check:guards
+npm run check:feature-policy
+npm run skills:check
+npm run check:skill-provenance
+npm run faq:check
+npm test -- --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=tests/audit/results/unit.json
+npm test -- --maxWorkers=1 --testTimeout=30000 --reporter=default --reporter=json --outputFile.json=tests/audit/results/unit-retest.json \
+  lib/bokslut/arsredovisning/__tests__/arsredovisning-k3-pdf.test.ts \
+  app/api/import/bank-file/execute/__tests__/route.test.ts \
+  'app/api/bookkeeping/fiscal-periods/[id]/dividend/__tests__/route.test.ts'
+bash tests/audit/verify-db.sh
+```
+
+Justera urvalet för omtest vid andra fel på ny version. Både enhetssviten och pg-real kan ta flera minuter. För ett separat kärnprov ska en andra temporär kopia ha `{"extensions":[]}` i `extensions.config.json`. Bygg med `npm run build` utan VERCEL, starta på port 3421, kontrollera /, /priser, /register, /login, /api/health, /api/v1/openapi.json och /app utan inloggning och stäng sedan processen.
+
+## Webbmiljö och nya prov
+
+1. Sätt `AUTH_MIGRATIONS` till absolut katalog för GoTrues migrationer. Kör `bash tests/audit/lab.sh --check-database` för enbart databas, Auth, REST, gateway och schemajämförelse. Kör därefter `bash tests/audit/lab.sh` för en ny full miljö. Den använder `git archive HEAD`, aktiverar den driftsatta varianten med VERCEL=1 och bygger i en privat katalog. Testa bara en version som finns i HEAD. Portar 3420, 58431, 58433–58435 måste vara lediga. Inga utskickstjänster eller skarpa betalningar konfigureras.
+2. Följ den utskrivna source-instruktionen i en separat ren terminal. Den läser en temporär fil med slumpade labbuppgifter. Visa eller dela aldrig filen. Kör sedan `bash tests/audit/run-web.sh` från roten i testgrenen. Återläsning använder 28742. Körningen fortsätter efter enskilda avvikelser och signalerar fel vid slutet. Om dataladdning misslyckas avbryts den direkt.
+3. Kör `npm run report --prefix tests/audit` när alla delresultat finns. Kontrollera HTML-tabellerna med `node tests/audit/check-report.mjs`. Den frysta rapporten kan också testas fristående med `node tests/audit/check-report.mjs docs/audits/system/underlag`. Avsluta labbet med Ctrl+C. Ta hand om temporära databaser, loggar, dump och vars-fil som privat testmaterial.
+
+## Hur resultaten ska tolkas
+
+- `inventory.mjs` använder spårade filer och TypeScript-trädet för inventeringen. Komponenter kan återanvändas eller vara inaktiva. `contracts.mjs` jämför enkla direkta fält mot lokal katalog och v1-rutter mot OpenAPI. Den kan missa dynamiska frågor, indirekta skrivobjekt, alias och joins.
+- `seed.mjs` och `volume.mjs` skapar grunddata. `journeys.mjs` använder inloggning, HTTP och oberoende SQL. Kör utan argument först, sedan `reports`, `correction` och sist `purchase`. Beloppsfacit beror på denna ordning. Spåren för rättelse och inköp är engångsprov. Radera inga produktposter för att göra om dem.
+- `restore.sh` jämför den första ögonblicksbilden innan byrådata, rättelse och inköp. Skillnad i schemadefinition ger felstatus för manuell bedömning även när beloppen matchar.
+- `browser.mjs` kontrollerar visning, JS-fel, överbredd, delanrop och ett urval axe-regler. `search.mjs` interagerar med riktiga kontroller. Ett steg med HTTP 400 i ett delanrop kan fortfarande ha visningsstatus PASS. Studera därför fältet för fel i anrop. Omdirigeringar får BLOCKED när den begärda sidan inte kan bedömas. `FILTER` kan begränsa omprov, som då sparas separat.
+- `run-load.sh` riktar endast k6 mot lokala publika GET. `agency.mjs` läser byråvyn i PostgreSQL med samma typ av användarkontext som pg-real. Den andra körningen efter k6 används i rapporten.
+- Rapportens tabeller bygger på råresultat från den dokumenterade körningen. De beskrivande Markdown-filerna uppdateras efter manuell bedömning. Den ursprungliga körningen gjordes i separata steg, inklusive riktade omprov, innan skalprogrammen sammanställdes. En ny körning kan därför ha andra antal och svarstider.
+
+## Rapport som fungerar offline
+
+Kör `node tests/audit/portable.mjs` med Pandoc installerat för att paketera den granskade ögonblicksbilden i `tests/audit/results/Nordklart-granskning.html`. Filen innehåller skärmbilder, sökbara tabeller och länkar för att spara underlaget. Sammanfattningen och beloppen hör till denna granskning. Vid en ny granskning ska dokumentation och rubriksiffror stämmas av mot det nya underlaget innan en ny rapport byggs.

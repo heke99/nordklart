@@ -1,5 +1,11 @@
 # Nästa exakta åtgärder
 
+## 2026-12-26 — lokal systemgranskning
+
+Börja med skrivskyddad schemajämförelse för `customers.default_payment_terms` och `invoices.ore_rounding`. Planera separata rättningar med omtest av kund, faktura och sidindelning enligt [fynd och acceptansprov](../docs/audits/system/fynd.md). Fortsätt med [flödesmatrisen](../docs/audits/system/matris.md). Ingen driftändring ingår i denna granskning.
+
+## Äldre lägesbild
+
 Uppdaterad 2026-08-12.
 
 **Databasarbetet är klart.** Produktion och en ren replay av `origin/main` ger

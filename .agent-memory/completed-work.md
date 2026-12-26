@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-26 — lokal systemgranskning
+
+Inventerade 151 sidmallar, 636 HTTP-metoder och 494 migrationer. Körde två byggen, enhetstester, pg-real, återläsning, Playwright, k6 och byråvyn med upp till 250 testanvändare. Avstämde rättelse, leverantörsfaktura och två delbetalningar via API, SQL och rapporter. [Underlag och kvarvarande prov](../docs/audits/system/matris.md).
+
 ## 2026-07-30 — kanoniska historiska bokslutsunderlag
 
 - Införde en unik, tenant- och periodbunden workpaper-modell ovanpå befintlig

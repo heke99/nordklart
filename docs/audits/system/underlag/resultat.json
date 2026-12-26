@@ -1,0 +1,63 @@
+{
+  "commit": "1b1bee5b8696c1cdfb3b826158c851b07a9653dc",
+  "summary": {
+    "pages": 151,
+    "apiFiles": 481,
+    "routeFiles": 496,
+    "methods": 636,
+    "actions": 26,
+    "controls": 3130,
+    "calls": 3381,
+    "cronRoutes": 17,
+    "scheduled": 16,
+    "migrations": 494,
+    "unit": 543,
+    "pg": 127
+  },
+  "api": {
+    "version": "3.1.0",
+    "actual": 123,
+    "listed": 123,
+    "undocumented": [],
+    "missing": []
+  },
+  "checked": 12335,
+  "unmatched": 69,
+  "candidates": 33,
+  "views": {
+    "FAIL": 16,
+    "BLOCKED": 59,
+    "PASS": 351
+  },
+  "render": {
+    "FAIL": 16,
+    "BLOCKED": 59,
+    "PASS": 341
+  },
+  "renderAttempted": 136,
+  "renderPassedAtLeastOnce": 105,
+  "axe": 120,
+  "axeWithHits": 92,
+  "accessRules": [
+    "color-contrast",
+    "label",
+    "select-name",
+    "button-name",
+    "nested-interactive",
+    "target-size",
+    "aria-valid-attr-value",
+    "aria-progressbar-name",
+    "link-name"
+  ],
+  "journeys": {
+    "FAIL": 6,
+    "BLOCKED": 1,
+    "PASS": 37
+  },
+  "search": {
+    "FAIL": 4,
+    "BLOCKED": 0,
+    "PASS": 1
+  },
+  "testFiles": 670
+}

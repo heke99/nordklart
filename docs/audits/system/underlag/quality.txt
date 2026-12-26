@@ -1,0 +1,9 @@
+journal|100121|0|12515125|12515125
+duplicates|0
+orphans|0
+period|2025|100000|12500000|2500000|10000000
+period|2026|121|15125|3025|12100
+records|1201|1202|1202|0|300363
+pending-validation|company_invitations|company_invitations_role_check
+pending-validation|fiscal_periods|fiscal_period_end_last_of_month
+db-job|update-overdue-supplier-invoices|0 6 * * *

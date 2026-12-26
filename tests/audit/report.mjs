@@ -1,0 +1,286 @@
+// Export only explicit fields from local artefacts. Never export fixture IDs, users or response bodies.
+import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { out } from './inventory.mjs'
+const folder = join(out, 'report')
+mkdirSync(folder, { recursive: true })
+const json = (name) => JSON.parse(readFileSync(join(out, name + '.json'), 'utf8'))
+const {
+  commit,
+  summary,
+  pages,
+  routes,
+  actions,
+  controls,
+  calls,
+  migrations,
+  tests: knownTests,
+} = json('inventory')
+const { api, unmatched, checked } = json('contracts')
+const journeys = ['journeys', 'reports', 'correction', 'purchase'].flatMap(json)
+const search = json('search')
+const agency = json('agency')
+const views = readdirSync(out)
+  .filter((f) => /^browser-.+\.json$/.test(f))
+  .sort()
+  .flatMap((file) => {
+    const [, role, engine, size] = file.slice(0, -5).split('-')
+    return json(file.slice(0, -5)).map((r) => ({ role, engine, size, ...r }))
+  })
+const statusOrder = ['FAIL', 'BLOCKED', 'PASS']
+const count = (rows) =>
+  Object.fromEntries(statusOrder.map((s) => [s, rows.filter((r) => r.status === s).length]))
+const render = views.filter((r) => r.step === 'render')
+const access = views.flatMap((r) =>
+  (r.axe || []).map((a) => [r.path, r.role, a.id, a.impact, a.count, a.selector]),
+)
+const encode = (v) =>
+  v == null
+    ? ''
+    : String(typeof v === 'object' ? JSON.stringify(v) : v)
+        .replace(/[\r\n\t]/g, ' ')
+        .replace(/^[=+@-]/, "'$&")
+const tables = {}
+function table(key, title, head, rows, show = true) {
+  const header = head.split('|')
+  if (rows.some((r) => r.length !== header.length)) throw Error(key)
+  const data = [header, ...rows].map((r) => r.map(encode))
+  writeFileSync(
+    join(folder, key + '.tsv'),
+    data.map((r) => r.join('\t').replace(/\t$/, '\t—')).join('\n') + '\n',
+  )
+  if (show) tables[title] = data
+}
+const ids = journeys.filter((r) => r.method).map((r) => r.method + ' ' + r.path)
+table(
+  'floden',
+  'API och databas',
+  'Test|Status|Metod|Sökväg|HTTP|Förväntat|Utfall|ms|Spår-ID',
+  journeys.map((r) => [
+    r.id,
+    r.status,
+    r.method,
+    r.path,
+    r.http,
+    r.expected,
+    r.code ?? r.reason ?? r.actual,
+    r.ms,
+    r.requestId,
+  ]),
+)
+table(
+  'sokning',
+  'Sökning och byrå',
+  'Vy|Status|Förväntat|Utfall',
+  search.map((r) => [r.path, r.status, r.expected, r.actual ?? r.reason]),
+)
+table(
+  'webb',
+  'Webbläsare',
+  'Sökväg|Status|Roll|Motor|Storlek|Steg|Mål|HTTP|Fel i anrop|JS-fel|Överbredd px|LCP ms|CLS|axe-regler med träff',
+  views.map((r) => [
+    r.path,
+    r.status,
+    r.role,
+    r.engine,
+    r.size,
+    r.step,
+    r.final || r.reason,
+    r.http,
+    r.failures?.length ? r.failures : '',
+    r.problems?.[0] ?? r.errors,
+    r.overflow,
+    r.lcp,
+    r.shift,
+    r.axe?.length,
+  ]),
+)
+table('tillganglighet', 'Tillgänglighet', 'Vy|Roll|Regel|Nivå|Antal noder|Första väljaren', access)
+table(
+  'schemaavvikelser',
+  'Schemareferenser',
+  'Tabell|Kolumn|Anrop|Fil|Rad',
+  unmatched.map((r) => [r.table, r.column, r.action, r.file, r.line]),
+)
+const profile = []
+for (const a of agency) {
+  const k = json('k6-' + a.users).metrics
+  const p = (metric, key) => Math.round(k[metric][key])
+  for (const name of ['home', 'pricing', 'login', 'health'])
+    profile.push([
+      a.users,
+      name,
+      'HTTP',
+      p(name, 'med'),
+      p(name, 'p(95)'),
+      k[name]['p(99)'] === undefined ? '' : p(name, 'p(99)'),
+      k.checks.passes,
+      k.checks.fails,
+      '',
+    ])
+  profile.push([
+    a.users,
+    'agency_client_overview_v',
+    'SQL',
+    a.p50,
+    a.p95,
+    a.p99,
+    a.success,
+    a.users - a.success,
+    a.dbP95,
+  ])
+}
+table(
+  'last',
+  'Belastning',
+  'Användare|Del|Typ|p50 ms|p95 ms|p99 ms|OK i hela steget|Fel i hela steget|p95 utan kö ms',
+  profile,
+)
+const tests = new Map()
+for (const [file, kind] of [
+  ['unit', 'unit'],
+  ['unit-retest', 'unit'],
+  ['pg', 'PG'],
+  ['pg-utc', 'PG'],
+]) {
+  for (const f of json(file).testResults) {
+    const rel = knownTests.find((t) => f.name.endsWith('/' + t) || t === f.name)
+    if (!rel) throw Error('Unrecognised test folder ' + f.name)
+    const key = kind + ' ' + rel
+    if (!tests.has(key)) tests.set(key, [rel, kind])
+    const stats = ['passed', 'failed', 'skipped'].map(
+      (s) => f.assertionResults.filter((t) => t.status === s).length,
+    )
+    tests.get(key).push(...stats)
+  }
+}
+table(
+  'tester',
+  'Testfiler',
+  'Fil|Svit|OK|Fel|Hoppade|Omtest OK|Omtest fel|Omtest hoppade',
+  [...tests.values()].map((row) => (row.length === 5 ? [...row, '', '', ''] : row)),
+)
+const linked = pages.map((p) => {
+  const rows = render.filter(
+    (r) =>
+      r.path === p.path ||
+      (p.path === '/reports/[slug]' &&
+        /^\/reports\/[^/]+$/.test(r.path) &&
+        r.path !== '/reports/kassaflodesanalys'),
+  )
+  const n = count(rows)
+  return [
+    p.path,
+    rows.length ? statusOrder.filter((s) => n[s]).join(' ') : 'EJ KÖRD',
+    n.PASS,
+    n.FAIL,
+    n.BLOCKED,
+    p.file,
+  ]
+})
+table('sidor', 'Sidregister', 'Rutt|Utfall|OK|Fel|Blockerade|Fil', linked)
+table(
+  'metoder',
+  'HTTP-metoder',
+  'Sökväg|Metod|Tid UTC|Riktat API-prov i floden.tsv|Fil',
+  routes.flatMap((r) =>
+    r.methods.map((m) => [r.path, m, r.schedule, ids.includes(m + ' ' + r.path) ? 'Ja' : '', r.file]),
+  ),
+)
+table(
+  'serveratgarder',
+  'Serveråtgärder',
+  'Namn|Fil',
+  actions.map((a) => [a.name, a.file]),
+)
+table(
+  'kontroller',
+  'Kontroller',
+  'Fil|Rad|Kolumn|Element|Attribut',
+  controls.map((c) => [c.file, c.line, c.column, c.tag, c.events.join(', ')]),
+  false,
+)
+table(
+  'anrop',
+  'Anrop',
+  'Fil|Rad|Metod|Mål eller prefix',
+  calls.map((c) => [c.file, c.line, c.method, c.target.split('?')[0]]),
+  false,
+)
+table(
+  'migrationer',
+  'Migrationer',
+  'Fil',
+  migrations.map((m) => [m]),
+  false,
+)
+const totals = {
+  commit,
+  summary,
+  api,
+  checked,
+  unmatched: unmatched.length,
+  candidates: new Set(unmatched.map((x) => x.table + '.' + x.column)).size,
+  views: count(views),
+  render: count(render),
+  renderAttempted: linked.filter((r) => r[1] !== 'EJ KÖRD').length,
+  renderPassedAtLeastOnce: linked.filter((r) => r[2] > 0).length,
+  axe: views.filter((r) => r.axe).length,
+  axeWithHits: views.filter((r) => r.axe?.length).length,
+  accessRules: [...new Set(access.map((r) => r[2]))],
+  journeys: count(journeys),
+  search: count(search),
+  testFiles: tests.size,
+}
+writeFileSync(join(folder, 'resultat.json'), JSON.stringify(totals, null, 2) + '\n')
+console.log(totals)
+for (const name of [
+  'quality',
+  'restored',
+  'schema',
+  'schema-upgrade',
+  'schema-web',
+  'schema-restored',
+  'schema-restored-path',
+]) {
+  writeFileSync(join(folder, name + '.txt'), readFileSync(join(out, name + '.tsv')))
+}
+const html = `<!doctype html>
+<html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nordklart · Granskningsunderlag</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153530;background:#f3f6f5;font:16px/1.5 system-ui,sans-serif}
+header{background:#103b33;color:white;padding:2rem max(4%,calc((100% - 1460px)/2))}
+main{max-width:1580px;padding:1.75rem 4%;margin:auto}h1{font-size:clamp(1.75rem,4vw,2.4rem);font-weight:550;margin:.5rem 0}p{margin:.5rem 0;max-width:84ch}
+small{font-size:.875rem;letter-spacing:.04em;color:#d2f3df}section{display:flex;gap:1rem;flex-wrap:wrap;margin:1.5rem 0;align-items:end}
+select,input{font:inherit;display:block;padding:.65rem;background:white;border:1px solid #76968b;border-radius:.35rem;max-width:100%;margin-top:.3rem}
+label{min-width:0}output{padding:.75rem 0;color:#47675e}.scroll{border:1px solid #d5e0dc;max-height:62vh;overflow:auto;background:white;border-radius:.4rem}
+table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-size:.925rem}td,th{padding:.68rem .8rem;border-bottom:1px solid #e3ebe9;vertical-align:top;min-width:5rem;overflow-wrap:anywhere}th{position:sticky;top:0;background:#e4ede8;color:#284a42;white-space:nowrap}td:first-child{min-width:13rem}tr:hover{background:#f1faf6}.FAIL{color:#a32222;font-weight:650}.PASS{color:#12654d;font-weight:650}.BLOCKED{color:#8e4d07;font-weight:650}
+</style>
+<header><small>NORDKLART &nbsp; / &nbsp; ${commit.slice(0, 8)} &nbsp; / &nbsp; LOKAL TESTMILJÖ</small><h1>Granskningsunderlag</h1>
+<p>${totals.renderAttempted} av ${summary.pages} sidmallar har öppnats eller följts till en omdirigering. ${totals.renderPassedAtLeastOnce} klarade minst ett visningsprov. Ett grönt visningsprov gäller bara det testade steget.</p></header>
+<main><p id="help"></p>
+<section><label>Välj underlag<select id="type"></select></label><label>Filtrera rader<input type="search" id="query" placeholder="Sök på vy, kod eller status"></label><output id="num" aria-live="polite"></output></section>
+<div class="scroll" tabindex="0" role="region" aria-label="Testresultat"><table><thead></thead><tbody></tbody></table></div></main>
+<script>
+const data=${JSON.stringify(tables).replaceAll('<', '\\u003c')}
+const notes={'API och databas':'Kontroller mot lokala testbolag. Summor anges i kronor. Tom HTTP-kolumn anger databasavstämning eller blockerat steg.',
+'Sökning och byrå':'Register visar träff för post 1 respektive 1 201. Bokföring visar totalt antal och antal på sidan för serie B. Byrå visar antal kundbolag.',
+'Webbläsare':'PASS avser sidvisning eller ett enskilt steg. BLOCKED omfattar även omdirigeringar. Enstaka LCP- och CLS-värden är ögonblicksbilder. Tomt fält innebär att mätvärde saknas.',
+'Tillgänglighet':'Automatiska axe-träffar i Chromium. Samma element kan förekomma på flera sidor. Bekräfta manuellt före rättning.',
+'Schemareferenser':'Statiska kandidater mot public efter lokal migrering. Varje rad är ett kodställe. Dynamiska fält kräver separat kontroll.',
+'Belastning':'Millisekunder för korta belastningssteg. HTTP-kontroller räknas för alla fyra sidor ihop och upprepas på varje rad. SQL mäter byråvyn med 24 anslutningar.',
+'Testfiler':'Första körning samt omtest av tre enhetstestfiler och alla PostgreSQL-filer i UTC. Tomt anger att omtest saknas.',
+'Sidregister':'Utfall per sidmall. Samma sida kan provas i flera webbläsare eller roller.',
+'HTTP-metoder':'Statisk inventering. Endast kolumnen för riktade prov avser anrop i floden.tsv. Komplett funktion kräver fler kontroller.',
+'Serveråtgärder':'Exporter i filer med use server. Raderna är inventerade och saknar separat körstatus.'}
+const q=s=>document.querySelector(s),type=q('#type'),query=q('#query')
+for(const name of Object.keys(data))type.add(new Option(name,name))
+function row(values,tag){const tr=document.createElement('tr');for(const v of values){const td=document.createElement(tag);td.textContent=v;if(['PASS','FAIL','BLOCKED'].includes(v))td.className=v;tr.append(td)}return tr}
+function update(){const [head,...all]=data[type.value],needle=query.value.toLowerCase().trim()
+const filtered=all.filter(r=>r.join(' ').toLowerCase().includes(needle))
+q('#help').textContent=notes[type.value];q('#num').textContent=filtered.length+' av '+all.length+' rader'
+q('thead').replaceChildren(row(head,'th'));q('tbody').replaceChildren(...filtered.map(r=>row(r,'td')));q('.scroll').scrollTop=0}
+type.onchange=()=>{query.value='';update()};query.oninput=update;update()
+</script></html>`
+writeFileSync(join(folder, 'index.html'), html)
