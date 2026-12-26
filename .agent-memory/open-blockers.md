@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-26 — fördjupad systemgranskning
+
+F01–02 kvarstår. F10–11 stoppar godkännande i labbet. F12 visar ofullständig debetsumma, F13 dubbla anställda och F14–16 problem med bokslut, periodlänkar och felhantering. F17 visar långsam byråvy och export. Produktionsschema och leverantörskedjor, däribland verkligt filarkiv, har ännu inte verifierats. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).
+
 ## 2026-12-26 — lokal systemgranskning
 
 [Lokala fynd](../docs/audits/system/fynd.md) på `1b1bee5`. Skapande av kund och fakturautkast stoppas av saknade kolumner. Tre register och seriefiltret missar poster. Produktionsschemat, externa kedjor och full inloggad byrålast återstår. Äldre produktionsuppgifter nedan tillhör respektive historisk körning.

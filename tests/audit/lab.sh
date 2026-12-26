@@ -21,13 +21,15 @@ export DATABASE_URL="postgresql://postgres:$PGPASS@127.0.0.1:58433/postgres"
 export GOTRUE_DB_DRIVER=postgres GOTRUE_DB_DATABASE_URL="$DATABASE_URL?search_path=auth" GOTRUE_DB_NAMESPACE=auth
 export GOTRUE_API_HOST=127.0.0.1 GOTRUE_API_PORT=58434 API_EXTERNAL_URL="$NEXT_PUBLIC_SUPABASE_URL" GOTRUE_SITE_URL="$NEXT_PUBLIC_APP_URL"
 export GOTRUE_JWT_SECRET="$LOCAL_SECRET" GOTRUE_JWT_EXP=7200 GOTRUE_JWT_ADMIN_ROLES=service_role GOTRUE_JWT_AUD=authenticated GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated
-export GOTRUE_EXTERNAL_EMAIL_ENABLED=true GOTRUE_MAILER_AUTOCONFIRM=true GOTRUE_DISABLE_SIGNUP=false GOTRUE_LOG_LEVEL=warn
+export GOTRUE_EXTERNAL_EMAIL_ENABLED=true GOTRUE_MAILER_AUTOCONFIRM=false GOTRUE_DISABLE_SIGNUP=false GOTRUE_LOG_LEVEL=warn
+export GOTRUE_SMTP_HOST=127.0.0.1 GOTRUE_SMTP_PORT=58436 GOTRUE_SMTP_ADMIN_EMAIL=local@audit.example.org
+export GOTRUE_MAILER_TEMPLATES_CONFIRMATION=http://127.0.0.1:58437/signup AUDIT_SIE_ARCHIVE=1
 export PGRST_DB_URI="$DATABASE_URL" PGRST_JWT_SECRET="$LOCAL_SECRET" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_SERVER_HOST=127.0.0.1 PGRST_SERVER_PORT=58435 PGRST_DB_MAX_ROWS=1000 PGRST_DB_POOL=24
 ENV
 source "$lab/vars"
 export GOTRUE_DB_MIGRATIONS_PATH="$AUTH_MIGRATIONS"
 # Refuse to attach to an existing lab.
-node -e 'for(const port of [3420,58431,58433,58434,58435]) require("node:net").createServer().listen(port,"127.0.0.1",function(){this.close()})'
+node -e 'for(const port of [3420,58431,58433,58434,58435,58436,58437]) require("node:net").createServer().listen(port,"127.0.0.1",function(){this.close()})'
 initdb -U postgres -D "$lab/pg" --auth-host=scram-sha-256 --auth-local=trust --pwfile=<(echo "$PGPASS") -E UTF8 --locale=C.UTF-8
 pg_ctl -D "$lab/pg" -o "-h 127.0.0.1 -p 58433 -k $lab -c shared_preload_libraries=pg_cron -c cron.launch_active_jobs=off -c wal_level=logical -c jit=off -c max_connections=175" -l "$lab/pg.log" start
 processes=()

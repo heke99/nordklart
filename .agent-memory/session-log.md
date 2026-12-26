@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-26 — fördjupad systemgranskning
+
+Fördjupade granskningen av 1b1bee5 med syntetiska testdata. Vercels loggar visade sex felposter för Server Action på startsidan under mätperioden. Produktionsprojektet saknades fortsatt i anslutna Supabase-konton. Byggen och fullständiga enhets- och pg-real-sviter återanvändes från grundprovet. Inga produktändringar, publiceringar eller skrivningar i drift. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).
+
 ## 2026-12-26 — lokal systemgranskning
 
 Arbetade på separat testgren med `1b1bee5` som bas. Granskade lokala flöden och ekonomiskt facit med syntetiska data. Läste aggregerad Vercel-statistik. Bekräftade två lokala stoppfel och dokumenterade återstående luckor. [Rapport](../docs/audits/system/README.md) och [omkörning](../tests/audit/README.md). Inga ändringar i produkt eller drift.

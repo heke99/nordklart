@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-26 — fördjupad systemgranskning
+
+Av 151 provade sidmallar har 114 minst en godkänd vanlig visning. 187/636 metoder har riktat svar, 72 minst ett villkorsprov. 319 nya steg gav 134 PASS, 27 FAIL, 138 HTTP_OK, 18 HTTP_OTHER och 2 BLOCKED. 23/23 kontrollrader matchade efter återläsning och 5/5 appkontroller passerade på kopian. Inloggad byrålast gav 250/250 med p95 39 656 ms i isolerat prov. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).
+
 ## 2026-12-26 — lokal systemgranskning
 
 | Kontroll | Utfall |

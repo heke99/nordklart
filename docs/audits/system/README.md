@@ -1,22 +1,30 @@
 # Nordklart · Systemgranskning
 
-**26 december 2026 · Version 1b1bee5 · Delvis genomförd · Två lokala stoppfel**
+**26 december 2026 · Version 1b1bee5 · Grundprov och fördjupning**
 
-**Godkänn inte en ny installation för skarp fakturering ännu.** Den migrerade databasen saknar två fält som koden alltid försöker skriva. Ny kund ger HTTP 500. Att spara ett fakturautkast för en befintlig kund ger också 500. Det senare felet kvarstår även om man går förbi kundsteget. Produktionsdatabasens schema har ännu inte kunnat jämföras.
+**Avvakta med godkännande för skarp drift.** I labbet stoppas nyregistrering före lösenordsvalet. Ny kund och nytt fakturautkast ger HTTP 500. En delbetalning på 50 kr bokförde hela beloppet 125 kr när betalnings-API:t fick enbart belopp och datum. Webbformulärets konteringsrader gav rätt delbetalningar. Produktionsdatabasen har ännu inte kunnat granskas.
 
-[Öppna sökbara resultat](underlag/index.html) · [Prioriterade fynd och rättningar](fynd.md) · [37 områden och nio kedjor](matris.md) · [Ekonomiskt facit och databas](databas.md) · [Prestanda](prestanda.md) · [Kör om testerna](../../../tests/audit/README.md)
+[Läs fördjupningen med åtgärder F10–17](fortsatt.md) · [Sök i resultat](underlag/index.html) · [Grundfynd F01–09](fynd.md) · [37 områden och nio kedjor](matris.md) · [Databas](databas.md) · [Prestanda](prestanda.md) · [Kör om testerna](../../../tests/audit/README.md)
 
-## Beslut och åtgärdsordning
+## Resultat efter båda provomgångarna
 
-| Ordning | Utfall | Föreslagen ansvarig och nästa åtgärd |
+| Område | Vad vi vet | Kvar att verifiera |
 |---|---|---|
-| 1 | **P0.** Kund och fakturautkast stoppas. F01–02 | Databas och fakturering jämför produktionsschemat skrivskyddat och rättar kontraktet i en separat ändring. Omtesta tom installation och uppgradering. |
-| 2 | **P1.** Tre register missar post 1 201. Serie B visar 0 av 60. F03–04 | Register och bokföring flyttar filtrering och räkning före sidindelning. Testa webb, API, väljare och export tillsammans. |
-| 3 | **P1.** 69 kodreferenser avviker från lokalt schema. F05–06 | Respektive modulägare börjar med fakturainställningar, årsredovisning och periodval. Bekräfta externa beroenden i testmiljö. |
-| 4 | **P1.** p95 för publika anrop steg till 11–12 sekunder lokalt vid 250 användare. F09 | Drift och utveckling mäter köer, autentiserad byrålast och databas i en driftslik testmiljö. |
-| 5 | **P2.** Mobilvy, formulär, React och miljökänsliga tester. F07–08 | Gränssnitt och testansvariga prioriterar gemensamma komponenter, datumhantering och stabila testdata. |
+| [Sidmallar](underlag/sidprov.tsv) | 151 av 151 provade. 114 klarade minst en vanlig visning. | 37 saknar sådan visning. Omdirigeringar och felbilder redovisas separat. Knappar och hela kedjor återstår även på öppnade sidor. |
+| [HTTP-metoder](underlag/tackning.tsv) | 187 av 636 har dokumenterat svar i riktade prov. 72 jämfördes mot minst ett villkor. | 449 saknar eget svar här. Kontrollera innehåll och sidoeffekter även för metoder med 2xx. |
+| [Ekonomi](underlag/fordjupning.tsv) | Kontosumman 125 000 kr för 2025 skulle vara 12 500 000 kr. Tre register är ofullständiga. Serie B visas som tom. | Stäm av mot SQL även vid stora datamängder. Åtgärda F03–04 och F12. |
+| [Databas](underlag/slutprov.txt) | 100 146 verifikationer inklusive vända poster och 300 426 rader. Alla 23 kontrollrader matchade efter återläsning. Fem appkontroller passerade på kopian. | Produktionsschema, externa filer och full återställning. |
+| [Byrålast](underlag/byralast.tsv) | 250 av 250 kompletta svar i isolerat prov. Den 95:e percentilen var 39,66 sekunder. | Åtta ofullständiga svar med samtidig testtrafik. Testa blandat arbete i driftslik miljö. |
 
-## Vad som faktiskt kördes
+## Rättningsordning
+
+1. Kontrollera schema och driftskonfiguration med läsbehörighet. Rätta registrering, kund och utkast samt risken för felaktigt bokförd delbetalning. Kör sedan hela försäljningskedjan utan förinlagda utkast.
+2. Stäm av kontosummor, register och seriefilter mot databasen. Följ upp dubbla anställda, omsparning av bokslut, periodlänkar och fel vid saknat deklarationsunderlag.
+3. Mät byråarbete och export på nytt efter optimering. Slutför återstående roller, enheter och externa kedjor i testmiljö. Följ upp övriga schema-, gränssnitts- och testavvikelser.
+
+De två omgångarna använder samma produktversion. Byggena, enhetsproven och PostgreSQL-sviten nedan är resultaten från grundprovet. Fördjupningen tillförde [319 kontroller](underlag/fordjupning.tsv), 15 sidprov, inloggad belastning och en andra återläsning. Projektets produktkod och skarpa data är oförändrade.
+
+## Grundprovet före fördjupningen
 
 | Del | Resultat på granskad version |
 |---|---|
@@ -30,16 +38,16 @@
 | Ekonomi | Grunddata med 100 121 verifikationer och 300 363 rader balanserade före och efter lokal återläsning. Senare ombokning, storno, leverantörsfaktura och två delbetalningar stämde mot SQL och rapporter. |
 | Belastning | 1 820 HTTP-svar uppfyllde innehållskontrollen. Svarstidskravet föll vid tre nivåer. Alla 411 läsningar av byråvyn stämde, upp till 250 samtidiga förfrågningar med 24 anslutningar. |
 
-## Täckning och begränsningar
+## Grundprovets omfattning
 
 [Sidregister](underlag/sidor.tsv) · [Webbprov](underlag/webb.tsv) · [API-prov](underlag/floden.tsv) · [Sökning](underlag/sokning.tsv) · [Testfiler](underlag/tester.tsv) · [Tillgänglighet](underlag/tillganglighet.tsv) · [Databasskillnader](underlag/schemaavvikelser.tsv)
 
 - **Inventerat.** 496 route-filer, varav 481 under /api, med [636 exporterade HTTP-metoder](underlag/metoder.tsv), [26 serveråtgärder](underlag/serveratgarder.tsv), [3 130 möjliga interaktiva kodställen](underlag/kontroller.tsv), [3 381 anropsställen](underlag/anrop.tsv) och [494 migrationer](underlag/migrationer.tsv). OpenAPI 3.1 matchade 123/123 metoder och vägar för v1, exklusive själva specifikationen. Nyttolaster återstår att jämföra. 19 metoder har egna riktade prov i flödestabellen. Övriga kan förekomma i enhetstest eller sidbesök. Inventering är ingen körningsgaranti.
 - **Automatisering.** 16 scheman i Vercel har motsvarande rutt. Den sjuttonde cron-rutten hör till ett inaktivt push-tillägg. Ett separat databasjobb för förfallna leverantörsfakturor fanns. Jobben kördes inte skarpt.
-- **Visningsprov.** Chromium, Firefox och WebKit provades på 26 publika adresser i tre bredder. Inloggade prov använder Chromium, främst dator samt utvalda mobilvyer. PASS avser den enskilda mätningen. Underanrop med 400 och tillgänglighetsträffar särredovisas även vid öppnad sida. BLOCKED omfattar avsiktliga omdirigeringar och externa dokumentationslänkar. 15 mallar saknar körning och ytterligare 31 saknar godkänd visning. En grön sida innebär inte att formulär, lagring och nästa steg fungerar.
-- **Återstår.** Det anslutna Supabase-utbudet innehöll inte Nordklarts projekt. Tidigare uppgifter i projektminnet bekräftar inte dagens schema. BankID, externa betalningar, dokumentlagring, e-post, myndighetskvittens och övriga leverantörskedjor kräver testmiljöer. Full inloggad webblast med 250 användare, samtliga roller, kontroller och varianter återstår. Inga verkliga transaktioner, utskick eller inlämningar har beställts.
+- **Visningsprov.** Chromium, Firefox och WebKit provades på 26 publika adresser i tre bredder. Inloggade prov använder Chromium, främst dator samt utvalda mobilvyer. PASS avser den enskilda mätningen. Underanrop med 400 och tillgänglighetsträffar särredovisas även vid öppnad sida. BLOCKED omfattar avsiktliga omdirigeringar och externa dokumentationslänkar. Vid grundprovet saknade 15 mallar körning och ytterligare 31 godkänd visning. Den senare [sidtabellen](underlag/sidprov.tsv) täcker alla 151. En grön sida innebär inte att formulär, lagring och nästa steg fungerar.
+- **Återstår.** Det anslutna Supabase-utbudet innehöll inte Nordklarts projekt. Tidigare uppgifter i projektminnet bekräftar inte dagens schema. BankID, externa betalningar, dokumentlagring, e-post, myndighetskvittens och övriga leverantörskedjor kräver testmiljöer. Blandad inloggad last med flera arbetsuppgifter, samtliga roller, kontroller och varianter återstår. Inga verkliga transaktioner, utskick eller inlämningar har beställts.
 - **Ändringsgräns.** Det här arbetet omfattar rapport, lokala testverktyg, syntetiska testdata och projektminne på grenen `audit/nordklart-floden-1b1bee5`. Produktkod, publicering och produktionsdata är oförändrade.
 
 ## Villkor för att godkänna granskningen
 
-Avstäm produktionsschemat skrivskyddat. Kräv godkända omtester av F01–04, verifiera aktiva avvikelser i F05 och dokumentera kvarvarande risker med ansvarig och datum. Kör varje återstående steg i [flödesmatrisen](matris.md) med facit och bevis. Följ företag, period, belopp och spår genom hela kedjan. Mät prestanda under representativ last och genomför återställningsprov inklusive filer. Redovisa blockerade steg separat även efter rättning.
+Avstäm produktionsschemat skrivskyddat. Kräv godkända omtester av samtliga P0- och P1-fynd i [grundprovet](fynd.md) och [fördjupningen](fortsatt.md), verifiera aktiva avvikelser i F05 och dokumentera kvarvarande risker med ansvarig och datum. Kör varje återstående steg i [flödesmatrisen](matris.md) med facit och bevis. Följ företag, period, belopp och spår genom hela kedjan. Mät prestanda under representativ last och genomför återställningsprov inklusive filer. Redovisa blockerade steg separat även efter rättning.

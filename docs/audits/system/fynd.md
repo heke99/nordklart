@@ -1,5 +1,7 @@
 # Prioriterade fynd och rättningsförslag
 
+[F10–17 och omtest av grundfynd](fortsatt.md) · Nedan följer grundprovet.
+
 Avser labbet på `1b1bee5`. **P0** stoppar ett kärnflöde, **P1** riskerar ett ofullständigt eller missvisande resultat, **P2** begränsar användningen eller verifieringen. Prioritet och storlek är bedömningar. S är en avgränsad ändring, M berör flera lager och L kräver flera separata leveranser. Befintliga migrationer ska bevaras. Alla föreslagna ändringar nedan återstår.
 
 ## F01 · P0 · Ny kund går inte att spara · M

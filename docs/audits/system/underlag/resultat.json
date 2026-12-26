@@ -59,5 +59,19 @@
     "BLOCKED": 0,
     "PASS": 1
   },
-  "testFiles": 670
+  "testFiles": 670,
+  "extended": {
+    "steps": 319,
+    "states": {
+      "PASS": 134,
+      "FAIL": 27,
+      "HTTP_OK": 138,
+      "HTTP_OTHER": 18,
+      "BLOCKED": 2
+    },
+    "pages": 151,
+    "render": 114,
+    "methods": 187,
+    "compared": 72
+  }
 }

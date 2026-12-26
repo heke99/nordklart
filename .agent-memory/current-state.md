@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-26 — fördjupad systemgranskning
+
+Fördjupningen på testgrenen använder samma produktversion 1b1bee5. Avvakta med godkännande. Utöver F01–02 fastnar registrering efter bekräftelse och beloppsbaserad delbetalning slutbetalar för mycket i labbet. Produktionsdatabasen var fortfarande inte tillgänglig i de fyra anslutna Supabase-kontona. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).
+
 ## 2026-12-26 — lokal systemgranskning
 
 Granskningsgrenen `audit/nordklart-floden-1b1bee5` innehåller [rapport och testunderlag](../docs/audits/system/README.md) för `1b1bee5`. Efter 494 lokala migrationer gav kundskapande och nytt fakturautkast HTTP 500. Vercels produktionsversion matchade koden. Produktionsdatabasen var inte ansluten. Produktkoden är oförändrad.

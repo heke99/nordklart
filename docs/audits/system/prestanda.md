@@ -1,5 +1,7 @@
 # Svarstider och kapacitet
 
+[Inloggad byrålast och stora exporter i andra omgången](fortsatt.md) · Nedan följer grundprovet.
+
 **Störst undersökningsbehov finns vid samtidig webblast.** Vid 250 virtuella användare väntade den långsammaste femprocentgruppen omkring 11–12 sekunder eller längre på varje testad publik väg. Alla svar innehöll det förväntade innehållet. Den lokala maskinen körde både lastgenerator och applikation.
 
 ## Publika sidor och hälsokontroll

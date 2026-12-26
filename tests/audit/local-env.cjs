@@ -21,5 +21,6 @@ for (const [k, v] of Object.entries({
   NKPW: rand(),
   NEXT_TELEMETRY_DISABLED: 1,
   CRON_SECRET: rand(),
+  PERSONNUMMER_ENCRYPTION_KEY: rand(),
 }))
   console.log('export ' + k + '=' + v)

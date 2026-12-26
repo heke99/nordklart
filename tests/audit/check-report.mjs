@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { out } from './inventory.mjs'
@@ -20,6 +20,14 @@ try {
       ['Testfiler', 'tester'],
       ['HTTP-metoder', 'metoder'],
       ['Schemareferenser', 'schemaavvikelser'],
+      ...(existsSync(resolve(folder, 'fordjupning.tsv'))
+        ? [
+            ['Fördjupning', 'fordjupning'],
+            ['Metodtäckning', 'tackning'],
+            ['Samtliga sidmallar', 'sidprov'],
+            ['Inloggad byrålast', 'byralast'],
+          ]
+        : []),
     ]) {
       await page.selectOption('#type', { label: name }, { timeout: 2500 })
       const rows = get(file + '.tsv')

@@ -1,5 +1,7 @@
 # Databas, ekonomisk avstämning och återläsning
 
+[Andra återläsningen, SIE och nya ekonomiprov](fortsatt.md) · Nedan följer grundprovet.
+
 ## Vad vi har jämfört
 
 Tre lokala vägar med PostgreSQL 17.12 ger en referens för fortsatt jämförelse. Testmiljön använder testroller, pg_cron med avstängd jobbkörning och pgvector. Webbprovet har GoTrue 2.177.0, PostgREST 12.2.12 och en lokal gateway. Filförvaring, realtidsleverans och hanterad infrastruktur ingår inte. **Den aktuella produktionsdatabasen har inte verifierats.**

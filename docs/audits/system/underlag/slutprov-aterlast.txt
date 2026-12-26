@@ -1,0 +1,23 @@
+journal|100145|0|12719188.08|12719188.08
+duplicates|0
+orphans|0
+period|2025|100003|12500375.00|2500025|10000100
+period|2026|140|-45875.00|15650.00|12600.00
+period|Räkenskapsår 2024|2|250.00||
+records|1201|1202|1203|4|300426
+pending-validation|company_invitations|company_invitations_role_check
+pending-validation|fiscal_periods|fiscal_period_end_last_of_month
+db-job|update-overdue-supplier-invoices|0 6 * * *
+posted-and-reversed|100146|300426|0|12719313.08|12719313.08
+scope|0|0
+sales|draft|1|125||125
+sales|paid|3|375|375.00|0.00
+payments|4|375.00
+payroll|booked|1|20000|6000|14000
+active-staging|accrual|1|1200.25|1200
+active-staging|depreciation|1||12000
+imports|completed|1
+imports|failed|1
+imports|partial|1
+bank|2|-125
+signup|email_verified_pending_password|3

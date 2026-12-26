@@ -1,6 +1,11 @@
 // Fixed loopback ports. No fallback to a remote Supabase or external mail.
 import { createServer, request } from 'node:http'
+import { serveArchive } from './extended/storage.mjs'
 createServer((req, res) => {
+  if (process.env.AUDIT_SIE_ARCHIVE === '1' && req.url.startsWith('/storage/v1/object/')) {
+    serveArchive(req, res).catch(() => res.writeHead(500).end())
+    return
+  }
   const auth = req.url.startsWith('/auth/v1/')
   if (!auth && !req.url.startsWith('/rest/v1/')) {
     res.writeHead(501).end()

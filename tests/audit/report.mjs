@@ -1,6 +1,7 @@
 // Export only explicit fields from local artefacts. Never export fixture IDs, users or response bodies.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { appendExtended } from './extended/report.mjs'
 import { out } from './inventory.mjs'
 const folder = join(out, 'report')
 mkdirSync(folder, { recursive: true })
@@ -232,6 +233,8 @@ const totals = {
   search: count(search),
   testFiles: tests.size,
 }
+const extra = appendExtended({ table, folder, linked, routes, journeys })
+if (extra) totals.extended = extra
 writeFileSync(join(folder, 'resultat.json'), JSON.stringify(totals, null, 2) + '\n')
 console.log(totals)
 for (const name of [
@@ -258,13 +261,18 @@ label{min-width:0}output{padding:.75rem 0;color:#47675e}.scroll{border:1px solid
 table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-size:.925rem}td,th{padding:.68rem .8rem;border-bottom:1px solid #e3ebe9;vertical-align:top;min-width:5rem;overflow-wrap:anywhere}th{position:sticky;top:0;background:#e4ede8;color:#284a42;white-space:nowrap}td:first-child{min-width:13rem}tr:hover{background:#f1faf6}.FAIL{color:#a32222;font-weight:650}.PASS{color:#12654d;font-weight:650}.BLOCKED{color:#8e4d07;font-weight:650}
 </style>
 <header><small>NORDKLART &nbsp; / &nbsp; ${commit.slice(0, 8)} &nbsp; / &nbsp; LOKAL TESTMILJÖ</small><h1>Granskningsunderlag</h1>
-<p>${totals.renderAttempted} av ${summary.pages} sidmallar har öppnats eller följts till en omdirigering. ${totals.renderPassedAtLeastOnce} klarade minst ett visningsprov. Ett grönt visningsprov gäller bara det testade steget.</p></header>
+<p>${extra ? `Båda provomgångarna täcker ${extra.pages} sidmallar och ${extra.methods} HTTP-metoder med registrerat svar. Välj Fördjupning för de nya proven. Grundprovet följer här. ` : ''}${totals.renderAttempted} av ${summary.pages} sidmallar har öppnats eller följts till en omdirigering. ${totals.renderPassedAtLeastOnce} klarade minst ett visningsprov. Ett grönt visningsprov gäller bara det testade steget.</p></header>
 <main><p id="help"></p>
 <section><label>Välj underlag<select id="type"></select></label><label>Filtrera rader<input type="search" id="query" placeholder="Sök på vy, kod eller status"></label><output id="num" aria-live="polite"></output></section>
 <div class="scroll" tabindex="0" role="region" aria-label="Testresultat"><table><thead></thead><tbody></tbody></table></div></main>
 <script>
 const data=${JSON.stringify(tables).replaceAll('<', '\\u003c')}
-const notes={'API och databas':'Kontroller mot lokala testbolag. Summor anges i kronor. Tom HTTP-kolumn anger databasavstämning eller blockerat steg.',
+const notes={
+'Fördjupning':'PASS och FAIL gäller ett enskilt villkor. HTTP_OK och HTTP_OTHER gäller enbart svarskod. Ett avvikande steg kan bero på förutsättningar eller testmetod. Läs kommentar och omtest.',
+'Metodtäckning':'Unika metoder med registrerat svar i riktade prov. Jämförelse kan avse enbart status eller felkod. Ej belagd omfattar även anrop i sidbesök och enhetstest som saknar eget spår här.',
+'Samtliga sidmallar':'PASS gäller ett visningsprov. INVALID_OK gäller felmeddelande för ogiltig länk. REDIRECT_OK gäller rätt målsida. REDIRECT avser extern omdirigering som inte följts.',
+'Inloggad byrålast':'Separata konton med en samtidig förfrågan var. Komplett svar kräver HTTP 200, rubrik, kundnamn och 100 rader. Överlapp omfattar annan testtrafik.',
+'API och databas':'Kontroller mot lokala testbolag. Summor anges i kronor. Tom HTTP-kolumn anger databasavstämning eller blockerat steg.',
 'Sökning och byrå':'Register visar träff för post 1 respektive 1 201. Bokföring visar totalt antal och antal på sidan för serie B. Byrå visar antal kundbolag.',
 'Webbläsare':'PASS avser sidvisning eller ett enskilt steg. BLOCKED omfattar även omdirigeringar. Enstaka LCP- och CLS-värden är ögonblicksbilder. Tomt fält innebär att mätvärde saknas.',
 'Tillgänglighet':'Automatiska axe-träffar i Chromium. Samma element kan förekomma på flera sidor. Bekräfta manuellt före rättning.',

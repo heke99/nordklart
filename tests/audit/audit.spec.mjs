@@ -47,3 +47,20 @@ test('reports OpenAPI drift in both directions with dynamic segments', () => {
   assert.deepEqual(result.undocumented, ['POST /api/v1/test/{id}'])
   assert.deepEqual(result.missing, ['PUT /api/v1/test/{id}'])
 })
+
+test('report links measured HTTP methods without guessing ambiguous routes', async () => {
+  const { identify } = await import('./extended/report.mjs')
+  const routes = [
+    { path: '/a/[customerId]', methods: ['GET'] },
+    { path: '/a/[year]', methods: ['GET'] },
+    { path: '/b/[year]', methods: ['GET'] },
+    { path: '/b/2025', methods: ['GET'] },
+    { path: '/a/[id]/runs/[employeeId]', methods: ['POST'] },
+  ]
+  assert.equal(identify(routes, 'GET', '/a/[id]'), null)
+  assert.equal(identify(routes, 'GET', '/b/2026'), 'GET /b/[year]')
+  assert.equal(identify(routes, 'GET', '/b/2025'), 'GET /b/2025')
+  assert.equal(identify(routes, 'GET', '/b/status'), null)
+  assert.equal(identify(routes, 'POST', '/a/[id]/runs/[id]'), 'POST /a/[id]/runs/[employeeId]')
+  assert.equal(identify(routes, 'PATCH', '/b/2026'), null)
+})
