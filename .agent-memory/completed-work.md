@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-27 — årsredovisning, bokslut och köp
+
+Följde upp engångsköp, abonnemang, AB och EF, K2 och K3. Kontrollerade elva sammanställningar i drift samt ÅRL, ABL, BFL, IL och BFN. BAS-tabell och SRU bekräftar 7281 för konto 1930 i F26. [Fördjupning](../docs/audits/system/arskontroll.md)
+
 ## 2026-12-27 — produktionsdatabas och kod
 
 Jämförde sex grupper av schemadefinitioner och 494 migrationsfiler med produktionen. Stämde av SIE, verifikationer, perioder och jobb. Spårade nio saknade skrivfält till 29 kodställen. [Resultat och omprov](../docs/audits/system/produktion.md)

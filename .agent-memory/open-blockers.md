@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-27 — årsredovisning, bokslut och köp
+
+Godkännande ändrar skatt, K3 föreslår extra skuld och felaktig not, lager övervärderas och stämmans avslag blir bifall i iXBRL. Triggern tolkar avslut utan registrering som registrerat. Inga verkliga köp eller inlämningar i de granskade tabellerna att stämma av. [Fördjupning](../docs/audits/system/arskontroll.md)
+
 ## 2026-12-27 — produktionsdatabas och kod
 
 Åtkomst till projektet fungerade den 27 december. En seedfil saknas i liggaren och 19 aktiva texter avviker från de två senaste filerna sammantaget. Tomma reskontra- och lönetabeller begränsar underlaget. Återläsning av verklig kopia och externa kvittenser återstår. [Resultat och omprov](../docs/audits/system/produktion.md)

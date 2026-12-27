@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-27 — årsredovisning, bokslut och köp
+
+Arbetade på 1b1bee5 med separata spår för kommersiella villkor, bokslut, digital leverans och handlingarnas innehåll. Två historiska fel följdes av ett stängt år. 17/17 balanskonton överfördes rätt. Tillägget med observationer är separat från F01–219. [Fördjupning](../docs/audits/system/arskontroll.md)
+
 ## 2026-12-27 — produktionsdatabas och kod
 
 Körde 21 skrivskyddade kontroller mot Nordklarts Supabase, lokala enhetsprov och statisk jämförelse av 1 418 tabell- och fältpar. Sparade aggregerat underlag, SQL och omprov. Ingen produktionsskrivning. [Resultat och omprov](../docs/audits/system/produktion.md)

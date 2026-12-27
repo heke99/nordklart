@@ -2,6 +2,8 @@
 
 **26–27 december 2026 · Version 1b1bee5 · Tio lokala provomgångar och produktionskontroll**
 
+**[Fördjupning om bokslut, årsredovisning och köp](arskontroll.md)** · [Köp](ars-kop.md) · [Skatter och bokslut](ars-bok.md) · [Digitala intyg](ars-digital.md)
+
 [Produktionsdatabas och kod](produktion.md) · Alla 36 kontrollerade fält saknas även i drift. Alla 53 kontrollerade verifikationer balanserar.
 
 **Avvakta med godkännande för skarp drift.** I testmiljön användes ett rensat konto på nytt i en lönefil för 14 000 kr. Ett ogiltigt konto blev tio nollor. Enter i en ny förmån raderade den tidigare förmånen och ändrade grundlönen från 24 000 till 24 700 kr. Stäm av personalkort, förmåner och mottagare innan berörda utbetalningar genomförs. Inga pengar har skickats i granskningen.
@@ -22,7 +24,7 @@ Ett utkast gick att bokföra utanför räkenskapsåret. SIE visade 1 800 kr på 
 
 ## Resultat efter tio provomgångar
 
-De 219 numrerade fynden omfattar 47 med prioritet P0, 129 med P1, 42 med P2 och en separat utredningsfråga om SRU. Antalet inkluderar återkommande grundorsaker i olika flöden, risker och hinder för verifiering.
+De 219 tidigare numrerade fynden omfattar 47 med prioritet P0, 129 med P1, 42 med P2 och en separat utredningsfråga om SRU. Antalet inkluderar återkommande grundorsaker i olika flöden, risker och hinder för verifiering.
 
 | Område | Vad vi vet | Kvar att verifiera |
 |---|---|---|

@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-27 — årsredovisning, bokslut och köp
+
+Rätta skatteunderlag, periodisering och värdering. Kräv val av tillämpligt regelverk före köp och gemensam dokumentkontroll före export. Prova pris, kvittens, omköp och planbyte med simulerade motparter innan aktivering. Kontrollera om YE_UNKNOWN gällande digest kan återskapas efter migrationen. [Fördjupning](../docs/audits/system/arskontroll.md)
+
 ## 2026-12-27 — produktionsdatabas och kod
 
 Prioritera kund- och fakturafälten och hantera databasfel vid bankimport, verifikationsluckor och AGI. Utred agenttexterna före migration. Prova rättningar isolerat och följ tidigare P0-plan. [Resultat och omprov](../docs/audits/system/produktion.md)

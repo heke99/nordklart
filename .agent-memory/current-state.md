@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-27 — årsredovisning, bokslut och köp
+
+Avvakta med lansering av båda köpvägarna. Samtliga sju aktiva katalogversioner i urvalet saknade prisreferens. Gemensamma beräkningar och intyg gav fel i syntetiska prov. Ingen ändring av drift eller produktkod. [Fördjupning](../docs/audits/system/arskontroll.md)
+
 ## 2026-12-27 — produktionsdatabas och kod
 
 Avvakta med godkännande av 1b1bee5. Läsåtkomst fungerade. Alla 36 kontrollerade fält saknas även i produktion. Samtliga 53 verifikationer balanserar. Inga ändringar av produkt eller drift. [Resultat och omprov](../docs/audits/system/produktion.md)

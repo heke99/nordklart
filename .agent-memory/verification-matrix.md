@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-27 — årsredovisning, bokslut och köp
+
+192 bokslutsprov, 63 köpprov och fem digitala prov återgav väntade observationer. PDF och SRU provades tre gånger per kalenderår 2025 och 2026. Trigger verifierad i lokal PostgreSQL 17.12. Alla 36 tester av granskningsverktygen godkända. Gröna observationsprov kan reproducera fel. [Fördjupning](../docs/audits/system/arskontroll.md)
+
 ## 2026-12-27 — produktionsdatabas och kod
 
 Typecheck, check:guards och 36 av 36 rapporttester godkända. Enhetstester 6 575 godkända, två hoppades över och ett PDF-test föll på sidbrytning. Med -nopgbrk i tillfällig kopia gick 9 av 9 PDF-prov igenom. [Resultat och omprov](../docs/audits/system/produktion.md)
