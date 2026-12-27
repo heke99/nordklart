@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-27 — samlat register och fördjupning
+
+Kontrollera löner, betalningar och redan bokförda belopp enligt tidigare plan. Lägg till spärr för ofullständig INK2-export och för motstridiga årsuppgifter. Hantera äldre betalbesked och obetalt planbyte. Jämför kassaflöde per rad och inte bara totalsumma. [Översikt](../docs/audits/system/samlat.md)
+
 ## 2026-12-27 — årsredovisning, bokslut och köp
 
 Rätta skatteunderlag, periodisering och värdering. Kräv val av tillämpligt regelverk före köp och gemensam dokumentkontroll före export. Prova pris, kvittens, omköp och planbyte med simulerade motparter innan aktivering. Kontrollera om YE_UNKNOWN gällande digest kan återskapas efter migrationen. [Fördjupning](../docs/audits/system/arskontroll.md)

@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-27 — samlat register och fördjupning
+
+Äldre betalbesked kan dra in köp och ändra betalt belopp. Ett simulerat läsfel gav export utan 25 000 kr skattejustering. Not och balans samt föregående års jämförelse kunde avvika utan stopp. Den här omgången omfattar inte verkliga myndighetsbesked eller betalningar. [Översikt](../docs/audits/system/samlat.md)
+
 ## 2026-12-27 — årsredovisning, bokslut och köp
 
 Godkännande ändrar skatt, K3 föreslår extra skuld och felaktig not, lager övervärderas och stämmans avslag blir bifall i iXBRL. Triggern tolkar avslut utan registrering som registrerat. Inga verkliga köp eller inlämningar i de granskade tabellerna att stämma av. [Fördjupning](../docs/audits/system/arskontroll.md)

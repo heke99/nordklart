@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-27 — samlat register och fördjupning
+
+Omprov med 113 Vitest-fall för INK2 och kassaflöde, fyra dokumentprov, fem simulerade webbhändelser och fyra PostgreSQL-förlopp. 36 rapporttester godkända. Kontroll av 279 poster, 65 stoppkrav, 36 fält och 29 skrivställen. Flera testfall dokumenterar fel genom att förvänta sig dagens utfall. [Översikt](../docs/audits/system/samlat.md)
+
 ## 2026-12-27 — årsredovisning, bokslut och köp
 
 192 bokslutsprov, 63 köpprov och fem digitala prov återgav väntade observationer. PDF och SRU provades tre gånger per kalenderår 2025 och 2026. Trigger verifierad i lokal PostgreSQL 17.12. Alla 36 tester av granskningsverktygen godkända. Gröna observationsprov kan reproducera fel. [Fördjupning](../docs/audits/system/arskontroll.md)

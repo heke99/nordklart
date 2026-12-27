@@ -168,3 +168,16 @@ Läs [omproven](../../docs/audits/system/tryck.md) och [prioriteringen av P0](..
 6. Kör assetdecimal.mjs i ett nytt syntetiskt bolag. Det skapar åtta inventarier, bokför inköp och bekräftar avyttring i formuläret för fyra kombinationer per bredd. Datumet är 2 december 2026. Jämför fält, skickade värden, tillgång, verifikationsrader och ny visning. När alla skrivande prov är färdiga körs `psql -XAtq -f presstrace.sql` och `psql -XAtq -f ../extended/final.sql`. Jämför första summeringen i båda. Bevara bara aggregerade resultat. Nya bolag och förprov kan påverka totalsummorna. Kontrollera även avstämningen per steg. Stäng de lokala tjänsterna.
 7. I tests/audit bygger `node report.mjs --press` tabellerna från samtliga tio omgångars lokala mätfiler. Råfiler med testidentiteter ingår inte i leveransen. Avvikelse eller blockering kan ge exitkod 1 för en fullständig provserie. Kontrollera sista steget, omproven och att gamla tabeller är oförändrade. Rapportens varning om PATCH av leverantör gäller en äldre körning med fel metod.
 8. Kör `npm test` och `node check-report.mjs ../../docs/audits/system/underlag` för det frysta underlaget. Bygg med Pandoc via `node portable.mjs /tmp/nordklart-klick.html` och kör `node check-portable.mjs /tmp/nordklart-klick.html`. Sätt CHROMIUM till lokal körbar fil om Playwright saknar egen webbläsare. Dessa kontroller kräver ingen aktiv databas.
+
+## Gemensamt register och fördjupning
+
+Använd Python 3.10 eller senare med openpyxl, Pandoc, Chromium och installerade beroenden i tests/audit. Välj en separat utdatakatalog. Kommandona nedan skapar om rapporterna och ska inte köras över en arbetsbok med egna anteckningar.
+
+```sh
+python3 tests/audit/samlat.py /tmp/nordklart-register
+CHROMIUM=/usr/bin/chromium node tests/audit/samlat-check.mjs /tmp/nordklart-register/Nordklart-fynd.html
+CHROMIUM=/usr/bin/chromium node tests/audit/ars-print.mjs /tmp/nordklart-register/Nordklart-fordjupning.pdf --deep
+npm test --prefix tests/audit
+```
+
+Registret läser de granskade källorna från docs/audits/system och normaliserar prioritering enligt samlat.md. Äldre rapporter och deras HTML-filter gäller tidigare omgångar. De nya lokala proven kräver dessutom en separat kopia av produktversion 1b1bee5 med projektets utvecklingsberoenden. Prova enligt djup-kop.md, djup-bok.md, djup-digital.md och djup-kassa.md. De granskade observationerna är förväntningar på den här versionen och ska omformuleras till rätt beteende vid rättning.

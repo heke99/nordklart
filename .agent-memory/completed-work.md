@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-27 — samlat register och fördjupning
+
+Samlade F01–219, driftobservationer, årsgranskning och nya BET-, T-, X- och C-prov. Å7 har förts till F26 med P2. Skapade sökbart register, Excel med omprovskrav och separat PDF. [Översikt](../docs/audits/system/samlat.md)
+
 ## 2026-12-27 — årsredovisning, bokslut och köp
 
 Följde upp engångsköp, abonnemang, AB och EF, K2 och K3. Kontrollerade elva sammanställningar i drift samt ÅRL, ABL, BFL, IL och BFN. BAS-tabell och SRU bekräftar 7281 för konto 1930 i F26. [Fördjupning](../docs/audits/system/arskontroll.md)

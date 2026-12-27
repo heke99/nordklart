@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-27 — samlat register och fördjupning
+
+Fördjupade fyra spår med syntetiska data i projektkopia. Upprepade alla nya observationer och kontrollerade registret i två bredder. Inga nya produktionsfrågor, produktändringar eller publiceringar. [Översikt](../docs/audits/system/samlat.md)
+
 ## 2026-12-27 — årsredovisning, bokslut och köp
 
 Arbetade på 1b1bee5 med separata spår för kommersiella villkor, bokslut, digital leverans och handlingarnas innehåll. Två historiska fel följdes av ett stängt år. 17/17 balanskonton överfördes rätt. Tillägget med observationer är separat från F01–219. [Fördjupning](../docs/audits/system/arskontroll.md)

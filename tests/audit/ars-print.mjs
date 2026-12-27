@@ -3,7 +3,8 @@ import { chromium } from 'playwright'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { repo } from './inventory.mjs'
-const chapters = ['arskontroll', 'ars-kop', 'ars-bok', 'ars-digital']
+const deep = process.argv.includes('--deep')
+const chapters = deep ? ['samlat','djup-kop','djup-bok','djup-digital','djup-kassa'] : ['arskontroll', 'ars-kop', 'ars-bok', 'ars-digital']
 const body = chapters.map((id,i)=>{
   const raw = execFileSync('pandoc',['-f','gfm-raw_html','-t','html','--wrap=none',
     resolve(repo,'docs/audits/system/'+id+'.md')],{encoding:'utf8'})
@@ -12,7 +13,7 @@ const body = chapters.map((id,i)=>{
     const name=url.replace(/\.md$/,'')
     return chapters.includes(name)?'<a href="#'+name+'">'+label+'</a>':label+' (se ZIP)'
   })
-  return '<section id="'+id+'"><aside>NORDKLART &nbsp; / &nbsp; 0'+(i+1)+' &nbsp; AV 04</aside>'+html+'</section>'
+  return '<section id="'+id+'"><aside>NORDKLART &nbsp; / &nbsp; 0'+(i+1)+' &nbsp; AV 0'+chapters.length+'</aside>'+html+'</section>'
 }).join('')
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM || undefined})
 try {
@@ -28,6 +29,7 @@ try {
   a{color:#10665e}table{width:100%;border-collapse:collapse;font-size:9.5pt;margin:10px 0;line-height:1.37}
   th{background:#154c50;color:white}td,th{text-align:left;padding:7px;vertical-align:top}
   tr:nth-child(even){background:#eff6f5}tr{break-inside:avoid}td{border-bottom:1px solid #ccd9d8}td:first-child{width:21%;font-weight:bold}
+  ${deep?'#djup-kop{font-size:10pt;line-height:1.35} #djup-kop h3{margin-top:13px} #samlat h2:nth-of-type(2){break-before:page} #samlat td:first-child{width:26%}':''}
   </style>${body}</html>`)
   await page.pdf({path:process.argv[2]||'arskontroll.pdf',format:'A4',printBackground:true,
     margin:{top:'17mm',bottom:'19mm',left:'18mm',right:'18mm'},displayHeaderFooter:true,headerTemplate:'<span></span>',

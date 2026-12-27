@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-27 — samlat register och fördjupning
+
+Avvakta med godkännande av berörda flöden på 1b1bee5. Samlat register med 279 poster, varav 65 P0. Fördjupningen tillförde 27 observationer, varav tio P0. Underlaget gäller testdata och tidigare läskontroller i drift. [Översikt](../docs/audits/system/samlat.md)
+
 ## 2026-12-27 — årsredovisning, bokslut och köp
 
 Avvakta med lansering av båda köpvägarna. Samtliga sju aktiva katalogversioner i urvalet saknade prisreferens. Gemensamma beräkningar och intyg gav fel i syntetiska prov. Ingen ändring av drift eller produktkod. [Fördjupning](../docs/audits/system/arskontroll.md)

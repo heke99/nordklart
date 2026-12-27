@@ -1,5 +1,7 @@
 # Nordklart · Systemgranskning
 
+**[Samlat register och nya fördjupningsprov](samlat.md)** · 279 poster inklusive 65 stoppande. Det äldre filtret i systemrapporten omfattar de ursprungliga 219. Den fullständiga listan finns i Nordklart-fynd.html och Nordklart-fynd.xlsx.
+
 **26–27 december 2026 · Version 1b1bee5 · Tio lokala provomgångar och produktionskontroll**
 
 **[Fördjupning om bokslut, årsredovisning och köp](arskontroll.md)** · [Köp](ars-kop.md) · [Skatter och bokslut](ars-bok.md) · [Digitala intyg](ars-digital.md)
