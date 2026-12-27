@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-27 — produktionsdatabas och kod
+
+Prioritera kund- och fakturafälten och hantera databasfel vid bankimport, verifikationsluckor och AGI. Utred agenttexterna före migration. Prova rättningar isolerat och följ tidigare P0-plan. [Resultat och omprov](../docs/audits/system/produktion.md)
+
 ## 2026-12-27 — knappar, tangentbord och löneunderlag
 
 Börja med [rättningsordningen](../docs/audits/system/atgarder.md). Kontrollera godkända löneunderlag mot personalkort, förmåner, konton och filinnehåll. Stäm av avyttringar mot faktura, moms och betalning. Jämför 36 fältpar med avsett schema innan migrationer planeras. Följ reglage per K- eller R-kod till faktisk verkan efter rättning, inklusive avbrott och omtag. Ingen produktändring ingår i granskningsgrenen.

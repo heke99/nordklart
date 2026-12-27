@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-27 — produktionsdatabas och kod
+
+Åtkomst till projektet fungerade den 27 december. En seedfil saknas i liggaren och 19 aktiva texter avviker från de två senaste filerna sammantaget. Tomma reskontra- och lönetabeller begränsar underlaget. Återläsning av verklig kopia och externa kvittenser återstår. [Resultat och omprov](../docs/audits/system/produktion.md)
+
 ## 2026-12-27 — knappar, tangentbord och löneunderlag
 
 F193–195 och F217 stoppar godkännande av berörda löneflöden och avyttringar. Tidigare P0 är öppna. Hela knappurvalet har nu en klassificerad uppföljning. Äldre prov, dialoger, inaktiva val, simulerade svar och enbart visning är inte fullständiga slutprov. 38 metoder saknar svar. Kontroll av rätt Supabase-projekt, verkliga testtjänster, kvittenser, fysiska enheter och skärmläsare återstår. [Kvarvarande metodprov](../docs/audits/system/underlag/tryck-kvar.tsv).

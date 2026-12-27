@@ -10,6 +10,7 @@ const read = (path) => readFileSync(resolve(docs, path))
 const summary = JSON.parse(read('underlag/resultat.json'))
 const sections = new Map([
   ['README.md', ['oversikt', 'Översikt']],
+  ['produktion.md', ['produktion', 'Produktionsdatabas']],
   ['atgarder.md', ['atgarder', 'Rättningsordning']],
   ['tryck.md', ['tryck', 'Knappar och löneunderlag']],
   ['knappar.md', ['knappar', 'Klick och bokföring']],
@@ -32,7 +33,7 @@ const escape = (s) =>
   s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 function link(_, href, label) {
   if (sections.has(href)) return `<a href="#${sections.get(href)[0]}">${label}</a>`
-  if (/^underlag\/[a-z-]+\.(tsv|txt)$/.test(href))
+  if (/^underlag\/[a-z-]+\.(tsv|txt|json)$/.test(href))
     return `<a download="${href.slice(9)}" href="data:text/plain;charset=utf-8;base64,${read(href).toString('base64')}">${label} ↓</a>`
   if (/^bilder\/[a-z-]+\.png$/.test(href)) {
     const id = href.slice(7, -4)
@@ -100,11 +101,11 @@ figure{text-align:center}figcaption{margin-bottom:1rem}img{max-width:100%;height
 @media(max-width:700px){body{font-size:16px}header{padding-top:2rem;padding-bottom:1.4rem}.summary{grid-template-columns:1fr 1fr}.summary div{font-size:.84rem}b{font-size:1.5rem}}
 @media print{body{font-size:10pt;background:white}nav,.wide{display:none}header{background:white}header,header small,.summary div,b,.red b{color:#173b36}section{width:100%;break-before:page}#oversikt{break-before:auto}.table{overflow:visible}table{font-size:8pt}td,th,#matris table td{min-width:0!important;padding:.35rem}tr,figure{break-inside:avoid}h2,h3{break-after:avoid}}
 </style></head><body>
-<header><small>NORDKLART &nbsp; / &nbsp; ${summary.commit.slice(0, 8)} &nbsp; / &nbsp; TESTMILJÖ</small>
+<header><small>NORDKLART &nbsp; / &nbsp; ${summary.commit.slice(0, 8)} &nbsp; / &nbsp; TESTMILJÖ OCH PRODUKTION</small>
 <h1>Systemgranskning</h1><div class="summary">
 <div class="red"><b>Avvakta</b>med godkännande</div><div><b>${summary.extended.pages} / ${summary.summary.pages}</b>sidmallar med försök</div>
 <div><b>${summary.press.methods} / ${summary.summary.methods}</b>HTTP-metoder med svar</div><div><b>${findings.length} fynd</b>varav ${findings.filter((f) => f.rank === 'P0').length} med prioritet P0</div>
-</div><p><strong>Kontrollera lönefiler och avyttringar.</strong> I testmiljön fanns ett rensat konto kvar i en betalfil för 14&nbsp;000&nbsp;kr. En försäljning för 60&nbsp;000&nbsp;kr bokfördes med noll i försäljningspris. Produktionsdatabasen återstår att kontrollera.</p>
+</div><p><strong>Kontrollera lönefiler och avyttringar.</strong> I testmiljön fanns ett rensat konto kvar i en betalfil för 14&nbsp;000&nbsp;kr. En försäljning för 60&nbsp;000&nbsp;kr bokfördes med noll i försäljningspris. <a href="#produktion">I produktion saknas alla 36 kontrollerade fält. Alla 53 verifikationer balanserar.</a></p>
 <a href="#atgarder">Börja med rättningsordningen ↓</a> &nbsp; <a href="#register">Filtrera alla fynd efter prioritet ↓</a> &nbsp; <a href="#tabeller">Sök i provresultat ↓</a></header>
 <nav aria-label="Innehåll"><details><summary>Alla avsnitt</summary><div>${nav}<a href="#bilder">Skärmbilder</a></div></details><a href="#register">Fynd</a><a href="#atgarder">Åtgärder</a><a href="#matris">Flöden</a><a href="#tabeller">Provresultat</a><a href="#databas">Databas</a><a href="#prestanda">Prestanda</a></nav>
 <script>

@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-27 — produktionsdatabas och kod
+
+Körde 21 skrivskyddade kontroller mot Nordklarts Supabase, lokala enhetsprov och statisk jämförelse av 1 418 tabell- och fältpar. Sparade aggregerat underlag, SQL och omprov. Ingen produktionsskrivning. [Resultat och omprov](../docs/audits/system/produktion.md)
+
 ## 2026-12-27 — knappar, tangentbord och löneunderlag
 
 Fördelade arbetet på menyer, register, ekonomi och reglage. Provade parallellt löneunderlag och betalfil, kompletterade med en tangentbordsgenomgång och knöt testerna till frysta inventeringar. Använde lokal pgflow10 från omgång fyra med blockerad extern trafik, minneslagring och postsimulering. Bokförde åtta syntetiska avyttringar, jämförde SQL och stängde labbet. Inga verkliga transaktioner, utskick, personuppgifter eller produktionsändringar ingick.

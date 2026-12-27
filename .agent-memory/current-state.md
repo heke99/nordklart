@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-27 — produktionsdatabas och kod
+
+Avvakta med godkännande av 1b1bee5. Läsåtkomst fungerade. Alla 36 kontrollerade fält saknas även i produktion. Samtliga 53 verifikationer balanserar. Inga ändringar av produkt eller drift. [Resultat och omprov](../docs/audits/system/produktion.md)
+
 ## 2026-12-27 — knappar, tangentbord och löneunderlag
 
 Avvakta med godkännande av 1b1bee5. [Omgång tio](../docs/audits/system/tryck.md) visar ett rensat konto i lönefilen för 14 000 kr, ogiltig kontodel som tio nollor samt Enter som raderade en förmån och samtidigt ändrade lönen. Vid avyttring bokfördes 48 000 kr i förlust när priset skrevs 60000,00. Totalt 219 numrerade fynd varav 47 P0. Läs [tio prioriterade rättningar](../docs/audits/system/atgarder.md). Endast lokala syntetiska tester, inga ändringar av produkt eller drift.

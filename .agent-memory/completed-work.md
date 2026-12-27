@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-27 — produktionsdatabas och kod
+
+Jämförde sex grupper av schemadefinitioner och 494 migrationsfiler med produktionen. Stämde av SIE, verifikationer, perioder och jobb. Spårade nio saknade skrivfält till 29 kodställen. [Resultat och omprov](../docs/audits/system/produktion.md)
+
 ## 2026-12-27 — knappar, tangentbord och löneunderlag
 
 Följde upp 1 300 av 1 801 inventerade knappförekomster med tidigare luckor samt 306 andra reglage. Jämförde de båda inventeringarna, följde Tab i formulär och kartlade 14 381 länkar. Provade lönefil och förmåner, bokföring, säljarbete, rapporter och arbetsytor. Mätte SQL för register och översikt. Se [matrisen](../docs/audits/system/matris.md) och [F193–219](../docs/audits/system/tryck.md).

@@ -4,7 +4,7 @@
 
 ## Vad vi har jämfört
 
-Tre lokala vägar med PostgreSQL 17.12 ger en referens för fortsatt jämförelse. Testmiljön använder testroller, pg_cron med avstängd jobbkörning och pgvector. Webbprovet har GoTrue 2.177.0, PostgREST 12.2.12 och en lokal gateway. Filförvaring, realtidsleverans och hanterad infrastruktur ingår inte. **Den aktuella produktionsdatabasen har inte verifierats.**
+Tre lokala vägar med PostgreSQL 17.12 ger en referens för fortsatt jämförelse. Testmiljön använder testroller, pg_cron med avstängd jobbkörning och pgvector. Webbprovet har GoTrue 2.177.0, PostgREST 12.2.12 och en lokal gateway. Filförvaring, realtidsleverans och hanterad infrastruktur ingår inte. [Den senare produktionskontrollen](produktion.md) redovisar utfallet i drift.
 
 | Väg | Resultat | Bevis |
 |---|---|---|
@@ -48,7 +48,9 @@ Kontrollera först aktiv kodväg och avsedd lagringsplats. Exempelvis kan en tid
 
 [Avstämning per verifikation, direkt summering av raderna och riktade kontroller](underlag/tryck-kontroll.txt) omfattar även äldre förprov i kopian. [Kontrollfrågorna](../../../tests/audit/continuation/presstrace.sql) jämför bland annat löneunderlag, uppgifter efter rensning, avgifter, utkast, bilagor och inställningar. Kontrollera även belopp och mottagare i själva betalfilen. Debet och kredit kan stämma trots fel i andra led.
 
-## Nästa steg i produktion, endast läsning
+## Ursprunglig plan för produktion
+
+[Resultat för steg 1–3 och kvarstående prov](produktion.md). Steg 4 återstår.
 
 1. Bekräfta rätt Supabase-projekt för den publicerade versionen. Läs versionsliggare och aggregerat schema med samma sökväg som referensen. Förklara varje skillnad innan någon migrationsplan fastställs.
 2. Jämför först kund-, faktura-, bolags- och periodfälten i [fyndlistan](fynd.md). Kontrollera PostgREST-gränsen och vilken version som faktiskt betjänar anrop.

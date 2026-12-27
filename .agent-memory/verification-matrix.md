@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-27 — produktionsdatabas och kod
+
+Typecheck, check:guards och 36 av 36 rapporttester godkända. Enhetstester 6 575 godkända, två hoppades över och ett PDF-test föll på sidbrytning. Med -nopgbrk i tillfällig kopia gick 9 av 9 PDF-prov igenom. [Resultat och omprov](../docs/audits/system/produktion.md)
+
 ## 2026-12-27 — knappar, tangentbord och löneunderlag
 
 2 381 steg gav 2 114 godkända, 221 avvikelser och 46 blockerade försök. Alla blockerade reglage följdes upp. 100 172 bokförda och vända verifikationer med 300 503 rader balanserade. 33 tester av granskningsverktygen godkända. 598 av 636 metoder med registrerat svar och jämförelse. 200 av 200 centrerade bolagsval gav rätt bolag i vy och SQL. Mobilens vanliga svep nådde ingen av 100 knappar. Se [provtabellen](../docs/audits/system/underlag/tryck-prov.tsv) och [omprov per knapp](../docs/audits/system/underlag/tryck-lage.tsv).
