@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-27 — knappar, tangentbord och löneunderlag
+
+Börja med [rättningsordningen](../docs/audits/system/atgarder.md). Kontrollera godkända löneunderlag mot personalkort, förmåner, konton och filinnehåll. Stäm av avyttringar mot faktura, moms och betalning. Jämför 36 fältpar med avsett schema innan migrationer planeras. Följ reglage per K- eller R-kod till faktisk verkan efter rättning, inklusive avbrott och omtag. Ingen produktändring ingår i granskningsgrenen.
+
 ## 2026-12-27 — knappar, belopp och återhämtning
 
 Läs [F163–192](../docs/audits/system/knappar.md). Följ upp inställningar, lön och fakturor via [knappuppföljningen](../docs/audits/system/underlag/knapp-lage.tsv). I rättningsarbetet ska periodens rörelser, svarsordning, moms per tillfälle, privat motkonto och importtecken kontrolleras med oberoende facit. Inga ändringar av produkt eller drift ingår i denna granskning.

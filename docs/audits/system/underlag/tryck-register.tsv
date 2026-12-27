@@ -1,0 +1,4 @@
+Register	Rader enligt SQL	Första svar	Sidstorlek i prov	JSON byte första svar	JSON byte provsida	Median SQL ms första svar	Median SQL ms provsida	Plan första svar	Plan provsida	Antal sidor	Lästa rader	Unika rader
+customers	1216	1000	50	606311	10963	12.317	9.056	Limit, Sort, Seq Scan, ProjectSet, Result	Limit, Sort, Seq Scan, ProjectSet, Result	25	1216	1216
+articles	1219	1000	50	470007	7932	143.313	5.579	Limit, Sort, Seq Scan	Limit, Incremental Sort, Index Scan	25	1219	1219
+suppliers	1211	1000	50	725147	11141	10.312	9.989	Limit, Sort, Seq Scan, ProjectSet, Result	Limit, Sort, Seq Scan, ProjectSet, Result	25	1211	1211

@@ -1,0 +1,457 @@
+Vy	Roll	Bredd	Område	Typ	Text eller namn	Nr i urvalet	Hade namn	Har namn	Steg till fokus	Tab	Inom skärmen	Tidigare försök
+/articles	owner	390	main	input	Sök artiklar	1	ja	ja	5	Fokus	ja	—
+/articles	owner	1440	main	input	Sök artiklar	1	ja	ja	21	Fokus	ja	—
+/articles	viewer	390	main	input	Sök artiklar	1	ja	ja	4	Fokus	ja	—
+/articles	viewer	1440	main	input	Sök artiklar	1	ja	ja	18	Fokus	ja	—
+/assets/[id]/dispose	owner	390	main	input	Avyttringsdatum	1	ja	ja	6	Fokus	ja	—
+/assets/[id]/dispose	owner	390	main	input	Erhållet belopp (inkl. moms)	2	ja	ja	11	Fokus	ja	—
+/assets/[id]/dispose	owner	390	main	input	Mottagarkonto	3	ja	ja	12	Fokus	ja	—
+/assets/[id]/dispose	owner	390	main	input	Utgående moms	4	ja	ja	14	Fokus	ja	—
+/assets/[id]/dispose	owner	390	main	input	Ursprungligt ingående momsavdrag	5	ja	ja	17	Fokus	ja	—
+/assets/[id]/dispose	owner	1440	main	input	Avyttringsdatum	1	ja	ja	22	Fokus	ja	—
+/assets/[id]/dispose	owner	1440	main	input	Erhållet belopp (inkl. moms)	2	ja	ja	27	Fokus	ja	—
+/assets/[id]/dispose	owner	1440	main	input	Mottagarkonto	3	ja	ja	28	Fokus	ja	—
+/assets/[id]/dispose	owner	1440	main	input	Utgående moms	4	ja	ja	30	Fokus	ja	—
+/assets/[id]/dispose	owner	1440	main	input	Ursprungligt ingående momsavdrag	5	ja	ja	33	Fokus	ja	—
+/bookkeeping	owner	1440	main	input	Från YYYY-MM-DD	1	ja	ja	27	Fokus	ja	Saknas
+/bookkeeping	owner	1440	main	input	Till YYYY-MM-DD	2	ja	ja	28	Fokus	ja	Saknas
+/bookkeeping	viewer	390	main	input	Från YYYY-MM-DD	1	ja	ja	11	Fokus	ja	—
+/bookkeeping	viewer	390	main	input	Till YYYY-MM-DD	2	ja	ja	12	Fokus	ja	—
+/bookkeeping	viewer	1440	main	input	Från YYYY-MM-DD	1	ja	ja	25	Fokus	ja	—
+/bookkeeping	viewer	1440	main	input	Till YYYY-MM-DD	2	ja	ja	26	Fokus	ja	—
+/confirm-email	public	390	övrigt	input	E-post	1	ja	ja	1	Fokus	ja	—
+/confirm-email	public	1440	övrigt	input	E-post	1	ja	ja	1	Fokus	ja	—
+/customers	owner	390	main	input	Sök kunder	1	ja	ja	5	Fokus	ja	—
+/customers	owner	1440	main	input	Sök kunder	1	ja	ja	21	Fokus	ja	—
+/customers	viewer	390	main	input	Sök kunder	1	ja	ja	4	Fokus	ja	—
+/customers	viewer	1440	main	input	Sök kunder	1	ja	ja	18	Fokus	ja	—
+/forgot-password	public	390	övrigt	input	E-post	1	ja	ja	1	Fokus	ja	—
+/forgot-password	public	1440	övrigt	input	E-post	1	ja	ja	1	Fokus	ja	—
+/help	owner	390	main	input	Sök efter term...	1	ja	ja	4	Fokus	ja	—
+/help	owner	1440	main	input	Sök efter term...	1	ja	ja	20	Fokus	ja	—
+/invoices	owner	390	main	input	Sök fakturor	1	ja	ja	8	Fokus	ja	—
+/invoices	owner	1440	main	input	Sök fakturor	1	ja	ja	24	Fokus	ja	—
+/invoices	viewer	390	main	input	Sök fakturor	1	ja	ja	6	Fokus	ja	—
+/invoices	viewer	1440	main	input	Sök fakturor	1	ja	ja	20	Fokus	ja	—
+/invoices/[id]/credit	owner	390	main	textarea	Anledning	1	ja	ja	5	Fokus	ja	—
+/invoices/[id]/credit	owner	390	main	input	002	2	ja	ja	6	Fokus	ja	—
+/invoices/[id]/credit	owner	1440	main	textarea	Anledning	1	ja	ja	21	Fokus	ja	Saknas
+/invoices/[id]/credit	owner	1440	main	input	002	2	ja	ja	22	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	390	main	select	Testpost	1	okänt	okänt		Saknas		Saknas
+/invoices/[id]/edit	owner	390	main	select	invoice_editor.article_free_text A1 — Artikel 0001 A2 — Artikel 0002 A3 — Artikel 0003 A4 — Art	2	okänt	okänt		Saknas		Saknas
+/invoices/[id]/edit	owner	390	main	input	T.ex. Instagram-kampanj	3	ja	ja	10	Fokus	ja	Fokus
+/invoices/[id]/edit	owner	390	main	input		4	nej	nej	12	Fokus	ja	Fokus
+/invoices/[id]/edit	owner	390	main	input		5	nej	nej	14	Fokus	ja	Fokus
+/invoices/[id]/edit	owner	390	main	select	st tim dag månad km kg	6	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/[id]/edit	owner	390	main	select	25% 12% 6% 0% (momsfritt)	7	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/[id]/edit	owner	390	main	input	Sök konto…	8	ja	ja	16	Fokus	nej	Fokus
+/invoices/[id]/edit	owner	390	main	textarea	T.ex. betalningsvillkor eller tack för samarbetet...	9	ja	ja	20	Fokus	nej	Fokus
+/invoices/[id]/edit	owner	390	main	select	Faktura Proformafaktura Följesedel	10	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/[id]/edit	owner	390	main	select	SEK EUR USD GBP NOK DKK	11	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/[id]/edit	owner	390	main	input		12	nej	nej	23	Fokus	ja	Fokus
+/invoices/[id]/edit	owner	390	main	input		13	nej	nej	27	Fokus	ja	Fokus
+/invoices/[id]/edit	owner	390	main	input	Om det skiljer sig från fakturadatum	14	nej	nej	31	Fokus	ja	Fokus
+/invoices/[id]/edit	owner	390	main	input	Kontaktperson hos kund	15	ja	ja	35	Fokus	ja	Fokus
+/invoices/[id]/edit	owner	390	main	input	Ditt namn	16	ja	ja	36	Fokus	ja	Fokus
+/invoices/[id]/edit	owner	1440	main	select	Testpost	1	okänt	okänt		Saknas		Saknas
+/invoices/[id]/edit	owner	1440	main	select	invoice_editor.article_free_text A1 — Artikel 0001 A2 — Artikel 0002 A3 — Artikel 0003 A4 — Art	2	okänt	okänt		Saknas		Saknas
+/invoices/[id]/edit	owner	1440	main	input	T.ex. Instagram-kampanj	3	ja	ja	26	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	1440	main	input		4	nej	nej	27	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	1440	main	input		5	nej	nej	29	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	1440	main	select	st tim dag månad km kg	6	okänt	okänt		Hjälpfält		Saknas
+/invoices/[id]/edit	owner	1440	main	select	25% 12% 6% 0% (momsfritt)	7	okänt	okänt		Hjälpfält		Saknas
+/invoices/[id]/edit	owner	1440	main	input	Sök konto…	8	ja	ja	32	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	1440	main	textarea	T.ex. betalningsvillkor eller tack för samarbetet...	9	ja	ja	36	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	1440	main	select	Faktura Proformafaktura Följesedel	10	okänt	okänt		Hjälpfält		Saknas
+/invoices/[id]/edit	owner	1440	main	select	SEK EUR USD GBP NOK DKK	11	okänt	okänt		Hjälpfält		Saknas
+/invoices/[id]/edit	owner	1440	main	input		12	nej	nej	39	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	1440	main	input		13	nej	nej	43	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	1440	main	input	Om det skiljer sig från fakturadatum	14	nej	nej	47	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	1440	main	input	Kontaktperson hos kund	15	ja	ja	51	Fokus	ja	Saknas
+/invoices/[id]/edit	owner	1440	main	input	Ditt namn	16	ja	ja	52	Fokus	ja	Saknas
+/invoices/new	owner	390	main	select	Testpost	1	okänt	okänt		Saknas		Saknas
+/invoices/new	owner	390	main	input	T.ex. Instagram-kampanj	2	ja	ja	9	Fokus	ja	Fokus
+/invoices/new	owner	390	main	input		3	nej	nej	10	Fokus	ja	Fokus
+/invoices/new	owner	390	main	input		4	nej	nej	12	Fokus	ja	Fokus
+/invoices/new	owner	390	main	select	st tim dag månad km kg	5	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	390	main	select		6	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	390	main	select	Ingen ROT (30%) RUT (50%)	7	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	390	main	textarea	T.ex. betalningsvillkor eller tack för samarbetet...	8	ja	ja	16	Fokus	ja	Fokus
+/invoices/new	owner	390	main	select	Faktura Proformafaktura Följesedel	9	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	390	main	select	SEK EUR USD GBP NOK DKK	10	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	390	main	input		11	nej	nej	19	Fokus	ja	Fokus
+/invoices/new	owner	390	main	input		12	nej	nej	23	Fokus	ja	Fokus
+/invoices/new	owner	390	main	input	Om det skiljer sig från fakturadatum	13	nej	nej	27	Fokus	ja	Fokus
+/invoices/new	owner	390	main	input	Kontaktperson hos kund	14	ja	ja	31	Fokus	ja	Fokus
+/invoices/new	owner	390	main	input	Ditt namn	15	ja	ja	32	Fokus	ja	Fokus
+/invoices/new	owner	1440	main	select	Testpost	1	okänt	okänt		Saknas		Saknas
+/invoices/new	owner	1440	main	input	T.ex. Instagram-kampanj	2	ja	ja	25	Fokus	ja	Fokus
+/invoices/new	owner	1440	main	input		3	nej	nej	26	Fokus	ja	Fokus
+/invoices/new	owner	1440	main	input		4	nej	nej	28	Fokus	ja	Fokus
+/invoices/new	owner	1440	main	select	st tim dag månad km kg	5	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	1440	main	select		6	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	1440	main	select	Ingen ROT (30%) RUT (50%)	7	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	1440	main	textarea	T.ex. betalningsvillkor eller tack för samarbetet...	8	ja	ja	32	Fokus	ja	Fokus
+/invoices/new	owner	1440	main	select	Faktura Proformafaktura Följesedel	9	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	1440	main	select	SEK EUR USD GBP NOK DKK	10	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/new	owner	1440	main	input		11	nej	nej	35	Fokus	ja	Fokus
+/invoices/new	owner	1440	main	input		12	nej	nej	39	Fokus	ja	Fokus
+/invoices/new	owner	1440	main	input	Om det skiljer sig från fakturadatum	13	nej	nej	43	Fokus	ja	Fokus
+/invoices/new	owner	1440	main	input	Kontaktperson hos kund	14	ja	ja	47	Fokus	ja	Fokus
+/invoices/new	owner	1440	main	input	Ditt namn	15	ja	ja	48	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	input	Namn	1	ja	ja	5	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	select	Testpost	2	okänt	okänt		Saknas		Saknas
+/invoices/recurring/new	owner	390	main	select	SEK EUR USD GBP NOK DKK	3	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	390	main	select	Varje månad Varannan månad Varje kvartal Varje halvår Varje år	4	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	390	main	input	Dag i månaden	5	ja	ja	9	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	select	Innevarande period Nästa period (förskott, t.ex. hyra) Föregående period (efterskott)	6	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	390	main	input	Första fakturan skapas	7	ja	ja	11	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	input	Betalningsvillkor (dagar)	8	ja	ja	15	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	input	Slutar datum	9	ja	ja	16	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	input	Antal fakturor	10	ja	ja	20	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	input	Skapa och skicka automatiskt	11	ja	ja	21	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	select	Ingen artikel A1 · Artikel 0001 A2 · Artikel 0002 A3 · Artikel 0003 A4 · Artikel 0004 A5 · Arti	12	okänt	okänt		Saknas		Saknas
+/invoices/recurring/new	owner	390	main	input	Beskrivning	13	ja	ja	23	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	input	Antal	14	ja	ja	24	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	select	st tim dag mån månad km kg	15	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	390	main	input	À-pris exkl. moms	16	ja	ja	26	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	select	Kundens standard 25 % 12 % 6 % 0 %	17	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	390	main	input	Er referens	18	ja	ja	30	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	input	Vår referens	19	ja	ja	31	Fokus	ja	Fokus
+/invoices/recurring/new	owner	390	main	textarea	Anteckningar (skrivs på varje faktura)	20	ja	ja	32	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	input	Namn	1	ja	ja	21	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	select	Testpost	2	okänt	okänt		Saknas		Saknas
+/invoices/recurring/new	owner	1440	main	select	SEK EUR USD GBP NOK DKK	3	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	1440	main	select	Varje månad Varannan månad Varje kvartal Varje halvår Varje år	4	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	1440	main	input	Dag i månaden	5	ja	ja	25	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	select	Innevarande period Nästa period (förskott, t.ex. hyra) Föregående period (efterskott)	6	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	1440	main	input	Första fakturan skapas	7	ja	ja	27	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	input	Betalningsvillkor (dagar)	8	ja	ja	31	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	input	Slutar datum	9	ja	ja	32	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	input	Antal fakturor	10	ja	ja	36	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	input	Skapa och skicka automatiskt	11	ja	ja	37	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	select	Ingen artikel A1 · Artikel 0001 A2 · Artikel 0002 A3 · Artikel 0003 A4 · Artikel 0004 A5 · Arti	12	okänt	okänt		Saknas		Saknas
+/invoices/recurring/new	owner	1440	main	input	Beskrivning	13	ja	ja	39	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	input	Antal	14	ja	ja	40	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	select	st tim dag mån månad km kg	15	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	1440	main	input	À-pris exkl. moms	16	ja	ja	42	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	select	Kundens standard 25 % 12 % 6 % 0 %	17	okänt	okänt		Hjälpfält		Hjälpfält
+/invoices/recurring/new	owner	1440	main	input	Er referens	18	ja	ja	46	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	input	Vår referens	19	ja	ja	47	Fokus	ja	Fokus
+/invoices/recurring/new	owner	1440	main	textarea	Anteckningar (skrivs på varje faktura)	20	ja	ja	48	Fokus	nej	Fokus
+/login	public	390	övrigt	input	E-postadress	1	ja	ja	1	Fokus	ja	—
+/login	public	390	övrigt	input	Lösenord	2	ja	ja	3	Fokus	ja	—
+/login	public	1440	övrigt	input	E-postadress	1	ja	ja	1	Fokus	ja	—
+/login	public	1440	övrigt	input	Lösenord	2	ja	ja	3	Fokus	ja	—
+/platform/access	admin	390	main	select	Person	1	ja	ja	5	Fokus	ja	Fokus
+/platform/access	admin	390	main	select	Roll	2	ja	ja	6	Fokus	ja	Fokus
+/platform/access	admin	390	main	textarea	Intern anteckning	3	ja	ja	7	Fokus	nej	Fokus
+/platform/access	admin	390	main	input	Orsak	4	ja	ja	9	Fokus	ja	Fokus
+/platform/access	admin	1440	main	select	Person	1	ja	ja	17	Fokus	ja	—
+/platform/access	admin	1440	main	select	Roll	2	ja	ja	18	Fokus	ja	—
+/platform/access	admin	1440	main	textarea	Intern anteckning	3	ja	ja	19	Fokus	ja	—
+/platform/access	admin	1440	main	input	Orsak	4	ja	ja	21	Fokus	ja	—
+/platform/companies	admin	390	main	input	Sök	1	ja	ja	5	Fokus	ja	—
+/platform/companies	admin	390	main	select	Typ	2	ja	ja	6	Fokus	ja	—
+/platform/companies	admin	390	main	select	Bolagsform	3	ja	ja	7	Fokus	ja	—
+/platform/companies	admin	390	main	select	Åtkomst	4	ja	ja	8	Fokus	ja	—
+/platform/companies	admin	390	main	select	Plan	5	ja	ja	9	Fokus	ja	—
+/platform/companies	admin	390	main	select	Bankgiro	6	ja	ja	10	Fokus	ja	—
+/platform/companies	admin	390	main	select	Bokföring	7	ja	ja	11	Fokus	ja	—
+/platform/companies	admin	1440	main	input	Sök	1	ja	ja	17	Fokus	ja	—
+/platform/companies	admin	1440	main	select	Typ	2	ja	ja	18	Fokus	ja	—
+/platform/companies	admin	1440	main	select	Bolagsform	3	ja	ja	19	Fokus	ja	—
+/platform/companies	admin	1440	main	select	Åtkomst	4	ja	ja	20	Fokus	ja	—
+/platform/companies	admin	1440	main	select	Plan	5	ja	ja	21	Fokus	ja	—
+/platform/companies	admin	1440	main	select	Bankgiro	6	ja	ja	22	Fokus	ja	—
+/platform/companies	admin	1440	main	select	Bokföring	7	ja	ja	23	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	select	Välj plan Byrå Start · v1 · 799 SEK / month Företag Pro · v1 · 799 SEK / month Företag Plus · v	1	nej	nej	7	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	select	Aktiv Provperiod Pausad Avslutad	2	nej	nej	8	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input		3	nej	nej	9	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input		4	nej	nej	18	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input		5	nej	nej	19	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input		6	nej	nej	28	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input		7	nej	nej	35	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input	Intern anteckning	8	ja	ja	16	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input	Intern anteckning	9	ja	ja	26	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	select	Välj tillägg API & webhooks · v1 · 299 SEK / month Extra byråmedarbetare · v1 · 199 SEK / month	10	nej	nej		Inaktiv		—
+/platform/companies/[companyId]	admin	390	main	select	Kostnadsfri full åtkomst Kostnadsfri Bankgiro-åtkomst	11	nej	nej	27	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input	Orsak / intern anteckning	12	ja	ja	42	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input	Orsak	13	ja	ja	44	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input	Exempel: 2026	14	ja	ja	46	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input		15	nej	nej	47	Fokus	ja	—
+/platform/companies/[companyId]	admin	390	main	input		16	nej	nej	51	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	select	Välj plan Byrå Start · v1 · 799 SEK / month Företag Pro · v1 · 799 SEK / month Företag Plus · v	1	nej	nej	19	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	select	Aktiv Provperiod Pausad Avslutad	2	nej	nej	20	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input		3	nej	nej	21	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input		4	nej	nej	30	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input		5	nej	nej	31	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input		6	nej	nej	40	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input		7	nej	nej	47	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input	Intern anteckning	8	ja	ja	28	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input	Intern anteckning	9	ja	ja	38	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	select	Välj tillägg API & webhooks · v1 · 299 SEK / month Extra byråmedarbetare · v1 · 199 SEK / month	10	nej	nej		Inaktiv		—
+/platform/companies/[companyId]	admin	1440	main	select	Kostnadsfri full åtkomst Kostnadsfri Bankgiro-åtkomst	11	nej	nej	39	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input	Orsak / intern anteckning	12	ja	ja	54	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input	Orsak	13	ja	ja	56	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input	Exempel: 2026	14	ja	ja	58	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input		15	nej	nej	59	Fokus	ja	—
+/platform/companies/[companyId]	admin	1440	main	input		16	nej	nej	63	Fokus	ja	—
+/register	public	390	övrigt	input	Förnamn	1	ja	ja	5	Fokus	ja	—
+/register	public	390	övrigt	input	Efternamn	2	ja	ja	6	Fokus	ja	—
+/register	public	390	övrigt	input	E-post för inloggning	3	ja	ja	7	Fokus	ja	—
+/register	public	390	övrigt	input	Organisationsnummer	4	ja	ja	8	Fokus	ja	—
+/register	public	390	övrigt	input	Företagsnamn	5	ja	ja	9	Fokus	ja	—
+/register	public	390	övrigt	input	Adress	6	ja	ja	10	Fokus	ja	—
+/register	public	390	övrigt	input	Postnummer	7	ja	ja	11	Fokus	ja	—
+/register	public	390	övrigt	input	Ort	8	ja	ja	12	Fokus	ja	—
+/register	public	390	övrigt	input	Kontakt-e-post för verksamheten	9	ja	ja	13	Fokus	ja	—
+/register	public	390	övrigt	input	Telefonnummer	10	ja	ja	14	Fokus	ja	—
+/register	public	390	övrigt	input	Jag godkänner Trafexa Nordic AB:s allmänna villkorochintegritetspolicy för tjänsten Nordklart.	11	ja	ja	15	Fokus	ja	—
+/register	public	1440	övrigt	input	Förnamn	1	ja	ja	5	Fokus	ja	—
+/register	public	1440	övrigt	input	Efternamn	2	ja	ja	6	Fokus	ja	—
+/register	public	1440	övrigt	input	E-post för inloggning	3	ja	ja	7	Fokus	ja	—
+/register	public	1440	övrigt	input	Organisationsnummer	4	ja	ja	8	Fokus	ja	—
+/register	public	1440	övrigt	input	Företagsnamn	5	ja	ja	9	Fokus	ja	—
+/register	public	1440	övrigt	input	Adress	6	ja	ja	10	Fokus	ja	—
+/register	public	1440	övrigt	input	Postnummer	7	ja	ja	11	Fokus	ja	—
+/register	public	1440	övrigt	input	Ort	8	ja	ja	12	Fokus	ja	—
+/register	public	1440	övrigt	input	Kontakt-e-post för verksamheten	9	ja	ja	13	Fokus	ja	—
+/register	public	1440	övrigt	input	Telefonnummer	10	ja	ja	14	Fokus	ja	—
+/register	public	1440	övrigt	input	Jag godkänner Trafexa Nordic AB:s allmänna villkorochintegritetspolicy för tjänsten Nordklart.	11	ja	ja	15	Fokus	ja	—
+/reports/huvudbok	owner	390	main	input	t.ex. 1510	1	ja	ja	7	Fokus	ja	Saknas
+/reports/huvudbok	owner	390	main	input	t.ex. 1519	2	ja	ja	8	Fokus	ja	Saknas
+/reports/periodisk-sammanstallning	owner	390	main	select	Månadsvis Kvartalsvis	1	nej	nej	6	Fokus	ja	—
+/reports/periodisk-sammanstallning	owner	390	main	select	2026 2025 2024 2023 2022	2	nej	nej	7	Fokus	ja	—
+/reports/periodisk-sammanstallning	owner	390	main	select	Kvartal 1 (jan-mar) Kvartal 2 (apr-jun) Kvartal 3 (jul-sep) Kvartal 4 (okt-dec)	3	nej	nej	8	Fokus	ja	—
+/reports/periodisk-sammanstallning	owner	1440	main	select	Månadsvis Kvartalsvis	1	nej	nej	22	Fokus	ja	—
+/reports/periodisk-sammanstallning	owner	1440	main	select	2026 2025 2024 2023 2022	2	nej	nej	23	Fokus	ja	—
+/reports/periodisk-sammanstallning	owner	1440	main	select	Kvartal 1 (jan-mar) Kvartal 2 (apr-jun) Kvartal 3 (jul-sep) Kvartal 4 (okt-dec)	3	nej	nej	24	Fokus	ja	—
+/reports/vat-declaration	owner	390	main	select	Månadsvis Kvartalsvis Årsvis	1	nej	nej	7	Fokus	ja	—
+/reports/vat-declaration	owner	390	main	select	2026 2025 2024 2023 2022	2	nej	nej	8	Fokus	ja	—
+/reports/vat-declaration	owner	390	main	select	Kvartal 1 (jan-mar) Kvartal 2 (apr-jun) Kvartal 3 (jul-sep) Kvartal 4 (okt-dec)	3	nej	nej	9	Fokus	ja	—
+/reports/vat-declaration	owner	1440	main	select	Månadsvis Kvartalsvis Årsvis	1	nej	nej	17	Fokus	ja	—
+/reports/vat-declaration	owner	1440	main	select	2026 2025 2024 2023 2022	2	nej	nej	18	Fokus	ja	—
+/reports/vat-declaration	owner	1440	main	select	Kvartal 1 (jan-mar) Kvartal 2 (apr-jun) Kvartal 3 (jul-sep) Kvartal 4 (okt-dec)	3	nej	nej	19	Fokus	ja	—
+/reset-password	public	390	övrigt	input	Nytt lösenord	1	ja	ja	1	Fokus	ja	—
+/reset-password	public	390	övrigt	input	Bekräfta lösenord	2	ja	ja	2	Fokus	ja	—
+/reset-password	public	1440	övrigt	input	Nytt lösenord	1	ja	ja	1	Fokus	ja	—
+/reset-password	public	1440	övrigt	input	Bekräfta lösenord	2	ja	ja	2	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Förnamn*	1	ja	ja	6	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Efternamn*	2	ja	ja	7	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	E-post	3	ja	ja	8	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Telefon	4	ja	ja	9	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Gatuadress	5	ja	ja	10	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Postnummer	6	ja	ja	11	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Ort	7	ja	ja	12	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	select	Anställd Företagsledare Styrelseledamot	8	okänt	okänt		Hjälpfält		—
+/salary/employees/[id]	owner	390	main	input	Sysselsättningsgrad (%)	9	ja	ja	14	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Anställningsdatum*	10	ja	ja	15	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Slutdatum	11	ja	ja	19	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	select	Månadslön Timlön	12	okänt	okänt		Hjälpfält		—
+/salary/employees/[id]	owner	390	main	input	Månadslön (brutto, SEK)*	13	ja	ja	24	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	select	A-skatt F-skatt FA-skatt Ej verifierad	14	okänt	okänt		Hjälpfält		—
+/salary/employees/[id]	owner	390	main	input	Sidoinkomst (30 % skatteavdrag)	15	ja	ja	26	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	select	Procentregeln (12 %) Sammalöneregeln Semesterersättning (betalas ut direkt) Ingen semesteravsät	16	okänt	okänt		Hjälpfält		—
+/salary/employees/[id]	owner	390	main	input	Semesterdagar per år	17	ja	ja	28	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Clearingnummer	18	ja	ja	29	Fokus	ja	—
+/salary/employees/[id]	owner	390	main	input	Kontonummer	19	ja	ja	30	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Förnamn*	1	ja	ja	22	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Efternamn*	2	ja	ja	23	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	E-post	3	ja	ja	24	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Telefon	4	ja	ja	25	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Gatuadress	5	ja	ja	26	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Postnummer	6	ja	ja	27	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Ort	7	ja	ja	28	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	select	Anställd Företagsledare Styrelseledamot	8	okänt	okänt		Hjälpfält		—
+/salary/employees/[id]	owner	1440	main	input	Sysselsättningsgrad (%)	9	ja	ja	30	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Anställningsdatum*	10	ja	ja	31	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Slutdatum	11	ja	ja	35	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	select	Månadslön Timlön	12	okänt	okänt		Hjälpfält		—
+/salary/employees/[id]	owner	1440	main	input	Månadslön (brutto, SEK)*	13	ja	ja	40	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	select	A-skatt F-skatt FA-skatt Ej verifierad	14	okänt	okänt		Hjälpfält		—
+/salary/employees/[id]	owner	1440	main	input	Sidoinkomst (30 % skatteavdrag)	15	ja	ja	42	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	select	Procentregeln (12 %) Sammalöneregeln Semesterersättning (betalas ut direkt) Ingen semesteravsät	16	okänt	okänt		Hjälpfält		—
+/salary/employees/[id]	owner	1440	main	input	Semesterdagar per år	17	ja	ja	44	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Clearingnummer	18	ja	ja	45	Fokus	ja	—
+/salary/employees/[id]	owner	1440	main	input	Kontonummer	19	ja	ja	46	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Förnamn*	1	ja	ja	5	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Efternamn*	2	ja	ja	6	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Personnummer (12 siffror)*	3	ja	ja	7	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	E-post	4	ja	ja	8	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Telefon	5	ja	ja	9	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Gatuadress	6	ja	ja	10	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Postnummer	7	ja	ja	11	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Ort	8	ja	ja	12	Fokus	ja	—
+/salary/employees/new	owner	390	main	select	Anställd Företagsledare Styrelseledamot	9	okänt	okänt		Hjälpfält		—
+/salary/employees/new	owner	390	main	input	Anställningsdatum*	10	ja	ja	14	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Slutdatum	11	ja	ja	18	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Sysselsättningsgrad (%)	12	ja	ja	22	Fokus	ja	—
+/salary/employees/new	owner	390	main	select	Månadslön Timlön	13	okänt	okänt		Hjälpfält		—
+/salary/employees/new	owner	390	main	input	Månadslön (brutto, SEK)*	14	ja	ja	24	Fokus	ja	—
+/salary/employees/new	owner	390	main	select	A-skatt F-skatt FA-skatt Ej verifierad	15	okänt	okänt		Hjälpfält		—
+/salary/employees/new	owner	390	main	input	Sidoinkomst (30 % skatteavdrag)	16	ja	ja	26	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Folkbokföringskommun *	17	ja	ja	27	Fokus	ja	—
+/salary/employees/new	owner	390	main	select	1. Anställd under 66 år 2. Pensionär 66+ år 3. Anställd 66+ år 4. Sjuk- eller aktivitetsersättn	18	okänt	okänt		Hjälpfält		—
+/salary/employees/new	owner	390	main	select	Procentregeln (12 %) Sammalöneregeln Semesterersättning (betalas ut direkt) Ingen semesteravsät	19	okänt	okänt		Hjälpfält		—
+/salary/employees/new	owner	390	main	input	Semesterdagar per år	20	ja	ja	31	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Clearingnummer	21	ja	ja	32	Fokus	ja	—
+/salary/employees/new	owner	390	main	input	Kontonummer	22	ja	ja	33	Fokus	ja	—
+/salary/employees/new	owner	1440	main	input	Förnamn*	1	ja	ja	21	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Efternamn*	2	ja	ja	22	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Personnummer (12 siffror)*	3	ja	ja	23	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	E-post	4	ja	ja	24	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Telefon	5	ja	ja	25	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Gatuadress	6	ja	ja	26	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Postnummer	7	ja	ja	27	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Ort	8	ja	ja	28	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	select	Anställd Företagsledare Styrelseledamot	9	okänt	okänt		Hjälpfält		Saknas
+/salary/employees/new	owner	1440	main	input	Anställningsdatum*	10	ja	ja	30	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Slutdatum	11	ja	ja	34	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Sysselsättningsgrad (%)	12	ja	ja	38	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	select	Månadslön Timlön	13	okänt	okänt		Hjälpfält		Saknas
+/salary/employees/new	owner	1440	main	input	Månadslön (brutto, SEK)*	14	ja	ja	40	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	select	A-skatt F-skatt FA-skatt Ej verifierad	15	okänt	okänt		Hjälpfält		Saknas
+/salary/employees/new	owner	1440	main	input	Sidoinkomst (30 % skatteavdrag)	16	ja	ja	42	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Folkbokföringskommun *	17	ja	ja	43	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	select	1. Anställd under 66 år 2. Pensionär 66+ år 3. Anställd 66+ år 4. Sjuk- eller aktivitetsersättn	18	okänt	okänt		Hjälpfält		Saknas
+/salary/employees/new	owner	1440	main	select	Procentregeln (12 %) Sammalöneregeln Semesterersättning (betalas ut direkt) Ingen semesteravsät	19	okänt	okänt		Hjälpfält		Saknas
+/salary/employees/new	owner	1440	main	input	Semesterdagar per år	20	ja	ja	47	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Clearingnummer	21	ja	ja	48	Fokus	ja	Fokus
+/salary/employees/new	owner	1440	main	input	Kontonummer	22	ja	ja	49	Fokus	ja	Fokus
+/salary/runs/new	owner	390	main	input	År	1	ja	ja	5	Fokus	ja	—
+/salary/runs/new	owner	390	main	input	Månad (1-12)	2	ja	ja	6	Fokus	ja	—
+/salary/runs/new	owner	390	main	input	Utbetalningsdag	3	ja	ja	7	Fokus	ja	—
+/salary/runs/new	owner	390	main	input	Verifikationsserie	4	ja	ja	11	Fokus	ja	—
+/salary/runs/new	owner	1440	main	input	År	1	ja	ja	21	Fokus	ja	—
+/salary/runs/new	owner	1440	main	input	Månad (1-12)	2	ja	ja	22	Fokus	ja	—
+/salary/runs/new	owner	1440	main	input	Utbetalningsdag	3	ja	ja	23	Fokus	ja	—
+/salary/runs/new	owner	1440	main	input	Verifikationsserie	4	ja	ja	27	Fokus	ja	—
+/settings/[[...section]]	owner	390	dialog	input	Företagsnamn	1	ja	ja	1	Fokus	ja	Saknas
+/settings/[[...section]]	owner	390	dialog	input	Organisationsnummer	2	ja	ja	2	Fokus	ja	Saknas
+/settings/[[...section]]	owner	390	dialog	input	Adress	3	ja	ja	3	Fokus	ja	Saknas
+/settings/[[...section]]	owner	390	dialog	input	Postnummer	4	ja	ja	4	Fokus	ja	Saknas
+/settings/[[...section]]	owner	390	dialog	input	Ort	5	ja	ja	5	Fokus	ja	Saknas
+/settings/[[...section]]	owner	390	dialog	input	Telefon	6	ja	ja	6	Fokus	ja	Saknas
+/settings/[[...section]]	owner	390	dialog	input	E-post	7	ja	ja	7	Fokus	ja	Saknas
+/settings/[[...section]]	owner	390	dialog	input	Webbplats	8	ja	ja	8	Fokus	ja	Saknas
+/settings/account	owner	390	main	input	Nuvarande lösenord	1	ja	ja	10	Fokus	ja	—
+/settings/account	owner	390	main	input	Nytt lösenord	2	ja	ja	11	Fokus	ja	—
+/settings/account	owner	390	main	input	Bekräfta nytt lösenord	3	ja	ja	12	Fokus	ja	—
+/settings/account	owner	1440	main	input	Nuvarande lösenord	1	ja	ja	38	Fokus	ja	—
+/settings/account	owner	1440	main	input	Nytt lösenord	2	ja	ja	39	Fokus	ja	—
+/settings/account	owner	1440	main	input	Bekräfta nytt lösenord	3	ja	ja	40	Fokus	ja	—
+/settings/account	viewer	390	main	input	Nuvarande lösenord	1	ja	ja	10	Fokus	ja	—
+/settings/account	viewer	390	main	input	Nytt lösenord	2	ja	ja	11	Fokus	ja	—
+/settings/account	viewer	390	main	input	Bekräfta nytt lösenord	3	ja	ja	12	Fokus	ja	—
+/settings/account	viewer	1440	main	input	Nuvarande lösenord	1	ja	ja	36	Fokus	ja	—
+/settings/account	viewer	1440	main	input	Nytt lösenord	2	ja	ja	37	Fokus	ja	—
+/settings/account	viewer	1440	main	input	Bekräfta nytt lösenord	3	ja	ja	38	Fokus	ja	—
+/settings/assistant	owner	390	main	input	Visa dolda	1	ja	ja	13	Fokus	ja	—
+/settings/assistant	owner	1440	main	input	Visa dolda	1	ja	ja	35	Fokus	ja	—
+/settings/automation	owner	390	main	input	Tröskel för auto-bokning (%)	1	ja	ja	9	Fokus	ja	—
+/settings/automation	owner	390	main	input	Tröskel för förslag (%)	2	ja	ja	10	Fokus	ja	—
+/settings/automation	owner	390	main	input	Maxbelopp för auto-bokning (SEK)	3	ja	ja	11	Fokus	ja	—
+/settings/automation	owner	1440	main	input	Tröskel för auto-bokning (%)	1	ja	ja	37	Fokus	ja	—
+/settings/automation	owner	1440	main	input	Tröskel för förslag (%)	2	ja	ja	38	Fokus	ja	—
+/settings/automation	owner	1440	main	input	Maxbelopp för auto-bokning (SEK)	3	ja	ja	39	Fokus	ja	—
+/settings/banking	owner	390	main	input	Sök efter din bank...	1	ja	ja	7	Fokus	ja	—
+/settings/banking	owner	1440	main	input	Sök efter din bank...	1	ja	ja	35	Fokus	ja	—
+/settings/bookkeeping	owner	390	main	select	Metod	1	ja	ja	6	Fokus	ja	Saknas
+/settings/bookkeeping	owner	390	main	select	Serie	2	ja	ja	7	Fokus	ja	Saknas
+/settings/bookkeeping	owner	390	main	input	Bokföring låst t.o.m.	3	ja	ja	8	Fokus	ja	Saknas
+/settings/bookkeeping	owner	390	main	select	Ingen automatisk låsning 30 dagar efter periodens slut 60 dagar efter periodens slut 90 dagar e	4	okänt	okänt		Hjälpfält		Saknas
+/settings/bookkeeping	owner	1440	main	select	Metod	1	ja	ja	34	Fokus	ja	Saknas
+/settings/bookkeeping	owner	1440	main	select	Serie	2	ja	ja	35	Fokus	ja	Saknas
+/settings/bookkeeping	owner	1440	main	input	Bokföring låst t.o.m.	3	ja	ja	36	Fokus	ja	Saknas
+/settings/bookkeeping	owner	1440	main	select	Ingen automatisk låsning 30 dagar efter periodens slut 60 dagar efter periodens slut 90 dagar e	4	okänt	okänt		Hjälpfält		Saknas
+/settings/company	owner	390	main	input	Företagsnamn	1	ja	ja	5	Fokus	ja	—
+/settings/company	owner	390	main	input	Organisationsnummer	2	ja	ja	6	Fokus	ja	—
+/settings/company	owner	390	main	input	Adress	3	ja	ja	7	Fokus	ja	—
+/settings/company	owner	390	main	input	Postnummer	4	ja	ja	8	Fokus	ja	—
+/settings/company	owner	390	main	input	Ort	5	ja	ja	9	Fokus	ja	—
+/settings/company	owner	390	main	input	Telefon	6	ja	ja	10	Fokus	ja	—
+/settings/company	owner	390	main	input	E-post	7	ja	ja	11	Fokus	ja	—
+/settings/company	owner	390	main	input	Webbplats	8	ja	ja	12	Fokus	ja	—
+/settings/company	owner	390	main	input	E-postadress	9	ja	ja	15	Fokus	ja	—
+/settings/company	owner	390	main	select	Läsbehörighet Revisor Redovisningskonsult Medlem Admin	10	okänt	okänt		Hjälpfält		—
+/settings/company	owner	390	main	input	Startdatum	11	ja	ja	19	Fokus	ja	—
+/settings/company	owner	390	main	input	Slutdatum	12	ja	ja	23	Fokus	ja	—
+/settings/company	owner	1440	main	input	Företagsnamn	1	ja	ja	33	Fokus	ja	Saknas
+/settings/company	owner	1440	main	input	Organisationsnummer	2	ja	ja	34	Fokus	ja	Saknas
+/settings/company	owner	1440	main	input	Adress	3	ja	ja	35	Fokus	ja	Saknas
+/settings/company	owner	1440	main	input	Postnummer	4	ja	ja	36	Fokus	ja	Saknas
+/settings/company	owner	1440	main	input	Ort	5	ja	ja	37	Fokus	ja	Saknas
+/settings/company	owner	1440	main	input	Telefon	6	ja	ja	38	Fokus	ja	Saknas
+/settings/company	owner	1440	main	input	E-post	7	ja	ja	39	Fokus	ja	Saknas
+/settings/company	owner	1440	main	input	Webbplats	8	ja	ja	40	Fokus	ja	Saknas
+/settings/company	owner	1440	main	input	E-postadress	9	ja	ja	43	Fokus	ja	Saknas
+/settings/company	owner	1440	main	select	Läsbehörighet Revisor Redovisningskonsult Medlem Admin	10	okänt	okänt		Hjälpfält		Saknas
+/settings/company	owner	1440	main	input	Startdatum	11	ja	ja	47	Fokus	ja	Saknas
+/settings/company	owner	1440	main	input	Slutdatum	12	ja	ja	51	Fokus	ja	Saknas
+/settings/invoicing	owner	390	main	input	Clearing	1	ja	ja	7	Fokus	ja	—
+/settings/invoicing	owner	390	main	input	Kontonummer	2	ja	ja	8	Fokus	ja	—
+/settings/invoicing	owner	390	main	input	Bankgiro	3	ja	ja	9	Fokus	ja	—
+/settings/invoicing	owner	390	main	input	Swish	4	ja	ja	10	Fokus	ja	—
+/settings/invoicing	owner	390	main	input	Fakturaprefix	5	ja	ja	11	Fokus	ja	—
+/settings/invoicing	owner	390	main	input	Nästa fakturanummer	6	ja	ja	12	Fokus	ja	—
+/settings/invoicing	owner	390	main	input	Betalningsvillkor (dagar)	7	ja	ja	13	Fokus	ja	—
+/settings/invoicing	owner	390	main	textarea	Standardtext på fakturor	8	ja	ja	14	Fokus	ja	—
+/settings/invoicing	owner	390	main	textarea	Dröjsmålsränta	9	ja	ja	25	Fokus	ja	—
+/settings/invoicing	owner	390	main	textarea	Betalningsvillkor (fotnot)	10	ja	ja	26	Fokus	ja	—
+/settings/invoicing	owner	1440	main	input	Clearing	1	ja	ja	35	Fokus	ja	—
+/settings/invoicing	owner	1440	main	input	Kontonummer	2	ja	ja	36	Fokus	ja	—
+/settings/invoicing	owner	1440	main	input	Bankgiro	3	ja	ja	37	Fokus	ja	—
+/settings/invoicing	owner	1440	main	input	Swish	4	ja	ja	38	Fokus	ja	—
+/settings/invoicing	owner	1440	main	input	Fakturaprefix	5	ja	ja	39	Fokus	ja	—
+/settings/invoicing	owner	1440	main	input	Nästa fakturanummer	6	ja	ja	40	Fokus	ja	—
+/settings/invoicing	owner	1440	main	input	Betalningsvillkor (dagar)	7	ja	ja	41	Fokus	ja	—
+/settings/invoicing	owner	1440	main	textarea	Standardtext på fakturor	8	ja	ja	42	Fokus	ja	—
+/settings/invoicing	owner	1440	main	textarea	Dröjsmålsränta	9	ja	ja	53	Fokus	ja	—
+/settings/invoicing	owner	1440	main	textarea	Betalningsvillkor (fotnot)	10	ja	ja	54	Fokus	ja	—
+/settings/salary	owner	390	main	select	A — Standard L — Löner	1	nej	nej	5	Fokus	ja	—
+/settings/salary	owner	390	main	select	Procentregeln (12 %) Sammalöneregeln Ingen semesteravsättning	2	nej	nej	7	Fokus	ja	—
+/settings/salary	owner	390	main	select	0,43% (lagstadgat minimum) 0,80% (vanligt kollektivavtalsbelopp)	3	nej	nej	8	Fokus	ja	—
+/settings/salary	owner	1440	main	select	A — Standard L — Löner	1	nej	nej	27	Fokus	ja	—
+/settings/salary	owner	1440	main	select	Procentregeln (12 %) Sammalöneregeln Ingen semesteravsättning	2	nej	nej	29	Fokus	ja	—
+/settings/salary	owner	1440	main	select	0,43% (lagstadgat minimum) 0,80% (vanligt kollektivavtalsbelopp)	3	nej	nej	30	Fokus	ja	—
+/settings/tax	owner	390	main	input	Namn	1	ja	ja	7	Fokus	ja	—
+/settings/tax	owner	390	main	input	Telefon	2	ja	ja	8	Fokus	ja	—
+/settings/tax	owner	390	main	input	E-post	3	ja	ja	9	Fokus	ja	—
+/settings/tax	owner	390	main	select	Januari Februari Mars April Maj Juni Juli Augusti September Oktober November December	4	okänt	okänt		Hjälpfält		—
+/settings/tax	owner	390	main	input	Månatlig preliminärskatt (F-skatt)	5	ja	ja	12	Fokus	ja	—
+/settings/tax	owner	1440	main	input	Namn	1	ja	ja	35	Fokus	ja	—
+/settings/tax	owner	1440	main	input	Telefon	2	ja	ja	36	Fokus	ja	—
+/settings/tax	owner	1440	main	input	E-post	3	ja	ja	37	Fokus	ja	—
+/settings/tax	owner	1440	main	select	Januari Februari Mars April Maj Juni Juli Augusti September Oktober November December	4	okänt	okänt		Hjälpfält		—
+/settings/tax	owner	1440	main	input	Månatlig preliminärskatt (F-skatt)	5	ja	ja	40	Fokus	ja	—
+/settings/webhooks	owner	390	main	input	Namn	1	ja	ja	6	Fokus	ja	—
+/settings/webhooks	owner	390	main	input	Mottagar-URL (https)	2	ja	ja	8	Fokus	ja	—
+/settings/webhooks	owner	1440	main	input	Namn	1	ja	ja	34	Fokus	ja	—
+/settings/webhooks	owner	1440	main	input	Mottagar-URL (https)	2	ja	ja	36	Fokus	ja	—
+/supplier-invoices/new	owner	390	main	select	'+ Lägg till ny leverantör... Audit suppliers Leverantör 0001 Leverantör 0002 Leverantör 0003 Le	1	okänt	okänt		Saknas		Saknas
+/supplier-invoices/new	owner	390	main	input	Fakturanr från leverantören	2	ja	ja	7	Fokus	ja	Fokus
+/supplier-invoices/new	owner	390	main	input		3	nej	nej	8	Fokus	ja	Fokus
+/supplier-invoices/new	owner	390	main	input		4	nej	nej	12	Fokus	ja	Fokus
+/supplier-invoices/new	owner	390	main	input	OCR-nummer	5	ja	ja	16	Fokus	ja	Fokus
+/supplier-invoices/new	owner	390	main	select	SEK EUR USD GBP NOK DKK	6	okänt	okänt		Hjälpfält		Hjälpfält
+/supplier-invoices/new	owner	390	main	input	Sök konto…	7	ja	ja	20	Fokus	nej	Fokus
+/supplier-invoices/new	owner	390	main	input	Beskrivning	8	ja	ja	49	Fokus	ja	Fokus
+/supplier-invoices/new	owner	390	main	input	0,00	9	ja	ja	50	Fokus	ja	Fokus
+/supplier-invoices/new	owner	390	main	input	Momssats	10	ja	ja	51	Fokus	ja	Fokus
+/supplier-invoices/new	owner	1440	main	select	'+ Lägg till ny leverantör... Audit suppliers Leverantör 0001 Leverantör 0002 Leverantör 0003 Le	1	okänt	okänt		Saknas		Saknas
+/supplier-invoices/new	owner	1440	main	input	Fakturanr från leverantören	2	ja	ja	23	Fokus	ja	Fokus
+/supplier-invoices/new	owner	1440	main	input		3	nej	nej	24	Fokus	ja	Fokus
+/supplier-invoices/new	owner	1440	main	input		4	nej	nej	28	Fokus	ja	Fokus
+/supplier-invoices/new	owner	1440	main	input	OCR-nummer	5	ja	ja	32	Fokus	ja	Fokus
+/supplier-invoices/new	owner	1440	main	select	SEK EUR USD GBP NOK DKK	6	okänt	okänt		Hjälpfält		Hjälpfält
+/supplier-invoices/new	owner	1440	main	input	Sök konto…	7	ja	ja	36	Fokus	ja	Fokus
+/supplier-invoices/new	owner	1440	main	input	Beskrivning	8	ja	ja	65	Fokus	ja	Fokus
+/supplier-invoices/new	owner	1440	main	input	0,00	9	ja	ja	66	Fokus	ja	Fokus
+/supplier-invoices/new	owner	1440	main	input	Momssats	10	ja	ja	67	Fokus	ja	Fokus
+/suppliers	owner	390	main	input	Sök på namn, e-post eller org.nr...	1	ja	ja	5	Fokus	ja	—
+/suppliers	owner	1440	main	input	Sök på namn, e-post eller org.nr...	1	ja	ja	21	Fokus	ja	—
+/transactions	owner	390	main	input	Sök transaktioner…	1	ja	ja	7	Fokus	ja	—
+/transactions	owner	1440	main	input	Sök transaktioner…	1	ja	ja	23	Fokus	ja	—
+/transactions	viewer	390	main	input	Sök transaktioner…	1	ja	ja	5	Fokus	ja	—
+/transactions	viewer	1440	main	input	Sök transaktioner…	1	ja	ja	19	Fokus	ja	—

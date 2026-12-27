@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-27 — knappar, tangentbord och löneunderlag
+
+F193–195 och F217 stoppar godkännande av berörda löneflöden och avyttringar. Tidigare P0 är öppna. Hela knappurvalet har nu en klassificerad uppföljning. Äldre prov, dialoger, inaktiva val, simulerade svar och enbart visning är inte fullständiga slutprov. 38 metoder saknar svar. Kontroll av rätt Supabase-projekt, verkliga testtjänster, kvittenser, fysiska enheter och skärmläsare återstår. [Kvarvarande metodprov](../docs/audits/system/underlag/tryck-kvar.tsv).
+
 ## 2026-12-27 — knappar, belopp och återhämtning
 
 F163–166 och F188–189 stoppar godkännande av berörda flöden. 617 knappar saknar tydlig provkoppling och 683 har motsvarande prov i annat urval. 41 HTTP-metoder saknar egna svar. Rätt produktionsprojekt i Supabase, externa testmiljöer, fysisk mobil, tidigare fynd och verkliga kvittenser återstår.

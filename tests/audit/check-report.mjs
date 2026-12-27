@@ -6,6 +6,8 @@ import { out } from './inventory.mjs'
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 const folder = resolve(process.argv[2] || out + '/report')
+const press = existsSync(resolve(folder, 'tryck-prov.tsv'))
+const ninth = press ? 'Metoder efter nio omgångar' : 'Senaste metodtäckning'
 const buttons = existsSync(resolve(folder, 'knapp-prov.tsv'))
 const eighth = buttons ? 'Metoder efter åtta omgångar' : 'Senaste metodtäckning'
 const delivery = existsSync(resolve(folder, 'leverans-prov.tsv'))
@@ -24,11 +26,29 @@ try {
     await page.setContent(get('index.html'))
     for (const [name, file] of [
       ['API och databas', 'floden'],
+      ...(press
+        ? [
+            ['Knappar efter omprov', 'tryck-lage'],
+            ['Knappar och löneunderlag', 'tryck-prov'],
+            ['Bolagsbyten för ägare', 'tryck-tider'],
+            ['Registerfrågor i SQL', 'tryck-register'],
+            ['Fält att stämma av', 'tryck-schema'],
+            ['Tab i formulär', 'tryck-tab'],
+            ['Reglage utan namn i ARIA-trädet', 'tryck-namn'],
+            ['Mål för visade länkar', 'tryck-lankar'],
+            ['Tidigare reglage utan exakt träff', 'tryck-skillnad'],
+            ['Översiktens räknare', 'tryck-oversikt'],
+            ['Översiktens periodfrågor', 'tryck-period'],
+            ['Övriga reglage efter omprov', 'tryck-falt'],
+            ['Återstående metoder', 'tryck-kvar'],
+            ['Senaste metodtäckning', 'tryck-metoder'],
+          ]
+        : []),
       ...(buttons
         ? [
             ['Klick och bokföring', 'knapp-prov'],
-            ['Återstående metoder', 'knapp-kvar'],
-            ['Senaste metodtäckning', 'knapp-metoder'],
+            [press ? 'Kvar efter nio omgångar' : 'Återstående metoder', 'knapp-kvar'],
+            [ninth, 'knapp-metoder'],
             ['Menyprov per knapp', 'knapp-meny'],
             ['Uppföljning per knapp', 'knapp-lage'],
           ]
@@ -136,16 +156,41 @@ try {
     }
     if (existsSync(resolve(folder, 'fort-metoder.tsv'))) {
       for (const [label, file, choice, accept] of [
+        ...(press
+          ? [
+              ['Senaste metodtäckning', 'tryck-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              ['Senaste metodtäckning', 'tryck-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              ['Knappar och löneunderlag', 'tryck-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
+              ['Knappar och löneunderlag', 'tryck-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
+              ['Knappar och löneunderlag', 'tryck-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],
+              ['Övriga reglage efter omprov', 'tryck-falt', 'Avvikelse', (r) => r[10] === 'FAIL'],
+              ['Övriga reglage efter omprov', 'tryck-falt', 'Blockerat', (r) => r[10] === 'BLOCKED'],
+              [
+                'Mål för visade länkar',
+                'tryck-lankar',
+                'Utan godkänd visning',
+                (r) => r[7].startsWith('Utan tidigare'),
+              ],
+              ['Mål för visade länkar', 'tryck-lankar', 'Utan namn', (r) => Number(r[4]) > 0],
+              [
+                'Tab i formulär',
+                'tryck-tab',
+                'Utan namn och med fokus',
+                (r) => r[10] === 'Fokus' && r[8] === 'nej',
+              ],
+              ['Tab i formulär', 'tryck-tab', 'Utanför skärmen', (r) => r[11] === 'nej'],
+              ['Knappar efter omprov', 'tryck-lage', 'Avvikelse', (r) => r[11] === 'FAIL'],
+              ['Knappar efter omprov', 'tryck-lage', 'Omtag', (r) => r[12].includes(',')],
+              ...['Klick', 'Dialog', 'Inaktiv', 'Visning', 'Simulerat', 'Hinder', 'Tidigare prov'].map(
+                (name) => ['Knappar efter omprov', 'tryck-lage', name, (r) => r[10] === name],
+              ),
+            ]
+          : []),
         ...(buttons
           ? [
-              ['Senaste metodtäckning', 'knapp-metoder', 'Saknar svar', (r) => r[4] === '0'],
-              [
-                'Senaste metodtäckning',
-                'knapp-metoder',
-                'Enbart svar',
-                (r) => Number(r[4]) > 0 && r[5] === '0',
-              ],
-              ['Senaste metodtäckning', 'knapp-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              [ninth, 'knapp-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              [ninth, 'knapp-metoder', 'Enbart svar', (r) => Number(r[4]) > 0 && r[5] === '0'],
+              [ninth, 'knapp-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
               ['Klick och bokföring', 'knapp-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
               ['Klick och bokföring', 'knapp-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
               ['Klick och bokföring', 'knapp-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],

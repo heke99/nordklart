@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-27 — knappar, tangentbord och löneunderlag
+
+2 381 steg gav 2 114 godkända, 221 avvikelser och 46 blockerade försök. Alla blockerade reglage följdes upp. 100 172 bokförda och vända verifikationer med 300 503 rader balanserade. 33 tester av granskningsverktygen godkända. 598 av 636 metoder med registrerat svar och jämförelse. 200 av 200 centrerade bolagsval gav rätt bolag i vy och SQL. Mobilens vanliga svep nådde ingen av 100 knappar. Se [provtabellen](../docs/audits/system/underlag/tryck-prov.tsv) och [omprov per knapp](../docs/audits/system/underlag/tryck-lage.tsv).
+
 ## 2026-12-27 — knappar, belopp och återhämtning
 
 Nionde omgången gav 1 322 godkända, 165 avvikelser och noll blockerade i urvalet. 595 av 636 metoder har svar och jämförelse. 100 176 bokförda och vända verifikationer med 300 540 rader. Två summeringar stämde. 21 tester av granskningsverktygen godkända. Typkontroll och projektets guards passerade. Se [provtabellen](../docs/audits/system/underlag/knapp-prov.tsv).

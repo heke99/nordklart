@@ -1,0 +1,13 @@
+Vy	Roll	Bredd	Område	Typ	Text eller namn	Antal	Uppföljning
+/pending	owner	1440	main	tab	Avvisade (0)	1	Räkneverket ändrades. Jämför först med en tom flik och sedan med tre avvisade.
+/reports/grundbok	owner	1440	main	combobox	Laddar…	1	Ett laddningsläge. Kontrollera laddningsstatus och nästa aktiva val efter avbrott.
+/settings/salary	owner	1440	main	button	Kontrollera igen	1	Kontrollera igen observerades på mobil i andra urvalet. Prova även dator när kontrollen erbjuds.
+/transactions	owner	1440	main	button	Att bokföra (2)	1	Två bankrader blev 19. Prova samma filter även med 0, 1 och 2 rader.
+/transactions	viewer	1440	main	button	Att bokföra (2)	1	Två bankrader blev 19. Prova samma filter även med 0, 1 och 2 rader.
+/bookkeeping	owner	390	main	tab	Ny verifikation	1	Förslaget till verifikationsnummer tillkom. Kontrollera nästa nummer efter bokning.
+/pending	owner	390	main	tab	Avvisade (0)	1	Räkneverket ändrades. Jämför först med en tom flik och sedan med tre avvisade.
+/settings/[[...section]]	owner	390	dialog	button	Spara ändringar	1	Bolagsvalen fanns i separat bolagsvy. Prova även i den öppnade inställningsdialogen på mobil.
+/settings/[[...section]]	owner	390	dialog	button	Välj fil eller dra hit	1	Bolagsvalen fanns i separat bolagsvy. Prova även i den öppnade inställningsdialogen på mobil.
+/settings/[[...section]]	owner	390	dialog	button	Radera företag	1	Bolagsvalen fanns i separat bolagsvy. Prova även i den öppnade inställningsdialogen på mobil.
+/transactions	owner	390	main	button	Att bokföra (2)	1	Två bankrader blev 19. Prova samma filter även med 0, 1 och 2 rader.
+/transactions	viewer	390	main	button	Att bokföra (2)	1	Två bankrader blev 19. Prova samma filter även med 0, 1 och 2 rader.

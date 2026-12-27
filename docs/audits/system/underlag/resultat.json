@@ -574,5 +574,152 @@
       "Utanför menyprovet": 1585
     },
     "rechecked": 28
+  },
+  "press": {
+    "steps": {
+      "BLOCKED": 46,
+      "FAIL": 221,
+      "PASS": 2114
+    },
+    "groups": {
+      "paypress": {
+        "FAIL": 25,
+        "PASS": 207
+      },
+      "payfollow": {
+        "FAIL": 14,
+        "PASS": 71
+      },
+      "prefpress": {
+        "FAIL": 22,
+        "PASS": 215
+      },
+      "salespress": {
+        "FAIL": 33,
+        "PASS": 151
+      },
+      "salesfollow": {
+        "FAIL": 23,
+        "PASS": 54
+      },
+      "bankpress": {
+        "FAIL": 8,
+        "PASS": 194
+      },
+      "bankfit": {
+        "FAIL": 11,
+        "PASS": 6
+      },
+      "cashfile": {
+        "PASS": 13
+      },
+      "filepress": {
+        "BLOCKED": 2,
+        "FAIL": 8,
+        "PASS": 115
+      },
+      "balancepress": {
+        "FAIL": 2,
+        "PASS": 9
+      },
+      "bookpress": {
+        "BLOCKED": 4,
+        "FAIL": 8,
+        "PASS": 72
+      },
+      "bookagain": {
+        "FAIL": 6,
+        "PASS": 10
+      },
+      "otherpress": {
+        "FAIL": 11,
+        "PASS": 96
+      },
+      "clientmobile": {
+        "FAIL": 2,
+        "PASS": 104
+      },
+      "clientdesktop": {
+        "PASS": 106
+      },
+      "sidepressviewer": {
+        "PASS": 12
+      },
+      "sidepressadmin": {
+        "PASS": 42
+      },
+      "sidepressowner": {
+        "FAIL": 1,
+        "PASS": 260
+      },
+      "registrycheck": {
+        "PASS": 7
+      },
+      "fieldpress": {
+        "BLOCKED": 33,
+        "FAIL": 6,
+        "PASS": 275
+      },
+      "fieldagain": {
+        "BLOCKED": 7,
+        "FAIL": 12,
+        "PASS": 36
+      },
+      "fielddetail": {
+        "FAIL": 7,
+        "PASS": 16
+      },
+      "assetdecimal": {
+        "FAIL": 22,
+        "PASS": 43
+      }
+    },
+    "responses": 131,
+    "methods": 598,
+    "compared": 598,
+    "newMethods": 3,
+    "testedMethods": 32,
+    "errors": 10,
+    "v1": 115,
+    "overlap": {
+      "matched": 1847,
+      "extra": 260
+    },
+    "modes": {
+      "Dialog": 267,
+      "Inaktiv": 216,
+      "Klick": 752,
+      "Simulerat": 13,
+      "Tidigare prov": 501,
+      "Visning": 52
+    },
+    "keyboard": {
+      "Fokus": 388,
+      "Hjälpfält": 54,
+      "Inaktiv": 2,
+      "Saknas": 12
+    },
+    "fields": {
+      "Flik": 78,
+      "Meny": 128,
+      "Simulerat": 14,
+      "Val": 52,
+      "Växla": 34
+    },
+    "fieldStatus": {
+      "FAIL": 4,
+      "PASS": 302
+    },
+    "periodPoll": {
+      "count": 320,
+      "peak": 6,
+      "parallel": 163,
+      "busy": 180
+    },
+    "last": {
+      "FAIL": 25,
+      "PASS": 1275
+    },
+    "repeated": 10
   }
 }

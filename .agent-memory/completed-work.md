@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-27 — knappar, tangentbord och löneunderlag
+
+Följde upp 1 300 av 1 801 inventerade knappförekomster med tidigare luckor samt 306 andra reglage. Jämförde de båda inventeringarna, följde Tab i formulär och kartlade 14 381 länkar. Provade lönefil och förmåner, bokföring, säljarbete, rapporter och arbetsytor. Mätte SQL för register och översikt. Se [matrisen](../docs/audits/system/matris.md) och [F193–219](../docs/audits/system/tryck.md).
+
 ## 2026-12-27 — knappar, belopp och återhämtning
 
 Genomfört 15 provserier med 1 487 kontroller. Avstämt resultatrapporter, PDF, Excel, utlägg, skatteimport, profil och registrering. Prövat 216 menyingångar, verifikationsrader och byten mellan arbetsytor. 1 801 inventerade knappförekomster har nu typ av provkoppling och nästa kontroll. Se [rapporten](../docs/audits/system/knappar.md).

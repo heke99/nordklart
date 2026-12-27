@@ -23,20 +23,37 @@ try {
     }))
     console.log(facts, errors)
     assert.equal(facts.width, width)
+    await page.locator('nav summary').click()
+    await page.locator('nav details a[href="#prestanda"]').click()
+    assert.equal(await page.evaluate(() => location.hash), '#prestanda')
+    assert.equal(await page.locator('nav details').evaluate((el) => el.open), false)
+    await page.locator('nav summary').click()
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('nav details').evaluate((el) => el.open), false)
     assert.equal(facts.rows, 46)
     assert.equal(facts.images, 7)
     assert.equal(facts.broken.length, 0)
-    assert.equal(await page.locator('#issues a').count(), 192)
+    assert.equal(await page.locator('#issues a').count(), 219)
     for (const [rank, n] of [
-      ['P0', 43],
-      ['P1', 117],
-      ['P2', 31],
+      ['P0', 47],
+      ['P1', 129],
+      ['P2', 42],
       ['Utred', 1],
     ]) {
       await page.locator('#rank').selectOption(rank)
       assert.equal(await page.locator('#issues a:visible').count(), n)
     }
+    const codes = async (selector) =>
+      page.locator(selector).evaluateAll((els) => els.map((e) => e.hash).sort())
+    assert.deepEqual(await codes('#atgarder a[href^="#F"]'), await codes('#issues a[data-rank=P0]'))
+    await page.locator('header a[href="#atgarder"]').click()
+    assert.equal(await page.evaluate(() => location.hash), '#atgarder')
     await page.locator('#rank').selectOption('P0')
+    await page.locator('#find').fill('F193')
+    assert.equal(await page.locator('#issues a:visible').count(), 1)
+    await page.locator('#issues a:visible').click()
+    assert.equal(await page.evaluate(() => location.hash), '#F193')
+    assert.ok((await page.locator('#F193').innerText()).includes('lönekonto'))
     await page.locator('#find').fill('F188')
     assert.equal(await page.locator('#issues a:visible').count(), 1)
     await page.locator('#issues a:visible').click()
@@ -62,7 +79,7 @@ try {
     await page.evaluate(() => scrollTo(0, 0))
     await page.screenshot({ path: join(out, 'portable-' + width + '.png') })
     await page.locator('a[href="#tabeller"]').first().click()
-    const f = page.frameLocator('iframe')
+    const f = await (await page.locator('iframe').elementHandle()).contentFrame()
     for (const [label, total, filters] of [
       [
         'Klick och bokföring',
@@ -105,13 +122,85 @@ try {
         'Senaste metodtäckning',
         636,
         [
-          ['Saknar svar', 41],
+          ['Saknar svar', 38],
           ['Enbart svar', 0],
-          ['Med jämförelse', 595],
+          ['Med jämförelse', 598],
         ],
       ],
-      ['Återstående metoder', 41, []],
+      ['Återstående metoder', 38, []],
+      ['Kvar efter nio omgångar', 41, []],
+      [
+        'Knappar efter omprov',
+        1801,
+        [
+          ['Saknade koppling', 617],
+          ['Annat urval förut', 683],
+          ['Tidigare prov', 501],
+          ['Visning', 52],
+          ['Simulerat', 13],
+          ['Dialog', 267],
+          ['Klick', 752],
+          ['Inaktiv', 216],
+          ['Avvikelse', 25],
+          ['Godkänt', 1275],
+          ['Hinder', 0],
+          ['Omtag', 10],
+        ],
+      ],
+      ['Bolagsbyten för ägare', 200, []],
+      ['Registerfrågor i SQL', 3, []],
+      ['Fält att stämma av', 36, []],
+      ['Reglage utan namn i ARIA-trädet', 110, []],
+      [
+        'Tab i formulär',
+        456,
+        [
+          ['Fokus', 388],
+          ['Utan namn och med fokus', 62],
+          ['Utanför skärmen', 5],
+          ['Omprov', 182],
+          ['Följ upp', 12],
+        ],
+      ],
+      [
+        'Knappar och löneunderlag',
+        2381,
+        [
+          ['Godkänt', 2114],
+          ['Avvikelse', 221],
+          ['Blockerat', 46],
+          ['Minst en sekund', 23],
+          ['HTTP 5xx', 10],
+          ['2xx med avvikelse', 6],
+        ],
+      ],
+      [
+        'Mål för visade länkar',
+        144,
+        [
+          ['Utan godkänd visning', 11],
+          ['API', 4],
+          ['Filer', 2],
+        ],
+      ],
+      ['Tidigare reglage utan exakt träff', 12, []],
+      ['Översiktens räknare', 12, []],
+      ['Översiktens periodfrågor', 4, []],
+      [
+        'Övriga reglage efter omprov',
+        306,
+        [
+          ['tab', 78],
+          ['combobox', 180],
+          ['checkbox', 10],
+          ['Godkänt', 302],
+          ['Avvikelse', 4],
+          ['Blockerat', 0],
+          ['switch', 38],
+        ],
+      ],
     ]) {
+      console.log(width, label)
       await f.locator('#type').selectOption({ label })
       assert.equal(await f.locator('tbody tr').count(), total)
       for (const [name, n] of filters) {

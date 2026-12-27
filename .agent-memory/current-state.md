@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-27 — knappar, tangentbord och löneunderlag
+
+Avvakta med godkännande av 1b1bee5. [Omgång tio](../docs/audits/system/tryck.md) visar ett rensat konto i lönefilen för 14 000 kr, ogiltig kontodel som tio nollor samt Enter som raderade en förmån och samtidigt ändrade lönen. Vid avyttring bokfördes 48 000 kr i förlust när priset skrevs 60000,00. Totalt 219 numrerade fynd varav 47 P0. Läs [tio prioriterade rättningar](../docs/audits/system/atgarder.md). Endast lokala syntetiska tester, inga ändringar av produkt eller drift.
+
 ## 2026-12-27 — knappar, belopp och återhämtning
 
 Nionde omgången på 1b1bee5 visar sex nya P0 bland 30 numrerade fynd. Avvakta med godkännande. Resultaträkning, PDF och Excel gav 9 700 kr mot bokförda 300 kr. Andra stopp gäller sena svar, representation, privat motkonto och importerat tecken. Totalt 192 fynd varav 43 P0. Läs [F163–192](../docs/audits/system/knappar.md) och [uppföljning per knapp](../docs/audits/system/underlag/knapp-lage.tsv). Endast granskning i lokal testkopia.

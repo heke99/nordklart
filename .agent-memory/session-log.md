@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-27 — knappar, tangentbord och löneunderlag
+
+Fördelade arbetet på menyer, register, ekonomi och reglage. Provade parallellt löneunderlag och betalfil, kompletterade med en tangentbordsgenomgång och knöt testerna till frysta inventeringar. Använde lokal pgflow10 från omgång fyra med blockerad extern trafik, minneslagring och postsimulering. Bokförde åtta syntetiska avyttringar, jämförde SQL och stängde labbet. Inga verkliga transaktioner, utskick, personuppgifter eller produktionsändringar ingick.
+
 ## 2026-12-27 — knappar, belopp och återhämtning
 
 Fördelade arbetet på registrering och menyer, verifikationsknappar, datumval samt utlägg och skatt. Återanvände syntetisk kopia pgflow9 före och efter lokal omstart med manuell skatteimport och anonym demo. Validerade provrader mot 15 råserier, stämde av med SQL och stängde labbet. Produktkoden, produktionen och externa tjänster är oförändrade.

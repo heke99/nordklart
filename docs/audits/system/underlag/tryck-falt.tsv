@@ -1,0 +1,307 @@
+Kod	Vy	Roll	Bredd	Index	Område	Typ	Text eller namn	Beredskap	Omgång tio	Senaste utfall	Prov i omgång tio
+R0001	/assets/[id]/dispose	owner	390	26	main	combobox	Räkenskapsperiod	CHANGED	Meny	PASS	FIELDPRESS-035
+R0002	/assets/[id]/dispose	owner	390	29	main	combobox	Momsbehandling	CHANGED	Meny	PASS	FIELDPRESS-036
+R0003	/assets/[id]/dispose	owner	390	31	main	switch	Räkna ut moms automatiskt	CHANGED	Växla	PASS	FIELDPRESS-037
+R0004	/assets/[id]/dispose	owner	390	32	main	switch	Bokför jämkning	CHANGED	Växla	FAIL	FIELDPRESS-038, FIELDAGAIN-006
+R0005	/assets/[id]/dispose	owner	1440	26	main	combobox	Räkenskapsperiod	READY	Meny	PASS	FIELDPRESS-176
+R0006	/assets/[id]/dispose	owner	1440	29	main	combobox	Momsbehandling	READY	Meny	PASS	FIELDPRESS-177
+R0007	/assets/[id]/dispose	owner	1440	31	main	switch	Räkna ut moms automatiskt	READY	Växla	PASS	FIELDPRESS-178
+R0008	/assets/[id]/dispose	owner	1440	32	main	switch	Bokför jämkning	READY	Växla	FAIL	FIELDPRESS-179, FIELDAGAIN-026
+R0009	/bookkeeping	owner	390	24	main	tab	Verifikationer	READY	Flik	PASS	FIELDPRESS-043
+R0010	/bookkeeping	owner	390	25	main	tab	Ny verifikation (A21)	READY	Flik	PASS	FIELDPRESS-044
+R0011	/bookkeeping	owner	390	26	main	tab	Kontoplan	READY	Flik	PASS	FIELDPRESS-045
+R0012	/bookkeeping	owner	390	27	main	combobox	Alla räkenskapsår	READY	Val	PASS	FIELDPRESS-039
+R0013	/bookkeeping	owner	390	28	main	switch	Visa saknade underlag	READY	Växla	PASS	FIELDPRESS-040, FIELDAGAIN-007
+R0014	/bookkeeping	owner	390	29	main	combobox	Datum, nyast först	READY	Val	PASS	FIELDPRESS-041
+R0015	/bookkeeping	owner	390	30	main	combobox	Verifikationsserie	READY	Val	PASS	FIELDPRESS-042
+R0016	/bookkeeping	owner	1440	24	main	tab	Verifikationer	READY	Flik	PASS	FIELDPRESS-184
+R0017	/bookkeeping	owner	1440	25	main	tab	Ny verifikation (A21)	READY	Flik	PASS	FIELDPRESS-185
+R0018	/bookkeeping	owner	1440	26	main	tab	Kontoplan	READY	Flik	PASS	FIELDPRESS-186
+R0019	/bookkeeping	owner	1440	27	main	combobox	Alla räkenskapsår	READY	Val	PASS	FIELDPRESS-180
+R0020	/bookkeeping	owner	1440	28	main	switch	Visa saknade underlag	READY	Växla	PASS	FIELDPRESS-181, FIELDAGAIN-027
+R0021	/bookkeeping	owner	1440	29	main	combobox	Datum, nyast först	READY	Val	PASS	FIELDPRESS-182
+R0022	/bookkeeping	owner	1440	30	main	combobox	Verifikationsserie	READY	Val	PASS	FIELDPRESS-183
+R0023	/bookkeeping	viewer	390	21	main	tab	Verifikationer	READY	Flik	PASS	FIELDPRESS-005
+R0024	/bookkeeping	viewer	390	22	main	tab	Ny verifikation (A21)	READY	Flik	PASS	FIELDPRESS-006
+R0025	/bookkeeping	viewer	390	23	main	tab	Kontoplan	READY	Flik	PASS	FIELDPRESS-007
+R0026	/bookkeeping	viewer	390	24	main	combobox	Alla räkenskapsår	READY	Val	PASS	FIELDPRESS-001
+R0027	/bookkeeping	viewer	390	25	main	switch	Visa saknade underlag	READY	Växla	PASS	FIELDPRESS-002, FIELDAGAIN-001
+R0028	/bookkeeping	viewer	390	26	main	combobox	Datum, nyast först	READY	Val	PASS	FIELDPRESS-003
+R0029	/bookkeeping	viewer	390	27	main	combobox	Verifikationsserie	READY	Val	PASS	FIELDPRESS-004
+R0030	/bookkeeping	viewer	1440	21	main	tab	Verifikationer	READY	Flik	PASS	FIELDPRESS-015
+R0031	/bookkeeping	viewer	1440	22	main	tab	Ny verifikation (A21)	READY	Flik	PASS	FIELDPRESS-016
+R0032	/bookkeeping	viewer	1440	23	main	tab	Kontoplan	READY	Flik	PASS	FIELDPRESS-017
+R0033	/bookkeeping	viewer	1440	24	main	combobox	Alla räkenskapsår	READY	Val	PASS	FIELDPRESS-011
+R0034	/bookkeeping	viewer	1440	25	main	switch	Visa saknade underlag	READY	Växla	PASS	FIELDPRESS-012, FIELDAGAIN-002
+R0035	/bookkeeping	viewer	1440	26	main	combobox	Datum, nyast först	READY	Val	PASS	FIELDPRESS-013
+R0036	/bookkeeping	viewer	1440	27	main	combobox	Verifikationsserie	READY	Val	PASS	FIELDPRESS-014
+R0037	/bookkeeping/periodiseringar	owner	390	23	main	tab	Aktiva	READY	Flik	PASS	FIELDPRESS-046
+R0038	/bookkeeping/periodiseringar	owner	390	24	main	tab	Avslutade	READY	Flik	PASS	FIELDPRESS-047
+R0039	/bookkeeping/periodiseringar	owner	390	25	main	tab	Alla	READY	Flik	PASS	FIELDPRESS-048
+R0040	/bookkeeping/periodiseringar	owner	1440	23	main	tab	Aktiva	READY	Flik	PASS	FIELDPRESS-187
+R0041	/bookkeeping/periodiseringar	owner	1440	24	main	tab	Avslutade	READY	Flik	PASS	FIELDPRESS-188
+R0042	/bookkeeping/periodiseringar	owner	1440	25	main	tab	Alla	READY	Flik	PASS	FIELDPRESS-189
+R0043	/bookkeeping/year-end	owner	390	24	main	combobox	Räkenskapsår 2024 (2024-01-01 – 2024-12-31)	READY	Meny	PASS	FIELDPRESS-049
+R0044	/bookkeeping/year-end	owner	1440	24	main	combobox	Räkenskapsår 2024 (2024-01-01 – 2024-12-31)	READY	Meny	PASS	FIELDPRESS-190
+R0045	/deadlines	owner	390	24	main	combobox	Ej klara	TIMEOUT	Val	PASS	FIELDPRESS-050
+R0046	/deadlines	owner	390	25	main	combobox	Alla typer	TIMEOUT	Val	PASS	FIELDPRESS-051
+R0047	/deadlines	owner	1440	24	main	combobox	Ej klara	READY	Val	PASS	FIELDPRESS-191
+R0048	/deadlines	owner	1440	25	main	combobox	Alla typer	READY	Val	PASS	FIELDPRESS-192
+R0049	/import	owner	390	23	main	tab	Importera	READY	Flik	PASS	FIELDPRESS-052
+R0050	/import	owner	390	24	main	tab	Exportera	READY	Flik	PASS	FIELDPRESS-053
+R0051	/import	owner	1440	23	main	tab	Importera	READY	Flik	PASS	FIELDPRESS-193
+R0052	/import	owner	1440	24	main	tab	Exportera	READY	Flik	PASS	FIELDPRESS-194
+R0053	/invoices	owner	390	28	main	combobox	Alla	READY	Val	PASS	FIELDPRESS-054
+R0054	/invoices	owner	1440	29	main	tab	Alla	READY	Flik	PASS	FIELDPRESS-195
+R0055	/invoices	owner	1440	30	main	tab	Obetalda	READY	Flik	PASS	FIELDPRESS-196
+R0056	/invoices	owner	1440	31	main	tab	Betalda	READY	Flik	PASS	FIELDPRESS-197
+R0057	/invoices	owner	1440	32	main	tab	Utkast	READY	Flik	PASS	FIELDPRESS-198
+R0058	/invoices	owner	1440	33	main	tab	Proforma	READY	Flik	PASS	FIELDPRESS-199
+R0059	/invoices	owner	1440	34	main	tab	Följesedel	READY	Flik	PASS	FIELDPRESS-200
+R0060	/invoices	owner	1440	35	main	tab	Kredit	READY	Flik	PASS	FIELDPRESS-201
+R0061	/invoices	owner	1440	36	main	tab	Makulerade	READY	Flik	PASS	FIELDPRESS-202
+R0062	/invoices	viewer	390	24	main	combobox	Alla	READY	Val	PASS	FIELDPRESS-008
+R0063	/invoices	viewer	1440	25	main	tab	Alla	READY	Flik	PASS	FIELDPRESS-018
+R0064	/invoices	viewer	1440	26	main	tab	Obetalda	READY	Flik	PASS	FIELDPRESS-019
+R0065	/invoices	viewer	1440	27	main	tab	Betalda	READY	Flik	PASS	FIELDPRESS-020
+R0066	/invoices	viewer	1440	28	main	tab	Utkast	READY	Flik	PASS	FIELDPRESS-021
+R0067	/invoices	viewer	1440	29	main	tab	Proforma	READY	Flik	PASS	FIELDPRESS-022
+R0068	/invoices	viewer	1440	30	main	tab	Följesedel	READY	Flik	PASS	FIELDPRESS-023
+R0069	/invoices	viewer	1440	31	main	tab	Kredit	READY	Flik	PASS	FIELDPRESS-024
+R0070	/invoices	viewer	1440	32	main	tab	Makulerade	READY	Flik	PASS	FIELDPRESS-025
+R0071	/invoices/[id]/edit	owner	390	25	main	combobox	Testpost	READY	Meny	PASS	FIELDPRESS-055
+R0072	/invoices/[id]/edit	owner	390	29	main	combobox	invoice_editor.article_free_text	READY	Meny	PASS	FIELDPRESS-056
+R0073	/invoices/[id]/edit	owner	390	35	main	combobox	st	READY	Meny	PASS	FIELDPRESS-057
+R0074	/invoices/[id]/edit	owner	390	38	main	combobox	25%	READY	Meny	PASS	FIELDPRESS-058
+R0075	/invoices/[id]/edit	owner	390	45	main	combobox	Faktura	READY	Meny	PASS	FIELDPRESS-059
+R0076	/invoices/[id]/edit	owner	390	47	main	combobox	SEK	READY	Meny	PASS	FIELDPRESS-060
+R0077	/invoices/[id]/edit	owner	390	54	main	switch	invoice_editor.ore_rounding_label	READY	Växla	PASS	FIELDPRESS-061
+R0078	/invoices/[id]/edit	owner	1440	25	main	combobox	Testpost	READY	Meny	PASS	FIELDPRESS-203, FIELDAGAIN-028
+R0079	/invoices/[id]/edit	owner	1440	29	main	combobox	invoice_editor.article_free_text	READY	Meny	PASS	FIELDPRESS-204
+R0080	/invoices/[id]/edit	owner	1440	35	main	combobox	st	READY	Meny	PASS	FIELDPRESS-205
+R0081	/invoices/[id]/edit	owner	1440	38	main	combobox	25%	READY	Meny	PASS	FIELDPRESS-206
+R0082	/invoices/[id]/edit	owner	1440	45	main	combobox	Faktura	READY	Meny	PASS	FIELDPRESS-207
+R0083	/invoices/[id]/edit	owner	1440	47	main	combobox	SEK	READY	Meny	PASS	FIELDPRESS-208
+R0084	/invoices/[id]/edit	owner	1440	54	main	switch	invoice_editor.ore_rounding_label	READY	Växla	PASS	FIELDPRESS-209
+R0085	/invoices/new	owner	390	24	main	tab	Faktura	READY	Flik	PASS	FIELDPRESS-068
+R0086	/invoices/new	owner	390	25	main	tab	Självfaktura	READY	Flik	PASS	FIELDPRESS-069
+R0087	/invoices/new	owner	390	27	main	combobox	Välj kund	READY	Meny	PASS	FIELDPRESS-062
+R0088	/invoices/new	owner	390	33	main	combobox	st	READY	Meny	PASS	FIELDPRESS-063
+R0089	/invoices/new	owner	390	36	main	combobox		READY	Meny	FAIL	FIELDPRESS-064, FIELDAGAIN-010
+R0090	/invoices/new	owner	390	39	main	combobox	Ingen	READY	Meny	PASS	FIELDPRESS-065
+R0091	/invoices/new	owner	390	43	main	combobox	Faktura	READY	Meny	PASS	FIELDPRESS-066
+R0092	/invoices/new	owner	390	45	main	combobox	SEK	READY	Meny	PASS	FIELDPRESS-067
+R0093	/invoices/new	owner	1440	24	main	tab	Faktura	READY	Flik	PASS	FIELDPRESS-216
+R0094	/invoices/new	owner	1440	25	main	tab	Självfaktura	READY	Flik	PASS	FIELDPRESS-217
+R0095	/invoices/new	owner	1440	27	main	combobox	Välj kund	READY	Meny	PASS	FIELDPRESS-210
+R0096	/invoices/new	owner	1440	33	main	combobox	st	READY	Meny	PASS	FIELDPRESS-211
+R0097	/invoices/new	owner	1440	36	main	combobox		READY	Meny	FAIL	FIELDPRESS-212, FIELDAGAIN-031
+R0098	/invoices/new	owner	1440	39	main	combobox	Ingen	READY	Meny	PASS	FIELDPRESS-213
+R0099	/invoices/new	owner	1440	43	main	combobox	Faktura	READY	Meny	PASS	FIELDPRESS-214
+R0100	/invoices/new	owner	1440	45	main	combobox	SEK	READY	Meny	PASS	FIELDPRESS-215
+R0101	/invoices/recurring/new	owner	390	25	main	combobox	Kund	READY	Meny	PASS	FIELDPRESS-070
+R0102	/invoices/recurring/new	owner	390	27	main	combobox	Valuta	READY	Meny	PASS	FIELDPRESS-071
+R0103	/invoices/recurring/new	owner	390	29	main	combobox	Hur ofta	READY	Meny	PASS	FIELDPRESS-072
+R0104	/invoices/recurring/new	owner	390	32	main	combobox	Fakturan avser	READY	Meny	PASS	FIELDPRESS-073
+R0105	/invoices/recurring/new	owner	390	39	main	combobox	Artikel	READY	Meny	PASS	FIELDPRESS-074
+R0106	/invoices/recurring/new	owner	390	43	main	combobox	Enhet	READY	Meny	PASS	FIELDPRESS-075
+R0107	/invoices/recurring/new	owner	390	46	main	combobox	Moms	READY	Meny	PASS	FIELDPRESS-076
+R0108	/invoices/recurring/new	owner	1440	25	main	combobox	Kund	READY	Meny	PASS	FIELDPRESS-218, FIELDAGAIN-032
+R0109	/invoices/recurring/new	owner	1440	27	main	combobox	Valuta	READY	Meny	PASS	FIELDPRESS-219
+R0110	/invoices/recurring/new	owner	1440	29	main	combobox	Hur ofta	READY	Meny	PASS	FIELDPRESS-220
+R0111	/invoices/recurring/new	owner	1440	32	main	combobox	Fakturan avser	READY	Meny	PASS	FIELDPRESS-221
+R0112	/invoices/recurring/new	owner	1440	39	main	combobox	Artikel	READY	Meny	PASS	FIELDPRESS-222, FIELDAGAIN-033
+R0113	/invoices/recurring/new	owner	1440	43	main	combobox	Enhet	READY	Meny	PASS	FIELDPRESS-223
+R0114	/invoices/recurring/new	owner	1440	46	main	combobox	Moms	READY	Meny	PASS	FIELDPRESS-224
+R0115	/kpi	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-077
+R0116	/kpi	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-225, FIELDAGAIN-034
+R0117	/pending	owner	390	23	main	tab	Väntande (0)	READY	Flik	PASS	FIELDPRESS-078
+R0118	/pending	owner	390	24	main	tab	Godkända (0)	READY	Flik	PASS	FIELDPRESS-079
+R0119	/pending	owner	390	25	main	tab	Avvisade (3)	READY	Flik	PASS	FIELDPRESS-080
+R0120	/pending	owner	1440	23	main	tab	Väntande (0)	READY	Flik	PASS	FIELDPRESS-226
+R0121	/pending	owner	1440	24	main	tab	Godkända (0)	READY	Flik	PASS	FIELDPRESS-227
+R0122	/pending	owner	1440	25	main	tab	Avvisade (3)	READY	Flik	PASS	FIELDPRESS-228
+R0123	/platform/price-plans	admin	390	20	main	tab	Översikt	READY	Flik	PASS	FIELDPRESS-027
+R0124	/platform/price-plans	admin	390	21	main	tab	Planer, tillägg och publicering	READY	Flik	PASS	FIELDPRESS-028
+R0125	/platform/price-plans	admin	390	22	main	tab	Limits, åtkomst och kunder	READY	Flik	PASS	FIELDPRESS-029
+R0126	/platform/price-plans	admin	390	23	main	tab	Stripe och händelser	READY	Flik	PASS	FIELDPRESS-030
+R0127	/platform/price-plans	admin	1440	20	main	tab	Översikt	READY	Flik	PASS	FIELDPRESS-031
+R0128	/platform/price-plans	admin	1440	21	main	tab	Planer, tillägg och publicering	READY	Flik	PASS	FIELDPRESS-032
+R0129	/platform/price-plans	admin	1440	22	main	tab	Limits, åtkomst och kunder	READY	Flik	PASS	FIELDPRESS-033
+R0130	/platform/price-plans	admin	1440	23	main	tab	Stripe och händelser	READY	Flik	PASS	FIELDPRESS-034
+R0131	/reports	owner	390	23	main	combobox	2026 (2026-01-01 — 2026-12-31)	TIMEOUT	Val	PASS	FIELDPRESS-081
+R0132	/reports	owner	1440	23	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Val	PASS	FIELDPRESS-229
+R0133	/reports	viewer	390	20	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Val	PASS	FIELDPRESS-009
+R0134	/reports	viewer	1440	20	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Val	PASS	FIELDPRESS-026
+R0135	/reports/balance-sheet	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-082
+R0136	/reports/balance-sheet	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-230, FIELDAGAIN-035
+R0137	/reports/balansrapport	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	TIMEOUT	Meny	PASS	FIELDPRESS-083
+R0138	/reports/balansrapport	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-231, FIELDAGAIN-036
+R0139	/reports/bank-reconciliation	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-084, FIELDAGAIN-011
+R0140	/reports/bank-reconciliation	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-232, FIELDAGAIN-037
+R0141	/reports/grundbok	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	TIMEOUT	Meny	PASS	FIELDPRESS-085
+R0142	/reports/grundbok	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-233, FIELDAGAIN-038
+R0143	/reports/huvudbok	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-086, FIELDAGAIN-012
+R0144	/reports/huvudbok	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-234, FIELDAGAIN-039
+R0145	/reports/income-statement	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-087, FIELDAGAIN-013
+R0146	/reports/income-statement	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-235
+R0147	/reports/ink2-declaration	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-088, FIELDAGAIN-014
+R0148	/reports/ink2-declaration	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-236
+R0149	/reports/kassaflodesanalys	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-089
+R0150	/reports/kassaflodesanalys	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-237, FIELDAGAIN-040
+R0151	/reports/kundreskontra	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-090
+R0152	/reports/kundreskontra	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-238, FIELDAGAIN-041
+R0153	/reports/ne-declaration	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	TIMEOUT	Meny	PASS	FIELDPRESS-091, FIELDAGAIN-015
+R0154	/reports/ne-declaration	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-239
+R0155	/reports/periodisk-sammanstallning	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-092
+R0156	/reports/periodisk-sammanstallning	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-240
+R0157	/reports/resultatrapport	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-093
+R0158	/reports/resultatrapport	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-241
+R0159	/reports/supplier-ledger	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-094
+R0160	/reports/supplier-ledger	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-242, FIELDAGAIN-042
+R0161	/reports/trial-balance	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-095
+R0162	/reports/trial-balance	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-243
+R0163	/reports/vat-declaration	owner	390	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-096
+R0164	/reports/vat-declaration	owner	1440	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	Meny	PASS	FIELDPRESS-244, FIELDAGAIN-043
+R0165	/salary/employees/[id]	owner	390	32	main	combobox	Typ	READY	Meny	PASS	FIELDPRESS-097
+R0166	/salary/employees/[id]	owner	390	37	main	combobox	Löneform*	READY	Meny	PASS	FIELDPRESS-098
+R0167	/salary/employees/[id]	owner	390	40	main	combobox	Skatteform	READY	Meny	PASS	FIELDPRESS-099
+R0168	/salary/employees/[id]	owner	390	43	main	combobox	Semesterregel	READY	Meny	PASS	FIELDPRESS-100
+R0169	/salary/employees/[id]	owner	1440	32	main	combobox	Typ	READY	Meny	PASS	FIELDPRESS-245
+R0170	/salary/employees/[id]	owner	1440	37	main	combobox	Löneform*	READY	Meny	PASS	FIELDPRESS-246
+R0171	/salary/employees/[id]	owner	1440	40	main	combobox	Skatteform	READY	Meny	PASS	FIELDPRESS-247
+R0172	/salary/employees/[id]	owner	1440	43	main	combobox	Semesterregel	READY	Meny	PASS	FIELDPRESS-248
+R0173	/salary/employees/new	owner	390	32	main	combobox	Typ	READY	Meny	PASS	FIELDPRESS-101
+R0174	/salary/employees/new	owner	390	37	main	combobox	Löneform*	READY	Meny	PASS	FIELDPRESS-102
+R0175	/salary/employees/new	owner	390	40	main	combobox	Skatteform	READY	Meny	PASS	FIELDPRESS-103
+R0176	/salary/employees/new	owner	390	45	main	combobox	Kolumn	READY	Meny	PASS	FIELDPRESS-104
+R0177	/salary/employees/new	owner	390	47	main	combobox	Semesterregel	READY	Meny	PASS	FIELDPRESS-105
+R0178	/salary/employees/new	owner	1440	32	main	combobox	Typ	READY	Meny	PASS	FIELDPRESS-249
+R0179	/salary/employees/new	owner	1440	37	main	combobox	Löneform*	READY	Meny	PASS	FIELDPRESS-250
+R0180	/salary/employees/new	owner	1440	40	main	combobox	Skatteform	READY	Meny	PASS	FIELDPRESS-251
+R0181	/salary/employees/new	owner	1440	45	main	combobox	Kolumn	READY	Meny	PASS	FIELDPRESS-252
+R0182	/salary/employees/new	owner	1440	47	main	combobox	Semesterregel	READY	Meny	PASS	FIELDPRESS-253
+R0183	/salary/runs/[id]	owner	390	27	main	combobox	Bankgirot LB-fil	READY	Meny	PASS	FIELDPRESS-106
+R0184	/salary/runs/[id]	owner	1440	27	main	combobox	Bankgirot LB-fil	READY	Meny	PASS	FIELDPRESS-254
+R0185	/settings/[[...section]]	owner	390	13	dialog	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-107, FIELDAGAIN-016, FIELDDETAIL-001
+R0186	/settings/account	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-108
+R0187	/settings/account	viewer	390	20	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-010
+R0188	/settings/api	owner	390	23	main	combobox	Inställningar	TIMEOUT	Meny	PASS	FIELDPRESS-109
+R0189	/settings/assistant	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-110
+R0190	/settings/assistant	owner	390	37	main	tab	Minne	READY	Flik	PASS	FIELDPRESS-111, FIELDAGAIN-017, FIELDDETAIL-004
+R0191	/settings/assistant	owner	390	38	main	tab	Kompetens	READY	Flik	PASS	FIELDPRESS-112, FIELDAGAIN-018, FIELDDETAIL-006
+R0192	/settings/assistant	owner	390	39	main	tab	FAQ	READY	Flik	PASS	FIELDPRESS-113, FIELDAGAIN-019, FIELDDETAIL-008
+R0193	/settings/assistant	owner	1440	37	main	tab	Minne	READY	Flik	PASS	FIELDPRESS-255, FIELDAGAIN-044, FIELDDETAIL-011
+R0194	/settings/assistant	owner	1440	38	main	tab	Kompetens	READY	Flik	PASS	FIELDPRESS-256, FIELDAGAIN-045, FIELDDETAIL-013
+R0195	/settings/assistant	owner	1440	39	main	tab	FAQ	READY	Flik	PASS	FIELDPRESS-257, FIELDAGAIN-046, FIELDDETAIL-015
+R0196	/settings/automation	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-114
+R0197	/settings/automation	owner	390	37	main	combobox	Föreslå	READY	Val	PASS	FIELDPRESS-115
+R0198	/settings/automation	owner	390	38	main	combobox	Auto (säker)	READY	Val	PASS	FIELDPRESS-116
+R0199	/settings/automation	owner	390	39	main	combobox	Föreslå	READY	Val	PASS	FIELDPRESS-117
+R0200	/settings/automation	owner	390	40	main	combobox	Skapa granskningar	READY	Val	PASS	FIELDPRESS-118
+R0201	/settings/automation	owner	390	44	main	switch	Kundfakturor	READY	Växla	PASS	FIELDPRESS-119
+R0202	/settings/automation	owner	390	45	main	switch	Leverantörsfakturor	READY	Växla	PASS	FIELDPRESS-120
+R0203	/settings/automation	owner	390	46	main	switch	Bankavgifter	READY	Växla	PASS	FIELDPRESS-121
+R0204	/settings/automation	owner	390	47	main	switch	Kategoribokningar	READY	Växla	PASS	FIELDPRESS-122
+R0205	/settings/automation	owner	390	48	main	switch	Skattebetalningar	READY	Växla	PASS	FIELDPRESS-123
+R0206	/settings/automation	owner	390	49	main	switch	Löneutbetalningar	READY	Växla	PASS	FIELDPRESS-124
+R0207	/settings/automation	owner	1440	37	main	combobox	Föreslå	READY	Val	PASS	FIELDPRESS-258
+R0208	/settings/automation	owner	1440	38	main	combobox	Auto (säker)	READY	Val	PASS	FIELDPRESS-259
+R0209	/settings/automation	owner	1440	39	main	combobox	Föreslå	READY	Val	PASS	FIELDPRESS-260
+R0210	/settings/automation	owner	1440	40	main	combobox	Skapa granskningar	READY	Val	PASS	FIELDPRESS-261
+R0211	/settings/automation	owner	1440	44	main	switch	Kundfakturor	READY	Växla	PASS	FIELDPRESS-262
+R0212	/settings/automation	owner	1440	45	main	switch	Leverantörsfakturor	READY	Växla	PASS	FIELDPRESS-263
+R0213	/settings/automation	owner	1440	46	main	switch	Bankavgifter	READY	Växla	PASS	FIELDPRESS-264
+R0214	/settings/automation	owner	1440	47	main	switch	Kategoribokningar	READY	Växla	PASS	FIELDPRESS-265
+R0215	/settings/automation	owner	1440	48	main	switch	Skattebetalningar	READY	Växla	PASS	FIELDPRESS-266
+R0216	/settings/automation	owner	1440	49	main	switch	Löneutbetalningar	READY	Växla	PASS	FIELDPRESS-267
+R0217	/settings/bankid	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-125
+R0218	/settings/banking	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-126
+R0219	/settings/billing	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-127
+R0220	/settings/bookkeeping	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-128
+R0221	/settings/bookkeeping	owner	390	37	main	combobox	Regelverk	READY	Meny	PASS	FIELDPRESS-129, FIELDAGAIN-020
+R0222	/settings/bookkeeping	owner	390	41	main	combobox	Automatisk låsning efter	READY	Val	PASS	FIELDPRESS-130
+R0223	/settings/bookkeeping	owner	390	44	main	combobox	Manuella verifikat	READY	Val	PASS	FIELDPRESS-131
+R0224	/settings/bookkeeping	owner	390	45	main	combobox	Kundfakturor (skapande)	READY	Val	PASS	FIELDPRESS-132
+R0225	/settings/bookkeeping	owner	390	46	main	combobox	Kundfakturor (betalning)	READY	Val	PASS	FIELDPRESS-133
+R0226	/settings/bookkeeping	owner	390	47	main	combobox	Leverantörsfakturor (registrering)	READY	Val	PASS	FIELDPRESS-134
+R0227	/settings/bookkeeping	owner	390	48	main	combobox	Leverantörsfakturor (betalning)	READY	Val	PASS	FIELDPRESS-135
+R0228	/settings/bookkeeping	owner	390	49	main	combobox	Lön	READY	Val	PASS	FIELDPRESS-136
+R0229	/settings/bookkeeping	owner	390	50	main	combobox	Banktransaktioner	READY	Val	PASS	FIELDPRESS-137
+R0230	/settings/bookkeeping	owner	390	51	main	combobox	Påminnelseavgifter	READY	Val	PASS	FIELDPRESS-138
+R0231	/settings/bookkeeping	owner	390	52	main	combobox	Ingående balanser	READY	Val	PASS	FIELDPRESS-139
+R0232	/settings/bookkeeping	owner	390	53	main	combobox	Bokslut	READY	Val	PASS	FIELDPRESS-140
+R0233	/settings/bookkeeping	owner	390	55	main	switch	Aktivera automatisk periodiseringsdetektering	READY	Växla	PASS	FIELDPRESS-141
+R0234	/settings/bookkeeping	owner	1440	37	main	combobox	Regelverk	READY	Meny	PASS	FIELDPRESS-268, FIELDAGAIN-047
+R0235	/settings/bookkeeping	owner	1440	41	main	combobox	Automatisk låsning efter	READY	Val	PASS	FIELDPRESS-269
+R0236	/settings/bookkeeping	owner	1440	44	main	combobox	Manuella verifikat	READY	Val	PASS	FIELDPRESS-270
+R0237	/settings/bookkeeping	owner	1440	45	main	combobox	Kundfakturor (skapande)	READY	Val	PASS	FIELDPRESS-271
+R0238	/settings/bookkeeping	owner	1440	46	main	combobox	Kundfakturor (betalning)	READY	Val	PASS	FIELDPRESS-272
+R0239	/settings/bookkeeping	owner	1440	47	main	combobox	Leverantörsfakturor (registrering)	READY	Val	PASS	FIELDPRESS-273
+R0240	/settings/bookkeeping	owner	1440	48	main	combobox	Leverantörsfakturor (betalning)	READY	Val	PASS	FIELDPRESS-274
+R0241	/settings/bookkeeping	owner	1440	49	main	combobox	Lön	READY	Val	PASS	FIELDPRESS-275
+R0242	/settings/bookkeeping	owner	1440	50	main	combobox	Banktransaktioner	READY	Val	PASS	FIELDPRESS-276
+R0243	/settings/bookkeeping	owner	1440	51	main	combobox	Påminnelseavgifter	READY	Val	PASS	FIELDPRESS-277
+R0244	/settings/bookkeeping	owner	1440	52	main	combobox	Ingående balanser	READY	Val	PASS	FIELDPRESS-278
+R0245	/settings/bookkeeping	owner	1440	53	main	combobox	Bokslut	READY	Val	PASS	FIELDPRESS-279
+R0246	/settings/bookkeeping	owner	1440	55	main	switch	Aktivera automatisk periodiseringsdetektering	READY	Växla	PASS	FIELDPRESS-280
+R0247	/settings/company	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-142
+R0248	/settings/company	owner	390	49	main	combobox	Läsbehörighet	READY	Meny	PASS	FIELDPRESS-143
+R0249	/settings/company	owner	1440	49	main	combobox	Läsbehörighet	READY	Meny	PASS	FIELDPRESS-281
+R0250	/settings/integrations	owner	390	23	main	combobox	Inställningar	TIMEOUT	Meny	PASS	FIELDPRESS-144
+R0251	/settings/invoicing	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-145
+R0252	/settings/invoicing	owner	390	39	main	combobox	t.ex. Nordea	READY	Meny	PASS	FIELDPRESS-146
+R0253	/settings/invoicing	owner	390	49	main	switch		READY	Simulerat	PASS	FIELDPRESS-147
+R0254	/settings/invoicing	owner	390	50	main	switch		READY	Simulerat	PASS	FIELDPRESS-148
+R0255	/settings/invoicing	owner	390	51	main	switch		READY	Simulerat	PASS	FIELDPRESS-149
+R0256	/settings/invoicing	owner	390	52	main	switch		READY	Simulerat	PASS	FIELDPRESS-150
+R0257	/settings/invoicing	owner	390	53	main	switch		READY	Simulerat	PASS	FIELDPRESS-151
+R0258	/settings/invoicing	owner	390	54	main	switch		READY	Simulerat	PASS	FIELDPRESS-152
+R0259	/settings/invoicing	owner	390	55	main	switch		READY	Simulerat	PASS	FIELDPRESS-153
+R0260	/settings/invoicing	owner	1440	39	main	combobox	t.ex. Nordea	READY	Meny	PASS	FIELDPRESS-282
+R0261	/settings/invoicing	owner	1440	49	main	switch		READY	Simulerat	PASS	FIELDPRESS-283
+R0262	/settings/invoicing	owner	1440	50	main	switch		READY	Simulerat	PASS	FIELDPRESS-284
+R0263	/settings/invoicing	owner	1440	51	main	switch		READY	Simulerat	PASS	FIELDPRESS-285
+R0264	/settings/invoicing	owner	1440	52	main	switch		READY	Simulerat	PASS	FIELDPRESS-286
+R0265	/settings/invoicing	owner	1440	53	main	switch		READY	Simulerat	PASS	FIELDPRESS-287
+R0266	/settings/invoicing	owner	1440	54	main	switch		READY	Simulerat	PASS	FIELDPRESS-288
+R0267	/settings/invoicing	owner	1440	55	main	switch		READY	Simulerat	PASS	FIELDPRESS-289
+R0268	/settings/salary	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-154
+R0269	/settings/tax	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-155
+R0270	/settings/tax	owner	390	37	main	checkbox	F-skattsedel	READY	Växla	PASS	FIELDPRESS-156
+R0271	/settings/tax	owner	390	40	main	checkbox	Momsregistrerad	READY	Växla	PASS	FIELDPRESS-157
+R0272	/settings/tax	owner	390	46	main	combobox	Januari	READY	Meny	PASS	FIELDPRESS-158
+R0273	/settings/tax	owner	390	48	main	checkbox	Betalar löner	READY	Växla	PASS	FIELDPRESS-159
+R0274	/settings/tax	owner	1440	37	main	checkbox	F-skattsedel	READY	Växla	PASS	FIELDPRESS-290
+R0275	/settings/tax	owner	1440	40	main	checkbox	Momsregistrerad	READY	Växla	PASS	FIELDPRESS-291
+R0276	/settings/tax	owner	1440	46	main	combobox	Januari	READY	Meny	PASS	FIELDPRESS-292
+R0277	/settings/tax	owner	1440	48	main	checkbox	Betalar löner	READY	Växla	PASS	FIELDPRESS-293
+R0278	/settings/team	owner	390	23	main	combobox	Inställningar	TIMEOUT	Meny	PASS	FIELDPRESS-160
+R0279	/settings/templates	owner	390	23	main	combobox	Inställningar	READY	Meny	PASS	FIELDPRESS-161
+R0280	/settings/webhooks	owner	390	23	main	combobox	Inställningar	TIMEOUT	Meny	PASS	FIELDPRESS-162
+R0281	/settings/webhooks	owner	390	39	main	combobox	Välj händelse	TIMEOUT	Meny	PASS	FIELDPRESS-163
+R0282	/settings/webhooks	owner	1440	39	main	combobox	Välj händelse	READY	Meny	PASS	FIELDPRESS-294
+R0283	/skattekonto	owner	390	25	main	tab	Genomförda	READY	Flik	PASS	FIELDPRESS-164
+R0284	/skattekonto	owner	390	26	main	tab	Förfallna	READY	Flik	PASS	FIELDPRESS-165
+R0285	/skattekonto	owner	390	27	main	tab	Kommande	READY	Flik	PASS	FIELDPRESS-166
+R0286	/skattekonto	owner	1440	25	main	tab	Genomförda	READY	Flik	PASS	FIELDPRESS-295
+R0287	/skattekonto	owner	1440	26	main	tab	Förfallna	READY	Flik	PASS	FIELDPRESS-296
+R0288	/skattekonto	owner	1440	27	main	tab	Kommande	READY	Flik	PASS	FIELDPRESS-297
+R0289	/supplier-invoices	owner	390	25	main	tab	Alla	TIMEOUT	Flik	PASS	FIELDPRESS-167
+R0290	/supplier-invoices	owner	390	26	main	tab	Registrerade	TIMEOUT	Flik	PASS	FIELDPRESS-168
+R0291	/supplier-invoices	owner	390	27	main	tab	Godkända	TIMEOUT	Flik	PASS	FIELDPRESS-169
+R0292	/supplier-invoices	owner	390	28	main	tab	Att betala	TIMEOUT	Flik	PASS	FIELDPRESS-170
+R0293	/supplier-invoices	owner	390	29	main	tab	Betalda	TIMEOUT	Flik	PASS	FIELDPRESS-171
+R0294	/supplier-invoices	owner	1440	25	main	tab	Alla	READY	Flik	PASS	FIELDPRESS-298
+R0295	/supplier-invoices	owner	1440	26	main	tab	Registrerade	READY	Flik	PASS	FIELDPRESS-299
+R0296	/supplier-invoices	owner	1440	27	main	tab	Godkända	READY	Flik	PASS	FIELDPRESS-300
+R0297	/supplier-invoices	owner	1440	28	main	tab	Att betala	READY	Flik	PASS	FIELDPRESS-301
+R0298	/supplier-invoices	owner	1440	29	main	tab	Betalda	READY	Flik	PASS	FIELDPRESS-302
+R0299	/supplier-invoices/new	owner	390	24	main	checkbox	Jag har betalat detta privat Bokförs som skuld från bolaget till dig (2893 Skuld till ägare). Å	READY	Växla	PASS	FIELDPRESS-172
+R0300	/supplier-invoices/new	owner	390	26	main	combobox	Välj leverantör	READY	Meny	PASS	FIELDPRESS-173
+R0301	/supplier-invoices/new	owner	390	33	main	combobox	SEK	READY	Meny	PASS	FIELDPRESS-174
+R0302	/supplier-invoices/new	owner	390	35	main	checkbox	Omvänd skattskyldighet Köp inom EU eller byggtjänster — momsen redovisas av köparen.	READY	Växla	PASS	FIELDPRESS-175
+R0303	/supplier-invoices/new	owner	1440	24	main	checkbox	Jag har betalat detta privat Bokförs som skuld från bolaget till dig (2893 Skuld till ägare). Å	READY	Växla	PASS	FIELDPRESS-303
+R0304	/supplier-invoices/new	owner	1440	26	main	combobox	Välj leverantör	READY	Meny	PASS	FIELDPRESS-304
+R0305	/supplier-invoices/new	owner	1440	33	main	combobox	SEK	READY	Meny	PASS	FIELDPRESS-305
+R0306	/supplier-invoices/new	owner	1440	35	main	checkbox	Omvänd skattskyldighet Köp inom EU eller byggtjänster — momsen redovisas av köparen.	READY	Växla	PASS	FIELDPRESS-306

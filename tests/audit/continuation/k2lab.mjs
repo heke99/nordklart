@@ -7,7 +7,7 @@ import { provision, login } from '../extended/local.mjs'
 
 export async function makeK2(prefix, base) {
   if (
-    !/^(labclosing|labyearapi|labassistant|labreadback|labtaxlocal|labbatchbook|labaddon|labfin|labinvitations|labannualfix|laboutbox|labjobs|labnotify|labstaff|labround|labinbox|labprovider|labslip|labregistry|laboffice|labtaxview|labroundui|labrouter|labassist|labteamnew|labownerui|labexpenseui)$/.test(
+    !/^(labclosing|labyearapi|labassistant|labreadback|labtaxlocal|labbatchbook|labaddon|labfin|labinvitations|labannualfix|laboutbox|labjobs|labnotify|labstaff|labround|labinbox|labprovider|labslip|labregistry|laboffice|labtaxview|labroundui|labrouter|labassist|labteamnew|labownerui|labexpenseui|labpresspref|labpresssales|labpresscash|labpressasset)$/.test(
       prefix,
     ) ||
     !/^\d{6}$/.test(base)

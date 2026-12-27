@@ -1,3 +1,4 @@
+import { compareSamples, linkTargets } from './inventory-follow.mjs'
 import { buttonPlan } from './button-plan.mjs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -597,7 +598,7 @@ export function navCoverage(buttons, visits, initial, checks) {
   if (used.size !== last.size) throw Error('Unlinked navigation record')
   return data
 }
-export function appendButtons(ctx) {
+export function appendButtons(ctx, historical = false) {
   const names = [
     'expenseui',
     'mealrows',
@@ -620,12 +621,12 @@ export function appendButtons(ctx) {
     names,
     'knapp',
     'Klick och bokföring',
-    'Senaste metodtäckning',
+    historical ? 'Metoder efter nio omgångar' : 'Senaste metodtäckning',
     'leverans-metoder.tsv',
   )
   ctx.table(
     'knapp-kvar',
-    'Återstående metoder',
+    historical ? 'Kvar efter nio omgångar' : 'Återstående metoder',
     'Sökväg|Metod|Utfall|Område|Föreslaget acceptansprov|Fil',
     remainingTests(merged),
   )
@@ -672,4 +673,259 @@ export function appendButtons(ctx) {
     ),
     rechecked: matrix.filter((r) => r[9]).length,
   }
+}
+
+// A button number is the immutable ordinal of one earlier measurement. Do not silently
+// join different roles, pages or widths, or discard a first result after a retry.
+const followUp = {
+  Klick: 'Kontrollera även med tangentbord, omtag och andra startdata. Stäm av sparade uppgifter.',
+  Dialog: 'Pröva bekräftelse och fel i isolerad miljö. Kontrollera återgång och sidoeffekter.',
+  Visning: 'Endast visning. Prova åtgärd och kontrollera slutresultat separat.',
+  Inaktiv: 'Pröva alternativt läge där valet ska vara aktivt och kontrollera resultatet.',
+  Simulerat: 'Kontrollera samma svar med avsedd testtjänst och följ hela kedjan.',
+  Hinder: 'Lös hindret i provtabellen och gör om hela steget.',
+}
+export function pressCoverage(prior, rows) {
+  const visits = new Map()
+  for (const row of rows) {
+    if (!/^K\d{4}\b/.test(row.name)) continue
+    const [code, mode, width, role, view] = row.name.split(' ')
+    const entry = prior[Number(code.slice(1)) - 1]
+    if (
+      !entry ||
+      !Object.hasOwn(followUp, mode) ||
+      entry[0] !== view ||
+      entry[1] !== role ||
+      entry[2] !== width
+    )
+      throw Error('Mismatched control ' + code)
+    if ((row.status === 'BLOCKED') !== (mode === 'Hinder')) throw Error('Unclear result ' + code)
+    const list = visits.get(code) ?? []
+    if (list.some((x) => x.group === row.group)) throw Error('Repeated control ' + code)
+    list.push({ ...row, mode })
+    visits.set(code, list)
+  }
+  return prior.map((r, n) => {
+    const code = 'K' + String(n + 1).padStart(4, '0'),
+      list = visits.get(code) ?? [],
+      last = list.at(-1)
+    if (!last && ['Utan koppling', 'Annat urval'].includes(r[7])) throw Error('No new observation ' + code)
+    const next = last
+      ? (last.status === 'FAIL' ? 'Följ upp avvikelsen. ' : '') +
+        (r[0] === '/agency/clients' && r[5] === 'Öppna' && r[2] === '390'
+          ? 'Kräv åtkomst utan centrering. Se F116. '
+          : '') +
+        followUp[last.mode]
+      : r[9]
+    return [
+      code,
+      ...r.slice(0, 9),
+      last?.mode ?? 'Tidigare prov',
+      last?.status ?? '',
+      list.map((t) => t.step).join(', '),
+      next,
+    ]
+  })
+}
+export function appendPress(ctx) {
+  const names = [
+    'paypress',
+    'payfollow',
+    'prefpress',
+    'salespress',
+    'salesfollow',
+    'bankpress',
+    'bankfit',
+    'cashfile',
+    'filepress',
+    'balancepress',
+    'bookpress',
+    'bookagain',
+    'otherpress',
+    'clientmobile',
+    'clientdesktop',
+    'sidepressviewer',
+    'sidepressadmin',
+    'sidepressowner',
+    'registrycheck',
+    'fieldpress',
+    'fieldagain',
+    'fielddetail',
+    'assetdecimal',
+  ]
+  const { rows, merged } = appendRound(
+    ctx,
+    names,
+    'tryck',
+    'Knappar och löneunderlag',
+    'Senaste metodtäckning',
+    'knapp-metoder.tsv',
+  )
+  ctx.table(
+    'tryck-kvar',
+    'Återstående metoder',
+    'Sökväg|Metod|Utfall|Område|Föreslaget acceptansprov|Fil',
+    remainingTests(merged),
+  )
+  const tab = (name) =>
+    readFileSync(join(ctx.folder, name + '.tsv'), 'utf8')
+      .trimEnd()
+      .split('\n')
+      .slice(1)
+      .map((l) => l.split('\t'))
+  const prior = tab('knapp-lage')
+  const matrix = pressCoverage(prior, rows)
+  ctx.table(
+    'tryck-lage',
+    'Knappar efter omprov',
+    'Kod|Vy|Roll|Bredd|Index|Område|Knapp|Beredskap|Tidigare koppling|Tidigare referens|Omgång tio|Senaste utfall i omgång tio|Prov i omgång tio|Följ upp',
+    matrix,
+  )
+  const controls = tab('fort-reglage')
+  const ui = tab('ui-reglage')
+  const source = controls.filter((r) => r[6] !== 'button')
+  const keyboard = Object.values(read('continuation/nativefocus'))
+    .flat()
+    .sort(
+      (a, b) =>
+        a[0].localeCompare(b[0], 'sv') ||
+        a[1].localeCompare(b[1]) ||
+        Number(a[2]) - Number(b[2]) ||
+        a[6] - b[6],
+    )
+  if (keyboard.length !== 456) throw Error('Incomplete Tab test')
+  ctx.table(
+    'tryck-tab',
+    'Tab i formulär',
+    'Vy|Roll|Bredd|Område|Typ|Text eller namn|Nr i urvalet|Hade namn|Har namn|Steg till fokus|Tab|Inom skärmen|Tidigare försök',
+    keyboard,
+  )
+  const both = compareSamples(ui, controls)
+  const links = linkTargets(ui, tab('sidprov'), merged)
+  ctx.table(
+    'tryck-lankar',
+    'Mål för visade länkar',
+    'Mål|Förekomster|Antal vyer|Roller|Utan namn|Typ|Matchning|Underlag',
+    links,
+  )
+  ctx.table(
+    'tryck-skillnad',
+    'Tidigare reglage utan exakt träff',
+    'Vy|Roll|Bredd|Område|Typ|Text eller namn|Antal|Uppföljning',
+    both.diff,
+  )
+  const fields = fieldCoverage(source, rows)
+  const missingNames = new Map()
+  for (const group of ['fieldpress', 'fieldagain', 'fielddetail']) {
+    const codes = read('continuation/' + group + '-names')
+    const summary = rows.find(
+      (r) => r.group === group && r.name.endsWith('Saknar namn för hjälpmedel · antal'),
+    )
+    if (!summary || summary.actual !== codes.length || new Set(codes).size !== codes.length)
+      throw Error('Different name total for ' + group)
+    for (const code of codes) {
+      const step = rows.find((r) => r.group === group && r.name.startsWith(code + ' '))
+      if (!step) throw Error('Missing reference for ' + code)
+      missingNames.set(code, [...(missingNames.get(code) ?? []), step.step])
+    }
+  }
+  ctx.table(
+    'tryck-namn',
+    'Reglage utan namn i ARIA-trädet',
+    'Kod|Vy|Roll|Bredd|Område|Typ|Text eller namn i inventeringen|Observationer',
+    fields
+      .filter((r) => missingNames.has(r[0]))
+      .map((r) => [...r.slice(0, 4), ...r.slice(5, 8), missingNames.get(r[0]).join(', ')]),
+  )
+  ctx.table(
+    'tryck-falt',
+    'Övriga reglage efter omprov',
+    'Kod|Vy|Roll|Bredd|Index|Område|Typ|Text eller namn|Beredskap|Omgång tio|Senaste utfall|Prov i omgång tio',
+    fields,
+  )
+  ctx.table(
+    'tryck-period',
+    'Översiktens periodfrågor',
+    'Fråga|Anrop enligt kod|Konton|Nettobelopp klasser 3 till 8 exkl. 8999|Prov 1 ms|Prov 2 ms|Prov 3 ms|Median ms',
+    read('continuation/periodcost'),
+  )
+  ctx.table(
+    'tryck-schema',
+    'Fält att stämma av',
+    'Område|Tabell|Fält|Testkopia|Antal referenser|Fil och rad|Befintliga fält att jämföra|Relaterade fynd|Omprov',
+    read('continuation/schemafollow'),
+  )
+  ctx.table(
+    'tryck-oversikt',
+    'Översiktens räknare',
+    'Bolag|Tabell|Antal|Har rader|Median exakt ms|Median finns ms|Block exakt|Block finns',
+    read('continuation/dashcost'),
+  )
+  ctx.table(
+    'tryck-register',
+    'Registerfrågor i SQL',
+    'Register|Rader enligt SQL|Första svar|Sidstorlek i prov|JSON byte första svar|JSON byte provsida|Median SQL ms första svar|Median SQL ms provsida|Plan första svar|Plan provsida|Antal sidor|Lästa rader|Unika rader',
+    read('continuation/listcost'),
+  )
+  const timings = ['clientmobile', 'clientdesktop'].flatMap((g, index) => {
+    const times = read('continuation/' + g + '-times')
+    return times.map(([i, list, change], n) => [
+      index === 0 ? 390 : 1440,
+      n + 1,
+      i,
+      n === 0 ? '' : list,
+      change,
+    ])
+  })
+  ctx.table('tryck-tider', 'Bolagsbyten för ägare', 'Bredd|Försök|Rad|Åter till listan ms|Byte ms', timings)
+  return {
+    ...roundTotals(rows, merged, names),
+    overlap: { matched: both.matched, extra: both.extra },
+    modes: by(matrix, 10),
+    keyboard: by(keyboard, 10),
+    fields: by(fields, 9),
+    fieldStatus: by(fields, 10),
+    periodPoll: read('continuation/periodpoll'),
+    last: by(
+      matrix.filter((r) => r[11]),
+      11,
+    ),
+    repeated: matrix.filter((r) => r[12].includes(',')).length,
+  }
+}
+
+export function fieldCoverage(prior, rows) {
+  const visits = new Map()
+  for (const row of rows) {
+    if (!/^R\d{4}\b/.test(row.name)) continue
+    const [code, mode, width, role, view] = row.name.split(' ')
+    const entry = prior[Number(code.slice(1)) - 1]
+    if (
+      !entry ||
+      !['Val', 'Flik', 'Meny', 'Växla', 'Inaktiv', 'Visning', 'Simulerat', 'Hinder'].includes(mode) ||
+      entry[0] !== view ||
+      entry[1] !== role ||
+      entry[2] !== width
+    )
+      throw Error('Mismatched field ' + code)
+    if ((row.status === 'BLOCKED') !== (mode === 'Hinder')) throw Error('Unclear field result ' + code)
+    const list = visits.get(code) ?? []
+    if (list.some((x) => x.group === row.group)) throw Error('Repeated field ' + code)
+    list.push({ ...row, mode })
+    visits.set(code, list)
+  }
+  return prior.map((r, n) => {
+    const code = 'R' + String(n + 1).padStart(4, '0'),
+      list = visits.get(code) ?? [],
+      last = list.at(-1)
+    if (!last) throw Error('No new observation ' + code)
+    return [
+      code,
+      ...r.slice(0, 3),
+      ...r.slice(4, 9),
+      last.mode,
+      last.status,
+      list.map((t) => t.step).join(', '),
+    ]
+  })
 }

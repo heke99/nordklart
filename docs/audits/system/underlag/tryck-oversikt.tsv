@@ -1,0 +1,13 @@
+Bolag	Tabell	Antal	Har rader	Median exakt ms	Median finns ms	Block exakt	Block finns
+Stort	journal_entries	100139	true	42.333	14.062	1092	821
+Stort	customers	1216	true	16.545	14.209	823	821
+Stort	invoices	16	true	12.393	9.176	821	821
+Stort	receipts	0	false	0.025	0.021	2	2
+Stort	transactions	19	true	16.111	16.714	820	820
+Stort	sie_imports	0	false	12.763	13.582	820	820
+Litet	journal_entries	0	false	0.027	0.022	2	2
+Litet	customers	0	false	0.018	0.014	1	1
+Litet	invoices	0	false	0.019	0.014	1	1
+Litet	receipts	0	false	0.015	0.012	2	2
+Litet	transactions	0	false	12.644	12.194	820	820
+Litet	sie_imports	0	false	8.739	8.475	820	820

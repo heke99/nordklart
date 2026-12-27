@@ -1,0 +1,5 @@
+Fråga	Anrop enligt kod	Konton	Nettobelopp klasser 3 till 8 exkl. 8999	Prov 1 ms	Prov 2 ms	Prov 3 ms	Median ms
+Ingående balans	2	2	0	1469.955	1333.11	1359.269	1359.269
+Fram till månad	1	16	'-16938.08	28.234	60.394	26.98	28.234
+År	1	16	'-16938.08	73.395	49.705	33.116	49.705
+Månad	1	0	0	0.718	1.181	0.715	0.718

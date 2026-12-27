@@ -10,6 +10,8 @@ const read = (path) => readFileSync(resolve(docs, path))
 const summary = JSON.parse(read('underlag/resultat.json'))
 const sections = new Map([
   ['README.md', ['oversikt', 'Översikt']],
+  ['atgarder.md', ['atgarder', 'Rättningsordning']],
+  ['tryck.md', ['tryck', 'Knappar och löneunderlag']],
   ['knappar.md', ['knappar', 'Klick och bokföring']],
   ['leverans.md', ['leverans', 'Leverans och avstämning']],
   ['kundarbete.md', ['kundarbete', 'Kundarbete och perioder']],
@@ -61,7 +63,7 @@ for (const [file, [id, name]] of sections) {
     .replace(/<h1[^>]*>/g, '<h2>')
     .replaceAll('</h1>', '</h2>')
     .replace(/<h2 id="[^"]+">(.*?)<\/h2>/g, '<h3>$1</h3>')
-  contents += `<section id="${id}">${addFindings(html, name, findings)}</section>`
+  contents += `<section id="${id}">${addFindings(id === 'atgarder' ? html.replace(/\bF\d{2,3}\b/g, (code) => '<a href="#' + code + '">' + code + '</a>') : html, name, findings)}</section>`
   if (id === 'oversikt') nav = '<a href="#register">Fynd och prioritet</a>' + nav
 }
 const result = `<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -79,7 +81,10 @@ h1,h2,h3{line-height:1.19;letter-spacing:-.03em}h1{font-size:clamp(2rem,4.8vw,3.
 h2{font-size:clamp(1.7rem,3vw,2.4rem);margin:.5rem 0 1.5rem}h3{margin:2.4rem 0 .9rem;font-size:1.38rem}
 .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1.25rem}.summary div{border-top:1px solid #6b978b;padding:.75rem 0;font-size:.94rem;color:#daeee7}
 b{display:block;color:white;font-size:2rem;font-weight:500;line-height:1.3}.red b{color:#ffc49c}
-nav{display:flex;position:sticky;z-index:2;top:0;background:#fff;border-bottom:1px solid #d5dfd9;padding:1rem max(5%,calc((100vw - 1060px)/2));gap:1.45rem;overflow:auto;white-space:nowrap;font-size:.925rem}
+nav{display:flex;position:sticky;z-index:2;top:0;background:#fff;border-bottom:1px solid #d5dfd9;padding:1rem max(5%,calc((100vw - 1060px)/2));gap:1.45rem;align-items:center;font-size:.925rem}
+nav details{position:relative}nav summary{cursor:pointer;font-weight:650}nav details div{position:absolute;top:calc(100% + .8rem);left:0;display:grid;max-height:65vh;overflow:auto;width:min(87vw,25rem);padding:.55rem;background:white;border:1px solid #d5dfd9;box-shadow:0 6px 12px #11393122;border-radius:.45rem}
+nav details a{padding:.45rem .8rem;border-bottom:1px solid #e8f4ec}
+@media(max-width:700px){nav{justify-content:space-between;gap:.45rem}nav>a:nth-last-child(-n+3){display:none}}
 nav a{flex-shrink:0;text-decoration:none;font-weight:650}nav a:hover,a:focus{color:#933018;text-decoration:underline}
 section,figure{max-width:1060px;width:90%;margin:auto;padding:2.2rem 0;border-bottom:1px solid #bfd4ce;overflow-wrap:anywhere}
 #oversikt p:first-child{color:#94521a;font-size:.9rem}#oversikt p:nth-child(2){font-size:1.25rem;line-height:1.53}
@@ -97,10 +102,16 @@ figure{text-align:center}figcaption{margin-bottom:1rem}img{max-width:100%;height
 </style></head><body>
 <header><small>NORDKLART &nbsp; / &nbsp; ${summary.commit.slice(0, 8)} &nbsp; / &nbsp; TESTMILJÖ</small>
 <h1>Systemgranskning</h1><div class="summary">
-<div class="red"><b>Avvakta</b>med godkännande</div><div><b>${summary.extended.pages} / ${summary.summary.pages}</b>sidmallar provade</div>
-<div><b>${summary.buttons.methods} / ${summary.summary.methods}</b>HTTP-metoder med svar</div><div><b>${Object.values(summary.buttons.steps).reduce((a, b) => a + b, 0)}</b>nya kontroller</div>
-</div><a href="#register">Filtrera alla fynd efter prioritet ↓</a> &nbsp; <a href="#tabeller">Sök i provresultat ↓</a></header>
-<nav aria-label="Innehåll">${nav}<a href="#bilder">Skärmbilder</a></nav>
+<div class="red"><b>Avvakta</b>med godkännande</div><div><b>${summary.extended.pages} / ${summary.summary.pages}</b>sidmallar med försök</div>
+<div><b>${summary.press.methods} / ${summary.summary.methods}</b>HTTP-metoder med svar</div><div><b>${findings.length} fynd</b>varav ${findings.filter((f) => f.rank === 'P0').length} med prioritet P0</div>
+</div><p><strong>Kontrollera lönefiler och avyttringar.</strong> I testmiljön fanns ett rensat konto kvar i en betalfil för 14&nbsp;000&nbsp;kr. En försäljning för 60&nbsp;000&nbsp;kr bokfördes med noll i försäljningspris. Produktionsdatabasen återstår att kontrollera.</p>
+<a href="#atgarder">Börja med rättningsordningen ↓</a> &nbsp; <a href="#register">Filtrera alla fynd efter prioritet ↓</a> &nbsp; <a href="#tabeller">Sök i provresultat ↓</a></header>
+<nav aria-label="Innehåll"><details><summary>Alla avsnitt</summary><div>${nav}<a href="#bilder">Skärmbilder</a></div></details><a href="#register">Fynd</a><a href="#atgarder">Åtgärder</a><a href="#matris">Flöden</a><a href="#tabeller">Provresultat</a><a href="#databas">Databas</a><a href="#prestanda">Prestanda</a></nav>
+<script>
+const menu=document.querySelector('nav details')
+document.addEventListener('click',e=>{if(!menu.contains(e.target)||e.target.closest('a'))menu.open=false})
+document.addEventListener('keydown',e=>{if(menu.open&&e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus()}})
+</script>
 <main>${register(findings)}${contents}<section id="bilder"><h2>Skärmbilder från proven</h2></section>${[...images.values()].join('')}</main></body></html>`
 mkdirSync(out, { recursive: true })
 writeFileSync(resolve(process.argv[2] || join(out, 'Nordklart-granskning.html')), result)

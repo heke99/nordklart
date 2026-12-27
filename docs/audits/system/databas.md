@@ -40,6 +40,14 @@ Efter K9 registrerades kontorsmaterial för 100 kr plus 25 kr ingående moms. Fa
 
 [Alla steg och spår-ID:n](underlag/floden.tsv). Rättelse och inköp gjordes efter den återlästa ögonblicksbilden. Den fullständiga ekonomiska avstämningen återstår för bland annat kontantmetod, valuta, delkredit, skattekonto, löner, momsdeklaration och bokslutsdispositioner.
 
+## Tionde omgången med indirekta fält och radkontroll
+
+[Avstämningen av fält](underlag/tryck-schema.tsv) kopplar 69 tidigare kodreferenser och sex ytterligare referenser från formulär och skrivunderlag till 36 olika kombinationer av tabell och fält. Ingen av de 36 fanns vid läsning av den lokala katalogen i pgflow10. De tre tillkommande kombinationerna är `company_settings.bank_name`, `company_settings.preliminary_tax_monthly` och `invoices.ore_rounding`. De övriga tre nya referenserna pekar på redan kända fält. Varje rad anger fil, radnummer, möjliga fält att jämföra och ett förslag till omprov.
+
+Kontrollera först aktiv kodväg och avsedd lagringsplats. Exempelvis kan en tidpunkt för validering ha en annan funktion än ett ja- eller nejvärde. Fältförslagen är inga beslut om migrering. Följ de verkliga felen vid [fakturainställningar och utkast](tryck.md) från förfrågan till lagring och omladdning. Bevara tidigare historik och kontrollera både tom installation och uppgradering om nya migrationer behövs. Ett saknat fält i labbet betyder inte automatiskt att motsvarande funktion fallerar i drift.
+
+[Avstämning per verifikation, direkt summering av raderna och riktade kontroller](underlag/tryck-kontroll.txt) omfattar även äldre förprov i kopian. [Kontrollfrågorna](../../../tests/audit/continuation/presstrace.sql) jämför bland annat löneunderlag, uppgifter efter rensning, avgifter, utkast, bilagor och inställningar. Kontrollera även belopp och mottagare i själva betalfilen. Debet och kredit kan stämma trots fel i andra led.
+
 ## Nästa steg i produktion, endast läsning
 
 1. Bekräfta rätt Supabase-projekt för den publicerade versionen. Läs versionsliggare och aggregerat schema med samma sökväg som referensen. Förklara varje skillnad innan någon migrationsplan fastställs.
