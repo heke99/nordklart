@@ -7,6 +7,7 @@ import {
   appendYear,
   appendExtra,
   appendDelivery,
+  appendButtons,
 } from './continuation/report.mjs'
 import { appendUi } from './ui/report.mjs'
 import { appendExtended } from './extended/report.mjs'
@@ -244,7 +245,8 @@ const totals = {
 }
 const extra = appendExtended({ table, folder, linked, routes, journeys })
 if (extra) totals.extended = extra
-const eighth = process.argv.includes('--delivery')
+const ninth = process.argv.includes('--buttons')
+const eighth = ninth || process.argv.includes('--delivery')
 const seventh = eighth || process.argv.includes('--extra')
 const sixth = seventh || process.argv.includes('--year')
 const fifth = sixth || process.argv.includes('--flows')
@@ -256,7 +258,8 @@ if (sixth)
   totals.year = appendYear({ table, folder, routes }, seventh ? 'Metoder efter sex omgångar' : undefined)
 if (more || process.argv.includes('--ui')) totals.ui = appendUi({ table })
 if (seventh) totals.extraRound = appendExtra({ table, folder, routes }, eighth)
-if (eighth) totals.delivery = appendDelivery({ table, folder, routes })
+if (eighth) totals.delivery = appendDelivery({ table, folder, routes }, ninth)
+if (ninth) totals.buttons = appendButtons({ table, folder, routes })
 writeFileSync(join(folder, 'resultat.json'), JSON.stringify(totals, null, 2) + '\n')
 console.log(totals)
 for (const name of [
@@ -284,7 +287,7 @@ label{min-width:0}output{padding:.75rem 0;color:#47675e}.scroll{border:1px solid
 table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-size:.925rem}td,th{padding:.68rem .8rem;border-bottom:1px solid #e3ebe9;vertical-align:top;min-width:5rem;overflow-wrap:anywhere}th{position:sticky;top:0;background:#e4ede8;color:#284a42;white-space:nowrap}td:first-child{min-width:13rem}tr:hover{background:#f1faf6}.FAIL{color:#a32222;font-weight:650}.PASS{color:#12654d;font-weight:650}.BLOCKED{color:#8e4d07;font-weight:650}
 </style>
 <header><small>NORDKLART &nbsp; / &nbsp; ${commit.slice(0, 8)} &nbsp; / &nbsp; LOKAL TESTMILJÖ</small><h1>Granskningsunderlag</h1>
-<p>${more ? `Samlat finns svar för ${(totals.delivery ?? totals.extraRound ?? totals.year ?? totals.flows ?? totals.continuation).methods} av ${summary.methods} HTTP-metoder. Välj ${fifth ? 'Senaste metodtäckning' : 'Samlad metodtäckning'} och Saknar svar för att hitta nästa prov. ` : ''}${totals.ui ? 'Välj Riktade UI-prov för knappar och flöden eller Visade reglage för inventeringen. ' : ''}${extra ? `Grundprov och fördjupning täcker ${extra.pages} sidmallar och ${extra.methods} HTTP-metoder med registrerat svar. Grundprovet följer här. ` : ''}${totals.renderAttempted} av ${summary.pages} sidmallar har öppnats eller följts till en omdirigering. ${totals.renderPassedAtLeastOnce} klarade minst ett visningsprov. Ett grönt visningsprov gäller bara det testade steget.</p></header>
+<p>${more ? `Samlat finns svar för ${(totals.buttons ?? totals.delivery ?? totals.extraRound ?? totals.year ?? totals.flows ?? totals.continuation).methods} av ${summary.methods} HTTP-metoder. Välj ${fifth ? 'Senaste metodtäckning' : 'Samlad metodtäckning'} och Saknar svar för att hitta nästa prov. ` : ''}${totals.ui ? 'Välj Riktade UI-prov för knappar och flöden eller Visade reglage för inventeringen. ' : ''}${extra ? `Grundprov och fördjupning täcker ${extra.pages} sidmallar och ${extra.methods} HTTP-metoder med registrerat svar. Grundprovet följer här. ` : ''}${totals.renderAttempted} av ${summary.pages} sidmallar har öppnats eller följts till en omdirigering. ${totals.renderPassedAtLeastOnce} klarade minst ett visningsprov. Ett grönt visningsprov gäller bara det testade steget.</p></header>
 <main><p id="help"></p>
 <section><label>Välj underlag<select id="type"></select></label><label id="filter" hidden>Visa<select id="status"></select></label><label>Filtrera rader<input type="search" id="query" placeholder="Sök på vy, kod eller status"></label><output id="num" aria-live="polite"></output><span id="pager" hidden><button type="button" id="prev">Föregående</button> <button type="button" id="next">Nästa</button></span></section>
 <div class="scroll" tabindex="0" role="region" aria-label="Testresultat"><table><thead></thead><tbody></tbody></table></div></main>
@@ -302,7 +305,12 @@ const notes={
 'Leverans och avstämning':'Åttonde omgången. Leveranser, finansiering och jobb använder lokala testkopior och simulerade mottagare. Ett fel kan ge flera avvikelser.',
 'Metoder efter sju omgångar':'Nya svar avser sjunde omgången. Jämförelse inkluderar avslag och fel.',
 'Kvar efter sju omgångar':'Historiskt urval före åttonde omgången. Se Återstående metoder för aktuellt urval.',
-'Senaste metodtäckning':'${eighth ? 'Nya svar avser åttonde omgången. En jämförelse kan avse ett avslag eller fel. Ett enskilt prov täcker inte alla alternativ inom en metod.' : seventh ? 'Nya svar avser sjunde omgången. Med jämförelse betyder att minst ett villkor prövats. Även avslag och fel ingår.' : sixth ? 'Nya svar avser sjätte omgången. Nio nya metoder gav endast lokal omdirigering i REDIRECTS. Jämförelse kan avse ett avslag eller en felkod.' : 'Tidigare svar omfattar de fyra första omgångarna. Nya svar avser femte omgången.'}',
+'Klick och bokföring':'Nionde omgången. NAVMATRIX öppnar menyer, väljer redan aktivt bolag och kontrollerar stängning. EXPENSEUI, MEALROWS och TAXIMPORT följer belopp till SQL. Flera avvikelser kan ha samma grundorsak.',
+'Uppföljning per knapp':'En rad per inventerad knapp. Kopplingen beskriver bevisets omfattning, inte ett godkännande. Radgrupp gäller ett helt urval med samma etikett. Annat urval gäller exempelvis en annan roll eller sida. Utan koppling kan även innefatta andra tidigare prov. Sök på provnumret i Klick och bokföring, Kundarbete och perioder eller Lön, flöden och API. Tre punkter anger första och sista referens i en grupp, med eventuella andra prov däremellan.',
+'Menyprov per knapp':'Alla tidigare knappförekomster i Beredskap före klick. Menyprov gäller endast öppning, kontroll av valt bolag och stängning. Övriga knappar kan ha prövats i andra serier. Tider är lokala observationer vid parallella prov. Filtrera på omtag för att se både första och slutliga utfall.',
+'Metoder efter åtta omgångar':'Historiskt urval efter åttonde omgången.',
+'Kvar efter åtta omgångar':'Historiskt urval. Se Återstående metoder för aktuellt urval.',
+'Senaste metodtäckning':'${ninth ? 'Nya svar avser nionde omgången. Jämförelse inkluderar avslag, fel och omdirigeringar.' : eighth ? 'Nya svar avser åttonde omgången. En jämförelse kan avse ett avslag eller fel. Ett enskilt prov täcker inte alla alternativ inom en metod.' : seventh ? 'Nya svar avser sjunde omgången. Med jämförelse betyder att minst ett villkor prövats. Även avslag och fel ingår.' : sixth ? 'Nya svar avser sjätte omgången. Nio nya metoder gav endast lokal omdirigering i REDIRECTS. Jämförelse kan avse ett avslag eller en felkod.' : 'Tidigare svar omfattar de fyra första omgångarna. Nya svar avser femte omgången.'}',
 'Metoder efter fem omgångar':'Tidigare svar omfattar de fyra första omgångarna. Nya svar avser femte omgången. Ett svar kan vara ett fel. Jämförelse innebär att minst ett villkor prövats.',
 'Lön, flöden och API':'Fjärde omgången. SCREEN följer sjukfrånvaro från webb till SQL. PREVIEW provar endast förhandsvisning. FAIL anger avvikelse i ett steg. Flera steg kan ha samma grundorsak. Tider i delat labb.',
 'Samlad metodtäckning':'Tidigare svar enligt Metodtäckning. Nya svar avser fjärde omgången. Jämförelse inkluderar avvikelser och avsiktliga avslag. Ett svar är inget godkännande.',
@@ -337,7 +345,8 @@ const notes={
 const q=s=>document.querySelector(s),type=q('#type'),query=q('#query')
 for(const name of Object.keys(data))type.add(new Option(name,name))
 function row(values,tag){const tr=document.createElement('tr');for(const v of values){const td=document.createElement(tag);td.textContent=v;if(['PASS','FAIL','BLOCKED'].includes(v))td.className=v;tr.append(td)}return tr}
-if(data['Leverans och avstämning'])type.value='Leverans och avstämning'
+if(data['Klick och bokföring'])type.value='Klick och bokföring'
+else if(data['Leverans och avstämning'])type.value='Leverans och avstämning'
 else if(data['Kundarbete och perioder'])type.value='Kundarbete och perioder'
 else if(data['Registrering och bokslut'])type.value='Registrering och bokslut'
 else if(data['Bokföring och betalningar'])type.value='Bokföring och betalningar'
@@ -354,6 +363,10 @@ const filters={
  'Svar mot OpenAPI':{'Schemafel':r=>r[7].startsWith('FAIL'),'Öppet schema':r=>r[7]==='OPEN','Ej bedömt':r=>r[7]==='N/A'}
 }
 filters['Leverans och avstämning']={...filters['Lön, flöden och API'],'2xx med avvikelse':r=>r[1]==='FAIL'&&Number(r[7])>=200&&Number(r[7])<300,'Minst en sekund':r=>Number(r[8])>=1000}
+filters['Klick och bokföring']=filters['Leverans och avstämning']
+filters['Uppföljning per knapp']={...Object.fromEntries(['Menyprov','Riktat prov','Radgrupp','Annat urval','Utan koppling'].map(name=>[name,r=>r[7]===name])),'Utan namn':r=>!r[5],'Inaktiv':r=>r[6]==='DISABLED'}
+filters['Menyprov per knapp']={'Riktat menyprov':r=>r[8]!=='Utanför menyprovet','Godkänt':r=>r[8]==='PASS','Avvikelse':r=>r[8]==='FAIL','Blockerat':r=>r[8]==='BLOCKED','Omtag':r=>!!r[9],'Utanför menyprovet':r=>r[8]==='Utanför menyprovet'}
+filters['Metoder efter åtta omgångar']=filters['Samlad metodtäckning']
 filters['Metoder efter sju omgångar']=filters['Samlad metodtäckning']
 filters['Kundarbete och perioder']=filters['Lön, flöden och API']
 filters['Metoder efter sex omgångar']=filters['Samlad metodtäckning']

@@ -26,17 +26,22 @@ try {
     assert.equal(facts.rows, 46)
     assert.equal(facts.images, 7)
     assert.equal(facts.broken.length, 0)
-    assert.equal(await page.locator('#issues a').count(), 162)
+    assert.equal(await page.locator('#issues a').count(), 192)
     for (const [rank, n] of [
-      ['P0', 37],
-      ['P1', 102],
-      ['P2', 22],
+      ['P0', 43],
+      ['P1', 117],
+      ['P2', 31],
       ['Utred', 1],
     ]) {
       await page.locator('#rank').selectOption(rank)
       assert.equal(await page.locator('#issues a:visible').count(), n)
     }
     await page.locator('#rank').selectOption('P0')
+    await page.locator('#find').fill('F188')
+    assert.equal(await page.locator('#issues a:visible').count(), 1)
+    await page.locator('#issues a:visible').click()
+    assert.equal(await page.evaluate(() => location.hash), '#F188')
+    assert.ok((await page.locator('#F188').innerText()).includes('Resultaträkning'))
     await page.locator('#find').fill('F125')
     assert.equal(await page.locator('#issues a:visible').count(), 1)
     await page.locator('#issues a:visible').click()
@@ -58,6 +63,62 @@ try {
     await page.screenshot({ path: join(out, 'portable-' + width + '.png') })
     await page.locator('a[href="#tabeller"]').first().click()
     const f = page.frameLocator('iframe')
+    for (const [label, total, filters] of [
+      [
+        'Klick och bokföring',
+        1487,
+        [
+          ['Godkänt', 1322],
+          ['Avvikelse', 165],
+          ['Blockerat', 0],
+          ['Minst en sekund', 100],
+          ['HTTP 5xx', 15],
+          ['2xx med avvikelse', 10],
+        ],
+      ],
+      [
+        'Uppföljning per knapp',
+        1801,
+        [
+          ['Menyprov', 216],
+          ['Radgrupp', 177],
+          ['Riktat prov', 108],
+          ['Annat urval', 683],
+          ['Utan koppling', 617],
+          ['Utan namn', 5],
+          ['Inaktiv', 230],
+        ],
+      ],
+      [
+        'Menyprov per knapp',
+        1801,
+        [
+          ['Riktat menyprov', 216],
+          ['Godkänt', 214],
+          ['Avvikelse', 2],
+          ['Blockerat', 0],
+          ['Utanför menyprovet', 1585],
+          ['Omtag', 28],
+        ],
+      ],
+      [
+        'Senaste metodtäckning',
+        636,
+        [
+          ['Saknar svar', 41],
+          ['Enbart svar', 0],
+          ['Med jämförelse', 595],
+        ],
+      ],
+      ['Återstående metoder', 41, []],
+    ]) {
+      await f.locator('#type').selectOption({ label })
+      assert.equal(await f.locator('tbody tr').count(), total)
+      for (const [name, n] of filters) {
+        await f.locator('#status').selectOption({ label: name })
+        assert.equal(await f.locator('tbody tr').count(), n)
+      }
+    }
     await f.locator('#type').selectOption({ label: 'Leverans och avstämning' })
     assert.equal(await f.locator('tbody tr').count(), 874)
     for (const [label, n] of [
@@ -72,7 +133,7 @@ try {
     }
     await f.locator('#query').fill('REMINDERLAB-043')
     assert.equal(await f.locator('tbody tr').count(), 1)
-    await f.locator('#type').selectOption({ label: 'Senaste metodtäckning' })
+    await f.locator('#type').selectOption({ label: 'Metoder efter åtta omgångar' })
     for (const [label, n] of [
       ['Saknar svar', 51],
       ['Enbart svar', 0],
@@ -81,7 +142,7 @@ try {
       await f.locator('#status').selectOption({ label })
       assert.equal(await f.locator('tbody tr').count(), n)
     }
-    await f.locator('#type').selectOption({ label: 'Återstående metoder' })
+    await f.locator('#type').selectOption({ label: 'Kvar efter åtta omgångar' })
     assert.equal(await f.locator('tbody tr').count(), 51)
     await f.locator('#type').selectOption({ label: 'Kundarbete och perioder' }, { timeout: 5000 })
     assert.equal(await f.locator('tbody tr').count(), 1147)

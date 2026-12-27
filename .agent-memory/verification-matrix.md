@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-27 — knappar, belopp och återhämtning
+
+Nionde omgången gav 1 322 godkända, 165 avvikelser och noll blockerade i urvalet. 595 av 636 metoder har svar och jämförelse. 100 176 bokförda och vända verifikationer med 300 540 rader. Två summeringar stämde. 21 tester av granskningsverktygen godkända. Typkontroll och projektets guards passerade. Se [provtabellen](../docs/audits/system/underlag/knapp-prov.tsv).
+
 ## 2026-12-27 — leverans och avstämning
 
 874 steg gav 705 PASS, 167 FAIL och 2 BLOCKED. 389 svar på 113 metodkombinationer inklusive 25 med 5xx och 46 avvikelser med 2xx. Totalt 585/636 med jämförelse, varav 115/124 i v1. Två slutavstämningar omfattade 100 258 respektive 100 200 bokförda och vända verifikationer, utan obalans. Typkontroll och projektets nio kontroller godkända i byggkopian. 17/17 tester för granskningsverktygen godkända. Rapport och tabeller verifierade vid 390 och 1 440 px.

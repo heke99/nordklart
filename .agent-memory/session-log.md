@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-27 — knappar, belopp och återhämtning
+
+Fördelade arbetet på registrering och menyer, verifikationsknappar, datumval samt utlägg och skatt. Återanvände syntetisk kopia pgflow9 före och efter lokal omstart med manuell skatteimport och anonym demo. Validerade provrader mot 15 råserier, stämde av med SQL och stängde labbet. Produktkoden, produktionen och externa tjänster är oförändrade.
+
 ## 2026-12-27 — leverans och avstämning
 
 Arbetade på granskningsgrenen med tre parallella granskare. Provade bland annat normala klick, negativa svar, omtag, tomma köer, simulerad leverans och återläsning av filer. En lokal miljöinställning behövde läsas in efter gemensam testkonfiguration innan jobben kunde provas. Endast avslutade provserier ingår i leverans-prov.tsv. Alla 874 rader jämfördes med källfilerna. Båda lokala provmiljöerna stoppades. Inga verkliga utskick, myndighetsinlämningar, publiceringar eller ändringar av produktkod.

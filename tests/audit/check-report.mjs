@@ -6,6 +6,8 @@ import { out } from './inventory.mjs'
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 const folder = resolve(process.argv[2] || out + '/report')
+const buttons = existsSync(resolve(folder, 'knapp-prov.tsv'))
+const eighth = buttons ? 'Metoder efter åtta omgångar' : 'Senaste metodtäckning'
 const delivery = existsSync(resolve(folder, 'leverans-prov.tsv'))
 const seventh = delivery ? 'Metoder efter sju omgångar' : 'Senaste metodtäckning'
 const extra = existsSync(resolve(folder, 'extra-prov.tsv'))
@@ -22,11 +24,20 @@ try {
     await page.setContent(get('index.html'))
     for (const [name, file] of [
       ['API och databas', 'floden'],
+      ...(buttons
+        ? [
+            ['Klick och bokföring', 'knapp-prov'],
+            ['Återstående metoder', 'knapp-kvar'],
+            ['Senaste metodtäckning', 'knapp-metoder'],
+            ['Menyprov per knapp', 'knapp-meny'],
+            ['Uppföljning per knapp', 'knapp-lage'],
+          ]
+        : []),
       ...(delivery
         ? [
             ['Leverans och avstämning', 'leverans-prov'],
-            ['Återstående metoder', 'leverans-kvar'],
-            ['Senaste metodtäckning', 'leverans-metoder'],
+            [buttons ? 'Kvar efter åtta omgångar' : 'Återstående metoder', 'leverans-kvar'],
+            [eighth, 'leverans-metoder'],
           ]
         : []),
       ...(extra
@@ -125,16 +136,43 @@ try {
     }
     if (existsSync(resolve(folder, 'fort-metoder.tsv'))) {
       for (const [label, file, choice, accept] of [
-        ...(delivery
+        ...(buttons
           ? [
-              ['Senaste metodtäckning', 'leverans-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              ['Senaste metodtäckning', 'knapp-metoder', 'Saknar svar', (r) => r[4] === '0'],
               [
                 'Senaste metodtäckning',
-                'leverans-metoder',
+                'knapp-metoder',
                 'Enbart svar',
                 (r) => Number(r[4]) > 0 && r[5] === '0',
               ],
-              ['Senaste metodtäckning', 'leverans-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              ['Senaste metodtäckning', 'knapp-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
+              ['Klick och bokföring', 'knapp-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
+              ['Klick och bokföring', 'knapp-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
+              ['Klick och bokföring', 'knapp-prov', 'HTTP 5xx', (r) => Number(r[7]) >= 500],
+              [
+                'Klick och bokföring',
+                'knapp-prov',
+                '2xx med avvikelse',
+                (r) => r[1] === 'FAIL' && r[7].startsWith('2'),
+              ],
+              ['Uppföljning per knapp', 'knapp-lage', 'Utan koppling', (r) => r[7] === 'Utan koppling'],
+              ['Uppföljning per knapp', 'knapp-lage', 'Utan namn', (r) => !r[5]],
+              ['Menyprov per knapp', 'knapp-meny', 'Riktat menyprov', (r) => r[8] !== 'Utanför menyprovet'],
+              ['Menyprov per knapp', 'knapp-meny', 'Omtag', (r) => !!r[9]],
+              ['Menyprov per knapp', 'knapp-meny', 'Godkänt', (r) => r[8] === 'PASS'],
+              [
+                'Menyprov per knapp',
+                'knapp-meny',
+                'Utanför menyprovet',
+                (r) => r[8] === 'Utanför menyprovet',
+              ],
+            ]
+          : []),
+        ...(delivery
+          ? [
+              [eighth, 'leverans-metoder', 'Saknar svar', (r) => r[4] === '0'],
+              [eighth, 'leverans-metoder', 'Enbart svar', (r) => Number(r[4]) > 0 && r[5] === '0'],
+              [eighth, 'leverans-metoder', 'Med jämförelse', (r) => Number(r[5]) > 0],
               ['Leverans och avstämning', 'leverans-prov', 'Avvikelse', (r) => r[1] === 'FAIL'],
               ['Leverans och avstämning', 'leverans-prov', 'Blockerat', (r) => r[1] === 'BLOCKED'],
               [

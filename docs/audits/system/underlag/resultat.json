@@ -487,5 +487,92 @@
     "testedMethods": 113,
     "errors": 25,
     "v1": 115
+  },
+  "buttons": {
+    "steps": {
+      "FAIL": 165,
+      "PASS": 1322
+    },
+    "groups": {
+      "expenseui": {
+        "FAIL": 31,
+        "PASS": 118
+      },
+      "mealrows": {
+        "FAIL": 11,
+        "PASS": 34
+      },
+      "taxview": {
+        "FAIL": 12,
+        "PASS": 41
+      },
+      "taximport": {
+        "FAIL": 6,
+        "PASS": 21
+      },
+      "taxsave": {
+        "FAIL": 7,
+        "PASS": 4
+      },
+      "termsui": {
+        "PASS": 58
+      },
+      "recoveryui": {
+        "FAIL": 2,
+        "PASS": 28
+      },
+      "joinui": {
+        "FAIL": 4,
+        "PASS": 32
+      },
+      "workspaceui": {
+        "FAIL": 8,
+        "PASS": 64
+      },
+      "demoui": {
+        "FAIL": 10,
+        "PASS": 14
+      },
+      "guideui": {
+        "FAIL": 19,
+        "PASS": 90
+      },
+      "datebuttons": {
+        "FAIL": 39,
+        "PASS": 118
+      },
+      "voucherbuttons": {
+        "FAIL": 1,
+        "PASS": 204
+      },
+      "navmatrix": {
+        "FAIL": 2,
+        "PASS": 431
+      },
+      "modebuttons": {
+        "FAIL": 13,
+        "PASS": 65
+      }
+    },
+    "responses": 231,
+    "methods": 595,
+    "compared": 595,
+    "newMethods": 10,
+    "testedMethods": 39,
+    "errors": 15,
+    "v1": 115,
+    "links": {
+      "Annat urval": 683,
+      "Menyprov": 216,
+      "Radgrupp": 177,
+      "Riktat prov": 108,
+      "Utan koppling": 617
+    },
+    "menu": {
+      "FAIL": 2,
+      "PASS": 214,
+      "Utanför menyprovet": 1585
+    },
+    "rechecked": 28
   }
 }

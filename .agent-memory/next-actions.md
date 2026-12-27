@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-27 — knappar, belopp och återhämtning
+
+Läs [F163–192](../docs/audits/system/knappar.md). Följ upp inställningar, lön och fakturor via [knappuppföljningen](../docs/audits/system/underlag/knapp-lage.tsv). I rättningsarbetet ska periodens rörelser, svarsordning, moms per tillfälle, privat motkonto och importtecken kontrolleras med oberoende facit. Inga ändringar av produkt eller drift ingår i denna granskning.
+
 ## 2026-12-27 — leverans och avstämning
 
 Under fortsatt granskning, följ återstående metoder i docs/audits/system/underlag/leverans-kvar.tsv och knappar utan belagd effekt i respektive roll. Skilj användartester från återläsning av svarskoder. Vid godkänd rättningsfas, börja med F125–132 tillsammans med tidigare P0. Verifiera reskontra, moms, SRU, påminnelseavgifter och årsfrister efter omtag. Läsbart produktionsschema och leverantörernas testmiljöer krävs för extern verifiering.

@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-27 — knappar, belopp och återhämtning
+
+F163–166 och F188–189 stoppar godkännande av berörda flöden. 617 knappar saknar tydlig provkoppling och 683 har motsvarande prov i annat urval. 41 HTTP-metoder saknar egna svar. Rätt produktionsprojekt i Supabase, externa testmiljöer, fysisk mobil, tidigare fynd och verkliga kvittenser återstår.
+
 ## 2026-12-27 — leverans och avstämning
 
 F125–132 stoppar berörda flöden för bokslut, moms, finansiering, påminnelser och skattefrister. Bland övriga avvikelser finns dolt Bankgiroformulär och lönebesked som saknas i arkivet. Fortfarande saknas jämförelse med produktionsschemat och fungerande anslutna testtjänster. 51 av 636 metodkombinationer saknar registrerat svar. 22 av 40 dokument saknade tillgänglig fil i den lokala minneslagringen. De två kopiorna ska inte summeras.

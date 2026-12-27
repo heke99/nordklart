@@ -1,3 +1,4 @@
+import { buttonPlan } from './button-plan.mjs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { out } from '../inventory.mjs'
@@ -519,7 +520,7 @@ export function compareButtonViews(views, repeated, seen, tried) {
   return rows
 }
 
-export function appendDelivery(ctx) {
+export function appendDelivery(ctx, historical = false) {
   const names = [
     'finlocal',
     'annualfix',
@@ -538,14 +539,137 @@ export function appendDelivery(ctx) {
     names,
     'leverans',
     'Leverans och avstämning',
-    'Senaste metodtäckning',
+    historical ? 'Metoder efter åtta omgångar' : 'Senaste metodtäckning',
     'extra-metoder.tsv',
   )
   ctx.table(
     'leverans-kvar',
-    'Återstående metoder',
+    historical ? 'Kvar efter åtta omgångar' : 'Återstående metoder',
     'Sökväg|Metod|Utfall|Område|Föreslaget acceptansprov|Fil',
     remainingTests(merged),
   )
   return roundTotals(rows, merged, names)
+}
+
+// A navigation observation is tied to an original trigger by route, role, width
+// and inventory index. The index is never used to click a re-rendered DOM.
+export function navCoverage(buttons, visits, initial, checks) {
+  const id = (view, role, width, index) => [view, role, width, index].join('|')
+  const key = (r) => id(r.view, r.role, r.width, r.index)
+  const one = new Map(initial.map((r) => [key(r), r]))
+  const last = new Map(visits.map((r) => [key(r), r]))
+  if (last.size !== visits.length || one.size !== initial.length || one.size !== last.size)
+    throw Error('Repeated or missing menu evidence')
+  const used = new Set()
+  const proof = new Map(checks.map((r) => [r.name, r]))
+  const data = buttons
+    .filter((r) => r[6] === 'button')
+    .map((r) => {
+      const [view, role, width, , index, zone, , label, first, , repeat] = r
+      const k = id(view, role, width, index)
+      const menu =
+        (width === '390' && label === 'Öppna meny') || (width === '1440' && label === 'FÖRETAG Testbolag A')
+      const base = [view, role, width, index, zone, label, first, repeat]
+      if (!menu) return [...base, 'Utanför menyprovet', '', '', '', '', '', '', '']
+      const prior = one.get(k),
+        v = last.get(k)
+      if (used.has(k) || !prior?.stage || !v?.stage) throw Error('Menu inventory mismatch')
+      used.add(k)
+      const prefix = width + ' ' + role + ' ' + view
+      const a = proof.get(prefix + ' Rätt vy och aktivt bolag')
+      const b = proof.get(prefix + ' Befintligt val, stängning, oförändrad sida och inga bytesanrop')
+      const skipped = proof.get(prefix)
+      if (v.stage === 'klar' ? !a || !b || skipped : !skipped || a || b || skipped.status !== 'BLOCKED')
+        throw Error('Missing button result')
+      const status = skipped ? 'BLOCKED' : [a, b].every((t) => t.status === 'PASS') ? 'PASS' : 'FAIL'
+      return [
+        ...base,
+        status,
+        v.first ?? '',
+        '' + (v.menu ?? ''),
+        v.list ?? '',
+        v.load ?? '',
+        skipped?.step ?? a.step,
+        b?.step ?? '',
+        v.second ? (v.second === 'klar' ? 'Avvikelse' : v.second) : '',
+      ]
+    })
+  if (used.size !== last.size) throw Error('Unlinked navigation record')
+  return data
+}
+export function appendButtons(ctx) {
+  const names = [
+    'expenseui',
+    'mealrows',
+    'taxview',
+    'taximport',
+    'taxsave',
+    'termsui',
+    'recoveryui',
+    'joinui',
+    'workspaceui',
+    'demoui',
+    'guideui',
+    'datebuttons',
+    'voucherbuttons',
+    'navmatrix',
+    'modebuttons',
+  ]
+  const { rows, merged } = appendRound(
+    ctx,
+    names,
+    'knapp',
+    'Klick och bokföring',
+    'Senaste metodtäckning',
+    'leverans-metoder.tsv',
+  )
+  ctx.table(
+    'knapp-kvar',
+    'Återstående metoder',
+    'Sökväg|Metod|Utfall|Område|Föreslaget acceptansprov|Fil',
+    remainingTests(merged),
+  )
+  const buttons = readFileSync(join(ctx.folder, 'fort-reglage.tsv'), 'utf8')
+    .trimEnd()
+    .split('\n')
+    .slice(1)
+    .map((l) => l.split('\t'))
+  const matrix = navCoverage(
+    buttons,
+    read('continuation/nav-final'),
+    read('continuation/nav-detail'),
+    rows.filter((r) => r.group === 'navmatrix'),
+  )
+  ctx.table(
+    'knapp-meny',
+    'Menyprov per knapp',
+    'Vy|Roll|Bredd|Tidigare index|Område|Knapp|Tidigare beredskap|Tidigare omprov|Menyprov|Första utfall vid omtag|Öppna meny ms|Bolagslista ms|Väntan före klick ms|Prov A|Prov B|Andra utfall vid ytterligare omtag',
+    matrix,
+  )
+  const proofs = ['extra-prov', 'fort-prov', 'knapp-prov'].flatMap((name) =>
+    readFileSync(join(ctx.folder, name + '.tsv'), 'utf8')
+      .trimEnd()
+      .split('\n')
+      .slice(1)
+      .map((l) => l.split('\t')),
+  )
+  const plan = buttonPlan(matrix, proofs)
+  ctx.table(
+    'knapp-lage',
+    'Uppföljning per knapp',
+    'Vy|Roll|Bredd|Index|Område|Knapp|Beredskap|Provkoppling|Referens i provtabell|Nästa kontroll',
+    plan,
+  )
+  return {
+    ...roundTotals(rows, merged, names),
+    links: by(
+      plan.map((r) => ({ kind: r[7] })),
+      'kind',
+    ),
+    menu: by(
+      matrix.map((r) => ({ result: r[8] })),
+      'result',
+    ),
+    rechecked: matrix.filter((r) => r[9]).length,
+  }
 }

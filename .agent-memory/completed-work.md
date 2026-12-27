@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-27 — knappar, belopp och återhämtning
+
+Genomfört 15 provserier med 1 487 kontroller. Avstämt resultatrapporter, PDF, Excel, utlägg, skatteimport, profil och registrering. Prövat 216 menyingångar, verifikationsrader och byten mellan arbetsytor. 1 801 inventerade knappförekomster har nu typ av provkoppling och nästa kontroll. Se [rapporten](../docs/audits/system/knappar.md).
+
 ## 2026-12-27 — leverans och avstämning
 
 Genomförde 874 kontroller i två isolerade kopior med Chromium, API, avstämning mot SQL, PDF, ZIP och lokal mottagarsimulator. Alla 17 jobbrutter och fem metoder i inkorgens gemensamma tilläggsrutt fick svar. Kompletterade rapportens register, metodmatris och filter för väntetider och avvikelser vid lyckade HTTP-koder. Se docs/audits/system/leverans.md och tests/audit/README.md.

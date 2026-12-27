@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-27 — knappar, belopp och återhämtning
+
+Nionde omgången på 1b1bee5 visar sex nya P0 bland 30 numrerade fynd. Avvakta med godkännande. Resultaträkning, PDF och Excel gav 9 700 kr mot bokförda 300 kr. Andra stopp gäller sena svar, representation, privat motkonto och importerat tecken. Totalt 192 fynd varav 43 P0. Läs [F163–192](../docs/audits/system/knappar.md) och [uppföljning per knapp](../docs/audits/system/underlag/knapp-lage.tsv). Endast granskning i lokal testkopia.
+
 ## 2026-12-27 — leverans och avstämning
 
 Åttonde omgången på 1b1bee5 omfattar 11 provserier. [Rapporten](../docs/audits/system/leverans.md) redovisar F125–162. Avvakta med godkännande. Deklarationen visade 20 000 kr mot bokförda 10 000 kr efter omöppning. Ingående balans blev ny moms. Såld fordran kunde betalas igen. Tre påminnelseavgifter samma dag. Totalt 162 numrerade fynd inklusive 37 P0. Endast lokala syntetiska kopior och simulatorer, inga produktändringar.

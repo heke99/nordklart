@@ -7,7 +7,7 @@ import { provision, login } from '../extended/local.mjs'
 
 export async function makeK2(prefix, base) {
   if (
-    !/^(labclosing|labyearapi|labassistant|labreadback|labtaxlocal|labbatchbook|labaddon|labfin|labinvitations|labannualfix|laboutbox|labjobs|labnotify|labstaff|labround|labinbox|labprovider|labslip|labregistry|laboffice)$/.test(
+    !/^(labclosing|labyearapi|labassistant|labreadback|labtaxlocal|labbatchbook|labaddon|labfin|labinvitations|labannualfix|laboutbox|labjobs|labnotify|labstaff|labround|labinbox|labprovider|labslip|labregistry|laboffice|labtaxview|labroundui|labrouter|labassist|labteamnew|labownerui|labexpenseui)$/.test(
       prefix,
     ) ||
     !/^\d{6}$/.test(base)
@@ -62,6 +62,7 @@ insert into chart_of_accounts(user_id,company_id,account_number,account_name,acc
  ('${owner}','${company}','2611','Utgående moms',2,'liability','credit')
  on conflict(company_id,account_number) do nothing;
 commit;`)
+    if (prefix === 'labrouter') return // Leave the two lab documents pending for the UI test.
     const ctx = await login(actor)
     try {
       const docs = await ctx.client.rpc('pending_legal_documents')
