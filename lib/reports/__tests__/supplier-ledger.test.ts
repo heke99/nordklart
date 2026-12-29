@@ -413,3 +413,21 @@ describe('generateSupplierLedger', () => {
     })
   })
 })
+
+it('matches expansion and historical balance over 1000 later-paid invoices', async () => {
+  const { supplierOpenInvoices } = await import('../supplier-ledger')
+  const rows = Array.from({ length: 1001 }, (_, index) =>
+    siRow({ id: 'later-' + index, status: 'paid', remaining_amount: 0, total: 25 }))
+  const client = makeClient({
+    supplierInvoices: rows,
+    supplierInvoicePayments: rows.map(row => ({
+      supplier_invoice_id: row.id, amount: 25, payment_date: '2024-07-02',
+    })),
+  })
+  const atClose = await generateSupplierLedger(client, 'company-1', '2024-06-30')
+  const expanded = await supplierOpenInvoices(client, 'company-1', '2024-06-30', 'sup-1')
+  expect(expanded).toHaveLength(1001)
+  expect(atClose.total_outstanding).toBe(25025)
+  expect(expanded.reduce((total, row) => total + row.remaining_amount, 0)).toBe(atClose.total_outstanding)
+  expect(await supplierOpenInvoices(client, 'company-1', '2024-07-02', 'sup-1')).toEqual([])
+})

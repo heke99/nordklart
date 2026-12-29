@@ -103,6 +103,17 @@ describe('generateFullArchive', () => {
   })
 
   describe('scope: period', () => {
+    it('keeps the original declaration and warns about unresolved EU accounts', async () => {
+      const declaration = { reconciliation: { eu_accounts_to_review: ['3107', '3109'], rutor_match_gl: false } }
+      vi.mocked(calculateVatDeclaration).mockResolvedValueOnce(declaration as any)
+      enqueueMany([{ data: COMPANY_ROW }, { data: PERIOD_2024 }, { data: [] }])
+      const zip = await JSZip.loadAsync(await generateFullArchive(supabase as any, 'company-1', {
+        scope: 'period', period_id: PERIOD_2024.id,
+      }))
+      expect(JSON.parse(await zip.file('rapporter/momsdeklaration.json')!.async('string'))).toEqual(declaration)
+      expect(await zip.file('rapporter/momsdeklaration-kontroll.txt')!.async('string')).toMatch(/3107, 3109.*ruta 38/)
+    })
+
     it('generates a ZIP with expected file structure', async () => {
       enqueueMany([
         { data: COMPANY_ROW }, // company_settings
@@ -124,6 +135,7 @@ describe('generateFullArchive', () => {
       expect(zip.file('rapporter/huvudbok.json')).not.toBeNull()
       expect(zip.file('rapporter/grundbok.json')).not.toBeNull()
       expect(zip.file('rapporter/momsdeklaration.json')).not.toBeNull()
+      expect(zip.file('rapporter/momsdeklaration-kontroll.txt')).toBeNull()
       expect(zip.file('dokument/manifest.json')).not.toBeNull()
       expect(zip.file('revision/behandlingshistorik.json')).not.toBeNull()
       expect(zip.file('revision/systemdokumentation.json')).not.toBeNull()

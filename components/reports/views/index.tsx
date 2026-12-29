@@ -16,6 +16,8 @@ import AgentSparkleButton from '@/components/agent/AgentSparkleButton'
 import { balanceDifference } from '@/lib/reports/balance-check'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 import { formatDate } from '@/lib/utils'
+import { fetchVatSources, fetchTrialBalanceSources } from '@/lib/reports/journal-sources'
+import { VAT_RUTA_LABELS } from '@/types'
 import { roundOre } from '@/lib/money'
 import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
 import { AccountNumber } from '@/components/ui/account-number'
@@ -84,6 +86,10 @@ function useReportResponse<T>(url: string | null) {
 }
 
 export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: string; onNavigateToAccount: (account: string) => void }) {
+  return <TrialBalanceViewForPeriod key={periodId} periodId={periodId} onNavigateToAccount={onNavigateToAccount} />
+}
+
+function TrialBalanceViewForPeriod({ periodId, onNavigateToAccount }: { periodId: string; onNavigateToAccount: (account: string) => void }) {
   const [data, setData] = useState<{
     rows: TrialBalanceRow[]
     totalDebit: number
@@ -104,7 +110,7 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
         .then((res) => res.json())
         .then((result) => {
           if (result.error) {
-            setError(result.error)
+            setError(reportErrorText(result.error, 'Kunde inte hämta rapporten'))
           } else {
             setData(result.data)
           }
@@ -229,7 +235,7 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
                 <tbody>
                   {data.rows.map((row) => (
                     <TrialBalanceSimplifiedRow
-                      key={row.account_number}
+                      key={periodId + row.account_number}
                       row={row}
                       periodId={periodId}
                       onNavigateToAccount={onNavigateToAccount}
@@ -255,7 +261,7 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
                 <tbody>
                   {data.rows.map((row) => (
                     <TrialBalanceDetailedRow
-                      key={row.account_number}
+                      key={periodId + row.account_number}
                       row={row}
                       periodId={periodId}
                       onNavigateToAccount={onNavigateToAccount}
@@ -292,15 +298,7 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
 // Lazy fetcher for a TB account's source lines. Memoised at the row level so
 // repeated toggling never refetches.
 function makeTrialBalanceFetcher(accountNumber: string, periodId: string): ReportSourceFetcher {
-  return async () => {
-    const res = await fetch(
-      `/api/reports/trial-balance/account/${encodeURIComponent(accountNumber)}/sources?fiscal_period_id=${encodeURIComponent(periodId)}`
-    )
-    const json = await res.json()
-    if (!res.ok) throw new Error(json.error || 'Kunde inte hämta verifikat')
-    const lines: ReportSourceLine[] = json.data?.lines || []
-    return { lines, next_cursor: json.data?.next_cursor ?? null }
-  }
+  return () => fetchTrialBalanceSources(accountNumber, periodId)
 }
 
 // Keep a single tab stop per account, alongside the separate voucher toggle.
@@ -1045,10 +1043,12 @@ export function VatDeclarationView({
   // For yearly we pass the selected fiscal period so the API uses its actual
   // bounds (handles extended/shortened years); monthly/quarterly stay calendar.
   const isYearly = periodType === 'yearly'
+  const missingYear = isYearly && (!fiscalPeriodId || !fiscalPeriodBounds)
+  const reportYear = isYearly && fiscalPeriodBounds ? Number(fiscalPeriodBounds.end.slice(0, 4)) : year
   const vatQueryString = () => {
     const params = new URLSearchParams({
       periodType,
-      year: String(year),
+      year: String(reportYear),
       period: String(period),
     })
     if (isYearly && fiscalPeriodId) params.set('fiscal_period_id', fiscalPeriodId)
@@ -1082,15 +1082,15 @@ export function VatDeclarationView({
   return (
     <VatDrillContext.Provider value={{ fiscalPeriodId: isYearly ? fiscalPeriodId : undefined }}>
     <div className="space-y-4">
-      <ReportExportMenu
+      {missingYear ? <p role="alert">Välj räkenskapsår för att visa årsmoms.</p> : <ReportExportMenu
         items={[{ format: 'xlsx', href: `/api/reports/vat-declaration/xlsx?${vatQueryString()}` }]}
       >
         <AgentSparkleButton
           intentId="vat.review"
-          intentArgs={{ period_type: periodType, year, period }}
-          contextRef={`vat:${year}-${periodType}-${period}`}
+          intentArgs={{ period_type: periodType, year: reportYear, period }}
+          contextRef={`vat:${reportYear}-${periodType}-${period}`}
         />
-      </ReportExportMenu>
+      </ReportExportMenu>}
       {/* Period selection */}
       <Card>
         <CardHeader>
@@ -1153,7 +1153,7 @@ export function VatDeclarationView({
                 </div>
               </>
             )}
-            <Button onClick={fetchDeclaration} disabled={loading}>
+            <Button onClick={fetchDeclaration} disabled={loading || missingYear}>
               {loading ? 'Laddar...' : 'Hämta'}
             </Button>
           </div>
@@ -1170,7 +1170,7 @@ export function VatDeclarationView({
       )}
 
       {data && (
-        <>
+        <React.Fragment key={key}>
           {!!data.reconciliation?.eu_accounts_to_review?.length && (
             <p role="alert" className="text-destructive">
               Konto {data.reconciliation.eu_accounts_to_review.join(', ')}. {REVIEW_EU_MESSAGE}
@@ -1208,27 +1208,21 @@ export function VatDeclarationView({
               <div className="grid md:grid-cols-2 gap-6">
                 {/* Utgående moms */}
                 <div>
-                  <h4 className="font-semibold mb-3">Utgående moms (försäljning)</h4>
+                  <h4 className="font-semibold mb-3">Försäljning, import och utgående moms</h4>
                   <div><table className="w-full text-sm">
                     <tbody>
-                      {data.rutor.ruta05 > 0 && (
-                        <VatRutaRow
-                          ruta="05"
-                          label="Momspliktig försäljning"
-                          amount={data.rutor.ruta05}
-                          baseAmount={0}
-                          periodType={periodType}
-                          year={year}
-                          period={period}
-                        />
-                      )}
+                      {(['05', '06', '07', '08'] as const).map(ruta => (
+                        <VatRutaRow key={ruta} ruta={ruta} label={VAT_RUTA_LABELS[`ruta${ruta}`]}
+                          amount={0} baseAmount={data.rutor[`ruta${ruta}`]} noVat
+                          periodType={periodType} year={reportYear} period={period} />
+                      ))}
                       <VatRutaRow
                         ruta="10"
                         label="Utgående moms 25%"
                         amount={data.rutor.ruta10}
                         baseAmount={data.breakdown.invoices.base25}
                         periodType={periodType}
-                        year={year}
+                        year={reportYear}
                         period={period}
                       />
                       <VatRutaRow
@@ -1237,7 +1231,7 @@ export function VatDeclarationView({
                         amount={data.rutor.ruta11}
                         baseAmount={data.breakdown.invoices.base12}
                         periodType={periodType}
-                        year={year}
+                        year={reportYear}
                         period={period}
                       />
                       <VatRutaRow
@@ -1246,29 +1240,19 @@ export function VatDeclarationView({
                         amount={data.rutor.ruta12}
                         baseAmount={data.breakdown.invoices.base6}
                         periodType={periodType}
-                        year={year}
+                        year={reportYear}
                         period={period}
                       />
-                      <VatRutaRow
-                        ruta="39"
-                        label="Tjänster EU (omvänd skattskyldighet)"
-                        amount={0}
-                        baseAmount={data.rutor.ruta39}
-                        noVat
-                        periodType={periodType}
-                        year={year}
-                        period={period}
-                      />
-                      <VatRutaRow
-                        ruta="40"
-                        label="Export utanför EU"
-                        amount={0}
-                        baseAmount={data.rutor.ruta40}
-                        noVat
-                        periodType={periodType}
-                        year={year}
-                        period={period}
-                      />
+                      {(['35', '36', '37', '38', '39', '40', '41', '42', '50'] as const).map(ruta => (
+                        <VatRutaRow key={ruta} ruta={ruta} label={VAT_RUTA_LABELS[`ruta${ruta}`]}
+                          amount={0} baseAmount={data.rutor[`ruta${ruta}`]} noVat
+                          periodType={periodType} year={reportYear} period={period} />
+                      ))}
+                      {(['60', '61', '62'] as const).map(ruta => (
+                        <VatRutaRow key={ruta} ruta={ruta} label={VAT_RUTA_LABELS[`ruta${ruta}`]}
+                          amount={data.rutor[`ruta${ruta}`]} baseAmount={0}
+                          periodType={periodType} year={reportYear} period={period} />
+                      ))}
                     </tbody>
                     <tfoot>
                       <tr className="border-t-2 font-semibold">
@@ -1276,7 +1260,8 @@ export function VatDeclarationView({
                         <td className="py-2 text-right">
                           {formatAmount(
                             data.rutor.ruta10 + data.rutor.ruta11 + data.rutor.ruta12 +
-                            data.rutor.ruta30 + data.rutor.ruta31 + data.rutor.ruta32
+                            data.rutor.ruta30 + data.rutor.ruta31 + data.rutor.ruta32 +
+                            data.rutor.ruta60 + data.rutor.ruta61 + data.rutor.ruta62
                           )} kr
                         </td>
                       </tr>
@@ -1284,20 +1269,20 @@ export function VatDeclarationView({
                   </table></div>
 
                   {/* Omvänd skattskyldighet (inköp) */}
-                  {(data.rutor.ruta20 > 0 || data.rutor.ruta21 > 0 || data.rutor.ruta22 > 0 || data.rutor.ruta23 > 0 || data.rutor.ruta24 > 0 ||
-                    data.rutor.ruta30 > 0 || data.rutor.ruta31 > 0 || data.rutor.ruta32 > 0) && (
+                  {(data.rutor.ruta20 !== 0 || data.rutor.ruta21 !== 0 || data.rutor.ruta22 !== 0 || data.rutor.ruta23 !== 0 || data.rutor.ruta24 !== 0 ||
+                    data.rutor.ruta30 !== 0 || data.rutor.ruta31 !== 0 || data.rutor.ruta32 !== 0) && (
                     <>
                       <h4 className="font-semibold mb-3 mt-6">Omvänd skattskyldighet (inköp)</h4>
                       <div><table className="w-full text-sm">
                         <tbody>
-                          <VatRutaRow ruta="20" label="Inköp av varor från annat EU-land" amount={0} baseAmount={data.rutor.ruta20} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="21" label="Inköp av tjänster från annat EU-land" amount={0} baseAmount={data.rutor.ruta21} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="22" label="Inköp av tjänster utanför EU" amount={0} baseAmount={data.rutor.ruta22} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="23" label="Inköp av varor i Sverige" amount={0} baseAmount={data.rutor.ruta23} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="24" label="Övriga inköp av tjänster i Sverige" amount={0} baseAmount={data.rutor.ruta24} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="30" label="Utgående moms 25% (omvänd)" amount={data.rutor.ruta30} baseAmount={0} periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="31" label="Utgående moms 12% (omvänd)" amount={data.rutor.ruta31} baseAmount={0} periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="32" label="Utgående moms 6% (omvänd)" amount={data.rutor.ruta32} baseAmount={0} periodType={periodType} year={year} period={period} />
+                          <VatRutaRow ruta="20" label="Inköp av varor från annat EU-land" amount={0} baseAmount={data.rutor.ruta20} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="21" label="Inköp av tjänster från annat EU-land" amount={0} baseAmount={data.rutor.ruta21} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="22" label="Inköp av tjänster utanför EU" amount={0} baseAmount={data.rutor.ruta22} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="23" label="Inköp av varor i Sverige" amount={0} baseAmount={data.rutor.ruta23} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="24" label="Övriga inköp av tjänster i Sverige" amount={0} baseAmount={data.rutor.ruta24} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="30" label="Utgående moms 25% (omvänd)" amount={data.rutor.ruta30} baseAmount={0} periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="31" label="Utgående moms 12% (omvänd)" amount={data.rutor.ruta31} baseAmount={0} periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="32" label="Utgående moms 6% (omvänd)" amount={data.rutor.ruta32} baseAmount={0} periodType={periodType} year={reportYear} period={period} />
                         </tbody>
                       </table></div>
                     </>
@@ -1315,7 +1300,7 @@ export function VatDeclarationView({
                         amount={data.rutor.ruta48}
                         baseAmount={0}
                         periodType={periodType}
-                        year={year}
+                        year={reportYear}
                         period={period}
                       />
                       {data.breakdown.transactions.ruta48 > 0 && (
@@ -1369,20 +1354,22 @@ export function VatDeclarationView({
               </div>
             </CardContent>
           </Card>
-        </>
+        </React.Fragment>
       )}
 
       {/* Skatteverket integration panel */}
-      <SkatteverketPanel
+      {!missingYear && <SkatteverketPanel
         key={key}
         fiscalPeriodId={isYearly ? fiscalPeriodId ?? undefined : undefined}
+        requiresEuReview={!!data?.reconciliation?.eu_accounts_to_review?.length}
+        fiscalPeriodEnd={isYearly ? fiscalPeriodBounds?.end : undefined}
         onCorrected={fetchDeclaration}
         periodType={periodType}
-        year={year}
+        year={reportYear}
         period={period}
         hasData={data !== null}
         rutor={data?.rutor ?? null}
-      />
+      />}
 
       {!data && !loading && !error && (
         <Card>
@@ -1413,13 +1400,7 @@ function makeVatFetcher(
     if (periodType === 'yearly' && fiscalPeriodId) {
       params.set('fiscal_period_id', fiscalPeriodId)
     }
-    const res = await fetch(
-      `/api/reports/vat-declaration/ruta/${encodeURIComponent(ruta)}/sources?${params.toString()}`
-    )
-    const json = await res.json()
-    if (!res.ok) throw new Error(json.error || 'Kunde inte hämta verifikat')
-    const lines: ReportSourceLine[] = json.data?.lines || []
-    return { lines, next_cursor: json.data?.next_cursor ?? null }
+    return fetchVatSources(ruta, params)
   }
 }
 
@@ -1473,7 +1454,7 @@ function VatRutaRow({
         </td>
         <td className="py-2 text-right tabular-nums">{noVat ? `${formatAmount(baseAmount)} kr` : `${formatAmount(amount)} kr`}</td>
       </tr>
-      {!noVat && baseAmount > 0 && (
+      {!noVat && baseAmount !== 0 && (
         <tr className="text-muted-foreground">
           <td className="py-1 pl-6 text-xs">Underlag</td>
           <td className="py-1 text-right text-xs tabular-nums">{formatAmount(baseAmount)} kr</td>
@@ -1505,6 +1486,8 @@ interface SupplierLedgerData {
   reconciliation: {
     supplier_ledger_total: number
     account_2440_balance: number
+    as_of_date: string
+    fx_revaluation_adjustment: number
     difference: number
     is_reconciled: boolean
     unconverted_fx_count: number
@@ -1512,6 +1495,10 @@ interface SupplierLedgerData {
 }
 
 export function SupplierLedgerView({ periodId }: { periodId: string }) {
+  return <SupplierLedgerViewForPeriod key={periodId} periodId={periodId} />
+}
+
+function SupplierLedgerViewForPeriod({ periodId }: { periodId: string }) {
   const [data, setData] = useState<SupplierLedgerData | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1523,7 +1510,7 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
       const res = await fetch(`/api/reports/supplier-ledger?period_id=${periodId}`)
       const result = await res.json()
       if (result.error) {
-        setError(result.error)
+        setError(reportErrorText(result.error, 'Kunde inte hämta rapporten'))
       } else {
         setData(result.data)
       }
@@ -1576,10 +1563,13 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
   }
 
   const { ledger, reconciliation } = data
+  const asOf = reconciliation?.as_of_date
+  const dateQuery = asOf ? `&as_of_date=${encodeURIComponent(asOf)}` : ''
 
   return (
     <div className="space-y-4">
-      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/supplier-ledger/xlsx?period_id=${periodId}` }]} />
+      {asOf && <p className="text-sm">Utestående fakturor per {formatDate(asOf)}</p>}
+      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/supplier-ledger/xlsx?period_id=${periodId}${dateQuery}` }]} />
       {/* Summary cards */}
       <div className="grid md:grid-cols-3 gap-4">
         <Card>
@@ -1636,7 +1626,7 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
               </thead>
               <tbody>
                 {ledger.entries.map((entry) => (
-                  <SupplierLedgerRow key={entry.supplier_id} entry={entry} />
+                  <SupplierLedgerRow key={periodId + entry.supplier_id} entry={entry} asOf={asOf} />
                 ))}
               </tbody>
               <tfoot>
@@ -1684,6 +1674,9 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
                 ) : (
                   <Badge variant="destructive">Ej avstämd - kontrollera bokföring</Badge>
                 )}
+                {!!reconciliation.fx_revaluation_adjustment && (
+                  <p className="text-sm">I avstämningen ingår valutaomvärdering på {formatAmount(reconciliation.fx_revaluation_adjustment)} kr.</p>
+                )}
                 {reconciliation.unconverted_fx_count > 0 && (
                   <p className="text-xs text-muted-foreground">
                     {reconciliation.unconverted_fx_count} leverantörsfaktura i utländsk valuta saknar växelkurs — differensen kan bero på saknade kursuppgifter snarare än felbokning.
@@ -1698,21 +1691,22 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
   )
 }
 
-function makeSupplierFetcher(supplierId: string): ReportSourceFetcher {
+function makeSupplierFetcher(supplierId: string, asOf?: string): ReportSourceFetcher {
   return async () => {
     const res = await fetch(
-      `/api/reports/supplier-ledger/supplier/${encodeURIComponent(supplierId)}/invoices`
+      `/api/reports/supplier-ledger/supplier/${encodeURIComponent(supplierId)}/invoices${asOf ? '?as_of_date=' + encodeURIComponent(asOf) : ''}`
     )
     const json = await res.json()
-    if (!res.ok) throw new Error(json.error || 'Kunde inte hämta leverantörsfakturor')
+    if (!res.ok) throw new Error(reportErrorText(json.error, 'Kunde inte hämta leverantörsfakturor'))
     const lines: ReportSourceLine[] = json.data?.lines || []
     return { lines, next_cursor: json.data?.next_cursor ?? null }
   }
 }
 
 function SupplierLedgerRow({
-  entry,
+  entry, asOf,
 }: {
+  asOf?: string
   entry: {
     supplier_id: string
     supplier_name: string
@@ -1725,8 +1719,8 @@ function SupplierLedgerRow({
   }
 }) {
   const fetcher = React.useMemo(
-    () => makeSupplierFetcher(entry.supplier_id),
-    [entry.supplier_id]
+    () => makeSupplierFetcher(entry.supplier_id, asOf),
+    [entry.supplier_id, asOf]
   )
   const { toggleButton, renderPanel } = useReportRowExpansion(fetcher, `sup-${entry.supplier_id}`, entry.supplier_name)
   return (
@@ -1932,7 +1926,7 @@ export function JournalRegisterView({ periodId }: { periodId: string }) {
       const res = await fetch(`/api/reports/journal-register?period_id=${periodId}`)
       const result = await res.json()
       if (result.error) {
-        setError(result.error)
+        setError(reportErrorText(result.error, 'Kunde inte hämta rapporten'))
       } else {
         setData(result.data)
       }
@@ -2240,7 +2234,7 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
       const res = await fetch(`/api/reports/ar-ledger?period_id=${periodId}`)
       const result = await res.json()
       if (result.error) {
-        setError(result.error)
+        setError(reportErrorText(result.error, 'Kunde inte hämta rapporten'))
       } else {
         setData(result.data)
       }
@@ -2305,6 +2299,8 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
   }
 
   const { ledger, reconciliation } = data
+  const asOf = reconciliation?.as_of_date
+  const dateQuery = asOf ? `&as_of_date=${encodeURIComponent(asOf)}` : ''
 
   return (
     <div className="space-y-4">
@@ -2444,6 +2440,9 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
                   <Badge variant="success">Avstämd</Badge>
                 ) : (
                   <Badge variant="destructive">Ej avstämd - kontrollera bokföring</Badge>
+                )}
+                {!!reconciliation.fx_revaluation_adjustment && (
+                  <p className="text-sm">I avstämningen ingår valutaomvärdering på {formatAmount(reconciliation.fx_revaluation_adjustment)} kr.</p>
                 )}
                 {reconciliation.unconverted_fx_count > 0 && (
                   <p className="text-xs text-muted-foreground">

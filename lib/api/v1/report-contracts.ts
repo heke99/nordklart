@@ -158,9 +158,25 @@ export const reportQueries = {
   'avgifter-basis': payroll,
   'vacation-liability': payroll,
   'vat-declaration': z.object({
-    period_type: vatPeriod, year: integer.min(2000).max(2100),
+    period_type: vatPeriod,
+    year: integer.min(2000).max(2100).describe('Calendar year or the year the selected fiscal period ends'),
     period: month.describe('1–12 monthly, 1–4 quarterly, 1 yearly'),
-    accounting_method: z.enum(['accrual', 'cash']).optional(),
+    fiscal_period_id: z.string().uuid().optional().describe(
+      'Yearly only. Uses the selected fiscal year. Omit for January through December of year.',
+    ),
+    accounting_method: z.enum(['accrual', 'cash']).optional().describe(
+      'Accepted for compatibility. Ledger posting dates already reflect the accounting method.',
+    ),
+  }).superRefine((query, ctx) => {
+    if (query.period_type === 'quarterly' && query.period > 4) {
+      ctx.addIssue({ code: 'custom', path: ['period'], message: 'For quarterly period_type, period must be 1-4.' })
+    }
+    if (query.period_type === 'yearly' && query.period !== 1) {
+      ctx.addIssue({ code: 'custom', path: ['period'], message: 'For yearly period_type, period must be 1.' })
+    }
+    if (query.fiscal_period_id && query.period_type !== 'yearly') {
+      ctx.addIssue({ code: 'custom', path: ['fiscal_period_id'], message: 'Only yearly reports accept fiscal_period_id.' })
+    }
   }),
   'trial-balance': fiscal,
   'sie-export': fiscal.extend({ exclude_closing: z.boolean().optional() }),

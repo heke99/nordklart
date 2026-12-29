@@ -1431,6 +1431,16 @@ const REPORT: Record<string, StructuredErrorEntry> = {
     message_sv: 'period_id krävs.',
     message_en: 'period_id query parameter is required.',
   },
+  REPORT_FX_REQUIRED: {
+    httpStatus: 409,
+    message_sv: 'Växelkurs saknas för öppna fakturor. Komplettera underlaget innan export.',
+    message_en: 'Add missing exchange rates for open invoices before exporting.',
+  },
+  REPORT_INVALID_DATE: {
+    httpStatus: 400,
+    message_sv: 'Ange ett giltigt avstämningsdatum inom räkenskapsåret.',
+    message_en: 'Select a valid balance date in the fiscal year.',
+  },
   REPORT_GENERATION_FAILED: {
     httpStatus: 500,
     message_sv: 'Rapporten kunde inte genereras.',
@@ -1464,6 +1474,11 @@ const VAT_REPORT: Record<string, StructuredErrorEntry> = {
     httpStatus: 400,
     message_sv: 'period är ogiltig för vald periodtyp.',
     message_en: 'period is invalid for the chosen period type.',
+  },
+  VAT_DRAFT_CONFLICT: {
+    httpStatus: 409,
+    message_sv: 'Kontrollera momsunderlaget och skapa ett nytt utkast innan du fortsätter.',
+    message_en: 'Review the VAT report and prepare a new draft before proceeding.',
   },
   VAT_REPORT_GENERATION_FAILED: {
     httpStatus: 500,

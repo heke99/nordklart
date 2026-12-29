@@ -64,7 +64,7 @@ function buildSupabase(
         order: vi.fn().mockReturnThis(),
         limit: vi.fn().mockReturnThis(),
         or: vi.fn().mockReturnThis(),
-        then: (resolve: (v: unknown) => void) => resolve(linesResult),
+        then: (resolve: (v: unknown) => void) => resolve({ ...linesResult, count: Array.isArray(linesResult.data) ? linesResult.data.length : null }),
       }
       return chain
     }),
@@ -110,6 +110,7 @@ describe('GET /api/reports/trial-balance/account/[accountNumber]/sources', () =>
       {
         debit_amount: 1250,
         credit_amount: 0,
+        id: 'line-1',
         journal_entry_id: 'je-1',
         journal_entries: {
           id: 'je-1',
@@ -125,6 +126,7 @@ describe('GET /api/reports/trial-balance/account/[accountNumber]/sources', () =>
       {
         debit_amount: 0,
         credit_amount: 700,
+        id: 'line-2',
         journal_entry_id: 'je-2',
         journal_entries: {
           id: 'je-2',

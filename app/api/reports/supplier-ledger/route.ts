@@ -1,7 +1,8 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { generateSupplierLedger } from '@/lib/reports/supplier-ledger'
-import { generateReconciliation } from '@/lib/reports/supplier-reconciliation'
+import { generateReconciliation, validBalanceDate, InvalidBalanceDate } from '@/lib/reports/supplier-reconciliation'
 
 export const GET = withRouteContext('reports.supplier_ledger', async (request, ctx) => {
   const { supabase, companyId } = ctx
@@ -9,17 +10,13 @@ export const GET = withRouteContext('reports.supplier_ledger', async (request, c
   const asOfDate = searchParams.get('as_of_date') || undefined
   const periodId = searchParams.get('period_id') || undefined
 
-  const ledger = await generateSupplierLedger(supabase, companyId, asOfDate)
-
-  let reconciliation = null
-  if (periodId) {
-    reconciliation = await generateReconciliation(supabase, companyId, periodId)
+  if (asOfDate && !validBalanceDate(asOfDate)) return errorResponseFromCode('REPORT_INVALID_DATE', ctx.log, { requestId: ctx.requestId })
+  try {
+    const reconciliation = periodId ? await generateReconciliation(supabase, companyId, periodId, asOfDate) : null
+    const ledger = await generateSupplierLedger(supabase, companyId, reconciliation?.as_of_date ?? asOfDate)
+    return NextResponse.json({ data: { ledger, reconciliation } })
+  } catch (error) {
+    if (error instanceof InvalidBalanceDate) return errorResponseFromCode('REPORT_INVALID_DATE', ctx.log, { requestId: ctx.requestId })
+    throw error
   }
-
-  return NextResponse.json({
-    data: {
-      ledger,
-      reconciliation,
-    },
-  })
 })

@@ -71,7 +71,9 @@ interface SkatteverketPanelProps {
   year: number
   period: number
   hasData: boolean
+  requiresEuReview?: boolean
   fiscalPeriodId?: string
+  fiscalPeriodEnd?: string
   onCorrected?: () => Promise<void>
   /**
    * Calculated rutor for the current period. Used to run local pre-flight
@@ -93,7 +95,7 @@ export function SkatteverketPanel(props: SkatteverketPanelProps) {
   return <SkatteverketPanelInner {...props} />
 }
 
-function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fiscalPeriodId, onCorrected }: SkatteverketPanelProps) {
+function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuReview, rutor, fiscalPeriodId, fiscalPeriodEnd, onCorrected }: SkatteverketPanelProps) {
   const [status, setStatus] = useState<SkatteverketStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [lookupError, setLookupError] = useState<SkvReadError | null>(null)
@@ -121,7 +123,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
   const [gaps, setGaps] = useState<RcBasisGap[]>([])
   const [gapsLoading, setGapsLoading] = useState(false)
   const [gapError, setGapError] = useState<string | null>(null)
-  const localBlocked = localErrors.length > 0 || (checkRc && (gapsLoading || gaps.length > 0 || !!gapError))
+  const localBlocked = !!requiresEuReview || localErrors.length > 0 || (checkRc && (gapsLoading || gaps.length > 0 || !!gapError))
   const [fixingId, setFixingId] = useState<string | null>(null)
   const [gapSelections, setGapSelections] = useState<
     Record<string, { supplierType: 'eu_business' | 'non_eu_business' | 'swedish_business'; supplyType: 'service' | 'goods' }>
@@ -294,7 +296,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
       const res = await fetch('/api/extensions/ext/skatteverket/declaration/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ periodType, year, period }),
+        body: JSON.stringify({ periodType, year, period, fiscalPeriodId }),
       })
       const result = await res.json()
       if (applyApiError(result)) {
@@ -334,13 +336,15 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
       )
       return
     }
+    setSuccess(null)
+    setLockBlockers([])
     setActionLoading('draft')
     setError(null)
     try {
       const res = await fetch('/api/extensions/ext/skatteverket/declaration/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ periodType, year, period }),
+        body: JSON.stringify({ periodType, year, period, fiscalPeriodId }),
       })
       const result = await res.json()
       if (applyApiError(result)) {
@@ -363,6 +367,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
   }
 
   const handleLock = async (force: boolean = false) => {
+    setSuccess(null)
     setActionLoading('lock')
     setError(null)
     setLockBlockers([])
@@ -376,12 +381,13 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
           await getRedovisare()
         )}&redovisningsperiod=${getRedovisningsperiod()}` +
         `&period_type=${periodType}&year=${year}&period=${period}` +
+        (fiscalPeriodId ? '&fiscal_period_id=' + encodeURIComponent(fiscalPeriodId) : '') +
         (force ? '&force=true' : ''),
         { method: 'PUT' }
       )
       if (res.status === 409) {
         const result = await res.json()
-        setLockBlockers(result?.blockers || [])
+        setLockBlockers(result?.can_force === true ? result.blockers ?? [] : [])
         setError(reportErrorText(result?.error, 'Deklarationen kan inte låsas på grund av avvikelser.'))
         return
       }
@@ -537,6 +543,10 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
   }
 
   const getRedovisningsperiod = (): string => {
+    if (periodType === 'yearly') {
+      if (!fiscalPeriodEnd || !fiscalPeriodId) throw new Error('Välj räkenskapsår.')
+      return fiscalPeriodEnd.slice(0, 7).replace('-', '')
+    }
     return formatRedovisningsperiod(periodType, year, period)
   }
 
@@ -640,7 +650,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
               size="sm"
               variant="outline"
               onClick={() => handleLock(true)}
-              disabled={actionLoading !== null}
+              disabled={localBlocked || actionLoading !== null}
               className="gap-1.5"
             >
               Jag har granskat avvikelserna — lås ändå

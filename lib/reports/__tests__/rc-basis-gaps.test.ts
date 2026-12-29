@@ -113,7 +113,7 @@ function ledger(lines: Line[]): SupabaseClient {
         async maybeSingle() { return { data: { period_start: '2026-07-01', period_end: '2027-06-30' } } },
         then(done: (result: unknown) => void) {
           expect(scoped).toBe(true)
-          done({ data: table === 'journal_entry_lines' ? selected : [] })
+          done({ data: table === 'journal_entry_lines' ? selected : [], count: selected.length })
         },
       }
     },

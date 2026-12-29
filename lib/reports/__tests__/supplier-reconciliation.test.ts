@@ -1,3 +1,4 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { HistoricalOpenItem } from '@/lib/invoices/historical-open-items'
 import type { TrialBalanceRow } from '@/types'
@@ -188,7 +189,7 @@ describe('generateReconciliation', () => {
     )
 
     // Running period (period_end in the future) → today
-    const today = new Date().toISOString().split('T')[0]
+    const today = stockholmToday()
     resultIdx = 0
     results = [
       { data: { period_start: '2024-01-01', period_end: '2099-12-31' }, error: null },
@@ -291,4 +292,13 @@ describe('generateReconciliation', () => {
     expect(result.difference).toBe(0)
     expect(result.is_reconciled).toBe(true)
   })
+})
+
+it('refuses another fiscal period and impossible balance dates', async () => {
+  const { validBalanceDate, supplierBalanceDate } = await import('../supplier-reconciliation')
+  expect(validBalanceDate('2024-02-29')).toBe(true)
+  expect(validBalanceDate('2023-02-29')).toBe(false)
+  expect(validBalanceDate('2024-06-15x')).toBe(false)
+  await expect(supplierBalanceDate(supabase, 'company-1', 'period-1', '2023-12-31'))
+    .rejects.toThrow('inom räkenskapsåret')
 })

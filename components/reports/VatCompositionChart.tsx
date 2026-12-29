@@ -29,8 +29,13 @@ export function VatCompositionChart({ rutor }: VatCompositionChartProps) {
       { name: 'Omvänd 25%', value: rutor.ruta30 },
       { name: 'Omvänd 12%', value: rutor.ruta31 },
       { name: 'Omvänd 6%', value: rutor.ruta32 },
+      { name: 'Import 25%', value: rutor.ruta60 },
+      { name: 'Import 12%', value: rutor.ruta61 },
+      { name: 'Import 6%', value: rutor.ruta62 },
       { name: 'Ingående moms', value: rutor.ruta48 },
     ]
+    // A pie cannot show a negative credit. Keep the signed table instead.
+    if (segments.some(s => s.value < 0)) return []
     return segments.filter((s) => s.value > 0)
   }, [rutor])
 

@@ -77,7 +77,7 @@ import { uploadDocument, MAX_DOCUMENT_SIZE } from '@/lib/core/documents/document
 import { extractInvoiceFields, ExtractionSchema as InvoiceExtractionSchema } from '@/extensions/general/invoice-inbox/lib/extract-invoice-fields'
 import { skvRequest, SkatteverketAuthError } from '@/extensions/general/skatteverket/lib/api-client'
 import { agiGetKvittenser } from '@/extensions/general/skatteverket/lib/agi-client'
-import { buildMomsuppgift, resolveRedovisare } from '@/extensions/general/skatteverket/lib/declaration-prep'
+import { buildMomsuppgift, resolveRedovisare, vatStatusPeriod } from '@/extensions/general/skatteverket/lib/declaration-prep'
 import { writeSkatteverketAudit } from '@/extensions/general/skatteverket/lib/audit'
 import { skvAuthCodeToStructured } from '@/extensions/general/skatteverket/lib/error-map'
 import { formatRedovisningsperiod } from '@/lib/skatteverket/format'
@@ -6730,7 +6730,8 @@ export const tools: McpTool[] = [
       additionalProperties: false,
       properties: {
         period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'], description: 'Period type' },
-        year: { type: 'number', description: 'Year (e.g. 2026)' },
+        year: { type: 'number', description: 'Year in which the reporting period ends' },
+        fiscal_period_id: { type: 'string', description: 'Required for yearly VAT. Select the actual fiscal year.' },
         period: { type: 'number', description: '1–12 for monthly, 1–4 for quarterly, 1 for yearly' },
       },
       required: ['period_type', 'year', 'period'],
@@ -6742,6 +6743,7 @@ export const tools: McpTool[] = [
       const periodType = args.period_type as VatPeriodType
       const year = args.year as number
       const period = args.period as number
+      const fiscalPeriodId = args.fiscal_period_id as string | undefined
       const ctx = createExtensionContext(supabase, userId, companyId, 'skatteverket')
       // Mandatory stage-time validation: the preview carries the real
       // kontrollresultat and we never stage a declaration SKV would reject.
@@ -6749,7 +6751,7 @@ export const tools: McpTool[] = [
       // the commit executor so preview numbers == filed numbers.
       const prepared = await (async () => {
         try {
-          const prep = await buildMomsuppgift(supabase, companyId, { periodType, year, period })
+          const prep = await buildMomsuppgift(supabase, companyId, { periodType, year, period, fiscalPeriodId })
           const res = await skvRequest(
             supabase, userId, 'POST', `/kontrollera/${prep.redovisare}/${prep.redovisningsperiod}`, prep.momsuppgift,
           )
@@ -6769,7 +6771,7 @@ export const tools: McpTool[] = [
       return stagePendingOperation(
         supabase, companyId, userId, 'submit_vat_declaration',
         `Lämna momsdeklaration: ${prepared.redovisningsperiod}`,
-        { period_type: periodType, year, period },
+        { period_type: periodType, year, period, draft_fingerprint: prepared.draftFingerprint, redovisare: prepared.redovisare, ...(fiscalPeriodId ? { fiscal_period_id: fiscalPeriodId } : {}) },
         {
           redovisningsperiod: prepared.redovisningsperiod,
           redovisare: prepared.redovisare,
@@ -6781,7 +6783,7 @@ export const tools: McpTool[] = [
         {
           description: 'After approval, sign in Skatteverket via the returned BankID link, then poll nordklart_vat_declaration_status.',
           tool: 'nordklart_vat_declaration_status',
-          args: { period_type: periodType, year, period },
+          args: { period_type: periodType, year, period, ...(fiscalPeriodId ? { fiscal_period_id: fiscalPeriodId } : {}) },
         },
         { dateForPeriodCheck: skvPeriodToEndDate(prepared.redovisningsperiod) },
       )
@@ -6797,7 +6799,8 @@ export const tools: McpTool[] = [
       additionalProperties: false,
       properties: {
         period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'], description: 'Period type' },
-        year: { type: 'number', description: 'Year (e.g. 2026)' },
+        year: { type: 'number', description: 'Year in which the reporting period ends' },
+        fiscal_period_id: { type: 'string', description: 'Required for yearly VAT. Select the actual fiscal year.' },
         period: { type: 'number', description: '1–12 for monthly, 1–4 for quarterly, 1 for yearly' },
         state: { type: 'string', enum: ['submitted', 'decided', 'both'], description: "Which view to fetch. Default 'both'." },
       },
@@ -6814,7 +6817,9 @@ export const tools: McpTool[] = [
       const ctx = createExtensionContext(supabase, userId, companyId, 'skatteverket')
       try {
         const redovisare = await resolveRedovisare(supabase, companyId)
-        const redovisningsperiod = formatRedovisningsperiod(periodType, year, period)
+        const redovisningsperiod = await vatStatusPeriod(supabase, companyId, {
+          periodType, year, period, fiscalPeriodId: args.fiscal_period_id as string | undefined,
+        })
         let submitted: unknown = null
         let decided: unknown = null
         if (state === 'submitted' || state === 'both') {

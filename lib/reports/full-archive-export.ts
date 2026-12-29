@@ -7,6 +7,7 @@ import { generateIncomeStatement } from './income-statement'
 import { generateBalanceSheet } from './balance-sheet'
 import { generateGeneralLedger } from './general-ledger'
 import { generateJournalRegister } from './journal-register'
+import { REVIEW_EU_MESSAGE } from '@/lib/vat/triangulation'
 import { calculateVatDeclaration } from './vat-declaration'
 import { getAuditLog } from '@/lib/core/audit/audit-service'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
@@ -80,7 +81,7 @@ interface PeriodReports {
   balanceSheet: unknown
   generalLedger: unknown
   journalRegister: unknown
-  vatDeclaration: unknown | null
+  vatDeclaration: Awaited<ReturnType<typeof calculateVatDeclaration>> | null
 }
 
 // A missing response body is not an empty register. Do not silently drop
@@ -318,6 +319,10 @@ function writeReports(folder: JSZip, reports: PeriodReports): void {
   folder.file('huvudbok.json', JSON.stringify(reports.generalLedger, null, 2))
   folder.file('grundbok.json', JSON.stringify(reports.journalRegister, null, 2))
   if (reports.vatDeclaration) {
+    const review = reports.vatDeclaration.reconciliation?.eu_accounts_to_review
+    if (review?.length) {
+      folder.file('momsdeklaration-kontroll.txt', `Konto ${review.join(', ')}. ${REVIEW_EU_MESSAGE}\n`)
+    }
     folder.file('momsdeklaration.json', JSON.stringify(reports.vatDeclaration, null, 2))
   }
 }

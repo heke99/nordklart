@@ -27,47 +27,65 @@ export interface SupplierLedgerReport {
   unconverted_fx_count: number
 }
 
-/**
- * Generate supplier ledger (leverantörsreskontra) with aging analysis
- */
+type OpenInvoice = {
+  id: string
+  supplier_id: string
+  supplier?: { name: string } | null
+  supplier_invoice_number: string
+  invoice_date: string
+  due_date: string
+  remaining_amount: number
+  currency: string
+  exchange_rate: number | null
+  registration_journal_entry_id: string | null
+  paid_amount: number
+}
+
+// The ageing table and its expansion must use the same open set, including
+// invoices paid after the selected date. Bound the PostgREST URL length.
+export async function supplierOpenInvoices(
+  supabase: SupabaseClient, companyId: string, asOfDate?: string, supplierId?: string,
+): Promise<OpenInvoice[]> {
+  const historical = new Map<string, number>()
+  if (asOfDate) {
+    const { getHistoricalOpenSupplierInvoices } = await import('@/lib/invoices/historical-open-items')
+    const items = await getHistoricalOpenSupplierInvoices(supabase, companyId, asOfDate)
+    for (const item of items) {
+      if (!supplierId || item.supplier_id === supplierId) historical.set(item.id, item.open_amount)
+    }
+  }
+  const ids = [...historical.keys()]
+  const read = (batch?: string[]) => fetchAllRows<OpenInvoice>(({ from, to }) => {
+    let q = supabase.from('supplier_invoices')
+      .select('id, supplier_id, supplier:suppliers(name), supplier_invoice_number, invoice_date, due_date, remaining_amount, currency, exchange_rate, registration_journal_entry_id, paid_amount')
+      .eq('company_id', companyId)
+    if (supplierId) q = q.eq('supplier_id', supplierId)
+    q = batch ? q.in('id', batch) : q.in('status', ['registered', 'approved', 'partially_paid', 'overdue'])
+    return q.order('invoice_date').order('id').range(from, to) as unknown as PromiseLike<{ data: OpenInvoice[] | null; error: { message: string } | null }>
+  }).catch((err: Error) => {
+    throw new Error(`Leverantörsreskontran kunde inte läsas: ${err.message}`)
+  })
+  if (!asOfDate) return read()
+  const invoices: OpenInvoice[] = []
+  for (let i = 0; i < ids.length; i += 100) {
+    const batch = ids.slice(i, i + 100)
+    const rows = await read(batch)
+    if (rows.length !== batch.length || new Set(rows.map(row => row.id)).size !== batch.length ||
+        rows.some(row => !batch.includes(row.id))) {
+      throw new Error('Underlagen för leverantörsreskontran har ändrats. Hämta på nytt.')
+    }
+    for (const row of rows) invoices.push({ ...row, remaining_amount: historical.get(row.id)! })
+  }
+  return invoices.sort((a, b) => a.invoice_date.localeCompare(b.invoice_date) || a.id.localeCompare(b.id))
+}
+
 export async function generateSupplierLedger(
   supabase: SupabaseClient,
   companyId: string,
   asOfDate?: string
 ): Promise<SupplierLedgerReport> {
   const refDate = asOfDate ? new Date(asOfDate) : new Date()
-
-  // Historical snapshot (A09): with asOfDate the open set and amounts are
-  // reconstructed as of that date via the shared historical module.
-  const historicalOpenByInvoice = new Map<string, number>()
-  let historicalIds: Set<string> | null = null
-  if (asOfDate) {
-    const { getHistoricalOpenSupplierInvoices } = await import(
-      '@/lib/invoices/historical-open-items'
-    )
-    const openItems = await getHistoricalOpenSupplierInvoices(supabase, companyId, asOfDate)
-    historicalIds = new Set(openItems.map((i) => i.id))
-    for (const item of openItems) historicalOpenByInvoice.set(item.id, item.open_amount)
-  }
-
-  // Fetch supplier invoices. For the historical path we fetch by id set (the
-  // statuses today say nothing about what was open on the date). Fails closed
-  // (A10): query errors throw — never an empty zero report.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const invoices: any[] = await fetchAllRows(({ from, to }) => {
-    let q = supabase
-      .from('supplier_invoices')
-      .select('*, supplier:suppliers(id, name)')
-      .eq('company_id', companyId)
-    if (historicalIds) {
-      q = q.in('id', [...historicalIds])
-    } else {
-      q = q.in('status', ['registered', 'approved', 'partially_paid', 'overdue'])
-    }
-    return q.order('id', { ascending: true }).range(from, to)
-  }).catch((err: Error) => {
-    throw new Error(`Leverantörsreskontran kunde inte läsas: ${err.message}`)
-  })
+  const invoices = await supplierOpenInvoices(supabase, companyId, asOfDate)
 
   // Group by supplier and calculate aging
   const bySupplier = new Map<string, SupplierLedgerEntry>()
@@ -107,9 +125,7 @@ export async function generateSupplierLedger(
     // asOfDate snapshot was requested (A09), otherwise the current
     // remaining_amount. The 2440 GL line was posted in SEK at the
     // invoice-date rate, so convert for the reconciliation.
-    const outstandingCurrency = historicalIds
-      ? (historicalOpenByInvoice.get(inv.id) ?? 0)
-      : Number(inv.remaining_amount) || 0
+    const outstandingCurrency = Number(inv.remaining_amount) || 0
     const amount = resolveSekAmount(
       outstandingCurrency,
       null,

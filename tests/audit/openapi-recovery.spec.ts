@@ -8,11 +8,15 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import Ajv from 'ajv'
 import { GET as openApi } from '@/app/api/v1/openapi.json/route'
+import { journalSourcePage } from '@/lib/reports/journal-source-page'
+import { generateSupplierLedger, supplierOpenInvoices } from '@/lib/reports/supplier-ledger'
+import { insertSupplierInvoice, settleSupplierV2, supplierPlan } from '@/tests/pg/settlement-fixtures'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { getPool } from '@/tests/pg/setup'
 import {
   seedCompany,
   insertChartAccounts,
+  insertFiscalPeriod,
   insertDraftJournalEntry,
   satisfyManualCashReconciliation,
   insertTransaction,
@@ -226,11 +230,11 @@ afterAll(async () => {
 })
 const ajv = new Ajv({ allErrors: true })
 async function request(path: string, method = 'get', id = entryId, body?: object, status = 200, dryRun = false) {
-  const op = paths[path][method]
+  const op = paths[path.split('?')[0]][method]
   const url = new URL(path.replace('{companyId}', companyId).replace('{id}', id), origin)
   if (path.endsWith('/compliance/check'))
     url.search = 'type=voucher_gaps&fiscal_period_id=' + seed.fiscalPeriodId
-  if (path.includes('/reports/')) {
+  if (path.includes('/reports/') && !url.search) {
     if (path.endsWith('/vat-declaration')) url.search = 'period_type=yearly&year=2025&period=1'
     else if (/\/(salary-journal|vacation-liability|avgifter-basis)$/.test(path)) url.search = 'year=2026'
     else if (/\/(ar|supplier)-ledger$/.test(path)) url.search = 'as_of_date=2026-03-01'
@@ -412,4 +416,118 @@ it('F45 previews legacy creation responses without filing anything', async () =>
 
 it('F45 rejects a Bankgiro application preview without the extension', async () => {
   await request(prefix + 'bankgiro-applications', 'post', entryId, { status: 'submitted' }, 403, true)
+})
+
+it('F216 F45 compares a non-calendar VAT year with the calendar year and preserves EU warnings', async () => {
+  const fiscalPeriodId = await insertFiscalPeriod({
+    ...seed, name: '2027/28', periodStart: '2027-07-01', periodEnd: '2028-06-30',
+  })
+  await insertChartAccounts({ ...seed, accountNumbers: ['3107', '3109'] })
+  const voucher = await insertDraftJournalEntry({ ...seed, fiscalPeriodId, entryDate: '2027-07-01' })
+  await getPool().query(
+    `insert into journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount) values
+      ($1,'1930',155,0), ($1,'3001',0,100), ($1,'2611',0,25), ($1,'3107',0,10), ($1,'3109',0,20)`,
+    [voucher],
+  )
+  await getPool().query('select commit_journal_entry($1,$2)', [companyId, voucher])
+  const path = prefix + 'reports/vat-declaration?period_type=yearly&year=2028&period=1'
+  const selected = path + '&fiscal_period_id=' + fiscalPeriodId
+  const fiscal = await request(selected)
+  expect(fiscal.period).toEqual({ type: 'yearly', year: 2028, period: 1, start: '2027-07-01', end: '2028-06-30' })
+  expect(fiscal.rutor).toMatchObject({ ruta05: 100, ruta10: 25, ruta38: 0, ruta49: 25 })
+  expect(fiscal.reconciliation).toMatchObject({ eu_accounts_to_review: ['3107', '3109'], rutor_match_gl: false })
+  const calendar = await request(path)
+  expect(calendar.period).toMatchObject({ start: '2028-01-01', end: '2028-12-31' })
+  expect(calendar.rutor.ruta49).toBe(0)
+  await request(selected.replace('year=2028', 'year=2027'), 'get', entryId, undefined, 400)
+  await request(path + '&fiscal_period_id=' + crypto.randomUUID(), 'get', entryId, undefined, 404)
+})
+
+it('F216 reads every VAT and trial balance line when a single voucher spans three pages', async () => {
+  const start = '2029-01-01'
+  const end = '2029-12-31'
+  const fiscalPeriodId = await insertFiscalPeriod({ ...seed, name: '2029', periodStart: start, periodEnd: end })
+  const id = await insertDraftJournalEntry({ ...seed, fiscalPeriodId, entryDate: start })
+  const db = getPool()
+  await db.query(
+    `insert into journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount)
+     select $1::uuid, '2611', 0, 1 from generate_series(1,1003)
+     union all select $1::uuid, '1930', 1003, 0`,
+    [id],
+  )
+  await db.query('select commit_journal_entry($1,$2)', [companyId, id])
+  const { rows } = await db.query(
+    "select id from journal_entry_lines where journal_entry_id=$1 and account_number='2611' order by id",
+    [id],
+  )
+  expect(rows).toHaveLength(1003)
+  for (const filter of [{ accountNumber: '2611', fiscalPeriodId }, { accounts: ['2611'], start, end }]) {
+    const ids: string[] = []
+    let cursor: string | null = null
+    for (const remaining of [503, 3, 0]) {
+      const page = await journalSourcePage(service, companyId, filter, cursor)
+      expect(page.remaining).toBe(remaining)
+      expect(page.lines.every(line => line.journal_entry_id === id && line.credit === 1)).toBe(true)
+      ids.push(...page.lines.map(line => line.journal_entry_line_id))
+      cursor = page.next_cursor
+    }
+    expect(cursor).toBeNull()
+    expect(ids).toEqual(rows.map(row => row.id))
+  }
+})
+
+it('reconciles supplier ageing and invoice details before and after the April settlement', async () => {
+  const db = getPool()
+  const periods = await db.query(
+    "select id from fiscal_periods where company_id=$1 and period_start='2026-01-01'",
+    [companyId],
+  )
+  const fiscalPeriodId = periods.rows[0]?.id ?? await insertFiscalPeriod(seed)
+  await insertChartAccounts({ ...seed, accountNumbers: ['2440', '4000'] })
+  const amount = 1250.25
+  const invoiceId = await insertSupplierInvoice({ ...seed, total: amount })
+  const registration = await insertDraftJournalEntry({ ...seed, fiscalPeriodId, entryDate: '2026-03-01' })
+  await db.query(
+    `insert into journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount)
+     values ($1,'4000',$2,0), ($1,'2440',0,$2)`,
+    [registration, amount],
+  )
+  await db.query('select commit_journal_entry($1,$2)', [companyId, registration])
+  const { rows: [invoice] } = await db.query(
+    `update supplier_invoices set registration_journal_entry_id=$1, due_date='2026-03-20'
+     where company_id=$2 and id=$3 returning supplier_id`,
+    [registration, companyId, invoiceId],
+  )
+  await settleSupplierV2({
+    companyId, userId: seed.userId, invoiceId, amount, expectedRemaining: amount,
+    idempotencyKey: crypto.randomUUID(), plan: supplierPlan({ fiscalPeriodId, invoiceId, amount }),
+  })
+
+  for (const [cutoff, expected] of [['2026-03-31', amount], ['2026-04-01', 0]] as const) {
+    const { rows: [sql] } = await db.query(
+      `select i.status, i.remaining_amount::float8 as current_open,
+        (i.total - coalesce(sum(p.amount) filter (where p.payment_date <= $3),0))::float8 as historical_open,
+        (select sum(l.credit_amount-l.debit_amount)::float8 from journal_entry_lines l
+          join journal_entries j on j.id=l.journal_entry_id
+          where j.company_id=$1 and l.account_number='2440' and j.status='posted'
+            and j.entry_date <= $3 and (j.id=i.registration_journal_entry_id or j.source_id=i.id)) as ledger
+       from supplier_invoices i left join supplier_invoice_payments p
+         on p.supplier_invoice_id=i.id and p.company_id=i.company_id
+       where i.company_id=$1 and i.id=$2 group by i.id`,
+      [companyId, invoiceId, cutoff],
+    )
+    expect(sql).toEqual({ status: 'paid', current_open: 0, historical_open: expected, ledger: expected })
+    const report = await generateSupplierLedger(service, companyId, cutoff)
+    const details = await supplierOpenInvoices(service, companyId, cutoff, invoice.supplier_id)
+    expect(report.total_outstanding).toBe(sql.ledger)
+    expect(report.total_overdue).toBe(sql.ledger)
+    expect(report.unpaid_count).toBe(expected ? 1 : 0)
+    expect(details).toHaveLength(report.unpaid_count)
+    if (expected) {
+      expect(report.entries[0]).toMatchObject({ supplier_id: invoice.supplier_id, days_1_30: expected })
+      expect(details[0]).toMatchObject({
+        id: invoiceId, remaining_amount: expected, registration_journal_entry_id: registration,
+      })
+    }
+  }
 })

@@ -1,3 +1,6 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
+import { validBalanceDate } from '@/lib/reports/supplier-reconciliation'
+import { supplierOpenInvoices } from '@/lib/reports/supplier-ledger'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { resolveSekAmount } from '@/lib/bookkeeping/currency-utils'
@@ -10,11 +13,10 @@ import type { ReportSourceLine } from '@/lib/reports/source-lines'
  * Each row's `journal_entry_id` points at the registration journal entry
  * (when posted) so the UI can link to `/bookkeeping/[id]`.
  */
-const PAGE_LIMIT = 500
 
 export const GET = withRouteContext<{ params: Promise<{ supplierId: string }> }>(
   'reports.supplier_ledger.supplier.supplierId.invoices',
-  async (_request, ctx, { params }) => {
+  async (request, ctx, { params }) => {
     const { supabase, companyId } = ctx
     const { supplierId } = await params
 
@@ -29,51 +31,24 @@ export const GET = withRouteContext<{ params: Promise<{ supplierId: string }> }>
       return NextResponse.json({ error: 'Leverantör saknas' }, { status: 404 })
     }
 
-    // Mirror `generateSupplierLedger`'s filter: registered/approved/partially
-    // paid/overdue invoices that still have an outstanding balance.
-    const { data, error } = await supabase
-      .from('supplier_invoices')
-      .select(`
-        id,
-        supplier_invoice_number,
-        invoice_date,
-        due_date,
-        total,
-        paid_amount,
-        remaining_amount,
-        currency,
-        exchange_rate,
-        registration_journal_entry_id
-      `)
-      .eq('company_id', companyId)
-      .eq('supplier_id', supplierId)
-      .in('status', ['registered', 'approved', 'partially_paid', 'overdue'])
-      .order('invoice_date', { ascending: true })
-      .limit(PAGE_LIMIT)
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const invoices = (data || []) as any[]
-
-    // Pull the registration entries in one batch to get voucher numbers.
-    const entryIds = invoices
-      .map((i) => i.registration_journal_entry_id)
-      .filter((id): id is string => !!id)
+    const asOf = new URL(request.url).searchParams.get('as_of_date') || undefined
+    if (asOf && !validBalanceDate(asOf)) return errorResponseFromCode('REPORT_INVALID_DATE', ctx.log, { requestId: ctx.requestId })
+    const invoices = await supplierOpenInvoices(supabase, companyId, asOf, supplierId)
+    const entryIds = [...new Set(invoices.map(i => i.registration_journal_entry_id)
+      .filter((id): id is string => !!id))]
     const entryMap = new Map<
       string,
       { voucher_number: number; voucher_series: string; description: string | null; entry_date: string }
     >()
-    if (entryIds.length > 0) {
-      const { data: entries } = await supabase
+    for (let offset = 0; offset < entryIds.length; offset += 100) {
+      const { data: entries, error } = await supabase
         .from('journal_entries')
         .select('id, voucher_number, voucher_series, description, entry_date')
         .eq('company_id', companyId)
-        .in('id', entryIds)
+        .in('id', entryIds.slice(offset, offset + 100))
         .in('status', ['posted', 'reversed'])
-      for (const e of entries || []) {
+      if (error || !entries) return errorResponseFromCode('REPORT_GENERATION_FAILED', ctx.log, { requestId: ctx.requestId })
+      for (const e of entries) {
         entryMap.set(e.id, {
           voucher_number: e.voucher_number,
           voucher_series: e.voucher_series || 'A',
@@ -88,7 +63,7 @@ export const GET = withRouteContext<{ params: Promise<{ supplierId: string }> }>
       supplier_invoice_number: string
       remaining_sek: number | null
       currency: string
-      paid_amount: number
+      paid_amount?: number
       due_date: string
     })[] = invoices.map((inv) => {
       const entry = inv.registration_journal_entry_id
@@ -108,17 +83,17 @@ export const GET = withRouteContext<{ params: Promise<{ supplierId: string }> }>
         voucher_number: entry?.voucher_number ?? 0,
         voucher_series: entry?.voucher_series ?? 'A',
         date: inv.invoice_date || entry?.entry_date || '',
-        description:
+        description: remainingSek === null ? `Faktura ${inv.supplier_invoice_number} · ${remaining} ${inv.currency} · kurs saknas, ej i SEK-summan` :
           entry?.description ??
           `Leverantörsfaktura ${inv.supplier_invoice_number || ''}`,
         debit: 0,
         // For an unpaid AP entry, the open balance is a credit on 2440.
-        credit: remainingSek ?? remaining,
+        credit: remainingSek ?? 0,
         supplier_invoice_id: inv.id,
         supplier_invoice_number: inv.supplier_invoice_number || '',
         remaining_sek: remainingSek,
         currency: inv.currency || 'SEK',
-        paid_amount: Number(inv.paid_amount) || 0,
+        ...(asOf ? {} : { paid_amount: Number(inv.paid_amount) || 0 }),
         due_date: inv.due_date,
       }
     })

@@ -3,7 +3,7 @@ import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
 import {
-  calculateVatDeclaration,
+  calculateVatDeclaration, VatFiscalPeriodNotFound,
   formatPeriodLabel,
 } from '@/lib/reports/vat-declaration'
 import {
@@ -89,7 +89,9 @@ export const GET = withRouteContext('reports.vat_declaration.xlsx', async (reque
 
     const buffer = await reportToWorkbook<RutaRow>([
       {
-        name: `Moms ${formatPeriodLabel(periodType, year, period)}`,
+        name: periodType === 'yearly'
+          ? `Moms ${declaration.period.start} – ${declaration.period.end}`
+          : `Moms ${formatPeriodLabel(periodType, year, period)}`,
         columns: [
           textColumn('Ruta'),
           textColumn('Beskrivning'),
@@ -112,6 +114,7 @@ export const GET = withRouteContext('reports.vat_declaration.xlsx', async (reque
       },
     })
   } catch (err) {
+    if (err instanceof VatFiscalPeriodNotFound) return NextResponse.json({ error: err.message }, { status: 404 })
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Kunde inte generera momsdeklaration' },
       { status: 500 }

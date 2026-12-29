@@ -64,7 +64,8 @@ function buildSupabase(
           eq: vi.fn().mockReturnThis(),
           in: vi.fn().mockReturnThis(),
           order: vi.fn().mockReturnThis(),
-          limit: vi.fn().mockReturnThis(),
+          range: (from: number, to: number) => Promise.resolve({ ...invoicesResult, data: Array.isArray(invoicesResult.data)
+            ? invoicesResult.data.slice(from, to + 1) : invoicesResult.data }),
           then: (resolve: (v: QueryResult) => void) => resolve(invoicesResult),
         }
       }
@@ -159,4 +160,18 @@ describe('GET /api/reports/supplier-ledger/supplier/[supplierId]/invoices', () =
     expect(body.data.lines[0].voucher_number).toBe(33)
     expect(body.data.lines[0].credit).toBe(2500)
   })
+})
+
+it('returns more than 1000 invoices and never labels unconverted FX as SEK', async () => {
+  const invoices = Array.from({ length: 1001 }, (_, index) => ({
+    id: 'si-' + index, supplier_invoice_number: 'INV-' + index, invoice_date: '2026-03-01',
+    remaining_amount: 80, currency: index === 1000 ? 'EUR' : 'SEK', exchange_rate: null,
+  }))
+  mockAuth(buildSupabase({ id: 'u' }, { id: 'sup-1', name: 'AB' }, { data: invoices, error: null },
+    { data: [], error: null }), { id: 'u' })
+  const response = await GET(createMockRequest('/api/reports/supplier-ledger/supplier/sup-1/invoices'),
+    createMockRouteParams({ supplierId: 'sup-1' }))
+  const { data } = await response.json()
+  expect(data.lines).toHaveLength(1001)
+  expect(data.lines[1000]).toMatchObject({ remaining_sek: null, credit: 0, description: expect.stringContaining('80 EUR') })
 })

@@ -7,6 +7,7 @@ import {build} from 'esbuild'
 import {compile} from 'tailwindcss'
 
 const mocks = {
+  '@/lib/extensions/_generated/enabled-extensions':"export const ENABLED_EXTENSION_IDS=new Set(['skatteverket'])",
   'next/navigation':`import {useSyncExternalStore} from 'react'
     function subscribe(f){addEventListener('popstate',f);return ()=>removeEventListener('popstate',f)}
     export const useRouter=()=>({push:url=>{history.pushState(null,'',url);dispatchEvent(new PopStateEvent('popstate'))}})
@@ -24,7 +25,7 @@ const mocks = {
   '@/components/articles/ArticleForm':'export default ()=>null',
   '@/components/bookkeeping/ActivateAccountsDialog':'export const ActivateAccountsDialog=()=>null',
 }
-for(const name of ['NEDeclarationView','INK2DeclarationView','BankReconciliationView','ReportExportMenu','TrialBalanceChart','VatCompositionChart','SkatteverketPanel','IncomeExpenseChart']){
+for(const name of ['NEDeclarationView','INK2DeclarationView','BankReconciliationView','ReportExportMenu','TrialBalanceChart','VatCompositionChart','IncomeExpenseChart']){
   mocks['@/components/reports/'+name]='export const '+name+'=()=>null'
 }
 for (const name of ['CorrectionChain','CorrectionEntryDialog','RecordateEntryDialog','JournalEntryAttachments']){
@@ -41,6 +42,19 @@ const root=createRoot(document.querySelector('main'))
 window.calls=[]
 window.fetch=async (url,options={})=>{
   calls.push([url,options.method || 'GET'])
+  if(url==='/api/settings') return Response.json({data:{org_number:'5566778899',entity_type:'aktiebolag'}})
+  if(url.endsWith('/skatteverket/status')) return Response.json({connected:true,scope:'test',expired:false,canRefresh:true,expiresAt:'2030-01-01'})
+  if(url.includes('/skatteverket/declaration/')){
+    if(options.body) (window.payloads??=[]).push(JSON.parse(options.body))
+    if(url.includes('/lock?')) return Response.json({error:'Kontrollera aktuellt utkast',can_force:false},{status:409})
+    return Response.json({data:{kontrollResultat:{resultat:[]}}})
+  }
+  if(url.startsWith('/api/reports/vat-declaration?')){
+    const rutor=Object.fromEntries(Array.from({length:63},(_,i)=>['ruta'+String(i).padStart(2,'0'),0]))
+    Object.assign(rutor,{ruta05:-100,ruta10:-25,ruta35:500,ruta36:600,ruta40:700,ruta50:400,ruta60:100,ruta61:12,ruta62:6,ruta30:-5,ruta49:88})
+    return Response.json({data:{rutor,reconciliation:{eu_accounts_to_review:window.eu?['3107']:[]},period:{start:'2023-07-01',end:'2024-06-30'},invoiceCount:0,transactionCount:0,
+      breakdown:{transactions:rutor,receipts:rutor,invoices:{...rutor,base25:0,base12:0,base6:0},reverseCharge:rutor}}})
+  }
   if(url==='/api/bookkeeping/journal-entries/sample/chain'){
     return Response.json({data:{entry:{id:'sample',voucher_number:1,voucher_series:'A',entry_date:'2025-01-01',status:'posted',source_type:'manual',notes:'Original'},chain:[]}})
   }
@@ -57,7 +71,7 @@ window.fetch=async (url,options={})=>{
     if(id==='late') await new Promise(resolve=>window.release=resolve)
     return Response.json({data:{id,active:true,name:'Artikel '+id,article_number:'N'+id,type:'vara',price_excl_vat:100,vat_rate:25}})
   }
-  if(url.startsWith('/api/bookkeeping/fiscal-periods')) return Response.json({data:[2024,2025].map(y=>({id:String(y),name:String(y),period_start:y+'-01-01',period_end:y+'-12-31'}))})
+  if(url.startsWith('/api/bookkeeping/fiscal-periods')) return Response.json({data:[2024,2025].map(y=>({id:String(y),name:String(y),period_start:window.broken?(y-1)+'-07-01':y+'-01-01',period_end:window.broken?y+'-06-30':y+'-12-31'}))})
   if(url.startsWith('/api/reports/periodisk-sammanstallning?')){
     if(window.slow) await new Promise(resolve=>window.releasePS=resolve)
     if(window.fail) return Response.json({error:'Läsfel'},{status:503})
@@ -211,6 +225,41 @@ async function F191(page){
   }
 }
 
+async function F216year(page){
+  await page.evaluate(()=>window.broken=true)
+  await show(page,'vat-declaration')
+  const select=name=>page.getByRole('combobox',{name,exact:true})
+  await select('Periodicitet').selectOption('yearly')
+  await select('Räkenskapsår').click()
+  await page.getByRole('option',{name:/2024-06-30/}).click()
+  await settle(page)
+  await button(page,'Hämta').click()
+  for(const name of ['Momspliktig försäljning','Varuförsäljning till annat EU-land','Varuförsäljning utanför EU','Övrig försäljning av tjänster utomlands','Beskattningsunderlag vid import','Utgående moms 6% import','Utgående moms 25% (omvänd)']){
+    await page.getByText(name,{exact:false}).first().waitFor()
+  }
+  assert.match(await page.getByRole('row').filter({hasText:'Summa utgående'}).innerText(),/88,00/)
+  await button(page,'Validera').click()
+  await button(page,'Spara utkast').click()
+  await button(page,'Lås och signera').click()
+  await page.getByText('Kontrollera aktuellt utkast').waitFor()
+  assert.equal(await page.getByText(/lås ändå/).count(),0)
+  await page.evaluate(()=>window.eu=true)
+  await button(page,'Hämta').click()
+  await page.getByText(/Konto 3107/).waitFor()
+  for(const action of ['Validera','Spara utkast','Lås och signera']){
+    assert(await button(page,action).isDisabled())
+  }
+  const {calls,payloads}=await page.evaluate(()=>({calls,payloads}))
+  const body={periodType:'yearly',year:2024,period:1,fiscalPeriodId:'2024'}
+  assert.deepEqual(payloads,[body,body])
+  for(const path of ['/reports/vat-declaration?','/declaration/lock?']){
+    const query=new URL(calls.find(([url])=>url.includes(path))[0],'http://localhost/').searchParams
+    assert.equal(query.get('fiscal_period_id'),'2024')
+    assert.equal(query.get('year'),'2024')
+    if(path.includes('lock'))assert.equal(query.get('redovisningsperiod'),'202406')
+  }
+}
+
 async function F216(page){
   for(const slug of ['vat-declaration','periodisk-sammanstallning']){
     await show(page,slug)
@@ -307,7 +356,7 @@ if(process.argv.includes('--orca')){
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
   for(const width of [390,1280]){
-    for(const test of [F211,F210,F216,F219,F162,F191]){
+    for(const test of [F211,F210,F216,F216year,F219,F162,F191]){
       if(process.argv.length>2 && !process.argv.includes(test.name)) continue
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:true})
       page.setDefaultTimeout(10000)

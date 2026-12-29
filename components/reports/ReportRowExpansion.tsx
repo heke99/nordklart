@@ -249,7 +249,7 @@ function ExpansionContent({
         </thead>
         <tbody>
           {lines.map((line) => (
-            <tr key={`${line.voucher_series}-${line.voucher_number}-${line.journal_entry_id}`} className="border-t border-border/40">
+            <tr key={line.journal_entry_line_id ?? line.supplier_invoice_id ?? `${line.voucher_series}-${line.voucher_number}-${line.journal_entry_id}`} className="border-t border-border/40">
               <td className="py-1.5">
                 {line.journal_entry_id ? (
                   <Link
@@ -269,10 +269,10 @@ function ExpansionContent({
                 {line.description}
               </td>
               <td className="py-1.5 text-right tabular-nums">
-                {line.debit > 0 ? formatAmount(line.debit) : ''}
+                {line.debit !== 0 ? formatAmount(line.debit) : ''}
               </td>
               <td className="py-1.5 text-right tabular-nums">
-                {line.credit > 0 ? formatAmount(line.credit) : ''}
+                {line.credit !== 0 ? formatAmount(line.credit) : ''}
               </td>
             </tr>
           ))}

@@ -15,7 +15,7 @@ import { writeSkatteverketAudit } from './lib/audit'
 import { skvAuthCodeToStructured } from './lib/error-map'
 import { checkFeatureAccess, NORDKLART_FEATURES } from '@/lib/platform/entitlements'
 import {
-  buildMomsuppgift,
+  buildMomsuppgift, VatPeriodConflict,
   buildAgiUnderlag, AgiConflict, agiFingerprint, checkAgiSubmission,
   checkVatDeclarationLockBlockers,
   type VatDeclarationPrep,
@@ -507,14 +507,8 @@ export const skatteverketExtension: Extension = {
         }
 
         try {
-          const { redovisare, redovisningsperiod, momsuppgift } =
+          const { redovisare, redovisningsperiod, momsuppgift, draftFingerprint } =
             await parseDeclarationRequest(request, ctx)
-
-          console.log('[skatteverket] Sending draft:', {
-            redovisare,
-            redovisningsperiod,
-            momsuppgift: JSON.stringify(momsuppgift),
-          })
 
           const response = await skvRequest(
             ctx.supabase,
@@ -540,6 +534,7 @@ export const skatteverketExtension: Extension = {
             `submission_${redovisningsperiod}`,
             JSON.stringify({
               status: 'draft_saved',
+              draftFingerprint,
               redovisare,
               redovisningsperiod,
               kontrollresultat: data.kontrollresultat,
@@ -657,7 +652,7 @@ export const skatteverketExtension: Extension = {
     // Returns a signeringslänk (deep link) that the user opens
     // in a new tab to sign with BankID on Skatteverket's site.
     //
-    // Guard: when the caller supplies period_type/year/period the local
+    // Guard: require period_type/year/period. The local
     // pre-flight checks + GL reconciliation are re-run and any ERROR-level
     // finding BLOCKS the lock (409) unless force=true is passed — a locked
     // declaration that disagrees with the ledger must never happen silently.
@@ -677,40 +672,42 @@ export const skatteverketExtension: Extension = {
           const guardYear = Number(url.searchParams.get('year'))
           const guardPeriod = Number(url.searchParams.get('period'))
           const force = url.searchParams.get('force') === 'true'
-          if (
-            (guardPeriodType === 'monthly' || guardPeriodType === 'quarterly' || guardPeriodType === 'yearly') &&
-            Number.isInteger(guardYear) && Number.isInteger(guardPeriod) && guardPeriod >= 1
-          ) {
-            const blockers = await checkVatDeclarationLockBlockers(ctx.supabase, ctx.companyId, {
-              periodType: guardPeriodType,
-              year: guardYear,
-              period: guardPeriod,
+          if (guardPeriodType !== 'monthly' && guardPeriodType !== 'quarterly' && guardPeriodType !== 'yearly') {
+            throw new VatPeriodConflict('Välj en giltig redovisningsperiod innan du låser utkastet.')
+          }
+          const blockers = await checkVatDeclarationLockBlockers(ctx.supabase, ctx.companyId, {
+            periodType: guardPeriodType,
+            year: guardYear,
+            period: guardPeriod,
+            redovisare,
+            saved: await ctx.settings.get(`submission_${redovisningsperiod}`),
+            redovisningsperiod,
+            fiscalPeriodId: url.searchParams.get('fiscal_period_id') ?? undefined,
+          })
+          if (blockers.length > 0 && !force) {
+            await writeSkatteverketAudit(ctx, {
+              endpoint: 'declaration/lock', agRegistreradId: redovisare, redovisningsperiod,
+              outcome: 'validation_error', responseStatus: 409,
+              errorMessage: `Låsning blockerad av lokala kontroller: ${blockers.map((b) => b.code).join(', ')}`,
             })
-            if (blockers.length > 0 && !force) {
-              await writeSkatteverketAudit(ctx, {
-                endpoint: 'declaration/lock', agRegistreradId: redovisare, redovisningsperiod,
-                outcome: 'validation_error', responseStatus: 409,
-                errorMessage: `Låsning blockerad av lokala kontroller: ${blockers.map((b) => b.code).join(', ')}`,
-              })
-              return NextResponse.json(
-                {
-                  error:
-                    'Deklarationen kan inte låsas: den stämmer inte mot huvudboken eller ' +
-                    'faller på lokala kontroller. Åtgärda punkterna nedan, eller lås ändå ' +
-                    'om du har granskat och tar ansvar för avvikelsen.',
-                  blockers,
-                  can_force: true,
-                },
-                { status: 409 }
-              )
-            }
-            if (blockers.length > 0 && force) {
-              await writeSkatteverketAudit(ctx, {
-                endpoint: 'declaration/lock', agRegistreradId: redovisare, redovisningsperiod,
-                outcome: 'ok', responseStatus: 200,
-                errorMessage: `Användaren låste trots lokala kontrollfel (force=true): ${blockers.map((b) => b.code).join(', ')}`,
-              })
-            }
+            return NextResponse.json(
+              {
+                error:
+                  'Deklarationen kan inte låsas: den stämmer inte mot huvudboken eller ' +
+                  'faller på lokala kontroller. Åtgärda punkterna nedan, eller lås ändå ' +
+                  'om du har granskat och tar ansvar för avvikelsen.',
+                blockers,
+                can_force: true,
+              },
+              { status: 409 }
+            )
+          }
+          if (blockers.length > 0 && force) {
+            await writeSkatteverketAudit(ctx, {
+              endpoint: 'declaration/lock', agRegistreradId: redovisare, redovisningsperiod,
+              outcome: 'ok', responseStatus: 200,
+              errorMessage: `Användaren låste trots lokala kontrollfel (force=true): ${blockers.map((b) => b.code).join(', ')}`,
+            })
           }
 
           const response = await skvRequest(
@@ -2298,7 +2295,7 @@ async function parseDeclarationRequest(
     throw new Error('Saknar obligatoriska fält: periodType, year, period')
   }
 
-  return buildMomsuppgift(ctx.supabase, ctx.companyId, { periodType, year, period })
+  return buildMomsuppgift(ctx.supabase, ctx.companyId, { periodType, year, period, fiscalPeriodId: body.fiscalPeriodId })
 }
 
 /**
@@ -2343,6 +2340,7 @@ async function loadAGIXml(
  * Convert Skatteverket errors to appropriate HTTP responses.
  */
 function handleSkvError(err: unknown): NextResponse {
+  if (err instanceof VatPeriodConflict) return NextResponse.json({ error: err.message, can_force: false }, { status: 409 })
   if (err instanceof AgiConflict) return NextResponse.json({ error: err.message }, { status: 409 })
   if (err instanceof SkatteverketAuthError) {
     // MISSING_SCOPE returns 401 — the existing token works, but it doesn't
@@ -2409,6 +2407,9 @@ async function mapServiceError(
   endpoint: string,
   err: unknown,
 ): Promise<Extract<SkvSubmitResult, { ok: false }>> {
+  if (err instanceof VatPeriodConflict) {
+    return { ok: false, code: 'VAT_DRAFT_CONFLICT', http_status: 409, recoverable: false, error: err.message }
+  }
   if (err instanceof AgiConflict) {
     return { ok: false, code: 'AGI_CONFLICT', http_status: 409, recoverable: false, error: err.message }
   }
@@ -2457,8 +2458,14 @@ async function commitSubmitVatDeclaration(
   const ctx = createExtensionContext(supabase, userId, companyId, 'skatteverket')
 
   try {
-    const { redovisare, redovisningsperiod, momsuppgift } =
-      await buildMomsuppgift(supabase, companyId, { periodType, year, period })
+    const { redovisare, redovisningsperiod, momsuppgift, draftFingerprint } =
+      await buildMomsuppgift(supabase, companyId, {
+        periodType, year, period, fiscalPeriodId: params.fiscal_period_id as string | undefined,
+      })
+
+    if (draftFingerprint !== params.draft_fingerprint || redovisare !== params.redovisare) {
+      throw new VatPeriodConflict('Momsunderlaget har ändrats. Skapa och granska ett nytt förslag.')
+    }
 
     // 1. POST /utkast — save the draft to Eget utrymme. Overwrites any prior
     //    draft for the period, so retry after a mid-chain failure is safe.

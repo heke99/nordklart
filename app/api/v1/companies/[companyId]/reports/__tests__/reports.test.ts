@@ -64,9 +64,14 @@ vi.mock('@/lib/reports/sie-export', async (importOriginal) => {
 })
 vi.mock('@/lib/reports/vat-declaration', () => ({
   calculateVatDeclaration: mocks.calculateVatDeclaration,
+  VatFiscalPeriodNotFound: class extends Error {},
 }))
 
 import { validateApiKey, createServiceClientNoCookies } from '@/lib/auth/api-keys'
+import { getEndpoint, generateOpenApiSpec } from '@/lib/api/v1/registry'
+import { reportResponses } from '@/lib/api/v1/report-contracts'
+import { COOKBOOK_VAT_DECLARATION_MD } from '@/lib/docs/content/cookbook/file-vat-declaration'
+import { VatFiscalPeriodNotFound } from '@/lib/reports/vat-declaration'
 import { GET as balanceSheet } from '../balance-sheet/route'
 import { GET as trialBalance } from '../trial-balance/route'
 import { GET as incomeStatement } from '../income-statement/route'
@@ -382,66 +387,95 @@ describe('GET /reports/sie-export', () => {
 })
 
 describe('GET /reports/vat-declaration', () => {
+  const path = '/api/v1/companies/:companyId/reports/vat-declaration'
+  const get = (query: string) => vatDeclaration(
+    makeReq('https://x.test' + path.replace(':companyId', COMPANY_ID) + '?' + query),
+    companyParams(COMPANY_ID),
+  )
+
+  beforeEach(() => {
+    mockServiceClient.mockReturnValue(makeFlexibleSupabase({
+      company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
+    }))
+  })
+
+  it('documents the optional UUID and valid numeric response using the real wire schema', () => {
+    const operation = generateOpenApiSpec('https://x.test').paths[path.replace(':companyId', '{companyId}')].get
+    expect(operation).toMatchObject({
+      parameters: expect.arrayContaining([expect.objectContaining({
+        name: 'fiscal_period_id', in: 'query', required: false, schema: expect.objectContaining({ format: 'uuid' }),
+      })]),
+    })
+    const example = getEndpoint('GET', path)!.example.response
+    expect(reportResponses['vat-declaration'].parse(example.data)).toEqual(example.data)
+    const sample = COOKBOOK_VAT_DECLARATION_MD.split('```json')[1].split('```')[0]
+    expect(example).toMatchObject(JSON.parse(sample))
+  })
+
+  it.each([
+    'period_type=yearly&year=2026&period=1&fiscal_period_id=',
+    'period_type=yearly&year=2026&period=1&fiscal_period_id=oops',
+    'period_type=monthly&year=2026&period=1&fiscal_period_id=' + PERIOD_ID,
+    'period_type=quarterly&year=2026&period=1&fiscal_period_id=' + PERIOD_ID,
+    'period_type=quarterly&year=2026&period=5',
+    'period_type=yearly&year=2026&period=2',
+    'period_type=yearly&year=2.026e3&period=1',
+    'period_type=monthly&year=2026&period=2026-04',
+  ])('refuses invalid period selection %s', async query => {
+    expect((await get(query)).status).toBe(400)
+    expect(mocks.calculateVatDeclaration).not.toHaveBeenCalled()
+  })
+
+  it('passes the fiscal ID through and checks the actual end year of the declaration', async () => {
+    const period = { type: 'yearly', year: 2026, period: 1, start: '2025-07-01', end: '2026-06-30' }
+    mocks.calculateVatDeclaration.mockResolvedValue({ period })
+    const query = 'period_type=yearly&year=2026&period=1&accounting_method=cash&fiscal_period_id=' + PERIOD_ID
+    const response = await get(query)
+    expect(response.status).toBe(200)
+    expect((await response.json()).data.period).toEqual(period)
+    expect(mocks.calculateVatDeclaration).toHaveBeenCalledWith(
+      expect.anything(), COMPANY_ID, 'yearly', 2026, 1, 'cash', { fiscalPeriodId: PERIOD_ID },
+    )
+    expect((await get(query.replace('2026', '2025'))).status).toBe(400)
+  })
+
+  it('distinguishes a missing year from a database error and never retries with a calendar year', async () => {
+    const query = 'period_type=yearly&year=2026&period=1&fiscal_period_id=' + PERIOD_ID
+    mocks.calculateVatDeclaration.mockRejectedValueOnce(new VatFiscalPeriodNotFound())
+      .mockRejectedValueOnce(new Error('database unavailable'))
+    expect((await get(query)).status).toBe(404)
+    const failed = await get(query)
+    expect(failed.status).toBe(500)
+    expect((await failed.json()).error.code).toBe('REPORT_GENERATION_FAILED')
+    expect(mocks.calculateVatDeclaration).toHaveBeenCalledTimes(2)
+  })
+
   it('rejects missing required period_type/year/period', async () => {
-    mockServiceClient.mockReturnValue(
-      makeFlexibleSupabase({
-        company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
-      }),
-    )
-
-    const res = await vatDeclaration(
-      makeReq(`https://x.test/api/v1/companies/${COMPANY_ID}/reports/vat-declaration`),
-      companyParams(COMPANY_ID),
-    )
-
+    const res = await get('')
     expect(res.status).toBe(400)
-    const body = await res.json()
-    expect(body.error.code).toBe('VALIDATION_ERROR')
+    expect((await res.json()).error.code).toBe('VALIDATION_ERROR')
     expect(mocks.calculateVatDeclaration).not.toHaveBeenCalled()
   })
 
   it('rejects out-of-range period_type', async () => {
-    mockServiceClient.mockReturnValue(
-      makeFlexibleSupabase({
-        company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
-      }),
-    )
-
-    const res = await vatDeclaration(
-      makeReq(
-        `https://x.test/api/v1/companies/${COMPANY_ID}/reports/vat-declaration?period_type=biennial&year=2026&period=1`,
-      ),
-      companyParams(COMPANY_ID),
-    )
-
-    expect(res.status).toBe(400)
+    expect((await get('period_type=biennial&year=2026&period=1')).status).toBe(400)
   })
 
-  it('passes through to calculateVatDeclaration on the happy path', async () => {
-    mockServiceClient.mockReturnValue(
-      makeFlexibleSupabase({
-        company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
-      }),
-    )
-    mocks.calculateVatDeclaration.mockResolvedValue({ rutor: { ruta49: 0 } })
-
-    const res = await vatDeclaration(
-      makeReq(
-        `https://x.test/api/v1/companies/${COMPANY_ID}/reports/vat-declaration?period_type=monthly&year=2026&period=4`,
-      ),
-      companyParams(COMPANY_ID),
-    )
-
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.data.rutor.ruta49).toBe(0)
+  it('accepts both monthly and annual queries copied from the cookbook', async () => {
+    const calls = [...COOKBOOK_VAT_DECLARATION_MD.matchAll(/reports\/vat-declaration\?([^"]+)"/g)]
+    expect(calls).toHaveLength(2)
+    const monthly = getEndpoint('GET', path)!.example.response.data
+    mocks.calculateVatDeclaration.mockResolvedValueOnce(monthly)
+      .mockResolvedValueOnce({ period: { start: '2025-07-01', end: '2026-06-30' } })
+    const response = await get(calls[0][1])
+    expect(response.status).toBe(200)
+    expect((await response.json()).data).toEqual(monthly)
     expect(mocks.calculateVatDeclaration).toHaveBeenCalledWith(
-      expect.anything(),
-      COMPANY_ID,
-      'monthly',
-      2026,
-      4,
-      undefined,
+      expect.anything(), COMPANY_ID, 'monthly', 2026, 4, undefined, { fiscalPeriodId: undefined },
+    )
+    expect((await get(calls[1][1].replace('$FISCAL_PERIOD_ID', PERIOD_ID))).status).toBe(200)
+    expect(mocks.calculateVatDeclaration).toHaveBeenLastCalledWith(
+      expect.anything(), COMPANY_ID, 'yearly', 2026, 1, undefined, { fiscalPeriodId: PERIOD_ID },
     )
   })
 })

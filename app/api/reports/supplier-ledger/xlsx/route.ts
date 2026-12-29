@@ -1,3 +1,5 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
+import { supplierBalanceDate, validBalanceDate, InvalidBalanceDate } from '@/lib/reports/supplier-reconciliation'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { generateSupplierLedger } from '@/lib/reports/supplier-ledger'
@@ -21,7 +23,9 @@ interface AgingRow {
 export const GET = withRouteContext('reports.supplier_ledger.xlsx', async (request, ctx) => {
   const { supabase, companyId } = ctx
   const { searchParams } = new URL(request.url)
-  const asOfDate = searchParams.get('as_of_date') || undefined
+  const periodId = searchParams.get('period_id')
+  const requested = searchParams.get('as_of_date') || undefined
+  if (requested && !validBalanceDate(requested)) return errorResponseFromCode('REPORT_INVALID_DATE', ctx.log, { requestId: ctx.requestId })
 
   const { data: companyRow } = await supabase
     .from('company_settings')
@@ -30,8 +34,12 @@ export const GET = withRouteContext('reports.supplier_ledger.xlsx', async (reque
     .single()
 
   try {
+    const asOfDate = periodId ? await supplierBalanceDate(supabase, companyId, periodId, requested) : requested
     const ledger = await generateSupplierLedger(supabase, companyId, asOfDate)
 
+    if (ledger.unconverted_fx_count > 0) {
+      return errorResponseFromCode('REPORT_FX_REQUIRED', ctx.log, { requestId: ctx.requestId })
+    }
     const rows: AgingRow[] = ledger.entries.map((e) => ({
       supplier_name: e.supplier_name,
       current: e.current,
@@ -79,9 +87,7 @@ export const GET = withRouteContext('reports.supplier_ledger.xlsx', async (reque
       },
     })
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Kunde inte generera leverantörsreskontra' },
-      { status: 500 }
-    )
+    if (err instanceof InvalidBalanceDate) return errorResponseFromCode('REPORT_INVALID_DATE', ctx.log, { requestId: ctx.requestId })
+    return errorResponseFromCode('REPORT_GENERATION_FAILED', ctx.log, { requestId: ctx.requestId })
   }
 })
