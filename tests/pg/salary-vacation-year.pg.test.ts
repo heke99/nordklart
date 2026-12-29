@@ -183,3 +183,56 @@ it('L1 posts the youth cap once per payment month, including out-of-order bookin
     await c.query('SET CONSTRAINTS ALL IMMEDIATE')
   })
 },90000)
+
+it('L1 serializes two concurrent reviews of the same youth allowance', async () => {
+  const company = await seedCompany()
+  const { companyId, userId } = company
+  const pool = getPool()
+  const first = await pool.connect()
+  const second = await pool.connect()
+  const begin = async (client: PoolClient) => {
+    await client.query('BEGIN')
+    await client.query("SELECT set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.role','authenticated',true)", [userId])
+    await client.query("SET LOCAL ROLE authenticated")
+    await client.query("SET LOCAL lock_timeout='20s'")
+  }
+  try {
+    await begin(first)
+    await first.query(`
+      INSERT INTO public.employees (company_id,user_id,first_name,last_name,personnummer,personnummer_last4,
+        employment_start,monthly_salary,employment_degree,salary_type,vacation_rule,is_sidoinkomst,f_skatt_status)
+      VALUES ($1,$2,'A','Prov','200401019807','9807','2024-01-01',20000,100,'monthly','sammaloneregeln',true,'a_skatt')`,
+    [companyId,userId])
+    const { calculateAndBook } = await payrollLedger(first, company)
+    const ids: string[] = []
+    for (const month of [3, 4]) {
+      const date = '2026-04-25'
+      const id = (await first.query('SELECT * FROM public.create_salary_run_with_employees($1,$2,2026,$3,$4)',
+        [companyId,userId,month,date])).rows[0].run.id
+      await calculateAndBook(id,date,true)
+      ids.push(id)
+    }
+    await first.query('COMMIT')
+    await begin(first)
+    await begin(second)
+    const sql = "UPDATE public.salary_runs SET status='review' WHERE id=$1"
+    expect((await first.query(sql,[ids[0]])).rowCount).toBe(1)
+    const pid = (await second.query('SELECT pg_backend_pid() AS pid')).rows[0].pid
+    const result = second.query(sql,[ids[1]]).then(() => null, error => error)
+    let waiting = false
+    for (let n=0; n<100 && !waiting; n++) {
+      waiting = (await first.query('SELECT pg_backend_pid()=ANY(pg_blocking_pids($1)) AS waiting',[pid])).rows[0].waiting
+      if (!waiting) await first.query('SELECT pg_sleep(0.02)')
+    }
+    expect(waiting).toBe(true)
+    await first.query('COMMIT')
+    expect(await result).toMatchObject({code:'55000', message:expect.stringContaining('ungdomsavgiften')})
+    await second.query('ROLLBACK')
+    const rows = await pool.query('SELECT status FROM public.salary_runs WHERE company_id=$1 ORDER BY period_month',[companyId])
+    expect(rows.rows).toEqual([{status:'review'},{status:'draft'}])
+  } finally {
+    // On assertion failure, closing both clients also rolls back open transactions.
+    first.release(true)
+    second.release(true)
+  }
+}, 90000)
