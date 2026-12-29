@@ -8,6 +8,7 @@
 
 import { z } from 'zod'
 import { NextResponse } from 'next/server'
+import { reportQueries } from '@/lib/api/v1/report-contracts'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponseFromCode, v1ErrorResponse } from '@/lib/api/v1/errors'
@@ -39,6 +40,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
+  request: { query: reportQueries['sie-export'] },
   response: { success: z.unknown(), contentType: 'application/octet-stream' },
 })
 

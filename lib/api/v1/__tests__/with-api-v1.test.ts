@@ -324,6 +324,29 @@ describe('withApiV1 — idempotency', () => {
     mockStoreIdempotency.mockResolvedValue(undefined)
   })
 
+  it.each([201, 202, 204, 402, 409, 422])('F45 replays HTTP %i with identical body and no second write', async status => {
+    mockValidate.mockResolvedValue({ userId: 'user-1', companyId: 'company-1', scopes: ['invoices:write'], mode: 'live' })
+    mockServiceClient.mockReturnValue(makeSupabaseStub({ company_id: 'company-1', role: 'owner' }))
+    const write = vi.fn(async () => status === 204 ? new NextResponse(null, { status }) :
+      NextResponse.json(status >= 400 ? { error: { code: 'TEST', message: 'Test' } } : { data: { id: 'test' } }, { status }))
+    const handler = withApiV1<CompanyRouteParams>('invoices.create', write, { requireScope: 'invoices:write' })
+    const invoke = () => handler(makeRequest('https://x.test/api/v1/companies/company-1/invoices', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer nordklart_sk_x', 'Idempotency-Key': 'test', 'Content-Type': 'application/json' },
+      body: '{}',
+    }), companyParams('company-1'))
+    mockCheckIdempotency.mockResolvedValueOnce(null)
+    const first = await invoke()
+    expect(first.status).toBe(status)
+    const stored = mockStoreIdempotency.mock.calls.at(-1)!
+    mockCheckIdempotency.mockResolvedValueOnce({ status: stored[5], body: stored[6] })
+    const retry = await invoke()
+    expect(retry.status).toBe(status)
+    expect(retry.headers.get('Idempotent-Replayed')).toBe('true')
+    expect(await retry.text()).toBe(await first.text())
+    expect(write).toHaveBeenCalledOnce()
+  })
+
   it('replays a cached response when the idempotency key matches', async () => {
     mockValidate.mockResolvedValue({
       userId: 'user-1',

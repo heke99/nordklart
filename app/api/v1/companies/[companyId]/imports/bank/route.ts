@@ -43,11 +43,27 @@ import type { Transaction } from '@/types'
 
 ensureInitialized()
 
+const BankFormatEnum = z.enum([
+  'nordea',
+  'nordea_business',
+  'seb',
+  'swedbank',
+  'handelsbanken',
+  'lansforsakringar',
+  'ica_banken',
+  'skandia',
+  'lunar',
+  'northmill',
+  'generic_csv',
+  'camt053',
+])
+
 const BankImportAccepted = z.object({
   operation_id: z.string().uuid(),
   type: z.literal('import.bank'),
   status: z.literal('queued'),
   poll_url: z.string(),
+  webhook_event: z.literal('operation.completed'),
 })
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 MB — matches dashboard
@@ -87,7 +103,14 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  request: { contentType: 'multipart/form-data' },
+  request: {
+    contentType: 'multipart/form-data',
+    query: z.object({ format: BankFormatEnum.optional() }),
+    body: z.object({
+      file: z.string().meta({ format: 'binary' }),
+      settlement_account: z.string().regex(/^19\d{2}$/).optional(),
+    }),
+  },
   response: { status: 202, success: BankImportAccepted },
 })
 
@@ -129,20 +152,6 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
     // front so an attacker-supplied value never reaches the format module
     // (V2.2 / PI1.1 hardening).
     const formatParam = url.searchParams.get('format')
-    const BankFormatEnum = z.enum([
-      'nordea',
-      'nordea_business',
-      'seb',
-      'swedbank',
-      'handelsbanken',
-      'lansforsakringar',
-      'ica_banken',
-      'skandia',
-      'lunar',
-      'northmill',
-      'generic_csv',
-      'camt053',
-    ])
     let formatOverride: BankFileFormatId | null = null
     if (formatParam) {
       const parsed = BankFormatEnum.safeParse(formatParam)

@@ -33,6 +33,7 @@
  *   })
  */
 
+import { requireKeyInSpec } from './registry'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -261,6 +262,7 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
   handler: V1Handler<P>,
   options: ApiV1Options = {},
 ): (request: Request, params: P) => Promise<Response> {
+  if (options.requireIdempotencyKey) requireKeyInSpec(operation)
   return async function wrapped(request: Request, params: P): Promise<Response> {
     const requestId = generateRequestId()
     const start = Date.now()
@@ -450,7 +452,14 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
           const hit = await checkIdempotencyKey(supabase, auth.userId, companyId ?? null, idempotencyKey, reqHash)
           if (hit) {
             userLog.info('idempotent replay', { idempotencyKey })
-            const replay = NextResponse.json(hit.body, { status: hit.status === 'success' ? 200 : 400 })
+            // The shared cache only categorizes success/error. Preserve the
+            // precise wire status for v1 and keep reading older untagged rows.
+            const { __v1_http_status: saved, ...payload } = hit.body
+            const status = typeof saved === 'number' && Number.isInteger(saved) && saved >= 200 && saved < 500
+              ? saved : hit.status === 'success' ? 200 : 400
+            const replay = status === 204
+              ? new NextResponse(null, { status })
+              : NextResponse.json(payload, { status })
             replay.headers.set('Idempotent-Replayed', 'true')
             return stampHeaders(replay, requestId)
           }
@@ -496,7 +505,7 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
             idempotencyKey,
             reqHash,
             status,
-            body as Record<string, unknown>,
+            { ...body, __v1_http_status: response.status },
             'api_route',
           )
         } catch (err) {

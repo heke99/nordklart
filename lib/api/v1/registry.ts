@@ -102,6 +102,13 @@ export interface EndpointDefinition {
 }
 
 const ENDPOINTS = new Map<string, EndpointDefinition>()
+const requiredKeys = new Set<string>()
+
+/** Record the wrapper's actual option at module load without duplicating
+ * the policy in each endpoint's documentation object. */
+export function requireKeyInSpec(operation: string) {
+  requiredKeys.add(operation)
+}
 
 /**
  * Register an endpoint. Called from the route file at module load time:
@@ -144,6 +151,15 @@ function jsonSchema(schema: ZodTypeAny) {
   const result = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' })
   delete result.$schema
   return result
+}
+
+function queryParameters(schema?: ZodTypeAny) {
+  if (!schema) return []
+  const query = jsonSchema(schema)
+  const required = new Set(query.required ?? [])
+  return Object.entries(query.properties ?? {}).map(([name, field]) => ({
+    name, in: 'query', required: required.has(name), schema: field,
+  }))
 }
 
 const metadata = z.object({
@@ -213,7 +229,12 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
         ...[...openApiPath.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({
           name, in: 'path', required: true, schema: { type: 'string' },
         })),
-        ...(def.request?.requireIdempotencyKey ? [{
+        ...queryParameters(def.request?.query),
+        ...(def.dryRunSupported ? [{
+          name: 'dry_run', in: 'query', required: false, schema: { type: 'boolean' },
+          description: 'Validate and preview the operation without committing it.',
+        }] : []),
+        ...(def.request?.requireIdempotencyKey || requiredKeys.has(def.operation) ? [{
           name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string' },
         }] : []),
       ],
@@ -243,6 +264,9 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
         } : {}),
         '400': { description: 'Validation error', $ref: '#/components/responses/Error' },
         '401': { description: 'Unauthorized', $ref: '#/components/responses/Error' },
+        ...(['employees.create', 'salary-runs.create', 'salary-runs.calculate'].includes(def.operation) ? {
+          402: { description: 'Plan limit reached', $ref: '#/components/responses/Error' },
+        } : {}),
         '403': { description: 'Insufficient scope', $ref: '#/components/responses/Error' },
         '404': { description: 'Not found', $ref: '#/components/responses/Error' },
         '409': { description: 'Conflict', $ref: '#/components/responses/Error' },
@@ -253,10 +277,10 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
       },
     }
 
-    if (def.request?.body && !def.request.contentType?.startsWith('multipart/')) {
+    if (def.request?.body) {
       operationDef.requestBody = {
         required: !def.request.body.isOptional(),
-        content: { 'application/json': { schema: jsonSchema(def.request.body) } },
+        content: { [def.request.contentType ?? 'application/json']: { schema: jsonSchema(def.request.body) } },
       }
     }
 
@@ -298,4 +322,5 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
  */
 export function _resetRegistryForTests(): void {
   ENDPOINTS.clear()
+  requiredKeys.clear()
 }

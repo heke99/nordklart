@@ -8,12 +8,16 @@ import { GET as openApi } from '@/app/api/v1/openapi.json/route'
 // and compiles response validators from the public, JSON-serialized spec.
 type Handler = (request: Request, ctx: unknown, params: unknown) => Promise<Response>
 const handlers = vi.hoisted(() => new Map<string, Handler>())
-vi.mock('@/lib/api/v1/with-api-v1', () => ({
-  withApiV1: (operation: string, handler: Handler) => {
+vi.mock('@/lib/init', () => ({ ensureInitialized: vi.fn() }))
+vi.mock('@/lib/api/v1/with-api-v1', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/api/v1/with-api-v1')>()
+  return { withApiV1: (operation: string, handler: Handler, options?: { requireIdempotencyKey?: boolean }) => {
+    // Register the real wrapper options but never invoke its auth transport.
+    actual.withApiV1(operation, handler, options)
     handlers.set(operation, handler)
     return handler
-  },
-}))
+  } }
+})
 
 const id = '10000000-0000-4000-8000-000000000001'
 const date = '2025-02-04'
@@ -127,6 +131,51 @@ async function generateClient() {
 
 describe('F45 generated OpenAPI response client', () => {
   const generated = generateClient()
+  it('F45 describes every required idempotency key and supported preview parameter', async () => {
+    const { spec } = await generated
+    let keys = 0
+    for (const methods of Object.values(spec.paths) as Record<string, Operation & { 'x-dry-run-supported': boolean }>[]) {
+      for (const operation of Object.values(methods)) {
+        const headers = operation.parameters.filter(p => p.name === 'Idempotency-Key')
+        if (headers.length) {
+          expect(headers).toEqual([expect.objectContaining({ in: 'header', required: true })])
+          keys++
+        }
+        const dry = operation.parameters.filter(p => p.name === 'dry_run' && p.in === 'query')
+        expect(dry, operation.operationId).toHaveLength(operation['x-dry-run-supported'] ? 1 : 0)
+      }
+    }
+    expect(keys).toBe(44)
+  })
+
+  it('F45 publishes all three multipart inputs with the actual required binary part', async () => {
+    const { spec } = await generated
+    for (const [path, field] of [['imports/bank', 'settlement_account'], ['imports/sie', 'options'], ['documents', 'upload_source']]) {
+      const op = spec.paths['/api/v1/companies/{companyId}/' + path].post
+      expect(op.requestBody.required).toBe(true)
+      const body = op.requestBody.content['multipart/form-data'].schema
+      expect(body.required).toEqual(['file'])
+      expect(body.properties.file).toMatchObject({ type: 'string', format: 'binary' })
+      expect(body.properties[field]).toBeDefined()
+    }
+  })
+
+  it('F45 closes twelve previously untyped reports and rejects incomplete or malformed payloads', async () => {
+    const { spec } = await generated
+    const sources = readFileSync('docs/audits/system/underlag/fort-kontrakt.tsv', 'utf8')
+      .trim().split('\n').map(line => line.split('\t')).filter(row => row[7] === 'OPEN')
+    expect(sources).toHaveLength(12)
+    const ajv = new Ajv()
+    for (const [route] of sources) {
+      const operation = spec.paths[route.replace('[companyId]', '{companyId}')].get
+      expect(operation.parameters.some((p: { in: string }) => p.in === 'query'), route).toBe(true)
+      const validate = ajv.compile(operation.responses['200'].content['application/json'].schema)
+      for (const data of [{}, [], null, 3]) {
+        expect(validate({ data, meta: { request_id: 'req', api_version: '1' } }), route).toBe(false)
+      }
+    }
+  })
+
   it('distinguishes created resources, previews and empty archive responses', async () => {
     const { spec } = await generated
     const prefix = '/api/v1/companies/{companyId}/'

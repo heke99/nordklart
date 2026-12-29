@@ -46,7 +46,7 @@ const cases = readFileSync('docs/audits/system/underlag/fort-kontrakt.tsv', 'utf
   .trim()
   .split('\n')
   .map((line) => line.split('\t'))
-  .filter((row) => row[7].startsWith('FAIL'))
+  .filter((row) => row[7].startsWith('FAIL') || row[7] === 'OPEN')
   .map((row) => [row[0].replace(/\[(\w+)\]/g, '{$1}'), row[3]] as const)
 
 let seed: Awaited<ReturnType<typeof seedCompany>>
@@ -171,10 +171,13 @@ beforeAll(async () => {
   const addr = http.address()
   if (!addr || typeof addr === 'string') throw new Error('Missing local address')
   origin = 'http://127.0.0.1:' + addr.port
-  paths = (await (await fetch(origin + '/api/v1/openapi.json')).json()).paths
+  const spec = await (await fetch(origin + '/api/v1/openapi.json')).json()
+  paths = spec.paths
+  errorSchema = spec.components.responses.Error.content['application/json'].schema
 })
 const detailIds: Record<string, string> = {}
 let origin: string, entryId: string
+let errorSchema: object
 let paths: Record<string, Record<string, Operation>>
 const http = createServer(async (req, res) => {
   try {
@@ -182,7 +185,8 @@ const http = createServer(async (req, res) => {
     let response: Response
     if (url.pathname === '/api/v1/openapi.json') response = await openApi(new Request(url))
     else {
-      const path = Object.keys(paths).find((p) =>
+      // Next prioritizes /bulk-create over a sibling /{id}.
+      const path = Object.keys(paths).sort((a,b) => a.split('{').length - b.split('{').length).find((p) =>
         new RegExp('^' + p.replace(/\{\w+\}/g, '[^/]+') + '$').test(url.pathname),
       )!
       const op = paths[path][req.method!.toLowerCase()]
@@ -202,7 +206,7 @@ const http = createServer(async (req, res) => {
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
           body: chunks.length ? Buffer.concat(chunks) : undefined,
         }),
-        { ...test.ctx, idempotencyKey: key },
+        { ...test.ctx, idempotencyKey: key, dryRun: url.searchParams.get('dry_run') === 'true' },
         { params: Promise.resolve(params) },
       )
     }
@@ -221,13 +225,18 @@ afterAll(async () => {
   if (installed) await getPool().query('drop function public.audit_openapi_test_claims()')
 })
 const ajv = new Ajv({ allErrors: true })
-async function request(path: string, method = 'get', id = entryId, body?: object, status = 200) {
+async function request(path: string, method = 'get', id = entryId, body?: object, status = 200, dryRun = false) {
   const op = paths[path][method]
   const url = new URL(path.replace('{companyId}', companyId).replace('{id}', id), origin)
   if (path.endsWith('/compliance/check'))
     url.search = 'type=voucher_gaps&fiscal_period_id=' + seed.fiscalPeriodId
-  if (path.endsWith('/reports/trial-balance') || path.endsWith('/reports/sie-export'))
-    url.search = 'period_id=' + seed.fiscalPeriodId
+  if (path.includes('/reports/')) {
+    if (path.endsWith('/vat-declaration')) url.search = 'period_type=yearly&year=2025&period=1'
+    else if (/\/(salary-journal|vacation-liability|avgifter-basis)$/.test(path)) url.search = 'year=2026'
+    else if (/\/(ar|supplier)-ledger$/.test(path)) url.search = 'as_of_date=2026-03-01'
+    else url.search = 'period_id=' + seed.fiscalPeriodId
+  }
+  if (dryRun) url.searchParams.set('dry_run', 'true')
   const response = await fetch(url, {
     method: method.toUpperCase(),
     headers: { 'content-type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
@@ -235,7 +244,13 @@ async function request(path: string, method = 'get', id = entryId, body?: object
   })
   const text = await response.text()
   expect(response.status, text.slice(0, 800)).toBe(status)
-  if (status >= 400) return JSON.parse(text)
+  if (status >= 400) {
+    const json = JSON.parse(text)
+    expect(op.responses[status]).toBeDefined()
+    expect(ajv.validate(errorSchema, json), ajv.errorsText()).toBe(true)
+    return json
+  }
+  if (dryRun) expect(response.headers.get('x-dry-run')).toBe('true')
   if (status === 204) {
     expect(op.responses[204]).toBeDefined()
     expect(text).toBe('')
@@ -295,6 +310,8 @@ it('F108 previews, closes and polls an open period', async () => {
 it.each(cases)('F45 %s', async (path, shape) => {
   const data = await request(path, 'get', detailIds[path.split('/').at(-2)!])
   expect(Array.isArray(data)).toBe(shape === 'lista')
+  if (path.endsWith('/reports/general-ledger')) expect(data.accounts.length).toBeGreaterThan(0)
+  if (path.endsWith('/reports/vat-declaration')) expect(data.rutor.ruta49).toBe(25)
 })
 
 it('F45 downloads SIE', async () => {
@@ -342,4 +359,57 @@ it.each([
       expect(active.rows[0].is_active).toBe(true)
     }
   }
+})
+
+it.each([
+  ['customers/bulk-create', { customers: [{ name: 'Kund', customer_type: 'swedish_business', default_payment_terms: 0 }] }],
+  ['suppliers/bulk-create', { suppliers: [{ name: 'Leverantör', supplier_type: 'swedish_business', default_payment_terms: 0 }] }],
+] as const)('F45 compares preview and committed batch for %s', async (resource, body) => {
+  const path = prefix + resource
+  expect((await request(path, 'post', entryId, body, 200, true)).dry_run).toBe(true)
+  const data = await request(path, 'post', entryId, body)
+  expect(data.results[0].ok).toBe(true)
+  expect(data.results[0].data.default_payment_terms).toBe(0)
+})
+
+it('F45 creates, edits, previews deletion and deletes an unposted payroll', async () => {
+  const path = prefix + 'salary-runs'
+  const body = { period_year: 2026, period_month: 2, payment_date: '2026-02-25' }
+  const denied = await request(path, 'post', entryId, body, 403, true)
+  expect(denied.error.code).toBe('FEATURE_NOT_ENABLED')
+  await getPool().query(
+    "insert into company_entitlements(company_id,feature_code,source,enabled) values($1,'salary.runs','manual_override',true)",
+    [companyId],
+  )
+  const limited = await request(path, 'post', entryId, body, 402, true)
+  expect(limited.error.code).toBe('PLAN_LIMIT_REACHED')
+  await getPool().query(
+    "insert into company_entitlements(company_id,feature_code,source,enabled,limit_value) values($1,'payroll.employees','manual_override',true,3)",
+    [companyId],
+  )
+  expect((await request(path, 'post', entryId, body, 200, true)).dry_run).toBe(true)
+  const run = await request(path, 'post', entryId, body, 201)
+  expect(run.status).toBe('draft')
+  const detail = path + '/{id}'
+  const update = { payment_date: '2026-02-26' }
+  await request(detail, 'patch', run.id, update, 200, true)
+  expect((await request(detail, 'patch', run.id, update)).payment_date).toBe(update.payment_date)
+  await request(detail, 'delete', run.id, undefined, 200, true)
+  expect((await request(detail, 'get', run.id)).payment_date).toBe(update.payment_date)
+  await request(detail, 'delete', run.id, undefined, 204)
+  await request(detail, 'get', run.id, undefined, 404)
+})
+
+it('F45 previews legacy creation responses without filing anything', async () => {
+  for (const [resource, body] of [
+    ['tax-submissions', { submission_type: 'vat_return', period_key: '2025-12' }],
+    ['year-end/projects', { fiscal_period_id: seed.fiscalPeriodId }],
+  ] as const) {
+    const data = await request(prefix + resource, 'post', entryId, body, 201, true)
+    expect(data.id).toBe('dry_run')
+  }
+})
+
+it('F45 rejects a Bankgiro application preview without the extension', async () => {
+  await request(prefix + 'bankgiro-applications', 'post', entryId, { status: 'submitted' }, 403, true)
 })

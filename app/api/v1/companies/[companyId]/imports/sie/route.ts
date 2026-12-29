@@ -59,6 +59,7 @@ const SieImportAccepted = z.object({
   type: z.literal('import.sie'),
   status: z.literal('queued'),
   poll_url: z.string(),
+  webhook_event: z.literal('operation.completed'),
 })
 
 export const maxDuration = 300 // 5 minutes — large multi-year SIE files
@@ -75,7 +76,7 @@ registerEndpoint({
   doNotUseFor:
     'Bank transaction CSV/XML imports (use POST /imports/bank). Single-voucher creation (use POST /journal-entries). Importing into a period that already has posted entries — SIE imports run on a fresh period.',
   pitfalls: [
-    'Body content-type must be multipart/form-data with a `file` field carrying the .se / .sie file (or a JSON body with `file_base64` for agents that can\'t do multipart).',
+    'Use multipart/form-data with the .se or .sie file in the file field and optional JSON text in options.',
     'File size cap: 50 MB. Larger files require chunking client-side or a future streaming import endpoint.',
     'Duplicate-file detection is by SHA-256 hash — re-importing the same file returns 409 SIE_IMPORT_DUPLICATE without re-running the import.',
     'The operation can take 1–5 minutes for multi-year files. The HTTP response returns immediately with operation_id; poll /operations/{id} every ~2s for status.',
@@ -99,7 +100,13 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  request: { contentType: 'multipart/form-data' },
+  request: {
+    contentType: 'multipart/form-data',
+    body: z.object({
+      file: z.string().meta({ format: 'binary' }),
+      options: z.string().describe('JSON string containing SIE import options.').optional(),
+    }),
+  },
   response: { status: 202, success: SieImportAccepted },
 })
 

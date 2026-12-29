@@ -122,6 +122,19 @@ function finalize(res: NextResponse, ctx: V1ErrorContext): NextResponse {
   return res
 }
 
+// The dashboard entitlement helpers return a flat error. Keep their HTTP
+// status, action and retry hint while using the public v1 error envelope.
+export async function v1EntitlementError(response: Response, requestId: string): Promise<NextResponse> {
+  const { error: code, message, ...details } = await response.json()
+  const body: V1ErrorBody = {
+    error: { code, message, details, docs_url: docsUrlFor(code), request_id: requestId },
+  }
+  const result = finalize(NextResponse.json(body, { status: response.status }), { requestId })
+  const retry = response.headers.get('Retry-After')
+  if (retry) result.headers.set('Retry-After', retry)
+  return result
+}
+
 /**
  * v1 error response from a thrown value. Dispatches through the legacy
  * machinery for code resolution, then rewrites into the v1 shape.

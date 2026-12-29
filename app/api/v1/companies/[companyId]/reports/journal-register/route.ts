@@ -5,8 +5,8 @@
  * with all its lines. Mirrors the dashboard generator.
  */
 
-import { z } from 'zod'
 import { ok } from '@/lib/api/v1/response'
+import { reportQueries, reportResponses } from '@/lib/api/v1/report-contracts'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { loadPeriodFromQuery, safeGenerate } from '@/lib/api/v1/report-period'
@@ -39,7 +39,8 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.unknown() },
+  request: { query: reportQueries['journal-register'] },
+  response: { success: reportResponses['journal-register'] },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(

@@ -29,7 +29,7 @@ import {
 } from '@/lib/api/v1/pagination'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
-import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
+import { v1EntitlementError, v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { CreateEmployeeSchema } from '@/lib/api/schemas'
 import { maskPersonnummer } from '@/lib/api/v1/mask-personnummer'
 import { assertCommercialLimit, COMMERCIAL_LIMITS } from '@/lib/platform/entitlement-limits'
@@ -370,7 +370,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       COMMERCIAL_LIMITS.payrollEmployees,
       'Din plan tillåter inte fler löneanställda',
     )
-    if (!limitCheck.ok) return limitCheck.response
+    if (!limitCheck.ok) return v1EntitlementError(limitCheck.response, ctx.requestId)
 
     if (ctx.dryRun) {
       return dryRunPreview(

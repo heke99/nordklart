@@ -27,7 +27,7 @@ import { ok } from '@/lib/api/v1/response'
 import { dryRunPreview } from '@/lib/api/v1/dry-run'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
-import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
+import { v1EntitlementError, v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { runSalaryCalculation } from '@/lib/salary/run-calculation'
 import { assertCurrentUsageWithinCommercialLimit, COMMERCIAL_LIMITS } from '@/lib/platform/entitlement-limits'
 
@@ -108,7 +108,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       COMMERCIAL_LIMITS.payrollEmployees,
       'Din plan tillåter inte att lönekörningen körs för nuvarande antal löneanställda',
     )
-    if (!payrollLimit.ok) return payrollLimit.response
+    if (!payrollLimit.ok) return v1EntitlementError(payrollLimit.response, ctx.requestId)
 
     // Pre-flight status check so a dry-run can preview the would-be outcome
     // without committing any of the calculation's many side effects.

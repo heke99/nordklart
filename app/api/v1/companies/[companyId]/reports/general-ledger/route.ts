@@ -6,15 +6,13 @@
  * `account_from`/`account_to` to drill into a range.
  */
 
-import { z } from 'zod'
 import { ok } from '@/lib/api/v1/response'
+import { reportQueries, reportResponses } from '@/lib/api/v1/report-contracts'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { loadPeriodFromQuery, safeGenerate } from '@/lib/api/v1/report-period'
 import { v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { generateGeneralLedger } from '@/lib/reports/general-ledger'
-
-const GeneralLedgerResponse = z.unknown()
 
 registerEndpoint({
   operation: 'reports.general-ledger',
@@ -43,7 +41,8 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: GeneralLedgerResponse },
+  request: { query: reportQueries['general-ledger'] },
+  response: { success: reportResponses['general-ledger'] },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(
