@@ -2821,6 +2821,11 @@
       "file": "20261229201700_prior_balance_voucher_lines.sql",
       "version": "20261229201700",
       "sha256": "661f257bccc184a74638a6cd261f14aa465918445c8a49329b2bfa7f78e309e3"
+    },
+    {
+      "file": "20261229201800_account_period_sums_snapshot.sql",
+      "version": "20261229201800",
+      "sha256": "c13356ceb7c20bfbd19928d50be1218974a48054d8a5e20f0f1b8db2561ac659"
     }
   ]
 }

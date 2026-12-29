@@ -1,5 +1,5 @@
 // Disposable, fully migrated pg-real cluster with cron disabled. Each run commits
-// four synthetic vouchers for a NEW company so the separate RPC connection can see them.
+// five synthetic vouchers for a NEW company so the separate RPC connection can see them.
 // From the project root, with PGHOST (Unix socket), PGPORT, PGUSER and PGDATABASE set:
 // NODE_ENV=test VITEST_PG_REAL=1 AUDIT_PGDATA=/path/to/lab/data LOCAL_POSTGREST_BIN=/path/to/postgrest node --import tsx tests/audit/account-sums-volume.mjs
 import assert from 'node:assert/strict'
@@ -94,6 +94,21 @@ async function seed() {
   }
 }
 
+async function postBetweenReads() {
+  const id = randomUUID()
+  await db.query(
+    `insert into journal_entries(id,user_id,company_id,fiscal_period_id,voucher_number,voucher_series,entry_date,description,source_type,status)
+     values($1,$2,$3,$4,0,'A','2026-06-05','Samtidig bokning','manual','draft')`,
+    [id, sub, companyId, fiscalPeriodId],
+  )
+  await db.query(
+    `insert into journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount)
+     values ($1,'3000',123.45,0), ($1,'5001',0,123.45)`,
+    [id],
+  )
+  await db.query('select commit_journal_entry($1,$2)', [companyId, id])
+}
+
 async function verify() {
   const secret = randomBytes(32).toString('hex')
   const base = 'http://127.0.0.1:50865'
@@ -122,41 +137,38 @@ async function verify() {
       encode({ sub, role: 'service_role', exp: Math.floor(Date.now() / 1000) + 180 })
     const token = claims + '.' + createHmac('sha256', secret).update(claims).digest('base64url')
     const trace = []
+    let bookAfterResponse = false
     const supabase = createClient(base, token, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: {
         fetch: async (input, init) => {
           const url = new URL(String(input))
           assert.equal(url.origin, base)
-          assert.equal(url.pathname, '/rest/v1/rpc/account_period_sums')
+          assert.match(url.pathname, /^\/rest\/v1\/rpc\/account_period_sums(?:_snapshot)?$/)
           url.pathname = url.pathname.slice('/rest/v1'.length)
           const result = await fetch(url, { ...init, redirect: 'error' })
           trace.push({
+            rpc: url.pathname.slice('/rpc/'.length),
             status: result.status,
             range: result.headers.get('content-range'),
             order: url.searchParams.get('order'),
           })
+          if (bookAfterResponse) {
+            bookAfterResponse = false
+            assert.equal(result.status, 206)
+            await postBetweenReads()
+          }
           return result
         },
       },
     })
 
-    for (const [toDate, expected] of [
-      ['2026-06-01', 1000],
-      ['2026-06-02', 2000],
-      ['2026-06-04', 2002],
+    for (const [toDate, expected, debitOre, concurrent] of [
+      ['2026-06-01', 1000, 874750, false],
+      ['2026-06-02', 2000, 1999500, false],
+      ['2026-06-04', 2002, 2003500, false],
+      ['2026-06-05', 2002, 2015845, true],
     ]) {
-      const { rows } = await db.query(
-        `select jl.account_number,sum(jl.debit_amount)::float8 as debit,sum(jl.credit_amount)::float8 as credit
-     from journal_entries je join journal_entry_lines jl on jl.journal_entry_id=je.id
-     where je.company_id=$1 and je.fiscal_period_id=$2 and je.status in ('posted','reversed') and je.entry_date<=$3
-     group by 1 order by 1`,
-        [companyId, fiscalPeriodId, toDate],
-      )
-      assert.equal(rows.length, expected)
-      const ore = (key) => rows.reduce((total, row) => total + Math.round(row[key] * 100), 0)
-      assert.equal(ore('debit'), ore('credit'))
-      assert.equal(ore('debit'), { 1000: 874750, 2000: 1999500, 2002: 2003500 }[expected])
       const args = {
         p_company_id: companyId,
         p_fiscal_period_id: fiscalPeriodId,
@@ -172,23 +184,47 @@ async function verify() {
         await wait(150)
       }
       if (initial.error) throw new Error('RPC failed ' + initial.status + ' ' + initial.error.code)
-      assert.equal(initial.count, rows.length)
-      assert.equal(initial.data.length, Math.min(rows.length, maxRows))
+      assert.equal(initial.count, expected)
+      assert.equal(initial.data.length, Math.min(expected, maxRows))
+      // Reproduce the former race with real ordered pages on either side of
+      // the same commit. Both pages report identical counts and distinct keys.
+      const readPage = async (start) => {
+        const page = await supabase.rpc('account_period_sums', args, { count: 'exact' })
+          .order('account_number').range(start, start + maxRows - 1)
+        assert.equal(page.count, expected)
+        return page.data
+      }
+      const oldFirstPage = concurrent ? await readPage(0) : []
       trace.length = 0
+      bookAfterResponse = concurrent
       const report = await fetchAccountSums(supabase, { companyId, fiscalPeriodId, toDate }, () => {
         throw new Error('unexpected fallback')
       })
+      assert.equal(bookAfterResponse, false)
+      const { rows } = await db.query(
+        `select jl.account_number,sum(jl.debit_amount)::float8 as debit,sum(jl.credit_amount)::float8 as credit
+     from journal_entries je join journal_entry_lines jl on jl.journal_entry_id=je.id
+     where je.company_id=$1 and je.fiscal_period_id=$2 and je.status in ('posted','reversed') and je.entry_date<=$3
+     group by 1 order by 1`,
+        [companyId, fiscalPeriodId, toDate],
+      )
+      assert.equal(rows.length, expected)
+      const ore = (key, accounts = rows) => accounts.reduce((total, row) => total + Math.round(row[key] * 100), 0)
+      assert.equal(ore('debit'), ore('credit'))
+      assert.equal(ore('debit'), debitOre)
       const ordered = [...report].sort().map(([account_number, amounts]) => ({ account_number, ...amounts }))
       assert.deepEqual(ordered, rows)
-      assert.equal(trace.length, maxRows >= rows.length ? 1 : 1 + Math.ceil(rows.length / maxRows))
-
+      const calls = trace.slice()
+      assert.deepEqual(calls.map(call => call.rpc), expected <= maxRows
+        ? ['account_period_sums'] : ['account_period_sums', 'account_period_sums_snapshot'])
       assert.equal(trace[0].range, '0-999/' + expected)
-      for (const [index, page] of trace.slice(1).entries()) {
-        assert.equal(page.order, 'account_number.asc')
-        assert.equal(
-          page.range,
-          index * maxRows + '-' + (Math.min(expected, (index + 1) * maxRows) - 1) + '/' + expected,
-        )
+      let legacyDifferenceOre
+      if (concurrent) {
+        const legacy = [...oldFirstPage, ...await readPage(1000), ...await readPage(2000)]
+        assert.equal(legacy.length, expected)
+        assert.equal(new Set(legacy.map(row => row.account_number)).size, expected)
+        legacyDifferenceOre = ore('debit', legacy) - ore('credit', legacy)
+        assert.equal(legacyDifferenceOre, -12345)
       }
       console.log(
         JSON.stringify({
@@ -199,7 +235,8 @@ async function verify() {
           totalAccounts: report.size,
           totalDebitOre: ore('debit'),
           totalCreditOre: ore('credit'),
-          trace,
+          trace: calls,
+          legacyDifferenceOre,
           sqlMatch: true,
         }),
       )

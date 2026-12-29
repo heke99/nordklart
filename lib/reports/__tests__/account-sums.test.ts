@@ -36,33 +36,52 @@ it('F125 prevents a partial result when the reversal lookup fails', async () => 
   expect(fallback).not.toHaveBeenCalled()
 })
 
-it.each(['complete', 'changed', 'empty', 'duplicate', 'error'] as const)(
-  'restarts a capped aggregate in stable account order and rejects inconsistent pages (%s)', async mode => {
-    const rows = Array.from({ length: 1001 }, (_, index) => ({
-      account_number: String(1000 + index), debit: index + 0.25, credit: 0,
-    }))
-    const page = vi.fn((from: number, to: number) => ({
-      data: from === 0 ? rows.slice(from, to + 1)
-        : mode === 'empty' ? [] : mode === 'duplicate' ? [rows[0]] : rows.slice(from,to + 1),
-      error: from && mode === 'error' ? { code: '57014' } : null,
-      count: from && mode === 'changed' ? 1002 : 1001,
-    }))
-    const order = vi.fn(() => ({ range: page }))
-    const rpc = vi.fn().mockReturnValue({ order })
-      .mockResolvedValueOnce({ data: rows.slice(1).reverse(), count: 1001 })
-    const fallback = vi.fn()
-    const result = fetchAccountSums({ rpc } as never, { companyId:'c', fiscalPeriodId:'fp' }, fallback)
-    if (mode === 'complete') {
-      const sums = await result
-      expect(sums.size).toBe(1001)
-      expect(sums.get('1000')?.debit).toBe(0.25)
-      expect(sums.get('2000')?.debit).toBe(1000.25)
-    } else await expect(result).rejects.toThrow()
-    expect(order).toHaveBeenCalledWith('account_number')
-    expect(page.mock.calls).toEqual([[0,999],[1000,1000]])
-    expect(fallback).not.toHaveBeenCalled()
-  },
-)
+it('uses only one fresh snapshot after a booking changes balances without changing account count', async () => {
+  const before = Array.from({ length: 1001 }, (_, index) => ({
+    account_number: String(1000 + index), debit: 0, credit: 0,
+  }))
+  const after = before.map(row => ({ ...row }))
+  after[0].debit = 123.45
+  after[1000].credit = 123.45
+  const rpc = vi.fn()
+    .mockResolvedValueOnce({ data: before.slice(0, 1000), count: 1001 })
+    .mockResolvedValueOnce({ data: after })
+  const fallback = vi.fn()
+  const sums = await fetchAccountSums({ rpc } as never, {
+    companyId: 'c', fiscalPeriodId: 'fp', fromDate: '2026-01-01', toDate: '2026-02-01',
+    excludeEntryId: 'ob', excludeSourceTypes: ['year_end', 'year_end_closing'],
+  }, fallback)
+  expect(sums.size).toBe(1001)
+  expect(sums.get('1000')?.debit).toBe(123.45)
+  expect(sums.get('2000')?.credit).toBe(123.45)
+  expect(rpc).toHaveBeenCalledTimes(2)
+  expect(rpc).toHaveBeenLastCalledWith('account_period_sums_snapshot', rpc.mock.calls[0][1])
+  expect(fallback).not.toHaveBeenCalled()
+})
+
+const account = { account_number: '1930', debit: 100, credit: 0 }
+it.each([
+  { data: [account] },
+  { data: [account, account] },
+  { data: [account, { account_number: '3001', debit: null, credit: 100 }] },
+  { data: null, error: { code: 'PGRST202' } },
+  { data: [], error: { code: '57014' } },
+])('rejects incomplete or invalid snapshots without reading pages or falling back (%#)', async snapshot => {
+  const rpc = vi.fn().mockResolvedValueOnce({ data: [account], count: 2 }).mockResolvedValueOnce(snapshot)
+  const fallback = vi.fn()
+  await expect(fetchAccountSums({ rpc } as never, { companyId: 'c', fiscalPeriodId: 'fp' }, fallback))
+    .rejects.toThrow('kontosummor')
+  expect(rpc).toHaveBeenCalledTimes(2)
+  expect(fallback).not.toHaveBeenCalled()
+})
+
+it('rejects multi-page legacy rows when the aggregate is missing', async () => {
+  const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST202' } })
+  const line = { account_number: '1930', debit_amount: 1, credit_amount: 0 }
+  await expect(fetchAccountSums({ rpc } as never, { companyId: 'c', fiscalPeriodId: 'fp' },
+    async () => Array(1000).fill(line),
+  )).rejects.toThrow('samtidigt')
+})
 
 it('stops when PostgREST cannot confirm the exact count', async () => {
   const rpc = vi.fn().mockResolvedValue({ data: [], count: null, error: null })

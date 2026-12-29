@@ -21,7 +21,7 @@ export interface AccountSumsParams {
  *
  * `rowFallback` computes the same sums from rows. It runs only when the RPC is
  * not available (e.g. a database that has not received the migration yet);
- * the fallback verifies reversal parents separately.
+ * the fallback verifies reversal parents separately and rejects paged input.
  */
 export async function fetchAccountSums(
   supabase: SupabaseClient,
@@ -41,46 +41,45 @@ export async function fetchAccountSums(
     }
     const { data, error, count } = await supabase.rpc('account_period_sums', args, { count: 'exact' })
     if (!error && Array.isArray(data)) {
-      type SumRow = { account_number: string; debit: number | string; credit: number | string }
-      const add = (rows: SumRow[]) => {
-        for (const row of rows) {
-          const debit = Number(row.debit)
-          const credit = Number(row.credit)
-          if (!row.account_number || sums.has(row.account_number) || !Number.isFinite(debit) || !Number.isFinite(credit)) {
-            throw new Error('Ogiltiga eller dubbla kontosummor.')
-          }
-          sums.set(row.account_number, { debit, credit })
-        }
-      }
-      // A server-side row limit can truncate a successful response. Only
-      // retry in account order when needed. Never mix in the unsorted page.
       // PostgREST reports null if it could not provide the requested count.
       // Legacy adapters omit it. Reject boundary-sized uncounted responses.
       if (count === null || (data.length >= 1000 && count === undefined)) {
         throw new Error('Antalet kontosummor kunde inte verifieras.')
       }
-      if (count != null && count > data.length) {
-        while (sums.size < count) {
-          const page = await supabase.rpc('account_period_sums', args, { count: 'exact' })
-            .order('account_number').range(sums.size, Math.min(count, sums.size + 1000) - 1)
-          if (page.error || page.count !== count || !Array.isArray(page.data) || !page.data.length) {
-            throw new Error('Ofullständiga eller ändrade kontosummor.')
-          }
-          add(page.data)
+      // Separate pages could span a booking that changes amounts but not the
+      // account count. Discard a capped response and read a single SQL snapshot.
+      let rows = data
+      if (count != null && count > rows.length) {
+        const snapshot = await supabase.rpc('account_period_sums_snapshot', args)
+        if (snapshot.error || !Array.isArray(snapshot.data) || snapshot.data.length !== count) {
+          throw new Error('Ofullständiga eller ändrade kontosummor.')
         }
-      } else {
-        add(data)
+        rows = snapshot.data
+      }
+      for (const row of rows) {
+        const debit = Number(row?.debit)
+        const credit = Number(row?.credit)
+        if (!row?.account_number || sums.has(row.account_number) || row.debit == null || row.credit == null ||
+            !Number.isFinite(debit) || !Number.isFinite(credit)) {
+          throw new Error('Ogiltiga eller dubbla kontosummor.')
+        }
+        sums.set(row.account_number, { debit, credit })
       }
       if (count != null && count !== sums.size) throw new Error('Fel antal kontosummor.')
       return sums
     }
-    if (params.excludeSourceTypes?.length && error?.code !== 'PGRST202') {
-      throw new Error('Kunde inte kontrollera vändningar för undantagna verifikationer.')
+    if (error?.code !== 'PGRST202') {
+      throw new Error(params.excludeSourceTypes?.length
+        ? 'Kunde inte kontrollera vändningar för undantagna verifikationer.'
+        : 'Kunde inte läsa kontosummor.')
     }
     if (error) log.warn('account_period_sums unavailable, summing rows', { code: (error as { code?: string }).code })
   }
 
   const lines = await rowFallback()
+  // fetchAllRows reads 1,000 lines per statement. At the boundary the
+  // absence of further lines already depends on a second database read.
+  if (lines.length >= 1000) throw new Error('Uppdatera databasen för att läsa alla kontosummor samtidigt.')
   const excluded = new Set<string>()
   if (params.excludeSourceTypes?.length) {
     const ids = [...new Set(lines.map(l => l.journal_entries?.reverses_id).filter((id): id is string => !!id))]

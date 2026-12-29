@@ -48,6 +48,35 @@ describe('account_period_sums', () => {
   })
 })
 
+describe('account_period_sums_snapshot', () => {
+  it('uses the same period, date and voucher filters in one scalar result', async () => {
+    const s = await seedCompany()
+    const post = (entryDate: string, voucherNumber: number) =>
+      insertDraftJournalEntry({ ...s, entryDate, status: 'posted', voucherNumber })
+    await post('2026-02-01', 1)
+    await post('2026-03-01', 2)
+    const excluded = await post('2026-03-02', 3)
+    await post('2026-04-01', 4)
+    const { rows } = await withUserContext(s.userId, c => c.query(
+      `select public.account_period_sums_snapshot($1,$2,'2026-03-01','2026-03-31',$3) march,
+              public.account_period_sums_snapshot($1,$2,'2026-05-01') empty`,
+      [s.companyId, s.fiscalPeriodId, excluded],
+    ))
+    expect(rows).toEqual([{ march: [
+      { account_number: '1930', debit: 1000, credit: 0 },
+      { account_number: '3001', debit: 0, credit: 1000 },
+    ], empty: [] }])
+  })
+
+  it('preserves the company restriction on the original aggregate', async () => {
+    const s = await seedCompany()
+    const outsider = await insertAuthUser()
+    await expect(withUserContext(outsider, c => c.query(
+      'select public.account_period_sums_snapshot($1,$2)', [s.companyId, s.fiscalPeriodId],
+    ))).rejects.toMatchObject({ code: '42501' })
+  })
+})
+
 it.each([10000, -10000])(
   'F125 removes closing and storno together after repeated closes, result %i',
   async (result) => {
@@ -79,6 +108,14 @@ it.each([10000, -10000])(
       [s.companyId, s.fiscalPeriodId],
     )
     expect(rows).toEqual([{ result }])
+    const { rows: snapshot } = await db.query(
+      "select public.account_period_sums_snapshot($1,$2,null,null,null,array['year_end','year_end_closing']) as totals",
+      [s.companyId, s.fiscalPeriodId],
+    )
+    expect(snapshot[0].totals).toEqual([
+      { account_number: '1930', debit: Math.max(result, 0), credit: Math.max(-result, 0) },
+      { account_number: '3001', debit: Math.max(-result, 0), credit: Math.max(result, 0) },
+    ])
   },
 )
 
