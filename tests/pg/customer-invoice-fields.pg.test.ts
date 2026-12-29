@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { getPool } from './setup'
-import { insertAuthUser, insertCompany } from './fixtures'
+import { insertAuthUser, insertCompany, insertCompanySettings } from './fixtures'
 
 it('retains customer terms, clears stale VAT validation and stores each invoice rounding choice', async () => {
   const db = getPool()
@@ -36,5 +36,26 @@ it('retains customer terms, clears stale VAT validation and stores each invoice 
     )
     expect(draft.rows[0].ore_rounding).toBe(rounding)
     expect(Number(draft.rows[0].total)).toBe(125)
+  }
+})
+
+it('F199/F200 keeps bank and text settings when updating invoice terms, including zero days', async () => {
+  const db = getPool()
+  const company = await insertCompany({ createdBy: await insertAuthUser() })
+  await insertCompanySettings({ companyId: company })
+  await db.query(
+    `update company_settings set bank_name='Provbank',clearing_number='1234',account_number='1234567',
+     invoice_default_notes='Test' where company_id=$1`, [company],
+  )
+  for (const days of [16, 11, 0, 1, 30]) {
+    await db.query('update company_settings set invoice_default_days=$2 where company_id=$1', [company, days])
+    const result = await db.query(
+      'select invoice_default_days,bank_name,clearing_number,account_number,invoice_default_notes from company_settings where company_id=$1',
+      [company],
+    )
+    expect(result.rows).toEqual([{
+      bank_name:'Provbank', clearing_number:'1234', account_number:'1234567',
+      invoice_default_notes:'Test', invoice_default_days:days,
+    }])
   }
 })

@@ -58,3 +58,22 @@ it('X4 catches a jointly falsified total and row as well as a missing or changed
   correct.rr.Nettoomsattning.previous = null
   expect(columnProblems(correct, 'previous', overview.year, overview)[0].code).toBe('K2_MISSING_AMOUNTS')
 })
+
+it('Å4 validates prior equity ratio including untaxed reserves and a zero denominator', () => {
+  const prior = buildK2FormalReportModel({
+    full: [row('1930', 100000, 0), row('2081', 0, 50000), row('2125', 0, 50000)],
+    preClosing: [],
+  }, null)
+  const model = applyVerifiedComparativeSnapshot(report(), prior)
+  const check = (soliditet_pct: number | null) => columnProblems(model, 'previous', overview.year,
+    { ...overview, net_revenue: 0, result_after_financial: 0, soliditet_pct })
+  expect(check(89.7)).toEqual([])
+  for (const value of [null, 100, 50, 89.8]) {
+    expect(check(value)).toContainEqual(expect.objectContaining({ code: 'K2_EQUITY_RATIO_MISMATCH' }))
+  }
+  const empty = buildK2FormalReportModel({ full: [], preClosing: [] }, null)
+  const zero = { ...overview, net_revenue: 0, result_after_financial: 0, soliditet_pct: null }
+  expect(columnProblems(empty, 'current', overview.year, zero)).toEqual([])
+  expect(columnProblems(empty, 'current', overview.year, { ...zero, soliditet_pct: 0 }))
+    .toContainEqual(expect.objectContaining({ code: 'K2_EQUITY_RATIO_MISMATCH' }))
+})

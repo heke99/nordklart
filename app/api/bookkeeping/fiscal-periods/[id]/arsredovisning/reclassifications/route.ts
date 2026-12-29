@@ -15,7 +15,7 @@ const CreateSchema = z.object({
   account_number: z.string().regex(/^[0-9]{4}$/),
   target_concept: z.string().trim().min(3).max(150),
   target_presentation: z.string().trim().min(3).max(200).transform(stripAnnualReportControlCharacters),
-  amount: z.number().positive().finite(),
+  amount: z.number().positive().finite().multipleOf(0.01),
   reason: z.string().trim().min(10).max(2000).transform(stripAnnualReportControlCharacters),
 })
 
@@ -77,15 +77,16 @@ export const POST = withRouteContext(
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
 
-      const { data: period } = await supabase
+      const { data: period, error: periodError } = await supabase
         .from('fiscal_periods')
         .select('id')
         .eq('id', id)
         .eq('company_id', companyId)
         .maybeSingle()
+      if (periodError) throw periodError
       if (!period) return errorResponseFromCode('PERIOD_NOT_FOUND', log, { requestId })
 
-      await supabase.from('annual_report_projects').upsert(
+      const { error: createError } = await supabase.from('annual_report_projects').upsert(
         {
           company_id: companyId,
           fiscal_period_id: id,
@@ -97,6 +98,7 @@ export const POST = withRouteContext(
         },
         { onConflict: 'company_id,fiscal_period_id', ignoreDuplicates: true },
       )
+      if (createError) throw createError
       const { data: project, error: projectError } = await supabase
         .from('annual_report_projects')
         .select('id, annual_report_locked')

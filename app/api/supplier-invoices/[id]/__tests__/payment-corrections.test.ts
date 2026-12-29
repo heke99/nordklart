@@ -22,7 +22,7 @@ beforeEach(() => {
 })
 
 import { createMockRouteParams } from '@/tests/helpers'
-import { DELETE } from '../route'
+import { DELETE, GET } from '../route'
 import { POST } from '../cancel/route'
 
 const url = '/api/supplier-invoices/inv-1'
@@ -72,5 +72,30 @@ describe('registered supplier invoice', () => {
     expect(rpc).toHaveBeenCalledWith('cancel_registered_supplier_invoice', {
       p_company_id: 'company-1', p_invoice_id: 'inv-1', p_actor_user_id: 'user-1', p_registration_id: registration,
     })
+  })
+})
+
+describe('F51 credit note navigation', () => {
+  it('returns a list of active notes on the original and a single original on the note', async () => {
+    const original = { id: 'inv-1', supplier_invoice_number: 'A', status: 'credited', is_credit_note: false }
+    const note = { id: 'inv-2', supplier_invoice_number: 'K', is_credit_note: true, credited_invoice_id: 'inv-1' }
+    enqueue({ data: original })
+    enqueue({ data: [note] })
+    const fromOriginal = await GET(createMockRequest(url), params())
+    expect(await fromOriginal.json()).toMatchObject({ data: { credit_notes: [{ id: 'inv-2' }] } })
+    enqueue({ data: note })
+    enqueue({ data: original })
+    const fromNote = await GET(createMockRequest(url.replace('inv-1', 'inv-2')), createMockRouteParams({ id: 'inv-2' }))
+    expect(await fromNote.json()).toMatchObject({ data: { credited_original: { id: 'inv-1' } } })
+  })
+
+  it('distinguishes no active note from a failed lookup', async () => {
+    for (const fail of [false, true]) {
+      enqueue({ data: { status: 'credited', is_credit_note: false } })
+      enqueue(fail ? { error: { code: 'timeout' } } : { data: [] })
+      const res = await GET(createMockRequest(url), params())
+      expect(res.status).toBe(fail ? 500 : 200)
+      if (!fail) expect(await res.json()).toMatchObject({ data: { credit_notes: [] } })
+    }
   })
 })

@@ -44,7 +44,6 @@ interface ChainableMock {
 function makeSupabase(opts: {
   accountingFramework: 'k2' | 'k3'
   entityType?: string
-  aktiekapital?: number | null
   agmDate?: string | null
 }): ChainableMock {
   const from = vi.fn((table: string) => {
@@ -79,11 +78,7 @@ function makeSupabase(opts: {
                 data: {
                   company_name: 'Testbolaget AB',
                   org_number: '556677-8899',
-                  address: { city: 'Stockholm' },
                   entity_type: opts.entityType ?? 'aktiebolag',
-                  aktiekapital: opts.aktiekapital ?? null,
-                  antal_aktier: opts.aktiekapital ? 500 : null,
-                  kvotvarde: opts.aktiekapital ? 100 : null,
                 },
                 error: null,
               }),
@@ -298,6 +293,15 @@ beforeEach(() => {
 })
 
 describe('buildArsredovisningData — K3', () => {
+  it.each(['k2', 'k3'] as const)('uses the year-end 2081 balance in %s without inventing registered particulars', async (accountingFramework) => {
+    const supabase = makeSupabase({ accountingFramework })
+    // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
+    const data = await buildArsredovisningData(supabase, 'co1', 'fp1')
+    const note = data.noter.find(n => n.title === 'Aktiekapital')
+    expect(note?.body.replace(/\s/g, ' ')).toBe('Bokfört aktiekapital på balansdagen uppgår till 50 000 kr.')
+    expect(data.warnings.some(w => w.includes('antal aktier och kvotvärde'))).toBe(true)
+  })
+
   it('records accounting_framework=k3 in the output', async () => {
     const supabase = makeSupabase({ accountingFramework: 'k3' })
     // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient — chainable mock isn't fully typed

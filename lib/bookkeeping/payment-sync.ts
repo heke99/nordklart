@@ -1,3 +1,4 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createLogger } from '@/lib/logger'
 import { roundOre } from '@/lib/money'
@@ -49,7 +50,7 @@ export async function syncInvoiceStatusFromPaymentEntry(
 
     const { data: supplierInvoice } = await supabase
       .from('supplier_invoices')
-      .select('paid_amount, total_amount, due_date')
+      .select('paid_amount, total, due_date')
       .eq('id', entry.source_id)
       .eq('company_id', companyId)
       .single()
@@ -62,11 +63,11 @@ export async function syncInvoiceStatusFromPaymentEntry(
       // reversals, leaving the supplier invoice deadlocked on 'paid'.
       const paymentAmount = payment?.amount ?? supplierInvoice.paid_amount
       const newPaidAmount = roundOre(supplierInvoice.paid_amount - paymentAmount)
-      const newRemaining = roundOre(supplierInvoice.total_amount - Math.max(0, newPaidAmount))
+      const newRemaining = roundOre(supplierInvoice.total - Math.max(0, newPaidAmount))
       let newStatus: string
       if (newPaidAmount > 0) {
         newStatus = 'partially_paid'
-      } else if (supplierInvoice.due_date && new Date(supplierInvoice.due_date) < new Date()) {
+      } else if (supplierInvoice.due_date && supplierInvoice.due_date < stockholmToday()) {
         newStatus = 'overdue'
       } else {
         newStatus = 'approved'
@@ -149,7 +150,7 @@ export async function syncInvoiceStatusFromPaymentEntry(
       const newRemaining = roundOre(customerInvoice.total - safePaidAmount)
       const revertStatus = newPaidAmount > 0
         ? 'partially_paid'
-        : customerInvoice.due_date && new Date(customerInvoice.due_date) < new Date()
+        : customerInvoice.due_date && customerInvoice.due_date < stockholmToday()
           ? 'overdue'
           : 'sent'
 

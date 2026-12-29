@@ -27,7 +27,8 @@ function validData(): ArsredovisningData {
       full: [
         { account_number: '1930', account_name: 'Bank', closing_credit: 0, closing_debit: 25150 },
         { account_number: '2099', account_name: 'Resultat', closing_credit: 19844, closing_debit: 0 },
-        { account_number: '2091', account_name: 'Balanserad vinst', closing_credit: 5306, closing_debit: 0 },
+        { account_number: '2091', account_name: 'Balanserad vinst', closing_credit: 9450, closing_debit: 0 },
+        { account_number: '2611', account_name: 'Moms', closing_credit: 0, closing_debit: 4144 },
       ],
     }, null),
     forvaltningsberattelse: {

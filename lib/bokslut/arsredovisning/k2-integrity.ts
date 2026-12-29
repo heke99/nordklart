@@ -1,3 +1,4 @@
+import { k2EquityRatio } from './k2-equity-ratio'
 import { assessFramework } from './framework-assessment'
 import { formalIncomeStatementLines, formalBalanceSheetLines } from '../formal-report/k2-model'
 import { roundOre, sumOre } from '@/lib/money'
@@ -48,6 +49,16 @@ export function columnProblems(model: Model, column: Column, year: string, overv
       Math.round(overview.result_after_financial) !== totals.resultatEfterFinansiellaPoster?.[column]) {
     problems.push({ code: 'K2_OVERVIEW_MISMATCH', message:
       `${year}: kontrollera flerårsöversikten. Nettoomsättning ska vara ${kr(rr.Nettoomsattning[column] ?? 0)} och resultat efter finansiella poster ${kr(recomputed.resultatEfterFinansiellaPoster[column] ?? 0)}.` })
+  }
+  const ratio = k2EquityRatio(
+    recomputed.tillgangar[column] ?? 0,
+    recomputed.egetKapital[column] ?? 0,
+    recomputed.obeskattadeReserver[column] ?? 0,
+  )
+  if (overview && !overview.data_missing && overview.soliditet_pct !== ratio) {
+    const expected = ratio === null ? 'sakna värde vid noll balansomslutning' : 'vara ' + ratio.toLocaleString('sv-SE') + ' %'
+    problems.push({ code: 'K2_EQUITY_RATIO_MISMATCH', message:
+      `${year}: soliditeten i flerårsöversikten ska ${expected}. Kontrollera eget kapital, obeskattade reserver och tillgångar.` })
   }
   return problems
 }

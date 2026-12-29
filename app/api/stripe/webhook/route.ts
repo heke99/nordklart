@@ -235,6 +235,12 @@ export async function POST(request: Request) {
 
   try {
     let ignored = false
+    if (object.metadata?.nordklart_checkout_id && [
+      'checkout.session.expired', 'checkout.session.completed',
+      'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed',
+    ].includes(event.type)) {
+      await service.rpc('stripe_recover_checkout_reference', { p_stripe_event_id: event.id }).throwOnError()
+    }
     if (
       event.type === 'checkout.session.completed' ||
       event.type === 'checkout.session.async_payment_succeeded'

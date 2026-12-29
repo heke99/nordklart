@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback, useId } from 'react'
 import { Plus } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { getAccountClassName } from '@/lib/bookkeeping/account-descriptions'
@@ -27,6 +27,7 @@ interface AccountComboboxProps {
 const MAX_RESULTS = 50
 
 export default function AccountCombobox({ value, accounts, onChange, onCommit, onCreateAccount, className }: AccountComboboxProps) {
+  const listId = useId()
   const [search, setSearch] = useState(value)
   const [isOpen, setIsOpen] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
@@ -86,7 +87,7 @@ export default function AccountCombobox({ value, accounts, onChange, onCommit, o
   }, [filteredAccounts])
 
   // Flat list for keyboard navigation
-  const flatList = useMemo(() => filteredAccounts, [filteredAccounts])
+  const flatList = useMemo(() => groupedAccounts.flatMap(group => group.accounts), [groupedAccounts])
 
   // Reset highlight when filtered results change
   useEffect(() => {
@@ -198,7 +199,9 @@ export default function AccountCombobox({ value, accounts, onChange, onCommit, o
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative" onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false)
+    }}>
       <Input
         ref={inputRef}
         value={search}
@@ -207,6 +210,12 @@ export default function AccountCombobox({ value, accounts, onChange, onCommit, o
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         placeholder="Sök konto…"
+        role="combobox"
+        aria-label="Sök konto"
+        aria-autocomplete="list"
+        aria-expanded={isOpen && flatList.length > 0}
+        aria-controls={isOpen && flatList.length ? listId : undefined}
+        aria-activedescendant={isOpen && flatList[highlightedIndex] ? listId + '-' + highlightedIndex : undefined}
         className={`font-mono ${className ?? ''}`.trim()}
         autoComplete="off"
       />
@@ -216,6 +225,9 @@ export default function AccountCombobox({ value, accounts, onChange, onCommit, o
       {isOpen && flatList.length > 0 && (
         <div
           ref={listRef}
+          id={listId}
+          role="listbox"
+          aria-label="Kontoförslag"
           className="absolute z-50 top-full left-0 mt-1 w-full md:w-[max(100%,34rem)] md:max-w-[calc(100vw-2rem)] max-h-[300px] overflow-y-auto rounded-md border border-input bg-card shadow-md"
         >
           {groupedAccounts.map((group) => (
@@ -231,13 +243,15 @@ export default function AccountCombobox({ value, accounts, onChange, onCommit, o
                     key={account.account_number}
                     type="button"
                     data-highlighted={isHighlighted}
+                    id={listId + '-' + flatIndex}
+                    role="option"
+                    aria-selected={isHighlighted}
+                    tabIndex={-1}
                     className={`w-full text-left px-2 py-1.5 text-sm cursor-pointer flex items-baseline gap-2 ${
                       isHighlighted ? 'bg-primary/10 text-primary' : 'hover:bg-muted/50'
                     }`}
-                    onMouseDown={(e) => {
-                      e.preventDefault()
-                      selectAccount(account.account_number)
-                    }}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => selectAccount(account.account_number)}
                     onMouseEnter={() => setHighlightedIndex(flatIndex)}
                   >
                     <span className="font-mono shrink-0">{account.account_number}</span>
@@ -269,8 +283,8 @@ export default function AccountCombobox({ value, accounts, onChange, onCommit, o
             <button
               type="button"
               className="mt-2 flex w-full items-center gap-2 rounded-md border border-input bg-card px-2 py-1.5 text-left text-sm hover:bg-muted/50"
-              onMouseDown={(e) => {
-                e.preventDefault()
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
                 setIsOpen(false)
                 onCreateAccount(search.trim())
               }}

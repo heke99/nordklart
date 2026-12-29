@@ -95,12 +95,32 @@ describe('syncInvoiceStatusFromPaymentEntry', () => {
     expect(supabase.from).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['supplier_invoice_paid', 'supplier_invoices', 'approved'],
+    ['invoice_paid', 'invoices', 'sent'],
+  ] as const)('respects the Swedish due date for %s reversals', async (source_type, table, status) => {
+    vi.useFakeTimers()
+    try {
+      for (const [time, expected] of [['21:59', status], ['22:00', 'overdue']]) {
+        vi.setSystemTime(new Date(`2026-07-01T${time}:00Z`))
+        const mock = createRecordingSupabase([
+          { data: { amount: 100 } },
+          { data: { paid_amount: 100, total: 100, due_date: '2026-07-01' } },
+        ])
+        await syncInvoiceStatusFromPaymentEntry(mock.supabase, 'co-1', entry({ source_type }))
+        expect(mock.updatePayload(table)).toMatchObject({ status: expected, remaining_amount: 100 })
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('reverts a fully-paid supplier invoice back to approved', async () => {
     const { supabase, enqueueMany } = createQueuedMockSupabase()
     enqueueMany([
       { data: { amount: 1000 } },
-      // Fully paid before deletion: paid_amount === total_amount
-      { data: { paid_amount: 1000, total_amount: 1000, due_date: '2099-12-31' } },
+      // Fully paid before deletion: paid_amount === total
+      { data: { paid_amount: 1000, total: 1000, due_date: '2099-12-31' } },
       { data: null }, // UPDATE result
     ])
 
@@ -124,7 +144,7 @@ describe('syncInvoiceStatusFromPaymentEntry', () => {
     enqueueMany([
       { data: { amount: 500 } }, // payment being reversed
       // Started with 1000 paid (multiple payments), reversing 500
-      { data: { paid_amount: 1000, total_amount: 1500, due_date: '2099-12-31' } },
+      { data: { paid_amount: 1000, total: 1500, due_date: '2099-12-31' } },
       { data: null },
     ])
 
@@ -183,7 +203,7 @@ describe('syncInvoiceStatusFromPaymentEntry', () => {
     const { supabase, enqueueMany } = createQueuedMockSupabase()
     enqueueMany([
       { data: { amount: 1000 } },
-      { data: { paid_amount: 1000, total_amount: 1000, due_date: '2099-12-31' } },
+      { data: { paid_amount: 1000, total: 1000, due_date: '2099-12-31' } },
       { data: null },
     ])
 
@@ -202,7 +222,7 @@ describe('syncInvoiceStatusFromPaymentEntry', () => {
     const { supabase, enqueueMany } = createQueuedMockSupabase()
     enqueueMany([
       { data: null }, // no payment row
-      { data: { paid_amount: 1000, total_amount: 1000, due_date: '2099-12-31' } },
+      { data: { paid_amount: 1000, total: 1000, due_date: '2099-12-31' } },
     ])
 
     await expect(
@@ -305,7 +325,7 @@ describe('syncInvoiceStatusFromPaymentEntry', () => {
   it('supplier reversal deletes the payment row and releases the bank line', async () => {
     const { supabase, updatePayload, wasDeleted, tablesUpdated } = createRecordingSupabase([
       { data: { amount: 1000 } }, // supplier_invoice_payments select amount
-      { data: { paid_amount: 1000, total_amount: 1000, due_date: '2099-12-31' } }, // supplier_invoices select
+      { data: { paid_amount: 1000, total: 1000, due_date: '2099-12-31' } }, // supplier_invoices select
       { data: null }, // supplier_invoices update
       { data: [{ transaction_id: 'tx-7' }] }, // supplier_invoice_payments select transaction_id
       { data: null }, // supplier_invoice_payments delete
@@ -322,7 +342,7 @@ describe('syncInvoiceStatusFromPaymentEntry', () => {
     expect(updatePayload('supplier_invoices')).toMatchObject({
       status: 'approved',
       paid_amount: 0,
-      remaining_amount: 1000, // total_amount - 0 paid = full amount owed again
+      remaining_amount: 1000, // total - 0 paid = full amount owed again
     })
     expect(wasDeleted('supplier_invoice_payments')).toBe(true)
     const resetPayload = tablesUpdated('transactions')[0].ops.find((o) => o.method === 'update')?.args[0]
@@ -343,7 +363,7 @@ describe('syncInvoiceStatusFromPaymentEntry', () => {
   it('supplier cash-payment reversal restores status without a payment row', async () => {
     const { supabase, updatePayload } = createRecordingSupabase([
       { data: null }, // supplier_invoice_payments select amount → none (cash entry)
-      { data: { paid_amount: 1000, total_amount: 1000, due_date: '2099-12-31' } }, // supplier_invoices select
+      { data: { paid_amount: 1000, total: 1000, due_date: '2099-12-31' } }, // supplier_invoices select
       { data: null }, // supplier_invoices update
       { data: [] }, // supplier_invoice_payments select transaction_id
       { data: null }, // supplier_invoice_payments delete

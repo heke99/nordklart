@@ -3263,6 +3263,8 @@
     "integrity_unknown": "File integrity could not be verified — try again later if the preview does not appear."
   },
   "journal_attachments": {
+    "list_failed": "Could not load attachments.",
+    "retry": "Try again",
     "preview": "Preview {file}",
     "preview_failed": "Could not open the preview.",
     "loading": "Loading documents...",

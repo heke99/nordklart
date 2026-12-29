@@ -32,6 +32,15 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     if (originalError) return NextResponse.json({ error: 'Kunde inte läsa originalfaktura' }, { status: 500 })
     return NextResponse.json({ data: { ...invoice, credited_original: original } })
   }
+  if (invoice.status === 'credited' && !invoice.is_credit_note) {
+    // Re-crediting can leave earlier, reversed notes on the same original.
+    const { data: notes, error: notesError } = await supabase.from('supplier_invoices')
+      .select('id, supplier_invoice_number, arrival_number')
+      .eq('company_id', companyId).eq('credited_invoice_id', id)
+      .eq('is_credit_note', true).neq('status', 'reversed').order('arrival_number')
+    if (notesError) return NextResponse.json({ error: 'Kunde inte läsa kreditfaktura' }, { status: 500 })
+    return NextResponse.json({ data: { ...invoice, credit_notes: notes ?? [] } })
+  }
   return NextResponse.json({ data: invoice })
   },
 )

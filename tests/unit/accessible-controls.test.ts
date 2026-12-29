@@ -65,3 +65,46 @@ describe('Accessible controls', () => {
     expect(messages.invoice_editor.row_field).toContain('{label}')
   })
 })
+
+describe('Accessible control wiring in pages with server dependencies', () => {
+  const source = (path: string) => readFileSync(path, 'utf8')
+  it('associates the six tax period selectors and report dates with labels', () => {
+    for (const [prefix, path] of [['ps','PeriodiskSammanstallningView'], ['vat','views/index']]) {
+      const file = source('components/reports/' + path + '.tsx')
+      for (const field of ['year', 'period', 'type']) {
+        const id = prefix + '-' + field
+        expect(file).toContain('htmlFor="' + id + '"')
+        expect(file).toContain('<select id="' + id + '"')
+      }
+    }
+    const dates = source('components/common/ReportDateRange.tsx')
+    for (const field of ['from', 'to']) {
+      expect(dates).toContain("htmlFor={inputId + '-" + field + "'}")
+      expect(dates).toContain("id={inputId + '-" + field + "'}")
+    }
+    expect(source('components/common/FiscalYearSelector.tsx')).toContain('aria-label={effectiveLabel')
+  })
+  it('distinguishes administrative status and wraps company form controls in labels', () => {
+    expect(source('app/(dashboard)/platform/page.tsx')).toMatch(/<span role="status"[^<]*Superadmin aktiv/)
+    const card = source('app/(dashboard)/platform/companies/[companyId]/page.tsx')
+    const visible = /<(?:input|select) (?!type="hidden")/g
+    expect(card.match(visible)?.length).toBeGreaterThanOrEqual(10)
+    expect(card.replace(/<label\b[^>]*>[^<]+<(input|select) /g, '')).not.toMatch(visible)
+    expect(source('components/agency/AddClientDialog.tsx')).toContain('aria-label="Kundbolag"')
+  })
+  it('labels journal notes, invoice rows and toast dismissal', () => {
+    const notes = source('app/(dashboard)/bookkeeping/[id]/page.tsx')
+    for (const action of ['cancel', 'edit', 'save']) expect(notes).toContain("aria-label={t('" + action + "_note_aria')}")
+    const editor = source('components/invoices/InvoiceEditor.tsx')
+    expect(editor.match(/aria-label=\{t\('row_field', \{ label: [^}]*row: index \+ 1/g)?.length).toBeGreaterThanOrEqual(5)
+    expect(source('components/ui/toast.tsx')).toContain('aria-label="Stäng meddelande"')
+  })
+  it('exposes pressed and expanded states and uses the same reset on support cancellation', () => {
+    expect(source('app/(auth)/register/page.tsx')).toContain('aria-pressed={active}')
+    expect(source('components/reports/views/index.tsx').match(/aria-pressed=\{viewMode ===/g)).toHaveLength(2)
+    expect(source('components/settings/BookingTemplatesPanel.tsx')).toContain('aria-expanded={isExpanded}')
+    const support = source('components/ui/support-link.tsx')
+    expect(support).toContain('onOpenChange={handleOpenChange}')
+    expect(support).toContain('onClick={() => handleOpenChange(false)}')
+  })
+})

@@ -3263,6 +3263,8 @@
     "integrity_unknown": "Filens integritet kunde inte verifieras — försök igen senare om förhandsgranskningen inte visas."
   },
   "journal_attachments": {
+    "list_failed": "Underlagen kunde inte läsas.",
+    "retry": "Försök igen",
     "preview": "Förhandsgranska {file}",
     "preview_failed": "Förhandsgranskningen kunde inte öppnas.",
     "loading": "Laddar underlag...",

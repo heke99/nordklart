@@ -279,6 +279,7 @@ export async function POST(request: Request) {
     company_id: companyId,
     plan_version_id: version.id,
     checkout_kind: checkoutKind,
+    stripe_customer_id: stripeCustomerId,
     parent_subscription_id: parentSubscriptionId,
     fiscal_period_id: fiscalPeriodId,
     amount_excl_vat: version.price_excl_vat,

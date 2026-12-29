@@ -80,7 +80,7 @@ export const POST = withRouteContext(
         requireWrite: true,
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
-      const [{ data: currentPeriod }, { data: sourcePeriod }, { data: project }] =
+      const [current, source, projectRead] =
         await Promise.all([
           supabase
             .from('fiscal_periods')
@@ -101,6 +101,11 @@ export const POST = withRouteContext(
             .eq('fiscal_period_id', id)
             .maybeSingle(),
         ])
+      const readError = current.error ?? source.error ?? projectRead.error
+      if (readError) throw readError
+      const currentPeriod = current.data
+      const sourcePeriod = source.data
+      const project = projectRead.data
       if (!currentPeriod || !sourcePeriod) {
         return errorResponseFromCode('PERIOD_NOT_FOUND', log, { requestId })
       }

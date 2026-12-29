@@ -11,7 +11,8 @@ import { Reorder } from 'framer-motion'
 import { SortableRow } from '@/components/ui/sortable-row'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { addDays, format } from 'date-fns'
+import { draftDueDate } from '@/lib/invoices/draft-due-date'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -202,7 +203,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const [showSendPrompt, setShowSendPrompt] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [isPreviewing, setIsPreviewing] = useState(false)
-  const [, setDefaultNotes] = useState<string | null>(null)
+  const [companyDays, setCompanyDays] = useState<number | null>(null)
   const [isCreateCustomerOpen, setIsCreateCustomerOpen] = useState(false)
   const [isCreatingCustomer, setIsCreatingCustomer] = useState(false)
   const [hasBankDetails, setHasBankDetails] = useState<boolean | null>(null)
@@ -230,7 +231,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const [showLogoPrompt, setShowLogoPrompt] = useState(false)
   const pendingCustomerRef = useRef<Customer | null>(null)
   // In edit mode the first time we resolve the pre-filled customer we must NOT
-  // re-derive due_date / forced VAT rates from it — those came from the saved
+  // re-derive forced VAT rates from it — those came from the saved
   // draft. Starts true for create (always derive), false for edit (skip once).
   const didInitialCustomerSync = useRef(!isEditMode)
 
@@ -241,7 +242,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     watch,
     setValue,
     setError,
-    formState: { errors, isDirty },
+    getFieldState,
+    formState: { errors, isDirty, dirtyFields },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     // Edit mode pre-fills from the existing draft (header + every line incl.
@@ -319,9 +321,9 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // editing — the draft's own dates are already loaded into the form.
   useEffect(() => {
     if (isEditMode) return
-    setValue('invoice_date', format(new Date(), 'yyyy-MM-dd'))
-    setValue('received_date', format(new Date(), 'yyyy-MM-dd'))
-    setValue('due_date', format(addDays(new Date(), 30), 'yyyy-MM-dd'))
+    const today = stockholmToday()
+    setValue('invoice_date', today)
+    setValue('received_date', today)
   }, [])
 
   const { fields, append, remove, move } = useFieldArray({
@@ -344,6 +346,15 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const watchItems = watch('items')
   const watchCurrency = watch('currency')
   const watchCustomerId = watch('customer_id')
+  const invoiceDate = watch('invoice_date')
+  const customerDays = customers.find(c => c.id === watchCustomerId)?.default_payment_terms
+  useEffect(() => {
+    const due = draftDueDate({
+      invoiceDate, customerId: watchCustomerId, customerDays, companyDays,
+      manual: dirtyFields.due_date, saved: initial,
+    })
+    if (due) setValue('due_date', due)
+  }, [invoiceDate, watchCustomerId, customerDays, companyDays, dirtyFields.due_date, setValue, initial])
   const watchDocumentType = watch('document_type') as InvoiceDocumentType
 
   // After customers state updates with the new customer, select it
@@ -449,11 +460,11 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     if (!company?.id) return
     const { data } = await supabase
       .from('company_settings')
-      .select('invoice_default_notes, default_our_reference, clearing_number, account_number, bankgiro, accounting_method, ore_rounding, logo_url, vat_registered')
+      .select('invoice_default_days, invoice_default_notes, default_our_reference, clearing_number, account_number, bankgiro, accounting_method, ore_rounding, logo_url, vat_registered')
       .eq('company_id', company.id)
       .single()
-    if (data?.invoice_default_notes) {
-      setDefaultNotes(data.invoice_default_notes)
+    setCompanyDays(data?.invoice_default_days ?? null)
+    if (!isEditMode && data?.invoice_default_notes && !getFieldState('notes').isDirty) {
       setValue('notes', data.invoice_default_notes)
     }
     // Pre-fill "Vår referens" from the company default — only when creating a
@@ -528,20 +539,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       const customer = customers.find((c) => c.id === watchCustomerId)
       setSelectedCustomer(customer || null)
 
-      // Skip the derived side-effects (due_date, forced VAT rate) the first time
+      // Skip the derived side-effects (forced VAT rate) the first time
       // we resolve a pre-filled customer in edit mode — those values came from
       // the saved draft and must not be overwritten. Applied normally on every
       // subsequent (user-initiated) customer change, and always in create mode.
       if (customer) {
         if (didInitialCustomerSync.current) {
-          // Update due date based on customer payment terms
-          if (customer.default_payment_terms != null) {
-            setValue(
-              'due_date',
-              format(addDays(new Date(), customer.default_payment_terms), 'yyyy-MM-dd')
-            )
-          }
-
           // When the customer forces a single rate (reverse charge/export),
           // update all lines so the picker can't leave stale 25% values behind.
           const rates = getAvailableVatRates(customer.customer_type, customer.vat_number_validated)

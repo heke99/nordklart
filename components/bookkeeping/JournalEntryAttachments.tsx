@@ -63,7 +63,11 @@ function isPreviewable(type: string | null): boolean {
   return isImageType(type) || isPdfType(type)
 }
 
-export default function JournalEntryAttachments({
+export default function JournalEntryAttachments(props: JournalEntryAttachmentsProps) {
+  return <EntryAttachments key={props.journalEntryId} {...props} />
+}
+
+function EntryAttachments({
   journalEntryId,
   onCountChange,
 }: JournalEntryAttachmentsProps) {
@@ -71,6 +75,10 @@ export default function JournalEntryAttachments({
   const { toast } = useToast()
   const [documents, setDocuments] = useState<DocumentRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const listRequest = useRef(0)
+  const previewRequest = useRef(0)
+  const [pendingDoc, setPendingDoc] = useState<string | null>(null)
   const [expandedDoc, setExpandedDoc] = useState<string | null>(null)
   const [showUpload, setShowUpload] = useState(false)
   const [showInboxPicker, setShowInboxPicker] = useState(false)
@@ -91,19 +99,25 @@ export default function JournalEntryAttachments({
   }, [onCountChange])
 
   const fetchDocuments = useCallback(async () => {
+    const request = ++listRequest.current
     try {
       const res = await fetch(
         `/api/documents?journal_entry_id=${journalEntryId}&current_only=true`
       )
-      if (!res.ok) return
+      if (!res.ok) throw new Error('Document list unavailable')
       const { data } = await res.json()
-      if (!Array.isArray(data)) return
+      if (!Array.isArray(data)) throw new Error('Invalid document list')
+      if (request !== listRequest.current) return
+      setLoadError(false)
+      previewRequest.current++
+      setPendingDoc(null)
+      setExpandedDoc(null)
       setDocuments(data)
       onCountChangeRef.current?.(data?.length || 0)
     } catch {
-      // Non-critical — silently ignore
+      if (request === listRequest.current) setLoadError(true)
     } finally {
-      setLoading(false)
+      if (request === listRequest.current) setLoading(false)
     }
   }, [journalEntryId])
 
@@ -113,7 +127,11 @@ export default function JournalEntryAttachments({
     const timer = setTimeout(() => {
       fetchDocuments()
     }, 0)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      listRequest.current++
+      previewRequest.current++
+    }
   }, [fetchDocuments])
 
   // Refresh documents when uploads complete
@@ -144,25 +162,33 @@ export default function JournalEntryAttachments({
   }
 
   const handlePreviewToggle = async (doc: DocumentRecord) => {
-    if (expandedDoc === doc.id) {
+    const request = ++previewRequest.current
+    setPendingDoc(null)
+    if (expandedDoc === doc.id || pendingDoc === doc.id) {
       setExpandedDoc(null)
       return
     }
 
+    setExpandedDoc(null)
     if (!doc.download_url) {
+      setPendingDoc(doc.id)
       try {
         const res = await fetch(`/api/documents/${doc.id}`)
         const { data } = await res.json()
+        if (request !== previewRequest.current) return
         if (!res.ok || !data?.download_url) throw new Error('Missing document URL')
         setDocuments((prev) =>
           prev.map((d) => (d.id === doc.id ? { ...d, download_url: data.download_url } : d))
         )
       } catch {
+        if (request !== previewRequest.current) return
+        setPendingDoc(null)
         toast({ title: t('preview_failed'), variant: 'destructive' })
         return
       }
     }
 
+    setPendingDoc(null)
     setExpandedDoc(doc.id)
   }
 
@@ -227,11 +253,11 @@ export default function JournalEntryAttachments({
         onChange={(e) => handleReplaceFileSelected(e.target.files?.[0] ?? null)}
       />
 
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex flex-wrap gap-2 items-center justify-between mb-2">
         <h4 className="text-sm font-medium">
           {t('title')} {documents.length > 0 && `(${documents.length})`}
         </h4>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -264,7 +290,15 @@ export default function JournalEntryAttachments({
         </div>
       )}
 
-      {documents.length === 0 && !showUpload ? (
+      {loadError && (
+        <div role="alert" className="flex flex-wrap items-center gap-2">
+          {t('list_failed')}
+          <Button type="button" variant="outline" size="sm" onClick={() => void fetchDocuments()}>
+            {t('retry')}
+          </Button>
+        </div>
+      )}
+      {!loadError && documents.length === 0 && !showUpload ? (
         <p className="text-sm text-muted-foreground py-1">
           {t('empty')}
         </p>
@@ -273,19 +307,22 @@ export default function JournalEntryAttachments({
           {documents.map((doc) => {
             const isReplacing = replacingDocId === doc.id
             return (
-              <div key={doc.id}>
+              <div key={doc.id} onKeyDown={(event) => {
+                if (event.key !== 'Escape' || (expandedDoc !== doc.id && pendingDoc !== doc.id)) return
+                event.preventDefault()
+                event.stopPropagation()
+                previewRequest.current++
+                setPendingDoc(null)
+                setExpandedDoc(null)
+                event.currentTarget.querySelector<HTMLButtonElement>('button[data-preview]')?.focus()
+              }}>
                 <div className="flex items-center gap-2 text-sm py-1.5 px-2 rounded bg-muted/50">
                   {isPreviewable(doc.mime_type) ? (
                     <button
                       type="button"
                       aria-label={t('preview', { file: doc.file_name })}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape' && expandedDoc === doc.id) {
-                          event.preventDefault()
-                          event.stopPropagation()
-                          setExpandedDoc(null)
-                        }
-                      }}
+                      data-preview
+                      aria-busy={pendingDoc === doc.id}
                       aria-expanded={expandedDoc === doc.id}
                       onClick={() => handlePreviewToggle(doc)}
                       className="shrink-0 hover:text-primary transition-colors"

@@ -81,7 +81,7 @@ export async function GET(
     db.from('tax_submissions').select('submission_type, period_key, status, updated_at').eq('company_id', companyId).order('updated_at', { ascending: false }).limit(10),
     db.from('bankgiro_applications').select('status, provider_setup_status, documents_status, updated_at').eq('company_id', companyId).order('updated_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('operations').select('id, operation_type, status, error, created_at').eq('company_id', companyId).eq('status', 'failed').order('created_at', { ascending: false }).limit(10),
-    db.from('webhook_deliveries').select('id, event_type, status, attempts, last_error, created_at').eq('company_id', companyId).in('status', ['failed', 'dead']).order('created_at', { ascending: false }).limit(10),
+    db.from('webhook_deliveries').select('id, event_type, status, attempts, last_error:error, created_at').eq('company_id', companyId).in('status', ['failed', 'dead']).order('created_at', { ascending: false }).limit(10),
     db.from('event_log').select('event_type, created_at').eq('company_id', companyId).order('created_at', { ascending: false }).limit(20),
     db.from('company_members').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
   ])

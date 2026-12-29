@@ -9,7 +9,8 @@ import { createClient } from '@/lib/supabase/client'
 import { useForm, useFieldArray, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { addDays, format } from 'date-fns'
+import { draftDueDate } from '@/lib/invoices/draft-due-date'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -114,7 +115,7 @@ export default function NewInvoicePage() {
   const [showSendPrompt, setShowSendPrompt] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [isPreviewing, setIsPreviewing] = useState(false)
-  const [, setDefaultNotes] = useState<string | null>(null)
+  const [companyDays, setCompanyDays] = useState<number | null>(null)
   const [isCreateCustomerOpen, setIsCreateCustomerOpen] = useState(false)
   const [isCreatingCustomer, setIsCreatingCustomer] = useState(false)
   const [hasBankDetails, setHasBankDetails] = useState<boolean | null>(null)
@@ -138,7 +139,8 @@ export default function NewInvoicePage() {
     watch,
     setValue,
     setError,
-    formState: { errors, isDirty },
+    getFieldState,
+    formState: { errors, isDirty, dirtyFields },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -169,9 +171,9 @@ export default function NewInvoicePage() {
 
   // Set date defaults on client only to avoid hydration mismatch
   useEffect(() => {
-    setValue('invoice_date', format(new Date(), 'yyyy-MM-dd'))
-    setValue('received_date', format(new Date(), 'yyyy-MM-dd'))
-    setValue('due_date', format(addDays(new Date(), 30), 'yyyy-MM-dd'))
+    const today = stockholmToday()
+    setValue('invoice_date', today)
+    setValue('received_date', today)
   }, [])
 
   const { fields, append, remove } = useFieldArray({
@@ -182,6 +184,15 @@ export default function NewInvoicePage() {
   const watchItems = watch('items')
   const watchCurrency = watch('currency')
   const watchCustomerId = watch('customer_id')
+  const invoiceDate = watch('invoice_date')
+  const customerDays = customers.find(c => c.id === watchCustomerId)?.default_payment_terms
+  useEffect(() => {
+    const due = draftDueDate({
+      invoiceDate, customerId: watchCustomerId, customerDays, companyDays,
+      manual: dirtyFields.due_date,
+    })
+    if (due) setValue('due_date', due)
+  }, [invoiceDate, watchCustomerId, customerDays, companyDays, dirtyFields.due_date, setValue])
   const watchDocumentType = watch('document_type') as InvoiceDocumentType
 
   // After customers state updates with the new customer, select it
@@ -206,11 +217,11 @@ export default function NewInvoicePage() {
     if (!company?.id) return
     const { data } = await supabase
       .from('company_settings')
-      .select('invoice_default_notes, clearing_number, account_number, bankgiro, accounting_method, ore_rounding, logo_url, vat_registered')
+      .select('invoice_default_days, invoice_default_notes, clearing_number, account_number, bankgiro, accounting_method, ore_rounding, logo_url, vat_registered')
       .eq('company_id', company.id)
       .single()
-    if (data?.invoice_default_notes) {
-      setDefaultNotes(data.invoice_default_notes)
+    setCompanyDays(data?.invoice_default_days ?? null)
+    if (data?.invoice_default_notes && !getFieldState('notes').isDirty) {
       setValue('notes', data.invoice_default_notes)
     }
     setHasBankDetails(
@@ -275,14 +286,6 @@ export default function NewInvoicePage() {
     if (watchCustomerId) {
       const customer = customers.find((c) => c.id === watchCustomerId)
       setSelectedCustomer(customer || null)
-
-      // Update due date based on customer payment terms
-      if (customer?.default_payment_terms != null) {
-        setValue(
-          'due_date',
-          format(addDays(new Date(), customer.default_payment_terms), 'yyyy-MM-dd')
-        )
-      }
 
       // When the customer forces a single rate (reverse charge/export),
       // update all lines so the picker can't leave stale 25% values behind.

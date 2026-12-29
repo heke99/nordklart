@@ -79,6 +79,22 @@ describe('POST /api/bookkeeping/journal-entries/[id]/no-document-required', () =
     expect(body).toEqual({ error: 'Verifikationen hittades inte.' })
   })
 
+  it.each(['draft', 'reversed'])('F62 refuses individual exemptions for %s entries', async status => {
+    enqueue({ data: { id: 'entry-1', status } })
+    const response = await POST(createMockRequest('/api/bookkeeping/journal-entries/entry-1/no-document-required',
+      { method: 'POST', body: {} }), createMockRouteParams({ id: 'entry-1' }))
+    expect(response.status).toBe(409)
+    expect(mockSupabase.from).not.toHaveBeenCalledWith('journal_entry_no_doc_required')
+  })
+
+  it('F62 reports a deleted journal entry when a stale tab edits its note', async () => {
+    const { PATCH } = await import('../../notes/route')
+    enqueue({ count: 0 })
+    const response = await PATCH(createMockRequest('/api/bookkeeping/journal-entries/entry-1/notes',
+      { method: 'PATCH', body: { notes: 'Test' } }), createMockRouteParams({ id: 'entry-1' }))
+    expect(response.status).toBe(404)
+  })
+
   it('rejects a reason longer than 200 chars (Zod validation)', async () => {
     const longReason = 'a'.repeat(201)
 
@@ -92,7 +108,7 @@ describe('POST /api/bookkeeping/journal-entries/[id]/no-document-required', () =
   })
 
   it('upserts the exemption and returns exempted: true', async () => {
-    enqueue({ data: { id: 'entry-1' }, error: null }) // entry lookup
+    enqueue({ data: { id: 'entry-1', status: 'posted' }, error: null }) // entry lookup
     enqueue({ data: null, error: null }) // upsert
 
     const request = createMockRequest(
@@ -107,7 +123,7 @@ describe('POST /api/bookkeeping/journal-entries/[id]/no-document-required', () =
   })
 
   it('accepts an empty body (no reason)', async () => {
-    enqueue({ data: { id: 'entry-1' }, error: null })
+    enqueue({ data: { id: 'entry-1', status: 'posted' }, error: null })
     enqueue({ data: null, error: null })
 
     const request = createMockRequest(

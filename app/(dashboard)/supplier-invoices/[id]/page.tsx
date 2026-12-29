@@ -97,7 +97,11 @@ export default function SupplierInvoiceDetailPage() {
   const router = useRouter()
   const { toast } = useToast()
   const t = useTranslations('supplier_invoice_detail')
-  const [invoice, setInvoice] = useState<SupplierInvoice | null>(null)
+  type RelatedInvoice = Pick<SupplierInvoice, 'id' | 'supplier_invoice_number' | 'arrival_number'>
+  const [invoice, setInvoice] = useState<(SupplierInvoice & {
+    credited_original?: RelatedInvoice | null
+    credit_notes?: RelatedInvoice[]
+  }) | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isPayDialogOpen, setIsPayDialogOpen] = useState(false)
   const [payTab, setPayTab] = useState<'new' | 'existing'>('new')
@@ -585,6 +589,12 @@ export default function SupplierInvoiceDetailPage() {
         </div>
       </div>
 
+      {invoice.credit_notes?.map(note => (
+        <Link key={note.id} href={`/supplier-invoices/${note.id}`} className="block text-primary hover:underline">
+          {t('credit_note_button')} {note.supplier_invoice_number || note.arrival_number}
+        </Link>
+      ))}
+
       {/* Credit note banner — explain why this row has no edit/delete affordances and where to undo */}
       {invoice.is_credit_note && (
         <div className="rounded-lg border bg-muted/40 p-4 flex gap-3 text-sm">
@@ -593,12 +603,12 @@ export default function SupplierInvoiceDetailPage() {
             <p className="font-medium">{t('credit_note_banner_title')}</p>
             <p className="text-muted-foreground">
               {t('credit_note_banner_prefix')}{' '}
-              {(invoice as SupplierInvoice & { credited_original?: { id: string; supplier_invoice_number: string; arrival_number: number } }).credited_original ? (
+              {invoice.credited_original ? (
                 <Link
-                  href={`/supplier-invoices/${(invoice as SupplierInvoice & { credited_original: { id: string; supplier_invoice_number: string; arrival_number: number } }).credited_original.id}`}
+                  href={`/supplier-invoices/${invoice.credited_original.id}`}
                   className="text-primary hover:underline font-medium"
                 >
-                  {t('credit_note_banner_link', { number: (invoice as SupplierInvoice & { credited_original: { id: string; supplier_invoice_number: string; arrival_number: number } }).credited_original.supplier_invoice_number })}
+                  {t('credit_note_banner_link', { number: invoice.credited_original.supplier_invoice_number || invoice.credited_original.arrival_number })}
                 </Link>
               ) : (
                 <span>{t('credit_note_banner_original_fallback')}</span>

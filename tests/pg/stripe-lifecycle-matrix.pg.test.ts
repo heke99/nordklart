@@ -684,3 +684,73 @@ describe('economic corrections', () => {
     expect(rows[0]).toEqual({status:'paid',amount_excl_vat:100,tax_amount:25,amount_incl_vat:125,invoice_pdf_url:'test.pdf'})
   })
 })
+
+describe('KÖP-6 lost Stripe response', () => {
+  async function lostResponse(type: string) {
+    const { companyId, fiscalPeriodId } = await seedCompany()
+    const { versionId } = await activePlanVersion('year_end_one_time')
+    const customer = 'cus_' + randomUUID()
+    const checkout = randomUUID()
+    const session = 'cs_' + randomUUID()
+    const db = getPool()
+    await db.query(
+      `insert into billing_checkout_sessions
+         (id, company_id, fiscal_period_id, plan_version_id, stripe_customer_id, amount_excl_vat, checkout_kind)
+       values ($1,$2,$3,$4,$5,990,'one_time')`,
+      [checkout, companyId, fiscalPeriodId, versionId, customer],
+    )
+    const store = async (overrides = {}) => {
+      const id = 'evt_' + randomUUID()
+      const object = {
+        id: session, customer, client_reference_id: checkout,
+        metadata: { nordklart_company_id: companyId, nordklart_checkout_id: checkout,
+          nordklart_plan_version_id: versionId, nordklart_checkout_kind: 'one_time',
+          nordklart_fiscal_period_id: fiscalPeriodId },
+        ...overrides,
+      }
+      await db.query(
+        'insert into stripe_webhook_events(stripe_event_id,event_type,company_id,payload) values ($1,$2,$3,$4)',
+        [id, type, companyId, { id, type, data: { object } }],
+      )
+      return id
+    }
+    const recover = (event: string) => withServiceRole(client =>
+      client.query('select stripe_recover_checkout_reference($1)', [event]))
+    const read = async () => (await db.query(
+      'select stripe_checkout_session_id, status from billing_checkout_sessions where id=$1', [checkout],
+    )).rows[0]
+    return { companyId, fiscalPeriodId, versionId, session, customer, store, recover, read }
+  }
+
+  it('only a matching expiry releases the reserved year and a different session cannot overwrite it', async () => {
+    const c = await lostResponse('checkout.session.expired')
+    await expect(c.recover(await c.store({ customer: 'cus_wrong' }))).rejects.toThrow('CHECKOUT_RESERVATION_MISMATCH')
+    await expect(c.recover(await c.store({ client_reference_id: randomUUID() }))).rejects.toThrow('CHECKOUT_EVENT_MISMATCH')
+    expect(await c.read()).toEqual({ stripe_checkout_session_id: null, status: 'created' })
+    const event = await c.store()
+    await Promise.all([c.recover(event), c.recover(event)])
+    expect(await c.read()).toEqual({ stripe_checkout_session_id: c.session, status: 'created' })
+    await withServiceRole(client => client.query('select stripe_mark_checkout_expired($1,$2)', [event, c.session]))
+    await c.recover(event)
+    await expect(c.recover(await c.store({ id: 'cs_other' }))).rejects.toThrow('CHECKOUT_REFERENCE_CONFLICT')
+    expect((await c.read()).status).toBe('expired')
+    await getPool().query(
+      `insert into billing_checkout_sessions (company_id,fiscal_period_id,plan_version_id,amount_excl_vat,checkout_kind)
+       values ($1,$2,$3,990,'one_time')`, [c.companyId,c.fiscalPeriodId,c.versionId])
+  })
+  it('recovers a paid checkout once and ignores a late expiry', async () => {
+    const c = await lostResponse('checkout.session.completed')
+    const event = await c.store()
+    for (let n = 0; n < 2; n++) {
+      await c.recover(event)
+      await withServiceRole(client => client.query(
+        "select stripe_finalize_checkout_v2($1,$2,$3,null,'paid',99000,24750,123750,'sek',null)",
+        [event, c.session, c.customer]))
+    }
+    await withServiceRole(client => client.query('select stripe_mark_checkout_expired($1,$2)', ['evt_late', c.session]))
+    expect((await c.read()).status).toBe('completed')
+    expect((await getPool().query(
+      'select id from one_time_purchases where company_id=$1 and fiscal_period_id=$2',
+      [c.companyId, c.fiscalPeriodId])).rowCount).toBe(1)
+  })
+})

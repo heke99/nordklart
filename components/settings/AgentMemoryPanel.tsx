@@ -58,6 +58,7 @@ export function AgentMemoryPanel() {
 
   const requestId = useRef<string | null>(null)
   const loadNumber = useRef(0)
+  const [loadError, setLoadError] = useState(false)
   const [allRows, setRows] = useState<AgentMemoryRow[] | null>(null)
   const [includeDismissed, setIncludeDismissed] = useState(false)
   const [kindFilter, setKindFilter] = useState<'all' | Kind>('all')
@@ -75,28 +76,31 @@ export function AgentMemoryPanel() {
 
   const load = useCallback(async () => {
     const version = ++loadNumber.current
+    setLoadError(false)
     const params = new URLSearchParams()
     if (includeDismissed) params.set('include_dismissed', 'true')
     if (kindFilter !== 'all') params.set('kind', kindFilter)
-    const res = await fetch(`/api/agent/memory?${params.toString()}`)
-    const json = await res.json()
-    if (version !== loadNumber.current) return
-    if (!res.ok) {
-      toast({ title: 'Kunde inte hämta minne', description: json.error, variant: 'destructive' })
-      setRows([])
-      return
+    try {
+      const res = await fetch(`/api/agent/memory?${params.toString()}`)
+      const json = await res.json()
+      if (version !== loadNumber.current) return
+      if (!res.ok || !Array.isArray(json.data)) throw new Error('Memory list unavailable')
+      setRows(json.data as AgentMemoryRow[])
+    } catch {
+      if (version !== loadNumber.current) return
+      setRows(null)
+      setLoadError(true)
     }
-    setRows(json.data as AgentMemoryRow[])
-  }, [includeDismissed, kindFilter, toast])
+  }, [includeDismissed, kindFilter])
 
   useEffect(() => {
     // Defer to the next macrotask so the synchronous setState inside
     // load does not run directly within the effect body.
     const timer = setTimeout(() => {
-      void load().catch(() => toast({ title: 'Kunde inte hämta minne', variant: 'destructive' }))
+      void load()
     }, 0)
     return () => clearTimeout(timer)
-  }, [load, toast])
+  }, [load])
 
   const counts = useMemo(() => {
     const active = rows?.filter((r) => r.is_active).length ?? 0
@@ -237,6 +241,7 @@ export function AgentMemoryPanel() {
               return (
                 <button
                   key={f.value}
+                  aria-pressed={active}
                   onClick={() => setKindFilter(f.value)}
                   className={`rounded-md px-3 py-1.5 text-xs transition-colors ${
                     active
@@ -268,7 +273,13 @@ export function AgentMemoryPanel() {
           </div>
         )}
 
-        {rows === null && (
+        {loadError && (
+          <div role="alert" className="flex flex-wrap items-center gap-2">
+            Minnena kunde inte hämtas.
+            <Button type="button" variant="outline" size="sm" onClick={() => void load()}>Försök igen</Button>
+          </div>
+        )}
+        {!loadError && rows === null && (
           <div className="space-y-3">
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-20 w-full rounded-lg" />

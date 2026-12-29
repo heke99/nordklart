@@ -2751,6 +2751,16 @@
       "file": "20261229200300_signature_history_references.sql",
       "version": "20261229200300",
       "sha256": "4f834e74d2cdbd9392d25d57505868771a0851e3c77719ea258fd6f3081718b7"
+    },
+    {
+      "file": "20261229200400_notification_missing_underlag.sql",
+      "version": "20261229200400",
+      "sha256": "7f7e06da995fcc9da87bc1aeafcb951d203b10368fb36d4cf91abc378bc02eaa"
+    },
+    {
+      "file": "20261229200500_recover_checkout_reference.sql",
+      "version": "20261229200500",
+      "sha256": "674d72cfdf47da5a6c5679d621c70b3f1424f634ed00cf000c911add369bd3a5"
     }
   ]
 }

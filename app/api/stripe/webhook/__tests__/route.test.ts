@@ -101,6 +101,24 @@ describe('POST /api/stripe/webhook', () => {
     expect(rpcCalls).toHaveLength(0)
   })
 
+  it.each([
+    ['checkout.session.expired', 'stripe_mark_checkout_expired'],
+    ['checkout.session.completed', 'stripe_finalize_checkout_v2'],
+    ['checkout.session.async_payment_failed', 'stripe_apply_one_time_purchase_event'],
+    ['checkout.session.async_payment_succeeded', 'stripe_finalize_checkout_v2'],
+  ])('KÖP-6 recovers a missing checkout reference before %s', async (type, action) => {
+    const object = completedEvent.data.object
+    const response = await POST(webhookRequest({
+      id: 'evt_recover', type,
+      data: { object: { ...object, metadata: { ...object.metadata, nordklart_checkout_id: 'checkout' } } },
+    }))
+    expect(response.status).toBe(200)
+    expect(rpcCalls[0]).toEqual({
+      fn: 'stripe_recover_checkout_reference', args: { p_stripe_event_id: 'evt_recover' },
+    })
+    expect(rpcCalls[1].fn).toBe(action)
+  })
+
   it('finalizes a completed checkout exactly once', async () => {
     const response = await POST(webhookRequest(completedEvent))
     const { status, body } = await parseJsonResponse<{ received: boolean }>(response)

@@ -1,3 +1,4 @@
+import { k2EquityRatio } from './k2-equity-ratio'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
 import { generateBalanceSheet } from '@/lib/reports/balance-sheet'
@@ -77,7 +78,7 @@ export async function buildArsredovisningData(
       .single(),
     supabase
       .from('company_settings')
-      .select('company_name, org_number, address, entity_type')
+      .select('company_name, org_number, entity_type')
       .eq('company_id', companyId)
       .maybeSingle(),
     // Source-of-truth for entity_type and accounting_framework lives on
@@ -109,6 +110,9 @@ export async function buildArsredovisningData(
     throw new Error('Fiscal period not found')
   }
   const period = periodResult.data
+  if (settingsResult.error || companyResult.error) {
+    throw new Error('Kunde inte läsa företagsuppgifter för årsredovisningen.')
+  }
   const settings = settingsResult.data
   const lockedCompanySnapshot = await loadLockedCompanySnapshot(
     supabase,
@@ -139,7 +143,6 @@ export async function buildArsredovisningData(
     companyRow?.entity_type
     ?? (settings as { entity_type?: string } | null)?.entity_type
     ?? 'unknown'
-  if (companyResult.error) throw companyResult.error
   if (companyRow?.entity_type !== 'aktiebolag') {
     throw Object.assign(new Error('Den här årsredovisningen stöder endast aktiebolag.'), { code: 'ANNUAL_WRONG_ENTITY' })
   }
@@ -230,6 +233,7 @@ export async function buildArsredovisningData(
           entityType,
           period.period_start,
           period.period_end,
+          balanceSheet.equity_liability_sections,
           narrative,
         )
       : await buildK2Noter(
@@ -238,6 +242,7 @@ export async function buildArsredovisningData(
           entityType,
           period.period_start,
           period.period_end,
+          balanceSheet.equity_liability_sections,
           narrative,
         )
   noter.push({ number: noter.length + 1, ...eventNote(persistedAfterBalance) })
@@ -369,20 +374,17 @@ export async function buildArsredovisningData(
     // result after tax instead of result after financial items.
     const currentOverview = flerarsoversikt.find((row) => row.year === period.name)
     if (currentOverview) {
-      const totalAssets = formal_report.totals.tillgangar.current
-      const adjustedEquity =
-        formal_report.totals.egetKapital.current
-        + formal_report.totals.obeskattadeReserver.current * (1 - LATENT_TAX_DEFAULT_RATE)
       currentOverview.net_revenue = Math.round(
         formal_report.rr.Nettoomsattning?.current ?? 0,
       )
       currentOverview.result_after_financial = Math.round(
         formal_report.totals.resultatEfterFinansiellaPoster.current,
       )
-      currentOverview.soliditet_pct =
-        totalAssets > 0
-          ? Math.round((adjustedEquity / totalAssets) * 1000) / 10
-          : null
+      currentOverview.soliditet_pct = k2EquityRatio(
+        formal_report.totals.tillgangar.current,
+        formal_report.totals.egetKapital.current,
+        formal_report.totals.obeskattadeReserver.current,
+      )
       currentOverview.data_missing = false
     }
   } else {
@@ -796,12 +798,36 @@ function buildEquityChanges(sections: BalanceSheetSection[]): EgenKapitalRow[] {
   return equity
 }
 
+function addShareCapitalNote(
+  notes: NoteEntry[],
+  warnings: string[],
+  entityType: string,
+  sections: BalanceSheetSection[],
+) {
+  if (entityType !== 'aktiebolag' && entityType !== 'unknown') return
+  // Only 2081 represents booked share capital. Do not mix in unregistered
+  // increases (2082) or infer the share count from this year's balance.
+  const amount = sections.flatMap(section => section.rows)
+    .find(row => row.account_number === '2081')?.amount
+  if (entityType === 'aktiebolag' && amount && amount > 0) {
+    notes.push({
+      number: notes.length + 1,
+      title: 'Aktiekapital',
+      body: `Bokfört aktiekapital på balansdagen uppgår till ${roundOre(amount).toLocaleString('sv-SE')} kr.`,
+    })
+  }
+  warnings.push(
+    'Kontrollera registrerat aktiekapital, antal aktier och kvotvärde på balansdagen mot bolagets handlingar. Komplettera vid behov i noterna.',
+  )
+}
+
 async function buildK2Noter(
   supabase: SupabaseClient,
   companyId: string,
   entityType: string,
   periodStart: string,
   periodEnd: string,
+  equitySections: BalanceSheetSection[],
   narrative: NarrativeRow | null,
 ): Promise<{ notes: NoteEntry[]; warnings: string[] }> {
   const notes: NoteEntry[] = []
@@ -819,46 +845,7 @@ async function buildK2Noter(
       : 'Årsredovisningen är upprättad i enlighet med Årsredovisningslagen och Bokföringsnämndens allmänna råd.',
   })
 
-  // Note: aktiekapital. K2 punkt 18.x requires AB to disclose share-capital
-  // structure. Read from company_settings when present; surface a warning
-  // when missing so the user knows to fill it in. We also surface the
-  // warning when entityType is 'unknown' since the company may in fact be
-  // an AB the user just hasn't configured yet — staying silent would let
-  // them download an incomplete K2 ÅR without realising.
-  const maybeAb = isAbK2 || entityType === 'unknown'
-  if (maybeAb) {
-    const { data: settings } = await supabase
-      .from('company_settings')
-      .select('aktiekapital, antal_aktier, kvotvarde')
-      .eq('company_id', companyId)
-      .maybeSingle()
-    type AktiekapitalShape = { aktiekapital?: number | null; antal_aktier?: number | null; kvotvarde?: number | null }
-    const ak = settings as AktiekapitalShape | null
-    const aktiekapital = ak?.aktiekapital ?? null
-    const antalAktier = ak?.antal_aktier ?? null
-    const kvotvarde = ak?.kvotvarde ?? null
-    if (aktiekapital || antalAktier) {
-      const parts: string[] = []
-      if (aktiekapital) parts.push(`Aktiekapital: ${aktiekapital.toLocaleString('sv-SE')} kr.`)
-      if (antalAktier) parts.push(`Antal aktier: ${antalAktier.toLocaleString('sv-SE')}.`)
-      if (kvotvarde) parts.push(`Kvotvärde per aktie: ${kvotvarde.toLocaleString('sv-SE')} kr.`)
-      notes.push({
-        number: notes.length + 1,
-        title: 'Aktiekapital',
-        body: parts.join(' '),
-      })
-    } else {
-      // Don't write a "saknas — komplettera" placeholder into the PDF body —
-      // that text would land in the Bolagsverket-filed document as a user-
-      // facing error string and the filing would be K2-non-compliant
-      // (BFNAR 2016:10 punkt 5.4 / ÅRL 5 kap 14 § require the actual
-      // registered amount). Omit the note entirely and surface a warning so
-      // the UI can flag this pre-download.
-      warnings.push(
-        'Aktiekapitalnoten saknas eftersom uppgifter om aktiekapital inte finns i Inställningar → Företag. K2 / ÅRL kräver att noten innehåller registrerat belopp innan inlämning till Bolagsverket.',
-      )
-    }
-  }
+  addShareCapitalNote(notes, warnings, entityType, equitySections)
 
   // Avskrivningstider — derive from asset register (supplementary
   // disclosure; the statutory ÅRL 5:8 § roll-forward follows below).
@@ -990,8 +977,6 @@ async function buildK2Noter(
  *   - Standard K3 placeholders for händelser efter balansdagen +
  *     eventualförpliktelser
  *
- * The aktiekapital note is shared with K2 logic — K3 punkt 18.x also
- * mandates the share-capital disclosure for AB.
  */
 async function buildK3Noter(
   supabase: SupabaseClient,
@@ -1000,6 +985,7 @@ async function buildK3Noter(
   entityType: string,
   periodStartIso: string,
   periodEndIso: string,
+  equitySections: BalanceSheetSection[],
   narrative: NarrativeRow | null,
 ): Promise<{ notes: NoteEntry[]; warnings: string[] }> {
   const notes: NoteEntry[] = []
@@ -1064,41 +1050,7 @@ async function buildK3Noter(
   const hasComponents = anyAssetHasComponents(adaptedAssets)
   notes.push(buildK3RedovisningsPrinciper(hasComponents))
 
-  // 2. Aktiekapital (shared with K2 logic — K3 punkt 18.x mandates the same
-  // disclosure for AB).
-  const isAb = entityType === 'aktiebolag'
-  const maybeAb = isAb || entityType === 'unknown'
-  if (maybeAb) {
-    const { data: settings } = await supabase
-      .from('company_settings')
-      .select('aktiekapital, antal_aktier, kvotvarde')
-      .eq('company_id', companyId)
-      .maybeSingle()
-    type AktiekapitalShape = {
-      aktiekapital?: number | null
-      antal_aktier?: number | null
-      kvotvarde?: number | null
-    }
-    const ak = settings as AktiekapitalShape | null
-    const aktiekapital = ak?.aktiekapital ?? null
-    const antalAktier = ak?.antal_aktier ?? null
-    const kvotvarde = ak?.kvotvarde ?? null
-    if (aktiekapital || antalAktier) {
-      const parts: string[] = []
-      if (aktiekapital) parts.push(`Aktiekapital: ${aktiekapital.toLocaleString('sv-SE')} kr.`)
-      if (antalAktier) parts.push(`Antal aktier: ${antalAktier.toLocaleString('sv-SE')}.`)
-      if (kvotvarde) parts.push(`Kvotvärde per aktie: ${kvotvarde.toLocaleString('sv-SE')} kr.`)
-      notes.push({
-        number: notes.length + 1,
-        title: 'Aktiekapital',
-        body: parts.join(' '),
-      })
-    } else if (isAb) {
-      warnings.push(
-        'Aktiekapitalnoten saknas eftersom uppgifter om aktiekapital inte finns i Inställningar → Företag. K3 / ÅRL kräver att noten innehåller registrerat belopp innan inlämning till Bolagsverket.',
-      )
-    }
-  }
+  addShareCapitalNote(notes, warnings, entityType, equitySections)
 
   // 3. Materiella anläggningstillgångar — with optional per-component
   // breakdown. The note is omitted when no tangible assets exist. Uses the

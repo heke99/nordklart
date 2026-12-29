@@ -1,3 +1,4 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { requireWritePermission } from '@/lib/auth/require-write'
@@ -24,13 +25,20 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     const { data: entry, error: entryError } = await supabase
       .from('journal_entries')
-      .select('id')
+      .select('id, status')
       .eq('id', id)
       .eq('company_id', companyId)
       .maybeSingle()
 
-    if (entryError || !entry) {
+    if (entryError) throw entryError
+    if (!entry) {
       return NextResponse.json({ error: 'Verifikationen hittades inte.' }, { status: 404 })
+    }
+
+    if (entry.status !== 'posted') {
+      return errorResponseFromCode('CONFLICT', ctx.log, {
+        requestId: ctx.requestId, messageSv: 'Undantag från underlagskravet kan bara anges för bokförda verifikationer.',
+      })
     }
 
     const { error } = await supabase
