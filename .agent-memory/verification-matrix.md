@@ -1,5 +1,13 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov till och med ceebebd
+
+Den första breda enhetskörningen med start på 853cc2e gav 7 682 godkända och ett fel. Uppskattningen för MCP:s verktygslista var 36 003 mot gränsen under 36 000. Momstexterna kortades utan ändring av gränsen. 207 riktade prov gick igenom. Med start på f4da42e godkändes samtliga 7 689 enhetsprov i 637 filer och 1 012 PostgreSQL-prov i 159 filer. Alla 565 lokala migrationer fanns. Två tidigare kända kollisioner i migrationsnumreringen kvarstår.
+
+Lönerättningarna i ceebebd tillkom medan de breda sviterna kördes. De omfattas av egna omprov med 63 godkända enhetsprov och 58 godkända HTTP-prov mot lokal PostgREST och PostgreSQL. Tidigare riktade omprov omfattade även 322 löneprov och sex tester av saldodag och Excel. Antalen överlappar. Typkontroll och projektets kontroller gick igenom. ESLint rapporterade 22 varningar och inga fel för den första ändringsgruppen. Den sista löneändringen gav inga lintanmärkningar.
+
+Produktionsbygget av ceebebd skapade 363 av 363 sidor. Båda förväntade färgvärdena fanns i byggd CSS. Bygget använde en isolerad kopia, syntetisk konfiguration och avstängd filcache för Turbopack. Publika priser gick inte att hämta. Bygget verifierar därför inte den externa prislistan.
+
 ## 2026-12-29 — omprov på 1e3d650
 
 7 626 enhetsprov i 633 filer godkända på en fryst kopia av 36f2c4e. Första körningen blandade ändrade tester med äldre moduler. 16 prov i sex filer föll. Efter omstart passerade 97 riktade prov och den nya helkörningen. 1 010 PostgreSQL-prov i 159 filer godkända med 564 migreringar på 43be7be. Projektets spärrkontroller och typkontroll passerade efter att fältvalet i aviseringarna preciserats. ESLint på ändrad TypeScript-kod gav noll fel och 62 varningar. Separat kontroll av sex senare filer gav noll fel och nio varningar. 21 riktade prov för tillgänglighet och ingående balans passerade på 185321a. Bygget 1e3d650 genererade 363 av 363 statiska sidor. Turbopacks filsystemscache för bygge stängdes av enbart i den lokala byggkopian efter avvikande CSS i ett äldre bygge. Båda kontrollfärgerna stämde. Det lokala prisuppslaget gav PGRST301 och använde reservvärden. Av 120 webbfall på 185321a hade ett fortfarande en kontrastträff. Efter färgrättning gav samtliga tolv riktade omprov på 1e3d650 noll axe-träffar. Fyra vyer hade fortsatt 503 i delanrop till skattetjänster. Typkontroll och projektets spärrkontroller passerade, liksom 439 riktade prov i 34 filer. 53 HTTP-prov passerade och rapportbelopp för 1 000, 2 000 och 2 002 konton stämde mot direkt SQL i separat lokalt prov.

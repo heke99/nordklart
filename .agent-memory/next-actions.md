@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — omprov till och med ceebebd
+
+Kontrollera F100 och L1 mot tidigare bokningar, skattefiler och eventuella betalningar. Behåll spärren vid flera lönekörningar samma månad. Å1 kräver identifierat Stripe-testkonto och testpriser. B7 är fortfarande ett utkast för enskild firma och behöver avstämning mot individuella deklarationsunderlag. D2 kräver oberoende v2-testkvitto. Fortsätt lokalt med F45 för återstående skrivningar och autentiserad testklient.
+
 ## 2026-12-29 — omprov på 1e3d650
 
 Prioritera de fem kvarvarande P0-fynden F100, L1, Å1, B7 och D2. Stäm av eventuella äldre skattefiler mot bank och skattekonto före ny betalning. Ansluten drift visade noll AGI- och inlämningsposter. Kontrollera åter före utrullning. Behåll spärrar för gemensam AGI och slutlig EF-export. Verifiera med oberoende myndighetsbesked, bankens och Stripes testmiljöer samt deklarationsunderlag för aktuell period. Följ sista kolumnen i bevisfilerna för resterande poster.

@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — omprov till och med ceebebd
+
+292 lokalt verifierade, 24 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. 25 återstår, varav fem P0, 15 P1, tre P2 och två utredningar. Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Migration 565 behöver finnas före utrullning av rapportändringen. Ett avkortat svar utan den nya funktionen stoppar rapporten. Externa testtjänster, verkliga avtal, myndighetsbesked och jämförbar belastningsmiljö återstår enligt respektive rad i registret.
+
 ## 2026-12-29 — omprov på 1e3d650
 
 290 lokalt verifierade, 26 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftat Stripe-testkonto och testpriser. Det lokala bygget saknade prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar, utskick eller produktionsändringar.

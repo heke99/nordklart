@@ -1,5 +1,15 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov till och med ceebebd
+
+292 lokalt verifierade, 24 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. 25 återstår, varav fem P0, 15 P1, tre P2 och två utredningar. Se docs/audits/system/plan-status.md för underlag och versionsgränser.
+
+- F23 och F216 är lokalt verifierade för de ursprungliga observationerna. Av 250 granskade förekomster hade 184 fått ett namn och 66 var dolda kopior till namngivna väljare. Orca läste 17 rapportnamn via AT-SPI. Mobilmenyn gav även en lång uppläsning. Provet omfattade inte fysisk mobil eller ljudkontroll. F211 tappade fokus vid sparad anteckning i ett webbprov. Efter rättning återgick fokus vid både 390 och 1 280 px.
+- F216 och F45. Årsmoms följer valt räkenskapsår till utkast och status. Ändrat underlag kräver ny granskning. Importmoms och negativa belopp ingår i presentationen. Båda reskontrorna använder samma saldodag i lista, detalj och Excel. Fördröjda svar från föregående årsurval ersatte inte de aktuella värdena.
+- F125. En samtidighetskontroll gav först 123,45 kr i differens. Vid avkortat svar läses nu alla konton tillsammans via migration 565. För 2 002 konton summerades debet och kredit till vardera 20 158,45 kr. Separata rapportanrop kan fortfarande avse olika tidpunkter.
+- F100 och L1. Avgifter räknas per procentsats. Underlag 21 028 kr gav 6 606 kr vid 31,42 procent. Två sådana underlag tillsammans gav 13 213 kr. Ändringen rättar inte historiska bokningar.
+- F45. Två lokala lönekörningar avslöjade att API-schemat inte motsvarade bokningen och att förhandsvisningen räknade en extra verifikation vid nollavgift. Efter rättning stämde fem verifikationer mot SQL. Semesterlöneskulden behöll noll procent. Löneunderlag i flera sidor samt ändrade skatter och avgifter kontrollerades separat.
+
 ## 2026-12-29 — omprov på 1e3d650
 
 F13 kunde verifieras efter att skrivskyddad kontroll av Nordklart visat noll anställda. R5 har nu fyra mätpunkter och två identifierade katalogfrågor. De förklarar inte hela den historiska volymen. R4 hade noll regelkonflikter, båda reglerna väntar på formell validering i drift. I R3 skiljer sig versionsmetadata trots att alla 108 texter matchar. Ingen driftliggare ändrad. Bygget 1e3d650 genererade 363 av 363 statiska sidor. Turbopacks filsystemscache för bygge stängdes av enbart i den lokala byggkopian efter avvikande CSS i ett äldre bygge. Båda kontrollfärgerna stämde. Det lokala prisuppslaget gav PGRST301 och använde reservvärden. Av 120 webbfall på 185321a hade ett fortfarande en kontrastträff. Efter färgrättning gav samtliga tolv riktade omprov på 1e3d650 noll axe-träffar. Fyra vyer hade fortsatt 503 i delanrop till skattetjänster. Typkontroll och projektets spärrkontroller passerade, liksom 439 riktade prov i 34 filer. 53 HTTP-prov passerade och rapportbelopp för 1 000, 2 000 och 2 002 konton stämde mot direkt SQL i separat lokalt prov.

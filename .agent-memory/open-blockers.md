@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — omprov till och med ceebebd
+
+Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Migration 565 behöver finnas före utrullning av rapportändringen. Ett avkortat svar utan den nya funktionen stoppar rapporten. Externa testtjänster, verkliga avtal, myndighetsbesked och jämförbar belastningsmiljö återstår enligt respektive rad i registret. Kontrollera F100 och L1 mot tidigare bokningar, skattefiler och eventuella betalningar. Behåll spärren vid flera lönekörningar samma månad. Å1 kräver identifierat Stripe-testkonto och testpriser. B7 är fortfarande ett utkast för enskild firma och behöver avstämning mot individuella deklarationsunderlag. D2 kräver oberoende v2-testkvitto. Fortsätt lokalt med F45 för återstående skrivningar och autentiserad testklient.
+
 ## 2026-12-29 — omprov på 1e3d650
 
 Å1 saknar bekräftat Stripe-testkonto och testpriser. Det lokala bygget saknade prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar, utskick eller produktionsändringar. Den externa avstämningen av bank, kvittenser, aktieuppgifter och prisversioner är fortfarande öppen.

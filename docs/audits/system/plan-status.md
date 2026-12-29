@@ -12,7 +12,29 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 1e3d650 den 29 december 2026
+## Verifiering till och med ceebebd den 29 december 2026
+
+**292 lokalt verifierade, 24 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. 25 återstår, varav fem P0, 15 P1, tre P2 och två utredningar.**
+
+- F23 och F216 är lokalt verifierade för de ursprungliga observationerna. Av 250 granskade förekomster hade 184 fått ett namn och 66 var dolda kopior till namngivna väljare. Orca läste 17 rapportnamn via AT-SPI. Mobilmenyn gav även en lång uppläsning. Provet omfattade inte fysisk mobil eller ljudkontroll. F211 tappade fokus vid sparad anteckning i ett webbprov. Efter rättning återgick fokus vid både 390 och 1 280 px.
+- F216 och F45. Årsmoms följer valt räkenskapsår till utkast och status. Ändrat underlag kräver ny granskning. Importmoms och negativa belopp ingår i presentationen. Båda reskontrorna använder samma saldodag i lista, detalj och Excel. Fördröjda svar från föregående årsurval ersatte inte de aktuella värdena.
+- F125. En samtidighetskontroll gav först 123,45 kr i differens. Vid avkortat svar läses nu alla konton tillsammans via migration 565. För 2 002 konton summerades debet och kredit till vardera 20 158,45 kr. Separata rapportanrop kan fortfarande avse olika tidpunkter.
+- F100 och L1. Avgifter räknas per procentsats. Underlag 21 028 kr gav 6 606 kr vid 31,42 procent. Två sådana underlag tillsammans gav 13 213 kr. Ändringen rättar inte historiska bokningar.
+- F45. Två lokala lönekörningar avslöjade att API-schemat inte motsvarade bokningen och att förhandsvisningen räknade en extra verifikation vid nollavgift. Efter rättning stämde fem verifikationer mot SQL. Semesterlöneskulden behöll noll procent. Löneunderlag i flera sidor samt ändrade skatter och avgifter kontrollerades separat.
+
+Se [moms och reskontra](moms-reskontra-omprov.md), [lön och ören](agi-oren.md) och [reglage och skärmläsare](reglage-omprov.md) för konkreta testfall och begränsningar.
+
+Den första breda enhetskörningen med start på 853cc2e gav 7 682 godkända och ett fel. Uppskattningen för MCP:s verktygslista var 36 003 mot gränsen under 36 000. Momstexterna kortades utan ändring av gränsen. 207 riktade prov gick igenom. Med start på f4da42e godkändes samtliga 7 689 enhetsprov i 637 filer och 1 012 PostgreSQL-prov i 159 filer. Alla 565 lokala migrationer fanns. Två tidigare kända kollisioner i migrationsnumreringen kvarstår.
+
+Lönerättningarna i ceebebd tillkom medan de breda sviterna kördes. De omfattas av egna omprov med 63 godkända enhetsprov och 58 godkända HTTP-prov mot lokal PostgREST och PostgreSQL. Tidigare riktade omprov omfattade även 322 löneprov och sex tester av saldodag och Excel. Antalen överlappar. Typkontroll och projektets kontroller gick igenom. ESLint rapporterade 22 varningar och inga fel för den första ändringsgruppen. Den sista löneändringen gav inga lintanmärkningar.
+
+Produktionsbygget av ceebebd skapade 363 av 363 sidor. Båda förväntade färgvärdena fanns i byggd CSS. Bygget använde en isolerad kopia, syntetisk konfiguration och avstängd filcache för Turbopack. Publika priser gick inte att hämta. Bygget verifierar därför inte den externa prislistan.
+
+Kontrollera F100 och L1 mot tidigare bokningar, skattefiler och eventuella betalningar. Behåll spärren vid flera lönekörningar samma månad. Å1 kräver identifierat Stripe-testkonto och testpriser. B7 är fortfarande ett utkast för enskild firma och behöver avstämning mot individuella deklarationsunderlag. D2 kräver oberoende v2-testkvitto. Fortsätt lokalt med F45 för återstående skrivningar och autentiserad testklient.
+
+Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Migration 565 behöver finnas före utrullning av rapportändringen. Ett avkortat svar utan den nya funktionen stoppar rapporten. Externa testtjänster, verkliga avtal, myndighetsbesked och jämförbar belastningsmiljö återstår enligt respektive rad i registret.
+
+## Tidigare verifiering till och med 1e3d650 den 29 december 2026
 
 **290 lokalt verifierade, 26 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 27 återstår, varav fem P0, 16 P1, fyra P2 och två utredningar.
 
