@@ -55,7 +55,7 @@ const columns = {
 } as const satisfies Record<keyof PushNotificationSettings, keyof NotificationSettings>
 
 export const settingKeys = Object.keys(columns) as (keyof PushNotificationSettings)[]
-const selection = Object.values(columns).join(',')
+const selection = 'period_locked_enabled,period_year_closed_enabled,invoice_sent_enabled,receipt_extracted_enabled,receipt_matched_enabled,missing_underlag_enabled'
 
 function settingsFromRow(row: Partial<NotificationSettings> | null) {
   const settings = { ...DEFAULT_SETTINGS }

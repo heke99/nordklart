@@ -2816,6 +2816,11 @@
       "file": "20261229201600_missing_underlag_week.sql",
       "version": "20261229201600",
       "sha256": "aef0980bf937bef092ff58a838a1e63e395074daa4fc2bc46893fe762e7fa4d7"
+    },
+    {
+      "file": "20261229201700_prior_balance_voucher_lines.sql",
+      "version": "20261229201700",
+      "sha256": "661f257bccc184a74638a6cd261f14aa465918445c8a49329b2bfa7f78e309e3"
     }
   ]
 }
