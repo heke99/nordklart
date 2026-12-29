@@ -32,6 +32,7 @@ import {
   handleWebhook,
   hashPnr,
   normalizeOrgnr,
+  orderPolledHandelser,
   submitArsredovisning,
 } from '../lib/submission-service'
 import type { HandelseMeddelande } from '../types'
@@ -144,6 +145,31 @@ describe('normalizeOrgnr / hashPnr', () => {
   })
 })
 
+describe('orderPolledHandelser', () => {
+  it('orders a reversed batch by company sequence, collapsing duplicates and excluding other companies', () => {
+    const newer = message({ nr: 5, data: { ...message().data, status: 'arsred_registrerad' } })
+    const older = message({ nr: 4, data: { ...message().data, status: 'arsred_avslutad_ej_registrerad' } })
+    expect(orderPolledHandelser([newer, message({ id: '5560002222' }), older, message(), older], older.id))
+      .toEqual([message(), older, newer])
+  })
+
+  it('accepts duplicate references in different attachment and property order', () => {
+    const report = { handling: 'arsredovisning' as const, idnummer: '49679' }
+    const audit = { handling: 'revisionsberattelse' as const, idnummer: '49680' }
+    const first = message({ data: { ...message().data, handlingsinfo: [report, audit] } })
+    const last = message({ data: { ...message().data, handlingsinfo: [
+      audit, { idnummer: report.idnummer, handling: report.handling },
+    ] } })
+    expect(orderPolledHandelser([first, last], first.id)).toHaveLength(1)
+  })
+
+  it('rejects contradictions within the same batch before deciding which message wins', () => {
+    const registration = message({ data: { ...message().data, status: 'arsred_registrerad' } })
+    expect(() => orderPolledHandelser([registration, message()], registration.id)).toThrow('Conflicting')
+    expect(() => orderPolledHandelser([message({ nr: 1.1 })], registration.id)).toThrow('Invalid')
+  })
+})
+
 describe('handleWebhook', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -168,7 +194,7 @@ describe('handleWebhook', () => {
 
   it('acks the subscription test message without touching submissions', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
-    enqueue({ data: [{ company_id: 'company-1', auth_secret: 's3cret' }], error: null })
+    enqueue({ data: [{ company_id: 'company-1', auth_secret: 's3cret', environment: 'prod' }], error: null })
 
     const result = await handleWebhook(
       supabase as never,
@@ -190,7 +216,7 @@ describe('handleWebhook', () => {
 
     const { supabase, enqueue } = createQueuedMockSupabase()
     // 1) subscription lookup
-    enqueue({ data: [{ company_id: 'company-1', auth_secret: 's3cret' }], error: null })
+    enqueue({ data: [{ company_id: 'company-1', auth_secret: 's3cret', environment: 'prod' }], error: null })
     // 2) submission lookup by idnummer
     enqueue({
       data: [
@@ -217,6 +243,37 @@ describe('handleWebhook', () => {
     expect(emitted).toContain('registered')
   })
 
+  it('rejects an ambiguous environment rather than applying a test receipt to production', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: ['accept', 'prod'].map(environment => ({
+      company_id: 'company-1', auth_secret: 'secret', environment,
+    })) })
+    expect((await handleWebhook(supabase as never, message(), 'secret')).status).toBe(409)
+  })
+
+  it('asks for redelivery if another writer wins, or if the lookup fails', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ error: { message: 'temporarily unavailable' } })
+    expect((await handleWebhook(supabase as never, message(), 'secret')).status).toBe(503)
+    enqueue({ data: [{ company_id: 'company-1', auth_secret: 'secret', environment: 'prod' }] })
+    enqueue({ data: [{ id: 'one', status: 'uploaded', last_handelse_nr: null }] })
+    enqueue({ data: null })
+    expect((await handleWebhook(supabase as never, message(), 'secret')).status).toBe(503)
+  })
+
+  it('rejects invalid numbers and malformed document references before processing', async () => {
+    const { supabase } = createQueuedMockSupabase()
+    for (const invalid of [
+      message({ nr: -2 }), message({ nr: 1.5 }), message({ nr: Number.MAX_SAFE_INTEGER + 1 }),
+      { ...message(), data: { ...message().data, handlingsinfo: {} } },
+      { ...message(), data: { ...message().data, handlingsinfo: [null] } },
+      { ...message(), data: { ...message().data, handlingsinfo: [{ handling: 'arsredovisning', idnummer: ' ' }] } },
+    ]) {
+      const result = await handleWebhook(supabase as never, invalid as HandelseMeddelande, 'secret')
+      expect(result.status).toBe(400)
+    }
+  })
+
   it('rejects malformed payloads (400)', async () => {
     const { supabase } = createQueuedMockSupabase()
     const result = await handleWebhook(
@@ -232,6 +289,36 @@ describe('applyHandelse', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     eventBus.clear()
+  })
+
+  it('does not apply ambiguous, test-number, stale, conflicting or unknown decisions', async () => {
+    const log = makeLog()
+    for (const override of [
+      { nr: -1 }, { nr: 2 }, { nr: 3 },
+      { data: { ...message().data, handlingsinfo: [
+        { handling: 'arsredovisning', idnummer: '49679' },
+        { handling: 'arsredovisning', idnummer: 'other' },
+      ] } },
+      { data: { ...message().data, status: 'unexpected' } },
+    ]) {
+      const db = makeRecordingSupabase([{ data: [{ id: 'one', status: 'uploaded', last_handelse_nr: 3 }] }])
+      expect(await applyHandelse(db.supabase, message(override as Partial<HandelseMeddelande>),
+        ['company-1'], log, 'prod')).toBe(0)
+      expect(db.updates).toHaveLength(0)
+    }
+    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('conflicting sequence'), expect.anything())
+  })
+
+  it('keeps acceptance registrations out of production notifications', async () => {
+    const emitted = vi.fn()
+    eventBus.on('arsredovisning.registered', emitted)
+    eventBus.on('arsredovisning.status_changed', emitted)
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: [{ id: 'one', status: 'inkommen', last_handelse_nr: 2 }] })
+    enqueue({ data: { id: 'one' } })
+    const event = message({ data: { ...message().data, status: 'arsred_registrerad' } })
+    expect(await applyHandelse(supabase as never, event, ['company-1'], undefined, 'accept')).toBe(1)
+    expect(emitted).not.toHaveBeenCalled()
   })
 
   it('emits forelagd event on föreläggande and skips unknown statuses', async () => {
@@ -258,7 +345,7 @@ describe('applyHandelse', () => {
     await applyHandelse(
       supabase as never,
       message({ data: { version: '2.0', handlingsinfo: [{ handling: 'arsredovisning', idnummer: '49679' }], status: 'arsred_forelaggande_skickat' } }),
-      ['company-1'],
+      ['company-1'], undefined, 'prod',
     )
     expect(emitted).toEqual(['forelagd'])
 
@@ -266,7 +353,7 @@ describe('applyHandelse', () => {
     await applyHandelse(
       supabase as never,
       message({ data: { version: '2.0', status: 'test' } }),
-      ['company-1'],
+      ['company-1'], undefined, 'prod',
     )
     expect(emitted).toEqual(['forelagd'])
   })
@@ -290,7 +377,8 @@ describe('applyHandelse', () => {
       error: null,
     })
 
-    await applyHandelse(supabase as never, message(), ['company-1'])
+    enqueue({ data: { id: 'sub-1' }, error: null })
+    await applyHandelse(supabase as never, message(), ['company-1'], undefined, 'prod')
     expect(emitted).toEqual([])
   })
 
@@ -301,8 +389,10 @@ describe('applyHandelse', () => {
       const { supabase, enqueue } = createQueuedMockSupabase()
       enqueue({ data: [{ id: 'sub-1', company_id: 'company-1', status }], error: null })
       enqueue({ data: null, error: null })
-      await applyHandelse(supabase as never,
-        message({ data: { version: '2.0', handlingsinfo: [{ handling: 'arsredovisning', idnummer: '49679' }], status: 'arsred_registrerad' } }), ['company-1'], makeLog())
+      const result = applyHandelse(supabase as never,
+        message({ data: { version: '2.0', handlingsinfo: [{ handling: 'arsredovisning', idnummer: '49679' }], status: 'arsred_registrerad' } }), ['company-1'], makeLog(), 'prod')
+      if (status === 'avslutad') expect(await result).toBe(0)
+      else await expect(result).rejects.toThrow('concurrently')
     }
     expect(emitted).toEqual([])
   })
@@ -330,7 +420,7 @@ describe('applyHandelse', () => {
     })
     enqueue({ data: null, error: { message: 'Ogiltig statusövergång: registrerad → inkommen' } })
 
-    await applyHandelse(supabase as never, message(), ['company-1'], log)
+    await applyHandelse(supabase as never, message(), ['company-1'], log, 'prod')
     expect(log.warn).toHaveBeenCalledTimes(1)
     expect(log.warn.mock.calls[0][0]).toMatch(/rejected/)
     expect(emitted).toEqual([])

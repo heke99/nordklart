@@ -35,7 +35,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   if (input.kapitalunderlag === undefined) inputWarnings.push('Ange justerat ingående kapitalunderlag för att kontrollera räntefördelningen.')
   const R12 = rutor.R11
   const net = input.adjustmentsBeforeAllocation
-  if (net !== undefined && (input.depositType || adjustmentKeys.some(key =>
+  if (net !== undefined && (input.depositType || input.depositSurplus !== undefined || adjustmentKeys.some(key =>
     input[key] !== undefined || input[`${key}Basis`] !== undefined))) {
     inputWarnings.push('Använd antingen nettojustering eller separata belopp i R13–R28. Töm det andra alternativet för att undvika dubbelräkning.')
     return {...base,scenario:null}
@@ -61,7 +61,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     // account type, qualifying receipts or the adjusted surplus.
     if (input.r28) {
       if (!input.depositType) {
-        inputWarnings.push('Ange kontotyp för att kontrollera lägsta belopp och avrundning i R28.')
+        inputWarnings.push('Ange kontotyp för att kontrollera lägsta belopp, avrundning och överskottsgräns i R28.')
       } else if (input.depositType === 'review') {
         errors.push('R28 med flera eller andra kontotyper behöver bedömas separat.')
       } else {
@@ -69,8 +69,22 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
         if (input.r28 < minimum || input.r28 % step !== 0) {
           errors.push(`R28 måste vara minst ${minimum} kr och anges i hela ${step}-tal kronor för vald kontotyp.`)
         }
-        inputWarnings.push(input.depositType === 'author'
-          ? 'Kontrollera även upphovsmannaintäkten, gränsen på två tredjedelar av överskottet och minst 30 000 kr kvar enligt 32 kap. 4 § IL.'
+        // Compare with the independently adjusted surplus, never R29 (already net of R28).
+        const surplus = input.depositSurplus
+        const author = input.depositType === 'author'
+        if (surplus === undefined) {
+          inputWarnings.push('Särskilt beräknat överskott saknas. Överskottsgränsen för R28 har inte kontrollerats.')
+        } else {
+          const ceiling = author ? Math.max(0, Math.min(surplus * 2 / 3, surplus - 30000)) : surplus
+          const limit = Math.floor(ceiling / step) * step
+          if (input.r28 > limit) {
+            errors.push(limit < minimum
+              ? 'Överskottet räcker inte för minsta tillåtna avdrag i R28.'
+              : `R28 överstiger gränsen på ${limit} kr utifrån angivet överskott.`)
+          }
+        }
+        inputWarnings.push(author
+          ? 'Kontrollera upphovsmannaintäkten och överskottsunderlaget enligt 32 kap. 4 § IL. Avdraget får vara högst två tredjedelar av överskottet och minst 30 000 kr ska återstå.'
           : 'Kontrollera skogsintäkterna och att avdraget inte skapar underskott enligt 21 kap. IL.')
       }
     }
@@ -240,6 +254,16 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     }
     if (start === undefined) inputWarnings.push('Startår saknas. Femårsgränsen för R45 har inte kontrollerats.')
     inputWarnings.push('Kontrollera liknande verksamhet under de fem beskattningsåren före starten, fastighetsval och förvärv från närstående enligt 62 kap. 3 § inkomstskattelagen.')
+  }
+  // Reconcile loss consumed, not the resulting deduction after any quota.
+  // Entitlement and timing under IL 42:33–34, 45:32 and 46:17 need separate review.
+  if (input.lossCapitalBasis !== undefined && R46 !== input.lossCapitalBasis) {
+    inputWarnings.push(`R46 avviker från utnyttjat underskott enligt kapitalunderlagen (${input.lossCapitalBasis} kr). Stäm av hela beloppet före eventuell kvotering.`)
+    return {...base,scenario:{...calculated,R47:null,R48:null}}
+  }
+  if (R46) {
+    if (input.lossCapitalBasis === undefined) inputWarnings.push('Underlag saknas för R46. Utnyttjat underskott i kapital har inte stämts av.')
+    inputWarnings.push('Kontrollera år och avdragsrätt för R46, bland annat vid försäljning av näringsfastighet eller näringsbostadsrätt. Pröva slutligt underskott separat.')
   }
   if (R45 || R46) {
     inputWarnings.push('Kontrollera villkoren för allmänt avdrag och avdrag i kapital. Samma underskott får bara användas en gång.')

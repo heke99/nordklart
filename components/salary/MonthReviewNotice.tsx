@@ -7,10 +7,12 @@ export function MonthReviewNotice({ review, period }: { review: MonthReview; per
     <section role="alert" className="space-y-2 rounded-lg border p-4 text-sm">
       <h3 className="font-semibold">Kontrollera utbetalningsmånad {period}</h3>
       {review.state === 'incomplete' && <p>Hela månaden kunde inte läsas in. Kontrollera löneunderlaget och ladda om sidan.</p>}
-      {review.state === 'identity' && <p>Samma person har flera anställningsnummer eller avgiftskategorier. Stäm av personens löner tillsammans.</p>}
+      {review.state === 'identity' && <p>Personuppgifter, anställningsnummer eller avgiftskategorier går inte att förena. Stäm av lönerna per person.</p>}
+      {review.state === 'specification' && <p>Specifikationsnummer (ruta 570) saknas eller går inte att stämma av. Kontrollera mottagarna och eventuella borttag mot tidigare AGI för månaden.</p>}
       {review.state === 'multiple' && (
         <>
           <p>Preliminärt underlag för {review.runs} aktiva lönekörningar och {review.people} personer. Även körningar under granskning räknas med.</p>
+          <p>Skatten beräknas i hela kronor per mottagare efter att utbetalningarna har summerats. Varje mottagare har ett eget specifikationsnummer (ruta 570).</p>
           {review.excluded > 0 && <p>Uteslutna lönerader vid rättelse (ingår inte i beloppen) {review.excluded}</p>}
           <dl className="grid gap-2 sm:grid-cols-2">
             {Object.entries({

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { agiFingerprint, AgiConflict, buildAgiUnderlag, checkAgiSubmission } from '@/extensions/general/skatteverket/lib/declaration-prep'
 
-const xml = '<gem:AgRegistreradId faltkod="201">165561234567</gem:AgRegistreradId>' +
+const xml = '<gem:HU><gem:AgRegistreradId faltkod="201">165561234567</gem:AgRegistreradId>' +
   '<gem:RedovisningsPeriod faltkod="006">202601</gem:RedovisningsPeriod>' +
-  '<gem:SummaArbAvgSlf faltkod="487">314</gem:SummaArbAvgSlf>'
+  '<gem:SummaArbAvgSlf faltkod="487">314</gem:SummaArbAvgSlf></gem:HU>' +
+  '<gem:IU><gem:RedovisningsPeriod faltkod="006">202601</gem:RedovisningsPeriod>' +
+  '<gem:Specifikationsnummer faltkod="570">1</gem:Specifikationsnummer></gem:IU>'
 const expected = { period:'202601', arbetsgivare:'165561234567', inlamningId:17, salaryRunId:'run' }
 function payroll(change: string) {
   const declaration = {
@@ -19,14 +21,14 @@ function payroll(change: string) {
         {status:'booked',payment_date:'2026-01-23'}}),
       maybeSingle:async()=>({data:declaration}),
       then(resolve:(value:unknown)=>void) {
-        resolve(table==='salary_runs'?{data:change==='second'?[{id:'run'},{id:'other'}]:[{id:'run'}]}:
-          {data:[{tax_withheld:0,avgifter_rate:0.3142,avgifter_amount:314}],count:change==='short'?2:1})
+        resolve(table==='salary_runs'?{count:change==='second'||change==='truncated'?2:1,data:change==='second'?[{id:'run'},{id:'other'}]:[{id:'run'}]}:
+          {data:[{employee:{specification_number:1},tax_withheld:0,avgifter_rate:0.3142,avgifter_amount:314}],count:change==='short'?2:1})
       },
     }
   }} as never
 }
 describe('AGI review',()=>{
-  it.each(['second','pending','short','<gem:TotalSjuklonekostnad faltkod="499">','<gem:Franvarouppgift>'])(
+  it.each(['second','truncated','pending','short','<gem:TotalSjuklonekostnad faltkod="499">','<gem:Franvarouppgift>'])(
     'blocks stale declarations before transfer (%s)',async change=>{
       await expect(buildAgiUnderlag(payroll(change),'company','run')).rejects.toThrow(AgiConflict)
     })

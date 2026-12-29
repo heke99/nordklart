@@ -25,6 +25,7 @@ const choices = {
 const choiceKeys = Object.keys(choices) as Array<keyof typeof choices>
 const fields = {
   ...adjustmentLabels,
+  depositSurplus: 'Särskilt beräknat överskott före avdrag för vald kontotyp (R28)',
   adjustmentsBeforeAllocation: 'Alternativ till R13–R28 · Nettojustering inklusive tidigare underskott',
   kapitalunderlag: 'Justerat kapitalunderlag vid föregående års slut',
   positiveAllocationDesired: 'Önskad positiv räntefördelning (R30)',
@@ -44,6 +45,7 @@ const fields = {
   lossStartYear: 'Startår vid allmänt avdrag för nystartad verksamhet (R45)',
   lossUsedGeneral: 'Underskott som utnyttjas som allmänt avdrag (R45)',
   lossUsedCapital: 'Underskott som utnyttjas i kapital (R46)',
+  lossCapitalBasis: 'Totalt underskott som tagits i anspråk enligt underlagen för kapitalavdrag (R46, före eventuell kvotering)',
   ...basisLabels,
 } satisfies Record<Exclude<keyof EfDeclarationPreviewInput, 'category' | 'pfondHistory' | keyof typeof choices>, string>
 

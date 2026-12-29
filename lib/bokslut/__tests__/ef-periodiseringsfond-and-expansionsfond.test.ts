@@ -52,6 +52,14 @@ describe('Expansionsfond', () => {
     expect(r!.warnings[0]).toContain('125,94')
   })
 
+  it('credits the same whole kronor on reversal at the half-krona boundary', () => {
+    const input = {surplus:1000, kapitalunderlag:1000}
+    const charge = calculateExpansionsfondChange({...input,desiredChange:250})
+    const credit = calculateExpansionsfondChange({...input,existingBalance:250,desiredChange:-250})
+    expect(charge?.computation.taxOnChange).toBe(52)
+    expect(credit?.computation.taxOnChange).toBe(-52)
+  })
+
   it('limits återföring to existing balance', () => {
     const r = calculateExpansionsfondChange({ surplus: 200000,
       kapitalunderlag: 100_000,

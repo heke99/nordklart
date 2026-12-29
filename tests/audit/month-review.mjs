@@ -23,7 +23,7 @@ const bundle = await build({
 })
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try {
-  for (const state of ['multiple','incomplete','identity','stale']) {
+  for (const state of ['multiple','incomplete','identity','specification','stale']) {
     const page = await browser.newPage({viewport:{width:390,height:844}})
     page.setDefaultTimeout(5000)
     page.on('pageerror', e => console.error(e.message))
@@ -59,7 +59,9 @@ try {
     } else {
       assert.equal(await button.count(),0)
       assert.match(content,/2026-04/)
+      if (state==='specification') assert.match(content,/ruta 570/)
       if (state==='multiple') {
+        assert.match(content,/hela kronor per mottagare/)
         assert.match(content,/Ungdomsavgiften avviker/)
         assert.match(content,/8\s324/)
       }

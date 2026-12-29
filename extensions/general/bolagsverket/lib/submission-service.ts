@@ -12,6 +12,7 @@
  * company-salted SHA-256 hashes.
  */
 
+import { z } from 'zod'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { eventBus } from '@/lib/events/bus'
@@ -478,6 +479,44 @@ const STATUS_MAP: Record<string, SubmissionStatus> = {
   arsred_avslutad_ej_registrerad: 'avslutad',
 }
 
+// Polling and the push endpoint share the same wire contract. A test
+// notification (nr = -1) must never be treated as a decision by either.
+const notification = z.object({
+  id: z.string().regex(/^\d{10}$/),
+  nr: z.number().int().safe().min(-1),
+  data: z.object({
+    version: z.literal('2.0'),
+    status: z.string().min(1),
+    handlingsinfo: z.array(z.object({
+      handling: z.enum(['arsredovisning', 'revisionsberattelse']),
+      idnummer: z.string().min(1).refine(value => value === value.trim()),
+    })).optional(),
+  }),
+})
+
+// Compare the receipt identifiers, independent of property and attachment order.
+function documentNumbers(message: HandelseMeddelande): string {
+  return JSON.stringify((message.data.handlingsinfo ?? [])
+    .map(info => [info.handling, info.idnummer]).sort(([a], [b]) => a.localeCompare(b)))
+}
+
+// Poll responses can be newest-first. Establish order before applying a
+// terminal outcome, and reject contradictory copies before persisting either.
+export function orderPolledHandelser(messages: HandelseMeddelande[], orgnr: string): HandelseMeddelande[] {
+  const unique = new Map<number, HandelseMeddelande>()
+  for (const message of messages) {
+    if (!notification.safeParse(message).success) throw new Error('Invalid annual report notification')
+    if (message.id !== orgnr || message.nr < 0 || !Object.hasOwn(STATUS_MAP, message.data.status)) continue
+    const prior = unique.get(message.nr)
+    if (prior && (prior.data.status !== message.data.status ||
+        documentNumbers(prior) !== documentNumbers(message))) {
+      throw new Error('Conflicting annual report notifications')
+    }
+    unique.set(message.nr, message)
+  }
+  return [...unique.values()].sort((a, b) => a.nr - b.nr)
+}
+
 export interface WebhookHandlingResult {
   status: number
   body: { ok: boolean; reason?: string }
@@ -492,30 +531,31 @@ export async function applyHandelse(
   serviceClient: SupabaseClient,
   message: HandelseMeddelande,
   matchedCompanyIds: string[],
-  log?: Pick<ExtensionLogger, 'warn' | 'error'>,
-  environment?: BolagsverketEnvironment,
+  log: Pick<ExtensionLogger, 'warn' | 'error'> | undefined,
+  environment: BolagsverketEnvironment,
 ): Promise<number> {
   let applied = 0
+  if (!notification.safeParse(message).success || message.nr < 0 ||
+      !Object.hasOwn(STATUS_MAP, message.data.status)) return 0
+  if (!environment || !['prod', 'accept', 'test'].includes(environment)) {
+    throw new Error('Missing annual report environment')
+  }
   const mapped = STATUS_MAP[message.data.status]
-  if (!mapped) return 0 // 'test' or future statuses — nothing to apply
-
-  const idnummerList = (message.data.handlingsinfo ?? [])
-    .filter((info) => info.handling === 'arsredovisning')
-    .map((info) => info.idnummer)
-
-  // An old notification without a document number must never close or
-  // register a newer submission for the same organization.
-  if (!idnummerList.length || idnummerList.some(id => !id)) {
-    log?.warn('handelse ignored without annual report document number', { status: message.data.status })
+  const documents = (message.data.handlingsinfo ?? []).filter(info => info.handling === 'arsredovisning')
+  // An old notification without one unambiguous document number must
+  // never close or register a newer submission for the same organization.
+  if (documents.length !== 1) {
+    log?.warn('handelse ignored without unique annual report document number', { status: message.data.status })
     return 0
   }
+  const idnummer = documents[0].idnummer
   for (const companyId of matchedCompanyIds) {
     const base = serviceClient
       .from('arsredovisning_submissions')
-      .select('id, status, fiscal_period_id, user_id, company_id')
+      .select('id, status, fiscal_period_id, user_id, company_id, last_handelse_nr')
       .eq('company_id', companyId)
-      .in('idnummer', idnummerList)
-    if (environment) base.eq('environment', environment)
+      .eq('idnummer', idnummer)
+      .eq('environment', environment)
     const { data: rows, error: readError } = await base.order('created_at', { ascending: false }).limit(2)
     if (readError) throw readError
     if (rows && rows.length > 1) {
@@ -524,22 +564,33 @@ export async function applyHandelse(
     }
     const submission = (rows as Pick<
       ArsredovisningSubmission,
-      'id' | 'status' | 'fiscal_period_id' | 'user_id' | 'company_id'
+      'id' | 'status' | 'fiscal_period_id' | 'user_id' | 'company_id' | 'last_handelse_nr'
     >[] | null)?.[0]
     if (!submission) continue
-    // Both final outcomes are terminal. A late notification cannot replace either verdict.
-    if (submission.status === mapped) continue
+    const previous = submission.last_handelse_nr
+    if (previous != null && message.nr <= previous) {
+      if (message.nr === previous && submission.status !== mapped) {
+        log?.warn('handelse rejected with conflicting sequence', { submissionId: submission.id, nr: message.nr })
+      }
+      continue
+    }
+    const unchanged = submission.status === mapped
     // A replay of the initial receipt must not erase a later request for
     // additional information, or the reply to that request.
     if (mapped === 'inkommen' && ['forelagd', 'komplettering'].includes(submission.status)) continue
     if (submission.status === 'registrerad' || submission.status === 'avslutad') {
+      if (unchanged) continue
       log?.warn('handelse rejected after final decision', {
         submissionId: submission.id, companyId, fromStatus: submission.status, toStatus: mapped,
       })
       continue
     }
 
-    const update: Record<string, unknown> = { status: mapped }
+    if (!['uploaded', 'inkommen', 'forelagd', 'komplettering'].includes(submission.status)) continue
+    // A repeat at a newer sequence still advances the cursor. Otherwise a
+    // delayed request between the two receipts can undo a later response.
+    const update: Record<string, unknown> = { last_handelse_nr: message.nr }
+    if (!unchanged) update.status = mapped
     if (mapped === 'registrerad') update.registered_at = new Date().toISOString()
     const write = serviceClient
       .from('arsredovisning_submissions')
@@ -547,7 +598,11 @@ export async function applyHandelse(
       .eq('company_id', companyId)
       .eq('status', submission.status)
       .eq('id', submission.id)
-    if (environment) write.eq('environment', environment)
+      .eq('environment', environment)
+      .eq('idnummer', idnummer)
+    // Compare and set in one UPDATE, including pre-migration rows with NULL.
+    if (previous == null) write.is('last_handelse_nr', null)
+    else write.eq('last_handelse_nr', previous)
     const { data: updated, error } = await write.select('id').maybeSingle()
     if (error || !updated) {
       // Transition rejected by the DB state machine (or other write failure).
@@ -561,10 +616,13 @@ export async function applyHandelse(
         bolagsverketStatus: message.data.status,
         dbError: error?.message ?? 'Submission status changed concurrently',
       })
-      continue
+      // Acknowledge only persisted decisions. Request redelivery on a race
+      // so a newer notification is compared with the committed sequence.
+      throw error ?? new Error('Annual report status changed concurrently')
     }
-
+    if (unchanged) continue
     applied++
+    if (environment !== 'prod') continue
     await eventBus.emit({
       type: 'arsredovisning.status_changed',
       payload: {
@@ -625,7 +683,7 @@ export async function handleWebhook(
   authHeader: string | null,
   log?: Pick<ExtensionLogger, 'warn' | 'error'>,
 ): Promise<WebhookHandlingResult> {
-  if (!message || typeof message !== 'object' || !message.data) {
+  if (!notification.safeParse(message).success) {
     return { status: 400, body: { ok: false, reason: 'malformed' } }
   }
   // `message.id` is attacker-controllable until the auth check below, so it
@@ -635,14 +693,12 @@ export async function handleWebhook(
   // different orgnr can never authenticate a spoofed orgnr. Status payloads
   // are still treated as untrusted: STATUS_MAP allowlists transitions and the
   // DB status-machine trigger rejects illegal ones in applyHandelse.
-  const orgnr = String(message.id ?? '')
-  if (!/^\d{10}$/.test(orgnr)) {
-    return { status: 400, body: { ok: false, reason: 'malformed orgnr' } }
-  }
-  const { data: subs } = await serviceClient
+  const orgnr = message.id
+  const { data: subs, error: subscriptionError } = await serviceClient
     .from('bolagsverket_subscriptions')
     .select('company_id, auth_secret, environment')
     .eq('orgnr', orgnr)
+  if (subscriptionError) return { status: 503, body: { ok: false, reason: 'lookup failed' } }
   const matching = ((subs as Array<{ company_id: string; auth_secret: string; environment: BolagsverketEnvironment }> | null) ?? []).filter(
     (sub) => authHeader !== null && secretMatches(sub.auth_secret, authHeader),
   )
@@ -652,9 +708,16 @@ export async function handleWebhook(
   if (message.data.status === 'test' || message.nr === -1) {
     return { status: 200, body: { ok: true } }
   }
-  for (const environment of new Set(matching.map(sub => sub.environment))) {
-    const companies = matching.filter(sub => sub.environment === environment).map(sub => sub.company_id)
-    await applyHandelse(serviceClient, message, [...new Set(companies)], log, environment)
+  const environment = matching[0].environment
+  if (matching.some(sub => sub.environment !== environment)) {
+    return { status: 409, body: { ok: false, reason: 'ambiguous environment' } }
+  }
+  const companies = [...new Set(matching.map(sub => sub.company_id))]
+  try {
+    await applyHandelse(serviceClient, message, companies, log, environment)
+  } catch (error) {
+    log?.error('annual report receipt not persisted', error)
+    return { status: 503, body: { ok: false, reason: 'retry delivery' } }
   }
   return { status: 200, body: { ok: true } }
 }

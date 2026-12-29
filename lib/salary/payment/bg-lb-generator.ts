@@ -1,3 +1,6 @@
+import { validateOcrReference } from '@/lib/bankgiro/luhn'
+import { SKATTEKONTO_BANKGIRO } from '@/lib/skatteverket/skattekonto-ocr'
+
 import { invalidSalaryAccount, salaryAccount } from './employee-bank'
 
 /**
@@ -198,9 +201,10 @@ export function generateBankgiroPaymentBgLb(
   if (!/^\d{7,8}$/.test(receiverBg)) {
     throw new Error(`Ogiltigt mottagar-bankgiro: ${payment.receiverBankgiro}`)
   }
-  const ocrDigits = payment.ocr.replace(/\D/g, '')
-  if (ocrDigits.length === 0 || ocrDigits.length > 25) {
-    throw new Error(`Ogiltigt OCR-nummer: ${payment.ocr}`)
+  const ocrDigits = payment.ocr.trim()
+  if (!validateOcrReference(ocrDigits)
+      || (receiverBg === stripBgFormat(SKATTEKONTO_BANKGIRO) && ocrDigits.length !== 13)) {
+    throw new Error('Ogiltigt OCR-nummer.')
   }
 
   const paymentDateYyMmDd = toYyMmDd(options.paymentDate)

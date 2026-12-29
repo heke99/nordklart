@@ -111,12 +111,9 @@ describe('GET /api/skatteverket/tax-payments/[period]', () => {
     mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
     mockFrom.mockReset()
       .mockReturnValueOnce(mockChain({data:{salary_run_id:'run', total_tax:1000, total_avgifter:314, tax_paid_at:null,
-        employee_count:1, xml_content:'<gem:RedovisningsPeriod faltkod="006">202604</gem:RedovisningsPeriod>' +
-          '<gem:SummaSkatteavdr faltkod="497">1000</gem:SummaSkatteavdr>' +
-          '<gem:SummaArbAvgSlf faltkod="487">314</gem:SummaArbAvgSlf>' +
-          '<gem:AvdrPrelSkatt faltkod="001">1000</gem:AvdrPrelSkatt>'}}))
-      .mockReturnValueOnce(mockChain({count:1,data:[{tax_withheld:tax,avgifter_rate:0.3142,avgifter_amount:314}]}))
-      .mockReturnValueOnce(mockChain({data:[{id:'run'},{id:'other'}].slice(0,runs)}))
+        employee_count:1, xml_content:paymentXml('202604',1000,314)}}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{employee:{specification_number:1},tax_withheld:tax,avgifter_rate:0.3142,avgifter_amount:314}]}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{id:'run'},{id:'other'}].slice(0,runs)}))
       .mockReturnValueOnce(mockChain({data:{vat_base_over_40m:false}}))
 
     const response = await GET(new Request(url), createMockRouteParams({ period: '2026-04' }))
@@ -157,15 +154,29 @@ describe('POST /api/skatteverket/tax-payments/[period]/mark-paid', () => {
     expect(response.status).toBe(404)
   })
 
+  it.each([
+    ['review', 314, false, 409],
+    ['booked', 0, false, 409],
+    ['booked', 314, true, 500],
+  ] as const)('rejects %s, amount %d, read failure %s', async (status, total_avgifter, failed, expected) => {
+    mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
+    mockFrom.mockReset().mockReturnValueOnce(mockChain({
+      data: failed ? null : { total_tax: 0, total_avgifter, salary_runs: { status, payment_date: '2026-04-25' } },
+      error: failed ? { message: 'read failed' } : null,
+    }))
+    const response = await POST(new Request(url, { method: 'POST' }), createMockRouteParams({ period: '2026-04' }))
+    expect(response.status).toBe(expected)
+    expect(mockFrom).toHaveBeenCalledTimes(1)
+  })
+
   it.each([[1,true,200],[2,true,409],[1,false,409]])('checks %i runs and unchanged=%s', async (runs, unchanged, status) => {
     mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
     const stamp = mockChain({data: unchanged ? {id:'agi'} : null})
     mockFrom.mockReset()
       .mockReturnValueOnce(mockChain({data:{id:'agi',total_tax:0,total_avgifter:314,salary_run_id:'run',employee_count:1,
-        updated_at:'version',xml_content:'<gem:RedovisningsPeriod faltkod="006">202604</gem:RedovisningsPeriod>' +
-          '<gem:SummaArbAvgSlf faltkod="487">314</gem:SummaArbAvgSlf>'}}))
-      .mockReturnValueOnce(mockChain({count:1,data:[{tax_withheld:0,avgifter_rate:0.3142,avgifter_amount:314}]}))
-      .mockReturnValueOnce(mockChain({data:[{id:'run'},{id:'other'}].slice(0,runs)}))
+        salary_runs:{status:'booked',payment_date:'2026-04-25'},updated_at:'version',xml_content:paymentXml('202604',0,314)}}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{employee:{specification_number:1},tax_withheld:0,avgifter_rate:0.3142,avgifter_amount:314}]}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{id:'run'},{id:'other'}].slice(0,runs)}))
       .mockReturnValueOnce(stamp)
 
     const response = await POST(
@@ -182,26 +193,38 @@ describe('POST /api/skatteverket/tax-payments/[period]/mark-paid', () => {
 })
 
 describe('AGI Bankgiro file', () => {
-  it.each([[6100,'2026-12-01',200],[6300,'2026-12-01',409],[6100,'2026-12-12',409]] as const)(
-    'compares declaration tax %d with the adjusted payroll and XML on %s', async (tax, date, expected) => {
+  it.each([
+    [6100,'2026-11-01','2026-10','556012-3456',200,'standard'],
+    [6100,'2026-11-01','2026-10','556012-3456',200,'absence'],
+    [6100,'2026-11-01','2026-10','556012-3456',409,'different'],
+    [6300,'2026-11-01','2026-10','556012-3456',409,'standard'],
+    [6100,'2026-11-01','2026-10','556123-4567',409,'standard'],
+    [6100,'2026-11-12','2026-10','556012-3456',409,'standard'],
+    [6100,'2026-12-01','2026-11','556012-3456',409,'standard'],
+    [6100,'2026-12-04','2026-11','556012-3456',409,'standard'],
+  ] as const)(
+    'compares tax %d on %s for %s and %s', async (tax, date, period, org, expected, variant) => {
     mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
-    const xml_content = '<gem:RedovisningsPeriod faltkod="006">202611</gem:RedovisningsPeriod>' +
-      '<gem:SummaSkatteavdr faltkod="497">6100</gem:SummaSkatteavdr>' +
-      '<gem:SummaArbAvgSlf faltkod="487">6500</gem:SummaArbAvgSlf>' +
-      '<gem:AvdrPrelSkatt faltkod="001">6100</gem:AvdrPrelSkatt>'
+    let xml_content = paymentXml(period.replace('-',''),6100,6500)
+    if (variant === 'absence') {
+      xml_content += '<gem:Franvarouppgift><gem:AgRegistreradId faltkod="201">165560123456</gem:AgRegistreradId>' +
+        '<gem:RedovisningsPeriod faltkod="006">202610</gem:RedovisningsPeriod></gem:Franvarouppgift>'
+    }
+    if (variant === 'different') xml_content = xml_content
+      .replace('<gem:IU><gem:AgRegistreradId faltkod="201">165560123456', '<gem:IU><gem:AgRegistreradId faltkod="201">165561234567')
     const stamp = mockChain({data:{id:'agi'}})
     mockFrom.mockReset()
       .mockReturnValueOnce(mockChain({data:{id:'agi',total_tax:tax,total_avgifter:6500,xml_content,
-        salary_run_id:'run',employee_count:1,salary_runs:{status:'booked',payment_date:'2026-11-25'}}}))
-      .mockReturnValueOnce(mockChain({count:1,data:[{tax_withheld:6300,tax_withheld_override:6100,avgifter_rate:0.3142,
+        salary_run_id:'run',employee_count:1,salary_runs:{status:'booked',payment_date:period+'-25'}}}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{employee:{specification_number:1},tax_withheld:6300,tax_withheld_override:6100,avgifter_rate:0.3142,
         avgifter_amount:6598.2,avgifter_amount_override:6500}]}))
-      .mockReturnValueOnce(mockChain({data:[{id:'run'}]}))
-      .mockReturnValueOnce(mockChain({data:{name:'AB',org_number:'556012-3456'}}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{id:'run'}]}))
+      .mockReturnValueOnce(mockChain({data:{name:'AB',org_number:org}}))
       .mockReturnValueOnce(mockChain({data:{bankgiro:'991-2346',vat_base_over_40m:false}}))
       .mockReturnValueOnce(stamp)
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(date))
-    const response = await download(new Request(url), createMockRouteParams({period:'2026-11'}))
+    const response = await download(new Request(url), createMockRouteParams({period}))
       .finally(() => vi.useRealTimers())
     if (expected===409) {
       expect(response.status).toBe(409)
@@ -211,7 +234,19 @@ describe('AGI Bankgiro file', () => {
     expect(response.status).toBe(200)
     const [,payment,end] = (await response.text()).split(/\r?\n/)
     expect(payment.slice(37,49)).toBe('000001260000')
-    expect(payment.slice(49,55)).toBe('261211')
+    expect(payment.slice(12,37)).toBe('0000000000001655601234560')
+    expect(payment.slice(49,55)).toBe('261111')
     expect(end).toContain('000001260000')
   })
 })
+
+function paymentXml(month:string,tax:number,fees:number) {
+  const period = `<gem:RedovisningsPeriod faltkod="006">${month}</gem:RedovisningsPeriod>`
+  const employer = '<gem:AgRegistreradId faltkod="201">165560123456</gem:AgRegistreradId>'
+  return `<gem:HU>${employer}${period}` +
+    (tax ? `<gem:SummaSkatteavdr faltkod="497">${tax}</gem:SummaSkatteavdr>` : '') +
+    `<gem:SummaArbAvgSlf faltkod="487">${fees}</gem:SummaArbAvgSlf></gem:HU>` +
+    `<gem:IU>${employer}${period}<gem:Specifikationsnummer faltkod="570">1</gem:Specifikationsnummer>` +
+    (tax ? `<gem:AvdrPrelSkatt faltkod="001">${tax}</gem:AvdrPrelSkatt>` : '') +
+    '</gem:IU>'
+}

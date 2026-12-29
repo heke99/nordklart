@@ -557,6 +557,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       {['approved', 'paid', 'booked'].includes(run.status) && (
         <PaymentFilePanel
           salaryRunId={id}
+          paymentDate={run.payment_date}
           periodLabel={periodLabel}
           paymentFileFormat={run.payment_file_format}
           paymentFileGeneratedAt={run.payment_file_generated_at}

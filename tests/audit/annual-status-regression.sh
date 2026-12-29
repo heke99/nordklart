@@ -18,5 +18,6 @@ SQL
 sed -n '/^CREATE OR REPLACE FUNCTION/,/^\$\$;/p' supabase/migrations/20261229130000_annual_report_decisions.sql
 sed -n '/^CREATE TRIGGER sync_annual_report_submission_status/,/EXECUTE FUNCTION public.sync_annual_report_submission_status();/p' supabase/migrations/20260731171000_annual_report_finalization_and_controlled_reopen.sql
 cat supabase/migrations/20261229201100_annual_submission_receipts.sql
+cat supabase/migrations/20261229201500_annual_submission_sequence.sql
 } | psql -X -v ON_ERROR_STOP=1 -Atq -h "$tmp" -U probe -d postgres
 node tests/audit/annual-status.cjs "$tmp"

@@ -96,6 +96,26 @@ try {
     for (const text of ['FÅR INTE LÄMNAS IN','R11\t100000','B10\t100000','R34\t30000','R39\t1213','R42\t58787','R43\t14696','R47\t46091','R48\t0','R12–R48 kräver']) {
       assert.ok(copy.includes(text),text+' missing in '+copy)
     }
+    await page.locator('#ef-depositType').selectOption('author')
+    await page.locator('#ef-r28').fill('30000')
+    await page.locator('#ef-depositSurplus').fill('59999')
+    await page.getByText('R28 överstiger gränsen på 29000 kr').waitFor()
+    assert.equal(await button.count(),0)
+    await page.locator('#ef-depositSurplus').fill('60000')
+    await page.locator('#ef-lossCapitalBasis').fill('1000')
+    await page.getByText('R46 avviker från utnyttjat underskott').waitFor()
+    assert.equal(await button.count(),0)
+    await page.locator('#ef-lossCapitalBasis').fill('0')
+    await page.reload()
+    await button.waitFor()
+    const [checked] = await Promise.all([page.waitForEvent('download'),button.click()])
+    const withBasis = await readFile(await checked.path(),'utf8')
+    for (const text of ['FÅR INTE LÄMNAS IN','R28\t30000','R29\t70000','(R28)\t60000','före eventuell kvotering)\t0']) {
+      assert.ok(withBasis.includes(text),text)
+    }
+    for (const key of ['r28','depositSurplus','lossCapitalBasis']) await page.locator('#ef-'+key).fill('')
+    await page.locator('#ef-depositType').selectOption('')
+
     await page.locator('#ef-r20').fill('-2000')
     await page.locator('#ef-r24').fill('500')
     await page.reload()

@@ -25,6 +25,14 @@ describe('calculateRantefordelning', () => {
     expect(r!.warnings[0]).toContain('-500 000')
   })
 
+  it('rounds exact half kronor consistently for both 2026 rates before saved amounts', () => {
+    const input = {surplus:100000, desiredAmount:100000, slrRate:0.0255}
+    expect(calculateRantefordelning({...input,kapitalunderlag:1000})).toMatchObject({ne_ruta:'R30',amount:86})
+    expect(calculateRantefordelning({...input,kapitalunderlag:999})?.amount).toBe(85)
+    expect(calculateRantefordelning({...input,kapitalunderlag:-575000})).toMatchObject({ne_ruta:'R31',amount:20413})
+    expect(calculateRantefordelning({...input,kapitalunderlag:-575000,savedAllocation:20412})?.amount).toBe(1)
+  })
+
   it('honors a custom SLR rate', () => {
     // For inkomstår 2025: SLR = 1.96 %. Positive at +6 = 7.96 %. On 100 000 = 7 960
     const r = calculateRantefordelning({ surplus: 100000, desiredAmount: 100000, kapitalunderlag: 100_000, slrRate: 0.0196 })

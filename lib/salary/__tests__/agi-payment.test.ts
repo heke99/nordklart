@@ -51,7 +51,7 @@ describe('AGI tax payments', () => {
           single:async()=>({data:writing?{id:'saved'}:table==='salary_runs'?{
             id:'run',corrects_run_id:'old',status:'booked',payment_date:'2026-01-23',period_year:2025,period_month:12,total_tax:6300,
           }:{name:'AB',org_number:'556123-4567',phone:'0701234567',email:'test@example.com'}}),
-          then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?{data:absences,count:absences.length}:table==='salary_runs'?{data:status==='competing'?[{id:'run'},{id:'other'}]:[{id:'run'}]}:{data:[row],count:1})},
+          then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?{data:absences,count:absences.length}:table==='salary_runs'?{count:status==='competing'?2:1,data:status==='competing'?[{id:'run'},{id:'other'}]:[{id:'run'}]}:{data:[row],count:1})},
         }
       },
     }
@@ -81,5 +81,43 @@ describe('AGI tax payments', () => {
       expect(report.xml_content).toContain('FranvaroTimmarFP')
     }
     expect(agiPayment([row,{...row,removed_from_agi:true}])).toEqual({totalTax,totalAvgifterAmount})
+  })
+})
+
+describe('matching individual deductions by FK570', () => {
+  const period = '<gem:RedovisningsPeriod faltkod="006">202603</gem:RedovisningsPeriod>'
+  const header = `<gem:HU>${period}<gem:SummaSkatteavdr faltkod="497">300</gem:SummaSkatteavdr></gem:HU>`
+  function individual(spec: number, tax: number, removed = false) {
+    return `<gem:IU>${period}<gem:Specifikationsnummer faltkod="570">${spec}</gem:Specifikationsnummer>` +
+      (tax ? `<gem:AvdrPrelSkatt faltkod="001">${tax}</gem:AvdrPrelSkatt>` : '') +
+      (removed ? '<gem:Borttag faltkod="205">1</gem:Borttag>' : '') + '</gem:IU>'
+  }
+  const roster = [100.99, 200, 400].map((tax, i) => ({
+    tax_withheld: tax, avgifter_amount: 0, avgifter_rate: 0.3142, removed_from_agi: i === 2,
+    employee: { specification_number: i+1 },
+  }))
+  const removed = individual(3, 0, true)
+  const correct = individual(2, 200) + individual(1, 100) + removed
+  const matches = (xml: string, rows = roster) => paymentMatches('2026-03', {
+    total_tax: 300, total_avgifter: 0, xml_content: header + xml,
+  }, rows)
+  it('accepts a reordered roster, truncated kronor and a matching tombstone', () => {
+    expect(matches(correct)).toBe(true)
+  })
+  it.each([
+    ['swapped deductions', individual(1, 200) + individual(2, 100) + removed],
+    ['duplicate specification', individual(1, 100) + individual(1, 200) + removed],
+    ['missing tombstone', individual(1, 100) + individual(2, 200)],
+    ['active instead of removed', correct.replace(removed, individual(3, 0))],
+    ['extra zero', correct + individual(4, 0)],
+    ['wrong month', correct.replace('202603', '202604')],
+    ['duplicate HU', header + correct],
+    ['unattached tax', correct + '<gem:AvdrPrelSkatt faltkod="001">100</gem:AvdrPrelSkatt>'],
+    ['malformed zero', correct.replace('</gem:IU>', '<gem:AvdrPrelSkatt faltkod="001">x</gem:AvdrPrelSkatt></gem:IU>')],
+  ])('does not release payment on %s', (_, xml) => {
+    expect(matches(xml)).toBe(false)
+  })
+  it('refuses duplicate specifications in payroll even if amounts still match', () => {
+    expect(matches(correct, [roster[0], {...roster[1], employee: roster[0].employee}, roster[2]])).toBe(false)
   })
 })

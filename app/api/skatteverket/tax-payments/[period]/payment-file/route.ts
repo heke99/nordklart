@@ -1,3 +1,4 @@
+import { bankgiroLbAvailable } from '@/lib/salary/payment/lb-availability'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -33,14 +34,17 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
   const periodYear = parseInt(periodMatch[1], 10)
   const periodMonth = parseInt(periodMatch[2], 10)
 
-  const { data: agi } = await supabase
+  const { data: agi, error: agiError } = await supabase
     .from('agi_declarations')
     .select('id, employee_count, is_correction, total_tax, total_avgifter, salary_run_id, xml_content, updated_at, tax_paid_at, salary_runs(payment_date,status)')
     .eq('company_id', companyId)
     .eq('period_year', periodYear)
     .eq('period_month', periodMonth)
-    .single()
+    .maybeSingle()
 
+  if (agiError) {
+    return NextResponse.json({ error: 'Kunde inte läsa arbetsgivardeklarationen.' }, { status: 500 })
+  }
   if (!agi) {
     return NextResponse.json(
       { error: `Ingen AGI för perioden ${period}. Generera AGI först.` },
@@ -48,7 +52,7 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
     )
   }
 
-  const run = Array.isArray(agi.salary_runs) ? agi.salary_runs[0] : agi.salary_runs
+  const run = !Array.isArray(agi.salary_runs) ? agi.salary_runs : agi.salary_runs.length === 1 ? agi.salary_runs[0] : null
   if (agi.tax_paid_at || run?.payment_date?.slice(0, 7) !== period || run.status !== 'booked') {
     return NextResponse.json({ error: 'Kontrollera betalningsstatus, utbetalningsmånad och bokföring först.' }, { status: 409 })
   }
@@ -96,15 +100,29 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
     )
   }
 
+  const { paymentDate } = agiDates(periodYear, periodMonth, settings.vat_base_over_40m === true)
+  if (!bankgiroLbAvailable(paymentDate)) {
+    return NextResponse.json({ error: 'Bankgirots LB-tjänst är stängd för denna betalning. Betala via din bank.' }, { status: 409 })
+  }
+
   let ocr: string
   try {
-    ocr = generateSkattekontoOcr(company.org_number)
+    const blocks = [...String(agi.xml_content).matchAll(/<gem:(HU|IU|Franvarouppgift)>([\s\S]*?)<\/gem:\1>/g)]
+    const employers = [...String(agi.xml_content).matchAll(/<gem:AgRegistreradId faltkod="201">(\d+)<\/gem:AgRegistreradId>/g)]
+    const identity = employers[0]?.[1]
+    const registered = company.org_number.replace(/[-\s]/g, '')
+    if (!identity || identity.length !== 12 || employers.length !== blocks.length
+        || blocks.some(([, , body]) => body.split('<gem:AgRegistreradId').length !== 2
+          || !body.includes(`<gem:AgRegistreradId faltkod="201">${identity}</gem:AgRegistreradId>`))
+        || employers.some(m => m[1] !== identity)
+        || (registered !== identity && registered !== identity.slice(2))) {
+      return NextResponse.json({ error: 'Arbetsgivaren i AGI stämmer inte med skattekontots innehavare.' }, { status: 409 })
+    }
+    ocr = generateSkattekontoOcr(identity)
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Kunde inte generera OCR-nummer'
     return NextResponse.json({ error: msg }, { status: 400 })
   }
-
-  const { paymentDate } = agiDates(periodYear, periodMonth, settings.vat_base_over_40m === true)
 
   if (paymentDate < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })) {
     return NextResponse.json({ error: 'Planerad betalningsdag har passerat. Kontrollera skattekontot och bankens bryttider.' }, { status: 409 })

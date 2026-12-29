@@ -1,7 +1,8 @@
 import type { EfDeclarationItem } from './types'
 
 /** Expansionsfondsskatt 20.6 % (samma som bolagsskatten). */
-export const EXPANSIONSFOND_TAX_RATE = 0.206
+const TAX_PER_MILLE = 206
+export const EXPANSIONSFOND_TAX_RATE = TAX_PER_MILLE / 1000
 /** Max avsättning = 125,94 % av kapitalunderlag (IL 34 kap). */
 export const EXPANSIONSFOND_MAX_OF_KAPITALUNDERLAG = 1.2594
 
@@ -50,7 +51,9 @@ export function calculateExpansionsfondChange(
   const actualChange = Math.max(-existingBalance, Math.min(desiredChange, ceiling))
   if (actualChange === 0) return null
   const newBalance = existingBalance + actualChange
-  const taxOnChange = Math.round(actualChange * EXPANSIONSFOND_TAX_RATE)
+  // Round the magnitude once. A reversal must credit the same amount
+  // even when the tax ends in 50 öre (Math.round(-51.5) gives -51).
+  const taxOnChange = Math.sign(actualChange) * Math.round(Math.abs(actualChange) * TAX_PER_MILLE / 1000)
 
   const warnings: string[] = []
   if (existingBalance > maxTotalBalance && actualChange < desiredChange) {

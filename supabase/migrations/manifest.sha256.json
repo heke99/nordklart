@@ -2806,6 +2806,11 @@
       "file": "20261229201400_salary_youth_month_basis.sql",
       "version": "20261229201400",
       "sha256": "94abffa43a87aa6b65304ec621a7188bb3c87437f3ee17491f2c06ba3a4f7932"
+    },
+    {
+      "file": "20261229201500_annual_submission_sequence.sql",
+      "version": "20261229201500",
+      "sha256": "5f4e7bc0fff8a8c9e1b6aa2d1d60dc30d947563a5788969d3119ca2915b0f287"
     }
   ]
 }

@@ -1,11 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Download, Loader2, CheckCircle2, ExternalLink } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
+import { bankgiroLbAvailable } from '@/lib/salary/payment/lb-availability'
+import { roundOre } from '@/lib/money'
 import { formatCurrency } from '@/lib/utils'
 
 interface TaxPaymentPanelProps {
@@ -42,7 +44,8 @@ export function TaxPaymentPanel({
   const [marking, setMarking] = useState(false)
 
   const pastBankDate = paymentDate < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
-  const totalAmount = Math.round((totalTax + totalAvgifter) * 100) / 100
+  const lbAvailable = bankgiroLbAvailable(paymentDate)
+  const totalAmount = roundOre(totalTax + totalAvgifter)
 
   const handleDownload = useCallback(async () => {
     setDownloading(true)
@@ -125,14 +128,18 @@ export function TaxPaymentPanel({
           <p>
             Sista deklarationsdag: {filingDeadline}
           </p>
-          <p>Planerad betalningsdag i filen: {paymentDate}</p>
-          {pastBankDate && !taxPaidAt && <p>Betalningsdagen har passerat. Kontrollera skattekontot och bankens bryttider.</p>}
+          {lbAvailable ? <p>Planerad betalningsdag i filen: {paymentDate}</p> : (
+            <p>Bankgirots LB-tjänst är stängd för denna betalning. Betala via din bank och kontrollera bankens bryttider.</p>
+          )}
+          {lbAvailable && pastBankDate && !taxPaidAt && <p>Betalningsdagen har passerat. Kontrollera skattekontot och bankens bryttider.</p>}
           <p>
             Pengarna ska finnas på skattekontot senast: <span className="text-foreground tabular-nums">{paymentDeadline}</span>
           </p>
           <p className="text-xs">
-            Kontrollera bankens bryttider. Betalfilen använder ditt Skattekonto-OCR (org-nummer + Luhn-kontrollsiffra). Skatteverket
-            applicerar betalningen på det belopp du deklarerat i AGI för perioden.
+            Stäm av saldot på skattekontot innan du betalar. Kontrollera ditt 13-siffriga OCR-nummer i{' '}
+            <a href="https://www.skatteverket.se/ocr" target="_blank" rel="noopener noreferrer" className="underline">
+              Skatteverkets OCR-beräkning
+            </a>. Kontrollera även äldre filer och redan registrerade betalningar för att undvika dubbelbetalning.
           </p>
         </div>
 
@@ -162,7 +169,7 @@ export function TaxPaymentPanel({
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" asChild>
               <a
-                href="https://www.skatteverket.se/foretag/skatterochavdrag/skattekonto.4.18e1b10334ebe8bc80004481.html"
+                href="https://www.skatteverket.se/skattekonto"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -170,14 +177,14 @@ export function TaxPaymentPanel({
                 Skattekontot
               </a>
             </Button>
-            <Button onClick={handleDownload} disabled={downloading || marking || !!taxPaidAt || pastBankDate}>
+            {lbAvailable && <Button onClick={handleDownload} disabled={downloading || marking || !!taxPaidAt || pastBankDate}>
               {downloading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <Download className="mr-2 h-4 w-4" />
               )}
               Ladda ner betalfil
-            </Button>
+            </Button>}
             {!taxPaidAt && (
               <Button
                 variant="outline"

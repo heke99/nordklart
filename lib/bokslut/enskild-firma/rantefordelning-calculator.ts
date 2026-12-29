@@ -47,13 +47,17 @@ export function calculateRantefordelning(
   input: RantefordelningInput,
 ): EfDeclarationItem | null {
   const slrRate = input.slrRate
-  const positiveRate = Math.max(0, slrRate) + POSITIVE_RANTEFORDELNING_ADD
-  const negativeRate = Math.max(0.005, slrRate) + NEGATIVE_RANTEFORDELNING_ADD
+  // Published SLRs are in basis points. Multiply before dividing so e.g.
+  // 1 000 × 8.55 % gives 85.50 rather than 85.49999999999999.
+  const positivePoints = Math.round((Math.max(0, slrRate) + POSITIVE_RANTEFORDELNING_ADD) * 10000)
+  const negativePoints = Math.round((Math.max(0.005, slrRate) + NEGATIVE_RANTEFORDELNING_ADD) * 10000)
+  const positiveRate = positivePoints / 10000
+  const negativeRate = negativePoints / 10000
 
   const saved = input.savedAllocation ?? 0
   const negative = input.kapitalunderlag < NEGATIVE_THRESHOLD
-    ? Math.round(Math.abs(input.kapitalunderlag) * negativeRate) : 0
-  const currentPositive = Math.round(Math.max(0, input.kapitalunderlag) * positiveRate)
+    ? Math.round(Math.abs(input.kapitalunderlag) * negativePoints / 10000) : 0
+  const currentPositive = Math.round(Math.max(0, input.kapitalunderlag) * positivePoints / 10000)
   const negativeAmount = Math.max(0, negative - saved)
   const available = Math.max(0, currentPositive + saved - negative)
   const positiveAmount = Math.min(input.desiredAmount ?? 0, Math.max(0, input.surplus), available)

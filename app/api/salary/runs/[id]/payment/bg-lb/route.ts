@@ -1,3 +1,5 @@
+import { bankgiroLbAvailable } from '@/lib/salary/payment/lb-availability'
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { effectivePay } from '@/lib/salary/effective-pay'
 import { salaryAccount } from '@/lib/salary/payment/employee-bank'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -13,9 +15,8 @@ ensureInitialized()
 /**
  * Generate Bankgirot LB-fil for a salary run.
  *
- * Used by Swedish banks (Swedbank, SEB, Handelsbanken, Nordea) for batch
- * salary payments via the corporate portal. The file is uploaded; Bankgirot
- * routes funds from the company's BG to each employee's bank account.
+ * Availability depends on both Bankgirot's final dates and the company's
+ * agreement with its bank. The file alone does not initiate a payment.
  *
  * Per BFL: The payment file is räkenskapsinformation linked to the salary
  * journal entry. Subject to 7-year retention.
@@ -44,6 +45,15 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     if (!['approved', 'paid', 'booked'].includes(run.status)) {
       return NextResponse.json({ error: 'Betalfil kan bara genereras efter godkännande' }, { status: 400 })
+    }
+
+    if (!bankgiroLbAvailable(run.payment_date)) {
+      return errorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId,
+        status: 409,
+        messageSv: 'Bankgirot LB är inte tillgängligt för denna lönekörning. Sista fildag är 3 december 2026 och sista betaldag är 4 december 2026. Kontrollera med banken om ni kan använda pain.001.',
+        messageEn: 'Bankgirot LB is unavailable for this payroll run. The last file date is 3 December 2026 and the last payment date is 4 December 2026. Check with your bank whether it supports pain.001.',
+      })
     }
 
     const { data: company } = await supabase
@@ -155,6 +165,7 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     return new Response(buffer, {
       headers: {
+        'Cache-Control': 'private, no-store',
         'Content-Type': 'text/plain; charset=iso-8859-1',
         'Content-Disposition': `attachment; filename="${result.filename}"`,
       },

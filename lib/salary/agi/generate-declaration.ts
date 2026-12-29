@@ -506,7 +506,7 @@ export async function generateAgiDeclaration(
   }
   const locked = !replacesRun && ['submitted', 'accepted', 'pending_signature'].includes(existingAgi?.status)
   if (locked && existingAgi) {
-    if (!existingAgi.xml_content || !paymentMatches(paymentPeriod, existingAgi, activeEmployees)
+    if (!existingAgi.xml_content || !paymentMatches(paymentPeriod, existingAgi, parsedRows)
         || existingAgi.employee_count !== payload.employee_count
         || existingAgi.total_gross !== roundOre(payload.total_gross)
         || existingAgi.total_avgifter_basis !== roundOre(payload.total_avgifter_basis)) {

@@ -17,6 +17,7 @@ export const efInputSchema = z.object({
   r22: positive, r23: positive, r24: positive, r25: positive,
   r26: positive, r27: positive, r28: positive,
   ...basisFields,
+  depositSurplus: positive,
   depositType: z.enum(['forest', 'damage', 'author', 'review']).optional(),
   fundEvent: z.enum(['ordinary', 'ceased', 'review']).optional(),
   pfondOpeningTotal: positive,
@@ -36,6 +37,7 @@ export const efInputSchema = z.object({
   lossStartYear: z.number().int().min(1900).max(9999).optional(),
   lossUsedGeneral: positive,
   lossUsedCapital: positive,
+  lossCapitalBasis: positive,
   priorYearSchablonavdrag: positive,
   priorYearActualCharged: amount.optional(),
 }).strict()

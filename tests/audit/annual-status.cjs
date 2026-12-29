@@ -22,7 +22,10 @@ const supabase = {
         return q
       },
       order: () => q,
-      is: () => q,
+      is: (k, v) => {
+        filters[k] = v
+        return q
+      },
       limit: (v) => {
         limit = v
         return q
@@ -52,9 +55,17 @@ const supabase = {
       assert.equal(filters.company_id, 1)
       assert.equal(filters.environment, 'prod')
       if (changes) {
+        assert.ok(Object.hasOwn(filters, 'last_handelse_nr'))
+        assert.ok(Number.isSafeInteger(changes.last_handelse_nr))
+        const values = [changes.last_handelse_nr, filters.id, filters.company_id, filters.status,
+          filters.environment, filters.idnummer, filters.last_handelse_nr]
+        const status = changes.status ? ',status=$8,registered_at=$9' : ''
+        if (changes.status) values.push(changes.status,changes.registered_at)
         const { rows } = await db.query(
-          'UPDATE arsredovisning_submissions SET status=$1,registered_at=$2 WHERE id=$3 AND company_id=$4 AND status=$5 RETURNING id',
-          [changes.status, changes.registered_at, filters.id, filters.company_id, filters.status],
+          'UPDATE arsredovisning_submissions SET last_handelse_nr=$1' + status +
+          ' WHERE id=$2 AND company_id=$3 AND status=$4 AND environment=$5 AND idnummer=$6' +
+          ' AND last_handelse_nr IS NOT DISTINCT FROM $7 RETURNING id',
+          values,
         )
         return { data: rows[0] }
       }
@@ -141,11 +152,15 @@ async function run() {
     })
     await page.goto('http://local.invalid/')
     await page.addScriptTag({ content: js.outputFiles[0].text })
-    const notify = (status, id = 'case') =>
+    let sequence = 0
+    const notify = (status, id = 'case', nr = ++sequence) =>
       applyHandelse(
         supabase,
         {
+          nr,
+          id: '5560001111',
           data: {
+            version: '2.0',
             status: 'arsred_' + status,
             handlingsinfo: id ? [{ handling: 'arsredovisning', idnummer: id }] : [],
           },
@@ -183,6 +198,24 @@ async function run() {
     assert.equal(await notify('inkommen'), 0)
     await check('forelagd', 'filed', 'Föreläggande')
     await notify('komplettering_inkommen')
+    const prior = sequence
+    // Repeated status nr+2 must advance the sequence but must not generate
+    // a duplicate notification. An intervening request is now obsolete.
+    sequence += 2
+    assert.equal(await notify('komplettering_inkommen', 'case', sequence), 0)
+    assert.equal(await notify('forelaggande_skickat', 'case', prior + 1), 0)
+    assert.equal(await notify('registrerad', 'case', sequence), 0)
+    assert.equal(await notify('registrerad', 'case', -1), 0)
+    assert.equal((await db.query('SELECT last_handelse_nr FROM arsredovisning_submissions WHERE id=1')).rows[0].last_handelse_nr, String(sequence))
+    await check('komplettering', 'filed', 'Komplettering inkommen')
+    // A genuinely newer request is still valid. Race a duplicate reply
+    // against a later request. Both SELECTs see the same old status.
+    assert.equal(await notify('forelaggande_skickat'), 1)
+    const race = await Promise.allSettled([notify('forelaggande_skickat'), notify('komplettering_inkommen')])
+    assert.equal(race[0].status, 'fulfilled')
+    assert.equal(race[1].status, 'rejected')
+    assert.match(race[1].reason.message, /concurrently/)
+    assert.equal(await notify('komplettering_inkommen', 'case', sequence), 1)
     await check('komplettering', 'filed', 'Komplettering inkommen')
     await notify('avslutad_ej_registrerad')
     await notify('avslutad_ej_registrerad')

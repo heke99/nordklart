@@ -8938,6 +8938,7 @@ export const tools: McpTool[] = [
         ...Object.fromEntries(adjustmentKeys.map(key => [`${key}_basis`, {
           type: 'integer', minimum: 0, description: basisLabels[`${key}Basis`],
         }])),
+        deposit_surplus: { type: 'integer', minimum: 0, description: 'R28 adjusted surplus before deduction for the chosen account type, distinct from the actual bank deposit' },
         deposit_type: { type: 'string', enum: Object.keys(depositTypes), description: 'R28 single account type. Use review for mixed or unsupported deposits.' },
         fund_event: { type: 'string', enum: Object.keys(fundEvents), description: 'Use ceased only for confirmed cessation requiring full reversal of both funds without transfer. Other special cases require review.' },
         pfond_opening_total: { type: 'integer', minimum: 0, description: 'Independent total of remaining opening balances from prior declarations. Requires six years of history.' },
@@ -8960,6 +8961,7 @@ export const tools: McpTool[] = [
         loss_start_year: { type: 'integer', minimum: 1900, maximum: 9999, description: 'Start year for ordinary new-business loss relief under IL 62:3' },
         loss_used_general: { type: 'integer', minimum: 0, description: 'R45' },
         loss_used_capital: { type: 'integer', minimum: 0, description: 'R46' },
+        loss_capital_basis: { type: 'integer', minimum: 0, description: 'Total business loss actually used per capital income schedules, before any quota reduction. Reconcile this with R46.' },
         prior_year_schablonavdrag: { type: 'integer' },
         prior_year_actual_charged: { type: 'integer' },
         pfond_desired_amount: { type: 'integer' },

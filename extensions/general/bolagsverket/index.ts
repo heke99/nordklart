@@ -15,6 +15,7 @@ import {
   BolagsverketSubmissionError,
   handleWebhook,
   normalizeOrgnr,
+  orderPolledHandelser,
   submitArsredovisning,
 } from './lib/submission-service'
 import type { BolagsverketEnvironment, HandelseMeddelande } from './types'
@@ -400,8 +401,7 @@ export const bolagsverketExtension: Extension = {
             ...(parsed.fromtidpunkt ? { fromtidpunkt: parsed.fromtidpunkt } : {}),
           })
           let applied = 0
-          for (const message of svar.meddelanden) {
-            if (String(message.id) !== orgnr) continue
+          for (const message of orderPolledHandelser(svar.meddelanden, orgnr)) {
             applied += await applyHandelse(ctx.supabase, message, [ctx.companyId], ctx.log, client.environment)
           }
           return NextResponse.json({ data: { applied } })

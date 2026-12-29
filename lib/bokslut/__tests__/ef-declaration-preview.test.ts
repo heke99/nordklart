@@ -91,6 +91,22 @@ describe('B6/B7 NE preview',()=>{
       expect((await http(key+'=-1')).status).toBe(400)
     }
   })
+  it('reconciles all loss consumed in capital even when R46 is missing or zero',async()=>{
+    const d = await declaration()
+    const inputs = efAgentInput({category:'full',adjustments_before_allocation:-120000,
+      sickness_benefit:2000,loss_used_general:5000,loss_used_capital:3000,loss_capital_basis:3000})
+    expect(buildEfPreview(d,inputs)).toMatchObject({draft:true,scenario:{R46:3000,R47:0,R48:10000}})
+    for (const change of [{lossUsedCapital:undefined},{lossUsedCapital:0},{lossCapitalBasis:0},
+      {lossCapitalBasis:2999},{lossCapitalBasis:3001},{lossUsedGeneral:15001}]) {
+      expect(buildEfPreview(d,{...inputs,...change}).scenario).toMatchObject({R47:null,R48:null})
+    }
+    const missing = buildEfPreview(d,{...inputs,lossCapitalBasis:undefined})
+    expect(missing.inputWarnings.join(' ')).toContain('Underlag saknas för R46')
+    const response = await http('category=full&adjustmentsBeforeAllocation=-120000&lossUsedCapital=2000&lossCapitalBasis=3000')
+    expect((await response.json()).data.scenario).toMatchObject({R47:null,R48:null})
+    expect((await http('lossCapitalBasis=-1')).status).toBe(400)
+  })
+
   it('rejects unknown, fractional, duplicate and invalid inputs',async()=>{
     for(const query of ['category=invalid','pfondDesiredAmount=-1','priorYearSchablonavdrag=1.5','amount=100','kapitalunderlag=1&kapitalunderlag=2']) {
       expect((await http(query)).status).toBe(400)
@@ -235,6 +251,33 @@ describe('B7 source reconciliation and early reversals', () => {
       }
     }
     expect(buildEfPreview(d,{depositType:'review',r28:10000}).scenario).toBeNull()
+  })
+
+  it('limits R28 separately by actual deposit, two thirds of adjusted surplus and 30 000 retained', async () => {
+    const d = await declaration()
+    const input = efAgentInput({category:'full',deposit_type:'author',deposit_surplus:60000,r28:30000,r28_basis:50000})
+    expect(buildEfPreview(d,input)).toMatchObject({draft:true,scenario:{R28:30000,R29:70000,R47:52500}})
+    for (const change of [{depositSurplus:59999},{depositSurplus:0},{r28Basis:29999},{r28:31000}]) {
+      expect(buildEfPreview(d,{...input,...change}).scenario).toBeNull()
+    }
+    // A surplus of 120 000 leaves 40 000. The 2/3 ceiling binds first.
+    const higher = {...input,depositSurplus:120000,r28:80000,r28Basis:90000}
+    expect(buildEfPreview(d,higher).scenario?.R29).toBe(20000)
+    expect(buildEfPreview(d,{...higher,r28:81000}).scenario).toBeNull()
+    expect(buildEfPreview(d,{...higher,depositSurplus:119999}).inputWarnings.join(' ')).toContain('79000 kr')
+    expect(buildEfPreview(d,{...input,depositSurplus:undefined}).inputWarnings.join(' ')).toContain('Överskottsgränsen för R28')
+    expect(buildEfPreview(d,{adjustmentsBeforeAllocation:0,depositSurplus:0}).scenario).toBeNull()
+    expect((await http('depositSurplus=-1')).status).toBe(400)
+    expect((await http('depositSurplus=1.5')).status).toBe(400)
+  })
+
+  it('prevents a forest deposit from exceeding its own surplus', async () => {
+    const d = await declaration()
+    for (const depositType of ['forest','damage'] as const) {
+      const row = {depositType,r28:50000,r28Basis:60000}
+      expect(buildEfPreview(d,{...row,depositSurplus:50000}).scenario?.R29).toBe(50000)
+      expect(buildEfPreview(d,{...row,depositSurplus:49999}).scenario).toBeNull()
+    }
   })
 
   it('reconciles an independent opening total and stops on incomplete or conflicting data', async () => {

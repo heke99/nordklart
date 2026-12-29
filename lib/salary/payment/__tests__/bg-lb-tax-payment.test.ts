@@ -12,7 +12,7 @@ describe('generateBankgiroPaymentBgLb', () => {
       company,
       {
         receiverBankgiro: '5050-1055',
-        ocr: '55601234566',
+        ocr: '1655601234560',
         amount: 12345.67,
         receiverName: 'Skatteverket',
       },
@@ -30,7 +30,7 @@ describe('generateBankgiroPaymentBgLb', () => {
   it('all records are exactly 80 characters', () => {
     const result = generateBankgiroPaymentBgLb(
       company,
-      { receiverBankgiro: '5050-1055', ocr: '55601234566', amount: 1000 },
+      { receiverBankgiro: '5050-1055', ocr: '1655601234560', amount: 1000 },
       { paymentDate: '2026-05-12', periodLabel: '2026-04' }
     )
     for (const line of result.content.split('\r\n').filter((l) => l)) {
@@ -41,7 +41,7 @@ describe('generateBankgiroPaymentBgLb', () => {
   it('encodes receiver bankgiro right-justified zero-padded', () => {
     const result = generateBankgiroPaymentBgLb(
       company,
-      { receiverBankgiro: '5050-1055', ocr: '55601234566', amount: 1000 },
+      { receiverBankgiro: '5050-1055', ocr: '1655601234560', amount: 1000 },
       { paymentDate: '2026-05-12', periodLabel: '2026-04' }
     )
     const paymentLine = result.content.split('\r\n')[1]
@@ -52,20 +52,20 @@ describe('generateBankgiroPaymentBgLb', () => {
   it('encodes OCR right-justified zero-padded in pos 13-37', () => {
     const result = generateBankgiroPaymentBgLb(
       company,
-      { receiverBankgiro: '5050-1055', ocr: '55601234566', amount: 1000 },
+      { receiverBankgiro: '5050-1055', ocr: '1655601234560', amount: 1000 },
       { paymentDate: '2026-05-12', periodLabel: '2026-04' }
     )
     const paymentLine = result.content.split('\r\n')[1]
-    // OCR "55601234566" (11 digits) padded to 25 chars right-justified = 14 zeros + OCR
-    expect(paymentLine.slice(12, 37)).toBe('00000000000000055601234566'.slice(-25))
+    // OCR "1655601234560" (13 digits) padded to 25 chars right-justified = 12 zeros + OCR
+    expect(paymentLine.slice(12, 37)).toBe('0000000000001655601234560')
     expect(paymentLine.slice(12, 37).length).toBe(25)
-    expect(paymentLine.slice(12, 37).endsWith('55601234566')).toBe(true)
+    expect(paymentLine.slice(12, 37).endsWith('1655601234560')).toBe(true)
   })
 
   it('encodes amount in öre (no decimal)', () => {
     const result = generateBankgiroPaymentBgLb(
       company,
-      { receiverBankgiro: '5050-1055', ocr: '55601234566', amount: 12345.67 },
+      { receiverBankgiro: '5050-1055', ocr: '1655601234560', amount: 12345.67 },
       { paymentDate: '2026-05-12', periodLabel: '2026-04' }
     )
     const paymentLine = result.content.split('\r\n')[1]
@@ -77,7 +77,7 @@ describe('generateBankgiroPaymentBgLb', () => {
     expect(() =>
       generateBankgiroPaymentBgLb(
         company,
-        { receiverBankgiro: 'invalid', ocr: '55601234566', amount: 100 },
+        { receiverBankgiro: 'invalid', ocr: '1655601234560', amount: 100 },
         { paymentDate: '2026-05-12', periodLabel: '2026-04' }
       )
     ).toThrow(/mottagar-bankgiro/)
@@ -96,10 +96,20 @@ describe('generateBankgiroPaymentBgLb', () => {
   it('closing record sums total amount in öre', () => {
     const result = generateBankgiroPaymentBgLb(
       company,
-      { receiverBankgiro: '5050-1055', ocr: '55601234566', amount: 100.5 },
+      { receiverBankgiro: '5050-1055', ocr: '1655601234560', amount: 100.5 },
       { paymentDate: '2026-05-12', periodLabel: '2026-04' }
     )
     const closing = result.content.split('\r\n').filter((l) => l)[2]
     expect(closing.slice(20, 32)).toBe('000000010050')  // 100.50 SEK = 10050 öre
+  })
+})
+
+describe('Skattekonto OCR format', () => {
+  it.each(['55601234566','1655601234569','1655601234560x'])('refuses invalid tax reference %s', ocr => {
+    expect(() => generateBankgiroPaymentBgLb(
+      {name:'AB',senderBankgiro:'991-2346'},
+      {receiverBankgiro:'5050-1055',ocr,amount:12600},
+      {paymentDate:'2026-05-12',periodLabel:'2026-04'},
+    )).toThrow(/OCR/)
   })
 })
