@@ -33,3 +33,18 @@ export function soleTraderScope(start?: string) {
   if (start && start < '2026-01-01') return 'För detta äldre räkenskapsår behöver årsbokslutet färdigställas externt.'
   return 'För enskild firma finns K1-utskrift från räkenskapsår som börjar 2026 om villkoren är uppfyllda. Ordinarie årsbokslut färdigställs externt.'
 }
+
+/** Evaluate history and checkout options against the same instant, including the exact expiry boundary. */
+export function purchaseSnapshot(purchases: Array<PeriodPurchase & { purchase_type: string }>, now = Date.now()) {
+  const purchased: string[] = []
+  const reserved: string[] = []
+  for (const purchase of purchases) {
+    if (purchase.purchase_type !== 'year_end' || !purchase.fiscal_period_id) continue
+    if (activeYearEndPurchase(purchase, now)) purchased.push(purchase.fiscal_period_id)
+    else if (purchase.status === 'pending_payment' ||
+      (['paid', 'active', 'fulfilled'].includes(purchase.status) && !expiredYearEndPurchase(purchase, now))) {
+      reserved.push(purchase.fiscal_period_id)
+    }
+  }
+  return { purchased, reserved, now }
+}

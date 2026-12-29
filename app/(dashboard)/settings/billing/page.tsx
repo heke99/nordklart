@@ -1,13 +1,12 @@
 import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
 import { stockholmToday } from '@/lib/dates/stockholm'
-import { activeYearEndPurchase, expiredYearEndPurchase } from '@/lib/billing/year-end-purchase'
+import { purchaseSnapshot } from '@/lib/billing/year-end-purchase'
 import { redirect } from 'next/navigation'
 import { CheckCircle2, CircleAlert, ReceiptText } from 'lucide-react'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { canManageCompanyBilling } from '@/lib/billing/access'
 import { BillingActions } from '@/components/billing/BillingActions'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { checkFeatureAccess, NORDKLART_FEATURES } from '@/lib/platform/entitlements'
@@ -127,18 +126,8 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const items = (itemsRes.data ?? []) as ItemRow[]
   const grants = (grantsRes.data ?? []) as GrantRow[]
   const purchases = (purchasesRes.data ?? []) as PurchaseRow[]
-  const now = Date.now()
+  const { purchased, reserved, now } = purchaseSnapshot(purchases)
   const unavailable = Boolean(purchasesRes.error || periodsRes.error || purchasesRes.count !== purchases.length)
-  const purchased: string[] = []
-  const reserved: string[] = []
-  for (const purchase of purchases) {
-    if (purchase.purchase_type !== 'year_end' || !purchase.fiscal_period_id) continue
-    if (activeYearEndPurchase(purchase, now)) purchased.push(purchase.fiscal_period_id)
-    else if (purchase.status === 'pending_payment' ||
-      (['paid', 'active', 'fulfilled'].includes(purchase.status) && !expiredYearEndPurchase(purchase, now))) {
-      reserved.push(purchase.fiscal_period_id)
-    }
-  }
   const periods = (periodsRes.data ?? []) as PeriodRow[]
   const events = (eventsRes.data ?? []) as BillingEventRow[]
   const bankgiro = ((bankgiroRes.data ?? []) as BankgiroRow[])[0] ?? null

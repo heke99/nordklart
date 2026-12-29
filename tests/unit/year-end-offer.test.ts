@@ -1,5 +1,5 @@
 import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
-import { activeYearEndPurchase } from '@/lib/billing/year-end-purchase'
+import { activeYearEndPurchase, purchaseSnapshot } from '@/lib/billing/year-end-purchase'
 
 import { expect, it, vi } from 'vitest'
 import { createElement, type ComponentProps } from 'react'
@@ -80,4 +80,15 @@ it.each([
   const row = { ...paid,...change }
   expect(activeYearEndPurchase(row,now)).toBe(false)
   expect(history(row)).not.toMatch(/>Aktiv<|Öppna bokslut/)
+})
+
+it('keeps pending purchases out of both active access and duplicate checkout at expiry', () => {
+  const snapshot = purchaseSnapshot([
+    paid,
+    { ...paid, fiscal_period_id:'pending', status:'pending_payment', paid_at:null },
+    { ...paid, fiscal_period_id:'unknown', paid_at:null },
+    { ...paid, fiscal_period_id:'expired', access_expires_at:new Date(now).toISOString() },
+    { ...paid, fiscal_period_id:'permanent', permanent_access:true, access_expires_at:new Date(now).toISOString() },
+  ],now)
+  expect(snapshot).toEqual({now, purchased:['period','permanent'], reserved:['pending','unknown']})
 })
