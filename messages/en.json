@@ -1451,6 +1451,7 @@
     "month_oct": "October",
     "month_nov": "November",
     "month_dec": "December",
+    "vat_base_over_40m": "Annual VAT taxable base exceeds SEK 40 million",
     "pays_salaries_label": "Pays salaries",
     "pays_salaries_help": "Affects which tax deadlines are shown (employer declarations, etc.).",
     "preliminary_tax_heading": "Preliminary tax",
@@ -3095,6 +3096,11 @@
     "send_failed_fallback": "Please try again."
   },
   "journal_list": {
+    "page_failed": "Could not load vouchers for page {page}.",
+    "retry": "Retry",
+    "first_page": "First page",
+    "invalid_range": "Check the dates and their order. The current range is {from} – {to}.",
+    "no_matching": "No matching vouchers.",
     "loading": "Loading journal entries...",
     "empty_title": "No journal entries",
     "empty_description": "Journal entries are created automatically from invoicing and transaction posting, or manually via the \"New entry\" tab.",

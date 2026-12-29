@@ -3,7 +3,7 @@
 > Genererad av `node scripts/checks/migration-integrity.mjs --write`.
 > Ändra inte filen manuellt.
 
-Antal SQL-migreringar: **505**.
+Antal SQL-migreringar: **511**.
 
 ## Kända versionskollisioner som måste reconcileras framåtriktat
 
@@ -527,5 +527,11 @@ Verktyget jämför både `supabase_migrations.schema_migrations` och Nordklarts 
 | 501 | 20261229124000 | `20261229124000_payment_corrections.sql` | `5538423ac8f137b35b7fd5435edbce9751f7fe3a5b6b7ed2ae3f067a96bfe817` |
 | 502 | 20261229125000 | `20261229125000_period_checkout.sql` | `b68dd19f6c4aa91b112932903e0aebf2339915638fbd360b063c1eb1e4a8178e` |
 | 503 | 20261229130000 | `20261229130000_annual_report_decisions.sql` | `e084860a9a92633bfe5e702dfac5408448e8ff366ed93a6f45f280437811c0e0` |
-| 504 | 20261229180000 | `20261229180000_salary_calendar_atomic.sql` | `f0f89979a0377b61f4200e46ec3cf554708263c7dbf6ece5b39692cf97e9918f` |
-| 505 | 20261229181000 | `20261229181000_salary_calculation_revision.sql` | `cc6c2fcc8dcc9d941f352aedd888d4d5886059cd24b7e4039eb4030a21383d90` |
+| 504 | 20261229131000 | `20261229131000_ledger_account_totals.sql` | `553a37040d89510d7a066eca8e8c623ff332f5fb7ed8ed25ef93ba18482b72d1` |
+| 505 | 20261229140000 | `20261229140000_billing_corrections.sql` | `ae66efdc37a74241ab73fcbc6d1c4e5d0afbe56f9155f3d9b34a08973228d6a1` |
+| 506 | 20261229142000 | `20261229142000_reopen_and_report.sql` | `a5ba48209674c157953a8cbdc98615082c3f00ab8c377f3b08d6179a71bf1cdc` |
+| 507 | 20261229143000 | `20261229143000_period_date_changes.sql` | `2f350f4c119a812fe946d51266105fe6c1440fbde3692a17d47e1093e8168d28` |
+| 508 | 20261229151000 | `20261229151000_asset_disposal.sql` | `a623a2494fe5b46ac99643097e6215f167e8fcba41804499c8db83f560c07995` |
+| 509 | 20261229180000 | `20261229180000_salary_calendar_atomic.sql` | `f0f89979a0377b61f4200e46ec3cf554708263c7dbf6ece5b39692cf97e9918f` |
+| 510 | 20261229181000 | `20261229181000_salary_calculation_revision.sql` | `cc6c2fcc8dcc9d941f352aedd888d4d5886059cd24b7e4039eb4030a21383d90` |
+| 511 | 20261229190000 | `20261229190000_agi_tax_deadlines.sql` | `950760c302988830a3d8a667fa3ba08636c009d79468ab3f776f54d78355ab20` |

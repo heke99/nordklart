@@ -1,0 +1,69 @@
+import { describe, expect, it, vi } from 'vitest'
+import { agiDates } from '@/lib/tax/agi-dates'
+import { generateAgiDeclaration } from '../agi/generate-declaration'
+import { agiPayment, paymentMatches } from '../agi/payment'
+
+vi.mock('../personnummer', () => ({ decryptPersonnummer: () => '199001011234' }))
+vi.mock('@/lib/events', () => ({ eventBus: { emit: vi.fn() } }))
+
+describe('AGI tax payments', () => {
+  it.each([
+    [2026, 11, false, '2026-12-14', '2026-12-11', '2026-12-14'],
+    [2026, 11, true, '2026-12-14', '2026-12-11', '2026-12-28'],
+    [2026, 12, false, '2027-01-18', '2027-01-15', '2027-01-18'],
+    [2026, 12, true, '2027-01-18', '2027-01-15', '2027-01-26'],
+    [2026, 7, false, '2026-08-17', '2026-08-14', '2026-08-17'],
+    [2026, 7, true, '2026-08-12', '2026-08-11', '2026-08-26'],
+  ] as const)('payment and filing for %i-%i large=%s', (year, month, large, paymentDeadline, paymentDate, filingDeadline) => {
+    expect(agiDates(year, month, large)).toEqual({ paymentDeadline, paymentDate, filingDeadline })
+  })
+
+  it.each([
+    [null, null, 6300, 6598, false],
+    [6100, null, 6100, 6598, true],
+    [null, 6500, 6300, 6500, true],
+    [6100, 6500, 6100, 6500, true],
+  ] as const)('December work paid in January with tax=%s fees=%s', async (tax, fee, totalTax, totalAvgifterAmount, absent) => {
+    const row = {
+      employee_id: '10000000-0000-4000-8000-000000000001', gross_salary: 21000,
+      tax_withheld: 6300, tax_withheld_override: tax, avgifter_basis: 21000, avgifter_amount: 6598.2,
+      avgifter_rate: 0.3142, avgifter_amount_override: fee,
+      employee: { personnummer: 'encrypted', specification_number: 1, f_skatt_status: 'a_skatt' },
+    }
+    const dates = vi.fn()
+    const insert = vi.fn()
+    const absences = absent ? ['vab','parental'].map((absence_type,i) => ({
+      employee_id: row.employee_id, absence_date: '2025-12-0' + (i+1), hours: 4, absence_type, franvaro_specifikationsnummer: i+1,
+    })) : []
+    const db = {
+      from(table:string) {
+        expect(table).not.toBe('deadlines')
+        let writing = false
+        return {
+          select(){return this},eq(){return this},in(){return this},
+          gte(...args:unknown[]){dates(...args);return this},lte(...args:unknown[]){dates(...args);return this},
+          insert(payload: unknown){insert(payload);writing=true;return this}, update(){writing=true;return this},
+          maybeSingle:async()=>({data:null}),
+          single:async()=>({data:writing?{id:'saved'}:table==='salary_runs'?{
+            id:'run',status:'booked',payment_date:'2026-01-23',period_year:2025,period_month:12,total_tax:6300,
+          }:{name:'AB',org_number:'556123-4567',phone:'0701234567',email:'test@example.com'}}),
+          then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?{data:absences,count:absences.length}:{data:[row]})},
+        }
+      },
+    }
+    const result = await generateAgiDeclaration({supabase:db as never,companyId:'c',userId:'u',salaryRunId:'run',requestId:'r',userEmail:null,log:{child:()=>console} as never})
+    expect(result).toMatchObject({ok:true,periodYear:2026,periodMonth:1,totals:{totalTax,totalAvgifterAmount}})
+    expect(dates).toHaveBeenCalledWith('absence_date','2025-12-01')
+    expect(dates).toHaveBeenCalledWith('absence_date','2025-12-31')
+    const report = insert.mock.calls[0][0]
+    expect(report).toMatchObject({period_year:2026,period_month:1,total_tax:totalTax,total_avgifter:totalAvgifterAmount})
+    expect(paymentMatches('2026-01', report, [row])).toBe(true)
+    expect(paymentMatches('2026-01', {...report,total_tax:totalTax+200}, [row])).toBe(false)
+    expect(paymentMatches('2025-12', report, [row])).toBe(false)
+    if (absent) {
+      expect(report.xml_content).toContain('FranvaroTimmarTFP')
+      expect(report.xml_content).toContain('FranvaroTimmarFP')
+    }
+    expect(agiPayment([row,{...row,removed_from_agi:true}])).toEqual({totalTax,totalAvgifterAmount})
+  })
+})

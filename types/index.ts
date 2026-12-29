@@ -302,6 +302,7 @@ export interface CompanySettings {
 
   // Tax registration
   pays_salaries: boolean
+  vat_base_over_40m?: boolean
   f_skatt: boolean
   vat_registered: boolean
   vat_number: string | null
@@ -3493,6 +3494,8 @@ export interface Employee {
 }
 
 export interface SalaryRun {
+  input_revision?: number
+  calculated_revision?: number | null
   id: string
   company_id: string
   user_id: string

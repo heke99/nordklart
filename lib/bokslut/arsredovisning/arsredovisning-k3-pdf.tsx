@@ -1,3 +1,4 @@
+import { cashFlowRows } from '@/lib/reports/cash-flow-rows'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import type { ArsredovisningData } from './types'
 import { formatAnnualReportAmount, normalizeAnnualReportText } from './format'
@@ -405,16 +406,22 @@ export function ArsredovisningK3PDF({
               {fmt(data.kassaflodesanalys.lopande.delta_kortfristiga_skulder)}
             </Text>
           </View>
-          <View style={styles.tableRow}>
-            <Text style={styles.colLabel}>Betald inkomstskatt</Text>
-            <Text style={styles.colAmount}>
-              {fmt(data.kassaflodesanalys.lopande.skatt_betald)}
-            </Text>
-          </View>
+          {cashFlowRows(data.kassaflodesanalys).operating.map(({ label, amount }) => (
+            <View key={label} style={styles.tableRow}>
+              <Text style={styles.colLabel}>{label}</Text>
+              <Text style={styles.colAmount}>{fmt(amount)}</Text>
+            </View>
+          ))}
           <View style={styles.tableRowSubtotal}>
             <Text style={styles.colLabel}>Kassaflöde från den löpande verksamheten</Text>
             <Text style={styles.colAmount}>{fmt(data.kassaflodesanalys.lopande.total)}</Text>
           </View>
+          {cashFlowRows(data.kassaflodesanalys).included.map(({ label, amount }) => (
+            <View key={label} style={styles.tableRow}>
+              <Text style={styles.colLabel}>{label}</Text>
+              <Text style={styles.colAmount}>{fmt(amount)}</Text>
+            </View>
+          ))}
 
           <Text style={styles.sectionTitle}>Investeringsverksamheten</Text>
           <View style={styles.tableRow}>
@@ -437,12 +444,12 @@ export function ArsredovisningK3PDF({
           </View>
 
           <Text style={styles.sectionTitle}>Finansieringsverksamheten</Text>
-          <View style={styles.tableRow}>
-            <Text style={styles.colLabel}>Förändring av lån</Text>
-            <Text style={styles.colAmount}>
-              {fmt(data.kassaflodesanalys.finansierings.delta_lan)}
-            </Text>
-          </View>
+          {cashFlowRows(data.kassaflodesanalys).loans.map(({ label, amount }) => (
+            <View key={label} style={styles.tableRow}>
+              <Text style={styles.colLabel}>{label}</Text>
+              <Text style={styles.colAmount}>{fmt(amount)}</Text>
+            </View>
+          ))}
           <View style={styles.tableRow}>
             <Text style={styles.colLabel}>Utbetald utdelning</Text>
             <Text style={styles.colAmount}>

@@ -14,6 +14,11 @@ function normalizeCell(value: unknown): string {
 
 function parseCsvRows(buffer: ArrayBuffer): string[][] {
   const content = decodeFileContent(buffer)
+  // The header determines a single delimiter for the entire file. A decimal
+  // comma or a comma in an address must never move subsequent columns.
+  const header = (content.split(/\r?\n/).find(line => line.trim()) ?? '')
+    .replace(/"(?:[^"]|"")*"/g, '')
+  const delimiter = header.includes('\t') ? '\t' : header.includes(';') ? ';' : ','
   const rows: string[][] = []
   let row: string[] = []
   let cell = ''
@@ -33,7 +38,7 @@ function parseCsvRows(buffer: ArrayBuffer): string[][] {
       continue
     }
 
-    if (!quoted && (char === ',' || char === ';' || char === '\t')) {
+    if (!quoted && char === delimiter) {
       row.push(cell.trim())
       cell = ''
       continue
@@ -51,6 +56,7 @@ function parseCsvRows(buffer: ArrayBuffer): string[][] {
     cell += char
   }
 
+  if (quoted) throw new Error('CSV-filen har ett avsnitt utan avslutande citattecken.')
   row.push(cell.trim())
   if (row.some((value) => value !== '')) rows.push(row)
   return rows

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
-import { errorResponse } from '@/lib/errors/get-structured-error'
+import { AssetInputError } from '@/lib/bokslut/assets/amounts'
+import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { validateBody } from '@/lib/api/validate'
 import { K3ComponentSchema } from '@/lib/api/schemas'
 import { createAsset, listAssets } from '@/lib/bokslut/assets/asset-service'
@@ -59,7 +60,7 @@ const CreateAssetSchema = z
   .object({
     name: z.string().min(1),
     category: z.enum(ASSET_CATEGORIES as unknown as [AssetCategory, ...AssetCategory[]]),
-    acquisition_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    acquisition_date: z.iso.date(),
     // Positive — a zero-value asset would dodge the depreciation engine and
     // create a no-op row that confuses the balance sheet.
     acquisition_cost: z.number().positive(),
@@ -327,6 +328,9 @@ export const POST = withRouteContext(
       const asset = await createAsset(supabase, companyId, user.id, validation.data)
       return NextResponse.json({ data: asset })
     } catch (err) {
+      if (err instanceof AssetInputError) {
+        return errorResponseFromCode(err.code, log, { requestId, messageSv: err.message })
+      }
       return errorResponse(err, log, { requestId })
     }
   },

@@ -1451,6 +1451,7 @@
     "month_oct": "Oktober",
     "month_nov": "November",
     "month_dec": "December",
+    "vat_base_over_40m": "Beskattningsunderlaget för moms överstiger 40 miljoner kronor per år",
     "pays_salaries_label": "Betalar löner",
     "pays_salaries_help": "Påverkar vilka skattedeadlines som visas (arbetsgivardeklaration m.m.).",
     "preliminary_tax_heading": "Preliminärskatt",
@@ -3095,6 +3096,11 @@
     "send_failed_fallback": "Försök igen."
   },
   "journal_list": {
+    "page_failed": "Kunde inte hämta verifikationerna för sida {page}.",
+    "retry": "Försök igen",
+    "first_page": "Första sidan",
+    "invalid_range": "Kontrollera att datumen är giltiga och i rätt ordning. Aktivt intervall är {from} – {to}.",
+    "no_matching": "Inga verifikationer matchar filtret.",
     "loading": "Laddar verifikationer...",
     "empty_title": "Inga verifikationer",
     "empty_description": "Verifikationer skapas automatiskt vid fakturering och transaktionsbokföring, eller manuellt via fliken \"Ny verifikation\".",

@@ -147,6 +147,11 @@ export const POST = withRouteContext(
       )
       return NextResponse.json({ data: { staged } })
     } catch (err) {
+      if (err instanceof Error && err.message.includes('year_end_staged_adjustments_company_id_fiscal_period_id_ide_key')) {
+        return errorResponseFromCode('CONFLICT', log, {
+          requestId, messageSv: 'Förslaget har redan sparats. Kontrollera det sparade förslaget innan du går vidare.',
+        })
+      }
       return errorResponse(err, log, { requestId })
     }
   },

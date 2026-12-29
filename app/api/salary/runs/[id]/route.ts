@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -86,6 +87,9 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     }
 
     const body = await request.json()
+    if ('payment_date' in body && !z.iso.date().safeParse(body.payment_date).success) {
+      return NextResponse.json({error:'Ogiltigt utbetalningsdatum'}, {status:400})
+    }
     const allowedFields = ['payment_date', 'voucher_series', 'notes']
     const updates: Record<string, unknown> = {}
     for (const field of allowedFields) {

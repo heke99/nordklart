@@ -46,7 +46,7 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     const { data, error } = await supabase
       .from('salary_worked_days')
-      .select('id, work_date, hours, notes, salary_run_employee_id, created_at, updated_at')
+      .select('id, work_date, hours, start_time, end_time, notes, salary_run_employee_id, created_at, updated_at')
       .eq('company_id', companyId)
       .eq('employee_id', employeeId)
       .gte('work_date', query.data.from)

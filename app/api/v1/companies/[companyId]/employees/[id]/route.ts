@@ -188,7 +188,7 @@ registerEndpoint({
   pitfalls: [
     'personnummer in the body is ignored by this endpoint. To change it you must DELETE and recreate.',
     'salary_type changes require the matching salary field in the same request — switching to monthly without monthly_salary returns 400.',
-    'tax_table_number changes only take effect on future salary runs; runs already in `review` or beyond use a frozen snapshot.',
+    'Contract changes return affected draft, review and approved runs to draft for recalculation. Paid and booked runs keep their snapshots.',
   ],
   example: {
     request: { monthly_salary: 38000, tax_municipality: 'Göteborg' },
@@ -308,6 +308,13 @@ export const PATCH = withApiV1<{ params: Promise<{ companyId: string; id: string
       if (rawKeys.includes(key)) {
         updates[key] = value === undefined ? null : value
       }
+    }
+
+    const mergedContract = { ...(existing as Record<string, unknown>), ...updates }
+    if (mergedContract.f_skatt_status === 'a_skatt' && !mergedContract.is_sidoinkomst && !mergedContract.tax_table_number) {
+      return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId, details: {field:'tax_table_number', message:'Skattetabell krävs för A-skatt vid huvudinkomst.'},
+      })
     }
 
     // Merged-state Växa-stöd check. UpdateEmployeeSchema enforces consistency

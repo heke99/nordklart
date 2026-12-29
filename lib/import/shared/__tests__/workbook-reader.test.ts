@@ -59,3 +59,10 @@ describe('readBestSheet', () => {
     await expect(readBestSheet(buffer, 'data.xls')).rejects.toThrow(/stöds inte/)
   })
 })
+
+it('F54/F55/F76 preserves Swedish decimals and quoted fields with a single delimiter', async () => {
+  const csv = 'Konto;Namn;Saldo\n1930;"Bank; Malmö";1 250,45\n2440;Gatan 1, bv;-1 250,99'
+  const { rawData } = await readBestSheet(new TextEncoder().encode(csv).buffer, 'ib.csv')
+  expect(rawData[1]).toEqual(['1930', 'Bank; Malmö', '1 250,45'])
+  expect(rawData[2]).toEqual(['2440', 'Gatan 1, bv', '-1 250,99'])
+})

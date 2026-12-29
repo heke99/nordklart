@@ -136,14 +136,14 @@ it('D4 keeps the report date distinct from both signatures', async () => {
   expect(runPreflightChecks(ix, todayIso).errors.map((w) => w.code)).toContain('1232')
 })
 it('a certificate dated before the AGM fails the local preflight', () => {
-  const variant = { ...data, forvaltningsberattelse: { ...fb, certificate_signed_at: '2026-04-01' } }
+  const variant = { ...data, forvaltningsberattelse: { ...data.forvaltningsberattelse, certificate_signed_at: '2026-04-01' } }
   expect(runAnnualReportPreflight(variant, state).blocking_issue_count).toBeGreaterThan(0)
 })
 it('an unadopted report fails annual preflight and standalone iXBRL', async () => {
   const before = data.forvaltningsberattelse
   try {
     data.forvaltningsberattelse = {
-      ...fb,
+      ...data.forvaltningsberattelse,
       agm_accounts_adopted: false,
       agm_result_disposition_decision: null,
     }

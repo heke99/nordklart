@@ -51,7 +51,7 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
     // Ensure AGI has been generated
     const { data: agiDeclaration } = await supabase
       .from('agi_declarations')
-      .select('id, status')
+      .select('id, status, period_year, period_month')
       .eq('company_id', companyId)
       .eq('salary_run_id', id)
       .single()
@@ -61,6 +61,10 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
         { error: 'AGI har inte genererats ännu. Generera AGI XML först.' },
         { status: 400 }
       )
+    }
+
+    if (run.payment_date.slice(0, 7) !== `${agiDeclaration.period_year}-${String(agiDeclaration.period_month).padStart(2, '0')}`) {
+      return NextResponse.json({ error: 'AGI gäller fel utbetalningsmånad. Stäm av deklarationen.' }, { status: 409 })
     }
 
     if (agiDeclaration.status === 'submitted' || agiDeclaration.status === 'accepted') {
@@ -124,8 +128,8 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
         type: 'agi.submitted',
         payload: {
           salaryRunId: id,
-          periodYear: run.period_year,
-          periodMonth: run.period_month,
+          periodYear: agiDeclaration.period_year,
+          periodMonth: agiDeclaration.period_month,
           userId: user.id,
           companyId,
         },
@@ -135,8 +139,8 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
         data: {
           ...submitData.data,
           salaryRunId: id,
-          periodYear: run.period_year,
-          periodMonth: run.period_month,
+          periodYear: agiDeclaration.period_year,
+          periodMonth: agiDeclaration.period_month,
           message: 'AGI-underlag inläst hos Skatteverket. Skapa granskningsunderlag och signera med BankID i Mina Sidor.',
         },
       })

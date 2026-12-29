@@ -23,6 +23,7 @@ export const TAX_RELEVANT_FIELDS = [
   'f_skatt',
   'vat_registered',
   'pays_salaries',
+  'vat_base_over_40m',
   'fiscal_year_start_month',
 ] as const
 
@@ -69,26 +70,6 @@ export async function generateTaxDeadlinesForUser(
   // Get applicable deadline configs based on settings
   const applicableConfigs = getApplicableDeadlineConfigs(settings)
 
-  // Delete existing system-generated deadlines for these years
-  const startDate = `${Math.min(...years)}-01-01`
-  const endDate = `${Math.max(...years)}-12-31`
-
-  const { data: deletedData, error: deleteError } = await supabase
-    .from('deadlines')
-    .delete()
-    .eq('company_id', companyId)
-    .eq('source', 'system')
-    .gte('due_date', startDate)
-    .lte('due_date', endDate)
-    .select('id')
-
-  if (deleteError) {
-    log.error('Error deleting existing deadlines:', deleteError)
-    throw deleteError
-  }
-
-  const deletedCount = deletedData?.length || 0
-
   // Generate new deadlines
   const deadlines: Array<{
     company_id: string
@@ -108,7 +89,7 @@ export async function generateTaxDeadlinesForUser(
   }> = []
 
   for (const config of applicableConfigs) {
-    for (const year of years) {
+    for (const year of new Set(years.flatMap(y => [y - 1, y]))) {
       const instances = config.generateDates(year, settings)
 
       for (const instance of instances) {
@@ -122,7 +103,7 @@ export async function generateTaxDeadlinesForUser(
         // Skip if the deadline is in the past
         const today = new Date()
         today.setHours(0, 0, 0, 0)
-        if (adjustedDate < today) {
+        if (!years.includes(adjustedDate.getFullYear()) || adjustedDate < today) {
           continue
         }
 
@@ -156,22 +137,13 @@ export async function generateTaxDeadlinesForUser(
     }
   }
 
-  // Insert new deadlines
-  if (deadlines.length > 0) {
-    const { error: insertError } = await supabase
-      .from('deadlines')
-      .insert(deadlines)
-
-    if (insertError) {
-      log.error('Error inserting deadlines:', insertError)
-      throw insertError
-    }
-  }
-
-  return {
-    created: deadlines.length,
-    deleted: deletedCount,
-  }
+  // The RPC only modifies future open rows. Completed and manual rows
+  // survive both retries and failures during a refresh.
+  const { data, error } = await supabase.rpc('refresh_tax_deadlines', {
+    p_company_id: companyId, p_years: years, p_rows: deadlines,
+  })
+  if (error || !data) throw error ?? new Error('Skattefrister kunde inte uppdateras')
+  return data
 }
 
 /**
@@ -233,7 +205,7 @@ export async function generateNewYearDeadlines(
   // Fetch all companies with company settings
   const { data: allSettings, error } = await supabase
     .from('company_settings')
-    .select('company_id, entity_type, moms_period, f_skatt, vat_registered, pays_salaries, fiscal_year_start_month')
+    .select('company_id, entity_type, moms_period, f_skatt, vat_registered, pays_salaries, vat_base_over_40m, fiscal_year_start_month')
 
   if (error) {
     log.error('Error fetching company settings:', error)
@@ -254,6 +226,7 @@ export async function generateNewYearDeadlines(
           f_skatt: settings.f_skatt,
           vat_registered: settings.vat_registered,
           pays_salaries: settings.pays_salaries ?? false,
+        vat_base_over_40m: settings.vat_base_over_40m === true,
           fiscal_year_start_month: settings.fiscal_year_start_month,
         },
         [newYear, newYear + 1]

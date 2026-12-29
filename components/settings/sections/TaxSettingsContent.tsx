@@ -83,6 +83,7 @@ export function TaxSettingsContent() {
       tax_contact_phone: (formData.get('tax_contact_phone') as string) || null,
       tax_contact_email: (formData.get('tax_contact_email') as string) || null,
       fiscal_year_start_month: parseInt(formData.get('fiscal_year_start_month') as string) || 1,
+      vat_base_over_40m: formData.get('vat_base_over_40m') === 'true',
       pays_salaries: formData.get('pays_salaries') === 'true',
       preliminary_tax_monthly: parseFloat(formData.get('preliminary_tax_monthly') as string) || null,
     }

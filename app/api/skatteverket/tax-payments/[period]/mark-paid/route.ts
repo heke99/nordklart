@@ -15,7 +15,7 @@ export const POST = withRouteContext<{ params: Promise<{ period: string }> }>(
   'bookkeeping.tax_payments.mark_paid',
   async (request, { supabase, companyId }, { params }) => {
   const { period } = await params
-  const periodMatch = /^(\d{4})-(\d{2})$/.exec(period)
+  const periodMatch = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period)
   if (!periodMatch) {
     return NextResponse.json(
       { error: 'Ogiltig period. Använd YYYY-MM (t.ex. 2026-04).' },
@@ -44,6 +44,8 @@ export const POST = withRouteContext<{ params: Promise<{ period: string }> }>(
     .from('agi_declarations')
     .update({ tax_paid_at: new Date().toISOString() })
     .eq('id', agi.id)
+    .eq('company_id', companyId)
+    .is('tax_paid_at', null)
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })

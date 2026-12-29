@@ -3,6 +3,7 @@ import {
   cancelStripeSubscription,
   isStripeLiveMode,
   retrieveStripeSubscription,
+  retrieveStripeChargeInvoice,
   stripeSubscriptionPeriod,
   verifyStripeWebhookSignature,
 } from '@/lib/billing/stripe'
@@ -25,6 +26,11 @@ type StripeObject = {
   payment_intent?: string | null
   charge?: string | { id?: string | null } | null
   payment_status?: string | null
+  subtotal?: number | null
+  total?: number | null
+  total_excluding_tax?: number | null
+  total_taxes?: Array<{ amount: number }> | null
+  total_tax_amounts?: Array<{ amount: number }> | null
   amount_subtotal?: number | null
   amount_total?: number | null
   total_details?: { amount_tax?: number | null } | null
@@ -84,12 +90,10 @@ async function applyOneTimeLifecycle(
     p_event_created_at: toIso(event.created) || toIso(object.created) || new Date().toISOString(),
     p_checkout_session_id: event.type.startsWith('checkout.session.') ? object.id || null : null,
     p_payment_intent_id: object.payment_intent || null,
-    p_charge_id: event.type.startsWith('charge.') && event.type !== 'charge.refunded'
-      ? object.id || chargeIdFromObject(object)
-      : chargeIdFromObject(object) || (event.type === 'charge.refunded' ? object.id || null : null),
+    p_charge_id: event.type === 'charge.refunded' ? object.id || null : chargeIdFromObject(object),
     p_refund_id: event.type.startsWith('refund.') ? object.id || null : null,
     p_payment_status: object.payment_status || object.status || null,
-    p_gross_paid_minor: event.type.startsWith('refund.')
+    p_gross_paid_minor: event.type.startsWith('refund.') || event.type.startsWith('charge.dispute.')
       ? null
       : object.amount_total ?? object.amount_paid ?? object.amount ?? null,
     // For refund.* this is the individual refund amount. PostgreSQL stores it
@@ -105,29 +109,20 @@ async function applyOneTimeLifecycle(
   const result = data as { applied?: boolean; reason?: string } | null
   const isCheckoutEvent = event.type.startsWith('checkout.session.')
   if (!isCheckoutEvent && result?.applied === false && result.reason === 'purchase_not_found') {
+    const charge = event.type === 'charge.refunded' ? object.id : chargeIdFromObject(object)
+    const invoice = object.invoice || (charge ? await retrieveStripeChargeInvoice(charge) : null)
+    if (invoice) {
+      const { data: record, error } = await service.from('stripe_invoice_records')
+        .select('stripe_subscription_id').eq('stripe_invoice_id', invoice).maybeSingle()
+      if (error) throw error
+      if (record?.stripe_subscription_id) return { applied: false, reason: 'subscription_invoice' }
+    }
     // Refund/dispute events may arrive before the checkout event that creates
     // the local purchase. Fail deliberately so Stripe retries instead of
     // permanently marking an economically relevant event as processed.
     throw new Error('STRIPE_PURCHASE_NOT_READY')
   }
   return result
-}
-
-/**
- * Base subscriptions of a company that are billed by Stripe right now. Used
- * to cancel, in Stripe, a base plan that a newer checkout superseded (the
- * finalize RPC only cancels it locally).
- */
-async function liveStripeBaseSubscriptionIds(service: ReturnType<typeof createServiceClient>, companyId: string) {
-  const { data } = await service
-    .from('company_subscriptions')
-    .select('external_subscription_id')
-    .eq('company_id', companyId)
-    .eq('external_provider', 'stripe')
-    .in('status', ['trialing', 'active', 'past_due', 'paused'])
-  return (data ?? [])
-    .map((row) => row.external_subscription_id as string | null)
-    .filter((id): id is string => Boolean(id))
 }
 
 async function syncSubscription(
@@ -246,7 +241,6 @@ export async function POST(request: Request) {
     ) {
       const newSubscriptionId = subscriptionIdFromObject(object)
       const isBaseCheckout = object.metadata?.nordklart_checkout_kind === 'subscription' && companyId && newSubscriptionId
-      const previousBase = isBaseCheckout ? await liveStripeBaseSubscriptionIds(service, companyId) : []
       await service.rpc('stripe_finalize_checkout_v2', {
         p_stripe_event_id: event.id,
         p_stripe_checkout_session_id: object.id,
@@ -259,14 +253,21 @@ export async function POST(request: Request) {
         p_currency: object.currency || null,
         p_stripe_invoice_id: typeof object.invoice === 'string' ? object.invoice : null,
       }).throwOnError()
-      // The finalize RPC cancels a superseded base plan in Nordklart; stop
-      // Stripe from billing it too.
-      for (const superseded of previousBase.filter((id) => id !== newSubscriptionId)) {
-        await cancelStripeSubscription({ subscriptionId: superseded, idempotencyKey: `nordklart-supersede-${superseded}` })
-          .catch((error) => log.error('could not cancel superseded Stripe subscription', {
-            eventId: event.id,
-            error: error instanceof Error ? error.message : String(error),
-          }))
+      if (isBaseCheckout && (object.payment_status === 'paid' || object.payment_status === 'no_payment_required')) {
+        // Only cancel subscriptions captured when this specific checkout replaced them.
+        // On failure the stored event is retryable with the same cancellation targets.
+        const { data: checkout, error } = await service.from('billing_checkout_sessions')
+          .select('superseded_stripe_ids')
+          .eq('company_id', companyId)
+          .eq('stripe_checkout_session_id', object.id)
+          .eq('stripe_subscription_id', newSubscriptionId)
+          .eq('status', 'completed')
+          .maybeSingle()
+        if (error || !checkout) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        for (const id of checkout.superseded_stripe_ids ?? []) {
+          if (!id || id === newSubscriptionId) continue
+          await cancelStripeSubscription({ subscriptionId: id, idempotencyKey: `nordklart-supersede-${id}` })
+        }
       }
       await applyOneTimeLifecycle(service, event, object)
     } else if (event.type === 'checkout.session.async_payment_failed') {
@@ -284,19 +285,23 @@ export async function POST(request: Request) {
       event.type === 'charge.dispute.created' ||
       event.type === 'charge.dispute.closed'
     ) {
-      await applyOneTimeLifecycle(service, event, object)
+      const lifecycle = await applyOneTimeLifecycle(service, event, object)
+      ignored = lifecycle?.reason === 'subscription_invoice'
     } else if (event.type.startsWith('invoice.')) {
+      const taxes = object.total_taxes ?? object.total_tax_amounts
+      const tax = taxes?.reduce((sum, item) => sum + item.amount, 0) ?? object.total_details?.amount_tax
+      const total = object.total ?? object.amount_total
       await service.rpc('stripe_record_invoice_event_v2', {
         p_stripe_event_id: event.id,
         p_stripe_invoice_id: object.id,
         p_stripe_customer_id: object.customer || null,
         p_stripe_subscription_id: subscriptionIdFromObject(object),
         p_invoice_status: object.status || event.type.replace('invoice.', ''),
-        p_amount_subtotal_minor: object.amount_subtotal ?? null,
-        p_amount_tax_minor: object.total_details?.amount_tax ?? null,
-        // The invoice's value incl. VAT, not what has been paid so far (an
-        // open invoice has amount_paid 0).
-        p_amount_total_minor: object.amount_total ?? object.amount_due ?? null,
+        p_amount_subtotal_minor: object.total_excluding_tax ??
+          (total != null && tax != null ? total - tax : object.subtotal ?? object.amount_subtotal ?? null),
+        p_amount_tax_minor: tax ?? null,
+        // amount_due may include customer credits and earlier balances.
+        p_amount_total_minor: total ?? null,
         p_currency: object.currency || null,
         p_hosted_invoice_url: object.hosted_invoice_url || null,
         p_invoice_pdf_url: object.invoice_pdf || null,

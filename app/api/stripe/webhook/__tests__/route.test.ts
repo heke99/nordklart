@@ -18,6 +18,7 @@ vi.mock('@/lib/billing/stripe', async () => {
     verifyStripeWebhookSignature: (...args: unknown[]) => verifySignatureMock(...args),
     retrieveStripeSubscription: (...args: unknown[]) => retrieveSubscriptionMock(...args),
     cancelStripeSubscription: (...args: unknown[]) => cancelSubscriptionMock(...args),
+    retrieveStripeChargeInvoice: vi.fn().mockResolvedValue('in_1'),
     isStripeLiveMode: actual.isStripeLiveMode,
     stripeSubscriptionPeriod: actual.stripeSubscriptionPeriod,
   }
@@ -36,7 +37,9 @@ const mockService = {
     chain.select = () => chain
     chain.eq = () => chain
     chain.in = async () => ({ data: table === 'company_subscriptions' ? liveBaseSubscriptions : [], error: null })
-    chain.maybeSingle = async () => ({ data: table === 'stripe_webhook_events' ? existingEventRow : null, error: null })
+    chain.maybeSingle = async () => ({ data: table === 'stripe_webhook_events' ? existingEventRow
+      : table === 'billing_checkout_sessions' ? {superseded_stripe_ids:liveBaseSubscriptions.map(row=>row.external_subscription_id)}
+      : table === 'stripe_invoice_records' ? {stripe_subscription_id:'sub_1'} : null, error: null })
     chain.insert = (row: Record<string, unknown>) => {
       eventWrites.push({ table, kind: 'insert', ...row })
       return Promise.resolve({ data: null, error: null })
@@ -241,5 +244,53 @@ describe('POST /api/stripe/webhook', () => {
     }))
     expect(cancelSubscriptionMock).toHaveBeenCalledWith(expect.objectContaining({ subscriptionId: 'sub_old' }))
     expect(cancelSubscriptionMock).not.toHaveBeenCalledWith(expect.objectContaining({ subscriptionId: 'sub_new' }))
+  })
+})
+
+
+describe('payment corrections', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    verifySignatureMock.mockReturnValue(true)
+    liveBaseSubscriptions = [{ external_subscription_id:'sub_old' }]
+    existingEventRow = null
+    rpcResult = null
+    rpcCalls.length = 0
+    eventWrites.length = 0
+  })
+  const checkout = (payment_status:string) => webhookRequest({
+    id:'evt_sub',type:'checkout.session.completed',data:{object:{
+      id:'cs_2',payment_status,subscription:'sub_new',
+      metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'subscription'},
+    }},
+  })
+  it('BET-3 leaves the active subscription alone until paid', async () => {
+    expect((await POST(checkout('unpaid'))).status).toBe(200)
+    expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+  })
+  it('BET-4 keeps a failed cancellation retryable', async () => {
+    cancelSubscriptionMock.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({})
+    expect((await POST(checkout('paid'))).status).toBe(500)
+    expect(eventWrites.at(-1)?.status).toBe('failed')
+    existingEventRow={id:'row',status:'failed',attempt_count:1}
+    expect((await POST(checkout('paid'))).status).toBe(200)
+    expect(cancelSubscriptionMock).toHaveBeenCalledTimes(2)
+    expect(cancelSubscriptionMock.mock.calls[0]).toEqual(cancelSubscriptionMock.mock.calls[1])
+  })
+  it('BET-5 records invoice value before customer credit', async () => {
+    await POST(webhookRequest({id:'evt_in',type:'invoice.paid',data:{object:{
+      id:'in_1',subtotal:10000,total:12500,total_taxes:[{amount:2500}],amount_due:7500,
+    }}}))
+    expect(rpcCalls[0].args).toMatchObject({p_amount_subtotal_minor:10000,p_amount_total_minor:12500,p_amount_tax_minor:2500})
+  })
+  it('BET-7 uses the charge ID, never the dispute ID or disputed amount', async () => {
+    await POST(webhookRequest({id:'evt_dp',type:'charge.dispute.created',data:{object:{id:'dp_1',charge:'ch_1',amount:2500}}}))
+    expect(rpcCalls[0].args).toMatchObject({p_charge_id:'ch_1',p_gross_paid_minor:null})
+  })
+  it('BET-8 distinguishes a known subscription invoice from a missing purchase', async () => {
+    rpcResult={applied:false,reason:'purchase_not_found'}
+    const response=await POST(webhookRequest({id:'evt_re',type:'refund.created',data:{object:{id:'re_1',charge:'ch_1',amount:2500}}}))
+    expect(response.status).toBe(200)
+    expect(eventWrites.at(-1)?.status).toBe('ignored')
   })
 })

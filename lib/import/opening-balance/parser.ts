@@ -15,7 +15,7 @@ export function parseAmount(value: unknown): number {
   if (value === null || value === undefined || value === '') return 0
   if (typeof value === 'number') return Math.round(value * 100) / 100
 
-  const str = String(value).trim()
+  const str = String(value).trim().replace(/^−/, '-')
   if (str === '' || str === '-') return 0
 
   // Remove thousand separators (spaces and dots before comma)
@@ -25,8 +25,8 @@ export function parseAmount(value: unknown): number {
     .replace(/\.(?=\d{3})/g, '') // Remove dots used as thousand separators
     .replace(',', '.')        // Swedish decimal comma → dot
 
-  const num = parseFloat(cleaned)
-  if (isNaN(num)) return 0
+  const num = Number(cleaned)
+  if (!Number.isFinite(num)) throw new Error('Ogiltigt belopp i ingående balans: ' + str)
   return Math.round(num * 100) / 100
 }
 

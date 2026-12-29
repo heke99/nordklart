@@ -4,7 +4,7 @@
 // Rendered by the focused /reports/[slug] route (see components/reports/FocusedReport.tsx).
 // The regulated table/figure rendering is unchanged from the original monolith.
 
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { AlertCircle, ChevronDown, ChevronRight } from 'lucide-react'
 import AgentSparkleButton from '@/components/agent/AgentSparkleButton'
+import { balanceDifference } from '@/lib/reports/balance-check'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 import { formatDate } from '@/lib/utils'
 import { roundOre } from '@/lib/money'
@@ -21,6 +22,7 @@ import { ReportExportMenu } from '@/components/reports/ReportExportMenu'
 import { useSettings } from '@/components/settings/useSettings'
 import { TrialBalanceChart } from '@/components/reports/TrialBalanceChart'
 import { VatCompositionChart } from '@/components/reports/VatCompositionChart'
+import { reportErrorText } from '@/lib/reports/report-error'
 import { SkatteverketPanel } from '@/components/reports/SkatteverketPanel'
 import { IncomeExpenseChart } from '@/components/reports/IncomeExpenseChart'
 import { useReportRowExpansion } from '@/components/reports/ReportRowExpansion'
@@ -565,16 +567,21 @@ export function BalanceSheetView({ periodId, yearEndCompanyId, dateRange, onNavi
     )
   }
 
-  const isBalanced = Math.abs(data.total_assets - data.total_equity_liabilities) < 0.01
+  const difference = balanceDifference(data)
+  const isBalanced = difference === 0
 
   return (
     <div className="space-y-4">
-      <ReportExportMenu
-        items={[
-          { format: 'pdf', href: `/api/reports/balance-sheet/pdf?${reportQs}` },
-          { format: 'xlsx', href: `/api/reports/balance-sheet/xlsx?${reportQs}` },
-        ]}
-      />
+      {isBalanced ? (
+        <ReportExportMenu
+          items={[
+            { format: 'pdf', href: `/api/reports/balance-sheet/pdf?${reportQs}` },
+            { format: 'xlsx', href: `/api/reports/balance-sheet/xlsx?${reportQs}` },
+          ]}
+        />
+      ) : (
+        <p role="alert" className="text-destructive">Åtgärda differensen på {formatAmount(difference)} kr före export.</p>
+      )}
 
       {/* Assets */}
       <Card>
@@ -619,7 +626,7 @@ export function BalanceSheetView({ periodId, yearEndCompanyId, dateRange, onNavi
                   Balanserar ej
                 </Badge>
                 <p className="text-sm text-destructive mt-1">
-                  Differens: {formatAmount(Math.abs(data.total_assets - data.total_equity_liabilities))} kr
+                  Differens: {formatAmount(difference)} kr
                 </p>
               </div>
             )}
@@ -943,7 +950,7 @@ export function VatDeclarationView({
   const [periodType, setPeriodType] = useState<VatPeriodType>('quarterly')
   const [year, setYear] = useState(currentYear)
   const [period, setPeriod] = useState(currentQuarter)
-  const [data, setData] = useState<VatDeclaration | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; data: VatDeclaration } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -1031,6 +1038,8 @@ export function VatDeclarationView({
     return params.toString()
   }
 
+  const key = `${settings?.company_id ?? ''}|${vatQueryString()}`
+  const data = loaded?.key === key ? loaded.data : null
   const fetchDeclaration = async () => {
     setLoading(true)
     setError(null)
@@ -1039,12 +1048,14 @@ export function VatDeclarationView({
         `/api/reports/vat-declaration?${vatQueryString()}`
       )
       const result = await res.json()
-      if (result.error) {
-        setError(result.error)
+      if (!res.ok || result.error || !result.data) {
+        setLoaded(null)
+        setError(reportErrorText(result.error, 'Kunde inte hämta momsdeklaration'))
       } else {
-        setData(result.data)
+        setLoaded({ key, data: result.data })
       }
     } catch {
+      setLoaded(null)
       setError('Kunde inte hämta momsdeklaration')
     } finally {
       setLoading(false)
@@ -1341,6 +1352,9 @@ export function VatDeclarationView({
 
       {/* Skatteverket integration panel */}
       <SkatteverketPanel
+        key={key}
+        fiscalPeriodId={isYearly ? fiscalPeriodId ?? undefined : undefined}
+        onCorrected={fetchDeclaration}
         periodType={periodType}
         year={year}
         period={period}

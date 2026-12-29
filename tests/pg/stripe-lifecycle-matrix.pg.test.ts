@@ -643,3 +643,44 @@ describe('Stripe concurrency', () => {
     expect(after - before).toBe(1)
   })
 })
+
+describe('economic corrections', () => {
+  it('BET-1 ignores a late dispute opening after a win', async () => {
+    const { sessionId } = await openCheckout()
+    await finalizeCheckout({ sessionId })
+    const chargeId = 'ch_' + randomUUID()
+    await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId, chargeId, paymentStatus: 'paid', grossMinor: 99000 })
+    await applyEvent({ type: 'charge.dispute.closed', chargeId, disputeStatus: 'won', createdAt: '2026-05-03T10:00:00Z' })
+    const stale = await applyEvent({ type: 'charge.dispute.created', chargeId, disputeStatus: 'needs_response', createdAt: '2026-05-02T10:00:00Z' })
+    expect(stale.stale_event).toBe(true)
+    expect(stale.access_revoked_at).toBeNull()
+    expect(['active','paid']).toContain(stale.status)
+  })
+
+  it('BET-6 restores a failed full refund unless a dispute still blocks access', async () => {
+    const { sessionId } = await openCheckout()
+    await finalizeCheckout({ sessionId })
+    const chargeId = 'ch_' + randomUUID()
+    await applyEvent({ type:'checkout.session.completed', checkoutSessionId:sessionId, chargeId, paymentStatus:'paid', grossMinor:99000 })
+    const refund = { chargeId, refundId:'re_'+randomUUID(), refundedMinor:99000 }
+    await applyEvent({ ...refund, type:'refund.created', paymentStatus:'succeeded', createdAt:'2026-05-02T10:00:00Z' })
+    const failed = await applyEvent({ ...refund, type:'refund.failed', paymentStatus:'failed', createdAt:'2026-05-03T10:00:00Z' })
+    expect(failed.refunded_minor).toBe(0)
+    expect(failed.access_revoked_at).toBeNull()
+    expect(['active','paid']).toContain(failed.status)
+    await applyEvent({ type:'charge.dispute.created', chargeId, createdAt:'2026-05-04T10:00:00Z' })
+    const late = await applyEvent({ ...refund, type:'refund.updated', paymentStatus:'failed', createdAt:'2026-05-05T10:00:00Z' })
+    expect(late.access_revoked_at).not.toBeNull()
+  })
+
+  it('BET-2 protects the amount, tax and links of a paid invoice', async () => {
+    const { companyId } = await seedCompany()
+    const id = 'in_' + randomUUID()
+    const db = getPool()
+    await db.query(`insert into stripe_invoice_records(company_id,stripe_invoice_id,status,amount_excl_vat,tax_amount,amount_incl_vat,invoice_pdf_url)
+                    values ($1,$2,'paid',100,25,125,'test.pdf')`, [companyId,id])
+    await db.query(`update stripe_invoice_records set status='draft',amount_excl_vat=80,tax_amount=20,amount_incl_vat=100,invoice_pdf_url=null where stripe_invoice_id=$1`, [id])
+    const { rows } = await db.query(`select status,amount_excl_vat::int,tax_amount::int,amount_incl_vat::int,invoice_pdf_url from stripe_invoice_records where stripe_invoice_id=$1`,[id])
+    expect(rows[0]).toEqual({status:'paid',amount_excl_vat:100,tax_amount:25,amount_incl_vat:125,invoice_pdf_url:'test.pdf'})
+  })
+})

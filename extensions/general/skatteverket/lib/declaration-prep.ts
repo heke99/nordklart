@@ -151,7 +151,7 @@ export async function buildAgiUnderlag(
 
   const { data: run, error: runError } = await supabase
     .from('salary_runs')
-    .select('status')
+    .select('status, payment_date')
     .eq('id', salaryRunId)
     .eq('company_id', companyId)
     .single()
@@ -185,6 +185,9 @@ export async function buildAgiUnderlag(
   }
 
   const period = formatRedovisningsperiod('monthly', declaration.period_year, declaration.period_month)
+  if (run.payment_date?.slice(0, 7).replace('-', '') !== period) {
+    throw new Error('AGI gäller fel utbetalningsmånad. Stäm av deklarationen.')
+  }
 
   return {
     arbetsgivare,

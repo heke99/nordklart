@@ -152,3 +152,26 @@ describe('F27, F33, L5, L9 calendar to persisted pay', () => {
     if (absence_type==='sick') expect(row.insert_lines.filter((line:{item_type:string})=>line.item_type==='sick_karens')).toHaveLength(1)
   })
 })
+
+describe('F28–30 calendar inputs', () => {
+  it.each([['calendar',0],['manual',1400]] as const)('uses the %s origin after clearing the calendar',async (hoursSource,gross)=>{
+    const row={...employee('e1',{salary_type:'hourly',hourly_rate:200,monthly_salary:0}),
+      hours_worked:7,calculation_breakdown:{hoursSource}}
+    const {client,rpc}=makeSupabase({salary_runs:{...RUN,input_revision:73},salary_run_employees:[row]},{data:RUN,error:null})
+    await runSalaryCalculation({supabase:client,companyId:COMPANY,salaryRunId:RUN.id,log,requestId:'r'})
+    const payload=rpc.mock.calls[0][1]
+    expect(payload.p_totals.input_revision).toBe(73)
+    expect(payload.p_employees[0].replace_item_types).toContain('hourly_salary')
+    expect(payload.p_employees[0].update).toMatchObject({gross_salary:gross,hours_worked:gross / 200})
+  })
+
+  it('removes a deleted derived bike benefit without touching a manual one',async()=>{
+    const row=employee('e1',{monthly_salary:21000})
+    const benefit={...row.line_items[0],item_type:'benefit_bike',amount:200,is_vacation_basis:false}
+    const {client,rpc}=makeSupabase({salary_runs:RUN,salary_run_employees:[{
+      ...row,line_items:[{...benefit,generated_benefit:true,source_benefit_id:null},{...benefit,amount:100}],
+    }]},{data:RUN,error:null})
+    await runSalaryCalculation({supabase:client,companyId:COMPANY,salaryRunId:RUN.id,log,requestId:'r'})
+    expect(rpc.mock.calls[0][1].p_employees[0].update).toMatchObject({benefit_values:100,tax_withheld:6330})
+  })
+})

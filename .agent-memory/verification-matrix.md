@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — andra genomförandeomgången
+
+Betalningar 20 PG och 58 unit. Import/SIE 622. Perioder, kontosummor och bankdatum 12 PG i UTC. Se plan-status.md för fler delprov. Separata körningar kan överlappa.
+
 ## 2026-12-29 — genomförande av åtgärdsplanen
 
 Se docs/audits/system/plan-status.md för riktade prov. Chromium 390 och 1280 med simulerat API för personalkort. Separata lagerprov gav 23 enhetsprov och 6 PostgreSQL-prov godkända. Full körning pågår.

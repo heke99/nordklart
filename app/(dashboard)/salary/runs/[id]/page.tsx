@@ -70,6 +70,11 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
   const [taxPayment, setTaxPayment] = useState<{
     tax_payment_file_generated_at: string | null
     tax_paid_at: string | null
+    paymentDeadline: string
+    paymentDate: string
+    filingDeadline: string
+    total_tax: number
+    total_avgifter: number
   } | null>(null)
 
   async function loadRun() {
@@ -77,12 +82,13 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
     if (res.ok) {
       const { data } = await res.json()
       setRun(data)
-      if (data?.period_year && data?.period_month) {
-        const period = `${data.period_year}-${String(data.period_month).padStart(2, '0')}`
+      setTaxPayment(null)
+      if (data?.payment_date && data.agi_generated_at) {
+        const period = data.payment_date.slice(0, 7)
         const txRes = await fetch(`/api/skatteverket/tax-payments/${period}`)
         if (txRes.ok) {
           const tx = await txRes.json()
-          setTaxPayment(tx.data)
+          setTaxPayment(tx.data?.salary_run_id === id ? tx.data : null)
         }
       }
     }
@@ -259,7 +265,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
     }
     const blob = await res.blob()
     const url = URL.createObjectURL(blob)
-    const periodLabel = `${run!.period_year}${String(run!.period_month).padStart(2, '0')}`
+    const periodLabel = run!.payment_date.slice(0, 7).replace('-', '')
     const a = document.createElement('a')
     a.href = url
     a.download = `AGI_${periodLabel}.xml`
@@ -287,6 +293,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
 
   const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
   const employees = (run.employees || []) as SalaryRunEmployee[]
+  const stale = run.calculated_revision == null || run.calculated_revision !== run.input_revision
   const addedEmployeeIds = new Set(employees.map(e => e.employee_id))
   const notAdded = availableEmployees.filter(e => !addedEmployeeIds.has(e.id))
 
@@ -311,6 +318,12 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
           {STATUS_LABELS[run.status]}
         </Badge>
       </div>
+
+      {run.status === 'draft' && stale && (
+        <p role="status" className="text-sm text-destructive">
+          Beräkna lönen innan du granskar den. Tidigare belopp kan vara inaktuella.
+        </p>
+      )}
 
       {/* Summary cards — recompute from per-employee rows so manual overrides
           (avancerat läge) are reflected immediately, without relying on
@@ -544,11 +557,14 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       )}
 
       {/* Tax payment (skatt + arbetsgivaravgifter) — once AGI has been generated */}
-      {run.status === 'booked' && run.agi_generated_at && (
+      {run.status === 'booked' && run.agi_generated_at && taxPayment && (
         <TaxPaymentPanel
-          period={periodLabel}
-          totalTax={run.total_tax}
-          totalAvgifter={run.total_avgifter}
+          period={run.payment_date.slice(0, 7)}
+          paymentDate={taxPayment.paymentDate}
+          filingDeadline={taxPayment.filingDeadline}
+          paymentDeadline={taxPayment.paymentDeadline}
+          totalTax={taxPayment.total_tax}
+          totalAvgifter={taxPayment.total_avgifter}
           paymentFileGeneratedAt={taxPayment?.tax_payment_file_generated_at ?? null}
           taxPaidAt={taxPayment?.tax_paid_at ?? null}
           readOnly={!canWrite}
@@ -562,7 +578,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
           <AGIPanel
             salaryRunId={id}
             arbetsgivare={(run as SalaryRunWithArbetsgivare).arbetsgivare ?? ''}
-            period={`${run.period_year}${String(run.period_month).padStart(2, '0')}`}
+            period={run.payment_date.slice(0, 7).replace('-', '')}
             agiGeneratedAt={run.agi_generated_at}
             agiSubmittedAt={run.agi_submitted_at}
             readOnly={!canWrite}
@@ -601,11 +617,11 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
                 {actionLoading === 'calculate' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Calculator className="mr-2 h-4 w-4" />}
                 Beräkna
               </Button>
-              <Button variant="outline" onClick={handlePreview} disabled={!!actionLoading || run.total_gross === 0}>
+              <Button variant="outline" onClick={handlePreview} disabled={!!actionLoading || stale || employees.length === 0}>
                 {actionLoading === 'preview' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Eye className="mr-2 h-4 w-4" />}
                 Förhandsgranska
               </Button>
-              <Button onClick={() => handleAction('review')} disabled={!!actionLoading || run.total_gross === 0}>
+              <Button onClick={() => handleAction('review')} disabled={!!actionLoading || stale || employees.length === 0}>
                 Till granskning
               </Button>
             </>

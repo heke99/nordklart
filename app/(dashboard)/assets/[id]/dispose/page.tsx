@@ -1,6 +1,10 @@
 'use client'
 
 import { use, useCallback, useEffect, useMemo, useState } from 'react'
+import { roundOre } from '@/lib/money'
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { validReportDate } from '@/lib/reports/date-range'
+import { disposalVat, disposalVatError, parseAssetAmount } from '@/lib/bokslut/assets/amounts'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Loader2, Lock } from 'lucide-react'
@@ -48,10 +52,6 @@ const VAT_TREATMENT_OPTIONS: { value: VatTreatment; label: string; rate: number 
   { value: 'exempt', label: 'Momsfri', rate: null },
 ]
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100
-}
-
 export default function DisposeAssetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const router = useRouter()
@@ -64,7 +64,7 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
   const [submitting, setSubmitting] = useState(false)
 
   // Form state
-  const [disposalDate, setDisposalDate] = useState<string>(() => new Date().toISOString().slice(0, 10))
+  const [disposalDate, setDisposalDate] = useState<string>(() => stockholmToday())
   const [proceeds, setProceeds] = useState<string>('')
   const [vatTreatment, setVatTreatment] = useState<VatTreatment>('standard_25')
   const [vatAmount, setVatAmount] = useState<string>('')
@@ -73,7 +73,7 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
   const [proceedsAccount, setProceedsAccount] = useState<string>('1930')
 
   // Jämkning state
-  const [jamkningEnabled, setJamkningEnabled] = useState(false)
+  const [jamkningChoice, setJamkningEnabled] = useState(false)
   const [originalInputVat, setOriginalInputVat] = useState<string>('')
 
   // Load asset + periods
@@ -123,35 +123,18 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
       const match = periods.find(
         (p) => disposalDate >= p.period_start && disposalDate <= p.period_end,
       )
-      if (match && match.id !== periodId) setPeriodId(match.id)
+      if ((match?.id ?? '') !== periodId) setPeriodId(match?.id ?? '')
     }, 0)
     return () => clearTimeout(timer)
   }, [disposalDate, periods, periodId])
 
   // Derived: VAT rate from treatment
   const selectedVatOpt = VAT_TREATMENT_OPTIONS.find((o) => o.value === vatTreatment)
-  const proceedsNum = Number(proceeds) || 0
-  const computedVat = useMemo(() => {
-    if (!selectedVatOpt || selectedVatOpt.rate === null) return 0
-    // Standard convention: proceeds is GROSS (incl VAT).
-    // vat = gross × rate / (1 + rate)
-    return round2((proceedsNum * selectedVatOpt.rate) / (1 + selectedVatOpt.rate))
-  }, [proceedsNum, selectedVatOpt])
-
-  // Auto-fill VAT amount when auto-calc is on.
-  useEffect(() => {
-    if (!vatAutoCalc) return
-    // Defer to the next macrotask so setVatAmount does not run synchronously
-    // within the effect body.
-    const timer = setTimeout(() => {
-      if (selectedVatOpt && selectedVatOpt.rate !== null) {
-        setVatAmount(String(computedVat))
-      } else {
-        setVatAmount('0')
-      }
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [computedVat, selectedVatOpt, vatAutoCalc])
+  const proceedsNum = parseAssetAmount(proceeds)
+  const isVatLineTreatment = selectedVatOpt?.rate != null
+  const computedVat = proceedsNum == null ? null : disposalVat(proceedsNum, vatTreatment)
+  const vatNum = vatAutoCalc || !isVatLineTreatment ? computedVat : parseAssetAmount(vatAmount)
+  const netProceeds = proceedsNum == null || vatNum == null ? null : roundOre(proceedsNum - vatNum)
 
   // Jämkning eligibility — derived from asset + disposal date.
   const eligibility = useMemo(() => {
@@ -165,20 +148,10 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
     })
   }, [asset, disposalDate])
 
-  // Auto-enable jämkning toggle when disposal falls within the correction period.
-  useEffect(() => {
-    if (!eligibility?.withinCorrectionPeriod || jamkningEnabled) return
-    // Defer to the next macrotask so setJamkningEnabled does not run
-    // synchronously within the effect body.
-    const timer = setTimeout(() => {
-      setJamkningEnabled(true)
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [eligibility?.withinCorrectionPeriod, jamkningEnabled])
-
-  const originalInputVatNum = Number(originalInputVat) || 0
+  const jamkningEnabled = jamkningChoice && !!eligibility?.withinCorrectionPeriod
+  const originalInputVatNum = parseAssetAmount(originalInputVat)
   const jamkningAmount = useMemo(() => {
-    if (!jamkningEnabled || !eligibility) return 0
+    if (!jamkningEnabled || !eligibility || !originalInputVatNum) return 0
     return computeJamkningAmount({
       originalInputVat: originalInputVatNum,
       totalCorrectionMonths: eligibility.totalCorrectionMonths,
@@ -187,20 +160,33 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
     })
   }, [jamkningEnabled, eligibility, originalInputVatNum])
 
+  const selectedPeriod = periods.find((p) => p.id === periodId)
+  const periodLocked = selectedPeriod && (selectedPeriod.is_closed || selectedPeriod.locked_at != null)
+  const validationError = (() => {
+    if (!asset || !validReportDate(disposalDate) || disposalDate < asset.acquisition_date) {
+      return 'Avyttring får ske tidigast på anskaffningsdagen.'
+    }
+    if (!selectedPeriod || disposalDate < selectedPeriod.period_start || disposalDate > selectedPeriod.period_end || periodLocked) {
+      return 'Välj ett datum i en öppen räkenskapsperiod.'
+    }
+    if (!/^\d{4}$/.test(proceedsAccount)) return 'Ange ett fyrsiffrigt mottagarkonto.'
+    if (proceedsNum === null) return 'Ange erhållet belopp med högst två decimaler. Skriv 0 vid avyttring utan ersättning.'
+    if (vatNum === null) return 'Ange utgående moms med högst två decimaler.'
+    if (jamkningEnabled && !jamkningAmount) return 'Ange ett giltigt momsavdrag som ger ett positivt jämkningsbelopp.'
+    return disposalVatError(proceedsNum, vatNum, vatTreatment)
+  })()
+
   const handleSubmit = useCallback(async () => {
-    if (!asset || !periodId) return
+    if (!asset || validationError || submitting || !canWrite) return
     setSubmitting(true)
-    const vatNum = Number(vatAmount) || 0
     const body: Record<string, unknown> = {
       disposed_at: disposalDate,
       disposed_proceeds: proceedsNum,
       fiscal_period_id: periodId,
       proceeds_account: proceedsAccount,
     }
-    if (vatNum > 0) {
-      body.proceeds_vat = vatNum
-      body.vat_treatment = vatTreatment
-    }
+    body.proceeds_vat = vatNum
+    body.vat_treatment = vatTreatment
     if (jamkningEnabled && jamkningAmount > 0 && eligibility) {
       body.jamkning_amount = jamkningAmount
       body.jamkning_remaining_months = eligibility.remainingMonths
@@ -250,7 +236,10 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
     proceedsNum,
     router,
     toast,
-    vatAmount,
+    vatNum,
+    canWrite,
+    submitting,
+    validationError,
     vatTreatment,
   ])
 
@@ -311,13 +300,6 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
     )
   }
 
-  const netProceeds = round2(proceedsNum - (Number(vatAmount) || 0))
-  const isVatLineTreatment = selectedVatOpt?.rate !== null
-  const selectedPeriod = periods.find((p) => p.id === periodId)
-  const periodLocked = selectedPeriod
-    ? selectedPeriod.is_closed || selectedPeriod.locked_at !== null
-    : false
-
   return (
     <div className="space-y-8">
       <PageHeader
@@ -365,6 +347,7 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
               <Input
                 id="disposalDate"
                 type="date"
+                min={asset.acquisition_date}
                 value={disposalDate}
                 onChange={(e) => setDisposalDate(e.target.value)}
                 className="tabular-nums"
@@ -424,7 +407,7 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Moms vid avyttring (ML 3 kap 3 §)</CardTitle>
+          <CardTitle className="text-base">Moms vid avyttring</CardTitle>
         </CardHeader>
         <CardContent className="p-6 pt-0 space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -452,7 +435,7 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
               <Input
                 id="vatAmount"
                 inputMode="decimal"
-                value={vatAmount}
+                value={vatAutoCalc || !isVatLineTreatment ? computedVat ?? '' : vatAmount}
                 onChange={(e) => {
                   setVatAutoCalc(false)
                   setVatAmount(e.target.value)
@@ -465,7 +448,10 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Switch
                     checked={vatAutoCalc}
-                    onCheckedChange={setVatAutoCalc}
+                    onCheckedChange={(enabled) => {
+                      if (!enabled) setVatAmount(String(computedVat ?? ''))
+                      setVatAutoCalc(enabled)
+                    }}
                     aria-label="Räkna ut moms automatiskt"
                   />
                   <span>Räkna ut moms automatiskt</span>
@@ -477,15 +463,15 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
           <div className="rounded-md bg-secondary/40 p-3 text-xs space-y-1">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Brutto</span>
-              <span className="tabular-nums">{formatCurrency(proceedsNum)}</span>
+              <span className="tabular-nums">{proceedsNum == null ? '—' : formatCurrency(proceedsNum)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Moms</span>
-              <span className="tabular-nums">{formatCurrency(Number(vatAmount) || 0)}</span>
+              <span className="tabular-nums">{vatNum == null ? '—' : formatCurrency(vatNum)}</span>
             </div>
             <div className="flex justify-between font-medium">
               <span>Netto</span>
-              <span className="tabular-nums">{formatCurrency(netProceeds)}</span>
+              <span className="tabular-nums">{netProceeds == null ? '—' : formatCurrency(netProceeds)}</span>
             </div>
           </div>
         </CardContent>
@@ -493,16 +479,19 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Jämkning av ingående moms (ML 8a kap)</CardTitle>
+          <CardTitle className="text-base">Jämkning av ingående moms</CardTitle>
         </CardHeader>
         <CardContent className="p-6 pt-0 space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Bedöm om avdraget ska justeras innan du väljer jämkning. Månaderna är ett beräkningsstöd.
+          </p>
           {eligibility?.withinCorrectionPeriod ? (
             <Badge variant="warning">
               Inom korrigeringstid ({eligibility.remainingMonths} mån kvar av{' '}
               {eligibility.totalCorrectionMonths})
             </Badge>
           ) : (
-            <Badge variant="secondary">Utanför korrigeringstid — ingen jämkning behövs</Badge>
+            <Badge variant="secondary">Utanför beräknad korrigeringstid</Badge>
           )}
 
           <div className="flex items-center gap-3">
@@ -546,19 +535,20 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
                 <div className="space-y-2">
                   <Label>Beräknad jämkning</Label>
                   <div className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm tabular-nums font-medium">
-                    {formatCurrency(jamkningAmount)}
+                    {jamkningAmount === 0 ? '—' : formatCurrency(jamkningAmount)}
                   </div>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
                 Jämkningen bokförs som kredit på 2641 (återförd ingående moms) och debet på
-                förlustkontot för tillgångsklassen.
+                6991 (övriga externa kostnader).
               </p>
             </div>
           )}
         </CardContent>
       </Card>
 
+      {validationError && <p role="status" className="text-sm text-destructive">{validationError}</p>}
       <div className="flex justify-end gap-2">
         <Link href="/assets">
           <Button variant="secondary" disabled={submitting}>
@@ -567,14 +557,7 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
         </Link>
         <Button
           onClick={handleSubmit}
-          disabled={
-            !canWrite ||
-            submitting ||
-            !periodId ||
-            periodLocked ||
-            proceedsNum < 0 ||
-            (proceeds !== '' && Number.isNaN(proceedsNum))
-          }
+          disabled={!canWrite || submitting || !!validationError}
           title={!canWrite ? 'Endast användare med skrivrättigheter kan avyttra tillgångar.' : undefined}
         >
           {!canWrite && <Lock className="mr-1 h-4 w-4" />}

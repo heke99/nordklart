@@ -426,3 +426,10 @@ export function expireStripeCheckoutSession(sessionId: string) {
     { idempotencyKey: `nordklart-expire-${sessionId}` },
   )
 }
+
+export async function retrieveStripeChargeInvoice(chargeId: string) {
+  const charge = await stripeRequest<{ invoice?: string | { id: string } | null }>(
+    `/v1/charges/${encodeURIComponent(chargeId)}`,
+  )
+  return typeof charge.invoice === 'string' ? charge.invoice : charge.invoice?.id ?? null
+}

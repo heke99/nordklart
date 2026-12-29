@@ -365,39 +365,12 @@ export async function runSalaryCalculation(
 
     // 8b. Worked days: hours for hourly employees, shifts for OB/övertid.
     const workedDayRows = workedDayRowsAll.filter((d) => d.employee_id === emp.id)
-    let derivedHoursWorked: number | null = null
-    if (emp.salary_type === 'hourly') {
-      derivedHoursWorked = workedDayRows.reduce(
-        (sum, d) => roundOre((sum + Number(d.hours))),
-        0,
-      )
-      opLog.info('Derived hours_worked from calendar', {
-        employeeId: emp.id,
-        periodStart,
-        periodEnd,
-        rowCount: workedDayRows.length,
-        derivedHoursWorked,
-      })
-
-      // Refresh the hourly_salary line so the Lönerader table matches what
-      // the engine calculated.
-      if (derivedHoursWorked > 0 && (emp.hourly_rate || 0) > 0) {
-        replaceItemTypes.push('hourly_salary')
-        insertLines.push({
-          item_type: 'hourly_salary',
-          description: 'Timlön',
-          quantity: derivedHoursWorked,
-          amount: roundOre((emp.hourly_rate as number) * derivedHoursWorked),
-          is_taxable: true,
-          is_avgift_basis: true,
-          is_vacation_basis: true,
-          is_gross_deduction: false,
-          is_net_deduction: false,
-          account_number: getLineItemAccount('hourly_salary', emp.employment_type),
-          sort_order: 0,
-        })
-      }
-    }
+    const calendarHours = workedDayRows.length > 0 || sre.calculation_breakdown?.hoursSource === 'calendar'
+    const hoursWorked = emp.salary_type === 'hourly'
+      ? calendarHours
+        ? workedDayRows.reduce((sum,d) => roundOre(sum + Number(d.hours)),0)
+        : sre.hours_worked ?? 0
+      : null
 
     const employeeName = `${emp.first_name} ${emp.last_name}`
     if (absenceResult.flagLakarintyg) lakarintygEmployees.push(employeeName)
@@ -486,7 +459,7 @@ export async function runSalaryCalculation(
       .filter((li: Record<string, unknown>) => {
         if (DERIVED_ABSENCE_TYPES.includes(li.item_type as SalaryLineItemType)) return false
         if (DERIVED_PREMIUM_TYPES.includes(li.item_type as ShiftPremiumItemType)) return false
-        if (li.source_benefit_id) return false
+        if (li.source_benefit_id || li.generated_benefit) return false
         if (li.item_type === 'semesterersattning') return false
         return true
       })
@@ -535,10 +508,7 @@ export async function runSalaryCalculation(
         salaryType: emp.salary_type,
         monthlySalary: emp.monthly_salary || 0,
         hourlyRate: emp.hourly_rate || undefined,
-        hoursWorked:
-          derivedHoursWorked !== null && derivedHoursWorked > 0
-            ? derivedHoursWorked
-            : sre.hours_worked || undefined,
+        hoursWorked: hoursWorked ?? undefined,
         employmentDegree: emp.employment_degree,
         taxTableNumber: emp.tax_table_number,
         taxColumn: emp.tax_column || 1,
@@ -589,6 +559,21 @@ export async function runSalaryCalculation(
       warnings.push(`${emp.first_name} ${emp.last_name}: Kontantlönen räcker inte för hela skatteavdraget. Skillnad ${result.taxShortfall} kr.`)
     }
 
+    // Replace both old and current salary types after contract changes.
+    // These are the reserved base lines, distinct from manual additions.
+    replaceItemTypes.push('hourly_salary','monthly_salary')
+    const baseType = emp.salary_type === 'hourly' ? 'hourly_salary' : 'monthly_salary'
+    if (result.baseSalary > 0) {
+      insertLines.push({
+        item_type: baseType,
+        description: baseType === 'hourly_salary' ? 'Timlön' : 'Grundlön',
+        quantity: hoursWorked, amount: result.baseSalary,
+        is_taxable: true, is_avgift_basis: true, is_vacation_basis: true,
+        is_gross_deduction: false, is_net_deduction: false,
+        account_number: getLineItemAccount(baseType, emp.employment_type), sort_order: 0,
+      })
+    }
+
     // Aggregated absence counts derived from per-day records.
     const vacationDays = (sre.line_items || [])
       .filter((li: Record<string, unknown>) => li.item_type === 'vacation')
@@ -623,10 +608,10 @@ export async function runSalaryCalculation(
       replace_benefit_rows: true,
       insert_lines: insertLines,
       update: {
-        hours_worked:
-          derivedHoursWorked !== null && derivedHoursWorked > 0
-            ? derivedHoursWorked
-            : sre.hours_worked,
+        hours_worked: hoursWorked,
+        monthly_salary: emp.monthly_salary ?? 0,
+        employment_degree: emp.employment_degree,
+        salary_type: emp.salary_type,
         gross_salary: result.grossSalary,
         gross_deductions: result.grossDeductions,
         benefit_values: result.benefitValues,
@@ -647,7 +632,7 @@ export async function runSalaryCalculation(
         vab_days: absenceResult.aggregated.vabDays,
         parental_days: absenceResult.aggregated.parentalDays,
         vacation_days_taken: vacationDays,
-        calculation_breakdown: { steps: result.steps },
+        calculation_breakdown: { steps: result.steps, hoursSource: calendarHours ? 'calendar' : 'manual' },
         ytd_gross: roundOre(ytd.gross + result.grossSalary),
         ytd_tax: roundOre(ytd.tax + result.taxWithheld),
         ytd_net: roundOre(ytd.net + result.netSalary),
@@ -669,6 +654,7 @@ export async function runSalaryCalculation(
     p_run_id: id,
     p_employees: employeeWrites,
     p_totals: {
+      input_revision: run.input_revision,
       total_gross: roundOre(totalGross),
       total_tax: roundOre(totalTax),
       total_net: roundOre(totalNet),
@@ -680,6 +666,9 @@ export async function runSalaryCalculation(
   })
 
   if (updateError) {
+    if (updateError.code === '40001') {
+      return {ok:false, code:'SALARY_RUN_CALCULATE_FAILED', status:409, details:{reason:'inputs_changed'}}
+    }
     if (updateError.code === '55000') {
       return {
         ok: false,

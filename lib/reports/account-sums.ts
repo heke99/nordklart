@@ -21,7 +21,7 @@ export interface AccountSumsParams {
  *
  * `rowFallback` computes the same sums from rows. It runs only when the RPC is
  * not available (e.g. a database that has not received the migration yet);
- * the result is identical either way.
+ * filters involving reversal pairs require the RPC.
  */
 export async function fetchAccountSums(
   supabase: SupabaseClient,
@@ -44,6 +44,9 @@ export async function fetchAccountSums(
         sums.set(row.account_number, { debit: Number(row.debit) || 0, credit: Number(row.credit) || 0 })
       }
       return sums
+    }
+    if (params.excludeSourceTypes?.length) {
+      throw new Error('Kunde inte kontrollera vändningar för undantagna verifikationer.')
     }
     if (error) log.warn('account_period_sums unavailable, summing rows', { code: (error as { code?: string }).code })
   }

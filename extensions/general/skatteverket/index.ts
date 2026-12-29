@@ -1408,19 +1408,9 @@ export const skatteverketExtension: Extension = {
           if (kvittens?.uuidKvittens) {
             const periodYear = parseInt(period.slice(0, 4))
             const periodMonth = parseInt(period.slice(4, 6))
-            await ctx.settings.set(
-              `agi_submission_${period}`,
-              JSON.stringify({
-                status: 'signed',
-                arbetsgivare,
-                period,
-                kvittensnummer: kvittens.uuidKvittens,
-                signeradAv: kvittens.signeradAv,
-                signeradTid: kvittens.signeradTid,
-                updatedAt: new Date().toISOString(),
-              }),
-            )
-
+            if (kvittens.period !== period || kvittens.arbetsgivare !== arbetsgivare) {
+              return NextResponse.json({ error: 'Kvittensen gäller en annan arbetsgivare eller period.' }, { status: 409 })
+            }
             // Pin the receipt to the most recent declaration for this period
             // (id desc) so a correction chain doesn't get its kvittens written
             // onto a superseded row. Also stamp salary_runs.agi_submitted_at
@@ -1442,23 +1432,30 @@ export const skatteverketExtension: Extension = {
                 companyId: ctx.companyId, period, uuidKvittens: kvittens.uuidKvittens,
               })
             }
-            const { data: latest } = await ctx.supabase
+            const { data: latest, error: loadError } = await ctx.supabase
               .from('agi_declarations')
-              .select('id, salary_run_id')
+              .select('id, salary_run_id, status, kvittensnummer, is_correction, updated_at')
               .eq('company_id', ctx.companyId)
               .eq('period_year', periodYear)
               .eq('period_month', periodMonth)
               .order('created_at', { ascending: false })
               .limit(1)
               .maybeSingle()
-            if (latest?.id) {
+            if (loadError || !latest) {
+              return NextResponse.json({ error: 'Deklarationen saknas.' }, { status: 409 })
+            }
+            if (latest.kvittensnummer !== kvittens.uuidKvittens) {
+              if (latest.status !== 'pending_signature' || (latest.is_correction &&
+                (!kvittens.signeradTid || !(Date.parse(kvittens.signeradTid) >= Date.parse(latest.updated_at))))) {
+                return NextResponse.json({ error: 'Kvittensen kan inte kopplas till aktuell deklaration.' }, { status: 409 })
+              }
               // submitted_by is the auth.users UUID we have on hand (the
               // operator who polled the kvittens endpoint). The actual
               // BankID signer is identified by kvittens.signeradAv (a
               // personnummer string), which we preserve in response_data
               // alongside the rest of the receipt — that's the legally
               // load-bearing audit record per BFL 5 kap 6§.
-              await ctx.supabase
+              const { error: receiptError } = await ctx.supabase
                 .from('agi_declarations')
                 .update({
                   status: 'submitted',
@@ -1476,14 +1473,26 @@ export const skatteverketExtension: Extension = {
                 })
                 .eq('id', latest.id)
 
-              if (latest.salary_run_id) {
-                await ctx.supabase
-                  .from('salary_runs')
-                  .update({ agi_submitted_at: submittedAt })
-                  .eq('id', latest.salary_run_id)
-                  .eq('company_id', ctx.companyId)
+                .eq('company_id', ctx.companyId)
+                .eq('status', 'pending_signature')
+                .eq('salary_run_id', latest.salary_run_id)
+                .select('id').single()
+              if (receiptError) {
+                return NextResponse.json({ error: 'Kvittensen kunde inte registreras. Läs in den igen.' }, { status: 409 })
               }
             }
+            await ctx.settings.set(
+              `agi_submission_${period}`,
+              JSON.stringify({
+                status: 'signed',
+                arbetsgivare,
+                period,
+                kvittensnummer: kvittens.uuidKvittens,
+                signeradAv: kvittens.signeradAv,
+                signeradTid: kvittens.signeradTid,
+                updatedAt: new Date().toISOString(),
+              }),
+            )
 
             // Unified pipeline: kvittens observerad — AGI:n är inlämnad och
             // signerad hos Skatteverket.
@@ -1979,13 +1988,13 @@ export const skatteverketExtension: Extension = {
             status: 'booked',
           }))
 
-          const { error } = await ctx.supabase
+          const { count, error } = await ctx.supabase
             .from('skattekonto_transactions')
-            .upsert(rows, { onConflict: 'company_id,dedup_key', ignoreDuplicates: true })
+            .upsert(rows, { onConflict: 'company_id,dedup_key', ignoreDuplicates: true, count: 'exact' })
 
-          if (error) {
+          if (error || count == null) {
             return NextResponse.json(
-              { error: `Kunde inte spara transaktionerna: ${error.message}` },
+              { error: `Kunde inte bekräfta importen: ${error?.message ?? 'antal saknas'}` },
               { status: 500 },
             )
           }
@@ -1998,7 +2007,8 @@ export const skatteverketExtension: Extension = {
 
           return NextResponse.json({
             data: {
-              imported: rows.length,
+              imported: count,
+              duplicates: rows.length - count,
               issues: parsed.issues,
             },
           })

@@ -269,3 +269,17 @@ describe('deriveAbsenceLineItems — empty', () => {
     expect(result.flagLakarintyg).toBe(false)
   })
 })
+
+it('carries only unused karens from a half day across the period boundary',()=>{
+  const result=deriveAbsenceLineItems(baseInput({monthlySalary:21000,
+    lookbackSickDates:['2026-03-31'],lookbackSickHours:{'2026-03-31':4},
+    periodDays:days([['2026-04-01','sick']]),
+  }))
+  expect(result.lineItems.find(i=>i.item_type==='sick_karens')?.amount).toBe(-375.38)
+})
+it('protects just the remaining VAB day at the eligibility boundary',()=>{
+  const result=deriveAbsenceLineItems(baseInput({monthlySalary:21000,vabDaysYtd:119,
+    periodDays:days([['2026-04-01','vab'],['2026-04-02','vab']]),
+  }))
+  expect(result.lineItems.map(i=>i.is_vacation_basis)).toEqual([true,false])
+})

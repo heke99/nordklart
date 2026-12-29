@@ -75,7 +75,7 @@ export function computeAnnualDepreciation(
   fiscalPeriod: Pick<FiscalPeriod, 'period_start' | 'period_end'>,
   priorAccumulated: number = 0,
 ): { amount: number; proRated: boolean } {
-  if (asset.disposed_at && asset.disposed_at < fiscalPeriod.period_start) {
+  if (asset.acquisition_date > fiscalPeriod.period_end || (asset.disposed_at && asset.disposed_at < fiscalPeriod.period_start)) {
     return { amount: 0, proRated: false }
   }
 
@@ -295,7 +295,7 @@ export async function proposeAnnualPostings(
     // the true accumulated depreciation per asset for net book value.
     supabase
       .from('depreciation_schedules')
-      .select('asset_id, planned_depreciation, journal_entry_id, fiscal_period_id')
+      .select('asset_id, planned_depreciation, journal_entry_id, fiscal_period_id, period:fiscal_periods!inner(period_end)')
       .eq('company_id', companyId)
       .neq('fiscal_period_id', fiscalPeriodId)
       .not('journal_entry_id', 'is', null),
@@ -304,6 +304,8 @@ export async function proposeAnnualPostings(
   if (periodResult.error || !periodResult.data) {
     throw new Error('Fiscal period not found')
   }
+  if (currentSchedulesResult.error) throw currentSchedulesResult.error
+  if (priorSchedulesResult.error) throw priorSchedulesResult.error
   const period = periodResult.data
   const existing = new Map<string, { id: string; journal_entry_id: string | null }>(
     (currentSchedulesResult.data ?? []).map(
@@ -318,18 +320,20 @@ export async function proposeAnnualPostings(
   // depreciation on the books before this period — does not yet count this
   // period's proposal or any unposted current-period draft.
   const priorAccumulated = new Map<string, number>()
-  for (const row of (priorSchedulesResult.data ?? []) as Array<{
+  for (const row of (priorSchedulesResult.data ?? []) as unknown as Array<{
+    period: { period_end: string }
     asset_id: string
     planned_depreciation: number | string
   }>) {
+    if (row.period.period_end >= period.period_start) continue
     const v = Number(row.planned_depreciation) || 0
     priorAccumulated.set(row.asset_id, (priorAccumulated.get(row.asset_id) ?? 0) + v)
   }
 
   const items: AssetDepreciation[] = []
   for (const asset of assets) {
-    // Skip assets disposed before period start
-    if (asset.disposed_at && asset.disposed_at < period.period_start) continue
+    // The disposal entry has already cleared cost and accumulated depreciation.
+    if (asset.disposed_at) continue
 
     const accumulatedBefore = priorAccumulated.get(asset.id) ?? 0
     const { amount, proRated } = computeAnnualDepreciation(

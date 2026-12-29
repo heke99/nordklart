@@ -159,6 +159,7 @@ export interface DeriveInput {
    *  previous month already consumed some of the 14-day window) and to
    *  count karensavdrag for högriskskydd. */
   lookbackSickDates: string[]
+  lookbackSickHours?: Record<string,number>
   /** Year-to-date VAB days for this employee, excluding the current period. */
   vabDaysYtd: number
   /** Parental leave days in the current pregnancy window (best-effort:
@@ -175,6 +176,8 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
   const days = (rows: AbsenceDay[]) => rows.reduce(
     (total,row) => total + Math.min(1, (row.hours ?? scheduled) / scheduled), 0,
   )
+  const sickDayFractions = new Map(periodDays.filter(d => d.absence_type === 'sick')
+    .map(day => [day.absence_date, days([day])]))
   const periodSickDates = periodDays
     .filter(d => d.absence_type === 'sick')
     .map(d => d.absence_date)
@@ -231,28 +234,25 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
 
       const segmentStartsInPeriod = seg.startDate >= periodMin
 
-      // Karens for the segment? Day 1 of segment, only if it starts in this
-      // period and the högriskskydd cap isn't hit. (If the segment started
-      // in a prior pay period, the karens was already booked there; nothing
-      // to emit here.)
-      if (segmentStartsInPeriod) {
-        if (karensInWindow < cap) {
-          lineItems.push({
-            item_type: 'sick_karens',
-            description: `Karensavdrag (${seg.startDate})`,
-            quantity: 1,
-            amount: -karensAmount,
-            is_taxable: true,
-            is_avgift_basis: true,
-            is_vacation_basis: true,
-            is_gross_deduction: true,
-          })
-          karensInWindow += 1
-        } else {
-          // Suppressed by allmänt högriskskydd. The employee keeps day-1 pay
-          // (no karens deduction). Day 1 still consumed from the 14-day
-          // window but treated as paid normal — emit nothing for it.
-        }
+      // A partial first day may not provide enough sick pay for the
+      // full deduction. Carry the remainder across the payroll boundary.
+      const priorFractions = input.lookbackSickDates
+        .filter(date => date >= seg.startDate && daysBetween(seg.startDate,date)<14)
+        .reduce((sum,date) => sum + Math.min(1,(input.lookbackSickHours?.[date] ?? scheduled)/scheduled),0)
+      const currentFractions = periodSickDates
+        .filter(date => date >= seg.startDate && daysBetween(seg.startDate,date)<14 && date<=seg.endDate)
+        .reduce((sum,date) => sum + (sickDayFractions.get(date) ?? 0),0)
+      const available = r(dailyRate * payrollConfig.sjuklonRate * currentFractions)
+      const remaining = r(karensAmount - r(dailyRate * payrollConfig.sjuklonRate * priorFractions))
+      const deduction = Math.min(remaining,available)
+      if (deduction > 0 && karensInWindow - (segmentStartsInPeriod ? 0 : 1) < cap) {
+        lineItems.push({
+          item_type: 'sick_karens',
+          description: `Karensavdrag (${seg.startDate})`,
+          quantity: 1, amount: -deduction,
+          is_taxable: true, is_avgift_basis: true, is_vacation_basis: true, is_gross_deduction: true,
+        })
+        if (segmentStartsInPeriod) karensInWindow += 1
       }
 
       // Classify each *period* sick day in this segment by its segment day
@@ -265,10 +265,10 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
           continue
         }
         if (segDayIndex >= 2 && segDayIndex <= 14) {
-          day2_14CountTotal += days(periodDays.filter(day => day.absence_type === 'sick' && day.absence_date === d))
+          day2_14CountTotal += sickDayFractions.get(d) ?? 0
           if (segDayIndex >= 8) flagLakarintyg = true
         } else if (segDayIndex >= 15) {
-          day15PlusCountTotal += days(periodDays.filter(day => day.absence_type === 'sick' && day.absence_date === d))
+          day15PlusCountTotal += sickDayFractions.get(d) ?? 0
           flagFkReporting = true
         }
       }
@@ -306,40 +306,25 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
     }
   }
 
-  // ── VAB ────────────────────────────────────────────────────────────────
+  // Calendar days consume entitlement, while the actual pay reduction
+  // follows the hours missed. Split a month crossing the 120-day boundary.
   const vabCount = vabDays.length
-  if (vabCount > 0) {
-    const vab = calculateVabDeduction(monthlySalary, days(vabDays), input.vabDaysYtd)
-    lineItems.push({
-      item_type: 'vab',
-      description: `VAB (${vabCount} dagar)`,
-      quantity: vabCount,
-      amount: -vab.deduction,
-      is_taxable: true,
-      is_avgift_basis: true,
-      is_vacation_basis: vab.semesterGrundande,
-      is_gross_deduction: true,
-    })
-  }
-
-  // ── Parental leave ─────────────────────────────────────────────────────
   const parentalCount = parentalDays.length
-  if (parentalCount > 0) {
-    const parental = calculateParentalLeaveDeduction(
-      monthlySalary,
-      days(parentalDays),
-      input.parentalDaysPregnancyYtd,
-    )
-    lineItems.push({
-      item_type: 'parental_leave',
-      description: `Föräldraledighet (${parentalCount} dagar)`,
-      quantity: parentalCount,
-      amount: -parental.deduction,
-      is_taxable: true,
-      is_avgift_basis: true,
-      is_vacation_basis: parental.semesterGrundande,
-      is_gross_deduction: true,
-    })
+  for (const [rows, prior, kind, label, calculate] of [
+    [vabDays, input.vabDaysYtd, 'vab', 'VAB', calculateVabDeduction],
+    [parentalDays, input.parentalDaysPregnancyYtd, 'parental_leave', 'Föräldraledighet', calculateParentalLeaveDeduction],
+  ] as const) {
+    const eligible = Math.max(0,120 - prior)
+    for (const [group, protectedLeave] of [[rows.slice(0,eligible),true],[rows.slice(eligible),false]] as const) {
+      if (!group.length) continue
+      const quantity = days(group)
+      const {deduction} = calculate(monthlySalary, quantity, prior)
+      lineItems.push({
+        item_type: kind, description: `${label} (${quantity} dagar)`, quantity,
+        amount: -deduction, is_taxable: true, is_avgift_basis: true,
+        is_vacation_basis: protectedLeave, is_gross_deduction: true,
+      })
+    }
   }
 
   // ── Unpaid leave (tjänstledighet utan lön) ─────────────────────────────
@@ -427,6 +412,7 @@ export function deriveAbsenceFromRows(params: {
     scheduledHoursPerDay: params.scheduledHoursPerDay,
     payrollConfig: params.payrollConfig,
     periodDays,
+    lookbackSickHours: Object.fromEntries(before.filter(r => r.absence_type === 'sick').map(row => [row.absence_date, row.hours ?? 8])),
     lookbackSickDates: before
       .filter((r) => r.absence_type === 'sick' && r.absence_date >= lookbackStart)
       .map((r) => r.absence_date),
@@ -464,7 +450,7 @@ export async function loadAndDeriveAbsence(params: {
   const lookbackStart = addDays(periodStart, -365)
   const { data: lookbackRows, error: lookbackErr } = await supabase
     .from('salary_absence_days')
-    .select('absence_date')
+    .select('absence_date,hours')
     .eq('company_id', companyId)
     .eq('employee_id', employeeId)
     .eq('absence_type', 'sick')
@@ -500,6 +486,7 @@ export async function loadAndDeriveAbsence(params: {
     payrollConfig: params.payrollConfig,
     periodDays,
     lookbackSickDates,
+    lookbackSickHours: Object.fromEntries((lookbackRows ?? []).map(row => [row.absence_date, row.hours ?? 8])),
     vabDaysYtd,
     parentalDaysPregnancyYtd,
   })

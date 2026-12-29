@@ -11,6 +11,9 @@ import { formatCurrency } from '@/lib/utils'
 interface TaxPaymentPanelProps {
   /** YYYY-MM */
   period: string
+  paymentDeadline: string
+  paymentDate: string
+  filingDeadline: string
   totalTax: number
   totalAvgifter: number
   paymentFileGeneratedAt: string | null
@@ -26,6 +29,7 @@ interface TaxPaymentPanelProps {
  */
 export function TaxPaymentPanel({
   period,
+  paymentDeadline, paymentDate, filingDeadline,
   totalTax,
   totalAvgifter,
   paymentFileGeneratedAt,
@@ -36,17 +40,6 @@ export function TaxPaymentPanel({
   const { toast } = useToast()
   const [downloading, setDownloading] = useState(false)
   const [marking, setMarking] = useState(false)
-
-  // Derived during render — the deadline is a pure function of `period`.
-  const periodMatch = /^(\d{4})-(\d{2})$/.exec(period)
-  let paymentDeadline = ''
-  if (periodMatch) {
-    const year = parseInt(periodMatch[1], 10)
-    const month = parseInt(periodMatch[2], 10)
-    const dlMonth = month === 12 ? 1 : month + 1
-    const dlYear = month === 12 ? year + 1 : year
-    paymentDeadline = `${dlYear}-${String(dlMonth).padStart(2, '0')}-12`
-  }
 
   const totalAmount = Math.round((totalTax + totalAvgifter) * 100) / 100
 
@@ -129,10 +122,14 @@ export function TaxPaymentPanel({
             Mottagare: <span className="text-foreground">Skatteverket Bankgiro 5050-1055</span>
           </p>
           <p>
-            Förfallodag: <span className="text-foreground tabular-nums">{paymentDeadline}</span>
+            Sista deklarationsdag: {filingDeadline}
+          </p>
+          <p>Planerad betalningsdag i filen: {paymentDate}</p>
+          <p>
+            Pengarna ska finnas på skattekontot senast: <span className="text-foreground tabular-nums">{paymentDeadline}</span>
           </p>
           <p className="text-xs">
-            Betalfil använder ditt Skattekonto-OCR (org-nummer + Luhn-kontrollsiffra). Skatteverket
+            Kontrollera bankens bryttider. Betalfilen använder ditt Skattekonto-OCR (org-nummer + Luhn-kontrollsiffra). Skatteverket
             applicerar betalningen på det belopp du deklarerat i AGI för perioden.
           </p>
         </div>

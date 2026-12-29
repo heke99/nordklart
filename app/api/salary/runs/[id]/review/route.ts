@@ -48,6 +48,9 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
       .select()
       .single()
 
+    if (error?.code === '55000' || error?.code === 'PGRST116') {
+      return NextResponse.json({error:'Löneunderlaget har ändrats. Läs om sidan och beräkna lönen igen.'},{status:409})
+    }
     if (error || !run) {
       return NextResponse.json({ error: 'Lönekörningen måste vara i utkaststatus' }, { status: 400 })
     }

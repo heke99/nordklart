@@ -1,3 +1,4 @@
+import { agiDays } from './agi-dates'
 /**
  * Static configuration of all Swedish tax deadlines (Skatteverket)
  * Based on Skatteverket's official deadline schedule
@@ -156,15 +157,12 @@ export const TAX_DEADLINE_CONFIGS: TaxDeadlineConfig[] = [
     condition: (s) => s.pays_salaries,
     priority: 'important',
     linkedReportType: null,
-    generateDates: (year) => {
+    generateDates: (year, settings) => {
       const instances: DeadlineInstance[] = []
-      // Due on the 12th of the following month
-      // Exception: January (for Dec) and August (for Jul) = 17th for ≤40 MSEK turnover
       for (let month = 0; month < 12; month++) {
         const deadlineMonth = (month + 1) % 12
         const deadlineYear = month === 11 ? year + 1 : year
-        // Jan (deadlineMonth=0) and Aug (deadlineMonth=7) get 17th
-        const day = (deadlineMonth === 0 || deadlineMonth === 7) ? 17 : 12
+        const day = agiDays(deadlineMonth, settings.vat_base_over_40m === true).filing
         instances.push({
           day,
           month: deadlineMonth,

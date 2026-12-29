@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import { ChevronLeft } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCompany } from '@/contexts/CompanyContext'
@@ -43,6 +44,8 @@ function FocusedReportInner({ slug }: { slug: string }) {
   const { company } = useCompany()
   const t = useTranslations('reports')
 
+  const [periodError, setPeriodError] = useState(false)
+  const [periodAttempt, setPeriodAttempt] = useState(0)
   const [selectedPeriod, setSelectedPeriod] = useState('')
   const [selectedPeriodBounds, setSelectedPeriodBounds] = useState<{ start: string; end: string } | null>(null)
   const [dateRange, setDateRange] = useState<DateRangeValue>({})
@@ -77,6 +80,8 @@ function FocusedReportInner({ slug }: { slug: string }) {
         title={reportName}
         action={
           <FiscalYearSelector
+            key={periodAttempt}
+            onLoadError={() => setPeriodError(true)}
             value={selectedPeriod || null}
             onChange={(id, period) => {
               setSelectedPeriod(id || '')
@@ -101,7 +106,16 @@ function FocusedReportInner({ slug }: { slug: string }) {
         />
       )}
 
-      {!isReady && !isPeriodless ? (
+      {periodError && !isPeriodless ? (
+        <div role="alert" className="space-y-2">
+          <p>Räkenskapsåren kunde inte hämtas.</p>
+          <Button variant="outline" onClick={() => {
+            setPeriodError(false)
+            setIsReady(false)
+            setPeriodAttempt((attempt) => attempt + 1)
+          }}>Försök igen</Button>
+        </div>
+      ) : !isReady && !isPeriodless ? (
         <Card>
           <CardContent className="p-6 space-y-4">
             <Skeleton className="h-5 w-32" />

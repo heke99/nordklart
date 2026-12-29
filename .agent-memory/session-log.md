@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — andra genomförandeomgången
+
+Reproducerade dubblerad IB, tredubblat resultat efter två omöppningar, typfel vid ändringsbegäran, datumglapp och tre sena betalningshändelser. Rättningar testade med syntetiska data.
+
 ## 2026-12-29 — genomförande av åtgärdsplanen
 
 Parallella ändringar för bank och lager, löner, fakturor, API, skatt och bokslut. Se docs/audits/system/plan-status.md. Isolerad PostgreSQL och syntetiska testunderlag.

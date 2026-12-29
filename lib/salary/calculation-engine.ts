@@ -84,6 +84,7 @@ export interface CalculationStep {
 }
 
 export interface SalaryCalculationResult {
+  baseSalary: number
   grossSalary: number
   grossDeductions: number
   benefitValues: number
@@ -645,6 +646,7 @@ export function calculateSalary(
   })
 
   return {
+    baseSalary,
     grossSalary,
     grossDeductions: totalGrossDeductions,
     benefitValues: totalBenefits,

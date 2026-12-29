@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 /**
  * Jämkning helpers — input-VAT correction on disposal of investeringsvara
  * within the korrigeringstid (ML 8a kap 4-7 §§).
@@ -76,7 +77,7 @@ export function computeJamkningAmount(input: JamkningInput): number {
 
   const remaining = Math.min(input.remainingMonths, input.totalCorrectionMonths)
   const raw = (remaining / input.totalCorrectionMonths) * input.originalInputVat
-  return Math.round(raw * 100) / 100
+  return roundOre(raw)
 }
 
 /**

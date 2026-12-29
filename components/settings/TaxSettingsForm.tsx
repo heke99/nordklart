@@ -17,6 +17,7 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
   const t = useTranslations('settings_tax_form')
   const [vatRegistered, setVatRegistered] = useState(settings.vat_registered ?? false)
   const [fSkatt, setFSkatt] = useState(settings.f_skatt ?? true)
+  const [large, setLarge] = useState(settings.vat_base_over_40m === true)
   const [paysSalaries, setPaysSalaries] = useState(settings.pays_salaries ?? false)
   const [voluntaryVatRental, setVoluntaryVatRental] = useState(settings.voluntary_vat_rental ?? false)
 
@@ -250,6 +251,12 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
               </p>
             </>
           )}
+        </div>
+
+        <div className="flex items-start space-x-3">
+          <Checkbox id="vat_base_over_40m" checked={large} onCheckedChange={v => setLarge(v === true)} />
+          <input type="hidden" name="vat_base_over_40m" value={large ? 'true' : 'false'} />
+          <Label htmlFor="vat_base_over_40m">{t('vat_base_over_40m')}</Label>
         </div>
 
         <div className="flex items-start space-x-3">

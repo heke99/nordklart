@@ -43,6 +43,8 @@ function makeClient() {
   } as any
 }
 
+import { generateIncomeStatement } from '../income-statement'
+import { generateBalanceSheet } from '../balance-sheet'
 import { generateTrialBalance } from '../trial-balance'
 
 let supabase: ReturnType<typeof makeClient>
@@ -577,4 +579,45 @@ describe('generateTrialBalance', () => {
     expect(acc1930.period_debit).toBe(0)
     expect(acc1930.closing_debit).toBe(750)
   })
+})
+
+it('separates April movement from cumulative assets and reconciles twelve months to the annual result', async () => {
+  const activity = [
+    { date: '2026-03-30', amount: 9400 },
+    { date: '2026-04-04', amount: 100 },
+    { date: '2026-04-06', amount: 200 },
+    { date: '2026-04-07', amount: 50 },
+  ]
+  const seed = (from: string, to: string) => {
+    const lines = (rows: typeof activity) => ({
+      data: rows.flatMap(({ amount }) => [
+        { account_number: '1930', debit_amount: amount, credit_amount: 0 },
+        { account_number: '3001', debit_amount: 0, credit_amount: amount },
+      ]),
+    })
+    mockResults = {
+      fiscal_periods: [{ data: { period_start: '2026-01-01', period_end: '2026-12-31', opening_balance_entry_id: null } }],
+      journal_entry_lines: [
+        ...(from > '2026-01-01' ? [lines(activity.filter((row) => row.date < from))] : []),
+        lines(activity.filter((row) => row.date >= from && row.date <= to)),
+      ],
+    }
+    return { fromDate: from, toDate: to }
+  }
+  const april = () => seed('2026-04-04', '2026-04-06')
+  const income = await generateIncomeStatement(supabase, 'company', 'period', april())
+  const balance = await generateBalanceSheet(supabase, 'company', 'period', april())
+  expect(income.net_result).toBe(300)
+  expect(balance.total_assets).toBe(9700)
+  expect(balance.total_equity_liabilities).toBe(9700)
+  let sum = 0
+  for (let month = 1; month <= 12; month++) {
+    const start = new Date(Date.UTC(2026, month - 1, 1)).toISOString().slice(0, 10)
+    const end = new Date(Date.UTC(2026, month, 0)).toISOString().slice(0, 10)
+    const report = await generateIncomeStatement(supabase, 'company', 'period', seed(start, end))
+    if (month === 12) expect(report.net_result).toBe(0)
+    sum += report.net_result
+  }
+  expect(sum).toBe(9750)
+  expect((await generateIncomeStatement(supabase, 'company', 'period', seed('2026-01-01', '2026-12-31'))).net_result).toBe(sum)
 })

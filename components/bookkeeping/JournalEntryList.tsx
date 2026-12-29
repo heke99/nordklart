@@ -46,7 +46,10 @@ export default function JournalEntryList({ periodId }: Props) {
   const t = useTranslations('journal_list')
   const [entries, setEntries] = useState<JournalEntry[]>([])
   const [committingId, setCommittingId] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [reload, setReload] = useState(0)
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState(false)
+  const [dateError, setDateError] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [count, setCount] = useState(0)
   const [page, setPage] = useState(0)
@@ -93,8 +96,13 @@ export default function JournalEntryList({ periodId }: Props) {
   const applyDateFilter = () => {
     const fromVal = dateFromInput.trim()
     const toVal = dateToInput.trim()
-    const nextFrom = fromVal === '' ? '' : normalizeDate(fromVal) ?? dateFrom
-    const nextTo = toVal === '' ? '' : normalizeDate(toVal) ?? dateTo
+    const nextFrom = fromVal === '' ? '' : normalizeDate(fromVal)
+    const nextTo = toVal === '' ? '' : normalizeDate(toVal)
+    if (nextFrom === null || nextTo === null || (nextFrom && nextTo && nextFrom > nextTo)) {
+      setDateError(true)
+      return
+    }
+    setDateError(false)
     setDateFromInput(nextFrom)
     setDateToInput(nextTo)
     if (nextFrom !== dateFrom || nextTo !== dateTo) {
@@ -104,14 +112,14 @@ export default function JournalEntryList({ periodId }: Props) {
     }
   }
 
-  const fetchAttachmentCounts = useCallback(async (entryIds: string[]) => {
+  const fetchAttachmentCounts = useCallback(async (entryIds: string[], signal: AbortSignal) => {
     if (entryIds.length === 0) return
     try {
       const res = await fetch(
-        `/api/documents/counts?journal_entry_ids=${entryIds.join(',')}`
+        `/api/documents/counts?journal_entry_ids=${entryIds.join(',')}`, { signal }
       )
       const { data } = await res.json()
-      setAttachmentCounts(data || {})
+      if (!signal.aborted) setAttachmentCounts(data || {})
     } catch {
       // Non-critical — silently ignore
     }
@@ -141,42 +149,47 @@ export default function JournalEntryList({ periodId }: Props) {
     return () => clearTimeout(timer)
   }, [fetchNoDocRequired])
 
-  async function fetchEntries() {
-    setLoading(true)
-    const params = new URLSearchParams({
-      limit: String(pageSize),
-      offset: String(page * pageSize),
-      sort_by: sortBy,
-    })
-    if (periodId) params.set('period_id', periodId)
-    if (dateFrom) params.set('date_from', dateFrom)
-    if (dateTo) params.set('date_to', dateTo)
-    if (seriesFilter !== 'all') params.set('series', seriesFilter)
-
-    const res = await fetch(`/api/bookkeeping/journal-entries?${params}`)
-    if (!res.ok) {
-      setLoading(false)
-      return
-    }
-    const { data, count: total } = await res.json()
-    const loadedEntries = data || []
-    setEntries(loadedEntries)
-    setCount(total || 0)
-    setLoading(false)
-
-    // Fetch attachment counts for the loaded entries
-    const ids = loadedEntries.map((e: JournalEntry) => e.id)
-    fetchAttachmentCounts(ids)
-  }
+  const params = new URLSearchParams({
+    limit: String(pageSize),
+    offset: String(page * pageSize),
+    sort_by: sortBy,
+  })
+  if (periodId) params.set('period_id', periodId)
+  if (dateFrom) params.set('date_from', dateFrom)
+  if (dateTo) params.set('date_to', dateTo)
+  if (seriesFilter !== 'all') params.set('series', seriesFilter)
+  const url = `/api/bookkeeping/journal-entries?${params}`
+  const requestKey = `${url}:${reload}`
+  const fetchEntries = () => setReload((value) => value + 1)
 
   useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState inside
-    // fetchEntries does not run directly within the effect body.
-    const timer = setTimeout(() => {
-      fetchEntries()
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, page, sortBy, dateFrom, dateTo, seriesFilter])
+    const controller = new AbortController()
+    const { signal } = controller
+    void fetch(url, { signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Journal entries could not be loaded')
+        const { data, count: total } = await res.json()
+        if (signal.aborted) return
+        if (!Array.isArray(data)) throw new Error('Invalid journal entries')
+        if (page > 0 && !data.length) {
+          setPage(0)
+          return
+        }
+        setEntries(data)
+        setCount(total || 0)
+        setLoadError(false)
+        setLoadedKey(requestKey)
+        void fetchAttachmentCounts(data.map((e: JournalEntry) => e.id), signal)
+      })
+      .catch(() => {
+        if (signal.aborted) return
+        setEntries([])
+        setCount(0)
+        setLoadError(true)
+        setLoadedKey(requestKey)
+      })
+    return () => controller.abort()
+  }, [url, requestKey, page, fetchAttachmentCounts])
 
   const handleAttachmentCountChange = useCallback((entryId: string, count: number) => {
     setAttachmentCounts((prev) => ({ ...prev, [entryId]: count }))
@@ -197,7 +210,7 @@ export default function JournalEntryList({ periodId }: Props) {
           title: t('toast_posted_title'),
           description: t('toast_posted_description', { voucher: formatVoucher(posted ?? {}) }),
         })
-        await fetchEntries()
+        fetchEntries()
       } else {
         toast({ title: t('toast_post_failed'), description: getErrorMessage(result, { context: 'journal_entry' }), variant: 'destructive' })
       }
@@ -208,7 +221,7 @@ export default function JournalEntryList({ periodId }: Props) {
     }
   }
 
-  if (loading) {
+  if (loadedKey !== requestKey) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center py-12">
@@ -219,7 +232,17 @@ export default function JournalEntryList({ periodId }: Props) {
     )
   }
 
-  if (entries.length === 0) {
+  if (loadError) {
+    return (
+      <div role="alert" className="space-y-2">
+        <p>{t('page_failed', { page: page + 1 })}</p>
+        <Button variant="outline" onClick={fetchEntries}>{t('retry')}</Button>
+        {page > 0 && <Button variant="outline" onClick={() => setPage(0)}>{t('first_page')}</Button>}
+      </div>
+    )
+  }
+
+  if (entries.length === 0 && !dateFrom && !dateTo && seriesFilter === 'all') {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center py-12">
@@ -297,6 +320,8 @@ export default function JournalEntryList({ periodId }: Props) {
           <Input
             type="text"
             placeholder={t('date_from_placeholder')}
+            aria-label={t('date_from_placeholder')}
+            aria-invalid={dateError}
             value={dateFromInput}
             onChange={(e) => setDateFromInput(e.target.value)}
             onBlur={() => {
@@ -316,6 +341,8 @@ export default function JournalEntryList({ periodId }: Props) {
           <Input
             type="text"
             placeholder={t('date_to_placeholder')}
+            aria-label={t('date_to_placeholder')}
+            aria-invalid={dateError}
             value={dateToInput}
             onChange={(e) => setDateToInput(e.target.value)}
             onBlur={() => {
@@ -343,7 +370,7 @@ export default function JournalEntryList({ periodId }: Props) {
           {(dateFrom || dateTo) && (
             <button
               type="button"
-              onClick={() => { setDateFrom(''); setDateTo(''); setDateFromInput(''); setDateToInput(''); setPage(0) }}
+              onClick={() => { setDateFrom(''); setDateTo(''); setDateFromInput(''); setDateToInput(''); setDateError(false); setPage(0) }}
               className="p-1 rounded-sm hover:bg-muted text-muted-foreground shrink-0"
               title={t('clear_date_filter')}
             >
@@ -353,6 +380,12 @@ export default function JournalEntryList({ periodId }: Props) {
         </div>
       </div>
 
+      {dateError && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('invalid_range', { from: dateFrom || '…', to: dateTo || '…' })}
+        </p>
+      )}
+      {!entries.length && <p role="status">{t('no_matching')}</p>}
       <div className="space-y-2">
         {filteredEntries.map((entry) => {
           const isExpanded = expandedId === entry.id

@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — andra genomförandeomgången
+
+Efter c27a702 pågår nästa omgång. Manifest med 511 migreringar. Flera prov körs på separata ögonblicksbilder. Inga skarpa ändringar.
+
 ## 2026-12-29 — genomförande av åtgärdsplanen
 
 Genomförande pågår från 93ccfa7. Se docs/audits/system/plan-status.md för ID, prov och kvarvarande arbete. Ingen utrullning.

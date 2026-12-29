@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -50,6 +51,7 @@ interface Props {
    * that want to suppress a skeleton until the selector is ready.
    */
   onReady?: () => void
+  onLoadError?: () => void
   className?: string
 }
 
@@ -71,6 +73,7 @@ export function FiscalYearSelector({
   label,
   hideFuturePeriods = false,
   onReady,
+  onLoadError,
   className,
 }: Props) {
   const { company } = useCompany()
@@ -92,19 +95,14 @@ export function FiscalYearSelector({
       const res = await fetch(
         `/api/bookkeeping/fiscal-periods?company_id=${encodeURIComponent(effectiveCompanyId)}`,
       )
-      if (!res.ok) {
-        if (!cancelled) {
-          setLoaded(true)
-          onReady?.()
-        }
-        return
-      }
+      if (!res.ok) throw new Error('Fiscal years unavailable')
       const { data } = await res.json()
+      if (!Array.isArray(data)) throw new Error('Invalid fiscal year response')
       if (cancelled) return
 
       let fetched: FiscalPeriod[] = data || []
       if (hideFuturePeriods) {
-        const today = new Date().toISOString().split('T')[0]
+        const today = stockholmToday()
         fetched = fetched.filter((p) => p.period_start <= today)
       }
       // Newest first — most migrations list recent years at the top
@@ -128,7 +126,13 @@ export function FiscalYearSelector({
       }
 
       onReady?.()
-    })()
+    })().catch(() => {
+      if (cancelled) return
+      setLoaded(true)
+      setPeriods([])
+      if (onLoadError) onLoadError()
+      else onReady?.()
+    })
     return () => {
       cancelled = true
     }

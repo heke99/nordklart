@@ -853,6 +853,7 @@ function OpeningBalanceFlow() {
       }
 
       const result: OpeningBalanceParseResult = data.data
+      setEditedRows([])
       setParseResult(result)
 
       if (result.rows.length === 0) {
@@ -901,6 +902,7 @@ function OpeningBalanceFlow() {
         return
       }
 
+      setEditedRows([])
       setParseResult(data.data)
       setObStep('edit')
     } catch (err) {
@@ -1017,7 +1019,9 @@ function OpeningBalanceFlow() {
 
       {obStep === 'edit' && parseResult && (
         <OpeningBalanceEditStep
-          rows={parseResult.rows}
+          rows={editedRows.length ? editedRows.map((row, i) => ({
+            ...row, row_index: i + 1, is_valid: true, validation_errors: [], bas_match: null,
+          })) : parseResult.rows}
           onContinue={handleEditContinue}
           onBack={() => {
             if (needsMapping) {

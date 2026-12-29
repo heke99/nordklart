@@ -26,3 +26,12 @@ describe('fetchAccountSums', () => {
     expect(sums.get('3001')).toEqual({ debit: 0, credit: 1250 })
   })
 })
+
+it('F125 prevents a partial result when the reversal lookup fails', async () => {
+  const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST202' } })
+  const fallback = vi.fn()
+  await expect(fetchAccountSums({ rpc } as never,
+    { companyId: 'c', fiscalPeriodId: 'fp', excludeSourceTypes: ['year_end'] }, fallback,
+  )).rejects.toThrow('vändningar')
+  expect(fallback).not.toHaveBeenCalled()
+})

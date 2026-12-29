@@ -258,6 +258,11 @@ function plantStandardReports() {
       delta_varulager: 0,
       delta_kortfristiga_skulder: 0,
       skatt_betald: 0,
+      skatt_aterbetald: 0,
+      justering_realisationsresultat: 0,
+      erhallen_ranta: 0,
+      betald_ranta: 0,
+      erhallen_utdelning: 0,
       total: 300_000,
     },
     investerings: {
@@ -267,6 +272,8 @@ function plantStandardReports() {
     },
     finansierings: {
       delta_lan: 0,
+      upptagna_lan: 0,
+      amorteringar: 0,
       utdelningar: 0,
       nyemission: 0,
       ovriga_finansiering: 0,

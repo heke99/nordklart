@@ -27,6 +27,7 @@ import {
   runVatDeclarationChecks,
   type VatDeclarationCheck,
 } from '@/lib/reports/vat-declaration-checks'
+import { reportErrorText } from '@/lib/reports/report-error'
 import type { RcBasisGap } from '@/lib/reports/rc-basis-gaps'
 import { formatDate } from '@/lib/utils'
 
@@ -67,6 +68,8 @@ interface SkatteverketPanelProps {
   year: number
   period: number
   hasData: boolean
+  fiscalPeriodId?: string
+  onCorrected?: () => Promise<void>
   /**
    * Calculated rutor for the current period. Used to run local pre-flight
    * checks before Skatteverket sees the payload — SKV only validates internal
@@ -87,7 +90,7 @@ export function SkatteverketPanel(props: SkatteverketPanelProps) {
   return <SkatteverketPanelInner {...props} />
 }
 
-function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: SkatteverketPanelProps) {
+function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fiscalPeriodId, onCorrected }: SkatteverketPanelProps) {
   const [status, setStatus] = useState<SkatteverketStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
@@ -107,14 +110,14 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
   // basis, no summaMoms drift).
   const localChecks: VatDeclarationCheck[] = rutor ? runVatDeclarationChecks(rutor) : []
   const localErrors = localChecks.filter((c) => c.status === 'ERROR')
-  const localBlocked = localErrors.length > 0
 
-  // Per-voucher RC basis gap detection — fetched whenever a RC_BASIS_MISSING
-  // warning fires so we can show the user exactly which verifikationer are
-  // missing the basbelopp pair and offer a one-click correction.
-  const hasRcBasisWarning = localChecks.some((c) => c.code === 'RC_BASIS_MISSING')
+  // A partial base does not trigger FK004. Inspect each voucher whenever
+  // reverse-charge VAT is present, even when other purchases have full bases.
+  const checkRc = !!rutor && [rutor.ruta30, rutor.ruta31, rutor.ruta32].some(value => value > 0)
   const [gaps, setGaps] = useState<RcBasisGap[]>([])
   const [gapsLoading, setGapsLoading] = useState(false)
+  const [gapError, setGapError] = useState<string | null>(null)
+  const localBlocked = localErrors.length > 0 || (checkRc && (gapsLoading || gaps.length > 0 || !!gapError))
   const [fixingId, setFixingId] = useState<string | null>(null)
   const [gapSelections, setGapSelections] = useState<
     Record<string, { supplierType: 'eu_business' | 'non_eu_business' | 'swedish_business'; supplyType: 'service' | 'goods' }>
@@ -122,32 +125,41 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
 
   useEffect(() => {
     let cancelled = false
-    if (!hasRcBasisWarning) {
+    if (!checkRc) {
       // Defer to the next macrotask so the synchronous setState does not run
       // directly within the effect body.
       const timer = setTimeout(() => {
         setGaps([])
+        setGapError(null)
+        setGapsLoading(false)
       }, 0)
       return () => clearTimeout(timer)
     }
     // Deferred a macrotask so the loading setState does not run synchronously
     // within the effect body.
     const loadingTimer = setTimeout(() => {
-      if (!cancelled) setGapsLoading(true)
+      if (!cancelled) { setGapError(null); setGapsLoading(true) }
     }, 0)
     fetch(
-      `/api/reports/vat-declaration/rc-basis-gaps?periodType=${periodType}&year=${year}&period=${period}`,
+      `/api/reports/vat-declaration/rc-basis-gaps?periodType=${periodType}&year=${year}&period=${period}${fiscalPeriodId ? '&fiscal_period_id=' + encodeURIComponent(fiscalPeriodId) : ''}`,
     )
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error('Kunde inte kontrollera momsunderlagen.')
+        return r.json()
+      })
       .then((j) => {
         if (cancelled) return
-        setGaps(j?.data?.gaps || [])
+        if (!Array.isArray(j?.data?.gaps)) throw new Error('Ogiltigt svar')
+        setGapError(null)
+        setGaps(j.data.gaps)
       })
       .catch(() => {
         if (cancelled) return
         setGaps([])
+        setGapError('Kunde inte kontrollera momsunderlagen. Hämta deklarationen igen.')
       })
       .finally(() => {
+        clearTimeout(loadingTimer)
         if (cancelled) return
         setGapsLoading(false)
       })
@@ -155,10 +167,10 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
       cancelled = true
       clearTimeout(loadingTimer)
     }
-  }, [hasRcBasisWarning, periodType, year, period])
+  }, [checkRc, periodType, year, period, fiscalPeriodId, rutor])
 
   const handleFixGap = async (gap: RcBasisGap) => {
-    const sel = gapSelections[gap.entryId] ?? { supplierType: 'eu_business', supplyType: 'service' as const }
+    const sel = gapSelections[gap.entryId] ?? gap
     setFixingId(gap.entryId)
     setError(null)
     try {
@@ -167,17 +179,19 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           entryId: gap.entryId,
+          missingBasisAmount: gap.missingBasisAmount,
           supplierType: sel.supplierType,
           supplyType: sel.supplyType,
         }),
       })
       const result = await res.json()
       if (!res.ok) {
-        setError(result?.error || 'Kunde inte korrigera verifikationen')
+        setError(reportErrorText(result?.error, 'Kunde inte korrigera verifikationen'))
       } else {
+        await onCorrected?.()
         setGaps((prev) => prev.filter((g) => g.entryId !== gap.entryId))
         setSuccess(
-          `Verifikation ${gap.voucherSeries}-${gap.voucherNumber} korrigerad. Storno + ny verifikation skapad. Ladda om sidan för att uppdatera rutorna.`,
+          `Verifikation ${gap.voucherSeries}-${gap.voucherNumber} korrigerad. Storno + ny verifikation skapad.`,
         )
       }
     } catch {
@@ -193,9 +207,9 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
    * local status so the "Förnya session" CTA appears next to the message —
    * the user shouldn't have to wait for /status to catch up.
    */
-  const applyApiError = useCallback((result: { error?: string; code?: string } | null) => {
+  const applyApiError = useCallback((result: { error?: unknown; code?: string } | null) => {
     if (!result?.error) return false
-    setError(result.error)
+    setError(reportErrorText(result.error, 'Åtgärden kunde inte genomföras.'))
     if (result.code && AUTH_RECONNECT_CODES.has(result.code)) {
       setStatus((prev) => prev ? { ...prev, expired: true } : prev)
     }
@@ -371,7 +385,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
       if (res.status === 409) {
         const result = await res.json()
         setLockBlockers(result?.blockers || [])
-        setError(result?.error || 'Deklarationen kan inte låsas på grund av avvikelser.')
+        setError(reportErrorText(result?.error, 'Deklarationen kan inte låsas på grund av avvikelser.'))
         return
       }
       const result = await res.json()
@@ -675,7 +689,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
 
         {/* Per-voucher RC basis gaps — concrete list of verifikationer that
             triggered RC_BASIS_MISSING, with a one-click korrigera action. */}
-        {hasRcBasisWarning && (
+        {checkRc && (gapsLoading || gapError || gaps.length > 0) && (
           <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               Verifikationer som saknar basbelopp
@@ -685,21 +699,15 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Söker berörda verifikationer...
               </div>
-            ) : gaps.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Inga verifikationer hittades. Bristen kan ligga utanför perioden
-                eller i bokföring som inte är posted.
-              </p>
+            ) : gapError ? (
+              <p className="text-sm text-destructive">{gapError}</p>
             ) : (
               <div className="space-y-2">
                 {gaps.map((gap) => {
-                  const sel = gapSelections[gap.entryId] ?? {
-                    supplierType: 'eu_business' as const,
-                    supplyType: 'service' as const,
-                  }
+                  const sel = gapSelections[gap.entryId] ?? gap
                   return (
                     <div
-                      key={gap.entryId}
+                      key={`${gap.entryId}-${gap.rcOutputAccount}`}
                       className="rounded-lg border bg-card p-3 space-y-2"
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -721,7 +729,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
                               maximumFractionDigits: 2,
                             })}{' '}
                             kr fiktiv moms — saknar basbelopp{' '}
-                            {gap.expectedBasisAmount.toLocaleString('sv-SE', {
+                            {gap.missingBasisAmount.toLocaleString('sv-SE', {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
                             })}{' '}
@@ -729,65 +737,66 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
                           </p>
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <select
-                          className="text-xs border rounded px-2 py-1 bg-background"
-                          value={sel.supplierType}
-                          onChange={(e) => {
-                            const next = e.target.value as typeof sel.supplierType
-                            setGapSelections((prev) => ({
-                              ...prev,
-                              [gap.entryId]: {
-                                supplierType: next,
-                                // Non-EU + goods is import VAT, not RC — coerce back
-                                // to service so the user can't submit an invalid combo.
-                                supplyType: next === 'non_eu_business' ? 'service' : sel.supplyType,
-                              },
-                            }))
-                          }}
-                          disabled={fixingId === gap.entryId}
-                        >
-                          <option value="eu_business">EU-leverantör</option>
-                          <option value="non_eu_business">Utanför EU</option>
-                          <option value="swedish_business">Svensk RC</option>
-                        </select>
-                        <select
-                          className="text-xs border rounded px-2 py-1 bg-background"
-                          value={sel.supplyType}
-                          onChange={(e) =>
-                            setGapSelections((prev) => ({
-                              ...prev,
-                              [gap.entryId]: {
-                                ...sel,
-                                supplyType: e.target.value as typeof sel.supplyType,
-                              },
-                            }))
-                          }
-                          disabled={fixingId === gap.entryId}
-                        >
-                          <option value="service">Tjänst</option>
-                          {/* Non-EU goods is import VAT, not reverse charge — hide the
-                              option for that combination so the fix endpoint never
-                              has to reject it. */}
-                          {sel.supplierType !== 'non_eu_business' && (
+                      {gap.manualReason ? (
+                        <p className="text-sm text-destructive">{gap.manualReason}</p>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            className="text-xs border rounded px-2 py-1 bg-background"
+                            value={sel.supplierType}
+                            onChange={(e) => {
+                              const next = e.target.value as typeof sel.supplierType
+                              setGapSelections((prev) => ({
+                                ...prev,
+                                [gap.entryId]: {
+                                  supplierType: next,
+                                  supplyType: sel.supplyType,
+                                },
+                              }))
+                            }}
+                            disabled={fixingId === gap.entryId || !!gap.existingBasisAccount}
+                          >
+                            <option value="eu_business">EU-leverantör</option>
+                            <option value="non_eu_business">Utanför EU</option>
+                            <option value="swedish_business">Svensk RC</option>
+                          </select>
+                          <select
+                            className="text-xs border rounded px-2 py-1 bg-background"
+                            value={sel.supplyType}
+                            onChange={(e) =>
+                              setGapSelections((prev) => ({
+                                ...prev,
+                                [gap.entryId]: {
+                                  ...sel,
+                                  supplyType: e.target.value as typeof sel.supplyType,
+                                },
+                              }))
+                            }
+                            disabled={fixingId === gap.entryId || !!gap.existingBasisAccount}
+                          >
+                            <option value="service">Tjänst</option>
                             <option value="goods">Vara</option>
-                          )}
-                        </select>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleFixGap(gap)}
-                          disabled={fixingId !== null}
-                          className="gap-1.5 h-7"
-                        >
-                          {fixingId === gap.entryId ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
+                          </select>
+                          {sel.supplierType === 'non_eu_business' && sel.supplyType === 'goods' ? (
+                            <p className="text-sm text-destructive">Varuimport kräver manuell rättelse.</p>
                           ) : (
-                            <CheckCircle2 className="h-3 w-3" />
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleFixGap(gap)}
+                              disabled={fixingId !== null}
+                              className="gap-1.5 h-7"
+                            >
+                              {fixingId === gap.entryId ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <CheckCircle2 className="h-3 w-3" />
+                              )}
+                              Korrigera
+                            </Button>
                           )}
-                          Korrigera
-                        </Button>
-                      </div>
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -901,7 +910,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor }: Sk
           <Button
             size="sm"
             onClick={() => handleLock()}
-            disabled={!hasData || hasErrors || actionLoading !== null}
+            disabled={!hasData || localBlocked || hasErrors || actionLoading !== null}
             className="gap-1.5"
             title={hasErrors ? 'Valideringsfel måste åtgärdas först' : ''}
           >

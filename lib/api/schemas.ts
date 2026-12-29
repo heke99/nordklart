@@ -1139,6 +1139,7 @@ export const UpdateSettingsSchema = z.object({
   email: z.string().email().optional().or(z.literal('')),
   website: z.string().optional().or(z.literal('')),
   pays_salaries: z.boolean().optional(),
+  vat_base_over_40m: z.boolean().optional(),
   sector_slug: z.string().nullable().optional(),
   // Bookkeeping lock
   bookkeeping_locked_through: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ogiltigt datumformat (YYYY-MM-DD)').nullable().optional(),
@@ -1866,8 +1867,8 @@ export const UpsertWorkedDaySchema = z
     // Optional shift window. Feeds the shift-premium engine — without explicit
     // times, the engine assumes a default 08:00–17:00 day shift. Either both
     // fields are provided or neither.
-    start_time: timeString.optional(),
-    end_time: timeString.optional(),
+    start_time: z.iso.time().optional(),
+    end_time: z.iso.time().optional(),
   })
   .refine(
     (data) => (data.start_time == null && data.end_time == null) || (data.start_time != null && data.end_time != null),
@@ -1895,8 +1896,8 @@ export const BatchUpsertWorkedDaysSchema = z
     salary_run_employee_id: uuid.optional(),
     // Optional shift window applied to every date in the batch. Pair both or
     // neither; same fallback behaviour as the single-row endpoint.
-    start_time: timeString.optional(),
-    end_time: timeString.optional(),
+    start_time: z.iso.time().optional(),
+    end_time: z.iso.time().optional(),
   })
   .refine(
     (data) => (data.start_time == null && data.end_time == null) || (data.start_time != null && data.end_time != null),

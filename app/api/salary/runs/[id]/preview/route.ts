@@ -30,6 +30,10 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
       return NextResponse.json({ error: 'Lönekörning hittades inte' }, { status: 404 })
     }
 
+    if (run.status === 'draft' && (run.calculated_revision == null || run.input_revision !== run.calculated_revision)) {
+      return NextResponse.json({error:'Beräkna om lönen före förhandsvisning.'},{status:409})
+    }
+
     // Load employees with line items
     const { data: employees } = await supabase
       .from('salary_run_employees')

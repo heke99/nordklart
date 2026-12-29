@@ -2518,6 +2518,31 @@
       "sha256": "e084860a9a92633bfe5e702dfac5408448e8ff366ed93a6f45f280437811c0e0"
     },
     {
+      "file": "20261229131000_ledger_account_totals.sql",
+      "version": "20261229131000",
+      "sha256": "553a37040d89510d7a066eca8e8c623ff332f5fb7ed8ed25ef93ba18482b72d1"
+    },
+    {
+      "file": "20261229140000_billing_corrections.sql",
+      "version": "20261229140000",
+      "sha256": "ae66efdc37a74241ab73fcbc6d1c4e5d0afbe56f9155f3d9b34a08973228d6a1"
+    },
+    {
+      "file": "20261229142000_reopen_and_report.sql",
+      "version": "20261229142000",
+      "sha256": "a5ba48209674c157953a8cbdc98615082c3f00ab8c377f3b08d6179a71bf1cdc"
+    },
+    {
+      "file": "20261229143000_period_date_changes.sql",
+      "version": "20261229143000",
+      "sha256": "2f350f4c119a812fe946d51266105fe6c1440fbde3692a17d47e1093e8168d28"
+    },
+    {
+      "file": "20261229151000_asset_disposal.sql",
+      "version": "20261229151000",
+      "sha256": "a623a2494fe5b46ac99643097e6215f167e8fcba41804499c8db83f560c07995"
+    },
+    {
       "file": "20261229180000_salary_calendar_atomic.sql",
       "version": "20261229180000",
       "sha256": "f0f89979a0377b61f4200e46ec3cf554708263c7dbf6ece5b39692cf97e9918f"
@@ -2526,6 +2551,11 @@
       "file": "20261229181000_salary_calculation_revision.sql",
       "version": "20261229181000",
       "sha256": "cc6c2fcc8dcc9d941f352aedd888d4d5886059cd24b7e4039eb4030a21383d90"
+    },
+    {
+      "file": "20261229190000_agi_tax_deadlines.sql",
+      "version": "20261229190000",
+      "sha256": "950760c302988830a3d8a667fa3ba08636c009d79468ab3f776f54d78355ab20"
     }
   ]
 }

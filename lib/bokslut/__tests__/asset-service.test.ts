@@ -2,11 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { DEFAULT_ACCOUNTS_BY_CATEGORY, disposeAsset } from '../assets/asset-service'
 import type { Asset } from '@/types'
 
-vi.mock('@/lib/bookkeeping/engine', () => ({
-  createJournalEntry: vi.fn().mockResolvedValue({
-    id: 'entry-1',
-    voucher_series: 'A',
-    voucher_number: 1,
+vi.mock('@/lib/bokslut/assets/commit-asset-disposal', () => ({
+  commitAssetDisposal: vi.fn().mockResolvedValue({
+    asset: {},
+    disposal_entry: { id: 'entry-1', voucher_series: 'A', voucher_number: 1 },
   }),
 }))
 
@@ -126,8 +125,8 @@ describe('disposeAsset — gain/loss account selection', () => {
   }
 
   it('uses 3973 / 7973 for tangible asset disposal (equipment)', async () => {
-    const { createJournalEntry } = await import('@/lib/bookkeeping/engine')
-    vi.mocked(createJournalEntry).mockClear()
+    const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
+    vi.mocked(commitAssetDisposal).mockClear()
     const asset = makeAsset({ category: 'equipment' })
     // Two prior posted schedules summing to 40_000 → NBV = 60_000, proceeds 80_000 → gain 20_000
     const { supabase } = makeSupabaseForDispose(asset, [
@@ -147,7 +146,7 @@ describe('disposeAsset — gain/loss account selection', () => {
       },
     )
 
-    const call = vi.mocked(createJournalEntry).mock.calls[0]
+    const call = vi.mocked(commitAssetDisposal).mock.calls[0]
     expect(call).toBeDefined()
     const lines = (call![3] as { lines: { account_number: string; debit_amount: number; credit_amount: number }[] }).lines
     // Server-derived accumulated debits 1229
@@ -158,8 +157,8 @@ describe('disposeAsset — gain/loss account selection', () => {
   })
 
   it('uses 3013 / 7813 for immaterial asset disposal', async () => {
-    const { createJournalEntry } = await import('@/lib/bookkeeping/engine')
-    vi.mocked(createJournalEntry).mockClear()
+    const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
+    vi.mocked(commitAssetDisposal).mockClear()
     const asset = makeAsset({
       category: 'immaterial',
       bas_asset_account: '1010',
@@ -181,7 +180,7 @@ describe('disposeAsset — gain/loss account selection', () => {
       },
     )
 
-    const call = vi.mocked(createJournalEntry).mock.calls[0]
+    const call = vi.mocked(commitAssetDisposal).mock.calls[0]
     expect(call).toBeDefined()
     const lines = (call![3] as { lines: { account_number: string; debit_amount: number }[] }).lines
     expect(lines.find((l) => l.account_number === '7813')).toBeDefined()
@@ -189,10 +188,11 @@ describe('disposeAsset — gain/loss account selection', () => {
   })
 
   it('uses 3971 / 7971 for building disposal', async () => {
-    const { createJournalEntry } = await import('@/lib/bookkeeping/engine')
-    vi.mocked(createJournalEntry).mockClear()
+    const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
+    vi.mocked(commitAssetDisposal).mockClear()
     const asset = makeAsset({
       category: 'building',
+      acquisition_date: '2021-01-01',
       acquisition_cost: 2_000_000,
       bas_asset_account: '1110',
       bas_accumulated_account: '1119',
@@ -213,7 +213,7 @@ describe('disposeAsset — gain/loss account selection', () => {
       },
     )
 
-    const call = vi.mocked(createJournalEntry).mock.calls[0]
+    const call = vi.mocked(commitAssetDisposal).mock.calls[0]
     const lines = (call![3] as { lines: { account_number: string }[] }).lines
     // Buildings route to 3971/7971, not 3973/7973
     expect(lines.find((l) => l.account_number === '3971')).toBeDefined()
@@ -221,8 +221,8 @@ describe('disposeAsset — gain/loss account selection', () => {
   })
 
   it('uses 3971 / 7971 for land_improvement disposal', async () => {
-    const { createJournalEntry } = await import('@/lib/bookkeeping/engine')
-    vi.mocked(createJournalEntry).mockClear()
+    const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
+    vi.mocked(commitAssetDisposal).mockClear()
     const asset = makeAsset({
       category: 'land_improvement',
       acquisition_cost: 100_000,
@@ -245,7 +245,7 @@ describe('disposeAsset — gain/loss account selection', () => {
       },
     )
 
-    const call = vi.mocked(createJournalEntry).mock.calls[0]
+    const call = vi.mocked(commitAssetDisposal).mock.calls[0]
     const lines = (call![3] as { lines: { account_number: string }[] }).lines
     // Markanläggning routes to 7971 like buildings
     expect(lines.find((l) => l.account_number === '7971')).toBeDefined()
@@ -253,8 +253,8 @@ describe('disposeAsset — gain/loss account selection', () => {
   })
 
   it('server-derives accumulated_depreciation — caller cannot inflate gain', async () => {
-    const { createJournalEntry } = await import('@/lib/bookkeeping/engine')
-    vi.mocked(createJournalEntry).mockClear()
+    const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
+    vi.mocked(commitAssetDisposal).mockClear()
     const asset = makeAsset({ category: 'equipment', acquisition_cost: 100_000 })
     // Real accumulated = 30_000 from one posted schedule. A malicious client
     // could previously pass accumulated_depreciation: 100_000 to fake a fully
@@ -274,7 +274,7 @@ describe('disposeAsset — gain/loss account selection', () => {
       },
     )
 
-    const call = vi.mocked(createJournalEntry).mock.calls[0]
+    const call = vi.mocked(commitAssetDisposal).mock.calls[0]
     const lines = (call![3] as { lines: { account_number: string; debit_amount: number; credit_amount: number }[] }).lines
     // accumulated debit must be 30_000 (server-derived), not anything else
     expect(lines.find((l) => l.account_number === '1229')?.debit_amount).toBe(30_000)

@@ -28,7 +28,7 @@ export async function POST() {
   // Fetch company settings
   const { data: settings, error: settingsError } = await supabase
     .from('company_settings')
-    .select('entity_type, moms_period, f_skatt, vat_registered, pays_salaries, fiscal_year_start_month')
+    .select('entity_type, moms_period, f_skatt, vat_registered, pays_salaries, vat_base_over_40m, fiscal_year_start_month')
     .eq('company_id', companyId)
     .single()
 
@@ -46,6 +46,7 @@ export async function POST() {
       f_skatt: settings.f_skatt,
       vat_registered: settings.vat_registered,
       pays_salaries: settings.pays_salaries ?? false,
+        vat_base_over_40m: settings.vat_base_over_40m === true,
       fiscal_year_start_month: settings.fiscal_year_start_month,
     })
 

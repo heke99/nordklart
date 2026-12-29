@@ -276,3 +276,15 @@ describe('ArsredovisningPDF (K2) — byte-equivalence guard', () => {
   })
 
 })
+
+it.skipIf(!existsSync('/usr/bin/pdftotext'))('C4 renders gross interest receipts and payments in the K3 draft', async () => {
+  const data = makeMinimalK3Data()
+  data.kassaflodesanalys!.lopande.erhallen_ranta = 11000
+  data.kassaflodesanalys!.lopande.betald_ranta = -9000
+  const buffer = await renderToBuffer(ArsredovisningK3PDF({ data }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], {
+    input: buffer, encoding: 'utf8',
+  }).replace(/\s+/g, ' ')
+  expect(text).toContain('erhållen ränta 11 000')
+  expect(text).toContain('betald ränta -9 000')
+}, 60000)

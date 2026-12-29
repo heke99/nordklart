@@ -1,0 +1,50 @@
+type TaxRow = {
+  tax_withheld: number
+  tax_withheld_override?: number | null
+  avgifter_amount: number
+  avgifter_amount_override?: number | null
+  avgifter_category?: string | null
+  avgifter_rate: number
+  removed_from_agi?: boolean | null
+}
+
+export function feeCategory(row: TaxRow) {
+  const category = row.avgifter_category
+  if (category) return category === 'reduced_65plus' ? 'reduced65plus' : category === 'vaxa_stod' ? 'standard' : category
+  return row.avgifter_rate <= 0.1022 ? 'reduced65plus' : row.avgifter_rate <= 0.2082 ? 'youth' : 'standard'
+}
+
+// IU tax is reported in whole SEK. Sum fees in öre within each rate
+// group before dropping the fractional kronor on the declaration.
+export function agiPayment(rows: TaxRow[]) {
+  let totalTax = 0
+  const fees = new Map<string, number>()
+  for (const row of rows) {
+    if (row.removed_from_agi) continue
+    totalTax += Math.trunc(row.tax_withheld_override ?? row.tax_withheld)
+    const category = feeCategory(row)
+    fees.set(category, (fees.get(category) ?? 0) + Math.round((row.avgifter_amount_override ?? row.avgifter_amount) * 100))
+  }
+  const totalAvgifterAmount = [...fees.values()].reduce((sum, ore) => sum + Math.trunc(ore / 100), 0)
+  return { totalTax, totalAvgifterAmount }
+}
+
+export function paymentMatches(
+  period: string,
+  declaration: { total_tax: number; total_avgifter: number; xml_content: string },
+  rows: TaxRow[],
+) {
+  const { totalTax, totalAvgifterAmount } = agiPayment(rows)
+  if (totalTax !== declaration.total_tax || totalAvgifterAmount !== declaration.total_avgifter) return false
+  // Check the precise elements written by our own AGI serializer. Never
+  // generate a bank file on a missing or ambiguous declaration.
+  const xml = declaration.xml_content
+  const periods = [...xml.matchAll(/<gem:RedovisningsPeriod faltkod="006">(\d+)<\/gem:RedovisningsPeriod>/g)]
+  const taxes = [...xml.matchAll(/<gem:SummaSkatteavdr faltkod="497">(\d+)<\/gem:SummaSkatteavdr>/g)]
+  const contributions = [...xml.matchAll(/<gem:SummaArbAvgSlf faltkod="487">(\d+)<\/gem:SummaArbAvgSlf>/g)]
+  const iu = [...xml.matchAll(/<gem:AvdrPrelSkatt faltkod="001">(\d+)<\/gem:AvdrPrelSkatt>/g)]
+  return periods.length > 0 && periods.every(m => m[1] === period.replace('-', ''))
+    && taxes.length <= 1 && Number(taxes[0]?.[1] ?? 0) === totalTax
+    && contributions.length <= 1 && Number(contributions[0]?.[1] ?? 0) === totalAvgifterAmount
+    && iu.reduce((sum,m) => sum + Number(m[1]), 0) === totalTax
+}

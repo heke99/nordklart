@@ -108,6 +108,7 @@
     "lib/auth/oauth-allowlist.ts",
     "lib/auth/rate-limit-durable.ts",
     "lib/bokslut/arsredovisning/version-service.ts",
+    "lib/bokslut/assets/commit-asset-disposal.ts",
     "lib/bookkeeping/engine.ts",
     "lib/commercial/public-pricing.ts",
     "lib/company/actions.ts",

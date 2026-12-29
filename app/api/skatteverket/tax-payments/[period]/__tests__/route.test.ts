@@ -36,7 +36,7 @@ import { POST } from '../mark-paid/route'
 
 function mockChain(result: { data?: unknown; error?: unknown }) {
   const chain: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'update', 'single', 'maybeSingle']) {
+  for (const m of ['select', 'is', 'eq', 'update', 'single', 'maybeSingle']) {
     chain[m] = vi.fn().mockReturnValue(chain)
   }
   chain.single = vi.fn().mockResolvedValue(result)

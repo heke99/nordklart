@@ -1293,3 +1293,20 @@ describe('L2–4 salary reconciliation', () => {
     expect(taken.vacationAccrualAvgifter).toBeLessThan(0)
   })
 })
+
+describe('L5 and L9 vacation basis',()=>{
+  it.each([[1000,22000,2640],[-1000,20000,2400],[0,21000,2520]])('applies signed bonus %i consistently', (amount,gross,accrual)=>{
+    const result=calculateSalary(makeBasicInput({monthlySalary:21000,
+      lineItems:[lineItem({itemType:'bonus',amount,isVacationBasis:true})],
+    }),config2026,[])
+    expect(result.grossSalary).toBe(gross)
+    expect(result.vacationAccrual).toBe(accrual)
+  })
+  it('reduces direct vacation compensation for unpaid leave and retains protected leave',()=>{
+    const result=calculateSalary(makeBasicInput({monthlySalary:21000,vacationRule:'semesterersattning',
+      lineItems:[lineItem({itemType:'unpaid_leave',amount:-1000,isVacationBasis:false})],
+    }),config2026,[])
+    expect(result.vacationCompensation).toBe(2400)
+    expect(result.grossSalary).toBe(22400)
+  })
+})

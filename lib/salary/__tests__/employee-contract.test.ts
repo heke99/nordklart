@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { employeeListForReview, employeeIdentityFields, employeeIdentityReadable, forPayrollCalculation, legacyEmployeeExists, readEmployeeIdentity } from '../employee-identity'
 import { salaryDefaults } from '../defaults'
 import { decryptPersonnummer } from '../personnummer'
-import { UpdateSettingsSchema } from '@/lib/api/schemas'
+import { CreateSalaryRunSchema, UpdateEmployeeSchema, UpdateSettingsSchema, UpsertWorkedDaySchema, BatchUpsertWorkedDaysSchema } from '@/lib/api/schemas'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 describe('F84 / F13 employee compatibility', () => {
@@ -53,5 +53,19 @@ describe('F197 / F198 salary preferences', () => {
     expect(salaryDefaults({})).toBeNull()
     expect(UpdateSettingsSchema.safeParse({...prefs, salary_semestertillagg_rate:0.8}).success).toBe(false)
     expect(UpdateSettingsSchema.safeParse({default_voucher_series_per_source_type:{manual:'EE'}}).success).toBe(false)
+  })
+})
+
+describe('F33 salary dates and conditions',()=>{
+  it('rejects invalid calendar dates and shift windows',()=>{
+    expect(CreateSalaryRunSchema.safeParse({period_year:2026,period_month:9,payment_date:'2026-09-31'}).success).toBe(false)
+    const shift={start_time:'18:00',end_time:'22:00',hours:4}
+    expect(UpsertWorkedDaySchema.parse({work_date:'2026-09-30',...shift})).toMatchObject(shift)
+    expect(BatchUpsertWorkedDaysSchema.parse({dates:['2026-09-30'],...shift})).toMatchObject(shift)
+    expect(UpsertWorkedDaySchema.safeParse({work_date:'2026-09-30',...shift,start_time:'26:00'}).success).toBe(false)
+  })
+  it('preserves stored secondary income when switching to monthly pay',()=>{
+    const patch=UpdateEmployeeSchema.parse({salary_type:'monthly',monthly_salary:21000})
+    expect({...{is_sidoinkomst:true},...patch}).toMatchObject({is_sidoinkomst:true,monthly_salary:21000})
   })
 })

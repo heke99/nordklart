@@ -329,3 +329,13 @@ describe('computeAnnualDepreciation — restvardesavskrivning_25 (IL 18 kap 13§
     expect(result.amount).toBe(25_000)
   })
 })
+
+it.each(['linear', 'declining_balance_30', 'declining_balance_20', 'restvardesavskrivning_25'] as const)(
+  'F65 skips %s before acquisition, including non-calendar fiscal years', (method) => {
+    const asset = makeAsset({ depreciation_method: method, acquisition_date: '2025-07-01' })
+    for (const [period_start, period_end] of [['2024-01-01','2024-12-31'], ['2024-07-01','2025-06-30']]) {
+      expect(computeAnnualDepreciation(asset, { period_start, period_end }).amount).toBe(0)
+    }
+    expect(computeAnnualDepreciation(asset, { period_start: '2025-07-01', period_end: '2026-06-30' }).amount).toBeGreaterThan(0)
+  },
+)

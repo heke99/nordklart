@@ -758,7 +758,7 @@ function ManualImportDialog({
       }
       toast({
         title: 'Kontoutdrag importerat',
-        description: `${json.data.imported} transaktioner importerade${
+        description: `${json.data.imported} transaktioner importerade${json.data.duplicates ? `, ${json.data.duplicates} dubbletter hoppades över` : ''}${
           json.data.issues?.length ? ` — ${json.data.issues.length} rader kunde inte tolkas` : ''
         }.`,
       })

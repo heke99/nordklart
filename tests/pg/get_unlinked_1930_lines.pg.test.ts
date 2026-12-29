@@ -172,14 +172,14 @@ describe('get_unlinked_gl_lines RPC — opening_balance exclusion', () => {
     // Window covers only the second voucher. Use named notation so we don't have
     // to repeat the '1930' default just to reach the date params.
     const { rows } = await getPool().query(
-      `SELECT entry_date FROM public.get_unlinked_gl_lines(
+      `SELECT entry_date::date::text AS entry_date FROM public.get_unlinked_gl_lines(
          p_company_id => $1, p_date_from => $2, p_date_to => $3
        ) ORDER BY entry_date`,
       [companyId, '2026-07-01', '2026-12-31'],
     )
 
     expect(rows).toHaveLength(1)
-    expect(rows[0].entry_date.toISOString().slice(0, 10)).toBe('2026-08-01')
+    expect(rows[0].entry_date).toBe('2026-08-01')
   })
 
   it('scopes to the requested company only', async () => {

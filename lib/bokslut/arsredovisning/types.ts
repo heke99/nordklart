@@ -197,6 +197,11 @@ export interface KassaflodesAnalysisSummary {
     delta_varulager: number
     delta_kortfristiga_skulder: number
     skatt_betald: number
+    skatt_aterbetald?: number
+    justering_realisationsresultat?: number
+    erhallen_ranta?: number
+    betald_ranta?: number
+    erhallen_utdelning?: number
     total: number
   }
   investerings: {
@@ -206,6 +211,8 @@ export interface KassaflodesAnalysisSummary {
   }
   finansierings: {
     delta_lan: number
+    upptagna_lan?: number
+    amorteringar?: number
     utdelningar: number
     nyemission: number
     ovriga_finansiering?: number

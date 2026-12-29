@@ -1,7 +1,9 @@
+import { roundOre } from '@/lib/money'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import {
   ACCOUNT_RUTA,
+  VAT_MOVEMENT_FILTER,
   calculatePeriodDates,
 } from '@/lib/reports/vat-declaration'
 import type { ReportSourceLine } from '@/lib/reports/source-lines'
@@ -103,6 +105,7 @@ export const GET = withRouteContext<{ params: Promise<{ ruta: string }> }>(
       .in('account_number', accountsForRuta)
       .eq('journal_entries.company_id', companyId)
       .in('journal_entries.status', ['posted', 'reversed'])
+      .or(VAT_MOVEMENT_FILTER, { referencedTable: 'journal_entries' })
       .gte('journal_entries.entry_date', start)
       .lte('journal_entries.entry_date', end)
       .order('entry_date', { foreignTable: 'journal_entries', ascending: true })
@@ -138,8 +141,8 @@ export const GET = withRouteContext<{ params: Promise<{ ruta: string }> }>(
         voucher_series: row.journal_entries.voucher_series || 'A',
         date: row.journal_entries.entry_date,
         description: row.journal_entries.description || '',
-        debit: Math.round((Number(row.debit_amount) || 0) * 100) / 100,
-        credit: Math.round((Number(row.credit_amount) || 0) * 100) / 100,
+        debit: roundOre(Number(row.debit_amount) || 0),
+        credit: roundOre(Number(row.credit_amount) || 0),
       }))
 
     let next_cursor: string | null = null

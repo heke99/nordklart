@@ -69,3 +69,9 @@ describe('parseSkattekontoStatement', () => {
     expect(result.rows).toHaveLength(0)
   })
 })
+
+it('F166/F168 parses the entire signed amount and rejects impossible dates', () => {
+  const result = parseSkattekontoStatement('2026-07-14 Avgift -14 380,55\n2026-02-31;Avgift;100')
+  expect(result.rows).toEqual([{transaktionsdatum:'2026-07-14', transaktionstext:'Avgift', belopp:-14380.55}])
+  expect(result.issues.map(issue => issue.line)).toEqual([2])
+})

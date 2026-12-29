@@ -40,7 +40,7 @@ export const PUT = withRouteContext(
   // Fetch current settings to check for tax-relevant changes
   const { data: oldSettings, error: settingsError } = await supabase
     .from('company_settings')
-    .select('entity_type, moms_period, f_skatt, vat_registered, vat_number, pays_salaries, fiscal_year_start_month, onboarding_complete, default_voucher_series_per_source_type, updated_at')
+    .select('entity_type, moms_period, f_skatt, vat_registered, vat_number, pays_salaries, vat_base_over_40m, fiscal_year_start_month, onboarding_complete, default_voucher_series_per_source_type, updated_at')
     .eq('company_id', companyId)
     .single()
 
@@ -113,12 +113,16 @@ export const PUT = withRouteContext(
         f_skatt: data.f_skatt,
         vat_registered: data.vat_registered,
         pays_salaries: data.pays_salaries ?? false,
+        vat_base_over_40m: data.vat_base_over_40m === true,
         fiscal_year_start_month: data.fiscal_year_start_month,
       })
       console.log('Tax deadlines regenerated after settings change')
     } catch (err) {
       console.error('Failed to regenerate tax deadlines:', err)
-      // Don't fail the settings update if deadline generation fails
+      return NextResponse.json({
+        error: 'Inställningarna sparades men skattefristerna kunde inte uppdateras. Försök igen från kalendern.',
+        settings_saved: true,
+      }, { status: 503 })
     }
   }
 

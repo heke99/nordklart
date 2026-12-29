@@ -47,17 +47,20 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     }
 
     // If dates are being changed, check for existing journal entries
-    if (body.period_start || body.period_end) {
-      const { count: entryCount } = await supabase
+    if ((body.period_start && body.period_start !== period.period_start) ||
+        (body.period_end && body.period_end !== period.period_end)) {
+      const { count: entryCount, error: countError } = await supabase
         .from('journal_entries')
         .select('id', { count: 'exact', head: true })
         .eq('company_id', companyId)
         .eq('fiscal_period_id', id)
-        .in('status', ['posted', 'reversed'])
+      if (countError) {
+        return NextResponse.json({ error: 'Kunde inte kontrollera periodens verifikationer.' }, { status: 500 })
+      }
 
       if (entryCount && entryCount > 0) {
         return NextResponse.json(
-          { error: `Kan inte ändra datum: ${entryCount} bokförda verifikationer finns i perioden. Ta bort eller flytta dem först.` },
+          { error: `Kan inte ändra datum: ${entryCount} verifikationer inklusive utkast finns i perioden.` },
           { status: 400 }
         )
       }
@@ -149,6 +152,12 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     if (updateError) {
       // Database trigger/constraint will catch invalid month boundaries
       const msg = updateError.message
+      if (msg.includes('PERIOD_GAP')) {
+        return NextResponse.json({ error: 'Räkenskapsåren måste följa direkt på varandra.' }, { status: 409 })
+      }
+      if (msg.includes('PERIOD_HAS_ENTRIES_OR_LOCK')) {
+        return NextResponse.json({ error: 'Året är låst eller innehåller verifikationer eller utkast.' }, { status: 409 })
+      }
       if (msg.includes('period_start') || msg.includes('period_end') || msg.includes('first of a month') || msg.includes('1st of a month')) {
         return NextResponse.json(
           { error: 'Perioden måste sluta sista dagen i en månad. Efterföljande perioder måste börja den 1:a.' },

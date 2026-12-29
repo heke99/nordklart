@@ -5,6 +5,14 @@ import { getBranding } from '@/lib/branding/service'
 import { getOpeningBalances } from './opening-balances'
 import type { SIEExportOptions, JournalEntry, JournalEntryLine, BASAccount } from '@/types'
 
+function withoutClosings(entries: JournalEntry[]): JournalEntry[] {
+  const closingIds = new Set(entries
+    .filter(entry => entry.source_type === 'year_end' || entry.source_type === 'year_end_closing')
+    .map(entry => entry.id))
+  return entries.filter(entry =>
+    !closingIds.has(entry.id) && (!entry.reverses_id || !closingIds.has(entry.reverses_id)))
+}
+
 function sanitizeProgramName(str: string): string {
   return str.replace(/"/g, '').replace(/[\r\n]/g, ' ').substring(0, 60)
 }
@@ -70,8 +78,8 @@ export async function generateSIEExport(
   // Fetch ALL posted journal entries with lines — paginated (I21): a period
   // with more vouchers than PostgREST's default page must still export every
   // #VER/#TRANS.
-  const entries = await fetchAllRows<JournalEntry>(({ from, to }) => {
-    let entriesQuery = supabase
+  const postedEntries = await fetchAllRows<JournalEntry>(({ from, to }) => {
+    const entriesQuery = supabase
       .from('journal_entries')
       .select('*, lines:journal_entry_lines(*)')
       .eq('company_id', companyId)
@@ -80,13 +88,14 @@ export async function generateSIEExport(
       .order('voucher_series')
       .order('voucher_number')
 
-    if (options.exclude_year_end_closing) {
-      entriesQuery = entriesQuery.neq('source_type', 'year_end')
-      entriesQuery = entriesQuery.neq('source_type', 'year_end_closing')
-    }
-
     return entriesQuery.range(from, to)
   })
+
+  // The opening voucher is represented by #IB. Repeating it in #VER also
+  // doubles cash and equity in #UB and after re-import.
+  const movements = options.exclude_year_end_closing ? withoutClosings(postedEntries) : postedEntries
+  const entries = movements.filter(entry =>
+    !period.opening_balance_entry_id || entry.id !== period.opening_balance_entry_id)
 
   // Fetch cost centers and projects for dimension records
   const { data: costCenters } = await supabase
@@ -315,12 +324,10 @@ export async function generateSIEExport(
       ({ from, to }) =>
         supabase
           .from('journal_entries')
-          .select('id, lines:journal_entry_lines(account_number, debit_amount, credit_amount)')
+          .select('id, source_type, reverses_id, lines:journal_entry_lines(account_number, debit_amount, credit_amount)')
           .eq('company_id', companyId)
           .eq('fiscal_period_id', (prevPeriod as { id: string }).id)
           .in('status', ['posted', 'reversed'])
-          .neq('source_type', 'year_end')
-          .neq('source_type', 'year_end_closing')
           .order('id', { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
           data: JournalEntry[] | null
@@ -333,7 +340,7 @@ export async function generateSIEExport(
       )
     })
 
-    const prevMovements = calculateBalances(prevEntries)
+    const prevMovements = calculateBalances(withoutClosings(prevEntries))
     for (const [accountNumber, movement] of [...prevMovements.entries()].sort(([a], [b]) =>
       a.localeCompare(b),
     )) {

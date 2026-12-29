@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — andra genomförandeomgången
+
+Kontrollera hela migreringsföljden, kör om breda prov på senaste koden och fortsätt öppna arbeten enligt plan-status.md. Kontrollera särskilt tidigare låst år utan resultatöverföring (F73).
+
 ## 2026-12-29 — genomförande av åtgärdsplanen
 
 Följ upp röda breda körningar mot färdig kod, verifiera migreringar och ta återstående öppna ID i plan-fynd.md. Kontrollera också köp och årsredovisning för samma år i bägge försäljningskanalerna.

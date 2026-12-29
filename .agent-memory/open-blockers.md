@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — andra genomförandeomgången
+
+Extern avstämning av betalningar och äldre avvikelser samt oberoende slutgranskning återstår. En grön delmängd avslutar inte ett helt arbete.
+
 ## 2026-12-29 — genomförande av åtgärdsplanen
 
 Äldre anställningar utan identitetsreferenser behöver kontrolleras. Extern validering av filer, myndighetskvittens och produktionsschema är inte verifierade av lokala tester.

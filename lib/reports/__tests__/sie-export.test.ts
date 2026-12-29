@@ -558,6 +558,47 @@ describe('generateSIEExport', () => {
     expect(output).toContain('#UB 0 2440 -12000.00')
   })
 
+  it('F72 counts the explicit opening voucher once', async () => {
+    // When opening_balance_entry_id is set, getOpeningBalances uses the
+    // journal_entry_lines path (fetchAllRows) instead of the RPC, so the
+    // queue here serves the line rows rather than RPC rows.
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31', opening_balance_entry_id: 'ob-entry-1' }, error: null },
+      { data: null, error: null }, // prevPeriod
+      { data: [], error: null }, // accounts
+      {
+        data: [
+          { id: 'ob-entry-1', source_type: 'opening_balance', description: 'Opening voucher', entry_date: '2024-01-01', voucher_number: 1,
+            lines: [{ account_number: '1930', debit_amount: 750, credit_amount: 0 }, { account_number: '2440', debit_amount: 0, credit_amount: 750 }] },
+          { id: 'closed', source_type: 'year_end', description: 'Old closing', entry_date: '2024-12-31', voucher_number: 3, lines: [] },
+          { id: 'undo', source_type: 'storno', reverses_id: 'closed', description: 'Undo closing', entry_date: '2024-12-31', voucher_number: 4, lines: [] },
+          { id: 'movement', description: 'Sale', entry_date: '2024-06-01', voucher_number: 2,
+            lines: [{ account_number: '1930', debit_amount: 150, credit_amount: 0 }, { account_number: '3001', debit_amount: 0, credit_amount: 150 }] },
+        ], error: null,
+      },
+      { data: [], error: null }, // cost_centers
+      { data: [], error: null }, // projects
+      // fetchAllRows page 1 — explicit OB entry lines
+      {
+        data: [
+          { account_number: '1930', debit_amount: 750, credit_amount: 0 },
+          { account_number: '2440', debit_amount: 0, credit_amount: 750 },
+        ],
+        error: null,
+      },
+    ]
+
+    const output = await generateSIEExport(supabase, 'company-1', { ...baseOptions, exclude_year_end_closing: true })
+
+    expect(output).not.toContain('Undo closing')
+    expect(output).not.toContain('Old closing')
+    expect(output).not.toContain('Opening voucher')
+    expect(output).toContain('#IB 0 1930 750.00')
+    expect(output).toContain('#IB 0 2440 -750.00')
+    expect(output).toContain('#UB 0 1930 900.00')
+    expect(output).toContain('#UB 0 2440 -750.00')
+  })
+
   it('emits #KTYP derived from the BAS class', async () => {
     results = [
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' }, error: null },

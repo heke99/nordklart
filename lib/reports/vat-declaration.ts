@@ -9,6 +9,11 @@ import type {
 } from '@/types'
 import { roundOre } from '@/lib/money'
 
+// A reopened year has a reversed opening voucher and a matching storno.
+// Keep both sides of that pair so the storno alone cannot create negative VAT.
+// A current opening balance is never a taxable movement.
+export const VAT_MOVEMENT_FILTER = 'source_type.neq.opening_balance,status.eq.reversed'
+
 /**
  * Calculate VAT declaration (Momsdeklaration) for a given period.
  *
@@ -203,7 +208,7 @@ function round(value: number): number {
  * can't be resolved we fall back to the calendar span so behaviour degrades
  * gracefully instead of erroring.
  */
-async function resolvePeriodDates(
+export async function resolvePeriodDates(
   supabase: SupabaseClient,
   companyId: string,
   periodType: VatPeriodType,
@@ -273,6 +278,7 @@ export async function calculateVatDeclaration(
       .or(`account_number.in.(${VAT_ACCOUNTS.join(',')}),account_number.like.26*`)
       .eq('journal_entries.company_id', companyId)
       .in('journal_entries.status', ['posted', 'reversed'])
+      .or(VAT_MOVEMENT_FILTER, { referencedTable: 'journal_entries' })
       .gte('journal_entries.entry_date', start)
       .lte('journal_entries.entry_date', end)
       .order('id', { ascending: true }).range(from, to)
