@@ -71,6 +71,8 @@ export function TaxPaymentPanel({
       URL.revokeObjectURL(url)
       toast({ title: 'Betalfil för skatt nedladdad' })
       onChange?.()
+    } catch {
+      toast({ title: 'Nedladdningen avbröts', description: 'Kontrollera hämtade filer före ett nytt försök.', variant: 'destructive' })
     } finally {
       setDownloading(false)
     }
@@ -93,6 +95,8 @@ export function TaxPaymentPanel({
       }
       toast({ title: 'Markerad som betald' })
       onChange?.()
+    } catch {
+      toast({ title: 'Betalningsstatus är okänd', description: 'Ladda om sidan och kontrollera markeringen. Ingen betalning skickas här.', variant: 'destructive' })
     } finally {
       setMarking(false)
     }
@@ -116,7 +120,7 @@ export function TaxPaymentPanel({
             <p className="font-semibold tabular-nums">{formatCurrency(totalAvgifter)}</p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Totalt att betala</p>
+            <p className="text-xs text-muted-foreground">Summa enligt AGI</p>
             <p className="font-semibold tabular-nums">{formatCurrency(totalAmount)}</p>
           </div>
         </div>
@@ -129,14 +133,14 @@ export function TaxPaymentPanel({
             Sista deklarationsdag: {filingDeadline}
           </p>
           {lbAvailable ? <p>Planerad betalningsdag i filen: {paymentDate}</p> : (
-            <p>Bankgirots LB-tjänst är stängd för denna betalning. Betala via din bank och kontrollera bankens bryttider.</p>
+            <p>Bankgirots LB-tjänst är stängd för denna betalning. {!taxPaidAt && 'Kontrollera bankens bryttider om du behöver göra en inbetalning.'}</p>
           )}
           {lbAvailable && pastBankDate && !taxPaidAt && <p>Betalningsdagen har passerat. Kontrollera skattekontot och bankens bryttider.</p>}
           <p>
             Pengarna ska finnas på skattekontot senast: <span className="text-foreground tabular-nums">{paymentDeadline}</span>
           </p>
           <p className="text-xs">
-            Stäm av saldot på skattekontot innan du betalar. Kontrollera ditt 13-siffriga OCR-nummer i{' '}
+            Stäm av saldot på skattekontot. Markeringen här skickar inga pengar. Kontrollera ditt 13-siffriga OCR-nummer i{' '}
             <a href="https://www.skatteverket.se/ocr" target="_blank" rel="noopener noreferrer" className="underline">
               Skatteverkets OCR-beräkning
             </a>. Kontrollera även äldre filer och redan registrerade betalningar för att undvika dubbelbetalning.
@@ -177,7 +181,7 @@ export function TaxPaymentPanel({
                 Skattekontot
               </a>
             </Button>
-            {lbAvailable && <Button onClick={handleDownload} disabled={downloading || marking || !!taxPaidAt || pastBankDate}>
+            {lbAvailable && !taxPaidAt && <Button onClick={handleDownload} disabled={downloading || marking || pastBankDate}>
               {downloading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (

@@ -16,6 +16,14 @@ const bundle = await build({
       import {createRoot} from 'react-dom/client'
       import {flushSync} from 'react-dom'
       import {PaymentFilePanel} from './components/salary/PaymentFilePanel'
+      import {TaxPaymentPanel} from './components/salary/TaxPaymentPanel'
+      window.notifications=[]
+      window.refreshCount=0
+      window.tax=props=>flushSync(()=>root.render(
+        <TaxPaymentPanel period="2026-10" paymentDate="2026-11-11" paymentDeadline="2026-11-12"
+          filingDeadline="2026-11-12" totalTax={6100} totalAvgifter={6500}
+          paymentFileGeneratedAt="2026-11-01T10:00:00Z" onChange={()=>window.refreshCount++} {...props} />
+      ))
       const root=createRoot(document.querySelector('main'))
       window.calls=[]
       window.fetch=async (url,options)=>{
@@ -34,7 +42,7 @@ const bundle = await build({
     setup(builder) {
       builder.onResolve({ filter: /ui\/use-toast$/ }, ({ path }) => ({ path, namespace: 'stub' }))
       builder.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
-        contents: 'export const useToast=()=>({toast:()=>{}})',
+        contents: 'export const useToast=()=>({toast:item=>window.notifications.push(item.title)})',
       }))
     },
   }],
@@ -76,6 +84,35 @@ try {
   assert.equal(await selector.count(),0)
   assert.match(await page.locator('main').innerText(), /Senast genererad: Bankgirot LB-fil/)
   console.log('F101 PASS salary panel, local selection, no settings write, history and read-only')
+  const tax = props => page.evaluate(p => window.tax(p), props)
+  const mark = page.getByRole('button', { name: 'Markera som betald' })
+  await tax({})
+  const text = await page.locator('main').innerText()
+  assert.match(text, /12\s600/)
+  assert.match(text, /13-siffriga OCR/)
+  assert.match(text, /LB-tjänst är stängd/)
+  assert.match(text, /Betalfil senast genererad/)
+  assert.equal(await download.count(), 0)
+  assert.equal(await page.getByRole('link',{name:/OCR/}).getAttribute('href'), 'https://www.skatteverket.se/ocr')
+  await mark.click()
+  assert.equal(await page.evaluate(() => window.refreshCount), 1)
+  assert.deepEqual(await page.evaluate(() => window.calls.slice(1)), [['/api/skatteverket/tax-payments/2026-10/mark-paid','POST']])
+  await tax({taxPaidAt:'2026-11-11T10:00:00Z'})
+  assert.equal(await mark.count(), 0)
+  assert.doesNotMatch(await page.locator('main').innerText(), /att betala|Betala via/)
+  await tax({readOnly:true})
+  assert.equal(await mark.count(), 0)
+  await tax({})
+  await page.evaluate(() => { window.fetch=async()=>{throw new Error('offline')} })
+  await mark.click()
+  await page.waitForFunction(()=>window.notifications.includes('Betalningsstatus är okänd'))
+  assert.equal(await page.evaluate(() => window.refreshCount), 1)
+  await page.clock.setFixedTime(new Date('2026-11-01T08:00:00Z'))
+  await tax({})
+  await download.click()
+  await page.waitForFunction(()=>window.notifications.includes('Nedladdningen avbröts'))
+  assert.equal(await download.isEnabled(),true)
+  console.log('F100/F101 PASS tax panel, history, status, read-only and network interruption')
 } finally {
   await browser.close()
 }
