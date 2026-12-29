@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på 15be687
+
+För KÖP-6 gav två simulerade betalda besked utan köprad tidigare 200. Efter rättning gav de 500 med sparad felorsak. Återbetalning av en annan betalning påverkade inte den ursprungliga köprätten. Å4 fick fem noter jämförda mellan PDF, iXBRL och underlag. Båda fynden är fortsatt delvis verifierade.
+
 ## 2026-12-29 — omprov på cddee03
 
 F17 och F70. Ett bolagsurval för en användare med ett bolag gick igenom 1 705 bolag. Efter 20261229201200 väljs kandidater före samma kontroll. Det riktade semesterprovet gick från 48,62 till 1,89 s på en kopia av samma syntetiska databas. Migration 20261229201300 skapar och kopplar skattekontoutkast atomiskt. Båda tillämpades endast lokalt.

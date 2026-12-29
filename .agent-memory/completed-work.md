@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov på 15be687
+
+KÖP-3 och KÖP-5 verifierades lokalt för saknat år och återupptaget köp. L4 stämde över tolv lönekörningar med två syntetiska anställda. M6 kontrollerar köparens uppgivna ROT och RUT för betalningsåret, även hos andra utförare. Varje köpare kräver egen faktura. Beloppen måste kontrolleras på nytt vid ändring och v1 avvisar dessa fakturor.
+
 ## 2026-12-29 — omprov på cddee03
 
 F11 fick ett omprov med lokal SMTP och två inloggningar. F84 följde anställd, lön, AGI och simulerad kvittens. F135 och F167 provade samtidiga leveranser och utkast på skattekontot. F118 och F192 provade arbetsytebyten, historik och dialogfokus. Samtliga sex är lokalt verifierade.

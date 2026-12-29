@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov på 15be687
+
+7 415 av 7 415 enhetsprov i 621 filer och 1 003 av 1 003 PostgreSQL-prov i 157 filer godkändes i helkörningen som startades på 5193e15. Första typkontrollen och bygget föll på typen för JSON-värdet i lönehistoriken och ett uttryck i PDF-provet. Efter rättning på 15be687 godkändes 152 riktade enhetsprov och 14 PostgreSQL-prov. Typkontroll och projektets spärrkontroller passerade. ESLint på ändrade TypeScript-filer gav noll fel och sex varningar. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Samma 560 migreringar som på cddee03. Manifestet stämde med den lokala PostgreSQL 17-databasen.
+
 ## 2026-12-29 — omprov på cddee03
 
 7 369 av 7 369 enhetsprov i 620 filer och 1 000 av 1 000 PostgreSQL-prov i 156 filer godkändes på cddee03. Typkontroll, ESLint på ändrade TypeScript-filer och projektets spärrkontroller passerade. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Ny PostgreSQL 17 och uppgradering från 494 migreringar gav samma tio schemakontroller för 560 filer.
