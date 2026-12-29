@@ -83,7 +83,9 @@ function fixture(c:PoolClient,companyId:string,userId:string){
         }
         if(table==='salary_run_employees'){
           return read(`SELECT to_jsonb(t)||jsonb_build_object('employee',to_jsonb(e),'line_items',
-            (SELECT jsonb_agg(li) FROM public.salary_line_items li WHERE li.salary_run_employee_id=t.id)) AS row
+            COALESCE((SELECT jsonb_agg(li) FROM public.salary_line_items li WHERE li.salary_run_employee_id=t.id),'[]'::jsonb),
+            'line_count',jsonb_build_array(jsonb_build_object('count',
+              (SELECT count(*) FROM public.salary_line_items li WHERE li.salary_run_employee_id=t.id)))) AS row
             FROM public.salary_run_employees t JOIN public.employees e ON e.id=t.employee_id WHERE ${where}`,params)
         }
         return read(`SELECT to_jsonb(t) AS row FROM public.${table} AS t WHERE ${where}`,params)

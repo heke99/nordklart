@@ -1,3 +1,5 @@
+import { completeRoster } from '@/lib/salary/roster'
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { reviewMonth } from '@/lib/salary/agi/month-review'
 import { CreateSalaryRunSchema } from '@/lib/api/schemas'
 import { NextResponse } from 'next/server'
@@ -11,7 +13,7 @@ ensureInitialized()
 
 export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
   'salary.runs.get',
-  async (_request, { supabase, companyId }, { params }) => {
+  async (_request, { supabase, companyId, log, requestId }, { params }) => {
     const { id } = await params
 
     const { data: run, error } = await supabase
@@ -26,11 +28,17 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     }
 
     // Load employees with line items
-    const { data: employees } = await supabase
+    const { data: employees, error: rosterError, count } = await supabase
       .from('salary_run_employees')
-      .select('*, employee:employees(id, first_name, last_name, personnummer, employment_type), line_items:salary_line_items(*)')
+      .select('*, employee:employees(id, first_name, last_name, personnummer, employment_type), line_items:salary_line_items(*), line_count:salary_line_items(count)', { count: 'exact' })
+      .eq('company_id', companyId)
       .eq('salary_run_id', id)
       .order('created_at')
+
+    if (rosterError || !employees || !completeRoster(employees, count) ||
+        (employees.length === 0 && run.status !== 'draft')) {
+      return errorResponseFromCode('SALARY_ROSTER_INCOMPLETE', log, { requestId })
+    }
 
     // Resolve Skatteverket arbetsgivare ID for AGI submission. We surface this
     // in the run payload so the client doesn't need a second round-trip just to
@@ -56,8 +64,9 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
         monthReview: run.status === 'booked'
           ? await reviewMonth(supabase, companyId, run.payment_date.slice(0, 7), id)
           : null,
-        employees: (employees || []).map(emp => ({
+        employees: employees.map(emp => ({
           ...emp,
+          line_count: undefined,
           employee: emp.employee ? {
             ...emp.employee,
             identity_reference: undefined,

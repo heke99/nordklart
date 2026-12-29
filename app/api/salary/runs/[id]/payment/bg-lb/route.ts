@@ -86,13 +86,16 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
       )
     }
 
-    const { data: runEmployees } = await supabase
+    const { data: runEmployees, count, error: rosterError } = await supabase
       .from('salary_run_employees')
-      .select('*, employee:employees(first_name, last_name, clearing_number, bank_account_number)')
+      .select('*, employee:employees(first_name, last_name, clearing_number, bank_account_number)', { count: 'exact' })
       .eq('salary_run_id', id)
       .eq('company_id', companyId)
 
-    if (!runEmployees || runEmployees.length === 0) {
+    if (rosterError || !runEmployees || runEmployees.length !== count) {
+      return errorResponseFromCode('SALARY_ROSTER_INCOMPLETE', ctx.log, { requestId: ctx.requestId })
+    }
+    if (runEmployees.length === 0) {
       return NextResponse.json({ error: 'Inga anställda i lönekörningen' }, { status: 400 })
     }
 

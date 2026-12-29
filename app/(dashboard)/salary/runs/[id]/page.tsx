@@ -2,7 +2,7 @@
 
 import { PAYSLIP_DELIVERY_NOTICE, collectPayslips } from '@/lib/salary/payslip-download'
 
-import { useState, useEffect, use } from 'react'
+import { useState, useEffect, useRef, useCallback, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
@@ -85,45 +85,60 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
     total_avgifter: number
   } | null>(null)
 
-  async function loadRun() {
-    const res = await fetch(`/api/salary/runs/${id}`)
-    if (res.ok) {
+  const [loadError, setLoadError] = useState(false)
+  const generation = useRef(0)
+  const loadRun = useCallback(async () => {
+    const current = ++generation.current
+    try {
+      const res = await fetch(`/api/salary/runs/${id}`)
+      if (!res.ok) throw new Error('salary_run_unavailable')
       const { data } = await res.json()
+      if (current !== generation.current) return
+      if (data?.id !== id || !Array.isArray(data.employees)) throw new Error('incomplete_roster')
       setRun(data)
+      setLoadError(false)
       setMonthReview(data.monthReview)
       setTaxPayment(null)
       setTaxConflict(false)
-      if (data?.payment_date && data.agi_generated_at && !data.monthReview) {
+      if (data.payment_date && data.agi_generated_at && !data.monthReview) {
         const period = data.payment_date.slice(0, 7)
         const txRes = await fetch(`/api/skatteverket/tax-payments/${period}`)
-        if (!txRes.ok) setTaxConflict(true)
-        if (txRes.ok) {
-          const tx = await txRes.json()
-          setTaxPayment(tx.data?.salary_run_id === id ? tx.data : null)
-        }
+        const tx = txRes.ok ? await txRes.json() : null
+        if (current !== generation.current) return
+        if (tx?.data?.salary_run_id === id) setTaxPayment(tx.data)
+        else setTaxConflict(true)
       }
+    } catch {
+      if (current !== generation.current) return
+      setRun(null)
+      setPreview(null)
+      setTaxPayment(null)
+      setLoadError(true)
+    } finally {
+      if (current === generation.current) setLoading(false)
     }
-  }
+  }, [id])
 
   useEffect(() => {
-    async function load() {
-      await loadRun()
-      const empRes = await fetch('/api/salary/employees')
-      if (empRes.ok) {
-        const { data } = await empRes.json()
-        setAvailableEmployees(data || [])
-      }
-      const settingsRes = await fetch('/api/settings')
-      if (settingsRes.ok) {
-        const { data } = await settingsRes.json()
-        if (data?.preferred_payment_format === 'pain001' || data?.preferred_payment_format === 'bg_lb') {
-          setPreferredPaymentFormat(data.preferred_payment_format)
-        }
-      }
-      setLoading(false)
+    let active = true
+    setLoading(true)
+    setPreview(null)
+    void loadRun()
+    async function loadOptions() {
+      const [employees, settings] = await Promise.allSettled(
+        ['/api/salary/employees', '/api/settings'].map(async url => {
+          const response = await fetch(url)
+          return response.ok ? (await response.json()).data : null
+        })
+      )
+      if (!active) return
+      setAvailableEmployees(employees.status === 'fulfilled' && Array.isArray(employees.value) ? employees.value : [])
+      const format = settings.status === 'fulfilled' && settings.value?.preferred_payment_format
+      setPreferredPaymentFormat(format === 'pain001' ? 'pain001' : 'bg_lb')
     }
-    load()
-  }, [id])
+    void loadOptions()
+    return () => { active = false; generation.current++ }
+  }, [loadRun])
 
   async function handleAction(action: string, method: string = 'POST') {
     setActionLoading(action)
@@ -291,8 +306,11 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
     )
   }
 
-  if (!run) {
-    return <p className="text-muted-foreground">Lönekörning hittades inte</p>
+  if (loadError || !run || run.id !== id) {
+    return <div role="alert" className="space-y-3">
+      <p>Hela löneunderlaget kunde inte läsas. Kontrollera lönekörningen och försök igen.</p>
+      <Button onClick={() => { setLoading(true); void loadRun() }}>Försök igen</Button>
+    </div>
   }
 
   const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
