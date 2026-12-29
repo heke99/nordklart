@@ -111,8 +111,8 @@ export default function CustomersEditStep({
               </div>
               {updateDuplicates && (
                 <p className="text-xs text-muted-foreground">
-                  Endast fält med värden i filen skrivs över. Tomma fält i filen lämnar
-                  befintliga värden orörda.
+                  Endast uppgifter från filen och dina ändringar skrivs över.
+                  Tomma fält i filen lämnar befintliga värden orörda.
                 </p>
               )}
             </div>
@@ -154,11 +154,16 @@ export default function CustomersEditStep({
                   </td>
                   <td className="px-3 py-1.5">
                     <Select
-                      value={row.customer_type}
-                      onValueChange={(v) => updateRow(row.id, { customer_type: v as CustomerType })}
+                      value={row.duplicate_match && row.defaulted_fields?.includes('customer_type') ? '' : row.customer_type}
+                      onValueChange={(v) => {
+                        if (v) updateRow(row.id, {
+                          customer_type: v as CustomerType,
+                          defaulted_fields: row.defaulted_fields?.filter(field => field !== 'customer_type'),
+                        })
+                      }}
                     >
-                      <SelectTrigger className="h-8">
-                        <SelectValue />
+                      <SelectTrigger aria-label={`Kundtyp på rad ${row.row_index}`} className="h-8">
+                        <SelectValue placeholder="Behåll kundtyp" />
                       </SelectTrigger>
                       <SelectContent>
                         {(Object.keys(TYPE_LABELS) as CustomerType[]).map((t) => (
@@ -210,6 +215,7 @@ export default function CustomersEditStep({
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
+                      aria-label={`Ta bort kund på rad ${row.row_index}`}
                       onClick={() => deleteRow(row.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />

@@ -82,19 +82,22 @@ export function NotificationSettings({ onSettingsChange }: NotificationSettingsP
 
     setIsSaving(true)
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('notification_settings')
       .update({ [key]: value })
       .eq('id', settings.id)
+      .eq('user_id', settings.user_id)
+      .select('*')
+      .single()
 
-    if (error) {
+    if (error || !data) {
       toast({
         title: 'Fel',
         description: 'Kunde inte spara inställning',
         variant: 'destructive',
       })
     } else {
-      setSettings({ ...settings, [key]: value })
+      setSettings(data)
       onSettingsChange?.()
     }
 
@@ -187,7 +190,12 @@ export function NotificationSettings({ onSettingsChange }: NotificationSettingsP
   }
 
   if (!settings) {
-    return null
+    return (
+      <div role="alert" className="space-y-2">
+        <p>Kunde inte läsa aviseringsinställningar.</p>
+        <Button type="button" onClick={fetchSettings}>Försök igen</Button>
+      </div>
+    )
   }
 
   return (
@@ -246,7 +254,7 @@ export function NotificationSettings({ onSettingsChange }: NotificationSettingsP
         <CardHeader>
           <CardTitle>Aviseringskategorier</CardTitle>
           <CardDescription>
-            Välj vilka typer av aviseringar du vill få
+            Dina val gäller i alla dina företag.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -284,6 +292,20 @@ export function NotificationSettings({ onSettingsChange }: NotificationSettingsP
             />
           </div>
 
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label htmlFor="missing-underlag">Saknade underlag</Label>
+              <p className="text-sm text-muted-foreground">
+                Veckopåminnelse om verifikationer som saknar underlag
+              </p>
+            </div>
+            <Switch
+              id="missing-underlag"
+              checked={settings.missing_underlag_enabled}
+              onCheckedChange={(checked) => updateSetting('missing_underlag_enabled', checked)}
+              disabled={isSaving}
+            />
+          </div>
         </CardContent>
       </Card>
 

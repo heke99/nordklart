@@ -2,11 +2,12 @@ import type { AnnotatedCustomerRow } from '@/lib/import/customers/types'
 import type { AnnotatedSupplierRow } from '@/lib/import/suppliers/types'
 
 export function RegisterRowDetails({ row }: { row: AnnotatedCustomerRow | AnnotatedSupplierRow }) {
+  const defaults = 'customer_type' in row && row.duplicate_match ? row.defaulted_fields : undefined
   const fields: [string, string | null][] = [
     ['E-post', row.email],
     ['Telefon', row.phone],
     ['Momsregistreringsnummer', row.vat_number],
-    ['Betalningsvillkor', `${row.default_payment_terms} dagar`],
+    ['Betalningsvillkor', defaults?.includes('default_payment_terms') ? 'Behåll befintliga' : `${row.default_payment_terms} dagar`],
     ['Anteckningar', row.notes],
   ]
   if ('supplier_type' in row) {
@@ -22,7 +23,7 @@ export function RegisterRowDetails({ row }: { row: AnnotatedCustomerRow | Annota
   return (
     <td className="min-w-52 px-3 py-1.5 break-words">
       <div>
-        {[row.address_line1, row.address_line2, row.postal_code, row.city, row.country]
+        {[row.address_line1, row.address_line2, row.postal_code, row.city, defaults?.includes('country') ? null : row.country]
           .filter(Boolean)
           .join(', ')}
       </div>

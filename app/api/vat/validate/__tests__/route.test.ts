@@ -144,7 +144,9 @@ describe('POST /api/vat/validate', () => {
   })
 
   it('updates customer when customer_id provided and valid', async () => {
-    const { supabase } = createQueuedMockSupabase()
+    const { supabase, enqueueFor } = createQueuedMockSupabase()
+    enqueueFor('customers', { data: { vat_number: null } })
+    enqueueFor('customers', { data: { vat_number: 'DE123456789', vat_number_validated: true } })
     supabase.auth.getUser.mockResolvedValue({
       data: { user: { id: 'user-1' } },
       error: null,
@@ -172,8 +174,28 @@ describe('POST /api/vat/validate', () => {
     expect(body).toMatchObject({ valid: true })
   })
 
+  it.each([
+    { reply: { data: null }, status: 409 },
+    { reply: { error: { message: 'write failed' } }, status: 500 },
+    { reply: { data: { vat_number: 'DE123456789', vat_number_validated: false } }, status: 500 },
+  ])('does not report successful validation on failed persistence ($status)', async ({ reply, status }) => {
+    const { supabase, enqueueFor } = createQueuedMockSupabase()
+    enqueueFor('customers', { data: { vat_number: 'DK10000000' } })
+    enqueueFor('customers', reply)
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null })
+    mockCreateClient.mockResolvedValue(supabase as never)
+    mockValidateVatNumber.mockResolvedValueOnce({ valid: true, vat_number: 'DE123456789' })
+    const response = await POST(createMockRequest('/api/vat/validate', {
+      method: 'POST',
+      body: { vat_number: 'DE123456789', customer_id: '550e8400-e29b-41d4-a716-446655440000' },
+    }), emptyRouteParams())
+    expect(response.status).toBe(status)
+    expect(await response.json()).not.toHaveProperty('valid', true)
+  })
+
   it('does not update customer when validation fails', async () => {
-    const { supabase } = createQueuedMockSupabase()
+    const { supabase, enqueueFor } = createQueuedMockSupabase()
+    enqueueFor('customers', { data: { vat_number: 'DK10000000' } })
     supabase.auth.getUser.mockResolvedValue({
       data: { user: { id: 'user-1' } },
       error: null,

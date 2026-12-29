@@ -2811,6 +2811,11 @@
       "file": "20261229201500_annual_submission_sequence.sql",
       "version": "20261229201500",
       "sha256": "5f4e7bc0fff8a8c9e1b6aa2d1d60dc30d947563a5788969d3119ca2915b0f287"
+    },
+    {
+      "file": "20261229201600_missing_underlag_week.sql",
+      "version": "20261229201600",
+      "sha256": "aef0980bf937bef092ff58a838a1e63e395074daa4fc2bc46893fe762e7fa4d7"
     }
   ]
 }

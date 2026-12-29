@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { PendingOperation } from '@/types'
+import { validateVatNumber } from '@/lib/vat/vies-client'
+import { eventBus } from '@/lib/events'
 import { commitPendingOperation } from '../commit'
 import { AccountsNotInChartError } from '@/lib/bookkeeping/errors'
 import { createSupplierCreditNoteEntry } from '@/lib/bookkeeping/supplier-invoice-entries'
@@ -9,6 +11,7 @@ import { extensionRegistry } from '@/lib/extensions/registry'
 // In-memory DB with conditional writes and failures both before and after a write.
 // No bank, mail or government services are accessed.
 vi.mock('@/lib/bookkeeping/supplier-invoice-entries', () => ({ createSupplierCreditNoteEntry: vi.fn() }))
+vi.mock('@/lib/vat/vies-client', () => ({ validateVatNumber: vi.fn() }))
 vi.mock('@/lib/events', () => ({ eventBus: { emit: vi.fn() } }))
 vi.mock('@/lib/extensions/registry', () => ({ extensionRegistry: { get: vi.fn() } }))
 
@@ -125,6 +128,27 @@ function scenario(type: PendingOperation['operation_type'], params: Row = {}) {
 }
 
 describe('commit failures and retries', () => {
+  it.each([true, false])('applies VIES only to the same VAT number (unchanged: %s)', async (unchanged) => {
+    const vat = 'DK10000000'
+    const f = scenario('create_customer', { name: 'Lab', customer_type: 'eu_business', payment_terms: 0, vat_number: vat })
+    vi.mocked(validateVatNumber).mockResolvedValueOnce({ valid: true, vat_number: vat })
+    f.intercept(q => {
+      if (q.table !== 'customers' || !q.update) return f.db(q)
+      if (!unchanged) f.created[0].vat_number = 'DK20000000'
+      if (q.filters.vat_number !== f.created[0].vat_number) return { data: null }
+      return { data: { ...q.update, vat_number_validated: true } }
+    })
+    expect((await f.run()).status).toBe('committed')
+    expect(f.created[0].default_payment_terms).toBe(0)
+    const update = f.attempts.find(q => q.table === 'customers' && q.update)
+    expect(update?.filters).toEqual({ company_id: 'company', id: 'created', vat_number: vat })
+    expect(update?.update).toEqual({ vat_number_validated_at: expect.any(String) })
+    expect(Boolean(f.created[0].vat_number_validated)).toBe(unchanged)
+    expect(eventBus.emit).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: 'customer.created', payload: expect.objectContaining({ customer: f.created[0] }),
+    }))
+  })
+
   it.each(['create_customer', 'create_supplier'] as const)(
     'reconciles %s after the insert response is lost',
     async (type) => {

@@ -91,7 +91,8 @@ export async function sendNotificationToUser(
     // 1. Check notification settings
     const settings = await getUserNotificationSettings(supabase, userId)
 
-    if (settings && !settings.push_enabled) {
+    if (settings && (!settings.push_enabled ||
+        (notificationType === 'missing_underlag' && settings.missing_underlag_enabled === false))) {
       return { sent: false, reason: 'push_disabled' }
     }
 
@@ -101,7 +102,8 @@ export async function sendNotificationToUser(
     }
 
     // 3. Check duplicate
-    const alreadySent = await wasNotificationSent(
+    const weekly = notificationType === 'missing_underlag'
+    const alreadySent = !weekly && await wasNotificationSent(
       supabase,
       userId,
       notificationType,
@@ -118,11 +120,29 @@ export async function sendNotificationToUser(
       return { sent: false, reason: 'no_subscriptions' }
     }
 
+    let reservation: string | undefined
+    if (weekly) {
+      const { data, error } = await supabase.from('notification_log').insert({
+        user_id: userId, reference_id: referenceId, notification_type: notificationType,
+        days_before: daysBefore, delivery_status: 'pending',
+      }).select('id').single()
+      if (error?.code === '23505') return { sent: false, reason: 'duplicate' }
+      if (error || !data?.id) throw error ?? new Error('Missing notification reservation')
+      reservation = data.id
+    }
+
     // 5. Send
     const result = await sendPushToMultiple(subscriptions, payload)
 
     // 6. Log
-    await logNotification(supabase, userId, notificationType, referenceId, daysBefore)
+    if (reservation) {
+      const { error } = await supabase.from('notification_log')
+        .update({ delivery_status: result.successful > 0 ? 'sent' : 'failed' })
+        .eq('id', reservation).eq('delivery_status', 'pending').select('id').single()
+      if (error) console.error('[push-notifications] Could not confirm weekly attempt', error.code)
+    } else if (result.successful > 0) {
+      await logNotification(supabase, userId, notificationType, referenceId, daysBefore)
+    }
 
     // 7. Cleanup gone subscriptions
     if (result.goneSubscriptions.length > 0) {
@@ -280,12 +300,12 @@ export async function getUserNotificationSettings(
   supabase: SupabaseClient,
   userId: string
 ): Promise<NotificationSettings | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('notification_settings')
     .select('*')
     .eq('user_id', userId)
-    .single()
-
+    .maybeSingle()
+  if (error) throw error
   return data
 }
 

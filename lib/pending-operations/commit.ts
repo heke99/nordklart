@@ -448,11 +448,17 @@ async function commitCreateCustomer(
     try {
       const vatResult = await validateVatNumber(params.vat_number as string)
       if (vatResult.valid) {
-        await supabase
+        // The record may have been edited while VIES was responding.
+        const { data: saved, error: validationError } = await supabase
           .from('customers')
           .update({ vat_number_validated_at: new Date().toISOString() })
           .eq('id', data.id)
           .eq('company_id', companyId)
+          .eq('vat_number', params.vat_number)
+          .select('vat_number_validated, vat_number_validated_at')
+          .maybeSingle()
+        if (validationError) throw validationError
+        if (saved) Object.assign(data, saved)
       }
     } catch (err) {
       log.warn('Auto-VIES validation failed:', err)

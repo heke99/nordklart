@@ -121,7 +121,7 @@ export function createReceiptMatchedPayload(
 export function createMissingUnderlagPayload(count: number): NotificationPayload {
   return {
     title: 'Saknade underlag',
-    body: `${count} verifikation(er) saknar underlag. Bifoga för att uppfylla bokföringslagen.`,
+    body: `${count} ${count === 1 ? 'verifikation saknar' : 'verifikationer saknar'} underlag. Kontrollera dina företag och bifoga underlag där det behövs.`,
     icon: '/icons/icon-192.png',
     badge: '/icons/badge-72.png',
     tag: 'missing-underlag-weekly',

@@ -24,6 +24,12 @@ describe('detectCustomerColumns', () => {
     expect(result.phone_col).toBe(3)
   })
 
+  it('keeps compound Swedish headers while distinguishing the country from C/O', () => {
+    expect(detectCustomerColumns(['Kundtyp', 'Namn', 'E-postadress', 'Mobilnummer', 'Fakturaadress', 'Country']))
+      .toMatchObject({ customer_type_col: 0, name_col: 1, email_col: 2, phone_col: 3, address_line1_col: 4,
+        address_line2_col: null, country_col: 5 })
+  })
+
   it('handles missing optional columns', () => {
     const headers = ['Kundnamn']
     const result = detectCustomerColumns(headers)

@@ -34,6 +34,8 @@ export interface ParsedCustomerRow {
   country: string
   vat_number: string | null
   default_payment_terms: number
+  /** Inferred for new customers. Leave these fields alone when merging. */
+  defaulted_fields?: ('customer_type' | 'country' | 'default_payment_terms')[]
   notes: string | null
   is_valid: boolean
   validation_errors: string[]

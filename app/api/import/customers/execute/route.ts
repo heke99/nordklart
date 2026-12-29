@@ -99,7 +99,8 @@ export const POST = withRouteContext(
           // Merge mode: only overwrite fields where the file has a non-empty value.
           const merged: Record<string, unknown> = {}
           if (row.name) merged.name = row.name
-          if (row.customer_type) merged.customer_type = row.customer_type
+          const defaults = row.defaulted_fields ?? []
+          if (!defaults.includes('customer_type')) merged.customer_type = row.customer_type
           if (row.org_number) merged.org_number = row.org_number
           if (row.email) merged.email = row.email
           if (row.phone) merged.phone = row.phone
@@ -107,9 +108,9 @@ export const POST = withRouteContext(
           if (row.address_line2) merged.address_line2 = row.address_line2
           if (row.postal_code) merged.postal_code = row.postal_code
           if (row.city) merged.city = row.city
-          if (row.country) merged.country = row.country
+          if (row.country && !defaults.includes('country')) merged.country = row.country
           if (row.vat_number) merged.vat_number = row.vat_number
-          if (row.default_payment_terms != null) merged.default_payment_terms = row.default_payment_terms
+          if (!defaults.includes('default_payment_terms')) merged.default_payment_terms = row.default_payment_terms
           if (row.notes) merged.notes = row.notes
 
           if (Object.keys(merged).length === 0) {

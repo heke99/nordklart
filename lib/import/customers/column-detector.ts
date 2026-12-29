@@ -1,4 +1,4 @@
-import { findColumn } from '../shared/column-utils'
+import { normalize } from '../shared/column-utils'
 import type { DetectedCustomerColumns } from './types'
 
 const NAME_KEYWORDS = [
@@ -16,20 +16,20 @@ const CUSTOMER_TYPE_KEYWORDS = [
 ]
 
 const EMAIL_KEYWORDS = [
-  'epost', 'e post', 'email', 'mail', 'e mail', 'e-post',
+  'epost', 'e post', 'email', 'mail', 'e mail', 'epostadress', 'e postadress', 'mailadress',
 ]
 
 const PHONE_KEYWORDS = [
-  'telefon', 'tel', 'phone', 'mobil', 'mobile', 'telefonnummer',
+  'telefon', 'tel', 'phone', 'mobil', 'mobile', 'telefonnummer', 'mobilnummer',
 ]
 
 const ADDRESS_LINE1_KEYWORDS = [
-  'adress', 'address', 'gatuadress', 'street', 'gata',
-  'address line 1', 'address1', 'adressrad 1',
+  'adress', 'address', 'gatuadress', 'street', 'gata', 'fakturaadress', 'postadress',
+  'address line 1', 'address1', 'adressrad 1', 'adress 1', 'adress1',
 ]
 
 const ADDRESS_LINE2_KEYWORDS = [
-  'address line 2', 'address2', 'adressrad 2', 'c o', 'co',
+  'address line 2', 'address2', 'adressrad 2', 'adress 2', 'adress2', 'c o', 'co',
 ]
 
 const POSTAL_CODE_KEYWORDS = [
@@ -63,19 +63,32 @@ const NOTES_KEYWORDS = [
 export function detectCustomerColumns(headers: string[]): DetectedCustomerColumns {
   const taken = new Set<number>()
 
-  const name_col = findColumn(headers, NAME_KEYWORDS, taken) ?? -1
-  const org_number_col = findColumn(headers, ORG_NUMBER_KEYWORDS, taken)
-  const customer_type_col = findColumn(headers, CUSTOMER_TYPE_KEYWORDS, taken)
-  const email_col = findColumn(headers, EMAIL_KEYWORDS, taken)
-  const phone_col = findColumn(headers, PHONE_KEYWORDS, taken)
-  const address_line1_col = findColumn(headers, ADDRESS_LINE1_KEYWORDS, taken)
-  const address_line2_col = findColumn(headers, ADDRESS_LINE2_KEYWORDS, taken)
-  const postal_code_col = findColumn(headers, POSTAL_CODE_KEYWORDS, taken)
-  const city_col = findColumn(headers, CITY_KEYWORDS, taken)
-  const country_col = findColumn(headers, COUNTRY_KEYWORDS, taken)
-  const vat_number_col = findColumn(headers, VAT_NUMBER_KEYWORDS, taken)
-  const payment_terms_col = findColumn(headers, PAYMENT_TERMS_KEYWORDS, taken)
-  const notes_col = findColumn(headers, NOTES_KEYWORDS, taken)
+  // Prefer complete headers, then complete words. A plain substring
+  // match lets "co" consume "Country" or "Postal code" as address line 2.
+  const normalized = headers.map(normalize)
+  function find(keywords: string[]) {
+    const exact = normalized.findIndex((header, i) => !taken.has(i) && keywords.includes(header))
+    const index = exact >= 0 ? exact : normalized.findIndex((header, i) =>
+      !taken.has(i) && keywords.some(keyword => (' ' + header + ' ').includes(' ' + keyword + ' ')),
+    )
+    if (index < 0) return null
+    taken.add(index)
+    return index
+  }
+
+  const customer_type_col = find(CUSTOMER_TYPE_KEYWORDS)
+  const name_col = find(NAME_KEYWORDS) ?? -1
+  const org_number_col = find(ORG_NUMBER_KEYWORDS)
+  const email_col = find(EMAIL_KEYWORDS)
+  const phone_col = find(PHONE_KEYWORDS)
+  const address_line2_col = find(ADDRESS_LINE2_KEYWORDS)
+  const address_line1_col = find(ADDRESS_LINE1_KEYWORDS)
+  const postal_code_col = find(POSTAL_CODE_KEYWORDS)
+  const city_col = find(CITY_KEYWORDS)
+  const country_col = find(COUNTRY_KEYWORDS)
+  const vat_number_col = find(VAT_NUMBER_KEYWORDS)
+  const payment_terms_col = find(PAYMENT_TERMS_KEYWORDS)
+  const notes_col = find(NOTES_KEYWORDS)
 
   // Confidence: name is required; bonus from how many other columns matched.
   let confidence = 0

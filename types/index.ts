@@ -2203,6 +2203,7 @@ export interface NotificationSettings {
   invoice_sent_enabled: boolean
   receipt_extracted_enabled: boolean
   receipt_matched_enabled: boolean
+  missing_underlag_enabled: boolean
   created_at: string
   updated_at: string
 }
@@ -2228,7 +2229,7 @@ export interface NotificationLog {
   reference_id: string
   days_before: number
   sent_at: string
-  delivery_status: 'sent' | 'delivered' | 'failed'
+  delivery_status: 'pending' | 'sent' | 'delivered' | 'failed'
 }
 
 // ============================================================

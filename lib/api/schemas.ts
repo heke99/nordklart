@@ -1540,6 +1540,7 @@ const ImportedCustomerRowSchema = z.object({
   country: z.string(),
   vat_number: z.string().nullable(),
   default_payment_terms: z.number().int().min(0).max(365),
+  defaulted_fields: z.array(z.enum(['customer_type', 'country', 'default_payment_terms'])).optional(),
   notes: z.string().nullable(),
 })
 

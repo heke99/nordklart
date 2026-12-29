@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { ApiRouteDefinition, ExtensionContext } from '@/lib/extensions/types'
 import { getVapidPublicKey } from './notification-sender'
-import { getSettings, saveSettings } from './index'
+import { getSettings, saveSettings, settingKeys, type PushNotificationSettings } from './index'
 
 // ============================================================
 // /subscribe — GET: get VAPID public key for client-side subscription
@@ -145,8 +145,11 @@ async function handleGetSettings(
   ctx?: ExtensionContext
 ): Promise<Response> {
   const userId = ctx!.userId
-  const settings = await getSettings(userId)
-  return NextResponse.json({ data: settings })
+  try {
+    return NextResponse.json({ data: await getSettings(userId) })
+  } catch {
+    return NextResponse.json({ error: 'Kunde inte läsa aviseringsinställningar.' }, { status: 500 })
+  }
 }
 
 // ============================================================
@@ -158,18 +161,14 @@ async function handleUpdateSettings(
   ctx?: ExtensionContext
 ): Promise<Response> {
   const userId = ctx!.userId
-  const body = await request.json()
-
-  const allowedKeys = [
-    'periodLockedEnabled',
-    'periodYearClosedEnabled',
-    'invoiceSentEnabled',
-    'receiptExtractedEnabled',
-    'receiptMatchedEnabled',
-  ]
-  const filtered: Record<string, unknown> = {}
-  for (const key of allowedKeys) {
-    if (key in body) {
+  const body = await request.json().catch(() => null)
+  const filtered: Partial<PushNotificationSettings> = {}
+  if (body && typeof body === 'object') {
+    for (const key of settingKeys) {
+      if (!(key in body)) continue
+      if (typeof body[key] !== 'boolean') {
+        return NextResponse.json({ error: 'Ogiltigt aviseringsval.' }, { status: 400 })
+      }
       filtered[key] = body[key]
     }
   }
@@ -178,8 +177,11 @@ async function handleUpdateSettings(
     return NextResponse.json({ error: 'No valid settings provided' }, { status: 400 })
   }
 
-  const settings = await saveSettings(userId, filtered)
-  return NextResponse.json({ data: settings })
+  try {
+    return NextResponse.json({ data: await saveSettings(userId, filtered) })
+  } catch {
+    return NextResponse.json({ error: 'Kunde inte spara aviseringsinställningar.' }, { status: 500 })
+  }
 }
 
 // ============================================================

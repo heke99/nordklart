@@ -2725,7 +2725,7 @@ export const tools: McpTool[] = [
         email: { type: 'string', description: 'Email address' },
         org_number: { type: 'string', description: 'Swedish org number' },
         vat_number: { type: 'string', description: 'EU VAT number' },
-        payment_terms: { type: 'number', description: 'Payment terms in days (default 30)' },
+        payment_terms: { type: 'integer', minimum: 0, description: 'Payment terms in days (default 30)' },
         address: { type: 'string', description: 'Street address' },
         postal_code: { type: 'string' },
         city: { type: 'string' },
@@ -2756,13 +2756,17 @@ export const tools: McpTool[] = [
         throw new Error('Invalid customer_type. Must be: individual, swedish_business, eu_business, non_eu_business')
       }
 
+      const paymentTerms = args.payment_terms ?? 30
+      if (typeof paymentTerms !== 'number' || !Number.isSafeInteger(paymentTerms) || paymentTerms < 0) {
+        throw new Error('payment_terms must be a non-negative integer.')
+      }
       const params = {
         name: name.trim(),
         customer_type: customerType,
         email: (args.email as string) || null,
         org_number: (args.org_number as string) || null,
         vat_number: (args.vat_number as string) || null,
-        payment_terms: Number(args.payment_terms) || 30,
+        payment_terms: paymentTerms,
         address: (args.address as string) || null,
         postal_code: (args.postal_code as string) || null,
         city: (args.city as string) || null,
