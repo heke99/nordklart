@@ -6,6 +6,10 @@ import {build} from 'esbuild'
 import {chromium} from 'playwright'
 import {compile} from 'tailwindcss'
 
+// --inventory replays the original role, width and control matrix from ui-reglage.tsv.
+const inventory=process.argv.includes('--inventory')?await import('./f23-inventory.mjs'):null
+const speech=process.argv.includes('--orca')?await import('./f23-orca.mjs'):null
+assert.ok(!(inventory&&speech),'Run --inventory and --orca separately')
 const mocks={
   'next/navigation':'const router={push:()=>{}}; const params=new URLSearchParams(); export const useRouter=()=>router, useSearchParams=()=>params',
   'next/link':'export default "a"',
@@ -46,6 +50,8 @@ for(const [folder,names] of Object.entries({
 })){
   for(const name of names)mocks['@/components/'+folder+'/'+name]='export const '+name+'=()=>null'
 }
+if(inventory)inventory.configure(mocks)
+if(speech)speech.configure(mocks)
 const contents=`
 import {createRoot} from 'react-dom/client'
 import {useState} from 'react'
@@ -162,12 +168,14 @@ window.show=view=>{
     new:<New/>, edit:<Editor mode="edit" initial={draft}/>
   })[view]}<button id="end">Slut</button></div>)
 }
+${inventory?.extraViews??speech?.extraViews??''}
 `
 const read=path=>readFileSync(path,'utf8')
 const bundle=await build({bundle:true,jsx:'automatic',write:false,metafile:true,
   define:{'process.env.NODE_ENV':'"production"'},
   stdin:{loader:'tsx',resolveDir:process.cwd(),contents},
   plugins:[{name:'fixture',setup(b){
+    if(inventory)inventory.resolve(b)
     b.onResolve({filter:/^(@\/|next)/},({path})=>Object.hasOwn(mocks,path)?{path,namespace:'mock'}:undefined)
     b.onLoad({filter:/.*/,namespace:'mock'},({path})=>({contents:mocks[path],resolveDir:process.cwd()}))
     b.onLoad({filter:/(?:reports\/(?:INK2DeclarationView|NEDeclarationView|views\/index)|general\/(?:InvoiceInboxWorkspace|NordklartMigrationWorkspace))\.tsx$/},({path})=>({
@@ -177,9 +185,13 @@ const bundle=await build({bundle:true,jsx:'automatic',write:false,metafile:true,
 })
 const tw=await compile(read('node_modules/tailwindcss/index.css'))
 const css=tw.build(Object.keys(bundle.metafile.inputs).filter(k=>k.startsWith('components/')||k.startsWith('app/')).map(read).join(' ').split(/[\s'"`]+/))
+if(speech)await speech.run(bundle,css)
+else await keyboard()
+
+async function keyboard(){
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
- for(const width of [390,1280]){
+ for(const width of inventory?[390,1440]:[390,1280]){
   const page=await browser.newPage({viewport:{width,height:900},locale:'sv-SE'})
   page.setDefaultTimeout(60000)
   // Enable Chromium's file chooser interception before the first Enter.
@@ -191,6 +203,11 @@ try{
   await page.goto('http://localhost/')
   await page.addStyleTag({content:css})
   await page.addScriptTag({content:bundle.outputFiles[0].text})
+  if(inventory){
+    await inventory.measure(page,width)
+    await page.close()
+    continue
+  }
   const press=key=>page.keyboard.press(key)
   const show=async view=>{
     await page.evaluate(view=>window.show(view),view)
@@ -522,3 +539,5 @@ try{
   await page.close()
  }
 }finally{await browser.close()}
+if(inventory)inventory.check()
+}

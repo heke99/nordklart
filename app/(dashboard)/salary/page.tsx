@@ -21,6 +21,7 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   approved: 'status_approved',
   paid: 'status_paid',
   booked: 'status_booked',
+  corrected: 'status_corrected',
 }
 
 const STATUS_VARIANTS: Record<string, 'default' | 'secondary' | 'success' | 'warning' | 'destructive'> = {
@@ -62,7 +63,6 @@ export default function SalaryPage() {
   const yearRuns = runs.filter(r => r.period_year === currentYear)
   const totalGrossYTD = yearRuns.filter(r => r.status === 'booked').reduce((sum, r) => sum + r.total_gross, 0)
   const totalAvgifterYTD = yearRuns.filter(r => r.status === 'booked').reduce((sum, r) => sum + r.total_avgifter, 0)
-  const latestRun = runs[0]
 
   if (loading) {
     return (
@@ -169,35 +169,49 @@ export default function SalaryPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {runs.slice(0, 12).map(run => (
-                  <TableRow key={run.id}>
-                    <TableCell className="font-medium tabular-nums">
-                      {run.period_year}-{String(run.period_month).padStart(2, '0')}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground tabular-nums">
-                      {formatDate(run.payment_date)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(run.total_gross)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(run.total_net)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCurrency(run.total_avgifter)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={STATUS_VARIANTS[run.status] || 'secondary'}>
-                        {STATUS_LABEL_KEYS[run.status] ? t(STATUS_LABEL_KEYS[run.status]) : run.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link href={`/salary/runs/${run.id}`} className="text-muted-foreground hover:text-foreground">
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {runs.slice(0, 12).map((run, _, visibleRuns) => {
+                  const period = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
+                  const status = STATUS_LABEL_KEYS[run.status] ? t(STATUS_LABEL_KEYS[run.status]) : run.status
+                  const samePeriod = visibleRuns.filter(other =>
+                    other.period_year === run.period_year && other.period_month === run.period_month && other.status === run.status
+                  )
+                  const linkLabel = samePeriod.length > 1
+                    ? t('open_run_multiple', { period, status, position: samePeriod.indexOf(run) + 1, total: samePeriod.length })
+                    : t('open_run', { period, status })
+                  return (
+                    <TableRow key={run.id}>
+                      <TableCell className="font-medium tabular-nums">
+                        {period}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground tabular-nums">
+                        {formatDate(run.payment_date)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCurrency(run.total_gross)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCurrency(run.total_net)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCurrency(run.total_avgifter)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={STATUS_VARIANTS[run.status] || 'secondary'}>
+                          {status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Link
+                          href={`/salary/runs/${run.id}`}
+                          aria-label={linkLabel}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           )}

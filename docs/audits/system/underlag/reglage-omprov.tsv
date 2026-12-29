@@ -1,0 +1,251 @@
+Källrad	Första index	Del i grupp	Vy	Roll	Bredd	Tidigare typ	Hade namn	Synligt reglage	Nu	Roll i Chromium	Namn i Chromium	Tabbplats bland mätta
+151	24	1	/platform/companies/[companyId]	admin	1440	select	nej	select[name=plan_version_id]:required:not(:disabled)	Namngivet	combobox	Abonnemangsplan	1
+152	25	1	/platform/companies/[companyId]	admin	1440	select	nej	select[name=status]	Namngivet	combobox	Abonnemangsstatus	2
+153	26	1	/platform/companies/[companyId]	admin	1440	input	nej	form:has(select[name=status]) input[name=current_period_end]	Namngivet	DateTime	Abonnemangets slut	3
+153	26	2	/platform/companies/[companyId]	admin	1440	input	nej	input[name=quantity]	Namngivet	spinbutton	Antal tillägg	4
+153	26	3	/platform/companies/[companyId]	admin	1440	input	nej	form:has(input[name=quantity]) input[name=current_period_end]	Namngivet	DateTime	Tilläggets slut	5
+153	26	4	/platform/companies/[companyId]	admin	1440	input	nej	input[name=starts_at]	Namngivet	DateTime	Åtkomst från	7
+153	26	5	/platform/companies/[companyId]	admin	1440	input	nej	input[name=expires_at]	Namngivet	DateTime	Åtkomst till	8
+156	32	1	/platform/companies/[companyId]	admin	1440	select	nej	select[name=plan_version_id]:disabled	Namngivet	combobox	Tillägg	inaktiv
+158	39	1	/platform/companies/[companyId]	admin	1440	select	nej	select[name=grant_type]	Namngivet	combobox	Typ av åtkomst	6
+164	52	1	/platform/companies/[companyId]	admin	1440	input	nej	input[name=period_start]	Namngivet	Date	Räkenskapsårets början	9
+164	52	2	/platform/companies/[companyId]	admin	1440	input	nej	input[name=period_end]	Namngivet	Date	Räkenskapsårets slut	10
+540	27	1	/bookkeeping	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+542	29	1	/bookkeeping	owner	1440	combobox	nej	[aria-label="Sortera verifikationer"]	Namngivet	combobox	Sortera verifikationer	2
+621	24	1	/bookkeeping/year-end	owner	1440	combobox	nej	#year-end-period	Namngivet	combobox	Period	1
+707	0	1	/companies/new	owner	1440	a	nej	a[href="/app"]	Namngivet	link	Tillbaka	1
+796	23	1	/deadlines	owner	1440	combobox	nej	[aria-label="Status"]	Namngivet	combobox	Status	1
+797	24	1	/deadlines	owner	1440	combobox	nej	[aria-label="Typ"]	Namngivet	combobox	Typ	2
+1123	25	1	/invoices/[id]/edit	owner	1440	combobox	nej	[aria-label="Kund"]	Namngivet	combobox	Kund	1
+1124	26	1	/invoices/[id]/edit	owner	1440	select	okänt	[aria-label="Kund"]	Dolt listfält	combobox	Kund	1
+1127	29	1	/invoices/[id]/edit	owner	1440	combobox	nej	#invoice-0-article	Namngivet	combobox	Artikel, rad 1	2
+1128	30	1	/invoices/[id]/edit	owner	1440	select	okänt	#invoice-0-article	Dolt listfält	combobox	Artikel, rad 1	2
+1131	34	1	/invoices/[id]/edit	owner	1440	input	nej	#invoice-0-quantity	Namngivet	spinbutton	Antal, rad 1	3
+1131	34	2	/invoices/[id]/edit	owner	1440	input	nej	#invoice-0-unit_price	Namngivet	spinbutton	à-pris, rad 1	5
+1132	35	1	/invoices/[id]/edit	owner	1440	combobox	nej	#invoice-0-unit	Namngivet	combobox	Enhet, rad 1	4
+1133	36	1	/invoices/[id]/edit	owner	1440	select	okänt	#invoice-0-unit	Dolt listfält	combobox	Enhet, rad 1	4
+1134	38	1	/invoices/[id]/edit	owner	1440	combobox	nej	#invoice-0-vat	Namngivet	combobox	Moms, rad 1	6
+1135	39	1	/invoices/[id]/edit	owner	1440	select	okänt	#invoice-0-vat	Dolt listfält	combobox	Moms, rad 1	6
+1141	45	1	/invoices/[id]/edit	owner	1440	combobox	nej	#invoice-document-type	Namngivet	combobox	Dokumenttyp	7
+1142	46	1	/invoices/[id]/edit	owner	1440	select	okänt	#invoice-document-type	Dolt listfält	combobox	Dokumenttyp	7
+1143	47	1	/invoices/[id]/edit	owner	1440	combobox	nej	#invoice-currency	Namngivet	combobox	Valuta	8
+1144	48	1	/invoices/[id]/edit	owner	1440	select	okänt	#invoice-currency	Dolt listfält	combobox	Valuta	8
+1145	49	1	/invoices/[id]/edit	owner	1440	input	nej	#invoice-invoice-date	Namngivet	Date	Fakturadatum	9
+1145	49	2	/invoices/[id]/edit	owner	1440	input	nej	#invoice-due-date	Namngivet	Date	Förfallodatum	10
+1146	51	1	/invoices/[id]/edit	owner	1440	input	nej	#invoice-delivery-date	Namngivet	Date	Leveransdatum	11
+1175	27	1	/invoices/new	owner	1440	combobox	nej	[aria-label="Kund"]	Namngivet	combobox	Kund	1
+1176	28	1	/invoices/new	owner	1440	select	okänt	[aria-label="Kund"]	Dolt listfält	combobox	Kund	1
+1179	32	1	/invoices/new	owner	1440	input	nej	#invoice-0-quantity	Namngivet	spinbutton	Antal, rad 1	2
+1179	32	2	/invoices/new	owner	1440	input	nej	#invoice-0-unit_price	Namngivet	spinbutton	à-pris, rad 1	4
+1180	33	1	/invoices/new	owner	1440	combobox	nej	#invoice-0-unit	Namngivet	combobox	Enhet, rad 1	3
+1181	34	1	/invoices/new	owner	1440	select	okänt	#invoice-0-unit	Dolt listfält	combobox	Enhet, rad 1	3
+1182	36	1	/invoices/new	owner	1440	combobox	nej	#invoice-0-vat	Namngivet	combobox	Moms, rad 1	inaktiv
+1183	37	1	/invoices/new	owner	1440	select	okänt	#invoice-0-vat	Dolt listfält	combobox	Moms, rad 1	inaktiv
+1184	38	1	/invoices/new	owner	1440	button	nej	[aria-label="Ta bort fakturarad 1"]	Namngivet	button	Ta bort fakturarad 1	inaktiv
+1185	39	1	/invoices/new	owner	1440	combobox	nej	[aria-label="Skattereduktion, rad 1"]	Namngivet	combobox	Skattereduktion, rad 1	5
+1186	40	1	/invoices/new	owner	1440	select	okänt	[aria-label="Skattereduktion, rad 1"]	Dolt listfält	combobox	Skattereduktion, rad 1	5
+1189	43	1	/invoices/new	owner	1440	combobox	nej	#invoice-document-type	Namngivet	combobox	Dokumenttyp	6
+1190	44	1	/invoices/new	owner	1440	select	okänt	#invoice-document-type	Dolt listfält	combobox	Dokumenttyp	6
+1191	45	1	/invoices/new	owner	1440	combobox	nej	#invoice-currency	Namngivet	combobox	Valuta	7
+1192	46	1	/invoices/new	owner	1440	select	okänt	#invoice-currency	Dolt listfält	combobox	Valuta	7
+1193	47	1	/invoices/new	owner	1440	input	nej	#invoice-invoice-date	Namngivet	Date	Fakturadatum	8
+1193	47	2	/invoices/new	owner	1440	input	nej	#invoice-due-date	Namngivet	Date	Förfallodatum	9
+1194	49	1	/invoices/new	owner	1440	input	nej	#invoice-delivery-date	Namngivet	Date	Leveransdatum	10
+1270	26	1	/invoices/recurring/new	owner	1440	select	okänt	#customer_id	Dolt listfält	combobox	Kund	1
+1272	28	1	/invoices/recurring/new	owner	1440	select	okänt	#currency	Dolt listfält	combobox	Valuta	2
+1274	30	1	/invoices/recurring/new	owner	1440	select	okänt	#interval_months	Dolt listfält	combobox	Hur ofta	3
+1277	33	1	/invoices/recurring/new	owner	1440	select	okänt	#billing_timing	Dolt listfält	combobox	Fakturan avser	4
+1284	40	1	/invoices/recurring/new	owner	1440	select	okänt	[aria-label="Artikel"]	Dolt listfält	combobox	Artikel	5
+1288	44	1	/invoices/recurring/new	owner	1440	select	okänt	[aria-label="Enhet"]	Dolt listfält	combobox	Enhet	6
+1291	47	1	/invoices/recurring/new	owner	1440	select	okänt	[aria-label="Moms"]	Dolt listfält	combobox	Moms	7
+1321	24	1	/kpi	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1392	23	1	/reports	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1414	24	1	/reports/balance-sheet	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1443	24	1	/reports/balansrapport	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1472	24	1	/reports/bank-reconciliation	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1494	24	1	/reports/grundbok	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1516	24	1	/reports/huvudbok	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1538	24	1	/reports/income-statement	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1567	24	1	/reports/ink2-declaration	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1591	24	1	/reports/kassaflodesanalys	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1615	24	1	/reports/kundreskontra	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1637	24	1	/reports/ne-declaration	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1659	24	1	/reports/periodisk-sammanstallning	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1660	25	1	/reports/periodisk-sammanstallning	owner	1440	select	nej	#ps-type	Namngivet	combobox	Periodicitet	2
+1661	26	1	/reports/periodisk-sammanstallning	owner	1440	select	nej	#ps-year	Namngivet	combobox	År	3
+1662	27	1	/reports/periodisk-sammanstallning	owner	1440	select	nej	#ps-period	Namngivet	combobox	Period	4
+1685	24	1	/reports/resultatrapport	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1713	24	1	/reports/supplier-ledger	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1736	24	1	/reports/trial-balance	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1762	24	1	/reports/vat-declaration	owner	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+1764	26	1	/reports/vat-declaration	owner	1440	select	nej	#vat-type	Namngivet	combobox	Periodicitet	2
+1765	27	1	/reports/vat-declaration	owner	1440	select	nej	#vat-year	Namngivet	combobox	År	3
+1766	28	1	/reports/vat-declaration	owner	1440	select	nej	#vat-period	Namngivet	combobox	Period	4
+1791	25	1	/salary	owner	1440	a	nej	a[href="/salary/runs/run"]	Namngivet	link	Öppna lönekörning 2026-02, Godkänd	1
+1845	33	1	/salary/employees/[id]	owner	1440	select	okänt	#employment_type	Dolt listfält	combobox	Typ	1
+1850	38	1	/salary/employees/[id]	owner	1440	select	okänt	#salary_type	Dolt listfält	combobox	Löneform*	2
+1853	41	1	/salary/employees/[id]	owner	1440	select	okänt	#f_skatt_status	Dolt listfält	combobox	Skatteform	3
+1856	44	1	/salary/employees/[id]	owner	1440	select	okänt	#vacation_rule	Dolt listfält	combobox	Semesterregel	4
+1893	33	1	/salary/employees/new	owner	1440	select	okänt	#employment_type	Dolt listfält	combobox	Typ	1
+1898	38	1	/salary/employees/new	owner	1440	select	okänt	#salary_type	Dolt listfält	combobox	Löneform*	2
+1901	41	1	/salary/employees/new	owner	1440	select	okänt	#f_skatt_status	Dolt listfält	combobox	Skatteform	3
+1906	46	1	/salary/employees/new	owner	1440	select	okänt	#tax_column	Dolt listfält	combobox	Kolumn	4
+1908	48	1	/salary/employees/new	owner	1440	select	okänt	#vacation_rule	Dolt listfält	combobox	Semesterregel	5
+1938	27	1	/salary/runs/[id]	owner	1440	combobox	nej	button[role=combobox]	Namngivet	combobox	Format	1
+2204	37	1	/settings/automation	owner	1440	combobox	nej	[aria-label="Banktransaktioner"]	Namngivet	combobox	Banktransaktioner	1
+2204	37	2	/settings/automation	owner	1440	combobox	nej	[aria-label="Leverantörsfakturamatchning"]	Namngivet	combobox	Leverantörsfakturamatchning	3
+2205	38	1	/settings/automation	owner	1440	combobox	nej	[aria-label="Kundfakturamatchning"]	Namngivet	combobox	Kundfakturamatchning	2
+2206	40	1	/settings/automation	owner	1440	combobox	nej	[aria-label="Efter banksynk/import"]	Namngivet	combobox	Efter banksynk/import	4
+2363	42	1	/settings/bookkeeping	owner	1440	select	okänt	button#auto_lock_period_days	Dolt listfält	combobox	Automatisk låsning efter	1
+2424	49	1	/settings/company	owner	1440	combobox	nej	[aria-label="Roll för inbjudan"]	Namngivet	combobox	Roll för inbjudan	1
+2425	50	1	/settings/company	owner	1440	select	okänt	[aria-label="Roll för inbjudan"]	Dolt listfält	combobox	Roll för inbjudan	1
+2427	52	1	/settings/company	owner	1440	button	nej	[aria-label="Ta bort exempel@example.invalid"]	Namngivet	button	Ta bort exempel@example.invalid	2
+2519	49	1	/settings/invoicing	owner	1440	switch	nej	#pdf-ore-rounding	Namngivet	switch	Öresavrundning	1
+2519	49	2	/settings/invoicing	owner	1440	switch	nej	#pdf-show-ocr	Namngivet	switch	Visa OCR-referens	2
+2519	49	3	/settings/invoicing	owner	1440	switch	nej	#pdf-show-bankgiro	Namngivet	switch	Visa bankgiro	3
+2519	49	4	/settings/invoicing	owner	1440	switch	nej	#pdf-show-plusgiro	Namngivet	switch	Visa plusgiro	4
+2519	49	5	/settings/invoicing	owner	1440	switch	nej	#pdf-show-swish	Namngivet	switch	Visa Swish	5
+2519	49	6	/settings/invoicing	owner	1440	switch	nej	#pdf-show-logo	Namngivet	switch	Visa logga	6
+2519	49	7	/settings/invoicing	owner	1440	switch	nej	#pdf-show-company-name	Namngivet	switch	Visa företagsnamn i faktura	7
+2557	37	1	/settings/salary	owner	1440	select	nej	#voucher_series	Namngivet	combobox	Standard verifikationsserie för löner	1
+2559	39	1	/settings/salary	owner	1440	select	nej	#vacation_rule	Namngivet	combobox	Standard semesterregel	2
+2560	40	1	/settings/salary	owner	1440	select	nej	#vacation_supplement	Namngivet	combobox	Semestertillägg	3
+2599	46	1	/settings/tax	owner	1440	combobox	nej	#tax-fiscal-year-start	Namngivet	combobox	Räkenskapsårets startmånad	1
+2600	47	1	/settings/tax	owner	1440	select	okänt	#tax-fiscal-year-start	Dolt listfält	combobox	Räkenskapsårets startmånad	1
+2735	39	1	/settings/webhooks	owner	1440	combobox	nej	#webhook-event	Namngivet	combobox	Händelse	1
+2861	26	1	/supplier-invoices/new	owner	1440	combobox	nej	#bill-supplier	Namngivet	combobox	Leverantör	1
+2862	27	1	/supplier-invoices/new	owner	1440	select	okänt	#bill-supplier	Dolt listfält	combobox	Leverantör	1
+2864	29	1	/supplier-invoices/new	owner	1440	input	nej	#bill-invoice-date	Namngivet	Date	Fakturadatum	2
+2864	29	2	/supplier-invoices/new	owner	1440	input	nej	#bill-due-date	Namngivet	Date	Förfallodatum	3
+2867	33	1	/supplier-invoices/new	owner	1440	combobox	nej	#bill-currency	Namngivet	combobox	Valuta	4
+2868	34	1	/supplier-invoices/new	owner	1440	select	okänt	#bill-currency	Dolt listfält	combobox	Valuta	4
+3696	24	1	/bookkeeping	viewer	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+3698	26	1	/bookkeeping	viewer	1440	combobox	nej	[aria-label="Sortera verifikationer"]	Namngivet	combobox	Sortera verifikationer	2
+3793	20	1	/reports	viewer	1440	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+3812	21	1	/salary	viewer	1440	a	nej	a[href="/salary/runs/run"]	Namngivet	link	Öppna lönekörning 2026-02, Godkänd	1
+3944	24	1	/platform/companies/[companyId]	admin	390	select	nej	select[name=plan_version_id]:required:not(:disabled)	Namngivet	combobox	Abonnemangsplan	1
+3945	25	1	/platform/companies/[companyId]	admin	390	select	nej	select[name=status]	Namngivet	combobox	Abonnemangsstatus	2
+3946	26	1	/platform/companies/[companyId]	admin	390	input	nej	form:has(select[name=status]) input[name=current_period_end]	Namngivet	DateTime	Abonnemangets slut	3
+3946	26	2	/platform/companies/[companyId]	admin	390	input	nej	input[name=quantity]	Namngivet	spinbutton	Antal tillägg	4
+3946	26	3	/platform/companies/[companyId]	admin	390	input	nej	form:has(input[name=quantity]) input[name=current_period_end]	Namngivet	DateTime	Tilläggets slut	5
+3946	26	4	/platform/companies/[companyId]	admin	390	input	nej	input[name=starts_at]	Namngivet	DateTime	Åtkomst från	7
+3946	26	5	/platform/companies/[companyId]	admin	390	input	nej	input[name=expires_at]	Namngivet	DateTime	Åtkomst till	8
+3949	32	1	/platform/companies/[companyId]	admin	390	select	nej	select[name=plan_version_id]:disabled	Namngivet	combobox	Tillägg	inaktiv
+3951	39	1	/platform/companies/[companyId]	admin	390	select	nej	select[name=grant_type]	Namngivet	combobox	Typ av åtkomst	6
+3957	52	1	/platform/companies/[companyId]	admin	390	input	nej	input[name=period_start]	Namngivet	Date	Räkenskapsårets början	9
+3957	52	2	/platform/companies/[companyId]	admin	390	input	nej	input[name=period_end]	Namngivet	Date	Räkenskapsårets slut	10
+4077	27	1	/bookkeeping	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4097	24	1	/bookkeeping/year-end	owner	390	combobox	nej	#year-end-period	Namngivet	combobox	Period	1
+4115	0	1	/companies/new	owner	390	a	nej	a[href="/app"]	Namngivet	link	Tillbaka	1
+4135	23	1	/deadlines	owner	390	combobox	nej	[aria-label="Status"]	Namngivet	combobox	Status	1
+4136	24	1	/deadlines	owner	390	combobox	nej	[aria-label="Typ"]	Namngivet	combobox	Typ	2
+4242	28	1	/invoices	owner	390	combobox	nej	[aria-label="Filtrera fakturor"]	Namngivet	combobox	Filtrera fakturor	1
+4268	25	1	/invoices/[id]/edit	owner	390	combobox	nej	[aria-label="Kund"]	Namngivet	combobox	Kund	1
+4269	26	1	/invoices/[id]/edit	owner	390	select	okänt	[aria-label="Kund"]	Dolt listfält	combobox	Kund	1
+4272	29	1	/invoices/[id]/edit	owner	390	combobox	nej	#invoice-0-article	Namngivet	combobox	Artikel, rad 1	2
+4273	30	1	/invoices/[id]/edit	owner	390	select	okänt	#invoice-0-article	Dolt listfält	combobox	Artikel, rad 1	2
+4274	31	1	/invoices/[id]/edit	owner	390	button	nej	[aria-label="Spara som artikel, rad 1"]	Namngivet	button	Spara som artikel, rad 1	3
+4277	34	1	/invoices/[id]/edit	owner	390	input	nej	#invoice-0-quantity	Namngivet	spinbutton	Antal, rad 1	4
+4277	34	2	/invoices/[id]/edit	owner	390	input	nej	#invoice-0-unit_price	Namngivet	spinbutton	à-pris, rad 1	6
+4278	35	1	/invoices/[id]/edit	owner	390	combobox	nej	#invoice-0-unit	Namngivet	combobox	Enhet, rad 1	5
+4279	36	1	/invoices/[id]/edit	owner	390	select	okänt	#invoice-0-unit	Dolt listfält	combobox	Enhet, rad 1	5
+4280	38	1	/invoices/[id]/edit	owner	390	combobox	nej	#invoice-0-vat	Namngivet	combobox	Moms, rad 1	7
+4281	39	1	/invoices/[id]/edit	owner	390	select	okänt	#invoice-0-vat	Dolt listfält	combobox	Moms, rad 1	7
+4286	45	1	/invoices/[id]/edit	owner	390	combobox	nej	#invoice-document-type	Namngivet	combobox	Dokumenttyp	8
+4287	46	1	/invoices/[id]/edit	owner	390	select	okänt	#invoice-document-type	Dolt listfält	combobox	Dokumenttyp	8
+4288	47	1	/invoices/[id]/edit	owner	390	combobox	nej	#invoice-currency	Namngivet	combobox	Valuta	9
+4289	48	1	/invoices/[id]/edit	owner	390	select	okänt	#invoice-currency	Dolt listfält	combobox	Valuta	9
+4290	49	1	/invoices/[id]/edit	owner	390	input	nej	#invoice-invoice-date	Namngivet	Date	Fakturadatum	10
+4290	49	2	/invoices/[id]/edit	owner	390	input	nej	#invoice-due-date	Namngivet	Date	Förfallodatum	11
+4291	51	1	/invoices/[id]/edit	owner	390	input	nej	#invoice-delivery-date	Namngivet	Date	Leveransdatum	12
+4303	27	1	/invoices/new	owner	390	combobox	nej	[aria-label="Kund"]	Namngivet	combobox	Kund	1
+4304	28	1	/invoices/new	owner	390	select	okänt	[aria-label="Kund"]	Dolt listfält	combobox	Kund	1
+4307	31	1	/invoices/new	owner	390	button	nej	[aria-label="Ta bort fakturarad 1"]	Namngivet	button	Ta bort fakturarad 1	inaktiv
+4308	32	1	/invoices/new	owner	390	input	nej	#invoice-0-quantity	Namngivet	spinbutton	Antal, rad 1	2
+4308	32	2	/invoices/new	owner	390	input	nej	#invoice-0-unit_price	Namngivet	spinbutton	à-pris, rad 1	4
+4309	33	1	/invoices/new	owner	390	combobox	nej	#invoice-0-unit	Namngivet	combobox	Enhet, rad 1	3
+4310	34	1	/invoices/new	owner	390	select	okänt	#invoice-0-unit	Dolt listfält	combobox	Enhet, rad 1	3
+4311	36	1	/invoices/new	owner	390	combobox	nej	#invoice-0-vat	Namngivet	combobox	Moms, rad 1	inaktiv
+4312	37	1	/invoices/new	owner	390	select	okänt	#invoice-0-vat	Dolt listfält	combobox	Moms, rad 1	inaktiv
+4313	39	1	/invoices/new	owner	390	combobox	nej	[aria-label="Skattereduktion, rad 1"]	Namngivet	combobox	Skattereduktion, rad 1	5
+4314	40	1	/invoices/new	owner	390	select	okänt	[aria-label="Skattereduktion, rad 1"]	Dolt listfält	combobox	Skattereduktion, rad 1	5
+4317	43	1	/invoices/new	owner	390	combobox	nej	#invoice-document-type	Namngivet	combobox	Dokumenttyp	6
+4318	44	1	/invoices/new	owner	390	select	okänt	#invoice-document-type	Dolt listfält	combobox	Dokumenttyp	6
+4319	45	1	/invoices/new	owner	390	combobox	nej	#invoice-currency	Namngivet	combobox	Valuta	7
+4320	46	1	/invoices/new	owner	390	select	okänt	#invoice-currency	Dolt listfält	combobox	Valuta	7
+4321	47	1	/invoices/new	owner	390	input	nej	#invoice-invoice-date	Namngivet	Date	Fakturadatum	8
+4321	47	2	/invoices/new	owner	390	input	nej	#invoice-due-date	Namngivet	Date	Förfallodatum	9
+4322	49	1	/invoices/new	owner	390	input	nej	#invoice-delivery-date	Namngivet	Date	Leveransdatum	10
+4347	26	1	/invoices/recurring/new	owner	390	select	okänt	#customer_id	Dolt listfält	combobox	Kund	1
+4349	28	1	/invoices/recurring/new	owner	390	select	okänt	#currency	Dolt listfält	combobox	Valuta	2
+4351	30	1	/invoices/recurring/new	owner	390	select	okänt	#interval_months	Dolt listfält	combobox	Hur ofta	3
+4354	33	1	/invoices/recurring/new	owner	390	select	okänt	#billing_timing	Dolt listfält	combobox	Fakturan avser	4
+4361	40	1	/invoices/recurring/new	owner	390	select	okänt	[aria-label="Artikel"]	Dolt listfält	combobox	Artikel	5
+4365	44	1	/invoices/recurring/new	owner	390	select	okänt	[aria-label="Enhet"]	Dolt listfält	combobox	Enhet	6
+4368	47	1	/invoices/recurring/new	owner	390	select	okänt	[aria-label="Moms"]	Dolt listfält	combobox	Moms	7
+4381	24	1	/kpi	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4401	23	1	/reports	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4406	24	1	/reports/balance-sheet	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4418	24	1	/reports/balansrapport	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4430	24	1	/reports/bank-reconciliation	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4435	24	1	/reports/grundbok	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4441	24	1	/reports/huvudbok	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4452	24	1	/reports/income-statement	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4463	24	1	/reports/ink2-declaration	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4470	24	1	/reports/kassaflodesanalys	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4477	24	1	/reports/kundreskontra	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4483	24	1	/reports/ne-declaration	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4488	24	1	/reports/periodisk-sammanstallning	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4489	25	1	/reports/periodisk-sammanstallning	owner	390	select	nej	#ps-type	Namngivet	combobox	Periodicitet	2
+4490	26	1	/reports/periodisk-sammanstallning	owner	390	select	nej	#ps-year	Namngivet	combobox	År	3
+4491	27	1	/reports/periodisk-sammanstallning	owner	390	select	nej	#ps-period	Namngivet	combobox	Period	4
+4497	24	1	/reports/resultatrapport	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4509	24	1	/reports/supplier-ledger	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4515	24	1	/reports/trial-balance	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4524	24	1	/reports/vat-declaration	owner	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+4526	26	1	/reports/vat-declaration	owner	390	select	nej	#vat-type	Namngivet	combobox	Periodicitet	2
+4527	27	1	/reports/vat-declaration	owner	390	select	nej	#vat-year	Namngivet	combobox	År	3
+4528	28	1	/reports/vat-declaration	owner	390	select	nej	#vat-period	Namngivet	combobox	Period	4
+4536	25	1	/salary	owner	390	a	nej	a[href="/salary/runs/run"]	Namngivet	link	Öppna lönekörning 2026-02, Godkänd	1
+4556	33	1	/salary/employees/[id]	owner	390	select	okänt	#employment_type	Dolt listfält	combobox	Typ	1
+4561	38	1	/salary/employees/[id]	owner	390	select	okänt	#salary_type	Dolt listfält	combobox	Löneform*	2
+4564	41	1	/salary/employees/[id]	owner	390	select	okänt	#f_skatt_status	Dolt listfält	combobox	Skatteform	3
+4567	44	1	/salary/employees/[id]	owner	390	select	okänt	#vacation_rule	Dolt listfält	combobox	Semesterregel	4
+4587	33	1	/salary/employees/new	owner	390	select	okänt	#employment_type	Dolt listfält	combobox	Typ	1
+4592	38	1	/salary/employees/new	owner	390	select	okänt	#salary_type	Dolt listfält	combobox	Löneform*	2
+4595	41	1	/salary/employees/new	owner	390	select	okänt	#f_skatt_status	Dolt listfält	combobox	Skatteform	3
+4600	46	1	/salary/employees/new	owner	390	select	okänt	#tax_column	Dolt listfält	combobox	Kolumn	4
+4602	48	1	/salary/employees/new	owner	390	select	okänt	#vacation_rule	Dolt listfält	combobox	Semesterregel	5
+4615	27	1	/salary/runs/[id]	owner	390	combobox	nej	button[role=combobox]	Namngivet	combobox	Format	1
+4731	37	1	/settings/automation	owner	390	combobox	nej	[aria-label="Banktransaktioner"]	Namngivet	combobox	Banktransaktioner	1
+4731	37	2	/settings/automation	owner	390	combobox	nej	[aria-label="Leverantörsfakturamatchning"]	Namngivet	combobox	Leverantörsfakturamatchning	3
+4732	38	1	/settings/automation	owner	390	combobox	nej	[aria-label="Kundfakturamatchning"]	Namngivet	combobox	Kundfakturamatchning	2
+4733	40	1	/settings/automation	owner	390	combobox	nej	[aria-label="Efter banksynk/import"]	Namngivet	combobox	Efter banksynk/import	4
+4774	42	1	/settings/bookkeeping	owner	390	select	okänt	button#auto_lock_period_days	Dolt listfält	combobox	Automatisk låsning efter	1
+4806	49	1	/settings/company	owner	390	combobox	nej	[aria-label="Roll för inbjudan"]	Namngivet	combobox	Roll för inbjudan	1
+4807	50	1	/settings/company	owner	390	select	okänt	[aria-label="Roll för inbjudan"]	Dolt listfält	combobox	Roll för inbjudan	1
+4809	52	1	/settings/company	owner	390	button	nej	[aria-label="Ta bort exempel@example.invalid"]	Namngivet	button	Ta bort exempel@example.invalid	2
+4843	49	1	/settings/invoicing	owner	390	switch	nej	#pdf-ore-rounding	Namngivet	switch	Öresavrundning	1
+4843	49	2	/settings/invoicing	owner	390	switch	nej	#pdf-show-ocr	Namngivet	switch	Visa OCR-referens	2
+4843	49	3	/settings/invoicing	owner	390	switch	nej	#pdf-show-bankgiro	Namngivet	switch	Visa bankgiro	3
+4843	49	4	/settings/invoicing	owner	390	switch	nej	#pdf-show-plusgiro	Namngivet	switch	Visa plusgiro	4
+4843	49	5	/settings/invoicing	owner	390	switch	nej	#pdf-show-swish	Namngivet	switch	Visa Swish	5
+4843	49	6	/settings/invoicing	owner	390	switch	nej	#pdf-show-logo	Namngivet	switch	Visa logga	6
+4843	49	7	/settings/invoicing	owner	390	switch	nej	#pdf-show-company-name	Namngivet	switch	Visa företagsnamn i faktura	7
+4852	37	1	/settings/salary	owner	390	select	nej	#voucher_series	Namngivet	combobox	Standard verifikationsserie för löner	1
+4854	39	1	/settings/salary	owner	390	select	nej	#vacation_rule	Namngivet	combobox	Standard semesterregel	2
+4855	40	1	/settings/salary	owner	390	select	nej	#vacation_supplement	Namngivet	combobox	Semestertillägg	3
+4865	46	1	/settings/tax	owner	390	combobox	nej	#tax-fiscal-year-start	Namngivet	combobox	Räkenskapsårets startmånad	1
+4866	47	1	/settings/tax	owner	390	select	okänt	#tax-fiscal-year-start	Dolt listfält	combobox	Räkenskapsårets startmånad	1
+4914	39	1	/settings/webhooks	owner	390	combobox	nej	#webhook-event	Namngivet	combobox	Händelse	1
+4955	26	1	/supplier-invoices/new	owner	390	combobox	nej	#bill-supplier	Namngivet	combobox	Leverantör	1
+4956	27	1	/supplier-invoices/new	owner	390	select	okänt	#bill-supplier	Dolt listfält	combobox	Leverantör	1
+4958	29	1	/supplier-invoices/new	owner	390	input	nej	#bill-invoice-date	Namngivet	Date	Fakturadatum	2
+4958	29	2	/supplier-invoices/new	owner	390	input	nej	#bill-due-date	Namngivet	Date	Förfallodatum	3
+4961	33	1	/supplier-invoices/new	owner	390	combobox	nej	#bill-currency	Namngivet	combobox	Valuta	4
+4962	34	1	/supplier-invoices/new	owner	390	select	okänt	#bill-currency	Dolt listfält	combobox	Valuta	4
+5515	24	1	/bookkeeping	viewer	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+5517	26	1	/bookkeeping	viewer	390	combobox	nej	[aria-label="Sortera verifikationer"]	Namngivet	combobox	Sortera verifikationer	2
+5540	24	1	/invoices	viewer	390	combobox	nej	[aria-label="Filtrera fakturor"]	Namngivet	combobox	Filtrera fakturor	1
+5546	20	1	/reports	viewer	390	combobox	nej	[aria-label="Räkenskapsår"]	Namngivet	combobox	Räkenskapsår	1
+5551	21	1	/salary	viewer	390	a	nej	a[href="/salary/runs/run"]	Namngivet	link	Öppna lönekörning 2026-02, Godkänd	1
