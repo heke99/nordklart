@@ -302,6 +302,7 @@ export default function ReviewCard({
                 </div>
                 {editingSummary ? (
                   <textarea
+                    aria-label="Profilbeskrivning"
                     value={summary}
                     onChange={(e) => setSummary(e.target.value)}
                     onBlur={() => setEditingSummary(false)}

@@ -17,15 +17,32 @@ type Query = { table: string; filters: Row; insert?: Row; update?: Row }
 type Reply = { data?: Row | null; error?: { code: string; message: string }; count?: number }
 const outage = { error: { code: '08006', message: 'connection interrupted' } }
 
-function scenario(type: PendingOperation['operation_type'], params: Row = {}) {
-  const operation = {
+function makeOperation(type: PendingOperation['operation_type'], params: Row): PendingOperation {
+  return {
     id: 'op',
     company_id: 'company',
     operation_type: type,
     params,
     status: 'pending',
     result_data: null,
-  } as PendingOperation
+    user_id: 'user',
+    title: 'Test',
+    preview_data: {},
+    actor_type: 'user',
+    actor_id: null,
+    actor_label: null,
+    risk_level: 'high',
+    agent_metadata: null,
+    rejection_category: null,
+    rejection_reason: null,
+    created_at: '2026-04-10T00:00:00.000Z',
+    updated_at: '2026-04-10T00:00:00.000Z',
+    resolved_at: null,
+  }
+}
+
+function scenario(type: PendingOperation['operation_type'], params: Row = {}) {
+  const operation = makeOperation(type, params)
   const row: Row = { ...operation }
   const created: Row[] = []
   const attempts: Query[] = []
@@ -248,11 +265,7 @@ it.each([0, 1])('only releases a credit when rollback is confirmed, %i rows dele
     { data: { id: 'op' }, count: 1 },
   ])
   vi.mocked(createSupplierCreditNoteEntry).mockRejectedValueOnce(new AccountsNotInChartError(['2440']))
-  const op = {
-    id: 'op',
-    operation_type: 'credit_supplier_invoice',
-    params: { supplier_invoice_id: 'source' },
-  } as PendingOperation
+  const op = makeOperation('credit_supplier_invoice', { supplier_invoice_id: 'source' })
   const result = await commitPendingOperation(supabase as never, 'user', 'company', op)
   expect(result.status).toBe('failed')
   expect(result.http_status).toBe(count === 1 ? 400 : 500)
