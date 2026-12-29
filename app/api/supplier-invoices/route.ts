@@ -1,3 +1,5 @@
+import { expensePeriodFields, finishSupplierAccruals, supplierAccrualError } from '@/lib/bookkeeping/accruals/supplier-registration'
+import { privatePaymentFields, linkPrivateExpense } from '@/lib/bookkeeping/private-expense'
 import { NextResponse } from 'next/server'
 import { eventBus } from '@/lib/events'
 import {
@@ -11,7 +13,7 @@ import { CreateSupplierInvoiceSchema } from '@/lib/api/schemas'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { linkSourceDocumentToJournalEntry } from '@/lib/bookkeeping/source-integrity'
-import { capRepresentationVat, isRepresentationAccount } from '@/lib/vat/representation'
+import { allocateRepresentationVat, representationWarnings } from '@/lib/vat/representation'
 import { roundOre } from '@/lib/money'
 import type { SupplierInvoice, SupplierInvoiceItem } from '@/types'
 
@@ -61,6 +63,7 @@ export const POST = withRouteContext(
     if (!validation.success) return validation.response
     const body = validation.data
     const paidPrivately = body.paid_with_private_funds === true
+    const paymentDate = body.payment_date ?? body.invoice_date
 
     if (paidPrivately && body.reverse_charge) {
       // RC invoices come from registered businesses with formal invoices and
@@ -127,7 +130,7 @@ export const POST = withRouteContext(
         .select('entity_type')
         .eq('id', companyId)
         .single()
-      if (!company?.entity_type) {
+      if (company?.entity_type !== 'aktiebolag' && company?.entity_type !== 'enskild_firma') {
         return errorResponseFromCode('SI_CREATE_FAILED', log, {
           requestId,
           details: { reason: 'company entity_type missing — cannot pick owner account' },
@@ -135,6 +138,9 @@ export const POST = withRouteContext(
       }
       entityType = company.entity_type as 'aktiebolag' | 'enskild_firma'
     }
+
+    const accrualError = await supplierAccrualError(supabase, companyId, body)
+    if (accrualError) return errorResponseFromCode('VALIDATION_ERROR', log, { requestId, messageSv: accrualError })
 
     const { data: arrivalNum, error: arrivalError } = await supabase
       .rpc('get_next_arrival_number', { p_company_id: companyId })
@@ -147,18 +153,19 @@ export const POST = withRouteContext(
       })
     }
 
-    const items = body.items.map((item, index) => {
+    const rawItems = body.items.map((item, index) => {
       const vatRate = item.vat_rate ?? 0.25
       const lineTotal = item.amount != null
-        ? Math.round(item.amount * 100) / 100
-        : Math.round((item.quantity ?? 1) * (item.unit_price ?? 0) * 100) / 100
+        ? roundOre(item.amount)
+        : roundOre((item.quantity ?? 1) * (item.unit_price ?? 0))
       // Honor a manual VAT override (partial-deduction cases, foreign-currency
       // rounding, supplier-side POS rounding). Falls back to line_total × rate
       // when the caller didn't supply one.
       const vatAmount = item.vat_amount != null
-        ? Math.round(item.vat_amount * 100) / 100
-        : Math.round(lineTotal * vatRate * 100) / 100
+        ? roundOre(item.vat_amount)
+        : roundOre(lineTotal * vatRate)
       return {
+        ...expensePeriodFields(item),
         sort_order: index,
         description: item.description,
         quantity: item.amount != null ? 1 : (item.quantity ?? 1),
@@ -176,53 +183,10 @@ export const POST = withRouteContext(
       }
     })
 
-    // Representation (BAS 6070–6079): ingående moms is only deductible on a
-    // base of at most 300 kr/person (ML 13 kap 27 §), and the income-tax
-    // deduction was abolished in 2017 (IL 16 kap 2 §).
-    //
-    // When the caller supplies `representation_persons` we ENFORCE the cap:
-    // each representation line's deductible VAT is limited to
-    // persons × 300 × rate; the excess is moved into the line cost (the
-    // non-deductible VAT is part of the cost). Without a participant count
-    // we cannot compute the cap — surface a review warning instead.
-    const warnings: Array<{ code: string; message: string }> = []
-    const repPersons = body.representation_persons
-    let repVatMovedToCost = 0
-    const repItems = items.filter(i => isRepresentationAccount(i.account_number))
-    if (repItems.length > 0 && !body.reverse_charge) {
-      if (repPersons != null && repPersons > 0) {
-        for (const item of repItems) {
-          if (item.vat_rate <= 0 || item.vat_amount <= 0) continue
-          const { deductible, excess } = capRepresentationVat({
-            vatAmount: item.vat_amount,
-            participantCount: repPersons,
-            vatRate: item.vat_rate,
-          })
-          if (excess > 0) {
-            item.vat_amount = deductible
-            item.line_total = roundOre(item.line_total + excess)
-            repVatMovedToCost = roundOre(repVatMovedToCost + excess)
-          }
-        }
-        if (repVatMovedToCost > 0) {
-          warnings.push({
-            code: 'REPRESENTATION_VAT_CAPPED',
-            message:
-              `Momsavdraget för representation har begränsats till 300 kr/person i underlag ` +
-              `(ML 13 kap 27 §). ${repVatMovedToCost.toFixed(2)} kr moms har flyttats till kostnaden.`,
-          })
-        }
-      } else {
-        warnings.push({
-          code: 'REPRESENTATION_VAT_CAP',
-          message:
-            'Representation (konto 6070–6079): ingående moms är endast avdragsgill ' +
-            'upp till 300 kr/person i underlag (ML 13 kap 27 §) och kostnaden är inte ' +
-            'inkomstskattemässigt avdragsgill (IL 16 kap 2 §). Ange antal deltagare ' +
-            '(representation_persons) så begränsas avdraget automatiskt.',
-        })
-      }
-    }
+    const { items, movedToCost } = allocateRepresentationVat(
+      rawItems, body.representation_persons ?? 0, (body.currency ?? 'SEK') === 'SEK' ? 1 : body.exchange_rate,
+    )
+    const warnings = representationWarnings(movedToCost, body.currency)
 
     const subtotal = items.reduce((sum, i) => sum + i.line_total, 0)
     const vatAmount = items.reduce((sum, i) => sum + i.vat_amount, 0)
@@ -230,14 +194,14 @@ export const POST = withRouteContext(
     // the net. VAT is still tracked separately (vat_amount) for declarations
     // and books fiktiv 2614/2645 in the engine, but neither side moves cash.
     const payableVat = body.reverse_charge ? 0 : vatAmount
-    const total = Math.round((subtotal + payableVat) * 100) / 100
+    const total = roundOre((subtotal + payableVat))
 
     const exchangeRate = body.exchange_rate || null
-    const subtotalSek = exchangeRate ? Math.round(subtotal * exchangeRate * 100) / 100 : null
-    const vatAmountSek = exchangeRate ? Math.round(vatAmount * exchangeRate * 100) / 100 : null
-    const totalSek = exchangeRate ? Math.round(total * exchangeRate * 100) / 100 : null
+    const subtotalSek = exchangeRate ? roundOre(subtotal * exchangeRate) : null
+    const vatAmountSek = exchangeRate ? roundOre(vatAmount * exchangeRate) : null
+    const totalSek = exchangeRate ? roundOre(total * exchangeRate) : null
 
-    const totalRounded = Math.round(total * 100) / 100
+    const totalRounded = roundOre(total)
     const { data: invoice, error: invoiceError } = await supabase
       .from('supplier_invoices')
       .insert({
@@ -249,7 +213,7 @@ export const POST = withRouteContext(
         invoice_date: body.invoice_date,
         due_date: body.due_date,
         delivery_date: body.delivery_date || null,
-        status: paidPrivately ? 'paid' : 'registered',
+        status: 'registered',
         currency: body.currency || 'SEK',
         exchange_rate: exchangeRate,
         vat_treatment: body.vat_treatment || 'standard_25',
@@ -257,17 +221,18 @@ export const POST = withRouteContext(
         reverse_charge_type: body.reverse_charge ? (body.reverse_charge_type ?? null) : null,
         payment_reference: body.payment_reference || null,
         paid_with_private_funds: paidPrivately,
-        subtotal: Math.round(subtotal * 100) / 100,
+        subtotal: roundOre(subtotal),
         subtotal_sek: subtotalSek,
-        vat_amount: Math.round(vatAmount * 100) / 100,
+        vat_amount: roundOre(vatAmount),
         vat_amount_sek: vatAmountSek,
         total: totalRounded,
         total_sek: totalSek,
-        paid_amount: paidPrivately ? totalRounded : 0,
-        remaining_amount: paidPrivately ? 0 : totalRounded,
-        paid_at: paidPrivately ? new Date().toISOString() : null,
+        paid_amount: 0,
+        remaining_amount: totalRounded,
+        ...(paidPrivately ? privatePaymentFields(paymentDate, totalRounded) : {}),
         document_id: body.document_id || null,
-        notes: body.notes || null,
+        notes: [body.notes, body.representation_persons && `Representation, ${body.representation_persons} deltagare`]
+          .filter(Boolean).join('\n') || null,
       })
       .select()
       .single()
@@ -331,9 +296,10 @@ export const POST = withRouteContext(
       ...item,
     }))
 
-    const { error: itemsError } = await supabase
+    const { data: savedItems, error: itemsError } = await supabase
       .from('supplier_invoice_items')
       .insert(itemInserts)
+      .select()
 
     if (itemsError) {
       // Roll back the parent on items failure to avoid orphan rows.
@@ -379,26 +345,9 @@ export const POST = withRouteContext(
         )
         if (journalEntry) {
           paymentJournalEntryId = journalEntry.id
-          await supabase
-            .from('supplier_invoices')
-            .update({ payment_journal_entry_id: journalEntry.id })
-            .eq('id', invoice.id)
-          // Mirror the payment in supplier_invoice_payments so AR/AP and
-          // payment-history queries stay consistent with the mark-paid path.
-          await supabase.from('supplier_invoice_payments').insert({
-            user_id: user.id,
-            company_id: companyId,
-            supplier_invoice_id: invoice.id,
-            // For an eget utlägg the actual out-of-pocket date may differ from
-            // the invoice/receipt date — accept an explicit payment_date and
-            // fall back to invoice_date for the common kvitto case.
-            payment_date: body.payment_date ?? invoice.invoice_date,
-            amount: totalRounded,
-            currency: invoice.currency,
-            exchange_rate_difference: 0,
-            journal_entry_id: journalEntry.id,
-            notes: 'Eget utlägg — betalat privat',
-          })
+          warnings.push(...await linkPrivateExpense(
+            supabase, companyId, user.id, invoice, journalEntry.id, paymentDate, totalRounded,
+          ))
         } else {
           // createSupplierInvoicePrivatelyPaidEntry returns null ONLY when no
           // fiscal period covers invoice_date (every other failure throws and
@@ -440,10 +389,16 @@ export const POST = withRouteContext(
         )
         if (journalEntry) {
           registrationJournalEntryId = journalEntry.id
-          await supabase
-            .from('supplier_invoices')
-            .update({ registration_journal_entry_id: journalEntry.id })
-            .eq('id', invoice.id)
+          try {
+            const { error: linkError } = await supabase
+              .from('supplier_invoices')
+              .update({ registration_journal_entry_id: journalEntry.id })
+              .eq('id', invoice.id)
+              .eq('company_id', companyId)
+            if (linkError) throw linkError
+          } catch {
+            warnings.push({ code: 'SUPPLIER_LINK_FAILED', message: 'Bokförd faktura. Kontrollera kopplingen till registreringsverifikationen.' })
+          }
         } else {
           // createSupplierInvoiceRegistrationEntry returns null ONLY when no
           // fiscal period covers invoice_date (every other failure throws and
@@ -475,6 +430,10 @@ export const POST = withRouteContext(
         })
       }
     }
+
+    warnings.push(...await finishSupplierAccruals(
+      supabase, companyId, user.id, invoice, items, savedItems, paymentJournalEntryId ?? registrationJournalEntryId,
+    ))
 
     const documentLinkWarnings: Array<{ code: string; message: string }> = []
     const sourceDocumentId = body.document_id || null
@@ -514,7 +473,7 @@ export const POST = withRouteContext(
     return NextResponse.json({
       data: {
         ...invoice,
-        items: itemInserts,
+        items: savedItems ?? itemInserts,
         registration_journal_entry_id: registrationJournalEntryId,
         payment_journal_entry_id: paymentJournalEntryId,
       },

@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — tredje genomförandeomgången
+
+Efter e193f75 pågår nästa omgång. 524 migreringar i kontrollkopian. Å1 kontrollerad med läsning av katalog i Supabase. Inga driftändringar.
+
 ## 2026-12-29 — andra genomförandeomgången
 
 Efter c27a702 pågår nästa omgång. Manifest med 511 migreringar. Flera prov körs på separata ögonblicksbilder. Inga skarpa ändringar.

@@ -145,6 +145,7 @@ export const POST = withRouteContext(
         company_id: companyId,
         invoice_number: invoiceNumber,
         ...build.invoiceFields,
+        reminder_fee_agreed: invoiceInput.reminder_fee_agreed === true,
       })
       .select()
       .single()

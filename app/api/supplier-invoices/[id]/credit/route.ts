@@ -167,6 +167,22 @@ export const POST = withRouteContext(
     }
 
     const newRemaining = Math.max(0, roundOre(original.remaining_amount - original.total))
+    if (journalEntryId) {
+      // This endpoint always credits the entire original invoice, even if a
+      // previous partial payment has reduced the amount still outstanding.
+      try {
+        const { cancelSchedulesForSource } = await import('@/lib/bookkeeping/accruals/service')
+        const result = await cancelSchedulesForSource(supabase, companyId!, user.id,
+          { supplierInvoiceId: id }, { reversalDate: creditNote.invoice_date })
+        if (result.failedReversals) throw new Error('Unreversed accruals')
+      } catch (error) {
+        opLog.error('Incomplete supplier accrual reversal', error as Error)
+        warnings.push({
+          code: 'ACCRUAL_REVERSAL_INCOMPLETE',
+          message: 'Krediten är bokförd. Kontrollera kvarvarande periodiseringar och återföringar.',
+        })
+      }
+    }
     const newStatus = newRemaining <= 0 ? 'credited' : original.status
 
     // Guarded on the original's state as read above: a concurrent payment or

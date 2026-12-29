@@ -48,6 +48,9 @@ import {
 import type { Invoice, InvoiceItem, Customer, InvoiceStatus, InvoiceReminder, InvoiceDocumentType } from '@/types'
 
 const statusVariantMap: Record<InvoiceStatus, 'default' | 'secondary' | 'success' | 'warning' | 'destructive'> = {
+  financing_pending: 'warning',
+  assigned: 'secondary',
+  pledged: 'secondary',
   draft: 'secondary',
   sent: 'default',
   paid: 'success',
@@ -528,6 +531,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     return null
   }
 
+  const financed = ['financing_pending', 'assigned', 'pledged'].includes(invoice.status)
   const statusVariant = statusVariantMap[invoice.status]
   const customer = invoice.customer
   const customerHasEmail = !!customer.email
@@ -652,14 +656,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           {/* Invoice financing: sell/pledge a sent unpaid SEK invoice to a
               financing partner. The dialog runs the eligibility check and
               shows offer/accept/cancel states. */}
-          {(invoice.status === 'sent' || invoice.status === 'overdue') && isRealInvoice &&
+          {(financed || invoice.status === 'sent' || invoice.status === 'overdue') && isRealInvoice &&
             invoice.currency === 'SEK' && (
             <Button
               variant="outline"
               onClick={() => setShowFinancingDialog(true)}
             >
               <ReceiptText className="mr-2 h-4 w-4" />
-              {t('offer_financing')}
+              {financed ? displayStatusLabel : t('offer_financing')}
             </Button>
           )}
           {/* Peppol e-invoice: only when the customer has an electronic
@@ -1227,7 +1231,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           )}
 
           {/* Status actions */}
-          {invoice.status !== 'cancelled' && invoice.status !== 'credited' && !invoice.credited_invoice_id && (
+          {!financed && invoice.status !== 'cancelled' && invoice.status !== 'credited' && !invoice.credited_invoice_id && (
             <Card>
               <CardHeader>
                 <CardTitle>{t('actions_card_title')}</CardTitle>
@@ -1456,7 +1460,10 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
       <InvoiceFinancingDialog
         invoiceId={id}
         open={showFinancingDialog}
-        onOpenChange={setShowFinancingDialog}
+        onOpenChange={(open) => {
+          setShowFinancingDialog(open)
+          if (!open) void fetchInvoice()
+        }}
         canWrite={canWrite}
       />
     </div>

@@ -1,3 +1,4 @@
+import { isRepresentationAccount } from '@/lib/vat/representation'
 import { salaryVacationRule, salarySupplement } from '@/lib/salary/defaults'
 import { roundOre, sumOre } from '@/lib/money'
 import { invalidSalaryAccount, salaryAccount } from '@/lib/salary/payment/employee-bank'
@@ -134,7 +135,7 @@ export const SupplierTypeSchema = z.enum([
 
 export const InvoiceStatusSchema = z.enum([
   'draft', 'sent', 'paid', 'partially_paid', 'overdue', 'cancelled', 'credited',
-  'disputed', 'collection_ready', 'written_off',
+  'disputed', 'collection_ready', 'written_off', 'financing_pending', 'assigned', 'pledged',
 ])
 
 export const InvoiceDocumentTypeSchema = z.enum([
@@ -357,6 +358,7 @@ export const CreateInvoiceSchema = z.object({
   // (ML 17 kap 24§), so it can be hard-deleted with no gap in the number series.
   save_as_draft: z.boolean().optional(),
   // Per-invoice öresavrundning toggle (display-only). Omitted → inherit company setting.
+  reminder_fee_agreed: z.boolean().optional(),
   ore_rounding: z.boolean().optional(),
   items: z.array(CreateInvoiceItemSchema).min(1, 'At least one item is required'),
 })
@@ -631,6 +633,9 @@ export const UpdateSupplierSchema = CreateSupplierSchema.partial()
 // ============================================================
 
 export const CreateSupplierInvoiceItemSchema = z.object({
+  accrual_period_start: saneIsoDate.nullable().optional(),
+  accrual_period_end: saneIsoDate.nullable().optional(),
+  accrual_balance_account: z.string().regex(/^17\d{2}$/, 'Ange ett balanskonto i 17-serien.').nullable().optional(),
   description: z.string().min(1, 'Item description is required'),
   amount: z.number().optional(),
   account_number: accountNumber,
@@ -655,6 +660,20 @@ export const CreateSupplierInvoiceItemSchema = z.object({
   quantity: z.number().optional(),
   unit: z.string().optional(),
   unit_price: z.number().optional(),
+}).superRefine((item, ctx) => {
+  const start = item.accrual_period_start
+  const end = item.accrual_period_end
+  if (!start && !end && !item.accrual_balance_account) return
+  if (!start && !end) {
+    ctx.addIssue({ code: 'custom', path: ['accrual_period_start'], message: 'Ange start- och slutdatum för periodiseringen.' })
+    return
+  }
+  if ((start && !isSaneDateString(start)) || (end && !isSaneDateString(end))) return
+  validateAccrualPeriod(item, ctx)
+  const amount = item.amount ?? (item.quantity ?? 1) * (item.unit_price ?? 0)
+  if (!/^[4-8]\d{3}$/.test(item.account_number) || !(amount > 0) || isRepresentationAccount(item.account_number)) {
+    ctx.addIssue({ code: 'custom', path: ['account_number'], message: 'Periodisering kräver en positiv kostnadsrad utan representation.' })
+  }
 }).refine(
   (item) => {
     if (item.vat_amount == null) return true
@@ -662,7 +681,7 @@ export const CreateSupplierInvoiceItemSchema = z.object({
       ? item.amount
       : (item.quantity ?? 1) * (item.unit_price ?? 0)
     const vatRate = item.vat_rate ?? 0.25
-    const maxVat = Math.round(lineTotal * vatRate * 100) / 100
+    const maxVat = roundOre(lineTotal * vatRate)
     // 1-öre tolerance covers POS rounding; anything beyond is an upstream bug
     // or a client trying to inflate 2641 debit beyond the statutory ceiling.
     return item.vat_amount <= maxVat + 0.01
@@ -676,8 +695,8 @@ export const CreateSupplierInvoiceItemSchema = z.object({
 export const CreateSupplierInvoiceSchema = z.object({
   supplier_id: uuid,
   supplier_invoice_number: z.string().min(1, 'Supplier invoice number is required'),
-  invoice_date: isoDate,
-  due_date: isoDate,
+  invoice_date: saneIsoDate,
+  due_date: saneIsoDate,
   delivery_date: optionalIsoDate,
   currency: CurrencySchema.optional(),
   exchange_rate: z.number().positive().optional(),
@@ -700,17 +719,37 @@ export const CreateSupplierInvoiceSchema = z.object({
   paid_with_private_funds: z.boolean().optional(),
   // For paid_with_private_funds: the date the owner paid out-of-pocket.
   // Defaults to invoice_date (common for kvitto where the two coincide).
-  payment_date: isoDate.optional(),
+  payment_date: saneIsoDate.optional(),
   // Acknowledge the duplicate-payment-reference guard: another open invoice
   // from the same supplier already carries this OCR/reference. The user has
   // reviewed both and confirmed they are genuinely distinct invoices.
   allow_duplicate_reference: z.boolean().optional(),
-  // Number of participants for representation (BAS 6070-6079) items. When
-  // provided, the input-VAT deduction is capped at 300 kr/person underlag
-  // (ML 13 kap 27 §) — the excess VAT books as a cost. When omitted and
-  // representation items exist, a review warning is returned instead.
+  // One occasion per receipt. No automatic full deduction on missing headcount.
   representation_persons: z.number().int().positive().max(10000).optional(),
   items: z.array(CreateSupplierInvoiceItemSchema).min(1, 'At least one item is required'),
+}).superRefine((body, ctx) => {
+  body.items.forEach((row, index) => {
+    const start = row.accrual_period_start
+    const end = row.accrual_period_end
+    if (!start || !end || !isSaneDateString(start) || !isSaneDateString(end) || start > end) return
+    const rate = (body.currency ?? 'SEK') === 'SEK' ? 1 : body.exchange_rate
+    const amount = roundOre(row.amount ?? (row.quantity ?? 1) * (row.unit_price ?? 0))
+    if (!rate || roundOre(amount * rate) < countCalendarMonths(start, end) / 100) {
+      ctx.addIssue({ code: 'custom', path: ['items', index], message: 'Ange valutakurs och minst ett öre per månad.' })
+    }
+  })
+  const rows = body.items.filter(row => isRepresentationAccount(row.account_number))
+  if (!rows.length) return
+  if (!body.representation_persons) {
+    ctx.addIssue({ code: 'custom', path: ['representation_persons'], message: 'Ange antal deltagare vid representation.' })
+  }
+  if (body.reverse_charge || (body.currency && body.currency !== 'SEK' && !body.exchange_rate)) {
+    ctx.addIssue({ code: 'custom', path: ['currency'], message: 'Representation kräver känd kurs och stöder inte omvänd moms här.' })
+  }
+  if (rows.some(row => ![0, 0.06, 0.12, 0.25].includes(row.vat_rate ?? 0.25) ||
+    (row.amount ?? (row.quantity ?? 1) * (row.unit_price ?? 0)) <= 0)) {
+    ctx.addIssue({ code: 'custom', path: ['items'], message: 'Kontrollera belopp och svensk momssats för representation.' })
+  }
 })
 
 export const MarkSupplierInvoicePaidSchema = z.object({
@@ -804,7 +843,7 @@ export const RecordateJournalEntrySchema = z.object({
  */
 export const CreateTransactionSchema = z.object({
   date: saneIsoDate,
-  description: z.string().min(1, 'Description is required').max(500),
+  description: z.string().trim().min(1, 'Description is required').max(500),
   amount: z.number().refine((n) => n !== 0, 'Amount must not be zero'),
   currency: CurrencySchema,
   category: TransactionCategorySchema.optional(),
@@ -1244,8 +1283,8 @@ export const CreateMappingRuleSchema = z.object({
   mcc_codes: z.array(z.string()).optional(),
   merchant_pattern: z.string().optional(),
   description_pattern: z.string().optional(),
-  amount_min: z.number().optional(),
-  amount_max: z.number().optional(),
+  amount_min: z.number().nonnegative().optional(),
+  amount_max: z.number().nonnegative().optional(),
   debit_account: accountNumber,
   credit_account: accountNumber,
   vat_treatment: z.string().optional(),
@@ -1253,7 +1292,10 @@ export const CreateMappingRuleSchema = z.object({
   default_private: z.boolean().optional(),
   requires_review: z.boolean().optional(),
   confidence_score: z.number().min(0).max(1).optional(),
-})
+}).refine(
+  ({ amount_min, amount_max }) => amount_min == null || amount_max == null || amount_min <= amount_max,
+  { path: ['amount_max'], message: 'Maxbeloppet får inte vara lägre än minimibeloppet.' },
+)
 
 export const EvaluateMappingRulesSchema = z.union([
   z.object({ transaction_id: uuid }),

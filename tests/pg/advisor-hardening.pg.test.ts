@@ -46,7 +46,7 @@ const AUTHENTICATED_SECURITY_DEFINER = [
   'platform_set_subscription_item_status', 'platform_set_user_role', 'platform_update_price_plan_catalog',
   'record_annual_report_preflight', 'record_sie_import_corrections', 'replace_recurring_schedule_items',
   'request_bankgiro_application', 'request_fiscal_period_reopen', 'resolve_company_access',
-  'rotate_company_inbox', 'seed_chart_of_accounts', 'seed_tax_codes_for_company',
+  'rotate_company_inbox', 'seed_chart_of_accounts', 'seed_demo_workspace', 'seed_tax_codes_for_company',
   'select_onboarding_start_path', 'user_can_access_company_v2', 'user_can_manage_company_billing',
   'user_can_write_company', 'user_company_ids', 'user_is_agency_admin', 'user_is_agency_member',
   'user_is_company_admin', 'user_is_team_admin', 'user_role_in_company', 'user_team_ids',

@@ -49,6 +49,7 @@ vi.mock('@/lib/auth/invite-tokens', () => ({
   hashInviteToken: vi.fn(),
 }))
 
+import { createServerClient } from '@supabase/ssr'
 import { GET } from '../route'
 
 describe('GET /auth/callback — recovery flow', () => {
@@ -129,8 +130,32 @@ describe('GET /auth/callback — recovery flow', () => {
     })
     expect(response.status).toBe(307)
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/account/set-password?mode=signup'
+      '/account/set-password?mode=signup'
     )
   })
 
+
+  it.each(['http://127.0.0.1:3100', 'http://localhost:3100', 'https://app.example.test'])(
+    'keeps signup on %s and forwards every cookie write', async origin => {
+      vi.stubEnv('NEXT_PUBLIC_APP_URL',origin)
+      try {
+        verifyOtp.mockImplementationOnce(async () => {
+          const options = vi.mocked(createServerClient).mock.calls.at(-1)?.[2]
+          const cookies = options?.cookies as {setAll: (batch:unknown[])=>void}
+          cookies.setAll([{ name:'sample.0', value:'part1', options: options?.cookieOptions }])
+          cookies.setAll([{ name:'sample.1', value:'part2', options: options?.cookieOptions }])
+          return { error:null }
+        })
+        const request = new NextRequest(origin + '/auth/callback?token_hash=abc&type=email&flow=signup')
+        const response = await GET(request)
+        expect(new URL(response.headers.get('location')!,origin).href).toBe(origin + '/account/set-password?mode=signup')
+        expect(response.cookies.get('sample.0')?.value).toBe('part1')
+        expect(response.cookies.get('sample.1')?.value).toBe('part2')
+        expect(response.cookies.get('sample.0')?.secure).toBe(origin.startsWith('https:'))
+        expect(response.headers.get('cache-control')).toContain('no-store')
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    },
+  )
 })

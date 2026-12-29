@@ -32,6 +32,9 @@ import type { Invoice, InvoiceStatus } from '@/types'
 type InvoiceStatusVariant = 'default' | 'secondary' | 'success' | 'warning' | 'destructive'
 
 const STATUS_CONFIG: Record<InvoiceStatus, { labelKey: string; variant: InvoiceStatusVariant }> = {
+  financing_pending: { labelKey: 'status_financing_pending', variant: 'warning' },
+  assigned: { labelKey: 'status_assigned', variant: 'secondary' },
+  pledged: { labelKey: 'status_pledged', variant: 'secondary' },
   draft: { labelKey: 'status_draft', variant: 'secondary' },
   sent: { labelKey: 'status_sent', variant: 'default' },
   paid: { labelKey: 'status_paid', variant: 'success' },
@@ -47,7 +50,7 @@ const STATUS_CONFIG: Record<InvoiceStatus, { labelKey: string; variant: InvoiceS
 function useRelativeTimeLabel() {
   const t = useTranslations('invoices')
   return function getRelativeTimeLabel(dueDateStr: string, status: InvoiceStatus): { text: string; color: string } | null {
-    if (status === 'paid' || status === 'cancelled' || status === 'credited' || status === 'draft' || status === 'written_off') return null
+    if (['financing_pending', 'assigned', 'pledged'].includes(status) || status === 'paid' || status === 'cancelled' || status === 'credited' || status === 'draft' || status === 'written_off') return null
 
     const today = new Date()
     today.setHours(0, 0, 0, 0)

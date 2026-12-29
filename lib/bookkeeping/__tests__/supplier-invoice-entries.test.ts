@@ -1576,6 +1576,25 @@ describe('createSupplierInvoicePrivatelyPaidEntry', () => {
     expect(mockedCreateEntry).not.toHaveBeenCalled()
   })
 
+  it.each([true, false])('F104 defers the net only (private = %s)', async paidPrivately => {
+    const invoice = makeSupplierInvoice({ subtotal: 240, vat_amount: 60, total: 300 })
+    const items = [makeItem({
+      line_total: 240, account_number: '6110', vat_rate: 0.25,
+      accrual_period_start: '2027-01-01', accrual_period_end: '2027-03-31', accrual_balance_account: '1790',
+    })]
+    if (paidPrivately) {
+      await createSupplierInvoicePrivatelyPaidEntry(makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'aktiebolag')
+    } else {
+      await createSupplierInvoiceRegistrationEntry(makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business')
+    }
+    const input = mockedCreateEntry.mock.calls[0][3]
+    expect(findByAccount(input.lines, '6110')).toHaveLength(0)
+    expect(findByAccount(input.lines, '1790')[0].debit_amount).toBe(240)
+    expect(findByAccount(input.lines, '2641')[0].debit_amount).toBe(60)
+    expect(findByAccount(input.lines, paidPrivately ? '2893' : '2440')[0].credit_amount).toBe(300)
+    assertBalanced(input)
+  })
+
   it('AB: credits 2893 (D expense + D 2641 + C 2893)', async () => {
     const invoice = makeSupplierInvoice({
       subtotal: 400,

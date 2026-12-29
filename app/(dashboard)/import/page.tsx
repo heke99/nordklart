@@ -401,6 +401,7 @@ const SIE_STEP_LABELS: Record<ImportWizardStep, string> = {
 }
 
 function SIEImportWizard() {
+  const { confirm, dialogProps } = useDestructiveConfirm()
   const { toast } = useToast()
 
   const [step, setStep] = useState<ImportWizardStep>('upload')
@@ -622,13 +623,25 @@ function SIEImportWizard() {
     setIsCreatingAccounts(true)
 
     try {
-      const res = await fetch('/api/import/sie/create-accounts', {
+      const create = (confirmCustomAccounts: boolean) => fetch('/api/import/sie/create-accounts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accounts: missingAccounts }),
+        body: JSON.stringify({ accounts: missingAccounts, confirmCustomAccounts }),
       })
-
-      const data = await res.json()
+      let res = await create(false)
+      let data = await res.json()
+      const custom: { number: string; normal_balance: string }[] | undefined = data?.error?.details?.customAccounts
+      if (res.status === 409 && custom?.length) {
+        const accepted = await confirm({
+          title: 'Bekräfta egna konton utanför BAS',
+          description: custom.map(a => `${a.number} (${a.normal_balance === 'debit' ? 'debet' : 'kredit'})`).join(', '),
+          confirmLabel: 'Skapa konton',
+          variant: 'warning',
+        })
+        if (!accepted) return
+        res = await create(true)
+        data = await res.json()
+      }
 
       if (!res.ok) {
         toast({ title: 'Kunde inte skapa konton', description: getErrorMessage(data), variant: 'destructive' })
@@ -668,7 +681,7 @@ function SIEImportWizard() {
     } finally {
       setIsCreatingAccounts(false)
     }
-  }, [missingAccounts, toast])
+  }, [missingAccounts, toast, confirm])
 
   const handleExecuteImport = useCallback(async (options: ImportExecuteOptions) => {
     if (!file || !parseSessionId) {
@@ -776,6 +789,7 @@ function SIEImportWizard() {
         </CardContent>
       </Card>
 
+      <DestructiveConfirmDialog {...dialogProps} />
       {step === 'upload' && <SIEUploadStep onFileSelect={handleFileSelect} isLoading={isLoading} error={error} errorType={errorType} validationErrors={validationErrors} validationWarnings={validationWarnings} duplicateImportId={duplicateImportId} onReplace={handleReplace} isReplacing={isReplacing} />}
       {step === 'preview' && preview && (
         <SIEPreviewStep preview={preview} issues={issues} missingAccounts={missingAccounts}

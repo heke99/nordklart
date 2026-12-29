@@ -208,6 +208,7 @@ export const POST = withRouteContext(
         // that is already posted instead of booking the revenue twice.
         if (journalEntry) {
           createdJournalEntryId = journalEntry.id
+          if (journalEntry.accrualWarning) partialFailures.push({ step: 'accrual', reason: journalEntry.accrualWarning })
           if (invoice.journal_entry_id !== journalEntry.id) {
             const { error: linkError } = await supabase
               .from('invoices')

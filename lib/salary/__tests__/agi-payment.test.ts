@@ -40,14 +40,14 @@ describe('AGI tax payments', () => {
         expect(table).not.toBe('deadlines')
         let writing = false
         return {
-          select(){return this},eq(){return this},in(){return this},
+          select(){return this},limit(){return this},eq(){return this},in(){return this},
           gte(...args:unknown[]){dates(...args);return this},lte(...args:unknown[]){dates(...args);return this},
           insert(payload: unknown){insert(payload);writing=true;return this}, update(){writing=true;return this},
           maybeSingle:async()=>({data:null}),
           single:async()=>({data:writing?{id:'saved'}:table==='salary_runs'?{
             id:'run',status:'booked',payment_date:'2026-01-23',period_year:2025,period_month:12,total_tax:6300,
           }:{name:'AB',org_number:'556123-4567',phone:'0701234567',email:'test@example.com'}}),
-          then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?{data:absences,count:absences.length}:{data:[row]})},
+          then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?{data:absences,count:absences.length}:table==='salary_runs'?{data:[{id:'run'}]}:{data:[row],count:1})},
         }
       },
     }

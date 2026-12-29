@@ -98,14 +98,11 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
     const { user, supabase, companyId, log, requestId } = ctx
 
     try {
-      let body: z.infer<typeof CreateBody> = {}
-      try {
-        const raw = await request.json()
-        const parsed = CreateBody.safeParse(raw)
-        if (parsed.success) body = parsed.data
-      } catch {
-        // Empty body is fine — defaults apply.
+      const parsed = CreateBody.safeParse(await request.json().catch(() => null))
+      if (!parsed.success) {
+        return NextResponse.json({ error: 'Ogiltig ansökan. Ange regress som ett booleskt värde.' }, { status: 400 })
       }
+      const body = parsed.data
 
       const outcome = await createFinancingApplication(supabase, {
         companyId: companyId!,

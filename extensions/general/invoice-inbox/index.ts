@@ -1,3 +1,7 @@
+import { expensePeriodFields, finishSupplierAccruals, supplierAccrualError } from '@/lib/bookkeeping/accruals/supplier-registration'
+import { privatePaymentFields, linkPrivateExpense } from '@/lib/bookkeeping/private-expense'
+import { allocateRepresentationVat, representationWarnings } from '@/lib/vat/representation'
+import { roundOre } from '@/lib/money'
 import type { Extension, ExtensionContext } from '@/lib/extensions/types'
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
@@ -17,7 +21,7 @@ import {
   getActiveInbox,
   composeInboxAddress,
 } from './lib/inbox-provisioning'
-import { createSupplierInvoiceRegistrationEntry } from '@/lib/bookkeeping/supplier-invoice-entries'
+import { createSupplierInvoiceRegistrationEntry, createSupplierInvoicePrivatelyPaidEntry } from '@/lib/bookkeeping/supplier-invoice-entries'
 import { createJournalEntry } from '@/lib/bookkeeping/engine'
 import { bookkeepingErrorResponse } from '@/lib/bookkeeping/errors'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
@@ -1782,6 +1786,21 @@ export const invoiceInboxExtension: Extension = {
           }
         }
 
+        const accrualError = await supplierAccrualError(ctx.supabase, ctx.companyId, body)
+        if (accrualError) return errorResponseFromCode('VALIDATION_ERROR', ctx.log, { messageSv: accrualError })
+        const paidPrivately = body.paid_with_private_funds === true
+        const paymentDate = body.payment_date ?? body.invoice_date
+        let entityType: 'aktiebolag' | 'enskild_firma' | null = null
+        if (paidPrivately) {
+          if (body.reverse_charge) return errorResponseFromCode('SI_CREATE_INVALID_INPUT', ctx.log)
+          const { data: company } = await ctx.supabase.from('companies')
+            .select('entity_type').eq('id', ctx.companyId).single()
+          if (company?.entity_type !== 'aktiebolag' && company?.entity_type !== 'enskild_firma') {
+            return errorResponseFromCode('SI_CREATE_FAILED', ctx.log)
+          }
+          entityType = company.entity_type
+        }
+
         const { data: arrivalNum, error: arrivalError } = await ctx.supabase
           .rpc('get_next_arrival_number', { p_company_id: ctx.companyId })
 
@@ -1789,13 +1808,14 @@ export const invoiceInboxExtension: Extension = {
           return NextResponse.json({ error: 'Failed to get arrival number' }, { status: 500 })
         }
 
-        const items = body.items.map((bodyItem, index) => {
+        const rawItems = body.items.map((bodyItem, index) => {
           const vatRate = bodyItem.vat_rate ?? 0.25
           const lineTotal = bodyItem.amount != null
-            ? Math.round(bodyItem.amount * 100) / 100
-            : Math.round((bodyItem.quantity ?? 1) * (bodyItem.unit_price ?? 0) * 100) / 100
-          const vatAmount = Math.round(lineTotal * vatRate * 100) / 100
+            ? roundOre(bodyItem.amount)
+            : roundOre((bodyItem.quantity ?? 1) * (bodyItem.unit_price ?? 0))
+          const vatAmount = roundOre(bodyItem.vat_amount ?? lineTotal * vatRate)
           return {
+            ...expensePeriodFields(bodyItem),
             sort_order: index,
             description: bodyItem.description,
             quantity: bodyItem.amount != null ? 1 : (bodyItem.quantity ?? 1),
@@ -1812,9 +1832,13 @@ export const invoiceInboxExtension: Extension = {
           }
         })
 
+        const { items, movedToCost } = allocateRepresentationVat(
+          rawItems, body.representation_persons ?? 0, (body.currency ?? 'SEK') === 'SEK' ? 1 : body.exchange_rate,
+        )
+        const warnings = representationWarnings(movedToCost, body.currency)
         const subtotal = items.reduce((sum, i) => sum + i.line_total, 0)
         const totalVat = items.reduce((sum, i) => sum + i.vat_amount, 0)
-        const total = Math.round((subtotal + totalVat) * 100) / 100
+        const total = roundOre(subtotal + (body.reverse_charge ? 0 : totalVat))
 
         // FX: prefer the caller-supplied rate (from the invoice document);
         // otherwise fetch the Riksbanken rate for the INVOICE date
@@ -1831,9 +1855,9 @@ export const invoiceInboxExtension: Extension = {
             // registration entry falls back to nominal amounts for review.
           }
         }
-        const subtotalSek = exchangeRate ? Math.round(subtotal * exchangeRate * 100) / 100 : null
-        const vatAmountSek = exchangeRate ? Math.round(totalVat * exchangeRate * 100) / 100 : null
-        const totalSek = exchangeRate ? Math.round(total * exchangeRate * 100) / 100 : null
+        const subtotalSek = exchangeRate ? roundOre(subtotal * exchangeRate) : null
+        const vatAmountSek = exchangeRate ? roundOre(totalVat * exchangeRate) : null
+        const totalSek = exchangeRate ? roundOre(total * exchangeRate) : null
 
         const { data: invoice, error: invoiceError } = await ctx.supabase
           .from('supplier_invoices')
@@ -1852,15 +1876,17 @@ export const invoiceInboxExtension: Extension = {
             vat_treatment: body.vat_treatment || 'standard_25',
             reverse_charge: body.reverse_charge || false,
             payment_reference: body.payment_reference || null,
-            subtotal: Math.round(subtotal * 100) / 100,
+            subtotal: roundOre(subtotal),
             subtotal_sek: subtotalSek,
-            vat_amount: Math.round(totalVat * 100) / 100,
+            vat_amount: roundOre(totalVat),
             vat_amount_sek: vatAmountSek,
-            total: Math.round(total * 100) / 100,
+            total: roundOre(total),
             total_sek: totalSek,
-            remaining_amount: Math.round(total * 100) / 100,
+            remaining_amount: total,
+            ...(paidPrivately ? privatePaymentFields(paymentDate, total) : {}),
             document_id: item.document_id || null,
-            notes: body.notes || null,
+            notes: [body.notes, body.representation_persons && `Representation, ${body.representation_persons} deltagare`]
+              .filter(Boolean).join('\n') || null,
           })
           .select()
           .single()
@@ -1936,9 +1962,10 @@ export const invoiceInboxExtension: Extension = {
           ...lineItem,
         }))
 
-        const { error: itemsError } = await ctx.supabase
+        const { data: savedItems, error: itemsError } = await ctx.supabase
           .from('supplier_invoice_items')
           .insert(itemInserts)
+          .select()
 
         if (itemsError) {
           await ctx.supabase.from('supplier_invoices').delete().eq('id', invoice.id)
@@ -1954,31 +1981,45 @@ export const invoiceInboxExtension: Extension = {
         const accountingMethod = settings?.accounting_method || 'accrual'
         let registrationJournalEntryId: string | null = null
 
-        if (accountingMethod === 'accrual') {
+        if (entityType || accountingMethod === 'accrual') {
           try {
-            const journalEntry = await createSupplierInvoiceRegistrationEntry(
-              ctx.supabase,
-              ctx.companyId,
-              ctx.userId,
-              invoice as SupplierInvoice,
-              items as SupplierInvoiceItem[],
-              supplier.supplier_type,
-              supplier.name
-            )
+            const journalEntry = entityType
+              ? await createSupplierInvoicePrivatelyPaidEntry(
+                  ctx.supabase, ctx.companyId, ctx.userId, invoice as SupplierInvoice,
+                  items as SupplierInvoiceItem[], entityType, supplier.name,
+                )
+              : await createSupplierInvoiceRegistrationEntry(
+                  ctx.supabase, ctx.companyId, ctx.userId, invoice as SupplierInvoice,
+                  items as SupplierInvoiceItem[], supplier.supplier_type, supplier.name,
+                )
             if (journalEntry) {
-              registrationJournalEntryId = journalEntry.id
-              ;(invoice as SupplierInvoice).registration_journal_entry_id = journalEntry.id
-              await ctx.supabase
-                .from('supplier_invoices')
-                .update({ registration_journal_entry_id: journalEntry.id })
-                .eq('id', invoice.id)
+              try {
+                if (entityType) {
+                  invoice.payment_journal_entry_id = journalEntry.id
+                  warnings.push(...await linkPrivateExpense(
+                    ctx.supabase, ctx.companyId, ctx.userId, invoice, journalEntry.id, paymentDate, total,
+                  ))
+                } else {
+                  registrationJournalEntryId = journalEntry.id
+                  ;(invoice as SupplierInvoice).registration_journal_entry_id = journalEntry.id
+                  const { error: registrationLinkError } = await ctx.supabase
+                    .from('supplier_invoices')
+                    .update({ registration_journal_entry_id: journalEntry.id })
+                    .eq('id', invoice.id)
+                    .eq('company_id', ctx.companyId)
+                  if (registrationLinkError) throw registrationLinkError
+                }
 
-              if (item.document_id) {
-                await ctx.supabase
-                  .from('document_attachments')
-                  .update({ journal_entry_id: journalEntry.id })
-                  .eq('id', item.document_id)
-                  .eq('company_id', ctx.companyId)
+                if (item.document_id) {
+                  const { error: linkError } = await ctx.supabase
+                    .from('document_attachments')
+                    .update({ journal_entry_id: journalEntry.id })
+                    .eq('id', item.document_id)
+                    .eq('company_id', ctx.companyId)
+                  if (linkError) warnings.push({ code: 'DOCUMENT_LINK_FAILED', message: 'Kontrollera kopplingen till underlaget.' })
+                }
+              } catch {
+                warnings.push({ code: 'SUPPLIER_LINK_FAILED', message: 'Bokförd faktura. Kontrollera kopplingen till verifikationen och underlaget.' })
               }
             } else {
               // createSupplierInvoiceRegistrationEntry returns null ONLY when no
@@ -2016,11 +2057,22 @@ export const invoiceInboxExtension: Extension = {
           }
         }
 
+        warnings.push(...await finishSupplierAccruals(
+          ctx.supabase, ctx.companyId, ctx.userId, invoice, items, savedItems,
+          paidPrivately ? invoice.payment_journal_entry_id : registrationJournalEntryId,
+        ))
+
         try {
           await ctx.emit({
             type: 'supplier_invoice.registered',
             payload: { supplierInvoice: invoice as SupplierInvoice, companyId: ctx.companyId, userId: ctx.userId },
           })
+          if (paidPrivately) {
+            await ctx.emit({
+              type: 'supplier_invoice.paid',
+              payload: { supplierInvoice: invoice as SupplierInvoice, paymentAmount: total, companyId: ctx.companyId, userId: ctx.userId },
+            })
+          }
         } catch { /* non-blocking */ }
 
         await ctx.supabase
@@ -2043,10 +2095,11 @@ export const invoiceInboxExtension: Extension = {
         return NextResponse.json({
           data: {
             ...invoice,
-            items: itemInserts,
+            items: savedItems ?? itemInserts,
             registration_journal_entry_id: registrationJournalEntryId,
             inbox_item_id: id,
           },
+          ...(warnings.length ? { warnings } : {}),
         })
       },
     },

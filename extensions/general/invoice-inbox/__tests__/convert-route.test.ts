@@ -11,6 +11,7 @@ import {
 import type { ExtensionContext } from '@/lib/extensions/types'
 
 vi.mock('@/lib/bookkeeping/supplier-invoice-entries', () => ({
+  createSupplierInvoicePrivatelyPaidEntry: vi.fn().mockResolvedValue({ id: "je-private" }),
   createSupplierInvoiceRegistrationEntry: vi.fn().mockResolvedValue({ id: 'je-1' }),
 }))
 
@@ -382,4 +383,36 @@ describe('DELETE /items/:id', () => {
     expect(status).toBe(200)
     expect(body.data.deleted).toBe(true)
   })
+})
+
+it('F163/F165 converts a private meal through the owner account and preserves the payment date', async () => {
+  const { supabase, enqueue } = createQueuedMockSupabase()
+  const route = findRoute('POST', '/items/:id/convert')
+  const invoice = { id: 'si-1', currency: 'SEK', status: 'paid', remaining_amount: 0 }
+  const from = supabase.from.getMockImplementation()!
+  const insert = vi.fn((row: unknown) => from('supplier_invoices').insert(row))
+  for (let i = 0; i < 3; i++) supabase.from.mockImplementationOnce(from)
+  supabase.from.mockReturnValueOnce({ insert })
+  for (const data of [
+    makeInvoiceInboxItem({ status: 'received', document_id: null }), makeSupplier({ id: SUPPLIER_UUID }),
+    { entity_type: 'aktiebolag' }, 1, invoice, null, { accounting_method: 'accrual' }, null, null, null,
+  ]) enqueue({ data, error: null })
+  const request = createMockRequest('/items/item-1/convert', {
+    method: 'POST', searchParams: { _id: 'item-1' },
+    body: {
+      ...VALID_CONVERT_BODY, paid_with_private_funds: true, representation_persons: 2,
+      items: [500, 500].map(amount => ({ description: 'Måltid', amount, vat_rate: 0.12, account_number: '6072' })),
+    },
+  })
+  const response = await route.handler(request, buildCtx(supabase))
+  expect(response.status).toBe(200)
+  const { data, warnings } = await response.json()
+  expect(data.payment_journal_entry_id).toBe('je-private')
+  expect(data.registration_journal_entry_id).toBeNull()
+  expect(data.items[0]).toMatchObject({ line_total: 524, vat_amount: 36 })
+  expect(warnings[0].code).toBe('REPRESENTATION_VAT_CAPPED')
+  expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+    status: 'paid', paid_with_private_funds: true, paid_amount: 1120, remaining_amount: 0,
+    due_date: '2024-06-15', paid_at: '2024-06-15T00:00:00.000Z',
+  }))
 })

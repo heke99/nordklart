@@ -25,7 +25,9 @@ export default function CompleteCoreOnboardingButton({
         setError(body?.error || 'Kunde inte öppna arbetsytan just nu.')
         return
       }
-      router.push(body.data.dashboard_href || href)
+      // Older database versions always return /app. Preserve the target
+      // displayed on the button while the matching RPC rolls out.
+      router.push(body.data.dashboard_href === '/app' ? href : body.data.dashboard_href)
     })
   }
 

@@ -608,6 +608,8 @@ describe('generateSIEExport', () => {
           { account_number: '1930', account_name: 'Företagskonto', sru_code: null },
           { account_number: '2440', account_name: 'Leverantörsskulder', sru_code: null },
           { account_number: '3001', account_name: 'Försäljning', sru_code: null },
+          { account_number: '8310', account_name: 'Ränteintäkter', sru_code: null },
+          { account_number: '8410', account_name: 'Räntekostnader', sru_code: null },
           { account_number: '5010', account_name: 'Lokalhyra', sru_code: null },
         ],
         error: null,
@@ -624,6 +626,8 @@ describe('generateSIEExport', () => {
     expect(output).toContain('#KTYP 2440 S')
     expect(output).toContain('#KTYP 3001 I')
     expect(output).toContain('#KTYP 5010 K')
+    expect(output).toContain('#KTYP 8310 I')
+    expect(output).toContain('#KTYP 8410 K')
   })
 
   it('emits #UB -1 / #RES -1 when a prior period exists, and the export reparses cleanly', async () => {

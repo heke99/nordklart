@@ -1010,6 +1010,11 @@ const PERIOD: Record<string, StructuredErrorEntry> = {
     message_sv: 'Perioden kunde inte låsas.',
     message_en: 'Failed to lock period.',
   },
+  YEAR_END_REOPEN_REQUEST_NOT_PENDING: {
+    httpStatus: 409,
+    message_sv: 'Begäran om att öppna året är redan behandlad. Uppdatera sidan för att se beslutet.',
+    message_en: 'The request to reopen this year has already been processed.',
+  },
   PERIOD_LOCK_HAS_DRAFTS: {
     httpStatus: 400,
     message_sv: 'Perioden innehåller verifikationsutkast som måste bokföras eller raderas innan låsning.',
@@ -1451,8 +1456,8 @@ const SIE_IMPORT: Record<string, StructuredErrorEntry> = {
   },
   SIE_PARSE_INVALID_TYPE: {
     httpStatus: 400,
-    message_sv: 'Filtypen stöds inte. Ladda upp en fil med ändelsen .sie eller .se.',
-    message_en: 'Unsupported file type; upload a .sie or .se file.',
+    message_sv: 'Filtypen stöds inte. Ladda upp en fil med ändelsen .sie, .si eller .se.',
+    message_en: 'Unsupported file type; upload a .sie, .si or .se file.',
   },
   SIE_PARSE_FILE_TOO_LARGE: {
     httpStatus: 400,
@@ -1513,6 +1518,21 @@ const SIE_IMPORT: Record<string, StructuredErrorEntry> = {
     httpStatus: 500,
     message_sv: 'Kunde inte aktivera konton i kontoplanen. Kontrollera att kontona inte redan finns med andra inställningar.',
     message_en: 'Failed to activate mapped accounts in the chart of accounts.',
+  },
+  SIE_IMPORT_HISTORY_CONFLICT: {
+    httpStatus: 409,
+    message_sv: 'Importen har ändrats eller är kopplad till sparad historik och kan därför inte raderas.',
+    message_en: 'The import changed or is linked to retained history and cannot be deleted.',
+  },
+  SIE_NEXT_PERIOD_LOCKED: {
+    httpStatus: 409,
+    message_sv: 'Nästa räkenskapsår är låst eller stängt. Ingående balans kunde inte uppdateras.',
+    message_en: 'The next fiscal year is locked or closed. The opening balance could not be updated.',
+  },
+  SIE_CONTINUITY: {
+    httpStatus: 409,
+    message_sv: 'Utgående balans stämmer inte med nästa års ingående balans. Kontrollera årets resultat före import.',
+    message_en: 'Closing balances differ from opening balances in the next period. Review the annual result before importing.',
   },
   SIE_IMPORT_FAILED: {
     httpStatus: 400,

@@ -9,7 +9,7 @@ let mockResults: Record<string, MockResult[]>
 
 function makeBuilder(tableName: string) {
   const b: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'in', 'lt', 'neq', 'order', 'range', 'update']) {
+  for (const m of ['select', 'eq', 'in', 'lt', 'neq', 'order', 'limit', 'range', 'update']) {
     b[m] = vi.fn().mockReturnValue(b)
   }
   const consume = (): MockResult => {
@@ -17,6 +17,7 @@ function makeBuilder(tableName: string) {
     if (!queue || queue.length === 0) return { data: null, error: null }
     return queue.shift()!
   }
+  b.maybeSingle = vi.fn().mockImplementation(async () => consume())
   b.single = vi.fn().mockImplementation(async () => consume())
   b.then = (resolve: (v: unknown) => void) => resolve(consume())
   return b
@@ -82,7 +83,7 @@ describe('validateBalanceContinuity', () => {
         {
           data: [
             { account_number: '1930', debit_amount: 50000, credit_amount: 0 },
-            { account_number: '2099', debit_amount: 0, credit_amount: 30000 },
+            { account_number: '2099', debit_amount: 0, credit_amount: 60000 },
             { account_number: '1510', debit_amount: 10000, credit_amount: 0 },
           ],
         },
@@ -90,7 +91,7 @@ describe('validateBalanceContinuity', () => {
         {
           data: [
             { account_number: '1930', debit_amount: 50000, credit_amount: 0 },
-            { account_number: '2099', debit_amount: 0, credit_amount: 30000 },
+            { account_number: '2099', debit_amount: 0, credit_amount: 60000 },
             { account_number: '1510', debit_amount: 10000, credit_amount: 0 },
           ],
         },
@@ -249,11 +250,13 @@ describe('validateBalanceContinuity', () => {
       journal_entry_lines: [
         {
           data: [
+            { account_number: '2099', debit_amount: 0, credit_amount: 50000 },
             { account_number: '1930', debit_amount: 50000.001, credit_amount: 0 },
           ],
         },
         {
           data: [
+            { account_number: '2099', debit_amount: 0, credit_amount: 50000 },
             { account_number: '1930', debit_amount: 50000, credit_amount: 0 },
           ],
         },
@@ -297,4 +300,37 @@ describe('validateBalanceContinuity', () => {
       validateBalanceContinuity(supabase, 'company-1', 'p2')
     ).rejects.toThrow('Previous fiscal period not found')
   })
+})
+
+it('F73 refuses matching class 1–2 rows when the result was never transferred', async () => {
+  mockResults = {
+    fiscal_periods: [
+      {data:{id:'p2', name:'2026', period_start:'2026-01-01',previous_period_id:'p1',opening_balance_entry_id:null}},
+      {data:{id:'p1',name:'2025'}},
+      {data:{period_start:'2025-01-01',opening_balance_entry_id:null}},
+    ],
+    journal_entry_lines:[{data:[
+      {account_number:'1930',debit_amount:125,credit_amount:0},
+      {account_number:'2611',debit_amount:0,credit_amount:25},
+      {account_number:'3001',debit_amount:0,credit_amount:100},
+    ]}],
+    'rpc:compute_prior_opening_balances':[{data:[]},{data:[
+      {account_number:'1930',debit:125,credit:0},
+      {account_number:'2611',debit:0,credit:25},
+    ]}],
+    chart_of_accounts:[{ data: [] }],
+  }
+  const result = await validateBalanceContinuity(supabase,'company-1','p2')
+  expect(result.valid).toBe(false)
+  expect(result.discrepancies[0].difference).toBe(-100)
+})
+
+it('F15 does not certify continuity without a link to an earlier year', async () => {
+  mockResults = {fiscal_periods:[
+    {data:{id:'p2',name:'2026',period_start:'2026-01-01',previous_period_id:null}},
+    {data:{name:'2025'}},
+  ]}
+  const result = await validateBalanceContinuity(supabase,'company-1','p2')
+  expect(result).toMatchObject({valid:false,checked_accounts:0,previous_period_name:'2025'})
+  expect(result.reason).toContain('Kopplingen')
 })

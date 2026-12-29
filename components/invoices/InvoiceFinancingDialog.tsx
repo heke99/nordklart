@@ -222,7 +222,7 @@ export default function InvoiceFinancingDialog({
                 {application.status === 'paid_out' && acceptedOffer ? (
                   <div className="flex items-start gap-2 rounded-md border border-green-300 bg-green-50 p-3 text-sm dark:border-green-800 dark:bg-green-950">
                     <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
-                    <p>{t('paid_out_info', { amount: formatCurrency(acceptedOffer.payout_amount) })}</p>
+                    <p>{t(application.recourse ? 'pledged_info' : 'paid_out_info', { amount: formatCurrency(acceptedOffer.payout_amount) })}</p>
                   </div>
                 ) : null}
               </div>
@@ -261,7 +261,7 @@ export default function InvoiceFinancingDialog({
         )}
 
         <DialogFooter className="gap-2">
-          {application && !isTerminal && application.status !== 'paid_out' ? (
+          {application && !isTerminal && !['paid_out', 'accepted', 'recourse'].includes(application.status) ? (
             <Button
               variant="outline"
               onClick={() => act('cancel')}

@@ -86,6 +86,7 @@ export default function NewInvoicePage() {
       your_reference: z.string().optional(),
       our_reference: z.string().optional(),
       notes: z.string().optional(),
+      reminder_fee_agreed: z.boolean().optional(),
       // Self-billing received (mottagen självfaktura). Present in the form for
       // both modes; required only in self_billed mode — enforced in onSubmit.
       external_invoice_number: z.string().optional(),
@@ -1187,6 +1188,10 @@ export default function NewInvoicePage() {
                   placeholder={t('notes_placeholder')}
                   {...register('notes')}
                 />
+                <label className="mt-3 flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" {...register('reminder_fee_agreed')} />
+                  {t('reminder_fee_agreed')}
+                </label>
               </CardContent>
             </Card>
           </div>

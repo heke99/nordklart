@@ -38,7 +38,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
   const continuity = result.continuity
   const discrepancies = continuity?.discrepancies ?? []
   const acknowledge = useCallback(async () => {
-    if (acknowledged || savingAcknowledgement) return
+    if (acknowledged || savingAcknowledgement || !continuity?.valid) return
     setSavingAcknowledgement(true)
     setAcknowledgementError(null)
     try {
@@ -53,10 +53,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
           body: JSON.stringify({
             statement_version: 'ib-ub-review-v1',
             statement_text: ACKNOWLEDGEMENT_TEXT,
-            continuity_snapshot: continuity ?? {
-              checked_accounts: 0,
-              discrepancies: [],
-            },
+            continuity_snapshot: continuity,
           }),
         },
       )
@@ -124,7 +121,10 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
         </CardContent>
       </Card>
 
-      {continuity && (
+      {(!continuity || continuity.reason) && (
+        <p role="alert">{continuity?.reason ?? 'IB och UB kunde inte kontrolleras. Läs in bokslutet igen.'}</p>
+      )}
+      {continuity && !continuity.reason && (
         <ContinuityPanel
           discrepancies={discrepancies}
           checkedAccounts={continuity.checked_accounts}
@@ -136,7 +136,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
           <label className="flex items-start gap-3 cursor-pointer">
             <Checkbox
               checked={acknowledged}
-              disabled={savingAcknowledgement}
+              disabled={savingAcknowledgement || !continuity?.valid}
               onCheckedChange={(v) => {
                 if (v === true) void acknowledge()
               }}

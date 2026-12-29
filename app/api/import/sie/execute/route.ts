@@ -1,3 +1,4 @@
+import { sieFailureCode } from '@/lib/import/sie-continuity'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { parseSIEFile, validateSIEFile } from '@/lib/import/sie-parser'
@@ -358,7 +359,7 @@ export const POST = withRouteContext(
         .eq('company_id', companyId)
 
       if (!result.success) {
-        return errorResponseFromCode('SIE_IMPORT_FAILED', opLog, {
+        return errorResponseFromCode(sieFailureCode(result.errors), opLog, {
           requestId,
           details: { result },
         })

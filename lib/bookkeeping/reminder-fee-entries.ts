@@ -24,6 +24,7 @@
  *     20260526120300_drojsmalsranta_paminnelseavgift.sql which adds it
  *     to the journal_entries.source_type CHECK constraint).
  */
+import { roundOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createJournalEntry, findFiscalPeriod } from './engine'
 import { createLogger } from '@/lib/logger'
@@ -85,7 +86,7 @@ export async function createReminderFeeEntry(
     return null
   }
 
-  const rounded = Math.round(feeAmount * 100) / 100
+  const rounded = roundOre(feeAmount)
   const description = `Påminnelseavgift faktura ${invoiceNumber}`
 
   const entryInput: CreateJournalEntryInput = {

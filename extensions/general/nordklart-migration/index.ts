@@ -897,7 +897,7 @@ export const nordklartMigrationExtension: Extension = {
           // that used to live here was a duplicate of that logic.
           // COMPANY-scoped: saveMappings writes company_id; passing user.id
           // stored rows under the wrong tenant key.
-          await saveMappings(supabase, companyId, mappings)
+          await saveMappings(supabase, companyId, mappings, user.id)
 
           const result = await executeSIEImport(supabase, companyId, user.id, parsed, mappings, {
             filename: `migration-sie-${Date.now()}.se`,

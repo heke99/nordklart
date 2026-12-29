@@ -4,7 +4,7 @@ import { resolveSekAmount, buildCurrencyMetadata } from './currency-utils'
 import { generateSalesVatLines } from './vat-entries'
 import { getVatTreatmentForRate } from '@/lib/invoices/vat-rules'
 import { computeDeduction } from '@/lib/invoices/rot-rut-rules'
-import { resolveBookingAccount } from '@/lib/bookkeeping/accruals/account-suggestions'
+import { resolveBookingAccount, itemHasAccrual } from '@/lib/bookkeeping/accruals/account-suggestions'
 import { createLogger } from '@/lib/logger'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
@@ -262,7 +262,7 @@ export async function createInvoiceJournalEntry(
    * external number because the row has no own `invoice_number`.
    */
   options?: { descriptionPrefix?: string; numberOverride?: string | null }
-): Promise<JournalEntry | null> {
+): Promise<(JournalEntry & { accrualWarning?: string }) | null> {
   const fiscalPeriodId = await findFiscalPeriod(supabase, companyId, invoice.invoice_date)
   if (!fiscalPeriodId) {
     log.warn('No open fiscal period found for invoice date:', invoice.invoice_date)
@@ -355,7 +355,20 @@ export async function createInvoiceJournalEntry(
     lines,
   }
 
-  return createJournalEntry(supabase, companyId, userId, input)
+  const entry = await createJournalEntry(supabase, companyId, userId, input)
+  if (!entry || !invoice.items?.some(itemHasAccrual) || invoice.credited_invoice_id) return entry
+  // The voucher is committed. A scheduling error must never cause the caller
+  // to roll back the invoice status or post a new voucher on retry.
+  try {
+    const { createSchedulesForCustomerInvoice } = await import('./accruals/from-invoices')
+    const result = await createSchedulesForCustomerInvoice(
+      supabase, companyId, userId, invoice, invoice.items, entry.id, entityType,
+    )
+    if (!result.failed) return entry
+  } catch (error) {
+    log.error('Could not create revenue schedule', error as Error, { invoiceId: invoice.id })
+  }
+  return { ...entry, accrualWarning: 'Fakturan är bokförd. Kontrollera periodiseringsschemat innan bokslutet.' }
 }
 
 /**

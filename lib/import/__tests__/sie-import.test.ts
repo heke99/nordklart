@@ -1453,7 +1453,7 @@ describe('buildNextPeriodObLines', () => {
     expect(buildNextPeriodObLines(parsed, new Map([['1930', '1930']]))).toBeNull()
   })
 
-  it('books an unbalanced UB set explicitly to 2099', () => {
+  it('never manufactures an IB for an unclosed year on 2099', () => {
     const parsed = makeParsedFile({
       closingBalances: [
         { yearIndex: 0, account: '1930', amount: 100 },
@@ -1467,12 +1467,7 @@ describe('buildNextPeriodObLines', () => {
 
     const lines = buildNextPeriodObLines(parsed, accountMap)
 
-    expect(lines).toContainEqual({
-      account_number: '2099',
-      debit_amount: 0,
-      credit_amount: 50,
-      line_description: 'Avrundningsdifferens vid IB-synk från SIE-import',
-    })
+    expect(lines).toBeNull()
   })
 
   it('falls back to the source account number when a #UB account is unmapped', () => {

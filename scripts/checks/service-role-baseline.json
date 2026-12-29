@@ -116,6 +116,7 @@
     "lib/core/documents/document-service.ts",
     "lib/email/service.ts",
     "lib/events/handlers/event-log-handler.ts",
+    "lib/invoice-financing/service.ts",
     "lib/invoices/mark-paid-service.ts",
     "lib/invoices/reminder-processor.ts",
     "lib/ocr/opendataloader-client.ts",

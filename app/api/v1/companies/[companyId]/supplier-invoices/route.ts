@@ -1,3 +1,6 @@
+import { expensePeriodFields, finishSupplierAccruals, supplierAccrualError } from '@/lib/bookkeeping/accruals/supplier-registration'
+import { allocateRepresentationVat } from '@/lib/vat/representation'
+import { roundOre } from '@/lib/money'
 /**
  * /api/v1/companies/{companyId}/supplier-invoices — list + register endpoints.
  *
@@ -264,7 +267,7 @@ const SI_RESPONSE_COLUMNS =
   'id, supplier_id, arrival_number, supplier_invoice_number, invoice_date, due_date, received_date, delivery_date, status, currency, exchange_rate, subtotal, subtotal_sek, vat_amount, vat_amount_sek, total, total_sek, vat_treatment, reverse_charge, payment_reference, paid_amount, remaining_amount, is_credit_note, credited_invoice_id, registration_journal_entry_id, payment_journal_entry_id, notes, created_at, updated_at'
 
 const SI_ITEMS_RESPONSE_COLUMNS =
-  'id, sort_order, description, quantity, unit, unit_price, line_total, account_number, vat_code, vat_rate, vat_amount, reverse_charge_rate'
+  'id, sort_order, description, quantity, unit, unit_price, line_total, account_number, vat_code, vat_rate, vat_amount, reverse_charge_rate, accrual_period_start, accrual_period_end, accrual_balance_account'
 
 const SupplierInvoiceCreated = z.object({
   id: z.string().uuid(),
@@ -335,6 +338,9 @@ registerEndpoint({
 })
 
 interface ComputedItem {
+  accrual_period_start?: string | null
+  accrual_period_end?: string | null
+  accrual_balance_account?: string | null
   sort_order: number
   description: string
   quantity: number
@@ -358,7 +364,7 @@ const ALLOWED_SV_VAT_RATES = new Set<number>([0, 0.06, 0.12, 0.25])
 function computeItemsAndTotals(input: z.infer<typeof CreateSupplierInvoiceSchema>):
   | { ok: true; items: ComputedItem[]; subtotal: number; vatAmount: number; total: number }
   | { ok: false; field: string; message: string; attempted_rate: number; index: number } {
-  const items: ComputedItem[] = []
+  const rawItems: ComputedItem[] = []
   for (let index = 0; index < input.items.length; index++) {
     const item = input.items[index]
     const vatRate = item.vat_rate ?? 0.25
@@ -374,8 +380,9 @@ function computeItemsAndTotals(input: z.infer<typeof CreateSupplierInvoiceSchema
     const lineTotal = item.amount != null
       ? Math.round(item.amount * 100) / 100
       : Math.round((item.quantity ?? 1) * (item.unit_price ?? 0) * 100) / 100
-    const vatAmount = Math.round(lineTotal * vatRate * 100) / 100
-    items.push({
+    const vatAmount = roundOre(item.vat_amount ?? lineTotal * vatRate)
+    rawItems.push({
+      ...expensePeriodFields(item),
       sort_order: index,
       description: item.description,
       quantity: item.amount != null ? 1 : (item.quantity ?? 1),
@@ -392,6 +399,9 @@ function computeItemsAndTotals(input: z.infer<typeof CreateSupplierInvoiceSchema
       reverse_charge_rate: item.reverse_charge_rate ?? null,
     })
   }
+  const { items } = allocateRepresentationVat(
+    rawItems, input.representation_persons ?? 0, (input.currency ?? 'SEK') === 'SEK' ? 1 : input.exchange_rate,
+  )
   const subtotal = items.reduce((sum, i) => sum + i.line_total, 0)
   const vatAmount = items.reduce((sum, i) => sum + i.vat_amount, 0)
   const total = Math.round((subtotal + vatAmount) * 100) / 100
@@ -437,6 +447,12 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
     const body = parsed.data
+    if (body.paid_with_private_funds) {
+      return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId,
+        details: { field: 'paid_with_private_funds', message: 'Register privately paid receipts through the expense form.' },
+      })
+    }
 
     // Supplier lookup. Scoped to company; deny soft-archived.
     const { data: supplier, error: supplierErr } = await ctx.supabase
@@ -513,6 +529,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
     // 16 kap 6 § / 16 kap 13 §). All item vat_rates MUST be 0 — otherwise the
     // engine will mis-book ingående moms in Ruta 30 / 48 (BAS 2614 / 2645 /
     // 2641). Reject up front rather than booking a phantom VAT line.
+    if (reverseCharge && body.representation_persons) {
+      return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId, details: { field: 'reverse_charge', message: 'Unsupported for representation.' },
+      })
+    }
     if (reverseCharge) {
       const offending = items.findIndex((it) => it.vat_rate !== 0)
       if (offending !== -1) {
@@ -528,6 +549,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         })
       }
     }
+
+    const accrualError = await supplierAccrualError(ctx.supabase, ctx.companyId!, { ...body, reverse_charge: reverseCharge })
+    if (accrualError) return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+      requestId: ctx.requestId, details: { field: 'items', message: accrualError },
+    })
 
     // Dry-run preview — no arrival_number is allocated (would burn a sequence
     // number on a non-commit).
@@ -633,9 +659,10 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
 
     // Insert items; rollback the parent on failure.
     const itemInserts = items.map((item) => ({ supplier_invoice_id: invoiceId, ...item }))
-    const { error: itemsErr } = await ctx.supabase
+    const { data: savedItems, error: itemsErr } = await ctx.supabase
       .from('supplier_invoice_items')
       .insert(itemInserts)
+      .select()
     if (itemsErr) {
       // items_insert fires before any engine call — no JE could exist.
       await rollbackSupplierInvoice(ctx.supabase, invoiceId, ctx.companyId!, ctx.log, 'items_insert', false)
@@ -745,6 +772,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       ctx.log.warn('supplier_invoice.registered emit failed', err as Error)
     }
 
+    const warnings = await finishSupplierAccruals(
+      ctx.supabase, ctx.companyId!, ctx.userId, invoice as unknown as SupplierInvoice,
+      items, savedItems as SupplierInvoiceItem[] | null, registrationJournalEntryId,
+    )
+
     // Refetch with the registration_journal_entry_id populated and items.
     const { data: complete } = await ctx.supabase
       .from('supplier_invoices')
@@ -754,7 +786,10 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       .maybeSingle()
 
     return created(
-      complete ?? { ...invoice, items: itemInserts, registration_journal_entry_id: registrationJournalEntryId },
+      {
+        ...(complete ?? { ...invoice, items: savedItems ?? itemInserts, registration_journal_entry_id: registrationJournalEntryId }),
+        ...(warnings.length ? { warnings } : {}),
+      },
       { requestId: ctx.requestId },
     )
   },

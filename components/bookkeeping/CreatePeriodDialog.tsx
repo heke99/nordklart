@@ -135,7 +135,9 @@ export default function CreatePeriodDialog({ open, onOpenChange, entryDate, peri
         if (
           err &&
           typeof err === 'object' &&
-          err.code === 'PERIOD_CREATE_BLOCKED_BY_OPEN_PERIODS'
+          err.code === 'PERIOD_CREATE_BLOCKED_BY_OPEN_PERIODS' &&
+          Array.isArray(err.details?.blockingPeriods) &&
+          err.details.blockingPeriods.length > 0
         ) {
           const blocking = (err.details?.blockingPeriods ?? []) as BlockingPeriod[]
           setBlockingPeriods(blocking)

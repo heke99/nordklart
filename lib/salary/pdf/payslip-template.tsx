@@ -1,4 +1,5 @@
-import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
+import path from 'node:path'
+import { Font, Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import { getBranding } from '@/lib/branding/service'
 
 /**
@@ -16,9 +17,17 @@ import { getBranding } from '@/lib/branding/service'
  * - Calculation breakdown (optional detail showing every formula step)
  */
 
+Font.register({
+  family: 'PayslipSans',
+  fonts: [
+    { src: path.join(process.cwd(), 'lib/salary/pdf/fonts/OpenSans-Regular.ttf') },
+    { src: path.join(process.cwd(), 'lib/salary/pdf/fonts/OpenSans-Bold.ttf'), fontWeight: 700 },
+  ],
+})
+
 const styles = StyleSheet.create({
   page: {
-    fontFamily: 'Helvetica',
+    fontFamily: 'PayslipSans',
     fontSize: 9,
     padding: 40,
     color: '#1a1a1a',
@@ -30,7 +39,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     marginBottom: 4,
   },
   subtitle: {
@@ -39,7 +48,7 @@ const styles = StyleSheet.create({
   },
   companyName: {
     fontSize: 12,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
   },
   companyInfo: {
     fontSize: 8,
@@ -51,7 +60,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 10,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     marginBottom: 6,
     paddingBottom: 3,
     borderBottomWidth: 1,
@@ -79,7 +88,7 @@ const styles = StyleSheet.create({
   colAmount: { flex: 1.5, textAlign: 'right' as const },
   headerText: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     color: '#666',
     textTransform: 'uppercase' as const,
   },
@@ -94,7 +103,7 @@ const styles = StyleSheet.create({
   },
   summaryValue: {
     fontSize: 9,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     textAlign: 'right' as const,
   },
   totalRow: {
@@ -107,11 +116,11 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 11,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
   },
   totalValue: {
     fontSize: 11,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     textAlign: 'right' as const,
   },
   infoGrid: {
@@ -140,7 +149,7 @@ const styles = StyleSheet.create({
   },
   breakdownTitle: {
     fontSize: 9,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     marginBottom: 6,
   },
   breakdownRow: {
@@ -157,7 +166,7 @@ const styles = StyleSheet.create({
     fontSize: 7,
     color: '#888',
     flex: 3,
-    fontFamily: 'Courier',
+    fontFamily: 'PayslipSans',
   },
   breakdownValue: {
     fontSize: 7.5,

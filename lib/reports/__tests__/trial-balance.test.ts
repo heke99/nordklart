@@ -621,3 +621,24 @@ it('separates April movement from cumulative assets and reconciles twelve months
   expect(sum).toBe(9750)
   expect((await generateIncomeStatement(supabase, 'company', 'period', seed('2026-01-01', '2026-12-31'))).net_result).toBe(sum)
 })
+
+it.each([1, -1])('F73 shows the independently computed unclosed result once, sign %i', async sign => {
+  const line = (account_number: string, net: number) => ({
+    account_number, debit_amount: Math.max(sign * net, 0), credit_amount: Math.max(-sign * net, 0),
+  })
+  for (const closed of [false, true]) {
+    const opening = [line('1930', 125), line('2611', -25)]
+    if (closed) opening.push(line('2099', -100))
+    mockResults = {
+      fiscal_periods: [{ data: { period_start: '2026-01-01', period_end: '2026-12-31', opening_balance_entry_id: closed ? 'ob' : null } }],
+      'rpc:compute_prior_opening_balances': [{ data: opening.map(r => ({ account_number: r.account_number, debit: r.debit_amount, credit: r.credit_amount })) }],
+      'rpc:unclosed_prior_result': [{data: sign * 100}],
+      journal_entry_lines: [...(closed ? [{data:opening}] : []), {data:[line('1930',125),line('2611',-25),line('3001',-100)]}],
+      chart_of_accounts: [{ data: [] }],
+    }
+    const result = await generateBalanceSheet(supabase, 'company-1', 'period-2')
+    expect(result.total_assets).toBe(sign * 250)
+    expect(result.total_equity_liabilities).toBe(sign * 250)
+    expect(JSON.stringify(result)).toContain(closed ? '2099' : 'Preliminärt')
+  }
+})

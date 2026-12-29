@@ -567,3 +567,10 @@ describe('cancelSchedulesForSource', () => {
     ).rejects.toThrow(/source invoice id/i)
   })
 })
+
+it('F106 does not mark a schedule cancelled after a failed read of posted installments', async () => {
+  const {supabase, enqueueMany} = createQueuedMockSupabase()
+  enqueueMany([{data:[makeSchedule()]},{data:null},{data:null,error:{message:'unavailable'}}])
+  await expect(cancelSchedulesForSource(supabase as unknown as SupabaseClient, COMPANY, USER,
+    { supplierInvoiceId:'si-1' })).rejects.toThrow('unavailable')
+})

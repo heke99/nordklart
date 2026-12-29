@@ -40,6 +40,9 @@ const cspDirectives = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    '/api/salary/runs/*/payslips/*/pdf': ['./lib/salary/pdf/fonts/*'],
+  },
   // `standalone` exists solely for the Docker image: the Dockerfile copies
   // .next/standalone/{server.js,node_modules,package.json,.next}. Vercel has
   // its own output pipeline and explicitly does not want it.

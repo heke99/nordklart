@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — tredje genomförandeomgången
+
+Lokala rättningar av årsövergång, arkiv, AGI, tillgångar, registrering, periodisering och kreditering, påminnelse och finansiering, import och utlägg. Se docs/audits/system/plan-status.md.
+
 ## 2026-12-29 — andra genomförandeomgången
 
 Lokala rättningar av betalningar, import, SIE, rapporter, lön, moms, omöppning och periodgränser. ID och återstående kontroller finns i docs/audits/system/plan-status.md.

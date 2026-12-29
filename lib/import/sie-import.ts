@@ -25,6 +25,7 @@ import {
   stageVouchers,
   buildNextPeriodObLines,
 } from './sie-staging'
+import { checkSieCarryForward } from './sie-continuity'
 import { verifySieKsumma } from './sie-ksumma'
 import {
   calculateFileHash,
@@ -1132,32 +1133,27 @@ export async function finalizeImportRecord(
 export async function saveMappings(
   supabase: SupabaseClient,
   companyId: string,
-  mappings: AccountMapping[]
-): Promise<void> {
-  // Filter to only mapped accounts
-  const mappingsToSave = mappings
-    .filter((m) => m.targetAccount)
-    .map((m) => ({
-      company_id: companyId,
-      source_account: m.sourceAccount,
-      source_name: m.sourceName,
-      target_account: m.targetAccount,
-      confidence: m.confidence,
-      match_type: m.matchType,
-    }))
-
-  if (mappingsToSave.length === 0) return
-
-  // Batch upsert in chunks of 100
-  const BATCH_SIZE = 100
-  for (let i = 0; i < mappingsToSave.length; i += BATCH_SIZE) {
-    const batch = mappingsToSave.slice(i, i + BATCH_SIZE)
-    await supabase
-      .from('sie_account_mappings')
-      .upsert(batch, {
-        onConflict: 'company_id,source_account',
-      })
+  mappings: AccountMapping[],
+  userId: string,
+): Promise<number> {
+  const rows = mappings.filter(m => m.targetAccount).map(m => ({
+    user_id: userId,
+    company_id: companyId,
+    source_account: m.sourceAccount,
+    source_name: m.sourceName,
+    target_account: m.targetAccount,
+    confidence: m.confidence,
+    match_type: m.matchType,
+  }))
+  if (rows.length === 0) return 0
+  // One statement prevents a failed later batch leaving a partial save.
+  // Request the exact count instead of depending on PostgREST's row limit.
+  const { count, error } = await supabase.from('sie_account_mappings')
+    .upsert(rows, { onConflict: 'company_id,source_account', count: 'exact' })
+  if (error || count !== rows.length) {
+    throw new Error(error?.message ?? 'Antalet sparade kontomappningar kunde inte verifieras.')
   }
+  return count
 }
 
 /**
@@ -1440,6 +1436,13 @@ export async function executeSIEImport(
       replacesImportId,
       options.parseSessionId,
     )
+
+    const continuityError = await checkSieCarryForward(supabase, companyId, parsed)
+    if (continuityError) {
+      result.errors.push(continuityError)
+      await finalizeImportRecord(supabase, result.importId, companyId, result, options.fileContent)
+      return result
+    }
 
     // Persist the KSUMMA verification outcome on the import row.
     if (ksummaDeclared !== null) {
@@ -1915,7 +1918,7 @@ export async function executeSIEImport(
 
     // Save account mappings for future use (non-fatal)
     try {
-      await saveMappings(supabase, companyId, mappings)
+      await saveMappings(supabase, companyId, mappings, userId)
     } catch (mappingError) {
       console.error('[sie-import] Failed to save mappings (non-fatal):', mappingError)
       result.warnings.push('Kunde inte spara kontomappningar — påverkar inte importerade data')
@@ -2015,6 +2018,7 @@ export async function executeSIEImport(
     }
 
   } catch (error) {
+    result.success = false
     result.errors.push(
       `Import failed: ${error instanceof Error ? error.message : 'Unknown error'}`
     )

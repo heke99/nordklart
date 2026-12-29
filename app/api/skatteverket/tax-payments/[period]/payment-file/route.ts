@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { agiDates } from '@/lib/tax/agi-dates'
-import { paymentMatches } from '@/lib/salary/agi/payment'
+import { paymentMatches, singlePaymentRun } from '@/lib/salary/agi/payment'
 import { generateBankgiroPaymentBgLb } from '@/lib/salary/payment/bg-lb-generator'
 import { generateSkattekontoOcr, SKATTEKONTO_BANKGIRO } from '@/lib/skatteverket/skattekonto-ocr'
 import { validateBankgiroNumber } from '@/lib/bankgiro/luhn'
@@ -48,14 +48,16 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
     )
   }
 
-  if (agi.tax_paid_at || agi.salary_runs?.payment_date?.slice(0, 7) !== period || agi.salary_runs.status !== 'booked') {
+  const run = Array.isArray(agi.salary_runs) ? agi.salary_runs[0] : agi.salary_runs
+  if (agi.tax_paid_at || run?.payment_date?.slice(0, 7) !== period || run.status !== 'booked') {
     return NextResponse.json({ error: 'Kontrollera betalningsstatus, utbetalningsmånad och bokföring först.' }, { status: 409 })
   }
   const { data: roster, count, error: rosterError } = await supabase
     .from('salary_run_employees')
     .select('tax_withheld, tax_withheld_override, avgifter_amount, avgifter_amount_override, avgifter_category, avgifter_rate, removed_from_agi', { count: 'exact' })
     .eq('salary_run_id', agi.salary_run_id)
-  if (rosterError || !roster?.length || count !== roster.length || !paymentMatches(period, agi, roster)) {
+  if (rosterError || !roster?.length || count !== roster.length || !paymentMatches(period, agi, roster)
+      || !await singlePaymentRun(supabase, companyId, period, agi.salary_run_id)) {
     return NextResponse.json({ error: 'Löneunderlag och AGI kunde inte stämmas av. Kontrollera skatten och avgifterna.' }, { status: 409 })
   }
   const totalAmount = agi.total_tax + agi.total_avgifter
@@ -109,6 +111,10 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
 
   const { paymentDate } = agiDates(periodYear, periodMonth, settings.vat_base_over_40m === true)
 
+  if (paymentDate < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })) {
+    return NextResponse.json({ error: 'Planerad betalningsdag har passerat. Kontrollera skattekontot och bankens bryttider.' }, { status: 409 })
+  }
+
   let result
   try {
     result = generateBankgiroPaymentBgLb(
@@ -134,7 +140,6 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
     })
     .eq('id', agi.id)
     .eq('company_id', companyId)
-
     .eq('updated_at', agi.updated_at)
     .is('tax_paid_at', null)
     .select('id').single()

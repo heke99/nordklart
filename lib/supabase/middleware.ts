@@ -12,7 +12,7 @@ import {
 import { shouldEnforceMfa } from '@/lib/auth/mfa'
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from '@/i18n/config'
 import { userHasPassword } from '@/lib/auth/has-password'
-import { isPublicAuthPath, isPublicMarketingPath } from '@/lib/auth/route-access'
+import { isPublicAuthPath, isPublicMarketingPath, isReminderResponsePath } from '@/lib/auth/route-access'
 import {
   LEGAL_ACCEPT_PATH,
   LEGAL_ACK_COOKIE,
@@ -30,7 +30,7 @@ export async function updateSession(request: NextRequest) {
   // `/register` hang whenever the auth endpoint was slow or misconfigured.
   // Auth callbacks handle their own PKCE exchange, and the login/register
   // clients inspect any existing session after the page has rendered.
-  if (isPublicMarketingPath(pathname) || isPublicAuthPath(pathname)) {
+  if (isPublicMarketingPath(pathname) || isPublicAuthPath(pathname) || isReminderResponsePath(pathname)) {
     const response = NextResponse.next({ request })
     response.headers.set('x-pathname', pathname)
 

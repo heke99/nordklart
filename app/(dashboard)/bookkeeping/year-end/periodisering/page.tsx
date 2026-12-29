@@ -55,7 +55,7 @@ interface AuditState {
 }
 
 interface AutoState {
-  /** key = source_invoice_id + '|' + source_type, value = accepted */
+  /** key = invoice + source + item, value = accepted */
   selections: Record<string, boolean>
 }
 
@@ -74,7 +74,7 @@ function uid() {
 }
 
 function suggestionKey(s: PeriodiseringSuggestion): string {
-  return `${s.source_invoice_id}|${s.source_type}`
+  return `${s.source_invoice_id}|${s.source_type}|${s.source_item_id ?? ''}`
 }
 
 function confidenceVariant(c: PeriodiseringConfidence): 'success' | 'secondary' | 'outline' {
@@ -257,7 +257,7 @@ export default function PeriodiseringWizardPage() {
           items.push({
             kind: 'manual_prepaid_expense',
             amount: s.periodisering_amount,
-            expense_account: '5800', // safe fallback; user can override in manual list
+            expense_account: s.source_account || '5800',
             prepaid_account: s.suggested_prepaid_account ?? '1710',
             description: s.source_label,
           })
@@ -265,7 +265,7 @@ export default function PeriodiseringWizardPage() {
           items.push({
             kind: 'deferred_revenue',
             amount: s.periodisering_amount,
-            revenue_account: '3001',
+            revenue_account: s.source_account || '3001',
             deferred_account: s.suggested_deferred_account ?? '2970',
             description: s.source_label,
           })

@@ -13,7 +13,7 @@ import { Loader2, Building2, AlertCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useToast } from '@/components/ui/use-toast'
 import { getBranding } from '@/lib/branding/service'
-import { clearPendingInvite, rememberPendingInvite } from '@/lib/invitations/pending-invite'
+import { clearPendingInvite, rememberPendingInvite, destinationAfterJoin } from '@/lib/invitations/pending-invite'
 
 const branding = getBranding()
 
@@ -94,9 +94,6 @@ export default function InvitePage() {
   const [isSigningUp, setIsSigningUp] = useState(false)
 
   const invitePath = `/invite/${encodeURIComponent(token)}`
-
-  const destinationAfterJoin = (type: 'company' | 'agency', companyId: string | null | undefined) =>
-    type === 'agency' && !companyId ? '/agency' : '/'
 
   const handleAccept = () => {
     // No account yet: create one right here, for the invited e-mail only.

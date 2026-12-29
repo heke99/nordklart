@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from '@/components/ui/badge'
@@ -48,7 +49,16 @@ export default function SupplierInvoicesPage() {
   const { toast } = useToast()
   const [invoices, setInvoices] = useState<(SupplierInvoice & { supplier?: { id: string; name: string } })[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState('all')
+  const router = useRouter()
+  const search = useSearchParams()
+  const status = search.get('status') ?? 'all'
+  const activeTab = ['registered', 'approved', 'to_pay', 'paid'].includes(status) ? status : 'all'
+  function setActiveTab(tab: string) {
+    const next = new URLSearchParams(search.toString())
+    if (tab === 'all') next.delete('status')
+    else next.set('status', tab)
+    router.push(next.size ? `/supplier-invoices?${next}` : '/supplier-invoices', { scroll: false })
+  }
   const [isGeneratingFile, setIsGeneratingFile] = useState(false)
 
   async function fetchInvoices() {
@@ -66,7 +76,6 @@ export default function SupplierInvoicesPage() {
       fetchInvoices()
     }, 0)
     return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const filteredInvoices = invoices.filter((inv) => {

@@ -1,3 +1,4 @@
+import { payslipDisposition } from '@/lib/salary/payslip-download'
 import { effectivePay, effectiveYearTotals } from '@/lib/salary/effective-pay'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
@@ -40,6 +41,7 @@ export const GET = withRouteContext<{ params: Promise<{ id: string; employeeId: 
     const { data: sre } = await supabase
       .from('salary_run_employees')
       .select('*, employee:employees(first_name, last_name, personnummer, personnummer_last4, employment_type, tax_table_number, tax_column, clearing_number, bank_account_number), line_items:salary_line_items(*)')
+      .eq('company_id', companyId)
       .eq('salary_run_id', id)
       .eq('employee_id', employeeId)
       .single()
@@ -160,7 +162,7 @@ export const GET = withRouteContext<{ params: Promise<{ id: string; employeeId: 
     }
 
     const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
-    const fileName = `lonespec_${emp.last_name}_${emp.first_name}_${periodLabel}.pdf`
+
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const buffer = await renderToBuffer(PayslipPDF({ data }) as any)
@@ -168,7 +170,8 @@ export const GET = withRouteContext<{ params: Promise<{ id: string; employeeId: 
     return new Response(buffer as unknown as BodyInit, {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="${fileName}"`,
+        'Content-Disposition': payslipDisposition(periodLabel, { id: sre.id, employee_id: employeeId, employee: emp }),
+        'Cache-Control': 'private, no-store',
       },
     })
   },

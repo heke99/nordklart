@@ -470,6 +470,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         )
         if (entry) {
           journalEntryId = entry.id
+          if (entry.accrualWarning) warnings.push({ code: 'ACCRUAL_INCOMPLETE', message: entry.accrualWarning })
           const { error: writeBackErr } = await ctx.supabase
             .from('invoices')
             .update({ journal_entry_id: entry.id })

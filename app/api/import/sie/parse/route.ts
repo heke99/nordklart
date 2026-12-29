@@ -1,3 +1,4 @@
+import { checkSieCarryForward } from '@/lib/import/sie-continuity'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import {
@@ -39,7 +40,7 @@ export const POST = withRouteContext(
       : null
 
     if (replaceImportId && !replaceImportId.success) {
-      return errorResponseFromCode('VALIDATION_FAILED', log, { requestId, details: { reason: 'Ogiltigt ersättnings-ID.' } })
+      return errorResponseFromCode('VALIDATION_ERROR', log, { requestId, details: { reason: 'Ogiltigt ersättnings-ID.' } })
     }
 
     if (!file) {
@@ -129,6 +130,11 @@ export const POST = withRouteContext(
           requestId,
           details: { reason: 'SIE-filen avser ett annat räkenskapsår än det köpta engångsbokslutet.' },
         })
+      }
+
+      const continuityError = await checkSieCarryForward(supabase, companyId, parsed)
+      if (continuityError) {
+        return errorResponseFromCode('SIE_CONTINUITY', opLog, { requestId, details: { reason: continuityError } })
       }
 
       const validation = validateSIEFile(parsed)

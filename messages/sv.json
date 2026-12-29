@@ -2158,6 +2158,7 @@
     "cancel": "Avbryt"
   },
   "invoice_editor": {
+    "reminder_fee_agreed": "Påminnelseavgift har avtalats med kunden senast när skulden uppkom.",
     "to_pay_label": "Att betala",
     "total_incl_vat_label": "Totalt inklusive moms",
     "deduction_menu_label": "Skattereduktion",
@@ -2471,6 +2472,9 @@
     "paid_toast_description": "Faktura {number} har markerats som betald och bokförts",
     "status_disputed": "Tvist",
     "status_collection_ready": "Inkassoklar",
+    "status_financing_pending": "Reserverad för finansiering",
+    "status_assigned": "Överlåten",
+    "status_pledged": "Belånad",
     "status_written_off": "Avskriven",
     "send_einvoice": "Skicka som e-faktura",
     "einvoice_sent": "E-fakturan har skickats",
@@ -2498,6 +2502,7 @@
     "offer_valid_until": "Erbjudandet gäller till {date}.",
     "recourse_label": "Belåning (med regress)",
     "non_recourse_label": "Försäljning (utan regress)",
+    "pledged_info": "{amount} har betalats ut som lån. Kundfordran är pantsatt. Betalning ska stämmas av med finansiären.",
     "paid_out_info": "{amount} har betalats ut och bokförts. Kundfordran är överlåten till finansiären.",
     "eligible_info": "Fakturan uppfyller villkoren för finansiering.",
     "not_eligible_title": "Fakturan kan inte finansieras ännu",
@@ -3973,6 +3978,9 @@
     "due_days_left": "{days} dagar kvar",
     "status_disputed": "Tvist",
     "status_collection_ready": "Inkassoklar",
+    "status_financing_pending": "Reserverad för finansiering",
+    "status_assigned": "Överlåten",
+    "status_pledged": "Belånad",
     "status_written_off": "Avskriven"
   },
   "dashboard": {

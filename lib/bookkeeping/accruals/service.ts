@@ -615,26 +615,31 @@ export async function cancelSchedulesForSource(
     // Cancel pending months first so the posting cron cannot book new
     // dissolutions for a credited invoice while (or after) we storno the
     // already-posted ones.
-    await supabase
+    const { error: pendingError } = await supabase
       .from('accrual_schedule_installments')
       .update({ status: 'cancelled' })
       .eq('company_id', companyId)
       .eq('schedule_id', schedule.id)
       .eq('status', 'pending')
 
-    const { data: postedData } = await supabase
+    if (pendingError) throw new Error(pendingError.message)
+    const { data: postedData, error: postedError } = await supabase
       .from('accrual_schedule_installments')
       .select('id, journal_entry_id')
       .eq('company_id', companyId)
       .eq('schedule_id', schedule.id)
       .eq('status', 'posted')
 
+    if (postedError) throw new Error(postedError.message)
     let scheduleFailures = 0
     for (const installment of (postedData ?? []) as Array<{
       id: string
       journal_entry_id: string | null
     }>) {
-      if (!installment.journal_entry_id) continue
+      if (!installment.journal_entry_id) {
+        scheduleFailures++
+        continue
+      }
       try {
         await reverseEntry(
           supabase,
@@ -679,11 +684,12 @@ export async function cancelSchedulesForSource(
       continue
     }
 
-    await supabase
+    const { error: cancelError } = await supabase
       .from('accrual_schedules')
       .update({ status: 'cancelled' })
       .eq('id', schedule.id)
       .eq('company_id', companyId)
+    if (cancelError) throw new Error(cancelError.message)
     cancelledSchedules++
   }
 

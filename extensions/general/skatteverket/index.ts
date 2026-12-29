@@ -1472,7 +1472,6 @@ export const skatteverketExtension: Extension = {
                   },
                 })
                 .eq('id', latest.id)
-
                 .eq('company_id', ctx.companyId)
                 .eq('status', 'pending_signature')
                 .eq('salary_run_id', latest.salary_run_id)

@@ -1,3 +1,4 @@
+import { sieFailureCode } from '@/lib/import/sie-continuity'
 /**
  * POST /api/v1/companies/{companyId}/imports/sie
  *
@@ -289,10 +290,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
     // any stored per-company overrides — same as the dashboard execute route.
     // (This route used to pass [] as mappings, which executeSIEImport's
     // mapping-coverage guard rejects for any real file.)
-    const { data: storedMappings } = await ctx.supabase
+    const { data: storedMappings, error: mappingsError } = await ctx.supabase
       .from('sie_account_mappings')
       .select('*')
       .eq('company_id', ctx.companyId)
+    if (mappingsError) return v1ErrorResponseFromCode('DATABASE_QUERY_FAILED', ctx.log, { requestId: ctx.requestId })
     const mappings = suggestMappings(
       parsed.accounts,
       BAS_REFERENCE,
@@ -391,7 +393,16 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
           parseSessionId: parseSession.id,
         },
       )
-      await completeOperation(ctx.supabase, { id: op.id, result }, ctx.log)
+      if (!result.success) {
+        const code = sieFailureCode(result.errors)
+        const details = { operation_id: op.id, import_id: result.importId, journal_entries_created: result.journalEntriesCreated }
+        await failOperation(ctx.supabase, {
+          id: op.id, companyId: ctx.companyId!,
+          error: { code, message: result.errors.join(' ') || 'SIE-importen kunde inte slutföras.', details },
+        }, ctx.log)
+        return v1ErrorResponseFromCode(code, ctx.log, { requestId: ctx.requestId, details })
+      }
+      await completeOperation(ctx.supabase, { id: op.id, companyId: ctx.companyId!, result }, ctx.log)
     } catch (err) {
       ctx.log.error('SIE import failed', err as Error, {
         operationId: op.id,
@@ -401,7 +412,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       await failOperation(
         ctx.supabase,
         {
-          id: op.id,
+          id: op.id, companyId: ctx.companyId!,
           error: {
             code: 'SIE_IMPORT_FAILED',
             message: err instanceof Error ? err.message : 'Unknown failure during SIE import.',

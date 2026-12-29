@@ -1,4 +1,4 @@
-import { agiPayment, feeCategory } from './payment'
+import { agiPayment, feeCategory, singlePaymentRun } from './payment'
 import { forPayrollCalculation } from '@/lib/salary/employee-identity'
 /**
  * Shared AGI XML generation + persistence orchestration.
@@ -182,13 +182,17 @@ export async function generateAgiDeclaration(
     .single()
 
   // 3. Roster + line items + per-day absence.
-  const { data: runEmployees } = await supabase
+  const { data: runEmployees, error: rosterError, count: rosterCount } = await supabase
     .from('salary_run_employees')
     .select(
       '*, employee:employees(personnummer, specification_number, f_skatt_status, monthly_salary, vaxa_stod_eligible, employment_start, housing_benefit_type), line_items:salary_line_items(*)',
+      { count: 'exact' },
     )
     .eq('salary_run_id', salaryRunId)
 
+  if (rosterError || rosterCount !== runEmployees?.length) {
+    return { ok: false, code: 'DATABASE_ERROR', details: { reason: 'incomplete_salary_roster' } }
+  }
   if (!runEmployees || runEmployees.length === 0) {
     return { ok: false, code: 'SALARY_RUN_NO_EMPLOYEES' }
   }
@@ -240,7 +244,8 @@ export async function generateAgiDeclaration(
       hours: number
       franvaro_specifikationsnummer: number | null
     }>) {
-      if (row.franvaro_specifikationsnummer == null || !Number.isFinite(row.hours) || row.hours <= 0) {
+      if (row.franvaro_specifikationsnummer == null || !Number.isInteger(row.franvaro_specifikationsnummer) ||
+          row.franvaro_specifikationsnummer <= 0 || !Number.isFinite(row.hours) || row.hours <= 0 || row.hours > 24) {
         return {ok:false, code:'VALIDATION_ERROR', details:{reason:'invalid_absence_record'}}
       }
       const list = absenceByEmployee.get(row.employee_id) ?? []
@@ -449,7 +454,8 @@ export async function generateAgiDeclaration(
     .maybeSingle()
   if (existingError) return { ok: false, code: 'DATABASE_ERROR', details: existingError }
   const replacesRun = existingAgi && existingAgi.salary_run_id !== run.id
-  if (replacesRun && (!run.corrects_run_id || existingAgi.salary_run_id !== run.corrects_run_id)) {
+  if ((replacesRun && (!run.corrects_run_id || existingAgi.salary_run_id !== run.corrects_run_id))
+      || !await singlePaymentRun(supabase, companyId, paymentPeriod, run.id)) {
     return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
       message: 'En annan lönekörning finns i samma utbetalningsmånad. Stäm av samtliga utbetalningar före AGI.',
     } }
@@ -492,7 +498,7 @@ export async function generateAgiDeclaration(
     is_correction: isCorrection, status: 'generated',
   }
   const locked = !replacesRun && ['submitted', 'accepted', 'pending_signature'].includes(existingAgi?.status)
-  if (locked) {
+  if (locked && existingAgi) {
     return {
       ok: true, xml: existingAgi.xml_content, agiDeclarationId: existingAgi.id,
       periodYear, periodMonth, employeeCount: employeeData.length, isCorrection, totals,

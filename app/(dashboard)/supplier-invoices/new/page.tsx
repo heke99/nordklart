@@ -1,5 +1,12 @@
 'use client'
 
+import { allocateRepresentationVat, isRepresentationAccount, representationWarnings } from '@/lib/vat/representation'
+import AccrualPeriodControl from '@/components/bookkeeping/AccrualPeriodControl'
+import { suggestBalanceAccount } from '@/lib/bookkeeping/accruals/account-suggestions'
+import { countCalendarMonths } from '@/lib/bookkeeping/accruals/compute'
+import { getFoodVatRate } from '@/lib/vat/food-vat'
+import { roundOre } from '@/lib/money'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -35,6 +42,9 @@ interface LineItem {
   // Self-assessed VAT rate for omvänd skattskyldighet (0.25/0.12/0.06). Only
   // meaningful when reverse_charge is on; the line's vat_rate is then 0.
   reverse_charge_rate?: number
+  accrual_period_start?: string
+  accrual_period_end?: string
+  accrual_balance_account?: string
 }
 
 // The existing invoice surfaced on a duplicate-number conflict, used to drive
@@ -50,6 +60,7 @@ interface ExistingSupplierInvoice {
 // envelope's inner object ({ code, message, details }); a few legacy convert
 // paths still return a flat string, so accept both.
 interface CreateResult {
+  warnings?: Array<{ code: string; message: string }>
   data?: { id: string; arrival_number: number }
   error?:
     | string
@@ -72,6 +83,10 @@ interface FormData {
   reverse_charge: boolean
   payment_reference: string
   notes: string
+  representation_persons: string
+  representation_participants: string
+  representation_context: string
+  representation_date: string
   paid_with_private_funds: boolean
   items: LineItem[]
 }
@@ -263,8 +278,9 @@ export default function NewSupplierInvoicePage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [suppliersLoaded, setSuppliersLoaded] = useState(false)
   const [accounts, setAccounts] = useState<BASAccount[]>([])
-  const [entityType, setEntityType] = useState<EntityType>('enskild_firma')
+  const [entityType, setEntityType] = useState<EntityType | null>(null)
   const [accountingMethod, setAccountingMethod] = useState<'accrual' | 'cash'>('accrual')
+  const [deductionPercent, setDeductionPercent] = useState(100)
   const [periods, setPeriods] = useState<FiscalPeriod[]>([])
   const [periodsLoaded, setPeriodsLoaded] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -306,7 +322,7 @@ export default function NewSupplierInvoicePage() {
     defaultValues: {
       supplier_id: '',
       supplier_invoice_number: '',
-      invoice_date: new Date().toISOString().split('T')[0],
+      invoice_date: stockholmToday(),
       due_date: '',
       delivery_date: '',
       currency: 'SEK',
@@ -314,7 +330,11 @@ export default function NewSupplierInvoicePage() {
       reverse_charge: false,
       payment_reference: '',
       notes: '',
-      paid_with_private_funds: false,
+      paid_with_private_funds: searchParams.get('paid_with_private_funds') === 'true',
+      representation_persons: '',
+      representation_participants: '',
+      representation_context: '',
+      representation_date: '',
       items: [{ description: '', amount: 0, account_number: '', vat_rate: 0.25, reverse_charge_rate: 0.25 }],
     },
   })
@@ -483,7 +503,7 @@ export default function NewSupplierInvoicePage() {
     const currentDue = watch('due_date')
     if (invoiceDate && !currentDue) {
       const due = new Date(invoiceDate)
-      due.setDate(due.getDate() + supplier.default_payment_terms)
+      due.setUTCDate(due.getUTCDate() + supplier.default_payment_terms)
       setValue('due_date', due.toISOString().split('T')[0])
     }
     // Propose expense accounts from how this supplier was booked before
@@ -513,7 +533,7 @@ export default function NewSupplierInvoicePage() {
     if (supplier.default_currency && watch('currency') === 'SEK') {
       setValue('currency', supplier.default_currency)
     }
-    if (supplier.supplier_type === 'eu_business') {
+    if (supplier.supplier_type === 'eu_business' && !getValues('paid_with_private_funds') && !getValues('items').some(row => isRepresentationAccount(row.account_number))) {
       setValue('reverse_charge', true)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -592,13 +612,14 @@ export default function NewSupplierInvoicePage() {
       const res = await fetch('/api/settings')
       const { data } = await res.json()
       if (data?.entity_type) setEntityType(data.entity_type)
+      setDeductionPercent(Number(data?.vat_deduction_percent ?? 100))
       // Cash method books at payment, not registration — drives whether the
       // out-of-period warning is relevant (see willBookAtRegistration below).
       if (data?.accounting_method === 'cash' || data?.accounting_method === 'accrual') {
         setAccountingMethod(data.accounting_method)
       }
     } catch {
-      // Default to enskild_firma / accrual
+      // Never assume an owner account if settings cannot be loaded.
     }
   }
 
@@ -624,11 +645,11 @@ export default function NewSupplierInvoicePage() {
   }
 
   const itemTotals = (watchedItems || []).map((item) => {
-    const lineTotal = Math.round((item.amount || 0) * 100) / 100
+    const lineTotal = roundOre(item.amount || 0)
     // Reverse charge: VAT is self-assessed at reverse_charge_rate (25% default),
     // not the line's vat_rate (which is 0 — the supplier charged nothing).
     const effectiveRate = watchedReverseCharge ? (item.reverse_charge_rate ?? 0.25) : (item.vat_rate || 0)
-    const vatAmount = Math.round(lineTotal * effectiveRate * 100) / 100
+    const vatAmount = roundOre(lineTotal * effectiveRate)
     return { lineTotal, vatAmount }
   })
   const subtotal = itemTotals.reduce((sum, t) => sum + t.lineTotal, 0)
@@ -637,7 +658,41 @@ export default function NewSupplierInvoicePage() {
   // payable total. The VAT is still nordklart for via 2614 / 2645 in
   // bookkeeping — the line stays in the breakdown for transparency.
   const payableVat = watchedReverseCharge ? 0 : totalVat
-  const total = Math.round((subtotal + payableVat) * 100) / 100
+  const total = roundOre(subtotal + payableVat)
+  const hasMeal = watchedItems.some(item => isRepresentationAccount(item.account_number))
+  const persons = Number(watch('representation_persons'))
+  const participants = watch('representation_participants')
+  const context = watch('representation_context')
+  const occasion = watch('representation_date')
+  const rate = watchedCurrency === 'SEK' ? 1 : Number(watch('exchange_rate'))
+  const validCount = Number.isInteger(persons) && persons > 0 && persons <= 10000
+  const mealError = hasMeal && (!validCount || !participants.trim() || !context.trim() || !occasion ||
+    watchedReverseCharge || !(rate > 0))
+  const accrualReason = !willBookAtRegistration ? 'Vid kontantmetoden hanteras periodisering separat efter betalningen.'
+    : watchedReverseCharge ? 'Hantera periodisering av omvänd moms separat.'
+    : deductionPercent !== 100 ? 'Vid begränsad avdragsrätt behöver även ej avdragsgill moms fördelas separat.'
+    : null
+  const invalidAccrual = watchedItems.some(item => {
+    if (!item.accrual_balance_account) return false
+    const start = item.accrual_period_start
+    const end = item.accrual_period_end
+    if (accrualReason || !start || !end || end < start || !/^[4-8]\d{3}$/.test(item.account_number) ||
+        isRepresentationAccount(item.account_number) || !(rate > 0)) return true
+    try {
+      const months = countCalendarMonths(start, end)
+      return months < 2 || months > 120 || roundOre(item.amount * rate) < months / 100
+    } catch { return true }
+  })
+  const blocked = invalidAccrual || mealError || !entityType || (watchedPaidPrivately && watchedReverseCharge)
+  const allocation = allocateRepresentationVat(
+    watchedItems.map((item, index) => ({
+      ...item, line_total: itemTotals[index].lineTotal, vat_amount: itemTotals[index].vatAmount,
+    })),
+    validCount ? persons : 0, rate > 0 ? rate : 1,
+  )
+  const bookedCost = roundOre(subtotal + allocation.movedToCost)
+  const deductibleVat = roundOre(totalVat - allocation.movedToCost)
+  const mealWarning = representationWarnings(allocation.movedToCost, watchedCurrency)[0]?.message
 
   // Show the AI-suggested supplier card when we have an inbox item, the AI
   // surfaced a supplier name, and we couldn't match it to an existing record.
@@ -709,7 +764,7 @@ export default function NewSupplierInvoicePage() {
     const vatTreatment = inferVatTreatment(data.items, data.reverse_charge)
     // When paid privately, due_date is irrelevant — but the API still requires
     // a YYYY-MM-DD value. Default to invoice_date so the field passes validation.
-    const dueDate = data.paid_with_private_funds && !data.due_date
+    const dueDate = data.paid_with_private_funds
       ? data.invoice_date
       : data.due_date
     return {
@@ -722,13 +777,23 @@ export default function NewSupplierInvoicePage() {
       exchange_rate: data.exchange_rate ? parseFloat(data.exchange_rate) : undefined,
       vat_treatment: vatTreatment,
       reverse_charge: data.reverse_charge,
-      payment_reference: data.payment_reference || undefined,
-      notes: data.notes || undefined,
+      payment_reference: data.paid_with_private_funds ? undefined : data.payment_reference || undefined,
+      representation_persons: hasMeal ? Number(data.representation_persons) : undefined,
+      notes: hasMeal ? [
+        data.notes, `Representation ${data.representation_date}`,
+        `Deltagare: ${data.representation_participants.trim()}`,
+        `Syfte och samband med verksamheten: ${data.representation_context.trim()}`,
+      ].filter(Boolean).join('\n') : data.notes || undefined,
       paid_with_private_funds: data.paid_with_private_funds,
       items: data.items.map((item) => ({
         description: item.description,
         amount: item.amount,
         account_number: item.account_number,
+        ...(item.accrual_balance_account && {
+          accrual_balance_account: item.accrual_balance_account,
+          accrual_period_start: item.accrual_period_start,
+          accrual_period_end: item.accrual_period_end,
+        }),
         // Reverse charge: the supplier charges no VAT, so the line rate is 0 and
         // the self-assessed rate travels on reverse_charge_rate (25% default).
         vat_rate: data.reverse_charge ? 0 : item.vat_rate,
@@ -795,11 +860,18 @@ export default function NewSupplierInvoicePage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildPayload(data)),
     })
-    const result = await res.json()
+    const result: CreateResult = await res.json()
     return { ok: res.ok, status: res.status, result }
   }
 
+  // The toast queue shows one message. Keep any booking warnings in the
+  // same notification as the registration outcome.
+  function withWarnings(result: CreateResult, description: string) {
+    return [description, ...(result.warnings ?? []).map(w => w.message)].join(' ')
+  }
+
   function onSubmit(data: FormData) {
+    if (blocked || isSubmitting) return
     // Hard block: under faktureringsmetoden (and for privately-paid kvitton) a
     // verifikation is posted at registration, and BFL 5 kap kräver att
     // verifikationsnumret ligger i en obruten serie inom ett räkenskapsår. No
@@ -827,7 +899,7 @@ export default function NewSupplierInvoicePage() {
       return
     }
 
-    if (submitModeRef.current === 'register_and_match') {
+    if (!data.paid_with_private_funds && submitModeRef.current === 'register_and_match') {
       // Open the bank-transaction picker; actual create happens on pick.
       // For AB the review dialog is shown after a transaction is picked.
       setPendingData(data)
@@ -876,7 +948,7 @@ export default function NewSupplierInvoicePage() {
     if (data.paid_with_private_funds) {
       toast({
         title: t('expense_registered_title'),
-        description: t('arrival_number_label', { number: result.data.arrival_number }),
+        description: withWarnings(result, t('arrival_number_label', { number: result.data.arrival_number })),
       })
       router.push(afterCreate())
       setIsSubmitting(false)
@@ -888,12 +960,12 @@ export default function NewSupplierInvoicePage() {
     if (!approveRes.ok) {
       toast({
         title: t('warning_title'),
-        description: t('auto_approve_failed_description'),
+        description: withWarnings(result, t('auto_approve_failed_description')),
         variant: 'destructive',
       })
       router.push(afterCreate(result.data.id))
     } else {
-      toast({ title: t('invoice_registered_title'), description: t('arrival_number_label', { number: result.data.arrival_number }) })
+      toast({ title: t('invoice_registered_title'), description: withWarnings(result, t('arrival_number_label', { number: result.data.arrival_number })) })
       router.push(afterCreate())
     }
     setIsSubmitting(false)
@@ -927,17 +999,17 @@ export default function NewSupplierInvoicePage() {
         if (matchRes.ok) {
           toast({
             title: t('invoice_registered_and_matched_title'),
-            description: t('invoice_registered_and_matched_description', { number: arrivalNumber }),
+            description: withWarnings(result, t('invoice_registered_and_matched_description', { number: arrivalNumber })),
           })
         } else {
           toast({
             title: t('invoice_registered_match_failed_title'),
-            description: getErrorMessage(matchResult, { context: 'supplier_invoice', statusCode: matchRes.status }),
+            description: withWarnings(result, getErrorMessage(matchResult, { context: 'supplier_invoice', statusCode: matchRes.status })),
             variant: 'destructive',
           })
         }
       } else {
-        toast({ title: t('invoice_registered_title'), description: t('arrival_number_label', { number: arrivalNumber }) })
+        toast({ title: t('invoice_registered_title'), description: withWarnings(result, t('arrival_number_label', { number: arrivalNumber })) })
       }
 
       router.push(afterCreate(invoiceId))
@@ -1017,7 +1089,7 @@ export default function NewSupplierInvoicePage() {
     if (ok && result.data) {
       toast({
         title: t('uncredit_and_register_success_title'),
-        description: t('arrival_number_label', { number: result.data.arrival_number }),
+        description: withWarnings(result, t('arrival_number_label', { number: result.data.arrival_number })),
       })
       reset(pendingData)
       router.push(afterCreate(result.data.id))
@@ -1085,12 +1157,12 @@ export default function NewSupplierInvoicePage() {
     if (matchRes.ok) {
       toast({
         title: t('invoice_registered_and_matched_title'),
-        description: t('invoice_registered_and_matched_description', { number: arrivalNumber }),
+        description: withWarnings(result, t('invoice_registered_and_matched_description', { number: arrivalNumber })),
       })
     } else {
       toast({
         title: t('invoice_registered_match_failed_title'),
-        description: getErrorMessage(matchResult, { context: 'supplier_invoice', statusCode: matchRes.status }),
+        description: withWarnings(result, getErrorMessage(matchResult, { context: 'supplier_invoice', statusCode: matchRes.status })),
         variant: 'destructive',
       })
     }
@@ -1167,6 +1239,7 @@ export default function NewSupplierInvoicePage() {
                 render={({ field }) => (
                   <Checkbox
                     id="paid_with_private_funds"
+                    disabled={watchedReverseCharge}
                     checked={field.value}
                     onCheckedChange={field.onChange}
                     className="mt-0.5"
@@ -1176,7 +1249,7 @@ export default function NewSupplierInvoicePage() {
               <Label htmlFor="paid_with_private_funds" className="cursor-pointer flex-1">
                 <span className="text-sm font-medium">{t('paid_privately_label')}</span>
                 <span className="block text-[11px] text-muted-foreground font-normal mt-0.5">
-                  {isEF ? t('paid_privately_help_ef') : t('paid_privately_help_ab')}
+                  {watchedReverseCharge ? 'Stäng av omvänd moms för att välja privat betalning.' : isEF ? t('paid_privately_help_ef') : t('paid_privately_help_ab')}
                 </span>
               </Label>
             </div>
@@ -1360,6 +1433,7 @@ export default function NewSupplierInvoicePage() {
                   render={({ field }) => (
                     <Checkbox
                       id="reverse_charge"
+                      disabled={!field.value && (watchedPaidPrivately || hasMeal)}
                       checked={field.value}
                       onCheckedChange={field.onChange}
                     />
@@ -1368,7 +1442,7 @@ export default function NewSupplierInvoicePage() {
                 <Label htmlFor="reverse_charge" className="text-xs cursor-pointer">
                   {t('reverse_charge_label')}
                   <span className="block text-[11px] text-muted-foreground font-normal mt-0.5">
-                    {t('reverse_charge_help')}
+                    {watchedPaidPrivately || hasMeal ? 'Omvänd moms kan inte kombineras med privat betalning eller representation här.' : t('reverse_charge_help')}
                   </span>
                 </Label>
               </div>
@@ -1580,6 +1654,83 @@ export default function NewSupplierInvoicePage() {
               </div>
             )}
 
+            <div className="space-y-2 py-3">
+              {fields.map((field, index) => {
+                const item = watchedItems[index]
+                if (!item) return null
+                const label = `Rad ${index + 1} · ${item.account_number} ${item.description}`
+                if (!item.accrual_balance_account) {
+                  if (accrualReason || !/^[4-8]\d{3}$/.test(item.account_number) || isRepresentationAccount(item.account_number)) return null
+                  return (
+                    <Button key={field.id} type="button" variant="outline" className="h-auto max-w-full whitespace-normal text-left"
+                      onClick={() => {
+                        setValue(`items.${index}.accrual_period_start`, watchedInvoiceDate, { shouldDirty: true })
+                        setValue(`items.${index}.accrual_period_end`, '', { shouldDirty: true })
+                        setValue(`items.${index}.accrual_balance_account`, suggestBalanceAccount('expense', item.account_number), { shouldDirty: true })
+                      }}>
+                      Periodisera · {label}
+                    </Button>
+                  )
+                }
+                return (
+                  <div key={field.id}>
+                    <p className="text-sm break-words">{label}</p>
+                    <AccrualPeriodControl direction="expense" amount={roundOre(item.amount * rate)}
+                      idPrefix={`accrual-expense-${index}`}
+                      value={{ start: item.accrual_period_start ?? '', end: item.accrual_period_end ?? '', balanceAccount: item.accrual_balance_account }}
+                      onChange={next => {
+                        setValue(`items.${index}.accrual_period_start`, next.start, { shouldDirty: true })
+                        setValue(`items.${index}.accrual_period_end`, next.end, { shouldDirty: true })
+                        setValue(`items.${index}.accrual_balance_account`, next.balanceAccount, { shouldDirty: true })
+                      }}
+                      onRemove={() => {
+                        setValue(`items.${index}.accrual_period_start`, '', { shouldDirty: true })
+                        setValue(`items.${index}.accrual_period_end`, '', { shouldDirty: true })
+                        setValue(`items.${index}.accrual_balance_account`, '', { shouldDirty: true })
+                      }}
+                    />
+                  </div>
+                )
+              })}
+              {accrualReason && <p className="text-sm text-muted-foreground">{accrualReason}</p>}
+              {invalidAccrual && <p role="status" className="text-sm text-destructive">Kontrollera kostnadskonto, valutakurs och period på 2–120 månader eller ta bort periodiseringen.</p>}
+            </div>
+
+            {hasMeal && (
+              <fieldset className="space-y-3 rounded-lg border p-4">
+                <legend className="font-medium">Representation vid ett tillfälle</legend>
+                <p className="text-sm">Registrera olika tillfällen separat. Momsunderlaget för en måltid är högst 300 kr per person för samtliga rader tillsammans. Måltiden är normalt inte avdragsgill vid inkomstbeskattningen. Kontrollera konto 6072.</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="representation_persons">Antal deltagare</Label>
+                    <Input id="representation_persons" type="number" min={1} max={10000} required {...register('representation_persons')} />
+                  </div>
+                  <div>
+                    <Label htmlFor="representation_date">Datum för tillfället</Label>
+                    <Input id="representation_date" type="date" required {...register('representation_date')} />
+                  </div>
+                </div>
+                {occasion && (
+                  <p className="text-sm">Kontrollera kvittots momssatser. Restaurangtjänst 12 %, livsmedel {getFoodVatRate(occasion) * 100} % och sprit, vin eller starköl 25 %.</p>
+                )}
+                <Label htmlFor="representation_participants">Deltagare och organisation</Label>
+                <Textarea id="representation_participants" required {...register('representation_participants')} />
+                <Label htmlFor="representation_context">Syfte och samband med verksamheten</Label>
+                <Textarea id="representation_context" required {...register('representation_context')} />
+                <div role="status" className="space-y-1 text-sm">
+                  {watchedReverseCharge ? <p>Stäng av omvänd moms för att kunna fortsätta.</p>
+                    : !(rate > 0) ? <p>Ange valutakurs för att beräkna avdraget.</p>
+                    : validCount ? (
+                      <>
+                        {mealWarning && <p className="font-medium">{mealWarning}</p>}
+                        <p>Kostnad efter begränsning {formatCurrency(bookedCost, watchedCurrency)}</p>
+                        <p>Avdragsgill moms före eventuell begränsning för blandad verksamhet {formatCurrency(deductibleVat, watchedCurrency)}</p>
+                      </>
+                    ) : <p>Ange antal deltagare för att beräkna momsavdraget.</p>}
+                </div>
+              </fieldset>
+            )}
+
             {/* Computed totals */}
             <div className="mt-4 pt-4 border-t space-y-2">
               <div className="flex justify-between sm:justify-end sm:gap-8">
@@ -1625,6 +1776,15 @@ export default function NewSupplierInvoicePage() {
           )}
         </Card>
 
+        <p role="status" className="rounded-md border p-3 text-sm">
+          {!entityType ? 'Företagsformen behöver läsas in innan du kan bokföra. Ladda om sidan om det dröjer.'
+            : watchedPaidPrivately
+              ? `Privat betalt av ägaren. Motkonto ${isEF ? '2018 (egen insättning)' : '2893 (skuld till ägaren)'}. Kvar att betala till leverantören 0 kr.`
+              : accountingMethod === 'accrual'
+                ? 'Företaget betalar. Leverantörsskulden bokförs på 2440.'
+                : 'Företaget betalar. Köpet bokförs när betalningen registreras.'}
+        </p>
+
         {/* Submit */}
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 sm:gap-4">
           <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => router.push(inboxItemId ? '/e/general/invoice-inbox' : '/supplier-invoices')}>
@@ -1635,7 +1795,7 @@ export default function NewSupplierInvoicePage() {
               type="submit"
               variant="outline"
               className="w-full sm:w-auto"
-              disabled={isSubmitting || !canWrite || showNoPeriodWarning}
+              disabled={blocked || isSubmitting || !canWrite || showNoPeriodWarning}
               onClick={() => { submitModeRef.current = 'register_and_match' }}
               title={!canWrite ? t('viewer_disabled_tooltip') : undefined}
             >
@@ -1645,7 +1805,7 @@ export default function NewSupplierInvoicePage() {
           )}
           <Button
             type="submit"
-            disabled={isSubmitting || !canWrite || showNoPeriodWarning}
+            disabled={blocked || isSubmitting || !canWrite || showNoPeriodWarning}
             className="w-full sm:w-auto"
             onClick={() => { submitModeRef.current = 'register' }}
             title={!canWrite ? t('viewer_disabled_tooltip') : undefined}
@@ -1686,6 +1846,14 @@ export default function NewSupplierInvoicePage() {
             warningText={t('review_dialog_warning')}
             confirmLabel={t('review_dialog_confirm')}
           >
+            {hasMeal && (
+              <p className="text-sm">
+                Representation {pendingData.representation_date}, {pendingData.representation_persons} deltagare. {mealWarning}
+              </p>
+            )}
+            {pendingData.items.map((item, index) => item.accrual_balance_account && (
+              <p key={index} className="text-sm">Rad {index + 1} periodiseras {item.accrual_period_start} – {item.accrual_period_end} från {item.accrual_balance_account} till {item.account_number}.</p>
+            ))}
             <SupplierInvoiceReviewContent
               supplier={selectedSupplier}
               invoiceNumber={pendingData.supplier_invoice_number}
@@ -1696,9 +1864,9 @@ export default function NewSupplierInvoicePage() {
               exchangeRate={pendingData.exchange_rate || undefined}
               reverseCharge={pendingData.reverse_charge}
               paymentReference={pendingData.payment_reference || undefined}
-              items={pendingData.items}
-              subtotal={subtotal}
-              totalVat={totalVat}
+              items={hasMeal ? allocation.items.map(item => ({ ...item, amount: item.line_total })) : pendingData.items}
+              subtotal={bookedCost}
+              totalVat={deductibleVat}
               total={total}
             />
           </ConfirmationDialog>

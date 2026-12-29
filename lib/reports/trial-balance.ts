@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { fetchAccountSums } from './account-sums'
@@ -51,6 +52,17 @@ export async function generateTrialBalance(
     supabase, companyId, period
   )
 
+  // Report only. An explicit opening voucher always takes precedence.
+  let unclosed = 0
+  if (period && !obEntryId && roundOre([...openingBalances.values()].reduce(
+    (sum, line) => sum + line.debit - line.credit, 0)) !== 0) {
+    const { data, error } = await supabase.rpc('unclosed_prior_result', {
+      p_company_id: companyId, p_period_start: period.period_start,
+    })
+    if (error) throw new Error(error.message)
+    unclosed = roundOre(Number(data))
+  }
+
   // ── Roll IB forward from period_start up to fromDate ───────────
   // When the caller requests a sub-range starting after period_start, the
   // "opening" of that window must include all activity since the period
@@ -79,7 +91,7 @@ export async function generateTrialBalance(
     }>(({ from, to }) => {
       let query = supabase
         .from('journal_entry_lines')
-        .select('account_number, debit_amount, credit_amount, journal_entries!inner(company_id, fiscal_period_id, status, source_type, entry_date)')
+        .select('account_number, debit_amount, credit_amount, journal_entries!inner(company_id, fiscal_period_id, status, reverses_id, source_type, entry_date)')
         .eq('journal_entries.company_id', companyId)
         .eq('journal_entries.fiscal_period_id', fiscalPeriodId)
         .in('journal_entries.status', ['posted', 'reversed'])
@@ -132,7 +144,7 @@ export async function generateTrialBalance(
   }>(({ from, to }) => {
     let query = supabase
       .from('journal_entry_lines')
-      .select('account_number, debit_amount, credit_amount, journal_entries!inner(company_id, fiscal_period_id, status, source_type, entry_date)')
+      .select('account_number, debit_amount, credit_amount, journal_entries!inner(company_id, fiscal_period_id, status, reverses_id, source_type, entry_date)')
       .eq('journal_entries.company_id', companyId)
       .eq('journal_entries.fiscal_period_id', fiscalPeriodId)
       .in('journal_entries.status', ['posted', 'reversed'])
@@ -217,6 +229,15 @@ export async function generateTrialBalance(
 
   rows.sort((a, b) => a.account_number.localeCompare(b.account_number))
 
+  if (unclosed) {
+    const debit = Math.max(0, -unclosed)
+    const credit = Math.max(0, unclosed)
+    rows.push({
+      account_number: '', account_class: 2, account_name: 'Preliminärt resultat från tidigare låsta år',
+      opening_debit: debit, opening_credit: credit, period_debit: 0, period_credit: 0,
+      closing_debit: debit, closing_credit: credit,
+    })
+  }
   const totalDebit = Math.round(rows.reduce((sum, r) => sum + r.closing_debit, 0) * 100) / 100
   const totalCredit = Math.round(rows.reduce((sum, r) => sum + r.closing_credit, 0) * 100) / 100
 
@@ -224,6 +245,6 @@ export async function generateTrialBalance(
     rows,
     totalDebit,
     totalCredit,
-    isBalanced: Math.abs(totalDebit - totalCredit) < 0.01,
+    isBalanced: roundOre(totalDebit - totalCredit) === 0,
   }
 }

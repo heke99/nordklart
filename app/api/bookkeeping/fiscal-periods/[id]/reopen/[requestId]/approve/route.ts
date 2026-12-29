@@ -42,16 +42,16 @@ export const POST = withRouteContext(
         .maybeSingle()
       if (!reopenRequest) return errorResponseFromCode('NOT_FOUND', log, { requestId })
       if (reopenRequest.status !== 'requested') {
-        return errorResponseFromCode('VALIDATION_FAILED', log, {
-          requestId,
-          details: { code: 'YEAR_END_REOPEN_REQUEST_NOT_PENDING' },
-        })
+        return errorResponseFromCode('YEAR_END_REOPEN_REQUEST_NOT_PENDING', log, { requestId })
       }
       const { data, error } = await supabase.rpc('approve_fiscal_period_reopen', {
         p_request_id: reopenRequestId,
         p_actor_user_id: user.id,
         p_approval_note: validation.data.approval_note,
       })
+      if (error?.message === 'YEAR_END_REOPEN_REQUEST_NOT_PENDING') {
+        return errorResponseFromCode('YEAR_END_REOPEN_REQUEST_NOT_PENDING', log, { requestId })
+      }
       if (error) throw error
       const result = data as {
         status?: string

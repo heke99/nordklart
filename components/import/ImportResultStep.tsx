@@ -33,7 +33,7 @@ export default function ImportResultStep({ result, onNewImport, onUndo }: Import
     if (!result.importId || !onUndo) return
     const ok = await confirm({
       title: 'Ångra hela importen?',
-      description: `Detta raderar ${result.journalEntriesCreated} verifikation${result.journalEntriesCreated === 1 ? '' : 'er'} och rensar ingående balanser från den här importen. Bifogade dokument blir okopplade men finns kvar.`,
+      description: 'Verifikationer och ingående balanser från importen återförs med motverifikationer. Original och revisionsspår bevaras.',
       confirmLabel: 'Ångra import',
     })
     if (!ok) return

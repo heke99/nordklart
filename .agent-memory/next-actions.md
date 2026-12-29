@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — tredje genomförandeomgången
+
+Kontrollera hela testsviten och bygget, följ upp kontrollerna av IB/UB och ta nästa arbete i 5.01. Separera lokala tester från oberoende slutbevis.
+
 ## 2026-12-29 — andra genomförandeomgången
 
 Kontrollera hela migreringsföljden, kör om breda prov på senaste koden och fortsätt öppna arbeten enligt plan-status.md. Kontrollera särskilt tidigare låst år utan resultatöverföring (F73).

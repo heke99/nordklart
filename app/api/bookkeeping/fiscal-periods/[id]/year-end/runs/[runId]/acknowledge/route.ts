@@ -1,3 +1,4 @@
+import { validateBalanceContinuity } from '@/lib/reports/continuity-check'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -36,6 +37,18 @@ export const POST = withRouteContext(
         return yearEndAccessDeniedResponse('year_end.projects', access.reason)
       }
 
+      const { data: run, error: runError } = await serviceDb.from('year_end_runs')
+        .select('next_period_id').eq('company_id', companyId).eq('fiscal_period_id', id)
+        .eq('id', runId).eq('status', 'closed').maybeSingle()
+      if (runError) throw runError
+      if (!run?.next_period_id) return errorResponseFromCode('YE_RUN_NOT_COMMITTED', log, { requestId })
+      const continuity = await validateBalanceContinuity(serviceDb, companyId, run.next_period_id)
+      if (!continuity.valid || continuity.previous_period_name === null) {
+        return NextResponse.json({ error: {
+          code: 'YE_CONTINUITY_UNVERIFIED',
+          message: continuity.reason ?? 'Ingående och utgående balans behöver stämmas av innan du kan bekräfta.',
+        } }, { status: 409 })
+      }
       const { data, error } = await serviceDb.rpc('acknowledge_year_end_run', {
         p_company_id: companyId,
         p_fiscal_period_id: id,
@@ -43,7 +56,7 @@ export const POST = withRouteContext(
         p_user_id: user.id,
         p_statement_version: validation.data.statement_version,
         p_statement_text: validation.data.statement_text,
-        p_continuity_snapshot: validation.data.continuity_snapshot,
+        p_continuity_snapshot: continuity,
       })
       if (error) throw mapYearEndDatabaseError(error, requestId)
       return NextResponse.json({

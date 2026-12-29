@@ -5,12 +5,17 @@ import { getHalfPrisbasbelopp } from '@/lib/rules/prisbasbelopp'
 export const LOW_VALUE_INVENTORY_LIMIT_2026_EX_VAT = getHalfPrisbasbelopp(2026)
 export const SHORT_LIFE_MONTHS = 36
 
+// Swedish word boundaries include å, ä and ö. Short stems need explicit
+// compounds to distinguish e.g. takbyte from taklampa, bil from mobil.
+const VEHICLE = /(?:^|[^\p{L}\p{N}])(?:(?:person|leasing|last|transport|tjänste|hyr|el|skåp|företags)?bil(?:en|ar|arna|köp|leasing|hyra|service|reparation|försäkring)?|fordon(?:et|en|sleasing)?|transportmedel)(?![\p{L}\p{N}])/u
+const ROOF = /(?:^|[^\p{L}\p{N}])(?:ytter|plåt|tegel)?tak(?:et|byte|läggning|pannor|renovering|reparation|arbete|isolering)?(?![\p{L}\p{N}])/u
+
 export function classifyAssetCandidate(input: PurchaseRuleInput, context: EntityContext): Pick<RuleDecision, 'decision' | 'reasonCode' | 'explanationSv' | 'reviewSeverity' | 'suggestedAsset'> | null {
   const text = `${input.description} ${input.category ?? ''}`.toLowerCase()
   const amountForThreshold = input.naturalBundleTotalExVat ?? input.amountExVat
   const usefulLife = input.expectedUsefulLifeMonths ?? inferUsefulLifeMonths(text)
 
-  if (input.isPropertyRelated || /fastighet|byggnad|tak|fasad|ventilation|hiss|hyresgäst|markanläggning|renovering|ombyggnad/.test(text)) {
+  if (input.isPropertyRelated || ROOF.test(text) || /fastighet|byggnad|fasad|ventilation|hiss|hyresgäst|markanläggning|renovering|ombyggnad/.test(text)) {
     return {
       decision: 'review_required',
       reasonCode: 'PROPERTY_REQUIRES_SPLIT_OR_REVIEW',
@@ -26,7 +31,7 @@ export function classifyAssetCandidate(input: PurchaseRuleInput, context: Entity
     }
   }
 
-  if (input.isVehicle || /bil|fordon|leasingbil|lastbil|transportmedel/.test(text)) {
+  if (input.isVehicle || VEHICLE.test(text)) {
     return {
       decision: 'review_required',
       reasonCode: 'VEHICLE_REQUIRES_VAT_REVIEW',
@@ -77,7 +82,7 @@ export function classifyAssetCandidate(input: PurchaseRuleInput, context: Entity
 
 function inferAssetCategory(text: string): NonNullable<RuleDecision['suggestedAsset']>['category'] {
   if (/dator|laptop|macbook|server|ipad/.test(text)) return 'computer'
-  if (/bil|fordon|lastbil/.test(text)) return 'vehicle'
+  if (VEHICLE.test(text)) return 'vehicle'
   if (/maskin|maskiner/.test(text)) return 'machinery'
   if (/fastighet|byggnad/.test(text)) return 'building'
   if (/markanläggning/.test(text)) return 'land_improvement'

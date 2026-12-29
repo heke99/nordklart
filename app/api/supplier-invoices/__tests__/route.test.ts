@@ -25,6 +25,10 @@ vi.mock('@/lib/auth/require-write', () => ({
   requireWritePermission: vi.fn().mockResolvedValue({ ok: true }),
 }))
 
+const schedule = vi.fn()
+vi.mock('@/lib/bookkeeping/accruals/from-invoices', () => ({
+  createSchedulesForSupplierInvoice: (...args: unknown[]) => schedule(...args),
+}))
 const mockFindFiscalPeriod = vi.fn()
 vi.mock('@/lib/bookkeeping/engine', () => ({
   findFiscalPeriod: (...args: unknown[]) => mockFindFiscalPeriod(...args),
@@ -503,6 +507,79 @@ describe('POST /api/supplier-invoices', () => {
 
     expect(status).toBe(500)
     expect((body.error as unknown as { code: string }).code).toBe('SI_CREATE_FAILED')
+  })
+
+  it.each([false, true])('F104 schedules persisted line ids and reports a partial failure (%s)', async fail => {
+    const item = {
+      account_number: '6110', description: 'Abonnemang', amount: 240, vat_rate: 0.25,
+      accrual_period_start: '2027-01-01', accrual_period_end: '2027-03-31', accrual_balance_account: '1790',
+    }
+    const saved = [{ ...item, id: 'line', supplier_invoice_id: 'si', line_total: 240 }]
+    for (const data of [
+      makeSupplier({ id: VALID_UUID }), { accounting_method: 'accrual' }, 12,
+      makeSupplierInvoice({ id: 'si' }), saved, { accounting_method: 'accrual' }, null,
+    ]) enqueue({ data })
+    mockCreateSupplierInvoiceRegistrationEntry.mockResolvedValue({ id: 'origin' })
+    if (fail) schedule.mockRejectedValueOnce(new Error('schedule unavailable'))
+    else schedule.mockResolvedValueOnce({ created: 1, failed: 0 })
+    const response = await POST(createMockRequest('/api/supplier-invoices', {
+      method: 'POST',
+      body: {
+        supplier_id: VALID_UUID, supplier_invoice_number: 'K-3',
+        invoice_date: '2026-03-26', due_date: '2026-04-25', items: [item],
+      },
+    }))
+    expect(response.status).toBe(200)
+    const result = await response.json()
+    expect(result.data.registration_journal_entry_id).toBe('origin')
+    expect(result.warnings?.[0]?.code).toBe(fail ? 'SUPPLIER_ACCRUAL_INCOMPLETE' : undefined)
+    expect(schedule.mock.calls[0].slice(4)).toEqual([saved, 'origin'])
+    expect(mockCreateSupplierInvoiceRegistrationEntry.mock.calls[0][4][0]).toMatchObject({
+      accrual_period_start: '2027-01-01', accrual_period_end: '2027-03-31', accrual_balance_account: '1790',
+    })
+  })
+
+  it('F164 refuses a missing participant count before creating a supplier invoice', async () => {
+    const response = await POST(createMockRequest('/api/supplier-invoices', {
+      method: 'POST',
+      body: {
+        supplier_id: VALID_UUID, supplier_invoice_number: 'K-1',
+        invoice_date: '2026-03-26', due_date: '2026-03-26',
+        items: [{ description: 'Måltid', amount: 1000, account_number: '6071', vat_rate: 0.12 }],
+      },
+    }))
+    expect(response.status).toBe(400)
+    expect(mockSupabase.from).not.toHaveBeenCalledWith('supplier_invoices')
+  })
+
+  it('F163/F165/F172 caps one occasion, keeps the payment date and never opens AP', async () => {
+    const from = mockSupabase.from.getMockImplementation()!
+    const insert = vi.fn((row: unknown) => from('supplier_invoices').insert(row))
+    for (let i = 0; i < 2; i++) mockSupabase.from.mockImplementationOnce(from)
+    mockSupabase.from.mockReturnValueOnce({ insert })
+    for (const data of [
+      makeSupplier({ id: VALID_UUID }), { entity_type: 'aktiebolag' }, 12,
+      makeSupplierInvoice({ id: 'si-priv', status: 'paid' }), null,
+      { accounting_method: 'accrual' }, null, null,
+    ]) enqueue({ data })
+    mockCreateSupplierInvoicePrivatelyPaidEntry.mockResolvedValue({ id: 'je-priv' })
+    const response = await POST(createMockRequest('/api/supplier-invoices', {
+      method: 'POST',
+      body: {
+        supplier_id: VALID_UUID, supplier_invoice_number: 'K-2',
+        invoice_date: '2026-03-26', due_date: '2026-04-25', paid_with_private_funds: true,
+        representation_persons: 2,
+        items: [300,300,400].map(amount => ({ description: 'Måltid', amount, account_number: '6071', vat_rate: 0.12 })),
+      },
+    }))
+    expect(response.status).toBe(200)
+    const result = await response.json()
+    expect(result.warnings[0].code).toBe('REPRESENTATION_VAT_CAPPED')
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'paid', vat_amount: 72, subtotal: 1048, total: 1120, paid_amount: 1120, remaining_amount: 0,
+      paid_at: '2026-03-26T00:00:00.000Z', due_date: '2026-03-26',
+    }))
+    expect(mockCreateSupplierInvoiceRegistrationEntry).not.toHaveBeenCalled()
   })
 
   it('books privately-paid invoice via 2893 path for aktiebolag', async () => {

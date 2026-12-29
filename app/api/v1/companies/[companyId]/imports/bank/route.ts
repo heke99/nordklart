@@ -203,57 +203,47 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       ctx.log,
     )
 
+    let claimedId: string | null = null
+    let counters = { imported_count: 0, duplicate_count: 0, matched_count: 0 }
     try {
-      // Duplicate-import guard: dedup is company-scoped (20260706130000) —
-      // one completed import per (company_id, file_hash). The same file CAN
-      // legitimately be imported into two different companies; a re-import
-      // into the SAME company is rejected here.
-      const { data: existingImport } = await ctx.supabase
+      const companyId = ctx.companyId!
+      const { data: existing, error: readError } = await ctx.supabase
         .from('bank_file_imports')
-        .select('id, status, imported_count, created_at')
-        .eq('company_id', ctx.companyId!)
-        .eq('file_hash', fileHash)
-        .maybeSingle()
-      if (existingImport && (existingImport as { status: string }).status === 'completed') {
-        await failOperation(
-          ctx.supabase,
-          {
-            id: op.id,
-            error: {
-              code: 'BANK_FILE_DUPLICATE',
-              message: 'This file has already been imported into this company.',
-            },
-          },
-          ctx.log,
-        )
+        .select('id,status,imported_count,matched_count,settlement_account')
+        .eq('company_id', companyId).eq('file_hash', fileHash).maybeSingle()
+      if (readError) throw readError
+      const override = formData.get('settlement_account')
+      const settlementAccount = typeof override === 'string' && /^19\d{2}$/.test(override)
+        ? override : existing?.settlement_account ?? '1930'
+      const row = {
+        user_id: ctx.userId, company_id: companyId, filename: file.name,
+        file_hash: fileHash, file_format: format, settlement_account: settlementAccount,
+        transaction_count: parseResult.transactions.length, total_rows: parseResult.transactions.length,
+        status: 'processing', error_message: null, updated_at: new Date().toISOString(),
+        date_from: parseResult.date_from, date_to: parseResult.date_to,
+      }
+      // Only one caller can acquire a retry. A blind upsert could reopen a
+      // completed import or overwrite a concurrent worker's counters.
+      const table = ctx.supabase.from('bank_file_imports')
+      const claim = existing
+        ? table.update(row).eq('company_id', companyId).eq('id', existing.id)
+          .in('status', ['partial', 'failed', 'pending'])
+        : table.insert(row)
+      const { data: claimed, error: claimError } = await claim.select('id').maybeSingle()
+      if (claimError && claimError.code !== '23505') throw claimError
+      if (!claimed || claimError) {
+        await failOperation(ctx.supabase, {
+          id: op.id, companyId,
+          error: { code: 'BANK_FILE_DUPLICATE', message: 'File is already imported or in progress.' },
+        }, ctx.log)
         return v1ErrorResponseFromCode('BANK_FILE_DUPLICATE', ctx.log, {
           requestId: ctx.requestId,
-          details: {
-            import_id: (existingImport as { id: string }).id,
-            imported_count: (existingImport as { imported_count: number }).imported_count,
-          },
+          details: { import_id: existing?.id, imported_count: existing?.imported_count },
         })
       }
-
-      // Record the import row so the dashboard's "bank file imports" tab
-      // shows v1 imports too. `upsert` on (company_id, file_hash) gives
-      // duplicate-rerun protection for retried/failed imports.
-      await ctx.supabase
-        .from('bank_file_imports')
-        .upsert(
-          {
-            user_id: ctx.userId,
-            company_id: ctx.companyId!,
-            filename: file.name,
-            file_hash: fileHash,
-            file_format: format,
-            transaction_count: parseResult.transactions.length,
-            status: 'processing',
-            date_from: parseResult.date_from,
-            date_to: parseResult.date_to,
-          },
-          { onConflict: 'company_id,file_hash' },
-        )
+      claimedId = claimed.id
+      counters.imported_count = existing?.imported_count ?? 0
+      counters.matched_count = existing?.matched_count ?? 0
 
       // Convert parsed transactions to the RawTransaction shape that
       // ingestTransactions expects. external_id stays stable so re-imports
@@ -269,33 +259,26 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         source: 'bank_file',
       }))
 
-      // Optional settlement account override (e.g. importing to 1931) —
-      // mirrors the dashboard execute route so cash_account scoping is
-      // identical between the two entry points.
-      const settlementAccount = formData.get('settlement_account')
-      const ingestResult = await ingestTransactions(
-        ctx.supabase,
-        ctx.companyId!,
-        ctx.userId,
-        raw,
-        typeof settlementAccount === 'string' && /^19\d{2}$/.test(settlementAccount)
-          ? { settlementAccount }
-          : undefined,
-      )
-
-      // Mark the bank_file_imports row complete — keyed by the
-      // company-scoped unique constraint.
-      await ctx.supabase
-        .from('bank_file_imports')
+      const ingestResult = await ingestTransactions(ctx.supabase, companyId, ctx.userId, raw, { settlementAccount })
+      // Prior successes reappear as duplicates on retry. Count them once.
+      counters = {
+        imported_count: counters.imported_count + ingestResult.imported,
+        duplicate_count: Math.max(0, ingestResult.duplicates - counters.imported_count),
+        matched_count: counters.matched_count + ingestResult.auto_matched_invoices,
+      }
+      const { error: finishError, data: finished } = await ctx.supabase.from('bank_file_imports')
         .update({
-          status: 'completed',
-          imported_at: new Date().toISOString(),
-          imported_count: ingestResult.imported,
-          duplicate_count: ingestResult.duplicates,
-          matched_count: ingestResult.auto_matched_invoices,
+          ...counters,
+          status: ingestResult.errors ? (counters.imported_count ? 'partial' : 'failed') : 'completed',
+          updated_at: new Date().toISOString(),
+          imported_rows: counters.imported_count, duplicate_rows: counters.duplicate_count,
+          failed_rows: ingestResult.errors,
+          error_message: ingestResult.errors ? `${ingestResult.errors} rader kunde inte importeras.` : null,
         })
-        .eq('file_hash', fileHash)
-        .eq('company_id', ctx.companyId!)
+        .eq('id', claimedId).eq('company_id', companyId).eq('status', 'processing')
+        .select('id').maybeSingle()
+      if (finishError || !finished) throw new Error(finishError?.message ?? 'Bankimportens slutstatus kunde inte sparas.')
+      claimedId = null
 
       // Emit transaction.synced so event subscribers (extensions, webhooks)
       // see v1 imports exactly like dashboard imports.
@@ -304,6 +287,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
           const { data: importedTransactions } = await ctx.supabase
             .from('transactions')
             .select('*')
+            .eq('company_id', companyId)
             .in('id', ingestResult.transaction_ids)
           if (importedTransactions && importedTransactions.length > 0) {
             await eventBus.emit({
@@ -320,10 +304,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         }
       }
 
+      if (ingestResult.errors) throw new Error(`${ingestResult.errors} rader kunde inte importeras.`)
       await completeOperation(
         ctx.supabase,
         {
-          id: op.id,
+          id: op.id, companyId: ctx.companyId!,
           result: {
             format,
             file_hash: fileHash,
@@ -339,6 +324,20 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         ctx.log,
       )
     } catch (err) {
+      if (claimedId) {
+        try {
+          const { error, data } = await ctx.supabase.from('bank_file_imports')
+            .update({
+              ...counters, imported_rows: counters.imported_count, duplicate_rows: counters.duplicate_count,
+              status: 'failed', error_message: 'Bankimporten avbröts.', updated_at: new Date().toISOString(),
+            })
+            .eq('company_id', ctx.companyId!).eq('id', claimedId).eq('status', 'processing')
+            .select('id').maybeSingle()
+          if (error || !data) throw new Error(error?.message ?? 'Statusraden saknas.')
+        } catch (statusError) {
+          ctx.log.error('bank import recovery failed', statusError as Error, { importId: claimedId })
+        }
+      }
       ctx.log.error('bank file import failed', err as Error, {
         operationId: op.id,
         userId: ctx.userId,
@@ -349,7 +348,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       await failOperation(
         ctx.supabase,
         {
-          id: op.id,
+          id: op.id, companyId: ctx.companyId!,
           error: {
             code: 'BANK_IMPORT_FAILED',
             message: err instanceof Error ? err.message : 'Unknown failure during bank import.',

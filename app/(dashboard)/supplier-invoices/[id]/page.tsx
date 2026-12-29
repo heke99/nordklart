@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import CorrectionChain from '@/components/bookkeeping/CorrectionChain'
+import type { JournalEntry } from '@/types'
 import { useParams, useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
@@ -24,6 +26,25 @@ import { DestructiveConfirmDialog, useDestructiveConfirm } from '@/components/ui
 import AccountCombobox from '@/components/bookkeeping/AccountCombobox'
 import { formatCurrency } from '@/lib/utils'
 import type { SupplierInvoice, SupplierInvoiceItem, SupplierInvoicePayment, BASAccount } from '@/types'
+
+function PaymentCorrections({ id }: { id: string }) {
+  const [chain, setChain] = useState<JournalEntry[] | null>([])
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetch(`/api/bookkeeping/journal-entries/${id}/chain`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error()
+        const { data } = await response.json()
+        if (!controller.signal.aborted && data.chain.length) setChain([data.entry, ...data.chain])
+      })
+      .catch(() => { if (!controller.signal.aborted) setChain(null) })
+    return () => controller.abort()
+  }, [id])
+  if (!chain) return <p>Rättelser kunde inte hämtas. Öppna verifikationen för att kontrollera historiken.</p>
+  if (!chain.length) return null
+  const current = chain.filter(entry => entry.status === 'posted' && !entry.reversed_by_id && !entry.reverses_id)
+  return <CorrectionChain currentEntryId={current.length === 1 ? current[0].id : ''} chain={chain} />
+}
 
 interface EditableLine {
   account_number: string
@@ -810,7 +831,14 @@ export default function SupplierInvoiceDetailPage() {
               </Link>
             </div>
           ) : (
-            <p className="text-muted-foreground">{t('no_registration_voucher')}</p>
+            <p className="text-muted-foreground">
+              {invoice.paid_with_private_funds
+                ? 'Privat betalt utlägg. Kostnaden bokfördes direkt mot ägarens konto.'
+                : 'Ingen separat registreringsverifikation är kopplad.'}
+            </p>
+          )}
+          {invoice.paid_with_private_funds && invoice.payment_journal_entry_id && (
+            <PaymentCorrections key={invoice.payment_journal_entry_id} id={invoice.payment_journal_entry_id} />
           )}
           {invoice.payment_journal_entry_id && (
             <div className="flex justify-between">

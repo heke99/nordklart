@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ParsedSIEFile } from './types'
 import { getEffectiveOpeningBalances, isBalanceSheetAccount } from './sie-parser'
 import type { CreateJournalEntryLineInput } from '@/types'
+import { closingDifference } from './sie-continuity'
 import { roundOre } from '@/lib/money'
 
 /**
@@ -426,17 +427,9 @@ export function buildNextPeriodObLines(
 
   if (lines.length === 0) return null
 
-  const totalDebit = lines.reduce((s, l) => s + l.debit_amount, 0)
-  const totalCredit = lines.reduce((s, l) => s + l.credit_amount, 0)
-  const diff = roundOre(totalDebit - totalCredit)
-  if (Math.abs(diff) > 0.005) {
-    lines.push({
-      account_number: '2099',
-      debit_amount: diff > 0 ? 0 : Math.abs(diff),
-      credit_amount: diff > 0 ? diff : 0,
-      line_description: 'Avrundningsdifferens vid IB-synk från SIE-import',
-    })
-  }
+  // An unclosed year may still be imported in isolation. Never manufacture
+  // a result on 2099. checkSieCarryForward blocks an existing next year.
+  if (closingDifference(parsed) !== 0) return null
 
   return lines
 }

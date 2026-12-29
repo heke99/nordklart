@@ -264,7 +264,7 @@ describe('delete_last_voucher.pg — RPC + immutability trigger interaction', ()
     })
   })
 
-  it('deletes a draft even when the fiscal period is locked', async () => {
+  it('F75 removes a draft before allowing the period to be locked', async () => {
     // Drafts are not bokförda — period locks (which protect committed entries)
     // do not need to block draft cleanup.
     const { userId, companyId, fiscalPeriodId } = await seedCompany()
@@ -272,10 +272,10 @@ describe('delete_last_voucher.pg — RPC + immutability trigger interaction', ()
       userId, companyId, fiscalPeriodId,
     })
     await insertBalancedLines(draftId)
-    await getPool().query(
-      `UPDATE public.fiscal_periods SET locked_at = now() WHERE id = $1`,
-      [fiscalPeriodId],
+    const lock = () => getPool().query(
+      'UPDATE public.fiscal_periods SET locked_at = now() WHERE id = $1', [fiscalPeriodId],
     )
+    await expect(lock()).rejects.toThrow('PERIOD_LOCK_HAS_DRAFTS')
 
     await withUserContext(userId, async (client) => {
       await client.query(
@@ -287,6 +287,8 @@ describe('delete_last_voucher.pg — RPC + immutability trigger interaction', ()
         [draftId],
       )
       expect(after.rowCount).toBe(0)
+      const locked = await client.query('UPDATE public.fiscal_periods SET locked_at = now() WHERE id = $1', [fiscalPeriodId])
+      expect(locked.rowCount).toBe(1)
     })
   })
 })

@@ -2,6 +2,7 @@
  * Deadline generator - creates tax deadlines based on company settings
  */
 
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { SupabaseClient } from '@supabase/supabase-js'
 import { createLogger } from '@/lib/logger'
 import type { TaxDeadlineType, DeadlineStatus } from '@/types'
@@ -59,7 +60,8 @@ export async function generateTaxDeadlinesForUser(
   supabase: SupabaseClient,
   companyId: string,
   settings: CompanySettingsForDeadlines,
-  years: number[] = []
+  years: number[] = [],
+  verify = false,
 ): Promise<{ created: number; deleted: number }> {
   // Default to current and next year if not specified
   if (years.length === 0) {
@@ -143,6 +145,19 @@ export async function generateTaxDeadlinesForUser(
     p_company_id: companyId, p_years: years, p_rows: deadlines,
   })
   if (error || !data) throw error ?? new Error('Skattefrister kunde inte uppdateras')
+  if (verify && deadlines.length) {
+    // Zero new records is normal on a retry. Check the planned keys,
+    // including previously completed deadlines, before reporting success.
+    const { data: saved, error: readError } = await supabase.from('deadlines')
+      .select('tax_deadline_type,tax_period')
+      .eq('company_id', companyId).eq('source', 'system').eq('deadline_type', 'tax')
+      .in('tax_period', [...new Set(deadlines.map(d => d.tax_period))])
+    if (readError) throw readError
+    const keys = new Set((saved ?? []).map(d => `${d.tax_deadline_type}:${d.tax_period}`))
+    if (deadlines.some(d => !keys.has(`${d.tax_deadline_type}:${d.tax_period}`))) {
+      throw new Error('Planerade skattefrister saknas efter uppdateringen.')
+    }
+  }
   return data
 }
 
@@ -199,19 +214,14 @@ export async function regenerateTaxDeadlinesForUser(
  */
 export async function generateNewYearDeadlines(
   supabase: SupabaseClient
-): Promise<{ usersProcessed: number; totalCreated: number }> {
-  const newYear = new Date().getFullYear()
+): Promise<{ usersProcessed: number; usersFailed: number; totalCreated: number }> {
+  const newYear = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric' }).format(new Date()))
+  const allSettings = await fetchAllRows<CompanySettingsForDeadlines & { company_id: string }>(({ from, to }) =>
+    supabase.from('company_settings')
+      .select('company_id, entity_type, moms_period, f_skatt, vat_registered, pays_salaries, vat_base_over_40m, fiscal_year_start_month')
+      .order('company_id').range(from, to))
 
-  // Fetch all companies with company settings
-  const { data: allSettings, error } = await supabase
-    .from('company_settings')
-    .select('company_id, entity_type, moms_period, f_skatt, vat_registered, pays_salaries, vat_base_over_40m, fiscal_year_start_month')
-
-  if (error) {
-    log.error('Error fetching company settings:', error)
-    throw error
-  }
-
+  let usersFailed = 0
   let usersProcessed = 0
   let totalCreated = 0
 
@@ -226,17 +236,18 @@ export async function generateNewYearDeadlines(
           f_skatt: settings.f_skatt,
           vat_registered: settings.vat_registered,
           pays_salaries: settings.pays_salaries ?? false,
-        vat_base_over_40m: settings.vat_base_over_40m === true,
+          vat_base_over_40m: settings.vat_base_over_40m === true,
           fiscal_year_start_month: settings.fiscal_year_start_month,
         },
-        [newYear, newYear + 1]
+        [newYear, newYear + 1], true
       )
       usersProcessed++
       totalCreated += result.created
     } catch (err) {
+      usersFailed++
       log.error(`Error generating deadlines for company ${settings.company_id}:`, err)
     }
   }
 
-  return { usersProcessed, totalCreated }
+  return { usersProcessed, usersFailed, totalCreated }
 }

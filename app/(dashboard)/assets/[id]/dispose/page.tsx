@@ -1,6 +1,6 @@
 'use client'
 
-import { use, useCallback, useEffect, useMemo, useState } from 'react'
+import { use, useEffect, useMemo, useState } from 'react'
 import { roundOre } from '@/lib/money'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { validReportDate } from '@/lib/reports/date-range'
@@ -176,7 +176,7 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
     return disposalVatError(proceedsNum, vatNum, vatTreatment)
   })()
 
-  const handleSubmit = useCallback(async () => {
+  async function handleSubmit() {
     if (!asset || validationError || submitting || !canWrite) return
     setSubmitting(true)
     const body: Record<string, unknown> = {
@@ -223,25 +223,7 @@ export default function DisposeAssetPage({ params }: { params: Promise<{ id: str
     } finally {
       setSubmitting(false)
     }
-  }, [
-    asset,
-    disposalDate,
-    eligibility,
-    id,
-    jamkningAmount,
-    jamkningEnabled,
-    originalInputVatNum,
-    periodId,
-    proceedsAccount,
-    proceedsNum,
-    router,
-    toast,
-    vatNum,
-    canWrite,
-    submitting,
-    validationError,
-    vatTreatment,
-  ])
+  }
 
   if (loading) {
     return (

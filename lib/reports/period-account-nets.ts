@@ -40,7 +40,7 @@ export async function fetchPeriodAccountNets(
     }>(({ from, to }) => {
       let query = supabase
         .from('journal_entry_lines')
-        .select('account_number, debit_amount, credit_amount, journal_entries!inner(company_id, fiscal_period_id, status, source_type)')
+        .select('account_number, debit_amount, credit_amount, journal_entries!inner(company_id, fiscal_period_id, status, reverses_id, source_type)')
         .eq('journal_entries.company_id', companyId)
         .eq('journal_entries.fiscal_period_id', fiscalPeriodId)
         .in('journal_entries.status', ['posted', 'reversed'])

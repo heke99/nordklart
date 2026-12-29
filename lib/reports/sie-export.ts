@@ -1,3 +1,5 @@
+import { classifyAccount } from '@/lib/bookkeeping/account-classifier'
+import { roundOre } from '@/lib/money'
 import { isValidSruCode, sruCodeForAccount, type SruEntityType } from '@/lib/reports/sru/account-sru'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
@@ -193,7 +195,7 @@ export async function generateSIEExport(
     lines.push(`#KONTO ${account.account_number} "${escapeQuotes(account.account_name)}"`)
 
     // #KTYP derived from BAS class: 1 = Tillgång, 2 = Skuld/Eget kapital,
-    // 3 = Intäkt, 4–8 = Kostnad.
+    // 3 = Intäkt. Class 8 includes income and expense accounts.
     const ktyp = accountTypeFromNumber(account.account_number)
     if (ktyp) {
       lines.push(`#KTYP ${account.account_number} ${ktyp}`)
@@ -223,7 +225,7 @@ export async function generateSIEExport(
   })
 
   for (const [accountNumber, { debit, credit }] of obBalances) {
-    const amount = Math.round(((Number(debit) || 0) - (Number(credit) || 0)) * 100) / 100
+    const amount = roundOre((Number(debit) || 0) - (Number(credit) || 0))
     if (amount === 0) continue
     lines.push(`#IB 0 ${accountNumber} ${formatAmount(amount)}`)
     openingBalancesByAccount.set(accountNumber, amount)
@@ -396,7 +398,7 @@ function accountTypeFromNumber(accountNumber: string): 'T' | 'S' | 'I' | 'K' | n
   if (cls === 1) return 'T'
   if (cls === 2) return 'S'
   if (cls === 3) return 'I'
-  if (cls >= 4 && cls <= 8) return 'K'
+  if (cls >= 4 && cls <= 8) return classifyAccount(accountNumber).account_type === 'revenue' ? 'I' : 'K'
   return null
 }
 

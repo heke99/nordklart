@@ -33,9 +33,11 @@ export default async function WorkspaceProvisioningProblemPage() {
           <AlertTriangle className="h-6 w-6" />
         </div>
         <p className="mt-5 text-sm font-medium text-primary">Kontot är aktivt</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Arbetsytan blev inte klar</h1>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight">{pending ? 'Installationen pågår' : 'Arbetsytan blev inte klar'}</h1>
         <p className="mt-3 leading-7 text-muted-foreground">
-          Din e-postadress och ditt lösenord fungerar. Vi kunde däremot inte slutföra installationen av din arbetsyta ännu. Du kan försöka igen utan att skapa ett nytt konto.
+          {pending
+            ? 'Vi förbereder ditt bolag och din arbetsyta. Du behöver inte skapa ett nytt konto.'
+            : 'Din e-postadress och ditt lösenord fungerar. Vi kunde inte slutföra installationen av din arbetsyta. Du kan försöka igen utan att skapa ett nytt konto.'}
         </p>
 
         {draft.provision_reference ? (
@@ -48,7 +50,7 @@ export default async function WorkspaceProvisioningProblemPage() {
         <div className="mt-7">
           {pending ? (
             <p className="rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground">
-              Installationen pågår redan. Vänta ett ögonblick och ladda sedan om sidan.
+              Vänta ett ögonblick och ladda sedan om sidan.
             </p>
           ) : <RetryWorkspaceProvisioningButton />}
         </div>

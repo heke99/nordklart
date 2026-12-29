@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — tredje genomförandeomgången
+
+Å1 bekräftad för samtliga sju utvalda versioner i katalogen. Inga verifierade Stripe-priser för publicering. Automatisk städning av färdiga demobolag skulle beröra skyddad historik och är inte genomförd.
+
 ## 2026-12-29 — andra genomförandeomgången
 
 Extern avstämning av betalningar och äldre avvikelser samt oberoende slutgranskning återstår. En grön delmängd avslutar inte ett helt arbete.

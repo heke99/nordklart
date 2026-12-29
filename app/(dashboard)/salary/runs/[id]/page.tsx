@@ -1,5 +1,7 @@
 'use client'
 
+import { PAYSLIP_DELIVERY_NOTICE, collectPayslips } from '@/lib/salary/payslip-download'
+
 import { useState, useEffect, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -64,6 +66,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
   const [availableEmployees, setAvailableEmployees] = useState<Employee[]>([])
   const [preview, setPreview] = useState<PreviewData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [missingPayslips, setMissingPayslips] = useState<string[]>([])
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [addEmployeeKey, setAddEmployeeKey] = useState(0)
   const [preferredPaymentFormat, setPreferredPaymentFormat] = useState<'bg_lb' | 'pain001'>('bg_lb')
@@ -210,21 +213,10 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
   async function handleBulkPayslipDownload() {
     setActionLoading('bulk_payslip')
     try {
-      const { default: JSZip } = await import('jszip')
-      const zip = new JSZip()
       const periodLabel = `${run!.period_year}-${String(run!.period_month).padStart(2, '0')}`
-      let added = 0
-      for (const sre of employees) {
-        const employee = (sre as SalaryRunEmployee & { employee?: { first_name: string; last_name: string } }).employee
-        const res = await fetch(`/api/salary/runs/${id}/payslips/${sre.employee_id}/pdf`)
-        if (!res.ok) continue
-        const blob = await res.blob()
-        const name = employee
-          ? `${employee.last_name}_${employee.first_name}`.replace(/[^A-Za-z0-9_-]/g, '_')
-          : sre.employee_id.slice(0, 8)
-        zip.file(`Lonespec_${periodLabel}_${name}.pdf`, blob)
-        added++
-      }
+      setMissingPayslips([])
+      const { zip, added, missing } = await collectPayslips(id, periodLabel, employees)
+      setMissingPayslips(missing)
       if (added === 0) {
         toast({ title: 'Inga lönespecifikationer kunde laddas ner', variant: 'destructive' })
         return
@@ -238,7 +230,11 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-      toast({ title: 'Lönespecifikationer nedladdade', description: `${added} stycken i zip-arkiv.` })
+      toast({
+        title: missing.length ? 'Alla lönebesked kunde inte hämtas' : 'Lönespecifikationer nedladdade',
+        description: `${added} av ${employees.length} besked i zip-arkivet.`,
+        variant: missing.length ? 'destructive' : 'default',
+      })
     } catch (err) {
       toast({
         title: 'Kunde inte skapa zip-fil',
@@ -361,9 +357,9 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
 
       {/* Employees */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">Anställda ({employees.length})</CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {employees.length > 0 && (
               <Button
                 variant="outline"
@@ -400,6 +396,13 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
             )}
           </div>
         </CardHeader>
+        <p className="px-6 pb-3 text-xs text-muted-foreground">{PAYSLIP_DELIVERY_NOTICE}</p>
+        {missingPayslips.length > 0 && (
+          <div role="alert" className="px-6 pb-3 text-sm text-destructive">
+            Följande lönebesked saknas. Prova att hämta dem enskilt.
+            <ul>{missingPayslips.map(name => <li key={name} className="break-all">{name}</li>)}</ul>
+          </div>
+        )}
         <CardContent className="p-0">
           {employees.length === 0 ? (
             <p className="text-sm text-muted-foreground px-4 py-6 text-center">
@@ -579,6 +582,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
             salaryRunId={id}
             arbetsgivare={(run as SalaryRunWithArbetsgivare).arbetsgivare ?? ''}
             period={run.payment_date.slice(0, 7).replace('-', '')}
+            filingDeadline={taxPayment?.filingDeadline}
             agiGeneratedAt={run.agi_generated_at}
             agiSubmittedAt={run.agi_submitted_at}
             readOnly={!canWrite}

@@ -91,6 +91,7 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     // Only create journal entries for real invoices (not proformas or delivery notes)
     const isRealInvoice = !invoice.document_type || invoice.document_type === 'invoice'
+    let accrualWarning: string | undefined
     let journalEntryId: string | null = null
     if (isRealInvoice && accountingMethod === 'accrual') {
       try {
@@ -104,6 +105,7 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
         )
         if (journalEntry) {
           journalEntryId = journalEntry.id
+          accrualWarning = journalEntry.accrualWarning
           const { error: linkError } = await supabase
             .from('invoices')
             .update({ journal_entry_id: journalEntry.id })
@@ -198,6 +200,7 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
       success: true,
       status: 'sent',
       journal_entry_id: journalEntryId,
+      ...(accrualWarning ? { warnings: [{ code: 'ACCRUAL_INCOMPLETE', message: accrualWarning }] } : {}),
     })
   },
 )

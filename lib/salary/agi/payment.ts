@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
 type TaxRow = {
   tax_withheld: number
   tax_withheld_override?: number | null
@@ -47,4 +49,16 @@ export function paymentMatches(
     && taxes.length <= 1 && Number(taxes[0]?.[1] ?? 0) === totalTax
     && contributions.length <= 1 && Number(contributions[0]?.[1] ?? 0) === totalAvgifterAmount
     && iu.reduce((sum,m) => sum + Number(m[1]), 0) === totalTax
+}
+
+// This serializer supports one current payroll per payment month. Block
+// partial declarations even before a competing payroll has generated XML.
+export async function singlePaymentRun(db: SupabaseClient, companyId: string, period: string, runId: string) {
+  const [year, month] = period.split('-').map(Number)
+  const { data, error } = await db.from('salary_runs').select('id')
+    .eq('company_id', companyId).in('status', ['review', 'approved', 'paid', 'booked'])
+    .gte('payment_date', period + '-01')
+    .lte('payment_date', new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10))
+    .limit(2)
+  return !error && data?.length === 1 && data[0].id === runId
 }

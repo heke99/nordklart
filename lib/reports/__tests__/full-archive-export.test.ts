@@ -409,6 +409,12 @@ describe('generateFullArchive', () => {
       ).rejects.toThrow('No fiscal periods found')
     })
 
+    it('F68 refuses an unreadable register instead of exporting an error as JSON', async () => {
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }, {data:[]}, {data:[]}, {data:[]},
+        { error: {message:'Register offline'}, data:null }])
+      await expect(generateFullArchive(supabase as any, 'company-1', {scope:'all'})).rejects.toThrow('Register offline')
+    })
+
     it('includes imported SIE source files and master-data dumps in all-mode', async () => {
       const importRow = {
         id: 'import-1',
@@ -437,7 +443,7 @@ describe('generateFullArchive', () => {
         { data: [{ id: 'cust-1', name: 'Acme AB' }] }, // customers
         { data: [{ id: 'sup-1', name: 'Supplier AB' }] }, // suppliers
         { data: [{ id: 'inv-1', invoice_number: 'F-001' }] }, // invoices
-        { data: [] }, // invoice_items
+        { data: [{id:'line',invoice_id:'inv-1',aggregate_parent:{company_id:'company-1'}}] }, // invoice_items
         { data: [] }, // invoice_payments
         { data: [] }, // supplier_invoices
         { data: [] }, // supplier_invoice_items
@@ -484,6 +490,15 @@ describe('generateFullArchive', () => {
       expect(zip.file('data/company_settings.json')).not.toBeNull()
 
       const customers = JSON.parse(await zip.file('data/customers.json')!.async('text'))
+      const register = JSON.parse(await zip.file('revision/register.json')!.async('text'))
+      expect(register).toHaveLength(14)
+      for (const item of register) {
+        const content = await zip.file('data/' + item.file)!.async('text')
+        expect(Buffer.byteLength(content)).toBe(item.bytes)
+        expect(Array.isArray(JSON.parse(content))).toBe(true)
+        expect(JSON.parse(content)).toHaveLength(item.rows)
+      }
+      expect(JSON.parse(await zip.file('data/invoice_items.json')!.async('text'))).toEqual([{id:'line',invoice_id:'inv-1'}])
       expect(customers).toEqual([{ id: 'cust-1', name: 'Acme AB' }])
     })
 
@@ -537,8 +552,7 @@ describe('estimateArchiveSize', () => {
     enqueueMany([
       {
         data: [
-          { file_size_bytes: 1_000_000, journal_entry_id: 'e1' },
-          { file_size_bytes: 2_500_000, journal_entry_id: 'e2' },
+          { document_count: '2', document_bytes: '3500000' },
         ],
         count: 2,
       },
@@ -554,8 +568,7 @@ describe('estimateArchiveSize', () => {
 
   it('returns overhead only when no documents in scope', async () => {
     enqueueMany([
-      { data: [], count: 0 }, // journal_entries for periodEntryIds
-      { data: [], count: 0 }, // document_attachments
+      { data: [{ document_count: 0, document_bytes: 0 }] },
     ])
 
     const result = await estimateArchiveSize(supabase as any, 'company-1', 'period', 'p-1')

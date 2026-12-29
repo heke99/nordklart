@@ -41,6 +41,7 @@ export function TaxPaymentPanel({
   const [downloading, setDownloading] = useState(false)
   const [marking, setMarking] = useState(false)
 
+  const pastBankDate = paymentDate < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
   const totalAmount = Math.round((totalTax + totalAvgifter) * 100) / 100
 
   const handleDownload = useCallback(async () => {
@@ -125,6 +126,7 @@ export function TaxPaymentPanel({
             Sista deklarationsdag: {filingDeadline}
           </p>
           <p>Planerad betalningsdag i filen: {paymentDate}</p>
+          {pastBankDate && !taxPaidAt && <p>Betalningsdagen har passerat. Kontrollera skattekontot och bankens bryttider.</p>}
           <p>
             Pengarna ska finnas på skattekontot senast: <span className="text-foreground tabular-nums">{paymentDeadline}</span>
           </p>
@@ -168,7 +170,7 @@ export function TaxPaymentPanel({
                 Skattekontot
               </a>
             </Button>
-            <Button onClick={handleDownload} disabled={downloading || marking}>
+            <Button onClick={handleDownload} disabled={downloading || marking || !!taxPaidAt || pastBankDate}>
               {downloading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (

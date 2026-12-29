@@ -195,44 +195,19 @@ export async function estimateArchiveSize(
   scope: ArchiveScope,
   periodId?: string
 ): Promise<{ total_bytes: number; document_bytes: number; document_count: number }> {
-  let query = supabase
-    .from('document_attachments')
-    .select('file_size_bytes, journal_entry_id', { count: 'exact' })
-    .eq('company_id', companyId)
-    .not('journal_entry_id', 'is', null)
-
-  if (scope === 'period') {
-    if (!periodId) {
-      throw new Error('period_id is required for scope=period')
-    }
-    const periodEntryIds = await fetchAllRows<{ id: string }>(({ from, to }) =>
-      supabase
-        .from('journal_entries')
-        .select('id')
-        .eq('company_id', companyId)
-        .eq('fiscal_period_id', periodId)
-        .in('status', ['posted', 'reversed'])
-        .order('id', { ascending: true }).range(from, to)
-    )
-    const ids = periodEntryIds.map((e) => e.id)
-    if (ids.length === 0) {
-      return { total_bytes: ARCHIVE_OVERHEAD_BYTES, document_bytes: 0, document_count: 0 }
-    }
-    query = query.in('journal_entry_id', ids)
+  if (scope === 'period' && !periodId) throw new Error('period_id is required for scope=period')
+  const { data, error } = await supabase.rpc('archive_document_totals', {
+    p_company_id: companyId, p_period_id: scope === 'period' ? periodId : null,
+  })
+  const documentBytes = Number(data?.[0]?.document_bytes)
+  const count = Number(data?.[0]?.document_count)
+  if (error || !Number.isSafeInteger(documentBytes) || !Number.isSafeInteger(count) || count < 0 || documentBytes < 0) {
+    throw new Error('Kunde inte beräkna arkivets storlek.')
   }
-
-  const { data, error } = await query
-  if (error) {
-    throw new Error(`Failed to estimate archive size: ${error.message}`)
-  }
-
-  const rows = (data as { file_size_bytes: number | null }[]) || []
-  const documentBytes = rows.reduce((sum, r) => sum + (Number(r.file_size_bytes) || 0), 0)
-
   return {
     total_bytes: documentBytes + ARCHIVE_OVERHEAD_BYTES,
     document_bytes: documentBytes,
-    document_count: rows.length,
+    document_count: count,
   }
 }
 
@@ -418,8 +393,12 @@ async function writeDocuments(
         }
       }
     }
-  } catch {
-    // Document fetch failed — archive will still contain reports and audit trail
+  } catch (error) {
+    throw new Error('Dokumentregistret kunde inte läsas.', { cause: error })
+  }
+  if (manifest.some(row => row.status !== 'downloaded')) {
+    if (scope === 'all') throw new Error('Alla dokument kunde inte hämtas.')
+    zip.file('OFULLSTÄNDIGT.txt', 'Dokument saknas. Läs dokument/manifest.json och försök igen.')
   }
 
   dokument.file('manifest.json', JSON.stringify(manifest, null, 2))
@@ -554,6 +533,7 @@ async function writeSieSourceFiles(
         )
         .eq('company_id', companyId)
         .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
         .range(from, to)
     )
 
@@ -645,11 +625,13 @@ async function writeSieSourceFiles(
         .from('sie_account_mappings')
         .select('*')
         .eq('company_id', companyId)
+        .order('id', { ascending: true })
         .range(from, to)
     )
     sieFolder.file('account_mappings.json', JSON.stringify(mappings, null, 2))
-  } catch {
-    // SIE metadata fetch failed — archive will still contain the re-generated SIE files
+    if (manifest.some(row => row.status === 'missing')) throw new Error('SIE-original saknas.')
+  } catch (error) {
+    throw new Error('SIE-underlaget kunde inte hämtas.', { cause: error })
   }
 }
 
@@ -665,46 +647,42 @@ async function writeMasterData(
 ): Promise<void> {
   const data = zip.folder('data')!
 
-  const tables: Array<{ name: string; file: string; orderBy?: string }> = [
+  const tables: Array<{ name: string; file: string; orderBy?: string; parent?: 'invoices' | 'supplier_invoices' | 'receipts' }> = [
     { name: 'customers', file: 'customers.json', orderBy: 'created_at' },
     { name: 'suppliers', file: 'suppliers.json', orderBy: 'created_at' },
     { name: 'invoices', file: 'invoices.json', orderBy: 'invoice_date' },
-    { name: 'invoice_items', file: 'invoice_items.json' },
+    { name: 'invoice_items', file: 'invoice_items.json', parent: 'invoices' },
     { name: 'invoice_payments', file: 'invoice_payments.json', orderBy: 'payment_date' },
     { name: 'supplier_invoices', file: 'supplier_invoices.json', orderBy: 'invoice_date' },
-    { name: 'supplier_invoice_items', file: 'supplier_invoice_items.json' },
+    { name: 'supplier_invoice_items', file: 'supplier_invoice_items.json', parent: 'supplier_invoices' },
     { name: 'receipts', file: 'receipts.json', orderBy: 'receipt_date' },
-    { name: 'receipt_line_items', file: 'receipt_line_items.json' },
-    { name: 'transactions', file: 'transactions.json', orderBy: 'booking_date' },
+    { name: 'receipt_line_items', file: 'receipt_line_items.json', parent: 'receipts' },
+    { name: 'transactions', file: 'transactions.json', orderBy: 'date' },
     { name: 'mapping_rules', file: 'mapping_rules.json' },
     { name: 'categorization_templates', file: 'categorization_templates.json' },
     { name: 'bank_file_imports', file: 'bank_file_imports.json', orderBy: 'created_at' },
     { name: 'company_settings', file: 'company_settings.json' },
   ]
 
-  await Promise.all(
-    tables.map(async (t) => {
-      try {
-        const rows = await fetchAllRows<Record<string, unknown>>(({ from, to }) => {
-          let q = supabase.from(t.name).select('*').eq('company_id', companyId)
-          if (t.orderBy) {
-            q = q.order(t.orderBy, { ascending: true })
-          }
-          return q.range(from, to)
-        })
-        data.file(t.file, JSON.stringify(rows, null, 2))
-      } catch (err) {
-        data.file(
-          t.file,
-          JSON.stringify(
-            { error: err instanceof Error ? err.message : 'Fetch failed', rows: [] },
-            null,
-            2
-          )
-        )
-      }
+  const manifest: Array<{file: string; rows: number; bytes: number}> = []
+  for (const table of tables) {
+    const rows = await fetchAllRows<unknown>(({ from, to }) => {
+      const columns = table.parent ? `*,aggregate_parent:${table.parent}!inner(company_id)` as const : '*'
+      const companyFilter = table.parent ? 'aggregate_parent.company_id' : 'company_id'
+      let query = supabase.from(table.name).select(columns).eq(companyFilter, companyId)
+      if (table.orderBy) query = query.order(table.orderBy, { ascending: true })
+      return query.order('id', { ascending: true }).range(from, to)
     })
-  )
+    if (table.parent) {
+      for (const row of rows) {
+        if (row && typeof row === 'object' && 'aggregate_parent' in row) delete row.aggregate_parent
+      }
+    }
+    const contents = JSON.stringify(rows, null, 2)
+    data.file(table.file, contents)
+    manifest.push({file: table.file, rows: rows.length, bytes: Buffer.byteLength(contents, 'utf8')})
+  }
+  zip.file('revision/register.json', JSON.stringify(manifest, null, 2))
 }
 
 function sanitizeFileName(name: string): string {

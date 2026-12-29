@@ -28,7 +28,7 @@ describe('fetchAccountSums', () => {
 })
 
 it('F125 prevents a partial result when the reversal lookup fails', async () => {
-  const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST202' } })
+  const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: '57014' } })
   const fallback = vi.fn()
   await expect(fetchAccountSums({ rpc } as never,
     { companyId: 'c', fiscalPeriodId: 'fp', excludeSourceTypes: ['year_end'] }, fallback,

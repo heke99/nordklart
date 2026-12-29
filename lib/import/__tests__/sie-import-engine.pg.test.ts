@@ -455,3 +455,51 @@ describe('complete_sie_import (controlled finalization, I17/I18)', () => {
     expect(rows[0].archive_error).toBe('archive down')
   })
 })
+
+it('aborts on locked next period and revokes continuity verification on undo', async () => {
+  const { userId, companyId, fiscalPeriodId } = await seed()
+  const importId = await insertImportRow({ companyId, userId, fiscalPeriodId })
+  const next = await insertFiscalPeriod({ userId, companyId, periodStart: '2026-01-01', periodEnd: '2026-12-31', name: '2026' })
+  const source = voucher('A', 1, '2025-02-01', [
+    { account: '1930', debit: 175.35, credit: 0 },
+    { account: '2091', debit: 0, credit: 175.35 },
+  ])
+  await stage(importId, companyId, [source])
+  const opts = { next_period_ob: { lines: source.lines } }
+  const db = getPool()
+  const read = async () => (await db.query('SELECT continuity_verified,opening_balance_entry_id FROM fiscal_periods WHERE id=$1', [next])).rows[0]
+  await db.query('UPDATE fiscal_periods SET locked_at=now() WHERE id=$1', [next])
+  await expect(finalize(companyId, importId, userId, opts)).rejects.toThrow(/SIE_NEXT_PERIOD_LOCKED/)
+  expect((await db.query('SELECT id FROM journal_entries WHERE sie_import_id=$1', [importId])).rows).toHaveLength(0)
+  await db.query('UPDATE fiscal_periods SET locked_at=null WHERE id=$1', [next])
+  await finalize(companyId, importId, userId, opts)
+  expect(await read()).toEqual({ continuity_verified: true, opening_balance_entry_id: expect.any(String) })
+  await db.query("SELECT public.complete_sie_import($1::uuid,$2::uuid,'completed',NULL,'[]'::jsonb,true,NULL,'a.se')", [companyId, importId])
+  await db.query('SELECT public.undo_sie_import_internal($1::uuid,$2::uuid,$3::uuid)', [companyId, importId, userId])
+  expect(await read()).toEqual({ continuity_verified: null, opening_balance_entry_id: null })
+})
+
+it('persists company account mappings across database sessions and accepts manual override', async () => {
+  const { companyId, userId } = await seed()
+  const db = getPool()
+  const other = await db.connect()
+  try {
+    for (const target of ['1930', '2440']) {
+      const result = await db.query(
+        `INSERT INTO public.sie_account_mappings
+         (user_id,company_id,source_account,source_name,target_account,confidence,match_type)
+         VALUES ($1,$2,'1901','Bank',$3,1,'manual')
+         ON CONFLICT(company_id,source_account) DO UPDATE SET target_account=excluded.target_account`,
+        [userId, companyId, target],
+      )
+      expect(result.rowCount).toBe(1)
+      const read = await other.query(
+        "SELECT user_id,target_account FROM public.sie_account_mappings WHERE company_id=$1 AND source_account='1901'",
+        [companyId],
+      )
+      expect(read.rows).toEqual([{ user_id: userId, target_account: target }])
+    }
+  } finally {
+    other.release()
+  }
+})

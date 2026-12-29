@@ -21,12 +21,12 @@ export interface AccountSumsParams {
  *
  * `rowFallback` computes the same sums from rows. It runs only when the RPC is
  * not available (e.g. a database that has not received the migration yet);
- * filters involving reversal pairs require the RPC.
+ * the fallback verifies reversal parents separately.
  */
 export async function fetchAccountSums(
   supabase: SupabaseClient,
   params: AccountSumsParams,
-  rowFallback: () => Promise<Array<{ account_number: string; debit_amount: number | string | null; credit_amount: number | string | null }>>,
+  rowFallback: () => Promise<Array<{ account_number: string; debit_amount: number | string | null; credit_amount: number | string | null; journal_entries?: { reverses_id?: string | null } }>>,
 ): Promise<AccountSums> {
   const sums: AccountSums = new Map()
 
@@ -45,13 +45,26 @@ export async function fetchAccountSums(
       }
       return sums
     }
-    if (params.excludeSourceTypes?.length) {
+    if (params.excludeSourceTypes?.length && error?.code !== 'PGRST202') {
       throw new Error('Kunde inte kontrollera vändningar för undantagna verifikationer.')
     }
     if (error) log.warn('account_period_sums unavailable, summing rows', { code: (error as { code?: string }).code })
   }
 
-  for (const line of await rowFallback()) {
+  const lines = await rowFallback()
+  const excluded = new Set<string>()
+  if (params.excludeSourceTypes?.length) {
+    const ids = [...new Set(lines.map(l => l.journal_entries?.reverses_id).filter((id): id is string => !!id))]
+    for (let i = 0; i < ids.length; i += 100) {
+      const batch = ids.slice(i, i + 100)
+      const { data, error } = await supabase.from('journal_entries').select('id, source_type')
+        .eq('company_id', params.companyId).in('id', batch)
+      if (error || data?.length !== batch.length) throw new Error('Kunde inte kontrollera vändningar.')
+      for (const entry of data) if (params.excludeSourceTypes.includes(entry.source_type)) excluded.add(entry.id)
+    }
+  }
+  for (const line of lines) {
+    if (excluded.has(line.journal_entries?.reverses_id ?? '')) continue
     const current = sums.get(line.account_number) ?? { debit: 0, credit: 0 }
     current.debit += Number(line.debit_amount) || 0
     current.credit += Number(line.credit_amount) || 0

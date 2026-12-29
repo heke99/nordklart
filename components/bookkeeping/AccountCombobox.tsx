@@ -216,7 +216,7 @@ export default function AccountCombobox({ value, accounts, onChange, onCommit, o
       {isOpen && flatList.length > 0 && (
         <div
           ref={listRef}
-          className="absolute z-50 top-full left-0 mt-1 min-w-[24rem] w-[max(100%,34rem)] max-h-[300px] overflow-y-auto rounded-md border border-input bg-card shadow-md"
+          className="absolute z-50 top-full left-0 mt-1 w-full md:w-[max(100%,34rem)] md:max-w-[calc(100vw-2rem)] max-h-[300px] overflow-y-auto rounded-md border border-input bg-card shadow-md"
         >
           {groupedAccounts.map((group) => (
             <div key={group.className}>
@@ -252,7 +252,7 @@ export default function AccountCombobox({ value, accounts, onChange, onCommit, o
 
       {/* Empty state */}
       {isOpen && search.trim() && flatList.length === 0 && (
-        <div className="absolute z-50 top-full left-0 mt-1 min-w-[24rem] w-[max(100%,34rem)] rounded-md border border-input bg-card shadow-md p-3">
+        <div className="absolute z-50 top-full left-0 mt-1 w-full md:w-[max(100%,34rem)] md:max-w-[calc(100vw-2rem)] rounded-md border border-input bg-card shadow-md p-3">
           <p className="text-sm text-muted-foreground">
             Hittade inget konto som matchar.
           </p>

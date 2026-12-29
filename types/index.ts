@@ -171,7 +171,7 @@ export type CustomerType =
   | 'non_eu_business'   // Non-EU company
 
 // Invoice status
-export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'partially_paid' | 'overdue' | 'cancelled' | 'credited' | 'disputed' | 'collection_ready' | 'written_off'
+export type InvoiceStatus = 'financing_pending' | 'assigned' | 'pledged' | 'draft' | 'sent' | 'paid' | 'partially_paid' | 'overdue' | 'cancelled' | 'credited' | 'disputed' | 'collection_ready' | 'written_off'
 
 // Invoice document type
 export type InvoiceDocumentType = 'invoice' | 'proforma' | 'delivery_note'
@@ -3142,6 +3142,7 @@ export interface ContinuityDiscrepancy {
 }
 
 export interface ContinuityCheckResult {
+  reason?: string
   valid: boolean
   period_name: string
   previous_period_name: string | null

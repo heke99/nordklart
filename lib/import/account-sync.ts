@@ -37,7 +37,7 @@ function emptyResult(): AccountSyncResult {
  * BAS reference when the number is in BAS_REFERENCE (incl. description and
  * k2_excluded), otherwise derived from the account number.
  */
-function buildInsertRow(
+export function buildSieAccountRow(
   accountNumber: string,
   accountName: string,
   basRef: BASReferenceAccount | undefined,
@@ -176,7 +176,7 @@ export async function syncMappedAccounts(
         basRef?.account_name ??
         fallbackNames.get(num) ??
         `Konto ${num}`
-      return buildInsertRow(num, name, basRef, companyId, userId)
+      return buildSieAccountRow(num, name, basRef, companyId, userId)
     })
 
     const { error: insertError } = await supabase.from('chart_of_accounts').insert(inserts)

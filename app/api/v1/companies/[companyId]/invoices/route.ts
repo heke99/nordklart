@@ -43,6 +43,9 @@ const InvoiceStatus = z.enum([
   'disputed',
   'collection_ready',
   'written_off',
+  'financing_pending',
+  'assigned',
+  'pledged',
 ])
 
 const InvoiceDocumentType = z.enum(['invoice', 'proforma', 'delivery_note'])

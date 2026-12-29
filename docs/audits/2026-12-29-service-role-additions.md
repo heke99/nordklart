@@ -10,3 +10,9 @@ Båda funktionerna kräver tjänsterollen. Före första bokning kontrollerar `r
 ## Avyttring av tillgång
 
 `lib/bokslut/assets/commit-asset-disposal.ts` används efter att avyttringsrutten kontrollerat skrivrätt och tjänsten läst tillgången och bokförda avskrivningar via användarens företagsavgränsade klient. Journalrader och belopp byggs på servern. Enbart RPC-anropet använder tjänstebehörighet. `commit_asset_disposal` kontrollerar aktörens aktuella skrivrätt med `resolve_company_access_for_user`, låser perioden och företagets tillgång, jämför version och avskrivningar samt bokför och markerar avyttringen i en transaktion.
+
+## Fakturafinansiering
+
+I `lib/invoice-financing/service.ts` kräver acceptans skrivrätt i aktivt företag via `withRouteContext` eller företagsbehörighet och `financing:write` via v1. Ansökan, det öppna erbjudandet, fakturan och inställningarna läses med anroparens klient och företagsfilter. Tjänsteklienten kontrollerar `resolve_company_access_for_user` innan `claim_financing_offer` reserverar fakturan. Saknad skrivrätt och läsfel stoppar anrop till finansiären.
+
+Enbart servern får lämna finansiärens utfall till `resolve_financing_claim`. Båda skrivfunktionerna låser företagets ansökan och matchar företag, ansökan, erbjudande och status. Utbetalning förutsätter en bokförd verifikation för samma företag och faktura. Vid okänd utgång ligger reservationen kvar för avstämning. Kontrollerna provas i `lib/invoice-financing/__tests__/service.test.ts` och databasproven för finansiering.

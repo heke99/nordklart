@@ -307,6 +307,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         )
         if (entry) {
           journalEntryId = entry.id
+          if (entry.accrualWarning) warnings.push({ code: 'ACCRUAL_INCOMPLETE', message: entry.accrualWarning })
           // Supabase returns { data, error } — never rejects on DB error.
           // A failed write-back leaves the invoice with a real journal
           // entry in the ledger but no pointer on the row, which is

@@ -1,5 +1,7 @@
 'use client'
 
+import { PAYSLIP_DELIVERY_NOTICE } from '@/lib/salary/payslip-download'
+
 import { useState, useEffect, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -186,7 +188,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
               <div className="space-y-2">
                 <Label htmlFor="email">E-post</Label>
                 <Input id="email" name="email" type="email" defaultValue={employee.email || ''} disabled={!canWrite} />
-                <p className="text-xs text-muted-foreground">Krävs för att skicka lönebesked</p>
+                <p className="text-xs text-muted-foreground">{PAYSLIP_DELIVERY_NOTICE}</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="phone">Telefon</Label>

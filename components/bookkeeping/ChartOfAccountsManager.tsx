@@ -83,7 +83,7 @@ export default function ChartOfAccountsManager() {
   // -------------------------------------------
 
   const fetchAccounts = useCallback(async () => {
-    const res = await fetch('/api/bookkeeping/accounts')
+    const res = await fetch('/api/bookkeeping/accounts?active=false')
     const { data } = await res.json()
     setAccounts(data || [])
   }, [])
@@ -176,8 +176,8 @@ export default function ChartOfAccountsManager() {
         body: JSON.stringify({ account_numbers: [accountNumber] }),
       })
       if (!res.ok) throw new Error(t('toast_activate_failed'))
-      const { activated } = await res.json()
-      if (activated > 0) {
+      const { activated, reactivated } = await res.json()
+      if (activated > 0 || reactivated > 0) {
         toast({ title: t('toast_activated_title'), description: t('toast_activated_description', { number: accountNumber }) })
       }
       await refreshAll()
@@ -462,7 +462,7 @@ export default function ChartOfAccountsManager() {
             .map(([cls, classAccounts]) => {
               const classNum = Number(cls)
               const isExpanded = expandedClasses.has(classNum) || !!searchQuery
-              const activatedCount = classAccounts.filter((a) => a.is_activated).length
+              const activatedCount = classAccounts.filter((a) => a.is_active).length
 
               return (
                 <Card key={cls}>
@@ -502,7 +502,7 @@ export default function ChartOfAccountsManager() {
                             <tr
                               key={account.account_number}
                               className={`border-b last:border-0 ${
-                                account.is_activated ? 'bg-muted/30' : ''
+                                account.is_active ? 'bg-muted/30' : ''
                               }`}
                             >
                               <td className="py-2">
@@ -529,7 +529,7 @@ export default function ChartOfAccountsManager() {
                                 </Badge>
                               </td>
                               <td className="py-2 text-right">
-                                {account.is_activated ? (
+                                {account.is_active ? (
                                   <span className="inline-flex items-center gap-1 text-xs text-success">
                                     <CheckCircle2 className="h-3.5 w-3.5" />
                                     {t('activated')}

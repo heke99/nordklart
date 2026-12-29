@@ -144,6 +144,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: result }, { headers: { 'Cache-Control': 'no-store' } })
   }
 
+  // The compatibility path is only for a not-yet-deployed RPC. A write
+  // error must remain visible and must not trigger a second mutation.
+  if (!error || !['PGRST202', '42883'].includes(error.code)) {
+    log.error('Onboarding RPC failed', { code: error?.code })
+    return NextResponse.json({ error: 'Kunde inte spara arbetsytan. Försök igen.' }, { status: 503 })
+  }
+
   // The choice is optional and must never block a provisioned workspace. Keep
   // persistence best-effort during a staged database rollout, while logging a
   // server-side signal for investigation.
@@ -160,6 +167,7 @@ export async function POST(request: Request) {
     })
   }
 
+  if (!fallbackSessionId) return NextResponse.json({ error: 'Kunde inte spara arbetsytan. Försök igen.' }, { status: 503 })
   return NextResponse.json({
     data: {
       session_id: fallbackSessionId,

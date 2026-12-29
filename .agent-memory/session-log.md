@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — tredje genomförandeomgången
+
+Första breda omprovet gav fyra PG-fel och åtta kassaflödesfel på en äldre kodkopia. Korrigerade datumkontrollens körordning och gamla testförutsättningar. Nytt omprov på gemensam kopia med 524 migreringar.
+
 ## 2026-12-29 — andra genomförandeomgången
 
 Reproducerade dubblerad IB, tredubblat resultat efter två omöppningar, typfel vid ändringsbegäran, datumglapp och tre sena betalningshändelser. Rättningar testade med syntetiska data.

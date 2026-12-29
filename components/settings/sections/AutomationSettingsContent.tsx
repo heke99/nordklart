@@ -164,14 +164,25 @@ export function AutomationSettingsContent() {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev))
   }
 
-  async function save() {
-    if (!form) return
+  async function save(values: FormData) {
+    if (!form || saving) return
+    const cap = values.get('max-amount')
+    const payload = {
+      ...form,
+      min_auto_confidence: Number(values.get('min-auto')) / 100,
+      min_suggestion_confidence: Number(values.get('min-suggest')) / 100,
+      max_auto_book_amount: cap === '' ? null : Number(cap),
+    }
+    if (payload.min_suggestion_confidence > payload.min_auto_confidence) {
+      toast({ title: 'Förslagsgränsen får inte överstiga gränsen för automatisk bokföring.', variant: 'destructive' })
+      return
+    }
     setSaving(true)
     try {
       const res = await fetch('/api/automation/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       })
       const json = await res.json()
       if (!res.ok) {
@@ -179,6 +190,8 @@ export function AutomationSettingsContent() {
         return
       }
       toast({ title: 'Automationsinställningarna sparades' })
+    } catch {
+      toast({ title: 'Kunde inte spara. Kontrollera anslutningen och försök igen.', variant: 'destructive' })
     } finally {
       setSaving(false)
     }
@@ -194,7 +207,10 @@ export function AutomationSettingsContent() {
   }
 
   return (
-    <div className="space-y-6">
+    <form className="space-y-6" onSubmit={(event) => {
+      event.preventDefault()
+      void save(new FormData(event.currentTarget))
+    }}>
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -256,10 +272,10 @@ export function AutomationSettingsContent() {
               type="number"
               min={50}
               max={100}
-              value={Math.round(form.min_auto_confidence * 100)}
-              onChange={(e) =>
-                update('min_auto_confidence', Math.min(100, Math.max(50, Number(e.target.value))) / 100)
-              }
+              name="min-auto"
+              required
+              step="any"
+              defaultValue={Number((form.min_auto_confidence * 100).toFixed(10))}
             />
             <p className="text-xs text-muted-foreground">Standard 95 %. Lägre än 50 % tillåts inte.</p>
           </div>
@@ -270,13 +286,10 @@ export function AutomationSettingsContent() {
               type="number"
               min={0}
               max={100}
-              value={Math.round(form.min_suggestion_confidence * 100)}
-              onChange={(e) =>
-                update(
-                  'min_suggestion_confidence',
-                  Math.min(100, Math.max(0, Number(e.target.value))) / 100,
-                )
-              }
+              name="min-suggest"
+              required
+              step="any"
+              defaultValue={Number((form.min_suggestion_confidence * 100).toFixed(10))}
             />
             <p className="text-xs text-muted-foreground">Standard 70 %.</p>
           </div>
@@ -285,18 +298,15 @@ export function AutomationSettingsContent() {
             <Input
               id="max-amount"
               type="number"
-              min={0}
+              name="max-amount"
+              min="0.01"
+              step="0.01"
               placeholder="Ingen gräns"
-              value={form.max_auto_book_amount ?? ''}
-              onChange={(e) =>
-                update(
-                  'max_auto_book_amount',
-                  e.target.value === '' ? null : Math.max(1, Number(e.target.value)),
-                )
-              }
+              defaultValue={form.max_auto_book_amount ?? ''}
             />
             <p className="text-xs text-muted-foreground">
-              Transaktioner över gränsen blir alltid förslag. Tomt = ingen gräns.
+              Ange minst 0,01 kr eller lämna tomt för ingen gräns. Välj läget Föreslå
+              för att stoppa automatisk bokföring.
             </p>
           </div>
         </CardContent>
@@ -328,12 +338,12 @@ export function AutomationSettingsContent() {
       </Card>
 
       <div className="flex justify-end">
-        <Button onClick={() => void save()} disabled={saving}>
+        <Button type="submit" disabled={saving}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           Spara inställningar
         </Button>
       </div>
-    </div>
+    </form>
   )
 }
 

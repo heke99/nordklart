@@ -17,6 +17,8 @@ interface InvoiceData {
   invoiceDate: string
   dueDate: string
   total: number
+  remainingAmount: number
+  paidAmount: number
   currency: string
   customerName: string
   reminderLevel: number
@@ -147,6 +149,10 @@ export default function InvoiceActionPage({ params }: { params: Promise<{ token:
   }
 
   // Calculate days overdue
+  if (invoice.totalDue === 0) {
+    return <p className="p-6 text-center">Det finns inget aktuellt krav på denna länk. Kontakta avsändaren vid frågor.</p>
+  }
+
   const dueDate = new Date(invoice.dueDate)
   const now = new Date()
   const daysOverdue = Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24))
@@ -192,11 +198,21 @@ export default function InvoiceActionPage({ params }: { params: Promise<{ token:
                 Förfallen med {daysOverdue} dagar
               </p>
 
-              {(invoice.interestAmount > 0 || invoice.reminderFee > 0) && (
+              {(invoice.remainingAmount !== invoice.total || invoice.interestAmount > 0 || invoice.reminderFee > 0) && (
                 <div className="space-y-1 text-sm tabular-nums">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Ursprungligt belopp</span>
                     <span>{formatCurrency(invoice.total, invoice.currency)}</span>
+                  </div>
+                  {invoice.paidAmount > 0 && (
+                    <div className="flex justify-between">
+                      <span>Avräknad betalning</span>
+                      <span>{formatCurrency(-invoice.paidAmount, invoice.currency)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span>Återstår av fakturan</span>
+                    <span>{formatCurrency(invoice.remainingAmount, invoice.currency)}</span>
                   </div>
                   {invoice.interestAmount > 0 && (
                     <div className="flex justify-between">
@@ -220,7 +236,7 @@ export default function InvoiceActionPage({ params }: { params: Promise<{ token:
               )}
 
               <p className="text-2xl font-bold text-destructive tabular-nums">
-                {formatCurrency(invoice.totalDue || invoice.total, invoice.currency)}
+                {formatCurrency(invoice.totalDue, invoice.currency)}
               </p>
               {(invoice.interestAmount > 0 || invoice.reminderFee > 0) && (
                 <p className="text-xs text-muted-foreground">

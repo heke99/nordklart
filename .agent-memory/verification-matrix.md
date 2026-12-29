@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — tredje genomförandeomgången
+
+25/25 PG vid omprov av de fyra berörda filerna. 103 riktade inklusive kassaflöde. 440 rapport- och periodprov, två överhoppade. Arkivets 1 001 dokument summerar till 501 501 byte. Övriga delprov i plan-status.md.
+
 ## 2026-12-29 — andra genomförandeomgången
 
 Betalningar 20 PG och 58 unit. Import/SIE 622. Perioder, kontosummor och bankdatum 12 PG i UTC. Se plan-status.md för fler delprov. Separata körningar kan överlappa.
