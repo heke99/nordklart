@@ -153,6 +153,23 @@ ON CONFLICT (id) DO UPDATE SET
   return `${header}\n${insert}\nNOTIFY pgrst, 'reload schema';\n`
 }
 
+// The manual import and SQL generator must use the same content version.
+// A reference file often has no independent frontmatter version.
+export function registryVersion(atom: Pick<DiscoveredAtom, 'id' | 'body'>, manifest: Manifest): number {
+  const previous = manifest[atom.id]
+  if (!previous) return 1
+  if (!Number.isSafeInteger(previous.version) || previous.version < 1 || !previous.hash) {
+    throw new Error('Invalid registry version for ' + atom.id)
+  }
+  return previous.hash === sha256(atom.body) ? previous.version : previous.version + 1
+}
+
+export function manualRegistryVersions(atoms: DiscoveredAtom[]): Record<string, number> {
+  const manifest = loadManifest()
+  if (!Object.keys(manifest).length) throw new Error('Missing or invalid skill manifest')
+  return Object.fromEntries(atoms.map(atom => [atom.id, registryVersion(atom, manifest)]))
+}
+
 async function main() {
   const atoms = await discoverAtoms(ROOT)
   if (atoms.length === 0) {
@@ -197,8 +214,7 @@ async function main() {
   const versions: Record<string, number> = {}
   for (const atom of atoms) {
     const hash = onDisk.get(atom.id)!
-    const prev = manifest[atom.id]
-    const version = !prev ? 1 : prev.hash === hash ? prev.version : prev.version + 1
+    const version = registryVersion(atom, manifest)
     versions[atom.id] = version
     newManifest[atom.id] = { hash, version }
   }
