@@ -100,7 +100,7 @@ registerEndpoint({
   reversible: false,
   dryRunSupported: false,
   request: { contentType: 'multipart/form-data' },
-  response: { success: SieImportAccepted },
+  response: { status: 202, success: SieImportAccepted },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

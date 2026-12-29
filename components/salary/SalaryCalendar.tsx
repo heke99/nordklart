@@ -63,6 +63,8 @@ interface AbsenceDay {
 interface WorkedDay {
   id: string
   work_date: string
+  start_time?: string | null
+  end_time?: string | null
   hours: number
   notes: string | null
 }
@@ -586,6 +588,8 @@ function BulkWorkedDialog({
   onSaved,
 }: BulkWorkedDialogProps) {
   const [hours, setHours] = useState<string>('8')
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
   const [notes, setNotes] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -618,12 +622,15 @@ function BulkWorkedDialog({
         onSaved([])
         return
       }
+      if (Boolean(startTime) !== Boolean(endTime)) throw new Error('Ange både starttid och sluttid.')
       const res = await fetch(`/api/salary/employees/${employeeId}/worked-hours/batch`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           dates,
           hours: hoursNum,
+          start_time: startTime || undefined,
+          end_time: endTime || undefined,
           notes: notes.trim() || undefined,
           salary_run_employee_id: salaryRunEmployeeId,
         }),
@@ -672,6 +679,24 @@ function BulkWorkedDialog({
               Sätt till 0 för att ta bort arbetad tid på de valda dagarna.
             </p>
           </div>
+
+          {!isClear && (
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="grid min-w-0 gap-1 text-xs font-medium">
+                  Starttid
+                  <input className="min-w-0 rounded-md border p-2" type="time" value={startTime} onChange={e => setStartTime(e.target.value)} />
+                </label>
+                <label className="grid min-w-0 gap-1 text-xs font-medium">
+                  Sluttid
+                  <input className="min-w-0 rounded-md border p-2" type="time" value={endTime} onChange={e => setEndTime(e.target.value)} />
+                </label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Ange tider för OB. Utan tider räknas passet som dagtid och eventuella tidigare klockslag tas bort.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <label className="text-xs font-medium" htmlFor="bulk-w-notes">Anteckning (valfri)</label>
@@ -955,7 +980,9 @@ function DayInspectorDialog({
                 <Clock className="h-4 w-4 text-emerald-700" />
                 <div>
                   <div className="font-medium">Arbetad tid</div>
-                  <div className="text-xs text-muted-foreground tabular-nums">{worked.hours} timmar</div>
+                  <div className="text-xs text-muted-foreground tabular-nums">{worked.hours} timmar
+                    {worked.start_time && worked.end_time && ` · ${worked.start_time.slice(0, 5)}–${worked.end_time.slice(0, 5)}`}
+                  </div>
                   {worked.notes && <div className="text-xs text-muted-foreground italic">{worked.notes}</div>}
                 </div>
               </div>

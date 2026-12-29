@@ -260,3 +260,39 @@ describe('L5 – semesterunderlag från frånvarokalender till skrivning', () =>
     })
   }
 })
+
+describe('F33 and F197 – time and saved settings through to journal drafts',()=>{
+  it('uses single and batch evening shifts and includes their premium in percentage accrual',async()=>{
+    const shift = {employee_id:'e1',hours:4,start_time:'18:00:00',end_time:'22:00:00'}
+    const {client,rpc}=makeSupabase({
+      salary_runs:RUN,
+      salary_run_employees:[employee('e1',{salary_type:'hourly',hourly_rate:200,monthly_salary:0,vacation_rule:'procentregeln'})],
+      salary_worked_days:[9,10,11].map(day=>({...shift,work_date:'2026-03-'+String(day).padStart(2,'0')})),
+      shift_premium_rules:[{id:'rule',is_active:true,applies_to_all_employees:true,day_of_week:[1,2,3,4,5],
+        start_time:'18:00',end_time:'22:00',premium_percent:25,item_type:'ob_weekday_evening',priority:0}],
+    },{data:RUN,error:null})
+    expect(await runSalaryCalculation({supabase:client,companyId:COMPANY,salaryRunId:RUN.id,log,requestId:'r'})).toMatchObject({ok:true})
+    const write=rpc.mock.calls[0][1].p_employees[0]
+    expect(write.update).toMatchObject({hours_worked:12,gross_salary:3000,vacation_accrual:360})
+    const premium=write.insert_lines.filter((line:{item_type:string})=>line.item_type==='ob_weekday_evening')
+    expect(premium.map((line:{amount:number})=>line.amount)).toEqual([200,200,200])
+  })
+
+  it('F197 uses L and a 0.8 percent supplement in the next run for a new contract',async()=>{
+    const {salaryDefaults}=await import('../defaults')
+    const {toBookingEmployee}=await import('../booking-employee')
+    const {buildPayrollInputs}=await import('../salary-entries')
+    const prefs=salaryDefaults({salary_vacation_rule:'sammaloneregeln',salary_semestertillagg_rate:0.008,
+      default_voucher_series_per_source_type:{salary_payment:'L'}})!
+    const run={...RUN,voucher_series:prefs.voucher_series}
+    const person=employee('e1',{monthly_salary:21000,vacation_rule:prefs.vacation_rule,semestertillagg_rate:prefs.semestertillagg_rate})
+    const {client,rpc}=makeSupabase({salary_runs:run,salary_run_employees:[person]},{data:run,error:null})
+    expect(await runSalaryCalculation({supabase:client,companyId:COMPANY,salaryRunId:RUN.id,log,requestId:'r'})).toMatchObject({ok:true})
+    const {p_employees:[write],p_totals}=rpc.mock.calls[0][1]
+    expect(write.update.vacation_accrual).toBe(350)
+    const result=buildPayrollInputs({...run,...p_totals,employees:[toBookingEmployee({...person,...write.update,line_items:write.insert_lines})]},'period')
+    expect(result.salaryInput.voucher_series).toBe('L')
+    expect(result.vacationInput?.voucher_series).toBe('L')
+    expect(result.vacationInput?.lines.find(l=>l.account_number==='2920')?.credit_amount).toBe(350)
+  })
+})

@@ -1,0 +1,297 @@
+// Start with the local PG test environment and LOCAL_POSTGREST_BIN=/path/to/postgrest
+// node_modules/.bin/vitest run --config tests/audit/openapi-recovery.vitest.ts
+import { spawn, type ChildProcess } from 'node:child_process'
+import { createHmac, randomBytes } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import Ajv from 'ajv'
+import { GET as openApi } from '@/app/api/v1/openapi.json/route'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { getPool } from '@/tests/pg/setup'
+import {
+  seedCompany,
+  insertChartAccounts,
+  insertDraftJournalEntry,
+  satisfyManualCashReconciliation,
+  insertTransaction,
+} from '@/tests/pg/fixtures'
+const test = vi.hoisted(() => ({ ctx: {} }))
+vi.mock('@/lib/init', () => ({ ensureInitialized: vi.fn() }))
+vi.mock('@/lib/events', () => ({ eventBus: { emit: vi.fn() } }))
+
+vi.mock('@/lib/supabase/server', () => ({
+  createServiceClient: () => service,
+  createServiceClientNoCookies: () => service,
+}))
+let installed = false
+let service: SupabaseClient
+type Handler = (request: Request, ctx: unknown, params: unknown) => Promise<Response>
+const handlers = vi.hoisted(() => new Map<string, Handler>())
+vi.mock('@/lib/api/v1/with-api-v1', () => ({
+  withApiV1: (operation: string, handler: Handler) => {
+    handlers.set(operation, handler)
+    return handler
+  },
+}))
+
+interface Operation {
+  operationId: string
+  parameters: Array<{ name: string; in: string }>
+  responses: Record<string, { content: Record<string, { schema: object }> }>
+}
+
+const cases = readFileSync('docs/audits/system/underlag/fort-kontrakt.tsv', 'utf8')
+  .trim()
+  .split('\n')
+  .map((line) => line.split('\t'))
+  .filter((row) => row[7].startsWith('FAIL'))
+  .map((row) => [row[0].replace(/\[(\w+)\]/g, '{$1}'), row[3]] as const)
+
+let seed: Awaited<ReturnType<typeof seedCompany>>
+let server: ChildProcess | undefined
+let companyId: string
+beforeAll(async () => {
+  const { PGHOST, PGPORT, PGUSER, PGDATABASE, LOCAL_POSTGREST_BIN } = process.env
+  if (!PGHOST?.startsWith('/') || !PGPORT || !PGUSER || !PGDATABASE || !LOCAL_POSTGREST_BIN) {
+    throw new Error('Disposable local Unix socket PostgreSQL and LOCAL_POSTGREST_BIN required.')
+  }
+  const {
+    rows: [db],
+  } = await getPool().query("select inet_server_addr() addr, current_setting('port') port")
+  expect(db).toEqual({ addr: null, port: PGPORT })
+  // The local PG fixture's auth.role() reads the pre-PostgREST 10 GUC.
+  // Bridge only the claims PostgREST has already validated.
+  await getPool().query(`create function public.audit_openapi_test_claims() returns void language sql as $$
+    select set_config('request.jwt.claim.role',current_setting('request.jwt.claims')::json->>'role',true);
+    select set_config('request.jwt.claim.sub',current_setting('request.jwt.claims')::json->>'sub',true);
+    select null::void
+  $$`)
+  installed = true
+  seed = await seedCompany()
+  companyId = seed.companyId
+  const secret = randomBytes(32).toString('hex')
+  const base = 'http://127.0.0.1:50864'
+  server = spawn(LOCAL_POSTGREST_BIN, [], {
+    env: {
+      NODE_ENV: 'test',
+      PGHOST,
+      PGPORT,
+      PGUSER,
+      PGDATABASE,
+      GHCRTS: '-N1',
+      PGRST_DB_PRE_REQUEST: 'public.audit_openapi_test_claims',
+      PGRST_DB_URI: 'postgresql:///',
+      PGRST_SERVER_HOST: '127.0.0.1',
+      PGRST_SERVER_PORT: '50864',
+      PGRST_JWT_SECRET: secret,
+      PGRST_DB_POOL: '4',
+      PGRST_DB_POOL_ACQUISITION_TIMEOUT: '60',
+      PGRST_LOG_LEVEL: 'warn',
+    },
+    stdio: 'inherit',
+  })
+  const encode = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url')
+  const clientFor = (role: 'authenticated' | 'service_role', sub = seed.userId) => {
+    const claims =
+      encode({ alg: 'HS256', typ: 'JWT' }) +
+      '.' +
+      encode({ sub, role, exp: Math.floor(Date.now() / 1000) + 600 })
+    const token = claims + '.' + createHmac('sha256', secret).update(claims).digest('base64url')
+    return createClient(base, token, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: {
+        fetch: async (input, init) => {
+          const url = new URL(String(input))
+          expect(url.origin).toBe(base)
+          expect(url.pathname.startsWith('/rest/v1/')).toBe(true)
+          url.pathname = url.pathname.slice('/rest/v1'.length)
+          return fetch(url, { ...init, redirect: 'error' })
+        },
+      },
+    })
+  }
+
+  service = clientFor('service_role')
+  const supabase = service
+  for (let i = 0; i < 30; i++) {
+    const { data, error } = await supabase.from('companies').select('id').eq('id', companyId).single()
+    if (data?.id === companyId) break
+    if (i === 29) throw error ?? new Error('Local PostgREST did not start')
+    await delay(150)
+  }
+  const log = { child: () => log, info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
+  test.ctx = {
+    requestId: crypto.randomUUID(),
+    supabase,
+    companyId,
+    userId: seed.userId,
+    user: { id: seed.userId },
+    log,
+  }
+  const realFetch = globalThis.fetch
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input))
+    if (url.hostname !== '127.0.0.1') throw new Error('Loopback only')
+    return realFetch(input, { ...init, redirect: 'error' })
+  })
+  await getPool().query(
+    "update fiscal_periods set period_start='2025-01-01',period_end='2025-12-31' where id=$1",
+    [seed.fiscalPeriodId],
+  )
+  await insertChartAccounts({
+    ...seed,
+    accountNumbers: ['1930', '2611', '3001', '8999', '2099', '2098', '2091', '3960', '7960'],
+  })
+  entryId = await insertDraftJournalEntry({ ...seed, entryDate: '2025-06-02', description: 'Prov' })
+  await getPool().query(
+    "insert into journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount) values ($1,'1930',125,0),($1,'2611',0,25),($1,'3001',0,100)",
+    [entryId],
+  )
+  await getPool().query('select commit_journal_entry($1,$2)', [companyId, entryId])
+  detailIds['journal-entries'] = entryId
+  detailIds['transactions'] = await insertTransaction(seed)
+  const fixtures = {
+    suppliers: "insert into suppliers(company_id,user_id,name) values($1,$2,'Syntetisk leverantör')",
+    'supplier-invoices':
+      "insert into supplier_invoices(company_id,user_id,supplier_id,arrival_number,supplier_invoice_number,invoice_date,due_date) values ($1,$2,$3,1,'X','2026-01-03','2026-01-31')",
+    articles: "insert into articles(company_id,user_id,name) values($1,$2,'Prov')",
+    employees:
+      "insert into employees(company_id,user_id,first_name,last_name,personnummer,personnummer_last4,employment_start) values($1,$2,'Test','Prov','190001010008','0008','2026-01-01')",
+    'salary-runs':
+      "insert into salary_runs(company_id,user_id,period_year,period_month,payment_date) values ($1,$2,2026,1,'2026-01-25')",
+  }
+  for (const [key, sql] of Object.entries(fixtures)) {
+    const args = [companyId, seed.userId]
+    if (key === 'supplier-invoices') args.push(detailIds.suppliers)
+    detailIds[key] = (await getPool().query(sql + ' returning id', args)).rows[0].id
+  }
+  await new Promise<void>((r) => http.listen(0, '127.0.0.1', r))
+  const addr = http.address()
+  if (!addr || typeof addr === 'string') throw new Error('Missing local address')
+  origin = 'http://127.0.0.1:' + addr.port
+  paths = (await (await fetch(origin + '/api/v1/openapi.json')).json()).paths
+})
+const detailIds: Record<string, string> = {}
+let origin: string, entryId: string
+let paths: Record<string, Record<string, Operation>>
+const http = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url!, origin)
+    let response: Response
+    if (url.pathname === '/api/v1/openapi.json') response = await openApi(new Request(url))
+    else {
+      const path = Object.keys(paths).find((p) =>
+        new RegExp('^' + p.replace(/\{\w+\}/g, '[^/]+') + '$').test(url.pathname),
+      )!
+      const op = paths[path][req.method!.toLowerCase()]
+      const params = Object.fromEntries(
+        path
+          .split('/')
+          .flatMap((part, i) =>
+            part.startsWith('{') ? [[part.slice(1, -1), url.pathname.split('/')[i]]] : [],
+          ),
+      )
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const key = String(req.headers['idempotency-key'])
+      response = await handlers.get(op.operationId)!(
+        new Request(url, {
+          method: req.method,
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+          body: chunks.length ? Buffer.concat(chunks) : undefined,
+        }),
+        { ...test.ctx, idempotencyKey: key },
+        { params: Promise.resolve(params) },
+      )
+    }
+    res.writeHead(response.status, Object.fromEntries(response.headers))
+    res.end(Buffer.from(await response.arrayBuffer()))
+  } catch (e) {
+    res.writeHead(500)
+    res.end(String(e))
+  }
+})
+afterAll(async () => {
+  http.closeAllConnections()
+  http.close()
+  server?.kill()
+  vi.unstubAllGlobals()
+  if (installed) await getPool().query('drop function public.audit_openapi_test_claims()')
+})
+const ajv = new Ajv({ allErrors: true })
+async function request(path: string, method = 'get', id = entryId, body?: object, status = 200) {
+  const op = paths[path][method]
+  const url = new URL(path.replace('{companyId}', companyId).replace('{id}', id), origin)
+  if (path.endsWith('/compliance/check'))
+    url.search = 'type=voucher_gaps&fiscal_period_id=' + seed.fiscalPeriodId
+  if (path.endsWith('/reports/trial-balance') || path.endsWith('/reports/sie-export'))
+    url.search = 'period_id=' + seed.fiscalPeriodId
+  const response = await fetch(url, {
+    method: method.toUpperCase(),
+    headers: { 'content-type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const text = await response.text()
+  expect(response.status, text.slice(0, 800)).toBe(status)
+  if (status >= 400) return JSON.parse(text)
+  if (path.endsWith('/reports/sie-export')) {
+    expect(op.responses[status].content['application/octet-stream']).toBeTruthy()
+    expect(response.headers.get('content-type')).toContain('application/octet-stream')
+    expect(text).toContain('#VER')
+    return
+  }
+  const json = JSON.parse(text)
+  const schema = op.responses[status]?.content['application/json']?.schema
+  expect.soft(schema, JSON.stringify(op.responses).slice(0, 350)).toBeDefined()
+  if (schema) {
+    const validate = ajv.compile(schema)
+    expect.soft(validate(json), ajv.errorsText(validate.errors)).toBe(true)
+  }
+  return json.data
+}
+const prefix = '/api/v1/companies/{companyId}/'
+it('F108 previews, closes and polls an open period', async () => {
+  const path = prefix + 'fiscal-periods/{id}/year-end'
+  await request(path + '/preview', 'post', seed.fiscalPeriodId, undefined, 403)
+  await getPool().query(
+    "insert into one_time_purchases(company_id,product_id,purchase_type,status,fiscal_period_id,permanent_access,access_starts_at,paid_at,created_by) select $1,product_id,'year_end','active',$2,true,now(),now(),$3 from platform_price_plans where code='year_end_one_time' limit 1",
+    [companyId, seed.fiscalPeriodId, seed.userId],
+  )
+  const blocked = await request(path + '/preview', 'post', seed.fiscalPeriodId, undefined, 409)
+  expect(blocked.error.details.errors).toContain('manual_cash_reconciliation_missing')
+  await satisfyManualCashReconciliation(seed)
+  const preview = await request(path + '/preview', 'post', seed.fiscalPeriodId)
+  expect(preview.validation.ready).toBe(true)
+  const ack = await request(path, 'post', seed.fiscalPeriodId, { preview_id: preview.preview_id }, 202)
+  expect(ack.poll_url).toBe('/api/v1/operations/' + ack.operation_id)
+  const op = await request('/api/v1/operations/{id}', 'get', ack.operation_id)
+  expect(op.status, JSON.stringify(op)).toBe('succeeded')
+  expect(op.result.opening_balances_created).toBe(true)
+  const {
+    rows: [period],
+  } = await getPool().query('select is_closed, locked_at, closing_entry_id from fiscal_periods where id=$1', [
+    seed.fiscalPeriodId,
+  ])
+  expect(period).toMatchObject({ is_closed: true, closing_entry_id: op.result.closing_entry_id })
+  expect(period.locked_at).toBeTruthy()
+  const { rows } = await getPool().query(
+    'select account_number,(debit_amount-credit_amount)::integer as amount from journal_entry_lines where journal_entry_id=$1 order by 1',
+    [op.result.opening_balance_entry_id],
+  )
+  expect(rows).toEqual([
+    { account_number: '1930', amount: 125 },
+    { account_number: '2099', amount: -100 },
+    { account_number: '2611', amount: -25 },
+  ])
+  await request(path + '/preview', 'post', seed.fiscalPeriodId, undefined, 409)
+})
+it.each(cases)('F45 %s', async (path, shape) => {
+  const data = await request(path, 'get', detailIds[path.split('/').at(-2)!])
+  expect(Array.isArray(data)).toBe(shape === 'lista')
+})
+
+it('F45 downloads SIE', async () => {
+  await request(prefix + 'reports/sie-export')
+})

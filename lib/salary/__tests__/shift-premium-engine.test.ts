@@ -415,3 +415,28 @@ describe('computePremiumLines — invalid inputs', () => {
     expect(result).toEqual([])
   })
 })
+
+describe('F33 registered hours and date boundaries',()=>{
+  function premium(date:string,hours:number,start?:string,end?:string,holiday=false){
+    return computePremiumLines({employeeId:'emp',baseHourlyRate:200,
+      workedDays:[{work_date:date,hours,start_time:start,end_time:end}],
+      rules:[baseRule({item_type:holiday?'ob_holiday':'ob_weekend'})]})
+  }
+  it('does not grant nine premium hours for a four-hour day without times',()=>{
+    expect(premium('2026-05-23',4)).toMatchObject([{hours:4,amount:200}])
+  })
+  it('uses paid hours when a shift includes an unpaid break',()=>{
+    expect(premium('2026-05-23',7,'08:00','16:00')).toMatchObject([{hours:7,amount:350}])
+  })
+  it('uses the actual holiday after midnight and stops when the holiday ends',()=>{
+    expect(premium('2026-04-30',8,'22:00','06:00',true)).toMatchObject([{hours:6,amount:300}])
+    expect(premium('2026-05-01',8,'22:00','06:00',true)).toMatchObject([{hours:2,amount:100}])
+  })
+})
+
+it('F33 does not choose which OB rate loses an unspecified unpaid break',()=>{
+  expect(()=>computePremiumLines({employeeId:'emp',baseHourlyRate:200,
+    workedDays:[{work_date:'2026-05-23',hours:6,start_time:'14:00',end_time:'22:00'}],
+    rules:[baseRule({id:'day',start_time:'14:00',end_time:'18:00'}),
+      baseRule({id:'evening',start_time:'18:00',end_time:'22:00',premium_percent:50})]})).toThrow(/Flera OB/)
+})

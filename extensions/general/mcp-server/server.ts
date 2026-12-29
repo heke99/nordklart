@@ -1,3 +1,4 @@
+import { adjustmentKeys, adjustmentLabels } from '@/lib/bokslut/enskild-firma/ef-adjustments'
 import { NextResponse } from 'next/server'
 import {
   extractBearerToken,
@@ -8931,7 +8932,10 @@ export const tools: McpTool[] = [
           enum: ['full', 'pensioner', 'passive'],
           description: 'Confirmed eligibility for 25%, 10% or 20% deduction respectively',
         },
-        adjustments_before_allocation: { type: 'integer', description: 'Net adjustment from R12 to R29, including prior losses' },
+        ...Object.fromEntries(adjustmentKeys.map(key => [key, {
+          type: 'integer', description: adjustmentLabels[key], ...(key === 'r20' ? {} : {minimum:0}),
+        }])),
+        adjustments_before_allocation: { type: 'integer', description: 'Net adjustment including prior losses. Cannot be combined with individual r13–r28 amounts.' },
         positive_allocation_desired: { type: 'integer', minimum: 0, description: 'Requested voluntary R30' },
         saved_allocation: { type: 'integer', minimum: 0 },
         pfond_reversal: { type: 'integer', minimum: 0, description: 'R32 total including mandatory reversals. Omit for mandatory only.' },

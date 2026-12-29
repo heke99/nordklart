@@ -124,3 +124,43 @@ it('F31 carries 105 hours, benefit, deduction and manual overrides through appro
     expect(text).toContain('JusteradarbetsgivarkostnadEfterändradeavgifter27700,00')
   }
 },30000)
+
+it('F33 sends both clocks to the atomic save from the single and batch handlers',async()=>{
+  const {POST:save}=await import('@/app/api/salary/employees/[id]/worked-hours/route')
+  const {POST:batch}=await import('@/app/api/salary/employees/[id]/worked-hours/batch/route')
+  const rpc=vi.fn().mockResolvedValue({data:{id:'saved'}})
+  const db={rpc,from(){return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{id:'emp'}})}}}
+  const submit=(handler:unknown,body:object)=>(handler as (...args:unknown[])=>Promise<Response>)(
+    new Request('http://localhost',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({hours:4,start_time:'18:00',end_time:'22:00',...body})}),
+    {supabase:db,companyId:'company',user:{id:'me'}},{params:Promise.resolve({id:'emp'})})
+  expect((await submit(save,{work_date:'2026-03-09'})).status).toBe(201)
+  expect((await submit(batch,{dates:['2026-03-10','2026-03-11']})).status).toBe(201)
+  expect(rpc).toHaveBeenCalledTimes(3)
+  for(const [index,date] of ['2026-03-09','2026-03-10','2026-03-11'].entries()){
+    expect(rpc).toHaveBeenNthCalledWith(index+1,'save_salary_day',expect.objectContaining({p_date:date,p_hours:4,p_start:'18:00',p_end:'22:00'}))
+  }
+})
+
+it('F33 keeps secondary employment when changing pay and rejects impossible dates before writing',async()=>{
+  const {PATCH:contract}=await import('@/app/api/salary/employees/[id]/route')
+  const {PATCH:date}=await import('@/app/api/salary/runs/[id]/route')
+  const employee={salary_type:'hourly',is_sidoinkomst:true,f_skatt_status:'a_skatt',personnummer:'199001019802'}
+  const run={status:'draft'}
+  const db={from(table:string){
+    const row=table==='employees'?employee:run
+    return {select(){return this},eq(){return this},update(data:object){Object.assign(row,data);return this},
+      single:async()=>({data:row}),maybeSingle:async()=>({data:row})}
+  }}
+  const patch=(handler:unknown,body:unknown)=>(handler as (...args:unknown[])=>Promise<Response>)(
+    new Request('http://localhost',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),
+    {supabase:db,companyId:'company',user:{id:'me'}},{params:Promise.resolve({id:'id'})})
+  expect((await patch(contract,{salary_type:'monthly',monthly_salary:21000})).status).toBe(200)
+  expect(employee).toMatchObject({salary_type:'monthly',monthly_salary:21000,is_sidoinkomst:true})
+  for(const body of [null,{payment_date:'2026-09-31'},{voucher_series:'LL'}]){
+    expect((await patch(date,body)).status).toBe(400)
+    expect(run).toEqual({status:'draft'})
+  }
+  expect((await patch(date,{payment_date:'2026-09-30',voucher_series:'L'})).status).toBe(200)
+  expect(run).toMatchObject({payment_date:'2026-09-30',voucher_series:'L'})
+})

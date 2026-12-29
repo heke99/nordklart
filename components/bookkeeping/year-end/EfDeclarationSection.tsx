@@ -1,5 +1,6 @@
 'use client'
 
+import { adjustmentLabels } from '@/lib/bokslut/enskild-firma/ef-adjustments'
 import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,8 @@ interface EfDeclarationSectionProps {
 }
 
 const fields = {
-  adjustmentsBeforeAllocation: 'Justeringar mellan R12 och R29, netto inklusive tidigare underskott',
+  ...adjustmentLabels,
+  adjustmentsBeforeAllocation: 'Alternativ till R13–R28 · Nettojustering inklusive tidigare underskott',
   kapitalunderlag: 'Justerat kapitalunderlag vid föregående års slut',
   positiveAllocationDesired: 'Önskad positiv räntefördelning (R30)',
   savedAllocation: 'Sparat fördelningsbelopp',
@@ -68,7 +70,7 @@ function downloadWorkingCopy(preview: EfDeclarationPreview, values: Overrides) {
   const lines = [
     'NE · ARBETSKOPIA · FÅR INTE LÄMNAS IN',
     `Räkenskapsår ${period_start} – ${period_end}`,
-    'Belopp i hela kronor. R13–R28 är inte specificerade var för sig.',
+    'Belopp i hela kronor.',
     '', 'Räkenskapsschema och preliminärt räkneexempel',
     ...Object.entries({...preview.balance, ...preview.rutor, ...preview.scenario})
       .map(([key,value]) => `${key}\t${value ?? 'Saknar underlag'}`),
@@ -172,6 +174,8 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
                 <option value="passive">Passiv, särskild löneskatt (20 %)</option>
               </select>
             </div>
+            <p className="sm:col-span-2 text-sm">Ange positiva belopp för R13–R28 utom R20 där du själv anger tecknet.
+              R17 och R21 summeras automatiskt. Om du använder nettojustering ska alla separata justeringar lämnas tomma.</p>
             {(Object.keys(fields) as Array<keyof typeof fields>).map(key => (
               <div key={key} className="space-y-1">
                 <Label htmlFor={`ef-${key}`} className="text-xs">{fields[key]}</Label>

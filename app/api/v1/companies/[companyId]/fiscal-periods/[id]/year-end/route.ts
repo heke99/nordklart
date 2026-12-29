@@ -40,21 +40,21 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/fiscal-periods/:id/year-end',
   summary: 'Execute year-end closing (currency revaluation + closing entry).',
   description:
-    'Async-operation endpoint. Runs the year-end closing flow: currency revaluation (FX gains/losses to 3960/7960), then posts the closing entry that zeroes class 3-8 onto årets resultat (2099 for AB, the relevant eget-kapital account in the 2010-2019 range for enskild firma — the engine resolves which based on company.entity_type). Returns 202 with operation_id; subscribe to operation.completed or poll /v1/operations/{id}.',
+    'Async-operation endpoint. Runs the year-end closing flow: currency revaluation (FX gains/losses to 3960/7960), then posts the closing entry that zeroes class 3-8 onto årets resultat (2099 for AB, the relevant eget-kapital account in the 2010-2019 range for enskild firma — the engine resolves which based on company.entity_type). Returns 202 with operation_id; subscribe to operation.completed or poll /api/v1/operations/{id}.',
   useWhen:
     'Keep the period open and unlocked. POST /year-end/preview, review the result and send its preview_id to /year-end using a new Idempotency-Key. Successful execution locks and closes the period.',
   doNotUseFor:
     'Re-running year-end (per-period idempotent — fails if closing_entry_id is already set). Do not call /lock before or /close after this operation.',
   pitfalls: [
     'Idempotency-Key is mandatory.',
-    'Period must pass year_end_readiness checks (no drafts, no unexplained voucher gaps, trial balance balanced). The engine re-validates and aborts if not.',
+    'Period must pass year_end_readiness checks (no drafts, no unexplained voucher gaps, trial balance balanced, cash and bank reconciled). The engine re-validates and aborts if not.',
     'Closing entry is itself a verifikation (posted) — the period must NOT already be closed.',
   ],
   example: {
     response: {
       data: {
         operation_id: '0e9c…', type: 'fiscal_periods.year_end',
-        status: 'succeeded',
+        status: 'queued',
         poll_url: '/api/v1/operations/0e9c…',
         webhook_event: 'operation.completed',
       },
@@ -66,8 +66,8 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  request: { body: YearEndRequest },
-  response: { success: YearEndAcceptedResponse },
+  request: { body: YearEndRequest, requireIdempotencyKey: true },
+  response: { status: 202, success: YearEndAcceptedResponse },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string }> }>(
@@ -112,7 +112,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       ctx.companyId!,
       ctx.userId,
       fiscalPeriodId,
-      { operation: 'fiscal-periods.year-end', requestId: ctx.requestId },
+      { operation: 'fiscal-periods.year-end', requestId: ctx.requestId, requireWrite: true },
     )
     if (!yearEndAccess.allowed) {
       ctx.log.warn('year-end access denied', { fiscalPeriodId, reason: yearEndAccess.reason })

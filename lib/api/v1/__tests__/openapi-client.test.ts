@@ -130,6 +130,15 @@ describe('F45 generated OpenAPI response client', () => {
   it('covers the 31 audited routes and declares SIE binary and error responses', async () => {
     const { client, spec } = await generated
     expect(client.size).toBe(31)
+    const prefix = '/api/v1/companies/{companyId}/'
+    for (const path of ['imports/bank', 'imports/sie', 'fiscal-periods/{id}/year-end', 'fiscal-periods/{id}/currency-revaluation']) {
+      const op = spec.paths[prefix + path].post
+      expect(op.responses[202].content['application/json'].schema).toBeTruthy()
+      expect(op.responses[200]).toBeUndefined()
+    }
+    const close = spec.paths[prefix + 'fiscal-periods/{id}/year-end'].post
+    expect(close.requestBody.content['application/json'].schema.required).toContain('preview_id')
+    expect(close.parameters).toContainEqual(expect.objectContaining({ name: 'Idempotency-Key', in: 'header', required: true }))
     expect(spec.paths['/api/v1/companies/{companyId}/reports/sie-export'].get.responses[200].content['application/octet-stream']).toBeTruthy()
     expect(spec.components.responses.Error.content['application/json'].schema.required).toContain('error')
   })

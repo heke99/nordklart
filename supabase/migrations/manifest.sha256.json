@@ -2786,6 +2786,11 @@
       "file": "20261229201000_inbox_recovery_history.sql",
       "version": "20261229201000",
       "sha256": "fcbeddb43ce37277779ed1392ef8dad3d4304fb545097e1244204d624dcb5852"
+    },
+    {
+      "file": "20261229201100_annual_submission_receipts.sql",
+      "version": "20261229201100",
+      "sha256": "f37b1c945b62b4e2754d7901516274e4ef014c0594b46a3abd083a8c1fd3c844"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { adjustmentKeys, calculateAdjustments } from './ef-adjustments'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { PRISBASBELOPP } from '@/lib/rules/prisbasbelopp'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
@@ -33,7 +34,19 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   inputWarnings.push('Räkneexempel i hela kronor. Tomma beloppsfält räknas som noll. Stäm av tidigare NE, fondhistorik och beslutade avgifter. Kontrollera att sjukpenning i R44 inte redan ingår i R29.')
   if (input.kapitalunderlag === undefined) inputWarnings.push('Ange justerat ingående kapitalunderlag för att kontrollera räntefördelningen.')
   const R12 = rutor.R11
-  const R29 = R12 + (input.adjustmentsBeforeAllocation ?? 0)
+  const net = input.adjustmentsBeforeAllocation
+  if (net !== undefined && adjustmentKeys.some(key => input[key] !== undefined)) {
+    inputWarnings.push('Använd antingen nettojustering eller separata belopp i R13–R28. Töm det andra alternativet för att undvika dubbelräkning.')
+    return {...base,scenario:null}
+  }
+  if (net !== undefined) inputWarnings.push('Endast nettojustering. R13–R28 är inte specificerade var för sig.')
+  if (input.r18 || input.r19 || input.r20) inputWarnings.push('Kontrollera fördelningen mellan delägare och makar mot gemensamt resultat och eventuell NEA.')
+  if (input.r25 || input.r26 || input.r27 || input.r28) inputWarnings.push('Stäm av mot eventuell N8, kontobesked och särskilda villkor för avdrag och återföring.')
+  const adjustments = net === undefined ? calculateAdjustments(R12,input) : {
+    R13:null,R14:null,R15:null,R16:null,R17:null,R18:null,R19:null,R20:null,R21:null,
+    R22:null,R23:null,R24:null,R25:null,R26:null,R27:null,R28:null,R29:R12 + net,
+  }
+  const {R29} = adjustments
   const interest = calculateRantefordelning({
     slrRate: rates[year], surplus: R29, kapitalunderlag: input.kapitalunderlag ?? 0,
     desiredAmount: input.positiveAllocationDesired, savedAllocation: input.savedAllocation,
@@ -125,7 +138,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   const R44 = input.sicknessBenefit ?? 0
   const R45 = input.lossUsedGeneral ?? 0
   const R46 = input.lossUsedCapital ?? 0
-  const rows = {R12,R29,R30,R31,R32,R33,R34,R35,R36,R37,R38,R39,R40,R41,R42}
+  const rows = {R12,...adjustments,R30,R31,R32,R33,R34,R35,R36,R37,R38,R39,R40,R41,R42}
   if (!input.category) {
     inputWarnings.push('Ange tillämplig avgiftskategori innan R43 och överskott eller underskott kan beräknas.')
     return {...base,scenario:{...rows,R43:null,R44,R45,R46,R47:null,R48:null}}
@@ -160,6 +173,16 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     }
   }
   const result = beforeLossUse + R45 + R46
+  if (year === 2025) {
+    const passive = input.category === 'passive'
+    inputWarnings.push('Stäm av mot INK1 för inkomstår 2025 (SKV 306 utgåva 18). ' + [
+      R30 && 'R30 → 11.1', R31 && 'R31 → 11.2', R36 && 'R36 → 12.1', R37 && 'R37 → 12.2',
+      R38 && 'R38 → kontrollera underlaget i 10.6 med hänsyn till eventuellt undantag',
+      R45 && 'R45 → 14.1',
+      result > 0 && (passive ? 'R47 → 10.3' : 'R47 → 10.1'),
+      result < 0 && (passive ? 'R48 → 10.4' : 'R48 → 10.2'),
+    ].filter(Boolean).join(' · '))
+  } else inputWarnings.push('Kontrollera rutnumren mot årets INK1 och NE innan belopp förs över.')
   return {...base,scenario:{...calculated,R47:Math.max(0,result),R48:Math.max(0,-result)}}
 }
 

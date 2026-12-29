@@ -166,3 +166,36 @@ it('B7 R45 uses the start year plus four years, and requires active business', a
   const result = await http('category=full&lossStartYear=2020&adjustmentsBeforeAllocation=-250000&lossUsedGeneral=100000')
   expect((await result.json()).data.scenario.R48).toBeNull()
 })
+
+it('reproduces the passive SKV 306 edition 18 example and INK1 10.4', async()=>{
+  const ne = await declaration()
+  ne.rutor.R11 = -14500
+  const p = buildEfPreview(ne,{category:'passive',r22:700,r24:21000,r27:27000})
+  expect(p.scenario).toMatchObject({R17:-14500,R21:-14500,R29:-9200,R42:-9200,R47:0,R48:9200})
+  expect(p.inputWarnings.join(' ')).toContain('R48 → 10.4')
+})
+
+it('applies each sign and both subtotals identically through HTTP and agent inputs', async()=>{
+  const fields = {r13:1,r14:2,r15:4,r16:8,r18:16,r19:32,r20:-64,r22:128,r23:256,r24:512,r25:1024,r26:2048,r27:4096,r28:8192}
+  const {data} = await (await http('category=full&'+Object.entries(fields).map(([k,v])=>k+'='+v).join('&'))).json()
+  const p = buildEfPreview(await declaration(),efAgentInput({category:'full',...fields}))
+  expect(data.scenario).toEqual(p.scenario)
+  expect(p.scenario).toMatchObject({R17:99995,R21:99947,R29:96491,R43:24122,R47:72369})
+  expect(p.inputWarnings.join(' ')).toContain('R47 → 10.1')
+  expect(buildEfPreview(await declaration(2026),{category:'full',r20:50}).inputWarnings.join(' ')).not.toContain('10.1')
+  for (const key of Object.keys(fields).filter(key=>key!=='r20')) {
+    expect(()=>efAgentInput({[key]:-1})).toThrow()
+    expect(efQueryInput(new URLSearchParams(key+'=-1'))).toBeNull()
+  }
+  for(const query of ['r20=2&r20=3','r24=0.1','r17=1','r21=1','r29=1']) {
+    expect((await http(query)).status).toBe(400)
+  }
+})
+
+it('keeps unspecified rows unknown for legacy net amounts and prevents double counting', async()=>{
+  const ne = await declaration()
+  const legacy = {category:'full' as const,adjustmentsBeforeAllocation:-400}
+  expect(buildEfPreview(ne,legacy).scenario).toMatchObject({R17:null,R21:null,R24:null,R29:99600})
+  expect(buildEfPreview(ne,{...legacy,r24:0}).scenario).toBeNull()
+  expect(buildEfPreview(ne,{category:'full',r20:400}).scenario?.R21).toBe(100400)
+})

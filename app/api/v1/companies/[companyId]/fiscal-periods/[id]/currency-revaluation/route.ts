@@ -59,7 +59,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: false,
   request: { body: Body },
-  response: { success: RevaluationAccepted },
+  response: { status: 202, success: RevaluationAccepted },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string }> }>(

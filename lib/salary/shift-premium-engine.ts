@@ -31,6 +31,8 @@ import { isSwedishHolidayISO } from '@/lib/tax/swedish-holidays'
 // Types
 // ============================================================
 
+export class AmbiguousPremiumError extends Error {}
+
 export interface WorkedDayShift {
   /** ISO date (YYYY-MM-DD). */
   work_date: string
@@ -230,12 +232,13 @@ export function computePremiumLines(args: ComputePremiumLinesArgs): ShiftPremium
   for (const shift of workedDays) {
     if (shift.hours <= 0) continue
     const shiftSegments = resolveShiftSegments(shift)
-    // Holiday status drives ob_holiday gating. A rule with item_type === 'ob_holiday'
-    // only fires when the worked day is a Swedish public holiday — day_of_week alone
-    // is not enough (a regular Sunday is not a helgdag, Midsommarafton on a Tuesday is).
-    const isHoliday = isSwedishHolidayISO(shift.work_date)
-
-    for (const seg of shiftSegments) {
+    const shiftAwards = new Map<string, { rule: ShiftPremiumRule; minutes: number }>()
+    for (const [index, seg] of shiftSegments.entries()) {
+      // The shift belongs to its start day, but holiday rates follow each
+      // calendar day. Use UTC for date arithmetic across Swedish DST changes.
+      const date = new Date(shift.work_date + 'T00:00:00Z')
+      date.setUTCDate(date.getUTCDate() + index)
+      const isHoliday = isSwedishHolidayISO(date.toISOString().slice(0, 10))
       // Collect rule-segments intersecting this weekday.
       const candidates: Array<{
         rule: ShiftPremiumRule
@@ -279,14 +282,26 @@ export function computePremiumLines(args: ComputePremiumLinesArgs): ShiftPremium
         if (!winner) continue
 
         const minutes = subEnd - subStart
-        const key = `${shift.work_date}::${winner.id}`
-        const existing = aggregates.get(key)
-        if (existing) {
-          existing.minutes += minutes
-        } else {
-          aggregates.set(key, { rule: winner, workDate: shift.work_date, minutes })
-        }
+        const existing = shiftAwards.get(winner.id)
+        if (existing) existing.minutes += minutes
+        else shiftAwards.set(winner.id, {rule: winner, minutes})
       }
+    }
+
+    // A window can include unpaid time (also the legacy 08–17 window).
+    // A single rate covering the entire window applies only to paid hours.
+    // Different rates cannot be allocated across an unspecified break.
+    const paidMinutes = shift.hours * 60
+    const covered = [...shiftAwards.values()].reduce((sum, item) => sum + item.minutes, 0)
+    if (covered > paidMinutes + 0.3 && shiftAwards.size > 1) {
+      throw new AmbiguousPremiumError(`${shift.work_date}: Kontrollera passets tider. Flera OB-regler täcker fler timmar än den registrerade arbetstiden.`)
+    }
+    for (const {rule, minutes} of shiftAwards.values()) {
+      const key = `${shift.work_date}::${rule.id}`
+      const amount = Math.min(minutes, paidMinutes)
+      const existing = aggregates.get(key)
+      if (existing) existing.minutes += amount
+      else aggregates.set(key, {rule, workDate: shift.work_date, minutes: amount})
     }
   }
 

@@ -33,7 +33,7 @@ export const GET = withRouteContext(
           .maybeSingle(),
         supabase
           .from('annual_report_versions')
-          .select('id, version_number, status, finalized_at, superseded_at, combined_sha256')
+          .select('id, version_number, status, finalized_at, superseded_at, combined_sha256, ixbrl_document_id, ixbrl_sha256')
           .eq('company_id', companyId)
           .eq('fiscal_period_id', id)
           .order('version_number', { ascending: false }),
@@ -50,6 +50,25 @@ export const GET = withRouteContext(
       if (versionsResult.error) throw versionsResult.error
       if (reclassificationsResult.error) throw reclassificationsResult.error
 
+      // A receipt for an earlier document or a sandbox never describes the active version.
+      const current = versionsResult.data?.find(v => v.id === projectResult.data?.current_version_id)
+      let submissionStatus: string | null = null
+      if (current?.ixbrl_document_id && current.ixbrl_sha256 && projectResult.data?.annual_report_locked) {
+        const receipt = await supabase
+          .from('arsredovisning_submissions')
+          .select('status')
+          .eq('company_id', companyId)
+          .eq('fiscal_period_id', id)
+          .eq('environment', 'prod')
+          .eq('payload_hash', current.ixbrl_sha256)
+          .or(`archived_document_id.eq.${current.ixbrl_document_id},and(archived_document_id.is.null,dokument_id.eq.${current.ixbrl_document_id})`)
+          .in('status', ['uploaded', 'inkommen', 'forelagd', 'komplettering', 'registrerad', 'avslutad'])
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        submissionStatus = receipt.error ? 'unavailable' : receipt.data?.status ?? null
+      }
+
       const preflight = runAnnualReportPreflight(data, {
         period_closed: Boolean(periodResult.data.is_closed),
         ledger_locked: Boolean(periodResult.data.ledger_locked),
@@ -63,6 +82,7 @@ export const GET = withRouteContext(
           annual_report_locked: Boolean(projectResult.data?.annual_report_locked),
           status: projectResult.data?.status ?? 'draft',
           project: projectResult.data,
+          submission_status: submissionStatus,
           versions: versionsResult.data ?? [],
           presentation_reclassifications: reclassificationsResult.data ?? [],
           preflight,

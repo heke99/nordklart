@@ -7,6 +7,10 @@ const positive = amount.nonnegative().optional()
 export const efInputSchema = z.object({
   category: z.enum(['full', 'pensioner', 'passive']).optional(),
   adjustmentsBeforeAllocation: amount.optional(),
+  r13: positive, r14: positive, r15: positive, r16: positive,
+  r18: positive, r19: positive, r20: amount.optional(),
+  r22: positive, r23: positive, r24: positive, r25: positive,
+  r26: positive, r27: positive, r28: positive,
   kapitalunderlag: amount.optional(),
   positiveAllocationDesired: positive,
   savedAllocation: positive,

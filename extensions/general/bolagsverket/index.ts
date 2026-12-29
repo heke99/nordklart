@@ -399,10 +399,12 @@ export const bolagsverketExtension: Extension = {
             orgnr: [orgnr],
             ...(parsed.fromtidpunkt ? { fromtidpunkt: parsed.fromtidpunkt } : {}),
           })
+          let applied = 0
           for (const message of svar.meddelanden) {
-            await applyHandelse(ctx.supabase, message, [ctx.companyId], ctx.log)
+            if (String(message.id) !== orgnr) continue
+            applied += await applyHandelse(ctx.supabase, message, [ctx.companyId], ctx.log, client.environment)
           }
-          return NextResponse.json({ data: { applied: svar.meddelanden.length } })
+          return NextResponse.json({ data: { applied } })
         } catch (err) {
           return apiErrorResponse(err, ctx)
         }

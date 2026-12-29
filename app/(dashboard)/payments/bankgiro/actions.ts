@@ -83,5 +83,5 @@ export async function requestBankgiroApplicationAction(formData: FormData) {
   }
 
   revalidatePath('/payments/bankgiro')
-  redirect('/payments/bankgiro?notice=application_created')
+  redirect(status === 'draft' ? '/payments/bankgiro?notice=draft_saved' : '/payments/bankgiro?notice=application_created')
 }

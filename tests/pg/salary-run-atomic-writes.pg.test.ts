@@ -1,3 +1,6 @@
+import { runSalaryCalculation } from '@/lib/salary/run-calculation'
+import { buildPayrollInputs } from '@/lib/salary/salary-entries'
+import { toBookingEmployee } from '@/lib/salary/booking-employee'
 import { generateAgiDeclaration } from '@/lib/salary/agi/generate-declaration'
 import type { PoolClient } from 'pg'
 import { describe, expect, it } from 'vitest'
@@ -247,4 +250,71 @@ describe('persist_salary_run_calculation', () => {
       expect(restored).toContain('FranvaroSpecifikationsnummer faltkod="822">4<')
     })
   })
+  it.each(['procentregeln','semesterersattning'])('L5/F33 recalculates and requires fresh approval for %s', async rule => {
+    const { userId, companyId, employee } = await seed()
+    const emp=await employee('Semester',{monthly_salary:21000,personnummer:'199001019802',vacation_rule:rule,
+      vacation_days_per_year:25,is_sidoinkomst:true,f_skatt_status:'a_skatt'})
+    await withUserContext(userId, async c=>{
+      const id=(await createRun(c,companyId,userId,6)).rows[0].run.id
+      const direct=rule==='semesterersattning'
+      const run=async()=>(await c.query('SELECT to_jsonb(r) AS row FROM public.salary_runs r WHERE id=$1',[id])).rows[0].row
+      const roster=async()=>(await c.query(`
+        SELECT to_jsonb(s) || jsonb_build_object('employee',to_jsonb(e),'line_items',
+          (SELECT jsonb_agg(li) FROM public.salary_line_items li WHERE li.salary_run_employee_id=s.id)) AS row
+        FROM public.salary_run_employees s JOIN public.employees e ON e.id=s.employee_id WHERE s.salary_run_id=$1`,[id])).rows[0].row
+      const save=async(date:string,hours:number,type='unpaid_leave')=>c.query(
+        'SELECT public.save_salary_day($1,$2,$3,$4,$5,NULL,$6,NULL,NULL)',[companyId,emp,date,hours,type,(await roster()).id])
+      await c.query("SELECT set_config('request.jwt.claim.role','authenticated',true)")
+      const config=(await c.query('SELECT to_jsonb(p) AS row FROM public.salary_payroll_config p WHERE config_year=2026')).rows[0].row
+      async function calculate(pay:number,vacation:number){
+        expect(await run()).toMatchObject({status:'draft',approved_by:null,approved_at:null,calculated_revision:null})
+        const calendar=(await c.query('SELECT to_jsonb(d) AS row FROM public.salary_absence_days d WHERE employee_id=$1',[emp])).rows
+        const tables:Record<string,unknown>={salary_runs:await run(),salary_payroll_config:config,
+          salary_run_employees:[await roster()],salary_absence_days:calendar.map(d=>d.row)}
+        const db={
+          from(table:string){
+            let history=false
+            return {
+              select(columns:string){history=columns.includes('salary_runs!inner');return this},
+              eq(){return this},in(){return this},lt(){return this},lte(){return this},gte(){return this},
+              order(){return this},range(){return this},or(){return this},is(){return this},not(){return this},
+              single:async()=>({data:tables[table]}),
+              then(resolve:(value:unknown)=>void){resolve({data:history?[]:tables[table]??[]})},
+            }
+          },
+          async rpc(name:string,args:Record<string,unknown>){
+            expect(name).toBe('persist_salary_run_calculation')
+            return {data:(await c.query('SELECT public.persist_salary_run_calculation($1,$2,$3,$4,$5) AS row',
+              [companyId,id,JSON.stringify(args.p_employees),args.p_totals,args.p_calculation_params])).rows[0].row}
+          },
+        }
+        const result=await runSalaryCalculation({companyId,salaryRunId:id,requestId:'test',supabase:db as never,log:{child:()=>console} as never})
+        expect(result.ok).toBe(true)
+        const gross=pay+(direct?vacation:0)
+        expect(await run()).toMatchObject({total_gross:gross,total_vacation_accrual:direct?0:vacation})
+        const row=await roster()
+        expect(row.gross_salary).toBe(gross)
+        const extras=row.line_items.filter((line:{item_type:string})=>line.item_type==='semesterersattning')
+        expect(extras.map((line:{amount:number})=>line.amount)).toEqual(direct?[vacation]:[])
+        const journal=buildPayrollInputs({...await run(),employees:[toBookingEmployee(row)]},'period')
+        expect(journal.vacationInput?.lines.find(l=>l.account_number==='2920')?.credit_amount??0).toBe(direct?0:vacation)
+        await c.query("UPDATE public.salary_runs SET status='review' WHERE id=$1",[id])
+        await c.query("UPDATE public.salary_runs SET status='approved',approved_at=now(),approved_by=$2 WHERE id=$1",[id,userId])
+        expect(await run()).toMatchObject({status:'approved',approved_by:userId})
+      }
+      await save('2026-06-08',4)
+      await calculate(20500,2460)
+      await save('2026-06-08',8)
+      await c.query('SAVEPOINT stale')
+      await expect(c.query("UPDATE public.salary_runs SET status='review' WHERE id=$1",[id])).rejects.toMatchObject({code:'55000'})
+      await c.query('ROLLBACK TO SAVEPOINT stale')
+      await calculate(20000,2400)
+      await save('2026-06-09',8)
+      await calculate(19000,2280)
+      await save('2026-06-10',8,'vab')
+      await calculate(18000,2280)
+      await c.query("DELETE FROM public.salary_absence_days WHERE employee_id=$1 AND absence_type='unpaid_leave'",[emp])
+      await calculate(20000,2520)
+    })
+  },60000)
 })

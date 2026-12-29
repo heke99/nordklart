@@ -51,7 +51,8 @@ const ACTIVE_APPLICATION_STATUSES = new Set([
 ])
 
 const NOTICE_COPY: Record<string, string> = {
-  application_created: 'Ansökan har sparats i Nordklart. En bekräftelse från betalpartnern krävs innan tjänsten kan aktiveras.',
+  draft_saved: 'Utkastet är sparat. Ansökan har inte lämnats till Nordklart för granskning.',
+  application_created: 'Ansökan har lämnats till Nordklart för granskning. En bekräftelse från betalpartnern krävs innan tjänsten kan aktiveras.',
 }
 
 const ERROR_COPY: Record<string, string> = {
@@ -110,11 +111,11 @@ export default async function BankgiroPage({ searchParams }: BankgiroPageProps) 
       title="Bankgiro och Autogiro som tillägg"
       description="Bankgiro och Autogiro har en separat ansökan och aktivering. Vanlig bokföring kan starta utan att Bankgiro behöver vara klart."
       actions={
-        featureAccess.allowed ? (
-          <Button asChild disabled={!providers.length || hasActiveApplication}>
+        canStartApplication ? (
+          <Button asChild>
             <Link href="#bankgiro-application-form">{draft ? 'Fortsätt med utkast' : 'Påbörja ansökan'}</Link>
           </Button>
-        ) : featureResolutionFailed ? null : (
+        ) : featureResolutionFailed || featureAccess.allowed ? null : (
           <Button asChild>
             <Link href="/settings/billing">Aktivera Bankgiro</Link>
           </Button>

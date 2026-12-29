@@ -88,7 +88,7 @@ registerEndpoint({
   reversible: false,
   dryRunSupported: false,
   request: { contentType: 'multipart/form-data' },
-  response: { success: BankImportAccepted },
+  response: { status: 202, success: BankImportAccepted },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

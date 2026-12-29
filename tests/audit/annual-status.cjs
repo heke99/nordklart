@@ -1,0 +1,223 @@
+// Launched by annual-status-regression.sh with a private temporary PG socket.
+// Real event handler, database triggers, annual report API and status component.
+const { Client } = require('pg')
+const { build } = require('esbuild')
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+assert.ok(process.argv[2]?.startsWith('/'), 'Use the temporary local Unix socket from annual-status-regression.sh')
+const db = new Client({ host: process.argv[2], user: 'probe', database: 'postgres' })
+const doc = '11111111-1111-1111-1111-111111111111'
+const supabase = {
+  from(table) {
+    const filters = {}
+    let changes, limit
+    const q = {
+      select: () => q,
+      eq: (k, v) => {
+        filters[k] = v
+        return q
+      },
+      in: (k, v) => {
+        filters[k] = v
+        return q
+      },
+      order: () => q,
+      is: () => q,
+      limit: (v) => {
+        limit = v
+        return q
+      },
+      or: (text) => {
+        assert.ok(text.includes(doc))
+        filters.archived_document_id = doc
+        return q
+      },
+      update: (v) => {
+        changes = v
+        return q
+      },
+      then: (resolve, reject) => read(false).then(resolve, reject),
+      maybeSingle: () => read(true),
+    }
+    async function read(one) {
+      if (table === 'fiscal_periods') return { data: { is_closed: true } }
+      if (table === 'annual_report_presentation_reclassifications') return { data: [] }
+      assert.ok(
+        ['annual_report_projects', 'annual_report_versions', 'arsredovisning_submissions'].includes(table),
+      )
+      if (table !== 'arsredovisning_submissions') {
+        const { rows } = await db.query('SELECT * FROM ' + table)
+        return { data: one ? rows[0] : rows }
+      }
+      assert.equal(filters.company_id, 1)
+      assert.equal(filters.environment, 'prod')
+      if (changes) {
+        const { rows } = await db.query(
+          'UPDATE arsredovisning_submissions SET status=$1,registered_at=$2 WHERE id=$3 AND company_id=$4 AND status=$5 RETURNING id',
+          [changes.status, changes.registered_at, filters.id, filters.company_id, filters.status],
+        )
+        return { data: rows[0] }
+      }
+      const { rows } = await db.query('SELECT * FROM arsredovisning_submissions ORDER BY created_at DESC')
+      const filtered = rows
+        .filter((row) =>
+          Object.entries(filters).every(([k, v]) => (Array.isArray(v) ? v.includes(row[k]) : row[k] === v)),
+        )
+        .slice(0, limit)
+      return { data: one ? filtered[0] : filtered }
+    }
+    return q
+  },
+}
+async function run() {
+  const common = { bundle: true, write: false, jsx: 'automatic' }
+  const server = await build({
+    ...common,
+    platform: 'node',
+    format: 'cjs',
+    packages: 'external',
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+ export {applyHandelse} from '@/extensions/general/bolagsverket/lib/submission-service'
+ export {GET} from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/route'
+ `,
+    },
+    plugins: [
+      {
+        name: 'stubs',
+        setup(b) {
+          b.onResolve(
+            {
+              filter:
+                /^(@\/lib\/(events\/bus|auth\/api-keys|core\/documents\/document-service|bokslut\/|year-end\/access|api\/with-route-context|errors\/get-structured-error)|\.\/client)/,
+            },
+            (a) => ({ path: a.path, namespace: 'stub' }),
+          )
+          b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
+            contents: `module.exports={
+ eventBus:{emit:async e=>globalThis.events.push(e.type)},withRouteContext:(_,handler)=>handler,
+ requireYearEndAccess:async()=>({allowed:true}),buildArsredovisningData:async()=>({}),runAnnualReportPreflight:()=>({}),
+ errorResponse:e=>{throw e}
+ }`,
+          }))
+        },
+      },
+    ],
+  })
+  const mod = { exports: {} }
+  new Function('module', 'require', server.outputFiles[0].text)(mod, require)
+  const { applyHandelse, GET } = mod.exports
+  globalThis.events = []
+  const js = await build({
+    ...common,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    stdin: {
+      resolveDir: process.cwd(),
+      loader: 'tsx',
+      contents: `
+ import {createRoot} from 'react-dom/client'
+ import {AnnualReceipt} from '@/components/bookkeeping/year-end/AnnualReceipt'
+ const root=createRoot(document.body)
+ window.refresh=async()=>{const res=await fetch('/api/report');const body=await res.json();root.render(<AnnualReceipt status={body.lifecycle.submission_status}/>)}
+ `,
+    },
+  })
+  await db.connect()
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
+  try {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(7500)
+    await page.route('**/*', async (r) => {
+      if (r.request().url() === 'http://local.invalid/')
+        return r.fulfill({ contentType: 'text/html', body: '<body></body>' })
+      if (r.request().url() !== 'http://local.invalid/api/report') return r.abort()
+      const response = await GET(
+        null,
+        { supabase, companyId: 1, user: { id: 1 } },
+        { params: Promise.resolve({ id: 1 }) },
+      )
+      return r.fulfill({ json: await response.json() })
+    })
+    await page.goto('http://local.invalid/')
+    await page.addScriptTag({ content: js.outputFiles[0].text })
+    const notify = (status, id = 'case') =>
+      applyHandelse(
+        supabase,
+        {
+          data: {
+            status: 'arsred_' + status,
+            handlingsinfo: id ? [{ handling: 'arsredovisning', idnummer: id }] : [],
+          },
+        },
+        [1],
+        undefined,
+        'prod',
+      )
+    async function check(status, version, label) {
+      const {
+        rows: [row],
+      } = await db.query(
+        `select s.status,v.status as version,p.status as project,v.registered_at,v.filed_at,p.submission_blocked from arsredovisning_submissions s cross join annual_report_versions v cross join annual_report_projects p where s.id=1`,
+      )
+      assert.equal(row.status, status)
+      assert.equal(row.version, version)
+      assert.equal(row.project, version)
+      assert.equal(!!row.registered_at, version === 'registered')
+      assert.equal(!!row.filed_at, version !== 'signed')
+      assert.equal(row.submission_blocked, status === 'avslutad')
+      await page.evaluate(() => window.refresh())
+      await page.getByRole('status').filter({ hasText: label }).waitFor()
+      console.log('D2 PASS', status, row.version, row.project, label)
+    }
+    await db.query(
+      `INSERT INTO arsredovisning_submissions VALUES (1,1,1,1,'uploaded','${doc}',null,'test',now(),null,'prod','case'),(2,1,1,1,'registrerad','${doc}',null,'test',now(),now(),'test','case')`,
+    )
+    await check('uploaded', 'signed', 'Uppladdad för signering')
+    await assert.rejects(db.query("UPDATE annual_report_projects SET status='draft'"), /AWAITING_SIGNATURE/)
+    assert.equal(await notify('registrerad', null), 0)
+    await notify('registrerad', 'other')
+    assert.equal(await notify('inkommen'), 1)
+    await check('inkommen', 'filed', 'Inkommen till Bolagsverket')
+    assert.equal(await notify('forelaggande_skickat'), 1)
+    assert.equal(await notify('inkommen'), 0)
+    await check('forelagd', 'filed', 'Föreläggande')
+    await notify('komplettering_inkommen')
+    await check('komplettering', 'filed', 'Komplettering inkommen')
+    await notify('avslutad_ej_registrerad')
+    await notify('avslutad_ej_registrerad')
+    await notify('registrerad')
+    await check('avslutad', 'filed', 'Avslutad utan registrering')
+    await assert.rejects(
+      db.query("UPDATE arsredovisning_submissions SET status='registrerad' WHERE id=1"),
+      /DECISION_CONFLICT/,
+    )
+    assert.equal(globalThis.events.includes('arsredovisning.registered'), false)
+    assert.deepEqual((await db.query('SELECT event_type FROM annual_report_audit_events')).rows, [
+      { event_type: 'annual_report_filed' },
+    ])
+    // New independent positive case, with delayed and duplicate notices.
+    await db.query(
+      "DELETE FROM arsredovisning_submissions; INSERT INTO arsredovisning_submissions VALUES (1,1,1,1,'inkommen','" +
+        doc +
+        "',null,'test',now(),null,'prod','positive')",
+    )
+    await notify('registrerad', 'positive')
+    await notify('registrerad', 'positive')
+    await notify('avslutad_ej_registrerad', 'positive')
+    await check('registrerad', 'registered', 'har registrerat årsredovisningen')
+    assert.equal(globalThis.events.filter((v) => v === 'arsredovisning.registered').length, 1)
+    assert.equal(
+      (await db.query("SELECT * FROM annual_report_audit_events WHERE event_type='annual_report_registered'"))
+        .rowCount,
+      1,
+    )
+  } finally {
+    await browser.close()
+    await db.end()
+  }
+}
+run().catch((err) => {
+  console.error(err)
+  process.exitCode = 1
+})

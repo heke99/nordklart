@@ -1,6 +1,7 @@
 'use client'
 
 import { PresentationRecovery } from '@/components/bookkeeping/year-end/PresentationRecovery'
+import { AnnualReceipt } from '@/components/bookkeeping/year-end/AnnualReceipt'
 import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlines'
 import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -50,6 +51,7 @@ type PresentationReclassification = {
 }
 
 type AnnualReportLifecycle = {
+  submission_status?: string | null
   versions?: Array<{ version_number: number; status: string }>
   ledger_locked: boolean
   annual_report_locked: boolean
@@ -946,6 +948,7 @@ function AnnualPeriod() {
       />
 
       {yearSelector}
+      <AnnualReceipt status={lifecycle?.submission_status} />
       {data.accounting_framework === 'k2' && (
         <ComparativeReview report={data} companySuffix={companySuffix} onSaved={refreshAnnualReportState} />
       )}
@@ -1668,7 +1671,7 @@ function AnnualPeriod() {
                 <FileDown className="mr-2 h-4 w-4" /> Ladda ner iXBRL-utkast
               </Link>
             </Button>
-            {lifecycle?.status === 'filed' || lifecycle?.status === 'registered' ? (
+            {lifecycle?.submission_status === 'uploaded' || lifecycle?.submission_status === 'unavailable' ? null : lifecycle?.status === 'filed' || lifecycle?.status === 'registered' ? (
               <p>En inlämnad eller registrerad årsredovisning kräver särskild rättelse.</p>
             ) : lifecycle?.annual_report_locked ? (
               <Button onClick={handleCreateNewVersion} disabled={creatingVersion}>

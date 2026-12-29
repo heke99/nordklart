@@ -96,6 +96,17 @@ try {
     for (const text of ['FÅR INTE LÄMNAS IN','R11\t100000','B10\t100000','R34\t30000','R39\t1213','R42\t58787','R43\t14696','R47\t46091','R48\t0','R12–R48 kräver']) {
       assert.ok(copy.includes(text),text+' missing in '+copy)
     }
+    await page.locator('#ef-r20').fill('-2000')
+    await page.locator('#ef-r24').fill('500')
+    await page.reload()
+    await page.getByText(/R47 → 10.1/).waitFor()
+    const [adjusted] = await Promise.all([page.waitForEvent('download'),button.click()])
+    const revised = await readFile(await adjusted.path(),'utf8')
+    for (const text of ['R17\t100000','R21\t98000','R24\t500','R29\t97500','R47 → 10.1']) assert.ok(revised.includes(text),text)
+    await page.locator('#ef-adjustmentsBeforeAllocation').fill('-2500')
+    await page.getByText(/undvika dubbelräkning/).waitFor()
+    assert.equal(await button.count(),0)
+    for (const key of ['adjustmentsBeforeAllocation','r20','r24']) await page.locator('#ef-'+key).fill('')
     await page.locator('#ef-pfondOpening2019').fill('10000')
     await page.getByText('Fyll i kvarvarande saldo').waitFor()
     assert.equal(await button.count(),0)

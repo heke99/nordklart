@@ -73,7 +73,17 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       })
     }
     const computed = await previewYearEndClosing(ctx.supabase, ctx.companyId!, ctx.userId, fiscalPeriodId)
-    const preview = await persistYearEndPreview(ctx.supabase, ctx.companyId!, fiscalPeriodId, ctx.userId, computed)
-    return ok({ preview_id: preview.previewId, preview, validation }, { requestId: ctx.requestId })
+    try {
+      const preview = await persistYearEndPreview(ctx.supabase, ctx.companyId!, fiscalPeriodId, ctx.userId, computed)
+      return ok({ preview_id: preview.previewId, preview, validation }, { requestId: ctx.requestId })
+    } catch (error) {
+      // The database also checks reconciliations and other blockers at save time.
+      const blocker = error instanceof Error && /^YE_READINESS_BLOCKED: ([a-z0-9_]+)$/.exec(error.message)
+      if (!blocker) throw error
+      return v1ErrorResponseFromCode('CONFLICT', ctx.log, {
+        requestId: ctx.requestId,
+        details: { errors: [blocker[1]], warnings: validation.warnings },
+      })
+    }
   },
 )

@@ -47,6 +47,8 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
   const [isLastInSeries, setIsLastInSeries] = useState(false)
   const [attachmentCount, setAttachmentCount] = useState(0)
   const noteTrigger = useRef<HTMLButtonElement>(null)
+  const noteField = useRef<HTMLTextAreaElement>(null)
+  const pendingNote = useRef(false)
   function closeNote() {
     setEditingNotes(false)
     requestAnimationFrame(() => noteTrigger.current?.focus())
@@ -77,6 +79,8 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
   }, [id, t])
 
   const saveNotes = useCallback(async (value: string) => {
+    if (pendingNote.current) return
+    pendingNote.current = true
     setSavingNotes(true)
     try {
       const res = await fetch(`/api/bookkeeping/journal-entries/${id}/notes`, {
@@ -93,9 +97,15 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
     } catch {
       toast({ title: t('toast_save_note_failed'), variant: 'destructive' })
     } finally {
+      pendingNote.current = false
       setSavingNotes(false)
     }
   }, [id, toast, t])
+
+  // Failed saves keep the draft open. Restore focus once the field is enabled.
+  useEffect(() => {
+    if (editingNotes && !savingNotes) noteField.current?.focus()
+  }, [editingNotes, savingNotes])
 
   const handleCommit = useCallback(async () => {
     setIsCommitting(true)
@@ -364,7 +374,7 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
                     className="resize-none text-sm"
                     rows={3}
                     maxLength={2000}
-                    autoFocus
+                    ref={noteField}
                   />
                   <div className="flex gap-1 justify-end">
                     <Button

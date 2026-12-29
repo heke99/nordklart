@@ -56,6 +56,12 @@ export const POST = withRouteContext(
         p_reason: validation.data.reason,
       } as never)
       if (error) {
+        if (error.message === 'ANNUAL_REPORT_AWAITING_SIGNATURE') {
+          return errorResponseFromCode('VALIDATION_FAILED', log, {
+            requestId, status: 409,
+            messageSv: 'En uppladdning väntar på signering. Kontrollera ärendet hos Bolagsverket innan du skapar ett nytt utkast.',
+          })
+        }
         if (/FILED_CORRECTION_FLOW_REQUIRED/i.test(error.message)) {
           return errorResponseFromCode('VALIDATION_FAILED', log, {
             requestId,

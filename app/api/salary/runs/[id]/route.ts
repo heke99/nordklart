@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { CreateSalaryRunSchema } from '@/lib/api/schemas'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -86,28 +86,27 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
       return NextResponse.json({ error: 'Kan bara redigera utkast' }, { status: 400 })
     }
 
-    const body = await request.json()
-    if ('payment_date' in body && !z.iso.date().safeParse(body.payment_date).success) {
-      return NextResponse.json({error:'Ogiltigt utbetalningsdatum'}, {status:400})
-    }
-    const allowedFields = ['payment_date', 'voucher_series', 'notes']
-    const updates: Record<string, unknown> = {}
-    for (const field of allowedFields) {
-      if (body[field] !== undefined) {
-        updates[field] = body[field]
-      }
+    const result = CreateSalaryRunSchema.pick({ payment_date: true, voucher_series: true })
+      .partial().extend({ notes: CreateSalaryRunSchema.shape.notes.nullable() })
+      .safeParse(await request.json().catch(() => null))
+    if (!result.success || !Object.keys(result.data).length) {
+      return NextResponse.json({ error: 'Kontrollera utbetalningsdatum, verifikationsserie och anteckning.' }, { status: 400 })
     }
 
     const { data: updated, error } = await supabase
       .from('salary_runs')
-      .update(updates)
+      .update(result.data)
       .eq('id', id)
       .eq('company_id', companyId)
+      .eq('status', 'draft')
       .select()
-      .single()
+      .maybeSingle()
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+    if (!updated) {
+      return NextResponse.json({ error: 'Lönekörningen ändrades. Läs om sidan.' }, { status: 409 })
     }
 
     return NextResponse.json({ data: updated })

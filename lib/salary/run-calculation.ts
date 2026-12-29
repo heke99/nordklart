@@ -37,7 +37,7 @@ import { absenceLookbackStart, deriveAbsenceFromRows } from './derive-absence-li
 import type { PreloadedAbsenceRow } from './derive-absence-line-items'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { getLineItemAccount } from './account-mapping'
-import { computePremiumLines } from './shift-premium-engine'
+import { AmbiguousPremiumError, computePremiumLines } from './shift-premium-engine'
 import type { WorkedDayShift } from './shift-premium-engine'
 import type { Logger } from '@/lib/logger'
 import type { SalaryLineItemType, ShiftPremiumRule, ShiftPremiumItemType } from '@/types'
@@ -439,12 +439,15 @@ export async function runSalaryCalculation(
         start_time: row.start_time,
         end_time: row.end_time,
       }))
-      const premiumLines = computePremiumLines({
-        employeeId: emp.id,
-        baseHourlyRate,
-        workedDays: shifts,
-        rules: premiumRules,
-      })
+      let premiumLines: ReturnType<typeof computePremiumLines>
+      try {
+        premiumLines = computePremiumLines({ employeeId: emp.id, baseHourlyRate, workedDays: shifts, rules: premiumRules })
+      } catch (error) {
+        if (!(error instanceof AmbiguousPremiumError)) throw error
+        return {ok:false, code:'VALIDATION_ERROR', details:{
+          reason:'ambiguous_premium_hours', issues:[`${employeeName}: ${error.message}`],
+        }}
+      }
       derivedPremiumRows = premiumLines.map((line, idx) => ({
         item_type: line.itemType,
         description: line.description,

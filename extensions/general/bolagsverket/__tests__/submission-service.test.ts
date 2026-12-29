@@ -302,7 +302,7 @@ describe('applyHandelse', () => {
       enqueue({ data: [{ id: 'sub-1', company_id: 'company-1', status }], error: null })
       enqueue({ data: null, error: null })
       await applyHandelse(supabase as never,
-        message({ data: { version: '2.0', status: 'arsred_registrerad' } }), ['company-1'], makeLog())
+        message({ data: { version: '2.0', handlingsinfo: [{ handling: 'arsredovisning', idnummer: '49679' }], status: 'arsred_registrerad' } }), ['company-1'], makeLog())
     }
     expect(emitted).toEqual([])
   })

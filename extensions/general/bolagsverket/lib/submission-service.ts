@@ -24,6 +24,7 @@ import { BolagsverketClient } from './client'
 import type { ExtensionLogger } from '@/lib/extensions/types'
 import type {
   ArsredovisningSubmission,
+  BolagsverketEnvironment,
   HandelseMeddelande,
   KontrolleraUtfall,
   SubmissionStatus,
@@ -492,27 +493,35 @@ export async function applyHandelse(
   message: HandelseMeddelande,
   matchedCompanyIds: string[],
   log?: Pick<ExtensionLogger, 'warn' | 'error'>,
-): Promise<void> {
+  environment?: BolagsverketEnvironment,
+): Promise<number> {
+  let applied = 0
   const mapped = STATUS_MAP[message.data.status]
-  if (!mapped) return // 'test' or future statuses — nothing to apply
+  if (!mapped) return 0 // 'test' or future statuses — nothing to apply
 
   const idnummerList = (message.data.handlingsinfo ?? [])
     .filter((info) => info.handling === 'arsredovisning')
     .map((info) => info.idnummer)
 
+  // An old notification without a document number must never close or
+  // register a newer submission for the same organization.
+  if (!idnummerList.length || idnummerList.some(id => !id)) {
+    log?.warn('handelse ignored without annual report document number', { status: message.data.status })
+    return 0
+  }
   for (const companyId of matchedCompanyIds) {
-    // Correlate by document idnummer when the message carries one (it does
-    // for arsredovisning events); otherwise fall back to the latest active
-    // submission for the company.
     const base = serviceClient
       .from('arsredovisning_submissions')
       .select('id, status, fiscal_period_id, user_id, company_id')
       .eq('company_id', companyId)
-    const filtered =
-      idnummerList.length > 0
-        ? base.in('idnummer', idnummerList)
-        : base.in('status', ['uploaded', 'inkommen', 'forelagd', 'komplettering'])
-    const { data: rows } = await filtered.order('created_at', { ascending: false }).limit(1)
+      .in('idnummer', idnummerList)
+    if (environment) base.eq('environment', environment)
+    const { data: rows, error: readError } = await base.order('created_at', { ascending: false }).limit(2)
+    if (readError) throw readError
+    if (rows && rows.length > 1) {
+      log?.warn('handelse ignored with ambiguous document number', { companyId })
+      continue
+    }
     const submission = (rows as Pick<
       ArsredovisningSubmission,
       'id' | 'status' | 'fiscal_period_id' | 'user_id' | 'company_id'
@@ -520,6 +529,9 @@ export async function applyHandelse(
     if (!submission) continue
     // Both final outcomes are terminal. A late notification cannot replace either verdict.
     if (submission.status === mapped) continue
+    // A replay of the initial receipt must not erase a later request for
+    // additional information, or the reply to that request.
+    if (mapped === 'inkommen' && ['forelagd', 'komplettering'].includes(submission.status)) continue
     if (submission.status === 'registrerad' || submission.status === 'avslutad') {
       log?.warn('handelse rejected after final decision', {
         submissionId: submission.id, companyId, fromStatus: submission.status, toStatus: mapped,
@@ -529,14 +541,14 @@ export async function applyHandelse(
 
     const update: Record<string, unknown> = { status: mapped }
     if (mapped === 'registrerad') update.registered_at = new Date().toISOString()
-    const { data: updated, error } = await serviceClient
+    const write = serviceClient
       .from('arsredovisning_submissions')
       .update(update)
       .eq('company_id', companyId)
       .eq('status', submission.status)
       .eq('id', submission.id)
-      .select('id')
-      .maybeSingle()
+    if (environment) write.eq('environment', environment)
+    const { data: updated, error } = await write.select('id').maybeSingle()
     if (error || !updated) {
       // Transition rejected by the DB state machine (or other write failure).
       // Don't apply, but never silently — a divergence between our status and
@@ -552,6 +564,7 @@ export async function applyHandelse(
       continue
     }
 
+    applied++
     await eventBus.emit({
       type: 'arsredovisning.status_changed',
       payload: {
@@ -587,6 +600,7 @@ export async function applyHandelse(
       })
     }
   }
+  return applied
 }
 
 /**
@@ -627,9 +641,9 @@ export async function handleWebhook(
   }
   const { data: subs } = await serviceClient
     .from('bolagsverket_subscriptions')
-    .select('company_id, auth_secret')
+    .select('company_id, auth_secret, environment')
     .eq('orgnr', orgnr)
-  const matching = ((subs as Array<{ company_id: string; auth_secret: string }> | null) ?? []).filter(
+  const matching = ((subs as Array<{ company_id: string; auth_secret: string; environment: BolagsverketEnvironment }> | null) ?? []).filter(
     (sub) => authHeader !== null && secretMatches(sub.auth_secret, authHeader),
   )
   if (matching.length === 0) {
@@ -638,11 +652,9 @@ export async function handleWebhook(
   if (message.data.status === 'test' || message.nr === -1) {
     return { status: 200, body: { ok: true } }
   }
-  await applyHandelse(
-    serviceClient,
-    message,
-    [...new Set(matching.map((sub) => sub.company_id))],
-    log,
-  )
+  for (const environment of new Set(matching.map(sub => sub.environment))) {
+    const companies = matching.filter(sub => sub.environment === environment).map(sub => sub.company_id)
+    await applyHandelse(serviceClient, message, [...new Set(companies)], log, environment)
+  }
   return { status: 200, body: { ok: true } }
 }

@@ -13,7 +13,8 @@ const mocks = {
     export const useSearchParams=()=>new URLSearchParams(useSyncExternalStore(subscribe,()=>location.search))`,
   'next-intl':`import sv from '@/messages/sv.json'
     export const useLocale=()=>'sv'
-    export const useTranslations=ns=>(key,args)=> (sv[ns]?.[key]??key).replace(/\\{(\\w+)\\}/g,(_,k)=>args?.[k]??k)`,
+    const cache={}
+    export const useTranslations=ns=>cache[ns]??=((key,args)=> (sv[ns]?.[key]??key).replace(/\\{(\\w+)\\}/g,(_,k)=>args?.[k]??k))`,
   'next/link':'export default "a"',
   '@/contexts/CompanyContext':'export const useCompany=()=>({company:{id:"synthetic",entity_type:"aktiebolag"}}),useCompanyOptional=useCompany',
   '@/components/ui/use-toast':'export const useToast=()=>({toast:()=>{}})',
@@ -26,16 +27,27 @@ const mocks = {
 for(const name of ['NEDeclarationView','INK2DeclarationView','BankReconciliationView','ReportExportMenu','TrialBalanceChart','VatCompositionChart','SkatteverketPanel','IncomeExpenseChart']){
   mocks['@/components/reports/'+name]='export const '+name+'=()=>null'
 }
+for (const name of ['CorrectionChain','CorrectionEntryDialog','RecordateEntryDialog','JournalEntryAttachments']){
+  mocks['@/components/bookkeeping/'+name]='export default ()=>null'
+}
 const contents=`
 import {createRoot} from 'react-dom/client'
 import {SupportLink} from './components/ui/support-link'
 import {FocusedReport} from './components/reports/FocusedReport'
 import Article from './app/(dashboard)/articles/[id]/page'
+import Journal from './app/(dashboard)/bookkeeping/[id]/page'
 import Suppliers from './app/(dashboard)/supplier-invoices/page'
 const root=createRoot(document.querySelector('main'))
 window.calls=[]
 window.fetch=async (url,options={})=>{
   calls.push([url,options.method || 'GET'])
+  if(url==='/api/bookkeeping/journal-entries/sample/chain'){
+    return Response.json({data:{entry:{id:'sample',voucher_number:1,voucher_series:'A',entry_date:'2025-01-01',status:'posted',source_type:'manual',notes:'Original'},chain:[]}})
+  }
+  if(url==='/api/bookkeeping/journal-entries/sample/notes'){
+    await new Promise(resolve=>window.finishNote=resolve)
+    return Response.json({},{status:window.rejectNote?503:200})
+  }
   if(url==='/api/support/contact') {
     await new Promise(resolve=>window.sent=resolve)
     return Response.json({ok:true})
@@ -59,7 +71,7 @@ window.fetch=async (url,options={})=>{
   return Response.json({error:'Läsfel'},{status:503})
 }
 window.open=url=>window.csv=url
-window.show=(view,id)=>root.render(view==='support'?<SupportLink/>:view==='article'?<Article params={Promise.resolve({id})}/>:view==='invoices'?<Suppliers/>:<FocusedReport key={view} slug={view}/>)
+window.show=(view,id)=>root.render(view==='journal'?<Journal params={Promise.resolve({id})}/>:view==='support'?<SupportLink/>:view==='article'?<Article params={Promise.resolve({id})}/>:view==='invoices'?<Suppliers/>:<FocusedReport key={view} slug={view}/>)
 `
 const bundle=await build({bundle:true,jsx:'automatic',write:false,metafile:true,define:{'process.env.NODE_ENV':'"production"'},
   stdin:{loader:'tsx',resolveDir:process.cwd(),contents},
@@ -73,6 +85,43 @@ const css=tw.build(Object.keys(bundle.metafile.inputs).filter(k=>k.startsWith('c
 const button=(scope,name)=>scope.getByRole('button',{name,exact:true})
 const show=(page,view,id)=>page.evaluate(([view,id])=>window.show(view,id),[view,id])
 const settle=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+
+async function F211(page){
+  await show(page,'journal','sample')
+  const edit=button(page,'Redigera anteckning'), cancel=button(page,'Avbryt')
+  const field=page.getByRole('textbox',{name:'Anteckning'}), save=button(page,'Spara anteckning')
+  const focused=async locator=>{await settle(page);assert(await locator.evaluate(e=>document.activeElement===e),String(locator))}
+  for(const escape of [true,false]){
+    await edit.press('Enter')
+    await field.waitFor()
+    await focused(field)
+    assert.equal(await field.inputValue(),'Original')
+    await field.fill('Överge')
+    if(escape) await field.press('Escape')
+    else await cancel.press('Enter')
+    await edit.waitFor()
+    await focused(edit)
+  }
+  await edit.press('Enter')
+  await field.fill('Spara detta')
+  for(const fail of [true,false]){
+    await page.evaluate(fail=>{window.rejectNote=fail;window.finishNote=null},fail)
+    await save.press('Enter')
+    await page.waitForFunction(()=>window.finishNote)
+    await page.keyboard.press('Enter')
+    assert(await cancel.isDisabled() && await save.isDisabled())
+    assert.equal(await page.evaluate(()=>calls.filter(([,method])=>method==='PATCH').length),fail?1:2)
+    await page.evaluate(()=>window.finishNote())
+    if(fail){
+      await page.waitForFunction(()=>!document.querySelector('textarea').disabled)
+      assert.equal(await field.inputValue(),'Spara detta')
+      await focused(field)
+    }
+  }
+  await edit.waitFor()
+  await focused(edit)
+  await page.getByText('Spara detta',{exact:true}).waitFor()
+}
 
 async function F162(page){
   await show(page,'support')
@@ -253,7 +302,7 @@ async function F219(page){
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
   for(const width of [390,1280]){
-    for(const test of [F210,F216,F219,F162,F191]){
+    for(const test of [F211,F210,F216,F219,F162,F191]){
       if(process.argv.length>2 && !process.argv.includes(test.name)) continue
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:true})
       page.setDefaultTimeout(10000)

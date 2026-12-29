@@ -65,6 +65,7 @@ export interface EndpointDefinition {
 
   /** Optional Zod schemas. */
   request?: {
+    requireIdempotencyKey?: boolean
     /** Path params (companyId, id, ...). */
     params?: ZodTypeAny
     /** Query params. */
@@ -81,6 +82,7 @@ export interface EndpointDefinition {
     contentType?: 'application/json' | 'multipart/form-data'
   }
   response: {
+    status?: 200 | 202
     /** Successful response body. */
     success: ZodTypeAny
     /** Stable error codes this endpoint can emit (cross-referenced with the docs). */
@@ -199,9 +201,14 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
     const operationDef: Record<string, unknown> = {
       operationId: def.operation,
       ...(def.scope === null ? { security: [] } : {}),
-      parameters: [...openApiPath.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({
-        name, in: 'path', required: true, schema: { type: 'string' },
-      })),
+      parameters: [
+        ...[...openApiPath.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({
+          name, in: 'path', required: true, schema: { type: 'string' },
+        })),
+        ...(def.request?.requireIdempotencyKey ? [{
+          name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string' },
+        }] : []),
+      ],
       summary: def.summary,
       description: [
         def.description,
@@ -216,8 +223,8 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
       'x-dry-run-supported': def.dryRunSupported,
       ...(def.scope ? { 'x-required-scope': def.scope } : {}),
       responses: {
-        '200': {
-          description: 'Success',
+        [def.response.status ?? 200]: {
+          description: def.response.status === 202 ? 'Accepted' : 'Success',
           content: successContent,
         },
         '400': { description: 'Validation error', $ref: '#/components/responses/Error' },
@@ -232,6 +239,13 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
       },
     }
 
+    if (def.request?.body && !def.request.contentType?.startsWith('multipart/')) {
+      operationDef.requestBody = {
+        required: !def.request.body.isOptional(),
+        content: { 'application/json': { schema: jsonSchema(def.request.body) } },
+      }
+    }
+
     if (!paths[openApiPath]) paths[openApiPath] = {}
     paths[openApiPath][def.method.toLowerCase()] = operationDef
   }
@@ -243,7 +257,7 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
       version: API_V1_VERSION,
       description:
         'Public REST API for Nordklart — Swedish double-entry bookkeeping. ' +
-        'Every write supports dry-run via `?dry_run=true`. Every request must include ' +
+        'Use `?dry_run=true` only for writes with x-dry-run-supported. Authenticated requests require ' +
         '`Authorization: Bearer nordklart_sk_...`. See /docs/api for the cookbook.',
     },
     servers: [{ url: serverUrl }],
