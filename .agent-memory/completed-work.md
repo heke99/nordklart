@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov på af66a09
+
+F31, F32, F69, F79 och F80 fick lokala omprov. B1 och B2 fick delat skatteunderlag, kontroll av äldsta fond och ny bekräftelse vid ändrade belopp. B7 fick sex års saldon i NE och kontroller för ordinärt underskottsavdrag. B7 är delvis verifierad.
+
 ## 2026-12-29 — omprov på b6c08d2
 
 Rättade SIE-arkivering och bankkategorisering vid konkurrens, momssatser efter export, byråinbjudningar, dokumentkollisioner, omtolkningshistorik, AGI-kontroller, schablonintäkt i INK2 och pensionsunderlag i NE. NE-arbetskopian är ett textunderlag för avstämning. Se docs/audits/system/plan-status.md för versions- och provgränser.

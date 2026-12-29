@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — omprov på af66a09
+
+Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar. Extern arkivlagring, faktiskt inloggad historik, signering och mottagningsbekräftelse återstår.
+
 ## 2026-12-29 — omprov på b6c08d2
 
 Å1 saknar bekräftade testpriser och rätt konto. R5 kräver frågestatistik från drift. Prislistan gick inte att läsa i det lokala bygget. Bank- och AI-konfiguration saknades. Inga skarpa betalningar, inlämningar eller produktionsändringar. Äldre SIE-arkiv utan verifierbar originalsession behöver manuell bedömning. Äldre AGI-överföringar utan kontrollsumma behöver stämmas av innan omtag.

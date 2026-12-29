@@ -12,7 +12,18 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering på b6c08d2 den 29 december 2026
+## Verifiering på af66a09 den 29 december 2026
+
+**261 lokalt verifierade, 54 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 56 återstår, varav åtta P0, 32 P1, 14 P2 och två utredningar.
+
+- **Helkörning.** 7 353 av 7 353 enhetsprov i 619 filer och 995 av 995 PostgreSQL-prov i 155 filer godkändes på af66a09. Typkontroll och projektets spärrkontroller passerade. ESLint på ändrade TypeScript-filer gav 0 fel och 18 varningar. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Lokal migrationsliggare och manifest omfattade 557 filer. Ingen ny migrering i omgången. Körkommandona var `TZ=UTC npm test -- --maxWorkers=3 --testTimeout=90000` och `npm run test:pg -- --maxWorkers=1 --testTimeout=90000` med PostgreSQL 17 och syntetiska bolag.
+- **Fem nya lokala omprov.** F31 jämförde lönebesked och bokföringsutkast efter manuell ändring. F32 prövade VAB och föräldraledighet från återtag till AGI med lokala frånvarorader och simulerad lagring av deklarationen. F79 prövade årsbyte, direktlänk, Bakåt och omladdning med simulerad navigering. F80 prövade avslag och arkiverade PDF- och iXBRL-filer. F69 prövade arkiv för 100 000 verifikationer och avvisade för stora filer även utan bilagor.
+- **Testmiljö.** En arkivkörning fick PGRST003 med en enda anslutning. Med fyra anslutningar lyckades omprovet. Både stor och liten period hörde till samma syntetiska bolag. Filer med avvikande kontrollsumma och inaktuella lönebesked stoppades i lokala omprov. Testklustren stängdes av efter körning. Ett litet arkiv med 1 000 verifikationer gick att öppna och stämma av. För det större året avser mätningen 1,18–1,51 sekunder storlekskontrollen. Nedladdningen stoppades före ZIP.
+- **Bokslut.** [Lagstöd och räkneexempel](plan-bokslut.md) redovisar höjt fondtak från 25 000 till 27 500 kr i provet med ej avdragsgill kostnad. Vald lägre fond ger fortfarande 17 510 kr i skatt. `python3 tests/audit/forms.py formsT8` kontrollerade att beloppsändring kräver ny bekräftelse. `tests/audit/ef-form.mjs` följde sex saldon genom omladdning till NE-arbetskopia på 390 och 1 280 px.
+- **Nästa verifiering.** Prioritera öppna P0 F11, L5, F84, F100, L1, Å1, B7 och D2. För L1 krävs avstämning av flera aktiva utbetalningar och rättelser med månadstak per person. Behåll spärren tills gemensam AGI har verifierats. För B7 återstår specificerade R13–R28, avstämning av angivna saldon, undantag, R46, aktuella blanketter och överföringen till INK1. Slutexport är spärrad. Fortsätt med sista kolumnen i bevisfilerna.
+- **Driftgräns.** Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## Tidigare verifiering på b6c08d2 den 29 december 2026
 
 **256 lokalt verifierade, 59 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** Av 78 P0 är 70 lokalt verifierade, sju delvis verifierade och ett blockerat. Totalsiffrorna avser lokala prov. Detaljer om öppna kontroller finns per ID.
 

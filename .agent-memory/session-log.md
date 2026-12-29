@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på af66a09
+
+En arkivkörning fick PGRST003 med en enda anslutning. Med fyra anslutningar lyckades omprovet. Både stor och liten period hörde till samma syntetiska bolag. Filer med avvikande kontrollsumma och inaktuella lönebesked stoppades i lokala omprov. Testklustren stängdes av efter körning.
+
 ## 2026-12-29 — omprov på b6c08d2
 
 En första körning under parallella ändringar blandade äldre kod och migreringar med nya prov för bank och dokument. Nästa körning på d33f33b visade att ett äldre MCP-prov fortfarande simulerade en tom returrad vid lyckad uppdatering. b6c08d2 rättade provsvaret. Det separata provet för förlorad skrivning kräver fortsatt avslag.
