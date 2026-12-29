@@ -22,7 +22,7 @@ export async function context(browser, role, width) {
     locale: 'sv-SE',
     timezoneId: 'Europe/Stockholm',
     viewport: { width, height: width === 390 ? 844 : 900 },
-    hasTouch: width === 390,
+    hasTouch: width === 390 || width === 360,
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
     proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' },

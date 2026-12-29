@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov av hela systemet
+
+TypeScript och check:guards godkända. Enhetsprov 6 575 godkända inklusive nio i kontrollkopia, två överhoppade och ett PDF-fel. PostgreSQL 901/903 i svensk tidszon, 903/903 i UTC. Två datumkontroller i F08. 42/42 kontroller av underlaget. Register verifierat vid 390 och 1 440 px. [Översikt](../docs/audits/system/helhet.md)
+
 ## 2026-12-27 — samlat register och fördjupning
 
 Omprov med 113 Vitest-fall för INK2 och kassaflöde, fyra dokumentprov, fem simulerade webbhändelser och fyra PostgreSQL-förlopp. 36 rapporttester godkända. Kontroll av 279 poster, 65 stoppkrav, 36 fält och 29 skrivställen. Flera testfall dokumenterar fel genom att förvänta sig dagens utfall. [Översikt](../docs/audits/system/samlat.md)

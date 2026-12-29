@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — omprov av hela systemet
+
+Systemomprovet av 1b1bee5 tillförde 38 observationer, varav 13 P0. Samlat 317 poster, 78 P0. Avvakta med godkännande av berörda flöden. Fyra nya skrivskyddade Supabase-frågor bekräftar 36 saknade fält och sju katalogversioner utan prisreferens. [Översikt](../docs/audits/system/helhet.md)
+
 ## 2026-12-27 — samlat register och fördjupning
 
 Avvakta med godkännande av berörda flöden på 1b1bee5. Samlat register med 279 poster, varav 65 P0. Fördjupningen tillförde 27 observationer, varav tio P0. Underlaget gäller testdata och tidigare läskontroller i drift. [Översikt](../docs/audits/system/samlat.md)

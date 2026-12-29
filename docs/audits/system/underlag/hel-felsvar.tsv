@@ -1,0 +1,21 @@
+Vy	Roll	Bredd	Begärd lokal sökväg	HTTP
+/invite/[token]	public	360	/api/team/accept	404
+/invite/[token]	public	1280	/api/team/accept	404
+/reports/vat-declaration	owner	360	/api/extensions/ext/skatteverket/status	503
+/reports/vat-declaration	owner	1280	/api/extensions/ext/skatteverket/status	503
+/salary/employees/new	owner	360	/api/salary/tax-tables/kommuner	500
+/salary/employees/new	owner	1280	/api/salary/tax-tables/kommuner	500
+/salary/runs/[id]	owner	360	/api/extensions/ext/skatteverket/status	503
+/salary/runs/[id]	owner	360	/api/extensions/ext/skatteverket/agi/status	503
+/salary/runs/[id]	owner	1280	/api/extensions/ext/skatteverket/status	503
+/salary/runs/[id]	owner	1280	/api/extensions/ext/skatteverket/agi/status	503
+/settings/tax	owner	360	/api/extensions/ext/skatteverket/status	503
+/settings/tax	owner	1280	/api/extensions/ext/skatteverket/status	503
+/skattekonto	owner	360	/api/extensions/ext/skatteverket/skattekonto/saldo	503
+/skattekonto	owner	360	/api/extensions/ext/skatteverket/skattekonto/transaktioner	503
+/skattekonto	owner	1280	/api/extensions/ext/skatteverket/skattekonto/saldo	503
+/skattekonto	owner	1280	/api/extensions/ext/skatteverket/skattekonto/transaktioner	503
+/transactions	owner	360	/api/extensions/ext/skatteverket/skattekonto/transaktioner	503
+/transactions	owner	1280	/api/extensions/ext/skatteverket/skattekonto/transaktioner	503
+/transactions	viewer	360	/api/extensions/ext/skatteverket/skattekonto/transaktioner	503
+/transactions	viewer	1280	/api/extensions/ext/skatteverket/skattekonto/transaktioner	503

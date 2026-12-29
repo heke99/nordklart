@@ -1,0 +1,20 @@
+Roll	Sökväg	Länkar	Unika mål i gruppen	Matchade länkar	Saknad rad eller fel testbolag
+owner	/articles/[id]	1002	1001	1002	0
+owner	/assets/[id]/dispose	4	1	4	0
+owner	/bookkeeping/[id]	14	6	14	0
+owner	/customers/[id]	2002	1000	2002	0
+owner	/invoices/[id]	60	16	60	0
+owner	/invoices/[id]/credit	4	1	4	0
+owner	/invoices/[id]/edit	2	1	2	0
+owner	/invoices/recurring/[id]	2	1	2	0
+owner	/salary/runs/[id]	3	1	3	0
+owner	/salary/employees/[id]	6	2	6	0
+owner	/salary/runs/[id]/employees/[id]	4	1	4	0
+owner	/supplier-invoices/[id]	17	7	17	0
+owner	/suppliers/[id]	2017	1003	2017	0
+admin	/platform/companies/[id]	302	114	302	0
+viewer	/articles/[id]	2000	1000	2000	0
+viewer	/bookkeeping/[id]	20	20	20	0
+viewer	/customers/[id]	2000	1000	2000	0
+viewer	/invoices/[id]	16	16	16	0
+viewer	/salary/runs/[id]	2	1	2	0

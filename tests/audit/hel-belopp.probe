@@ -1,0 +1,173 @@
+// 1b1bee5. Kör i en arbetskopia som tests/unit/hel-belopp.test.ts. Grönt återger nuläget.
+import { test, expect, vi } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import { renderToBuffer } from '@react-pdf/renderer'
+import { InvoicePDF } from '@/lib/invoices/pdf-template'
+import { POST } from '@/app/api/invoices/route'
+import { CreateInvoiceSchema } from '@/lib/api/schemas'
+import { buildInvoiceWriteData } from '@/lib/invoices/build-invoice-write'
+import { validateInvoice } from '@/lib/invoices/rot-rut-rules'
+import { createInvoiceJournalEntry, planInvoicePaymentJournalEntry } from '@/lib/bookkeeping/invoice-entries'
+
+vi.mock('@/lib/init',()=>({ensureInitialized:()=>{}}))
+vi.mock('@/lib/events',()=>({eventBus:{emit:vi.fn()}}))
+vi.mock('@/lib/api/with-route-context',()=>({withRouteContext:(_op,h)=>h}))
+vi.mock('@/lib/salary/personnummer',()=>({
+  validatePersonnummer:()=>({valid:true}),encryptPersonnummer:()=> 'syntetiskt', extractLast4:()=> '0000',
+}))
+vi.mock('@/lib/bookkeeping/accruals/service',()=>({cancelSchedulesForSource:async()=>({failedReversals:0})}))
+vi.mock('@/lib/bookkeeping/engine',()=>({
+  findFiscalPeriod:async()=> 'period',
+  createJournalEntry:async(db,_c,_u,input)=>{db.entries.push(input);return {id:'verifikation',...input}},
+}))
+
+const id='11111111-1111-4111-8111-111111111111'
+const buyer={customer_type:'individual',name:'Testkund'}
+const item=(price,rate=25,kind=null)=>({
+  quantity:1, unit:'st', description:price<0?'Rabatt':'Arbete', unit_price:price, vat_rate:rate, deduction_type:kind,
+})
+const mixed=[item(1000),item(-100),item(100,12)]
+async function build(items,opts={}) {
+  const input=CreateInvoiceSchema.parse({
+    customer_id:id, currency:'SEK', invoice_date:'2026-04-15',due_date:'2026-05-15',items,
+    deduction_personnummer:'simulerat',deduction_housing_designation:'Test 1',...opts.extra,
+  })
+  const supabase={from(){return this},select(){return this},eq(){return this},
+    maybeSingle:async()=>opts.settings??{data:{vat_registered:true}}}
+  const out=await buildInvoiceWriteData({input,supabase,companyId:'c',customer:opts.customer??buyer,documentType:'invoice'})
+  if(!out.ok) throw Error(out.code)
+  return {...out.invoiceFields,invoice_number:'F-1001',id,status:'sent',items:out.items}
+}
+async function credit(original,readError=false) {
+  let note,requestedStatus
+  const db={entries:[],from(table){return {
+    data:[{id}],select(){return this},eq(){return this},in(){return this},update(value){if(value.status)requestedStatus=value.status;return this},
+    insert(value){if(table==='invoices')note={...value,id:'kredit'}
+      else if(table==='invoice_items')note.items=value
+      return this},
+    async single(){
+      if(table==='company_settings')return {data:{entity_type:'aktiebolag',accounting_method:'accrual'}}
+      if(readError&&note?.items)return {error:{message:'simulerat läsfel'},data:null}
+      return {data:note??original}
+    },
+  }}}
+  await createInvoiceJournalEntry(db,'c','u',original,'aktiebolag')
+  const response=await POST(new Request('https://example.invalid/',{
+    method:'POST',body:JSON.stringify({credited_invoice_id:id}),
+  }),{companyId:'c',supabase:db,user:{id:'u'},log:console,requestId:'test'})
+  expect(response.status).toBe(200)
+  const balance=number=>db.entries.flatMap(e=>e.lines).filter(l=>l.account_number===number)
+    .reduce((n,l)=>n+l.debit_amount-l.credit_amount,0)
+  return {note,requestedStatus,entries:db.entries,balance,result:await response.json()}
+}
+async function pdf(invoice,round=false){
+  const company={company_name:'Test AB',ore_rounding:round,vat_registered:true}
+  const bytes=await renderToBuffer(InvoicePDF({invoice,company,customer:buyer,items:invoice.items}))
+  return execFileSync('pdftotext',['-layout','-','-'],{input:bytes,encoding:'utf8'}).replace(/\s+/g,' ')
+}
+test('M1 helkredit efter rabatt',async()=>{
+  const {note,balance,entries}=await credit(await build(mixed))
+  expect(note.total).toBe(-1237)
+  expect(entries[1].lines.find(l=>l.account_number==='1510').credit_amount).toBe(1487)
+  expect(balance('1510')).toBe(-250)
+  expect(balance('2611')).toBe(50)
+})
+test('M2 kundens PDF med rabatt',async()=>{
+  const invoice=await build(mixed)
+  expect([invoice.subtotal,invoice.vat_amount,invoice.total]).toEqual([1000,237,1237])
+  const text=await pdf(invoice)
+  expect(text).toContain('1 100,00')
+  expect(text).toContain('275,00')
+  expect(text).toContain('1 237,00')
+})
+test('M3 krediterad ROT',async()=>{
+  const {balance}=await credit(await build([item(1000,25,'rot')]))
+  expect([balance('1510'),balance('1513')]).toEqual([-300,300])
+})
+test('M4 kredit av varuexport',async()=>{
+  const original=await build([item(1000,0)],{customer:{customer_type:'non_eu_business'},extra:{sale_type:'goods'}})
+  const {balance,note}=await credit(original)
+  expect(original.sale_type).toBe('goods')
+  expect(note.sale_type).toBeUndefined()
+  expect([balance('3105'),balance('3305')]).toEqual([-1000,1000])
+})
+test('M5 underlag för ROT och RUT',async()=>{
+  const rot=await build([item(1000,25,'rot')])
+  const rut=await build([item(1000,25,'rut')])
+  expect([rot.total,rot.deduction_total,rot.remaining_amount]).toEqual([1250,300,950])
+  expect([rut.total,rut.deduction_total,rut.remaining_amount]).toEqual([1250,500,750])
+})
+test('M6 gemensamt tak',async()=>{
+  const items=[item(150000,25,'rot'),item(100000,25,'rut')]
+  expect(validateInvoice(items,true,true)).toEqual({errors:[],warnings:[]})
+  expect((await build(items)).deduction_total).toBe(95000)
+})
+test('M7 misslyckad läsning av momsinställning',async()=>{
+  const off=await build([item(1000)],{settings:{data:{vat_registered:false}}})
+  const err=await build([item(1000)],{settings:{data:null,error:{message:'timeout'}}})
+  expect([off.total,err.total]).toEqual([1000,1250])
+})
+test('M8 fakturans öresval i PDF',async()=>{
+  const invoice=await build([item(80.4)],{extra:{ore_rounding:false}})
+  expect(invoice.ore_rounding).toBe(false)
+  const text=await pdf(invoice,true)
+  expect(text).toContain('101,00')
+})
+
+import { CreateSupplierInvoiceItemSchema } from '@/lib/api/schemas'
+import { createSupplierInvoiceRegistrationEntry, createSupplierCreditNoteEntry } from '@/lib/bookkeeping/supplier-invoice-entries'
+import { buildInvoicePaymentClearingLines } from '@/lib/bookkeeping/invoice-payment-lines'
+const supplierRow=vat_amount=>({
+  ...CreateSupplierInvoiceItemSchema.parse({description:'Prov',account_number:'6110',amount:1000,vat_rate:0.25,vat_amount}),
+  line_total:1000,
+})
+async function supplier(items,percent,error=false){
+  const db={entries:[],from(){return this},select(){return this},eq(){return this},
+    maybeSingle:async()=>error?{data:null,error:{message:'simulerat'}}:{data:{vat_deduction_percent:percent}}}
+  const vat_amount=items.reduce((sum,row)=>sum+row.vat_amount,0)
+  const total=vat_amount+items.reduce((sum,row)=>sum+row.line_total,0)
+  const invoice={id,currency:'SEK',invoice_date:'2026-04-15',vat_amount,total,supplier_invoice_number:'L-1',arrival_number:1}
+  await createSupplierInvoiceRegistrationEntry(db,'c','u',invoice,items,'swedish_business')
+  await createSupplierCreditNoteEntry(db,'c','u',{...invoice,id:'kredit',is_credit_note:true},items,'swedish_business')
+  const net=(account,entries=db.entries)=>entries.flatMap(e=>e.lines).filter(l=>l.account_number===account)
+    .reduce((n,l)=>n+l.debit_amount-l.credit_amount,0)
+  return {net,first:account=>net(account,db.entries.slice(0,1)),total}
+}
+test('M9 delvis avdragsgill moms vid helkredit',async()=>{
+  const {first,net}=await supplier([supplierRow(250)],50)
+  expect([first('2641'),first('6110'),first('2440')]).toEqual([125,1125,-1250])
+  expect([net('2641'),net('6110'),net('2440')]).toEqual([-125,125,0])
+})
+test('M10 uttrycklig nolla blir moms igen',async()=>{
+  const {first,total}=await supplier([supplierRow(0),supplierRow(250)],100)
+  expect([total,first('2641'),first('2440')]).toEqual([2250,500,-2500])
+})
+test('M11 simulerad avbruten läsning av avdragsrätt',async()=>{
+  const ok=await supplier([supplierRow(250)],50)
+  const failed=await supplier([supplierRow(250)],50,true)
+  expect([ok.first('2641'),failed.first('2641')]).toEqual([125,250])
+})
+test('M12 delbetalning från konto i fakturavalutan',async()=>{
+  const tx={currency:'EUR',amount:50,amount_sek:550,exchange_rate:11}
+  const invoice={id,invoice_number:'F-1',currency:'EUR',exchange_rate:10,total:100,remaining_amount:100}
+  const result=buildInvoicePaymentClearingLines(tx,invoice,'Test')
+  expect([result.bankSek,result.arSek,result.fxDiffSek]).toEqual([550,550,0])
+  const diff=tx.amount_sek-tx.amount*invoice.exchange_rate
+  const plan=await planInvoicePaymentJournalEntry({},'c',invoice,'2026-04-22',diff,'Test',tx.amount)
+  expect(plan.lines.map(l=>[l.account_number,l.debit_amount,l.credit_amount]))
+    .toEqual([['1930',550,0],['1510',0,500],['3960',0,50]])
+})
+test('M13 fel vid återläsning av skapad kredit',async()=>{
+  const {result,entries,requestedStatus}=await credit(await build([item(1000)]),true)
+  expect(result).toEqual({data:null})
+  expect(requestedStatus).toBe('credited')
+  expect(entries.map(e=>e.source_type)).toEqual(['invoice_created'])
+})
+test('M14 textrad med kvarvarande avdragsfält',async()=>{
+  const text={...item(1000,25,'rut'),line_type:'text'}
+  const invoice=await build([item(1000),text])
+  expect([invoice.total,invoice.remaining_amount,invoice.deduction_total]).toEqual([1250,750,500])
+  expect(invoice.items.map(i=>i.deduction_amount)).toEqual([0,0])
+  const original=await createInvoiceJournalEntry({entries:[]},'c','u',invoice,'aktiebolag')
+  expect(original.lines.find(l=>l.account_number==='1510').debit_amount).toBe(1250)
+})

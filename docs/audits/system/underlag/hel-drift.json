@@ -1,0 +1,51 @@
+[
+  {
+    "ts": "2026-12-29 10:09:19.628001+00",
+    "ro": "on",
+    "tables_requested": 12,
+    "tables_found": 12,
+    "fields_checked": 36,
+    "fields_missing": 36,
+    "plan_count": 7,
+    "missing_prices": 7,
+    "one_off": 1,
+    "missing_one_off": 1
+  },
+  {
+    "ts": "2026-12-29 10:09:32.440425+00",
+    "ro": "on",
+    "salary_runs": 0,
+    "outside_month": 0,
+    "open_foreign": 0,
+    "credit_links": 0,
+    "deduction_original": 0,
+    "different_sale_type": 0
+  },
+  {
+    "ts": "2026-12-29 10:09:44.653223+00",
+    "ro": "on",
+    "entries": 53,
+    "journal_lines": "147",
+    "unbalanced": 0,
+    "too_few": 0,
+    "lines_with_both_sides": "0",
+    "outside_period": 0,
+    "duplicate_voucher": 0,
+    "missing_reverse": 0
+  },
+  {
+    "ts": "2026-12-29 10:10:00.43581+00",
+    "ro": "on",
+    "closed": 1,
+    "locked": 1,
+    "projects": 1,
+    "runs": 3,
+    "errors": 2,
+    "recovery_required": 0,
+    "committed": 1,
+    "access_rows": 0,
+    "annual_projects": 0,
+    "versions": 0,
+    "failed_jobs": 0
+  }
+]

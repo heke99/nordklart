@@ -69,16 +69,18 @@ phase1='Tidigare granskning'
 phase2='Produktionskontroll'
 phase3='Bokslut och köp'
 phase4='Fördjupning'
+phase5='Systemomprov'
+hel=['hel-kop','hel-belopp','hel-lon','hel-webb']
 def put(key,prio,title,area,phase,proof,body,file,line):
     assert prio in ('P0','P1','P2','Utred') and title and body.strip(),key
     group,fix,check=jobs.get(key,('','',''))
     rows.append(dict(id=key,prio=prio,title=plain(title).rstrip('.'),area=area,phase=phase,proof=proof,
         text=plain(body),file=file+':'+str(line),group=group,fix=fix,check=check))
 old=['fynd','fortsatt','granssnitt','integration','bokningar','bokslut','kundarbete','leverans','knappar','tryck']
-for file in old+['ars-kop','ars-bok','ars-digital','arskontroll','djup-kassa','djup-kop','djup-bok','djup-digital']:
+for file in old+['ars-kop','ars-bok','ars-digital','arskontroll','djup-kassa','djup-kop','djup-bok','djup-digital']+hel:
     lines=read(file+'.md').splitlines()
     for i,line in enumerate(lines):
-        match=re.match(r'^(?:#{2,3} |\*\*)((?:KÖP-|BET-|[FBDÅCTX])\d+) · (.+)',line)
+        match=re.match(r'^(?:#{2,3} |\*\*)((?:KÖP-|BET-|[FBDÅCTXEMLV])\d+) · (.+)',line)
         if not match: continue
         key,s=match.groups()
         if line.startswith('**'):
@@ -110,9 +112,15 @@ for file in old+['ars-kop','ars-bok','ars-digital','arskontroll','djup-kassa','d
         else:
             label,title=s.split(' · ',1)
             rank={'Stoppa':'P0','Kritisk':'P0','Kritisk vid inlämning':'P0','Hög':'P1','Stoppa som deklarationsråd':'P0'}.get(label,'P1' if label.startswith('Rätta') else label)
-            area={'ars-kop':'Köp och abonnemang','ars-bok':'Bokslut och perioder','ars-digital':'Årsredovisning','djup-bok':'Skatt och deklaration','djup-kop':'Köp och abonnemang','djup-digital':'Årsredovisning','djup-kassa':'Kassaflöde'}[file]
+            area={'ars-kop':'Köp och abonnemang','ars-bok':'Bokslut och perioder','ars-digital':'Årsredovisning','djup-bok':'Skatt och deklaration','djup-kop':'Köp och abonnemang','djup-digital':'Årsredovisning','djup-kassa':'Kassaflöde',
+                  'hel-kop':'Köp och abonnemang','hel-belopp':'Kunder och fakturor',
+                  'hel-lon':'Lön och personal','hel-webb':'Gränssnitt'}[file]
+            if key in ['V1','V2']:area='Kunder och fakturor'
+            if key in ['V3','V4','V5','V8']:area='Bokföring och underlag'
+            if key in ['V6','V7']:area='Rapporter och arkiv'
+            if key in ['M9','M10','M11']:area='Leverantörsfakturor'
             proof='Kodanalys' if key in ['KÖP-6','KÖP-8','B6','B8'] else 'Lokalt prov och kod'
-        phase=phase1 if file in old else phase4 if file.startswith('djup') else phase3
+        phase=phase5 if file in hel else phase1 if file in old else phase4 if file.startswith('djup') else phase3
         put(key,rank,title,area,phase,proof,body,file+'.md',i+1)
 prod=read('produktion.md').splitlines()
 for k,line,prio,title in [
@@ -142,6 +150,9 @@ for row in rows:
         if ref in byid and ref[0]=='F' and ref!=row['id']:connect(row['id']+' '+ref)
 connect('X1 X4 F78 Å4','X2 X3 Å4 F217','X3 Å5','T2 T3 F81 F82','T4 T5 T6 B5','T1 T9','T7 F05','T8 B2 F100','T10 F153',
  'BET-1 BET-6 BET-7 BET-8 KÖP-6','BET-2 BET-5','BET-3 BET-4 KÖP-8','BET-6 KÖP-4')
+connect('V1 V2 F173','V2 M12','V3 V4 V5 V8 F04','V6 V7 E3')
+connect('E1 E2 E6 KÖP-1 Å2','E3 E4 E5 E7','M1 M2 M8 M13 F51','M3 M5 M6 M14',
+ 'M4 M9 M10 M11 M7','M12 F110','L1 L8 F32 F84','L2 L3 F31 F100','L4 L5 L9','L6 L7 F153')
 for r in rows:
     assert related[r['id']]<=byid.keys()
     r['related']=' '.join(sorted(related[r['id']]))
@@ -155,6 +166,19 @@ assert not set(related).difference(byid)
 
 # Release criteria added to records outside the original ten work groups.
 new_checks={
+ 'L1':('Lön och AGI','Bestäm redovisningsperiod från faktisk utbetalning och stäm av skatteår.','Lön för december som betalas i januari 2026 redovisas i 202601.'),
+ 'L2':('Lön och bank','Pröva skatteavdrag mot kontant ersättning och stoppa oförklarade negativa nettolöner.','Kontrollera varje person. Konto 1930 ska motsvara betalfilens summa.'),
+ 'L3':('Lön och bank','Enas om tecken per radtyp före beräkning och bokning.','Blandade tecken avvisas eller bokas korrekt. Inga 600 kr i differens.'),
+ 'L5':('Semesterlön','Låt obetald, ej semesterlönegrundande ledighet minska underlaget.','Avsättning 2 400 kr vid 20 000 kr semestergrundande lön i provet.'),
+ 'L8':('Lön och AGI','Stoppa generering om hämtning av rapporteringspliktig frånvaro misslyckas.','Inget nytt dokument vid läsfel. VAB-dagen finns med efter omprov.'),
+ 'M1':('Kundkredit','Behåll rabattradens tecken vid vändning av originalet.','Kredit och bokföring 1 237 kr. Noll per konto efter helkredit.'),
+ 'M2':('Faktura och PDF','Gruppera signerade rader per momssats i PDF och huvudbok på samma sätt.','225 kr för gruppen med 25 procent i både PDF och underlag.'),
+ 'M3':('Kundkredit','Vänd originalets båda fordringar vid obetald helkredit.','Noll på både 1510 och 1513 för ROT och RUT.'),
+ 'M4':('Kundkredit','Behåll typ av försäljning när export krediteras.','Inget saldo per försäljningskonto eller momsruta efter helkredit.'),
+ 'M9':('Leverantörskredit','Vänd ursprunglig fördelning av kostnad och ingående moms.','Noll per konto vid full kredit även när avdragsrätten senare ändrats.'),
+ 'M10':('Leverantörsfaktura','Behåll ett uttryckligen nollställt momsbelopp.','250 kr på 2641 och 2 250 kr på 2440 i båda radordningarna.'),
+ 'M11':('Leverantörsfaktura','Avbryt vid läsfel för avdragsrätt.','Enbart en bokning med 125 kr på 2641 efter nytt försök.'),
+ 'M13':('Kundkredit','Kräv bokföringskvitto innan kredit markeras färdig. Gör avbrott återupptagbara.','Ny läsning ger en kredit, en vändning och en slutlig statusändring.'),
  'Å1':('Köpvillkor och pris','Kontrollera produkt, prisreferens och moms före aktivering.','Alla sju varianter ger rätt pris, rätt period och exakt ett kvitto i testläget.'),
  'B1':('Skatt vid bokslut','Använd samma justeringar för förslag och godkännande.','17 510 kr i båda stegen och på verifikationen.'),
  'B2':('Skatt vid bokslut','Beräkna fondtaket efter avdragsgill löneskatt.','Högst 18 935 kr i fond i pensionsexemplet.'),
@@ -177,7 +201,9 @@ new_checks={
 for r in rows:
     if r['id'] in new_checks:r['group'],r['fix'],r['check']=new_checks[r['id']]
     if r['prio']=='P0': assert r['check'] and r['fix'],r
-assert counts=={'P0':65,'P1':166,'P2':46,'Utred':2}
+fresh=Counter(r['prio'] for r in rows if r['phase']==phase5)
+assert counts-fresh=={'P0':65,'P1':166,'P2':46,'Utred':2}
+assert fresh=={'P0':13,'P1':22,'P2':3}
 assert len({r['id'] for r in rows if r['phase']==phase4})==27
 assert all(len(r['text'])>80 for r in rows)
 assert all(read(r['file'].split(':')[0]).splitlines()[int(r['file'].split(':')[1].split()[0])-1] for r in rows)
@@ -209,15 +235,34 @@ def sheet(name,data,widths,freeze='B2',height=54):
             c.alignment=Alignment(wrap_text=True,vertical='center' if i==1 else 'top')
     ws.auto_filter.ref=ws.dimensions
     return ws
-summary=[['Nordklart · 1b1bee5','27 december 2026','Tolkning och användning'],
+extra=[
+ ('Vyer','hel-vyer',[49,12,10,19,10,13,12,11,11,12,14,10,15,16]),
+ ('Tryck','hel-tryck',[49,12,10,12,16,14,23,20,13]),
+ ('Länkar','hel-lankar',[13,11,51,26,23,10,11,33,23,25]),
+ ('Delsvar','hel-felsvar',[46,12,10,62,10]),
+ ('Adresser i kod','hel-kod',[65,9,22,55,26,50]),
+ ('Postlänkar','hel-referenser',[14,53,13,16,15,22]),
+ ('Databasprov','hel-postgres',[76,14,16,13,16,13]),
+ ('Flikar','hel-flikar',[12,19,19,16,16,26]),
+ ('Direktprov','hel-direktprov',[11,29,30,68]),
+]
+summary=[['Nordklart · 1b1bee5','29 december 2026','Tolkning och användning'],
 ['Beslut','Avvakta','Börja i Stoppkrav. En rad motsvarar en observation eller risk. Antalet rader är inte ett antal unika grundfel.'],
-['Register',len(rows),'Alla poster med status för egen uppföljning. Filtrera på omgång för att se de 27 nya.'],
+['Register',len(rows),'Alla poster med status för egen uppföljning. Filtrera på omgång för att se systemomprovet.'],
 ['Stoppkrav',counts['P0'],'Alla P0 har föreslagen rättning och villkor för godkänt omprov. F01–F219 behåller tidigare prioritet utom F26 som avgränsats till P2.'],
 ['Bevis','Källfil och rad','Hela texten finns i cellen och i den sökbara HTML-filen. Källfilerna ligger i docs/audits/system i ZIP-paketet.'],
 ['Fält','36 av 36 saknas','Fältlistan och 29 skrivställen är underlag till registret och räknas inte en gång till.'],
-['Miljö','Test och läsning','Tidigare driftmätningar är ögonblicksbilder. De 27 nya observationerna är lokala prov. Inga verkliga köp eller inlämningar ingick.'],
+['Miljö','Test och läsning','Tidigare driftmätningar är ögonblicksbilder. Systemomprovet gjordes lokalt. Inga verkliga köp eller inlämningar ingick.'],
 ['ID','Källor','F tidigare omgångar, R drift och testmiljö, Å årsgranskning, KÖP ursprungliga köpprov, B bokslut, D digital leverans. Å7 hör till F26.'],
-['ID','Fördjupning','BET betalningsbesked, T deklaration, X dokumentkontroller och C kassaflöde. Relaterade poster kan ha olika orsaker.']]
+['ID','Fördjupning','BET betalningsbesked, T deklaration, X dokumentkontroller och C kassaflöde. Relaterade poster kan ha olika orsaker.'],
+['ID','Systemomprov','E köp och bokslut, M faktura och moms, L lön och V webb. Välj Systemomprov i kolumnen Omgång.']]
+summary.extend([
+ ['Vyer och tryck','Två bredder','Öppnad avser vybesöket. Tryck räknas vid försök att öppna menyer, fälla ut val eller byta flik. Ett sådant prov verifierar inte hela arbetsflödet.'],
+ ['Länkar','En rad per grupp','Matchning mot en vy, lokalt GET och ej prövat redovisas separat. Parametervärden och olika post-ID kan ingå i samma grupp.'],
+ ['Delsvar','HTTP 400 eller högre','Felsvar under ett besök, även bakgrundsanrop. Bedöm orsak innan det klassas som produktfel.'],
+ ['Adresser i kod','Kodanalys','Anrop med identifierbart internt mål. En träff mot mallen verifierar inte val, behörighet eller innehåll.'],
+ ['Databasprov','903 × 2','Svensk tidszon efter nyinstallation och UTC efter uppgradering. Två datumkontroller föll vid omvandling till UTC i första körningen.'],
+ ['Direktprov','V1–V8','Jämför förväntat med uppmätt i Chromium. Enskilda anrop har styrda testsvar.']])
 for p,n in counts.items():
     summary.append([p,n,{'P0':'Stoppa godkännande av berört flöde.','P1':'Rätta eller dokumentera ett uttryckligt riskbeslut.','P2':'Planera förbättring eller rätta testet.','Utred':'Orsaken eller effekten behöver beläggas.'}[p]])
 sheet('Läs först',summary,[22,26,92])
@@ -233,10 +278,19 @@ for i,r in enumerate(rows,2):
     cell.hyperlink=Hyperlink(ref=cell.coordinate,location='Bevis!A'+str(i),display=r['id'])
 sheet('Fält',fields,[26,28,30,17,14,66,42,18,55,18],height=96)
 sheet('Skrivställen',writes,[28,31,15,84,9],height=41)
+sizes=[]
+for name,source,widths in extra:
+    dataset=tsv(source)
+    sizes.append(len(dataset)-1)
+    for line in dataset[1:]:
+        for j,k in enumerate(line):
+            if k.isdecimal() and len(k)<8:line[j]=int(k)
+    sheet(name,dataset,widths,'B2',54 if name in ['Direktprov','Adresser i kod'] else 41)
+assert sizes[0]==352 and sizes[4]==720
 xlsx=out/'Nordklart-fynd.xlsx'
 wb.save(xlsx)
 w=load_workbook(xlsx,read_only=True)
-assert [s.max_row-1 for s in w.worksheets[1:]]==[len(rows),65,len(rows),36,29]
+assert [s.max_row-1 for s in w.worksheets[1:]]==[len(rows),counts['P0'],len(rows),36,29]+sizes
 assert [r[8] for r in list(w['Bevis'].values)[1:]]==[r['text'] for r in rows]
 w.close()
 payload=json.dumps(dict(rows=rows,fields=fields,writes=writes),ensure_ascii=False).replace('<','\\u003c')

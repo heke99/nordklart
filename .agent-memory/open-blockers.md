@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — omprov av hela systemet
+
+M1 gav 1 487 kr i konteringen för kredit på 1 237 kr. L2 gav 800 kr differens mellan bankkonto och betalningsurval. E1 kan byta uttryckligt vald period. Ingen verklig betalning eller myndighetsinlämning provades. Påverkan på enskilda kunder är inte fastställd. [Översikt](../docs/audits/system/helhet.md)
+
 ## 2026-12-27 — samlat register och fördjupning
 
 Äldre betalbesked kan dra in köp och ändra betalt belopp. Ett simulerat läsfel gav export utan 25 000 kr skattejustering. Not och balans samt föregående års jämförelse kunde avvika utan stopp. Den här omgången omfattar inte verkliga myndighetsbesked eller betalningar. [Översikt](../docs/audits/system/samlat.md)

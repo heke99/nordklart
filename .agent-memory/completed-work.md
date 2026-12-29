@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov av hela systemet
+
+Körde om bokslut, köp, fakturabelopp, lön, direktlänkar och 352 visningsprov. 9 477 postlänkar hade motsvarande testdata. Uppdaterade sökbart register, Excel, rapport och reproduktionsprov. Produktkod och drift orörda. [Översikt](../docs/audits/system/helhet.md)
+
 ## 2026-12-27 — samlat register och fördjupning
 
 Samlade F01–219, driftobservationer, årsgranskning och nya BET-, T-, X- och C-prov. Å7 har förts till F26 med P2. Skapade sökbart register, Excel med omprovskrav och separat PDF. [Översikt](../docs/audits/system/samlat.md)

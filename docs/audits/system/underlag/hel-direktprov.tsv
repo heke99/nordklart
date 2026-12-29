@@ -1,0 +1,39 @@
+Bredd	Kontroll	Förväntat	Uppmätt
+360	V1 flik	Obetalda	Alla
+360	V2 fakturor	1 100 kr att få in	100 kr att få in
+360	V1 betald före val	0	1
+360	V1 betald efter val	0	0
+360	V1 obetald efter val	1	1
+360	V1 efter omladdning	Obetalda	Alla
+360	V3 filter	true	false
+360	V4 sida 1	1 totalt	Visa saknade underlag 0
+360	V4 sida 2	1 totalt	Visa saknade underlag 1
+360	V8 efter sidfel	2 av 2 eller felbesked	Föregående Sida 1 av 2 Nästa
+360	V8 rad från sida 2	Ej märkt som sida 1	1
+360	V8 felbesked	true	false
+360	V3 filter vid läsfel	true	false
+360	V5 läsfel	Okänt	Visa saknade underlag 20
+360	V5 felbesked	true	false
+360	V7 periodfel	Läsfel	Rapporter Räkenskapsår Välj räkenskapsår Inget räkenskapsår valt Skapa ett räkenskapsår för att kunna se rapporter. Gå till i
+360	V6 rubrik	Export	Rapporter
+360	V6 exportformulär	1	0
+360	V6 kontroll med katalogadress	1	1
+1280	V1 flik	Obetalda	Alla
+1280	V2 fakturor	1 100 kr att få in	100 kr att få in
+1280	V1 betald före val	0	1
+1280	V1 betald efter val	0	0
+1280	V1 obetald efter val	1	1
+1280	V1 efter omladdning	Obetalda	Alla
+1280	V3 filter	true	false
+1280	V4 sida 1	1 totalt	Visa saknade underlag 0
+1280	V4 sida 2	1 totalt	Visa saknade underlag 1
+1280	V8 efter sidfel	2 av 2 eller felbesked	Föregående Sida 1 av 2 Nästa
+1280	V8 rad från sida 2	Ej märkt som sida 1	1
+1280	V8 felbesked	true	false
+1280	V3 filter vid läsfel	true	false
+1280	V5 läsfel	Okänt	Visa saknade underlag 20
+1280	V5 felbesked	true	false
+1280	V7 periodfel	Läsfel	Rapporter Räkenskapsår Välj räkenskapsår Inget räkenskapsår valt Skapa ett räkenskapsår för att kunna se rapporter. Gå till i
+1280	V6 rubrik	Export	Rapporter
+1280	V6 exportformulär	1	0
+1280	V6 kontroll med katalogadress	1	1

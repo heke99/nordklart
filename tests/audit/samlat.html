@@ -40,7 +40,7 @@ summary{grid-template-columns:3.6rem 1fr 1rem;gap:5px;padding:.7rem}summary .tit
 .top{font-size:.72rem}article{padding:0 .8rem 1rem}header{padding:1.4rem 0 .8rem}body{font-size:15px}#fields summary{grid-template-columns:1fr auto 1rem}}
 @media print{body,header{background:white;color:black}header p{color:black}#filters,nav,#status button,#counts,.pill{display:none}details{break-inside:avoid}summary{padding:4px}}
 </style>
-<header><div class="wrap"><div class="top"><b>NORDKLART &nbsp; / &nbsp; 1b1bee5 &nbsp; / &nbsp; 27 DEC 2026</b><span class="pill">Avvakta med godkännande</span></div>
+<header><div class="wrap"><div class="top"><b>NORDKLART &nbsp; / &nbsp; 1b1bee5 &nbsp; / &nbsp; 29 DEC 2026</b><span class="pill">Avvakta med godkännande</span></div>
 <h1>Samlat fyndregister</h1>
 <p>Öppna en rad för att läsa underlag och omprov. Varje P0 har ett villkor för godkännande. Flera observationer kan ha samma grundorsak. De nya proven gjordes lokalt med syntetiska data.</p>
 </div></header>
@@ -50,11 +50,11 @@ summary{grid-template-columns:3.6rem 1fr 1rem;gap:5px;padding:.7rem}summary .tit
 <label>Område<select id="area"><option value="">Alla områden</option></select></label>
 <label>Omgång<select id="phase"><option value="">Alla omgångar</option></select></label>
 <button id="reset">Rensa filter</button></div>
-<nav><button id="recent">27 nya provfynd</button><button id="stops">10 nya P0</button><button id="db">36 saknade fält</button></nav>
+<nav><button id="recent">Nya provfynd</button><button id="stops">Nya P0</button><button id="db">36 saknade fält</button></nav>
 <details id="fields"><summary>Databas och kod · 36 fält och 29 skrivställen</summary><article id="list"></article></details>
 <div id="status"><output aria-live="polite"></output><button id="expand">Öppna alla visade</button></div>
 <div id="rows"></div>
-<footer>F01–F219 kommer från grundgranskningen. F26 har följts upp i Å7 och klassats som P2. R avser drift och testmiljö. KÖP, B, D och Å avser årsgranskningen. BET, T, X och C avser fördjupningen. Relaterade ID visar samband och är inga bevis för gemensam grundorsak. Källfilerna finns i docs/audits/system i ZIP-paketet. Kontrollera aktuella regelverk och blankettversioner före användning.</footer></main>
+<footer>F01–F219 kommer från grundgranskningen. F26 har följts upp i Å7 och klassats som P2. R avser drift och testmiljö. KÖP, B, D och Å avser årsgranskningen. BET, T, X och C avser fördjupningen. E, M, L och V avser systemomprovet. Relaterade ID visar samband och är inga bevis för gemensam grundorsak. Källfilerna finns i docs/audits/system i ZIP-paketet. Kontrollera aktuella regelverk och blankettversioner före användning.</footer></main>
 <script>
 const data=/*DATA*/
 const $=s=>document.querySelector(s), items=data.rows, sel=$('#area'),phase=$('#phase'),q=$('#search')
@@ -101,8 +101,11 @@ for(const f of data.fields.slice(1)){
  for(const w of data.writes.slice(1).filter(w=>w[0]===f[1]&&w[1]===f[2])) add(s,'small',w[2]+' · '+w[3]+':'+w[4])
 }
 $('#db').onclick=()=>{$('#fields').open=true;$('#fields').scrollIntoView()}
-$('#recent').onclick=()=>reset('','Fördjupning')
-$('#stops').onclick=()=>reset('P0','Fördjupning')
+const latest=items.filter(r=>r.phase==='Systemomprov')
+$('#recent').textContent=latest.length+' nya provfynd'
+$('#stops').textContent=latest.filter(r=>r.prio==='P0').length+' nya P0'
+$('#recent').onclick=()=>reset('','Systemomprov')
+$('#stops').onclick=()=>reset('P0','Systemomprov')
 $('#reset').onclick=()=>{$('#fields').open=false;reset()}
 $('#expand').onclick=e=>{const open=e.target.textContent.startsWith('Öppna');for(const row of document.querySelectorAll('#rows details'))row.open=open;e.target.textContent=open?'Stäng alla visade':'Öppna alla visade'}
 sel.onchange=phase.onchange=q.oninput=show

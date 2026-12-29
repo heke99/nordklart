@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov av hela systemet
+
+Aktiverade granskningen igen. Jämförde 2 890 filer i testkopian, granskade drift med fyra aggregerade läsningar och upprepade prov efter omstart av lokal testmiljö. E1 har även verifierats med svensk klocka vid kalenderår och brutet år. Samma produktversion som den 27 december. [Översikt](../docs/audits/system/helhet.md)
+
 ## 2026-12-27 — samlat register och fördjupning
 
 Fördjupade fyra spår med syntetiska data i projektkopia. Upprepade alla nya observationer och kontrollerade registret i två bredder. Inga nya produktionsfrågor, produktändringar eller publiceringar. [Översikt](../docs/audits/system/samlat.md)

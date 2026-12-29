@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — omprov av hela systemet
+
+Prioritera M1–M4, M9–M11, M13 och L1–L3, L5, L8 tillsammans med äldre stopp. Stäm av per konto, momssats, person och period. Bekräfta prisreferenser och köpvägar. Kräv läsbart och fullständigt underlag vid omprov av bokslut och leveranser. [Översikt](../docs/audits/system/helhet.md)
+
 ## 2026-12-27 — samlat register och fördjupning
 
 Kontrollera löner, betalningar och redan bokförda belopp enligt tidigare plan. Lägg till spärr för ofullständig INK2-export och för motstridiga årsuppgifter. Hantera äldre betalbesked och obetalt planbyte. Jämför kassaflöde per rad och inte bara totalsumma. [Översikt](../docs/audits/system/samlat.md)
