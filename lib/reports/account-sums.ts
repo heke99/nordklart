@@ -56,7 +56,7 @@ export async function fetchAccountSums(
       // retry in account order when needed. Never mix in the unsorted page.
       // PostgREST reports null if it could not provide the requested count.
       // Legacy adapters omit it. Reject boundary-sized uncounted responses.
-      if (count === null || (count === undefined && data.length >= 1000)) {
+      if (count === null || (data.length >= 1000 && count === undefined)) {
         throw new Error('Antalet kontosummor kunde inte verifieras.')
       }
       if (count != null && count > data.length) {

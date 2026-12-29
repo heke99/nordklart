@@ -74,7 +74,7 @@ export default async function PlatformSkatteverketPage() {
             <div key={check.key} className="rounded-2xl border bg-background/70 p-4">
               <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{check.required ? 'Krav' : 'Valfri'}</div>
               <div className="mt-2 font-semibold">{check.label}</div>
-              <div className={check.ok ? 'mt-1 text-sm text-emerald-600' : 'mt-1 text-sm text-amber-600'}>{check.ok ? 'OK' : 'Saknas/av'}</div>
+              <div className={check.ok ? 'mt-1 text-sm text-success' : 'mt-1 text-sm text-amber-800 dark:text-warning'}>{check.ok ? 'OK' : 'Saknas/av'}</div>
             </div>
           ))}
         </div>

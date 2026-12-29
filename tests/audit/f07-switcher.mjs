@@ -21,6 +21,11 @@ const labels = [
 assert.equal(labels.length, 5)
 assert.ok(labels.every(Boolean))
 const mocks = {
+  '@/lib/auth/platform': 'export async function requirePlatformRole(){}',
+  '@/lib/supabase/server':
+    'export function createServiceClient(){const result={count:0,eq:()=>result,in:()=>result};return {from:()=>({select:()=>result})}}',
+  '@/lib/skatteverket/sysorg':
+    'export function getSkvConfigStatus(){return {environment:"test",checks:Array.from({length:22},(_,i)=>({key:String(i),label:"Kontroll "+i,required:true,ok:i<11}))}}',
   'next/navigation': 'export const usePathname=()=>"/app"',
   '@/components/dashboard/WorkspaceSwitcher': 'export default ()=>null',
   '@/lib/branding/service': 'export const getBranding=()=>({appName:"Nordklart"})',
@@ -60,6 +65,7 @@ const bundle = await build({
         <DataList {...listTabs.panel}>{active}</DataList>
       </>
     }
+    import Platform from './app/(dashboard)/platform/skatteverket/page'
     import {NordklartStatCard} from './components/nordklart/NordklartShell'
     import {Badge} from './components/ui/badge'
     import {CashAccountSelector} from './components/common/CashAccountSelector'
@@ -67,7 +73,7 @@ const bundle = await build({
     import CompanySwitcher from './components/dashboard/CompanySwitcher'
     import {Input} from './components/ui/input'
     import {Textarea} from './components/ui/textarea'
-    createRoot(document.querySelector('main')).render(<>
+    Platform().then(platform=>createRoot(document.querySelector('main')).render(<>
       <DashboardNav /><CompanySwitcher /><Filters />
       {${JSON.stringify(labels)}.map((className,i)=><span className={className} key={i}>Prov</span>)}
       {['success','warning','destructive','secondary','outline','default'].map(v=>
@@ -80,7 +86,8 @@ const bundle = await build({
       <Input aria-label="Namn" placeholder="Exempelnamn" />
       <NordklartStatCard label="Koppling" value="Ej kopplad" tone="warning" />
       <Textarea aria-label="Anteckning" placeholder="Exempeltext" />
-    </>)`,
+      {platform}
+    </>))`,
   },
   plugins: [
     {
@@ -109,6 +116,7 @@ const css = sheet.build([
   ...read('components/common/CashAccountSelector.tsx').split(/[\s'"`]+/),
   ...read('components/ui/tabs.tsx').split(/[\s'"`]+/),
   ...read('components/nordklart/NordklartShell.tsx').split(/[\s'"`]+/),
+  ...read('app/(dashboard)/platform/skatteverket/page.tsx').split(/[\s'"`]+/),
   ...read('components/ui/select.tsx').split(/[\s'"`]+/),
   ...read('components/ui/badge.tsx').split(/[\s'"`]+/),
   ...read('components/ui/input.tsx').split(/[\s'"`]+/),
@@ -141,6 +149,8 @@ try {
     const trigger = page.getByRole('button', { name: /Prov AB/ })
     await page.getByRole('link', { name: /Löner/ }).waitFor()
     await trigger.waitFor()
+    for (const text of ['OK', 'Saknas/av'])
+      assert.equal(await page.getByText(text, { exact: true }).count(), 11)
     const tabs = page.getByRole('tab')
     await tabs.first().focus()
     for (const [direction, name] of [
