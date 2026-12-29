@@ -3283,6 +3283,8 @@
     "integrity_unknown": "File integrity could not be verified — try again later if the preview does not appear."
   },
   "journal_attachments": {
+    "open_pdf": "Open {file} in a new tab",
+    "close_preview": "Close preview",
     "list_failed": "Could not load attachments.",
     "retry": "Try again",
     "preview": "Preview {file}",

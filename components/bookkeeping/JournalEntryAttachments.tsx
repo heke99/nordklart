@@ -307,7 +307,7 @@ function EntryAttachments({
           {documents.map((doc) => {
             const isReplacing = replacingDocId === doc.id
             return (
-              <div key={doc.id} onKeyDown={(event) => {
+              <div key={doc.id} data-attachment onKeyDown={(event) => {
                 if (event.key !== 'Escape' || (expandedDoc !== doc.id && pendingDoc !== doc.id)) return
                 event.preventDefault()
                 event.stopPropagation()
@@ -405,7 +405,16 @@ function EntryAttachments({
                         plugin directly. <iframe> intermittently surfaced
                         "Det här innehållet har blockerats" in Chrome even
                         with a permissive CSP. See crbug.com/271452. */}
+                    <a
+                      href={`/api/documents/${doc.id}/inline`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center text-sm underline"
+                    >
+                      {t('open_pdf', { file: doc.file_name })}
+                    </a>
                     <object
+                      tabIndex={0}
                       data={`/api/documents/${doc.id}/inline`}
                       type="application/pdf"
                       aria-label={doc.file_name}
@@ -420,6 +429,16 @@ function EntryAttachments({
                         {t('download')}
                       </a>
                     </object>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={(event) => {
+                        event.currentTarget.closest('[data-attachment]')?.querySelector<HTMLButtonElement>('button[data-preview]')?.focus()
+                        void handlePreviewToggle(doc)
+                      }}
+                    >
+                      {t('close_preview')}
+                    </Button>
                   </div>
                 )}
               </div>

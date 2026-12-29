@@ -299,6 +299,11 @@ async function F219(page){
   }
 }
 
+if(process.argv.includes('--orca')){
+  const {runOrca}=await import('./orca.mjs')
+  await runOrca({bundle,css,show,agency:false})
+  process.exit(0)
+}
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
   for(const width of [390,1280]){

@@ -168,7 +168,7 @@ async function F209({page,focus,key,hear,orca}){
     await page.keyboard.press('Enter')
     // Appending can focus the new text input automatically. Move away
     // before checking its name to generate a separate focus event.
-    await button(page,'Ta bort rad 3').focus()
+    await focus('button','Ta bort rad 3')
     await focus('textbox','Textrad, rad 3')
     await focus('button','Ta bort rad 3')
     await page.keyboard.press('Enter')
