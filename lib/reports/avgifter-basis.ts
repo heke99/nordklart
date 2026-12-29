@@ -1,3 +1,5 @@
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { roundOre as r } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /**
@@ -9,8 +11,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * - Youth (20.81%, Apr 2026–Sep 2027)
  * - Växa-stöd (10.21%)
  *
- * Used for reconciling against AGI filings (Ruta 060-062)
- * and verifying correct avgifter calculations per social-charges.md.
+ * Payroll amounts by work period, before AGI rounding per rate.
+ * For payment by disbursement month use the AGI payment calculation.
  *
  * Per BFL: Part of räkenskapsinformation, 7-year retention.
  */
@@ -22,7 +24,7 @@ export interface AvgifterBasisRow {
   categoryLabel: string
   rate: number
   basis: number        // Underlag (sum of avgifter_basis for employees in this category)
-  amount: number       // Avgift (basis × rate)
+  amount: number       // Sum of individual amounts before AGI rounding
   employeeCount: number
 }
 
@@ -51,20 +53,23 @@ export async function generateAvgifterBasis(
   companyId: string,
   year: number
 ): Promise<AvgifterBasisReport> {
-  const r = (x: number) => Math.round(x * 100) / 100
 
   // Load all salary run employees for booked runs this year
-  const { data: runEmployees, error } = await supabase
-    .from('salary_run_employees')
-    .select(`
-      avgifter_basis,
-      avgifter_amount,
-      avgifter_rate,
-      salary_run:salary_runs!inner(period_year, period_month, status)
-    `)
-    .eq('company_id', companyId)
-
-  if (error) throw new Error(`Failed to load avgifter data: ${error.message}`)
+  const runEmployees = await fetchAllRows(({ from, to }) =>
+    supabase
+      .from('salary_run_employees')
+      .select(`
+        avgifter_basis, avgifter_basis_override, avgifter_category,
+        avgifter_amount, avgifter_amount_override,
+        avgifter_rate,
+        salary_run:salary_runs!inner(period_year, period_month, status)
+      `)
+      .eq('company_id', companyId)
+      .eq('salary_run.period_year', year)
+      .eq('salary_run.status', 'booked')
+      .order('id')
+      .range(from, to)
+  )
 
   // Filter to booked runs for the year
   const bookedForYear = (runEmployees || []).filter(sre => {
@@ -85,8 +90,8 @@ export async function generateAvgifterBasis(
 
   for (const sre of bookedForYear) {
     const run = sre.salary_run as unknown as { period_year: number; period_month: number }
-    const category = rateToCategory(sre.avgifter_rate)
-    const key = `${run.period_month}-${category}`
+    const category = sre.avgifter_category ?? rateToCategory(sre.avgifter_rate)
+    const key = `${run.period_month}-${category}-${sre.avgifter_rate}`
 
     const current = grouped.get(key) || {
       periodYear: year,
@@ -97,8 +102,8 @@ export async function generateAvgifterBasis(
       amount: 0,
       count: 0,
     }
-    current.basis += sre.avgifter_basis
-    current.amount += sre.avgifter_amount
+    current.basis += sre.avgifter_basis_override ?? sre.avgifter_basis
+    current.amount += sre.avgifter_amount_override ?? sre.avgifter_amount
     current.count++
     grouped.set(key, current)
   }

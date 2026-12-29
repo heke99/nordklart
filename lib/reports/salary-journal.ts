@@ -1,3 +1,5 @@
+import { effectivePay } from '@/lib/salary/effective-pay'
+import { roundOre as r } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 
@@ -70,9 +72,9 @@ export async function generateSalaryJournal(
         salary_run:salary_runs!inner(period_year, period_month, payment_date, status)
       `)
       .eq('company_id', companyId)
-      .eq('salary_runs.period_year', year)
-      .eq('salary_runs.status', 'booked')
-      .order('created_at')
+      .eq('salary_run.period_year', year)
+      .eq('salary_run.status', 'booked')
+      .order('created_at').order('id')
       .range(from, to)
   )
 
@@ -88,6 +90,8 @@ export async function generateSalaryJournal(
     .map(sre => {
       const emp = sre.employee as { first_name: string; last_name: string; personnummer_last4: string; employment_type: string } | null
       const run = sre.salary_run as { period_year: number; period_month: number; payment_date: string; status: string }
+      const { tax, net } = effectivePay(sre)
+      const fee = sre.avgifter_amount_override ?? sre.avgifter_amount
       return {
         employeeId: sre.employee_id,
         employeeName: emp ? `${emp.first_name} ${emp.last_name}` : 'Okänd',
@@ -97,13 +101,13 @@ export async function generateSalaryJournal(
         periodMonth: run.period_month,
         paymentDate: run.payment_date,
         grossSalary: sre.gross_salary,
-        taxWithheld: sre.tax_withheld,
-        netSalary: sre.net_salary,
-        avgifterAmount: sre.avgifter_amount,
+        taxWithheld: tax,
+        netSalary: net,
+        avgifterAmount: fee,
         avgifterRate: sre.avgifter_rate,
         vacationAccrual: sre.vacation_accrual,
         vacationAccrualAvgifter: sre.vacation_accrual_avgifter,
-        totalEmployerCost: sre.gross_salary + sre.avgifter_amount + sre.vacation_accrual + sre.vacation_accrual_avgifter,
+        totalEmployerCost: r(sre.gross_salary + fee + sre.vacation_accrual + sre.vacation_accrual_avgifter),
         sickDays: sre.sick_days,
         vabDays: sre.vab_days,
         parentalDays: sre.parental_days,
@@ -113,7 +117,6 @@ export async function generateSalaryJournal(
     })
     .sort((a, b) => a.periodMonth - b.periodMonth || a.employeeName.localeCompare(b.employeeName))
 
-  const r = (x: number) => Math.round(x * 100) / 100
   const totals = {
     grossSalary: r(rows.reduce((s, r) => s + r.grossSalary, 0)),
     taxWithheld: r(rows.reduce((s, r) => s + r.taxWithheld, 0)),

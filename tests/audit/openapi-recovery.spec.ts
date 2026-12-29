@@ -277,6 +277,16 @@ async function request(path: string, method = 'get', id = entryId, body?: object
     const validate = ajv.compile(schema)
     expect.soft(validate(json), ajv.errorsText(validate.errors)).toBe(true)
   }
+  if (op.operationId === 'salary-runs.book' && !dryRun) {
+    const { rows } = await getPool().query(
+      `select e.voucher_number::text from journal_entries e join salary_runs r on r.salary_entry_id=e.id
+       where r.id=$1 and e.company_id=$2 and r.company_id=e.company_id and e.status='posted'`,
+      [id, companyId],
+    )
+    expect(rows).toHaveLength(1)
+    expect.soft(json.meta.audit.voucher_number).toBeTypeOf('string')
+    expect.soft(json.meta.audit.voucher_number).toBe(rows[0].voucher_number)
+  }
   return json.data
 }
 const prefix = '/api/v1/companies/{companyId}/'
@@ -599,4 +609,91 @@ it('reconciles historical customer balances with payments and 1510 across month-
     }
     expect(await request(prefix + 'reports/ar-ledger?as_of_date=' + cutoff)).toEqual(report)
   }
+})
+
+it('F45 books payroll with and without fees and reconciles populated payroll reports to the posted ledger', async () => {
+  const db = getPool()
+  await settlementPeriod()
+  const { rows: [standard] } = await db.query(
+    `insert into employees(company_id,user_id,first_name,last_name,personnummer,personnummer_last4,employment_start)
+     values($1,$2,'Asta','Prov','199001019802','9802','2026-01-01') returning id`,
+    [companyId, seed.userId],
+  )
+  const exempt = detailIds.employees
+  const book = prefix + 'salary-runs/{id}/book'
+  // The SQL fixture starts at paid. Only the local application posts the vouchers.
+  for (const month of [6, 7]) {
+    const mixed = month === 6
+    const { rows: [run] } = await db.query(
+      `insert into salary_runs(company_id,user_id,period_year,period_month,payment_date,status,voucher_series,
+         total_gross,total_tax,total_net,total_avgifter,total_vacation_accrual,total_employer_cost)
+       values ($1,$2,2026,$3,make_date(2026,$3,25),'paid','L',$4,$5,$6,$7,$8,$9) returning id`,
+      [companyId, seed.userId, month, ...(mixed
+        ? [30000, 9000, 21000, 6284, 3600, 40638.08]
+        : [10000, 3000, 7000, 0, 1200, 11200])],
+    )
+    await db.query(
+      `insert into salary_run_employees(company_id,salary_run_id,employee_id,employment_degree,monthly_salary,salary_type,
+         gross_salary,taxable_income,tax_withheld,net_salary,avgifter_category,avgifter_rate,avgifter_basis,
+         avgifter_amount,vacation_accrual,vacation_accrual_avgifter,vacation_days_taken)
+       select $1,$2,id,100,gross,'monthly',gross,gross,tax,gross-tax,category,rate,gross,
+         gross*rate,gross*0.12,round(gross*rate*0.12,2),days
+       from (values ($3::uuid,10000,3000,'exempt',0,1),($4::uuid,20000,6000,'standard',0.3142,2))
+         as e(id,gross,tax,category,rate,days) where id is not null`,
+      [companyId, run.id, exempt, mixed ? standard.id : null],
+    )
+    const preview = await request(book, 'post', run.id, undefined, 200, true)
+    expect(preview.dry_run).toBe(true)
+    const vouchers = async () => (await db.query(
+      'select id from journal_entries where company_id=$1 and source_id=$2 order by id',
+      [companyId, run.id],
+    )).rows.map(row => row.id)
+    expect(await vouchers()).toEqual([])
+    const booked = await request(book, 'post', run.id)
+    expect(booked.status).toBe('booked')
+    expect(booked.entry_ids).toHaveLength(mixed ? 3 : 2)
+    expect.soft(preview.preview.would_post_entries).toHaveLength(booked.entry_ids.length)
+    if (mixed) expect(booked.entry_ids).toContain(booked.avgifter_entry_id)
+    else expect(booked.avgifter_entry_id).toBeNull()
+    const retry = await request(book, 'post', run.id, undefined, 400)
+    expect(retry.error.code).toBe('SALARY_RUN_BOOK_NOT_PAID')
+    expect(await vouchers()).toEqual([...booked.entry_ids].sort())
+    const detail = await request(prefix + 'salary-runs/{id}', 'get', run.id)
+    expect(detail).toMatchObject({ status: 'booked', total_gross: mixed ? 30000 : 10000, salary_entry_id: booked.salary_entry_id })
+  }
+  const runs = await request(prefix + 'salary-runs?period_year=2026&status=booked')
+  expect(runs).toHaveLength(2)
+  const { rows } = await db.query(
+    `select l.account_number, sum(l.credit_amount-l.debit_amount)::float8 as balance
+     from journal_entries e join journal_entry_lines l on l.journal_entry_id=e.id
+     join salary_runs r on r.id=e.source_id and r.company_id=e.company_id
+     where e.company_id=$1 and e.status='posted' and e.source_type='salary_payment'
+       and r.status='booked' and r.period_year=2026 group by l.account_number`,
+    [companyId],
+  )
+  const gl = Object.fromEntries(rows.map(row => [row.account_number, row.balance]))
+  expect(gl).toMatchObject({ '7210': -40000, '1930': 28000, '2710': 12000, '2731': 6284, '2920': 4800, '2940': 754.08 })
+
+  const reports = prefix + 'reports/'
+  const journal = await request(reports + 'salary-journal?year=2026')
+  const fees = await request(reports + 'avgifter-basis?year=2026')
+  const vacation = await request(reports + 'vacation-liability?year=2026')
+  expect(journal.rows).toHaveLength(3)
+  expect(journal.totals).toEqual({
+    grossSalary: -gl['7210'], taxWithheld: gl['2710'], netSalary: gl['1930'], avgifterAmount: gl['2731'],
+    vacationAccrual: gl['2920'], vacationAccrualAvgifter: gl['2940'], totalEmployerCost: 51838.08,
+  })
+  const july = await request(reports + 'salary-journal?year=2026&month_from=7&month_to=7')
+  expect(july.rows).toMatchObject([{ employeeId: exempt, grossSalary: 10000, periodMonth: 7, avgifterRate: 0 }])
+  expect(fees.totals).toEqual({ totalBasis: 40000, totalAmount: gl['2731'] })
+  expect(fees.rows).toMatchObject([
+    { periodMonth: 6, category: 'exempt', rate: 0, amount: 0 },
+    { periodMonth: 6, category: 'standard', rate: 0.3142, amount: 6284 },
+    { periodMonth: 7, category: 'exempt', rate: 0, amount: 0 },
+  ])
+  expect(vacation.totals).toEqual({ accruedAmount: gl['2920'], accruedAvgifter: gl['2940'], totalLiability: 5554.08 })
+  expect(vacation.rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({ employeeId: standard.id, vacationDaysTaken: 2, avgifterRate: 0.3142, totalLiability: 3154.08 }),
+    expect.objectContaining({ employeeId: exempt, vacationDaysTaken: 2, avgifterRate: 0, totalLiability: 2400 }),
+  ]))
 })
