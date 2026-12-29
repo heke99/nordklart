@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — omprov på cddee03
+
+Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar. Verkliga kvittenser, verifiering över HTTPS och avstämning mot historiska underlag återstår.
+
 ## 2026-12-29 — omprov på 38f89d6
 
 Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar. Verkliga kvittenser, testleveranser och avstämning mot historiska underlag återstår.

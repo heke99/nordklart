@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov på cddee03
+
+F11 fick ett omprov med lokal SMTP och två inloggningar. F84 följde anställd, lön, AGI och simulerad kvittens. F135 och F167 provade samtidiga leveranser och utkast på skattekontot. F118 och F192 provade arbetsytebyten, historik och dialogfokus. Samtliga sex är lokalt verifierade.
+
 ## 2026-12-29 — omprov på 38f89d6
 
 L5, F33 och F197 fick omprov för semester, arbetspass och löneförval. F136 täcker Bankgiro med simulerat aktivt tillägg. F108 följde ett periodbundet engångsköp från nekad åtkomst via avstämning till bokslut och nästa års ingående balanser. F45, D2, B7 och F211 har ytterligare rättningar och kvarstående prov.

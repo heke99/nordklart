@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov på cddee03
+
+7 369 av 7 369 enhetsprov i 620 filer och 1 000 av 1 000 PostgreSQL-prov i 156 filer godkändes på cddee03. Typkontroll, ESLint på ändrade TypeScript-filer och projektets spärrkontroller passerade. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Ny PostgreSQL 17 och uppgradering från 494 migreringar gav samma tio schemakontroller för 560 filer.
+
 ## 2026-12-29 — omprov på 38f89d6
 
 7 364 av 7 364 enhetsprov i 619 filer och 997 av 997 PostgreSQL-prov i 155 filer godkändes på 38f89d6. Den första parallellkörningen på uppgraderad databas gav 995 godkända och två tidsgränsfel i L5 och F33 samt ett tidsgränsfel i avslutande testkod. Alla 12 prov i samma fil passerade sedan separat på båda databaserna med oförändrade tidsgränser. Hela sviten med 997 godkända kördes på nyinstallerad databas. Typkontroll och projektets spärrkontroller passerade. ESLint på ändrade TypeScript-filer gav 0 fel och 17 varningar i MCP-servern. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Ny och uppgraderad PostgreSQL 17 från 494 migreringar gav samma tio schemakontroller för 558 filer.

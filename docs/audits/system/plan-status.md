@@ -12,7 +12,17 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering på 38f89d6 den 29 december 2026
+## Verifiering på cddee03 den 29 december 2026
+
+**272 lokalt verifierade, 43 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 45 återstår, varav fem P0, 25 P1, 13 P2 och två utredningar.
+
+- **Helkörning.** 7 369 av 7 369 enhetsprov i 620 filer och 1 000 av 1 000 PostgreSQL-prov i 156 filer godkändes på cddee03. Typkontroll, ESLint på ändrade TypeScript-filer och projektets spärrkontroller passerade. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Ny PostgreSQL 17 och uppgradering från 494 migreringar gav samma tio schemakontroller för 560 filer. Körkommandona var `TZ=UTC npm test -- --maxWorkers=3 --testTimeout=90000` och `npm run test:pg -- --maxWorkers=1 --testTimeout=90000` med syntetiska bolag.
+- **Sex nya lokala omprov.** F11 fick ett omprov med lokal SMTP och två inloggningar. F84 följde anställd, lön, AGI och simulerad kvittens. F135 och F167 provade samtidiga leveranser och utkast på skattekontot. F118 och F192 provade arbetsytebyten, historik och dialogfokus. Samtliga sex är lokalt verifierade. F11 använde GoTrue med projektets mall och lokal HTTP. Lösenordsvalet fungerade efter bekräftelse och vid återkomst fanns exakt ett bolag. I F84 godtogs tidigare en kvittens för en annan period. Arbetsgivare, period och aktuell deklaration kontrolleras nu före databasuppdatering. Inga myndighetskvittenser hämtades.
+- **Databas.** F17 och F70. Ett bolagsurval för en användare med ett bolag gick igenom 1 705 bolag. Efter 20261229201200 väljs kandidater före samma kontroll. Det riktade semesterprovet gick från 48,62 till 1,89 s på en kopia av samma syntetiska databas. Migration 20261229201300 skapar och kopplar skattekontoutkast atomiskt. Båda tillämpades endast lokalt. Jämförelsen i `tests/audit/company-list-cost.mjs` körde 21 mätningar per variant med växlande ordning efter uppvärmning. 1 729 bolag gav en median på 221,56 respektive 2,076 ms för ett direkt medlemskap. Efter ytterligare 99 bolag gav 100 byråuppdrag med en överlappande direktroll 289,387 respektive 18,243 ms. Båda varianterna gav samma bolags-ID utan dubbletter. Mätningen avser SQL och inkluderar ingen nätverkstid.
+- **Nästa verifiering.** Prioritera öppna P0 F100, L1, Å1, B7 och D2. För L1 krävs avstämning av flera aktiva utbetalningar och rättelser med månadstak per person. Behåll spärren tills gemensam AGI har verifierats. För B7 återstår saldon, undantag, R46, aktuella blanketter och SRU. Slutexport är spärrad. D2 kräver externa testkvittenser och separat genomgång av äldre statusar. Fortsätt med sista kolumnen i bevisfilerna.
+- **Driftgräns.** Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## Tidigare verifiering på 38f89d6 den 29 december 2026
 
 **266 lokalt verifierade, 49 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 51 återstår, varav sju P0, 28 P1, 14 P2 och två utredningar.
 

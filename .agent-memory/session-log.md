@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på cddee03
+
+F17 och F70. Ett bolagsurval för en användare med ett bolag gick igenom 1 705 bolag. Efter 20261229201200 väljs kandidater före samma kontroll. Det riktade semesterprovet gick från 48,62 till 1,89 s på en kopia av samma syntetiska databas. Migration 20261229201300 skapar och kopplar skattekontoutkast atomiskt. Båda tillämpades endast lokalt.
+
 ## 2026-12-29 — omprov på 38f89d6
 
 F45 provade 31 tidigare avvikande läsanrop och binär SIE mot lokala API-hanterare. F211 tappade fokus vid misslyckad lagring och rättades. Tolv Chromium-prov i controls604.mjs passerade. D2 skiljer uppladdad, inkommen och registrerad handling. Databasändringen i 20261229201100 tillämpades bara lokalt. Sex simulerade statusar provades genom händelsehanterare, isolerad PostgreSQL, API och webbkomponent.
