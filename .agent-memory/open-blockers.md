@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — sjunde genomförandeomgången
+
+Å1 saknar sju prisreferenser. Verifierat Stripe-testkonto, bank, BankID, externa kontrollprogram och mottagarkvittenser återstår. R3 och R4 kvar i drift. K3 endast utkast och ordinarie årsbokslut externt. Bekräftat år ligger kvar vid avbrutet köp utan köprätt.
+
 ## 2026-12-29 — sjätte genomförandeomgången
 
 Å1 saknar sju prisreferenser i läst katalog. R3 historik och R4 validering i drift återstår. K3 utkast, ordinarie årsbokslut externt. Extern testmiljö behövs för betalning, bank, signering och myndighetskvittenser.

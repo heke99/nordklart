@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — sjunde genomförandeomgången
+
+Databasens nyinstallation och uppgradering gav samma tio sammanställningar. Den äldre utvecklingskopian kompletterades med 165000. Vid återläsning krävdes samma sökväg för scheman. Ett villkor återgavs med andra parenteser, 256 uttrycksjämförelser matchade. Kontrollsummor för 286 tabeller matchade.
+
 ## 2026-12-29 — sjätte genomförandeomgången
 
 Första breda PG-provet på mellankopia gav 967 godkända och 3 fel. Bilagebyte och medlemskontroll för Bankgiro korrigerades. Ny signaturhistorik fick två index. Sju berörda testfiler gick igenom efter uppgradering av samma kopia.

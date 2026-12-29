@@ -1362,9 +1362,9 @@ function AnnualPeriod() {
               consentType="arsredovisning_signature"
               title={`Godkännande av årsredovisning — ${bankIdSignFor.signer_name}`}
               consentText={
-                `Jag, ${bankIdSignFor.signer_name} (${bankIdSignFor.role}), intygar att ` +
-                `årsredovisningen har upprättats och fastställts, och godkänner den med ` +
-                `BankID-verifierad identitet i Nordklart.`
+                `Jag, ${bankIdSignFor.signer_name} (${bankIdSignFor.role}), godkänner årsredovisningen ` +
+                `för ${data.fiscal_period.period_start} till ${data.fiscal_period.period_end} med ` +
+                `BankID-verifierad identitet i Nordklart. Begäran ${bankIdSignFor.id}.`
               }
               context={{
                 kind: 'arsredovisning_signature',
@@ -1379,6 +1379,7 @@ function AnnualPeriod() {
                   )
                   if (!res.ok) throw new Error()
                   const { data: requests } = await res.json() as { data: SignatureRequest[] }
+                  if (!Array.isArray(requests)) throw new Error()
                   setSignatures(requests)
                   await refreshAnnualReportState()
                   const signed = requests.find(s => s.id === bankIdSignFor.id && s.status === 'signed')

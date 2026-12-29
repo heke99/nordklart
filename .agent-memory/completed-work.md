@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — sjunde genomförandeomgången
+
+Sju lokala omgångar från 93ccfa7. Efter fe9169b har serverns AB-kassa fått samma K2- och årskontroll som sidan. Väntande deklarationsfält godkänns inte automatiskt. BankID-texten gäller rätt handling utan att föregripa stämman. Databas- och återläsningsprov i docs/audits/system/databas-omprov.md.
+
 ## 2026-12-29 — sjätte genomförandeomgången
 
 Särskild löneskatt samordnad mellan INK2 och bokslut, K2-prövning på äldre data, K1-utskrift, återupptaget Bankgiroutkast, versionshantering av underskrifter, jämförelseår i SIE och proformaomprov. Se docs/audits/system/plan-status.md.

@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createMockRequest, parseJsonResponse, createQueuedMockSupabase } from '@/tests/helpers'
 
-const { supabase: mockUserSupabase } = createQueuedMockSupabase()
+const { supabase: mockUserSupabase, enqueue: enqueueUser, reset: resetUser } = createQueuedMockSupabase()
 const { supabase: mockServiceSupabase, enqueue: enqueueService, reset: resetService } = createQueuedMockSupabase()
 
 const yearEndAccess = vi.hoisted(() => vi.fn().mockResolvedValue({ allowed: false }))
@@ -60,8 +60,33 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetService()
+    resetUser()
+    enqueueUser({data:{entity_type:'enskild_firma'},error:null})
     requireAuthMock.mockResolvedValue({ user: { id: 'user-1', email: 'a@b.se' }, supabase: mockUserSupabase })
     canManageBillingMock.mockResolvedValue(true)
+  })
+
+  const assessment = {
+    periodStart: '2025-01-01', periodEnd: '2025-12-31', entity: 'private_ab', history: 'first',
+    regulatedMarket: false, specialRegulated: false, groupRole: 'standalone',
+    registeredAuditorAtYearEnd: false, articlesRequireAudit: false,
+  }
+  it.each(['missing', 'wrong_year', 'public', 'external', 'assessed'])('checks AB scope before checkout (%s)', async kind => {
+    resetUser()
+    enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:kind === 'external' ? 'k3' : 'k2'},error:null})
+    for (const data of [version, plan, product, {id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31'}]) {
+      enqueueService({data,error:null})
+    }
+    // A valid confirmation must proceed to the existing-purchase check.
+    enqueueService({data:{id:'existing'},error:null})
+    const frameworkAssessment = kind === 'external' || kind === 'missing' ? undefined : {
+      ...assessment, ...(kind === 'wrong_year' && {periodStart:'2025-02-01'}), ...(kind === 'public' && {entity:'public_ab'}),
+    }
+    const response = await POST(checkoutRequest({
+      planVersionId:VERSION_ID, fiscalPeriodId:PERIOD_ID, frameworkAssessment,
+      externalCompletion:kind === 'external' ? true : undefined,
+    }))
+    expect(response.status).toBe(['external','assessed'].includes(kind) ? 409 : 422)
   })
 
   it('requires fiscalPeriodId for the year-end product', async () => {
@@ -169,6 +194,8 @@ describe('POST /api/billing/checkout — base plans', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetService()
+    resetUser()
+    enqueueUser({data:{entity_type:'enskild_firma'},error:null})
     requireAuthMock.mockResolvedValue({ user: { id: 'user-1', email: 'a@b.se' }, supabase: mockUserSupabase })
     canManageBillingMock.mockResolvedValue(true)
   })

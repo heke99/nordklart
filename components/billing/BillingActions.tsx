@@ -70,7 +70,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   const assessment = review?.periodStart === start && review.periodEnd === end ? review : { periodStart:start, periodEnd:end }
   const decision = assessFramework(assessment)
   const isAB = companyEntity === 'aktiebolag'
-  const k2Ready = isAB && companyFramework === 'k2' && decision.status === 'eligible' && decision.auditRequired !== null
+  const k2Ready = isAB && companyFramework === 'k2' && review?.entity === 'private_ab' && decision.status === 'eligible' && decision.auditRequired !== null
 
   const recommendedPlan = useMemo(() => plans.find((plan) => plan.id === preselectedPlanVersionId) ?? null, [plans, preselectedPlanVersionId])
   const [targetPlanVersionId, setTargetPlanVersionId] = useState(
@@ -83,7 +83,9 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   const openCheckout = (planVersionId: string, fiscalPeriodId?: string) => {
     setError(null); setNotice(null)
     startTransition(async () => {
-      const response = await fetch('/api/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planVersionId, ...(fiscalPeriodId === 'new'
+      const response = await fetch('/api/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planVersionId,
+        ...(fiscalPeriodId && isAB ? (external ? { externalCompletion: true } : { frameworkAssessment: assessment }) : {}),
+        ...(fiscalPeriodId === 'new'
         ? {newFiscalPeriod:{start:yearStart,end:yearEnd,confirmCreation:confirmYear}}
         : fiscalPeriodId ? { fiscalPeriodId } : {}) }) })
       const body = await response.json().catch(() => ({})) as { url?: string; error?: string }

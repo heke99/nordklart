@@ -18,12 +18,13 @@ function makeSupabaseWithPensionLines(
     sum.credit += row.credit_amount
     sums.set(key, sum)
   }
-  return {
+  const mock = {
     rpc: vi.fn().mockResolvedValue({ data: [...sums.values()] }),
     from: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(), is: vi.fn().mockReturnThis(),
     order: vi.fn().mockResolvedValue({ data: adjustments }),
-  } as unknown as Parameters<typeof calculateSarskildLoneskatt>[0]
+  }
+  return mock as typeof mock & Parameters<typeof calculateSarskildLoneskatt>[0]
 }
 
 beforeEach(() => {

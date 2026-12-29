@@ -30,7 +30,7 @@ const AdjustmentSchema = z.object({
   source: z.enum(['auto', 'account_rule', 'user_input', 'imported', 'calculated']).default('user_input'),
   confidence: z.number().min(0).max(1).nullable().optional(),
   requires_review: z.boolean().default(false),
-  approved: z.boolean().default(true),
+  approved: z.boolean().optional(),
 }).refine(
   (item) => Object.hasOwn(ADJUSTABLE_FIELDS, item.form) && ADJUSTABLE_FIELDS[item.form].has(item.field_code),
   { message: 'Fältkoden finns inte på blanketten.', path: ['field_code'] },
@@ -56,9 +56,10 @@ const PostSchema = z.object({
     }
     keys.add(answer.question_key)
   })
-  const pension = body.adjustments.filter(row=>row.form==='INK2')
-  if (body.adjustments.some(row => row.form === 'INK2S' && row.field_code === '8022' && (row.amount < 0 || !Number.isSafeInteger(row.amount)))) {
-    ctx.addIssue({code:'custom',path:['adjustments'],message:'Ange pensionskostnaden i hela kronor utan minustecken.'})
+  const pension = body.adjustments.filter(row => row.form === 'INK2')
+  const costs = body.adjustments.filter(row => row.form === 'INK2S' && row.field_code === '8022')
+  if (costs.length > 1 || costs.some(row => row.amount < 0 || !Number.isSafeInteger(row.amount))) {
+    ctx.addIssue({code:'custom',path:['adjustments'],message:'Ange pensionskostnaden en gång i hela kronor utan minustecken.'})
   }
   if (new Set(pension.map(row => row.field_code)).size !== pension.length || pension.filter(row=>row.amount>0).length>1 || pension.some(row=>row.amount<0 || !Number.isSafeInteger(row.amount))) {
     ctx.addIssue({code:'custom',path:['adjustments'],message:'Ange endast ett positivt eller negativt underlag i hela kronor, utan minustecken.'})
@@ -128,7 +129,8 @@ export const POST = withRouteContext(
         p_type: payload.declaration_type,
         p_adjustments: payload.adjustments.map(item => ({
           ...item,
-          requires_review: item.requires_review || !item.approved,
+          approved: item.approved ?? !item.requires_review,
+          requires_review: item.requires_review || item.approved === false,
         })),
         p_answers: payload.answers,
       })

@@ -1,3 +1,4 @@
+import { assessFramework, FrameworkAssessmentSchema } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -15,6 +16,8 @@ export const dynamic = 'force-dynamic'
 
 const CheckoutRequest = z.object({
   planVersionId: z.string().uuid(),
+  externalCompletion: z.literal(true).optional(),
+  frameworkAssessment: FrameworkAssessmentSchema.optional(),
   fiscalPeriodId: z.string().uuid().optional(),
   newFiscalPeriod: z.object({start: z.iso.date(), end: z.iso.date(), confirmCreation: z.literal(true)}).optional(),
 }).refine(value => !(value.fiscalPeriodId && value.newFiscalPeriod))
@@ -146,6 +149,21 @@ export async function POST(request: Request) {
     if (access.reason === 'database_error') return jsonError('Bokslutsåtkomsten kunde inte kontrolleras.', 503)
     if (access.allowed) return jsonError('Företaget har redan tillgång till bokslut.', 409)
 
+    const { data: company, error: companyError } = await supabase.from('companies')
+      .select('entity_type,accounting_framework').eq('id', companyId).maybeSingle()
+    if (companyError || !company?.entity_type) return jsonError('Företagsformen kunde inte kontrolleras.', 503)
+    // Validate before creating an empty period. No financial answers go to Stripe.
+    const needsAssessment = company.entity_type === 'aktiebolag' && !parsed.data.externalCompletion
+    const assessment = parsed.data.frameworkAssessment
+    if (needsAssessment) {
+      const decision = assessment && assessFramework(assessment)
+      if (company.accounting_framework !== 'k2' || assessment?.entity !== 'private_ab' ||
+          decision?.status !== 'eligible' || decision.auditRequired === null ||
+          (requestedYear && (assessment.periodStart !== requestedYear.start || assessment.periodEnd !== requestedYear.end))) {
+        return jsonError('Kontrollera K2 för valt räkenskapsår eller bekräfta extern färdigställning.', 422)
+      }
+    }
+
     if (requestedYear) {
       if (requestedYear.start > requestedYear.end || requestedYear.end > stockholmToday()) {
         return jsonError('Kontrollera årens datum. Slutdatum får inte ligga i framtiden.', 422)
@@ -161,13 +179,16 @@ export async function POST(request: Request) {
     }
     const { data: period, error: periodError } = await service
       .from('fiscal_periods')
-      .select('id,period_end')
+      .select('id,period_start,period_end')
       .eq('id', selectedId)
       .eq('company_id', companyId)
       .maybeSingle()
     if (periodError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
     if (!period) return jsonError('Det valda räkenskapsåret tillhör inte företaget.', 403)
 
+    if (needsAssessment && (assessment?.periodStart !== period.period_start || assessment?.periodEnd !== period.period_end)) {
+      return jsonError('Kontrollen av K2 gäller ett annat räkenskapsår.', 422)
+    }
     if (!period.period_end || period.period_end > stockholmToday()) {
       return jsonError('Bokslut kan köpas från räkenskapsårets sista dag.', 422)
     }

@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — sjunde genomförandeomgången
+
+Typecheck och guards godkända. 7 127 godkända och 12 fel under ändring, därefter 124 av 124 godkända i 13 berörda filer. 42 PG-prov på nyinstallation, 12 valutaprov. Bygge av mellankopia 363 sidor med lokala värden utan åtkomst till publika priser. Se plan-status.md för avgränsningar.
+
 ## 2026-12-29 — sjätte genomförandeomgången
 
 34 av 34 PG på uppdaterad kopia. 125 årsredovisningsprov, 100 INK2-prov i UTC och 19 bokslutsprov godkända i riktade körningar. Projektkontroller inklusive migrationsmanifest godkända. Inga totalsummor över överlappande körningar.

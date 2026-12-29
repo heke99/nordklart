@@ -2,6 +2,8 @@
 
 Arbetslogg från 29 december 2026 med start i `93ccfa7`. [Planens kriterier](plan.md) och [samtliga 317 observationer](plan-fynd.md) gäller fortfarande. Samtliga 317 ID omfattas av arbetsloggen. Grupperade prov kan omfatta flera ID. Ett lokalt omprov ger underlag för granskning. För avslut behövs också den oberoende kontroll och de slutbevis som anges i respektive arbete.
 
+Kör `python3 tests/audit/plan-status.py` för att kontrollera att alla ID finns med och har både underlag och nästa kontroll.
+
 ## Lokala rättningar och nästa kontroll
 
 | ID | Ändring och bevis | Återstår |
@@ -74,16 +76,27 @@ Arbetslogg från 29 december 2026 med start i `93ccfa7`. [Planens kriterier](pla
 
 | ID | Ändring och bevis | Återstår |
 |---|---|---|
-| T8 | Enligt 2 § [lag 1991:687](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-1991687-om-sarskild-loneskatt-pa_sfs-1991-687/) granskas plusposter, minusposter och tidigare negativt underlag. INK2 7132/7133 och INK2S 8022 sparas tillsammans. PG verifierar bytet från positivt till negativt. 100 INK2-prov och 19 bokslutsprov. Vid 80 000 kr i godkänt underlag blir skatten 19 408 kr. Överbokning kräver avstämning. | Kontrollera inmatade delbelopp mot redovisningen och negativa underlag mot föregående deklaration. Externt facit och kontrollprogram för rätt beskattningsår återstår. |
+| T8 | Enligt 2 § [lag 1991:687](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-1991687-om-sarskild-loneskatt-pa_sfs-1991-687/) granskas plusposter, minusposter och tidigare negativt underlag. INK2 7132/7133 och INK2S 8022 sparas tillsammans. PG verifierar bytet från positivt till negativt. 100 INK2-prov och 19 bokslutsprov. Simulerad inmatning vid 390 och 1 280 px gav 3 001 kr negativt underlag vid 100 000 − 85 000,60 − 18 000,40. Vid 80 000 kr i godkänt underlag blir skatten 19 408 kr. Överbokning kräver avstämning. | Kontrollera inmatade delbelopp mot redovisningen och negativa underlag mot föregående deklaration. Externt facit och kontrollprogram för rätt beskattningsår återstår. |
 | F136–137 | Bankgiroutkast kräver både medlems- och tjänstekontroll. 23 PG-prov omfattar även databasens funktionskontrakt och index. | Verifiera partnerns faktiska godkännande i testmiljö. |
 | Å3 | Åldre K2-underlag utan uppgifter om behörighet för regelverket behöver kompletteras. Omprov med beslutsdatum och PDF gav 125 godkända. | Verifiera svar och revisionskrav för det enskilda företaget. |
-| F140, Å6 | Tidigare underskriftsunderlag bevaras vid ny version. Tidigare id får ingen effekt på nytt utkast. Datum i svensk tid. Två PG-prov i annual-signature-version.pg.test.ts. | Kontrollera verkligt signeringsflöde i leverantörens testmiljö och lagstadgade frister mot externt facit. |
+| F140, Å6 | Tidigare underskriftsunderlag bevaras vid ny version. Tidigare id får ingen effekt på nytt utkast. Datum i svensk tid. Ett PG-prov vardera i `annual-signature-version.pg.test.ts` och `annual-report-audit-trigger.pg.test.ts`. Dessutom 140 års- och iXBRL-prov, 18 riktade prov inklusive sju för signeringsanropet och Chromium för privat och publikt AB. BankID-texten påstår inte längre att stämman redan ägt rum. | Kontrollera verkligt signeringsflöde i leverantörens testmiljö och lagstadgade frister mot externt facit. |
 | F09, F17, F70 | SIE hämtar jämförelseårets resultat i ett anrop. 53 enhetsprov och 2 PG-prov. 7 000 resultatkonton gav rätt belopp på cirka 2,49 s i en belastad testmiljö. | Full last med 100 000 verifikationer och separat lastgenerator, se [mätningar](prestanda-omprov.md). |
+| T2, T8 | En begäran om granskning utan uttryckligt godkännande markeras som väntande. Tre nya API-prov i `tax-adjustment-review.test.ts`, inklusive dubbla värden och felaktig blankett. | Kontrollera importerade justeringar med flera källor mot verkligt deklarationsunderlag. |
+| Å3, KÖP-3 | För AB kontrollerar kassan på servern bolagsform, regelverk och samma årsgränser innan K2-köp. Alternativet extern färdigställning kräver aktiv bekräftelse. 18 kassaprov inklusive fem AB-fall, Chromium 390 och 1 280 px mot simulerad kassa. | Å1, testkonto och prov av hela kedjan till bokslut krävs. Svaren måste granskas på nytt vid årsredovisningen. |
+| R3, R4, F143 | Nyinstallation och uppgradering från 494 till 550 filer gav lika schema. Återläsning gav lika kontrollsummor för 286 tabeller. Kurskälla bevarad som okänd för 159 äldre testfakturor. 42 PG-prov och 12 valutaprov. | Se [databasprovet](databas-omprov.md) för skillnaden i villkorstext, historik och återstående driftkontroller. |
 
 ## Driftgräns
 
-Manifestet omfattar 547 migreringar. De nya skripten provas i lokala PostgreSQL 17-kopior. Kontrollera även hela följden i slutlig ordning. Kontrollera historiska data och graderad utrullning före eventuell driftändring. En läsning av prisuppgifter i Supabase ingår. Inga skarpa betalningar, inlämningar eller databasändringar ingår i denna körning. Se [bokslutsunderlaget](plan-bokslut.md) och [årsredovisningsunderlaget](plan-arsredovisning.md) för rättskällor och beloppsprov.
+Manifestet omfattar 550 migreringar. Nyinstallation och uppgradering gav samma resultat i tio schemakontroller. [Databasprovet](databas-omprov.md) beskriver återläsning, kontrollsummor och ett textuellt avvikande villkor. Kontrollera historiska data och graderad utrullning före eventuell driftändring. En läsning av prisuppgifter i Supabase ingår. Inga skarpa betalningar, inlämningar eller databasändringar ingår i denna körning. Se [bokslutsunderlaget](plan-bokslut.md) och [årsredovisningsunderlaget](plan-arsredovisning.md) för rättskällor och beloppsprov.
 
 ## Granskad serveråtgärd för F90
 
 `app/api/pending-operations/[id]/route.ts` kräver skrivrätt via `withRouteContext`, läser förslaget och transaktionen i det valda företaget och beräknar förhandsvisningen på servern. Serverklienten används för ett anrop till `replace_pending_category` med användaren från sessionskontexten. Funktionen i migration 192500 kontrollerar skrivrätt igen, låser rätt företags väntande kategoriförslag och kräver samma transaktion och ändringstid samt avsaknad av bokföringslänk. Den nya raden och den gamla radens ersättningsbesked sparas tillsammans. Två samtidiga redigeringar får högst en efterföljare.
+
+## Senaste samlade prov den 29 december 2026
+
+- `npm run typecheck` godkänt efter rättning av typningen i pensionsprovet. `npm run check:guards` godkänt inklusive manifest och interna länkar.
+- Bred enhetskörning i UTC under utvecklingen gav 7 127 godkända och 12 fel i två filer. Samlat omprov på de 13 ändrade testfilerna inklusive båda felfilerna gav 124 av 124 godkända. Den sista kodversionen har inte körts i en enda full svit.
+- Bred PostgreSQL-körning på en mellankopia gav 967 godkända och 3 fel. Omprov på samma uppgraderade kopia gav 34 av 34 godkända. Ytterligare 42 prov gick igenom på nyinstallation. Körningarna överlappar.
+- Produktionsbygget på en isolerad mellankopia genererade 363 av 363 sidor. Syntetiska miljövärden användes. Publika priser kunde inte hämtas och riktiga bank- och AI-anslutningar ingick inte. Nytt bygge på slutlig version krävs inför release.
+- Fyndloggens sökning och prioriteringsfilter samt K2-kassa, extern färdigställning och pensionsunderlag kontrollerades i Chromium vid 390 och 1 280 px. Nätverksanropen var simulerade.

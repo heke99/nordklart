@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — sjunde genomförandeomgången
+
+Kör slutlig CI från samma revision. Fortsätt med Å1 och övriga öppna kontroller i plan-status.md. Jämför verkliga leverantörskvittenser i testmiljö och utför separat lastprov. Kräv oberoende ekonomisk bedömning enligt plan.md före release.
+
 ## 2026-12-29 — sjätte genomförandeomgången
 
 Kontrollera samlat resultat från pågående bygg-, typ- och enhetsprov. Fortsätt med återstående prov enligt plan-status.md, särskilt oberoende facit för deklaration och årsredovisning samt driftlik last.
