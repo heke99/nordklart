@@ -1,5 +1,8 @@
 'use client'
 
+import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlines'
+import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
 import type { FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { useCallback, useEffect, useState } from 'react'
@@ -46,6 +49,7 @@ type PresentationReclassification = {
 }
 
 type AnnualReportLifecycle = {
+  versions?: Array<{ version_number: number; status: string }>
   ledger_locked: boolean
   annual_report_locked: boolean
   status: string
@@ -301,6 +305,13 @@ function AnnualPeriod() {
 
   const handleSaveNarrative = useCallback(async () => {
     if (!periodId) return
+    if (!data) return
+    const dateError = annualDateError(data.fiscal_period.period_end, reportDate, agmDate, agmAccountsAdopted,
+      certificateSignedAt, signatures.flatMap(s => signatureDay(s.signed_at) ?? []))
+    if (dateError) {
+      toast({ title: 'Kontrollera datum', description: dateError, variant: 'destructive' })
+      return
+    }
     // Parse the long-term debt input; empty string and zero both clear the
     // override (the note then falls back to the "Inga." default). Reject
     // non-numeric input with a toast so the API doesn't return a 400.
@@ -397,6 +408,8 @@ function AnnualPeriod() {
   }, [
     periodId,
     companySuffix,
+    data,
+    signatures,
     description,
     importantEvents,
     turnoverComment,
@@ -427,22 +440,13 @@ function AnnualPeriod() {
   const handleMarkSigned = useCallback(
     async (signatureId: string) => {
       if (!periodId) return
-      const now = new Date()
-      const localToday = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, '0'),
-        String(now.getDate()).padStart(2, '0'),
-      ].join('-')
-      const signedAt = window.prompt(
-        'Ange den verkliga underskriftsdagen (ÅÅÅÅ-MM-DD):',
-        localToday,
-      )?.trim()
-      if (!signedAt || !/^\d{4}-\d{2}-\d{2}$/.test(signedAt)) {
-        toast({
-          title: 'Underskriftsdag krävs',
-          description: 'Ange datum i formatet ÅÅÅÅ-MM-DD. Datumet sätts aldrig automatiskt.',
-          variant: 'destructive',
-        })
+      if (!data) return
+      const signedAt = window.prompt('Ange den verkliga underskriftsdagen (ÅÅÅÅ-MM-DD)', stockholmToday())?.trim()
+      if (signedAt === undefined) return
+      const dateError = annualDateError(data.fiscal_period.period_end, reportDate, agmDate, agmAccountsAdopted,
+        certificateSignedAt, [signedAt])
+      if (!signedAt || dateError) {
+        toast({title: 'Kontrollera underskriftsdagen', description: dateError || 'Ange ÅÅÅÅ-MM-DD.', variant: 'destructive'})
         return
       }
       try {
@@ -476,7 +480,7 @@ function AnnualPeriod() {
         })
       }
     },
-    [periodId, companySuffix, refreshAnnualReportState, toast],
+    [periodId, companySuffix, refreshAnnualReportState, toast, reportDate, agmDate, agmAccountsAdopted, certificateSignedAt, data],
   )
 
   const handleAddSigner = useCallback(async () => {
@@ -546,8 +550,12 @@ function AnnualPeriod() {
 
   const handleCreateNewVersion = useCallback(async () => {
     if (!periodId) return
-    const reason = window.prompt('Ange varför en ny årsredovisningsversion behövs:')?.trim()
-    if (!reason || reason.length < 10) return
+    const reason = window.prompt('Tidigare underskrifter arkiveras. I det nya utkastet behöver datum, stämmobeslut, intyg och alla underskrifter anges på nytt. Ange skäl med minst 10 tecken.')?.trim()
+    if (reason === undefined) return
+    if (reason.length < 10) {
+      toast({title: 'Ange ett skäl med minst 10 tecken', variant: 'destructive'})
+      return
+    }
     setCreatingVersion(true)
     try {
       const res = await fetch(
@@ -1050,14 +1058,15 @@ function AnnualPeriod() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ar-report-date">Årsredovisningens datum</Label>
-            <Input id="ar-report-date" type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="max-w-[220px]" />
+            <Input id="ar-report-date" type="date" max={stockholmToday()} value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="max-w-[220px]" />
             <p className="text-xs text-muted-foreground">Ange dagen då innehållet bestämdes. Den får inte ligga efter den första underskriften.</p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ar-agm-date">Datum för årsstämma</Label>
+            <Label htmlFor="ar-agm-date">Faktiskt datum för årsstämma</Label>
             <Input
               id="ar-agm-date"
               type="date"
+              max={stockholmToday()}
               value={agmDate}
               onChange={(e) => setAgmDate(e.target.value)}
               className="max-w-[220px]"
@@ -1067,6 +1076,9 @@ function AnnualPeriod() {
               fastställelseintyget i PDF:en (krävs för inlämning till Bolagsverket).
             </p>
           </div>
+
+          <AnnualDeadlines periodEnd={data.fiscal_period.period_end} meeting={agmDate}
+            adopted={agmAccountsAdopted} assessment={assessment} />
 
           <div className="space-y-3 rounded-md border border-border p-4">
             <label className="flex items-center gap-2 text-sm">
@@ -1109,6 +1121,7 @@ function AnnualPeriod() {
                 <Input
                   id="ar-cert-date"
                   type="date"
+                  max={stockholmToday()}
                   value={certificateSignedAt}
                   onChange={(e) => setCertificateSignedAt(e.target.value)}
                 />
@@ -1279,20 +1292,29 @@ function AnnualPeriod() {
         <CardHeader>
           <CardTitle className="text-base">Underskrifter</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Lägg till varje styrelseledamot + VD som ska skriva under. Godkänn
-            med BankID, eller markera som signerad om underskriften gjorts på
-            papper. Observera: BankID-godkännandet här är ett BankID-verifierat
-            godkännande — det dokumenterar styrelsens fastställelse i Nordklart
-            med verifierad identitet och tidpunkt, men är ingen kvalificerad
-            elektronisk underskrift. Digital inlämning till Bolagsverket kräver
-            deras egen signeringstjänst.
+            Lägg till alla styrelseledamöter och eventuell VD. Registrera verklig underskriftsdag för
+            pappersoriginal. Ett elektroniskt original kräver avancerade elektroniska underskrifter enligt
+            ÅRL 2 kap. 7 §. BankID-godkännandet här dokumenterar identitet och tidpunkt. Det styrker
+            inte i sig att originalet har undertecknats med en avancerad elektronisk underskrift.
           </p>
+          {!lifecycle?.annual_report_locked && lifecycle?.versions?.length ? (
+            <p className="text-sm font-medium">
+              Du arbetar i ett nytt utkast. Version {lifecycle.versions[0].version_number} finns i historiken.
+              Underskrifter för tidigare versioner gäller inte för utkastet.
+            </p>
+          ) : null}
+          {hasUnsavedNarrative && <p className="text-sm">Spara ändringarna innan du registrerar underskrifter.</p>}
         </CardHeader>
         <CardContent className="space-y-4">
           {signatures.length === 0 && (
             <p className="text-sm text-muted-foreground italic">
               Inga undertecknare tillagda än.
             </p>
+          )}
+          {!lifecycle?.annual_report_locked && signatures.some(sig => sig.status !== 'pending') && (
+            <Button variant="outline" disabled={creatingVersion || hasUnsavedNarrative} onClick={handleCreateNewVersion}>
+              Skapa nytt utkast för att rätta underskrifter
+            </Button>
           )}
           {signatures.map((sig) => (
             <div
@@ -1305,7 +1327,9 @@ function AnnualPeriod() {
               </div>
               <div className="flex items-center gap-2">
                 {sig.status === 'signed' ? (
-                  <Badge variant="success">Signerad</Badge>
+                  validSignatureDay(sig.signed_at, data.fiscal_period.period_end)
+                    ? <Badge variant="success">Signerad {signatureDay(sig.signed_at)}</Badge>
+                    : <Badge variant="destructive">Ogiltig underskriftsdag</Badge>
                 ) : sig.status === 'declined' ? (
                   <Badge variant="destructive">Avböjd</Badge>
                 ) : (
@@ -1314,7 +1338,7 @@ function AnnualPeriod() {
                     <Button
                       size="sm"
                       onClick={() => setBankIdSignFor(sig)}
-                      disabled={lifecycle?.annual_report_locked}
+                      disabled={lifecycle?.annual_report_locked || hasUnsavedNarrative}
                     >
                       Godkänn med BankID
                     </Button>
@@ -1322,7 +1346,7 @@ function AnnualPeriod() {
                       size="sm"
                       variant="outline"
                       onClick={() => void handleMarkSigned(sig.id)}
-                      disabled={lifecycle?.annual_report_locked}
+                      disabled={lifecycle?.annual_report_locked || hasUnsavedNarrative}
                     >
                       Markera som signerad
                     </Button>
@@ -1347,17 +1371,22 @@ function AnnualPeriod() {
                 signature_request_id: bankIdSignFor.id,
                 fiscal_period_id: periodId,
               }}
-              onSigned={() => {
+              onSigned={async () => {
                 setBankIdSignFor(null)
-                setSignatures((prev) =>
-                  prev.map((s) =>
-                    s.id === bankIdSignFor.id
-                      ? { ...s, status: 'signed', signed_at: new Date().toISOString() }
-                      : s,
-                  ),
-                )
-                toast({ title: 'Godkänd med BankID' })
-                void refreshAnnualReportState()
+                try {
+                  const res = await fetch(
+                    `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/signatures${companySuffix}`,
+                  )
+                  if (!res.ok) throw new Error()
+                  const { data: requests } = await res.json() as { data: SignatureRequest[] }
+                  setSignatures(requests)
+                  await refreshAnnualReportState()
+                  const signed = requests.find(s => s.id === bankIdSignFor.id && s.status === 'signed')
+                  if (!signed || !validSignatureDay(signed.signed_at, data.fiscal_period.period_end)) throw new Error()
+                  toast({ title: 'Godkänd med BankID' })
+                } catch {
+                  toast({ title: 'Kunde inte bekräfta underskriften för denna version. Läs in sidan igen.', variant: 'destructive' })
+                }
               }}
             />
           )}
@@ -1634,7 +1663,9 @@ function AnnualPeriod() {
                 <FileDown className="mr-2 h-4 w-4" /> Ladda ner iXBRL-utkast
               </Link>
             </Button>
-            {lifecycle?.annual_report_locked ? (
+            {lifecycle?.status === 'filed' || lifecycle?.status === 'registered' ? (
+              <p>En inlämnad eller registrerad årsredovisning kräver särskild rättelse.</p>
+            ) : lifecycle?.annual_report_locked ? (
               <Button onClick={handleCreateNewVersion} disabled={creatingVersion}>
                 {creatingVersion ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

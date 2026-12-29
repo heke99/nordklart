@@ -13,6 +13,12 @@ function validData(): ArsredovisningData {
       period_end: '2025-12-31',
     },
     accounting_framework: 'k2',
+    framework_version: 'previous',
+    framework_assessment: {
+      periodStart:'2025-01-01',periodEnd:'2025-12-31',entity:'private_ab',history:'first',
+      regulatedMarket:false,specialRegulated:false,groupRole:'standalone',
+      registeredAuditorAtYearEnd:false,articlesRequireAudit:false,
+    },
     formal_report: buildK2FormalReportModel({
       preClosing: [
         { account_number: '3001', account_name: 'Försäljning', closing_credit: 21300, closing_debit: 0 },
@@ -172,6 +178,8 @@ it('requires the private AB assessment to cover the same fiscal period and rule 
   const check = () => runAnnualReportPreflight(data, {
     ledger_locked: true, period_closed: true, closing_entry_id: 'entry',
   }).issues.map(issue=>issue.code)
+  delete data.framework_assessment
+  expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
   data.framework_assessment = null
   expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
   data.framework_assessment = {

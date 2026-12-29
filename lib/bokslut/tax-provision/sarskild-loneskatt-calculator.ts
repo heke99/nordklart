@@ -1,34 +1,29 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { roundOre } from '@/lib/money'
+import { pensionDeclaration } from '@/lib/reports/ink2/pension'
+import { fetchPeriodAccountNets } from '@/lib/reports/period-account-nets'
+import { listTaxDeclarationAdjustments } from '@/lib/tax-declaration/adjustments'
 import type { ProposedDisposition } from '../types'
 
-/** Särskild löneskatt på pensionskostnader (SLP). 24.26 % per SLF 1991:687. */
+/** Lag (1991:687) om särskild löneskatt på pensionskostnader, 1–2 §§. */
 export const SLP_RATE = 0.2426
 
 export interface SlpComputation {
-  /** Total pension cost during the period — sum of posted debits on accounts
-   *  7410–7419 (pensionsförsäkringspremier, individuella pensioner, etc.). */
   pensionCostsBooked: number
-  /** Optional manual adjustment — e.g. avsättning till pensionsskuld on 2210
-   *  bokad under perioden som inte ligger på 7410–7419 men ska SLP-belastas. */
   manualAdjustment: number
-  /** Base for SLP = pensionCostsBooked + manualAdjustment. */
   base: number
   rate: number
   slpAmount: number
+  slpAlreadyBooked: number
+  difference: number
+  negativeBasis: number
+  basisSource: 'INK2' | 'ledger'
 }
 
 /**
- * Compute särskild löneskatt på pensionskostnader.
- *
- * SLP gäller arbetsgivares kostnader för avtalspension samt pensionsavsättningar
- * (men inte allmän pension som finansieras av arbetsgivaravgifterna). Räknas
- * på 7410-7419 (tjänstepensionspremier) och avsättningar till pensionsskuld.
- *
- * Caller can supply `manualAdjustment` to include pensionsavsättningar made on
- * 2210 (avsättning för pensioner) that aren't reflected in 7410-7419 — common
- * when companies book direct to the avsättningskonto rather than via a cost
- * account.
+ * Use the approved net basis, including exclusions and prior negative amounts,
+ * rather than adding it to premiums. 8022 is a separate cost disclosure.
+ * 7533 is a period expense. The liability on 2514 may include prior years.
  */
 export async function calculateSarskildLoneskatt(
   supabase: SupabaseClient,
@@ -41,52 +36,68 @@ export async function calculateSarskildLoneskatt(
     rate?: number
   } = {},
 ): Promise<ProposedDisposition | null> {
-  let pensionCostsBooked = options.pensionCostsBooked
-  if (pensionCostsBooked === undefined) {
-    const { data, error } = await supabase
-      .from('journal_entry_lines')
-      .select(
-        'account_number, debit_amount, credit_amount, journal_entries!inner(company_id, fiscal_period_id, status)',
-      )
-      .eq('journal_entries.company_id', companyId)
-      .eq('journal_entries.fiscal_period_id', fiscalPeriodId)
-      .eq('journal_entries.status', 'posted')
-      .gte('account_number', '7410')
-      .lte('account_number', '7419')
-
-    if (error) {
-      throw new Error(`Failed to fetch pension costs: ${error.message}`)
-    }
-
-    type Row = { debit_amount: number | string | null; credit_amount: number | string | null }
-    pensionCostsBooked = ((data ?? []) as Row[]).reduce((sum, row) => {
-      return sum + ((Number(row.debit_amount) || 0) - (Number(row.credit_amount) || 0))
-    }, 0)
-  }
-
+  const [accounts, adjustments] = await Promise.all([
+    options.pensionCostsBooked == null || options.slpAlreadyBooked == null
+      ? fetchPeriodAccountNets(supabase, companyId, fiscalPeriodId, { excludeYearEndClosing: true })
+      : new Map<string, number>(),
+    listTaxDeclarationAdjustments(supabase, companyId, fiscalPeriodId, 'INK2'),
+  ])
   const manualAdjustment = options.manualAdjustment ?? 0
-  const base = Math.max(0, pensionCostsBooked + manualAdjustment)
   const rate = options.rate ?? SLP_RATE
-  const slpAlreadyBooked = options.slpAlreadyBooked ?? 0
-  const slpAmount = roundOre(Math.round(base * rate) - slpAlreadyBooked)
+  const pensionCostsBooked = options.pensionCostsBooked ?? roundOre([...accounts].reduce(
+    (total, [number, amount]) => /^741\d$/.test(number) ? total + amount : total, 0,
+  ))
+  const slpAlreadyBooked = roundOre(options.slpAlreadyBooked ?? accounts.get('7533') ?? 0)
+  if (![manualAdjustment, rate, pensionCostsBooked, slpAlreadyBooked].every(Number.isFinite) || rate <= 0) {
+    throw new Error('Kontrollera underlag och procentsats för särskild löneskatt.')
+  }
+  const rows = adjustments.filter(row => ['7132', '7133', '8022'].includes(row.field_code))
+  const pending = rows.some(row => row.requires_review && !row.approved_at)
+  const reviewed = rows.some(row => row.field_code !== '8022' && (!row.requires_review || row.approved_at))
+  const declaration = pensionDeclaration(new Map([
+    ['7410', roundOre(pensionCostsBooked + manualAdjustment)],
+    ['7533', slpAlreadyBooked],
+  ]), rows)
+  const base = declaration.fields['7132']
+  const negativeBasis = declaration.fields['7133']
+  const difference = roundOre(Math.round(base * rate) - slpAlreadyBooked)
   const rateLabel = `${roundOre(rate * 100).toLocaleString('sv-SE')} %`
+  const review = []
+  if (pending || declaration.conflict) {
+    review.push('Granska väntande eller motstridiga pensionsunderlag i INK2.')
+  } else if (reviewed && manualAdjustment !== 0) {
+    review.push('Ändra det granskade underlaget i INK2 i stället för att lägga till en manuell justering.')
+  } else if (rows.length && !reviewed) {
+    review.push('Pensionskostnad 8022 är inte ett skatteunderlag. Stäm av 7132 och 7133 i INK2.')
+  } else if (slpAlreadyBooked < 0) {
+    review.push('Konto 7533 har ett kreditsaldo. Kontrollera återföringar och period innan du bokar.')
+  } else if (difference < 0) {
+    review.push(`Det är ${-difference} kr mer bokfört på 7533 än beräknat. Stäm av underlaget mot 7533 och 2514 innan du rättar.`)
+  } else if (!reviewed && negativeBasis > 0) {
+    review.push(`Negativt underlag ${negativeBasis} kr. Kontrollera avdrag och föregående års negativa underlag i INK2.`)
+  }
+  const needsReconciliation = review.length > 0
+  if (!needsReconciliation && difference === 0) return null
 
+  const slpAmount = needsReconciliation ? 0 : difference
   const computation: SlpComputation = {
     pensionCostsBooked: roundOre(pensionCostsBooked),
-    manualAdjustment,
-    base,
-    rate,
-    slpAmount,
+    manualAdjustment, base, rate, slpAmount, slpAlreadyBooked, difference, negativeBasis,
+    basisSource: reviewed ? 'INK2' : 'ledger',
   }
-
-  if (slpAmount <= 0) {
-    return null
+  if (needsReconciliation) {
+    return {
+      kind: 'sarskild_loneskatt',
+      label: 'Stäm av särskild löneskatt',
+      description: 'Ingen bokning eller återföring görs automatiskt.',
+      amount: 0, lines: [], warnings: review, computation: { ...computation },
+    }
   }
 
   return {
     kind: 'sarskild_loneskatt',
     label: `Särskild löneskatt på pensionskostnader (${rateLabel})`,
-    description: 'Debet 7533, kredit 2514.',
+    description: `Underlag ${base} kr. Redan bokfört på 7533 är ${slpAlreadyBooked} kr. Bokför skillnaden i debet 7533, kredit 2514.`,
     amount: slpAmount,
     lines: [
       {
@@ -102,7 +113,7 @@ export async function calculateSarskildLoneskatt(
         line_description: 'Beräknad särskild löneskatt på pensionskostnader',
       },
     ],
-    warnings: [],
-    computation: { ...computation, slpAlreadyBooked },
+    warnings: reviewed ? [] : ['Preliminärt underlag. Kontrollera premier, tillägg, avdrag och negativt underlag från föregående år innan du godkänner.'],
+    computation: { ...computation },
   }
 }

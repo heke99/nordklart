@@ -121,16 +121,14 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
     })
   }
 
-  // The builder always sets this field, including null for older reports.
-  if ('framework_assessment' in data) {
-    const answers = data.framework_assessment
-    const decision = answers && assessFramework(answers)
-    if (!answers || answers.entity !== 'private_ab' || decision?.status !== 'eligible'
-        || decision.auditRequired === null || decision.version !== data.framework_version
-        || answers.periodStart !== data.fiscal_period.period_start || answers.periodEnd !== data.fiscal_period.period_end) {
-      problems.push({ code:'FRAMEWORK_ASSESSMENT_REQUIRED',
-        message:'Slutför kontrollen av K2, regelversion och revisionskrav för räkenskapsåret innan handlingen färdigställs.' })
-    }
+  // Legacy snapshots can omit the entire assessment. Require a fresh decision.
+  const answers = data.framework_assessment
+  const decision = answers && assessFramework(answers)
+  if (!answers || answers.entity !== 'private_ab' || decision?.status !== 'eligible'
+      || decision.auditRequired === null || decision.version !== data.framework_version
+      || answers.periodStart !== data.fiscal_period.period_start || answers.periodEnd !== data.fiscal_period.period_end) {
+    problems.push({ code:'FRAMEWORK_ASSESSMENT_REQUIRED',
+      message:'Slutför kontrollen av K2, regelversion och revisionskrav för räkenskapsåret innan handlingen färdigställs.' })
   }
   if (new Set(rows.map(row => row.year)).size !== rows.length) {
     problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Flera rader i flerårsöversikten avser samma år.' })

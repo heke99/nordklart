@@ -1,3 +1,4 @@
+import { pensionDeclaration } from './pension'
 import { fundIncome, listExistingPeriodiseringsfonder } from '@/lib/bokslut/reserves/periodiseringsfond-service'
 import { sruCompanyId } from './identity'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -383,7 +384,10 @@ export async function generateINK2Declaration(
   ink2s['7670'] = taxableResult >= 0 ? truncateToKrona(taxableResult) : 0
   ink2s['7770'] = taxableResult < 0 ? truncateToKrona(Math.abs(taxableResult)) : 0
 
+  const pension = pensionDeclaration(accountBalances, adjustments)
+  ink2s['8022'] = pension.cost
   const ink2: INK2Rutor = {
+    ...pension.fields,
     '7011': fyStart,
     '7012': fyEnd,
     '7104': ink2s['7670'],
@@ -396,6 +400,18 @@ export async function generateINK2Declaration(
     issue('ink2s_calculated', 'ok', 'INK2S har beräknats från resultat, skatt och godkända skattemässiga justeringar.', 'ink2-engine'),
   ]
 
+  if (pension.needsReview) {
+    const message = pension.conflict
+      ? 'Motstridiga pensionsbelopp. Stäm av överlappande justeringar för 7132, 7133 och 8022.'
+      : 'Granska underlaget för särskild löneskatt och pensionskostnader före export.'
+    warnings.push(message)
+    readinessIssues.push(issue('pension_basis_review', 'blocker', message, 'ink2'))
+  }
+  if (pension.difference !== 0) {
+    const message = `Skillnad mellan beräknad löneskatt och bokfört på 7533 är ${pension.difference} kr. Stäm av mot bokslutet.`
+    warnings.push(message)
+    readinessIssues.push(issue('pension_tax_reconciliation', 'warning', message, 'ink2'))
+  }
   if (!sruCompanyId(settings?.org_number)) {
     const message = 'Ett organisationsnummer krävs för deklarationsfilen.'
     warnings.push(message)
@@ -467,6 +483,7 @@ export async function generateINK2Declaration(
     ink2,
     ink2r,
     ink2s,
+    pension,
     breakdown,
     totals: {
       totalAssets,

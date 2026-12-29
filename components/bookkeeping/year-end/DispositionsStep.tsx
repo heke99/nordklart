@@ -94,7 +94,8 @@ export function DispositionsStep({
         const key = proposalKey(p)
         const saved = savedDispositionForProposal(p, staged)
         selections[key] = {
-          accept: Boolean(p.required) || (data.groupTouched ? Boolean(saved) : true),
+          accept: Boolean(p.required) || (data.groupTouched ? Boolean(saved) :
+            !(p.kind === 'sarskild_loneskatt' && p.warnings.length > 0)),
           overrideAmount: saved?.amount ?? p.amount,
           lockedSkip: Boolean(p.required),
         }
@@ -205,6 +206,24 @@ export function DispositionsStep({
     )
   }
 
+  const reconciliation = proposal.proposals.find(p => p.kind === 'sarskild_loneskatt' && !p.lines.length)
+  if (reconciliation) {
+    return (
+      <Card>
+        <CardHeader><CardTitle>{reconciliation.label}</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p>{reconciliation.description}</p>
+          <p role="alert">{reconciliation.warnings.join(' ')}</p>
+          <p>Kontrollera bokföringen och pensionsunderlaget i INK2. Läs sedan in dispositionerna igen.</p>
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button variant="outline" onClick={onBack}>Tillbaka</Button>
+            <Button onClick={() => void loadProposals()}>Läs in igen</Button>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (proposal.proposals.length === 0) {
     return (
       <div className="space-y-6">
@@ -218,8 +237,7 @@ export function DispositionsStep({
             <CardTitle className="text-base">Inga dispositioner föreslagna</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Bolaget har varken pensionskostnader, periodiseringsfonder att hantera, vinst att skatta
-            på, eller skattemässiga avskrivningar att boka.
+            Inga ytterligare dispositioner föreslås utifrån det aktuella underlaget.
           </CardContent>
         </Card>
         <div className="flex justify-between">

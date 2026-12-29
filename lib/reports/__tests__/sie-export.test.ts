@@ -676,23 +676,14 @@ describe('generateSIEExport', () => {
       { data: [], error: null }, // projects
       // compute_prior_opening_balances RPC → IB 0 (= UB -1 by continuity)
       { data: [{ account_number: '1930', debit: 5000, credit: 0 }], error: null },
-      // Prior-year account sums are ordered and paged.
-      {
-        data: [
-          ...Array.from({ length: 999 }, (_, i) => ({ account_number: String(1000 + i), debit: 0, credit: 0 })),
-          { account_number: '3001', debit: '0.00', credit: '8000.00' },
-        ],
-        error: null,
-      },
-      { data: [{ account_number: '4010', debit: '0.32', credit: '0.10' }], error: null },
+      { data: { row_count: 2, movements: { '3001': '-8000.00', '4010': '0.22' } }, error: null },
     ]
 
     const output = await generateSIEExport(supabase, 'company-1', baseOptions)
 
-    expect(supabase.rpc).toHaveBeenLastCalledWith('account_period_sums', {
+    expect(supabase.rpc).toHaveBeenLastCalledWith('sie_comparative_result', {
       p_company_id: 'company-1',
       p_fiscal_period_id: 'period-0',
-      p_exclude_source_types: ['year_end', 'year_end_closing'],
     })
     expect(output).toContain('#RES -1 4010 0.22')
     expect(output).toContain('#RAR -1 20230101 20231231')
@@ -715,6 +706,82 @@ describe('generateSIEExport', () => {
       { dimension: '8', code: 'E7' },
     ])
     expect(reparsed.header.fiscalYears).toHaveLength(2)
+  })
+
+  it.each([
+    null,
+    { row_count: 2, movements: { 3001: '-1.00' } },
+    { row_count: 1, movements: { 3001: 'NaN' } },
+    { row_count: 1, movements: { 3001: null } },
+    { row_count: 1, movements: { 1930: '1' } },
+  ])('refuses incomplete or malformed comparative results %#', async (data) => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      ...Array.from({ length: 5 }, () => ({ data: [] })),
+      { data },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/jämförelsesaldo/)
+  })
+
+  it('exports 7000 comparative accounts once and 1001 opening balances without truncation', async () => {
+    const balances = Array.from({ length: 1000 }, (_, i) => ({ account_number: String(1000+i), debit: 1, credit: 0 }))
+    const movements = Object.fromEntries(Array.from({ length: 7000 }, (_, i) => [String(3000+i), '-0.01']))
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      ...Array.from({ length: 4 }, () => ({ data: [] })),
+      { data: balances }, { data: balances }, { data: [{ account_number: '2440', debit: 0, credit: 1000 }] },
+      { data: { row_count: 7000, movements } },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output.match(/#RES -1 /g)).toHaveLength(7000)
+    expect(output.match(/#UB -1 /g)).toHaveLength(1001)
+    expect(output).toContain('#RES -1 9999 -0.01')
+    expect(output).toContain('#IB 0 2440 -1000.00')
+  })
+
+  it('reads past the embedded row limit and the first dimension page', async () => {
+    const lines = Array.from({ length: 1000 }, () => ({ account_number: '1930', debit_amount: 1, credit_amount: 0 }))
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, { data: [] },
+      { data: [{ id: 'voucher', description: 'Wide', voucher_number: 1, entry_date: '2024-02-01', lines }] },
+      { data: lines }, { data: [{ account_number: '3001', debit_amount: 0, credit_amount: 1000 }] },
+      { data: Array.from({ length: 1000 }, (_, i) => ({ code: String(i), name: 'Cost center' })) },
+      { data: [{ code: '1000', name: 'Last' }] }, { data: [] }, { data: [] },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output.match(/#TRANS /g)).toHaveLength(1001)
+    expect(output).toContain('#OBJEKT 1 "1000" "Last"')
+    expect(output).toContain('#RES 0 3001 -1000.00')
+  })
+
+  it.each([{ message: 'timeout' }, null])('refuses a failed or missing second dimension page %#', async error => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, { data: [] }, { data: [] },
+      { data: Array.from({ length: 1000 }, (_, i) => ({ code: String(i), name: 'Cost center' })) },
+      { data: null, error },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/timeout|svar saknas/)
+  })
+
+  it('stops when the opening balance RPC response body is missing', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, ...Array.from({ length: 4 }, () => ({ data: [] })), { data: null },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/ingående balans/)
+  })
+
+  it('refuses an incomplete voucher instead of exporting unbalanced TRANS rows', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, { data: [] },
+      { data: [{ id: 'voucher', lines: [{ account_number: '1930', debit_amount: 1, credit_amount: 0 }] }] },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/obalanserad/)
   })
 
   it('fails closed when the prior-year entries fetch errors (I23)', async () => {

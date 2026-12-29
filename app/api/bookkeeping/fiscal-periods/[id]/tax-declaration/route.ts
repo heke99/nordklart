@@ -16,6 +16,7 @@ import { SKV_FIELD_CODES } from '@/lib/reports/sru/skv-field-codes'
  * readiness score, and silently never reaches the SRU file.
  */
 const ADJUSTABLE_FIELDS: Record<string, ReadonlySet<string>> = {
+  INK2: new Set(['7132','7133']),
   INK2S: new Set<string>(INK2S_ADJUSTABLE_CODES),
   NE: SKV_FIELD_CODES.NE,
 }
@@ -31,7 +32,7 @@ const AdjustmentSchema = z.object({
   requires_review: z.boolean().default(false),
   approved: z.boolean().default(true),
 }).refine(
-  (item) => ADJUSTABLE_FIELDS[item.form]?.has(item.field_code) ?? false,
+  (item) => Object.hasOwn(ADJUSTABLE_FIELDS, item.form) && ADJUSTABLE_FIELDS[item.form].has(item.field_code),
   { message: 'Fältkoden finns inte på blanketten.', path: ['field_code'] },
 )
 
@@ -55,9 +56,15 @@ const PostSchema = z.object({
     }
     keys.add(answer.question_key)
   })
-  const form = body.declaration_type === 'NE' ? 'NE' : 'INK2S'
+  const pension = body.adjustments.filter(row=>row.form==='INK2')
+  if (body.adjustments.some(row => row.form === 'INK2S' && row.field_code === '8022' && (row.amount < 0 || !Number.isSafeInteger(row.amount)))) {
+    ctx.addIssue({code:'custom',path:['adjustments'],message:'Ange pensionskostnaden i hela kronor utan minustecken.'})
+  }
+  if (new Set(pension.map(row => row.field_code)).size !== pension.length || pension.filter(row=>row.amount>0).length>1 || pension.some(row=>row.amount<0 || !Number.isSafeInteger(row.amount))) {
+    ctx.addIssue({code:'custom',path:['adjustments'],message:'Ange endast ett positivt eller negativt underlag i hela kronor, utan minustecken.'})
+  }
   body.adjustments.forEach((row, index) => {
-    if (row.form !== form || (row.declaration_type && row.declaration_type !== body.declaration_type)) {
+    if ((row.form === 'NE') !== (body.declaration_type === 'NE') || (row.declaration_type && row.declaration_type !== body.declaration_type)) {
       ctx.addIssue({ code: 'custom', path: ['adjustments', index], message: 'Justeringen hör till en annan deklaration.' })
     }
   })

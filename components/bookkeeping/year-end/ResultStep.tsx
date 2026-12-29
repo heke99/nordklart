@@ -34,7 +34,12 @@ const ORE_TOLERANCE = 0.005
 const ACKNOWLEDGEMENT_TEXT =
   'Jag har granskat bokslutet och IB/UB-kontinuiteten ovan, och bekräftar att alla balanskonton stämmer mot föregående periods utgående balans.'
 
-export function ResultStep({ result, companyId, entityType, periodEnd }: ResultStepProps) {
+export function ResultStep(props: ResultStepProps) {
+  const { result, companyId } = props
+  return <RunResult key={[companyId, result.closingEntry.company_id, result.closingEntry.fiscal_period_id, result.runId].join(':')} {...props} />
+}
+
+function RunResult({ result, companyId, entityType, periodEnd }: ResultStepProps) {
   const [acknowledged, setAcknowledged] = useState(Boolean(result.acknowledgedAt))
   const [savingAcknowledgement, setSavingAcknowledgement] = useState(false)
   const [acknowledgementError, setAcknowledgementError] = useState<string | null>(null)

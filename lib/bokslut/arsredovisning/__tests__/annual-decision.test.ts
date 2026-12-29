@@ -65,6 +65,12 @@ const data = {
   company: { name: 'Exempel AB', org_number: '556677-8899', city: 'Lund' },
   fiscal_period: period,
   accounting_framework: 'k2',
+  framework_version: 'previous',
+  framework_assessment: {
+    periodStart: period.period_start, periodEnd: period.period_end, entity: 'private_ab', history: 'first',
+    regulatedMarket: false, specialRegulated: false, groupRole: 'standalone',
+    registeredAuditorAtYearEnd: false, articlesRequireAudit: false,
+  },
   formal_report: model,
   forvaltningsberattelse: fb,
   resultatrakning: formalIncomeStatementLines(model),
@@ -164,4 +170,15 @@ it('K3 rejected by iXBRL builder', async () => {
   } finally {
     data.accounting_framework = 'k2'
   }
+})
+
+it('F140 rejects a future signature and omits the invalid day in the draft PDF', async () => {
+  const variant = { ...data, signatures: [{ ...data.signatures[0], signed_at: '2099-01-10T12:00:00Z' }] }
+  expect(runAnnualReportPreflight(variant, state).issues.map(i => i.code)).toContain('SIGNATURE_DATE_INVALID')
+  const pdf = await renderToBuffer(ArsredovisningPDF({ data: variant, isDraft: true, draftBlockers: [] }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-nopgbrk', '-', '-'], {
+    input: pdf, encoding: 'utf8',
+  }).replace(/\s+/g, ' ')
+  expect(text).not.toContain('2099-01-10')
+  expect(text).toContain('ogiltig underskriftsdag')
 })

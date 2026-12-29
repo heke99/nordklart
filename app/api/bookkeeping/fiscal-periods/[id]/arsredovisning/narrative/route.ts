@@ -175,6 +175,11 @@ export const POST = withRouteContext(
       })
       return NextResponse.json({ data })
     } catch (err) {
+      if (err instanceof Error && err.message.includes('ANNUAL_REPORT_DATE_ORDER')) {
+        return errorResponseFromCode('VALIDATION_ERROR', log, {
+          requestId, messageSv: 'Kontrollera verkliga datum för årsredovisning, underskrifter, årsstämma och intyg samt bekräftelse av fastställelsen.',
+        })
+      }
       return errorResponse(err, log, { requestId })
     }
   },

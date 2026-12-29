@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — sjätte genomförandeomgången
+
+Särskild löneskatt samordnad mellan INK2 och bokslut, K2-prövning på äldre data, K1-utskrift, återupptaget Bankgiroutkast, versionshantering av underskrifter, jämförelseår i SIE och proformaomprov. Se docs/audits/system/plan-status.md.
+
 ## 2026-12-29 — femte genomförandeomgången
 
 Lokala rättningar av K1, årsvis K2-prövning, omsättningskommentar och registrerat säte, avstämning av valuta, API, skatte-, assistent-, inkorgs- och byråflöden, tillgänglighet, prestanda och testdata. Se docs/audits/system/plan-status.md.

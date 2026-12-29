@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — sjätte genomförandeomgången
+
+34 av 34 PG på uppdaterad kopia. 125 årsredovisningsprov, 100 INK2-prov i UTC och 19 bokslutsprov godkända i riktade körningar. Projektkontroller inklusive migrationsmanifest godkända. Inga totalsummor över överlappande körningar.
+
 ## 2026-12-29 — femte genomförandeomgången
 
 202 riktade års- och kassaprov, 85 NE/INK2/API, 29 rapportprov, 7+7 datumprov samt 2 SIE-prov godkända. Tidigare helsvit 6864 godkända, 2 överhoppade och 13 middlewarefel som passerade omprov. Produktionsbygge på tidigare kopia klart med simulerade miljövärden. Ny bred körning pågår.

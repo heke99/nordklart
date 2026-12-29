@@ -2673,6 +2673,11 @@
       "sha256": "15869c3fe3379e211494025391f901ddbb99ae93a8f4543e7d69f6fcda040f99"
     },
     {
+      "file": "20261229170800_annual_report_signature_generation.sql",
+      "version": "20261229170800",
+      "sha256": "3645260ac6eaa309b4e9fdf76b3b7a8244c18ab3f88a46d02d763d587c5d62ae"
+    },
+    {
       "file": "20261229180000_salary_calendar_atomic.sql",
       "version": "20261229180000",
       "sha256": "f0f89979a0377b61f4200e46ec3cf554708263c7dbf6ece5b39692cf97e9918f"
@@ -2736,6 +2741,16 @@
       "file": "20261229200100_sie_comparative_result.sql",
       "version": "20261229200100",
       "sha256": "0ad0fa4dddde107369b3b9993293caf4769816cde62fa9ab7aa9b27d2aaa14a2"
+    },
+    {
+      "file": "20261229200200_bankgiro_draft_membership.sql",
+      "version": "20261229200200",
+      "sha256": "7b609ff6efc43b401c8b8d4836498dabe6130081425ed28670511e8c5d9eefac"
+    },
+    {
+      "file": "20261229200300_signature_history_references.sql",
+      "version": "20261229200300",
+      "sha256": "4f834e74d2cdbd9392d25d57505868771a0851e3c77719ea258fd6f3081718b7"
     }
   ]
 }

@@ -1,3 +1,5 @@
+import { validSignatureDay } from '../arsredovisning/annual-deadlines'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { annualIntegrityProblems } from '../arsredovisning/k2-integrity'
 /**
  * Assemble IxbrlArsredovisningInput for a fiscal period.
@@ -272,14 +274,15 @@ export async function buildIxbrlInput(
   // missing date renders as an omitted fact in the preview and preflight 1214
   // blocks the submission path until everyone has signed.
   const signedRequests = signatureRequests.filter((request) => request.status === 'signed')
-  const today = options.todayIso ?? new Date().toISOString().slice(0, 10)
+  const today = options.todayIso ?? stockholmToday()
   const signers: IxbrlSigner[] = signatureRequests.map((request) => {
     const { firstName, lastName } = splitName(request.signer_name)
     return {
       firstName,
       lastName,
       role: request.role || null,
-      signedDate: request.signed_at ? request.signed_at.slice(0, 10) : null,
+      signedDate: request.status === 'signed'
+        ? validSignatureDay(request.signed_at, pdfData.fiscal_period.period_end, today) : null,
     }
   })
   if (signers.length === 0) {

@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — sjätte genomförandeomgången
+
+Å1 saknar sju prisreferenser i läst katalog. R3 historik och R4 validering i drift återstår. K3 utkast, ordinarie årsbokslut externt. Extern testmiljö behövs för betalning, bank, signering och myndighetskvittenser.
+
 ## 2026-12-29 — femte genomförandeomgången
 
 Supabase läst utan skrivning. R3 gäller liggare och metadata i en rad. Alla 108 texter matchar vid SQL-tolkning. R4 väntar validering i drift. Å1 ej löst i drift. Externa kvittenser, belastning och oberoende juridiska facit återstår.

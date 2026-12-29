@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — sjätte genomförandeomgången
+
+Kontrollera samlat resultat från pågående bygg-, typ- och enhetsprov. Fortsätt med återstående prov enligt plan-status.md, särskilt oberoende facit för deklaration och årsredovisning samt driftlik last.
+
 ## 2026-12-29 — femte genomförandeomgången
 
 Slutför breda omprov, stäm av senaste migreringar, produktgränser, årsredovisning och verklig driftlik last. Följ öppna kontroller i plan-status.md.

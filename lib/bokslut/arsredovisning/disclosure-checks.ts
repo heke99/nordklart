@@ -1,10 +1,6 @@
 import { computeMedelantalAnstallda } from '@/lib/salary/medelantal'
 
-export function agmDeadline(periodEnd: string) {
-  const [year, month, day] = periodEnd.split('-').map(Number)
-  const last = new Date(Date.UTC(year, month + 6, 0)).getUTCDate()
-  return new Date(Date.UTC(year, month + 5, Math.min(day, last))).toISOString().slice(0, 10)
-}
+export { agmDeadline } from './annual-deadlines'
 
 export function staffingNote(
   employees: Parameters<typeof computeMedelantalAnstallda>[0],

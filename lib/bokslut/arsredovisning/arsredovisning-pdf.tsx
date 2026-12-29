@@ -1,3 +1,4 @@
+import { signatureCaption } from './annual-deadlines'
 import { annualIntegrityProblems } from './k2-integrity'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import type { ArsredovisningData, EgenKapitalRow } from './types'
@@ -431,7 +432,7 @@ export function ArsredovisningPDF({
               </View>
               <Text style={{ width: 180 }}>
                 {clean(signature.role)}
-                {signature.signed_at ? ` - signerad ${signature.signed_at.slice(0, 10)}` : ' - ej signerad'}
+                {signatureCaption(signature.signed_at, data.fiscal_period.period_end)}
               </Text>
             </View>
           ))

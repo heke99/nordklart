@@ -1,3 +1,4 @@
+import { signatureDay } from './annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { annualIntegrityProblems } from './k2-integrity'
 import type { ArsredovisningData } from './types'
@@ -253,6 +254,7 @@ export function runAnnualReportPreflight(
       ),
     )
   }
+  const today = stockholmToday()
   for (const signature of data.signatures) {
     if (signature.status === 'signed' && signature.evidence === 'bankid' && signature.registry_verified === false) {
       add(
@@ -266,7 +268,12 @@ export function runAnnualReportPreflight(
         ),
       )
     }
-    const signedDate = signature.signed_at?.slice(0, 10) ?? null
+    const signedDate = signatureDay(signature.signed_at)
+    if (signature.signed_at && (!signedDate || signedDate > today)) {
+      add(issue('SIGNATURE_DATE_INVALID', 'blocking', 'annual_report',
+        `${signature.name} har ett ogiltigt eller framtida underskriftsdatum.`,
+        [{ id: 'manage_signatures', label: 'Kontrollera underskriftsdatum' }]))
+    }
     if (signedDate && signedDate <= data.fiscal_period.period_end) {
       add(
         issue(
@@ -288,17 +295,16 @@ export function runAnnualReportPreflight(
   }
 
   const fb = data.forvaltningsberattelse
-  const today = stockholmToday()
   const date = fb.report_date
   const cert = fb.certificate_signed_at?.slice(0, 10)
-  const signatures = data.signatures.flatMap(s => s.signed_at ? [s.signed_at.slice(0, 10)] : [])
+  const signatures = data.signatures.flatMap(s => signatureDay(s.signed_at) ?? [])
   if ((!date && data.fiscal_period.period_start >= '2024-07-01') ||
       (date && (date <= data.fiscal_period.period_end || date > today || signatures.some(d => date > d)))) {
     add(issue('REPORT_DATE_INVALID', 'blocking', 'annual_report',
       'Ange dagen då årsredovisningen bestämdes, efter balansdagen och senast vid första underskrift.',
       [{ id: 'complete_agm', label: 'Kontrollera årsredovisningens datum' }]))
   }
-  if (fb.agm_date && (fb.agm_date <= data.fiscal_period.period_end || fb.agm_date > today ||
+  if (fb.agm_date && (fb.agm_date <= data.fiscal_period.period_end || fb.agm_date > today || (date && date > fb.agm_date) ||
       signatures.some(d => d > fb.agm_date!) || (cert && (cert < fb.agm_date || cert > today)))) {
     add(issue('AGM_DATE_INVALID', 'blocking', 'annual_report',
       'Kontrollera ordningen mellan underskrifter, årsstämma och fastställelseintyg.',

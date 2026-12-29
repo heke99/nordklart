@@ -1,0 +1,101 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { isSwedishHolidayISO } from '@/lib/tax/swedish-holidays'
+
+function isCalendarDate(value: string) {
+  const date = new Date(value)
+  return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value
+}
+
+function shiftDays(date: string, days: number) {
+  return new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10)
+}
+
+function workday(date: string, direction: 1 | -1) {
+  while ([0, 6].includes(new Date(date).getUTCDay()) || isSwedishHolidayISO(date)) {
+    date = shiftDays(date, direction)
+  }
+  return date
+}
+
+// Lag (1930:173) 1–2 §§. Never chain deadlines from a previously adjusted date.
+function monthDeadline(date: string, months: number) {
+  if (!isCalendarDate(date)) throw new RangeError('Ogiltigt kalenderdatum')
+  const [year, month, day] = date.split('-').map(Number)
+  const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate()
+  const nominal = new Date(Date.UTC(year, month + months - 1, Math.min(day, last)))
+  return workday(nominal.toISOString().slice(0, 10), 1)
+}
+
+export function agmDeadline(periodEnd: string) {
+  return monthDeadline(periodEnd, 6)
+}
+
+// Preserve full notice and availability intervals. A preceding business day is
+// a planning recommendation, never a new statutory cutoff.
+export function annualDeadlines(periodEnd: string, meeting: string) {
+  if (!isCalendarDate(meeting) || meeting <= periodEnd) return null
+  const before = (weeks: number) => {
+    const date = shiftDays(meeting, -7 * weeks)
+    return { date, planBy: workday(date, -1) }
+  }
+  return {
+    latestMeeting: agmDeadline(periodEnd),
+    sixWeeks: before(6),
+    fourWeeks: before(4),
+    threeWeeks: before(3),
+    twoWeeks: before(2),
+    filing: monthDeadline(meeting, 1),
+    feeThreshold: monthDeadline(periodEnd, 7),
+  }
+}
+
+export function signatureDay(value?: string | null) {
+  if (!value) return null
+  if (isCalendarDate(value)) return value
+  const instant = new Date(value)
+  return value.includes('T') && Number.isFinite(instant.valueOf()) ? stockholmToday(instant) : null
+}
+
+export function validSignatureDay(
+  value: string | null | undefined,
+  periodEnd: string,
+  today = stockholmToday(),
+) {
+  const day = signatureDay(value)
+  return day && day > periodEnd && day <= today ? day : null
+}
+
+export function signatureCaption(value: string | null | undefined, periodEnd: string) {
+  if (!value) return ' - ej signerad'
+  const day = validSignatureDay(value, periodEnd)
+  return day ? ' - signerad ' + day : ' - ogiltig underskriftsdag'
+}
+
+export function annualDateError(
+  periodEnd: string,
+  report: string,
+  meeting: string,
+  adopted: boolean,
+  certificate: string,
+  signed: string[],
+  today = stockholmToday(),
+) {
+  if (
+    [report, meeting, certificate, ...signed].some(
+      (d) => d && (!isCalendarDate(d) || d <= periodEnd || d > today),
+    )
+  ) {
+    return 'Ange verkliga datum efter balansdagen och senast i dag. Planerad stämma anges separat.'
+  }
+  if ((adopted && !meeting) || (certificate && !adopted)) {
+    return 'Ange stämmodagen vid fastställelse. Bekräfta fastställelsen innan intyget dateras.'
+  }
+  if (
+    (report && meeting && report > meeting) ||
+    (meeting && certificate && meeting > certificate) ||
+    signed.some((d) => (report && d < report) || (meeting && d > meeting))
+  ) {
+    return 'Kontrollera datumordningen för årsredovisningen, underskrifterna, stämman och intyget.'
+  }
+  return null
+}

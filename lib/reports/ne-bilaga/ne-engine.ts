@@ -51,11 +51,13 @@ export async function generateNEDeclaration(
     throw new Error('Fiscal period not found')
   }
 
-  const { data: settings } = await supabase
+  const { data: settings, error: settingsError } = await supabase
     .from('company_settings')
     .select('company_name, org_number, entity_type, vat_registered, voluntary_vat_rental')
     .eq('company_id', companyId)
     .single()
+
+  if (precision === 'statement' && settingsError) throw settingsError
 
   // Resolve entity_type: prefer company_settings, fall back to companies table (NOT NULL, always reliable)
   let entityType = settings?.entity_type
@@ -170,7 +172,9 @@ export async function generateNEDeclaration(
   // B10 must equal the bookkept equity (20xx) plus the year's result.
   const bookedEquity = roundOre(amountForForm(equityAccounts) + rutor.R11)
   if (precision === 'statement' && (balance.B10 !== bookedEquity || !settings)) {
-    throw new Error('Bokfört eget kapital, resultat och balans måste stämma före utskrift.')
+    throw Object.assign(new Error('Bokfört eget kapital, resultat och balans måste stämma före utskrift.'), {
+      code: 'NE_STATEMENT_IMBALANCE',
+    })
   }
   if (Math.abs(balance.B10 - bookedEquity) > 2 && (assets !== 0 || liabilities !== 0)) {
     warnings.push(`Eget kapital enligt NE (${balance.B10} kr) stämmer inte med bokfört eget kapital plus årets resultat (${bookedEquity} kr). Kontrollera omappade konton.`)

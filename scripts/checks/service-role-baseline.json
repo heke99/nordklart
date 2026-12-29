@@ -82,6 +82,7 @@
     "app/api/mcp-oauth/token/route.ts",
     "app/api/onboarding/complete-core/route.ts",
     "app/api/onboarding/select-path/route.ts",
+    "app/api/pending-operations/[id]/route.ts",
     "app/api/peppol/inbound/route.ts",
     "app/api/platform/companies/[companyId]/founder-verification/route.ts",
     "app/api/platform/companies/[companyId]/troubleshooting/route.ts",

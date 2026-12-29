@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { agmDeadline } from '@/lib/bokslut/arsredovisning/disclosure-checks'
 import { k1Allowed, type k1Figures } from '@/lib/reports/ne-bilaga/k1'
@@ -9,6 +9,13 @@ import { Button } from '@/components/ui/button'
 
 type Figures = ReturnType<typeof k1Figures>
 const money = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// BFNAR 2006:1, bilaga 2.
+const groups: Record<string, string> = {
+  B1: 'Anläggningstillgångar', B6: 'Omsättningstillgångar', B10: 'Eget kapital',
+  B11: 'Obeskattade reserver', B12: 'Avsättningar', B13: 'Skulder',
+  R1: 'Intäkter', R5: 'Kostnader', R9: 'Avskrivningar', R11: 'Årets resultat',
+}
+
 function Rows({
   title,
   labels,
@@ -23,24 +30,26 @@ function Rows({
       <caption className="text-left font-semibold">{title} i kronor</caption>
       <tbody>
         {Object.entries(labels).map(([key, label]) => (
-          <tr key={key} className="border-b">
-            <th scope="row" className="pr-1">
-              {key}
-            </th>
-            {key === 'B11' || key === 'B12' ? (
-              <td colSpan={2}>
-                {key === 'B11' ? 'Obeskattade reserver ingår i eget kapital' : 'Avsättningar får inte göras'}
-              </td>
-            ) : (
-              <>
-                <td>{label}</td>
-                <td className="text-right whitespace-nowrap">
-                  {/^R(5|6|7|8|9|10)$/.test(key) && '− '}
-                  {money.format(amounts[key])}
+          <Fragment key={key}>
+            {groups[key] && <tr className="k1-group"><th colSpan={3}>{groups[key]}</th></tr>}
+            <tr className="border-b">
+              <th scope="row" className="pr-1">
+                {key}
+              </th>
+              {key === 'B11' || key === 'B12' ? (
+                <td colSpan={2}>
+                  {key === 'B11' ? 'Obeskattade reserver ingår i eget kapital' : 'Avsättningar får inte göras'}
                 </td>
-              </>
-            )}
-          </tr>
+              ) : (
+                <>
+                  <td>{label}</td>
+                  <td className="text-right whitespace-nowrap">
+                    {money.format(/^R(5|6|7|8|9|10)$/.test(key) && amounts[key] !== 0 ? -amounts[key] : amounts[key])}
+                  </td>
+                </>
+              )}
+            </tr>
+          </Fragment>
         ))}
       </tbody>
     </table>
@@ -66,7 +75,7 @@ function Sheet({
         2026:3).
       </p>
       <p>
-        {name} · {data.company.orgNumber} · {data.company.companyName}
+        Namn {name} · Person- eller organisationsnummer {data.company.orgNumber} · {data.company.companyName}
       </p>
       <p>
         Räkenskapsår {data.year.start} – {data.year.end} · Verksamhetens art är {business}
@@ -87,17 +96,18 @@ function Sheet({
   )
 }
 
-export function SoleTraderStatement({
-  periodId,
-  periodEnd,
-  companyId,
-  acknowledged,
-}: {
+type StatementProps = {
   periodId: string
   periodEnd: string
   companyId: string
   acknowledged: boolean
-}) {
+}
+
+export function SoleTraderStatement(props: StatementProps) {
+  return <StatementForm key={[props.companyId, props.periodId, props.periodEnd, props.acknowledged].join(':')} {...props} />
+}
+
+function StatementForm({ periodId, periodEnd, companyId, acknowledged }: StatementProps) {
   const [data, setData] = useState<Figures>()
   const [turnover, setTurnover] = useState('')
   const [business, setBusiness] = useState('')
@@ -107,12 +117,14 @@ export function SoleTraderStatement({
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const allowed = acknowledged && k1Allowed(turnover, confirmed)
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+  const deadline = agmDeadline(periodEnd)
   const valid =
     allowed &&
     name.trim() &&
     business.trim() &&
     date >= periodEnd &&
-    date <= new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    date <= today
   const sheet = valid && data && <Sheet data={data} name={name} date={date} business={business} />
   async function load() {
     setLoading(true)
@@ -136,7 +148,7 @@ export function SoleTraderStatement({
     <section className="space-y-3 rounded-lg border p-4 text-sm">
       <h3 className="font-semibold">Årsbokslut för enskild firma</h3>
       <p>
-        Färdigställ årsbokslutet senast {agmDeadline(periodEnd)}. NE-bilagan hör till deklarationen och är en
+        Färdigställ årsbokslutet senast {deadline}. NE-bilagan hör till deklarationen och är en
         separat handling.
       </p>
       <details>
@@ -160,6 +172,9 @@ export function SoleTraderStatement({
             har kontrollerat att jag får använda K1, saknar årsredovisningsplikt och har tillämpat K1 för
             året.
           </label>
+          {turnover && !k1Allowed(turnover, true) && (
+            <p role="status">Ange beloppet i siffror med högst två decimaler. Överstiger den normala nettoomsättningen 3 000 000 kr behöver du välja ett annat regelverk.</p>
+          )}
           {!acknowledged && <p>Bekräfta först avstämningen nedan.</p>}
           {allowed && (
             <>
@@ -173,10 +188,12 @@ export function SoleTraderStatement({
               </label>
               <label>
                 Datum för upprättande{' '}
-                <input type="date" min={periodEnd} value={date} onChange={(e) => setDate(e.target.value)} />
+                <input type="date" min={periodEnd} max={today} value={date} onChange={(e) => setDate(e.target.value)} />
               </label>
+              {date && (date < periodEnd || date > today) && <p role="alert">Ange verkligt datum från och med balansdagen till och med i dag.</p>}
+              {date > deadline && date <= today && <p role="status">Datumet är efter sexmånadersfristen. Ange ändå det faktiska datumet för upprättandet.</p>}
               {!data && (
-                <Button disabled={!valid || loading} onClick={load}>
+                <Button type="button" disabled={!valid || loading} onClick={load}>
                   Granska årsbokslutet
                 </Button>
               )}
@@ -184,13 +201,24 @@ export function SoleTraderStatement({
               {sheet && (
                 <>
                   {sheet}
-                  <Button onClick={() => window.print()}>Skriv ut för underskrift</Button>
+                  <p>Du ansvarar för att skriva under, datera underskriften och spara handlingen tillsammans med bokslutsunderlagen. Utskriften signeras inte i Nordklart.</p>
+                  <Button type="button" onClick={() => window.print()}>Skriv ut för underskrift</Button>
                   {createPortal(
                     <div id="k1-print" className="hidden">
                       <style>
-                        {
-                          '@media print{body > :not(#k1-print){display:none!important} #k1-print{display:block!important} #k1-print article{font:10pt/1.22 sans-serif} #k1-print tr{break-inside:avoid}}'
-                        }
+                        {`@media print {
+                          body > :not(#k1-print) { display:none!important }
+                          #k1-print { display:block!important }
+                          #k1-print article { font:9pt/1.15 sans-serif; overflow-wrap:anywhere; padding:0 }
+                          #k1-print article>* { margin:0 0 4pt }
+                          #k1-print table { width:100%; border-collapse:collapse; text-align:left }
+                          #k1-print caption { text-align:left; font-weight:bold }
+                          #k1-print th, #k1-print td { padding:1pt }
+                          #k1-print td:last-child { text-align:right }
+                          #k1-print tr { break-inside:avoid }
+                          #k1-print .k1-group { break-after:avoid }
+                          #k1-print p.pt-8 { padding-top:18pt }
+                        }` }
                       </style>
                       {sheet}
                     </div>,

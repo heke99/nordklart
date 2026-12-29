@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — sjätte genomförandeomgången
+
+Första breda PG-provet på mellankopia gav 967 godkända och 3 fel. Bilagebyte och medlemskontroll för Bankgiro korrigerades. Ny signaturhistorik fick två index. Sju berörda testfiler gick igenom efter uppgradering av samma kopia.
+
 ## 2026-12-29 — femte genomförandeomgången
 
 Första nya valutaprovet stoppades när SEK-saldot efter omvärdering jämfördes med ursprungskurs. Avgränsad rättning i 153100 och PG-omprov godkänt. Ny kontroll av liggaren fann felaktig historisk textjämförelse. Två tidigare överhoppade SIE-prov har nu syntetiska data.

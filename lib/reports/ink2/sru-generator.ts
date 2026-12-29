@@ -159,6 +159,10 @@ function generateBlanketterSru(declaration: INK2Declaration, now: Date): string 
     lines.push(`#UPPGIFT 7114 ${formatAmount(declaration.ink2['7114'])}`)
   }
 
+  for (const code of ['7132','7133'] as const) {
+    const amount = declaration.ink2[code] ?? 0
+    if (amount > 0) lines.push(`#UPPGIFT ${code} ${formatAmount(amount)}`)
+  }
   lines.push('#BLANKETTSLUT')
 
   // ---- Block 2: INK2R (räkenskapsschema) ----

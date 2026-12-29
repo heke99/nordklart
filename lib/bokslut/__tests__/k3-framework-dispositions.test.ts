@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+vi.mock('@/lib/tax-declaration/adjustments', () => ({ listTaxDeclarationAdjustments: async () => [] }))
 vi.mock('@/lib/reports/income-statement', () => ({
   generateIncomeStatement: vi.fn(),
 }))

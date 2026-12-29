@@ -28,3 +28,22 @@ En lokal PostgreSQL 17.12-anslutning skapade egna temporära tabeller med syntet
 ## Kör om
 
 Ange en lokal testsockets katalog i `PGHOST`, port i `PGPORT` och testdatabas i `PGDATABASE`. Kör `node tests/audit/synthetic-query-cost.mjs` från projektroten. Provet hämtar inga applikationsdata, använder en anslutning och avslutas med återställning av transaktionen.
+
+## Uppföljning av p95 för jämförelseåret
+
+[Körbart Linux-prov](../../../tests/audit/sie-query-cost.mjs) med samma lokala PostgreSQL och syntetiska 100 000 verifikationer som ovan. JIT var avstängt och PostgreSQL rapporterade att JIT saknades. Frågorna gick seriellt i samma anslutning med växlande ordning och en uppvärmning. Tabellen bygger på 31 nya prov per alternativ. Kolumnen väntan avser Linux schemaläggning för just den observation som gav p95 för SQL-tiden. Mätfönstret för processräknarna omfattar även planering och överföring till den lokala testklienten.
+
+| Fråga | p50 ms | p95 ms | Väntan vid p95 ms | Max temporära block |
+|---|---:|---:|---:|---:|
+| Sortera 300 000 rader | 346,933 | 1 107,788 | 456,042 | 959 |
+| Summera till tre konton | 163,211 | 624,404 | 443,376 | 0 |
+| Samma summering och ett JSON-svar med resultatrörelser | 302,174 | 600,626 | 264,777 | 0 |
+| Separat brett urval med 7 000 resultatkonton och ett JSON-svar | 413,031 | 837,244 | 578,309 | 0 |
+
+CPU-begränsning registrerades i processgruppen under alla 124 frågor. Byggjobb och andra tester kördes samtidigt. Resultatet visar att schemaläggning påverkade omprovet. Det första provet saknade processräknare så vi kan inte i efterhand förklara dess enskilda p95-värde med säkerhet. Frågan med brett urval gav 105 032 byte i kompakt JSON och samtliga 31 körningar avslutades inom provets femsekundersgräns.
+
+**Val för SIE.** En avgränsad databasfunktion summerar föregående års resultatrörelser en gång och returnerar ett enda JSON-värde. Då kräver en kontoplan med fler än 1 000 konton ingen ny beräkning för varje sida. Funktionen använder samma regler för bolag, period, bokförda och vända poster samt undantag för bokslut och deras vändningar som kontosummeringen. Exporten kontrollerar antal och talformat innan någon fil levereras. Ett uteblivet svar eller fel i en senare sida för verifikationer eller dimensioner ska stoppa exporten.
+
+För omprov körs `node tests/audit/sie-query-cost.mjs` mot den lokala testsocketen. Verifiera separat den [verkliga databasfunktionen med behörighetskontroll](../../../tests/pg/sie-comparative-result.pg.test.ts) via `SIE_BENCHMARK=1 npm run test:pg -- --reporter=verbose --silent=false sie-comparative-result` i ett migrerat lokalt testlabb. Det senare provet bygger 7 000 resultatkonton i en verifikation för kontroll av datamängd och avgränsning. Antalet verifikationer och rollkontroller skiljer sig från modellprovet ovan.
+
+Vid en separat tidtagning i PostgreSQL med rollen `authenticated` tog själva funktionen 2 492,226 ms. JSON-värdet som text var 119 034 byte och alla 7 000 belopp stämde. Prov med 100 000 verifikationer inklusive behörighetskontroller, nät och komplett export återstår innan svarstiden i drift kan bedömas.

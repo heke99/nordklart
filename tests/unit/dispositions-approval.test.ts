@@ -3,6 +3,8 @@ import {
   GET,
   POST,
 } from '@/app/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner/route'
+const adjustments = vi.hoisted(() => [] as { field_code: string; amount: number; requires_review?: boolean }[])
+vi.mock('@/lib/tax-declaration/adjustments', () => ({ listTaxDeclarationAdjustments: async () => adjustments }))
 const scenario = vi.hoisted(() => ({
   expense: '6072',
   amount: 10000,
@@ -167,4 +169,31 @@ test('B2 cannot omit the outstanding pension tax to raise the cap', async () => 
     ...args,
   )
   expect(response.status).toBe(422)
+})
+
+test('T8 reviewed basis updates the reserve cap at preview and approval', async () => {
+  adjustments.push({ field_code: '7132', amount: 80000 }, { field_code: '8022', amount: 95000 })
+  try {
+    const [get, post] = await compare('7410',100000)
+    expect(get).toEqual(post)
+    expect(get.slice(0,2)).toEqual([['sarskild_loneskatt',19408], ['periodiseringsfond_avsattning',20148]])
+  } finally { adjustments.length = 0 }
+})
+
+test('T8 overbooked SLP produces a reconciliation notice and cannot be staged with a reserve', async () => {
+  Object.assign(scenario, { expense: '7533', amount: 25000, profit: 100000 })
+  adjustments.push({ field_code: '7132', amount: 100000 })
+  try {
+    const { data } = await (await (GET as unknown as Handler)(null, ...args)).json()
+    expect(data.proposals).toHaveLength(1)
+    expect(data.proposals[0]).toMatchObject({ amount: 0, lines: [], computation: { difference: -740 } })
+    for (const selected of [false, true]) {
+      const items = [...(selected ? [{ kind: 'sarskild_loneskatt' }] : []), { kind: 'periodiseringsfond_avsattning', desiredAmount: 25000 }]
+      const response = await (POST as unknown as Handler)(new Request('https://example.invalid/', {
+        method: 'POST', body: JSON.stringify({ items }),
+      }), ...args)
+      expect(response.status).toBe(422)
+      expect((await response.json()).error).toContain('740')
+    }
+  } finally { adjustments.length = 0 }
 })

@@ -1,4 +1,4 @@
-import { k1Figures } from '@/lib/reports/ne-bilaga/k1'
+import { k1Figures, k1PeriodValid } from '@/lib/reports/ne-bilaga/k1'
 import { NextResponse } from 'next/server'
 import JSZip from 'jszip'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
@@ -17,7 +17,7 @@ import { recordTaxDeclarationExport, upsertTaxDeclarationProject } from '@/lib/t
  *
  * Query parameters:
  *   period_id: fiscal period id (required)
- *   format:    'json' (default) or 'sru' for SRU ZIP draft download
+ *   format:    'json' (default), 'k1' (simplified annual accounts) or 'sru' (SRU ZIP draft)
  *   allow_draft=1 permits NE export while R12–R48 are not complete.
  */
 export const GET = withRouteContext(
@@ -53,11 +53,13 @@ export const GET = withRouteContext(
           return NextResponse.json({ error: 'K1-valet gäller endast enskild firma.' }, { status: 422 })
         const { data: period, error } = await supabase
           .from('fiscal_periods')
-          .select('closing_entry_id')
+          .select('closing_entry_id, period_start, period_end, is_closed, ledger_locked')
           .eq('id', periodId)
           .eq('company_id', companyId)
           .single()
         if (error) throw error
+        if (!period.is_closed || !period.ledger_locked || !k1PeriodValid(period.period_start, period.period_end))
+          return NextResponse.json({ error: 'Välj ett stängt och låst räkenskapsår med start 2026 eller senare.' }, { status: 422 })
         if (!period.closing_entry_id)
           return NextResponse.json({ error: 'Bokslutsverifikation saknas.' }, { status: 422 })
         const { data: entry, error: entryError } = await supabase
@@ -67,17 +69,27 @@ export const GET = withRouteContext(
           .eq('fiscal_period_id', periodId)
           .eq('id', period.closing_entry_id)
           .eq('status', 'posted')
-          .single()
-        if (entryError || !entry?.journal_entry_lines?.length)
-          throw entryError ?? new Error('Bokslutsrader saknas.')
+          .eq('source_type', 'year_end_closing')
+          .eq('entry_date', period.period_end)
+          .maybeSingle()
+        if (entryError) throw entryError
+        if (!entry?.journal_entry_lines?.length ||
+            entry.journal_entry_lines.some((line: { account_number: string }) =>
+              line.account_number !== '2010' && !/^[3-8]\d{3}$/.test(line.account_number))) {
+          return NextResponse.json({ error: 'Kontrollera bokslutsverifikationen och resultatöverföringen till 2010.' }, { status: 422 })
+        }
         const result = entry.journal_entry_lines.reduce(
           (sum: number, line: { account_number: string; credit_amount: number; debit_amount: number }) =>
-            /^20[0-9]{2}$/.test(line.account_number)
+            line.account_number === '2010'
               ? sum + Number(line.credit_amount) - Number(line.debit_amount)
               : sum,
           0,
         )
         const statement = await generateNEDeclaration(supabase, companyId, periodId, 'statement')
+        if (statement.fiscalYear.id !== periodId || statement.fiscalYear.start !== period.period_start ||
+            statement.fiscalYear.end !== period.period_end || !statement.fiscalYear.isClosed) {
+          return NextResponse.json({ error: 'Räkenskapsåret har ändrats. Läs in bokslutet igen.' }, { status: 409 })
+        }
         try {
           return NextResponse.json(
             { data: k1Figures(statement, result) },
@@ -162,6 +174,9 @@ export const GET = withRouteContext(
 
       return NextResponse.json({ data: declaration })
     } catch (err) {
+      if (format === 'k1' && err instanceof Error && 'code' in err && err.code === 'NE_STATEMENT_IMBALANCE') {
+        return NextResponse.json({ error: err.message }, { status: 422 })
+      }
       opLog.error('ne-bilaga declaration generation failed', err as Error)
       return errorResponseFromCode('TAX_DECL_GENERATION_FAILED', opLog, {
         requestId,

@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — sjätte genomförandeomgången
+
+317 ID följs i arbetsloggen. 550 migrationsfiler inklusive 56 lokala tillägg. Inga skarpa åtgärder. Sjätte omgången utgår från c616360.
+
 ## 2026-12-29 — femte genomförandeomgången
 
 Efter bcaa054. Alla grupper följs upp i statusloggen, som skiljer lokala delprov från slutlig verifiering. K3 utkast och ordinarie årsbokslut externt. K1 från år med start 2026 och senare.

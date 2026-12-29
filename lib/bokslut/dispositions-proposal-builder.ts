@@ -96,6 +96,11 @@ export async function buildDispositionsProposal(
   })
   if (slp) {
     proposals.push(slp)
+    // An unresolved pension tax difference changes both the reserve cap and
+    // corporation tax. Do not present those as ready for approval.
+    if (!slp.lines.length) {
+      return { entityType, fiscalPeriod: period, netResultBefore: resultBeforeTax, rulesetVersion: ruleset.version, proposals }
+    }
     projected.applyLines(slp.lines)
   }
 

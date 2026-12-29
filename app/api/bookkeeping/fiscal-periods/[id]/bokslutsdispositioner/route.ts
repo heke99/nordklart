@@ -210,7 +210,7 @@ export const POST = withRouteContext(
         })
         if (slp) {
           return NextResponse.json({
-            error: 'Hantera särskild löneskatt före fondavsättning och bolagsskatt.',
+            error: !slp.lines.length ? slp.warnings.join(' ') : 'Hantera särskild löneskatt före fondavsättning och bolagsskatt.',
           }, { status: 422 })
         }
       }
@@ -229,6 +229,9 @@ export const POST = withRouteContext(
           schablonintaktAmount,
         )
         if (!proposal) continue
+        if (proposal.kind === 'sarskild_loneskatt' && !proposal.lines.length) {
+          return NextResponse.json({ error: proposal.warnings.join(' ') }, { status: 422 })
+        }
         if (proposal.lines.length < 2 || proposal.amount <= 0) continue
 
         stagedItems.push({

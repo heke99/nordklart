@@ -1,3 +1,4 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { digitalIntegrityProblems } from '../../arsredovisning/k2-integrity'
 /**
  * Pre-flight validation of an iXBRL årsredovisning — local mirror of the
@@ -222,7 +223,7 @@ export function runPreflightChecks(
   input: IxbrlArsredovisningInput,
   todayIso?: string,
 ): PreflightResult {
-  const today = todayIso ?? new Date().toISOString().slice(0, 10)
+  const today = todayIso ?? stockholmToday()
   const issues: PreflightIssue[] = digitalIntegrityProblems(input).map(problem =>
     issue(problem.code, 'error', problem.message))
   for (const rule of RULES) {

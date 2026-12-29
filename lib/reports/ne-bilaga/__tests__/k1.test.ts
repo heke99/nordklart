@@ -1,10 +1,10 @@
 import { it, expect } from 'vitest'
-import { k1Allowed, k1Figures } from '../k1'
+import { k1Allowed, k1Figures, k1PeriodValid, k1IdentityValid } from '../k1'
 import type { NEDeclaration } from '../types'
 
 const d = {
-  fiscalYear: { isClosed: true, start: '2026-01-01' },
-  companyInfo: { companyName: 'Firma', orgNumber: 'test' },
+  fiscalYear: { id: 'p', isClosed: true, start: '2026-01-01', end: '2026-12-31' },
+  companyInfo: { companyName: 'Firma', orgNumber: '19800101-1231' },
   warnings: [],
   balance: {
     B1: 0,
@@ -34,7 +34,7 @@ it('requires a decision on normal turnover and annual report obligations', () =>
   expect(k1Allowed('', true)).toBe(false)
 })
 it('includes reserves in equity and checks öre independently of the tax form', () => {
-  expect(k1Figures(d, 90.35)).toMatchObject({ balance: { B10: 90.35 }, assets: 100.35, funds: 100.35 })
+  expect(k1Figures(d, 90.35)).toMatchObject({ balance: { B10: 90.35, B11: 0 }, assets: 100.35, funds: 100.35 })
   expect(d.balance.B10).toBe(80.35)
   expect(() => k1Figures(d, 90.34)).toThrow('Resultatet')
   expect(() => k1Figures({ ...d, balance: { ...d.balance, B12: 1 } }, 90.35)).toThrow('Avsättningar')
@@ -42,4 +42,20 @@ it('includes reserves in equity and checks öre independently of the tax form', 
   expect(() => k1Figures({ ...d, fiscalYear: { ...d.fiscalYear, start: '2025-12-01' } }, 90.35)).toThrow(
     '2026',
   )
+})
+
+it('separates the 2026 start rule from the end date and validates the period', () => {
+  expect(k1PeriodValid('2025-07-01', '2026-12-31')).toBe(false)
+  expect(k1PeriodValid('2026-07-01', '2027-12-31')).toBe(true)
+  expect(k1PeriodValid('2026-07-01', '2028-01-01')).toBe(false)
+  expect(k1PeriodValid('2026-03-01', '2026-02-28')).toBe(false)
+  expect(k1PeriodValid('2026-02-29', '2026-12-31')).toBe(false)
+})
+
+it('rejects missing and malformed identifiers on the signing copy', () => {
+  expect(k1IdentityValid('8001011231')).toBe(true)
+  expect(k1IdentityValid('19800101-1231')).toBe(true)
+  for (const orgNumber of [' ', '0000000000', '8001011232', 'test', null]) {
+    expect(() => k1Figures({ ...d, companyInfo: { ...d.companyInfo, orgNumber } }, 90.35)).toThrow('nummer')
+  }
 })

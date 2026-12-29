@@ -48,3 +48,33 @@ it('F81/F82 replaces a field once and rolls back a failed answer together with i
     db.release()
   }
 })
+
+it('T8 persists the two alternative bases and the separate expense in one revision', async () => {
+  const userId = await insertAuthUser()
+  const companyId = await insertCompany({ createdBy: userId })
+  const period = await insertFiscalPeriod({ userId, companyId })
+  const db = await getPool().connect()
+  try {
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [userId])
+    for (const net of [100000, -3000]) {
+      const rows = [
+        { form: 'INK2', field_code: '7132', amount: Math.max(0, net) },
+        { form: 'INK2', field_code: '7133', amount: Math.max(0, -net) },
+        { form: 'INK2S', field_code: '8022', amount: 100000 },
+      ]
+      await db.query("select public.save_tax_declaration($1,$2,'INK2',$3,'[]')", [
+        companyId, period,
+        JSON.stringify(rows.map(row => ({ ...row, source: 'user_input', approved: true, requires_review: false }))),
+      ])
+      const result = await db.query(
+        `select form, field_code, amount::int from tax_declaration_adjustments
+         where company_id=$1 and fiscal_period_id=$2 and deleted_at is null and approved_at is not null
+         order by field_code`, [companyId, period],
+      )
+      expect(result.rows).toEqual(rows)
+    }
+  } finally {
+    await db.query('reset "request.jwt.claim.sub"')
+    db.release()
+  }
+})

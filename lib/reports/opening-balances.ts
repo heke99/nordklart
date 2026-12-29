@@ -22,7 +22,7 @@ import { fetchAllRows } from '@/lib/supabase/fetch-all'
 export async function getOpeningBalances(
   supabase: SupabaseClient,
   companyId: string,
-  period: { period_start: string; opening_balance_entry_id: string | null } | null
+  period: { period_start: string; opening_balance_entry_id: string | null; require_complete?: boolean } | null
 ): Promise<{
   balances: Map<string, { debit: number; credit: number }>
   obEntryId: string | null
@@ -44,14 +44,17 @@ export async function getOpeningBalances(
       account_number: string
       debit_amount: number
       credit_amount: number
-    }>(({ from, to }) =>
-      supabase
+    }>(async ({ from, to }) => {
+      const page = await supabase
         .from('journal_entry_lines')
         .select('account_number, debit_amount, credit_amount, journal_entries!inner(company_id)')
         .eq('journal_entry_id', obEntryId)
         .eq('journal_entries.company_id', companyId)
         .order('id', { ascending: true }).range(from, to)
-    )
+      if (!page.error && !Array.isArray(page.data)) throw new Error('Svar saknas för ingående balans.')
+      return page
+    })
+    if (period.require_complete && !obLines.length) throw new Error('Ingående balans saknar verifikationsrader.')
 
     for (const line of obLines) {
       const existing = balances.get(line.account_number) || { debit: 0, credit: 0 }
@@ -67,17 +70,24 @@ export async function getOpeningBalances(
     // (2099) and rolled into equity, so carrying them forward as IB would
     // violate BFNAR 2013:2. Filtering them in SQL keeps the payload small
     // and the round-trip count at one regardless of history size.
-    const { data: priorRows, error } = await supabase.rpc('compute_prior_opening_balances', {
-      p_company_id: companyId,
-      p_period_start: period.period_start,
-    })
+    const args = { p_company_id: companyId, p_period_start: period.period_start }
+    const { data: priorRows, error } = await supabase.rpc('compute_prior_opening_balances', args)
     if (error) throw new Error(error.message)
+    if (period.require_complete && !Array.isArray(priorRows)) throw new Error('Svar saknas för ingående balans.')
 
-    for (const row of (priorRows ?? []) as Array<{
-      account_number: string
-      debit: number | string
-      credit: number | string
-    }>) {
+    type PriorRow = { account_number: string; debit: number | string; credit: number | string }
+    // The usual case is one small response. At the PostgREST limit, start
+    // again in account order so pages from the aggregate cannot overlap.
+    const allRows: PriorRow[] = priorRows?.length >= 1000
+      ? await fetchAllRows<PriorRow>(async ({ from, to }) => {
+          const page = await supabase.rpc('compute_prior_opening_balances', args)
+            .order('account_number').range(from, to)
+          if (!page.error && !Array.isArray(page.data)) throw new Error('Svar saknas för ingående balans.')
+          return page
+        })
+      : priorRows ?? []
+
+    for (const row of allRows) {
       balances.set(row.account_number, {
         debit: Number(row.debit) || 0,
         credit: Number(row.credit) || 0,
@@ -92,7 +102,7 @@ export async function getOpeningBalances(
 export function createOpeningBalanceReader(): typeof getOpeningBalances {
   const reads = new Map<string, ReturnType<typeof getOpeningBalances>>()
   return async (client, companyId, period) => {
-    const key = JSON.stringify([companyId, period?.period_start, period?.opening_balance_entry_id])
+    const key = JSON.stringify([companyId, period?.period_start, period?.opening_balance_entry_id, period?.require_complete])
     let pending = reads.get(key)
     if (!pending) {
       pending = getOpeningBalances(client, companyId, period)

@@ -7,6 +7,15 @@ import { getBranding } from '@/lib/branding/service'
 import { getOpeningBalances } from './opening-balances'
 import type { SIEExportOptions, JournalEntry, JournalEntryLine, BASAccount } from '@/types'
 
+// A null page (e.g. a missing response body) is not an end-of-data marker.
+function fetchSieRows<T>(read: Parameters<typeof fetchAllRows<T>>[0]) {
+  return fetchAllRows<T>(async range => {
+    const page = await read(range)
+    if (!page.error && !Array.isArray(page.data)) throw new Error('SIE-exporten avbröts: svar saknas.')
+    return page
+  })
+}
+
 function withoutClosings(entries: JournalEntry[]): JournalEntry[] {
   const closingIds = new Set(entries
     .filter(entry => entry.source_type === 'year_end' || entry.source_type === 'year_end_closing')
@@ -67,7 +76,7 @@ export async function generateSIEExport(
   }
 
   // Fetch all accounts
-  const accounts = await fetchAllRows(({ from, to }) =>
+  const accounts = await fetchSieRows(({ from, to }) =>
     supabase
       .from('chart_of_accounts')
       .select('*')
@@ -80,7 +89,7 @@ export async function generateSIEExport(
   // Fetch ALL posted journal entries with lines — paginated (I21): a period
   // with more vouchers than PostgREST's default page must still export every
   // #VER/#TRANS.
-  const postedEntries = await fetchAllRows<JournalEntry>(({ from, to }) => {
+  const postedEntries = await fetchSieRows<JournalEntry>(({ from, to }) => {
     const entriesQuery = supabase
       .from('journal_entries')
       .select('*, lines:journal_entry_lines(*)')
@@ -89,6 +98,7 @@ export async function generateSIEExport(
       .in('status', ['posted', 'reversed'])
       .order('voucher_series')
       .order('voucher_number')
+      .order('id')
 
     return entriesQuery.range(from, to)
   })
@@ -99,20 +109,37 @@ export async function generateSIEExport(
   const entries = movements.filter(entry =>
     !period.opening_balance_entry_id || entry.id !== period.opening_balance_entry_id)
 
-  // Fetch cost centers and projects for dimension records
-  const { data: costCenters } = await supabase
-    .from('cost_centers')
-    .select('*')
-    .eq('company_id', companyId)
-    .eq('is_active', true)
-    .order('code')
+  // Large embedded relations are independently capped by PostgREST.
+  // Read an entry at the cap directly with deterministic pagination.
+  for (const entry of entries) {
+    if (!Array.isArray(entry.lines) || !entry.lines.length) {
+      throw new Error('SIE-exporten avbröts: verifikationsrader saknas.')
+    }
+    if (entry.lines.length >= 1000) {
+      const all = await fetchSieRows<JournalEntryLine>(({ from, to }) =>
+        supabase.from('journal_entry_lines')
+          .select('*, journal_entries!inner(company_id)')
+          .eq('journal_entries.company_id', companyId).eq('journal_entry_id', entry.id)
+          .order('sort_order').order('id').range(from, to))
+      if (all.length < entry.lines.length) {
+        throw new Error('SIE-exporten avbröts: verifikationsrader saknas.')
+      }
+      entry.lines = all
+    }
+    const balance = entry.lines.reduce((net, row) =>
+      net + Number(row.debit_amount) - Number(row.credit_amount), 0)
+    if (!Number.isFinite(balance) || roundOre(balance) !== 0) {
+      throw new Error('SIE-exporten avbröts: verifikationen är ofullständig eller obalanserad.')
+    }
+  }
 
-  const { data: projects } = await supabase
-    .from('projects')
-    .select('*')
-    .eq('company_id', companyId)
-    .eq('is_active', true)
-    .order('code')
+  const dimensions = (table: 'cost_centers' | 'projects') =>
+    fetchSieRows<{ code: string; name: string }>(({ from, to }) =>
+      supabase.from(table).select('code, name')
+        .eq('company_id', companyId).eq('is_active', true)
+        .order('code').order('id').range(from, to))
+  const costCenters = await dimensions('cost_centers')
+  const projects = await dimensions('projects')
 
   const sruEntity: SruEntityType = options.entity_type === 'enskild_firma' ? 'enskild_firma' : 'aktiebolag'
 
@@ -222,6 +249,7 @@ export async function generateSIEExport(
   const { balances: obBalances } = await getOpeningBalances(supabase, companyId, {
     period_start: period.period_start,
     opening_balance_entry_id: period.opening_balance_entry_id ?? null,
+    require_complete: true,
   })
 
   for (const [accountNumber, { debit, credit }] of obBalances) {
@@ -319,30 +347,31 @@ export async function generateSIEExport(
       }
     }
 
-    // Only totals are needed for the comparative year. This RPC excludes
-    // both closing vouchers and their reversals. Page the grouped rows too,
-    // since broad account plans can exceed PostgREST's 1,000-row cap.
-    const prevSums = await fetchAllRows<{ account_number: string; debit: number | string; credit: number | string }>(
-      ({ from, to }) => supabase.rpc('account_period_sums', {
-        p_company_id: companyId,
-        p_fiscal_period_id: prevPeriod.id,
-        p_exclude_source_types: ['year_end', 'year_end_closing'],
-      }).order('account_number').range(from, to),
-    ).catch((err: Error) => {
-      throw new Error(
-        `SIE-exporten avbröts: föregående års verifikationer kunde inte läsas (${err.message}). ` +
-          `#RES -1 skulle annars saknas eller vara felaktiga.`
-      )
+    // One scalar RPC computes every comparative P&L balance in a single
+    // snapshot. A broad chart must not repeat the full aggregation per page.
+    const { data: result, error } = await supabase.rpc('sie_comparative_result', {
+      p_company_id: companyId,
+      p_fiscal_period_id: prevPeriod.id,
     })
-
-    for (const { account_number: accountNumber, debit, credit } of prevSums) {
-      if (!accountNumber || debit == null || credit == null || !Number.isFinite(Number(debit) - Number(credit))) {
+    if (error) {
+      throw new Error(
+        `SIE-exporten avbröts: föregående års verifikationer kunde inte läsas (${error.message}). ` +
+          '#RES -1 skulle annars saknas eller vara felaktiga.'
+      )
+    }
+    const amounts = result?.movements
+    if (!amounts || typeof amounts !== 'object' || Array.isArray(amounts) ||
+        result.row_count !== Object.keys(amounts).length) {
+      throw new Error('SIE-exporten avbröts: ofullständiga jämförelsesaldon för föregående år.')
+    }
+    for (const account of Object.keys(amounts).sort()) {
+      const value = amounts[account]
+      if (!/^[3-9]\d*$/.test(account) || typeof value !== 'string' ||
+          !/^-?\d+(?:\.\d+)?$/.test(value) || !Number.isFinite(Number(value))) {
         throw new Error('SIE-exporten avbröts: ogiltigt jämförelsesaldo för föregående år.')
       }
-      const movement = roundOre(Number(debit) - Number(credit))
-      if (parseInt(accountNumber[0]) >= 3 && movement !== 0) {
-        lines.push(`#RES -1 ${accountNumber} ${formatAmount(movement)}`)
-      }
+      const movement = roundOre(Number(value))
+      if (movement !== 0) lines.push(`#RES -1 ${account} ${formatAmount(movement)}`)
     }
   }
 

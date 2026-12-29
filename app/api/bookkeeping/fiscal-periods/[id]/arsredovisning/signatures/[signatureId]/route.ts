@@ -98,6 +98,11 @@ export const PATCH = withRouteContext(
         .select('*')
         .maybeSingle()
 
+      if (error?.message === 'ANNUAL_REPORT_DATE_ORDER') {
+        return errorResponseFromCode('VALIDATION_ERROR', log, {
+          requestId, messageSv: 'Underskriften får inte ligga före årsredovisningens datum eller efter stämman.',
+        })
+      }
       if (error) {
         throw new Error(`Failed to update signature: ${error.message}`)
       }
