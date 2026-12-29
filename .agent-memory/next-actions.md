@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — slutprov av lokal kod
+
+Se återstående kontroller per ID i plan-status.md. Prioritera verifierade Stripe-priser för Å1, testkvittenser från leverantörer, oberoende ekonomiskt facit samt separat driftlik last. Säkerställ särskilt att K3 förblir utkast tills fullständigt verifierat.
+
 ## 2026-12-29 — sjunde genomförandeomgången
 
 Kör slutlig CI från samma revision. Fortsätt med Å1 och övriga öppna kontroller i plan-status.md. Jämför verkliga leverantörskvittenser i testmiljö och utför separat lastprov. Kräv oberoende ekonomisk bedömning enligt plan.md före release.

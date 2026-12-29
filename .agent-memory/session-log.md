@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — slutprov av lokal kod
+
+Första fulla körningen på 550-filers nyinstallation stoppade underskrifter före balansdagen och krävde uttryckligt beslut om historiktabellen. Uppdaterade två PG-provfiler, 17 riktade godkända och sedan 977 av 977 i hela databassviten på uppgraderad kopia. Applikationskod oförändrad efter f384089.
+
 ## 2026-12-29 — sjunde genomförandeomgången
 
 Databasens nyinstallation och uppgradering gav samma tio sammanställningar. Den äldre utvecklingskopian kompletterades med 165000. Vid återläsning krävdes samma sökväg för scheman. Ett villkor återgavs med andra parenteser, 256 uttrycksjämförelser matchade. Kontrollsummor för 286 tabeller matchade.

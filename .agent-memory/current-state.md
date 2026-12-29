@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — slutprov av lokal kod
+
+7 172 enhetsprov och 977 PostgreSQL-prov godkända. Bygge 363 sidor. Alla 317 fynd spåras med nästa steg i docs/audits/system/plan-status.md. Inga skarpa åtgärder. Lokala testkluster avstängda.
+
 ## 2026-12-29 — sjunde genomförandeomgången
 
 Alla 317 fynd finns i docs/audits/system/plan-status.md med kvarstående kontroller. Kontrollera täckning med python3 tests/audit/plan-status.py. Ingen produktionsändring, betalning eller inlämning. Testklustren stängda.

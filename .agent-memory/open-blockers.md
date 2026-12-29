@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — slutprov av lokal kod
+
+Bygget använde testvärden. Prislistan kunde inte hämtas. För produktion återstår även R3, R4, verkliga bank-, signerings- och myndighetsprov och krav enligt plan.md. Målet är fortfarande öppet.
+
 ## 2026-12-29 — sjunde genomförandeomgången
 
 Å1 saknar sju prisreferenser. Verifierat Stripe-testkonto, bank, BankID, externa kontrollprogram och mottagarkvittenser återstår. R3 och R4 kvar i drift. K3 endast utkast och ordinarie årsbokslut externt. Bekräftat år ligger kvar vid avbrutet köp utan köprätt.

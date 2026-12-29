@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — slutprov av lokal kod
+
+Hela sviten i UTC 7 172/7 172 i 605 filer. PostgreSQL 977/977 i 150 filer på separat lokal uppgradering. npm run typecheck, check:guards, build med 363 sidor och python3 tests/audit/plan-status.py godkända. Prislista ej nåbar i byggmiljön. Se docs/audits/system/databas-omprov.md för återläsning.
+
 ## 2026-12-29 — sjunde genomförandeomgången
 
 Typecheck och guards godkända. 7 127 godkända och 12 fel under ändring, därefter 124 av 124 godkända i 13 berörda filer. 42 PG-prov på nyinstallation, 12 valutaprov. Bygge av mellankopia 363 sidor med lokala värden utan åtkomst till publika priser. Se plan-status.md för avgränsningar.

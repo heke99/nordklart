@@ -27,6 +27,7 @@ import { insertAuthUser, insertCompanyMember, seedCompany } from './fixtures'
  */
 const DENY_ALL_TABLES = new Set([
   'agent_response_cache',
+  'annual_report_signature_history', // Archived evidence is available only to the service role.
   'company_registry_sync_events',
   'financial_operation_idempotency',
   'financial_outbox_events',

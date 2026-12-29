@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — slutprov av lokal kod
+
+Slutprov för applikationskod f384089. Uppdaterade testdata för årsunderskrift och införde kontroll av återgång vid för tidig underskrift. Signaturhistorik finns med i testet för tabeller stängda för vanliga medlemmar.
+
 ## 2026-12-29 — sjunde genomförandeomgången
 
 Sju lokala omgångar från 93ccfa7. Efter fe9169b har serverns AB-kassa fått samma K2- och årskontroll som sidan. Väntande deklarationsfält godkänns inte automatiskt. BankID-texten gäller rätt handling utan att föregripa stämman. Databas- och återläsningsprov i docs/audits/system/databas-omprov.md.
