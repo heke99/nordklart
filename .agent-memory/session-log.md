@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på 38f89d6
+
+F45 provade 31 tidigare avvikande läsanrop och binär SIE mot lokala API-hanterare. F211 tappade fokus vid misslyckad lagring och rättades. Tolv Chromium-prov i controls604.mjs passerade. D2 skiljer uppladdad, inkommen och registrerad handling. Databasändringen i 20261229201100 tillämpades bara lokalt. Sex simulerade statusar provades genom händelsehanterare, isolerad PostgreSQL, API och webbkomponent.
+
 ## 2026-12-29 — omprov på af66a09
 
 En arkivkörning fick PGRST003 med en enda anslutning. Med fyra anslutningar lyckades omprovet. Både stor och liten period hörde till samma syntetiska bolag. Filer med avvikande kontrollsumma och inaktuella lönebesked stoppades i lokala omprov. Testklustren stängdes av efter körning.

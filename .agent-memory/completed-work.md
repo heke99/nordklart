@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov på 38f89d6
+
+L5, F33 och F197 fick omprov för semester, arbetspass och löneförval. F136 täcker Bankgiro med simulerat aktivt tillägg. F108 följde ett periodbundet engångsköp från nekad åtkomst via avstämning till bokslut och nästa års ingående balanser. F45, D2, B7 och F211 har ytterligare rättningar och kvarstående prov.
+
 ## 2026-12-29 — omprov på af66a09
 
 F31, F32, F69, F79 och F80 fick lokala omprov. B1 och B2 fick delat skatteunderlag, kontroll av äldsta fond och ny bekräftelse vid ändrade belopp. B7 fick sex års saldon i NE och kontroller för ordinärt underskottsavdrag. B7 är delvis verifierad.

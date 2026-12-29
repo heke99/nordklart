@@ -12,7 +12,18 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering på af66a09 den 29 december 2026
+## Verifiering på 38f89d6 den 29 december 2026
+
+**266 lokalt verifierade, 49 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 51 återstår, varav sju P0, 28 P1, 14 P2 och två utredningar.
+
+- **Helkörning.** 7 364 av 7 364 enhetsprov i 619 filer och 997 av 997 PostgreSQL-prov i 155 filer godkändes på 38f89d6. Den första parallellkörningen på uppgraderad databas gav 995 godkända och två tidsgränsfel i L5 och F33 samt ett tidsgränsfel i avslutande testkod. Alla 12 prov i samma fil passerade sedan separat på båda databaserna med oförändrade tidsgränser. Hela sviten med 997 godkända kördes på nyinstallerad databas. Typkontroll och projektets spärrkontroller passerade. ESLint på ändrade TypeScript-filer gav 0 fel och 17 varningar i MCP-servern. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Ny och uppgraderad PostgreSQL 17 från 494 migreringar gav samma tio schemakontroller för 558 filer. Körkommandona var `TZ=UTC npm test -- --maxWorkers=3 --testTimeout=90000` och `npm run test:pg -- --maxWorkers=1 --testTimeout=90000` med syntetiska bolag.
+- **Fem nya lokala omprov.** L5, F33 och F197 fick omprov för semester, arbetspass och löneförval. F136 täcker Bankgiro med simulerat aktivt tillägg. F108 följde ett periodbundet engångsköp från nekad åtkomst via avstämning till bokslut och nästa års ingående balanser. F45, D2, B7 och F211 har ytterligare rättningar och kvarstående prov.
+- **Testmiljö.** F45 provade 31 tidigare avvikande läsanrop och binär SIE mot lokala API-hanterare. F211 tappade fokus vid misslyckad lagring och rättades. Tolv Chromium-prov i controls604.mjs passerade. D2 skiljer uppladdad, inkommen och registrerad handling. Databasändringen i 20261229201100 tillämpades bara lokalt. Sex simulerade statusar provades genom händelsehanterare, isolerad PostgreSQL, API och webbkomponent. Semesterprovet använde 21 genomsnittsdagar. Bedöm individuella avtal separat. API-proven simulerade inloggad kontext och händelsebuss.
+- **Bokslut.** [Lagstöd och räkneexempel](plan-bokslut.md) visar de nya justeringarna R13–R28 med delsummor. Arbetskopian provades i Chromium vid 390 och 1 280 px. Skatteverkets exempel gav underskott 9 200 kr och hänvisning till INK1 10.4 i enhetsprovet. Netto tillsammans med specificerade belopp stoppades.
+- **Nästa verifiering.** Prioritera öppna P0 F11, F84, F100, L1, Å1, B7 och D2. För L1 krävs avstämning av flera aktiva utbetalningar och rättelser med månadstak per person. Behåll spärren tills gemensam AGI har verifierats. För B7 återstår avstämning av saldon, undantag, R46, aktuella blanketter och SRU. Slutexport är spärrad. D2 kräver externa testkvittenser och separat genomgång av äldre statusar. Fortsätt med sista kolumnen i bevisfilerna.
+- **Driftgräns.** Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## Tidigare verifiering på af66a09 den 29 december 2026
 
 **261 lokalt verifierade, 54 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 56 återstår, varav åtta P0, 32 P1, 14 P2 och två utredningar.
 

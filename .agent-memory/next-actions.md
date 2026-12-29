@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — omprov på 38f89d6
+
+Prioritera öppna P0 F11, F84, F100, L1, Å1, B7 och D2. För L1 krävs avstämning av flera aktiva utbetalningar och rättelser med månadstak per person. Behåll spärren tills gemensam AGI har verifierats. För B7 återstår avstämning av saldon, undantag, R46, aktuella blanketter och SRU. Slutexport är spärrad. D2 kräver externa testkvittenser och separat genomgång av äldre statusar. Fortsätt med sista kolumnen i bevisfilerna.
+
 ## 2026-12-29 — omprov på af66a09
 
 Prioritera öppna P0 F11, L5, F84, F100, L1, Å1, B7 och D2. För L1 krävs avstämning av flera aktiva utbetalningar och rättelser med månadstak per person. Behåll spärren tills gemensam AGI har verifierats. För B7 återstår specificerade R13–R28, avstämning av angivna saldon, undantag, R46, aktuella blanketter och överföringen till INK1. Slutexport är spärrad. Fortsätt med sista kolumnen i bevisfilerna.

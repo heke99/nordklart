@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov på 38f89d6
+
+7 364 av 7 364 enhetsprov i 619 filer och 997 av 997 PostgreSQL-prov i 155 filer godkändes på 38f89d6. Den första parallellkörningen på uppgraderad databas gav 995 godkända och två tidsgränsfel i L5 och F33 samt ett tidsgränsfel i avslutande testkod. Alla 12 prov i samma fil passerade sedan separat på båda databaserna med oförändrade tidsgränser. Hela sviten med 997 godkända kördes på nyinstallerad databas. Typkontroll och projektets spärrkontroller passerade. ESLint på ändrade TypeScript-filer gav 0 fel och 17 varningar i MCP-servern. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Ny och uppgraderad PostgreSQL 17 från 494 migreringar gav samma tio schemakontroller för 558 filer.
+
 ## 2026-12-29 — omprov på af66a09
 
 7 353 av 7 353 enhetsprov i 619 filer och 995 av 995 PostgreSQL-prov i 155 filer godkändes på af66a09. Typkontroll och projektets spärrkontroller passerade. ESLint på ändrade TypeScript-filer gav 0 fel och 18 varningar. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Lokal migrationsliggare och manifest omfattade 557 filer. Ingen ny migrering i omgången.
