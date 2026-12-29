@@ -64,8 +64,8 @@ describe('nordklart_set_inbox_extracted_data — happy path', () => {
     // supplier match by orgNumber — payload has none, skipped
     // supplier match by name (ILIKE) — found
     enqueue({ data: { id: 'sup-1' }, error: null })
-    // update inbox_items
-    enqueue({ data: null, error: null })
+    // A successful conditional update returns the affected item.
+    enqueue({ data: { id: 'inbox-1' }, error: null })
 
     const result = (await tool.execute(
       { inbox_item_id: 'inbox-1', extracted_data: validPayload() },
