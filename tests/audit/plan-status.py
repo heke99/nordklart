@@ -1,5 +1,8 @@
 """Check register coverage, not whether the findings have been resolved."""
+import argparse
 from collections import Counter
+import csv
+import html
 from pathlib import Path
 import re
 
@@ -34,3 +37,70 @@ for line in log.splitlines():
 
 assert expected == covered, {"missing": expected - covered, "unknown": covered - expected}
 print(f"{len(covered)} fynd i {len(groups)} arbeten har underlag och nästa kontroll.")
+
+# A grouped summary alone is insufficient. Every original id must have one
+# individual row, under the correct work number, with its own references.
+
+items = {}
+for group in groups:
+    work = group.splitlines()[0]
+    for key, priority, title in re.findall(
+        r"^- \[.\] \*\*([A-ZÅÄÖ]+-?\d+) · (\w+)\*\* (.*?) · \[", group, re.M
+    ):
+        items[key] = (priority, work, title)
+assert items.keys() == expected
+proof = {}
+states = ("Lokalt verifierad", "Delvis", "Blockerad", "Avskriven")
+for path in sorted(docs.glob("bevis-*.md")):
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("|") or line.startswith(("| ID |", "| ---", "|---")):
+            continue
+        key, work, state, fix, test, todo = [cell.strip() for cell in line.strip("|").split("|")]
+        assert key not in proof, f"{key} finns i flera bevisrader"
+        assert work == items[key][1].split()[0], (key, work)
+        assert state in states, (key, state)
+        assert all((fix, test, todo)) and "`" in fix and "`" in test, key
+        proof[key] = (state, fix, test, todo)
+assert proof.keys() == expected, expected - proof.keys()
+totals = Counter(row[0] for row in proof.values())
+for state in states:
+    print(state, totals[state])
+
+
+def export(folder):
+    folder.mkdir(exist_ok=True, parents=True)
+    records = [[key, *item, *proof[key]] for key, item in items.items()]
+    with (folder / "Nordklart-omprov.csv").open("w", encoding="utf-8-sig", newline="") as out:
+        writer = csv.writer(out, delimiter=";")
+        writer.writerow(["ID", "Prioritet", "Arbete", "Observation", "Status", "Åtgärd", "Omprov", "Återstår"])
+        for record in records:
+            writer.writerow([cell.replace("`", "") for cell in record])
+
+    def display(text):
+        return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
+
+    blocks = []
+    for key, priority, work, title, state, fix, test, todo in records:
+        blocks.append(f"""
+<details id="{key}" data-priority="{priority}" data-state="{state}">
+  <summary><b>{key} · {priority}</b> {display(title)} <span>{state}</span></summary>
+  <article>
+    <small>{display(work)}</small>
+    <h3>Åtgärd</h3><p>{display(fix)}</p>
+    <h3>Omprov</h3><p>{display(test)}</p>
+    <h3>Återstår</h3><p>{display(todo)}</p>
+  </article>
+</details>""")
+    template = Path(__file__).with_name("plan-status.html").read_text(encoding="utf-8")
+    options = "".join(f'<option value="{s}">{s} ({totals[s]})</option>' for s in states if totals[s])
+    summary = " · ".join(f"{s} ({totals[s]})" for s in states if totals[s])
+    template = template.replace("<!--totals-->", f"<strong>{summary}</strong>.")
+    report = template.replace("<!--status-->", options).replace("<!--rows-->", "".join(blocks))
+    (folder / "Nordklart-omprov.html").write_text(report, encoding="utf-8")
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--export", type=Path, help="Skapa ett fristående HTML-register och en CSV-fil.")
+args = parser.parse_args()
+if args.export:
+    export(args.export)

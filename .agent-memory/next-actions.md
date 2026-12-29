@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — individuella omprov på 53621c8
+
+Prioritera P0 F11, L5, L1, F84, F100, B7, D2 och Å1. Följ respektive sista kolumn i bevisfilerna. Kör python3 tests/audit/plan-status.py --export ../ för uppdaterad lista. Fortsätt med de återstående P1 och P2 samt R5. Läs även plan-status.md om omfattning.
+
 ## 2026-12-29 — slutprov av lokal kod
 
 Se återstående kontroller per ID i plan-status.md. Prioritera verifierade Stripe-priser för Å1, testkvittenser från leverantörer, oberoende ekonomiskt facit samt separat driftlik last. Säkerställ särskilt att K3 förblir utkast tills fullständigt verifierat.

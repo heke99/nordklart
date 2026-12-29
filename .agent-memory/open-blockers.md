@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — individuella omprov på 53621c8
+
+Å1 saknar sju prisreferenser, bekräftat konto och testprisunderlag. R5 behöver statistik per fråga i drift. Externa kvittenser, migrationshistorik R3 och R4, verklig e-post och fullständiga provbolag återstår. Inga skarpa åtgärder inom uppdraget.
+
 ## 2026-12-29 — slutprov av lokal kod
 
 Bygget använde testvärden. Prislistan kunde inte hämtas. För produktion återstår även R3, R4, verkliga bank-, signerings- och myndighetsprov och krav enligt plan.md. Målet är fortfarande öppet.

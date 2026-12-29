@@ -1,0 +1,2 @@
+const fs=require("fs"),req=require("module").createRequire(process.cwd()+"/package.json")
+req("postcss")([req("@tailwindcss/postcss")()]).process(fs.readFileSync("app/globals.css","utf8").replace('@import "tailwindcss";','@import "tailwindcss" source(none);\n@source "../components";\n@source "../app/(auth)";'),{from:process.cwd()+'/app/globals.css'}).then(t=>fs.writeFileSync(process.env.FORM_OUTPUT+'/style.css',t.css))

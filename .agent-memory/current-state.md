@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — individuella omprov på 53621c8
+
+317 fynd i 50 arbeten. 228 lokalt verifierade i angiven omfattning, 87 delvis och 2 blockerade. 70 av 78 P0 lokalt verifierade. Se docs/audits/system/plan-status.md och bevis-*.md. Ingen driftändring. Lokala testkluster avstängda.
+
 ## 2026-12-29 — slutprov av lokal kod
 
 7 172 enhetsprov och 977 PostgreSQL-prov godkända. Bygge 363 sidor. Alla 317 fynd spåras med nästa steg i docs/audits/system/plan-status.md. Inga skarpa åtgärder. Lokala testkluster avstängda.

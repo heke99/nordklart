@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — individuella omprov på 53621c8
+
+Första fulla körningen med pågående filändringar gav två fel i löneprov. Tidigare NE-omprov nådde tidsgräns. Båda grupperna godkända på fast kod. Arkivomprov återläste 14 register och tre bilagor. Nya PostgreSQL-prov omfattade makulering och konkurrerande upplösningar. Inga externa transaktioner.
+
 ## 2026-12-29 — slutprov av lokal kod
 
 Första fulla körningen på 550-filers nyinstallation stoppade underskrifter före balansdagen och krävde uttryckligt beslut om historiktabellen. Uppdaterade två PG-provfiler, 17 riktade godkända och sedan 977 av 977 i hela databassviten på uppgraderad kopia. Applikationskod oförändrad efter f384089.

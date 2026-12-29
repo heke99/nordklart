@@ -4,7 +4,25 @@ Arbetslogg från 29 december 2026 med start i `93ccfa7`. [Planens kriterier](pla
 
 Kör `python3 tests/audit/plan-status.py` för att kontrollera att alla ID finns med och har både underlag och nästa kontroll.
 
-## Lokala rättningar och nästa kontroll
+## Individuella omprov
+
+De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis-ekonomi.md), [köp, bokslut och årsredovisning](bevis-ar.md) och [lön, webb och drift](bevis-lon-webb.md). De har företräde framför de tidigare gruppanteckningarna nedan. Lokalt verifierad gäller precis den prövade situationen. Delvis anger ett kvarstående steg i fyndet. Blockerad kräver ett externt underlag. För avskrivning behövs ett dokumenterat motbevis.
+
+- Kör `python3 tests/audit/plan-status.py --export ../` från projektroten för att kontrollera unika ID, arbetsnummer och obligatoriska fält samt skapa ett sökbart HTML-register och semikolonseparerad CSV. Kontrollen avser täckning. Den avgör inte om rättningen är ekonomiskt riktig.
+- Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
+- Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
+
+## Verifiering på 53621c8 den 29 december 2026
+
+**228 lokalt verifierade, 87 delvis verifierade och 2 blockerade.** Inget fynd är avskrivet. Av 78 P0 återstår sju delvis verifierade och ett blockerat. F11 gäller mejl till ny inloggning. L5 gäller avtal och individuella frånvarovillkor. L1, F84 och F100 kräver fortsatt AGI- och betalningskontroll. B7 behöver en avstämning av NE och historik. D2 kräver testkvittenser från mottagaren. Å1 är blockerat av sju saknade prisreferenser. Det andra blockerade fyndet R5 behöver driftstatistik för att knyta tillfälliga skrivningar till rätt databasfråga.
+
+- På fast applikationskod passerade 7 264 av 7 264 enhetsprov i 611 filer med `TZ=UTC npm test -- --maxWorkers=3 --testTimeout=90000`. I den tidigare parallella körningen föll två prov om frånvarohistorik medan samma filer ändrades. Den fasta körningen inkluderar båda. NE-gruppens tidigare timeout följdes av 9 av 9 godkända i separat körning.
+- 990 av 990 PostgreSQL-prov i 152 filer med `npm run test:pg -- --maxWorkers=1 --testTimeout=90000` i lokal PostgreSQL 17 efter 554 migreringar. Se [jämförelsen av nyinstallation och uppgradering](databas-omprov.md).
+- `npm run typecheck` godkänt efter rättning av provets valfria andra pass och miljötyp för lokal PostgREST. `npm run check:guards` godkänt. Nytt isolerat `npm run build` genererade 363 av 363 sidor. Syntetiska lokala anslutningsvärden medförde varningar för ej nåbar publik prislista och saknade bank- och AI-inställningar.
+- Chromium på lokalt bygge via 127.0.0.1 port 58490 gav godkända publika länkprov i `tests/audit/public-navigation.mjs`. De sex grupperna i `tests/audit/forms.py`, `tests/audit/verify604.mjs`, `tests/audit/ef-form.mjs` och `tests/audit/salary-calendar.mjs` provade komponenter med simulerade svar. HTML-registret kontrollerades vid 390 och 1 280 px inklusive P0-filter, delvis, återställning och sökning efter Å1 och R5.
+- Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Köp utan sparat sessions-id kan återknytas efter ett matchande verifierat Stripe-besked. Om även beskedet uteblir krävs avstämning. Godkända lokala prov täcker inte externa system eller en fullständig juridisk bedömning.
+
+## Tidigare lokala rättningar och nästa kontroll
 
 | ID | Ändring och bevis | Återstår |
 |---|---|---|
@@ -93,7 +111,7 @@ Manifestet omfattar 550 migreringar. Nyinstallation och uppgradering gav samma r
 
 `app/api/pending-operations/[id]/route.ts` kräver skrivrätt via `withRouteContext`, läser förslaget och transaktionen i det valda företaget och beräknar förhandsvisningen på servern. Serverklienten används för ett anrop till `replace_pending_category` med användaren från sessionskontexten. Funktionen i migration 192500 kontrollerar skrivrätt igen, låser rätt företags väntande kategoriförslag och kräver samma transaktion och ändringstid samt avsaknad av bokföringslänk. Den nya raden och den gamla radens ersättningsbesked sparas tillsammans. Två samtidiga redigeringar får högst en efterföljare.
 
-## Senaste samlade prov den 29 december 2026
+## Tidigare samlade prov den 29 december 2026
 
 - `npm run typecheck` godkänt efter rättning av typningen i pensionsprovet. `npm run check:guards` godkänt inklusive manifest och interna länkar.
 - Hela enhetssviten på `f384089` med `TZ=UTC npm test -- --maxWorkers=3 --testTimeout=90000` gav **7 172 godkända av 7 172** i 605 filer. I en tidigare körning under förändring misslyckades 12 SIE- och INK2-prov. Alla dessa ingår i den godkända körningen.

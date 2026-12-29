@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — individuella omprov på 53621c8
+
+2dd5443 och 53621c8 innehåller återkoppling av Stripe-session, schema- och fakturafält, kreditlänkar, K2-soliditet, visning av bilagor, NE R38–39 och R44–46, semesterunderlag, arkiv och periodisering vid helkredit och makulering. En individuell bevisrad per fynd i docs/audits/system/bevis-*.md.
+
 ## 2026-12-29 — slutprov av lokal kod
 
 Slutprov för applikationskod f384089. Uppdaterade testdata för årsunderskrift och införde kontroll av återgång vid för tidig underskrift. Signaturhistorik finns med i testet för tabeller stängda för vanliga medlemmar.

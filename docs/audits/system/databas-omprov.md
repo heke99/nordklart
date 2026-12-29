@@ -35,3 +35,13 @@ På nyinstallationen godkändes 42 prov i nio filer under `tests/pg` för levera
 ## Innan driftsättning
 
 Utred den saknade historikposten och metadataskillnaden i R3 separat. Kontrollera R4 på nytt inför validering. Dokumentera återgång, externa filkopior, perioder med historiska fel och behörigt beslut om utrullning enligt [planen](plan.md).
+
+## Senare omprov med 552 och 553 migreringar
+
+Samma två installationsvägar som ovan kördes var för sig på PostgreSQL 17 efter ändringarna av aviseringar och återkoppling av Stripe-session, sedan en gång till efter kontrollen av periodiseringsanspråk. Vid 553 migreringar hade uppgraderingen från 494 lagt till 59. Manifest och lokal migrationsliggare stämde. Alla tio summeringar var parvis identiska i båda jämförelserna. Vid 553 ingick 4 431 kolumner, 1 895 villkor, 378 funktioner, 612 funktionsrättigheter, 1 247 index, 746 policyer, 282 poster för radskydd, 3 523 tabellrättigheter, 377 utlösare och 27 vyer.
+
+Detta jämför schema. Återläsningen av data ovan gäller den tidigare versionen. Supabases historiska liggare och levande företagsdata ingår inte i omprovet.
+
+## Makulering av leverantörsfaktura med periodisering
+
+Efter `20261229200700_cancel_registered_accruals.sql` matchade åter alla tio summeringar vid 554 migreringar på nyinstallation och uppgradering från 494. Funktionen behåller tidigare kontroller och anropar befintlig återföring även för periodiseringens bokförda upplösningar i samma transaktion. Följande fall ingick i de tolv godkända proven i `tests/pg/accrual-credit.pg.test.ts` och `tests/pg/payment-corrections.pg.test.ts` — vanliga makuleringar, två upplösta och två väntande månader, gemensam slutverifikation och redan vänd verifikation. Kreditproven använde databasadapter för HTTP-lagret.

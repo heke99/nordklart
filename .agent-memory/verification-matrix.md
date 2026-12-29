@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — individuella omprov på 53621c8
+
+53621c8 gav 7 264/7 264 enhetsprov och 990/990 PostgreSQL-prov. Typecheck och guards godkända. Nyinstallation och uppgradering gav samma tio schemasummeringar vid 554 migreringar. Bygge 363/363 med testvärden och varningar om priser, bank och AI. Se plan-status.md för webbläsarprov.
+
 ## 2026-12-29 — slutprov av lokal kod
 
 Hela sviten i UTC 7 172/7 172 i 605 filer. PostgreSQL 977/977 i 150 filer på separat lokal uppgradering. npm run typecheck, check:guards, build med 363 sidor och python3 tests/audit/plan-status.py godkända. Prislista ej nåbar i byggmiljön. Se docs/audits/system/databas-omprov.md för återläsning.
