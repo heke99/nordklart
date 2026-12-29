@@ -697,3 +697,164 @@ it('F45 books payroll with and without fees and reconciles populated payroll rep
     expect.objectContaining({ employeeId: exempt, vacationDaysTaken: 2, avgifterRate: 0, totalLiability: 2400 }),
   ]))
 })
+
+it('F45 journals preview, commit, correction and reversal preserve voucher numbers and posted amounts', async () => {
+  const db = getPool()
+  const fiscalPeriodId = await settlementPeriod()
+  const list = prefix + 'journal-entries'
+  const detail = list + '/{id}'
+  const lines = (amount: number) => [
+    { account_number: '1930', debit_amount: amount, credit_amount: 0, line_description: 'Bank' },
+    { account_number: '3001', debit_amount: 0, credit_amount: amount, line_description: 'Försäljning' },
+  ]
+  const input = {
+    fiscal_period_id: fiscalPeriodId, voucher_series: 'X', entry_date: '2026-03-19',
+    description: 'Verifikationsprov', lines: lines(100.25),
+  }
+  const sequence = async () => (await db.query(
+    "select last_number from voucher_sequences where company_id=$1 and fiscal_period_id=$2 and voucher_series='X'",
+    [companyId, fiscalPeriodId],
+  )).rows[0]?.last_number ?? 0
+  const headers = async () => (await db.query(
+    `select id, voucher_number, status, reversed_by_id, reverses_id, correction_of_id from journal_entries
+     where company_id=$1 and fiscal_period_id=$2 and voucher_series='X' order by voucher_number`,
+    [companyId, fiscalPeriodId],
+  )).rows
+  const bank = async () => (await db.query(
+    `select sum(l.debit_amount-l.credit_amount)::float8 as net from journal_entries e
+     join journal_entry_lines l on l.journal_entry_id=e.id where company_id=$1 and fiscal_period_id=$2
+     and voucher_series='X' and e.status in ('posted','reversed') and l.account_number='1930'`,
+    [companyId, fiscalPeriodId],
+  )).rows[0].net
+  const preview = await request(list, 'post', entryId, input, 200, true)
+  expect(preview.preview).toMatchObject({ ...input, status: 'draft', voucher_number: 0, totals: { debit: 100.25, credit: 100.25 } })
+  expect(await headers()).toEqual([])
+  const draft = await request(list, 'post', entryId, input, 201)
+  expect(draft).toMatchObject({ ...input, status: 'draft', voucher_number: 0 })
+  expect(draft.lines).toMatchObject(preview.preview.lines)
+  expect(await request(detail, 'get', draft.id)).toEqual(draft)
+  const commit = detail + '/commit'
+  for (let i = 0; i < 2; i++) {
+    const next = await request(commit, 'post', draft.id, undefined, 200, true)
+    expect.soft(next.preview.voucher_number_assigned_on_commit).toBe(1)
+    expect.soft(await sequence()).toBe(0)
+  }
+  expect(await headers()).toMatchObject([{ id: draft.id, status: 'draft', voucher_number: 0 }])
+  const posted = await request(commit, 'post', draft.id)
+  expect.soft(posted).toMatchObject({ status: 'posted', id: draft.id, voucher_series: 'X', voucher_number: 1 })
+  expect.soft(await sequence()).toBe(1)
+  expect(await bank()).toBe(100.25)
+
+  const correct = detail + '/correct'
+  const changed = { lines: lines(80.75) }
+  for (const [invalid, code] of [
+    [input.lines, 'MEANINGLESS_CORRECTION'],
+    [[input.lines[0], { ...input.lines[1], account_number: '1930' }], 'MEANINGLESS_CORRECTION'],
+    [[input.lines[0], { ...input.lines[1], account_number: '9999' }], 'ACCOUNTS_NOT_IN_CHART'],
+    [[input.lines[0], changed.lines[1]], 'JOURNAL_ENTRY_NOT_BALANCED'],
+  ] as const) {
+    for (const dryRun of [false, true]) {
+      const result = await request(correct, 'post', draft.id, { lines: invalid }, 400, dryRun)
+      expect(result.error.code).toBe(code)
+    }
+  }
+  const correctionPreview = await request(correct, 'post', draft.id, changed, 200, true)
+  expect(correctionPreview.preview.new_lines_balance).toEqual({ debit: 80.75, credit: 80.75 })
+  expect(await headers()).toHaveLength(1)
+  const correction = await request(correct, 'post', draft.id, changed)
+  expect.soft(correction).toMatchObject({ original_id: draft.id, reversal_voucher_number: 2, corrected_voucher_number: 3 })
+  expect(await bank()).toBe(80.75)
+  const reverse = detail + '/reverse'
+  const date = { reversal_date: '2026-03-20' }
+  for (const dryRun of [true, false]) {
+    const invalid = await request(reverse, 'post', correction.corrected_id, { reversal_date: '2026-02-31' }, 400, dryRun)
+    expect(invalid.error.code).toBe('VALIDATION_ERROR')
+    const outside = await request(reverse, 'post', correction.corrected_id, { reversal_date: '2027-09-10' }, 400, dryRun)
+    expect(outside.error.code).toBe('ENTRY_DATE_OUTSIDE_FISCAL_PERIOD')
+  }
+  const revPreview = await request(reverse, 'post', correction.corrected_id, date, 200, true)
+  expect(revPreview.preview).toMatchObject(date)
+  expect(await headers()).toHaveLength(3)
+  const storno = await request(reverse, 'post', correction.corrected_id, date)
+  expect.soft(storno).toMatchObject({ entry_date: date.reversal_date, status: 'posted', voucher_number: 4 })
+  expect(await headers()).toMatchObject([
+    { id: draft.id, status: 'reversed', reversed_by_id: correction.reversal_id },
+    { id: correction.reversal_id, status: 'posted', reverses_id: draft.id },
+    { id: correction.corrected_id, status: 'reversed', correction_of_id: draft.id, reversed_by_id: storno.reversal_id },
+    { id: storno.reversal_id, status: 'posted', reverses_id: correction.corrected_id },
+  ])
+  const repeat = await request(reverse, 'post', correction.corrected_id, date, 409)
+  expect(repeat.error.code).toBe('ENTRY_ALREADY_REVERSED')
+  expect(await bank()).toBe(0)
+  expect.soft(await sequence()).toBe(4)
+
+  // A read against an established series must see last_number, not default to 1.
+  const second = await request(list, 'post', entryId, { ...input, description: 'Nästa verifikation' }, 201)
+  const next = await request(commit, 'post', second.id, undefined, 200, true)
+  expect(next.preview.voucher_number_assigned_on_commit).toBe(5)
+  expect(await sequence()).toBe(4)
+  expect((await request(commit, 'post', second.id)).voucher_number).toBe(5)
+  expect((await request(commit, 'post', second.id, undefined, 400)).error.code).toBe('VALIDATION_ERROR')
+  expect(await sequence()).toBe(5)
+  expect(await bank()).toBe(100.25)
+})
+
+it('F45 journals batch preview rejects the same individual errors as insertion', async () => {
+  const fiscalPeriodId = await settlementPeriod()
+  const draft = {
+    fiscal_period_id: fiscalPeriodId, voucher_series: 'Z', entry_date: '2026-03-19',
+    description: 'Batchprov', lines: [{ account_number: '1930', debit_amount: 20 }, { account_number: '3001', credit_amount: 20 }],
+  }
+  const body = { journal_entries: [
+    draft,
+    { ...draft, lines: [draft.lines[0], { account_number: '3001', credit_amount: 21 }] },
+    { ...draft, lines: [draft.lines[0], { account_number: '9999', credit_amount: 20 }] },
+    { ...draft, entry_date: '2027-03-19' },
+  ] }
+  const url = prefix + 'journal-entries/batch-create'
+  const saved = async () => (await getPool().query(
+    "select id, status, voucher_number from journal_entries where company_id=$1 and fiscal_period_id=$2 and voucher_series='Z'",
+    [companyId, fiscalPeriodId],
+  )).rows
+  const { preview } = await request(url, 'post', entryId, body, 200, true)
+  expect(await saved()).toEqual([])
+  const created = await request(url, 'post', entryId, body)
+  expect(created.summary).toEqual({ total: 4, succeeded: 1, failed: 3 })
+  expect(await saved()).toEqual([{ id: created.results[0].data.id, status: 'draft', voucher_number: 0 }])
+  const singlePreview = await request(prefix + 'journal-entries', 'post', entryId, draft, 200, true)
+  expect(preview.results[0].data).toEqual({ preview: singlePreview.preview })
+  expect.soft(preview.summary).toEqual(created.summary)
+  for (const result of [created, preview]) {
+    expect.soft(result.results).toMatchObject([
+      { ok: true, request_index: 0 },
+      { ok: false, request_index: 1, error: { code: 'JOURNAL_ENTRY_NOT_BALANCED' } },
+      { ok: false, request_index: 2, error: { code: 'ACCOUNTS_NOT_IN_CHART' } },
+      { ok: false, request_index: 3, error: { code: 'ENTRY_DATE_OUTSIDE_FISCAL_PERIOD' } },
+    ])
+  }
+})
+
+it('F45 journals respect closed years for single and batch drafts', async () => {
+  const db = getPool()
+  const fiscalPeriodId = await insertFiscalPeriod({
+    ...seed, name: '2030', isClosed: true, periodStart: '2030-01-01', periodEnd: '2030-12-31',
+  })
+  const input = {
+    fiscal_period_id: fiscalPeriodId, entry_date: '2030-05-01', description: 'Periodlås',
+    lines: [{ account_number: '1930', debit_amount: 10 }, { account_number: '3001', credit_amount: 10 }],
+  }
+  const base = prefix + 'journal-entries'
+  for (const dryRun of [true, false]) {
+    const single = await request(base, 'post', entryId, input, 400, dryRun)
+    const batch = await request(base + '/batch-create', 'post', entryId, { journal_entries: [input] }, 200, dryRun)
+    expect(single.error.code).toBe('PERIOD_LOCKED')
+    expect((dryRun ? batch.preview : batch).results[0].error.code).toBe('PERIOD_LOCKED')
+  }
+  const { rows } = await db.query(
+    'select id, status, voucher_number from journal_entries where company_id=$1 and fiscal_period_id=$2',
+    [companyId, fiscalPeriodId],
+  )
+  expect(rows).toEqual([])
+  expect((await db.query('select 1 from voucher_sequences where company_id=$1 and fiscal_period_id=$2',
+    [companyId, fiscalPeriodId])).rows).toEqual([])
+})

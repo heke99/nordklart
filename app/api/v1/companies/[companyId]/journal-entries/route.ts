@@ -1,4 +1,3 @@
-import { roundOre } from '@/lib/money'
 /**
  * /api/v1/companies/{companyId}/journal-entries — list + create draft.
  *
@@ -28,7 +27,8 @@ import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { checkPeriodLock } from '@/lib/api/v1/check-period-lock'
 import { ownsFiscalPeriod } from '@/lib/api/v1/owns-fiscal-period'
 import { CreateJournalEntrySchema } from '@/lib/api/schemas'
-import { createDraftEntry, prepareDraftEntry } from '@/lib/bookkeeping/engine'
+import { previewDraft } from './draft-preview'
+import { createDraftEntry } from '@/lib/bookkeeping/engine'
 import { isBookkeepingError } from '@/lib/bookkeeping/errors'
 
 const JE_LINE_COLUMNS =
@@ -64,9 +64,12 @@ const JournalEntryLine = z.object({
   tax_code: z.string().nullable(),
   cost_center: z.string().nullable(),
   project: z.string().nullable(),
+  sort_order: z.number().int(),
 })
 
 const JournalEntryDetail = JournalEntrySummary.extend({
+  source_id: z.string().nullable(),
+  updated_at: z.string(),
   notes: z.string().nullable(),
   reverses_id: z.string().uuid().nullable(),
   reversed_by_id: z.string().uuid().nullable(),
@@ -296,33 +299,8 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
 
     try {
       if (ctx.dryRun) {
-        const { balance, resolvedSeries } = await prepareDraftEntry(ctx.supabase, ctx.companyId!, input)
         return dryRunPreview(
-          {
-            status: 'draft' as const,
-            voucher_series: resolvedSeries,
-            voucher_number: 0,
-            fiscal_period_id: input.fiscal_period_id,
-            entry_date: input.entry_date,
-            description: input.description,
-            source_type: input.source_type ?? 'manual',
-            source_id: input.source_id ?? null,
-            notes: input.notes ?? null,
-            lines: input.lines.map((l, i) => ({
-              sort_order: i,
-              account_number: l.account_number,
-              debit_amount: roundOre(l.debit_amount),
-              credit_amount: roundOre(l.credit_amount),
-              line_description: l.line_description ?? null,
-              currency: l.currency ?? null,
-              amount_in_currency: l.amount_in_currency == null ? null : roundOre(l.amount_in_currency),
-              exchange_rate: l.exchange_rate ?? null,
-              tax_code: l.tax_code ?? null,
-              cost_center: l.cost_center ?? null,
-              project: l.project ?? null,
-            })),
-            totals: { debit: balance.totalDebit, credit: balance.totalCredit },
-          },
+          await previewDraft(ctx.supabase, ctx.companyId!, input),
           { requestId: ctx.requestId, log: ctx.log },
         )
       }
@@ -334,6 +312,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         .select(`${JE_COLUMNS}, lines:journal_entry_lines(${JE_LINE_COLUMNS})`)
         .eq('company_id', ctx.companyId!)
         .eq('id', entry.id)
+        .order('sort_order', { referencedTable: 'lines' })
         .maybeSingle()
       return created(complete ?? entry, { requestId: ctx.requestId })
     } catch (err) {

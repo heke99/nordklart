@@ -8,7 +8,7 @@
  * (no löpnummer gap per BFL 5 kap 7 §).
  *
  * Idempotent (mandatory Idempotency-Key). Dry-runnable (the dry-run reports
- * the would-be voucher_number from `get_next_voucher_number` without
+ * the projected voucher_number from the current series without
  * advancing the sequence).
  */
 
@@ -18,7 +18,8 @@ import { dryRunPreview } from '@/lib/api/v1/dry-run'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
-import { commitEntry, getNextVoucherNumber } from '@/lib/bookkeeping/engine'
+import { checkPeriodLock } from '@/lib/api/v1/check-period-lock'
+import { commitEntry } from '@/lib/bookkeeping/engine'
 import { isBookkeepingError } from '@/lib/bookkeeping/errors'
 
 const JE_RESPONSE_COLUMNS =
@@ -38,11 +39,11 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/journal-entries/:id/commit',
   summary: 'Commit a draft journal entry.',
   description:
-    'Atomically advances the voucher series and flips the draft to posted. The voucher_number is the smallest integer not yet used in (fiscal_period_id, voucher_series); a failed commit does NOT burn the number.',
+    'Atomically advances the voucher series and flips the draft to posted. A dry-run projects the next number without reserving it. Other commits in the same period and series can change the number before commit.',
   useWhen:
     'You created a draft via POST /journal-entries and now want to post it to the books. After commit the entry is immutable per BFL 5 kap 2 §; corrections require /reverse or /correct.',
   doNotUseFor:
-    'Re-committing an already-posted entry (returns 409). Committing across companies — the URL companyId must match the draft\'s company.',
+    'Re-committing an already-posted entry (returns 400 VALIDATION_ERROR). Committing across companies — the URL companyId must match the draft\'s company.',
   pitfalls: [
     'Idempotency-Key is mandatory.',
     'Posted entries cannot be edited. Plan the lines carefully or call /correct after commit if you need to change them.',
@@ -95,19 +96,26 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       })
     }
 
+    const lock = await checkPeriodLock(ctx.supabase, ctx.companyId!, typed.entry_date)
+    if (lock.locked) {
+      return v1ErrorResponseFromCode('PERIOD_LOCKED', ctx.log, {
+        requestId: ctx.requestId,
+        details: { reason: lock.reason, fiscal_period_id: typed.fiscal_period_id },
+      })
+    }
+
     if (ctx.dryRun) {
-      // Report the next voucher number WITHOUT advancing the sequence. The
-      // engine helper `getNextVoucherNumber` is a peek + increment; for a
-      // true dry-run we'd want a non-advancing peek. Project convention: the
-      // dry-run reports the PROJECTED number, with the caveat that a
-      // concurrent commit could advance the sequence between dry-run and
-      // commit — same caveat the dry-run.ts substrate documents.
-      const projectedNumber = await getNextVoucherNumber(
-        ctx.supabase,
-        ctx.companyId!,
-        typed.fiscal_period_id,
-        typed.voucher_series ?? 'A',
-      )
+      // next_voucher_number writes to voucher_sequences. Only commit_journal_entry
+      // may allocate this draft's number. A new series starts at 1.
+      const { data: sequence, error } = await ctx.supabase
+        .from('voucher_sequences')
+        .select('last_number')
+        .eq('company_id', ctx.companyId!)
+        .eq('fiscal_period_id', typed.fiscal_period_id)
+        .eq('voucher_series', typed.voucher_series ?? 'A')
+        .maybeSingle()
+      if (error) return v1ErrorResponse(error, ctx.log, { requestId: ctx.requestId })
+      const projectedNumber = (sequence?.last_number ?? 0) + 1
       return dryRunPreview(
         {
           id: typed.id,

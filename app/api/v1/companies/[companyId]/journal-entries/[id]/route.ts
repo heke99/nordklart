@@ -106,6 +106,7 @@ export const GET = withApiV1<{ params: Promise<{ companyId: string; id: string }
       .select(`${JE_DETAIL_COLUMNS}, lines:journal_entry_lines(${JE_LINE_COLUMNS})`)
       .eq('company_id', ctx.companyId!)
       .eq('id', idParse.data)
+      .order('sort_order', { referencedTable: 'lines' })
       .maybeSingle()
 
     if (error) return v1ErrorResponse(error, ctx.log, { requestId: ctx.requestId })

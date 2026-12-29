@@ -76,37 +76,26 @@ function isIdenticalToOriginal(
 /** Journal entry row fetched together with its lines (the embedded select). */
 type OriginalWithLines = JournalEntry & { lines?: JournalEntryLine[] | null }
 
-/**
- * Correct an existing posted journal entry using the storno method.
- *
- * The storno (reversal) is always created in the original entry's period and
- * date, so the original nets to zero where it was booked. The corrected entry
- * defaults to the original's date/period too, but `options.newEntryDate` /
- * `options.newFiscalPeriodId` let a caller re-book it elsewhere — used to move
- * a verifikation booked on the wrong year to its correct period (see
- * recordateEntry). When the date/period is the correction, identical lines are
- * allowed (the move itself is the meaningful change).
- *
- * Returns: { reversal, corrected } - the two new entries created
- */
-export async function correctEntry(
+type CorrectionOptions = {
+  newEntryDate?: string
+  newFiscalPeriodId?: string
+  /**
+   * The original entry (with lines) already loaded by the caller. When
+   * provided, we skip the redundant re-fetch — recordateEntry reads the
+   * original to copy its lines and hands it through here. This also closes
+   * the small TOCTOU window a second independent read would open.
+   */
+  preloadedOriginal?: OriginalWithLines
+}
+
+/** Read-only checks shared by the public preview and the atomic correction. */
+export async function prepareCorrection(
   supabase: SupabaseClient,
   companyId: string,
-  userId: string,
   originalEntryId: string,
   correctedLines: CreateJournalEntryLineInput[],
-  options?: {
-    newEntryDate?: string
-    newFiscalPeriodId?: string
-    /**
-     * The original entry (with lines) already loaded by the caller. When
-     * provided, we skip the redundant re-fetch — recordateEntry reads the
-     * original to copy its lines and hands it through here. This also closes
-     * the small TOCTOU window a second independent read would open.
-     */
-    preloadedOriginal?: OriginalWithLines
-  }
-): Promise<{ reversal: JournalEntry; corrected: JournalEntry }> {
+  options?: CorrectionOptions
+) {
   // Validate the corrected lines are balanced
   const balance = validateBalance(correctedLines)
   if (!balance.valid) {
@@ -181,6 +170,50 @@ export async function correctEntry(
     }
   }
 
+  // The corrected entry may only use accounts that are currently active. (The
+  // storno may use inactive ones — those accounts were active when the original
+  // was committed, and BFL 5 kap 5 § still requires the reversal to go through.)
+  const accountNumbers = [...new Set(correctedLines.map((l) => l.account_number))]
+  const { data: activeAccounts, error: accountError } = await supabase
+    .from('chart_of_accounts')
+    .select('account_number')
+    .eq('company_id', companyId)
+    .eq('is_active', true)
+    .in('account_number', accountNumbers)
+  if (accountError) throw new BookkeepingDatabaseError('resolve_account_ids', accountError.message)
+  const activeSet = new Set((activeAccounts ?? []).map((a) => a.account_number as string))
+  const missingAccounts = accountNumbers.filter((num) => !activeSet.has(num))
+  if (missingAccounts.length > 0) {
+    throw new AccountsNotInChartError(missingAccounts)
+  }
+
+  return { original, originalLines, correctedDate, correctedPeriodId, balance }
+}
+
+/**
+ * Correct an existing posted journal entry using the storno method.
+ *
+ * The storno (reversal) is always created in the original entry's period and
+ * date, so the original nets to zero where it was booked. The corrected entry
+ * defaults to the original's date/period too, but `options.newEntryDate` /
+ * `options.newFiscalPeriodId` let a caller re-book it elsewhere — used to move
+ * a verifikation booked on the wrong year to its correct period (see
+ * recordateEntry). When the date/period is the correction, identical lines are
+ * allowed (the move itself is the meaningful change).
+ *
+ * Returns: { reversal, corrected } - the two new entries created
+ */
+export async function correctEntry(
+  supabase: SupabaseClient,
+  companyId: string,
+  userId: string,
+  originalEntryId: string,
+  correctedLines: CreateJournalEntryLineInput[],
+  options?: CorrectionOptions
+): Promise<{ reversal: JournalEntry; corrected: JournalEntry }> {
+  const { original, originalLines, correctedDate, correctedPeriodId } =
+    await prepareCorrection(supabase, companyId, originalEntryId, correctedLines, options)
+
   // ===== Storno + rättelse, in one PostgreSQL transaction =====
   //
   // This used to be ~8 separate writes across two entries with compensating
@@ -189,22 +222,6 @@ export async function correctEntry(
   // flipped to 'reversed' inside reverse_journal_entry_v2 — so a rejected
   // rättelse leaves NO voucher behind, not even a cancelled one, and burns no
   // number from the series.
-
-  // The corrected entry may only use accounts that are currently active. (The
-  // storno may use inactive ones — those accounts were active when the original
-  // was committed, and BFL 5 kap 5 § still requires the reversal to go through.)
-  const accountNumbers = [...new Set(correctedLines.map((l) => l.account_number))]
-  const { data: activeAccounts } = await supabase
-    .from('chart_of_accounts')
-    .select('account_number')
-    .eq('company_id', companyId)
-    .eq('is_active', true)
-    .in('account_number', accountNumbers)
-  const activeSet = new Set((activeAccounts ?? []).map((a) => a.account_number as string))
-  const missingAccounts = accountNumbers.filter((num) => !activeSet.has(num))
-  if (missingAccounts.length > 0) {
-    throw new AccountsNotInChartError(missingAccounts)
-  }
 
   const reversalPlan = planReversalJournal(
     original as JournalEntry,
