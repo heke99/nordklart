@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   calculateSalary,
   calculateKarensavdrag,
@@ -1285,12 +1285,34 @@ describe('L2–4 salary reconciliation', () => {
       ...input, paymentDate: `2026-${String(i+1).padStart(2,'0')}-25`,
     }), config2026, []))
     expect(monthly.reduce((total,row) => total + row.vacationAccrual,0)).toBeCloseTo(2257.50, 2)
+    expect(monthly.reduce((total,row) => total + row.vacationAccrualAvgifter,0)).toBeCloseTo(709.31, 2)
     const taken = calculateSalary(makeBasicInput({
       ...input, lineItems:[lineItem({itemType:'vacation', amount:903})],
     }), config2026, [])
     expect(taken.grossSalary).toBe(21903)
     expect(taken.vacationAccrual).toBeCloseTo(monthly[3].vacationAccrual - 903, 2)
     expect(taken.vacationAccrualAvgifter).toBeLessThan(0)
+  })
+})
+
+describe('Vacation withdrawals under procentregeln', () => {
+  it.each([[25, 2520], [30, 3024]])('releases the payment separately for %i days', (days, earned) => {
+    const result = calculateSalary(makeBasicInput({
+      monthlySalary: 21000, vacationDaysPerYear: days, vacationRule: 'procentregeln',
+      lineItems: [lineItem({ itemType: 'vacation', amount: 3500 })],
+    }), config2026, [])
+    expect(result.grossSalary).toBe(24500)
+    expect(result.vacationAccrual).toBe(earned - 3500)
+    expect(result.vacationAccrualAvgifter).toBeCloseTo(Math.round(earned * 31.42) / 100 - 1099.7, 2)
+  })
+
+  it('does not release liability for a negative absence line', () => {
+    const result = calculateSalary(makeBasicInput({
+      monthlySalary: 21000, vacationRule: 'procentregeln',
+      lineItems: [lineItem({ itemType: 'vacation', amount: -1000 })],
+    }), config2026, [])
+    expect(result.grossSalary).toBe(20000)
+    expect(result.vacationAccrual).toBe(2520)
   })
 })
 

@@ -345,7 +345,8 @@ export async function buildIxbrlInput(
       employment_degree: number
     }>
     medelantalAnstallda = {
-      current: computeMedelantalAnstallda(employees, period.period_start, period.period_end),
+      current: pdfData.noter.find(note => note.staff_average !== undefined)?.staff_average
+        ?? computeMedelantalAnstallda(employees, period.period_start, period.period_end),
       previous: previousPeriod
         ? computeMedelantalAnstallda(employees, previousPeriod.start, previousPeriod.end)
         : null,

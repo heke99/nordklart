@@ -35,6 +35,8 @@ export interface EgenKapitalRow {
 }
 
 export interface NoteEntry {
+  generated?: boolean
+  staff_average?: number
   asset_rollforward?: import('../arsredovisning/anlaggningstillgangar-note').CategoryRollforward[]
   /** Note number per K2 convention (1 = redovisningsprinciper). */
   number: number

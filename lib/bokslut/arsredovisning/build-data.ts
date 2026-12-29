@@ -1,3 +1,4 @@
+import { prepareGeneratedNotes } from './note-references'
 import { columnProblems } from './k2-integrity'
 import { k2EquityRatio } from './k2-equity-ratio'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -923,7 +924,7 @@ async function buildK2Noter(
   if (employeeError) throw employeeError
   const staff = staffingNote(employeeRows ?? [], periodStart, periodEnd)
   if (staff.employed || entityType === 'aktiebolag') {
-    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body })
+    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body, staff_average: staff.average })
   }
 
   // Långfristiga skulder förfallande efter mer än fem år (ÅRL 5:13 §).
@@ -973,7 +974,7 @@ async function buildK2Noter(
     })
   }
 
-  return { notes, warnings }
+  return { notes: prepareGeneratedNotes(notes), warnings }
 }
 
 /**
@@ -1139,7 +1140,7 @@ async function buildK3Noter(
   if (employeeError) throw employeeError
   const staff = staffingNote(employeeRows ?? [], periodStartIso, periodEndIso)
   if (staff.employed || entityType === 'aktiebolag') {
-    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body })
+    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body, staff_average: staff.average })
   }
 
   // 6. Långfristiga skulder förfallande efter mer än fem år (ÅRL 5:13 §).
@@ -1184,7 +1185,7 @@ async function buildK3Noter(
     })
   }
 
-  return { notes, warnings }
+  return { notes: prepareGeneratedNotes(notes), warnings }
 }
 
 /**

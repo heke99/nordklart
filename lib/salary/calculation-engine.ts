@@ -47,6 +47,8 @@ export interface SalaryCalculationInput {
   vacationRule: 'procentregeln' | 'sammaloneregeln' | 'none' | 'semesterersattning'
   vacationDaysPerYear: number
   semestertillaggRate: number
+  /** Booked earnings before withdrawals, used only for rounding the fee. */
+  priorVacationEarned?: number
 
   /** Växa-stöd */
   vaxaStodEligible: boolean
@@ -100,6 +102,7 @@ export interface SalaryCalculationResult {
   avgifterAmount: number
   avgifterBasis: number
   avgifterCategory: AvgifterCalculation['category']
+  vacationEarned: number
   vacationAccrual: number
   vacationAccrualAvgifter: number
   /** Semesterersättning paid out directly (vacation_rule = 'semesterersattning'). 0 otherwise. */
@@ -595,63 +598,46 @@ export function calculateSalary(
   }
 
   // ─── Step 9: Vacation accrual ───
-  let vacationAccrual: number
-  if (input.vacationRule === 'none') {
-    vacationAccrual = 0
+  const earned = calculateVacationAccrual({
+    monthlySalary: input.monthlySalary,
+    vacationRule: input.vacationRule,
+    vacationBasis: input.vacationRule === 'sammaloneregeln' ? baseSalary : vacationBasis,
+    vacationDaysPerYear: input.vacationDaysPerYear,
+    semestertillaggRate: input.semestertillaggRate,
+    periodMonth: Number((input.periodStart ?? input.paymentDate).slice(5, 7)),
+  })
+  steps.push(...earned.steps)
+  // A positive vacation line pays the supplement (sammalöneregeln) or
+  // vacation pay (procentregeln). A salary deduction releases no liability.
+  const paidVacation = input.vacationRule === 'sammaloneregeln' || input.vacationRule === 'procentregeln'
+    ? r(absenceItems.filter(li => li.itemType === 'vacation' && li.amount > 0)
+      .reduce((sum, li) => sum + li.amount, 0))
+    : 0
+  const vacationAccrual = r(earned.accrual - paidVacation)
+  if (paidVacation > 0) {
     steps.push({
-      label: 'Semesteravsättning (avstängd)',
-      formula: 'ingen semesteravsättning bokas — semester ingår i månadslönen',
-      input: {},
-      output: 0,
-    })
-  } else if (input.vacationRule === 'semesterersattning') {
-    vacationAccrual = 0
-    steps.push({
-      label: 'Semesteravsättning (semesterersättning betald direkt)',
-      formula: 'ingen avsättning — 12 % betalas ut på varje lön',
-      input: {},
-      output: 0,
-    })
-  } else if (input.vacationRule === 'procentregeln') {
-    const rate = input.vacationDaysPerYear >= 30 ? 0.144 : 0.12
-    vacationAccrual = r(vacationBasis * rate)
-    steps.push({
-      label: `Semesteravsättning (procentregeln ${fmtPct(rate)})`,
-      formula: `semesterunderlag × ${fmtPct(rate)}`,
-      input: { vacation_basis: vacationBasis, rate },
+      label: input.vacationRule === 'sammaloneregeln'
+        ? 'Förändring av skuld för semestertillägg'
+        : 'Förändring av semesterlöneskuld',
+      formula: 'intjänat belopp − utbetalt belopp',
+      input: { accrued: earned.accrual, paid: paidVacation },
       output: vacationAccrual,
     })
-  } else {
-    const supplement = calculateVacationAccrual({
-      monthlySalary: input.monthlySalary,
-      vacationRule: input.vacationRule,
-      vacationBasis: baseSalary,
-      vacationDaysPerYear: input.vacationDaysPerYear,
-      semestertillaggRate: input.semestertillaggRate,
-      periodMonth: Number((input.periodStart ?? input.paymentDate).slice(5, 7)),
-    })
-    steps.push(...supplement.steps)
-    // Under sammalöneregeln the positive vacation line is the supplement
-    // paid on top of the ordinary salary (see absence-calculator).
-    const paid = r(absenceItems.filter(li => li.itemType === 'vacation' && li.amount > 0)
-      .reduce((sum, li) => sum + li.amount, 0))
-    vacationAccrual = r(supplement.accrual - paid)
-    if (paid > 0) {
-      steps.push({
-        label: 'Förändring av skuld för semestertillägg',
-        formula: 'intjänat tillägg − utbetalt tillägg',
-        input: { accrued: supplement.accrual, paid },
-        output: vacationAccrual,
-      })
-    }
   }
 
   // ─── Step 10: Avgifter on vacation accrual ───
-  const vacationAccrualAvgifter = r(vacationAccrual * avgifterCalc.rate)
+  // Use the same cumulative rounding as the fixed supplement. Round the
+  // release separately so a full withdrawal cancels its original provision.
+  const prior = input.priorVacationEarned ?? earned.roundingBase ?? 0
+  const cumulativeBasis = r(prior + earned.accrual)
+  const accruedFee = r(r(cumulativeBasis * avgifterCalc.rate) - r(prior * avgifterCalc.rate))
+  const releasedFee = r(paidVacation * avgifterCalc.rate)
+  const vacationAccrualAvgifter = r(accruedFee - releasedFee)
   steps.push({
     label: 'Arbetsgivaravgifter på semesteravsättning',
-    formula: `semesteravsättning × ${fmtPct(avgifterCalc.rate)}`,
-    input: { vacation_accrual: vacationAccrual, avgifter_rate: avgifterCalc.rate },
+    formula: `avgift efter intjänande − avgift före intjänande − avgift på uttag (${fmtPct(avgifterCalc.rate)})`,
+    input: { vacation_accrual: vacationAccrual, avgifter_rate: avgifterCalc.rate,
+      rounding_base: prior, accrued_fee: accruedFee, released_fee: releasedFee },
     output: vacationAccrualAvgifter,
   })
 
@@ -677,6 +663,7 @@ export function calculateSalary(
     avgifterAmount,
     avgifterBasis,
     avgifterCategory: avgifterCalc.category,
+    vacationEarned: earned.accrual,
     vacationAccrual,
     vacationAccrualAvgifter,
     vacationCompensation,
@@ -873,7 +860,7 @@ export function calculateVacationAccrual(params: {
   semestertillaggRate: number
   vacationBasis: number
   periodMonth?: number
-}): { accrual: number; steps: CalculationStep[] } {
+}): { accrual: number; roundingBase?: number; steps: CalculationStep[] } {
   const steps: CalculationStep[] = []
 
   if (params.vacationRule === 'none') {
@@ -914,14 +901,15 @@ export function calculateVacationAccrual(params: {
     // full monthly accruals sum to the annual amount even for half öre.
     const annual = r(params.vacationBasis * params.semestertillaggRate * params.vacationDaysPerYear)
     const month = params.periodMonth ?? 1
-    const accrual = r(r(annual * month / 12) - r(annual * (month - 1) / 12))
+    const roundingBase = r(annual * (month - 1) / 12)
+    const accrual = r(r(annual * month / 12) - roundingBase)
     steps.push({
       label: `Semesteravsättning (sammalöneregeln ${fmtPct(params.semestertillaggRate)})`,
       formula: `månadslön × ${fmtPct(params.semestertillaggRate)} × semesterdagar / 12`,
       input: { monthly_salary: params.vacationBasis, month, rate: params.semestertillaggRate, days: params.vacationDaysPerYear },
       output: accrual,
     })
-    return { accrual, steps }
+    return { accrual, roundingBase, steps }
   }
 }
 

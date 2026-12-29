@@ -119,15 +119,19 @@ vi.mock('@/lib/salary/personnummer', () => ({
   extractLast4: () => '0000',
 }))
 
-function buildLabour(items: Array<InvoiceItem & { deduction_limit?: number }>, vatRegistered = true) {
+function buildLabour(
+  items: Array<InvoiceItem & { deduction_limit?: number }>, vatRegistered = true,
+  priorUsage?: { rot?: number; rut?: number }, buyer = 'customer',
+) {
   const { supabase, enqueue } = createQueuedMockSupabase()
   enqueue({ data: { vat_registered: vatRegistered, f_skatt: true }, error: null })
   return buildInvoiceWriteData({
-    companyId: 'company', customer: makeCustomer({ customer_type: 'individual' }),
+    companyId: 'company', customer: makeCustomer({ id: buyer, customer_type: 'individual' }),
     documentType: 'invoice', supabase: supabase as never,
     input: {
-      invoice_date: '2026-04-15', due_date: '2026-05-15', customer_id: 'customer', currency: 'SEK',
-      deduction_personnummer: 'simulated', deduction_housing_designation: 'Test 1', items,
+      invoice_date: '2026-04-15', due_date: '2026-05-15', customer_id: buyer, currency: 'SEK',
+      deduction_personnummer: buyer, deduction_housing_designation: 'Test 1', items,
+      deduction_prior_usage: priorUsage,
     },
   })
 }
@@ -173,4 +177,24 @@ it('M6 rejects excess combined or ROT amounts, and accepts a lower amount at the
       ok: false, code: 'INVOICE_CREATE_ROT_RUT_VALIDATION', details: { warnings: [expect.stringMatching(/ROT/)] },
     })
   }
+})
+
+it('M6 applies external usage to each buyer’s own share and never persists it on the invoice', async () => {
+  const rot = item(1000, 25, 0, { deduction_type: 'rot' })
+  const rut = item(1000, 25, 0, { deduction_type: 'rut' })
+  const buyerA = { rot: 49625, rut: 24375 }
+  const buyerB = { rot: 49500, rut: 24500.01 }
+  const first = await buildLabour([rot, rut], true, buyerA, 'a')
+  expect(first).toMatchObject({ ok: true, invoiceFields: { customer_id: 'a', deduction_total: 1000, remaining_amount: 1500 } })
+  if (!first.ok) throw new Error('Expected buyer A to be at the exact limit')
+  expect(first.invoiceFields).not.toHaveProperty('deduction_prior_usage')
+  expect(await buildLabour([rot, rut], true, buyerB, 'b')).toMatchObject({
+    ok: false, code: 'INVOICE_CREATE_ROT_RUT_VALIDATION', details: { warnings: [expect.stringMatching(/tillsammans/)] },
+  })
+  expect(await buildLabour([rot, { ...rut, deduction_limit: 624.99 }], true, buyerB, 'b')).toMatchObject({
+    ok: true, invoiceFields: { customer_id: 'b', deduction_total: 999.99, remaining_amount: 1500.01 },
+  })
+  expect(await buildLabour([rot], true, { rot: 49625.01 })).toMatchObject({ ok: false })
+  expect(await buildLabour([rut], true, { rot: 50000, rut: 24375 })).toMatchObject({ ok: true })
+  expect(await buildLabour([rot], true, { rot: -100 })).toMatchObject({ ok: false })
 })

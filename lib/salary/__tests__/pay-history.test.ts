@@ -34,6 +34,14 @@ describe('L6–7 payroll history', () => {
     expect((await read()).get('emp')?.gross).toBe(21000 * 1001)
     expect(query.range).toHaveBeenLastCalledWith(1000,1999)
   })
+  it('uses only complete pre-withdrawal accruals as the fee rounding base', async () => {
+    const {query,read} = historyQuery()
+    const earned = {...pay, vacation_earned: 188.13}
+    query.range.mockResolvedValueOnce({data:[earned,{...pay, vacation_earned: 188.12}], error:null})
+      .mockResolvedValueOnce({data:[earned,pay,earned],error:null})
+    expect((await read()).get('emp')?.vacationEarned).toBe(376.25)
+    expect((await read()).get('emp')?.vacationEarned).toBeUndefined()
+  })
   it('rejects a failed second page, never using partial totals', async () => {
     const {query,read} = historyQuery()
     query.range.mockResolvedValueOnce({data:Array(1000).fill(pay),error:null})

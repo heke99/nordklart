@@ -1,3 +1,4 @@
+import { deductionPriorUsageSchema } from '@/lib/invoices/rot-rut-rules'
 import { isRepresentationAccount } from '@/lib/vat/representation'
 import { salaryVacationRule, salarySupplement } from '@/lib/salary/defaults'
 import { roundOre, sumOre } from '@/lib/money'
@@ -352,6 +353,7 @@ export const CreateInvoiceSchema = z.object({
   // present (enforced via rot-rut-rules.validateInvoice in the API).
   deduction_personnummer: z.string().max(20).optional(),
   deduction_housing_designation: z.string().max(128).optional(),
+  deduction_prior_usage: deductionPriorUsageSchema.optional(),
   // When true, save as an unnumbered draft: skip F-series allocation and the
   // invoice.created event until the user finalizes via POST /invoices/{id}/finalize
   // ("Granska och skapa"). An unnumbered draft is not yet an issued faktura
@@ -361,6 +363,18 @@ export const CreateInvoiceSchema = z.object({
   reminder_fee_agreed: z.boolean().optional(),
   ore_rounding: z.boolean().optional(),
   items: z.array(CreateInvoiceItemSchema).min(1, 'At least one item is required'),
+})
+
+// The v1 writers have their own line mapping and cannot yet persist claims.
+// Reject them before creating a full-price invoice, including in bulk.
+const unsupportedClaim = 'Create ROT/RUT invoices in the invoice editor, one invoice per buyer.'
+export const V1CreateInvoiceSchema = CreateInvoiceSchema.extend({
+  deduction_personnummer: z.literal('', { error: unsupportedClaim }).optional(),
+  deduction_prior_usage: z.never({ error: unsupportedClaim }).optional(),
+  items: z.array(CreateInvoiceItemSchema.safeExtend({
+    deduction_type: z.null({ error: unsupportedClaim }).optional(),
+    deduction_limit: z.null({ error: unsupportedClaim }).optional(),
+  })).min(1),
 })
 
 // Update an existing DRAFT invoice in place. Same shape as create minus draft creation flag.

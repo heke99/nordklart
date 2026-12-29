@@ -512,6 +512,7 @@ export async function runSalaryCalculation(
     const lineItems = [...manualLineItems, ...derivedLineItems, ...derivedBenefitLineItems, ...derivedPremiumLineItems]
 
     // 8f. Run the engine for this employee.
+    const ytd = ytdByEmployee.get(sre.employee_id) ?? { gross: 0, tax: 0, net: 0, vacationEarned: 0 }
     const result = calculateSalary(
       {
         employmentType: emp.employment_type,
@@ -534,6 +535,7 @@ export async function runSalaryCalculation(
         vacationRule: emp.vacation_rule,
         vacationDaysPerYear: emp.vacation_days_per_year,
         semestertillaggRate: emp.semestertillagg_rate,
+        priorVacationEarned: ytd.vacationEarned,
         vaxaStodEligible: emp.vaxa_stod_eligible,
         vaxaStodStart: emp.vaxa_stod_start,
         vaxaStodEnd: emp.vaxa_stod_end,
@@ -613,7 +615,6 @@ export async function runSalaryCalculation(
 
     // 8h. Per-employee snapshot. Calendar-derived hours are mirrored into
     //     hours_worked so reports and storno see a consistent value.
-    const ytd = ytdByEmployee.get(sre.employee_id) || { gross: 0, tax: 0, net: 0 }
     employeeWrites.push({
       salary_run_employee_id: sre.id,
       replace_item_types: [...new Set(replaceItemTypes)],
@@ -644,7 +645,7 @@ export async function runSalaryCalculation(
         vab_days: absenceResult.aggregated.vabDays,
         parental_days: absenceResult.aggregated.parentalDays,
         vacation_days_taken: vacationDays,
-        calculation_breakdown: { steps: result.steps, hoursSource: calendarHours ? 'calendar' : 'manual' },
+        calculation_breakdown: { steps: result.steps, vacationEarned: result.vacationEarned, hoursSource: calendarHours ? 'calendar' : 'manual' },
         ytd_gross: roundOre(ytd.gross + result.grossSalary),
         ytd_tax: roundOre(ytd.tax + result.taxWithheld),
         ytd_net: roundOre(ytd.net + result.netSalary),

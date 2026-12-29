@@ -1,3 +1,4 @@
+import { prepareGeneratedNotes } from '../note-references'
 /**
  * Snapshot/structure test for the K3 ÅR PDF template. We don't snapshot the
  * binary output — instead we verify that:
@@ -288,3 +289,19 @@ it.skipIf(!existsSync('/usr/bin/pdftotext'))('C4 renders gross interest receipts
   expect(text).toContain('erhållen ränta 11 000')
   expect(text).toContain('betald ränta -9 000')
 }, 60000)
+
+it('Å4 renders K3 note numbers beside the corresponding BAS accounts in the PDF', async () => {
+  const data = makeMinimalK3Data()
+  data.noter = prepareGeneratedNotes([
+    { number: 1, title: 'Redovisnings- och värderingsprinciper', body: 'K3.' },
+    { number: 2, title: 'Aktiekapital', body: 'Aktiekapitalet är 50 000 kr.' },
+  ])
+  const pdf = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true, draftBlockers: ['Kontrollera not 2.'] }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], {
+    input: pdf,
+    encoding: 'utf8',
+  }).replace(/\s+/g, ' ')
+  expect(text).toContain('Kontrollera not 2.')
+  expect(text).toContain('2081 Aktiekapital (Not 2) 50 000')
+  expect(text).toContain('Not 2 - Aktiekapital')
+})

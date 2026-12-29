@@ -8,6 +8,7 @@ import {
   computeDeduction,
   computeInvoiceDeductionTotal,
   validateInvoice as validateRotRut,
+  type DeductionPriorUsage,
 } from '@/lib/invoices/rot-rut-rules'
 import {
   encryptPersonnummer,
@@ -73,6 +74,7 @@ export interface InvoiceWriteInput {
   ore_rounding?: boolean
   deduction_personnummer?: string
   deduction_housing_designation?: string
+  deduction_prior_usage?: DeductionPriorUsage
   items: InvoiceWriteItemInput[]
 }
 
@@ -288,7 +290,7 @@ export async function buildInvoiceWriteData(params: {
       labor_hours: item.labor_hours ?? null,
       housing_designation: item.housing_designation ?? null,
     }))
-    const validation = validateRotRut(validateInput, personnummerProvided, housingProvided)
+    const validation = validateRotRut(validateInput, personnummerProvided, housingProvided, input.deduction_prior_usage)
     if (validateInput.some(item => item.deduction_type)) {
       if (customer.customer_type !== 'individual') validation.errors.push('ROT/RUT kräver en privatkund.')
       if (vatSettings?.f_skatt === false) validation.errors.push('Kontrollera utförarens godkännande för F-skatt.')

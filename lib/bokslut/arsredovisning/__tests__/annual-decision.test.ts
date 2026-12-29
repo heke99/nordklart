@@ -1,3 +1,5 @@
+import { prepareGeneratedNotes, labelWithNotes } from '../note-references'
+import { assetRollforwardBody } from '../anlaggningstillgangar-note'
 import type { ArsredovisningData } from '../types'
 import { it, expect, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
@@ -181,4 +183,84 @@ it('F140 rejects a future signature and omits the invalid day in the draft PDF',
   }).replace(/\s+/g, ' ')
   expect(text).not.toContain('2099-01-10')
   expect(text).toContain('ogiltig underskriftsdag')
+})
+
+it('Å4 links generated notes to the same statement rows and amounts in PDF and iXBRL', async () => {
+  const account = (number: string, value: number) => ({
+    ...line(number), closing_credit: Math.max(0, -value), closing_debit: Math.max(0, value),
+  })
+  const balance = [account('1930', 32100), account('1220', 3200), account('1229', -200), shares, account('2350', -10000)]
+  const report = buildK2FormalReportModel({
+    preClosing: [...balance, account('3001', -1800), account('7010', 1500), account('7832', 200)],
+    full: [...balance, line('2099')],
+  }, null)
+  const assets = [{
+    category: 'equipment', account: '1220', ibAnskaffning: 0, tillkommande: 3200, avgaende: 0,
+    ubAnskaffning: 3200, ibAck: 0, aretsAvskrivning: 200, avgaendeAck: 0, ubAck: 200, ubRedovisat: 3000,
+  }]
+  const notes = prepareGeneratedNotes([
+    { number: 1, title: 'Redovisnings- och värderingsprinciper', body: 'K2.' },
+    { number: 2, title: 'Aktiekapital', body: 'Aktiekapitalet är 25 000 kr.' },
+    { number: 3, title: 'Avskrivningar', body: 'Linjär avskrivning.' },
+    { number: 4, title: 'Anläggningstillgångar', asset_rollforward: assets, body: assetRollforwardBody(assets) },
+    { number: 5, title: 'Medelantal anställda', staff_average: 1, body: 'Medelantalet anställda är 1.' },
+    { number: 6, title: 'Långfristiga skulder', body: 'Efter fem år förfaller 4 000 kr.' },
+  ])
+  const annualReport: ArsredovisningData = {
+    ...data, formal_report: report, resultatrakning: formalIncomeStatementLines(report),
+    balansrakning: formalBalanceSheetLines(report), noter: notes,
+    forvaltningsberattelse: { ...data.forvaltningsberattelse, flerarsoversikt: [
+      { ...fb.flerarsoversikt[0], net_revenue: 1800, soliditet_pct: 71.5 },
+    ] },
+  }
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  expect(ix.medelantalAnstallda.current).toBe(1)
+  expect(() => generateK2IxbrlDocument({ ...ix, medelantalAnstallda: { current: 0, previous: null } })).toThrow(/personalnoten/)
+  const { xhtml } = generateK2IxbrlDocument(ix, { isDraft: false })
+  const pdf = await renderToBuffer(ArsredovisningPDF({ data: annualReport, isDraft: false, draftBlockers: [] }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-nopgbrk', '-', '-'], { input: pdf, encoding: 'utf8' })
+  const rows = xhtml.match(/<tr[^>]*>.*?<\/tr>/gs) ?? []
+  const compact = (value: string) => value.replace(/\s/g, '')
+  const expected = [
+    [3, 'Personalkostnader', 'Personalkostnader', -1500],
+    [2, 'Avskrivningar och nedskrivningar', 'AvskrivningarNedskrivningarMateriellaImmateriellaAnlaggningstillgangar', -200],
+    [4, 'Inventarier, verktyg och installationer', 'InventarierVerktygInstallationer', 3000],
+    [5, 'Aktiekapital', 'Aktiekapital', 25000],
+    [6, 'Summa långfristiga skulder', 'LangfristigaSkulder', 10000],
+  ] as const
+  const lines = text.split('\n').map(l => l.trim())
+  expect(text.match(/\(Not \d+\)/g)).toHaveLength(expected.length)
+  expect(rows.filter(row => row.includes('#not-'))).toHaveLength(expected.length)
+  for (const [number, label, concept, amount] of expected) {
+    const node = report.nodes.find(n => n.taxonomyConcept === concept)!
+    expect(node.displayCurrent).toBe(amount)
+    const index = lines.findIndex(l => l.startsWith(label))
+    expect(index).toBeGreaterThan(-1)
+    // The full label may wrap onto the next line, but the amount must stay on the first.
+    expect(compact(lines[index]).endsWith(String(amount))).toBe(true)
+    expect(lines.slice(index, index + 2).join(' ')).toContain('(Not ' + number + ')')
+    const row = rows.find(row => row.includes('href="#not-' + number + '"'))!
+    expect(row).toContain(':' + concept + '"')
+    expect(row).toContain('unitRef="SEK"')
+    expect(compact(row.replace(/<[^>]*>/g, ''))).toMatch(new RegExp('Not' + number + '\\)' + amount + '$'))
+    const title = notes[number - 1].title
+    expect(text).toContain('Not ' + number + ' - ' + title)
+    expect(xhtml).toContain('id="not-' + number + '">Not ' + number + ' ' + title)
+  }
+  for (const fragment of ['Medelantalet anställda är 1.', 'Efter fem år förfaller 4 000 kr.', 'Aktiekapitalet är 25 000 kr.']) {
+    expect(text).toContain(fragment)
+    expect(xhtml).toContain(fragment)
+  }
+})
+
+it('Å4 renumbers generated references and keeps manually named disclosures separate', () => {
+  const notes = prepareGeneratedNotes([
+    { number: 1, title: 'Redovisnings- och värderingsprinciper', body: 'K2.' },
+    { number: 6, title: 'Aktiekapital', body: '25 000 kr.' },
+  ])
+  notes.push({ number: 3, title: 'Aktiekapital', body: 'Separat manuell upplysning.' })
+  expect(labelWithNotes({ ...data, noter: notes }, 'Aktiekapital')).toBe('Aktiekapital (Not 2)')
+  const k3 = { ...data, accounting_framework: 'k3' as const, formal_report: undefined, noter: notes }
+  expect(labelWithNotes(k3, '2081 Aktiekapital')).toBe('2081 Aktiekapital (Not 2)')
+  expect(labelWithNotes(k3, '2082 Ej registrerat aktiekapital')).toBe('2082 Ej registrerat aktiekapital')
 })

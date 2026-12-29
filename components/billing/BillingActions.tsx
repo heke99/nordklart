@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import { CreditCard, ExternalLink, Loader2, RotateCcw, XCircle } from 'lucide-react'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { Button } from '@/components/ui/button'
 
 type PurchasablePlan = {
@@ -69,6 +70,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   const end = selected?.periodEnd ?? yearEnd
   const assessment = review?.periodStart === start && review.periodEnd === end ? review : { periodStart:start, periodEnd:end }
   const decision = assessFramework(assessment)
+  const futureYear = Boolean(yearEndPeriodId && end && end > stockholmToday())
   const isAB = companyEntity === 'aktiebolag'
   const yearEndDescription = isAB
     ? 'Ladda upp SIE och förbered bokslut och INK2. För årsredovisningen finns K2 efter regelprövning. K3 är endast ett utkast.'
@@ -92,7 +94,11 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
         ...(fiscalPeriodId && isAB ? (external ? { externalCompletion: true } : { frameworkAssessment: assessment }) : {}),
         ...(fiscalPeriodId === 'new'
         ? {newFiscalPeriod:{start:yearStart,end:yearEnd,confirmCreation:confirmYear}}
-        : fiscalPeriodId ? { fiscalPeriodId } : {}) }) })
+        : fiscalPeriodId ? { fiscalPeriodId } : {}) }) }).catch(() => null)
+      if (!response) {
+        setError('Kontakten med kassan bröts. Försök igen med samma val för att kontrollera en eventuell pågående betalning.')
+        return
+      }
       const body = await response.json().catch(() => ({})) as { url?: string; error?: string }
       if (!response.ok || !body.url) { setError(body.error || 'Betalningen kunde inte startas.'); return }
       window.location.assign(body.url)
@@ -130,7 +136,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
         <div><p className="text-sm font-medium text-primary">Abonnemang och tillägg</p><h2 className="mt-1 text-2xl font-semibold">Välj rätt tjänster</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Betalning, abonnemangsändringar och åtkomst hanteras i kontrollerade flöden. Nordklart aktiverar funktioner först efter verifierad betalning och rätt kontrollsteg.</p></div>
         {hasStripeCustomer ? <Button variant="secondary" onClick={openPortal} disabled={pending}>{pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}Fakturor och betalmetod</Button> : null}
       </div>
-      {error ? <div className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
+      {error ? <div role="alert" className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
       {notice ? <div className="mt-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">{notice}</div> : null}
       {preselectedPlanVersionId && recommendedPlan ? (
         <div className="mt-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
@@ -156,18 +162,19 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
         if (isAddon && hasComplimentaryFullAccess && !plan.planCode.includes('bankgiro')) return null
         const isPreselected = plan.id === preselectedPlanVersionId
         const selectedPeriodPurchased = isYearEnd && Boolean(yearEndPeriodId) && yearEndPurchasedPeriodIds.includes(yearEndPeriodId)
-        const disabled = pending || !plan.stripeReady || (isAddon && !hasBaseCommercialAccess) || (isYearEnd && (!yearEndPeriodId || selectedPeriodPurchased || (isAB && !external && !k2Ready) || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
+        const disabled = pending || !plan.stripeReady || (isAddon && !hasBaseCommercialAccess) || (isYearEnd && (!yearEndPeriodId || futureYear || selectedPeriodPurchased || (isAB && !external && !k2Ready) || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
         const label = !plan.stripeReady ? 'Inte redo för betalning' : isAddon && !hasBaseCommercialAccess ? 'Kräver basabonnemang eller Full Access' : isYearEnd ? (selectedPeriodPurchased ? 'Redan köpt för räkenskapsåret' : 'Köp bokslut') : isAddon ? 'Lägg till tjänst' : 'Välj plan'
         const anchorId = isYearEnd ? 'year-end' : plan.planCode.includes('bankgiro') ? 'bankgiro' : undefined
-        return <article id={anchorId} key={plan.id} className={`scroll-mt-24 rounded-2xl border bg-background/70 p-5${isPreselected ? ' border-primary shadow-sm ring-1 ring-primary/30' : ''}`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{isYearEnd ? 'Engångsköp' : isAddon ? 'Tillägg' : isPreselected ? 'Ditt planval' : 'Abonnemang'}</p><h3 className="mt-2 text-xl font-semibold">{plan.name}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{isYearEnd ? yearEndDescription : plan.description || 'Produktinformation saknas.'}</p><div className="mt-5 text-lg font-semibold tabular-nums">{formatPrice(plan)}</div>{isYearEnd ? <>
+        return <article id={anchorId} key={plan.id} className={`scroll-mt-24 rounded-2xl border bg-background/70 p-5${isPreselected ? ' border-primary shadow-sm ring-1 ring-primary/30' : ''}`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{isYearEnd ? 'Engångsköp' : isAddon ? 'Tillägg' : isPreselected ? 'Ditt planval' : 'Abonnemang'}</p><h3 className="mt-2 text-xl font-semibold">{plan.name}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{isYearEnd ? yearEndDescription : plan.description || 'Produktinformation saknas.'}</p><div className="mt-5 text-lg font-semibold tabular-nums">{formatPrice(plan)}</div>{isYearEnd ? <fieldset disabled={pending} className="min-w-0">
           {companyName ? <p className="mt-3 text-sm"><span className="text-muted-foreground">Företag:</span> <strong>{companyName}</strong></p> : null}
-          <label className="mt-3 block text-sm font-medium">Räkenskapsår<select className="mt-2 flex h-10 w-full rounded-lg border bg-card px-3 text-sm" value={yearEndPeriodId} onChange={(event) => { setYearEndPeriodId(event.target.value); setConfirmYear(false); setReview(undefined); setExternal(false) }}><option value="">{fiscalPeriods.length ? 'Välj räkenskapsår' : 'Inget räkenskapsår tillgängligt'}</option>{fiscalPeriods.map((period) => <option key={period.id} value={period.id}>{period.name} · {period.periodStart}–{period.periodEnd}{yearEndPurchasedPeriodIds.includes(period.id) ? ' · redan köpt' : ''}</option>)}<option value="new">Lägg till ett saknat räkenskapsår</option></select></label>
+          <label className="mt-3 block text-sm font-medium">Räkenskapsår<select className="mt-2 flex h-10 w-full rounded-lg border bg-card px-3 text-sm" value={yearEndPeriodId} onChange={(event) => { setError(null); setYearEndPeriodId(event.target.value); setConfirmYear(false); setReview(undefined); setExternal(false) }}><option value="">{fiscalPeriods.length ? 'Välj räkenskapsår' : 'Inget räkenskapsår tillgängligt'}</option>{fiscalPeriods.map((period) => <option key={period.id} value={period.id}>{period.name} · {period.periodStart}–{period.periodEnd}{yearEndPurchasedPeriodIds.includes(period.id) ? ' · redan köpt' : ''}</option>)}<option value="new">Lägg till ett saknat räkenskapsår</option></select></label>
           {yearEndPeriodId === 'new' && <div className="mt-3 space-y-3 text-sm">
             <label className="block">Första dagen<input className="block w-full rounded border p-2" type="date" value={yearStart} onChange={e => { setYearStart(e.target.value); setConfirmYear(false); setReview(undefined); setExternal(false) }} /></label>
             <label className="block">Sista dagen<input className="block w-full rounded border p-2" type="date" value={yearEnd} onChange={e => { setYearEnd(e.target.value); setConfirmYear(false); setReview(undefined); setExternal(false) }} /></label>
             <label className="block"><input type="checkbox" checked={confirmYear} onChange={e => setConfirmYear(e.target.checked)} /> Skapa räkenskapsåret {yearStart} – {yearEnd} före betalning. Året finns kvar även om jag avbryter köpet.</label>
           </div>}
-          {isAB && yearEndPeriodId && start && end && !selectedPeriodPurchased && <div className="mt-3 space-y-3 text-sm">
+          {futureYear && <p role="status" className="mt-2 text-sm">Bokslut kan köpas från räkenskapsårets sista dag, {end}.</p>}
+          {isAB && !futureYear && yearEndPeriodId && start && end && !selectedPeriodPurchased && <div className="mt-3 space-y-3 text-sm">
             <p>Köpet avser bokslut för det valda året. K3 finns bara som utkast. För en färdig K2-årsredovisning behöver bolaget uppfylla reglerna för året.</p>
             {companyFramework === 'k2' && <>
               <FrameworkReview value={assessment} onChange={next=>{setReview(next); setExternal(false)}} />
@@ -179,7 +186,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
           {companyEntity === 'enskild_firma' && <p className="mt-3 text-sm">För enskild firma finns K1-utskrift från räkenskapsår som börjar 2026 om villkoren är uppfyllda. Ordinarie årsbokslut färdigställs externt.</p>}
           {selectedPeriodPurchased ? <p className="mt-2 rounded-lg bg-success/10 px-3 py-2 text-xs text-success">Bokslutsåtkomst är redan aktiv för det valda räkenskapsåret.</p> : null}
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Köpet gäller endast det valda räkenskapsåret för företaget ovan. Underlagen skapas för din granskning — ingenting lämnas in automatiskt utan ditt godkännande. Ingår inte: löpande bokföring, bank, fakturering och lön (kräver abonnemang).</p>
-        </> : null}<Button className="mt-5 w-full" disabled={disabled} onClick={() => openCheckout(plan.id, isYearEnd ? yearEndPeriodId : undefined)}>{pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}{label}</Button></article>
+        </fieldset> : null}<Button className="mt-5 w-full" disabled={disabled} onClick={() => openCheckout(plan.id, isYearEnd ? yearEndPeriodId : undefined)}>{pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}{label}</Button></article>
       })}</div>
     </section>
   )

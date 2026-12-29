@@ -105,6 +105,19 @@ beforeEach(() => {
 })
 
 describe('POST /api/v1/companies/:companyId/invoices/bulk-create', () => {
+  it('M6 rejects an unsupported deduction before silently billing full price', async () => {
+    mockServiceClient.mockReturnValue(makeFlexibleSupabase({
+      company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
+    }))
+    const input = {
+      customer_id: CUSTOMER_ID, invoice_date: '2026-04-01', due_date: '2026-04-30', currency: 'SEK',
+      items: [{ description: 'Arbete', quantity: 1, unit: 'tim', unit_price: 1000, deduction_type: 'rut' }],
+    }
+    const res = await bulkCreate(makeRequest(`https://x.test/api/v1/companies/${COMPANY_ID}/invoices/bulk-create`, { invoices: [input] }), companyParams(COMPANY_ID))
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain('ROT/RUT')
+  })
+
   it('creates two invoices and returns a partial-success summary', async () => {
     mockServiceClient.mockReturnValue(
       makeFlexibleSupabase({

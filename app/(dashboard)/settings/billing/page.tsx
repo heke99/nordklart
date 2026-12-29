@@ -266,7 +266,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {query.checkout === 'success' ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">Tack. Betalningen tas emot och tjänsten aktiveras när betalningen har bekräftats.</div> : null}
-      {query.checkout === 'cancelled' ? <div className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">Du lämnade betalningen. Vi inväntar besked från Stripe innan ett nytt försök kan göras.</div> : null}
+      {query.checkout === 'cancelled' ? <div className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">Du lämnade betalningen. Välj samma tjänst och eventuellt räkenskapsår igen för att kontrollera om betalningen kan återupptas.</div> : null}
 
       <section className="rounded-[1.75rem] border bg-card p-6 shadow-sm md:p-8">
         <p className="text-sm font-medium text-primary">Plan och tjänster</p>

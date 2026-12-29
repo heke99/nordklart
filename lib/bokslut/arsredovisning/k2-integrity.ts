@@ -1,3 +1,4 @@
+import { assetPostFor, assetPosts } from './note-references'
 import { k2EquityRatio } from './k2-equity-ratio'
 import { assessFramework } from './framework-assessment'
 import { formalIncomeStatementLines, formalBalanceSheetLines } from '../formal-report/k2-model'
@@ -63,14 +64,6 @@ export function columnProblems(model: Model, column: Column, year: string, overv
   return problems
 }
 
-// Older registers lack an explicit BAS account. Use the same defaults as
-// the register, while respecting company-specific accounts when supplied.
-const defaultAccounts: Record<string, string> = {
-  immaterial: '1010', building: '1110', land_improvement: '1150', machinery: '1210',
-  equipment: '1220', vehicle: '1240', computer: '1250', other_tangible: '1280',
-}
-const assetPosts = K2_BR_MAPPINGS.filter(m => m.ranges.some(r => r.start >= '1000' && r.start < '1300'))
-
 export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
   const problems: Problem[] = []
   const matching = notes.filter(note => note.asset_rollforward || note.title === 'Anläggningstillgångar')
@@ -78,12 +71,8 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
   if (matching.length && (matching.length !== 1 || !rows.length || matching[0].body !== assetRollforwardBody(rows))) {
     problems.push({ code: 'K2_ASSET_SOURCE', message: 'Anläggningsnoten saknar ett entydigt underlag för avstämning.' })
   }
-  const postFor = (row: typeof rows[number]) => {
-    const account = row.account || defaultAccounts[row.category]
-    return assetPosts.find(post => post.ranges.some(range => account >= range.start && account <= range.end))
-  }
   for (const row of rows) {
-    if (!postFor(row)
+    if (!assetPostFor(row)
         || roundOre(row.ibAnskaffning + row.tillkommande - row.avgaende) !== row.ubAnskaffning
         || roundOre(row.ibAck + row.aretsAvskrivning - row.avgaendeAck) !== row.ubAck
         || roundOre(row.ubAnskaffning - row.ubAck) !== row.ubRedovisat) {
@@ -91,7 +80,7 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
     }
   }
   for (const post of assetPosts) {
-    const matchingRows = rows.filter(row => postFor(row) === post)
+    const matchingRows = rows.filter(row => assetPostFor(row) === post)
     const accounts = post.ranges.map(r => `${r.start}–${r.end}`).join(', ')
     const ib = Math.round(sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck)))
     const ub = Math.round(sumOre(matchingRows.map(row => row.ubRedovisat)))
@@ -171,6 +160,9 @@ export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Probl
     const row = rows[column === 'current' ? 0 : 1]
     problems.push(...columnProblems(input, column, row?.year ?? (column === 'current' ? 'Räkenskapsår' : 'Jämförelseår'),
       row && { year: row.year, net_revenue: row.nettoomsattning, result_after_financial: row.resultatEfterFinansiellaPoster, soliditet_pct: row.soliditetPct }))
+  }
+  if (input.noter.some(note => note.staff_average !== undefined && note.staff_average !== input.medelantalAnstallda.current)) {
+    problems.push({ code: 'K2_STAFF_MISMATCH', message: 'Medelantalet anställda avviker från personalnoten.' })
   }
   problems.push(...assetProblems(input, input.noter))
   return problems.filter((item, index) => problems.findIndex(other => item.message === other.message) === index)

@@ -26,7 +26,7 @@ import { parseExpand } from '@/lib/api/v1/expand'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
-import { CreateInvoiceSchema } from '@/lib/api/schemas'
+import { V1CreateInvoiceSchema as CreateInvoiceSchema } from '@/lib/api/schemas'
 import { getAvailableVatRates, getVatRules } from '@/lib/invoices/vat-rules'
 import { convertToSEK, fetchExchangeRate } from '@/lib/currency/riksbanken'
 import { eventBus } from '@/lib/events'
@@ -339,6 +339,7 @@ registerEndpoint({
   doNotUseFor:
     'Updating an existing invoice (PATCH instead, drafts only). Issuing a credit note (use POST /:id:credit in PR-B-2b). Posting a previously-created draft to the journal (use POST /:id:send in PR-B-2b).',
   pitfalls: [
+    'Create ROT/RUT invoices in the invoice editor, one invoice per buyer. This endpoint rejects ROT/RUT deductions.',
     'Idempotency-Key is mandatory; calls without it return 400.',
     'For mixed-rate invoices, set vat_rate per item explicitly. Items where vat_rate is omitted use the customer\'s default rate from getVatRules().',
     'Non-SEK currencies require an active Riksbanken exchange-rate fetch. Failure is non-fatal — the invoice is created with null SEK fields and the agent can recompute later.',

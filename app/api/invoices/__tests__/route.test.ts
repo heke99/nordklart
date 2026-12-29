@@ -241,6 +241,23 @@ describe('POST /api/invoices (create invoice)', () => {
     )
   })
 
+  it('M6 rejects a RUT claim one öre over the buyer’s combined remaining room before saving', async () => {
+    mockGetVatRules.mockReturnValue({ treatment: 'standard_25', rate: 25, momsRuta: '05' })
+    mockGetAvailableVatRates.mockReturnValue([{ rate: 25 }])
+    enqueue({ data: makeCustomer({ id: VALID_UUID, customer_type: 'individual' }), error: null })
+    enqueue({ data: { vat_registered: true, f_skatt: true }, error: null })
+    const response = await POST(createMockRequest('/api/invoices', {
+      method: 'POST',
+      body: {
+        customer_id: VALID_UUID, invoice_date: '2026-03-01', due_date: '2026-03-31', currency: 'SEK',
+        deduction_personnummer: 'synthetic', deduction_prior_usage: { rot: 50000, rut: 24375.01 },
+        items: [{ description: 'Städ', quantity: 1, unit: 'tim', unit_price: 1000, deduction_type: 'rut' }],
+      },
+    }))
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain('INVOICE_CREATE_ROT_RUT_VALIDATION')
+  })
+
   it('saves an unnumbered draft without a number or event when save_as_draft is true', async () => {
     const customer = makeCustomer({ id: VALID_UUID })
     const createdInvoice = makeInvoice({ id: 'inv-1', invoice_number: null })

@@ -1,5 +1,5 @@
 import { roundOre, sumOre } from '@/lib/money'
-import { computeDeduction, ROT_MAX, RUT_MAX } from '@/lib/invoices/rot-rut-rules'
+import { computeDeduction, checkDeductionCaps } from '@/lib/invoices/rot-rut-rules'
 import type { InvoiceWriteItemInput } from '@/lib/invoices/build-invoice-write'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
@@ -125,7 +125,8 @@ export const POST = withRouteContext('invoices.preview_pdf', async (request, ctx
 
   const deduction = sumOre(invoiceItems.map(item => item.deduction_amount ?? 0))
   const rot = sumOre(invoiceItems.map(item => item.deduction_type === 'rot' ? item.deduction_amount ?? 0 : 0))
-  if (deduction > RUT_MAX || rot > ROT_MAX) {
+  const caps = checkDeductionCaps(rot, roundOre(deduction - rot), body.deduction_prior_usage)
+  if (!caps.valid || caps.overCombined || caps.overRot) {
     return NextResponse.json({ error: 'ROT/RUT överstiger årstaket.' }, { status: 400 })
   }
   const subtotal = sumOre(invoiceItems.map(item => item.line_total))

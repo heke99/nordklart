@@ -31,7 +31,9 @@ const { chromium } = require('playwright')
     stdin: {
       contents: `import {createRoot} from 'react-dom/client'
 import Editor from '@/components/invoices/InvoiceEditor'
-createRoot(document.body).render(<><a href="/bookkeeping">Bokföring</a><Editor mode="edit" initial={window.initial}/></>)`,
+const root = createRoot(document.body)
+window.renderDraft = () => root.render(<><a href="/bookkeeping">Bokföring</a><Editor key={window.initial.id} mode="edit" initial={window.initial}/></>)
+window.renderDraft()`,
       resolveDir: process.cwd(),
       loader: 'tsx',
     },
@@ -143,7 +145,37 @@ createRoot(document.body).render(<><a href="/bookkeeping">Bokföring</a><Editor 
         assert.equal(payload.sale_type, 'goods')
         assert.equal(payload.ore_rounding, true)
       }
-      console.log('Invoice editor passed at width', width)
+      // M6. Real form registration and client-side cap check. Only the API
+      // is simulated, so we can inspect exactly which buyer data reaches it.
+      await page.evaluate(() => {
+        window.customer = { ...window.customer, customer_type: 'individual', name: 'Köpare' }
+        window.initial = {
+          ...window.initial, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', sale_type: 'services',
+          items: [{
+            ...window.initial.items[0], unit_price: 1000, deduction_type: 'rot', labor_hours: 2,
+            deduction_amount: 375, housing_designation: 'Linden 7', work_type: 'BYGG',
+          }],
+        }
+        window.renderDraft()
+      })
+      const priorRot = page.locator('[name="deduction_prior_usage.rot"]')
+      const priorRut = page.locator('[name="deduction_prior_usage.rut"]')
+      await page.locator('#deduction_personnummer').fill('synthetic')
+      await priorRot.fill('49625')
+      await priorRut.fill('25000.01')
+      await page.getByText('deduction_cap_over', { exact: true }).waitFor()
+      const save = page.getByText('save_changes', { exact: true }).first()
+      await save.click()
+      await page.waitForFunction(() => window.toasts.some(t => t.title === 'deduction_cap_over'))
+      assert.equal(await page.evaluate(() => window.calls.length), 3)
+      await priorRut.fill('25000')
+      await page.getByText('deduction_cap_over', { exact: true }).waitFor({ state: 'hidden' })
+      await save.click()
+      await page.waitForFunction(() => window.calls.length === 4)
+      assert.deepEqual(await page.evaluate(() => window.calls.at(-1).deduction_prior_usage), {
+        rot: 49625, rut: 25000,
+      })
+      console.log('Invoice editor and ROT/RUT cap passed at width', width)
       await page.close()
     }
   } finally {

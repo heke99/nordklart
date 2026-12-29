@@ -52,8 +52,8 @@ import AgentSparkleButton from '@/components/agent/AgentSparkleButton'
 import {
   ROT_WORK_TYPES,
   RUT_WORK_TYPES,
-  ROT_MAX,
-  RUT_MAX,
+  checkDeductionCaps,
+  deductionPriorUsageSchema,
   computeDeduction,
 } from '@/lib/invoices/rot-rut-rules'
 import AccrualPeriodControl from '@/components/bookkeeping/AccrualPeriodControl'
@@ -185,6 +185,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       // Invoice-level ROT/RUT claim info. Personnummer is plaintext on
       // the wire; the API encrypts it before storage.
       deduction_personnummer: z.string().optional(),
+      deduction_prior_usage: deductionPriorUsageSchema.optional(),
       deduction_housing_designation: z.string().optional(),
       items: z.array(itemSchema).min(1, t('validation_min_one_row')),
     })
@@ -352,6 +353,16 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const watchCurrency = watch('currency')
   const watchCustomerId = watch('customer_id')
   const invoiceDate = watch('invoice_date')
+  // A change of customer must never carry another buyer's identity or tax usage.
+  const previousBuyer = useRef(watchCustomerId)
+  useEffect(() => {
+    if (previousBuyer.current === watchCustomerId) return
+    previousBuyer.current = watchCustomerId
+    setValue('deduction_personnummer', '')
+    setValue('deduction_housing_designation', '')
+    setValue('deduction_prior_usage.rot', undefined)
+    setValue('deduction_prior_usage.rut', undefined)
+  }, [watchCustomerId, setValue])
   const customerDays = customers.find(c => c.id === watchCustomerId)?.default_payment_terms
   useEffect(() => {
     const due = draftDueDate({
@@ -672,6 +683,21 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const rotTotal = roundOre(deductionAmounts.reduce((sum, amount, i) =>
     watchItems[i]?.deduction_type === 'rot' ? sum + amount : sum, 0))
   const hasAnyDeduction = deductionTotal > 0
+  useEffect(() => {
+    // Removed deductions must not leave hidden invalid values blocking save.
+    if (!hasAnyDeduction) {
+      setValue('deduction_prior_usage.rot', undefined)
+      setValue('deduction_prior_usage.rut', undefined)
+    }
+  }, [hasAnyDeduction, setValue])
+  const priorUsage = watch('deduction_prior_usage')
+  const caps = checkDeductionCaps(rotTotal, roundOre(deductionTotal - rotTotal), priorUsage)
+  const exceedsCap = hasAnyDeduction && caps.valid && (caps.overRot || caps.overCombined)
+  function cannotSaveDeduction() {
+    if (!exceedsCap) return false
+    toast({ title: t('deduction_cap_over'), variant: 'destructive' })
+    return true
+  }
   const hasAnyRotLine = isInvoiceDoc && watchItems.some((i) => i.deduction_type === 'rot')
   const toPay = roundOre(total - deductionTotal)
 
@@ -762,6 +788,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   }
 
   async function onSubmit(data: FormData) {
+    if (cannotSaveDeduction()) return
     if (isEditMode) {
       // Editing a draft: no review dialog, straight to PATCH.
       await saveEdit(data)
@@ -837,7 +864,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     // user actually claims a deduction. Defaults are pre-instantiated as
     // null in the form state, but null personal-data fields shouldn't ride
     // along on every regular invoice.
-    const anyDeduction = pendingData.items.some((i) => i.deduction_type)
+    const anyDeduction = pendingData.document_type === 'invoice' && pendingData.items.some((i) => i.deduction_type)
     const sanitizedItems = pendingData.items.map((item) => {
       if (item.deduction_type) return item
       const {
@@ -856,7 +883,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       items: sanitizedItems as CreateInvoiceInput['items'],
       ...(anyDeduction
         ? {}
-        : { deduction_personnummer: undefined, deduction_housing_designation: undefined }),
+        : { deduction_personnummer: undefined, deduction_housing_designation: undefined, deduction_prior_usage: undefined }),
     }
 
     try {
@@ -908,9 +935,10 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // until the user opens it and clicks "Granska & skapa" (finalize). Same
   // ROT/RUT privacy sanitization as handleConfirm.
   async function saveDraftData(data: FormData) {
+    if (cannotSaveDeduction()) return
     setIsSavingDraft(true)
 
-    const anyDeduction = data.items.some((i) => i.deduction_type)
+    const anyDeduction = data.document_type === 'invoice' && data.items.some((i) => i.deduction_type)
     const sanitizedItems = data.items.map((item) => {
       if (item.deduction_type) return item
       const {
@@ -930,7 +958,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       items: sanitizedItems as CreateInvoiceInput['items'],
       ...(anyDeduction
         ? {}
-        : { deduction_personnummer: undefined, deduction_housing_designation: undefined }),
+        : { deduction_personnummer: undefined, deduction_housing_designation: undefined, deduction_prior_usage: undefined }),
     }
 
     try {
@@ -967,7 +995,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     if (!initial) return
     setIsSubmitting(true)
 
-    const anyDeduction = data.items.some((i) => i.deduction_type)
+    const anyDeduction = data.document_type === 'invoice' && data.items.some((i) => i.deduction_type)
     const sanitizedItems = data.items.map((item) => {
       if (item.deduction_type) return item
       const {
@@ -987,7 +1015,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       items: sanitizedItems as CreateInvoiceInput['items'],
       ...(anyDeduction
         ? {}
-        : { deduction_personnummer: undefined, deduction_housing_designation: undefined }),
+        : { deduction_personnummer: undefined, deduction_housing_designation: undefined, deduction_prior_usage: undefined }),
     }
 
     try {
@@ -1068,6 +1096,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
           invoice_number: numberPreview,
           ore_rounding: roundingOverride ?? oreRounding,
           deduction_housing_designation: pendingData.deduction_housing_designation,
+          deduction_prior_usage: hasAnyDeduction ? pendingData.deduction_prior_usage : undefined,
         }),
       })
 
@@ -1800,7 +1829,35 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                     </div>
                   )}
                   <p className="text-sm text-muted-foreground">{t('deduction_cap_check')}</p>
-                  {(rotTotal > ROT_MAX || deductionTotal > RUT_MAX) && (
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium">{t('deduction_prior_title')}</legend>
+                    <p className="text-xs text-muted-foreground">{t('deduction_prior_hint')}</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {(['rot', 'rut'] as const).map(kind => (
+                        <label key={kind} className="space-y-1 text-sm">
+                          <span>{kind.toUpperCase()} (SEK)</span>
+                          <Input
+                            type="number" step="0.01" min="0" autoComplete="off"
+                            aria-invalid={!caps.valid}
+                            {...register(`deduction_prior_usage.${kind}`, {
+                              setValueAs: value => value === '' || value == null ? undefined : Number(value),
+                            })}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    {!caps.valid ? (
+                      <p role="alert" className="text-sm text-destructive">{t('deduction_prior_invalid')}</p>
+                    ) : priorUsage?.rot != null && priorUsage?.rut != null && (
+                      <p className="text-sm" aria-live="polite">
+                        {t('deduction_prior_room', {
+                          rot: formatCurrency(caps.rotRoom, 'SEK'),
+                          combined: formatCurrency(caps.combinedRoom, 'SEK'),
+                        })}
+                      </p>
+                    )}
+                  </fieldset>
+                  {exceedsCap && (
                     <div role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">
                       {t('deduction_cap_over')}
                     </div>

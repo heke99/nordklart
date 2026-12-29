@@ -19,6 +19,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 type StripeObject = {
+  mode?: string | null
   id?: string
   customer?: string | null
   subscription?: string | null
@@ -108,6 +109,14 @@ async function applyOneTimeLifecycle(
 
   const result = data as { applied?: boolean; reason?: string } | null
   const isCheckoutEvent = event.type.startsWith('checkout.session.')
+  // A second payment for a period with an existing purchase cannot be
+  // attached to the first payment. Retain the failed event for review.
+  if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') &&
+      (object.metadata?.nordklart_checkout_kind === 'one_time' || object.mode === 'payment') &&
+      (object.payment_status === 'paid' || object.payment_status === 'no_payment_required') &&
+      result?.applied === false && result.reason === 'purchase_not_found') {
+    throw new Error('STRIPE_PAID_CHECKOUT_WITHOUT_PURCHASE')
+  }
   if (!isCheckoutEvent && result?.applied === false && result.reason === 'purchase_not_found') {
     const charge = event.type === 'charge.refunded' ? object.id : chargeIdFromObject(object)
     const invoice = object.invoice || (charge ? await retrieveStripeChargeInvoice(charge) : null)

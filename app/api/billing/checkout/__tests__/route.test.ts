@@ -35,6 +35,7 @@ vi.mock('@/lib/billing/access', () => ({
 
 vi.mock('@/lib/billing/stripe', () => ({
   isStripeConfigured: () => true,
+  reconcileCheckout: vi.fn(),
   expireStripeCheckoutSession: vi.fn().mockResolvedValue({ status: 'expired' }),
   createStripeCustomer: vi.fn().mockResolvedValue({ id: 'cus_1', email: 'a@b.se', name: 'Acme' }),
   createStripeCheckoutSession: vi.fn().mockResolvedValue({ id: 'cs_1', url: 'https://stripe.test/session' }),
@@ -142,6 +143,46 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
 
     expect(status).toBe(409)
     expect(body.error).toContain('pågående betalning')
+  })
+
+  it.each(['open','expired','changed','unknown','db','offline','price','owner'] as const)(
+    'reconciles the existing reservation without a second checkout (%s)',async scenario=>{
+      const stripe = await import('@/lib/billing/stripe')
+      const pending = {id:'reservation',status:'created',updated_at:'2026-03-01T10:00:00Z',
+        checkout_kind:'one_time',plan_version_id:VERSION_ID,fiscal_period_id:PERIOD_ID,parent_subscription_id:null,
+        stripe_customer_id:'cus_1',stripe_checkout_session_id:null,created_by:scenario==='owner'?'other':'user-1',
+        amount_excl_vat:scenario==='price'?500:990,currency:'SEK'}
+      for (const data of [version,plan,product,{id:PERIOD_ID,period_end:'2024-12-31'},null,{stripe_customer_id:'cus_1'},pending]) {
+        enqueueService({data,error:null})
+      }
+      const reconcile = vi.mocked(stripe.reconcileCheckout)
+      reconcile.mockReset()
+      if (scenario==='offline') reconcile.mockRejectedValueOnce(new Error('timeout'))
+      else reconcile.mockResolvedValueOnce(scenario==='expired'?{id:'cs_1',status:'expired'}:
+        scenario==='unknown'?null:{id:'cs_1',status:'open',url:'https://stripe.test/same'})
+      enqueueService({data:scenario==='changed'?null:{id:pending.id},error:scenario==='db'?{message:'offline'}:null})
+      const response=await POST(checkoutRequest({planVersionId:VERSION_ID,fiscalPeriodId:PERIOD_ID}))
+      expect(response.status).toBe({open:200,expired:409,changed:409,unknown:409,db:503,offline:503,price:409,owner:409}[scenario])
+      const body=await response.json()
+      if(scenario==='open') expect(body.url).toBe('https://stripe.test/same')
+      else expect(body.url).toBeUndefined()
+      if(scenario==='price'||scenario==='owner') expect(reconcile).not.toHaveBeenCalled()
+      else expect(reconcile).toHaveBeenCalledWith(expect.objectContaining({companyId:'company-1',periodId:PERIOD_ID,
+        priceId:'price_1',checkoutId:'reservation',customerId:'cus_1',sessionId:null}))
+      expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+      expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
+    })
+
+  it.each(['open','completed','unavailable'])('does not expire a link another request may have used (%s)',async state=>{
+    const stripe=await import('@/lib/billing/stripe')
+    for(const data of [version,plan,product,{id:PERIOD_ID,period_end:'2024-12-31'},null,{stripe_customer_id:'cus_1'},null,null]) {
+      enqueueService({data,error:null})
+    }
+    enqueueService({error:{code:'PGRST116'}})
+    enqueueService(state==='unavailable'?{error:{message:'unavailable'}}:{data:{status:state,stripe_checkout_session_id:'cs_1'}})
+    const result=await POST(checkoutRequest({planVersionId:VERSION_ID,fiscalPeriodId:PERIOD_ID}))
+    expect(result.status).toBe(state==='open'?200:state==='completed'?409:503)
+    expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
   })
 
   it('rejects non-billing-admins', async () => {

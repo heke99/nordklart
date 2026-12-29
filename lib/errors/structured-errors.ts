@@ -739,8 +739,8 @@ const INVOICE: Record<string, StructuredErrorEntry> = {
   },
   INVOICE_CREATE_ROT_RUT_VALIDATION: {
     httpStatus: 400,
-    message_sv: 'ROT/RUT-avdraget kunde inte valideras. Kontrollera personnummer och fastighetsbeteckning.',
-    message_en: 'ROT/RUT deduction failed validation. Check personnummer and housing designation.',
+    message_sv: 'Kontrollera ROT/RUT-belopp, tidigare avdrag, personnummer och fastighetsbeteckning för ROT.',
+    message_en: 'Check ROT/RUT amounts, prior deductions, personal identity number and the property designation for ROT.',
   },
   INVOICE_CREATE_ROT_RUT_PERSONNUMMER_INVALID: {
     httpStatus: 400,

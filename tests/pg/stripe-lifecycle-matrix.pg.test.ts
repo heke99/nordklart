@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { backendPid, getPool, openServiceRoleTx, waitUntilBlocked, withServiceRole } from './setup'
-import { seedCompany } from './fixtures'
+import { seedCompany,insertAuthUser,insertCompany,insertCompanyMember,insertFiscalPeriod } from './fixtures'
 
 /**
  * Stripe one-time purchase lifecycle, end to end and out of order.
@@ -752,5 +752,57 @@ describe('KÖP-6 lost Stripe response', () => {
     expect((await getPool().query(
       'select id from one_time_purchases where company_id=$1 and fiscal_period_id=$2',
       [c.companyId, c.fiscalPeriodId])).rowCount).toBe(1)
+  })
+})
+
+describe('KÖP-3/6 missing fiscal year, interruption, settlement and duplicate charge',()=>{
+  it.each(['aktiebolag','enskild_firma'] as const)('delivers only the confirmed year for %s', async entity=>{
+    const db=getPool()
+    const userId=await insertAuthUser()
+    const companyId=await insertCompany({createdBy:userId,entityType:entity})
+    await insertCompanyMember({userId,companyId,role:'owner'})
+    const other=await insertFiscalPeriod({userId,companyId})
+    const {versionId}=await activePlanVersion('year_end_one_time')
+    const prepare=async()=> (await withServiceRole(client=>client.query(
+      "select prepare_purchase_year($1,$2,'2025-01-01','2025-12-31') id",[companyId,userId]))).rows[0].id
+    const year=await prepare()
+    const access=async(id:string)=>(await withServiceRole(client=>client.query(
+      'select allowed,access_source from resolve_year_end_period_capability_for_user($1,$2,$3,true)',
+      [userId,companyId,id]))).rows[0]
+    const reserve=async()=>{
+      const session='cs_test_'+randomUUID()
+      await db.query(`insert into billing_checkout_sessions
+        (company_id,plan_version_id,checkout_kind,fiscal_period_id,stripe_checkout_session_id,status,amount_excl_vat)
+        values ($1,$2,'one_time',$3,$4,'open',990)`,[companyId,versionId,year,session])
+      return session
+    }
+    const expire=(session:string)=>withServiceRole(client=>client.query(
+      'select stripe_mark_checkout_expired($1,$2)', ['evt_'+randomUUID(),session]))
+    const original=await reserve()
+    await expire(original)
+    expect(await prepare()).toBe(year)
+    expect((await access(year)).allowed).toBe(false)
+    expect((await db.query('select id from journal_entries where company_id=$1',[companyId])).rowCount).toBe(0)
+    const replacement=await reserve()
+    await finalizeCheckout({sessionId:replacement})
+    const paid=async(session:string,charge:string)=>applyEvent({type:'checkout.session.completed',
+      checkoutSessionId:session,chargeId:charge,paymentStatus:'paid',grossMinor:123750})
+    const first='ch_'+randomUUID()
+    const second='ch_'+randomUUID()
+    expect((await paid(replacement,first)).applied).toBe(true)
+    expect(await access(year)).toMatchObject({allowed:true,access_source:'one_time_purchase'})
+    expect((await access(other)).allowed).toBe(false)
+    // Model conflicting historical notifications. The second charge needs
+    // review, never a reassignment of the first payment or its refund.
+    await finalizeCheckout({sessionId:original})
+    expect(await paid(original,second)).toMatchObject({applied:false,reason:'purchase_not_found'})
+    const refund=async(chargeId:string)=>applyEvent({type:'charge.refunded',chargeId,refundedMinor:123750})
+    expect((await refund(second)).applied).toBe(false)
+    expect((await access(year)).allowed).toBe(true)
+    const links=(await db.query(`select stripe_checkout_session_id,stripe_charge_id from one_time_purchases
+      where company_id=$1 and fiscal_period_id=$2`,[companyId,year])).rows
+    expect(links).toEqual([{stripe_checkout_session_id:replacement,stripe_charge_id:first}])
+    expect((await refund(first)).applied).toBe(true)
+    expect((await access(year)).allowed).toBe(false)
   })
 })

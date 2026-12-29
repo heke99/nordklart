@@ -1,3 +1,4 @@
+import { noteNumbers } from '../../arsredovisning/note-references'
 import { digitalIntegrityProblems } from '../../arsredovisning/k2-integrity'
 /**
  * K2 AB årsredovisning → iXBRL 1.1 XHTML document (entry point risbs).
@@ -63,14 +64,16 @@ function moneyRow(
   label: string,
   concept: string,
   amount: ConceptAmount | undefined,
-  ctx: { current: string; previous: string | null },
+  ctx: { current: string; previous: string | null; notes: IxbrlArsredovisningInput['noter'] },
   opts: { displayMinus?: boolean; rowClass?: string; indent?: boolean; alwaysShow?: boolean } = {},
 ): string {
   const current = amount?.current ?? 0
   const previous = amount?.previous ?? null
   if (!opts.alwaysShow && current === 0 && (previous === null || previous === 0)) return ''
+  const refs = noteNumbers(ctx.notes, concept).map(n => el('a', { href: '#not-' + n }, 'Not ' + n))
   const cells = [
-    el('th', { scope: 'row', style: opts.indent ? 'padding-left:1.2em' : null }, escapeText(label)),
+    el('th', { scope: 'row', style: opts.indent ? 'padding-left:1.2em' : null },
+      escapeText(label) + (refs.length ? ' (' + refs.join(', ') + ')' : '')),
     el(
       'td',
       { class: 'num' },
@@ -146,8 +149,8 @@ export function generateK2IxbrlDocument(
     balans0: 'balans0',
     balans1: input.previousPeriod ? 'balans1' : null,
   }
-  const yearCtx = { current: ctx.period0, previous: ctx.period1 }
-  const balCtx = { current: ctx.balans0, previous: ctx.balans1 }
+  const yearCtx = { notes: input.noter, current: ctx.period0, previous: ctx.period1 }
+  const balCtx = { notes: input.noter, current: ctx.balans0, previous: ctx.balans1 }
 
   // ---- hidden allmän-information facts (TA §2.15, §3.9.3) ------------------
   writer.hiddenEnum('SprakHandlingUpprattadList', 'period0', 'se-mem-base:SprakSvenskaMember')
@@ -1029,7 +1032,8 @@ export function generateK2IxbrlDocument(
         subtotal('Summa avsättningar', 'Avsattningar', totals.avsattningar),
       )
     }
-    if (totals.langfristigaSkulder.current !== 0 || (totals.langfristigaSkulder.previous ?? 0) !== 0) {
+    if (totals.langfristigaSkulder.current !== 0 || (totals.langfristigaSkulder.previous ?? 0) !== 0
+        || noteNumbers(input.noter, 'LangfristigaSkulder').length > 0) {
       eqRows.push(sectionRow('Långfristiga skulder'))
       eqRows.push(
         post('Obligationslån', 'Obligationslan'),
@@ -1079,6 +1083,8 @@ export function generateK2IxbrlDocument(
   // ====== Page 5 — noter ======
   {
     const parts: string[] = [pageHeader(input, 5, totalPages), el('h2', {}, 'Noter')]
+    const staffNote = input.noter.find(note => note.staff_average !== undefined)
+      ?? input.noter.find(note => /medelantal.*anst/i.test(note.title))
     for (const note of input.noter) {
       parts.push(
         el(
@@ -1088,7 +1094,7 @@ export function generateK2IxbrlDocument(
         ),
       )
       const isPrinciples = /redovisnings.*principer/i.test(note.title)
-      const isMedelantal = /medelantal.*anst/i.test(note.title)
+      const isMedelantal = note === staffNote
       if (isPrinciples) {
         parts.push(
           writer.textHtml('RedovisningsVarderingsprinciper', 'period0', paragraphs(note.body)),
@@ -1096,6 +1102,7 @@ export function generateK2IxbrlDocument(
       } else if (isMedelantal) {
         // Render the FTE figure as tagged facts (TA §2.14) for both years.
         const medel = input.medelantalAnstallda
+        if (note.staff_average !== undefined) parts.push(paragraphs(note.body))
         parts.push(
           el(
             'table',

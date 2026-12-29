@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { canManageCompanyBilling } from '@/lib/billing/access'
 import { checkFeatureAccess } from '@/lib/platform/entitlements'
 import { expiredYearEndPurchase } from '@/lib/billing/year-end-purchase'
-import { expireStripeCheckoutSession, createStripeCheckoutSession, createStripeCustomer, isStripeConfigured, StripeRequestError } from '@/lib/billing/stripe'
+import { reconcileCheckout, expireStripeCheckoutSession, createStripeCheckoutSession, createStripeCustomer, isStripeConfigured, StripeRequestError } from '@/lib/billing/stripe'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { createServiceClient } from '@/lib/supabase/server'
 import { requireAuth } from '@/lib/auth/require-auth'
@@ -241,7 +241,7 @@ export async function POST(request: Request) {
   // two parallel checkouts for different plans would both bill the company.
   let openCheckoutQuery = service
     .from('billing_checkout_sessions')
-    .select('id')
+    .select('id,created_by,updated_at,status,checkout_kind,stripe_checkout_session_id,stripe_customer_id,plan_version_id,parent_subscription_id,fiscal_period_id,amount_excl_vat,currency')
     .eq('company_id', companyId)
     .in('status', ['created', 'open'])
     .limit(1)
@@ -256,7 +256,32 @@ export async function POST(request: Request) {
   const { data: existingCheckout, error: existingCheckoutError } = await openCheckoutQuery.maybeSingle()
   if (existingCheckoutError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
   if (existingCheckout) {
-    return jsonError('Det finns redan en pågående betalning för den här tjänsten. Avsluta eller avbryt den i Stripe innan du försöker igen.', 409)
+    const pending = () => jsonError('Det finns en pågående betalning. Kontrollera status på faktureringssidan eller kontakta Nordklart innan du försöker igen.', 409)
+    if (existingCheckout.created_by !== user.id || existingCheckout.checkout_kind !== checkoutKind ||
+        existingCheckout.plan_version_id !== version.id || existingCheckout.stripe_customer_id !== stripeCustomerId ||
+        existingCheckout.fiscal_period_id !== fiscalPeriodId || existingCheckout.parent_subscription_id !== parentSubscriptionId ||
+        Number(existingCheckout.amount_excl_vat) !== Number(version.price_excl_vat) ||
+        existingCheckout.currency !== version.currency) return pending()
+    try {
+      const prior = await reconcileCheckout({
+        checkoutId:existingCheckout.id, sessionId:existingCheckout.stripe_checkout_session_id,
+        customerId:stripeCustomerId, companyId, planVersionId:version.id, periodId:fiscalPeriodId,
+        priceId:version.stripe_price_id, currency:version.currency, kind:checkoutKind,
+      })
+      if (!prior) return pending()
+      // A webhook may have won the race during the provider lookup.
+      const {data:saved,error} = await service.from('billing_checkout_sessions')
+        .update({status:prior.status, stripe_checkout_session_id:prior.id})
+        .eq('company_id',companyId).eq('id',existingCheckout.id)
+        .eq('status',existingCheckout.status).eq('updated_at',existingCheckout.updated_at)
+        .select('id').maybeSingle()
+      if (error) return jsonError('Betalningsstatus kunde inte sparas. Försök igen senare.',503)
+      if (!saved) return pending()
+      if (prior.status === 'expired') return jsonError('Den tidigare betalningslänken har löpt ut. Du kan nu starta ett nytt köp.',409)
+      return NextResponse.json({url:prior.url})
+    } catch {
+      return jsonError('Den tidigare betalningen kunde inte kontrolleras. Försök igen senare.',503)
+    }
   }
 
   // A trial is offered once per company: not to someone who already had a
@@ -324,16 +349,26 @@ export async function POST(request: Request) {
         status: 'open',
         metadata: { plan_code: plan.code, initiated_by: user.id, stripe_mode: checkoutKind === 'one_time' ? 'payment' : 'subscription' },
       })
-      .eq('id', checkoutId)
+      .eq('company_id', companyId).eq('id', checkoutId)
       .eq('status', 'created')
       .select('id')
       .single()
     if (sessionUpdateError || !stripeSession.url) {
+      // A retry can already have reconciled and returned this exact link.
+      if (sessionUpdateError && stripeSession.url) {
+        const {data:current,error} = await service.from('billing_checkout_sessions')
+          .select('status,stripe_checkout_session_id').eq('company_id',companyId).eq('id',checkoutId).maybeSingle()
+        if (error) return jsonError('Betalningsstatus kunde inte kontrolleras. Försök igen senare.',503)
+        if (current?.status === 'open' && current.stripe_checkout_session_id === stripeSession.id) {
+          return NextResponse.json({url:stripeSession.url})
+        }
+        if (current && current.status !== 'created') return jsonError('Betalningsstatus har ändrats. Kontrollera faktureringssidan.',409)
+      }
       // Only a confirmed expiry releases this attempt for another checkout.
       const expired = await expireStripeCheckoutSession(stripeSession.id)
       if (expired.status === 'expired') {
         await service.from('billing_checkout_sessions').update({ status: 'expired', stripe_checkout_session_id: stripeSession.id })
-          .eq('id', checkoutId).in('status', ['created', 'open'])
+          .eq('company_id', companyId).eq('id', checkoutId).in('status', ['created', 'open'])
       }
       return jsonError('Betalningslänken kunde inte sparas. Kontrollera betalningsstatus.', 500)
     }
@@ -343,7 +378,7 @@ export async function POST(request: Request) {
     // A timeout may leave a payable session. Only release definitive rejections.
     if (!createdAtStripe && error instanceof StripeRequestError && [400, 401, 403, 404, 422].includes(error.status)) {
       await service.from('billing_checkout_sessions').update({ status: 'failed' })
-        .eq('id', checkoutId).eq('status', 'created')
+        .eq('company_id', companyId).eq('id', checkoutId).eq('status', 'created')
     }
     const message = error instanceof StripeRequestError ? error.message : 'Stripe kunde inte starta betalningen.'
     return jsonError(message, error instanceof StripeRequestError ? error.status : 502)

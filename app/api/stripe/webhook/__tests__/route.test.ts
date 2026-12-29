@@ -282,6 +282,25 @@ describe('payment corrections', () => {
       metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'subscription'},
     }},
   })
+  it.each(['checkout.session.completed','checkout.session.async_payment_succeeded'])(
+    'keeps a second paid year-end checkout visible for reconciliation (%s)',async type=>{
+      rpcResult={applied:false,reason:'purchase_not_found'}
+      const response=await POST(webhookRequest({id:'evt_second',type,data:{object:{
+        id:'cs_second',payment_status:'paid',customer:'cus_1',
+        metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'one_time'},
+      }}}))
+      expect(response.status).toBe(500)
+      expect(eventWrites.at(-1)).toMatchObject({status:'failed',processing_error:'STRIPE_PAID_CHECKOUT_WITHOUT_PURCHASE'})
+      expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+    })
+  it('keeps unpaid one-time checkouts pending without requiring a purchase',async()=>{
+    rpcResult={applied:false,reason:'purchase_not_found'}
+    const response=await POST(webhookRequest({id:'evt_pending',type:'checkout.session.completed',data:{object:{
+      id:'cs_pending',payment_status:'unpaid',customer:'cus_1',
+      metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'one_time'},
+    }}}))
+    expect(response.status).toBe(200)
+  })
   it('BET-3 leaves the active subscription alone until paid', async () => {
     expect((await POST(checkout('unpaid'))).status).toBe(200)
     expect(cancelSubscriptionMock).not.toHaveBeenCalled()

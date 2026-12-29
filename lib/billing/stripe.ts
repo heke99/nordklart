@@ -433,3 +433,62 @@ export async function retrieveStripeChargeInvoice(chargeId: string) {
   )
   return typeof charge.invoice === 'string' ? charge.invoice : charge.invoice?.id ?? null
 }
+
+// A lost response from Checkout can leave a local reservation without a
+// provider ID. Reconcile by reading only. A partial list cannot prove that
+// one and only one session has the local reference.
+export async function reconcileCheckout(input: {
+  checkoutId: string
+  sessionId: string | null
+  customerId: string
+  companyId: string
+  planVersionId: string
+  kind: 'subscription' | 'addon' | 'one_time'
+  periodId: string | null
+  priceId: string
+  currency: string
+}) {
+  type Snapshot = StripeCheckoutSession & {
+    client_reference_id: string
+    metadata: Record<string,string> | null
+    mode: string
+    payment_status: string
+    currency: string
+    line_items?: {has_more: boolean; data: {quantity:number; price?:{id:string}}[]}
+  }
+  let id = input.sessionId
+  if (!id) {
+    const query = new URLSearchParams({customer:input.customerId, limit:'100'})
+    for (let page=0; page<3; page++) {
+      const result = await stripeRequest<{data:Snapshot[];has_more:boolean}>(`/v1/checkout/sessions?${query}`)
+      for (const item of result.data) {
+        if (item.client_reference_id !== input.checkoutId && item.metadata?.nordklart_checkout_id !== input.checkoutId) continue
+        if (id || !item.id) return null
+        id = item.id
+      }
+      if (result.has_more === false) break
+      const last = result.data.at(-1)?.id
+      if (!last || page === 2 || result.has_more !== true) return null
+      query.set('starting_after', last)
+    }
+  }
+  if (!id) return null
+  const session = await stripeRequest<Snapshot>(`/v1/checkout/sessions/${encodeURIComponent(id)}?expand[]=line_items`)
+  const meta = session.metadata
+  if (session.id !== id || session.customer !== input.customerId ||
+      session.client_reference_id !== input.checkoutId ||
+      session.mode !== (input.kind === 'one_time' ? 'payment' : 'subscription') ||
+      meta?.nordklart_checkout_id !== input.checkoutId ||
+      meta.nordklart_company_id !== input.companyId ||
+      meta.nordklart_checkout_kind !== input.kind ||
+      meta.nordklart_plan_version_id !== input.planVersionId ||
+      (meta.nordklart_fiscal_period_id ?? null) !== input.periodId) return null
+
+  if (session.status === 'expired' && session.payment_status === 'unpaid') return {id,status:'expired' as const}
+  // A completed session or an asynchronous payment belongs to the webhook.
+  if (session.status !== 'open' || session.payment_status !== 'unpaid' || !session.url ||
+      session.currency?.toLowerCase() !== input.currency.toLowerCase() ||
+      session.line_items?.has_more !== false || session.line_items.data.length !== 1 ||
+      session.line_items.data[0].quantity !== 1 || session.line_items.data[0].price?.id !== input.priceId) return null
+  return {id,status:'open' as const,url:session.url}
+}

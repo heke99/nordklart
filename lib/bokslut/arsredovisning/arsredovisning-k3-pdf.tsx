@@ -1,3 +1,4 @@
+import { labelWithNotes } from './note-references'
 import { signatureCaption } from './annual-deadlines'
 import { cashFlowRows } from '@/lib/reports/cash-flow-rows'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
@@ -227,6 +228,14 @@ export function ArsredovisningK3PDF({
           {data.company.city && (
             <Text style={styles.paragraph}>Säte: {data.company.city}</Text>
           )}
+          {isDraft && draftBlockers.length > 0 ? (
+            <View style={{ marginTop: 40 }}>
+              <Text style={styles.sectionTitle}>Kvarvarande blockerare</Text>
+              {draftBlockers.map((blocker, index) => (
+                <Text key={index} style={styles.paragraph}>• {normalizeAnnualReportText(blocker)}</Text>
+              ))}
+            </View>
+          ) : null}
         </View>
       </Page>
 
@@ -288,7 +297,7 @@ export function ArsredovisningK3PDF({
         </View>
         {data.resultatrakning.map((line, i) => (
           <View key={i} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
-            <Text style={styles.colLabel}>{line.label}</Text>
+            <Text style={styles.colLabel}>{labelWithNotes(data, line.label)}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>
@@ -313,7 +322,7 @@ export function ArsredovisningK3PDF({
         {data.balansrakning.assets.map((line, i) => (
           <View key={i} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>
-              {line.label}
+              {labelWithNotes(data, line.label)}
             </Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
@@ -339,7 +348,7 @@ export function ArsredovisningK3PDF({
         {data.balansrakning.equity_liabilities.map((line, i) => (
           <View key={i} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>
-              {line.label}
+              {labelWithNotes(data, line.label)}
             </Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (

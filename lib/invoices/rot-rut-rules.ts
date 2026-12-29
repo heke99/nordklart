@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { roundOre } from '@/lib/money'
 
 /**
@@ -18,6 +19,32 @@ export const ROT_MAX = 50000
 export const RUT_MAX = 75000
 
 export type DeductionType = 'rot' | 'rut'
+
+// Buyer-reported amounts for the expected payment year, including requests
+// from other providers. Blank means unknown, not a confirmed zero. Only the
+// resulting line deduction belongs in an invoice or a customer's PDF.
+const priorAmount = z.number().nonnegative().max(RUT_MAX).multipleOf(0.01)
+export const deductionPriorUsageSchema = z.strictObject({
+  rot: priorAmount.max(ROT_MAX).optional(),
+  rut: priorAmount.optional(),
+}).refine(value => roundOre((value.rot ?? 0) + (value.rut ?? 0)) <= RUT_MAX)
+export type DeductionPriorUsage = z.infer<typeof deductionPriorUsageSchema>
+
+/** Upper bounds after known usage. Never evidence of tax entitlement. */
+export function checkDeductionCaps(rot: number, rut: number, prior?: DeductionPriorUsage) {
+  const parsed = deductionPriorUsageSchema.safeParse(prior ?? {})
+  if (!parsed.success) return { valid: false as const }
+  const usedRot = parsed.data.rot ?? 0
+  const usedTogether = roundOre(usedRot + (parsed.data.rut ?? 0))
+  const combinedRoom = roundOre(RUT_MAX - usedTogether)
+  const rotRoom = Math.min(combinedRoom, roundOre(ROT_MAX - usedRot))
+  const total = roundOre(rot + rut)
+  return {
+    valid: true as const, rotRoom, combinedRoom,
+    overRot: rot > roundOre(ROT_MAX - usedRot),
+    overCombined: total > combinedRoom,
+  }
+}
 
 /** Skatteverket work codes used by Husavdragstjänsten. Maps a free-text */
 /** "what the worker did" label to the official code the Skatteverket file */
@@ -132,6 +159,7 @@ export function validateInvoice(
   items: ValidateInvoiceItem[],
   personnummerProvided: boolean,
   housingDesignationProvided: boolean,
+  priorUsage?: DeductionPriorUsage,
 ): ValidationResult {
   const errors: string[] = []
   const warnings: string[] = []
@@ -155,17 +183,16 @@ export function validateInvoice(
   }
   const { rot, rut } = computeDeductionTotalsByKind(products)
 
-  if (rot > ROT_MAX) {
-    warnings.push(
-      `ROT-avdraget på denna faktura (${rot.toFixed(2)} kr) överstiger årsmaximum ${ROT_MAX.toLocaleString('sv-SE')} kr. ` +
-        'Kunden behöver kontrollera sitt återstående utrymme själv.',
-    )
-  }
-  if (roundOre(rot + rut) > RUT_MAX) {
-    warnings.push(
-      `ROT och RUT tillsammans (${roundOre(rot + rut).toFixed(2)} kr) överstiger årsmaximum ${RUT_MAX.toLocaleString('sv-SE')} kr. ` +
-        'Kunden behöver kontrollera sitt återstående utrymme själv.',
-    )
+  const caps = checkDeductionCaps(rot, rut, priorUsage)
+  if (!caps.valid) {
+    errors.push('Kontrollera tidigare ROT- och RUT-avdrag för köparen.')
+  } else {
+    if (caps.overRot) {
+      warnings.push(`ROT överstiger gränsen ${ROT_MAX.toLocaleString('sv-SE')} kr. Högst ${caps.rotRoom.toLocaleString('sv-SE')} kr återstår efter angivna avdrag.`)
+    }
+    if (caps.overCombined) {
+      warnings.push(`ROT och RUT tillsammans överstiger gränsen ${RUT_MAX.toLocaleString('sv-SE')} kr. Högst ${caps.combinedRoom.toLocaleString('sv-SE')} kr återstår efter angivna avdrag.`)
+    }
   }
 
   return { errors, warnings }
