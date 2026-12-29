@@ -341,6 +341,12 @@ export function proposeAteforing(
 }
 
 
+// IL 30 kap. 6 a §. A missing ruleset must still stop finalisation.
+export function fundIncomeRate(rate: number): number {
+  if (!Number.isFinite(rate)) throw new Error('Statslåneränta saknas för beskattningsåret.')
+  return Math.max(0.005, rate)
+}
+
 /** IL 30 kap. 6 a §. Apply the period factor before rounding to whole kronor. */
 export function fundIncome(
   openingFunds: number,
@@ -360,6 +366,6 @@ export function fundIncome(
     }
   }
   // Compute with integer öre and millionths of the rate to avoid flooring 979.999... to 979.
-  const numerator = BigInt(Math.round(openingFunds * 100)) * BigInt(Math.round(annualRate * 1e6)) * BigInt(months)
+  const numerator = BigInt(Math.round(openingFunds * 100)) * BigInt(Math.round(fundIncomeRate(annualRate) * 1e6)) * BigInt(months)
   return Number(numerator / BigInt(12 * 100 * 1e6))
 }

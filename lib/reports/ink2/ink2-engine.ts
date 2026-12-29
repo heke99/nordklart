@@ -1,5 +1,5 @@
 import { pensionDeclaration } from './pension'
-import { fundIncome, listExistingPeriodiseringsfonder } from '@/lib/bokslut/reserves/periodiseringsfond-service'
+import { fundIncome, fundIncomeRate, listExistingPeriodiseringsfonder } from '@/lib/bokslut/reserves/periodiseringsfond-service'
 import { sruCompanyId } from './identity'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
@@ -112,8 +112,9 @@ export async function estimatePeriodiseringsfondSchablon(
     .select('schablonintakt_rate')
     .eq('tax_year', Number(periodEnd.slice(0, 4)))
     .maybeSingle()
-  const rate = ruleset?.schablonintakt_rate != null ? Number(ruleset.schablonintakt_rate) : null
-  if (rate === null || !Number.isFinite(rate) || rate <= 0) return { amount: 0, openingFunds, rate: null }
+  const rawRate = ruleset?.schablonintakt_rate == null ? null : Number(ruleset.schablonintakt_rate)
+  if (rawRate == null || !Number.isFinite(rawRate)) return { amount: 0, openingFunds, rate: null }
+  const rate = fundIncomeRate(rawRate)
 
   return { amount: fundIncome(openingFunds, rate, { period_start: periodStart, period_end: periodEnd }), openingFunds, rate }
 }

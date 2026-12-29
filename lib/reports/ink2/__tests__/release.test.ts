@@ -16,12 +16,12 @@ const state = vi.hoisted(() => ({
 vi.mock('@/lib/reports/period-account-nets', () => ({
   fetchPeriodAccountNets: async () => new Map(Object.entries(state.accounts)),
 }))
-function report() {
+function report(start = '2026-01-01', end = '2026-12-31') {
   const sources: Record<string, unknown> = {
     fiscal_periods: {
       id: 'p',
-      period_start: '2026-01-01',
-      period_end: '2026-12-31',
+      period_start: start,
+      period_end: end,
       is_closed: true,
     },
     company_settings: {
@@ -185,4 +185,18 @@ it('T8 subtracts the negative carryforward once before truncating to SEK', () =>
   expect(pensionBasis(100.1, 70.4, 35.2)).toEqual({ '7132': 0, '7133': 5 })
   expect(pensionBasis(100, 70, 30)).toEqual({ '7132': 0, '7133': 0 })
   expect(() => pensionBasis(100, 0, -30)).toThrow()
+})
+
+
+it.each([
+  ['2026-07-01', '2026-12-31', 0.0255, 1275],
+  ['2025-07-01', '2026-06-30', 0.0255, 2550],
+  ['2025-07-01', '2026-12-31', 0.0255, 3825],
+  ['2026-07-01', '2026-12-31', 0.001, 250],
+] as const)('B5 carries income from %s to %s at %f into INK2S and SRU', async (start,end,rate,expected) => {
+  state.previous = 100000
+  state.rate = rate
+  const declaration = await report(start,end)
+  expect(declaration.ink2s['7654']).toBe(expected)
+  expect(generateSRUSubmission(declaration).blanketterSru).toContain(`#UPPGIFT 7654 ${expected}`)
 })
