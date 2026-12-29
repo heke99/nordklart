@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import JSZip from 'jszip'
+import { createHash } from 'node:crypto'
+import { calculateVatDeclaration } from '../vat-declaration'
 import { generateFullArchive, estimateArchiveSize } from '../full-archive-export'
 import { createQueuedMockSupabase } from '@/tests/helpers'
 import { getAuditLog } from '@/lib/core/audit/audit-service'
@@ -65,6 +67,8 @@ vi.mock('@/lib/core/audit/audit-service', () => ({
 
 const mockGetAuditLog = vi.mocked(getAuditLog)
 
+const testBlobHash = createHash('sha256').update('test').digest('hex')
+
 const COMPANY_ROW = {
   company_name: 'Test AB',
   org_number: '5566778899',
@@ -94,7 +98,8 @@ describe('generateFullArchive', () => {
     mockGetAuditLog.mockResolvedValue({ data: [], count: 0 })
     const mock = createQueuedMockSupabase()
     supabase = mock.supabase
-    enqueueMany = mock.enqueueMany
+    // The remaining unseeded registers are empty arrays in a healthy response.
+    enqueueMany = rows => mock.enqueueMany([...rows, ...Array.from({ length: 20 }, () => ({ data: [] }))])
   })
 
   describe('scope: period', () => {
@@ -277,6 +282,7 @@ describe('generateFullArchive', () => {
               id: 'doc-2023',
               file_name: 'r23.pdf',
               storage_path: 'p/r23.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-2023',
               journal_entries: { voucher_number: 7, voucher_series: 'A', entry_date: '2023-06-01' },
             },
@@ -284,6 +290,7 @@ describe('generateFullArchive', () => {
               id: 'doc-2024',
               file_name: 'r24.pdf',
               storage_path: 'p/r24.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-2024',
               journal_entries: { voucher_number: 12, voucher_series: 'B', entry_date: '2024-08-20' },
             },
@@ -340,6 +347,7 @@ describe('generateFullArchive', () => {
               id: 'doc-draft',
               file_name: 'invoice.pdf',
               storage_path: 'p/invoice.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-draft',
               journal_entries: { voucher_number: null, voucher_series: 'A', entry_date: null },
             },
@@ -348,6 +356,7 @@ describe('generateFullArchive', () => {
               id: 'doc-collide-1234abcd-ee',
               file_name: 'kvitto.pdf',
               storage_path: 'p/kvitto-1.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-posted',
               journal_entries: { voucher_number: 5, voucher_series: 'A', entry_date: '2024-05-01' },
             },
@@ -355,6 +364,7 @@ describe('generateFullArchive', () => {
               id: 'doc-collide-5678efgh-ff',
               file_name: 'kvitto.pdf',
               storage_path: 'p/kvitto-2.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-posted',
               journal_entries: { voucher_number: 5, voucher_series: 'A', entry_date: '2024-05-01' },
             },
@@ -396,6 +406,51 @@ describe('generateFullArchive', () => {
       expect(zip.file('dokument/_okopplade/invoice.pdf')).not.toBeNull()
       expect(zip.file('dokument/2024/A5_kvitto.pdf')).not.toBeNull()
       expect(zip.file('dokument/2024/A5_kvitto_doc-coll.pdf')).not.toBeNull()
+    })
+
+    it('F68 preserves three attachments whose short UUIDs and names coincide', async () => {
+      const docs = ['1', '2', '3'].map(value => ({
+        id: 'aabbccdd-' + value, file_name: 'År.pdf', storage_path: value,
+        file_size_bytes: 1, sha256_hash: createHash('sha256').update(value).digest('hex'),
+        journal_entry_id: 'entry',
+        journal_entries: { voucher_number: 1, voucher_series: 'A', entry_date: '2024-01-02' },
+      }))
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }, { data: docs },
+        { data: [{ id: 'entry', fiscal_period_id: PERIOD_2024.id }] }])
+      supabase.storage.from = vi.fn().mockReturnValue({
+        download: async (path: string) => ({ data: new Blob([path]), error: null }),
+      })
+      const zip = await JSZip.loadAsync(await generateFullArchive(supabase as any, 'company-1', { scope: 'all' }), { checkCRC32: true })
+      const manifest = JSON.parse(await zip.file('dokument/manifest.json')!.async('text'))
+      expect(manifest).toHaveLength(3)
+      for (const row of manifest) {
+        expect(await zip.file(row.zip_path)!.async('text')).toBe(row.storage_path)
+      }
+    })
+
+    it.each([
+      { file_size_bytes: 3, sha256_hash: testBlobHash },
+      { file_size_bytes: 4, sha256_hash: '0'.repeat(64) },
+    ])('F68 stops a full archive on a changed attachment %o', async metadata => {
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] },
+        { data: [{ id: 'doc', file_name: 'file.txt', storage_path: 'p', journal_entry_id: 'e', ...metadata }] },
+        { data: [{ id: 'e', fiscal_period_id: PERIOD_2024.id }] }])
+      await expect(generateFullArchive(supabase as any, 'company-1', { scope: 'all' })).rejects.toThrow('Alla dokument')
+    })
+
+    it('F68 refuses a missing response body on page two of the chart', async () => {
+      // A full first page must trigger another query.
+      const mock = createQueuedMockSupabase()
+      mock.enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }, ...Array.from({ length: 20 }, () => ({ data: [] }))])
+      mock.enqueueFor('chart_of_accounts', { data: Array.from({ length: 1000 }, (_, i) => ({ account_number: String(1000+i) })) })
+      mock.enqueueFor('chart_of_accounts', { data: null })
+      await expect(generateFullArchive(mock.supabase as any, 'company-1', { scope: 'all' })).rejects.toThrow('saknar registerdata')
+    })
+
+    it('F68 aborts when a VAT report cannot be read', async () => {
+      vi.mocked(calculateVatDeclaration).mockRejectedValueOnce(new Error('VAT offline'))
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }])
+      await expect(generateFullArchive(supabase as any, 'company-1', { scope: 'all' })).rejects.toThrow('VAT offline')
     })
 
     it('throws when no fiscal periods exist', async () => {

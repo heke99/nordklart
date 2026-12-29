@@ -484,6 +484,24 @@ describe('dissolveScheduleNow', () => {
 })
 
 describe('cancelSchedulesForSource', () => {
+  it.each([false, true])('attempts a combined dissolution once even if it fails (%s)', async (fail) => {
+    const { supabase, enqueueMany } = createQueuedMockSupabase()
+    enqueueMany([
+      { data: [makeSchedule()] },
+      { data: null },
+      { data: [{ id: 'april', journal_entry_id: 'final' }, { id: 'may', journal_entry_id: 'final' }] },
+      { data: null },
+    ])
+    if (fail) mockReverseEntry.mockRejectedValueOnce(new Error('Bokföringen är låst'))
+    const result = await cancelSchedulesForSource(
+      supabase as unknown as SupabaseClient, COMPANY, USER, { supplierInvoiceId: 'si-1' },
+    )
+    expect(result).toEqual({
+      cancelledSchedules: fail ? 0 : 1, reversedEntries: fail ? 0 : 1, failedReversals: fail ? 1 : 0,
+    })
+    expect(mockReverseEntry).toHaveBeenCalledTimes(1)
+  })
+
   it('cancels pending months, reverses posted ones, and cancels the schedule', async () => {
     const { supabase, enqueueMany } = createQueuedMockSupabase()
     enqueueMany([

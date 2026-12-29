@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { PRISBASBELOPP } from '@/lib/rules/prisbasbelopp'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
 import type { NEDeclaration } from '@/lib/reports/ne-bilaga/types'
 import { calculateEgenavgifter } from './egenavgifter-calculator'
@@ -29,7 +30,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     return {...base, scenario:null}
   }
 
-  inputWarnings.push('Räkneexempel i hela kronor. Tomma beloppsfält räknas som noll. Stäm av tidigare NE, fondhistorik och beslutade avgifter. R38–39 och R44–46 ingår inte.')
+  inputWarnings.push('Räkneexempel i hela kronor. Tomma beloppsfält räknas som noll. Stäm av tidigare NE, fondhistorik och beslutade avgifter. Kontrollera att sjukpenning i R44 inte redan ingår i R29.')
   if (input.kapitalunderlag === undefined) inputWarnings.push('Ange justerat ingående kapitalunderlag för att kontrollera räntefördelningen.')
   if (input.pfondReversal === undefined) inputWarnings.push('Kontrollera obligatorisk återföring av periodiseringsfond vid R32, inklusive fonder från sjätte föregående beskattningsåret.')
   const R12 = rutor.R11
@@ -68,22 +69,51 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     }
   }
 
+  // SKV 306 utg. 18 and 3 § lag (1991:687). Use only the deductible
+  // amount supplied by the proprietor. Convert to whole kronor once.
+  const R38 = input.pensionDeduction ?? 0
+  const exempt = input.pensionTaxExempt ?? 0
+  if (exempt > R38 || R38 > 10 * PRISBASBELOPP[year]) {
+    inputWarnings.push('Kontrollera R38. Utkastet stöder avdrag upp till tio prisbasbelopp och undantaget får högst motsvara avdraget.')
+    return {...base, scenario:null}
+  }
+  const R39 = Math.floor((R38 - exempt) * 2426 / 10000)
+  if (R38) {
+    inputWarnings.push('Kontrollera aktiv näringsverksamhet och avdragsutrymme för R38, normalt högst 35 procent av avdragsgrundande inkomst för året eller föregående år. Kontrollera eventuellt undantag från löneskatt enligt 3 § lagen om särskild löneskatt på pensionskostnader. Stäm av underlaget för särskild löneskatt i INK1.')
+    if (input.category === 'passive') {
+      inputWarnings.push('Eget pensionssparande i R38 kräver aktiv näringsverksamhet. Kontrollera avgiftskategori och avdrag.')
+      return {...base, scenario:null}
+    }
+  }
   const R40 = input.priorYearSchablonavdrag ?? 0
   const R41 = input.priorYearActualCharged ?? 0
-  const R42 = R35 - R36 + R37 + R40 - R41
-  const rows = {R12,R29,R30,R31,R32,R33,R34,R35,R36,R37,R40,R41,R42}
+  const beforeContributions = R35 - R36 + R37 - R38 - R39
+  const R42 = beforeContributions + R40 - R41
+  const R44 = input.sicknessBenefit ?? 0
+  const R45 = input.lossUsedGeneral ?? 0
+  const R46 = input.lossUsedCapital ?? 0
+  const rows = {R12,R29,R30,R31,R32,R33,R34,R35,R36,R37,R38,R39,R40,R41,R42}
   if (!input.category) {
     inputWarnings.push('Ange tillämplig avgiftskategori innan R43 och överskott eller underskott kan beräknas.')
-    return {...base,scenario:{...rows,R43:null,R47:null,R48:null}}
+    return {...base,scenario:{...rows,R43:null,R44,R45,R46,R47:null,R48:null}}
   }
   const deduction = calculateEgenavgifter({
-    surplusBeforeEgenavgifter:R35-R36+R37, category:input.category,
+    surplusBeforeEgenavgifter:beforeContributions, category:input.category,
     priorYearSchablonavdrag:R40, priorYearActualCharged:R41,
   })
   items.push(deduction)
   const R43 = deduction.amount
-  const result = R42 - R43
-  return {...base,scenario:{...rows,R43,R47:Math.max(0,result),R48:Math.max(0,-result)}}
+  const beforeLossUse = R42 - R43 + R44
+  const calculated = {...rows,R43,R44,R45,R46}
+  if (R45 || R46) {
+    inputWarnings.push('Kontrollera villkoren för allmänt avdrag och avdrag i kapital. Samma underskott får bara användas en gång.')
+    if (R45 + R46 > Math.max(0, -beforeLossUse)) {
+      inputWarnings.push('R45 och R46 överstiger tillgängligt underskott. Rätta beloppen innan resultatet kan visas.')
+      return {...base,scenario:{...calculated,R47:null,R48:null}}
+    }
+  }
+  const result = beforeLossUse + R45 + R46
+  return {...base,scenario:{...calculated,R47:Math.max(0,result),R48:Math.max(0,-result)}}
 }
 
 export type EfDeclarationPreview = ReturnType<typeof buildEfPreview>

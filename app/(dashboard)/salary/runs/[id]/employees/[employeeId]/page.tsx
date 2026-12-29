@@ -242,7 +242,7 @@ export default function SalaryRunEmployeeDetailPage({
           <CardTitle className="text-base">Tid och frånvaro</CardTitle>
           <p className="text-xs text-muted-foreground">
             {employee.salary_type === 'hourly'
-              ? 'Markera dagar och ange arbetade timmar eller frånvaro. Grundlönen räknas som timlön × summa arbetade timmar. Karensavdrag, sjuklön och AGI-rapportering härleds automatiskt.'
+              ? 'Markera dagar och ange arbetade timmar eller frånvaro. Grundlönen räknas som timlön × summa arbetade timmar. Stäm av sjuklön och karens manuellt mot schemat.'
               : 'Markera sjukdom, VAB, föräldraledighet och annan frånvaro per dag. Karensavdrag, sjuklön och AGI-rapportering räknas ut automatiskt.'}
           </p>
         </CardHeader>
@@ -250,6 +250,7 @@ export default function SalaryRunEmployeeDetailPage({
           <SalaryCalendar
             employeeId={employee.id}
             salaryType={employee.salary_type}
+            employmentDegree={employee.employment_degree}
             periodStart={periodStart}
             periodEnd={periodEnd}
             salaryRunEmployeeId={runEmployee.id}

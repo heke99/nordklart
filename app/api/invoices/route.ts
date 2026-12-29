@@ -1,3 +1,4 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { creditAmounts, creditItemsFor } from '@/lib/invoices/credit-note'
 import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -294,6 +295,7 @@ async function createCreditNote(
 
   const creditNoteNumber = `KR-${originalInvoice.invoice_number}`
 
+  const today = stockholmToday()
   const { data: creditNote, error: creditNoteError } = await supabase
     .from('invoices')
     .insert({
@@ -301,8 +303,8 @@ async function createCreditNote(
       company_id: companyId,
       customer_id: originalInvoice.customer_id,
       invoice_number: creditNoteNumber,
-      invoice_date: new Date().toISOString().split('T')[0],
-      due_date: new Date().toISOString().split('T')[0],
+      invoice_date: today,
+      due_date: today,
       delivery_date: originalInvoice.delivery_date ?? null,
       currency: originalInvoice.currency,
       exchange_rate: originalInvoice.exchange_rate,

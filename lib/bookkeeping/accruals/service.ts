@@ -16,6 +16,7 @@
  * account never goes negative.
  */
 
+import { stockholmToday } from '@/lib/dates/stockholm'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   AccrualDirection,
@@ -75,10 +76,6 @@ export interface PostDueResult {
 type ScheduleRow = AccrualSchedule
 type InstallmentRow = AccrualScheduleInstallment & { schedule?: ScheduleRow | null }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -87,11 +84,12 @@ async function fetchLockDateFloor(
   supabase: SupabaseClient,
   companyId: string,
 ): Promise<string | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('company_settings')
     .select('bookkeeping_locked_through')
     .eq('company_id', companyId)
     .maybeSingle()
+  if (error) throw new Error(`Failed to load accrual lock date: ${error.message}`)
   const lockedThrough = (data as { bookkeeping_locked_through?: string | null } | null)
     ?.bookkeeping_locked_through
   return lockedThrough ? dayAfter(lockedThrough) : null
@@ -265,7 +263,7 @@ export async function postDueInstallments(
     today?: string
   } = {},
 ): Promise<PostDueResult> {
-  const today = options.today ?? todayIso()
+  const today = options.today ?? stockholmToday()
   const result: PostDueResult = { posted: 0, failed: 0, skipped: 0, errors: [] }
 
   let query = supabase
@@ -349,6 +347,8 @@ export async function postDueInstallments(
           last_error: null,
         })
         .eq('id', installment.id)
+        .eq('schedule_id', schedule.id)
+        .eq('company_id', companyId)
         .eq('status', 'pending')
         .select('id')
 
@@ -456,7 +456,7 @@ export async function dissolveScheduleNow(
   scheduleId: string,
   options: { today?: string } = {},
 ): Promise<{ journalEntryId: string; amount: number }> {
-  const today = options.today ?? todayIso()
+  const today = options.today ?? stockholmToday()
 
   const { data: scheduleData, error: scheduleError } = await supabase
     .from('accrual_schedules')
@@ -521,6 +521,8 @@ export async function dissolveScheduleNow(
       last_error: null,
     })
     .in('id', pendingIds)
+    .eq('schedule_id', scheduleId)
+    .eq('company_id', companyId)
     .eq('status', 'pending')
     .select('id')
 
@@ -632,6 +634,7 @@ export async function cancelSchedulesForSource(
 
     if (postedError) throw new Error(postedError.message)
     let scheduleFailures = 0
+    const attempted = new Set<string>()
     for (const installment of (postedData ?? []) as Array<{
       id: string
       journal_entry_id: string | null
@@ -640,6 +643,9 @@ export async function cancelSchedulesForSource(
         scheduleFailures++
         continue
       }
+      // A single final dissolution can cover several months.
+      if (attempted.has(installment.journal_entry_id)) continue
+      attempted.add(installment.journal_entry_id)
       try {
         await reverseEntry(
           supabase,
@@ -674,7 +680,8 @@ export async function cancelSchedulesForSource(
           .update({
             last_error: `Storno vid kreditering misslyckades: ${message}`,
           })
-          .eq('id', installment.id)
+          .eq('journal_entry_id', installment.journal_entry_id)
+          .eq('schedule_id', schedule.id)
           .eq('company_id', companyId)
       }
     }
@@ -694,4 +701,24 @@ export async function cancelSchedulesForSource(
   }
 
   return { cancelledSchedules, reversedEntries, failedReversals }
+}
+
+// A posted full credit must not be retried if a subsequent storno fails.
+export async function reverseAccrualsAfterCredit(
+  supabase: SupabaseClient,
+  companyId: string,
+  userId: string,
+  source: { supplierInvoiceId: string } | { invoiceId: string },
+  reversalDate: string,
+): Promise<Array<{ code: string; message: string }>> {
+  try {
+    const result = await cancelSchedulesForSource(supabase, companyId, userId, source, { reversalDate })
+    if (!result.failedReversals) return []
+  } catch (error) {
+    log.warn('Incomplete accrual reversal after credit', { companyId, ...source, message: getErrorMessage(error) })
+  }
+  return [{
+    code: 'ACCRUAL_REVERSAL_INCOMPLETE',
+    message: 'Krediten är bokförd. Kontrollera kvarvarande periodiseringar och återföringar.',
+  }]
 }

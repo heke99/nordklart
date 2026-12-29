@@ -26,8 +26,13 @@ const fields = {
   expansionsfondKapitalunderlag: 'Justerat kapitalunderlag för expansionsfond vid årets slut',
   expansionsfondExistingBalance: 'Tidigare expansionsfond, saldo',
   expansionsfondDesiredChange: 'Ändring av expansionsfond (+ ökning, − minskning)',
+  pensionDeduction: 'Avdragsgillt eget pensionssparande (R38, löneskatt i R39 beräknas automatiskt)',
+  pensionTaxExempt: 'Del av R38 som är undantagen från löneskatt enligt 3 § tredje stycket (normalt 0 kr)',
   priorYearSchablonavdrag: 'Föregående års medgivna schablonavdrag (R40)',
   priorYearActualCharged: 'Påförda avgifter enligt slutskattebeskedet (R41)',
+  sicknessBenefit: 'Sjukpenning som hör till näringsverksamheten (R44)',
+  lossUsedGeneral: 'Underskott som utnyttjas som allmänt avdrag (R45)',
+  lossUsedCapital: 'Underskott som utnyttjas i kapital (R46)',
 } satisfies Record<Exclude<keyof EfDeclarationPreviewInput, 'category'>, string>
 
 type Overrides = Partial<Record<keyof EfDeclarationPreviewInput, string>>

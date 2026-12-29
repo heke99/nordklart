@@ -93,6 +93,7 @@ export interface SalaryCalendarProps {
   employeeId: string
   /** Hourly employees get the worked-hours overlay + actions; monthly only see absence. */
   salaryType: SalaryType
+  employmentDegree?: number
   /** Pay period start (YYYY-MM-DD). The calendar opens on this month. */
   periodStart: string
   /** Pay period end (YYYY-MM-DD). */
@@ -112,6 +113,7 @@ export interface SalaryCalendarProps {
 export function SalaryCalendar({
   employeeId,
   salaryType,
+  employmentDegree = 100,
   periodStart,
   periodEnd,
   salaryRunEmployeeId,
@@ -530,6 +532,7 @@ export function SalaryCalendar({
       )}
       {bulkMode === 'absence' && (
         <BulkAbsenceDialog
+          defaultHours={Math.round(8 * employmentDegree) / 100}
           employeeId={employeeId}
           dates={Array.from(selected).sort()}
           salaryRunEmployeeId={salaryRunEmployeeId}
@@ -717,6 +720,7 @@ function BulkWorkedDialog({
 // ─── Bulk absence dialog ────────────────────────────────────────────
 
 interface BulkAbsenceDialogProps {
+  defaultHours: number
   employeeId: string
   dates: string[]
   salaryRunEmployeeId?: string
@@ -725,6 +729,7 @@ interface BulkAbsenceDialogProps {
 }
 
 function BulkAbsenceDialog({
+  defaultHours,
   employeeId,
   dates,
   salaryRunEmployeeId,
@@ -732,7 +737,7 @@ function BulkAbsenceDialog({
   onSaved,
 }: BulkAbsenceDialogProps) {
   const [absenceType, setAbsenceType] = useState<AbsenceType>('sick')
-  const [hours, setHours] = useState<string>('8')
+  const [hours, setHours] = useState(String(defaultHours))
   const [notes, setNotes] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -791,7 +796,7 @@ function BulkAbsenceDialog({
           <DialogTitle>Frånvaro</DialogTitle>
           <DialogDescription>
             {dates.length} {dates.length === 1 ? 'dag' : 'dagar'} markeras som frånvaro.
-            Sjuklöneberäkning, karensavdrag och AGI-rapportering härleds automatiskt.
+            Ange de schemalagda timmar som personen missar. Förslaget bygger på fem lika långa arbetsdagar. Registrera pass med olika längd var för sig.
           </DialogDescription>
         </DialogHeader>
 
@@ -813,9 +818,9 @@ function BulkAbsenceDialog({
             <input
               id="bulk-a-hours"
               type="number"
-              min={0.5}
+              min={0.01}
               max={24}
-              step={0.5}
+              step={0.01}
               value={hours}
               onChange={(e) => setHours(e.target.value)}
               className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm tabular-nums shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"

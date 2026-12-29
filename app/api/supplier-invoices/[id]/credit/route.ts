@@ -1,3 +1,4 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { NextResponse } from 'next/server'
 import { roundOre } from '@/lib/money'
 import { eventBus } from '@/lib/events'
@@ -42,6 +43,7 @@ export const POST = withRouteContext(
       })
     }
 
+    const today = stockholmToday()
     const { data: creditNote, error: creditError } = await supabase
       .from('supplier_invoices')
       .insert({
@@ -50,8 +52,8 @@ export const POST = withRouteContext(
         supplier_id: original.supplier_id,
         arrival_number: arrivalNum,
         supplier_invoice_number: `KREDIT-${original.supplier_invoice_number}`,
-        invoice_date: new Date().toISOString().split('T')[0],
-        due_date: new Date().toISOString().split('T')[0],
+        invoice_date: today,
+        due_date: today,
         status: 'registered',
         currency: original.currency,
         exchange_rate: original.exchange_rate,

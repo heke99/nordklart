@@ -2761,6 +2761,16 @@
       "file": "20261229200500_recover_checkout_reference.sql",
       "version": "20261229200500",
       "sha256": "674d72cfdf47da5a6c5679d621c70b3f1424f634ed00cf000c911add369bd3a5"
+    },
+    {
+      "file": "20261229200600_accrual_claim_consistency.sql",
+      "version": "20261229200600",
+      "sha256": "ab16830ad778529e625142b46bde381451aea2aa74123cb77bd6a0cb201e9e3d"
+    },
+    {
+      "file": "20261229200700_cancel_registered_accruals.sql",
+      "version": "20261229200700",
+      "sha256": "476bd866152a1c83ee0a6084b58cffa61daafdd84e8bbbc2875e6fb72d06cb2a"
     }
   ]
 }

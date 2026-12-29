@@ -511,6 +511,30 @@ describe('POST /api/supplier-invoices', () => {
     expect((body.error as unknown as { code: string }).code).toBe('SI_CREATE_FAILED')
   })
 
+  it.each([
+    [true, 100, 'omvänd moms'],
+    [false, 50, 'begränsad avdragsrätt'],
+    [false, 0, 'begränsad avdragsrätt'],
+  ] as const)('F104 stops unsupported accrual before posting (reverse=%s, deduction=%s)', async (reverse, deduction, message) => {
+    const item = {
+      account_number: '6110', description: 'Avtal', amount: 240, vat_rate: reverse ? 0 : 0.25,
+      accrual_period_start: '2027-01-01', accrual_period_end: '2027-03-31', accrual_balance_account: '1790',
+    }
+    enqueue({ data: makeSupplier({ id: VALID_UUID }) })
+    if (!reverse) enqueue({ data: { accounting_method: 'accrual', vat_deduction_percent: deduction } })
+    const response = await POST(createMockRequest('/api/supplier-invoices', {
+      method: 'POST',
+      body: {
+        supplier_id: VALID_UUID, supplier_invoice_number: 'K-3',
+        invoice_date: '2026-03-26', due_date: '2026-04-25', items: [item], reverse_charge: reverse,
+      },
+    }))
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain(message)
+    expect(mockSupabase.from).not.toHaveBeenCalledWith('supplier_invoices')
+    expect(schedule).not.toHaveBeenCalled()
+  })
+
   it.each([false, true])('F104 schedules persisted line ids and reports a partial failure (%s)', async fail => {
     const item = {
       account_number: '6110', description: 'Abonnemang', amount: 240, vat_rate: 0.25,

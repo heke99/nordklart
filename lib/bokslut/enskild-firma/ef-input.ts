@@ -15,6 +15,11 @@ export const efInputSchema = z.object({
   expansionsfondKapitalunderlag: amount.optional(),
   expansionsfondExistingBalance: positive,
   expansionsfondDesiredChange: amount.optional(),
+  pensionDeduction: positive,
+  pensionTaxExempt: positive,
+  sicknessBenefit: positive,
+  lossUsedGeneral: positive,
+  lossUsedCapital: positive,
   priorYearSchablonavdrag: positive,
   priorYearActualCharged: amount.optional(),
 }).strict()

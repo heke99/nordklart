@@ -355,8 +355,11 @@ export async function runSalaryCalculation(
     const absenceResult = deriveAbsenceFromRows({
       employeeId: emp.id,
       rows: absenceRows,
-      // Calendar convention for monthly pay is five equal weekdays.
-      monthlySalary: roundOre((emp.monthly_salary || 0) * emp.employment_degree / 100),
+      // Hourly wages already exclude hours not worked. A retained monthly
+      // salary from a previous contract must not create another deduction.
+      monthlySalary: emp.salary_type === 'monthly'
+        ? roundOre(emp.monthly_salary * emp.employment_degree / 100)
+        : 0,
       scheduledHoursPerDay: 8 * emp.employment_degree / 100,
       payrollConfig: config,
       periodStart,
@@ -373,6 +376,10 @@ export async function runSalaryCalculation(
       : null
 
     const employeeName = `${emp.first_name} ${emp.last_name}`
+    for (const warning of absenceResult.warnings) warnings.push(`${employeeName}: ${warning}`)
+    if (emp.salary_type === 'hourly' && absenceResult.aggregated.sickDays) {
+      warnings.push(`${employeeName}: Kontrollera sjuklön och karens mot avtalat arbetsschema. Timlönen omfattar enbart arbetade timmar.`)
+    }
     if (absenceResult.flagLakarintyg) lakarintygEmployees.push(employeeName)
     if (absenceResult.flagFkReporting) fkReportingEmployees.push(employeeName)
 
@@ -519,6 +526,8 @@ export async function runSalaryCalculation(
         fSkattStatus: emp.f_skatt_status,
         personnummer: forPayrollCalculation(emp.personnummer),
         paymentDate: run.payment_date,
+        protectedAbsenceHours: absenceResult.protectedHours,
+        excessSickPayBasis: absenceResult.excessSickPayBasis,
         vacationRule: emp.vacation_rule,
         vacationDaysPerYear: emp.vacation_days_per_year,
         semestertillaggRate: emp.semestertillagg_rate,

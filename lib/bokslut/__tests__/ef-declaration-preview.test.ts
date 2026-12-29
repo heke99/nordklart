@@ -50,6 +50,37 @@ describe('B6/B7 NE preview',()=>{
     const agent=await tool.execute({fiscal_period_id:'p',category:'full',pfond_desired_amount:50000},'c','u',database(),undefined as never)
     expect(agent).toMatchObject({scenario:data.scenario,items:data.items,inputWarnings:data.inputWarnings,draft:true})
   },60000)
+  it('subtracts R38 and R39 before contributions and adds R44 afterwards',async()=>{
+    const response=await http('category=full&pensionDeduction=10000&sicknessBenefit=2000&priorYearSchablonavdrag=5000&priorYearActualCharged=4574')
+    const {data}=await response.json()
+    expect(data.scenario).toMatchObject({
+      R38:10000,R39:2426,R40:5000,R41:4574,R42:88000,R43:22000,R44:2000,R45:0,R46:0,R47:68000,R48:0,
+    })
+    expect(buildEfPreview(await declaration(),efAgentInput({
+      category:'full',pension_deduction:10000,sickness_benefit:2000,
+      prior_year_schablonavdrag:5000,prior_year_actual_charged:4574,
+    })).scenario).toEqual(data.scenario)
+    expect(buildEfPreview(await declaration(),{category:'passive',pensionDeduction:10000}).scenario).toBeNull()
+  })
+  it('respects the R39 exemption and supported year ceiling',async()=>{
+    const d=await declaration()
+    const inputs=efAgentInput({category:'full',pension_deduction:15000,pension_tax_exempt:5000})
+    expect(buildEfPreview(d,inputs).scenario).toMatchObject({R38:15000,R39:2426})
+    expect(buildEfPreview(d,{...inputs,pensionTaxExempt:15001}).scenario).toBeNull()
+    expect(buildEfPreview(d,{...inputs,pensionDeduction:588001}).scenario).toBeNull()
+    expect(buildEfPreview(await declaration(2026),{...inputs,pensionDeduction:588001}).scenario).toMatchObject({R38:588001})
+  })
+  it('prevents double use of losses in R45 and R46 after sickness benefit',async()=>{
+    const d=await declaration()
+    const inputs=efAgentInput({category:'full',adjustments_before_allocation:-120000,
+      sickness_benefit:2000,loss_used_general:5000,loss_used_capital:3000})
+    expect(buildEfPreview(d,inputs).scenario).toMatchObject({R42:-20000,R43:0,R44:2000,R45:5000,R46:3000,R47:0,R48:10000})
+    expect(buildEfPreview(d,{...inputs,lossUsedGeneral:15000}).scenario).toMatchObject({R47:0,R48:0})
+    expect(buildEfPreview(d,{...inputs,lossUsedGeneral:15001}).scenario).toMatchObject({R47:null,R48:null})
+    for(const key of ['pensionDeduction','sicknessBenefit','lossUsedCapital','lossUsedGeneral']){
+      expect((await http(key+'=-1')).status).toBe(400)
+    }
+  })
   it('rejects unknown, fractional, duplicate and invalid inputs',async()=>{
     for(const query of ['category=invalid','pfondDesiredAmount=-1','priorYearSchablonavdrag=1.5','amount=100','kapitalunderlag=1&kapitalunderlag=2']) {
       expect((await http(query)).status).toBe(400)

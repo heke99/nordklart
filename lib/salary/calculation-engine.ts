@@ -41,6 +41,8 @@ export interface SalaryCalculationInput {
   paymentDate: string
 
   /** Vacation */
+  protectedAbsenceHours?: number
+  excessSickPayBasis?: number
   vacationRule: 'procentregeln' | 'sammaloneregeln' | 'none' | 'semesterersattning'
   vacationDaysPerYear: number
   semestertillaggRate: number
@@ -369,6 +371,28 @@ export function calculateSalary(
     })
   }
 
+  // Semesterlagen 16 b §. Monthly pay already contains normal pay for
+  // protected hours. Hourly base pay includes worked hours only. Replace
+  // lost wages in the basis without paying them as ordinary worked time.
+  const protectedHours = input.protectedAbsenceHours ?? 0
+  const adjustment = input.salaryType === 'hourly'
+    ? r((input.hourlyRate ?? 0) * protectedHours)
+    : -(input.excessSickPayBasis ?? 0)
+  const vacationBasis = r(baseSalary + vacationBasisAdditions(input.lineItems) + adjustment)
+  if (adjustment !== 0 && (input.vacationRule === 'procentregeln' || input.vacationRule === 'semesterersattning')) {
+    steps.push(input.salaryType === 'hourly' ? {
+      label: 'Semestergrundande frånvaro vid timlön',
+      formula: 'ordinarie timlön × semestergrundande frånvarotimmar',
+      input: { hourly_rate: input.hourlyRate ?? 0, protected_hours: protectedHours },
+      output: adjustment,
+    } : {
+      label: 'Sjukfrånvaro över 180 registrerade dagar',
+      formula: 'ordinarie lön för överskjutande timmar dras från semesterunderlaget',
+      input: { excess_sick_pay_basis: input.excessSickPayBasis ?? 0 },
+      output: adjustment,
+    })
+  }
+
   // ─── Step 4b: Semesterersättning (paid out directly per cycle) ───
   // When vacation_rule = 'semesterersattning' the employer pays 12% (or 14.4%
   // for 30+ days) on top of each paycheck instead of accruing semesterlöneskuld.
@@ -376,12 +400,11 @@ export function calculateSalary(
   let vacationCompensation = 0
   if (input.vacationRule === 'semesterersattning') {
     const rate = input.vacationDaysPerYear >= 30 ? 0.144 : 0.12
-    const compensationBasis = r(baseSalary + vacationBasisAdditions(input.lineItems))
-    vacationCompensation = r(compensationBasis * rate)
+    vacationCompensation = r(vacationBasis * rate)
     steps.push({
       label: `Semesterersättning (${fmtPct(rate)})`,
       formula: `semesterunderlag × ${fmtPct(rate)} (betalas ut, ingen avsättning)`,
-      input: { compensation_basis: compensationBasis, rate },
+      input: { compensation_basis: vacationBasis, rate },
       output: vacationCompensation,
     })
   }
@@ -572,11 +595,6 @@ export function calculateSalary(
   }
 
   // ─── Step 9: Vacation accrual ───
-  // Vacation basis = baseSalary (computed at the top) + any *additional*
-  // vacation-basis line items (overtime, bonus, etc). We must NOT add
-  // monthly_salary/hourly_salary line items here — those are auto-created at
-  // employee-add time and represent the same baseSalary already nordklart for.
-  const vacationBasis = r(baseSalary + vacationBasisAdditions(input.lineItems))
   let vacationAccrual: number
   if (input.vacationRule === 'none') {
     vacationAccrual = 0

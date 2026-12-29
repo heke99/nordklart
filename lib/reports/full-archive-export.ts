@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import JSZip from 'jszip'
+import { createHash } from 'node:crypto'
 import { generateSIEExport } from './sie-export'
 import { generateTrialBalance } from './trial-balance'
 import { generateIncomeStatement } from './income-statement'
@@ -80,6 +81,16 @@ interface PeriodReports {
   generalLedger: unknown
   journalRegister: unknown
   vatDeclaration: unknown | null
+}
+
+// A missing response body is not an empty register. Do not silently drop
+// a whole table or return a truncated file after a failed later page.
+function fetchArchiveRows<T>(read: Parameters<typeof fetchAllRows<T>>[0]) {
+  return fetchAllRows<T>(async range => {
+    const page = await read(range)
+    if (!page.error && !Array.isArray(page.data)) throw new Error('Arkivexporten saknar registerdata.')
+    return page
+  })
 }
 
 const REPORT_CONCURRENCY = 3
@@ -246,7 +257,7 @@ async function fetchAllPeriods(
   supabase: SupabaseClient,
   companyId: string
 ): Promise<FiscalPeriodRow[]> {
-  const rows = await fetchAllRows<FiscalPeriodRow>(({ from, to }) =>
+  const rows = await fetchArchiveRows<FiscalPeriodRow>(({ from, to }) =>
     supabase
       .from('fiscal_periods')
       .select('id, period_start, period_end, opening_balance_entry_id')
@@ -271,24 +282,19 @@ async function generatePeriodReports(
       generateJournalRegister(supabase, companyId, period.id),
     ])
 
-  let vatDeclaration: unknown = null
-  try {
-    const startDate = new Date(period.period_start)
-    // Annual VAT for an archive must cover the whole räkenskapsår, which may be
-    // extended/shortened — pass the fiscal period so the span isn't truncated to
-    // the calendar year that period_start happens to fall in.
-    vatDeclaration = await calculateVatDeclaration(
-      supabase,
-      companyId,
-      'yearly',
-      startDate.getFullYear(),
-      1,
-      'accrual',
-      { fiscalPeriodId: period.id }
-    )
-  } catch {
-    // VAT declaration may fail if no relevant entries exist — skip gracefully
-  }
+  const startDate = new Date(period.period_start)
+  // Annual VAT for an archive must cover the whole räkenskapsår, which may be
+  // extended/shortened — pass the fiscal period so the span isn't truncated to
+  // the calendar year that period_start happens to fall in.
+  const vatDeclaration = await calculateVatDeclaration(
+    supabase,
+    companyId,
+    'yearly',
+    startDate.getFullYear(),
+    1,
+    'accrual',
+    { fiscalPeriodId: period.id }
+  )
 
   return { trialBalance, incomeStatement, balanceSheet, generalLedger, journalRegister, vatDeclaration }
 }
@@ -315,7 +321,7 @@ async function writeDocuments(
   const manifest: DocumentManifestEntry[] = []
 
   try {
-    const documents = await fetchAllRows<DocumentRow>(({ from, to }) =>
+    const documents = await fetchArchiveRows<DocumentRow>(({ from, to }) =>
       supabase
         .from('document_attachments')
         .select(
@@ -379,6 +385,13 @@ async function writeDocuments(
           }
 
           const buffer = await fileData.arrayBuffer()
+          if (doc.file_size_bytes != null && doc.file_size_bytes !== buffer.byteLength) {
+            throw new Error('Bilagans storlek stämmer inte med registret.')
+          }
+          const hash = createHash('sha256').update(new Uint8Array(buffer)).digest('hex')
+          if (hash !== doc.sha256_hash?.toLowerCase()) {
+            throw new Error('Bilagans kontrollsumma stämmer inte med registret.')
+          }
           // zipPath is fully qualified (`dokument/<year>/<voucher>_<file>` etc.),
           // so write at the archive root — calling `dokument.file(zipPath)`
           // would double-prefix to `dokument/dokument/...`.
@@ -458,8 +471,9 @@ function buildDocumentZipPath(
   }
 
   const candidate = `${folder}/${prefix}${safeName}`
-  if (!usedPaths.has(candidate)) {
-    usedPaths.add(candidate)
+  const pathKey = (path: string) => path.normalize('NFC').toLowerCase()
+  if (!usedPaths.has(pathKey(candidate))) {
+    usedPaths.add(pathKey(candidate))
     return candidate
   }
 
@@ -468,8 +482,14 @@ function buildDocumentZipPath(
   const stem = dotIdx > 0 ? safeName.slice(0, dotIdx) : safeName
   const ext = dotIdx > 0 ? safeName.slice(dotIdx) : ''
   const suffix = doc.id.slice(0, 8)
-  const disambiguated = `${folder}/${prefix}${stem}_${suffix}${ext}`
-  usedPaths.add(disambiguated)
+  let disambiguated = `${folder}/${prefix}${stem}_${suffix}${ext}`
+  // Short UUID prefixes can coincide, and an original name can already
+  // contain the suffix. JSZip silently replaces an existing entry.
+  let index = 2
+  while (usedPaths.has(pathKey(disambiguated))) {
+    disambiguated = `${folder}/${prefix}${stem}_${suffix}_${index++}${ext}`
+  }
+  usedPaths.add(pathKey(disambiguated))
   return disambiguated
 }
 
@@ -525,7 +545,7 @@ async function writeSieSourceFiles(
   const sieFolder = zip.folder('sie')!
 
   try {
-    const imports = await fetchAllRows<SieImportRow>(({ from, to }) =>
+    const imports = await fetchArchiveRows<SieImportRow>(({ from, to }) =>
       supabase
         .from('sie_imports')
         .select(
@@ -620,7 +640,7 @@ async function writeSieSourceFiles(
       originalFolder.file('manifest.json', JSON.stringify(manifest, null, 2))
     }
 
-    const mappings = await fetchAllRows<Record<string, unknown>>(({ from, to }) =>
+    const mappings = await fetchArchiveRows<Record<string, unknown>>(({ from, to }) =>
       supabase
         .from('sie_account_mappings')
         .select('*')
@@ -666,7 +686,7 @@ async function writeMasterData(
 
   const manifest: Array<{file: string; rows: number; bytes: number}> = []
   for (const table of tables) {
-    const rows = await fetchAllRows<unknown>(({ from, to }) => {
+    const rows = await fetchArchiveRows<unknown>(({ from, to }) => {
       const columns = table.parent ? `*,aggregate_parent:${table.parent}!inner(company_id)` as const : '*'
       const companyFilter = table.parent ? 'aggregate_parent.company_id' : 'company_id'
       let query = supabase.from(table.name).select(columns).eq(companyFilter, companyId)
@@ -699,21 +719,17 @@ async function buildEntryToPeriodMap(
   const periodIds = periods.map((p) => p.id)
   if (periodIds.length === 0) return map
 
-  let query = supabase
-    .from('journal_entries')
-    .select('id, fiscal_period_id')
-    .eq('company_id', companyId)
-    .in('status', ['posted', 'reversed'])
-
-  if (scope === 'period') {
-    query = query.eq('fiscal_period_id', periodIds[0])
-  } else {
-    query = query.in('fiscal_period_id', periodIds)
-  }
-
-  const entries = await fetchAllRows<{ id: string; fiscal_period_id: string }>(({ from, to }) =>
-    query.order('id', { ascending: true }).range(from, to)
-  )
+  const entries = await fetchArchiveRows<{ id: string; fiscal_period_id: string }>(({ from, to }) => {
+    let query = supabase
+      .from('journal_entries')
+      .select('id, fiscal_period_id')
+      .eq('company_id', companyId)
+      .in('status', ['posted', 'reversed'])
+    query = scope === 'period'
+      ? query.eq('fiscal_period_id', periodIds[0])
+      : query.in('fiscal_period_id', periodIds)
+    return query.order('id', { ascending: true }).range(from, to)
+  })
 
   for (const entry of entries) {
     map.set(entry.id, entry.fiscal_period_id)
@@ -747,22 +763,19 @@ async function buildSystemDoc(
   periods: FiscalPeriodRow[],
   scope: ArchiveScope
 ): Promise<Record<string, unknown>> {
-  let voucherSeriesQuery = supabase
-    .from('voucher_sequences')
-    .select('voucher_series, last_number, fiscal_period_id')
-    .eq('company_id', companyId)
-
-  if (scope === 'period') {
-    voucherSeriesQuery = voucherSeriesQuery.eq('fiscal_period_id', periods[0].id)
-  }
-
-  const [accountsResult, voucherSeriesResult] = await Promise.all([
-    supabase
+  const [accounts, voucherSeries] = await Promise.all([
+    fetchArchiveRows(({ from, to }) => supabase
       .from('chart_of_accounts')
       .select('account_number, account_name, account_type, is_active')
       .eq('company_id', companyId)
-      .order('account_number'),
-    voucherSeriesQuery,
+      .order('account_number').order('id').range(from, to)),
+    fetchArchiveRows<{ voucher_series: string; last_number: number; fiscal_period_id: string }>(({ from, to }) => {
+      let query = supabase.from('voucher_sequences')
+        .select('voucher_series, last_number, fiscal_period_id')
+        .eq('company_id', companyId)
+      if (scope === 'period') query = query.eq('fiscal_period_id', periods[0].id)
+      return query.order('id').range(from, to)
+    }),
   ])
 
   const branding = getBranding()
@@ -774,10 +787,10 @@ async function buildSystemDoc(
     },
     kontoplan: {
       standard: 'BAS 2026',
-      accounts: accountsResult.data || [],
+      accounts,
     },
-    verifikationsserier: (voucherSeriesResult.data || []).map(
-      (vs: { voucher_series: string; last_number: number; fiscal_period_id?: string }) => ({
+    verifikationsserier: voucherSeries.map(
+      (vs) => ({
         serie: vs.voucher_series,
         senaste_nummer: vs.last_number,
         fiscal_period_id: vs.fiscal_period_id ?? null,

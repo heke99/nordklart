@@ -1,3 +1,5 @@
+import { reverseAccrualsAfterCredit } from '@/lib/bookkeeping/accruals/service'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { creditAmounts, creditItemsFor } from '@/lib/invoices/credit-note'
 /**
  * POST /api/v1/companies/{companyId}/invoices/{id}/credit
@@ -214,7 +216,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       })
     }
 
-    const today = new Date().toISOString().split('T')[0]
+    const today = stockholmToday()
     const creditNoteNumber = `KR-${original.invoice_number ?? original.id.slice(0, 8)}`
     // Compute credit-note items + totals up front (used in both dry-run and commit).
     const creditNoteRow = {
@@ -403,6 +405,10 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         code: 'ORIGINAL_NOT_FLIPPED',
         message: 'Credit note was created but the original invoice could not be marked credited. Reconcile manually.',
       })
+    }
+
+    if (journalEntryId) {
+      warnings.push(...await reverseAccrualsAfterCredit(ctx.supabase, ctx.companyId!, ctx.userId, { invoiceId: original.id }, today))
     }
 
     // Step 5: emit credit_note.created (existing event in the bus). The

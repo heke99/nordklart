@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   deriveAbsenceLineItems,
+  deriveAbsenceFromRows,
+  loadAndDeriveAbsence,
   buildSjukloneperioder,
   type AbsenceDay,
   type DeriveInput,
@@ -282,4 +284,42 @@ it('protects just the remaining VAB day at the eligibility boundary',()=>{
     periodDays:days([['2026-04-01','vab'],['2026-04-02','vab']]),
   }))
   expect(result.lineItems.map(i=>i.is_vacation_basis)).toEqual([true,false])
+})
+
+describe('L5 – calendar boundaries', () => {
+  const params = {
+    employeeId: 'e1', payrollConfig: config, monthlySalary: 21000,
+    periodStart: '2026-04-01', periodEnd: '2026-04-30',
+  }
+
+  it('resets sick protection in April and keeps parental history, separately per employee', () => {
+    const rows = Array.from({length: 180}, (_, i) => ({
+      employee_id: 'e1', absence_type: 'sick', hours: 2,
+      absence_date: new Date(Date.UTC(2026, 2, 31 - i)).toISOString().slice(0, 10),
+    }))
+    for (let i = 0; i < 120; i++) {
+      rows.push({ ...rows[i], absence_type: 'parental' })
+      rows.push({ ...rows[i], employee_id: 'e2', absence_type: 'vab' })
+    }
+    const result = deriveAbsenceFromRows({ ...params, rows: [
+      ...rows,
+      { ...rows[0], absence_date: '2026-04-01' },
+      { ...rows[0], absence_date: '2026-04-02', absence_type: 'parental' },
+      { ...rows[0], absence_date: '2026-04-03', absence_type: 'vab' },
+    ] })
+    expect(result.protectedHours).toBe(4)
+    expect(result.excessSickPayBasis).toBe(0)
+    expect(result.lineItems.find(li => li.item_type === 'parental_leave')?.is_vacation_basis).toBe(false)
+    expect(result.warnings.join(' ')).toContain('ensamstående')
+  })
+
+  it('rejects a failed individual history read instead of silently assuming zero days', async () => {
+    const query = {
+      select: () => query, eq: () => query, gte: () => query, lte: () => query, order: () => query,
+      range: async () => ({ data: null, error: { message: 'history failed' } }),
+    }
+    await expect(loadAndDeriveAbsence({
+      ...params, companyId: 'test', supabase: { from: () => query } as never,
+    })).rejects.toThrow('history failed')
+  })
 })

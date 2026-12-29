@@ -379,15 +379,21 @@ export default function SupplierInvoiceDetailPage() {
     })
     if (!ok) return
     setIsProcessing(true)
-    const res = await fetch(`/api/supplier-invoices/${params.id}/credit`, { method: 'POST' })
-    const result = await res.json()
-    if (!res.ok) {
-      toast({ title: t('credit_failed_title'), description: getErrorMessage(result, { context: 'supplier_invoice' }), variant: 'destructive' })
-    } else {
-      toast({ title: t('credit_success_title') })
-      fetchInvoice()
+    try {
+      const res = await fetch(`/api/supplier-invoices/${params.id}/credit`, { method: 'POST' })
+      const result = await res.json()
+      if (!res.ok) {
+        toast({ title: t('credit_failed_title'), description: getErrorMessage(result, { context: 'supplier_invoice' }), variant: 'destructive' })
+      } else {
+        const description = result.warnings?.map((row: { message: string }) => row.message).join(' ')
+        toast({ title: t('credit_success_title'), description, variant: description ? 'destructive' : 'default' })
+        fetchInvoice()
+      }
+    } catch {
+      toast({ title: t('credit_failed_title'), variant: 'destructive' })
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   async function handleCancellation() {
