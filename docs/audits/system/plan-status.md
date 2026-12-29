@@ -12,7 +12,17 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering på e3df1bb den 29 december 2026
+## Verifiering på 114212e och 11dbdd3 den 29 december 2026
+
+**289 lokalt verifierade, 26 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 28 återstår, varav fem P0, 17 P1, fyra P2 och två utredningar.
+
+- **Helkörning.** 7 514 av 7 514 enhetsprov i 626 filer och 1 007 av 1 007 PostgreSQL-prov i 157 filer godkändes på 114212e. Under den första helkörningen ändrades momskoden och tre prov i två filer läste äldre kontomappning. Efter 129 riktade omprov och 25 separata ruttprov gjordes en ny helkörning. Projektets spärrkontroller och typkontroll passerade. ESLint på ändrad TypeScript-kod i två urval gav noll fel och 17 respektive tre varningar. Isolerat bygge gav 363 av 363 statiska sidor. Efter detta fick tabellen på /privacy tangentbordsfokus. På 11dbdd3 gick bygget inklusive typkontroll åter igenom med 363 sidor. 22 publika sidor per webbläsare klarade axe-urvalet i Chromium och Firefox. Inga nya migreringar. Lokalt manifest och databas omfattar 561 filer. Körkommandona var `TZ=UTC npm test -- --maxWorkers=3 --testTimeout=90000` och `npm run test:pg -- --maxWorkers=1 --testTimeout=90000` med syntetiska bolag.
+- **Avbrott, abonnemang, moms och [samtidig export](prestanda-omprov.md).** F91 skiljer tekniska avbrott från avvisning och bekräftar status utan att upprepa åtgärden. KÖP-8 kontrollerar bytesperiod, provperiod och fakturans utfärdandedag. F17 avbryter exporten vid en sen post som annars kunde tränga undan en rad. F216 varnar för osäkra EU-konton och stoppar CSV respektive XLSX. Bekräfta faktisk kontoplan och affär innan ruta 38 används. Inga kundposter ändrades.
+- **[Skärmläsarprov](omprov-hjalpmedel.md).** F97, F147, F187, F191, F209, F211, F212 och F215 fick lokala omprov med tangentbord och Orcas talutdata. Rättningar omfattar redigering av profil, fakturaraders ordning, bestående sparfel, namngivna mallknappar och PDF i separat flik. F216 fick även uppläsningsprov men kräver fortsatt avstämning av skatteunderlaget.
+- **Nästa verifiering.** Prioritera öppna P0 F100, L1, Å1, B7 och D2. För L1 krävs en samlad AGI med stabila specifikationsnummer, rättelser, frånvaro och kvittenser. Behåll spärren vid flera aktiva körningar. Stäm av F100 med bankens och Skatteverkets testmiljöer. Kontrollera B7 mot deklarationer, konto- och saldobesked, särskilda avdragsvillkor, R46 och aktuell NE, INK1 och SRU. Slutexport är spärrad. Stäm av historiska avslut för D2 mot oberoende myndighetsbeslut. Fortsätt med sista kolumnen i bevisfilerna.
+- **Driftgräns.** Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## Tidigare verifiering på e3df1bb den 29 december 2026
 
 **280 lokalt verifierade, 35 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 37 återstår, varav fem P0, 18 P1, tolv P2 och två utredningar.
 

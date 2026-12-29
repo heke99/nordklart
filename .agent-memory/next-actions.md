@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — omprov på 114212e
+
+Prioritera öppna P0 F100, L1, Å1, B7 och D2. För L1 krävs en samlad AGI med stabila specifikationsnummer, rättelser, frånvaro och kvittenser. Behåll spärren vid flera aktiva körningar. Stäm av F100 med bankens och Skatteverkets testmiljöer. Kontrollera B7 mot deklarationer, konto- och saldobesked, särskilda avdragsvillkor, R46 och aktuell NE, INK1 och SRU. Slutexport är spärrad. Stäm av historiska avslut för D2 mot oberoende myndighetsbeslut. Fortsätt med sista kolumnen i bevisfilerna.
+
 ## 2026-12-29 — omprov på e3df1bb
 
 Prioritera öppna P0 F100, L1, Å1, B7 och D2. För L1 krävs en samlad AGI med stabila specifikationsnummer, rättelser, frånvaro och kvittenser. Behåll spärren vid flera aktiva körningar. Stäm av F100 med bankens och Skatteverkets testmiljöer. Kontrollera B7 mot deklarationer, konto- och saldobesked, särskilda avdragsvillkor, R46 och aktuell NE, INK1 och SRU. Slutexport är spärrad. Stäm av historiska avslut för D2 mot oberoende myndighetsbeslut. Fortsätt med sista kolumnen i bevisfilerna.

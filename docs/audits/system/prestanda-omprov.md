@@ -47,3 +47,18 @@ CPU-begränsning registrerades i processgruppen under alla 124 frågor. Byggjobb
 För omprov körs `node tests/audit/sie-query-cost.mjs` mot den lokala testsocketen. Verifiera separat den [verkliga databasfunktionen med behörighetskontroll](../../../tests/pg/sie-comparative-result.pg.test.ts) via `SIE_BENCHMARK=1 npm run test:pg -- --reporter=verbose --silent=false sie-comparative-result` i ett migrerat lokalt testlabb. Det senare provet bygger 7 000 resultatkonton i en verifikation för kontroll av datamängd och avgränsning. Antalet verifikationer och rollkontroller skiljer sig från modellprovet ovan.
 
 Vid en separat tidtagning i PostgreSQL med rollen `authenticated` tog själva funktionen 2 492,226 ms. JSON-värdet som text var 119 034 byte och alla 7 000 belopp stämde. Prov med 100 000 verifikationer inklusive behörighetskontroller, nät och komplett export återstår innan svarstiden i drift kan bedömas.
+
+## Två samtidiga exporter, F17
+
+Två syntetiska användare hämtade samma 25 000 historikhändelser som JSON respektive CSV via rapportens GET-funktion. Testet simulerar inloggningssessionen. Bolagsval, lokal PostgREST, PostgreSQL, behörigheter och radurval körs på riktigt. Båda läsarna kontrollerade varje id och ordningen medan en nyare rad tillkom.
+
+| Mätning | JSON, 137 325 024 byte | CSV, 129 700 069 byte | Testprocessens RSS före och efter |
+| --- | ---: | ---: | ---: |
+| Första omprovet | 12,557 s | 12,032 s | 314 413 056 → 333 279 232 byte |
+| Under andra tester | 27,677 s | 21,261 s | 297 201 664 → 391 974 912 byte |
+
+Minnesmåtten inkluderar Vitest, båda läsarna och rapportkoden. De mäter varken toppminne eller PostgREST och PostgreSQL. Två mätningar räcker inte för en slutsats om p95 i drift.
+
+En sen insättning nedanför sidans sista nyckel kunde förskjuta en ursprunglig rad ur exporten när återstående antal var exakt en hel sida. Nu lämnas utrymme för en extra rad vid den sista läsningen så att avvikelsen bryter strömmen. Ett avbrutet försök kunde startas om med 1 001 av 1 001 id. Det ger ingen generell garanti för en fryst databasbild över flera anrop.
+
+Kör `node_modules/.bin/vitest run --config tests/audit/export-concurrency.vitest.ts` i ett separat lokalt PostgreSQL-testkluster med `LOCAL_POSTGREST_BIN` och de lokala PG-variablerna i `tests/audit/export-concurrency.spec.ts`. Nästa steg är att mäta även webbläsare, Next-server och nätverk vid inloggad last med separat lastgenerator.

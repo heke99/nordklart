@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på 114212e
+
+F97, F147, F187, F191, F209, F211, F212 och F215 fick lokala omprov med tangentbord och Orcas talutdata. Rättningar omfattar redigering av profil, fakturaraders ordning, bestående sparfel, namngivna mallknappar och PDF i separat flik. F216 fick även uppläsningsprov men kräver fortsatt avstämning av skatteunderlaget.
+
 ## 2026-12-29 — omprov på e3df1bb
 
 B7 fick separata underlag, kontotyp och kontroll av återföring vid avslut utan övertagande. R30 gav 35 000 kr vid upphörande mot 5 000 kr vid fortsatt drift i exemplet i [bokslutsplanen](plan-bokslut.md). Å4 fick manuella nothänvisningar provade i K2-PDF och iXBRL samt K3-utkast. D2 fick en skrivskyddad historikkontroll med 23 syntetiska fall. [Underlag per fynd](bevis-ar.md).

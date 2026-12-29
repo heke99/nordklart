@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov på 114212e
+
+7 514 av 7 514 enhetsprov i 626 filer och 1 007 av 1 007 PostgreSQL-prov i 157 filer godkändes på 114212e. Under den första helkörningen ändrades momskoden och tre prov i två filer läste äldre kontomappning. Efter 129 riktade omprov och 25 separata ruttprov gjordes en ny helkörning. Projektets spärrkontroller och typkontroll passerade. ESLint på ändrad TypeScript-kod i två urval gav noll fel och 17 respektive tre varningar. Isolerat bygge gav 363 av 363 statiska sidor. Efter detta fick tabellen på /privacy tangentbordsfokus. På 11dbdd3 gick bygget inklusive typkontroll åter igenom med 363 sidor. 22 publika sidor per webbläsare klarade axe-urvalet i Chromium och Firefox. Inga nya migreringar. Lokalt manifest och databas omfattar 561 filer.
+
 ## 2026-12-29 — omprov på e3df1bb
 
 7 461 av 7 461 enhetsprov i 623 filer och 1 007 av 1 007 PostgreSQL-prov i 157 filer godkändes på e3df1bb. Första körningen pågick medan tidsavläsningen för köphistoriken ändrades efter en ESLint-anmärkning. Det nya testet hittade inte funktionen i den äldre inlästa modulen. Vid omprov godkändes 70 riktade enhetsprov och 45 PostgreSQL-prov före den nya helkörningen. Typkontroll och projektets spärrkontroller gick igenom. ESLint på ändrade TypeScript-filer gav noll fel och 17 varningar. Isolerat produktionsbygge gav 363 av 363 statiska sidor. Inga nya migreringar. Den lokala databasen och manifestet omfattar 561 filer.
