@@ -1,4 +1,4 @@
-import { adjustmentKeys, adjustmentLabels } from '@/lib/bokslut/enskild-firma/ef-adjustments'
+import { adjustmentKeys, adjustmentLabels, basisLabels, depositTypes, fundEvents } from '@/lib/bokslut/enskild-firma/ef-adjustments'
 import { NextResponse } from 'next/server'
 import {
   extractBearerToken,
@@ -8935,6 +8935,12 @@ export const tools: McpTool[] = [
         ...Object.fromEntries(adjustmentKeys.map(key => [key, {
           type: 'integer', description: adjustmentLabels[key], ...(key === 'r20' ? {} : {minimum:0}),
         }])),
+        ...Object.fromEntries(adjustmentKeys.map(key => [`${key}_basis`, {
+          type: 'integer', minimum: 0, description: basisLabels[`${key}Basis`],
+        }])),
+        deposit_type: { type: 'string', enum: Object.keys(depositTypes), description: 'R28 single account type. Use review for mixed or unsupported deposits.' },
+        fund_event: { type: 'string', enum: Object.keys(fundEvents), description: 'Use ceased only for confirmed cessation requiring full reversal of both funds without transfer. Other special cases require review.' },
+        pfond_opening_total: { type: 'integer', minimum: 0, description: 'Independent total of remaining opening balances from prior declarations. Requires six years of history.' },
         adjustments_before_allocation: { type: 'integer', description: 'Net adjustment including prior losses. Cannot be combined with individual r13–r28 amounts.' },
         positive_allocation_desired: { type: 'integer', minimum: 0, description: 'Requested voluntary R30' },
         saved_allocation: { type: 'integer', minimum: 0 },

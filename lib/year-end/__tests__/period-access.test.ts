@@ -90,7 +90,7 @@ describe('resolveFiscalPeriodAccess', () => {
       access: { ...directAccess, can_write: false, effective_role: 'client_user' },
       purchases: [{
         id: 'purchase-1', fiscal_period_id: null, permanent_access: true,
-        access_starts_at: null, access_expires_at: null, status: 'paid',
+        paid_at: '2025-01-01T00:00:00Z', access_revoked_at: null, access_starts_at: null, access_expires_at: null, status: 'paid',
       }],
     })
     await expect(resolveFiscalPeriodAccess(db as never, 'user-1', 'company-1')).resolves.toMatchObject({
@@ -103,12 +103,23 @@ describe('resolveFiscalPeriodAccess', () => {
     })
   })
 
+  it.each([{paid_at:null}, {access_revoked_at:'2025-06-01T00:00:00Z'}])('excludes incomplete or revoked purchases %j', async change => {
+    const purchases = [{
+      id:'purchase', fiscal_period_id:'period', paid_at:'2025-01-01T00:00:00Z',
+      access_revoked_at:null, access_starts_at:null, access_expires_at:null,
+      permanent_access:true, status:'active', ...change,
+    }]
+    const result = await resolveFiscalPeriodAccess(dbFor({access:directAccess,purchases}).db as never, 'user-1','company-1')
+    expect(result.allowed).toBe(false)
+    expect(result.allowedPeriodIds).toEqual([])
+  })
+
   it('limits one-off access to the purchased fiscal period', async () => {
     const { db } = dbFor({
       access: directAccess,
       purchases: [{
         id: 'purchase-1', fiscal_period_id: 'period-1', permanent_access: true,
-        access_starts_at: null, access_expires_at: null, status: 'active',
+        paid_at: '2025-01-01T00:00:00Z', access_revoked_at: null, access_starts_at: null, access_expires_at: null, status: 'active',
       }],
     })
     const result = await resolveFiscalPeriodAccess(db as never, 'user-1', 'company-1')

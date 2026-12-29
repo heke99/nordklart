@@ -36,6 +36,8 @@ export interface EgenKapitalRow {
 
 export interface NoteEntry {
   generated?: boolean
+  /** Public annotation, linked only by an explicit account or report row. */
+  annotation?: { concept?: string; account?: string; unresolved?: boolean }
   staff_average?: number
   asset_rollforward?: import('../arsredovisning/anlaggningstillgangar-note').CategoryRollforward[]
   /** Note number per K2 convention (1 = redovisningsprinciper). */
@@ -49,6 +51,7 @@ export interface NoteEntry {
 }
 
 export interface IncomeStatementLine {
+  taxonomyConcept?: string | null
   /** Föregående års jämförelsetal (R03). Null when no prior period exists. */
   prior_amount?: number | null
   label: string
@@ -58,6 +61,7 @@ export interface IncomeStatementLine {
 }
 
 export interface BalanceSheetLine {
+  taxonomyConcept?: string | null
   /** Föregående års jämförelsetal (R03). Null when no prior period exists. */
   prior_amount?: number | null
   label: string

@@ -1,4 +1,5 @@
 import 'server-only'
+import { activeYearEndPurchase, type PeriodPurchase } from '@/lib/billing/year-end-purchase'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -29,23 +30,6 @@ type AccessRow = {
 }
 
 type FeatureAccessRow = { allowed: boolean }
-
-type PurchaseRow = {
-  id: string
-  fiscal_period_id: string | null
-  permanent_access: boolean | null
-  access_starts_at: string | null
-  access_expires_at: string | null
-  status: string
-}
-
-function activePurchase(row: PurchaseRow, now: number): boolean {
-  if (!['paid', 'active', 'fulfilled'].includes(row.status)) return false
-  if (row.access_starts_at && new Date(row.access_starts_at).getTime() > now) return false
-  if (row.permanent_access) return true
-  if (!row.access_expires_at) return true
-  return new Date(row.access_expires_at).getTime() >= now
-}
 
 /**
  * Canonical access resolver for SIE import surfaces.
@@ -138,7 +122,7 @@ export async function resolveSieImportAccess(
     }),
     db
       .from('one_time_purchases')
-      .select('id,fiscal_period_id,permanent_access,access_starts_at,access_expires_at,status')
+      .select('id,fiscal_period_id,permanent_access,access_starts_at,access_expires_at,paid_at,access_revoked_at,status')
       .eq('company_id', companyId)
       .eq('purchase_type', 'year_end')
       .order('created_at', { ascending: false }),
@@ -184,8 +168,8 @@ export async function resolveSieImportAccess(
     }
   }
 
-  const allPurchases = (purchases.data ?? []) as PurchaseRow[]
-  const active = allPurchases.filter((row) => activePurchase(row, Date.now()))
+  const allPurchases = (purchases.data ?? []) as PeriodPurchase[]
+  const active = allPurchases.filter((row) => activeYearEndPurchase(row, Date.now()))
   if (active.length > 0) {
     const unassigned = active.find((row) => row.fiscal_period_id === null) ?? null
     const periodIds = [...new Set(

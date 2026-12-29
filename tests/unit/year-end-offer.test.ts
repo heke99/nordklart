@@ -1,3 +1,6 @@
+import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
+import { activeYearEndPurchase } from '@/lib/billing/year-end-purchase'
+
 import { expect, it, vi } from 'vitest'
 import { createElement, type ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -42,4 +45,39 @@ it('KÖP-8 aligns the timing of a plan change with published terms', () => {
     expect(text).toMatch(/granskas?\b|granskar\b/)
     expect(text).not.toContain('aktiveras direkt')
   }
+})
+
+const paid: PurchaseRow = {
+  id: 'purchase', fiscal_period_id: 'period', purchase_type: 'year_end', status: 'paid',
+  created_at: '2025-12-30T12:00:00Z', paid_at: '2025-12-31T23:30:00Z', price_excl_vat: 990, currency: 'SEK',
+  permanent_access: false, access_revoked_at: null, access_starts_at: null, access_expires_at: null,
+}
+const now = Date.parse('2026-02-01T00:00:00Z')
+function history(row: PurchaseRow, unavailable = false) {
+  return renderToStaticMarkup(createElement(PurchaseHistory, {
+    purchases: [row], companyId: 'company', companyName: 'Provfirma', entity: 'enskild_firma', now, unavailable,
+    periods: [{ id:'period', period_start:'2025-01-01', period_end:'2025-12-31', name:'År' }],
+  }))
+}
+
+it('KÖP-7 uses the Swedish payment date, period, net price and document limitations', () => {
+  const html = history(paid)
+  expect(html).toContain('Betalt 2026-01-01')
+  expect(html).toMatch(/990.*exkl. moms/)
+  expect(html).toContain('2025-01-01 – 2025-12-31')
+  expect(html).toContain('äldre räkenskapsår')
+  expect(html).not.toMatch(/INK2|K1-utskrift/)
+  expect(html).toContain('href="/bookkeeping/year-end?period=period&amp;company_id=company"')
+  expect(history({ ...paid, fiscal_period_id:'unavailable' })).not.toContain('Öppna bokslut')
+  expect(history(paid,true)).not.toContain('Öppna bokslut')
+})
+
+it.each([
+  { status:'pending_payment', paid_at:null }, { status:'refunded' }, { paid_at:null },
+  { access_starts_at:'2026-02-01T00:00:01Z' }, { access_expires_at:'2026-02-01T00:00:00Z' },
+  { permanent_access:true, access_revoked_at:'2026-01-01T00:00:00Z' },
+])('does not present an active year for %j', change => {
+  const row = { ...paid,...change }
+  expect(activeYearEndPurchase(row,now)).toBe(false)
+  expect(history(row)).not.toMatch(/>Aktiv<|Öppna bokslut/)
 })

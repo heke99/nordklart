@@ -26,3 +26,35 @@ export function calculateAdjustments(R12: number, input: Partial<Record<keyof ty
   const R29 = R21 - R22 + R23 - R24 - R25 + R26 + R27 - R28
   return {R13,R14,R15,R16,R17,R18,R19,R20,R21,R22,R23,R24,R25,R26,R27,R28,R29}
 }
+
+// Independent amounts in supporting records. Never infer these from net
+// income, the current NE rows or a single BAS account.
+export const basisLabels = {
+  r13Basis: 'R13 · Bokförda ej avdragsgilla kostnader enligt specifikation',
+  r14Basis: 'R14 · Bokförda skattefria intäkter enligt specifikation',
+  r15Basis: 'R15 · Obokförda skattepliktiga intäkter enligt specifikation',
+  r16Basis: 'R16 · Obokförda avdragsgilla kostnader enligt specifikation',
+  r18Basis: 'R18 · Tillgänglig andel enligt fördelningsunderlag eller NEA',
+  r19Basis: 'R19 · Tillgänglig andel enligt fördelningsunderlag eller NEA',
+  r20Basis: 'R20 · Högsta andel enligt makarnas beräkning, utan tecken',
+  r22Basis: 'R22 · Min andel enligt kostnadsunderlag',
+  r23Basis: 'R23 · Min andel enligt intäktsunderlag',
+  r24Basis: 'R24 · Kvarstående underskott enligt föregående R48 efter eventuella beslut',
+  r25Basis: 'R25 · Tillgängligt avdrag enligt N8',
+  r26Basis: 'R26 · Totalt att återföra enligt samtliga underlag, inklusive eventuell N8',
+  r27Basis: 'R27 · Skattepliktiga uttag enligt kontobesked',
+  r28Basis: 'R28 · Faktiska insättningar enligt kontobesked',
+} satisfies Record<`${keyof typeof adjustmentLabels}Basis`,string>
+
+export const fundEvents = {
+  ordinary: 'Ingen tidigare återföring krävs enligt min bedömning',
+  ceased: 'Verksamheten har upphört. Alla fonder ska återföras utan övertagande.',
+  review: 'Övertagande, konkurs, ändrad skattskyldighet eller annat specialfall',
+}
+
+export const depositTypes = {
+  forest: 'Enbart skogskonto',
+  damage: 'Enbart skogsskadekonto',
+  author: 'Enbart upphovsmannakonto',
+  review: 'Flera kontotyper eller annat konto',
+}

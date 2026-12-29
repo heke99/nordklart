@@ -199,3 +199,77 @@ it('keeps unspecified rows unknown for legacy net amounts and prevents double co
   expect(buildEfPreview(ne,{...legacy,r24:0}).scenario).toBeNull()
   expect(buildEfPreview(ne,{category:'full',r20:400}).scenario?.R21).toBe(100400)
 })
+
+describe('B7 source reconciliation and early reversals', () => {
+  const history = {2019:10000,2020:0,2021:5000,2022:10000,2023:0,2024:2000}
+  const ceased = {
+    category:'full' as const, fundEvent:'ceased' as const, pfondHistory:history,
+    pfondOpeningTotal:27000, expansionsfondExistingBalance:3000,
+  }
+
+  it('distinguishes a missing supporting balance from zero for all manual adjustments', async () => {
+    const d = await declaration()
+    for (const key of ['r13','r14','r15','r16','r18','r19','r20','r22','r23','r24','r25','r26','r27','r28']) {
+      const row = {[key]:key === 'r20' ? -500 : 500}
+      const unverified = buildEfPreview(d,row)
+      expect(unverified.inputWarnings.join(' ')).toContain('Underlag saknas för '+key.toUpperCase())
+      expect(buildEfPreview(d,{...row,[key+'Basis']:500}).scenario).not.toBeNull()
+      for (const limit of [0,499]) {
+        const blocked = buildEfPreview(d,{...row,[key+'Basis']:limit})
+        expect(blocked.scenario).toBeNull()
+        expect(blocked.inputWarnings.join(' ')).toContain(key.toUpperCase()+' överstiger')
+      }
+    }
+    expect(buildEfPreview(d,{r24Basis:2000,adjustmentsBeforeAllocation:-2000}).scenario).toBeNull()
+    expect((await http('r24Basis=-1')).status).toBe(400)
+    expect((await http('r24Basis=0&r24Basis=1')).status).toBe(400)
+    expect((await http('depositType=invalid')).status).toBe(400)
+  })
+
+  it('checks individual R28 minimum and rounding only after the account type is known', async () => {
+    const d = await declaration()
+    for (const [depositType,minimum,step] of [['forest',5000,100],['damage',50000,100],['author',10000,1000]] as const) {
+      expect(buildEfPreview(d,{depositType,r28:minimum,r28Basis:minimum}).scenario?.R28).toBe(minimum)
+      for (const amount of [minimum-step,minimum+1]) {
+        expect(buildEfPreview(d,{depositType,r28:amount}).scenario).toBeNull()
+      }
+    }
+    expect(buildEfPreview(d,{depositType:'review',r28:10000}).scenario).toBeNull()
+  })
+
+  it('reconciles an independent opening total and stops on incomplete or conflicting data', async () => {
+    const d = await declaration()
+    for (const change of [
+      {pfondOpeningTotal:26999}, {pfondOpeningTotal:0}, {pfondReversal:26999}, {pfondDesiredAmount:1},
+      {pfondHistory:undefined}, {expansionsfondExistingBalance:undefined}, {expansionsfondDesiredChange:-2999},
+      {expansionsfondDesiredChange:10}, {fundEvent:'review' as const},
+    ]) {
+      expect(buildEfPreview(d,{...ceased,...change}).scenario).toBeNull()
+    }
+    expect(buildEfPreview(d,{pfondOpeningTotal:0}).scenario).toBeNull()
+    expect(buildEfPreview(d,{...ceased,pfondReversal:27000,expansionsfondDesiredChange:-3000}).scenario)
+      .toMatchObject({R32:27000,R34:0,R37:3000,R42:130000,R47:97500})
+  })
+
+  it('includes both reversals in the R30 ceiling only for confirmed cessation and reports them once', async () => {
+    const d = await declaration()
+    const inputs = {...ceased,r24:95000,r24Basis:95000,kapitalunderlag:1000000,positiveAllocationDesired:50000}
+    const result = buildEfPreview(d,inputs)
+    expect(result.draft).toBe(true)
+    expect(result.scenario).toMatchObject({R29:5000,R30:35000,R32:27000,R33:-3000,R34:0,R36:0,R37:3000,R42:0,R47:0,R48:0})
+    expect(result.items.filter(i=>i.ne_ruta==='R32').map(i=>[i.computation.cohort_year,i.computation.was_mandatory]))
+      .toEqual([[2019,true],[2021,true],[2022,true],[2024,true]])
+    expect(buildEfPreview(d,{...inputs,fundEvent:'ordinary'}).scenario).toMatchObject({R30:5000,R32:10000})
+    const params = new URLSearchParams('category=full&fundEvent=ceased&pfondOpeningTotal=27000&expansionsfondExistingBalance=3000&r24=95000&r24Basis=95000&kapitalunderlag=1000000&positiveAllocationDesired=50000')
+    for (const [year,amount] of Object.entries(history)) params.set('pfondOpening'+year,String(amount))
+    const {data} = await (await http(params.toString())).json()
+    expect(data.scenario).toEqual(result.scenario)
+    const {tools}=await import('@/extensions/general/mcp-server/server')
+    const tool=tools.find(t=>t.name==='nordklart_preview_ef_declaration')!
+    const agent=await tool.execute({
+      fiscal_period_id:'p',category:'full',fund_event:'ceased',pfond_opening_total:27000,pfond_history:history,
+      expansionsfond_existing_balance:3000,r24:95000,r24_basis:95000,kapitalunderlag:1000000,positive_allocation_desired:50000,
+    },'c','u',database(),undefined as never)
+    expect(agent).toMatchObject({draft:true,scenario:result.scenario})
+  },60000)
+})

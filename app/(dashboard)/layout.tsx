@@ -258,7 +258,7 @@ export default async function DashboardLayout({
     listCompanyFeatureAccess(supabase, companyId),
     supabase
       .from('one_time_purchases')
-      .select('id, fiscal_period_id, permanent_access, access_starts_at, access_expires_at, status')
+      .select('id, fiscal_period_id, permanent_access, access_starts_at, access_expires_at, paid_at, access_revoked_at, status')
       .eq('company_id', companyId)
       .eq('purchase_type', 'year_end')
       .in('status', ['paid', 'active', 'fulfilled']),

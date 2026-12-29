@@ -1,3 +1,9 @@
+import { ResultStep } from '@/components/bookkeeping/year-end/ResultStep'
+import { makeFiscalPeriod, makeJournalEntry } from '@/tests/helpers'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { PurchaseHistory } from '@/components/billing/PurchaseHistory'
+import { selectYearEndPeriod } from '@/lib/year-end/period-selection'
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { backendPid, getPool, openServiceRoleTx, waitUntilBlocked, withServiceRole } from './setup'
@@ -38,8 +44,8 @@ interface Checkout {
   versionId: string
 }
 
-async function openCheckout(): Promise<Checkout> {
-  const seeded = await seedCompany()
+async function openCheckout(seeded?: Awaited<ReturnType<typeof seedCompany>>): Promise<Checkout> {
+  seeded ??= await seedCompany()
   const { versionId } = await activePlanVersion('year_end_one_time')
   const sessionId = `cs_test_${randomUUID()}`
   await getPool().query(
@@ -159,6 +165,58 @@ async function billingEventCount(companyId: string): Promise<number> {
 }
 
 describe('Stripe checkout completion', () => {
+  it.each(['aktiebolag', 'enskild_firma'] as const)('KÖP-7 hands the confirmed %s purchase to the selected year', async entityType => {
+    const userId = await insertAuthUser()
+    const companyId = await insertCompany({createdBy:userId, entityType, name:'Testföretag'})
+    await insertCompanyMember({userId, companyId, role:'owner'})
+    const fiscalPeriodId = await insertFiscalPeriod({userId,companyId,periodEnd:'2026-11-30'})
+    const checkout = await openCheckout({userId,companyId,fiscalPeriodId})
+    await finalizeCheckout({ sessionId:checkout.sessionId })
+    const { rows } = await getPool().query(`
+      SELECT to_jsonb(p) AS purchase, to_jsonb(f) AS period, c.entity_type, c.name
+      FROM public.one_time_purchases p
+      JOIN public.companies c ON c.id=p.company_id
+      JOIN public.fiscal_periods f ON f.company_id=p.company_id AND f.id=p.fiscal_period_id
+      WHERE p.company_id=$1 AND p.fiscal_period_id=$2`, [companyId, fiscalPeriodId])
+    expect(rows).toHaveLength(1)
+    const {purchase,period,entity_type,name} = rows[0]
+    const html = renderToStaticMarkup(createElement(PurchaseHistory,{
+      purchases:[purchase], periods:[period], entity:entity_type, companyName:name, companyId,
+      unavailable:false, now:Date.now(),
+    }))
+    expect(html).toContain('Betalt')
+    expect(html).toContain('2026-01-01 – 2026-11-30')
+    expect(html).toContain(entityType === 'aktiebolag' ? 'INK2' : 'K1-utskrift')
+    expect(html).not.toContain(entityType === 'aktiebolag' ? 'NE-bilaga' : 'INK2')
+    const href = html.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&')
+    expect(href).toBe('/bookkeeping/year-end?period=' + fiscalPeriodId + '&company_id=' + companyId)
+    const year = new URL(href!, 'https://example.test').searchParams.get('period')
+    expect(selectYearEndPeriod([{...period,id:'another'},period], year)?.id).toBe(fiscalPeriodId)
+    // Isolate the last step from the close transaction tested by year-end-journey-matrix.
+    const finalView = (valid: boolean, periodStart: string) => renderToStaticMarkup(createElement(ResultStep, {
+      companyId, entityType:entity_type, periodStart, periodEnd:period.period_end,
+      result: {
+        closingEntry:makeJournalEntry({id:'closing',company_id:companyId,fiscal_period_id:period.id,source_type:'year_end_closing'}),
+        openingBalanceEntry:makeJournalEntry({id:'opening',company_id:companyId,fiscal_period_id:'next',source_type:'opening_balance'}),
+        nextPeriod:makeFiscalPeriod({id:'next',company_id:companyId,name:'Nästa år'}),
+        runId:'run', previewId:'preview', rulesetVersion:'test', ledgerHash:'ledger', readinessHash:'ready',
+        adjustmentHash:'adjustments', revaluationEntry:null, acknowledgedAt:'2026-12-01',
+        continuity:{valid, discrepancies:[], checked_accounts:1, period_name:period.name, previous_period_name:null},
+      },
+    }))
+    const ready = finalView(true, period.period_start)
+    expect(ready).toContain('/bookkeeping/year-end/reports?period=' + fiscalPeriodId + '&amp;company_id=' + companyId)
+    expect(finalView(false, period.period_start)).not.toContain('/bookkeeping/year-end/')
+    if (entityType === 'aktiebolag') {
+      expect(ready).toContain('/bookkeeping/year-end/arsredovisning?period=' + fiscalPeriodId + '&amp;company_id=' + companyId)
+      expect(ready).not.toContain('NE-bilagan')
+    } else {
+      expect(ready).not.toContain('Skapa årsredovisning')
+      expect(ready).toContain('Förenklat årsbokslut enligt K1')
+      expect(finalView(true, '2025-12-01')).toContain('K1-utskrift saknas')
+    }
+  })
+
   it('creates exactly one purchase and is idempotent across retries', async () => {
     const checkout = await openCheckout()
     const eventId = `evt_${randomUUID()}`

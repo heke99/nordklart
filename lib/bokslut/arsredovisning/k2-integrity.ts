@@ -1,4 +1,4 @@
-import { assetPostFor, assetPosts } from './note-references'
+import { annotationProblems, assetPostFor, assetPosts } from './note-references'
 import { k2EquityRatio } from './k2-equity-ratio'
 import { assessFramework } from './framework-assessment'
 import { formalIncomeStatementLines, formalBalanceSheetLines } from '../formal-report/k2-model'
@@ -99,11 +99,12 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
 
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
-  if (data.accounting_framework !== 'k2' || !model) return []
+  if (data.accounting_framework !== 'k2' || !model) return annotationProblems(data.noter)
   const rows = data.forvaltningsberattelse.flerarsoversikt
   const problems = [
     ...columnProblems(model, 'current', data.fiscal_period.name, rows.at(-1)),
     ...assetProblems(model, data.noter),
+    ...annotationProblems(data.noter),
   ]
   // This template always presents net sales (full income statement).
   // BFNAR 2016:10 p. 5.5. Compare adjacent verified years in öre.
@@ -164,6 +165,6 @@ export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Probl
   if (input.noter.some(note => note.staff_average !== undefined && note.staff_average !== input.medelantalAnstallda.current)) {
     problems.push({ code: 'K2_STAFF_MISMATCH', message: 'Medelantalet anställda avviker från personalnoten.' })
   }
-  problems.push(...assetProblems(input, input.noter))
+  problems.push(...assetProblems(input, input.noter), ...annotationProblems(input.noter))
   return problems.filter((item, index) => problems.findIndex(other => item.message === other.message) === index)
 }

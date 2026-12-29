@@ -35,11 +35,50 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   if (input.kapitalunderlag === undefined) inputWarnings.push('Ange justerat ingående kapitalunderlag för att kontrollera räntefördelningen.')
   const R12 = rutor.R11
   const net = input.adjustmentsBeforeAllocation
-  if (net !== undefined && adjustmentKeys.some(key => input[key] !== undefined)) {
+  if (net !== undefined && (input.depositType || adjustmentKeys.some(key =>
+    input[key] !== undefined || input[`${key}Basis`] !== undefined))) {
     inputWarnings.push('Använd antingen nettojustering eller separata belopp i R13–R28. Töm det andra alternativet för att undvika dubbelräkning.')
     return {...base,scenario:null}
   }
   if (net !== undefined) inputWarnings.push('Endast nettojustering. R13–R28 är inte specificerade var för sig.')
+  if (net === undefined) {
+    const missing: string[] = []
+    const errors: string[] = []
+    for (const key of adjustmentKeys) {
+      const row = key.toUpperCase()
+      const amount = Math.abs(input[key] ?? 0)
+      const basis = input[`${key}Basis`]
+      if (basis === undefined) {
+        if (amount) missing.push(row)
+      } else if (amount > basis) {
+        errors.push(`${row} överstiger angivet underlag på ${basis} kr.`)
+      } else if (amount < basis && key !== 'r25' && key !== 'r28' && key !== 'r20') {
+        inputWarnings.push(`${row} är lägre än underlaget på ${basis} kr. Kontrollera mellanskillnaden.`)
+      }
+    }
+    if (missing.length) inputWarnings.push(`Underlag saknas för ${missing.join(', ')}. Beloppsgränserna mot underlagen har inte kontrollerats.`)
+    // IL 21 kap. 30–31 §§ and 32 kap. 4 §. R28 alone cannot identify
+    // account type, qualifying receipts or the adjusted surplus.
+    if (input.r28) {
+      if (!input.depositType) {
+        inputWarnings.push('Ange kontotyp för att kontrollera lägsta belopp och avrundning i R28.')
+      } else if (input.depositType === 'review') {
+        errors.push('R28 med flera eller andra kontotyper behöver bedömas separat.')
+      } else {
+        const [minimum, step] = {forest:[5000,100], damage:[50000,100], author:[10000,1000]}[input.depositType]
+        if (input.r28 < minimum || input.r28 % step !== 0) {
+          errors.push(`R28 måste vara minst ${minimum} kr och anges i hela ${step}-tal kronor för vald kontotyp.`)
+        }
+        inputWarnings.push(input.depositType === 'author'
+          ? 'Kontrollera även upphovsmannaintäkten, gränsen på två tredjedelar av överskottet och minst 30 000 kr kvar enligt 32 kap. 4 § IL.'
+          : 'Kontrollera skogsintäkterna och att avdraget inte skapar underskott enligt 21 kap. IL.')
+      }
+    }
+    if (errors.length) {
+      inputWarnings.push(...errors)
+      return {...base,scenario:null}
+    }
+  }
   if (input.r18 || input.r19 || input.r20) inputWarnings.push('Kontrollera fördelningen mellan delägare och makar mot gemensamt resultat och eventuell NEA.')
   if (input.r25 || input.r26 || input.r27 || input.r28) inputWarnings.push('Stäm av mot eventuell N8, kontobesked och särskilda villkor för avdrag och återföring.')
   const adjustments = net === undefined ? calculateAdjustments(R12,input) : {
@@ -47,17 +86,25 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     R22:null,R23:null,R24:null,R25:null,R26:null,R27:null,R28:null,R29:R12 + net,
   }
   const {R29} = adjustments
-  const interest = calculateRantefordelning({
-    slrRate: rates[year], surplus: R29, kapitalunderlag: input.kapitalunderlag ?? 0,
-    desiredAmount: input.positiveAllocationDesired, savedAllocation: input.savedAllocation,
-  })
-  if (interest) items.push(interest)
-  const R30 = interest?.ne_ruta === 'R30' ? interest.amount : 0
-  const R31 = interest?.ne_ruta === 'R31' ? interest.amount : 0
-  if (R30 < (input.positiveAllocationDesired ?? 0)) inputWarnings.push('R30 har begränsats till tillgängligt fördelningsbelopp och positivt resultat i R29.')
-
   let R32 = input.pfondReversal ?? 0
   const history = input.pfondHistory
+  // IL 30 kap. 9, 11–14 §§ and 34 kap. 16, 18–23 §§. Only handle
+  // a confirmed cessation without transfer. No inference from account balances.
+  if (input.fundEvent === 'review') {
+    inputWarnings.push('Pröva återföring och eventuellt övertagande av båda fonderna manuellt innan beräkningen fortsätter.')
+    return {...base,scenario:null}
+  }
+  const expansionBalance = input.expansionsfondExistingBalance ?? 0
+  const ceased = input.fundEvent === 'ceased'
+  if (ceased && (!history || input.expansionsfondExistingBalance === undefined)) {
+    inputWarnings.push('När verksamheten upphör behövs sex års fondhistorik och expansionsfondens saldo. Ange 0 för år eller saldo utan fond.')
+    return {...base,scenario:null}
+  }
+  if (ceased && (input.pfondDesiredAmount || (input.expansionsfondDesiredChange !== undefined &&
+      input.expansionsfondDesiredChange !== -expansionBalance))) {
+    inputWarnings.push('Vid full återföring ska R34 vara noll och hela expansionsfonden återföras. Lämna ändringen tom för automatisk återföring.')
+    return {...base,scenario:null}
+  }
   if (history) {
     const oldest = year - PFOND_EF_MAX_HOLD_YEARS
     const years = Array.from({length: PFOND_EF_MAX_HOLD_YEARS}, (_,i) => oldest + i)
@@ -66,20 +113,40 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
       return {...base, scenario:null}
     }
     const available = years.reduce((sum,y) => sum + history[y], 0)
-    if (input.pfondReversal !== undefined && (R32 < history[oldest] || R32 > available)) {
-      inputWarnings.push(`Kontrollera R32. Minst ${history[oldest]} kr måste återföras från ${oldest}. Totalt finns ${available} kr.`)
+    if (input.pfondOpeningTotal !== undefined && input.pfondOpeningTotal !== available) {
+      inputWarnings.push(`Fondhistoriken summerar till ${available} kr och avviker från ingående saldo ${input.pfondOpeningTotal} kr.`)
+      return {...base,scenario:null}
+    }
+    const mandatory = ceased ? available : history[oldest]
+    if (input.pfondReversal !== undefined && (R32 < mandatory || R32 > available)) {
+      inputWarnings.push(`Kontrollera R32. Minst ${mandatory} kr måste återföras. Totalt finns ${available} kr.`)
       return {...base, scenario:null}
     }
     const returns = proposeEfPfondAteforing({
       existingFonder: years.map(y => ({cohort_year:y, balance:history[y]})),
-      closingYear:year, totalReturn:R32,
+      closingYear:year, totalReturn:R32, ceased,
     })
     items.push(...returns)
     R32 = returns.reduce((sum,item) => sum + item.amount, 0)
-    inputWarnings.push('Kontrollera om verksamheten har upphört eller om andra särskilda regler kräver tidigare återföring eller medger övertagande.')
+    if (!input.fundEvent) inputWarnings.push('Kontrollera om verksamheten har upphört eller om andra särskilda regler kräver tidigare återföring eller medger övertagande.')
+  } else if (input.pfondOpeningTotal !== undefined) {
+    inputWarnings.push('Specificera ingående saldo på alla sex avsättningsår för att stämma av periodiseringsfonderna.')
+    return {...base,scenario:null}
   } else {
     inputWarnings.push('Fondhistorik saknas. R32 och obligatorisk återföring har inte kontrollerats.')
   }
+  // IL 33 kap. 5 § third paragraph. At cessation the reversals
+  // remain in the adjusted surplus used to limit positive allocation.
+  const allocationBasis = ceased ? R29 + R32 + expansionBalance : R29
+  const interest = calculateRantefordelning({
+    slrRate: rates[year], surplus: allocationBasis, kapitalunderlag: input.kapitalunderlag ?? 0,
+    desiredAmount: input.positiveAllocationDesired, savedAllocation: input.savedAllocation,
+  })
+  if (interest) items.push(interest)
+  const R30 = interest?.ne_ruta === 'R30' ? interest.amount : 0
+  const R31 = interest?.ne_ruta === 'R31' ? interest.amount : 0
+  if (R30 < (input.positiveAllocationDesired ?? 0)) inputWarnings.push('R30 har begränsats till tillgängligt fördelningsbelopp och positivt justerat resultat.')
+
   const R33 = R29 - R30 + R31 + R32
   const fund = proposeEfPfondAvsattning({surplus:R33, fiscalYear:year, desiredAmount:input.pfondDesiredAmount})
   if (fund) items.push(fund)
@@ -88,7 +155,16 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   const R35 = R33 - R34
   let R36 = 0
   let R37 = 0
-  if (input.expansionsfondKapitalunderlag === undefined) {
+  if (ceased) {
+    R37 = expansionBalance
+    if (R37) items.push({
+      kind:'expansionsfond_ateforing', ne_ruta:'R37', amount:R37,
+      label:'Expansionsfond — återföring vid avslut',
+      description:'Hela expansionsfonden återförs när verksamheten upphör utan övertagande.',
+      computation:{existingBalance:R37, actualChange:-R37, newBalance:0}, warnings:[],
+    })
+    inputWarnings.push('Verksamheten har upphört. R32 och R37 ingår i underlaget för positiv räntefördelning. Kontrollera avslutsåret och återföringarna mot deklarationen.')
+  } else if (input.expansionsfondKapitalunderlag === undefined) {
     inputWarnings.push('Ange justerat kapitalunderlag vid årets slut för att beräkna expansionsfond och kontrollera eventuell tvingande minskning. Ingen ändring har räknats med.')
   } else {
     const expansion = calculateExpansionsfondChange({

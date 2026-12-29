@@ -1,4 +1,4 @@
-import { prepareGeneratedNotes } from './note-references'
+import { prepareGeneratedNotes, attachAnnualAnnotations, type AnnualAnnotation } from './note-references'
 import { columnProblems } from './k2-integrity'
 import { k2EquityRatio } from './k2-equity-ratio'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -247,13 +247,7 @@ export async function buildArsredovisningData(
     companyId,
     fiscalPeriodId,
   )
-  for (const annotation of annualReportAnnotations) {
-    noter.push({
-      number: noter.length + 1,
-      title: annotation.target_id || 'Övrig upplysning',
-      body: annotation.annotation_text,
-    })
-  }
+  const accountNumbers = new Set<string>()
 
   // Kassaflödesanalys + separate equity-changes statement — K3 only. K2
   // mindre företag is exempt from kassaflödesanalys (BFNAR 2016:10 punkt
@@ -335,6 +329,15 @@ export async function buildArsredovisningData(
     if (presentationError) {
       throw new Error(`Presentationsomklassificeringar kunde inte hämtas: ${presentationError.message}`)
     }
+    // A reclassified account may be split across rows. Do not infer a
+    // destination from its original BAS range in that case.
+    for (const row of currentFull.rows) {
+      if (row.account_number < '3000' && row.closing_debit !== row.closing_credit) accountNumbers.add(row.account_number)
+    }
+    for (const row of currentPreClosing.rows) {
+      if (row.account_number >= '3000' && row.closing_debit !== row.closing_credit) accountNumbers.add(row.account_number)
+    }
+    for (const row of presentationRows ?? []) accountNumbers.delete(String(row.account_number))
     formal_report = applyPresentationReclassifications(
       formal_report,
       (presentationRows ?? []).map((row: {
@@ -374,6 +377,9 @@ export async function buildArsredovisningData(
     // missing verified K3 comparatives explicitly.
   }
 
+  const orderedNotes = attachAnnualAnnotations(noter, annualReportAnnotations, {
+    formal_report, resultatrakning, balansrakning,
+  }, accountNumbers)
   const flerarsoversikt = await buildFlerarsoversikt(
     supabase,
     companyId,
@@ -527,7 +533,7 @@ export async function buildArsredovisningData(
     resultatrakning,
     warnings,
     balansrakning,
-    noter,
+    noter: orderedNotes,
     kassaflodesanalys,
     equity_changes_statement,
     signatures: signatureRequests.map((r) => ({
@@ -666,17 +672,17 @@ async function loadAnnualReportAnnotations(
   supabase: SupabaseClient,
   companyId: string,
   fiscalPeriodId: string,
-): Promise<Array<{ target_id: string | null; annotation_text: string }>> {
+): Promise<AnnualAnnotation[]> {
   const { data, error } = await supabase
     .from('year_end_annotations')
-    .select('target_id, annotation_text')
+    .select('target_type, target_id, annotation_text')
     .eq('company_id', companyId)
     .eq('fiscal_period_id', fiscalPeriodId)
     .eq('visibility', 'annual_report')
     .is('superseded_at', null)
     .order('created_at')
   if (error) throw error
-  return (data ?? []) as Array<{ target_id: string | null; annotation_text: string }>
+  return (data ?? []) as AnnualAnnotation[]
 }
 
 interface PeriodRow {

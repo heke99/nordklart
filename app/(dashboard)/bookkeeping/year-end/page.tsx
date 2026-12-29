@@ -633,7 +633,7 @@ function YearEndWizard() {
         />
       )}
 
-      {step === 'result' && result && result.closingEntry.fiscal_period_id === selectedPeriodId && <ResultStep result={result} companyId={companyId} entityType={entityType} periodEnd={activePeriod?.period_end} />}
+      {step === 'result' && result && result.closingEntry.fiscal_period_id === selectedPeriodId && <ResultStep result={result} companyId={companyId} entityType={entityType} periodStart={activePeriod?.period_start} periodEnd={activePeriod?.period_end} />}
     </div>
   )
 }

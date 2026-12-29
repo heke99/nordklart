@@ -1084,7 +1084,7 @@ export function generateK2IxbrlDocument(
   {
     const parts: string[] = [pageHeader(input, 5, totalPages), el('h2', {}, 'Noter')]
     const staffNote = input.noter.find(note => note.staff_average !== undefined)
-      ?? input.noter.find(note => /medelantal.*anst/i.test(note.title))
+      ?? input.noter.find(note => !note.annotation && /medelantal.*anst/i.test(note.title))
     for (const note of input.noter) {
       parts.push(
         el(
@@ -1093,7 +1093,7 @@ export function generateK2IxbrlDocument(
           `Not ${note.number} ${escapeText(note.title)}`,
         ),
       )
-      const isPrinciples = /redovisnings.*principer/i.test(note.title)
+      const isPrinciples = !note.annotation && /redovisnings.*principer/i.test(note.title)
       const isMedelantal = note === staffNote
       if (isPrinciples) {
         parts.push(
@@ -1246,6 +1246,15 @@ export function generateK2IxbrlDocument(
     body +
     '\n</html>\n'
 
+  // The digital template suppresses some zero-value rows even when the
+  // statement model exposes them. Never publish an orphaned manual reference.
+  for (const note of input.noter) {
+    if (note.annotation?.concept && !xhtml.includes(`href="#not-${note.number}"`)) {
+      const problem = `Not ${note.number} saknar hänvisning från motsvarande post i iXBRL.`
+      if (!options.isDraft) throw new Error(problem)
+      warnings.push(problem)
+    }
+  }
   return { xhtml, warnings }
 }
 

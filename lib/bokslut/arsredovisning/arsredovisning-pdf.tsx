@@ -345,7 +345,7 @@ export function ArsredovisningPDF({
         </View>
         {data.resultatrakning.map((line, index) => (
           <View key={`${line.label}-${index}`} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
-            <Text style={styles.colLabel}>{clean(labelWithNotes(data, line.label))}</Text>
+            <Text style={styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>{line.prior_amount == null ? '—' : fmt(line.prior_amount)}</Text>
@@ -365,7 +365,7 @@ export function ArsredovisningPDF({
         </View>
         {data.balansrakning.assets.map((line, index) => (
           <View key={`${line.label}-${index}`} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
-            <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(labelWithNotes(data, line.label))}</Text>
+            <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>{line.prior_amount == null ? '—' : fmt(line.prior_amount)}</Text>
@@ -385,7 +385,7 @@ export function ArsredovisningPDF({
         <Text style={styles.sectionTitle}>Eget kapital och skulder (kr)</Text>
         {data.balansrakning.equity_liabilities.map((line, index) => (
           <View key={`${line.label}-${index}`} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
-            <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(labelWithNotes(data, line.label))}</Text>
+            <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>{line.prior_amount == null ? '—' : fmt(line.prior_amount)}</Text>

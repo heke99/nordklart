@@ -1,8 +1,13 @@
 import { z } from 'zod'
+import { basisLabels } from './ef-adjustments'
 
 // Whole kronor in the NE form. Do not silently coerce blanks or decimals to 0.
 const amount = z.number().int().min(-999_999_999_999).max(999_999_999_999)
 const positive = amount.nonnegative().optional()
+
+const basisFields = Object.fromEntries(
+  Object.keys(basisLabels).map(key => [key, positive]),
+) as Record<keyof typeof basisLabels, typeof positive>
 
 export const efInputSchema = z.object({
   category: z.enum(['full', 'pensioner', 'passive']).optional(),
@@ -11,6 +16,10 @@ export const efInputSchema = z.object({
   r18: positive, r19: positive, r20: amount.optional(),
   r22: positive, r23: positive, r24: positive, r25: positive,
   r26: positive, r27: positive, r28: positive,
+  ...basisFields,
+  depositType: z.enum(['forest', 'damage', 'author', 'review']).optional(),
+  fundEvent: z.enum(['ordinary', 'ceased', 'review']).optional(),
+  pfondOpeningTotal: positive,
   kapitalunderlag: amount.optional(),
   positiveAllocationDesired: positive,
   savedAllocation: positive,

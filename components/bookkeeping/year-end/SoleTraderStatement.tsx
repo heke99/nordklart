@@ -3,7 +3,7 @@
 import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { agmDeadline } from '@/lib/bokslut/arsredovisning/disclosure-checks'
-import { k1Allowed, type k1Figures } from '@/lib/reports/ne-bilaga/k1'
+import { k1Allowed, k1PeriodValid, type k1Figures } from '@/lib/reports/ne-bilaga/k1'
 import { NE_BALANCE_LABELS, NE_RUTA_LABELS } from '@/lib/reports/ne-bilaga/types'
 import { Button } from '@/components/ui/button'
 
@@ -98,16 +98,17 @@ function Sheet({
 
 type StatementProps = {
   periodId: string
+  periodStart: string
   periodEnd: string
   companyId: string
   acknowledged: boolean
 }
 
 export function SoleTraderStatement(props: StatementProps) {
-  return <StatementForm key={[props.companyId, props.periodId, props.periodEnd, props.acknowledged].join(':')} {...props} />
+  return <StatementForm key={[props.companyId, props.periodId, props.periodStart, props.periodEnd, props.acknowledged].join(':')} {...props} />
 }
 
-function StatementForm({ periodId, periodEnd, companyId, acknowledged }: StatementProps) {
+function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledged }: StatementProps) {
   const [data, setData] = useState<Figures>()
   const [turnover, setTurnover] = useState('')
   const [business, setBusiness] = useState('')
@@ -133,7 +134,7 @@ function StatementForm({ periodId, periodEnd, companyId, acknowledged }: Stateme
       const params = new URLSearchParams({ company_id: companyId, period_id: periodId, format: 'k1' })
       const res = await fetch('/api/reports/ne-bilaga?' + params, { cache: 'no-store' })
       const body = await res.json()
-      if (!res.ok || body.data?.year?.id !== periodId || body.data.year.end !== periodEnd) {
+      if (!res.ok || body.data?.year?.id !== periodId || body.data.year.start !== periodStart || body.data.year.end !== periodEnd) {
         setError(typeof body.error === 'string' ? body.error : 'Kontrollera uppgifterna och försök igen.')
         return
       }
@@ -160,7 +161,7 @@ function StatementForm({ periodId, periodEnd, companyId, acknowledged }: Stateme
           om årsredovisning krävs.
         </p>
       </details>
-      <details>
+      {k1PeriodValid(periodStart, periodEnd) ? <details>
         <summary>Förenklat årsbokslut enligt K1 för år som börjar 2026 eller senare</summary>
         <div className="grid gap-3 pt-3 [&_input]:border [&_input]:rounded [&_input]:p-1">
           <label>
@@ -229,7 +230,7 @@ function StatementForm({ periodId, periodEnd, companyId, acknowledged }: Stateme
             </>
           )}
         </div>
-      </details>
+      </details> : <p>K1-utskrift saknas för den här perioden. Färdigställ årsbokslutet externt.</p>}
     </section>
   )
 }

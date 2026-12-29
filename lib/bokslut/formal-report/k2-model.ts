@@ -618,6 +618,7 @@ export function formalIncomeStatementLines(model: K2FormalReportModel): IncomeSt
     .filter((node) => node.reportType === 'income_statement' && node.kind !== 'section' && node.visible)
     .map((node) => ({
       label: node.label,
+      taxonomyConcept: node.taxonomyConcept,
       amount: node.displayCurrent,
       prior_amount: node.displayPrevious,
       is_total: node.kind === 'subtotal' || node.kind === 'total',
@@ -635,6 +636,7 @@ export function formalBalanceSheetLines(model: K2FormalReportModel): {
   assertK2FormalReportModel(model)
   const toLine = (node: K2FormalReportNode): BalanceSheetLine => ({
     label: node.label,
+    taxonomyConcept: node.taxonomyConcept,
     amount: node.displayCurrent,
     prior_amount: node.displayPrevious,
     is_total: node.kind === 'subtotal' || node.kind === 'total',

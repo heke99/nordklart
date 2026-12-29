@@ -69,6 +69,10 @@ export function runAnnualReportPreflight(
   const add = (value: AnnualReportPreflightIssue) => issues.push(value)
 
   for (const problem of annualIntegrityProblems(data)) {
+    if (problem.code === 'ANNUAL_NOTE_REFERENCE') {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message, []))
+      continue
+    }
     if (['FRAMEWORK_ASSESSMENT_REQUIRED','TURNOVER_COMMENT_REQUIRED'].includes(problem.code)) {
       add(issue(problem.code, 'blocking', 'annual_report', problem.message,
         [{ id: 'edit_narrative', label: 'Komplettera årsredovisningen' }]))

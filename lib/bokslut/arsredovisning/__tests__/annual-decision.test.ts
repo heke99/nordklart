@@ -1,4 +1,4 @@
-import { prepareGeneratedNotes, labelWithNotes } from '../note-references'
+import { prepareGeneratedNotes, labelWithNotes, attachAnnualAnnotations } from '../note-references'
 import { assetRollforwardBody } from '../anlaggningstillgangar-note'
 import type { ArsredovisningData } from '../types'
 import { it, expect, vi } from 'vitest'
@@ -263,4 +263,48 @@ it('Å4 renumbers generated references and keeps manually named disclosures sepa
   const k3 = { ...data, accounting_framework: 'k3' as const, formal_report: undefined, noter: notes }
   expect(labelWithNotes(k3, '2081 Aktiekapital')).toBe('2081 Aktiekapital (Not 2)')
   expect(labelWithNotes(k3, '2082 Ej registrerat aktiekapital')).toBe('2082 Ej registrerat aktiekapital')
+})
+
+it('Å4 keeps K2 account and section annotations consistent in PDF and iXBRL', async () => {
+  const notes = attachAnnualAnnotations(data.noter, [
+    { target_type: 'account', target_id: '1930', annotation_text: 'Betalkonto.' },
+    { target_type: 'annual_report_section', target_id: 'Nettoomsättning', annotation_text: 'Tjänsteintäkter.' },
+    { target_type: 'account', target_id: '1930', annotation_text: 'Spärrat saldo.' },
+    { target_type: 'year_end', target_id: 'Medelantal anställda', annotation_text: 'Manuell tilläggsuppgift.' },
+    { target_type: 'year_end', target_id: 'Redovisningsprinciper', annotation_text: 'Övrig kommentar.' },
+  ], data, new Set(['1930']))
+  const annualReport = { ...data, noter: notes }
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  const { xhtml } = generateK2IxbrlDocument(ix)
+  const pdf = await renderToBuffer(ArsredovisningPDF({ data: annualReport, isDraft: false, draftBlockers: [] }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain('Nettoomsättning (Not 2)')
+  expect(text).toContain('Kassa och bank exklusive redovisningsmedel (Not 3, 4)')
+  expect(xhtml).toContain('Nettoomsättning (<a href="#not-2">Not 2</a>)')
+  expect(xhtml).toContain('Kassa och bank (<a href="#not-3">Not 3</a>, <a href="#not-4">Not 4</a>)')
+  expect(xhtml.match(/:RedovisningsVarderingsprinciper"/g)).toHaveLength(1)
+  for (const note of notes.slice(1)) {
+    expect(text).toContain(note.body)
+    expect(xhtml).toContain(note.body)
+  }
+})
+
+it('Å4 blocks a missing K2 account even when a different account shares its BAS range', async () => {
+  const notes = attachAnnualAnnotations(data.noter, [
+    { target_type: 'account', target_id: '1931', annotation_text: 'Oklart konto.' },
+  ], data, new Set(['1930']))
+  const annualReport = { ...data, noter: notes }
+  expect(runAnnualReportPreflight(annualReport, state).issues.map(i => i.code)).toContain('ANNUAL_NOTE_REFERENCE')
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/saknar entydig koppling/)
+})
+
+it('Å4 detects an omitted statement row instead of publishing an orphaned iXBRL reference', async () => {
+  const ix = await input()
+  ix.noter.push({
+    number: 2, title: 'Övrig upplysning', body: 'Upplysning om avsättningar.',
+    annotation: { concept: 'Avsattningar' },
+  })
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/Not 2 saknar hänvisning/)
+  expect(generateK2IxbrlDocument(ix, { isDraft: true }).warnings.join(' ')).toContain('Not 2 saknar hänvisning')
 })

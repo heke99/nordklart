@@ -1,6 +1,6 @@
 'use client'
 
-import { adjustmentLabels } from '@/lib/bokslut/enskild-firma/ef-adjustments'
+import { adjustmentLabels, basisLabels, depositTypes, fundEvents } from '@/lib/bokslut/enskild-firma/ef-adjustments'
 import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -18,12 +18,18 @@ interface EfDeclarationSectionProps {
   fiscalYear: number
 }
 
+const choices = {
+  fundEvent: {label:'Tidig återföring av fonder', options:fundEvents},
+  depositType: {label:'Kontotyp vid insättning i R28', options:depositTypes},
+}
+const choiceKeys = Object.keys(choices) as Array<keyof typeof choices>
 const fields = {
   ...adjustmentLabels,
   adjustmentsBeforeAllocation: 'Alternativ till R13–R28 · Nettojustering inklusive tidigare underskott',
   kapitalunderlag: 'Justerat kapitalunderlag vid föregående års slut',
   positiveAllocationDesired: 'Önskad positiv räntefördelning (R30)',
   savedAllocation: 'Sparat fördelningsbelopp',
+  pfondOpeningTotal: 'Totalt ingående saldo för periodiseringsfonder enligt tidigare deklarationer',
   pfondReversal: 'Återföring av periodiseringsfond inklusive obligatorisk del (R32)',
   pfondDesiredAmount: 'Önskad periodiseringsfond (R34, högst 30 % av R33)',
   expansionsfondKapitalunderlag: 'Justerat kapitalunderlag för expansionsfond vid årets slut',
@@ -38,10 +44,11 @@ const fields = {
   lossStartYear: 'Startår vid allmänt avdrag för nystartad verksamhet (R45)',
   lossUsedGeneral: 'Underskott som utnyttjas som allmänt avdrag (R45)',
   lossUsedCapital: 'Underskott som utnyttjas i kapital (R46)',
-} satisfies Record<Exclude<keyof EfDeclarationPreviewInput, 'category' | 'pfondHistory'>, string>
+  ...basisLabels,
+} satisfies Record<Exclude<keyof EfDeclarationPreviewInput, 'category' | 'pfondHistory' | keyof typeof choices>, string>
 
 type FundKey = `pfondOpening${number}`
-type Overrides = Partial<Record<keyof typeof fields | 'category' | FundKey, string>>
+type Overrides = Partial<Record<keyof typeof fields | 'category' | keyof typeof choices | FundKey, string>>
 function fundKeys(year: number): FundKey[] {
   return Array.from({length:6}, (_, i) => `pfondOpening${year-6+i}` as FundKey)
 }
@@ -55,7 +62,7 @@ function restore(storageKey: string, year: number): Overrides {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
     const values: Overrides = {}
-    for (const key of ['category', ...Object.keys(fields), ...fundKeys(year)] as Array<keyof Overrides>) {
+    for (const key of ['category', ...choiceKeys, ...Object.keys(fields), ...fundKeys(year)] as Array<keyof Overrides>) {
       const value = saved[key] ?? saved[oldKeys[key]]
       if (typeof value === 'string') values[key] = value
     }
@@ -76,6 +83,7 @@ function downloadWorkingCopy(preview: EfDeclarationPreview, values: Overrides) {
       .map(([key,value]) => `${key}\t${value ?? 'Saknar underlag'}`),
     '', 'Inmatade val',
     `Avgiftskategori\t${values.category ? ({full:'Aktiv',pensioner:'Enbart ålderspensionsavgift',passive:'Passiv'} as Record<string,string>)[values.category] : 'Ej angiven'}`,
+    ...choiceKeys.map(key => `${choices[key].label}\t${(choices[key].options as Record<string,string>)[values[key] ?? ''] ?? 'Ej angivet'}`),
     ...Object.entries(fields).map(([key,label]) => `${label}\t${values[key as keyof Overrides] || 'Ej angivet'}`),
     '', 'Periodiseringsfonder vid årets ingång',
     ...fundKeys(Number(period_end.slice(0,4))).map(key => `${key.slice(-4)}\t${values[key] || 'Ej angivet'}`),
@@ -97,6 +105,7 @@ export function EfDeclarationSection(props: EfDeclarationSectionProps) {
 
 function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps) {
   const storageKey = `ef-declaration-overrides:${fiscalPeriodId}`
+  const [showBasis,setShowBasis] = useState(false)
   const [values,setValues] = useState<Overrides | null>(null)
   const [preview,setPreview] = useState<EfDeclarationPreview | null>(null)
   const [error,setError] = useState<string | null>(null)
@@ -174,20 +183,46 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
                 <option value="passive">Passiv, särskild löneskatt (20 %)</option>
               </select>
             </div>
+            {choiceKeys.map(key => (
+              <div key={key} className="space-y-1">
+                <Label htmlFor={`ef-${key}`}>{choices[key].label}</Label>
+                <select id={`ef-${key}`} className="border rounded-md h-9 text-sm px-2 w-full bg-background"
+                  value={values?.[key] ?? ''} onChange={(e) => update(key,e.target.value)}>
+                  <option value="">Ej bedömt</option>
+                  {Object.entries(choices[key].options).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </div>
+            ))}
             <p className="sm:col-span-2 text-sm">Ange positiva belopp för R13–R28 utom R20 där du själv anger tecknet.
               R17 och R21 summeras automatiskt. Om du använder nettojustering ska alla separata justeringar lämnas tomma.</p>
-            {(Object.keys(fields) as Array<keyof typeof fields>).map(key => (
+            {(Object.keys(fields) as Array<keyof typeof fields>).filter(key => !(key in basisLabels)).map(key => (
               <div key={key} className="space-y-1">
                 <Label htmlFor={`ef-${key}`} className="text-xs">{fields[key]}</Label>
                 <Input id={`ef-${key}`} type="number" step="1" value={values?.[key] ?? ''}
                   onChange={e => update(key,e.target.value)} className="tabular-nums h-9"/>
               </div>
             ))}
+            <Button type="button" variant="outline" aria-expanded={showBasis}
+              aria-controls="ef-basis" onClick={() => setShowBasis(!showBasis)}>
+              {showBasis ? 'Dölj underlag för R13–R28' : 'Stäm av R13–R28 mot underlag'}
+            </Button>
+            <div className="sm:col-span-2" id="ef-basis" hidden={!showBasis}>
+              <p className="text-sm my-2">Ange belopp från separata underlag i hela kronor. Noll innebär att inget belopp finns att använda. Tomt fält innebär att gränsen inte har kontrollerats. Avdragsrätten behöver prövas separat.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(Object.keys(basisLabels) as Array<keyof typeof basisLabels>).map(key => (
+                  <div key={key} className="space-y-1">
+                    <Label htmlFor={`ef-${key}`} className="text-xs">{basisLabels[key]}</Label>
+                    <Input id={`ef-${key}`} type="number" step="1" min="0" value={values?.[key] ?? ''}
+                      onChange={e => update(key,e.target.value)} />
+                  </div>
+                ))}
+              </div>
+            </div>
             <fieldset className="sm:col-span-2 grid gap-3 sm:grid-cols-3">
               <legend className="text-sm font-medium">Periodiseringsfonder vid årets ingång</legend>
               <p className="sm:col-span-3 text-sm text-muted-foreground">
                 Ange kvarvarande belopp per avsättningsår. Fyll i alla sex år med noll för år utan fond.
-                Lämna R32 tom för att bara återföra den äldsta fonden. Om alla sex fälten är tomma visas ett exempel utan kontroll av fondhistoriken.
+                Lämna R32 tom för automatisk återföring av det obligatoriska beloppet. Vid avslut utan övertagande krävs alla sex år samt expansionsfondens saldo.
               </p>
               {fundKeys(fiscalYear).map(key => (
                 <div key={key} className="space-y-1">

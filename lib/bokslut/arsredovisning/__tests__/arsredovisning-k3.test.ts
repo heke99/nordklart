@@ -30,6 +30,10 @@ vi.mock('@/lib/supabase/fetch-all', () => ({
   fetchAllRows: vi.fn().mockResolvedValue([]),
 }))
 
+import { execFileSync } from 'node:child_process'
+import { renderToBuffer } from '@react-pdf/renderer'
+import { ArsredovisningK3PDF } from '../arsredovisning-k3-pdf'
+import { annualIntegrityProblems } from '../k2-integrity'
 import { buildArsredovisningData } from '../build-data'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
 import { generateBalanceSheet } from '@/lib/reports/balance-sheet'
@@ -46,6 +50,7 @@ function makeSupabase(opts: {
   entityType?: string
   agmDate?: string | null
   unavailable?: string
+  annotations?: import('../note-references').AnnualAnnotation[]
 }): ChainableMock {
   const from = vi.fn((table: string) => {
     if (table === 'fiscal_periods') {
@@ -140,7 +145,7 @@ function makeSupabase(opts: {
     if (table === 'arsredovisning_signature_requests' || table === 'year_end_annotations') {
       return {
         select() { return this }, eq() { return this }, is() { return this },
-        order: async () => ({ data: [], error: table === opts.unavailable ? new Error('offline') : null }),
+        order: async () => ({ data: table === 'year_end_annotations' ? opts.annotations ?? [] : [], error: table === opts.unavailable ? new Error('offline') : null }),
       }
     }
     if (table === 'employees') {
@@ -468,4 +473,21 @@ it.each(['arsredovisning_signature_requests', 'year_end_annotations'])(
 it('Å4 distinguishes a failed consent lookup from absent signer verification', async () => {
   const db = makeSupabase({accountingFramework:'k3',unavailable:'signed_consents'})
   await expect(buildArsredovisningData(db as never,'co1','fp1')).rejects.toThrow('kontroll av undertecknare')
+})
+
+it('Å4 links manual K3 account notes in statement order and preserves unrelated annotations', async () => {
+  const db = makeSupabase({ accountingFramework: 'k3', annotations: [
+    { target_type: 'account', target_id: '1930', annotation_text: 'Separat bankupplysning.' },
+    { target_type: 'journal_entry', target_id: '1930', annotation_text: 'Verifikation med samma nummer.' },
+    { target_type: 'account', target_id: '3001', annotation_text: 'Upplysning om försäljningen.' },
+    { target_type: 'account', target_id: '1931', annotation_text: 'Okänt konto.' },
+  ] })
+  const annual = await buildArsredovisningData(db as unknown as Parameters<typeof buildArsredovisningData>[0], 'co1', 'fp1')
+  expect(annualIntegrityProblems(annual).map(problem => problem.code)).toEqual(['ANNUAL_NOTE_REFERENCE'])
+  const pdf = await renderToBuffer(ArsredovisningK3PDF({ data: annual, isDraft: true }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain('3001 Försäljning 25% (Not 2)')
+  expect(text).toContain('1930 Bank (Not 3)')
+  expect(text).toContain('Not 3 - 1930 Separat bankupplysning.')
+  expect(text).toContain('Verifikation med samma nummer.')
 })

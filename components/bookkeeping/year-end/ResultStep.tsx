@@ -25,6 +25,7 @@ import { SoleTraderStatement } from './SoleTraderStatement'
 
 interface ResultStepProps {
   entityType?: string
+  periodStart?: string
   periodEnd?: string
   result: YearEndResult
   companyId?: string | null
@@ -39,12 +40,13 @@ export function ResultStep(props: ResultStepProps) {
   return <RunResult key={[companyId, result.closingEntry.company_id, result.closingEntry.fiscal_period_id, result.runId].join(':')} {...props} />
 }
 
-function RunResult({ result, companyId, entityType, periodEnd }: ResultStepProps) {
+function RunResult({ result, companyId, entityType, periodStart, periodEnd }: ResultStepProps) {
   const [acknowledged, setAcknowledged] = useState(Boolean(result.acknowledgedAt))
   const [savingAcknowledgement, setSavingAcknowledgement] = useState(false)
   const [acknowledgementError, setAcknowledgementError] = useState<string | null>(null)
 
   const continuity = result.continuity
+  const reviewed = acknowledged && continuity?.valid === true && !continuity.reason
   const discrepancies = continuity?.discrepancies ?? []
   const acknowledge = useCallback(async () => {
     if (acknowledged || savingAcknowledgement || !continuity?.valid) return
@@ -104,8 +106,8 @@ function RunResult({ result, companyId, entityType, periodEnd }: ResultStepProps
 
       <p>Bekräftelsen gäller avstämningen av saldon. Bokslutshandlingen behöver upprättas, dateras och skrivas under separat.</p>
       {entityType === 'enskild_firma' && periodEnd && (
-        <SoleTraderStatement periodId={result.closingEntry.fiscal_period_id} periodEnd={periodEnd}
-          companyId={companyId ?? result.closingEntry.company_id} acknowledged={acknowledged && Boolean(continuity?.valid)} />
+        <SoleTraderStatement periodId={result.closingEntry.fiscal_period_id} periodStart={periodStart ?? ''} periodEnd={periodEnd}
+          companyId={companyId ?? result.closingEntry.company_id} acknowledged={reviewed} />
       )}
       <Card>
         <CardHeader>
@@ -171,39 +173,26 @@ function RunResult({ result, companyId, entityType, periodEnd }: ResultStepProps
           )}
 
           <div className="flex flex-col sm:flex-row gap-3 sm:justify-end">
-            <Button variant="outline" asChild disabled={!acknowledged}>
-              <Link
-                href={withCompany('/bookkeeping', companyId)}
-                aria-disabled={!acknowledged}
-                tabIndex={acknowledged ? undefined : -1}
-                className={!acknowledged ? 'pointer-events-none opacity-50' : ''}
-              >
-                Till bokföringen
-              </Link>
+            <Button variant="outline" asChild>
+              <Link href={withCompany('/bookkeeping', companyId)}>Till bokföringen</Link>
             </Button>
-            <Button variant="outline" asChild disabled={!acknowledged}>
-              <Link
-                href={yearEndHref(result.closingEntry.fiscal_period_id, companyId ?? result.closingEntry.company_id, true)}
-                aria-disabled={!acknowledged}
-                tabIndex={acknowledged ? undefined : -1}
-                className={!acknowledged ? 'pointer-events-none opacity-50' : ''}
-              >
-                Generera rapporter
-              </Link>
-            </Button>
-            {entityType === 'aktiebolag' && <Button asChild disabled={!acknowledged}>
-              <Link
-                href={withCompany(
+            {reviewed ? (
+              <Button variant="outline" asChild>
+                <Link href={yearEndHref(result.closingEntry.fiscal_period_id, companyId ?? result.closingEntry.company_id, true)}>
+                  Generera rapporter
+                </Link>
+              </Button>
+            ) : <Button variant="outline" disabled>Generera rapporter</Button>}
+            {entityType === 'aktiebolag' && (reviewed ? (
+              <Button asChild>
+                <Link href={withCompany(
                   `/bookkeeping/year-end/arsredovisning?period=${result.closingEntry.fiscal_period_id}`,
-                  companyId,
-                )}
-                aria-disabled={!acknowledged}
-                tabIndex={acknowledged ? undefined : -1}
-                className={!acknowledged ? 'pointer-events-none opacity-50' : ''}
-              >
-                Skapa årsredovisning
-              </Link>
-            </Button>}
+                  companyId ?? result.closingEntry.company_id,
+                )}>
+                  Skapa årsredovisning
+                </Link>
+              </Button>
+            ) : <Button disabled>Skapa årsredovisning</Button>)}
           </div>
         </CardContent>
       </Card>

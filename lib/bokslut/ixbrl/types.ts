@@ -61,6 +61,7 @@ export interface Resultatdisposition {
 
 export interface IxbrlNote {
   generated?: boolean
+  annotation?: import('../arsredovisning/types').NoteEntry['annotation']
   staff_average?: number
   asset_rollforward?: import('../arsredovisning/anlaggningstillgangar-note').CategoryRollforward[]
   number: number

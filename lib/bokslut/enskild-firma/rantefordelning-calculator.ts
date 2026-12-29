@@ -16,7 +16,7 @@ export interface RantefordelningInput {
   kapitalunderlag: number
   /** Statslåneränta vid utgången av november föregående år. */
   slrRate: number
-  /** Justerat resultat före räntefördelning (R29). */
+  /** Justerat resultat enligt IL 33 kap. 5 §, inklusive återföringar vid upphörande. */
   surplus: number
   desiredAmount?: number
   savedAllocation?: number
@@ -74,7 +74,7 @@ export function calculateRantefordelning(
     return {
       kind: 'rantefordelning_positive',
       label: 'Positiv räntefördelning (frivillig)',
-      description: `Årets ränta är ${(positiveRate * 100).toFixed(2)} %. Avdraget begränsas av tillgängligt fördelningsbelopp och överskottet vid R29. Kontrollera även INK1 punkt 11.1.`,
+      description: `Årets ränta är ${(positiveRate * 100).toFixed(2)} %. Avdraget begränsas av tillgängligt fördelningsbelopp och justerat överskott enligt 33 kap. 5 § IL. Kontrollera även INK1 punkt 11.1.`,
       amount: computation.positiveAmount,
       ne_ruta: 'R30',
       computation: computation as unknown as Record<string, unknown>,

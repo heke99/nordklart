@@ -1,18 +1,35 @@
-type YearEndPurchase = {
+export type YearEndPurchase = {
   status: string
-  permanent_access: boolean
+  permanent_access: boolean | null
   access_starts_at: string | null
   access_expires_at: string | null
   access_revoked_at: string | null
+  paid_at: string | null
 }
 
-export function expiredYearEndPurchase(row: YearEndPurchase, now = Date.now()) {
+export type PeriodPurchase = YearEndPurchase & { id: string; fiscal_period_id: string | null }
+
+export function expiredYearEndPurchase(row: Pick<YearEndPurchase, 'permanent_access' | 'access_expires_at'>, now = Date.now()) {
   return !row.permanent_access && !!row.access_expires_at && Date.parse(row.access_expires_at) <= now
 }
 
+// Mirror the purchase branch of the fiscal-period RPC. A payment alone
+// never establishes a company role or permission to write.
 export function activeYearEndPurchase(row: YearEndPurchase, now = Date.now()) {
   return ['paid', 'active', 'fulfilled'].includes(row.status) &&
-    !row.access_revoked_at &&
-    (!row.access_starts_at || Date.parse(row.access_starts_at) <= now) &&
-    !expiredYearEndPurchase(row, now)
+    row.paid_at !== null && Number.isFinite(Date.parse(row.paid_at)) &&
+    row.access_revoked_at === null &&
+    (row.access_starts_at === null || Date.parse(row.access_starts_at) <= now) &&
+    (row.permanent_access === true || row.access_expires_at === null || Date.parse(row.access_expires_at) > now)
+}
+
+export function yearEndDescription(entity?: string | null) {
+  if (entity === 'aktiebolag') return 'Ladda upp SIE och förbered bokslut och INK2. För årsredovisningen finns K2 efter regelprövning. K3 är endast ett utkast.'
+  if (entity === 'enskild_firma') return 'Ladda upp SIE och förbered bokslut och utkast till NE-bilaga för enskild firma.'
+  return 'Ladda upp SIE och förbered bokslut. Kontrollera vilka handlingar som stöds för din företagsform före köp.'
+}
+
+export function soleTraderScope(start?: string) {
+  if (start && start < '2026-01-01') return 'För detta äldre räkenskapsår behöver årsbokslutet färdigställas externt.'
+  return 'För enskild firma finns K1-utskrift från räkenskapsår som börjar 2026 om villkoren är uppfyllda. Ordinarie årsbokslut färdigställs externt.'
 }

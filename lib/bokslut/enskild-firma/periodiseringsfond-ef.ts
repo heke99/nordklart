@@ -61,6 +61,8 @@ export interface EfPfondAteforingInput {
   returns?: Record<number, number>
   /** Total R32, including any mandatory reversal. */
   totalReturn?: number
+  /** IL 30 kap. 9 §. Confirmed cessation without transfer. */
+  ceased?: boolean
 }
 
 export function proposeEfPfondAteforing(
@@ -75,7 +77,7 @@ export function proposeEfPfondAteforing(
       ? fond.balance : Math.min(Math.max(0, requested), fond.balance))
   }, 0)
   for (const fond of funds) {
-    const isMandatory = fond.cohort_year + PFOND_EF_MAX_HOLD_YEARS <= input.closingYear
+    const isMandatory = input.ceased === true || fond.cohort_year + PFOND_EF_MAX_HOLD_YEARS <= input.closingYear
     const amount = isMandatory ? fond.balance : Math.min(Math.max(0, remaining), fond.balance)
     remaining -= amount
     if (amount === 0) continue
@@ -91,7 +93,9 @@ export function proposeEfPfondAteforing(
         return_amount: amount,
         was_mandatory: isMandatory,
       },
-      warnings: isMandatory
+      warnings: input.ceased
+        ? ['Hela fonden återförs eftersom verksamheten har upphört.']
+        : isMandatory
         ? [`Periodiseringsfond ${fond.cohort_year} har nått 6-årsgränsen och måste återföras.`]
         : [],
     })

@@ -1,4 +1,5 @@
 import 'server-only'
+import { activeYearEndPurchase, type PeriodPurchase } from '@/lib/billing/year-end-purchase'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -39,30 +40,8 @@ type FeatureAccessRow = {
   allowed: boolean
 }
 
-export type OneTimePurchaseRow = {
-  id: string
-  fiscal_period_id: string | null
-  permanent_access: boolean | null
-  access_starts_at: string | null
-  access_expires_at: string | null
-  status: string
-}
-
-/**
- * The single definition of "this one-off purchase currently grants access".
- *
- * Exported so the dashboard layout resolves a purchase exactly the way the API
- * does. A `status IN (paid, active, fulfilled)` count alone ignores
- * `access_starts_at` / `access_expires_at` / `permanent_access`, which made the
- * sidebar and the routes disagree about the same purchase.
- */
-export function isPurchaseActive(row: OneTimePurchaseRow, now: number): boolean {
-  if (!['paid', 'active', 'fulfilled'].includes(row.status)) return false
-  if (row.access_starts_at && new Date(row.access_starts_at).getTime() > now) return false
-  if (row.permanent_access) return true
-  if (!row.access_expires_at) return true
-  return new Date(row.access_expires_at).getTime() >= now
-}
+export type OneTimePurchaseRow = PeriodPurchase
+export const isPurchaseActive = activeYearEndPurchase
 
 /**
  * True when ANY of these one-off purchases currently grants access.
@@ -170,7 +149,7 @@ export async function resolveFiscalPeriodAccess(
     }),
     db
       .from('one_time_purchases')
-      .select('id,fiscal_period_id,permanent_access,access_starts_at,access_expires_at,status')
+      .select('id,fiscal_period_id,permanent_access,access_starts_at,access_expires_at,paid_at,access_revoked_at,status')
       .eq('company_id', companyId)
       .eq('purchase_type', 'year_end')
       .order('created_at', { ascending: false }),
