@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — omprov på b6c08d2
+
+256 lokalt verifierade, 59 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 kräver frågestatistik från drift. Prislistan gick inte att läsa i det lokala bygget. Bank- och AI-konfiguration saknades. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-29 — omprov på fa60b26
 
 239 lokalt verifierade, 76 delvis och 2 blockerade. 317 unika ID i 50 arbeten. Inga skarpa åtgärder. Testklustren för denna omgång avstängda.

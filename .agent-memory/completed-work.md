@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov på b6c08d2
+
+Rättade SIE-arkivering och bankkategorisering vid konkurrens, momssatser efter export, byråinbjudningar, dokumentkollisioner, omtolkningshistorik, AGI-kontroller, schablonintäkt i INK2 och pensionsunderlag i NE. NE-arbetskopian är ett textunderlag för avstämning. Se docs/audits/system/plan-status.md för versions- och provgränser.
+
 ## 2026-12-29 — omprov på fa60b26
 
 fa60b26 rättade transaktionellt utkastbyte, omtag av återkommande faktura, import, sena svar, periodval, gräns för omklassificering per konto, återkallelse efter rapportfel och kontroll av äldre K2-år. Elva nya lokalt verifierade poster i bevisfilerna.

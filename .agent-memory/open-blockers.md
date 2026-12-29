@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — omprov på b6c08d2
+
+Å1 saknar bekräftade testpriser och rätt konto. R5 kräver frågestatistik från drift. Prislistan gick inte att läsa i det lokala bygget. Bank- och AI-konfiguration saknades. Inga skarpa betalningar, inlämningar eller produktionsändringar. Äldre SIE-arkiv utan verifierbar originalsession behöver manuell bedömning. Äldre AGI-överföringar utan kontrollsumma behöver stämmas av innan omtag.
+
 ## 2026-12-29 — omprov på fa60b26
 
 Å1 och R5 kvarstår. Prislistan gick inte att nå med lokala värden. Extern kvittens och omtag F135, verklig skärmläsning F191/F216, juridisk notgranskning Å4 och de individuella fortsatta kontrollerna i bevisfilerna återstår.

@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på b6c08d2
+
+En första körning under parallella ändringar blandade äldre kod och migreringar med nya prov för bank och dokument. Nästa körning på d33f33b visade att ett äldre MCP-prov fortfarande simulerade en tom returrad vid lyckad uppdatering. b6c08d2 rättade provsvaret. Det separata provet för förlorad skrivning kräver fortsatt avslag.
+
 ## 2026-12-29 — omprov på fa60b26
 
 Första riktade årsrapportkörningen föll på saknad order-metod i testdubbeln och fem sekunders tidsgräns för PDF. Kompletterade dubbeln, provade fel vid läsning av signeringsunderlag och upplysningar. Hela sviten godkänd med 90 sekunders gräns. Arbetslista med 78 kvarvarande ID kontrollerad mot alla 317.

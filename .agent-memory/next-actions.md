@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — omprov på b6c08d2
+
+P0 omfattar F11, L5, F84, F100, L1, Å1, B7 och D2. För L1 krävs en samlad AGI med kontroller för rättelser, specifikationsnummer och avgiftstak per person och månad. Behåll spärren vid flera aktiva körningar. För B7 återstår bland annat fondhistorik, underlag för avdrag, kontroll av årets blankett och individuell bedömning. Slutexport är spärrad. Fortsätt enligt sista kolumnen i de fyra bevisfilerna.
+
 ## 2026-12-29 — omprov på fa60b26
 
 Åtta öppna P0. Börja med L1, utred flera lönekörningar med samma utbetalningsmånad och överföring till en gemensam AGI. Behåll befintlig spärr tills sammanslagning och ersättningshantering har verifierats. Se även F11, L5, F84, F100, Å1, B7, D2 i docs/audits/system/bevis-*.md. Kör python3 tests/audit/plan-status.py --export ../ för Nordklart-kvar.csv.

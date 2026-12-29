@@ -92,3 +92,10 @@
 [SEM]: https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/semesterlag-1977480_sfs-1977-480/
 [SLP]: https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-1991687-om-sarskild-loneskatt-pa_sfs-1991-687/
 [PRIS]: https://www.skatteverket.se/privat/skatter/beloppochprocent/2026.4.1522bf3f19aea8075ba21.html
+
+## Tillägg efter AGI-omprov den 29 december 2026
+
+- **Sjuklön.** [Lag (1991:1047) om sjuklön, övergångsbestämmelser till SFS 2024:400 punkterna 1–3](https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-19911047-om-sjuklon_sfs-1991-1047/). Från redovisningsperioden juli 2024 ska nya AGI-filer sakna ruta 499. Testet med 4 200 kr kontrollerar att fältet finns i juni och utelämnas i juli. Äldre kostnadsberäkning behöver bedömas separat innan en historisk rättelse görs.
+- **Frånvaro.** Enligt [Skatteverket][AGI] får frånvarouppgifter varken läggas till eller rättas efter inlämning. Behåll uppgifterna vid omtag av ett oskickat utkast. Utelämna dem vid rättelse efter inlämning från 202501 och behåll individuppgiftens specifikationsnummer. En tidigare deklaration som väntar på underskrift behöver först få sin status klarlagd. Kontrollera även att den anställda fått information i tid och att eventuella manuella inlämningar registrerats.
+- **Flera utbetalningar.** [Skatteverkets ifyllnadsanvisning, ruta 570](https://www.skatteverket.se/foretag/arbetsgivare/lamnaarbetsgivardeklaration/safyllerduiarbetsgivardeklarationen.4.2cf1b5cd163796a5c8b66a8.html) tillåter flera individuppgifter för samma mottagare, arbetsgivare och period med skilda specifikationsnummer. Nordklart stoppar tills vidare överföringen vid flera aktiva körningar. Det är en produktbegränsning. Stäm av samtliga utbetalningar, månadstak och rättelser innan stödet utökas.
+- **Omtag.** Kontrollera sparad arbetsgivare, period, körning, inlämningsnummer och kontrollsumma för XML mot det underlag som skickades för kontroll. Äldre överföringar utan kontrollsumma kräver avstämning hos Skatteverket innan nytt försök. En lokal kontroll kan inte visa om en extern signering har skett.

@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov på b6c08d2
+
+7 326 enhetsprov i 616 filer på b6c08d2 och 994 PostgreSQL-prov i 155 filer på d33f33b godkändes. Versionerna skiljer sig bara i ett simulerat svar i ett MCP-prov. Typkontroll och projektets spärrkontroller godkändes. ESLint på ändrade TypeScript-filer gav noll fel och 43 varningar. Det isolerade bygget skapade 363 av 363 statiska sidor. 557 migreringar gav samma schema efter nyinstallation och uppgradering.
+
 ## 2026-12-29 — omprov på fa60b26
 
 fa60b26 gav 7 282/7 282 enhetsprov, 993/993 PostgreSQL-prov, 363/363 byggda sidor, godkänd typkontroll och guards. 556 migreringar jämförda på två installationsvägar. Tre importprov via lokal PostgREST samt riktade Chromiumprov.
