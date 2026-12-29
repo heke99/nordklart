@@ -12,7 +12,17 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering på 1d03805 den 29 december 2026
+## Verifiering på e3df1bb den 29 december 2026
+
+**280 lokalt verifierade, 35 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 37 återstår, varav fem P0, 18 P1, tolv P2 och två utredningar.
+
+- **Helkörning.** 7 461 av 7 461 enhetsprov i 623 filer och 1 007 av 1 007 PostgreSQL-prov i 157 filer godkändes på e3df1bb. Första körningen pågick medan tidsavläsningen för köphistoriken ändrades efter en ESLint-anmärkning. Det nya testet hittade inte funktionen i den äldre inlästa modulen. Vid omprov godkändes 70 riktade enhetsprov och 45 PostgreSQL-prov före den nya helkörningen. Typkontroll och projektets spärrkontroller gick igenom. ESLint på ändrade TypeScript-filer gav noll fel och 17 varningar. Isolerat produktionsbygge gav 363 av 363 statiska sidor. Inga nya migreringar. Den lokala databasen och manifestet omfattar 561 filer. Körkommandona var `TZ=UTC npm test -- --maxWorkers=3 --testTimeout=90000` och `npm run test:pg -- --maxWorkers=1 --testTimeout=90000` med syntetiska bolag.
+- **Engångsköp och årsbokslut.** KÖP-7 verifierades lokalt från simulerat betalningsbesked till köphistorik och periodval för både aktiebolag och enskild firma. Resultatsteget provades separat med syntetiskt avslut. Bokslut, meny, SIE och köphistorik använder samma tidsgräns, återkallelse och krav på betalningsdatum. K1-utskrift kontrollerar även periodens startdatum. Det äldre året hänvisas till extern färdigställning.
+- **Deklaration och årsredovisning.** B7 fick separata underlag, kontotyp och kontroll av återföring vid avslut utan övertagande. R30 gav 35 000 kr vid upphörande mot 5 000 kr vid fortsatt drift i exemplet i [bokslutsplanen](plan-bokslut.md). Å4 fick manuella nothänvisningar provade i K2-PDF och iXBRL samt K3-utkast. D2 fick en skrivskyddad historikkontroll med 23 syntetiska fall. [Underlag per fynd](bevis-ar.md).
+- **Nästa verifiering.** Prioritera öppna P0 F100, L1, Å1, B7 och D2. För L1 krävs en samlad AGI med stabila specifikationsnummer, rättelser, frånvaro och kvittenser. Behåll spärren vid flera aktiva körningar. Stäm av F100 med bankens och Skatteverkets testmiljöer. Kontrollera B7 mot deklarationer, konto- och saldobesked, särskilda avdragsvillkor, R46 och aktuell NE, INK1 och SRU. Slutexport är spärrad. Stäm av historiska avslut för D2 mot oberoende myndighetsbeslut. Fortsätt med sista kolumnen i bevisfilerna.
+- **Driftgräns.** Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## Tidigare verifiering på 1d03805 den 29 december 2026
 
 **279 lokalt verifierade, 36 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 38 återstår, varav fem P0, 19 P1, tolv P2 och två utredningar.
 

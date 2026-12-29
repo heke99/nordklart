@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på e3df1bb
+
+B7 fick separata underlag, kontotyp och kontroll av återföring vid avslut utan övertagande. R30 gav 35 000 kr vid upphörande mot 5 000 kr vid fortsatt drift i exemplet i [bokslutsplanen](plan-bokslut.md). Å4 fick manuella nothänvisningar provade i K2-PDF och iXBRL samt K3-utkast. D2 fick en skrivskyddad historikkontroll med 23 syntetiska fall. [Underlag per fynd](bevis-ar.md).
+
 ## 2026-12-29 — omprov på 1d03805
 
 L1 och F100 har månadsavstämning före export och kontroll av betalningsvyn mot löner och XML. April gav 6 773,50 kr på konto 2731 vid 30 000 kr i två utbetalningar. Två samtidiga granskningar för samma ungdomsrabatt lämnade en körning i utkast. F05 och F45 fick tre nya skrivprov för kund, leverantör och artikel. 22 svarskoder korrigerades och upprepad arkivering bevarar tidsstämplarna. Samtliga 36 lokala HTTP-prov i tests/audit/openapi-recovery.spec.ts passerade mot PostgREST med syntetisk kontext.

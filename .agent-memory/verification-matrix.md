@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov på e3df1bb
+
+7 461 av 7 461 enhetsprov i 623 filer och 1 007 av 1 007 PostgreSQL-prov i 157 filer godkändes på e3df1bb. Första körningen pågick medan tidsavläsningen för köphistoriken ändrades efter en ESLint-anmärkning. Det nya testet hittade inte funktionen i den äldre inlästa modulen. Vid omprov godkändes 70 riktade enhetsprov och 45 PostgreSQL-prov före den nya helkörningen. Typkontroll och projektets spärrkontroller gick igenom. ESLint på ändrade TypeScript-filer gav noll fel och 17 varningar. Isolerat produktionsbygge gav 363 av 363 statiska sidor. Inga nya migreringar. Den lokala databasen och manifestet omfattar 561 filer.
+
 ## 2026-12-29 — omprov på 1d03805
 
 7 441 av 7 441 enhetsprov i 623 filer och 1 005 av 1 005 PostgreSQL-prov i 157 filer godkändes på 1d03805. Den första körningen under pågående kodändringar gav fem fel i mejlprovet. Alla nio prov i filen godkändes vid riktat omprov. På c307534 godkändes typkontroll, projektets spärrkontroller och produktionsbygge med 363 av 363 statiska sidor. ESLint på ändrade TypeScript-filer gav noll fel och sju varningar. Efter bygget tillkom enbart ett PostgreSQL-prov för samtidig granskning. 561 migreringar gav samma schema från tom databas som vid uppgradering av den lokala PostgreSQL 17-databasen.

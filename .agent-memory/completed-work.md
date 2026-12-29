@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov på e3df1bb
+
+KÖP-7 verifierades lokalt från simulerat betalningsbesked till köphistorik och periodval för både aktiebolag och enskild firma. Resultatsteget provades separat med syntetiskt avslut. Bokslut, meny, SIE och köphistorik använder samma tidsgräns, återkallelse och krav på betalningsdatum. K1-utskrift kontrollerar även periodens startdatum. Det äldre året hänvisas till extern färdigställning.
+
 ## 2026-12-29 — omprov på 1d03805
 
 F24, F25 och F145 verifierades lokalt. Samtliga 72 kombinationer av vy, bredd och språk rymdes i Chromium efter omprov av den engelska personalknappen. Escape återställde fokus. Inbjudningar till bolag och byrå kräver meddelande-id. Återkallelse av bolagsinbjudan måste fortfarande avse samma väntande inbjudan. Se [lokalt leveransprov](inbjudan-omprov.md).
