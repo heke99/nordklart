@@ -92,7 +92,7 @@ describe('T8 reconciliation', () => {
     expect(await calculate(db)).toBeNull()
     expect(db.rpc).toHaveBeenCalledWith('account_period_sums', expect.objectContaining({
       p_company_id: 'co', p_fiscal_period_id: 'fp', p_exclude_source_types: ['year_end', 'year_end_closing'],
-    }))
+    }), { count: 'exact' })
     expect(db.from).toHaveBeenCalledWith('tax_declaration_adjustments')
     expect(db.eq).toHaveBeenCalledWith('declaration_type', 'INK2')
     const result = await calculate(makeSupabaseWithPensionLines([premium, booked(24_260),

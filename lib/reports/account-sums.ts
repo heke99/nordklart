@@ -31,18 +31,47 @@ export async function fetchAccountSums(
   const sums: AccountSums = new Map()
 
   if (typeof (supabase as { rpc?: unknown }).rpc === 'function') {
-    const { data, error } = await supabase.rpc('account_period_sums', {
+    const args = {
       p_company_id: params.companyId,
       p_fiscal_period_id: params.fiscalPeriodId,
       p_from_date: params.fromDate ?? null,
       p_to_date: params.toDate ?? null,
       p_exclude_entry_id: params.excludeEntryId ?? null,
       p_exclude_source_types: params.excludeSourceTypes ? [...params.excludeSourceTypes] : null,
-    })
+    }
+    const { data, error, count } = await supabase.rpc('account_period_sums', args, { count: 'exact' })
     if (!error && Array.isArray(data)) {
-      for (const row of data as Array<{ account_number: string; debit: number | string; credit: number | string }>) {
-        sums.set(row.account_number, { debit: Number(row.debit) || 0, credit: Number(row.credit) || 0 })
+      type SumRow = { account_number: string; debit: number | string; credit: number | string }
+      const add = (rows: SumRow[]) => {
+        for (const row of rows) {
+          const debit = Number(row.debit)
+          const credit = Number(row.credit)
+          if (!row.account_number || sums.has(row.account_number) || !Number.isFinite(debit) || !Number.isFinite(credit)) {
+            throw new Error('Ogiltiga eller dubbla kontosummor.')
+          }
+          sums.set(row.account_number, { debit, credit })
+        }
       }
+      // A server-side row limit can truncate a successful response. Only
+      // retry in account order when needed. Never mix in the unsorted page.
+      // PostgREST reports null if it could not provide the requested count.
+      // Legacy adapters omit it. Reject boundary-sized uncounted responses.
+      if (count === null || (count === undefined && data.length >= 1000)) {
+        throw new Error('Antalet kontosummor kunde inte verifieras.')
+      }
+      if (count != null && count > data.length) {
+        while (sums.size < count) {
+          const page = await supabase.rpc('account_period_sums', args, { count: 'exact' })
+            .order('account_number').range(sums.size, Math.min(count, sums.size + 1000) - 1)
+          if (page.error || page.count !== count || !Array.isArray(page.data) || !page.data.length) {
+            throw new Error('Ofullständiga eller ändrade kontosummor.')
+          }
+          add(page.data)
+        }
+      } else {
+        add(data)
+      }
+      if (count != null && count !== sums.size) throw new Error('Fel antal kontosummor.')
       return sums
     }
     if (params.excludeSourceTypes?.length && error?.code !== 'PGRST202') {

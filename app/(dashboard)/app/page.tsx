@@ -1,4 +1,3 @@
-import { createOpeningBalanceReader } from '@/lib/reports/opening-balances'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import DashboardContent from '@/components/dashboard/DashboardContent'
@@ -7,7 +6,7 @@ import { sumReceivablesSek } from '@/lib/invoices/outstanding'
 import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
 import { getWorklistCounts, listSuggestedMatches } from '@/lib/worklist'
 import { resolveDashboardWorkspaceState } from '@/lib/dashboard/workspace-state'
-import { generateResultatrapport } from '@/lib/reports/resultatrapport'
+import { generateResultatrapport, readOpeningForResultKpis } from '@/lib/reports/resultatrapport'
 import { stockholmToday, stockholmStartOfMonth } from '@/lib/dates/stockholm'
 import type { Deadline } from '@/types'
 
@@ -158,7 +157,7 @@ export default async function DashboardPage() {
       const clampedToday = today <= activePeriod.period_end ? today : (activePeriod.period_end as string)
       const monthFrom =
         startOfMonthStr >= activePeriod.period_start ? startOfMonthStr : (activePeriod.period_start as string)
-      const readOpening = createOpeningBalanceReader()
+      const readOpening = readOpeningForResultKpis
       const [ytdReport, mtdReport] = await Promise.all([
         generateResultatrapport(supabase, companyId, activePeriod.id, { readOpening, toDate: clampedToday }),
         generateResultatrapport(supabase, companyId, activePeriod.id, {

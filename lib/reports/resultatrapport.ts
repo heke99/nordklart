@@ -17,6 +17,14 @@ const CLASS_LABELS: Record<number, string> = {
   8: '8 Finansiella poster och bokslutsdispositioner',
 }
 
+// Only used by the dashboard's bounded P&L movement reports. Opening
+// amounts cannot contribute to period_credit - period_debit. Keep the
+// voucher exclusion and fail if the period vanished during the read.
+export const readOpeningForResultKpis: typeof getOpeningBalances = async (_db, _company, period) => {
+  if (!period) throw new Error('Räkenskapsåret kunde inte läsas.')
+  return { balances: new Map(), obEntryId: period.opening_balance_entry_id }
+}
+
 /**
  * Resultatrapport — operational P&L report.
  *
