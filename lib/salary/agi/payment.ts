@@ -54,13 +54,16 @@ export function paymentMatches(
 // This serializer supports one current payroll per payment month. Block
 // partial declarations even before a competing payroll has generated XML.
 export async function singlePaymentRun(db: SupabaseClient, companyId: string, period: string, runId: string) {
+  const { data, error } = await paymentRuns(db, companyId, period).limit(2)
+  return !error && data?.length === 1 && data[0].id === runId
+}
+
+export function paymentRuns(db: SupabaseClient, companyId: string, period: string) {
   const [year, month] = period.split('-').map(Number)
-  const { data, error } = await db.from('salary_runs').select('id')
+  return db.from('salary_runs').select('id', { count: 'exact' })
     .eq('company_id', companyId).in('status', ['review', 'approved', 'paid', 'booked'])
     .gte('payment_date', period + '-01')
     .lte('payment_date', new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10))
-    .limit(2)
-  return !error && data?.length === 1 && data[0].id === runId
 }
 
 type PaymentDeclaration = Parameters<typeof paymentMatches>[1] & {

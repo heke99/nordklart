@@ -14,6 +14,7 @@ vi.mock('../calculation-engine', async (orig) => ({
 }))
 
 import { runSalaryCalculation } from '../run-calculation'
+import { loadPayrollConfig } from '../payroll-config'
 
 const COMPANY = 'c1'
 const RUN = { id: 'run-1', company_id: COMPANY, status: 'draft', payment_date: '2026-03-25', period_year: 2026, period_month: 3 }
@@ -39,14 +40,17 @@ function makeSupabase(tables: Record<string, unknown>, rpcResult: { data: unknow
     const q: Record<string, unknown> = {}
     let rangeFrom = 0
     let history = false
+    let month = false
     for (const m of ['select', 'eq', 'in', 'gte', 'lte', 'lt', 'or', 'order', 'not', 'is']) q[m] = () => q
     q.select = (fields: string) => {
       history = fields.includes('salary_runs!inner')
+      month = history && fields.includes('avgifter_basis')
       return q
     }
     q.range = (a: number) => { rangeFrom = a; return q }
     q.single = async () => ({ data: tables[table], error: null })
     q.then = (resolve: (v: unknown) => void) => {
+      if (month) return resolve({ data: tables.month ?? [], error: tables.monthError ?? null })
       if (history) return resolve({ data: tables.history ?? [], error: tables.historyError ?? null })
       resolve({ data: rangeFrom === 0 ? (Array.isArray(tables[table]) ? tables[table] : []) : [], error: null })
     }
@@ -294,5 +298,51 @@ describe('F33 and F197 – time and saved settings through to journal drafts',()
     expect(result.salaryInput.voucher_series).toBe('L')
     expect(result.vacationInput?.voucher_series).toBe('L')
     expect(result.vacationInput?.lines.find(l=>l.account_number==='2920')?.credit_amount).toBe(350)
+  })
+})
+
+describe('L1 payment-month cap in persisted pay', () => {
+  const run = {...RUN, payment_date:'2026-04-10'} // salary for March
+  const youth = employee('e1',{monthly_salary:10000,personnummer:'200401019807',identity_reference:'ref'})
+  const calculate = async (rows:Record<string,unknown>) => {
+    const {client,rpc} = makeSupabase({salary_runs:run,salary_run_employees:[youth],...rows},{data:run,error:null})
+    const result = await runSalaryCalculation({supabase:client,companyId:COMPANY,salaryRunId:RUN.id,log,requestId:'r'})
+    return {result, rpc}
+  }
+
+  it('consumes an overridden basis including later booked payments without inflating YTD', async () => {
+    const {result,rpc} = await calculate({month:[
+      {employee_id:'e1',avgifter_basis:15000,avgifter_basis_override:20000,employee:{identity_reference:'ref'}},
+      {employee_id:'e2',avgifter_basis:25000},
+    ]})
+    expect(result.ok).toBe(true)
+    const args = rpc.mock.calls[0][1]
+    expect(args.p_employees[0].update).toMatchObject({
+      ytd_gross:10000,avgifter_category:'youth',avgifter_basis:10000,avgifter_amount:2611.5,
+    })
+    expect(args.p_totals.total_avgifter).toBe(2611.5)
+  })
+
+  it('never applies an uncapped discount when the configured rate lacks a cap', async () => {
+    const config = await loadPayrollConfig({} as never, 2026)
+    vi.mocked(loadPayrollConfig).mockResolvedValueOnce({...config,avgifterYouthSalaryCap:null})
+    const {result,rpc} = await calculate({})
+    expect(result).toMatchObject({ok:false,code:'VALIDATION_ERROR'})
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('stops when the payment-month query fails', async () => {
+    const {result,rpc} = await calculate({monthError:{message:'failure'}})
+    expect(result).toMatchObject({ok:false,code:'DATABASE_ERROR'})
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('prevents a second discount across contracts for one recipient', async () => {
+    const other = employee('old',{identity_reference:'ref'})
+    for (const rows of [{month:[{...other,avgifter_basis:20000}]},{salary_run_employees:[youth,other]}]) {
+      const {result,rpc} = await calculate(rows)
+      expect(result).toMatchObject({ok:false,code:'VALIDATION_ERROR'})
+      expect(rpc).not.toHaveBeenCalled()
+    }
   })
 })

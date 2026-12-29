@@ -100,18 +100,31 @@ describe('GET /api/skatteverket/tax-payments/[period]', () => {
     expect(body.data).toBeNull()
   })
 
-  it.each([1,2])('checks %i payrolls before showing payment fields', async runs => {
+  it('distinguishes a read failure from a missing declaration', async () => {
+    mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
+    mockFrom.mockReturnValue(mockChain({ data: null, error: { message: 'failed' } }))
+    const response = await GET(new Request(url), createMockRouteParams({ period: '2026-04' }))
+    expect(response.status).toBe(500)
+  })
+
+  it.each([[1, 1000, 200], [2, 1000, 409], [1, 900, 409]])('checks %i payrolls and tax %i before showing payment fields', async (runs, tax, status) => {
     mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
     mockFrom.mockReset()
-      .mockReturnValueOnce(mockChain({data:{salary_run_id:'run', total_tax:1000, total_avgifter:314, tax_paid_at:null}}))
+      .mockReturnValueOnce(mockChain({data:{salary_run_id:'run', total_tax:1000, total_avgifter:314, tax_paid_at:null,
+        employee_count:1, xml_content:'<gem:RedovisningsPeriod faltkod="006">202604</gem:RedovisningsPeriod>' +
+          '<gem:SummaSkatteavdr faltkod="497">1000</gem:SummaSkatteavdr>' +
+          '<gem:SummaArbAvgSlf faltkod="487">314</gem:SummaArbAvgSlf>' +
+          '<gem:AvdrPrelSkatt faltkod="001">1000</gem:AvdrPrelSkatt>'}}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{tax_withheld:tax,avgifter_rate:0.3142,avgifter_amount:314}]}))
       .mockReturnValueOnce(mockChain({data:[{id:'run'},{id:'other'}].slice(0,runs)}))
       .mockReturnValueOnce(mockChain({data:{vat_base_over_40m:false}}))
 
     const response = await GET(new Request(url), createMockRouteParams({ period: '2026-04' }))
     const body = await response.json()
 
-    expect(response.status).toBe(runs === 1 ? 200 : 409)
-    if (runs === 1) expect(body.data.total_tax).toBe(1000)
+    expect(response.status).toBe(status)
+    expect(body.data?.xml_content).toBeUndefined()
+    if (status === 200) expect(body.data.total_tax).toBe(1000)
     else expect(body.data).toBeUndefined()
   })
 })

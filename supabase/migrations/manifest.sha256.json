@@ -2801,6 +2801,11 @@
       "file": "20261229201300_atomic_skattekonto_draft.sql",
       "version": "20261229201300",
       "sha256": "fff54694208e10cef12d3ad952fda7fd7d5ca90293cfdbcfb475aeba62bdf764"
+    },
+    {
+      "file": "20261229201400_salary_youth_month_basis.sql",
+      "version": "20261229201400",
+      "sha256": "94abffa43a87aa6b65304ec621a7188bb3c87437f3ee17491f2c06ba3a4f7932"
     }
   ]
 }

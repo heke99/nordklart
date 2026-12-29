@@ -20,6 +20,8 @@ import { useCanWrite } from '@/lib/hooks/use-can-write'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
 import type { SalaryRun, SalaryRunEmployee, Employee, CreateJournalEntryLineInput } from '@/types'
+import { MonthReviewNotice } from '@/components/salary/MonthReviewNotice'
+import type { MonthReview } from '@/lib/salary/agi/month-review'
 import { AGIPanel } from '@/components/salary/AGIPanel'
 import { PaymentFilePanel } from '@/components/salary/PaymentFilePanel'
 import { TaxPaymentPanel } from '@/components/salary/TaxPaymentPanel'
@@ -70,6 +72,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [addEmployeeKey, setAddEmployeeKey] = useState(0)
   const [preferredPaymentFormat, setPreferredPaymentFormat] = useState<'bg_lb' | 'pain001'>('bg_lb')
+  const [monthReview, setMonthReview] = useState<MonthReview>(null)
   const [taxConflict, setTaxConflict] = useState(false)
   const [taxPayment, setTaxPayment] = useState<{
     tax_payment_file_generated_at: string | null
@@ -86,12 +89,13 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
     if (res.ok) {
       const { data } = await res.json()
       setRun(data)
+      setMonthReview(data.monthReview)
       setTaxPayment(null)
       setTaxConflict(false)
-      if (data?.payment_date && data.agi_generated_at) {
+      if (data?.payment_date && data.agi_generated_at && !data.monthReview) {
         const period = data.payment_date.slice(0, 7)
         const txRes = await fetch(`/api/skatteverket/tax-payments/${period}`)
-        if (txRes.status === 409) setTaxConflict(true)
+        if (!txRes.ok) setTaxConflict(true)
         if (txRes.ok) {
           const tx = await txRes.json()
           setTaxPayment(tx.data?.salary_run_id === id ? tx.data : null)
@@ -563,12 +567,13 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       )}
 
       {/* Tax payment (skatt + arbetsgivaravgifter) — once AGI has been generated */}
+      {run.status === 'booked' && <MonthReviewNotice review={monthReview} period={run.payment_date.slice(0, 7)} />}
       {taxConflict && (
         <p role="alert" className="text-destructive">
           Skattebetalningen kunde inte stämmas av. Kontrollera alla lönekörningar i utbetalningsmånaden före betalning.
         </p>
       )}
-      {run.status === 'booked' && run.agi_generated_at && taxPayment && (
+      {run.status === 'booked' && run.agi_generated_at && !monthReview && taxPayment && (
         <TaxPaymentPanel
           period={run.payment_date.slice(0, 7)}
           paymentDate={taxPayment.paymentDate}
@@ -593,10 +598,10 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
             filingDeadline={taxPayment?.filingDeadline}
             agiGeneratedAt={run.agi_generated_at}
             agiSubmittedAt={run.agi_submitted_at}
-            readOnly={!canWrite}
+            readOnly={!canWrite || !!monthReview || taxConflict}
             onChange={loadRun}
           />
-          {canWrite && (
+          {canWrite && !monthReview && (
             <div className="flex justify-end">
               <Button
                 variant="outline"

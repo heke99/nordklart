@@ -1332,3 +1332,29 @@ describe('L5 and L9 vacation basis',()=>{
     expect(result.grossSalary).toBe(22400)
   })
 })
+
+describe('L1 monthly youth cap', () => {
+  const youth = {personnummer:'mock_born_2004', paymentDate:'2026-06-25', monthlySalary:10000}
+  it.each([
+    [0,2081], [15000,2081], [20000,2611.5], [25000,3142], [40000,3142],
+  ])('charges the marginal contribution after %i kr of booked basis', (bookedMonthAvgifterBasis, expected) => {
+    const current = calculateSalary(makeBasicInput({...youth,bookedMonthAvgifterBasis}),config2026,[])
+    expect(current.avgifterBasis).toBe(10000)
+    expect(current.avgifterAmount).toBe(expected)
+  })
+
+  it('includes benefits and rounds the month once across multiple payments', () => {
+    let basis = 0
+    let amount = 0
+    for (const monthlySalary of [12500.02, 12499.98, 2000, 1000]) {
+      const current = calculateSalary(makeBasicInput({
+        ...youth, monthlySalary, bookedMonthAvgifterBasis:basis,
+        lineItems:[lineItem({itemType:'benefit_car',amount:500})],
+      }),config2026,[])
+      basis += current.avgifterBasis
+      amount += current.avgifterAmount
+    }
+    expect(basis).toBe(30000)
+    expect(amount).toBeCloseTo(6773.5, 2)
+  })
+})

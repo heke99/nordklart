@@ -34,3 +34,52 @@ export async function payHistory(db: SupabaseClient, companyId: string, paymentD
   }
   return totals
 }
+
+type ContributionRow = {
+  employee_id: string
+  employee?: unknown
+  removed_from_agi?: boolean
+  avgifter_basis: number
+  avgifter_basis_override?: number | null
+}
+
+export type MonthBases = {
+  byEmployee: Map<string, number>
+  // Null indicates multiple contracts for the same recipient.
+  employeeByIdentity: Map<string, string | null>
+}
+
+/** Already booked contributions consume the cap even if the draft's
+ * payment date is earlier. Keep this window separate from payslip YTD. */
+export async function bookedMonthBases(db: SupabaseClient, companyId: string, paymentDate: string) {
+  const [year, month] = paymentDate.split('-').map(Number)
+  const nextMonth = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10)
+  const rows = await fetchAllRows<ContributionRow>(async ({from, to}) => {
+    const { data, error } = await db.from('salary_run_employees')
+      .select('employee_id, removed_from_agi, avgifter_basis, avgifter_basis_override, employee:employees(identity_reference), salary_run:salary_runs!inner(payment_date, status)')
+      .eq('company_id', companyId)
+      .eq('salary_run.status', 'booked')
+      .gte('salary_run.payment_date', paymentDate.slice(0, 7) + '-01')
+      .lt('salary_run.payment_date', nextMonth)
+      .order('id')
+      .range(from, to)
+    if (error || !data) throw new Error('Månadens avgiftsunderlag kunde inte läsas')
+    return { data, error: null }
+  })
+  const byEmployee = new Map<string, number>()
+  const employeeByIdentity = new Map<string, string | null>()
+  for (const row of rows) {
+    if (row.removed_from_agi) continue
+    const basis = row.avgifter_basis_override ?? row.avgifter_basis
+    if (!Number.isFinite(basis) || basis < 0) throw new Error('Månadens avgiftsunderlag är ofullständigt')
+    const id = row.employee_id
+    byEmployee.set(id, roundOre((byEmployee.get(id) ?? 0) + basis))
+    const identity = row.employee && typeof row.employee === 'object' && 'identity_reference' in row.employee
+      ? row.employee.identity_reference : null
+    if (typeof identity === 'string' && identity) {
+      const existing = employeeByIdentity.get(identity)
+      employeeByIdentity.set(identity, existing === undefined || existing === id ? id : null)
+    }
+  }
+  return { byEmployee, employeeByIdentity }
+}

@@ -1,4 +1,4 @@
-import { payHistory } from './pay-history'
+import { bookedMonthBases, type MonthBases, payHistory } from './pay-history'
 import { effectivePay, isNetDeduction } from './effective-pay'
 import { forPayrollCalculation } from '@/lib/salary/employee-identity'
 /**
@@ -30,7 +30,7 @@ import { forPayrollCalculation } from '@/lib/salary/employee-identity'
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { calculateSalary } from './calculation-engine'
+import { calculateSalary, YOUTH_AVGIFT_PERIOD } from './calculation-engine'
 import { loadPayrollConfig, serializePayrollConfig } from './payroll-config'
 import { fetchAllTaxTableRatesForRun, TaxTableUnavailableError } from './tax-tables'
 import { absenceLookbackStart, deriveAbsenceFromRows } from './derive-absence-line-items'
@@ -235,9 +235,19 @@ export async function runSalaryCalculation(
 
   // 6. Booked payments in the same calendar year, including earlier
   // bookings on the same payment date. The current run is still in draft.
+  let monthBases: MonthBases | undefined
   let ytdByEmployee: Awaited<ReturnType<typeof payHistory>>
   try {
     ytdByEmployee = await payHistory(supabase, companyId, run.payment_date)
+    if (run.payment_date >= YOUTH_AVGIFT_PERIOD.from && run.payment_date <= YOUTH_AVGIFT_PERIOD.to) {
+      if (config.avgifterYouthRate != null && !(config.avgifterYouthSalaryCap && config.avgifterYouthSalaryCap > 0)) {
+        return {
+          ok: false, code: 'VALIDATION_ERROR',
+          details: { issues: ['Månadsgräns för nedsatt arbetsgivaravgift saknas i årets löneinställningar.'] },
+        }
+      }
+      monthBases = await bookedMonthBases(supabase, companyId, run.payment_date)
+    }
   } catch {
     return { ok: false, code: 'DATABASE_ERROR', details: { reason: 'salary_history_unavailable' } }
   }
@@ -513,6 +523,16 @@ export async function runSalaryCalculation(
 
     // 8f. Run the engine for this employee.
     const ytd = ytdByEmployee.get(sre.employee_id) ?? { gross: 0, tax: 0, net: 0, vacationEarned: 0 }
+    if (monthBases && emp.identity_reference) {
+      const existing = monthBases.employeeByIdentity.get(emp.identity_reference)
+      if (existing !== undefined && existing !== sre.employee_id) {
+        return {
+          ok: false, code: 'VALIDATION_ERROR',
+          details: { issues: ['Samma person har flera anställningskort i utbetalningsmånaden. Stäm av avgiftsunderlaget före beräkning.'] },
+        }
+      }
+      monthBases.employeeByIdentity.set(emp.identity_reference, sre.employee_id)
+    }
     const result = calculateSalary(
       {
         employmentType: emp.employment_type,
@@ -530,6 +550,7 @@ export async function runSalaryCalculation(
         fSkattStatus: emp.f_skatt_status,
         personnummer: forPayrollCalculation(emp.personnummer),
         paymentDate: run.payment_date,
+        bookedMonthAvgifterBasis: monthBases?.byEmployee.get(sre.employee_id) ?? 0,
         protectedAbsenceHours: absenceResult.protectedHours,
         excessSickPayBasis: absenceResult.excessSickPayBasis,
         vacationRule: emp.vacation_rule,
@@ -645,7 +666,7 @@ export async function runSalaryCalculation(
         vab_days: absenceResult.aggregated.vabDays,
         parental_days: absenceResult.aggregated.parentalDays,
         vacation_days_taken: vacationDays,
-        calculation_breakdown: { steps: result.steps, vacationEarned: result.vacationEarned, hoursSource: calendarHours ? 'calendar' : 'manual' },
+        calculation_breakdown: { steps: result.steps, bookedMonthAvgifterBasis: monthBases?.byEmployee.get(sre.employee_id) ?? 0, vacationEarned: result.vacationEarned, hoursSource: calendarHours ? 'calendar' : 'manual' },
         ytd_gross: roundOre(ytd.gross + result.grossSalary),
         ytd_tax: roundOre(ytd.tax + result.taxWithheld),
         ytd_net: roundOre(ytd.net + result.netSalary),

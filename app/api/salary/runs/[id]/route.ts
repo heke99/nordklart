@@ -1,3 +1,4 @@
+import { reviewMonth } from '@/lib/salary/agi/month-review'
 import { CreateSalaryRunSchema } from '@/lib/api/schemas'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -52,6 +53,9 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
       data: {
         ...run,
         arbetsgivare,
+        monthReview: run.status === 'booked'
+          ? await reviewMonth(supabase, companyId, run.payment_date.slice(0, 7), id)
+          : null,
         employees: (employees || []).map(emp => ({
           ...emp,
           employee: emp.employee ? {

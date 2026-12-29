@@ -40,6 +40,8 @@ export interface SalaryCalculationInput {
   /** Age (from personnummer) */
   personnummer: string // encrypted — will be decrypted for age calc
   paymentDate: string
+  /** Already booked contribution basis for this recipient in the payment month. */
+  bookedMonthAvgifterBasis?: number
 
   /** Vacation */
   protectedAbsenceHours?: number
@@ -564,15 +566,24 @@ export function calculateSalary(
   // Handle salary caps for youth and växa-stöd:
   // Reduced rate applies only up to the cap, standard rate on the rest
   let avgifterAmount: number
-  if (avgifterCalc.category === 'youth' && config.avgifterYouthSalaryCap && avgifterBasis > config.avgifterYouthSalaryCap) {
-    const reducedPart = r(config.avgifterYouthSalaryCap * avgifterCalc.rate)
-    const standardPart = r((avgifterBasis - config.avgifterYouthSalaryCap) * config.avgifterTotal)
+  if (avgifterCalc.category === 'youth' && config.avgifterYouthSalaryCap) {
+    // Lag (2026:100) 2 §. Round both parts at the monthly level, then
+    // charge only the increase. Splitting a payment must not reset the cap.
+    const cap = config.avgifterYouthSalaryCap
+    const before = input.bookedMonthAvgifterBasis ?? 0
+    const after = r(before + avgifterBasis)
+    const reducedBasis = r(Math.min(after, cap) - Math.min(before, cap))
+    const standardBasis = r(avgifterBasis - reducedBasis)
+    const reducedPart = r(r(Math.min(after, cap) * avgifterCalc.rate) - r(Math.min(before, cap) * avgifterCalc.rate))
+    const standardFee = (basis: number) => r(r(Math.max(0, basis - cap)) * config.avgifterTotal)
+    const standardPart = r(standardFee(after) - standardFee(before))
     avgifterAmount = r(reducedPart + standardPart)
     steps.push(...avgifterCalc.steps)
     steps.push({
       label: 'Arbetsgivaravgifter (ungdomsrabatt med tak)',
-      formula: `${fmtKr(config.avgifterYouthSalaryCap)} × ${fmtPct(avgifterCalc.rate)} + ${fmtKr(avgifterBasis - config.avgifterYouthSalaryCap)} × ${fmtPct(config.avgifterTotal)}`,
-      input: { cap: config.avgifterYouthSalaryCap, reduced: reducedPart, standard: standardPart },
+      formula: `Månadens avgiftsökning för ${fmtKr(reducedBasis)} med ${fmtPct(avgifterCalc.rate)} och ${fmtKr(standardBasis)} med ${fmtPct(config.avgifterTotal)}`,
+      input: { cap, booked_basis: before, reduced_basis: reducedBasis, standard_basis: standardBasis,
+        reduced: reducedPart, standard: standardPart },
       output: avgifterAmount,
     })
   } else if (avgifterCalc.category === 'vaxa_stod' && config.avgifterVaxaStodCap && avgifterBasis > config.avgifterVaxaStodCap) {

@@ -1,4 +1,4 @@
-import { singlePaymentRun } from '@/lib/salary/agi/payment'
+import { reconciledAgi } from '@/lib/salary/agi/payment'
 import { agiDates } from '@/lib/tax/agi-dates'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -27,25 +27,36 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
   const periodYear = parseInt(periodMatch[1], 10)
   const periodMonth = parseInt(periodMatch[2], 10)
 
-  const { data: agi } = await supabase
+  const { data: agi, error: agiError } = await supabase
     .from('agi_declarations')
-    .select('salary_run_id, total_tax, total_avgifter, tax_payment_file_generated_at, tax_payment_file_format, tax_paid_at')
+    .select('employee_count, is_correction, xml_content, salary_run_id, total_tax, total_avgifter, tax_payment_file_generated_at, tax_payment_file_format, tax_paid_at')
     .eq('company_id', companyId)
     .eq('period_year', periodYear)
     .eq('period_month', periodMonth)
-    .single()
+    .maybeSingle()
 
+  if (agiError) {
+    return NextResponse.json({ error: 'Kunde inte läsa arbetsgivardeklarationen.' }, { status: 500 })
+  }
   if (!agi) {
     return NextResponse.json({ data: null })
   }
 
-  if (!await singlePaymentRun(supabase, companyId, period, agi.salary_run_id)) {
+  if (!await reconciledAgi(supabase, companyId, period, agi)) {
     return NextResponse.json({ error: 'Stäm av alla lönekörningar i utbetalningsmånaden innan du betalar.' }, { status: 409 })
   }
 
   const { data: settings, error } = await supabase.from('company_settings')
     .select('vat_base_over_40m').eq('company_id', companyId).single()
   if (error || !settings) return NextResponse.json({ error: 'Kunde inte hämta skatteinställningar.' }, { status: 500 })
-  return NextResponse.json({ data: { ...agi, ...agiDates(periodYear, periodMonth, settings.vat_base_over_40m === true) } })
+  return NextResponse.json({ data: {
+    salary_run_id: agi.salary_run_id,
+    total_tax: agi.total_tax,
+    total_avgifter: agi.total_avgifter,
+    tax_payment_file_generated_at: agi.tax_payment_file_generated_at,
+    tax_payment_file_format: agi.tax_payment_file_format,
+    tax_paid_at: agi.tax_paid_at,
+    ...agiDates(periodYear, periodMonth, settings.vat_base_over_40m === true),
+  } })
 },
 )
