@@ -27,7 +27,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { formatCurrency } from '@/lib/utils'
 import { getVatRules, getAvailableVatRates } from '@/lib/invoices/vat-rules'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
-import { Loader2, Plus, Trash2, ArrowLeft, Send, Eye, Landmark, Lock, AlertTriangle, MoreVertical, CalendarClock } from 'lucide-react'
+import { Loader2, Plus, Trash2, X, ArrowLeft, Send, Eye, Landmark, Lock, AlertTriangle, MoreVertical, CalendarClock } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
@@ -197,6 +197,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSavingDraft, setIsSavingDraft] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const saveTrigger = useRef<HTMLElement | null>(null)
+  function startSaveAttempt() {
+    setSaveError(null)
+    saveTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const [showReview, setShowReview] = useState(false)
   const [pendingData, setPendingData] = useState<FormData | null>(null)
@@ -225,7 +231,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // Class-3 (revenue) accounts for the optional per-line försäljningskonto
   // override, plus which rows currently show that picker.
   const [revenueAccounts, setRevenueAccounts] = useState<BASAccount[]>([])
-  const [accountOverrideRows, setAccountOverrideRows] = useState<Set<number>>(new Set())
+  const [accountOverrideRows, setAccountOverrideRows] = useState<Set<string>>(new Set())
   // True only when the user had zero invoices when this page loaded. The
   // post-create flow uses this to offer a one-shot "upload a logo?" prompt
   // — issue #520. Self-limits: once count > 0 it stays false.
@@ -337,6 +343,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     name: 'items',
   })
 
+  const [moveNotice, setMoveNotice] = useState('')
+  function moveLine(from: number, to: number) {
+    move(from, to)
+    setMoveNotice(t('row_moved', { from: from + 1, to: to + 1 }))
+  }
+
   // Drag-to-reorder (grip handle left of each row). framer-motion hands back
   // the fully reordered array; we translate the single displacement into a
   // react-hook-form move() so the registered inputs follow. The persisted
@@ -346,6 +358,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     const movedAt = newOrder.findIndex((f, i) => f.id !== fields[i]?.id)
     if (movedAt === -1) return
     const from = fields.findIndex((f) => f.id === newOrder[movedAt].id)
+    // The first differing index can be the displaced neighbour. Announce
+    // the source row only for explicit up/down actions, where it is known.
     if (from !== -1 && from !== movedAt) move(from, movedAt)
   }
 
@@ -728,16 +742,17 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // Open/close the optional per-line försäljningskonto override. Closing clears
   // the value so the engine falls back to the VAT-rate-derived revenue account.
   function toggleAccountOverride(index: number) {
-    const isOpen = accountOverrideRows.has(index) || !!watchItems[index]?.revenue_account
+    const rowId = fields[index].id
+    const isOpen = accountOverrideRows.has(rowId) || !!watchItems[index]?.revenue_account
     if (isOpen) {
       setValue(`items.${index}.revenue_account`, null, { shouldDirty: true })
       setAccountOverrideRows((prev) => {
         const next = new Set(prev)
-        next.delete(index)
+        next.delete(rowId)
         return next
       })
     } else {
-      setAccountOverrideRows((prev) => new Set(prev).add(index))
+      setAccountOverrideRows((prev) => new Set(prev).add(rowId))
     }
   }
 
@@ -788,6 +803,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   }
 
   async function onSubmit(data: FormData) {
+    startSaveAttempt()
     if (cannotSaveDeduction()) return
     if (isEditMode) {
       // Editing a draft: no review dialog, straight to PATCH.
@@ -935,6 +951,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // until the user opens it and clicks "Granska & skapa" (finalize). Same
   // ROT/RUT privacy sanitization as handleConfirm.
   async function saveDraftData(data: FormData) {
+    startSaveAttempt()
     if (cannotSaveDeduction()) return
     setIsSavingDraft(true)
 
@@ -977,11 +994,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       })
       router.push(`/invoices/${result.data.id}`)
     } catch (error) {
-      toast({
-        title: t('save_draft_failed_title'),
-        description: getErrorMessage(error, { context: 'invoice' }),
-        variant: 'destructive',
-      })
+      setSaveError(`${t('save_draft_failed_title')}. ${getErrorMessage(error, { context: 'invoice' })}`)
     } finally {
       setIsSavingDraft(false)
     }
@@ -1034,11 +1047,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       })
       router.push(`/invoices/${initial.id}`)
     } catch (error) {
-      toast({
-        title: t('update_failed_title'),
-        description: getErrorMessage(error, { context: 'invoice' }),
-        variant: 'destructive',
-      })
+      setSaveError(`${t('update_failed_title')}. ${getErrorMessage(error, { context: 'invoice' })}`)
     } finally {
       setIsSubmitting(false)
     }
@@ -1193,7 +1202,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-28 md:pb-0">
+      <form onSubmit={handleSubmit(onSubmit, () => setSaveError(null))} className="space-y-6 pb-28 md:pb-0">
         <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
           {/* Main content */}
           <div className="lg:col-span-2 space-y-6">
@@ -1263,6 +1272,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
+                <span className="sr-only" role="status">{moveNotice}</span>
                 <Reorder.Group
                   as="div"
                   axis="y"
@@ -1271,6 +1281,14 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   className="space-y-4"
                 >
                 {fields.map((field, index) => {
+                  const reorder = {
+                    value: field,
+                    handleLabel: t('drag_handle_aria', { row: index + 1 }),
+                    upLabel: t('move_row_up', { row: index + 1 }),
+                    downLabel: t('move_row_down', { row: index + 1 }),
+                    moveUp: index > 0 ? () => moveLine(index, index - 1) : undefined,
+                    moveDown: index < fields.length - 1 ? () => moveLine(index, index + 1) : undefined,
+                  }
                   const isTextRow = watchItems[index]?.line_type === 'text'
                   const lineTotal = (watchItems[index]?.quantity || 0) * (watchItems[index]?.unit_price || 0)
                   const lineVat = vatRegistered && !isTextRow
@@ -1280,12 +1298,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   // empty for a spacer) and a delete button.
                   if (isTextRow) {
                     return (
-                      <SortableRow
-                        key={field.id}
-                        value={field}
-                        handleLabel={t('drag_handle_aria', { row: index + 1 })}
-                        disabled={fields.length === 1}
-                      >
+                      <SortableRow key={field.id} {...reorder}>
                         <div className="rounded-lg border bg-card p-4 md:rounded-none md:border-0 md:bg-transparent md:p-0">
                           <div className="flex items-end gap-2">
                             <div className="flex-1 space-y-1">
@@ -1371,7 +1384,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                               <DropdownMenuSeparator />
                               <DropdownMenuItem onSelect={() => toggleAccountOverride(index)} className="py-2">
                                 <Landmark className="h-4 w-4" />
-                                {(accountOverrideRows.has(index) || watchItems[index]?.revenue_account)
+                                {(accountOverrideRows.has(field.id) || watchItems[index]?.revenue_account)
                                   ? t('row_menu_remove_account')
                                   : t('row_menu_set_account')}
                               </DropdownMenuItem>
@@ -1402,12 +1415,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                       </Button>
                     )
                   return (
-                    <SortableRow
-                      key={field.id}
-                      value={field}
-                      handleLabel={t('drag_handle_aria', { row: index + 1 })}
-                      disabled={fields.length === 1}
-                    >
+                    <SortableRow key={field.id} {...reorder}>
                     <div
                       className="rounded-lg border bg-card p-4 space-y-3 relative md:rounded-none md:border-0 md:bg-transparent md:p-0 md:space-y-0 md:grid md:grid-cols-12 md:gap-4 md:items-start"
                     >
@@ -1684,7 +1692,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           unset the engine derives the revenue account from the VAT
                           rate; reverse-charge/export lines ignore the override. */}
                       {isInvoiceDoc && watchItems[index]?.line_type !== 'text' &&
-                        (accountOverrideRows.has(index) || watchItems[index]?.revenue_account) && (
+                        (accountOverrideRows.has(field.id) || watchItems[index]?.revenue_account) && (
                         <div className="md:col-span-12 mt-2 md:mt-3">
                           <div className="flex flex-wrap items-end gap-2">
                             <div className="min-w-[220px] flex-1 space-y-1 md:space-y-2">
@@ -2075,6 +2083,21 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             </CardContent>
           </Card>
 
+            {/* Keep one live region mounted across attempts for both layouts.
+                A second toast would announce the same failure twice. */}
+            <div className={saveError ? 'fixed inset-x-4 bottom-[calc(9rem+env(safe-area-inset-bottom,0px))] z-40 flex items-start gap-2 rounded-lg border border-destructive bg-card p-3 text-sm text-destructive md:static' : 'm-0'}>
+              <p role="alert" aria-atomic="true" className="min-w-0 flex-1 break-words">{saveError}</p>
+              {saveError && (
+                <Button type="button" variant="ghost" size="icon" className="shrink-0"
+                  aria-label={t('dismiss_save_error')} onClick={() => {
+                    setSaveError(null)
+                    saveTrigger.current?.focus()
+                  }}>
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+
             {/* Actions — desktop/tablet only */}
             <div className="hidden md:flex md:flex-col md:gap-2">
               <Button
@@ -2096,7 +2119,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   size="lg"
                   disabled={isSubmitting || isSavingDraft || !canWrite}
                   title={!canWrite ? t('viewer_disabled_tooltip') : t('save_as_draft_tooltip')}
-                  onClick={handleSubmit(saveDraftData)}
+                  onClick={handleSubmit(saveDraftData, () => setSaveError(null))}
                 >
                   {isSavingDraft ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   {t('save_as_draft')}
@@ -2123,7 +2146,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   type="button"
                   variant="outline"
                   disabled={isSubmitting || isSavingDraft || !canWrite}
-                  onClick={handleSubmit(saveDraftData)}
+                  onClick={handleSubmit(saveDraftData, () => setSaveError(null))}
                 >
                   {isSavingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : t('save_as_draft_short')}
                 </Button>

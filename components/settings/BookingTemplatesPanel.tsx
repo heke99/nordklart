@@ -309,6 +309,7 @@ function TemplateSection({
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label={t('delete_template_aria', { name: tt.name })}
                     onClick={() => onDelete(tt.id)}
                     disabled={deletingId === tt.id}
                     className="h-8 w-8 p-0 shrink-0"
