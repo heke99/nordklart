@@ -51,7 +51,7 @@ const SalaryRunSummary = z.object({
   created_at: z.string(),
 })
 
-const SalaryRunsListResponse = z.object({ salary_runs: z.array(SalaryRunSummary) })
+const SalaryRunsListResponse = z.array(SalaryRunSummary)
 
 const SALARY_RUN_SUMMARY_COLUMNS =
   'id, period_year, period_month, payment_date, status, voucher_series, total_gross, total_tax, total_net, total_avgifter, total_employer_cost, agi_generated_at, agi_submitted_at, approved_at, paid_at, booked_at, created_at'

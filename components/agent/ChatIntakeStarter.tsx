@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+import { ArrowLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import AgentChat from './AgentChat'
@@ -29,6 +31,9 @@ export default function ChatIntakeStarter() {
   return (
     <>
       <header className="flex items-center gap-3 border-b border-border px-5 py-4 shrink-0">
+        <Link href="/chat" className="shrink-0 p-2 md:hidden" aria-label="Tillbaka till konversationer">
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
         <AgentAvatar avatarId={identity.avatarId} size="sm" alt={agentName} />
         <div className="min-w-0">
           <h1 className="font-display text-lg tracking-tight truncate">{agentName} är redo</h1>

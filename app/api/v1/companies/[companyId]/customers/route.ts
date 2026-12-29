@@ -46,9 +46,7 @@ const CustomerSummary = z.object({
   created_at: z.string(),
 })
 
-const CustomersListResponse = z.object({
-  customers: z.array(CustomerSummary),
-})
+const CustomersListResponse = z.array(CustomerSummary)
 
 // Explicit projection — never SELECT *. Schema migrations adding columns
 // must update this list before the field becomes visible on the public API.

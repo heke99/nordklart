@@ -17,6 +17,7 @@ interface CompanyContextValue {
   isTeamMember: boolean
   team: Team | null
   isSandbox: boolean
+  aiAvailable?: boolean
   workspaceType: 'company' | 'agency' | 'platform'
   agencyId: string | null
   canManageAgency: boolean

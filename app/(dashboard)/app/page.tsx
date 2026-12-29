@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import DashboardContent from '@/components/dashboard/DashboardContent'
 import { getActiveCompanyId } from '@/lib/company/context'
-import { getDisplayTotal } from '@/lib/invoices/rounding'
+import { sumReceivablesSek } from '@/lib/invoices/outstanding'
 import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
 import { getWorklistCounts, listSuggestedMatches } from '@/lib/worklist'
 import { resolveDashboardWorkspaceState } from '@/lib/dashboard/workspace-state'
@@ -72,10 +72,10 @@ export default async function DashboardPage() {
     // Unpaid AR (R18): every open status, remaining_amount not invoice total.
     supabase
       .from('invoices')
-      .select('total, total_sek, paid_amount, remaining_amount, currency, exchange_rate, vat_amount, vat_amount_sek, status')
+      .select('total, total_sek, paid_amount, remaining_amount, currency, exchange_rate, vat_amount, vat_amount_sek, status, ore_rounding')
       .eq('company_id', companyId)
       .in('status', ['sent', 'overdue', 'partially_paid', 'disputed', 'collection_ready'])
-      .is('credited_invoice_id', null),
+      .is('credited_invoice_id', null).eq('document_type', 'invoice'),
     supabase.from('bank_connections').select('id, accounts_data, status, consent_expires, bank_name, last_synced_at').eq('company_id', companyId).eq('status', 'active'),
     supabase.from('deadlines').select('*, customer:customers(id, name)').eq('company_id', companyId).eq('is_completed', false)
       .or(`due_date.lt.${today},due_date.lte.${nextWeek}`).order('due_date', { ascending: true }),
@@ -191,35 +191,8 @@ export default async function DashboardPage() {
   if (unpaidInvoicesResult.error) {
     dataErrors.invoices = 'Kundfordringarna kunde inte laddas'
   }
-  const openRemainingSek = (inv: {
-    total: number | null
-    total_sek: number | null
-    paid_amount: number | null
-    remaining_amount: number | null
-    currency: string | null
-    exchange_rate: number | null
-  }): number => {
-    const remaining = Number(
-      inv.remaining_amount ?? (Number(inv.total) || 0) - (Number(inv.paid_amount) || 0),
-    )
-    if (!inv.currency || inv.currency === 'SEK') return remaining
-    if (inv.exchange_rate && Number(inv.exchange_rate) > 0) {
-      return Math.round(remaining * Number(inv.exchange_rate) * 100) / 100
-    }
-    // FX without a rate cannot be converted — fall back to the booked SEK
-    // proportion of the total when available.
-    if (inv.total_sek && inv.total) {
-      return Math.round(remaining * (Number(inv.total_sek) / Number(inv.total)) * 100) / 100
-    }
-    return 0
-  }
-
-  const unpaidTotal = (unpaidInvoices || []).reduce(
-    (sum, inv) =>
-      sum +
-      getDisplayTotal({ total: openRemainingSek(inv), currency: 'SEK' }, settings).displayed,
-    0,
-  )
+  const unpaidTotal = sumReceivablesSek(unpaidInvoices ?? [], settings)
+  if (unpaidTotal === null) dataErrors.invoices = 'Kontrollera valutakursen för obetalda fakturor.'
 
   const unpaidVatTotal = (unpaidInvoices || []).reduce(
     (sum, inv) => sum + Number(inv.vat_amount_sek || inv.vat_amount || 0),
@@ -305,7 +278,7 @@ export default async function DashboardPage() {
         fiscalYearStart,
         dataErrors,
         unpaidInvoicesCount: (unpaidInvoices || []).length,
-        unpaidInvoicesTotal: unpaidTotal,
+        unpaidInvoicesTotal: unpaidTotal ?? 0,
         unpaidVatTotal,
         overdueInvoicesCount: overdueCount,
         bankBalance,

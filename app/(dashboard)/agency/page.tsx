@@ -31,12 +31,12 @@ export default async function AgencyPage() {
     { data: overviewRows },
   ] = agencyIds.length
     ? await Promise.all([
-        supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds),
+        supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).neq('status', 'ended'),
         supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).eq('status', 'active'),
         supabase.from('review_queue_items').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).in('status', ['open', 'in_review']),
         supabase.from('agency_templates').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).eq('status', 'active'),
-        supabase.from('agency_client_overview_v').select('company_id, company_name, bank_status, review_items_count, next_deadline_at').in('agency_id', agencyIds).order('company_name', { ascending: true }).limit(5),
-        supabase.from('agency_client_overview_v').select('*').in('agency_id', agencyIds),
+        supabase.from('agency_client_overview_v').select('company_id, company_name, bank_status, review_items_count, next_deadline_at').in('agency_id', agencyIds).eq('agency_client_status', 'active').order('company_name', { ascending: true }).limit(5),
+        supabase.from('agency_client_overview_v').select('*').in('agency_id', agencyIds).eq('agency_client_status', 'active'),
       ])
     : [{ count: 0 }, { count: 0 }, { count: 0 }, { count: 0 }, { data: [] }, { data: [] }]
 

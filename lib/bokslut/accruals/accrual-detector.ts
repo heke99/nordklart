@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateVacationLiability } from '@/lib/reports/vacation-liability'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
@@ -145,7 +146,7 @@ export interface AuditFeeInput {
  * to, reverse on Jan 1 when the actual invoice arrives.
  */
 export function proposeAuditFee(input: AuditFeeInput): AccrualProposal | null {
-  const amount = Math.round(input.amount)
+  const amount = roundOre(input.amount)
   if (amount <= 0) return null
   const liabilityAccount = input.liabilityAccount ?? '2992'
   const isBokslut = liabilityAccount === '2991'
@@ -207,7 +208,7 @@ export function proposeManualPrepaid(input: ManualPrepaidInput): AccrualProposal
   if (!/^17\d{2}$/.test(input.prepaidAccount)) {
     throw new Error(`prepaidAccount must be in 17xx range, got ${input.prepaidAccount}`)
   }
-  const amount = Math.round(input.amount)
+  const amount = roundOre(input.amount)
   if (amount <= 0) return null
 
   return {
@@ -254,7 +255,7 @@ export function proposeManualAccrued(input: ManualAccruedInput): AccrualProposal
   if (!/^29\d{2}$/.test(input.accruedAccount)) {
     throw new Error(`accruedAccount must be in 29xx range, got ${input.accruedAccount}`)
   }
-  const amount = Math.round(input.amount)
+  const amount = roundOre(input.amount)
   if (amount <= 0) return null
 
   return {
@@ -307,7 +308,7 @@ export function proposeRevenueDeferral(input: RevenueDeferralInput): AccrualProp
   if (!/^29\d{2}$/.test(input.deferredAccount)) {
     throw new Error(`deferredAccount must be in 29xx range, got ${input.deferredAccount}`)
   }
-  const amount = Math.round(input.amount)
+  const amount = roundOre(input.amount)
   if (amount <= 0) return null
 
   return {

@@ -25,6 +25,9 @@ import {
   throwOnStructuredError,
 } from '@/lib/hooks/use-submit-with-account-activation'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
+import { formTotal, journalLineInput, type FormLine } from '@/lib/bookkeeping/edit-journal-line'
+import { JournalLineDetails } from './JournalLineDetails'
+import { roundOre } from '@/lib/money'
 import { formatCurrency } from '@/lib/utils'
 import { formatVoucher, resolveDefaultSeriesForSource } from '@/lib/bookkeeping/voucher-series-resolver'
 import { useUnsavedChanges } from '@/lib/hooks/use-unsaved-changes'
@@ -41,15 +44,7 @@ const CURRENCIES: { value: Currency; label: string }[] = [
   { value: 'DKK', label: 'DKK' },
 ]
 
-export interface FormLine {
-  account_number: string
-  debit_amount: string
-  credit_amount: string
-  line_description: string
-  currency?: string
-  amount_in_currency?: number
-  exchange_rate?: number
-}
+export type { FormLine } from '@/lib/bookkeeping/edit-journal-line'
 
 interface Props {
   onCreated?: () => void
@@ -182,7 +177,7 @@ function EntryEditor({
             effectiveSourceType,
           )
           const fallback = data.default_voucher_series || 'A'
-          setVoucherSeries(perSource !== 'A' ? perSource : fallback)
+          setVoucherSeries(data.default_voucher_series_per_source_type?.[effectiveSourceType] ? perSource : fallback)
         }).catch(() => {/* keep 'A' */})
       }
     }, 0)
@@ -372,7 +367,7 @@ function EntryEditor({
     // now opt-in via double-clicking a debit/credit field (handleFillBalance).
     if (field === 'account_number' && value) {
       const account = accounts.find((a) => a.account_number === value)
-      if (account) {
+      if (account && !updated[index].originalAccount) {
         updated[index].line_description = account.account_name
       }
     }
@@ -453,10 +448,10 @@ function EntryEditor({
     // Row counts as incomplete if exactly one of (account, amount) is present.
     return hasAccount !== hasAmount
   }).length
-  const totalDebit = submittableLines.reduce((sum, l) => sum + (parseFloat(l.debit_amount) || 0), 0)
-  const totalCredit = submittableLines.reduce((sum, l) => sum + (parseFloat(l.credit_amount) || 0), 0)
+  const totalDebit = formTotal(submittableLines, 'debit_amount')
+  const totalCredit = formTotal(submittableLines, 'credit_amount')
   const isBalanced =
-    Math.round((totalDebit - totalCredit) * 100) === 0
+    totalDebit === totalCredit
     && totalDebit > 0
     && submittableLines.length >= 2
     && incompleteLineCount === 0
@@ -467,11 +462,11 @@ function EntryEditor({
   const computedForeignAmount = isForeign && rate > 0
     ? (parsedForeignInput > 0
       ? parsedForeignInput
-      : (totalDebit > 0 ? Math.round(totalDebit / rate * 100) / 100 : 0))
+      : (totalDebit > 0 ? roundOre(totalDebit / rate) : 0))
     : 0
   // The expected SEK equivalent based on foreign amount × rate
   const computedSekAmount = isForeign && rate > 0 && computedForeignAmount > 0
-    ? Math.round(computedForeignAmount * rate * 100) / 100
+    ? roundOre(computedForeignAmount * rate)
     : 0
 
   // Month/period safety signals surfaced at the review step (not as a blocking
@@ -531,18 +526,8 @@ function EntryEditor({
     const entryLines: CreateJournalEntryLineInput[] = lines
       .filter((l) => l.account_number && (l.debit_amount || l.credit_amount))
       .map((l) => {
-        const base: CreateJournalEntryLineInput = {
-          account_number: l.account_number,
-          debit_amount: parseFloat(l.debit_amount) || 0,
-          credit_amount: parseFloat(l.credit_amount) || 0,
-          line_description: l.line_description || undefined,
-        }
-
-        if (l.currency) {
-          base.currency = l.currency
-          if (l.amount_in_currency != null) base.amount_in_currency = l.amount_in_currency
-          if (l.exchange_rate != null) base.exchange_rate = l.exchange_rate
-        } else if (isForeign && rate > 0 && l.account_number.startsWith('19') && !currencyMetaApplied) {
+        const base = journalLineInput(l)
+        if ((!l.currency || l.currency === 'SEK') && isForeign && rate > 0 && l.account_number.startsWith('19') && !currencyMetaApplied) {
           base.currency = entryCurrency
           base.amount_in_currency = computedForeignAmount
           base.exchange_rate = rate
@@ -884,6 +869,7 @@ function EntryEditor({
               onChange={(e) => updateLine(index, 'line_description', e.target.value)}
               placeholder={t('line_description_placeholder')}
             />
+            <JournalLineDetails line={line} update={(key, value) => updateLine(index, key, value)} />
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label className="text-xs text-muted-foreground">{t('col_debit')}</Label>
@@ -994,6 +980,7 @@ function EntryEditor({
                     placeholder={t('line_description_placeholder')}
                     className="h-8"
                   />
+                  <JournalLineDetails line={line} update={(key, value) => updateLine(index, key, value)} />
                 </td>
                 <td className="py-1.5 px-1">
                   <Input

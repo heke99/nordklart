@@ -39,7 +39,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.unknown(), contentType: 'text/plain' },
+  response: { success: z.unknown(), contentType: 'application/octet-stream' },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(

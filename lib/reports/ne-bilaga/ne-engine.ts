@@ -67,7 +67,7 @@ export async function generateNEDeclaration(
   }
 
   if (entityType !== 'enskild_firma') {
-    throw new Error('NE declaration is only for enskild firma (sole proprietorship)')
+    throw Object.assign(new Error('NE declaration is only for enskild firma (sole proprietorship)'), { code: 'NE_WRONG_ENTITY' })
   }
 
   // Year-end closing vouchers move the result into 2010 inside the period; the

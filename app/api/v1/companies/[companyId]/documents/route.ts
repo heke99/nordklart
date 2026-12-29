@@ -118,7 +118,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.object({ documents: z.array(DocumentSummary) }) },
+  response: { success: z.array(DocumentSummary) },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(

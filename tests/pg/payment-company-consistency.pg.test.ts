@@ -201,3 +201,49 @@ describe('supplier_invoice_payments — company-consistency trigger', () => {
     ).rejects.toThrow(/does not match supplier_invoices\.company_id/i)
   })
 })
+
+describe('payment references and bank suggestions', () => {
+  it('F50 blocks an edited duplicate OCR and protects the date of a posted invoice', async () => {
+    const s = await seedCompany()
+    const first = await seedSupplierInvoice(s)
+    const second = await seedSupplierInvoice(s)
+    const db = getPool()
+    await db.query("update supplier_invoices set payment_reference='12 34 56' where id=$1", [first])
+    await db.query('update supplier_invoices set supplier_id=(select supplier_id from supplier_invoices where id=$1) where id=$2', [first, second])
+    await expect(db.query("update supplier_invoices set payment_reference='123456' where id=$1", [second]))
+      .rejects.toMatchObject({ code: '23505' })
+    const { insertDraftJournalEntry, insertBalancedLines, insertChartAccounts } = await import('./fixtures')
+    await insertChartAccounts(s)
+    const entry = await insertDraftJournalEntry({ ...s, entryDate: '2026-04-01' })
+    await insertBalancedLines(entry)
+    await db.query('select public.commit_journal_entry($1,$2)', [s.companyId, entry])
+    await db.query('update supplier_invoices set registration_journal_entry_id=$1 where id=$2', [entry, second])
+    await expect(db.query("update supplier_invoices set invoice_date='2026-03-31' where id=$1", [second]))
+      .rejects.toMatchObject({ code: '23514' })
+  })
+
+  it('F109 concurrent suggestions have a single winner, ignored and paid rows are released', async () => {
+    const s = await seedCompany()
+    const invoice = await seedCustomerInvoice(s)
+    const db = getPool()
+    const ids = [randomUUID(), randomUUID()]
+    for (const id of ids) await db.query(
+      `insert into transactions(id,user_id,company_id,date,description,amount,currency,category)
+       values ($1,$2,$3,'2026-04-01','bank',1000,'SEK','uncategorized')`, [id, s.userId, s.companyId])
+    const propose = (id: string) => db.query('update transactions set potential_invoice_id=$1 where id=$2', [invoice, id])
+    const active = async () => (await db.query('select id from transactions where company_id=$1 and potential_invoice_id=$2', [s.companyId, invoice])).rows
+    const attempts = await Promise.allSettled(ids.map(propose))
+    expect(attempts.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+    const [winner] = await active()
+    await db.query('update transactions set is_ignored=true where id=$1', [winner.id])
+    await propose(winner.id)
+    expect(await active()).toHaveLength(0)
+    const other = ids.find(id => id !== winner.id)!
+    await propose(other)
+    expect(await active()).toHaveLength(1)
+    await db.query("update invoices set status='paid',paid_amount=total,remaining_amount=0 where id=$1", [invoice])
+    expect(await active()).toHaveLength(0)
+    await propose(other)
+    expect(await active()).toHaveLength(0)
+  })
+})

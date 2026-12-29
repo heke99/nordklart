@@ -16,7 +16,7 @@ import {
   buildUppskjutenSkattNot,
 } from './k3-noter-builder'
 import { buildAnlaggningstillgangarNote, overlapsPeriod } from './anlaggningstillgangar-note'
-import { computeMedelantalAnstallda } from '@/lib/salary/medelantal'
+import { agmDeadline, disclosureText, eventNote, staffingNote } from './disclosure-checks'
 import { roundOre } from '@/lib/money'
 import { YEAR_END_CLOSING_SOURCE_TYPES } from '@/lib/reports/period-account-nets'
 import {
@@ -139,9 +139,11 @@ export async function buildArsredovisningData(
     companyRow?.entity_type
     ?? (settings as { entity_type?: string } | null)?.entity_type
     ?? 'unknown'
-  // K3 is opt-in; only AB ever set it. Default to K2 when not set.
-  const accountingFramework: AccountingFramework =
-    companyRow?.accounting_framework === 'k3' ? 'k3' : 'k2'
+  if (companyResult.error) throw companyResult.error
+  if (companyRow?.accounting_framework !== 'k2' && companyRow?.accounting_framework !== 'k3') {
+    throw Object.assign(new Error('Välj regelverk före årsredovisningen.'), {code:'ANNUAL_FRAMEWORK_REQUIRED'})
+  }
+  const accountingFramework: AccountingFramework = companyRow.accounting_framework
 
   type AddressShape = { city?: string | null; postal_city?: string | null } | null
   const addressUnknown = (settings as { address?: AddressShape } | null)?.address ?? null
@@ -155,7 +157,7 @@ export async function buildArsredovisningData(
   // Merge precedence: caller overrides → persisted narrative → boilerplate
   const persistedDescription = narrative?.description ?? undefined
   const persistedEvents = narrative?.important_events ?? undefined
-  const persistedAfterBalance = narrative?.events_after_balance_sheet ?? undefined
+  const persistedAfterBalance = disclosureText(narrative?.events_after_balance_sheet) ?? undefined
   const persistedPriorLegalName = narrative?.prior_legal_name ?? undefined
   const persistedRd = narrative?.resultatdisposition ?? undefined
   const persistedAgmDate = narrative?.agm_date ?? null
@@ -240,6 +242,7 @@ export async function buildArsredovisningData(
           period.period_end,
           narrative,
         )
+  noter.push({ number: noter.length + 1, ...eventNote(persistedAfterBalance) })
   const annualReportAnnotations = await loadAnnualReportAnnotations(
     supabase,
     companyId,
@@ -433,7 +436,7 @@ export async function buildArsredovisningData(
       'Datum för årsstämma saknas. Fastställelseintyget i PDF:en lämnas tomt på datumraden tills det fylls i nedan.',
     )
   } else {
-    // ÅRL 8 kap 3 § + ÅRL 7 kap 10 §: AGM must be held after the räkenskapsår
+    // ÅRL 8 kap 3 § + ABL 7 kap. 10 §: AGM must be held after the räkenskapsår
     // ends and within 6 months of period end (för privat AB). A date before
     // period_end is logically impossible; after the deadline is a legally
     // defective fastställelseintyg.
@@ -442,13 +445,10 @@ export async function buildArsredovisningData(
         `Datum för årsstämma (${persistedAgmDate}) ligger på eller före räkenskapsårets slut (${period.period_end}) — fastställelseintyget blir juridiskt felaktigt. Kontrollera datumet.`,
       )
     } else {
-      const periodEndDate = new Date(`${period.period_end}T00:00:00Z`)
-      const deadline = new Date(periodEndDate)
-      deadline.setUTCMonth(deadline.getUTCMonth() + 6)
-      const deadlineIso = deadline.toISOString().slice(0, 10)
+      const deadlineIso = agmDeadline(period.period_end)
       if (persistedAgmDate > deadlineIso) {
         warnings.push(
-          `Datum för årsstämma (${persistedAgmDate}) är efter 6-månadersgränsen (${deadlineIso}). För privat AB ska årsstämman hållas inom 6 månader från räkenskapsårets slut (ÅRL 7 kap 10 §).`,
+          `Datum för årsstämma (${persistedAgmDate}) är efter 6-månadersgränsen (${deadlineIso}). För privat AB ska årsstämman hållas inom 6 månader från räkenskapsårets slut (ABL 7 kap. 10 §).`,
         )
       }
     }
@@ -459,10 +459,10 @@ export async function buildArsredovisningData(
   // a user-persisted narrative exists — the boilerplate below would
   // otherwise be published as a factual statement.
   const unconfirmedDefaults: string[] = []
-  if (overrides.description === undefined && persistedDescription === undefined) {
+  if (!disclosureText(overrides.description ?? persistedDescription)) {
     unconfirmedDefaults.push('description')
   }
-  if (overrides.important_events === undefined && persistedEvents === undefined) {
+  if (!disclosureText(overrides.important_events ?? persistedEvents)) {
     unconfirmedDefaults.push('important_events')
   }
   if (persistedAfterBalance === undefined) {
@@ -475,6 +475,9 @@ export async function buildArsredovisningData(
   ) {
     unconfirmedDefaults.push('resultatdisposition')
   }
+  if (narrative?.long_term_debt_over_five_years == null) unconfirmedDefaults.push('long_term_debt_over_five_years')
+  if (!disclosureText(narrative?.securities_pledged)) unconfirmedDefaults.push('securities_pledged')
+  if (!disclosureText(narrative?.contingent_liabilities)) unconfirmedDefaults.push('contingent_liabilities')
   if (unconfirmedDefaults.length > 0) {
     warnings.push(
       `Förvaltningsberättelsen innehåller obekräftade standardtexter (${unconfirmedDefaults.join(', ')}). ` +
@@ -917,34 +920,20 @@ async function buildK2Noter(
   // ÅRL 5:20 § requires the note for AB regardless of value — "0" must be
   // disclosed as "Inga anställda". For enskild firma the disclosure is
   // discretionary, so we still skip when medelantal === 0 there.
-  const { data: employeeRows } = await supabase
+  const { data: employeeRows, error: employeeError } = await supabase
     .from('employees')
     .select('employment_start, employment_end, employment_degree')
     .eq('company_id', companyId)
-  const medelantal = computeMedelantalAnstallda(
-    (employeeRows ?? []) as Array<{
-      employment_start: string
-      employment_end: string | null
-      employment_degree: number
-    }>,
-    periodStart,
-    periodEnd,
-  )
-  if (medelantal > 0 || entityType === 'aktiebolag') {
-    notes.push({
-      number: notes.length + 1,
-      title: 'Medelantal anställda',
-      body:
-        medelantal > 0
-          ? `Under räkenskapsåret har medeltalet anställda uppgått till ${medelantal}.`
-          : 'Bolaget har inte haft några anställda under räkenskapsåret.',
-    })
+  if (employeeError) throw employeeError
+  const staff = staffingNote(employeeRows ?? [], periodStart, periodEnd)
+  if (staff.employed || entityType === 'aktiebolag') {
+    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body })
   }
 
   // Långfristiga skulder förfallande efter mer än fem år (ÅRL 5:13 §).
   // Disclosed amount lives on arsredovisning_narratives as a manual entry;
   // loan-maturity data isn't tagged in journal lines so we can't derive it.
-  // A null/zero value defaults to "Inga." per Swedish ÅR convention.
+  // An explicit zero confirms that no such debt exists.
   const longTermDebtAmount = narrative?.long_term_debt_over_five_years ?? null
   notes.push({
     number: notes.length + 1,
@@ -952,6 +941,7 @@ async function buildK2Noter(
     body:
       longTermDebtAmount && longTermDebtAmount > 0
         ? `Av långfristiga skulder förfaller ${longTermDebtAmount.toLocaleString('sv-SE')} kr till betalning senare än fem år efter balansdagen.`
+        : longTermDebtAmount == null ? '[Skulder med mer än fem års löptid har inte verifierats.]'
         : 'Inga skulder förfaller till betalning senare än fem år efter balansdagen.',
   })
 
@@ -961,14 +951,14 @@ async function buildK2Noter(
   notes.push({
     number: notes.length + 1,
     title: 'Ställda säkerheter',
-    body: narrative?.securities_pledged?.trim() || 'Inga.',
+    body: disclosureText(narrative?.securities_pledged) ?? '[Ställda säkerheter har inte verifierats.]',
   })
 
   // Eventualförpliktelser (ÅRL 5:15 §)
   notes.push({
     number: notes.length + 1,
     title: 'Eventualförpliktelser',
-    body: narrative?.contingent_liabilities?.trim() || 'Inga.',
+    body: disclosureText(narrative?.contingent_liabilities) ?? '[Eventualförpliktelser har inte verifierats.]',
   })
 
   // Koncernförhållanden (BFNAR 2016:10 kap. 19). Emitted only when a parent
@@ -1181,28 +1171,14 @@ async function buildK3Noter(
   // 5. Medelantal anställda — FTE-weighted average per ÅRL 5:20 §. The note is
   // statutory for AB regardless of value (disclose "0" explicitly); for non-AB
   // entities we still skip when there are no employees.
-  const { data: employeeRows } = await supabase
+  const { data: employeeRows, error: employeeError } = await supabase
     .from('employees')
     .select('employment_start, employment_end, employment_degree')
     .eq('company_id', companyId)
-  const medelantal = computeMedelantalAnstallda(
-    (employeeRows ?? []) as Array<{
-      employment_start: string
-      employment_end: string | null
-      employment_degree: number
-    }>,
-    periodStartIso,
-    periodEndIso,
-  )
-  if (medelantal > 0 || entityType === 'aktiebolag') {
-    notes.push({
-      number: notes.length + 1,
-      title: 'Medelantal anställda',
-      body:
-        medelantal > 0
-          ? `Under räkenskapsåret har medeltalet anställda uppgått till ${medelantal}.`
-          : 'Bolaget har inte haft några anställda under räkenskapsåret.',
-    })
+  if (employeeError) throw employeeError
+  const staff = staffingNote(employeeRows ?? [], periodStartIso, periodEndIso)
+  if (staff.employed || entityType === 'aktiebolag') {
+    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body })
   }
 
   // 6. Långfristiga skulder förfallande efter mer än fem år (ÅRL 5:13 §).
@@ -1213,6 +1189,7 @@ async function buildK3Noter(
     body:
       longTermDebtAmount && longTermDebtAmount > 0
         ? `Av långfristiga skulder förfaller ${longTermDebtAmount.toLocaleString('sv-SE')} kr till betalning senare än fem år efter balansdagen.`
+        : longTermDebtAmount == null ? '[Skulder med mer än fem års löptid har inte verifierats.]'
         : 'Inga skulder förfaller till betalning senare än fem år efter balansdagen.',
   })
 
@@ -1220,14 +1197,14 @@ async function buildK3Noter(
   notes.push({
     number: notes.length + 1,
     title: 'Eventualförpliktelser',
-    body: narrative?.contingent_liabilities?.trim() || 'Inga.',
+    body: disclosureText(narrative?.contingent_liabilities) ?? '[Eventualförpliktelser har inte verifierats.]',
   })
 
   // 8. Ställda säkerheter (ÅRL 5:14 §).
   notes.push({
     number: notes.length + 1,
     title: 'Ställda säkerheter',
-    body: narrative?.securities_pledged?.trim() || 'Inga.',
+    body: disclosureText(narrative?.securities_pledged) ?? '[Ställda säkerheter har inte verifierats.]',
   })
 
   // 9. Koncernförhållanden (BFNAR 2012:1 kap. 8 — moderföretagets namn,
@@ -1245,13 +1222,6 @@ async function buildK3Noter(
       body: parts.join(' '),
     })
   }
-
-  // 10. Väsentliga händelser efter balansdagen (K3 ch.32)
-  notes.push({
-    number: notes.length + 1,
-    title: 'Väsentliga händelser efter balansdagen',
-    body: 'Inga väsentliga händelser har inträffat efter räkenskapsårets utgång som påverkar bedömningen av företagets ställning och resultat.',
-  })
 
   return { notes, warnings }
 }

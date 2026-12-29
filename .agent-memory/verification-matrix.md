@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — fjärde genomförandeomgången
+
+950 av 953 PG på tidigare kopia. 18 av 18 vid omprov av betalningskontroller. 13 av 13 vid omprov av middleware. 18 PG för utdelningsflödet, två för köpår och ett för samtidiga periodiseringar.
+
 ## 2026-12-29 — tredje genomförandeomgången
 
 25/25 PG vid omprov av de fyra berörda filerna. 103 riktade inklusive kassaflöde. 440 rapport- och periodprov, två överhoppade. Arkivets 1 001 dokument summerar till 501 501 byte. Övriga delprov i plan-status.md.

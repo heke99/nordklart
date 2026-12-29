@@ -335,13 +335,12 @@ export async function buildInvoiceWriteData(params: {
     // "today". fetchExchangeRate falls back through the last 7 days when the
     // date is a weekend/holiday.
     const rateData = await fetchExchangeRate(input.currency, new Date(input.invoice_date))
-    if (rateData) {
-      exchangeRate = rateData.rate
-      exchangeRateDate = rateData.date
-      subtotalSek = convertToSEK(subtotal, exchangeRate)
-      vatAmountSek = convertToSEK(vatAmount, exchangeRate)
-      totalSek = convertToSEK(total, exchangeRate)
-    }
+    if (!rateData) return { ok: false, code: 'TX_EXCHANGE_RATE_UNAVAILABLE' }
+    exchangeRate = rateData.rate
+    exchangeRateDate = rateData.date
+    subtotalSek = convertToSEK(subtotal, exchangeRate)
+    vatAmountSek = convertToSEK(vatAmount, exchangeRate)
+    totalSek = convertToSEK(total, exchangeRate)
   }
 
   const invoiceFields: InvoiceWriteFields = {

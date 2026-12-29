@@ -186,6 +186,27 @@ describe('book_dividend_decision / book_dividend_payment', () => {
     s.e(s.p2026, '2026-05-15', 'dividend_decision', lines, 'draft')
   const goodLines: Line[] = [['2098', 80000, 0], ['2898', 0, 40000], ['2091', 0, 40000]]
 
+  it('rolls back the transfer on rejection and posts it once on acceptance', async () => {
+    const { s, proposalId } = await decided()
+    const draft = await decisionDraft(s, goodLines)
+    const atomic = (id: string, net = 80000) => withServiceRole(c => c.query(
+      "select public.book_dividend_decision_with_transfer($1,$2,'2026-05-15',40000,null,null,$3,$4,$5)",
+      [s.companyId, proposalId, id, s.userId, net],
+    ))
+    const transfers = async () => (await getPool().query(
+      "select id from public.journal_entries where company_id=$1 and source_type='result_appropriation'", [s.companyId],
+    )).rowCount
+    await expect(atomic(draft)).rejects.toMatchObject({ message: 'DIVIDEND_ANNUAL_REPORT_NOT_ADOPTED' })
+    expect(await transfers()).toBe(0)
+    await adopt(s)
+    await expect(atomic(draft, 79999)).rejects.toMatchObject({ message: 'DIVIDEND_PRIOR_RESULT_NOT_TRANSFERRED' })
+    const bad = await decisionDraft(s, [['2091', 40000, 0], ['2898', 0, 40000]])
+    await expect(atomic(bad)).rejects.toMatchObject({ message: 'DIVIDEND_DRAFT_INVALID' })
+    expect(await transfers()).toBe(0)
+    await atomic(draft)
+    expect(await transfers()).toBe(1)
+  })
+
   it('requires the annual report to be adopted', async () => {
     const { s, proposalId } = await decided()
     await transfer(s)

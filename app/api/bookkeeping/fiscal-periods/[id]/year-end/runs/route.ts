@@ -91,7 +91,15 @@ export const GET = withRouteContext(
           .limit(1)
           .maybeSingle(),
       ])
-      if (!closing.error && !opening.error && !nextPeriod.error) {
+      const readError = closing.error ?? opening.error ?? nextPeriod.error ?? revaluation.error ?? acknowledgement.error
+      if (readError) {
+        opLog.error('year-end result fetch failed', new Error(readError.message))
+        return errorResponseFromCode('INTERNAL_ERROR', opLog, { requestId })
+      }
+      if (closing.data?.fiscal_period_id === id &&
+          opening.data?.fiscal_period_id === closedRun.next_period_id &&
+          nextPeriod.data?.id === closedRun.next_period_id &&
+          (!closedRun.revaluation_entry_id || revaluation.data?.fiscal_period_id === id)) {
         committedResult = {
           runId: closedRun.id,
           previewId: closedRun.preview_id,
@@ -121,7 +129,10 @@ export const GET = withRouteContext(
       }
     }
 
-    return NextResponse.json({ data: data ?? [], committedResult })
+    return NextResponse.json({
+      data: data ?? [], committedResult,
+      committedResultStatus: committedResult ? 'available' : closedRun ? 'incomplete' : 'no_closed_run',
+    }, { headers: { 'Cache-Control': 'private, no-store' } })
   },
   { allowRequestedCompany: true },
 )

@@ -229,7 +229,7 @@ async function createOneInvoice(
   let totalSek: number | null = null
   if (input.currency !== 'SEK') {
     try {
-      const rate = await fetchExchangeRate(input.currency)
+      const rate = await fetchExchangeRate(input.currency, new Date(input.invoice_date))
       if (rate) {
         exchangeRate = rate.rate
         exchangeRateDate = rate.date
@@ -242,6 +242,10 @@ async function createOneInvoice(
         request_index: index,
         currency: input.currency,
       })
+    }
+    if (exchangeRate == null) return {
+      ok: false, request_index: index,
+      error: { code: 'TX_EXCHANGE_RATE_UNAVAILABLE', message: 'No verified exchange rate available for the invoice date.' },
     }
   }
 

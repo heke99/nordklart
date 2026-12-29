@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ArrowLeft, CheckCircle2, RefreshCw } from 'lucide-react'
 import AgentSparkleButton from '@/components/agent/AgentSparkleButton'
 import { stockholmToday } from '@/lib/dates/stockholm'
+import { latestRunIsActive, watchYearEndRuns } from '@/lib/year-end/run-monitor'
 import { selectYearEndPeriod } from '@/lib/year-end/period-selection'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/components/ui/use-toast'
@@ -123,7 +124,8 @@ function YearEndWizard() {
           }
           return
         }
-        const data = (body.periods ?? body.data ?? []) as FiscalPeriod[]
+        const data = (body.periods ?? body.data) as FiscalPeriod[]
+        if (!Array.isArray(data)) throw new Error('Periodlistan kunde inte läsas.')
         if (!cancelled) setCanCreateFiscalYear(Boolean(body.canCreateFiscalYear))
         if (cancelled) return
         setPeriodsError(null)
@@ -149,59 +151,43 @@ function YearEndWizard() {
   const [failedRuns, setFailedRuns] = useState<
     { id: string; status: string; error_code?: string | null; current_step?: string | null; user_message?: string | null; correlation_id?: string | null; retry_count?: number; retryable?: boolean; error_message: string | null; started_at: string }[]
   >([])
+  const [runRefresh, setRunRefresh] = useState(0)
+  const [runState, setRunState] = useState<'loading' | 'active' | 'idle' | 'incomplete' | 'error'>('loading')
   useEffect(() => {
-    if (!selectedPeriodId) return
-    let cancelled = false
-    const loadRuns = () => {
-      void fetch(`/api/bookkeeping/fiscal-periods/${selectedPeriodId}/year-end/runs${companySuffix}`)
-        .then(async (res) => {
-          if (cancelled || !res.ok) return
-          const body = await res.json()
-          if (cancelled) return
-          const runs = (body.data ?? []) as {
-            id: string
-            status: string
-            error_code?: string | null
-            current_step?: string | null
-            user_message?: string | null
-            correlation_id?: string | null
-            retry_count?: number
-            retryable?: boolean
-            error_message: string | null
-            started_at: string
-          }[]
-          setFailedRuns(runs.filter((r) => r.status === 'failed' || r.status === 'recovery_required'))
-          const inProgress = runs.some((r) => [
-            'created', 'validating', 'locking', 'posting_adjustments',
-            'posting_closing_entry', 'creating_next_period',
-            'creating_opening_balance', 'verifying_continuity',
-            'closing_period', 'committing', 'closing',
-          ].includes(r.status))
-          if (inProgress) {
-            setExecuting(true)
-            setStep('execute')
-          } else {
-            setExecuting(false)
-          }
-          if (body.committedResult?.closingEntry?.fiscal_period_id === selectedPeriodId) {
-            setExecuting(false)
-            setResult(body.committedResult as YearEndResult)
-            setCommittedWarning(null)
-            setStep('result')
-          }
-        })
-        .catch(() => {
-          // Non-blocking enrichment.
-        })
-    }
-    const timer = setTimeout(loadRuns, 0)
-    const poller = setInterval(loadRuns, 2_000)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-      clearInterval(poller)
-    }
-  }, [selectedPeriodId, companySuffix])
+    if (!selectedPeriodId || executing || result || committedWarning) return
+    return watchYearEndRuns(async signal => {
+      try {
+        const response = await fetch(
+          `/api/bookkeeping/fiscal-periods/${selectedPeriodId}/year-end/runs${companySuffix}`,
+          { signal, cache: 'no-store' },
+        )
+        const body = await response.json()
+        if (signal.aborted) return false
+        if (!response.ok || !Array.isArray(body.data)) {
+          setRunState('error')
+          return false
+        }
+        const runs: typeof failedRuns = body.data
+        setFailedRuns(runs.filter(r => r.status === 'failed' || r.status === 'recovery_required'))
+        if (latestRunIsActive(runs)) {
+          setRunState('active')
+          return true
+        }
+        if (body.committedResult?.closingEntry?.fiscal_period_id === selectedPeriodId) {
+          setResult(body.committedResult as YearEndResult)
+          setStep('result')
+          setRunState('idle')
+        } else {
+          const incomplete = body.committedResult || body.committedResultStatus === 'incomplete' ||
+            runs.some(run => run.status === 'closed')
+          setRunState(incomplete ? 'incomplete' : 'idle')
+        }
+      } catch {
+        if (!signal.aborted) setRunState('error')
+      }
+      return false
+    })
+  }, [selectedPeriodId, companySuffix, runRefresh, executing, result, committedWarning])
 
   const loadCommittedResult = useCallback(async (): Promise<boolean> => {
     if (!selectedPeriodId) return false
@@ -218,7 +204,10 @@ function YearEndWizard() {
         ))
         return false
       }
-      if (!body.committedResult) return false
+      if (body.committedResult?.closingEntry?.fiscal_period_id !== selectedPeriodId) {
+        setCommittedWarning('Bokslutet är genomfört, men underlaget för sammanställningen är ofullständigt.')
+        return false
+      }
       setResult(body.committedResult as YearEndResult)
       setCommittedWarning(null)
       setStep('result')
@@ -382,7 +371,7 @@ function YearEndWizard() {
     loadCommittedResult,
   ])
 
-  const createFiscalYear = useCallback(async () => {
+  async function createFiscalYear() {
     setCreatingPeriod(true)
     setPeriodsError(null)
     try {
@@ -411,12 +400,13 @@ function YearEndWizard() {
     } finally {
       setCreatingPeriod(false)
     }
-  }, [companySuffix, newPeriodName, newPeriodStart, newPeriodEnd, toast, choosePeriod])
+  }
 
   const currentStepIndex = STEP_ORDER.indexOf(step)
   const progressValue = ((currentStepIndex + 1) / STEP_ORDER.length) * 100
 
-  const showWizard = selectedPeriodId !== null && !activePeriod?.is_closed
+  const showWizard = selectedPeriodId !== null && !activePeriod?.is_closed && runState === 'idle'
+  const showRunStatus = selectedPeriodId && !result && !committedWarning && (!showWizard || activePeriod?.is_closed)
 
   return (
     <div className="space-y-8">
@@ -451,7 +441,7 @@ function YearEndWizard() {
         <Card className="border-destructive/40">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-6">
             <div><p className="font-medium text-destructive">{periodsError}</p><p className="mt-1 text-xs text-muted-foreground">Försök igen. Felet visas aldrig som ett tomt eller nollställt resultat.</p></div>
-            <Button variant="outline" onClick={() => setPeriodRefresh((value) => value + 1)}><RefreshCw className="mr-2 h-4 w-4" />Försök igen</Button>
+            <Button variant="outline" onClick={() => { setPeriodsError(null); setPeriodRefresh(value => value + 1) }}><RefreshCw className="mr-2 h-4 w-4" />Försök igen</Button>
           </CardContent>
         </Card>
       )}
@@ -464,8 +454,27 @@ function YearEndWizard() {
         <p role="status">{activePeriod.name} kan bokslutas från och med {activePeriod.period_end} enligt svensk tid.</p>
       )}
 
-      {activePeriod?.is_closed && !result && (
-        <p role="status">{activePeriod.name} är stängt. Ett sparat bokslutsresultat visas här om det finns.</p>
+      {showRunStatus && (
+        <Card>
+          <CardContent className="space-y-3 p-5">
+            {activePeriod?.is_closed && <p className="font-medium">{activePeriod.name} är stängt.</p>}
+            <p role={runState === 'error' ? 'alert' : 'status'}>
+              {runState === 'loading' ? 'Hämtar bokslutsstatus…'
+                : runState === 'active' ? 'Bokslutsarbete pågår. Status uppdateras automatiskt.'
+                : runState === 'error' ? 'Bokslutsstatus kunde inte hämtas. Kontrollera status innan du fortsätter.'
+                : runState === 'incomplete' ? 'Bokslutet är registrerat men underlaget för sammanställningen är ofullständigt.'
+                : 'Det finns ingen sparad bokslutskörning för året.'}
+            </p>
+            {runState !== 'loading' && runState !== 'active' && (
+              <Button variant="outline" onClick={() => {
+                setRunState('loading')
+                setRunRefresh(value => value + 1)
+              }}>
+                <RefreshCw className="mr-2 h-4 w-4" />Hämta bokslutsstatus igen
+              </Button>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {periods !== null && periods.length === 0 && requested === null && (

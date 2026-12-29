@@ -1,3 +1,4 @@
+import { supplierClearingLines } from './supplier-payment-lines'
 import { createDraftEntry, createJournalEntry, findFiscalPeriod } from './engine'
 import { resolveSekAmount, buildCurrencyMetadata } from './currency-utils'
 import {
@@ -327,63 +328,7 @@ export async function planSupplierInvoicePaymentEntry(
   }
 
   const desc = buildSupplierDescription('Utbetalning leverantörsfaktura', invoice.supplier_invoice_number, supplierName, `(ankomst ${invoice.arrival_number})`)
-  const lines: CreateJournalEntryLineInput[] = []
-
-  if (exchangeRateDifference && exchangeRateDifference !== 0) {
-    // Foreign currency with exchange rate difference
-    const originalSekAmount = paymentAmount
-    const actualSekPaid = paymentAmount - exchangeRateDifference
-
-    // Debit: Clear leverantörsskulder at original booked SEK amount
-    lines.push({
-      account_number: '2440',
-      debit_amount: roundOre(originalSekAmount),
-      credit_amount: 0,
-      line_description: desc,
-    })
-
-    // Credit: Bank at actual SEK paid
-    lines.push({
-      account_number: creditAccount,
-      debit_amount: 0,
-      credit_amount: roundOre(actualSekPaid),
-      line_description: desc,
-    })
-
-    // Exchange rate difference
-    if (exchangeRateDifference > 0) {
-      // Gain: Credit 3960
-      lines.push({
-        account_number: '3960',
-        debit_amount: 0,
-        credit_amount: roundOre(Math.abs(exchangeRateDifference)),
-        line_description: 'Valutakursvinst',
-      })
-    } else {
-      // Loss: Debit 7960
-      lines.push({
-        account_number: '7960',
-        debit_amount: roundOre(Math.abs(exchangeRateDifference)),
-        credit_amount: 0,
-        line_description: 'Valutakursförlust',
-      })
-    }
-  } else {
-    // Standard SEK payment
-    lines.push({
-      account_number: '2440',
-      debit_amount: roundOre(paymentAmount),
-      credit_amount: 0,
-      line_description: desc,
-    })
-
-    lines.push({
-      account_number: creditAccount,
-      debit_amount: 0,
-      credit_amount: roundOre(paymentAmount),
-      line_description: desc,
-    })
-  }
+  const lines = supplierClearingLines(paymentAmount, exchangeRateDifference ?? 0, creditAccount, desc)
 
   return {
     fiscal_period_id: fiscalPeriodId,

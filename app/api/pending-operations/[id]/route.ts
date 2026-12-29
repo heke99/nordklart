@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { z } from 'zod'
+import { createServiceClient } from '@/lib/supabase/server'
 import { ensureInitialized } from '@/lib/init'
 import { buildMappingResultFromCategory } from '@/lib/bookkeeping/category-mapping'
 import type { EntityType, Transaction, TransactionCategory, VatTreatment } from '@/types'
@@ -123,6 +124,7 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     isBusiness,
     entityType,
     newVatTreatment,
+    typeof oldParams.vat_amount === 'number' && newVatTreatment === oldParams.vat_treatment ? oldParams.vat_amount : undefined,
   )
 
   if (!mapping.debit_account || !mapping.credit_account) {
@@ -139,10 +141,8 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     credit_account: mapping.credit_account,
     amount: Math.abs((tx as Transaction).amount),
     currency: (tx as Transaction).currency,
-    vat_lines: (mapping.vat_lines ?? []).map((v) => ({
-      account: v.account_number,
-      amount: v.debit_amount || v.credit_amount,
-    })),
+    vat_lines: mapping.vat_lines ?? [],
+    vat_treatment: newVatTreatment ?? null,
     category: newCategory,
   }
 
@@ -150,16 +150,22 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     ...oldParams,
     category: newCategory,
     vat_treatment: newVatTreatment ?? null,
+    vat_amount: newVatTreatment === oldParams.vat_treatment ? oldParams.vat_amount ?? null : null,
   }
 
-  const { data: updated, error } = await supabase
-    .from('pending_operations')
-    .update({ params: newParams, preview_data: newPreview })
-    .eq('id', id)
-    .eq('company_id', companyId)
-    .select('id, params, preview_data, title, status')
-    .single()
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  const { data: updated, error } = await createServiceClient().rpc('replace_pending_category', {
+    p_company_id: companyId,
+    p_user_id: user.id,
+    p_id: id,
+    p_params: newParams,
+    p_preview: newPreview,
+    p_tx_updated_at: tx.updated_at,
+  })
+  if (error) {
+    if (error.code === 'P0002') return NextResponse.json({ error: 'Förslaget eller transaktionen har ändrats. Läs in listan igen.' }, { status: 409 })
+    if (error.code === '42501') return NextResponse.json({ error: 'Behörighet saknas.' }, { status: 403 })
+    return NextResponse.json({ error: 'Förslaget kunde inte ersättas.' }, { status: 500 })
+  }
 
   return NextResponse.json({ data: updated })
   },

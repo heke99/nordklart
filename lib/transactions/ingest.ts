@@ -274,11 +274,7 @@ export async function ingestTransactions(
         if (outcome.status === 'fulfilled' && outcome.value) {
           exchangeRatesByDate.set(key, outcome.value)
         }
-        // Network failures resolve inside fetchExchangeRate to getFallbackRate()
-        // (non-null, today's date), so they still populate the key. The key
-        // only stays unset when the API returns an empty observation array
-        // or the promise rejects outright — in that case amount_sek and
-        // exchange_rate remain null on the inserted transaction.
+        // A missing observation leaves amount_sek and exchange_rate null.
       }
     }
   }
@@ -466,6 +462,7 @@ export async function ingestTransactions(
       continue
     }
 
+    existingExternalIds.add(raw.external_id)
     result.imported++
     result.transaction_ids.push(newTransaction.id)
     const rowResult: IngestRowResult = {

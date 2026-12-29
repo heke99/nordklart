@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — fjärde genomförandeomgången
+
+Omprov på samlad kod och migreringar i ordning. Verifiera särskilt valutakörning, årskontinuitet, K2/K3 och poster utan oberoende facit.
+
 ## 2026-12-29 — tredje genomförandeomgången
 
 Kontrollera hela testsviten och bygget, följ upp kontrollerna av IB/UB och ta nästa arbete i 5.01. Separera lokala tester från oberoende slutbevis.

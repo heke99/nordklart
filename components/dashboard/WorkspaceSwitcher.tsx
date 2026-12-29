@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { Building2, Loader2, ShieldCheck, UsersRound } from 'lucide-react'
 import CompanySwitcher from '@/components/dashboard/CompanySwitcher'
 import { useCompany } from '@/contexts/CompanyContext'
@@ -88,12 +87,9 @@ function WorkspaceButton({
 
 /**
  * Separates the accounting company selector from the broader workspace mode.
- * Superadmins can move between platform and company context without a full UI
- * tear-down; the selected context is written to user_preferences first and the
- * route is then refreshed in a React transition.
+ * A workspace change tears down the old shell and any open mobile menus.
  */
 export default function WorkspaceSwitcher() {
-  const router = useRouter()
   const { toast } = useToast()
   const [isPending, startTransition] = useTransition()
   const {
@@ -127,8 +123,7 @@ export default function WorkspaceSwitcher() {
         })
         return
       }
-      router.push(WORKSPACE_META[nextType].href)
-      router.refresh()
+      window.location.assign(WORKSPACE_META[nextType].href)
     })
   }
 

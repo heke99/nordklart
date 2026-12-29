@@ -43,7 +43,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.object({ applications: z.array(BankgiroApplication) }) },
+  response: { success: z.array(BankgiroApplication) },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>('bankgiro_applications.list', async (_request, ctx) => {

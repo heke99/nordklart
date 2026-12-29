@@ -694,12 +694,14 @@ export const CreateSupplierInvoiceItemSchema = z.object({
 
 export const CreateSupplierInvoiceSchema = z.object({
   supplier_id: uuid,
-  supplier_invoice_number: z.string().min(1, 'Supplier invoice number is required'),
+  supplier_invoice_number: z.string().trim().min(1, 'Supplier invoice number is required'),
   invoice_date: saneIsoDate,
   due_date: saneIsoDate,
-  delivery_date: optionalIsoDate,
+  delivery_date: saneIsoDate.or(z.literal('')).transform(v => v || undefined).optional(),
   currency: CurrencySchema.optional(),
   exchange_rate: z.number().positive().optional(),
+  exchange_rate_date: saneIsoDate.optional(),
+  exchange_rate_source: z.enum(['manual', 'riksbanken']).optional(),
   vat_treatment: VatTreatmentSchema.optional(),
   reverse_charge: z.boolean().optional(),
   // Why the purchase is reverse charged. Drives the basbelopp account series
@@ -774,10 +776,10 @@ export const MarkSupplierInvoicePaidSchema = z.object({
 })
 
 export const UpdateSupplierInvoiceSchema = z.object({
-  supplier_invoice_number: z.string().min(1).optional(),
-  invoice_date: isoDate.optional(),
-  due_date: isoDate.optional(),
-  delivery_date: optionalIsoDate,
+  supplier_invoice_number: z.string().trim().min(1).optional(),
+  invoice_date: saneIsoDate.optional(),
+  due_date: saneIsoDate.optional(),
+  delivery_date: saneIsoDate.or(z.literal('')).transform(v => v || undefined).optional(),
   payment_reference: z.string().optional(),
   notes: z.string().optional(),
 })
@@ -801,7 +803,7 @@ export const CreateJournalEntryLineSchema = z.object({
 
 export const CreateJournalEntrySchema = z.object({
   fiscal_period_id: uuid,
-  entry_date: isoDate,
+  entry_date: saneIsoDate,
   description: z.string().min(1, 'Description is required'),
   source_type: JournalEntrySourceTypeSchema.default('manual'),
   source_id: z.string().optional(),
@@ -1099,6 +1101,7 @@ export const CreateTransactionFromDocumentSchema = z.object({
 })
 
 export const MatchSupplierInvoiceSchema = z.object({
+  amount_in_invoice_currency: z.number().positive().optional(),
   supplier_invoice_id: uuid,
   // Same purpose as MatchInvoiceSchema.lines — user-edited rows override
   // the default 2440-clearing / cash booking. Route validates balance and
@@ -1127,7 +1130,7 @@ export const UpdateSettingsSchema = z.object({
   country: z.string().optional(),
   f_skatt: z.boolean().optional(),
   vat_registered: z.boolean().optional(),
-  vat_number: z.string().regex(/^SE\d{12}$/, 'Momsregistreringsnummer måste vara SE följt av 12 siffror').nullable().optional(),
+  vat_number: z.string().regex(/^SE\d{10}01$/, 'Momsregistreringsnummer måste vara SE följt av 10 siffror och 01').nullable().optional(),
   moms_period: MomsPeriodSchema.nullable().optional(),
   // Blandad verksamhet — proportionell avdragsrätt för ingående moms
   // (ML 13 kap 29 §). 100 = full avdragsrätt (default).
@@ -1143,7 +1146,7 @@ export const UpdateSettingsSchema = z.object({
   tax_contact_phone: z.string().max(40).nullable().optional(),
   tax_contact_email: z.string().email().nullable().optional().or(z.literal('')),
   fiscal_year_start_month: z.number().int().min(1).max(12).optional(),
-  preliminary_tax_monthly: z.number().nullable().optional(),
+  preliminary_tax_monthly: z.number().nonnegative().max(999999999999.99).multipleOf(0.01).nullable().optional(),
   bank_name: z.string().max(100, 'Banknamn får vara max 100 tecken').optional(),
   clearing_number: z.string().regex(/^\d{4,5}$/, 'Clearingnummer måste vara 4-5 siffror').optional().or(z.literal('')),
   account_number: z.string().regex(/^\d{6,12}$/, 'Kontonummer måste vara 6-12 siffror').optional().or(z.literal('')),
@@ -1459,7 +1462,10 @@ export const EventsQuerySchema = z.object({
 // ============================================================
 
 export const PendingOperationsQuerySchema = z.object({
-  status: z.enum(['pending', 'committed', 'rejected']).default('pending'),
+  status: z.enum(['pending', 'committed', 'rejected', 'failed', 'superseded']).default('pending'),
+  conversation: z.string().uuid().optional(),
+  operation: z.string().uuid().optional(),
+  source: z.enum(['all', 'agent', 'automation', 'high_risk']).default('all'),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().nonnegative().default(0),
 })
@@ -1479,11 +1485,11 @@ export const VoucherGapQuerySchema = z.object({
 
 export const SaveGapExplanationSchema = z.object({
   fiscal_period_id: uuid,
-  voucher_series: z.string().default('A'),
+  voucher_series: z.string().regex(/^[A-Z]$/).default('A'),
   gap_start: z.number().int().positive(),
   gap_end: z.number().int().positive(),
-  explanation: z.string().min(1).max(500),
-})
+  explanation: z.string().trim().min(1).max(500),
+}).refine(row => row.gap_end >= row.gap_start, { path: ['gap_end'], message: 'Ogiltigt intervall.' })
 
 // ============================================================
 // Opening balance import schemas

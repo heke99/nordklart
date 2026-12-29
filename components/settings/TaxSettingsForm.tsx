@@ -289,7 +289,9 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
             id="preliminary_tax_monthly"
             name="preliminary_tax_monthly"
             type="number"
-            defaultValue={settings.preliminary_tax_monthly || ''}
+            min="0"
+            step="0.01"
+            defaultValue={settings.preliminary_tax_monthly ?? ''}
           />
           <p className="text-xs text-muted-foreground">
             {t('preliminary_tax_monthly_help')}

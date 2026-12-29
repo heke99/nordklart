@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — fjärde genomförandeomgången
+
+Lokala ändringar för årsval, jämförelse, upplysningar, utdelningsbeslut, köpår, periodisering, boksluts-API, företagskort, byrå, team och lönebesked. Se docs/audits/system/plan-status.md.
+
 ## 2026-12-29 — tredje genomförandeomgången
 
 Lokala rättningar av årsövergång, arkiv, AGI, tillgångar, registrering, periodisering och kreditering, påminnelse och finansiering, import och utlägg. Se docs/audits/system/plan-status.md.

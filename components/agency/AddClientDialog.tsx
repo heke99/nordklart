@@ -26,6 +26,7 @@ export type LinkableCompany = {
   id: string
   name: string
   orgNumber: string | null
+  requestApproval?: boolean
 }
 
 /**
@@ -37,9 +38,11 @@ export type LinkableCompany = {
  */
 export function AddClientDialog({
   agencyId,
+  agencyName,
   linkableCompanies,
 }: {
   agencyId?: string
+  agencyName?: string
   linkableCompanies: LinkableCompany[]
 }) {
   const router = useRouter()
@@ -48,8 +51,9 @@ export function AddClientDialog({
   const [companyId, setCompanyId] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const selected = linkableCompanies.find(company => company.id === companyId)
   const submit = async () => {
-    if (!companyId || isSubmitting) return
+    if (!selected || isSubmitting) return
     setIsSubmitting(true)
     try {
       const response = await fetch('/api/agency/clients', {
@@ -57,7 +61,7 @@ export function AddClientDialog({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           company_id: companyId,
-          status: 'active',
+          status: selected.requestApproval ? 'pending' : 'active',
           ...(agencyId ? { agency_id: agencyId } : {}),
         }),
       })
@@ -73,8 +77,8 @@ export function AddClientDialog({
       }
 
       toast({
-        title: 'Kundbolag kopplat',
-        description: 'Bolaget syns nu i byråns kundlista.',
+        title: selected.requestApproval ? 'Ny förfrågan skapad' : 'Kundbolag kopplat',
+        description: selected.requestApproval ? 'Kunden behöver godkänna den nya förfrågan.' : 'Bolaget syns nu i byråns kundlista.',
       })
       setCompanyId('')
       setOpen(false)
@@ -95,15 +99,14 @@ export function AddClientDialog({
       <DialogTrigger asChild>
         <Button>
           <Building2 className="mr-2 h-4 w-4" />
-          Koppla kundbolag
+          Koppla kundbolag{agencyName && ` · ${agencyName}`}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Koppla ett kundbolag till byrån</DialogTitle>
           <DialogDescription>
-            Välj ett bolag som du administrerar. Byråns medarbetare får då tillgång till kundens
-            bokföring enligt sina byråroller.
+            Nya bolag som du administrerar kopplas direkt. Tidigare uppdrag kräver ett nytt godkännande från kunden.
           </DialogDescription>
         </DialogHeader>
         {linkableCompanies.length === 0 ? (
@@ -116,7 +119,7 @@ export function AddClientDialog({
             <div className="space-y-2">
               <Label>Kundbolag</Label>
               <Select value={companyId} onValueChange={setCompanyId}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Kundbolag">
                   <SelectValue placeholder="Välj bolag" />
                 </SelectTrigger>
                 <SelectContent>
@@ -129,9 +132,9 @@ export function AddClientDialog({
                 </SelectContent>
               </Select>
             </div>
-            <Button className="w-full" onClick={submit} disabled={isSubmitting || !companyId}>
+            <Button className="w-full" onClick={submit} disabled={isSubmitting || !selected}>
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Koppla bolaget
+              {selected?.requestApproval ? 'Begär nytt godkännande' : 'Koppla bolaget'}
             </Button>
           </div>
         )}

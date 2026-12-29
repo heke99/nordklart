@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createDraftEntry, findFiscalPeriod } from '@/lib/bookkeeping/engine'
-import { generateResultAppropriation } from '@/lib/core/bookkeeping/result-appropriation-service'
+import { planResultAppropriation } from '@/lib/core/bookkeeping/result-appropriation-service'
 import { eventBus } from '@/lib/events'
 import { createLogger } from '@/lib/logger'
 import { roundOre } from '@/lib/money'
@@ -248,7 +248,7 @@ export async function bookDividendDecision(
 
   // 2099 → 2098 must precede the disposition. The omföring is its own
   // idempotent voucher dated the first day of the year (BAS practice).
-  await generateResultAppropriation(supabase, input.companyId, input.userId, periodId)
+  const transfer = await planResultAppropriation(supabase, input.companyId, periodId)
 
   const { data: balance, error: balanceError } = await supabase.rpc('__ledger_balance_at', {
     p_company_id: input.companyId,
@@ -264,10 +264,11 @@ export async function bookDividendDecision(
     description: `Vinstdisposition och utdelning enligt årsstämmobeslut ${input.decisionDate}`,
     source_type: 'dividend_decision',
     source_id: input.dividendProposalId,
-    lines: planDividendDecisionLines(Number(balance) || 0, input.amount),
+    lines: planDividendDecisionLines(roundOre(Number(balance) + (transfer?.net ?? 0)), input.amount),
   })
 
-  const { data, error } = await supabase.rpc('book_dividend_decision', {
+  const { data, error } = await supabase.rpc(transfer ? 'book_dividend_decision_with_transfer' : 'book_dividend_decision', {
+    ...(transfer ? { p_transfer_net: transfer.net } : {}),
     p_company_id: input.companyId,
     p_dividend_proposal_id: input.dividendProposalId,
     p_decision_date: input.decisionDate,

@@ -1,3 +1,4 @@
+import { TeamPanel } from '../TeamPanel'
 import type { ComponentType } from 'react'
 import { AccountSettingsContent } from './AccountSettingsContent'
 import { CompanySettingsContent } from './CompanySettingsContent'
@@ -22,6 +23,7 @@ import { IntegrationsSettingsContent } from './IntegrationsSettingsContent'
  * composition lives.
  */
 export const SETTINGS_SECTIONS: Record<string, ComponentType> = {
+  team: TeamPanel,
   account: AccountSettingsContent,
   company: CompanySettingsContent,
   bookkeeping: BookkeepingSettingsContent,

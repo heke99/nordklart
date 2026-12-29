@@ -2563,6 +2563,21 @@
       "sha256": "14a18f101509e4e9e196fb7799e5979d85b3835e6c881fbf9f128dba08706e55"
     },
     {
+      "file": "20261229150700_prepare_purchase_year.sql",
+      "version": "20261229150700",
+      "sha256": "17cacbfd473e18e9b0e7f2c0928517f9c55351d55770194f7bee320184ba1cf7"
+    },
+    {
+      "file": "20261229150800_atomic_dividend_transfer.sql",
+      "version": "20261229150800",
+      "sha256": "53105ebed824f086cd8239a5103335562d8d1902689929c2bad89bf550571e52"
+    },
+    {
+      "file": "20261229150900_retry_staged_adjustments.sql",
+      "version": "20261229150900",
+      "sha256": "7970558d7837e59f4fd4e98e82ac582bf1dad341fc024cfd5e5e208bbdcd3ff2"
+    },
+    {
       "file": "20261229151000_asset_disposal.sql",
       "version": "20261229151000",
       "sha256": "a623a2494fe5b46ac99643097e6215f167e8fcba41804499c8db83f560c07995"
@@ -2593,6 +2608,26 @@
       "sha256": "dc36dc4064a67096edaa37363d081072f92d46fdc8133b7415f52bf65fa485d3"
     },
     {
+      "file": "20261229165000_supplier_exchange_rate_source.sql",
+      "version": "20261229165000",
+      "sha256": "4fb7ed0af035de1e972f1b1420a64b7984ba2c2db5b462e4f5455afbe9f186cd"
+    },
+    {
+      "file": "20261229170000_invoice_payment_check_order.sql",
+      "version": "20261229170000",
+      "sha256": "e5d8c95058093fa8223df83fd0b59d03a126d3f3ba6024f5dfa712c5e72947c7"
+    },
+    {
+      "file": "20261229170100_supplier_invoice_edit_consistency.sql",
+      "version": "20261229170100",
+      "sha256": "4263c67b5cfd9938d034b24b987055fef05a1d3aa975cf485f1ee5285b0b5ba8"
+    },
+    {
+      "file": "20261229170200_bank_invoice_suggestions.sql",
+      "version": "20261229170200",
+      "sha256": "4adc1ed1a4fa435dfd8e509717d7d8c0d2c5f2b50c45d1f21ad3326b5ab46e89"
+    },
+    {
       "file": "20261229180000_salary_calendar_atomic.sql",
       "version": "20261229180000",
       "sha256": "f0f89979a0377b61f4200e46ec3cf554708263c7dbf6ece5b39692cf97e9918f"
@@ -2621,6 +2656,31 @@
       "file": "20261229192100_atomic_demo_workspace.sql",
       "version": "20261229192100",
       "sha256": "97373f58b83d50b746bfc4ca1c59857daa9208e95b2f949899857685ba953d85"
+    },
+    {
+      "file": "20261229192200_preliminary_tax_monthly.sql",
+      "version": "20261229192200",
+      "sha256": "ad4fa2b5b61e58bc68234fcb976c49bf10a7f30130a4d04f5f5953052558af13"
+    },
+    {
+      "file": "20261229192300_agency_relationship_history.sql",
+      "version": "20261229192300",
+      "sha256": "04f26a902ea1fcc0d14ddfce1a7e9ccc2bd949397aa137931c04158552b4f439"
+    },
+    {
+      "file": "20261229192400_agent_memory_retry.sql",
+      "version": "20261229192400",
+      "sha256": "31e693f98bbd1a4ed7d1bbfa779e0749f5cd15c6a285bb2a06486f85ce1fcfe3"
+    },
+    {
+      "file": "20261229192500_pending_operation_replacement.sql",
+      "version": "20261229192500",
+      "sha256": "42105cd91da9fc3f9e7507a9066d4c49c7136da0603944ac816245653e1a9390"
+    },
+    {
+      "file": "20261229200000_voucher_series_and_gap_check.sql",
+      "version": "20261229200000",
+      "sha256": "6cfa00a21dc2e95a6f64ac193508dae2d0094d87e5f38d870bf920c3f24d956a"
     }
   ]
 }

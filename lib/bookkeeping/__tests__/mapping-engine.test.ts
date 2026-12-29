@@ -77,6 +77,20 @@ describe('mapping-engine', () => {
   })
 
   describe('evaluateMappingRules', () => {
+    it.each([
+      [-125,0,false], [-125,125,true], [-125.01,125,false], [125,125,true], [125.01,125,false],
+    ] as const)('compares amount %s against inclusive cap %s', async (amount, limit, matches) => {
+      const { evaluateMappingRules } = await import('../mapping-engine')
+      mockResult({
+        data: [{ id:'limited',rule_type:'merchant_name', merchant_pattern:'Demo', confidence_score:0,
+          amount_min:0, amount_max:limit, debit_account:'5010',credit_account:'1930',is_active:true }],
+        error:null,
+      })
+      const result = await evaluateMappingRules(mockSupabase as never,'company',makeTransaction({amount,merchant_name:'Demo'}))
+      expect(result.rule?.id === 'limited').toBe(matches)
+      if (matches) expect(result.confidence).toBe(0)
+    })
+
     it('returns default result when no rules match (expense)', async () => {
       const { evaluateMappingRules } = await import('../mapping-engine')
 

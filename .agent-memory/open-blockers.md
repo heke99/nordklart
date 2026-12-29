@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — fjärde genomförandeomgången
+
+Å1 och externa leverantörer kvarstår. Ingen slutsats om juridisk fullständighet eller produktionsdrift från lokala omprov.
+
 ## 2026-12-29 — tredje genomförandeomgången
 
 Å1 bekräftad för samtliga sju utvalda versioner i katalogen. Inga verifierade Stripe-priser för publicering. Automatisk städning av färdiga demobolag skulle beröra skyddad historik och är inte genomförd.

@@ -68,9 +68,7 @@ const InvoiceSummary = z.object({
   created_at: z.string(),
 })
 
-const InvoicesListResponse = z.object({
-  invoices: z.array(InvoiceSummary),
-})
+const InvoicesListResponse = z.array(InvoiceSummary)
 
 const ALLOWED_EXPAND = ['customer', 'items'] as const
 
@@ -502,13 +500,12 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       // not "today". fetchExchangeRate falls back through the last 7 days
       // when the date is a weekend/holiday.
       const rateData = await fetchExchangeRate(input.currency, new Date(input.invoice_date))
-      if (rateData) {
-        exchangeRate = rateData.rate
-        exchangeRateDate = rateData.date
-        subtotalSek = convertToSEK(subtotal, exchangeRate)
-        vatAmountSek = convertToSEK(vatAmount, exchangeRate)
-        totalSek = convertToSEK(total, exchangeRate)
-      }
+      if (!rateData) return v1ErrorResponseFromCode('TX_EXCHANGE_RATE_UNAVAILABLE', ctx.log, { requestId: ctx.requestId })
+      exchangeRate = rateData.rate
+      exchangeRateDate = rateData.date
+      subtotalSek = convertToSEK(subtotal, exchangeRate)
+      vatAmountSek = convertToSEK(vatAmount, exchangeRate)
+      totalSek = convertToSEK(total, exchangeRate)
     }
 
     // Build computed item rows for the would-be insert.

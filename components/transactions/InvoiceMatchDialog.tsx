@@ -66,6 +66,7 @@ interface EditableLine {
 }
 
 export interface ConfirmOpts {
+  amount_in_invoice_currency?: number
   force?: boolean
   expected_journal_entry_id?: string
   lines?: Array<{
@@ -134,6 +135,11 @@ export default function InvoiceMatchDialog({
   // no rate for the payment date. Empty string = no override; on submit it
   // flows through ConfirmOpts.manual_exchange_rate to the route, which
   // re-runs the preview math with the supplied rate.
+  const [supplierUnits, setSupplierUnits] = useState<string | null>(null)
+  const supplier = transaction?.potential_supplier_invoice
+  const crossSupplier = supplier && transaction?.currency !== supplier.currency
+  const unitText = supplierUnits ?? String(supplier?.remaining_amount ?? supplier?.total ?? '')
+  const units = crossSupplier ? parseAmount(unitText) : undefined
   const [manualRate, setManualRate] = useState<string>('')
   // BAS accounts power the AccountCombobox suggestions in edit mode. Loaded
   // once on dialog open; same endpoint that PaymentBookingDialog uses.
@@ -168,6 +174,7 @@ export default function InvoiceMatchDialog({
         setIsEditing(false)
         setEditLines([])
         setManualRate('')
+        setSupplierUnits(null)
       }, 0)
       return () => clearTimeout(timer)
     }
@@ -175,7 +182,7 @@ export default function InvoiceMatchDialog({
     const previewUrl = isCustomerInvoice && invoiceId
       ? `/api/transactions/${transactionId}/match-invoice/preview?invoice_id=${invoiceId}`
       : isSupplierInvoice && supplierInvoiceId
-        ? `/api/transactions/${transactionId}/match-supplier-invoice/preview?supplier_invoice_id=${supplierInvoiceId}`
+        ? `/api/transactions/${transactionId}/match-supplier-invoice/preview?supplier_invoice_id=${supplierInvoiceId}${units === undefined ? '' : '&amount_in_invoice_currency=' + units}`
         : null
     if (!previewUrl) {
       const timer = setTimeout(() => {
@@ -186,6 +193,7 @@ export default function InvoiceMatchDialog({
     }
     async function loadPreview() {
       setPreviewFailed(false)
+      setPreview(null)
       try {
         const res = await fetch(previewUrl!)
         if (!res.ok) {
@@ -210,7 +218,7 @@ export default function InvoiceMatchDialog({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [open, transactionId, isCustomerInvoice, isSupplierInvoice, invoiceId, supplierInvoiceId])
+  }, [open, transactionId, isCustomerInvoice, isSupplierInvoice, invoiceId, supplierInvoiceId, units])
 
   useEffect(() => {
     if (!open || !transactionId || !isCustomerInvoice || !onLinkToExisting) {
@@ -292,6 +300,7 @@ export default function InvoiceMatchDialog({
       ...(opts ?? {}),
       ...(linesPayload ? { lines: linesPayload } : {}),
       ...manualRatePayload,
+      ...(units !== undefined ? { amount_in_invoice_currency: units } : {}),
     })
   }
 
@@ -444,6 +453,16 @@ export default function InvoiceMatchDialog({
                     )}
                   </span>
                 </div>
+                {crossSupplier && (
+                  <label className="block text-sm">
+                    Betalt belopp i {supplier.currency} (ändra vid delbetalning)
+                    <Input inputMode="decimal" value={unitText} onChange={event => {
+                      setPreview(null)
+                      setIsEditing(false)
+                      setSupplierUnits(event.target.value)
+                    }} />
+                  </label>
+                )}
               </div>
             )}
 
@@ -800,6 +819,7 @@ export default function InvoiceMatchDialog({
             disabled={
               isConfirming ||
               isCheckingDuplicate ||
+              !preview || previewFailed ||
               (isEditing && !editValidation.isValid) ||
               // Block confirm when cross-currency lookup failed and the user
               // hasn't typed a manual rate yet. Same-currency and auto-rate

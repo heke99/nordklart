@@ -14,6 +14,9 @@ import Link from 'next/link'
 import { PageHeader } from '@/components/ui/page-header'
 import { useToast } from '@/components/ui/use-toast'
 import { useCanWrite } from '@/lib/hooks/use-can-write'
+import { isPayableInSek } from '@/lib/payments/selection'
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { roundOre } from '@/lib/money'
 import { formatDate } from '@/lib/utils'
 import type { SupplierInvoice } from '@/types'
 
@@ -59,6 +62,9 @@ export default function SupplierInvoicesPage() {
     else next.set('status', tab)
     router.push(next.size ? `/supplier-invoices?${next}` : '/supplier-invoices', { scroll: false })
   }
+  const [review, setReview] = useState(false)
+  const [receipt, setReceipt] = useState<string | null>(null)
+  const [reading, setReading] = useState(false)
   const [isGeneratingFile, setIsGeneratingFile] = useState(false)
 
   async function fetchInvoices() {
@@ -82,18 +88,45 @@ export default function SupplierInvoicesPage() {
     switch (activeTab) {
       case 'registered': return inv.status === 'registered'
       case 'approved': return inv.status === 'approved'
-      case 'to_pay': return inv.status === 'approved' || inv.status === 'overdue'
+      case 'to_pay': return isPayableInSek(inv)
       case 'paid': return inv.status === 'paid'
       default: return true
     }
   })
 
   // Payable SEK invoices — the set the pain.001 payment file covers.
-  const payableInvoices = invoices.filter(
-    (inv) => (inv.status === 'approved' || inv.status === 'overdue' || inv.status === 'partially_paid')
-      && inv.remaining_amount > 0
-      && inv.currency === 'SEK',
-  )
+  const payableInvoices = invoices.filter(isPayableInSek)
+  const total = roundOre(payableInvoices.reduce((sum, row) => sum + Number(row.remaining_amount), 0))
+
+  async function readReceipt(file: File) {
+    setReading(true)
+    setReceipt(null)
+    try {
+      const content = await file.text()
+      const xml = new DOMParser().parseFromString(content, 'application/xml')
+      const message = xml.getElementsByTagNameNS('*', 'OrgnlMsgId')[0]?.textContent?.trim()
+      if (!message) throw new Error('Kvittensen saknar betalfilens referens.')
+      const list = await fetch(`/api/payment-initiations?kind=supplier_payment&message_id=${encodeURIComponent(message)}`)
+      if (!list.ok) throw new Error('Betalfilerna kunde inte läsas.')
+      const { data } = await list.json()
+      const id = data?.find((row: {message_id: string}) => row.message_id === message)?.id
+      if (!id) throw new Error('Ingen betalfil i företaget motsvarar kvittensen.')
+      const response = await fetch(`/api/payment-initiations/${id}/status-report`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }),
+      })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error?.message || 'Kunde inte läsa bankkvittensen.')
+      const labels: Record<string, string> = {
+        accepted: 'Godkänd', settled: 'Avräknad', pending: 'Väntar', rejected: 'Avvisad', partially_accepted: 'Delvis godkänd',
+      }
+      const skipped = body.data.report.unmatched_references.length
+      setReceipt(`${message} – ${labels[body.data.initiation.status]}. ${skipped} okända rader. Stäm av mot bankkontot innan bokföring.`)
+    } catch (error) {
+      setReceipt(error instanceof Error ? error.message : 'Kvittensen kunde inte läsas.')
+    } finally {
+      setReading(false)
+    }
+  }
 
   async function handleGeneratePaymentFile() {
     if (payableInvoices.length === 0) return
@@ -104,7 +137,8 @@ export default function SupplierInvoicesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           supplier_invoice_ids: payableInvoices.map((inv) => inv.id),
-          payment_date: new Date().toISOString().slice(0, 10),
+          expected_amounts: Object.fromEntries(payableInvoices.map(row => [row.id, Number(row.remaining_amount)])),
+          payment_date: stockholmToday(),
         }),
       })
       const result = await res.json()
@@ -116,6 +150,7 @@ export default function SupplierInvoicesPage() {
         })
         return
       }
+      setReview(false)
       // Trigger the download of the generated pain.001 file.
       const blob = new Blob([result.data.file.content], { type: 'application/xml' })
       const url = URL.createObjectURL(blob)
@@ -143,11 +178,11 @@ export default function SupplierInvoicesPage() {
         title={t('title')}
         action={
           canWrite ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {payableInvoices.length > 0 && (
                 <Button
                   variant="outline"
-                  onClick={handleGeneratePaymentFile}
+                  onClick={() => { setActiveTab('to_pay'); setReview(true) }}
                   disabled={isGeneratingFile}
                   title={t('payment_file_tooltip')}
                 >
@@ -173,6 +208,35 @@ export default function SupplierInvoicesPage() {
           )
         }
       />
+
+      {canWrite && (
+        <div className="space-y-2">
+          <label className="block text-sm">Läs in bankkvittens (pain.002)
+            <input type="file" accept=".xml" disabled={reading} className="block max-w-full" onChange={event => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void readReceipt(file)
+            }} />
+          </label>
+          {receipt && <p role="status" className="break-all text-sm">{receipt}</p>}
+        </div>
+      )}
+      {activeTab === 'to_pay' && (
+        <section className="space-y-2">
+          <p>Betalfil i SEK · {payableInvoices.length} fakturor · Kontrollsumma {formatAmount(total)} kr</p>
+          <details>
+            <summary>Utanför betalfilen ({invoices.length - payableInvoices.length})</summary>
+            <ul>{invoices.filter(row => !isPayableInSek(row)).map(row => (
+              <li key={row.id}>{row.supplier_invoice_number} · {formatAmount(row.remaining_amount)} {row.currency} · {row.status}</li>
+            ))}</ul>
+          </details>
+          {canWrite && review && payableInvoices.length > 0 && (
+            <Button onClick={handleGeneratePaymentFile} disabled={isGeneratingFile}>
+              Ladda ner betalfil för {formatAmount(total)} kr
+            </Button>
+          )}
+        </section>
+      )}
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>

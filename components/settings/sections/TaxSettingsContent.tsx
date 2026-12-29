@@ -85,7 +85,7 @@ export function TaxSettingsContent() {
       fiscal_year_start_month: parseInt(formData.get('fiscal_year_start_month') as string) || 1,
       vat_base_over_40m: formData.get('vat_base_over_40m') === 'true',
       pays_salaries: formData.get('pays_salaries') === 'true',
-      preliminary_tax_monthly: parseFloat(formData.get('preliminary_tax_monthly') as string) || null,
+      preliminary_tax_monthly: formData.get('preliminary_tax_monthly') ? Number(formData.get('preliminary_tax_monthly')) : null,
     }
     return {
       updates,

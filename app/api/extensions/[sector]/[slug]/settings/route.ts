@@ -76,7 +76,7 @@ export async function PATCH(
         key: 'settings',
         value: mergedSettings,
       },
-      { onConflict: 'user_id,extension_id,key' }
+      { onConflict: 'company_id,extension_id,key' }
     )
     .select()
     .single()

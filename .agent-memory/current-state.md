@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — fjärde genomförandeomgången
+
+Efter 01d507d fortsätter genomförandet. Nytt år skapas efter kryssruta och behålls om betalningen avbryts. Inga skarpa transaktioner.
+
 ## 2026-12-29 — tredje genomförandeomgången
 
 Efter e193f75 pågår nästa omgång. 524 migreringar i kontrollkopian. Å1 kontrollerad med läsning av katalog i Supabase. Inga driftändringar.

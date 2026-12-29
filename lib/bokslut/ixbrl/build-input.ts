@@ -88,11 +88,13 @@ export async function buildIxbrlInput(
       pdfData.fiscal_period.period_end !== period.period_end) {
     throw new Error('Räkenskapsperioden i PDF-underlaget stämmer inte med iXBRL-perioden.')
   }
-  if (committedRun.error || !committedRun.data?.preview_id) {
-    throw new Error('IXBRL_NOT_READY: canonical year-end run is missing')
+  if (committedRun.error) throw committedRun.error
+  if (!committedRun.data?.preview_id) {
+    throw Object.assign(new Error('IXBRL_NOT_READY: canonical year-end run is missing'), { code: 'IXBRL_NOT_READY' })
   }
-  if (profitDisposition.error || !profitDisposition.data) {
-    throw new Error('IXBRL_NOT_READY: approved profit disposition is missing')
+  if (profitDisposition.error) throw profitDisposition.error
+  if (!profitDisposition.data) {
+    throw Object.assign(new Error('IXBRL_NOT_READY: approved profit disposition is missing'), { code: 'IXBRL_NOT_READY' })
   }
 
   if (pdfData.accounting_framework !== 'k2') {
@@ -323,15 +325,14 @@ export async function buildIxbrlInput(
 
   // ---- medelantal anställda ---------------------------------------------------
   // Compute BOTH years with the real FTE helper (the same one the PDF note
-  // uses) over the employees table. The note-prose regex stays only as a
-  // last-resort fallback when the employees query fails.
+  // uses) over the employees table. A failed read cannot establish zero.
   let medelantalAnstallda: { current: number; previous: number | null }
   const { data: employeeRows, error: employeesError } = await supabase
     .from('employees')
     .select('employment_start, employment_end, employment_degree')
     .eq('company_id', companyId)
   if (employeesError) {
-    medelantalAnstallda = extractMedelantal(pdfData.noter, null)
+    throw employeesError
   } else {
     const employees = (employeeRows ?? []) as Array<{
       employment_start: string
@@ -398,17 +399,4 @@ export async function buildIxbrlInput(
     entryPointId: entryPoint.id,
     warnings: [...pdfData.warnings, ...warnings],
   }
-}
-
-/** Pull the FTE figure out of the medelantal note body ("…uppgått till X."). */
-function extractMedelantal(
-  noter: Array<{ title: string; body: string }>,
-  previous: number | null,
-): { current: number; previous: number | null } {
-  const note = noter.find((n) => /medelantal.*anst/i.test(n.title))
-  if (!note) return { current: 0, previous }
-  const match = note.body.match(/uppgått till\s+([\d,.]+)/i)
-  if (!match) return { current: 0, previous }
-  const value = Number(match[1].replace(',', '.'))
-  return { current: Number.isFinite(value) ? value : 0, previous }
 }

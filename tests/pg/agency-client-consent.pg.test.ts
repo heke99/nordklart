@@ -138,3 +138,25 @@ describe('agency_clients consent hardening', () => {
     })
   })
 })
+
+it('preserves declined and ended links while allowing only one fresh decision', async () => {
+  const { agencyId, adminId } = await seedAgencyWithAdmin()
+  const ownerId = await insertAuthUser()
+  const companyId = await insertCompany({ createdBy: ownerId, name: 'Ny förfrågan AB' })
+  await insertCompanyMember({ companyId, userId: ownerId, role: 'owner' })
+  const values = [agencyId, companyId]
+  const sql = "INSERT INTO public.agency_clients (agency_id, company_id, status) VALUES ($1, $2, 'pending')"
+  const request = () => getPool().query(sql, values)
+  for (const approved of [false, true]) {
+    await request()
+    if (approved) {
+      await getPool().query("UPDATE public.agency_clients SET status='active', approved_at=now(), approved_by_client_user_id=$3 WHERE agency_id=$1 AND company_id=$2 AND status='pending'", [...values, ownerId])
+    }
+    await getPool().query("UPDATE public.agency_clients SET status='ended', ended_at=now(), ended_by=$3 WHERE agency_id=$1 AND company_id=$2 AND status <> 'ended'", [...values, ownerId])
+  }
+  await withUserContext(adminId, client => client.query(sql, values))
+  await request()
+  await expect(request()).rejects.toMatchObject({ code: '23505' })
+  const { rows } = await getPool().query('SELECT status, approved_at IS NOT NULL AS approved FROM public.agency_clients WHERE agency_id=$1 AND company_id=$2 ORDER BY status, approved', values)
+  expect(rows).toEqual([{ status: 'ended', approved: false }, { status: 'ended', approved: true }, { status: 'pending', approved: false }])
+}, 120000)

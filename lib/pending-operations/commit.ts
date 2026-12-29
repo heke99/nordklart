@@ -396,11 +396,13 @@ async function commitCreateCustomer(
   supabase: SupabaseClient,
   userId: string,
   companyId: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  operationId: string
 ): Promise<ExecutorResult> {
   const { data, error } = await supabase
     .from('customers')
     .insert({
+      source_pending_operation_id: operationId,
       user_id: userId,
       company_id: companyId,
       name: params.name as string,
@@ -417,6 +419,11 @@ async function commitCreateCustomer(
     .select()
     .single()
 
+  if (error?.code === '23505') {
+    const { data: previous } = await supabase.from('customers').select('id')
+      .eq('company_id', companyId).eq('source_pending_operation_id', operationId).maybeSingle()
+    if (previous) return { data: { customer_id: previous.id } }
+  }
   if (error) return { error: error.message, status: 500 }
 
   if (params.customer_type === 'eu_business' && params.vat_number) {
@@ -549,7 +556,8 @@ async function commitCreateSupplier(
   supabase: SupabaseClient,
   userId: string,
   companyId: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  operationId: string
 ): Promise<ExecutorResult> {
   // Defense in depth: re-validate the staged params at the commit boundary so a
   // tampered pending_operations row cannot inject unexpected fields or
@@ -569,6 +577,7 @@ async function commitCreateSupplier(
   const { data, error } = await supabase
     .from('suppliers')
     .insert({
+      source_pending_operation_id: operationId,
       user_id: userId,
       company_id: companyId,
       name: validated.name,
@@ -595,6 +604,11 @@ async function commitCreateSupplier(
     .select()
     .single()
 
+  if (error?.code === '23505') {
+    const { data: previous } = await supabase.from('suppliers').select('id')
+      .eq('company_id', companyId).eq('source_pending_operation_id', operationId).maybeSingle()
+    if (previous) return { data: { supplier_id: previous.id } }
+  }
   if (error) return { error: error.message, status: 500 }
 
   await eventBus.emit({ type: 'supplier.created', payload: { supplier: data as Supplier, userId, companyId } })
@@ -727,13 +741,12 @@ async function commitCreateInvoice(
   if (currency !== 'SEK') {
     // ML 8 kap 21–23 §§: rate valid on the invoice date, not "today".
     const rateData = await fetchExchangeRate(currency, new Date(invoiceDateForFx))
-    if (rateData) {
-      exchangeRate = rateData.rate
-      exchangeRateDate = rateData.date
-      subtotalSek = convertToSEK(subtotal, exchangeRate)
-      vatAmountSek = convertToSEK(vatAmount, exchangeRate)
-      totalSek = convertToSEK(total, exchangeRate)
-    }
+    if (!rateData) return { error: 'Valutakurs för fakturadagen saknas.', status: 503 }
+    exchangeRate = rateData.rate
+    exchangeRateDate = rateData.date
+    subtotalSek = convertToSEK(subtotal, exchangeRate)
+    vatAmountSek = convertToSEK(vatAmount, exchangeRate)
+    totalSek = convertToSEK(total, exchangeRate)
   }
 
   const uniqueRates = new Set(billableItems.map((item) => item.vat_rate ?? vatRules.rate))
@@ -1805,6 +1818,10 @@ async function commitCreateSupplierInvoiceFromInbox(
     return { error: 'exchange_rate must be a finite number when provided', status: 400 }
   }
 
+  if (currency !== 'SEK' && !(exchangeRate && exchangeRate > 0)) {
+    return { error: 'Ange en positiv valutakurs för leverantörsfakturan.', status: 400 }
+  }
+
   // Idempotency: a re-fired commit (e.g. retry, double-click on the approval
   // UI, racy MCP call) must not create a second leverantörsfaktura for the
   // same inbox row. The DB FK on invoice_inbox_items.created_supplier_invoice_id
@@ -1867,6 +1884,8 @@ async function commitCreateSupplierInvoiceFromInbox(
       status: 'registered',
       currency,
       exchange_rate: exchangeRate,
+      exchange_rate_date: currency === 'SEK' ? null : (params.exchange_rate_date ?? invoiceDate),
+      exchange_rate_source: currency === 'SEK' ? null : params.exchange_rate_date ? 'riksbanken' : null,
       vat_treatment: vatTreatment,
       reverse_charge: reverseCharge,
       paid_with_private_funds: false,
@@ -2132,6 +2151,8 @@ async function commitCreditSupplierInvoice(
       status: 'registered',
       currency: original.currency,
       exchange_rate: original.exchange_rate,
+      exchange_rate_date: original.exchange_rate_date,
+      exchange_rate_source: original.exchange_rate_source,
       vat_treatment: original.vat_treatment,
       reverse_charge: original.reverse_charge,
       reverse_charge_type: original.reverse_charge_type,
@@ -3335,6 +3356,7 @@ async function commitPendingOperationInner(
     .from('pending_operations')
     .update({ status: 'committing' })
     .eq('id', pendingOp.id)
+    .eq('company_id', companyId)
     .eq('status', 'pending')
     .select('id')
     .maybeSingle()
@@ -3351,6 +3373,10 @@ async function commitPendingOperationInner(
     }
   }
 
+  // Only release retries that are safe even if a response was lost after INSERT.
+  // Non-idempotent operations need reconciliation before another attempt.
+  const retryable = ['create_customer', 'create_supplier'].includes(pendingOp.operation_type)
+  const failureState = { status: retryable ? 'pending' : 'failed', resolved_at: retryable ? null : new Date().toISOString() }
   let result: ExecutorResult
   try {
     switch (pendingOp.operation_type) {
@@ -3358,7 +3384,7 @@ async function commitPendingOperationInner(
         result = await commitCategorizeTransaction(supabase, userId, companyId, pendingOp.params)
         break
       case 'create_customer':
-        result = await commitCreateCustomer(supabase, userId, companyId, pendingOp.params)
+        result = await commitCreateCustomer(supabase, userId, companyId, pendingOp.params, pendingOp.id)
         break
       case 'create_article':
         result = await commitCreateArticle(supabase, userId, companyId, pendingOp.params)
@@ -3367,7 +3393,7 @@ async function commitPendingOperationInner(
         result = await commitUpdateArticle(supabase, userId, companyId, pendingOp.params)
         break
       case 'create_supplier':
-        result = await commitCreateSupplier(supabase, userId, companyId, pendingOp.params)
+        result = await commitCreateSupplier(supabase, userId, companyId, pendingOp.params, pendingOp.id)
         break
       case 'create_invoice':
         result = await commitCreateInvoice(supabase, userId, companyId, pendingOp.params)
@@ -3492,6 +3518,7 @@ async function commitPendingOperationInner(
         .from('pending_operations')
         .update({ status: 'pending' })
         .eq('id', pendingOp.id)
+        .eq('company_id', companyId)
       return {
         status: 'failed',
         error: err.message,
@@ -3509,6 +3536,7 @@ async function commitPendingOperationInner(
         .from('pending_operations')
         .update({ status: 'pending' })
         .eq('id', pendingOp.id)
+        .eq('company_id', companyId)
       return {
         status: 'failed',
         error: err.message,
@@ -3518,17 +3546,14 @@ async function commitPendingOperationInner(
     }
     const isBkErr = isBookkeepingError(err)
     const message = err instanceof Error ? err.message : (isBkErr ? 'Bookkeeping error' : 'Executor failed')
-    // Release the claim by transitioning to 'rejected' so the row never gets
-    // stuck in 'committing'. The error text is persisted in result_data for
-    // audit/debug.
     await supabase
       .from('pending_operations')
       .update({
-        status: 'rejected',
-        resolved_at: new Date().toISOString(),
+        ...failureState,
         result_data: { error: message, threw: true },
       })
       .eq('id', pendingOp.id)
+      .eq('company_id', companyId)
     return {
       status: 'failed',
       error: message,
@@ -3541,13 +3566,13 @@ async function commitPendingOperationInner(
     await supabase
       .from('pending_operations')
       .update({
-        status: 'rejected',
-        resolved_at: new Date().toISOString(),
+        ...(isAutoReject ? { status: 'rejected', resolved_at: new Date().toISOString() } : failureState),
         result_data: isAutoReject
           ? { auto_rejected: true, reason: result.error }
           : { error: result.error, http_status: result.status },
       })
       .eq('id', pendingOp.id)
+      .eq('company_id', companyId)
     if (isAutoReject) {
       return {
         status: 'rejected',
@@ -3572,6 +3597,7 @@ async function commitPendingOperationInner(
       result_data: result.data || {},
     })
     .eq('id', pendingOp.id)
+    .eq('company_id', companyId)
 
   return {
     status: 'committed',

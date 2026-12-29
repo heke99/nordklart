@@ -28,12 +28,13 @@ import type { ArsredovisningData } from '@/lib/bokslut/arsredovisning/types'
 import type { SignatureRequest } from '@/lib/bokslut/arsredovisning/signature-service'
 import { ConsentSigningDialog } from '@/components/bankid/ConsentSigningDialog'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
+import { ComparativeReview } from '@/components/bookkeeping/year-end/ComparativeReview'
 import PriorPeriodCorrectionCard from '@/components/bookkeeping/year-end/PriorPeriodCorrectionCard'
 
 type PresentationReclassification = {
   id: string
   account_number: string
-  source_concept: string
+  source_concept?: string
   target_concept: string
   original_presentation?: string
   target_presentation: string
@@ -77,6 +78,11 @@ type FiscalPeriodReopenRequest = {
 }
 
 export default function ArsredovisningPage() {
+  const params = useSearchParams()
+  return <AnnualPeriod key={JSON.stringify([params.get('company_id'),params.get('period')])} />
+}
+
+function AnnualPeriod() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const periodId = searchParams.get('period')
@@ -289,7 +295,7 @@ export default function ArsredovisningPage() {
         toast({
           title: 'Ogiltigt belopp',
           description:
-            'Långfristiga skulder förfallande efter mer än fem år måste vara ett positivt tal (eller lämnas tomt).',
+            'Långfristiga skulder förfallande efter mer än fem år måste vara noll eller ett positivt tal.',
           variant: 'destructive',
         })
         return
@@ -781,15 +787,30 @@ export default function ArsredovisningPage() {
       return
     }
     if (['import_prior_annual_report', 'enter_verified_comparatives', 'complete_multi_year_overview'].includes(actionId)) {
-      toast({
-        title: 'Verifierade jämförelsetal krävs',
-        description: 'Registrera föregående fastställda årsredovisning via jämförelseimporten innan slutversion skapas.',
-      })
+      const panel = document.getElementById('annual-comparatives')
+      if (panel instanceof HTMLDetailsElement) {
+        panel.open = true
+        panel.scrollIntoView({block:'start'})
+        panel.querySelector('summary')?.focus()
+      } else {
+        toast({title:'Kontrollera årskopplingen',description:'En föregående period måste vara kopplad till det här året för att jämförelsetal ska kunna hämtas.'})
+      }
       return
     }
     void refreshAnnualReportState()
     toast({ title: 'Kontrollen har körts om' })
   }, [companyId, companySuffix, periodId, refreshAnnualReportState, router, toast])
+
+  const yearSelector = (
+    <FiscalYearSelector companyId={companyId} value={periodId} includeAllOption={false}
+      hideFuturePeriods label="Räkenskapsår" onChange={id => {
+        if (!id || id === periodId) return
+        if (hasUnsavedNarrative && !window.confirm('Osparade ändringar försvinner om du byter år. Fortsätta?')) return
+        const params = new URLSearchParams(searchParams.toString())
+        params.set('period', id)
+        router.replace('/bookkeeping/year-end/arsredovisning?' + params.toString())
+      }} />
+  )
 
   if (!periodId) {
     return (
@@ -852,6 +873,7 @@ export default function ArsredovisningPage() {
     return (
       <div className="space-y-8">
         <PageHeader title="Årsredovisning" />
+        {yearSelector}
         <Card>
           <CardContent className="p-6 text-destructive">
             {error ?? 'Kunde inte hämta data'}
@@ -887,14 +909,16 @@ export default function ArsredovisningPage() {
         }
       />
 
+      {yearSelector}
+      {data.accounting_framework === 'k2' && (
+        <ComparativeReview report={data} companySuffix={companySuffix} onSaved={refreshAnnualReportState} />
+      )}
       {data.accounting_framework === 'k3' && (
         <Card>
           <CardContent className="p-4 text-sm">
             <p className="font-medium">Årsredovisning enligt K3 (BFNAR 2012:1)</p>
             <p className="text-muted-foreground mt-1">
-              Dokumentet innehåller kassaflödesanalys, förändring av eget kapital och
-              utökade noter (uppskjuten skatt, redovisningsprinciper, materiella
-              anläggningstillgångar) — krav som följer K3 men inte K2.
+              K3 stöds här som utkast. Färdigställande och digital inlämning av K3 är inte tillgängliga.
             </p>
           </CardContent>
         </Card>
@@ -1077,7 +1101,7 @@ export default function ArsredovisningPage() {
                 className="max-w-[220px] tabular-nums"
               />
               <p className="text-xs text-muted-foreground">
-                ÅRL 5:13 §. Lämna tomt om inga skulder förfaller senare än fem år.
+                ÅRL 5:13 §. Ange 0 om inga skulder förfaller senare än fem år.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -1089,7 +1113,7 @@ export default function ArsredovisningPage() {
                 rows={2}
                 placeholder="t.ex. Företagsinteckning 500 000 kr som säkerhet för bankkredit."
               />
-              <p className="text-xs text-muted-foreground">ÅRL 5:14 §.</p>
+              <p className="text-xs text-muted-foreground">ÅRL 5:14 §. Skriv ”Inga” om inga säkerheter har ställts.</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ar-contingent">Eventualförpliktelser</Label>
@@ -1100,7 +1124,7 @@ export default function ArsredovisningPage() {
                 rows={2}
                 placeholder="t.ex. Borgensåtagande för dotterbolags krediter 200 000 kr."
               />
-              <p className="text-xs text-muted-foreground">ÅRL 5:15 §.</p>
+              <p className="text-xs text-muted-foreground">ÅRL 5:15 §. Skriv ”Inga” om förpliktelser saknas.</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ar-parent-name">
@@ -1357,7 +1381,7 @@ export default function ArsredovisningPage() {
                     Konto {entry.account_number}: {entry.amount.toLocaleString('sv-SE')} kr
                   </p>
                   <p className="text-muted-foreground">
-                    {entry.source_concept} → {entry.target_presentation}
+                    {entry.original_presentation ?? entry.source_concept ?? entry.account_number} → {entry.target_presentation}
                   </p>
                   <p className="mt-1">{entry.reason}</p>
                 </div>

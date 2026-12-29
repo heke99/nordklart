@@ -1,3 +1,5 @@
+import { checkSupplierReference } from '@/lib/supplier-invoices/edit-check'
+import { missingSupplierRate, supplierRate } from '@/lib/currency/supplier-rate'
 import { expensePeriodFields, finishSupplierAccruals, supplierAccrualError } from '@/lib/bookkeeping/accruals/supplier-registration'
 import { allocateRepresentationVat } from '@/lib/vat/representation'
 import { roundOre } from '@/lib/money'
@@ -74,9 +76,7 @@ const SupplierInvoiceSummary = z.object({
   created_at: z.string(),
 })
 
-const SupplierInvoicesListResponse = z.object({
-  supplier_invoices: z.array(SupplierInvoiceSummary),
-})
+const SupplierInvoicesListResponse = z.array(SupplierInvoiceSummary)
 
 // Explicit projection.
 const SI_SUMMARY_COLUMNS =
@@ -471,6 +471,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
 
+    const conflict = await checkSupplierReference(ctx.supabase, ctx.companyId!, body.supplier_id, body)
+    if (conflict) return v1ErrorResponseFromCode(conflict.code, ctx.log, {
+      requestId: ctx.requestId, details: 'details' in conflict ? conflict.details : undefined,
+    })
+
     // Application-layer period-lock check on invoice_date. The DB trigger
     // remains authoritative; this is for ergonomics so agents get a
     // structured PERIOD_LOCKED instead of a generic 500.
@@ -485,6 +490,9 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
 
+    const fx = await supplierRate(body)
+    if (!fx) return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, { requestId: ctx.requestId, details: { field: 'exchange_rate', message: missingSupplierRate } })
+    const exchangeRate = fx.exchange_rate
     const totalsResult = computeItemsAndTotals(body)
     if (!totalsResult.ok) {
       return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
@@ -497,10 +505,9 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
     const { items, subtotal, vatAmount, total } = totalsResult
-    const exchangeRate = body.exchange_rate ?? null
-    const subtotalSek = exchangeRate ? Math.round(subtotal * exchangeRate * 100) / 100 : null
-    const vatAmountSek = exchangeRate ? Math.round(vatAmount * exchangeRate * 100) / 100 : null
-    const totalSek = exchangeRate ? Math.round(total * exchangeRate * 100) / 100 : null
+    const subtotalSek = exchangeRate ? roundOre(subtotal * exchangeRate) : null
+    const vatAmountSek = exchangeRate ? roundOre(vatAmount * exchangeRate) : null
+    const totalSek = exchangeRate ? roundOre(total * exchangeRate) : null
 
     // Derive a sensible default for vat_treatment + reverse_charge from the
     // supplier_type. EU/non-EU suppliers default to reverse-charge unless the
@@ -567,7 +574,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
           delivery_date: body.delivery_date ?? null,
           status: 'registered',
           currency: body.currency ?? 'SEK',
-          exchange_rate: exchangeRate,
+          ...fx,
           vat_treatment: vatTreatment,
           reverse_charge: reverseCharge,
           subtotal,
@@ -615,7 +622,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         delivery_date: body.delivery_date ?? null,
         status: 'registered',
         currency: body.currency ?? 'SEK',
-        exchange_rate: exchangeRate,
+        ...fx,
         vat_treatment: vatTreatment,
         reverse_charge: reverseCharge,
         payment_reference: body.payment_reference ?? null,

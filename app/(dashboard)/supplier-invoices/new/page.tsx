@@ -539,49 +539,45 @@ export default function NewSupplierInvoicePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchedSupplierId, suppliers])
 
-  // Auto-fetch Riksbanken exchange rate when currency switches to non-SEK and
-  // the user hasn't typed a custom rate yet. Re-fetches when the invoice
-  // date changes too. Never overwrites a user-entered rate. Reuses the
-  // watchedInvoiceDate declared above for the AI-filled-indicator flag.
-  // The "user has manually edited the rate" flag is scoped *per currency*.
-  // Switching from EUR (rate 11.8 edited by hand) to USD must re-fetch — the
-  // EUR rate is meaningless for a USD invoice. Tracking last-fetched currency
-  // lets us reset the touched flag on a currency switch while still honoring
-  // a manual edit when only the invoice date changes within the same currency.
+  // Scope every observation (including a manual one) to its currency and
+  // invoice date. An older response must never replace a manual edit.
   const userTouchedRateRef = useRef(false)
-  const lastFxCurrencyRef = useRef<string | null>(null)
+  const [fxStatus, setFxStatus] = useState<'loading' | 'missing' | 'unavailable' | 'manual' | 'verified' | 'invalid'>('loading')
+  const [observedDate, setObservedDate] = useState('')
+  const [retryRate, setRetryRate] = useState(0)
   useEffect(() => {
-    if (watchedCurrency === 'SEK') {
-      setValue('exchange_rate', '')
-      userTouchedRateRef.current = false
-      lastFxCurrencyRef.current = null
-      return
-    }
-    if (lastFxCurrencyRef.current !== watchedCurrency) {
-      // Currency switched — drop the previous currency's manual-edit flag.
-      userTouchedRateRef.current = false
-      lastFxCurrencyRef.current = watchedCurrency
-    }
-    if (userTouchedRateRef.current) return
-    let cancelled = false
-    ;(async () => {
-      try {
-        const url = `/api/currency/rate?currency=${watchedCurrency}${
-          watchedInvoiceDate ? `&date=${watchedInvoiceDate}` : ''
-        }`
-        const res = await fetch(url)
-        if (!res.ok) return
-        const { data } = await res.json()
-        if (cancelled || !data?.rate) return
-        // Don't clobber a value the user typed while we were fetching.
-        if (userTouchedRateRef.current) return
-        setValue('exchange_rate', String(Math.round(data.rate * 10000) / 10000))
-      } catch {
-        // Non-critical — user can type the rate manually.
+    userTouchedRateRef.current = false
+    setValue('exchange_rate', '')
+    if (watchedCurrency === 'SEK') return
+    const controller = new AbortController()
+    async function lookup() {
+      setObservedDate('')
+      if (!watchedInvoiceDate) {
+        setFxStatus('invalid')
+        return
       }
-    })()
-    return () => { cancelled = true }
-  }, [watchedCurrency, watchedInvoiceDate, setValue])
+      setFxStatus('loading')
+      try {
+        const query = new URLSearchParams({ currency: watchedCurrency, date: watchedInvoiceDate })
+        const res = await fetch(`/api/currency/rate?${query}`, { signal: controller.signal })
+        const data = res.ok ? (await res.json()).data : null
+        if (controller.signal.aborted || userTouchedRateRef.current) return
+        if (data?.currency !== watchedCurrency || data?.requested_date !== watchedInvoiceDate ||
+            data?.source !== 'riksbanken' || !Number.isFinite(data?.rate) || data.rate <= 0 ||
+            !data.date || data.date > watchedInvoiceDate) {
+          setFxStatus(res.status === 404 ? 'missing' : res.status === 400 ? 'invalid' : 'unavailable')
+          return
+        }
+        setObservedDate(data.date)
+        setFxStatus('verified')
+        setValue('exchange_rate', String(data.rate))
+      } catch {
+        if (!controller.signal.aborted && !userTouchedRateRef.current) setFxStatus('unavailable')
+      }
+    }
+    void lookup()
+    return () => controller.abort()
+  }, [watchedCurrency, watchedInvoiceDate, setValue, retryRate])
 
   // Auto-select newly created supplier once it shows up in the list
   useEffect(() => {
@@ -774,7 +770,9 @@ export default function NewSupplierInvoicePage() {
       due_date: dueDate,
       delivery_date: data.delivery_date || undefined,
       currency: data.currency,
-      exchange_rate: data.exchange_rate ? parseFloat(data.exchange_rate) : undefined,
+      exchange_rate: data.exchange_rate ? Number(data.exchange_rate) : undefined,
+      exchange_rate_source: data.currency === 'SEK' ? undefined : fxStatus === 'verified' ? 'riksbanken' : 'manual',
+      exchange_rate_date: data.currency === 'SEK' ? undefined : fxStatus === 'verified' ? observedDate : data.invoice_date,
       vat_treatment: vatTreatment,
       reverse_charge: data.reverse_charge,
       payment_reference: data.paid_with_private_funds ? undefined : data.payment_reference || undefined,
@@ -872,6 +870,11 @@ export default function NewSupplierInvoicePage() {
 
   function onSubmit(data: FormData) {
     if (blocked || isSubmitting) return
+    if (data.currency !== 'SEK' && (!(Number(data.exchange_rate) > 0) || !Number.isFinite(Number(data.exchange_rate)) ||
+      (fxStatus !== 'verified' && fxStatus !== 'manual'))) {
+      toast({ title: 'Ange en giltig valutakurs för fakturadagen.', variant: 'destructive' })
+      return
+    }
     // Hard block: under faktureringsmetoden (and for privately-paid kvitton) a
     // verifikation is posted at registration, and BFL 5 kap kräver att
     // verifikationsnumret ligger i en obruten serie inom ett räkenskapsår. No
@@ -1411,14 +1414,27 @@ export default function NewSupplierInvoicePage() {
                   </Label>
                   <Input
                     type="number"
-                    step="0.0001"
+                    step="any"
+                    min="0"
+                    required
                     inputMode="decimal"
                     placeholder={t('exchange_rate_placeholder')}
                     className="h-9 text-right tabular-nums"
                     {...register('exchange_rate', {
-                      onChange: () => { userTouchedRateRef.current = true },
+                      onChange: () => { userTouchedRateRef.current = true; setFxStatus('manual') },
                     })}
                   />
+                  <p role="status" className="text-xs text-muted-foreground">
+                    {fxStatus === 'loading' && 'Hämtar kurs från Riksbanken…'}
+                    {fxStatus === 'invalid' && 'Kontrollera fakturadatum och valuta.'}
+                    {fxStatus === 'manual' && `Manuell kurs för ${watchedInvoiceDate}`}
+                    {fxStatus === 'verified' && `Riksbanken ${observedDate}${observedDate !== watchedInvoiceDate ? ' (senaste publicerade kurs före fakturadagen)' : ''}`}
+                    {fxStatus === 'missing' && 'Publicerad kurs saknas. Ange kursen manuellt.'}
+                    {fxStatus === 'unavailable' && 'Riksbankens kurs kunde inte hämtas. Ange kursen manuellt.'}
+                    {['manual', 'missing', 'unavailable'].includes(fxStatus) && (
+                      <button type="button" className="ml-1 underline" onClick={() => setRetryRate(n => n + 1)}>Hämta kurs på nytt</button>
+                    )}
+                  </p>
                 </div>
               )}
               <div

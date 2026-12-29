@@ -108,6 +108,12 @@ describe('PUT /api/automation/settings', () => {
     )
   }
 
+  it.each([[0,400],[1,200],[null,200]] as const)('validates amount cap %s without replacing zero',async (cap,status)=>{
+    enqueue({data:null,error:null})
+    const response = await putRequest({...VALID_BODY,min_auto_confidence:0.89,max_auto_book_amount:cap})
+    expect(response.status).toBe(status)
+  })
+
   it('rejects an invalid mode', async () => {
     const { status } = await parseJsonResponse<SettingsBody>(
       await putRequest({ ...VALID_BODY, bank_transaction_mode: 'yolo' }),

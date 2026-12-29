@@ -133,7 +133,7 @@ export function buildNavGroups(input: NavBuilderInput): NavGroupSpec[] {
       {
         label: 'Inställningar',
         items: [
-          { href: '/settings/team', label: 'Team', icon: 'users', requiresCompany: true },
+          { href: '/agency/team', label: 'Team', icon: 'users' },
           { href: '/settings', label: 'Inställningar', icon: 'settings' },
         ],
       },

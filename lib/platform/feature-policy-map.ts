@@ -191,6 +191,7 @@ export function isPeriodBoundYearEndOperation(operation: string): boolean {
     // purchase is bound to one fiscal_period_id) — requireYearEndAccess in
     // the route handler resolves subscription OR period purchase correctly.
     || normalized === 'fiscal-periods.year-end'
+    || normalized === 'fiscal-periods.year-end-preview'
   )
 }
 

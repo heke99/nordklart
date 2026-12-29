@@ -48,7 +48,7 @@ export async function listForCompany(
   const { data, error } = await q
   if (error) {
     log.error('listForCompany failed', { companyId, error: error.message })
-    return []
+    throw error
   }
   return (data ?? []) as CashAccount[]
 }

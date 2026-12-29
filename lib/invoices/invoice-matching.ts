@@ -1,3 +1,5 @@
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { roundOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Invoice, Transaction, Customer } from '@/types'
 import { generateOcrReference, validateOcrReference } from '@/lib/bankgiro/luhn'
@@ -170,6 +172,28 @@ export async function findMatchingInvoices(
     return []
   }
 
+  return scoreInvoiceMatches(transaction, filteredInvoices as Invoice[])
+}
+
+/** Load one consistent candidate set per batch instead of two reads per bank row. */
+export async function batchInvoiceCandidates(db: SupabaseClient, companyId: string) {
+  const invoices = await fetchAllRows<Invoice>(({ from, to }) => db.from('invoices')
+    .select('*, customer:customers(*)').eq('company_id', companyId)
+    .in('status', ['sent', 'overdue', 'partially_paid']).is('credited_invoice_id', null)
+    .eq('document_type', 'invoice').gt('remaining_amount', 0)
+    .order('due_date').order('id').range(from, to))
+  const ids = invoices.filter(i => i.status !== 'partially_paid').map(i => i.id)
+  const paid = new Set<string>()
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const rows = await fetchAllRows<{invoice_id: string}>(({from, to}) => db.from('invoice_payments')
+      .select('invoice_id').eq('company_id', companyId).in('invoice_id', ids.slice(offset, offset + 100))
+      .not('journal_entry_id', 'is', null).order('id').range(from, to))
+    for (const row of rows) paid.add(row.invoice_id)
+  }
+  return invoices.filter(i => !paid.has(i.id))
+}
+
+export function scoreInvoiceMatches(transaction: Transaction, filteredInvoices: Invoice[]) {
   const matches: InvoiceMatch[] = []
 
   // OCR/Bankgiro reference matching — highest confidence.
@@ -229,7 +253,7 @@ export async function findMatchingInvoices(
         ? invoiceAmount
         : (() => {
             if (invoice.total_sek && invoice.total) {
-              return Math.round((invoiceAmount / invoice.total) * invoice.total_sek * 100) / 100
+              return roundOre((invoiceAmount / invoice.total) * invoice.total_sek)
             }
             return invoiceAmount
           })()

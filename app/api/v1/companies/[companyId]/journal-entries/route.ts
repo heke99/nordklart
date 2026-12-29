@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 /**
  * /api/v1/companies/{companyId}/journal-entries — list + create draft.
  *
@@ -27,7 +28,7 @@ import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { checkPeriodLock } from '@/lib/api/v1/check-period-lock'
 import { ownsFiscalPeriod } from '@/lib/api/v1/owns-fiscal-period'
 import { CreateJournalEntrySchema } from '@/lib/api/schemas'
-import { createDraftEntry, validateBalance } from '@/lib/bookkeeping/engine'
+import { createDraftEntry, prepareDraftEntry } from '@/lib/bookkeeping/engine'
 import { isBookkeepingError } from '@/lib/bookkeeping/errors'
 
 const JE_LINE_COLUMNS =
@@ -35,7 +36,7 @@ const JE_LINE_COLUMNS =
 const JE_COLUMNS =
   'id, fiscal_period_id, voucher_series, voucher_number, entry_date, description, status, source_type, source_id, notes, reverses_id, reversed_by_id, correction_of_id, created_at, updated_at'
 
-const JournalEntryStatus = z.enum(['draft', 'posted', 'cancelled'])
+const JournalEntryStatus = z.enum(['draft', 'posted', 'cancelled', 'reversed'])
 
 const JournalEntrySummary = z.object({
   id: z.string().uuid(),
@@ -49,7 +50,7 @@ const JournalEntrySummary = z.object({
   created_at: z.string(),
 })
 
-const JournalEntriesListResponse = z.object({ journal_entries: z.array(JournalEntrySummary) })
+const JournalEntriesListResponse = z.array(JournalEntrySummary)
 
 const JournalEntryLine = z.object({
   id: z.string().uuid(),
@@ -282,15 +283,6 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
 
-    // Balance pre-check — same logic the engine runs, but cheap to fail fast.
-    const balance = validateBalance(input.lines)
-    if (!balance.valid) {
-      return v1ErrorResponseFromCode('JOURNAL_ENTRY_NOT_BALANCED', ctx.log, {
-        requestId: ctx.requestId,
-        details: { total_debit: balance.totalDebit, total_credit: balance.totalCredit },
-      })
-    }
-
     // Period-lock pre-check — drafts CAN technically be inserted into locked
     // periods (no JE-trigger fires until commit), but rejecting up front is
     // cleaner UX and avoids leaving an undeletable draft behind.
@@ -302,41 +294,39 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
 
-    if (ctx.dryRun) {
-      // Dry-run preview: report the balanced lines + would-be header. No row
-      // is inserted, so the engine's per-line account-id resolution doesn't
-      // happen — chart-lookup failures will only be reported on live commit.
-      return dryRunPreview(
-        {
-          status: 'draft' as const,
-          voucher_series: input.voucher_series ?? 'A',
-          voucher_number: 0,
-          fiscal_period_id: input.fiscal_period_id,
-          entry_date: input.entry_date,
-          description: input.description,
-          source_type: input.source_type ?? 'manual',
-          source_id: input.source_id ?? null,
-          notes: input.notes ?? null,
-          lines: input.lines.map((l, i) => ({
-            sort_order: i,
-            account_number: l.account_number,
-            debit_amount: l.debit_amount,
-            credit_amount: l.credit_amount,
-            line_description: l.line_description ?? null,
-            currency: l.currency ?? null,
-            amount_in_currency: l.amount_in_currency ?? null,
-            exchange_rate: l.exchange_rate ?? null,
-            tax_code: l.tax_code ?? null,
-            cost_center: l.cost_center ?? null,
-            project: l.project ?? null,
-          })),
-          totals: { debit: balance.totalDebit, credit: balance.totalCredit },
-        },
-        { requestId: ctx.requestId, log: ctx.log },
-      )
-    }
-
     try {
+      if (ctx.dryRun) {
+        const { balance, resolvedSeries } = await prepareDraftEntry(ctx.supabase, ctx.companyId!, input)
+        return dryRunPreview(
+          {
+            status: 'draft' as const,
+            voucher_series: resolvedSeries,
+            voucher_number: 0,
+            fiscal_period_id: input.fiscal_period_id,
+            entry_date: input.entry_date,
+            description: input.description,
+            source_type: input.source_type ?? 'manual',
+            source_id: input.source_id ?? null,
+            notes: input.notes ?? null,
+            lines: input.lines.map((l, i) => ({
+              sort_order: i,
+              account_number: l.account_number,
+              debit_amount: roundOre(l.debit_amount),
+              credit_amount: roundOre(l.credit_amount),
+              line_description: l.line_description ?? null,
+              currency: l.currency ?? null,
+              amount_in_currency: l.amount_in_currency == null ? null : roundOre(l.amount_in_currency),
+              exchange_rate: l.exchange_rate ?? null,
+              tax_code: l.tax_code ?? null,
+              cost_center: l.cost_center ?? null,
+              project: l.project ?? null,
+            })),
+            totals: { debit: balance.totalDebit, credit: balance.totalCredit },
+          },
+          { requestId: ctx.requestId, log: ctx.log },
+        )
+      }
+
       const entry = await createDraftEntry(ctx.supabase, ctx.companyId!, ctx.userId, input)
       // Refetch with lines to return the full detail shape.
       const { data: complete } = await ctx.supabase

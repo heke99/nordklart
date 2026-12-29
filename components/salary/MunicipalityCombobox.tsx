@@ -41,8 +41,11 @@ export default function MunicipalityCombobox({
   const [search, setSearch] = useState(value)
   const [isOpen, setIsOpen] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
-  const [kommuner, setKommuner] = useState<KommunRate[]>([])
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [lookup, setLookup] = useState<{ year: number; rows: KommunRate[] | null }>()
+  const [retry, setRetry] = useState(0)
+  const rows = lookup?.year === year ? lookup.rows : undefined
+  const kommuner = useMemo(() => rows ?? [], [rows])
+  const loadFailed = rows === null || rows?.length === 0
   const containerRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -64,16 +67,16 @@ export default function MunicipalityCombobox({
         const res = await fetch(`/api/salary/tax-tables/kommuner?year=${year}`)
         if (!res.ok) throw new Error(`status ${res.status}`)
         const { data } = await res.json()
-        if (!cancelled) setKommuner(data.kommuner ?? [])
+        if (!cancelled) setLookup({ year, rows: data.kommuner ?? [] })
       } catch {
-        if (!cancelled) setLoadFailed(true)
+        if (!cancelled) setLookup({ year, rows: null })
       }
     }
     load()
     return () => {
       cancelled = true
     }
-  }, [year])
+  }, [year, retry])
 
   const filtered = useMemo(() => {
     const trimmed = search.trim().toLowerCase()
@@ -203,7 +206,9 @@ export default function MunicipalityCombobox({
 
       {loadFailed && (
         <p className="mt-1 text-xs text-muted-foreground">
-          Kunde inte hämta kommunlistan — skriv kommunnamnet och ange skattetabellen manuellt.
+          {rows === null ? 'Kommunlistan kunde inte hämtas.' : `Det saknas kommunuppgifter för ${year}.`}{' '}
+          Skriv kommunnamnet och ange skattetabellen manuellt.{' '}
+          <button type="button" className="underline" onClick={() => { setLookup(undefined); setRetry(n => n + 1) }}>Försök igen</button>
         </p>
       )}
     </div>

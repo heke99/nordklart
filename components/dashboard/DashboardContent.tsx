@@ -94,7 +94,7 @@ export default function DashboardContent({
         icon: Clock,
       }
     }
-    if (summary.overdueInvoicesCount > 0) {
+    if (!summary.dataErrors?.invoices && summary.overdueInvoicesCount > 0) {
       return {
         href: '/invoices?status=unpaid',
         title: 'Förfallna fakturor',
@@ -115,7 +115,7 @@ export default function DashboardContent({
         icon: ArrowLeftRight,
       }
     }
-    if (summary.unpaidInvoicesCount > 0) {
+    if (!summary.dataErrors?.invoices && summary.unpaidInvoicesCount > 0) {
       return {
         href: '/invoices?status=unpaid',
         title: 'Obetalda fakturor',

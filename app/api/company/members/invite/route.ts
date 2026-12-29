@@ -4,6 +4,7 @@ import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { resolveCompanyAccess } from '@/lib/access/company'
 import { generateInviteToken, getInviteExpiry } from '@/lib/auth/invite-tokens'
+import { deliverInvitation } from '@/lib/invitations/deliver'
 import { getEmailService } from '@/lib/email/service'
 import { assertCommercialLimit, COMMERCIAL_LIMITS } from '@/lib/platform/entitlement-limits'
 import { checkDurableRateLimit } from '@/lib/auth/rate-limit-durable'
@@ -135,7 +136,7 @@ export const POST = withRouteContext('company.members.invite', async (request, {
 
   // Upsert invitation
   if (existingInvite) {
-    const { error } = await serviceClient
+    const { data: updated, error } = await serviceClient
       .from('company_invitations')
       .update({
         token_hash: hash,
@@ -150,7 +151,12 @@ export const POST = withRouteContext('company.members.invite', async (request, {
         membership_kind: membershipKind,
       })
       .eq('id', existingInvite.id)
+      .eq('status', existingInvite.status)
+      .eq('expires_at', existingInvite.expires_at)
+      .select('id')
+      .maybeSingle()
 
+    if (!error && !updated) return NextResponse.json({ error: 'Inbjudan har redan ändrats.' }, { status: 409 })
     if (error) {
       log.error('invitation write failed', { code: error.code })
       return NextResponse.json({ error: 'Kunde inte skapa inbjudan.' }, { status: 500 })
@@ -180,7 +186,11 @@ export const POST = withRouteContext('company.members.invite', async (request, {
   // Send email
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
   const emailService = getEmailService()
-  if (emailService.isConfigured()) {
+  const isDev = process.env.NODE_ENV === 'development'
+  const deliveryError = await deliverInvitation(serviceClient, {
+    kind: 'company', id: companyId, tokenHash: hash, inviterId: user.id,
+  }, async () => {
+    if (!emailService.isConfigured()) return { success: isDev }
     const inviteUrl = `${appUrl}/invite/${token}`
 
     const emailData = {
@@ -189,7 +199,7 @@ export const POST = withRouteContext('company.members.invite', async (request, {
       inviteUrl,
     }
 
-    const result = await emailService.sendEmail({
+    return emailService.sendEmail({
       to: email,
       subject: generateInviteEmailSubject(emailData),
       html: generateInviteEmailHtml(emailData),
@@ -199,19 +209,13 @@ export const POST = withRouteContext('company.members.invite', async (request, {
         templateKey: 'company.member_invite',
       },
     })
+  })
+  if (deliveryError) return deliveryError
+  const delivery = emailService.isConfigured() ? 'submitted' : 'development'
 
-    if (!result.success) {
-      log.error('invite email send failed', { companyId })
-    }
-  } else {
-    log.warn('email service not configured; invite e-mail not sent', { companyId })
-  }
-
-  // In development, return the invite URL directly (no email service)
-  const isDev = process.env.NODE_ENV === 'development'
   const devInviteUrl = isDev ? `${appUrl}/invite/${token}` : undefined
 
   return NextResponse.json({
-    data: { email, status: 'pending', ...(isDev && { inviteUrl: devInviteUrl }) },
+    data: { email, delivery, status: 'pending', ...(isDev && { inviteUrl: devInviteUrl }) },
   })
 })

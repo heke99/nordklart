@@ -90,15 +90,15 @@ export default async function DashboardLayout({
   // routes (so the user can still reach /settings/account to delete their
   // account after archiving their last company).
   if (!companyId) {
+    const { data: agencyMembership } = await supabase
+      .from('agency_members')
+      .select('agency_id')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .order('agency_id')
+      .limit(1)
+      .maybeSingle()
     if (!isNoCompanyAllowed) {
-      // Agency staff without any client yet work from the agency view.
-      const { data: agencyMembership } = await supabase
-        .from('agency_members')
-        .select('agency_id')
-        .eq('user_id', user.id)
-        .eq('status', 'active')
-        .limit(1)
-        .maybeSingle()
       if (!agencyMembership) redirect('/onboarding')
       if (!pathname.startsWith('/agency')) redirect('/agency')
     }
@@ -113,9 +113,9 @@ export default async function DashboardLayout({
           isTeamMember,
           team,
           isSandbox: false,
-          workspaceType: 'company',
-          agencyId: null,
-          canManageAgency: false,
+          workspaceType: agencyMembership ? 'agency' : 'company',
+          agencyId: agencyMembership?.agency_id ?? null,
+          canManageAgency: Boolean(agencyMembership),
           canManagePlatform: false,
         }}
       >
@@ -246,7 +246,7 @@ export default async function DashboardLayout({
     supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
     supabase.from('user_preferences').select('active_workspace_type, active_agency_id').eq('user_id', user.id).maybeSingle(),
     supabase.from('platform_roles').select('role').eq('user_id', user.id).in('role', PLATFORM_ROLES).is('revoked_at', null).limit(1).maybeSingle(),
-    supabase.from('agency_members').select('agency_id, role').eq('user_id', user.id).in('role', ['agency_owner', 'agency_admin', 'accountant', 'payroll', 'reviewer']).limit(1).maybeSingle(),
+    supabase.from('agency_members').select('agency_id, role').eq('user_id', user.id).eq('status', 'active').order('agency_id').limit(1).maybeSingle(),
   ])
 
   const isSandbox = settings?.is_sandbox === true
@@ -369,6 +369,7 @@ export default async function DashboardLayout({
     isTeamMember,
     team,
     isSandbox,
+    aiAvailable: isAiConfigured(),
     workspaceType,
     agencyId: agencyMembership?.agency_id ?? workspacePrefs?.active_agency_id ?? null,
     canManageAgency,

@@ -1,5 +1,8 @@
 'use client'
 
+import { readSkv, type SkvReadError } from '@/lib/skatteverket/read-service'
+import { SkvReadNotice } from '@/components/skattekonto/SkvReadNotice'
+
 import { ENABLED_EXTENSION_IDS } from '@/lib/extensions/_generated/enabled-extensions'
 import React, { useState, useEffect, useCallback } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -93,6 +96,7 @@ export function SkatteverketPanel(props: SkatteverketPanelProps) {
 function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fiscalPeriodId, onCorrected }: SkatteverketPanelProps) {
   const [status, setStatus] = useState<SkatteverketStatus | null>(null)
   const [loading, setLoading] = useState(true)
+  const [lookupError, setLookupError] = useState<SkvReadError | null>(null)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -217,17 +221,11 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
   }, [])
 
   const fetchStatus = useCallback(async () => {
-    try {
-      const res = await fetch('/api/extensions/ext/skatteverket/status')
-      if (res.ok) {
-        const data = await res.json()
-        setStatus(data)
-      }
-    } catch {
-      // Extension might not be enabled
-    } finally {
-      setLoading(false)
-    }
+    setLoading(true)
+    const result = await readSkv('status')
+    setLookupError(result.error)
+    setStatus(result.data)
+    setLoading(false)
   }, [])
 
   useEffect(() => {
@@ -240,7 +238,6 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
       const params = new URLSearchParams(window.location.search)
       if (params.get('skv_connected') === 'true') {
         setSuccess('Ansluten till Skatteverket')
-        fetchStatus()
         // Clean URL
         const url = new URL(window.location.href)
         url.searchParams.delete('skv_connected')
@@ -555,6 +552,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, rutor, fisc
   }
 
   // Not connected
+  if (lookupError) return <SkvReadNotice issue={lookupError} label="Skatteverkets anslutning" retry={fetchStatus} />
   if (!status?.connected) {
     return (
       <Card>

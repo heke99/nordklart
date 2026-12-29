@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — fjärde genomförandeomgången
+
+Databasomgång på tidigare kopia med 524 migreringar gav tre fel. Ny kontroll av ordningen mellan faktura- och betalningsvillkor. Rättade även en gammal testdubbel för påminnelselänk.
+
 ## 2026-12-29 — tredje genomförandeomgången
 
 Första breda omprovet gav fyra PG-fel och åtta kassaflödesfel på en äldre kodkopia. Korrigerade datumkontrollens körordning och gamla testförutsättningar. Nytt omprov på gemensam kopia med 524 migreringar.

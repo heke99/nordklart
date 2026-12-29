@@ -55,6 +55,8 @@ export const POST = withRouteContext(
         status: 'registered',
         currency: original.currency,
         exchange_rate: original.exchange_rate,
+        exchange_rate_date: original.exchange_rate_date,
+        exchange_rate_source: original.exchange_rate_source,
         vat_treatment: original.vat_treatment,
         reverse_charge: original.reverse_charge,
         reverse_charge_type: original.reverse_charge_type,

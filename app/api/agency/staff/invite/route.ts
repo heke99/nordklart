@@ -5,6 +5,7 @@ import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { ensureInitialized } from '@/lib/init'
 import { assertAgencyStaffCapacity, resolveManageableAgency } from '@/lib/agency/commercial'
 import { generateInviteToken, getInviteExpiry } from '@/lib/auth/invite-tokens'
+import { deliverInvitation } from '@/lib/invitations/deliver'
 import { getEmailService } from '@/lib/email/service'
 import { createLogger } from '@/lib/logger'
 import { checkDurableRateLimit } from '@/lib/auth/rate-limit-durable'
@@ -139,7 +140,11 @@ export async function POST(request: Request) {
   const inviteUrl = `${appUrl}/invite/${token}`
   const emailService = getEmailService()
 
-  if (emailService.isConfigured()) {
+  const isDev = process.env.NODE_ENV === 'development'
+  const deliveryError = await deliverInvitation(serviceClient, {
+    kind: 'agency', id: agencyAccess.agencyId, tokenHash: hash, inviterId: user.id,
+  }, async () => {
+    if (!emailService.isConfigured()) return { success: isDev }
     const emailData = {
       agencyName: agencyRow.name || 'Redovisningsbyrå',
       inviterEmail: user.email || '',
@@ -147,7 +152,7 @@ export async function POST(request: Request) {
       roleLabel: AGENCY_INVITE_ROLE_LABELS[parsed.data.role] ?? 'medarbetare',
     }
 
-    const result = await emailService.sendEmail({
+    return emailService.sendEmail({
       to: email,
       subject: generateAgencyInviteEmailSubject(emailData),
       html: generateAgencyInviteEmailHtml(emailData),
@@ -157,20 +162,16 @@ export async function POST(request: Request) {
         templateKey: 'agency.staff_invite',
       },
     })
+  })
+  if (deliveryError) return deliveryError
+  const delivery = emailService.isConfigured() ? 'submitted' : 'development'
 
-    if (!result.success) {
-      log.error('agency staff invite email send failed', { agencyId: agencyAccess.agencyId })
-    }
-  } else {
-    log.warn('agency staff invite email service not configured', { agencyId: agencyAccess.agencyId })
-  }
-
-  const isDev = process.env.NODE_ENV === 'development'
   return NextResponse.json({
     data: {
       email,
       role: parsed.data.role,
       status: 'pending',
+      delivery,
       ...(isDev && { inviteUrl }),
     },
   }, { status: 201 })

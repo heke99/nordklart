@@ -94,8 +94,9 @@ export default function KpiPage() {
       const { data } = await res.json()
       setPreferences(data)
       if (selectedPeriod) await fetchReport(selectedPeriod)
+      return true
     } catch {
-      // Silently fail — user can retry
+      return false
     } finally {
       setIsSavingPrefs(false)
     }

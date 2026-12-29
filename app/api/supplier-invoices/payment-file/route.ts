@@ -1,3 +1,4 @@
+import { isPayable } from '@/lib/payments/selection'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { ensureInitialized } from '@/lib/init'
@@ -33,10 +34,9 @@ ensureInitialized()
 
 const BodySchema = z.object({
   supplier_invoice_ids: z.array(z.string().uuid()).min(1, 'Minst en leverantörsfaktura krävs'),
-  payment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ogiltigt datum (YYYY-MM-DD)'),
+  payment_date: z.iso.date(),
+  expected_amounts: z.record(z.string().uuid(), z.number().positive()).optional(),
 })
-
-const PAYABLE_STATUSES = new Set(['approved', 'overdue', 'partially_paid'])
 
 export const POST = withRouteContext(
   'supplier_invoice.payment_file',
@@ -63,7 +63,7 @@ export const POST = withRouteContext(
 
     const { data: invoices, error: invErr } = await supabase
       .from('supplier_invoices')
-      .select('id, supplier_invoice_number, status, currency, remaining_amount, payment_reference, supplier:suppliers(id, name, bankgiro, plusgiro, iban)')
+      .select('id, supplier_invoice_number, status, currency, is_credit_note, remaining_amount, payment_reference, supplier:suppliers(id, name, bankgiro, plusgiro, iban)')
       .eq('company_id', companyId)
       .in('id', body.supplier_invoice_ids)
 
@@ -82,16 +82,17 @@ export const POST = withRouteContext(
     }
     const rows = (invoices ?? []) as unknown as Row[]
 
-    const payable = rows.filter(
-      (r) => PAYABLE_STATUSES.has(r.status) && Number(r.remaining_amount) > 0,
-    )
-    if (payable.length === 0) {
+    const payable = rows.filter(isPayable)
+    const current = new Map(payable.map(row => [row.id, row]))
+    const rejected = body.supplier_invoice_ids.filter(id => {
+      const row = current.get(id)
+      return !row || (body.expected_amounts && Number(row.remaining_amount) !== body.expected_amounts[id])
+    })
+    if (rejected.length || payable.length !== body.supplier_invoice_ids.length) {
       return errorResponseFromCode('PAYMENT_FILE_NO_INVOICES', log, {
-        requestId,
-        details: {
-          requested: body.supplier_invoice_ids.length,
-          payable: 0,
-        },
+        requestId, status: 409,
+        messageSv: 'Urvalet innehåller ej betalbara, ändrade eller dubbla fakturor. Uppdatera listan och kontrollera resterande belopp.',
+        details: { rejected, requested: body.supplier_invoice_ids.length, payable: payable.length },
       })
     }
 

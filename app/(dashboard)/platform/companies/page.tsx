@@ -38,7 +38,12 @@ export default async function PlatformCompaniesPage({ searchParams }: { searchPa
     bankgiroStatus: asString(params.bankgiroStatus) || 'all',
     accountingStatus: asString(params.accountingStatus) || 'all',
   }
-  const { rows, count, kpis, planOptions } = await listPlatformCompanies(filters)
+  const { rows, count, kpis, planOptions, page, pages } = await listPlatformCompanies({ ...filters, page: Number(asString(params.page)) })
+  function pageUrl(number: number) {
+    const query = new URLSearchParams({ page: String(number) })
+    for (const [key, value] of Object.entries(filters)) if (value && value !== 'all') query.set(key, value)
+    return `/platform/companies?${query}`
+  }
 
   return (
     <NordklartPageShell
@@ -59,7 +64,7 @@ export default async function PlatformCompaniesPage({ searchParams }: { searchPa
         <NordklartStatCard label="Saknar plan" value={kpis.missingAccess} description="Behöver åtgärd" tone={kpis.missingAccess > 0 ? 'warning' : 'success'} />
         <NordklartStatCard label="Bankgiro" value={kpis.bankgiroReview} description="Ansökningar att granska" tone={kpis.bankgiroReview > 0 ? 'warning' : 'success'} />
         <NordklartStatCard label="Bokföringskontroll" value={kpis.accountingIssues} description="Bolag med öppna kontrollpunkter" tone={kpis.accountingIssues > 0 ? 'warning' : 'success'} />
-        <NordklartStatCard label="Visar" value={count} description="Matchar filtren" />
+        <NordklartStatCard label="Visar" value={rows.length} description={`${count} matchar filtren`} />
       </div>
 
       <section className="rounded-3xl border bg-card p-5 shadow-sm">
@@ -93,6 +98,13 @@ export default async function PlatformCompaniesPage({ searchParams }: { searchPa
         </form>
       </section>
 
+      {(pages > 1 || page > 1) && (
+        <nav aria-label="Bolagssidor" className="flex items-center justify-between">
+          {page > 1 && <Link href={pageUrl(Math.min(page - 1, pages || 1))}>Föregående</Link>}
+          <span>Sida {page} av {pages || 1}</span>
+          {page < pages && <Link href={pageUrl(page + 1)}>Nästa</Link>}
+        </nav>
+      )}
       <section className="grid gap-4">
         {rows.map((company) => {
           const accountingIssues = (company.unlinked_document_count || 0) + (company.pending_inbox_count || 0) + (company.unbooked_transaction_count || 0)

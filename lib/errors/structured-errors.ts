@@ -52,6 +52,26 @@ const GENERIC: Record<string, StructuredErrorEntry> = {
     message_sv: 'Ett oväntat serverfel uppstod. Försök igen senare.',
     message_en: 'Internal server error.',
   },
+  VALIDATION_FAILED: {
+    httpStatus: 422,
+    message_sv: 'Kontrollera uppgifterna och åtgärda de angivna felen innan du fortsätter.',
+    message_en: 'Correct the reported validation issues before continuing.',
+  },
+  ANNUAL_FRAMEWORK_REQUIRED: {
+    httpStatus: 409,
+    message_sv: 'Välj ett tillämpligt regelverk i företagsinställningarna före årsredovisningen.',
+    message_en: 'Select the applicable accounting framework first.',
+  },
+  IXBRL_NOT_READY: {
+    httpStatus: 409,
+    message_sv: 'Slutför bokslutet och godkänn resultatdispositionen innan du skapar iXBRL.',
+    message_en: 'Complete year-end closing and approve the profit disposition before generating iXBRL.',
+  },
+  NE_WRONG_ENTITY: {
+    httpStatus: 422,
+    message_sv: 'NE-bilagan gäller enskild firma. Välj rätt företag eller öppna aktiebolagets INK2.',
+    message_en: 'The NE form requires a sole proprietorship.',
+  },
   VALIDATION_ERROR: {
     httpStatus: 400,
     message_sv: 'Förfrågan innehåller ogiltiga uppgifter.',
@@ -238,6 +258,11 @@ const BOOKKEEPING: Record<string, StructuredErrorEntry> = {
     message_sv: 'Kontering saknas för transaktionen. Kontrollera bokföringsreglerna.',
     message_en: 'Mapping rules produced an invalid debit/credit account pair.',
   },
+  VOUCHER_GAP_NOT_FOUND: {
+    httpStatus: 409,
+    message_sv: 'Intervallet motsvarar ingen aktuell lucka i verifikationsserien. Uppdatera listan och kontrollera numren.',
+    message_en: 'The interval does not match an existing voucher gap. Reload the series and verify the numbers.',
+  },
   BOOKKEEPING_DATABASE_ERROR: {
     httpStatus: 500,
     message_sv: 'Verifikationen kunde inte sparas. Försök igen.',
@@ -411,6 +436,23 @@ const TRANSACTIONS: Record<string, StructuredErrorEntry> = {
     httpStatus: 400,
     message_sv: 'Transaktionen har ingen kopplad verifikation att stornera.',
     message_en: 'Transaction has no linked journal entry to reverse.',
+  },
+  FX_NO_OBSERVATION: {
+    httpStatus: 404,
+    message_sv: 'Ingen publicerad kurs hittades för dagen eller de sju föregående dagarna. Ange kursen manuellt.',
+    message_en: 'No rate published on the date or in the previous seven days. Enter the rate manually.',
+  },
+  CASH_ACCOUNTS_UNAVAILABLE: {
+    httpStatus: 503,
+    message_sv: 'Kassakonton kunde inte hämtas. Försök igen.',
+    message_en: 'Could not load cash accounts. Please retry.',
+    retryable: true,
+  },
+  MUNICIPALITIES_UNAVAILABLE: {
+    httpStatus: 503,
+    message_sv: 'Skatteverkets kommunlista kunde inte hämtas. Försök igen eller ange kommun och skattetabell manuellt.',
+    message_en: 'The municipal tax tables are unavailable. Retry or enter the municipality and tax table manually.',
+    retryable: true,
   },
   TX_EXCHANGE_RATE_UNAVAILABLE: {
     httpStatus: 502,
@@ -2027,6 +2069,11 @@ const SUPPLIER_INVOICE_WAVE4: Record<string, StructuredErrorEntry> = {
     httpStatus: 400,
     message_sv: 'Statusrapporten avser en annan betalfil (OrgnlMsgId matchar inte).',
     message_en: 'The status report refers to a different payment file (OrgnlMsgId does not match).',
+  },
+  SI_POSTED_DATE_CHANGE: {
+    httpStatus: 409,
+    message_sv: 'Fakturadatumet kan inte ändras efter bokföring. Rätta verifikationen och registrera fakturan på nytt.',
+    message_en: 'The date cannot be changed after posting. Reverse and re-register the invoice.',
   },
   SI_CREATE_DUPLICATE_PAYMENT_REFERENCE: {
     httpStatus: 409,

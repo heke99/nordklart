@@ -11,12 +11,9 @@
  *   2. The MCP tool list (future — Phase 5).
  *   3. Runtime validators (Zod itself, used by handlers).
  *
- * Phase 1 ships a minimal Zod→JSON-Schema converter. Phase 2 will swap in
- * `@asteasolutions/zod-to-openapi` once the schema surface justifies the
- * dependency. The registry shape stays stable across that change.
  */
 
-import type { ZodTypeAny } from 'zod'
+import { z, type ZodTypeAny } from 'zod'
 import type { ApiKeyScope } from '@/lib/auth/api-keys'
 import { API_V1_VERSION } from './version'
 
@@ -136,104 +133,42 @@ export function getEndpoint(method: HttpMethod, path: string): EndpointDefinitio
 }
 
 // ──────────────────────────────────────────────────────────────────
-// Minimal Zod → JSON Schema converter
-// ──────────────────────────────────────────────────────────────────
-// Phase 1 only registers a handful of endpoints with simple schemas. We
-// implement just enough to cover them: object, string, number, boolean,
-// uuid, array, optional, enum, literal, date-string. When the registry
-// surface grows past Phase 2, swap this for @asteasolutions/zod-to-openapi.
-
-interface JsonSchema {
-  type?: string | string[]
-  properties?: Record<string, JsonSchema>
-  required?: string[]
-  items?: JsonSchema
-  enum?: unknown[]
-  const?: unknown
-  format?: string
-  description?: string
-  additionalProperties?: boolean | JsonSchema
+// HTTP wire schemas. Use Zod's native converter to keep nullable fields,
+// enum values and list shapes intact. Input semantics allow additional
+// fields (e.g. optional expansions) while still enforcing required keys.
+function jsonSchema(schema: ZodTypeAny) {
+  const result = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' })
+  delete result.$schema
+  return result
 }
 
-function zodToJsonSchema(schema: ZodTypeAny): JsonSchema {
-  const def = (schema as unknown as { _def: { typeName?: string; type?: string } })._def
+const metadata = z.object({
+  request_id: z.string(),
+  api_version: z.string(),
+  next_cursor: z.string().optional(),
+  audit: z.object({
+    voucher_number: z.string().optional(), voucher_url: z.string().optional(),
+    audit_trail_url: z.string().optional(), immutable_at: z.string().optional(),
+  }).optional(),
+  partial_expansions: z.array(z.string()).optional(),
+})
 
-  // Zod 4 uses string discriminators on _def.type ('string', 'object', etc.).
-  // Fall back to the legacy typeName for cross-version safety.
-  const discriminator = def.type ?? def.typeName ?? ''
+const errorSchema = jsonSchema(z.object({
+  error: z.object({
+    code: z.string(), message: z.string(), message_en: z.string().optional(),
+    request_id: z.string().optional(), recovery_hint: z.string().optional(),
+    docs_url: z.string().optional(), details: z.unknown().optional(),
+    valid_alternatives: z.record(z.string(), z.unknown()).optional(),
+  }),
+}))
 
-  switch (discriminator) {
-    case 'string':
-    case 'ZodString':
-      return { type: 'string' }
-    case 'number':
-    case 'ZodNumber':
-      return { type: 'number' }
-    case 'boolean':
-    case 'ZodBoolean':
-      return { type: 'boolean' }
-    case 'array':
-    case 'ZodArray': {
-      const inner = (def as { element?: ZodTypeAny; type?: ZodTypeAny }).element
-        ?? (def as { type?: ZodTypeAny }).type
-      return { type: 'array', items: inner ? zodToJsonSchema(inner) : {} }
-    }
-    case 'optional':
-    case 'ZodOptional':
-    case 'nullable':
-    case 'ZodNullable': {
-      const inner = (def as { innerType: ZodTypeAny }).innerType
-      return zodToJsonSchema(inner)
-    }
-    case 'object':
-    case 'ZodObject': {
-      const shape = (schema as unknown as { shape: Record<string, ZodTypeAny> }).shape
-      const properties: Record<string, JsonSchema> = {}
-      const required: string[] = []
-      for (const [key, value] of Object.entries(shape)) {
-        properties[key] = zodToJsonSchema(value)
-        const valueDef = (value as unknown as { _def: { typeName?: string; type?: string } })._def
-        const valueDisc = valueDef.type ?? valueDef.typeName ?? ''
-        if (valueDisc !== 'optional' && valueDisc !== 'ZodOptional') {
-          required.push(key)
-        }
-      }
-      return {
-        type: 'object',
-        properties,
-        ...(required.length > 0 ? { required } : {}),
-        additionalProperties: false,
-      }
-    }
-    case 'enum':
-    case 'ZodEnum': {
-      const enumDef = def as { values?: unknown[]; entries?: Record<string, unknown> }
-      const values =
-        enumDef.values ??
-        (enumDef.entries ? Object.values(enumDef.entries) : [])
-      return { type: 'string', enum: values }
-    }
-    case 'literal':
-    case 'ZodLiteral': {
-      const value = (def as { value?: unknown; values?: unknown[] }).value
-        ?? (def as { values?: unknown[] }).values?.[0]
-      return { const: value }
-    }
-    case 'union':
-    case 'ZodUnion': {
-      // Best-effort: emit a oneOf with each member converted. No top-level
-      // `type` constraint — the individual branches carry their own types
-      // (valid JSON Schema for a union).
-      const options = (def as { options?: ZodTypeAny[] }).options ?? []
-      return { oneOf: options.map(zodToJsonSchema) } as unknown as JsonSchema
-    }
-    default:
-      // Unknown construct → empty schema, accept anything.
-      return {}
-  }
+function successSchema(def: EndpointDefinition) {
+  const data = def.dryRunSupported
+    ? z.union([def.response.success, z.object({ dry_run: z.literal(true), preview: z.unknown() })])
+    : def.response.success
+  return jsonSchema(z.object({ data, meta: metadata }))
 }
 
-// ──────────────────────────────────────────────────────────────────
 // OpenAPI 3.1 spec generation
 // ──────────────────────────────────────────────────────────────────
 
@@ -241,7 +176,7 @@ interface OpenApiSpec {
   openapi: '3.1.0'
   info: { title: string; version: string; description: string }
   servers: Array<{ url: string }>
-  components: { securitySchemes: Record<string, unknown> }
+  components: { securitySchemes: Record<string, unknown>; responses: Record<string, unknown> }
   security: Array<Record<string, unknown[]>>
   paths: Record<string, Record<string, unknown>>
 }
@@ -259,10 +194,14 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
     // schema rather than deriving from the Zod success type.
     const successContent = def.response.contentType && def.response.contentType !== 'application/json'
       ? { [def.response.contentType]: { schema: { type: 'string', format: 'binary' } } }
-      : { 'application/json': { schema: zodToJsonSchema(def.response.success) } }
+      : { 'application/json': { schema: successSchema(def) } }
 
     const operationDef: Record<string, unknown> = {
       operationId: def.operation,
+      ...(def.scope === null ? { security: [] } : {}),
+      parameters: [...openApiPath.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({
+        name, in: 'path', required: true, schema: { type: 'string' },
+      })),
       summary: def.summary,
       description: [
         def.description,
@@ -285,6 +224,9 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
         '401': { description: 'Unauthorized', $ref: '#/components/responses/Error' },
         '403': { description: 'Insufficient scope', $ref: '#/components/responses/Error' },
         '404': { description: 'Not found', $ref: '#/components/responses/Error' },
+        '409': { description: 'Conflict', $ref: '#/components/responses/Error' },
+        '422': { description: 'Unprocessable entity', $ref: '#/components/responses/Error' },
+        '503': { description: 'Service unavailable', $ref: '#/components/responses/Error' },
         '429': { description: 'Rate limited', $ref: '#/components/responses/Error' },
         '500': { description: 'Internal error', $ref: '#/components/responses/Error' },
       },
@@ -306,6 +248,9 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
     },
     servers: [{ url: serverUrl }],
     components: {
+      responses: {
+        Error: { description: 'API error', content: { 'application/json': { schema: errorSchema } } },
+      },
       securitySchemes: {
         [SCHEME_NAME]: {
           type: 'http',

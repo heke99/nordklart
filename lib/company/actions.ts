@@ -90,6 +90,15 @@ async function createCompanyFromOnboardingImpl(params: {
     return { error: 'org_number_invalid' }
   }
 
+  const vatNumber = params.settings.vat_number || (
+    params.settings.vat_registered === true && cleanedOrgNumber ? `SE${cleanedOrgNumber}01` : null
+  )
+  if (params.settings.vat_registered === true || vatNumber) {
+    if (typeof vatNumber !== 'string' || !/^SE\d{10}01$/.test(vatNumber)) {
+      return { error: 'Ange ett giltigt momsregistreringsnummer med SE, tio siffror och 01.' }
+    }
+  }
+
   const service = createServiceClient()
 
   const verification = await verifyFounder(service, {
@@ -157,7 +166,7 @@ async function createCompanyFromOnboardingImpl(params: {
     p_entity_type: entityType,
     p_team_id: params.teamId || null,
     p_org_number: cleanedOrgNumber,
-    p_settings: params.settings,
+    p_settings: { ...params.settings, org_number: cleanedOrgNumber, vat_number: vatNumber },
     p_period_start: params.fiscalPeriod.startDate,
     p_period_end: params.fiscalPeriod.endDate,
     p_period_name: params.fiscalPeriod.name,

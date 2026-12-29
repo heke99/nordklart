@@ -51,6 +51,7 @@ vi.mock('@/lib/auth/route-access', () => ({
   // an authenticated dashboard page, not marketing or an auth entry point.
   isPublicMarketingPath: () => false,
   isPublicAuthPath: () => false,
+  isReminderResponsePath: () => false,
 }))
 
 import { updateSession } from '../middleware'

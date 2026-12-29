@@ -1,5 +1,8 @@
 'use client'
 
+import { readSkv, type SkvReadError } from '@/lib/skatteverket/read-service'
+import { SkvReadNotice } from '@/components/skattekonto/SkvReadNotice'
+
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -65,6 +68,8 @@ export default function SkattekontoPage() {
   const [syncing, setSyncing] = useState(false)
   const [bookingId, setBookingId] = useState<string | null>(null)
   const [notConnected, setNotConnected] = useState(false)
+  const [saldoIssue, setSaldoIssue] = useState<SkvReadError | null>(null)
+  const [txIssue, setTxIssue] = useState<SkvReadError | null>(null)
   const [matchOpenFor, setMatchOpenFor] = useState<StoredSkattekontoTransaction | null>(
     null,
   )
@@ -75,29 +80,17 @@ export default function SkattekontoPage() {
 
   const reload = useCallback(async () => {
     setLoading(true)
-    try {
-      const [saldoRes, txRes] = await Promise.all([
-        fetch('/api/extensions/ext/skatteverket/skattekonto/saldo'),
-        fetch('/api/extensions/ext/skatteverket/skattekonto/transaktioner'),
-      ])
-
-      // Saldo requires the Skattekonto API connection — but the local
-      // transaction ledger works without it (manually imported statements).
-      // 401 on saldo therefore does NOT abort the transactions load.
-      if (saldoRes.status === 401) {
-        setNotConnected(true)
-      } else {
-        const saldoJson = (await saldoRes.json()) as SaldoEnvelope
-        setSaldo(saldoJson)
-      }
-
-      if (txRes.ok) {
-        const txJson = (await txRes.json()) as TransaktionerEnvelope
-        setTx(txJson.data)
-      }
-    } finally {
-      setLoading(false)
-    }
+    // A disconnected live balance must not hide a manually imported ledger.
+    const [balance, entries] = await Promise.all([
+      readSkv('skattekonto/saldo'),
+      readSkv('skattekonto/transaktioner'),
+    ])
+    setNotConnected(balance.error === 'unauthorized')
+    setSaldoIssue(balance.error)
+    setTxIssue(entries.error)
+    setSaldo(balance.data)
+    setTx(entries.data?.data ?? null)
+    setLoading(false)
   }, [])
 
   useEffect(() => {
@@ -233,7 +226,7 @@ export default function SkattekontoPage() {
   const hasLocalRows =
     (tx?.booked?.length ?? 0) + (tx?.overdue?.length ?? 0) + (tx?.upcoming?.length ?? 0) > 0
 
-  if (notConnected && !hasLocalRows) {
+  if (notConnected && !hasLocalRows && !txIssue) {
     return (
       <div className="space-y-6">
         <PageHeading />
@@ -273,10 +266,10 @@ export default function SkattekontoPage() {
       <PageHeading
         right={
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
+            {txIssue !== 'disabled' && <Button variant="outline" onClick={() => setImportOpen(true)}>
               Importera kontoutdrag
-            </Button>
-            {!notConnected && (
+            </Button>}
+            {!notConnected && !saldoIssue && (
               <Button onClick={syncNow} disabled={syncing}>
                 <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
                 {syncing ? 'Synkroniserar…' : 'Synkronisera nu'}
@@ -286,7 +279,9 @@ export default function SkattekontoPage() {
         }
       />
 
-      {!notConnected && <BalanceHero saldo={saldo} loading={loading} onCopyOcr={copyOcr} />}
+      {saldoIssue && <SkvReadNotice issue={saldoIssue} retry={reload} loading={loading} label="Saldo på skattekontot" />}
+      {txIssue && txIssue !== saldoIssue && <SkvReadNotice issue={txIssue} retry={reload} loading={loading} label="Skattekontots transaktioner" />}
+      {!saldoIssue && !notConnected && <BalanceHero saldo={saldo} loading={loading} onCopyOcr={copyOcr} />}
 
       <ManualImportDialog
         open={importOpen}
@@ -299,7 +294,7 @@ export default function SkattekontoPage() {
           <CardTitle>Transaktioner</CardTitle>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="booked">
+          {txIssue ? <p>Transaktionslistan är inte tillgänglig.</p> : loading ? <p>Hämtar transaktioner…</p> : <Tabs defaultValue="booked">
             <TabsList>
               <TabsTrigger value="booked">
                 Genomförda {tx?.booked ? `(${tx.booked.length})` : ''}
@@ -340,7 +335,7 @@ export default function SkattekontoPage() {
                 showForfallodatum
               />
             </TabsContent>
-          </Tabs>
+          </Tabs>}
         </CardContent>
       </Card>
 

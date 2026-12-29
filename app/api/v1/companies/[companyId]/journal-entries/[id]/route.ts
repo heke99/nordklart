@@ -38,7 +38,7 @@ const JournalEntryDetail = z.object({
   voucher_number: z.number().int(),
   entry_date: z.string(),
   description: z.string(),
-  status: z.enum(['draft', 'posted', 'cancelled']),
+  status: z.enum(['draft', 'posted', 'cancelled', 'reversed']),
   source_type: z.string(),
   source_id: z.string().nullable(),
   notes: z.string().nullable(),

@@ -1,3 +1,4 @@
+import { applyPresentationReclassifications } from '@/lib/bokslut/formal-report/k2-model'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -182,6 +183,21 @@ export const POST = withRouteContext(
             code: 'RECLASSIFICATION_AMOUNT_EXCEEDS_ABNORMAL_BALANCE',
             maximum_amount: Math.min(abnormalDebit, Math.abs(sourceAmount)),
           },
+        })
+      }
+
+      // Build the exact candidate before persisting it. The model builder
+      // also checks the balance sheet after applying the presentation change.
+      try {
+        applyPresentationReclassifications(model, [{
+          id: 'preview', account_number: validation.data.account_number,
+          source_concept: sourceConcept, target_concept: validation.data.target_concept,
+          amount: validation.data.amount, reason: validation.data.reason,
+        }])
+      } catch {
+        return errorResponseFromCode('VALIDATION_FAILED', log, {
+          requestId, details: { code: 'RECLASSIFICATION_MODEL_INVALID' },
+          messageSv: 'Ändringen ger ingen giltig balansräkning. Kontrollera bokslutet och beloppet. Inget har sparats.',
         })
       }
 

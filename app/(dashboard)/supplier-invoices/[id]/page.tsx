@@ -657,6 +657,14 @@ export default function SupplierInvoiceDetailPage() {
             <CardTitle className="text-lg">{t('amounts_title')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
+            {invoice.currency !== 'SEK' && (
+              <p>
+                {invoice.exchange_rate ? `1 ${invoice.currency} = ${invoice.exchange_rate} SEK` : 'Kurs saknas'}
+                {' · '}{invoice.exchange_rate_source === 'riksbanken' ? 'Riksbanken' :
+                  invoice.exchange_rate_source === 'manual' ? 'Manuell kurs' : 'Okänd källa'}
+                {' '}{invoice.exchange_rate_date}
+              </p>
+            )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t('net_excl_vat')}</span>
               <span className="font-mono">{formatAmount(invoice.subtotal)} {invoice.currency}</span>

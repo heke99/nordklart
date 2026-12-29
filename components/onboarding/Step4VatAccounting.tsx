@@ -1,5 +1,6 @@
 'use client'
 
+import { normalizeOrgNumber } from '@/lib/company-lookup/normalize-org-number'
 import { useEffect } from 'react'
 import { useTranslations } from 'next-intl'
 import { useForm, Controller } from 'react-hook-form'
@@ -22,6 +23,9 @@ const schema = z.object({
   moms_period: z.enum(['monthly', 'quarterly', 'yearly']).optional(),
   accounting_method: z.enum(['accrual', 'cash']),
 }).superRefine((data, ctx) => {
+  if (data.vat_registered && !/^SE\d{10}01$/.test(data.vat_number ?? '')) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['vat_number'], message: 'Ange SE, tio siffror och 01.' })
+  }
   if (data.vat_registered && !data.moms_period) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -79,18 +83,15 @@ export default function Step4VatAccounting({
   })
 
   const vatRegistered = watch('vat_registered')
-  const vatNumber = watch('vat_number')
+  const normalizedOrg = normalizeOrgNumber(orgNumber)
   const accountingMethod = watch('accounting_method')
 
   // Auto-fill VAT number when vat_registered toggles on
   useEffect(() => {
-    if (vatRegistered && !vatNumber && orgNumber) {
-      const cleaned = orgNumber.replace(/[-\s]/g, '')
-      if (cleaned.length >= 10) {
-        setValue('vat_number', `SE${cleaned}01`)
-      }
+    if (vatRegistered && normalizedOrg) {
+      setValue('vat_number', `SE${normalizedOrg}01`)
     }
-  }, [vatRegistered, vatNumber, orgNumber, setValue])
+  }, [vatRegistered, normalizedOrg, setValue])
 
   const onSubmit = (data: FormData) => {
     const output: Step4Output = {

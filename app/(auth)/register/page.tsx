@@ -51,17 +51,17 @@ function RegisterContent() {
     : 'company'
   const legalFromQuery = searchParams.get('legal_form')
   const [workspaceType, setWorkspaceType] = useState<WorkspaceType>(initialWorkspace)
-  const [legalForm, setLegalForm] = useState<LegalForm>(legalFromQuery === 'enskild_firma' ? 'enskild_firma' : 'aktiebolag')
+  const [manualLegalForm, setLegalForm] = useState<LegalForm | null>(null)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [loginEmail, setLoginEmail] = useState('')
-  const [companyName, setCompanyName] = useState('')
+  const [manualCompanyName, setCompanyName] = useState<string | null>(null)
   const [orgNumber, setOrgNumber] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [addressLine1, setAddressLine1] = useState('')
-  const [postalCode, setPostalCode] = useState('')
-  const [city, setCity] = useState('')
+  const [manualAddressLine1, setAddressLine1] = useState<string | null>(null)
+  const [manualPostalCode, setPostalCode] = useState<string | null>(null)
+  const [manualCity, setCity] = useState<string | null>(null)
   const [acceptedLegal, setAcceptedLegal] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null)
@@ -72,10 +72,14 @@ function RegisterContent() {
   const [isSwitchingAccount, setIsSwitchingAccount] = useState(false)
   const [supabase] = useState(() => createClient())
   const registry = useCompanyRegistryLookup({ endpoint: '/api/public/company-lookup' })
-  const registryLookupFn = registry.lookup
-  const registryCompany = registry.company
-  const registryLookup = registryCompany
-  const registryLookupToken = registry.lookupToken
+  const registryLookup = registry.company?.organizationNumber === normalizeOrgNumber(orgNumber) ? registry.company : null
+  const legalForm = manualLegalForm ?? (registryLookup?.legalForm === 'enskild_firma' || registryLookup?.legalForm === 'aktiebolag'
+    ? registryLookup.legalForm : legalFromQuery === 'enskild_firma' ? 'enskild_firma' : 'aktiebolag')
+  const companyName = manualCompanyName ?? registryLookup?.companyName ?? ''
+  const addressLine1 = manualAddressLine1 ?? registryLookup?.address?.street ?? ''
+  const postalCode = manualPostalCode ?? registryLookup?.address?.postalCode ?? ''
+  const city = manualCity ?? registryLookup?.address?.city ?? ''
+  const registryLookupToken = registryLookup ? registry.lookupToken : null
 
   const selectedFlow = flowFromIntent(onboardingIntent)
   const label = workspaceType === 'agency' ? 'redovisningsbyrå' : legalForm === 'aktiebolag' ? 'aktiebolag' : 'enskild firma'
@@ -100,10 +104,6 @@ function RegisterContent() {
     }
   }
 
-  useEffect(() => {
-    registryLookupFn(orgNumber)
-  }, [orgNumber, registryLookupFn])
-
   // Resolve the plan chosen on /priser so the visitor sees what they picked
   // (name + price) instead of a generic "Vald prisplan" label.
   useEffect(() => {
@@ -123,21 +123,6 @@ function RegisterContent() {
       cancelled = true
     }
   }, [planVersionId])
-
-  useEffect(() => {
-    const company = registryCompany
-    if (!company) return
-
-    queueMicrotask(() => {
-      setCompanyName(company.companyName)
-      setAddressLine1(company.address?.street || '')
-      setPostalCode(company.address?.postalCode || '')
-      setCity(company.address?.city || '')
-      if (company.legalForm === 'aktiebolag' || company.legalForm === 'enskild_firma') {
-        setLegalForm(company.legalForm)
-      }
-    })
-  }, [registryCompany])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -278,7 +263,7 @@ function RegisterContent() {
             <h2 className="text-sm font-medium uppercase tracking-wider text-muted-foreground">Företagsuppgifter</h2>
             <p className="text-xs text-muted-foreground">Skriv organisationsnumret först. Nordklart hämtar bolagsnamn, adress och SNI från Bolagsverket när uppgifter finns.</p>
           </div>
-          <Field label={legalForm === 'aktiebolag' ? 'Organisationsnummer' : 'Person- eller organisationsnummer'} value={orgNumber} onChange={setOrgNumber} inputMode="numeric" required={legalForm === 'aktiebolag'} />
+          <Field label={legalForm === 'aktiebolag' ? 'Organisationsnummer' : 'Person- eller organisationsnummer'} value={orgNumber} onChange={value => { setOrgNumber(value); registry.lookup(value) }} inputMode="numeric" required={legalForm === 'aktiebolag'} />
           <CompanyRegistryLookupStatusLine status={registry.status} message={registry.message} />
           <CompanyRegistryResultCard company={registryLookup} />
           <Field label={workspaceType === 'agency' ? 'Byrånamn' : 'Företagsnamn'} value={companyName} onChange={setCompanyName} autoComplete="organization" />

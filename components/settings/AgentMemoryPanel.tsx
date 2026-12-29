@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Brain, Loader2, Pin, PinOff, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -56,7 +56,9 @@ export function AgentMemoryPanel() {
   const { toast } = useToast()
   const { canWrite } = useCanWrite()
 
-  const [rows, setRows] = useState<AgentMemoryRow[] | null>(null)
+  const requestId = useRef<string | null>(null)
+  const loadNumber = useRef(0)
+  const [allRows, setRows] = useState<AgentMemoryRow[] | null>(null)
   const [includeDismissed, setIncludeDismissed] = useState(false)
   const [kindFilter, setKindFilter] = useState<'all' | Kind>('all')
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -67,12 +69,18 @@ export function AgentMemoryPanel() {
   const [newKind, setNewKind] = useState<Kind>('fact')
   const [adding, setAdding] = useState(false)
 
+  const rows = useMemo(() => allRows?.filter(row =>
+    (includeDismissed || row.is_active) && (kindFilter === 'all' || kindFilter === row.kind),
+  ) ?? null, [allRows, includeDismissed, kindFilter])
+
   const load = useCallback(async () => {
+    const version = ++loadNumber.current
     const params = new URLSearchParams()
     if (includeDismissed) params.set('include_dismissed', 'true')
     if (kindFilter !== 'all') params.set('kind', kindFilter)
     const res = await fetch(`/api/agent/memory?${params.toString()}`)
     const json = await res.json()
+    if (version !== loadNumber.current) return
     if (!res.ok) {
       toast({ title: 'Kunde inte hämta minne', description: json.error, variant: 'destructive' })
       setRows([])
@@ -85,10 +93,10 @@ export function AgentMemoryPanel() {
     // Defer to the next macrotask so the synchronous setState inside
     // load does not run directly within the effect body.
     const timer = setTimeout(() => {
-      void load()
+      void load().catch(() => toast({ title: 'Kunde inte hämta minne', variant: 'destructive' }))
     }, 0)
     return () => clearTimeout(timer)
-  }, [load])
+  }, [load, toast])
 
   const counts = useMemo(() => {
     const active = rows?.filter((r) => r.is_active).length ?? 0
@@ -111,6 +119,10 @@ export function AgentMemoryPanel() {
         return
       }
       setRows((prev) => prev?.map((r) => (r.id === id ? (json.data as AgentMemoryRow) : r)) ?? null)
+      return true
+    } catch {
+      toast({ title: 'Kunde inte uppdatera. Försök igen.', variant: 'destructive' })
+      return false
     } finally {
       setBusyId(null)
     }
@@ -119,22 +131,26 @@ export function AgentMemoryPanel() {
   async function addMemory() {
     if (newContent.trim().length < 2) return
     setAdding(true)
+    requestId.current ??= crypto.randomUUID()
     try {
       const res = await fetch('/api/agent/memory', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: newContent.trim(), kind: newKind }),
+        body: JSON.stringify({ request_id: requestId.current, content: newContent.trim(), kind: newKind }),
       })
       const json = await res.json()
       if (!res.ok) {
         toast({ title: 'Kunde inte spara minne', description: json.error, variant: 'destructive' })
         return
       }
-      setRows((prev) => [json.data as AgentMemoryRow, ...(prev ?? [])])
+      requestId.current = null
+      setRows((prev) => [json.data as AgentMemoryRow, ...(prev ?? []).filter(row => row.id !== json.data.id)])
       setNewContent('')
       setNewKind('fact')
       setShowAdd(false)
       toast({ title: 'Minne sparat' })
+    } catch {
+      toast({ title: 'Kunde inte bekräfta sparandet. Försök igen.', variant: 'destructive' })
     } finally {
       setAdding(false)
     }
@@ -151,8 +167,7 @@ export function AgentMemoryPanel() {
       setEditingId(null)
       return
     }
-    await patch(row.id, { content: next })
-    setEditingId(null)
+    if (await patch(row.id, { content: next })) setEditingId(null)
   }
 
   return (
@@ -183,7 +198,7 @@ export function AgentMemoryPanel() {
           <div className="rounded-lg border border-border p-4 space-y-3">
             <Textarea
               value={newContent}
-              onChange={(e) => setNewContent(e.target.value)}
+              disabled={adding} onChange={(e) => { requestId.current = null; setNewContent(e.target.value) }}
               placeholder="T.ex. Vi använder Stripe för B2C-betalningar; utbetalningar landar på 1930 var måndag."
               rows={3}
               maxLength={2000}
@@ -191,7 +206,7 @@ export function AgentMemoryPanel() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">Typ</span>
-                <Select value={newKind} onValueChange={(v) => setNewKind(v as Kind)}>
+                <Select disabled={adding} value={newKind} onValueChange={(v) => { requestId.current = null; setNewKind(v as Kind) }}>
                   <SelectTrigger className="h-8 w-[160px]">
                     <SelectValue />
                   </SelectTrigger>
@@ -203,7 +218,7 @@ export function AgentMemoryPanel() {
                 </Select>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="ghost" size="sm" onClick={() => { setShowAdd(false); setNewContent('') }}>
+                <Button variant="ghost" size="sm" disabled={adding} onClick={() => { requestId.current = null; setShowAdd(false); setNewContent('') }}>
                   Avbryt
                 </Button>
                 <Button size="sm" onClick={addMemory} disabled={adding || newContent.trim().length < 2}>

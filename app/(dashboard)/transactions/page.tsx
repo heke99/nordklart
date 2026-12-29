@@ -1,5 +1,8 @@
 'use client'
 
+import { readSkv, type SkvReadError } from '@/lib/skatteverket/read-service'
+import { SkvReadNotice } from '@/components/skattekonto/SkvReadNotice'
+
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { useSearchParams } from 'next/navigation'
@@ -186,9 +189,9 @@ export default function TransactionsPage() {
   // Set of transaction IDs that are animating out (just categorized)
   const [exitingIds, setExitingIds] = useState<Set<string>>(new Set())
 
-  // Skattekonto rows (unmatched, status='booked'). Loaded if the
-  // Skatteverket extension is enabled and connected. 503/401 → silently
-  // hidden (extension disabled or user not connected).
+  const [skvError, setSkvError] = useState<SkvReadError | null>(null)
+  const [skvLoading, setSkvLoading] = useState(false)
+  const skvRequest = useRef(0)
   const [skvRows, setSkvRows] = useState<SkattekontoTransactionWithSuggestion[]>([])
   const [skvProcessingId, setSkvProcessingId] = useState<string | null>(null)
   const [skvMatchTarget, setSkvMatchTarget] = useState<StoredSkattekontoTransaction | null>(
@@ -343,29 +346,17 @@ export default function TransactionsPage() {
     setHasMore(rows.length >= PAGE_SIZE)
     setIsLoading(false)
 
-    // Fire-and-forget: load SKV rows in parallel with the rest of the
-    // page. We don't block on this — if the extension is disabled or the
-    // user isn't connected the response is 503/401 and we just leave the
-    // SKV section empty.
     void loadSkvRows()
   }
 
   async function loadSkvRows() {
-    try {
-      const res = await fetch('/api/extensions/ext/skatteverket/skattekonto/transaktioner')
-      if (!res.ok) {
-        setSkvRows([])
-        return
-      }
-      const json = await res.json()
-      const booked = (json.data?.booked ?? []) as SkattekontoTransactionWithSuggestion[]
-      // Keep all booked SKV rows in state — inbox view filters to obokförda
-      // (journal_entry_id null), history view shows all of them (matched
-      // and unmatched) interleaved with bank tx by date.
-      setSkvRows(booked)
-    } catch {
-      setSkvRows([])
-    }
+    const request = ++skvRequest.current
+    setSkvLoading(true)
+    const result = await readSkv('skattekonto/transaktioner')
+    if (request !== skvRequest.current) return
+    setSkvLoading(false)
+    setSkvError(result.error)
+    setSkvRows(result.data?.data.booked ?? [])
   }
 
   async function loadMoreTransactions() {
@@ -945,6 +936,8 @@ export default function TransactionsPage() {
   }
 
   async function handleConfirmInvoiceMatch(opts?: {
+    manual_exchange_rate?: number
+    amount_in_invoice_currency?: number
     force?: boolean
     expected_journal_entry_id?: string
     lines?: Array<{
@@ -968,6 +961,8 @@ export default function TransactionsPage() {
       const body: Record<string, unknown> = isSupplier
         ? { supplier_invoice_id: selectedTransaction.potential_supplier_invoice!.id }
         : { invoice_id: selectedTransaction.potential_invoice!.id }
+      if (isSupplier && opts?.amount_in_invoice_currency) body.amount_in_invoice_currency = opts.amount_in_invoice_currency
+      if (!isSupplier && opts?.manual_exchange_rate) body.manual_exchange_rate = opts.manual_exchange_rate
       if (!isSupplier && opts?.force) {
         body.force = true
         // Bind the override to the candidate the user saw in the dialog.
@@ -1783,6 +1778,9 @@ export default function TransactionsPage() {
         </DropdownMenu>
       </div>
 
+      {skvError && sourceFilter !== 'bank' && (
+        <SkvReadNotice issue={skvError} label="Skattekontots transaktioner" loading={skvLoading} retry={loadSkvRows} />
+      )}
       {/* Content based on mode */}
       {isLoading ? (
         <DataList>

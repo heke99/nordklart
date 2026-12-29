@@ -25,6 +25,8 @@ export const GET = withRouteContext(
       .order('created_at', { ascending: false })
       .limit(100)
 
+    const message = searchParams.get('message_id')
+    if (message) query = query.eq('message_id', message)
     if (kind && ['supplier_payment', 'salary', 'tax'].includes(kind)) {
       query = query.eq('kind', kind)
     }

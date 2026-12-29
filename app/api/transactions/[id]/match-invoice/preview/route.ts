@@ -85,6 +85,11 @@ export const GET = withRouteContext(
     const accountingMethod = settings?.accounting_method || 'accrual'
     const entityType: EntityType = (settings?.entity_type as EntityType) || 'enskild_firma'
 
+    if ((transaction.currency !== 'SEK' && transaction.amount_sek == null && !(transaction.exchange_rate > 0))
+        || (invoice.currency !== 'SEK' && !(invoice.exchange_rate > 0))) {
+      return errorResponseFromCode('MATCH_INVOICE_FX_RATE_UNAVAILABLE', log, { requestId })
+    }
+
     // Cross-currency FX preview. When tx.currency !== invoice.currency we fetch
     // the Riksbanken spot rate for invoice.currency on the tx date and surface
     // the conversion to the dialog (the user sees the rate + invoice-currency-
@@ -130,7 +135,7 @@ export const GET = withRouteContext(
         const txAbsSek =
           transaction.currency === 'SEK'
             ? Math.abs(transaction.amount)
-            : Math.abs(transaction.amount) * (transaction.exchange_rate ?? 1)
+            : resolveSekAmount(Math.abs(transaction.amount), transaction.amount_sek == null ? null : Math.abs(transaction.amount_sek), transaction.currency, transaction.exchange_rate)
         const paidInInvoiceCurrency =
           Math.round((txAbsSek / rateInfo.rate) * 10000) / 10000
         fxConversion = {

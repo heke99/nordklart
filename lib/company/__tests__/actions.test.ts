@@ -186,6 +186,7 @@ describe('createCompanyFromOnboarding — founder verification and atomic creati
     expect(supabase.rpc).toHaveBeenCalledWith('create_company_for_founder', expect.objectContaining({
       p_user_id: 'user-1',
       p_org_number: '5560125790',
+      p_settings: expect.objectContaining({ vat_number: 'SE556012579001' }),
       p_entity_type: 'aktiebolag',
       p_verification_status: 'manual_review',
       p_verification_reason: 'ab_no_role_in_company',
@@ -255,3 +256,15 @@ describe('createCompanyFromOnboarding — founder verification and atomic creati
   })
 })
 
+
+it('rejects a VAT number built from the unnormalized 12-digit number before creation', async () => {
+  const { supabase } = buildSupabase({ user: { id: 'u' } })
+  mockCreateClient.mockResolvedValue(supabase as never)
+  const result = await createCompanyFromOnboarding({
+    teamId: 'team',
+    settings: { entity_type: 'aktiebolag', org_number: '165560125790', vat_registered: true, vat_number: 'SE16556012579001' },
+    fiscalPeriod: { name: '2026', startDate: '2026-01-01', endDate: '2026-12-31' },
+  })
+  expect(result.error).toContain('momsregistreringsnummer')
+  expect(supabase.rpc).not.toHaveBeenCalled()
+})

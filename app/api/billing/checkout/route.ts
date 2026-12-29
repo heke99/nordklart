@@ -16,7 +16,8 @@ export const dynamic = 'force-dynamic'
 const CheckoutRequest = z.object({
   planVersionId: z.string().uuid(),
   fiscalPeriodId: z.string().uuid().optional(),
-})
+  newFiscalPeriod: z.object({start: z.iso.date(), end: z.iso.date(), confirmCreation: z.literal(true)}).optional(),
+}).refine(value => !(value.fiscalPeriodId && value.newFiscalPeriod))
 
 function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status })
@@ -138,11 +139,30 @@ export async function POST(request: Request) {
 
   let fiscalPeriodId: string | null = null
   if (checkoutKind === 'one_time' && product.code === 'year_end') {
-    if (!parsed.data.fiscalPeriodId) return jsonError('Välj vilket räkenskapsår bokslutet gäller.', 422)
+    const requestedYear = parsed.data.newFiscalPeriod
+    let selectedId = parsed.data.fiscalPeriodId
+    if (!selectedId && !requestedYear) return jsonError('Välj vilket räkenskapsår bokslutet gäller.', 422)
+    const access = await checkFeatureAccess(supabase, companyId, 'year_end.projects')
+    if (access.reason === 'database_error') return jsonError('Bokslutsåtkomsten kunde inte kontrolleras.', 503)
+    if (access.allowed) return jsonError('Företaget har redan tillgång till bokslut.', 409)
+
+    if (requestedYear) {
+      if (requestedYear.start > requestedYear.end || requestedYear.end > stockholmToday()) {
+        return jsonError('Kontrollera årens datum. Slutdatum får inte ligga i framtiden.', 422)
+      }
+      const {data: preparedId, error: prepareError} = await service.rpc('prepare_purchase_year', {
+        p_company_id:companyId, p_user_id:user.id, p_start:requestedYear.start, p_end:requestedYear.end,
+      })
+      if (prepareError?.code === '23P01') return jsonError('Året överlappar ett befintligt räkenskapsår.', 409)
+      if (prepareError?.code === '55000') return jsonError('Kontrollera låsning och årskopplingar i bokföringen innan du lägger till året.', 409)
+      if (prepareError?.code === '22023') return jsonError('Kontrollera räkenskapsårets längd, månadsgränser och att åren följer på varandra.', 422)
+      if (prepareError || !preparedId) return jsonError('Kunde inte förbereda räkenskapsåret.', 503)
+      selectedId = preparedId
+    }
     const { data: period, error: periodError } = await service
       .from('fiscal_periods')
       .select('id,period_end')
-      .eq('id', parsed.data.fiscalPeriodId)
+      .eq('id', selectedId)
       .eq('company_id', companyId)
       .maybeSingle()
     if (periodError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
@@ -151,10 +171,6 @@ export async function POST(request: Request) {
     if (!period.period_end || period.period_end > stockholmToday()) {
       return jsonError('Bokslut kan köpas från räkenskapsårets sista dag.', 422)
     }
-    const access = await checkFeatureAccess(supabase, companyId, 'year_end.projects')
-    if (access.reason === 'database_error') return jsonError('Bokslutsåtkomsten kunde inte kontrolleras.', 503)
-    if (access.allowed) return jsonError('Företaget har redan tillgång till bokslut.', 409)
-
     const { data: existingPurchase, error: existingPurchaseError } = await service
       .from('one_time_purchases')
       .select('id,status,permanent_access,access_starts_at,access_expires_at,access_revoked_at')

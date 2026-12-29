@@ -3,6 +3,7 @@ import 'server-only'
 import { createServiceClient } from '@/lib/supabase/server'
 
 export type PlatformCompanyFilters = {
+  page?: number
   q?: string | null
   kind?: string | null
   entityType?: string | null
@@ -60,6 +61,8 @@ export type PlatformCompanyKpis = {
 }
 
 export type PlatformCompanyListResult = {
+  page: number
+  pages: number
   rows: PlatformCompanyOverview[]
   count: number
   kpis: PlatformCompanyKpis
@@ -123,16 +126,28 @@ export function bankgiroStatusLabel(value: string | null | undefined) {
 export async function listPlatformCompanies(filters: PlatformCompanyFilters): Promise<PlatformCompanyListResult> {
   const service = createServiceClient()
 
+  const pageSize = 100
+  const page = Number.isSafeInteger(filters.page) && filters.page! > 0 && filters.page! <= 10000000 ? filters.page! : 1
+  const offset = (page - 1) * pageSize
   let query = service
     .from('platform_company_overview_v')
     .select('*', { count: 'exact' })
     .order('created_at', { ascending: false })
-    .limit(100)
+    .order('id', { ascending: true })
+    .range(offset, offset + pageSize - 1)
 
   const q = filters.q?.trim()
   if (q) {
-    const safe = q.replaceAll(',', ' ').replaceAll('%', '').replaceAll('*', '')
-    query = query.or(`name.ilike.%${safe}%,org_number.ilike.%${safe}%`)
+    const safe = q.replace(/[^\p{L}\p{N}\s&.-]/gu, ' ').trim()
+    const digits = safe.replace(/[-\s]/g, '')
+    const org = /^\d{12}$/.test(digits) ? digits.slice(2) : digits
+    const alternatives = [`name.ilike.%${safe}%`, `org_number.ilike.%${org}%`]
+    if (/^\d{10}$/.test(org)) alternatives.push(`org_number.eq.${org.slice(0, 6)}-${org.slice(6)}`)
+    if (safe) query = query.or(alternatives.join(','))
+    else query = query.is('id', null)
+  }
+  if (filters.accountingStatus === 'issues') {
+    query = query.or('unlinked_document_count.gt.0,pending_inbox_count.gt.0,unbooked_transaction_count.gt.0')
   }
   if (filters.kind && filters.kind !== 'all') query = query.eq('workspace_kind', filters.kind)
   if (filters.entityType && filters.entityType !== 'all') query = query.eq('entity_type', filters.entityType)
@@ -140,21 +155,27 @@ export async function listPlatformCompanies(filters: PlatformCompanyFilters): Pr
   if (filters.planCode && filters.planCode !== 'all') query = query.eq('plan_code', filters.planCode)
   if (filters.bankgiroStatus && filters.bankgiroStatus !== 'all') query = query.eq('bankgiro_status', filters.bankgiroStatus)
 
-  const [{ data, error, count }, { data: allRows }, { data: plans }] = await Promise.all([
-    query,
-    service.from('platform_company_overview_v').select('id,entity_type,workspace_kind,access_status,bankgiro_status,unlinked_document_count,pending_inbox_count,unbooked_transaction_count').limit(10000),
+  // The totals cover all companies. PostgREST may cap a single response.
+  async function loadTotals() {
+    const totals: Partial<PlatformCompanyOverview>[] = []
+    for (;;) {
+      const { data, error, count } = await service.from('platform_company_overview_v')
+        .select('id,archived_at,entity_type,workspace_kind,access_status,bankgiro_status,unlinked_document_count,pending_inbox_count,unbooked_transaction_count', { count: 'exact' })
+        .order('id').range(totals.length, totals.length + 999)
+      if (error) throw new Error(error.message)
+      if (!data?.length) break
+      totals.push(...data)
+      if (count != null && totals.length >= count) break
+    }
+    return totals
+  }
+
+  const [{ data, error, count }, all, { data: plans }] = await Promise.all([
+    query, loadTotals(),
     service.from('platform_price_plans').select('code,name').in('status', ['active', 'paused']).order('name', { ascending: true }),
   ])
-
   if (error) throw new Error(error.message)
-
-  const all = (allRows ?? []) as Array<Partial<PlatformCompanyOverview>>
-  const rows = ((data ?? []) as PlatformCompanyOverview[]).filter((row) => {
-    if (filters.accountingStatus === 'issues') {
-      return (row.unlinked_document_count || 0) + (row.pending_inbox_count || 0) + (row.unbooked_transaction_count || 0) > 0
-    }
-    return true
-  })
+  const rows = (data ?? []) as PlatformCompanyOverview[]
 
   const kpis: PlatformCompanyKpis = {
     totalCompanies: all.length,
@@ -172,5 +193,5 @@ export async function listPlatformCompanies(filters: PlatformCompanyFilters): Pr
   const planOptions = ((plans ?? []) as Array<{ code: string | null; name: string | null }>)
     .filter((plan): plan is { code: string; name: string } => Boolean(plan.code && plan.name))
 
-  return { rows, count: count ?? rows.length, kpis, planOptions }
+  return { page, pages: Math.ceil((count ?? rows.length) / pageSize), rows, count: count ?? rows.length, kpis, planOptions }
 }

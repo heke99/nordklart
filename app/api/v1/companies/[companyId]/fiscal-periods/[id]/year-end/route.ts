@@ -42,9 +42,9 @@ registerEndpoint({
   description:
     'Async-operation endpoint. Runs the year-end closing flow: currency revaluation (FX gains/losses to 3960/7960), then posts the closing entry that zeroes class 3-8 onto årets resultat (2099 for AB, the relevant eget-kapital account in the 2010-2019 range for enskild firma — the engine resolves which based on company.entity_type). Returns 202 with operation_id; subscribe to operation.completed or poll /v1/operations/{id}.',
   useWhen:
-    'After /lock and a passing /compliance/check?type=year_end_readiness, you want to run the closing entry. This is step 2 of the lock → year-end → close flow.',
+    'Keep the period open and unlocked. POST /year-end/preview, review the result and send its preview_id to /year-end using a new Idempotency-Key. Successful execution locks and closes the period.',
   doNotUseFor:
-    'Re-running year-end (per-period idempotent — fails if closing_entry_id is already set). Closing the period (use /close after year-end succeeds).',
+    'Re-running year-end (per-period idempotent — fails if closing_entry_id is already set). Do not call /lock before or /close after this operation.',
   pitfalls: [
     'Idempotency-Key is mandatory.',
     'Period must pass year_end_readiness checks (no drafts, no unexplained voucher gaps, trial balance balanced). The engine re-validates and aborts if not.',
@@ -66,6 +66,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
+  request: { body: YearEndRequest },
   response: { success: YearEndAcceptedResponse },
 })
 
@@ -118,6 +119,17 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       return v1ErrorResponseFromCode('FORBIDDEN', ctx.log, {
         requestId: ctx.requestId,
         details: { feature: 'year_end.projects', reason: yearEndAccess.reason ?? 'missing_entitlement' },
+      })
+    }
+
+    const { data: period, error: stateError } = await ctx.supabase.from('fiscal_periods')
+      .select('locked_at,is_closed,closing_entry_id').eq('company_id', ctx.companyId!).eq('id', fiscalPeriodId).single()
+    if (stateError || !period) {
+      return v1ErrorResponseFromCode('INTERNAL_ERROR', ctx.log, { requestId: ctx.requestId })
+    }
+    if (period.locked_at && !period.is_closed && !period.closing_entry_id) {
+      return v1ErrorResponseFromCode('CONFLICT', ctx.log, {
+        requestId: ctx.requestId, details: { reason: 'Unlock the fiscal period and generate a new preview.' },
       })
     }
 

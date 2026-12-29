@@ -29,9 +29,7 @@ const Company = z.object({
   created_at: z.string(),
 })
 
-const CompaniesListResponse = z.object({
-  companies: z.array(Company),
-})
+const CompaniesListResponse = z.array(Company)
 
 registerEndpoint({
   operation: 'companies.list',

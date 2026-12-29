@@ -185,6 +185,7 @@ export default function TicWorkspace({ userId }: WorkspaceComponentProps) {
       // Get org_number from company settings
       const settingsRes = await fetch('/api/settings')
       if (!settingsRes.ok) {
+        setFetchFailed(true)
         toast({ title: t('toast_settings_failed'), variant: 'destructive' })
         return
       }
@@ -208,8 +209,13 @@ export default function TicWorkspace({ userId }: WorkspaceComponentProps) {
       }
 
       const { data } = await res.json()
-      setProfile(data)
-      await save('company_profile', data)
+      const saved = await save('company_profile', data)
+      if (!saved?.value) {
+        setFetchFailed(true)
+        toast({ title: t('toast_save_failed'), variant: 'destructive' })
+        return
+      }
+      setProfile(saved.value)
     } catch {
       toast({ title: t('toast_unexpected_error'), variant: 'destructive' })
       setFetchFailed(true)

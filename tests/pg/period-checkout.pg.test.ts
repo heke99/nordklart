@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { getPool } from './setup'
-import { insertAuthUser, insertCompany, insertFiscalPeriod } from './fixtures'
+import { insertAuthUser, insertCompany, insertFiscalPeriod, insertCompanyMember } from './fixtures'
 
 it('KÖP-4/6 allows one repurchase after expiry and blocks racing checkouts until confirmation', async () => {
   const db = getPool()
@@ -41,4 +41,20 @@ it('KÖP-4/6 allows one repurchase after expiry and blocks racing checkouts unti
     companyId,
   ])
   await expect(start()).rejects.toMatchObject({ code: '23505' })
+})
+
+it('KÖP-3 prepares a missing year once, including a prior broken fiscal year, without granting access', async () => {
+  const db = getPool()
+  const userId = await insertAuthUser()
+  const companyId = await insertCompany({createdBy:userId})
+  await insertCompanyMember({userId,companyId,role:'owner'})
+  const start = async (from:string,to:string) => (await db.query('select prepare_purchase_year($1,$2,$3,$4) id',[companyId,userId,from,to])).rows[0].id
+  const [a,b] = await Promise.all([start('2024-07-01','2025-06-30'),start('2024-07-01','2025-06-30')])
+  expect(a).toBe(b)
+  await expect(start('2024-01-01','2024-12-31')).rejects.toThrow('OVERLAP')
+  await expect(start('2022-01-01','2022-12-31')).rejects.toThrow('CONTIGUOUS')
+  await expect(start('2099-01-01','2099-12-31')).rejects.toThrow('RANGE')
+  const prior = await start('2023-07-01','2024-06-30')
+  expect((await db.query('select previous_period_id from fiscal_periods where id=$1',[a])).rows[0].previous_period_id).toBe(prior)
+  expect((await db.query('select id from one_time_purchases where company_id=$1',[companyId])).rowCount).toBe(0)
 })

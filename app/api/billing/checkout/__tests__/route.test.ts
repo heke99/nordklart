@@ -126,11 +126,12 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     expect(status).toBe(403)
   })
 
-  it('creates the checkout session with the fiscal period bound in metadata', async () => {
+  it.each([true,false])('creates the checkout session with the fiscal period bound in metadata, new=%s', async prepare => {
     const { createStripeCheckoutSession } = await import('@/lib/billing/stripe')
     enqueueService({ data: version, error: null })
     enqueueService({ data: plan, error: null })
     enqueueService({ data: product, error: null })
+    if (prepare) enqueueService({data:PERIOD_ID,error:null})
     enqueueService({ data: { id: PERIOD_ID, period_end: '2024-12-31' }, error: null }) // period ok
     enqueueService({ data: null, error: null }) // no existing purchase
     enqueueService({ data: { stripe_customer_id: 'cus_1' }, error: null }) // billing profile
@@ -138,7 +139,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     enqueueService({ data: null, error: null }) // insert checkout session
     enqueueService({ data: null, error: null }) // update with stripe session id
 
-    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID, fiscalPeriodId: PERIOD_ID }))
+    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID, ...(prepare ? {newFiscalPeriod:{start:'2024-01-01',end:'2024-12-31',confirmCreation:true}} : {fiscalPeriodId: PERIOD_ID}) }))
     const { status, body } = await parseJsonResponse<{ url: string }>(response)
 
     expect(status).toBe(200)

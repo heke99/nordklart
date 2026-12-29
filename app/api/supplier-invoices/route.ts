@@ -1,3 +1,6 @@
+import { checkSupplierReference } from '@/lib/supplier-invoices/edit-check'
+import { PAYABLE_STATUSES } from '@/lib/payments/selection'
+import { missingSupplierRate, supplierRate } from '@/lib/currency/supplier-rate'
 import { expensePeriodFields, finishSupplierAccruals, supplierAccrualError } from '@/lib/bookkeeping/accruals/supplier-registration'
 import { privatePaymentFields, linkPrivateExpense } from '@/lib/bookkeeping/private-expense'
 import { NextResponse } from 'next/server'
@@ -34,7 +37,7 @@ export const GET = withRouteContext(
 
     if (status && status !== 'all') {
       if (status === 'to_pay') {
-        query = query.in('status', ['approved', 'overdue'])
+        query = query.in('status', PAYABLE_STATUSES).eq('currency', 'SEK').gt('remaining_amount', 0).eq('is_credit_note', false)
       } else {
         query = query.eq('status', status)
       }
@@ -86,39 +89,10 @@ export const POST = withRouteContext(
       return errorResponseFromCode('SUPPLIER_NOT_FOUND', log, { requestId })
     }
 
-    // Duplicate OCR/reference guard: another non-credited invoice from the
-    // SAME supplier already carries this payment reference — a strong
-    // double-registration signal the invoice-number unique index misses when
-    // the number was typed differently. Blocked unless explicitly
-    // acknowledged via allow_duplicate_reference.
-    const normalizedRef = (body.payment_reference || '').replace(/\D/g, '')
-    if (normalizedRef.length >= 4 && body.allow_duplicate_reference !== true) {
-      const { data: refTwins } = await supabase
-        .from('supplier_invoices')
-        .select('id, supplier_invoice_number, payment_reference, status')
-        .eq('company_id', companyId)
-        .eq('supplier_id', body.supplier_id)
-        .not('status', 'in', '("credited","reversed")')
-        .not('payment_reference', 'is', null)
-        .limit(50)
-      const twin = (refTwins ?? []).find(
-        (row) =>
-          ((row as { payment_reference?: string | null }).payment_reference || '')
-            .replace(/\D/g, '') === normalizedRef,
-      )
-      if (twin) {
-        return errorResponseFromCode('SI_CREATE_DUPLICATE_PAYMENT_REFERENCE', log, {
-          requestId,
-          details: {
-            existing: {
-              id: (twin as { id: string }).id,
-              supplier_invoice_number: (twin as { supplier_invoice_number: string }).supplier_invoice_number,
-              status: (twin as { status: string }).status,
-            },
-          },
-        })
-      }
-    }
+    const conflict = await checkSupplierReference(supabase, companyId, body.supplier_id, body)
+    if (conflict) return errorResponseFromCode(conflict.code, log, {
+      requestId, details: 'details' in conflict ? conflict.details : undefined,
+    })
 
     // Entity type drives the credit account for privately-paid invoices:
     // AB → 2893 (skuld till aktieägare), EF → 2018 (egen insättning). Loaded
@@ -142,6 +116,9 @@ export const POST = withRouteContext(
     const accrualError = await supplierAccrualError(supabase, companyId, body)
     if (accrualError) return errorResponseFromCode('VALIDATION_ERROR', log, { requestId, messageSv: accrualError })
 
+    const fx = await supplierRate(body)
+    if (!fx) return errorResponseFromCode('VALIDATION_ERROR', log, { requestId, messageSv: missingSupplierRate })
+    const exchangeRate = fx.exchange_rate
     const { data: arrivalNum, error: arrivalError } = await supabase
       .rpc('get_next_arrival_number', { p_company_id: companyId })
 
@@ -196,7 +173,6 @@ export const POST = withRouteContext(
     const payableVat = body.reverse_charge ? 0 : vatAmount
     const total = roundOre((subtotal + payableVat))
 
-    const exchangeRate = body.exchange_rate || null
     const subtotalSek = exchangeRate ? roundOre(subtotal * exchangeRate) : null
     const vatAmountSek = exchangeRate ? roundOre(vatAmount * exchangeRate) : null
     const totalSek = exchangeRate ? roundOre(total * exchangeRate) : null
@@ -215,7 +191,7 @@ export const POST = withRouteContext(
         delivery_date: body.delivery_date || null,
         status: 'registered',
         currency: body.currency || 'SEK',
-        exchange_rate: exchangeRate,
+        ...fx,
         vat_treatment: body.vat_treatment || 'standard_25',
         reverse_charge: body.reverse_charge || false,
         reverse_charge_type: body.reverse_charge ? (body.reverse_charge_type ?? null) : null,

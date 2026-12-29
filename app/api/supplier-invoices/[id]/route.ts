@@ -1,3 +1,5 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
+import { checkSupplierReference } from '@/lib/supplier-invoices/edit-check'
 import { NextResponse } from 'next/server'
 import { validateBody } from '@/lib/api/validate'
 import { UpdateSupplierInvoiceSchema } from '@/lib/api/schemas'
@@ -27,13 +29,13 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
 
 export const PUT = withRouteContext<{ params: Promise<{ id: string }> }>(
   'supplier_invoice.update',
-  async (request, { supabase, companyId }, { params }) => {
+  async (request, { supabase, companyId, log, requestId }, { params }) => {
   const { id } = await params
 
   // Only allow editing registered invoices
   const { data: existing } = await supabase
     .from('supplier_invoices')
-    .select('status')
+    .select('id,status,supplier_id,invoice_date,payment_reference,registration_journal_entry_id,payment_journal_entry_id')
     .eq('id', id)
     .eq('company_id', companyId)
     .single()
@@ -52,6 +54,10 @@ export const PUT = withRouteContext<{ params: Promise<{ id: string }> }>(
   const validation = await validateBody(request, UpdateSupplierInvoiceSchema)
   if (!validation.success) return validation.response
   const body = validation.data
+  const conflict = await checkSupplierReference(supabase, companyId, existing.supplier_id, body, existing)
+  if (conflict) return errorResponseFromCode(conflict.code, log, {
+    requestId, details: 'details' in conflict ? conflict.details : undefined,
+  })
 
   const { data, error } = await supabase
     .from('supplier_invoices')
@@ -62,6 +68,10 @@ export const PUT = withRouteContext<{ params: Promise<{ id: string }> }>(
     .select()
     .single()
 
+  if (error?.code === '23505') return errorResponseFromCode(
+    error.message.includes('payment reference') ? 'SI_CREATE_DUPLICATE_PAYMENT_REFERENCE' : 'SI_CREATE_DUPLICATE_INVOICE_NUMBER',
+    log, { requestId },
+  )
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }

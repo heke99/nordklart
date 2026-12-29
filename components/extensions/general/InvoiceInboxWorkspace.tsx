@@ -743,6 +743,7 @@ export default function InvoiceInboxWorkspace(_props: WorkspaceComponentProps) {
           <Button
             variant="outline"
             size="sm"
+            id="upload-receipt"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
           >

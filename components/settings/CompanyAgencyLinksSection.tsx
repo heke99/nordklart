@@ -59,7 +59,7 @@ export function CompanyAgencyLinksSection() {
   }, [load])
 
   async function update(link: AgencyLink, action: 'approve' | 'revoke') {
-    if (action === 'revoke' && !confirm(t('agency_confirm_revoke', { name: link.agency_name ?? '' }))) return
+    if (action === 'revoke' && !confirm(t(link.status === 'pending' ? 'agency_confirm_decline' : 'agency_confirm_revoke', { name: link.agency_name ?? '' }))) return
     setBusyId(link.id)
     try {
       const res = await fetch(`/api/company/agency-links/${link.id}`, {
@@ -70,7 +70,7 @@ export function CompanyAgencyLinksSection() {
           : { action }),
       })
       if (!res.ok) throw new Error()
-      toast({ title: action === 'approve' ? t('agency_toast_approved') : t('agency_toast_revoked') })
+      toast({ title: action === 'approve' ? t('agency_toast_approved') : t(link.status === 'pending' ? 'agency_toast_declined' : 'agency_toast_revoked') })
       await load()
     } catch {
       toast({ title: t('agency_toast_failed'), variant: 'destructive' })
@@ -108,7 +108,7 @@ export function CompanyAgencyLinksSection() {
                     {link.approved_at ? ` · ${t('agency_approved_on', { date: formatDateLong(link.approved_at) })}` : ''}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {link.status === 'pending' ? (
                     <>
                       <Select

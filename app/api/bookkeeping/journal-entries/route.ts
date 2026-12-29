@@ -59,6 +59,7 @@ export const GET = withRouteContext(
       p_sort_date: sortDateParam,
       p_limit: limit,
       p_offset: offset,
+      p_series: seriesFilter,
     })
 
     if (error) {
@@ -66,19 +67,8 @@ export const GET = withRouteContext(
     }
 
     const rows = data ?? []
-    let entries = rows.map((r: { entry: unknown }) => r.entry) as Array<{ voucher_series?: string }>
-    let count = rows.length > 0 ? Number((rows[0] as { total_count: number | string }).total_count) : 0
-
-    // The list_fiscal_period_entries_with_related RPC doesn't accept a series
-    // filter, so post-filter here. Recompute count from the filtered set so
-    // the paginator stays consistent; consequence: when a series filter is
-    // applied, the cross-period follow-up surfacing is still on but the
-    // visible total drops to the matching subset.
-    if (seriesFilter) {
-      entries = entries.filter((e) => (e?.voucher_series ?? 'A') === seriesFilter)
-      count = entries.length
-    }
-
+    const entries = rows.map((r: { entry: unknown }) => r.entry)
+    const count = rows.length > 0 ? Number(rows[0].total_count) : 0
     return NextResponse.json({ data: entries, count })
   }
 

@@ -77,14 +77,14 @@ export const PUT = withRouteContext(
   // Validate: VAT-registered must have VAT number (ML 11 kap. 8§) and moms period (SFL 26 kap.)
   const effectiveVatRegistered = body.vat_registered ?? oldSettings?.vat_registered
   if (effectiveVatRegistered === true && ('vat_registered' in body || 'vat_number' in body || 'moms_period' in body)) {
-    const effectiveVatNumber = body.vat_number ?? oldSettings?.vat_number
-    if (!effectiveVatNumber) {
+    const effectiveVatNumber = 'vat_number' in body ? body.vat_number : oldSettings.vat_number
+    if (!effectiveVatNumber || !/^SE\d{10}01$/.test(effectiveVatNumber)) {
       return NextResponse.json(
         { error: 'Momsregistreringsnummer krävs när företaget är momsregistrerat (ML 11 kap. 8§)' },
         { status: 400 }
       )
     }
-    const effectiveMomsPeriod = body.moms_period ?? oldSettings?.moms_period
+    const effectiveMomsPeriod = 'moms_period' in body ? body.moms_period : oldSettings.moms_period
     if (!effectiveMomsPeriod) {
       return NextResponse.json(
         { error: 'Momsperiod krävs när företaget är momsregistrerat (SFL 26 kap.)' },

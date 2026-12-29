@@ -771,6 +771,7 @@ export interface SupplierInvoice {
   currency: string
   exchange_rate: number | null
   exchange_rate_date: string | null
+  exchange_rate_source?: 'manual' | 'riksbanken' | null
 
   subtotal: number
   subtotal_sek: number | null
@@ -1974,7 +1975,7 @@ export type PendingOperationType =
   | 'link_transaction_journal_entry'
   | 'submit_vat_declaration'
   | 'submit_agi'
-export type PendingOperationStatus = 'pending' | 'committing' | 'committed' | 'rejected'
+export type PendingOperationStatus = 'pending' | 'committing' | 'committed' | 'rejected' | 'failed' | 'superseded'
 
 export type PendingOperationActorType =
   | 'user'

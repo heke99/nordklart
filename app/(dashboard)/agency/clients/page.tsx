@@ -17,51 +17,47 @@ export default async function AgencyClientsPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const [{ data: rows }, { data: adminMembership }, accessibleCompanies] = await Promise.all([
-    supabase
-      .from('agency_client_overview_v')
-      .select('*')
-      .order('company_name', { ascending: true }),
-    supabase
-      .from('agency_members')
-      .select('agency_id, role, agencies:agency_id(company_id)')
-      .eq('user_id', user.id)
-      .eq('status', 'active')
-      .in('role', [...AGENCY_ADMIN_ROLES])
-      .limit(1)
-      .maybeSingle(),
+  const [{ data: memberships, error: membershipError }, accessibleCompanies] = await Promise.all([
+    supabase.from('agency_members')
+      .select('agency_id, role, agencies:agency_id(company_id, name)')
+      .eq('user_id', user.id).eq('status', 'active').order('agency_id'),
     listAccessibleCompanies(supabase),
   ])
-
-  const clients = (rows ?? []) as AgencyClientOverview[]
+  if (membershipError) throw new Error('Byråerna kunde inte läsas.')
+  const agencyIds = memberships.map(row => row.agency_id)
+  if (!agencyIds.length) redirect('/app')
+  const [overview, history] = await Promise.all([
+    supabase.from('agency_client_overview_v').select('*').in('agency_id', agencyIds)
+      .eq('agency_client_status', 'active').order('company_name'),
+    supabase.from('agency_clients').select('id, agency_id, company_id, status, approved_at, ended_at')
+      .in('agency_id', agencyIds).order('created_at', { ascending: false }),
+  ])
+  if (overview.error || history.error) throw new Error('Kunduppdragen kunde inte läsas.')
+  const clients = overview.data as AgencyClientOverview[]
+  const otherLinks = history.data.filter(row => row.status !== 'active')
+  const companyNames = new Map(accessibleCompanies.map(company => [company.companyId, company.name]))
   const needsReview = clients.filter((c) => c.review_items_count > 0).length
   const bankNeedsAttention = clients.filter((c) => ['not_connected', 'needs_attention'].includes(c.bank_status)).length
   const overdue = clients.filter((c) => c.invoice_status === 'overdue' || c.supplier_invoice_status === 'overdue').length
 
-  const isAgencyAdmin = Boolean(adminMembership)
-  const agencyRelation = Array.isArray(adminMembership?.agencies)
-    ? adminMembership?.agencies[0]
-    : adminMembership?.agencies
-  const agencyOwnCompanyId = agencyRelation?.company_id ?? null
-  const linkedCompanyIds = new Set(clients.map((c) => c.company_id))
-
-  // Companies the user can link directly: directly administered workspaces
-  // that are not already agency clients and not the agency's own
-  // subscription company. Foreign companies require client-side approval.
-  const linkableCompanies: LinkableCompany[] = accessibleCompanies
-    .filter(
-      (company) =>
-        company.accessSource === 'direct' &&
-        company.canManageCompany &&
-        !company.archivedAt &&
-        !linkedCompanyIds.has(company.companyId) &&
-        company.companyId !== agencyOwnCompanyId,
-    )
-    .map((company) => ({
-      id: company.companyId,
-      name: company.name,
-      orgNumber: company.orgNumber,
-    }))
+  const invitations = memberships.filter(m => AGENCY_ADMIN_ROLES.some(role => m.role === role)).map(membership => {
+    const agency = Array.isArray(membership.agencies) ? membership.agencies[0] : membership.agencies
+    const links = history.data.filter(row => row.agency_id === membership.agency_id)
+    const current = new Set(links.filter(row => row.status !== 'ended').map(row => row.company_id))
+    const ended = new Set(links.filter(row => row.status === 'ended').map(row => row.company_id))
+    const companies: LinkableCompany[] = accessibleCompanies
+      .filter(c => c.accessSource === 'direct' && c.canManageCompany && !c.archivedAt &&
+        !current.has(c.companyId) && c.companyId !== agency?.company_id)
+      .map(c => ({ id: c.companyId, name: c.name, orgNumber: c.orgNumber, requestApproval: ended.has(c.companyId) }))
+    // When access has ended, do not fetch former customer details via a privileged client.
+    for (const id of ended) {
+      if (!current.has(id) && !companyNames.has(id) && id !== agency?.company_id) {
+        companies.push({ id, name: `Tidigare kund • ${String(id).slice(0, 8)}`, orgNumber: null, requestApproval: true })
+      }
+    }
+    return <AddClientDialog key={membership.agency_id} agencyId={membership.agency_id}
+      agencyName={memberships.length > 1 ? agency?.name : undefined} linkableCompanies={companies} />
+  })
 
   return (
     <NordklartPageShell
@@ -70,12 +66,7 @@ export default async function AgencyClientsPage() {
       description="Byrån ser kundbolag, ansvarig konsult, bankstatus, granskningskö, fakturastatus, bokslut, Bankgiro och nästa deadline på ett ställe."
       actions={
         <div className="flex flex-wrap gap-2">
-          {isAgencyAdmin ? (
-            <AddClientDialog
-              agencyId={adminMembership?.agency_id}
-              linkableCompanies={linkableCompanies}
-            />
-          ) : null}
+          {invitations}
           <Button asChild variant="secondary"><Link href="/agency">Byråöversikt</Link></Button>
         </div>
       }
@@ -125,6 +116,20 @@ export default async function AgencyClientsPage() {
           </tbody>
         </table>
       </div>
+      {otherLinks.length > 0 && (
+        <section>
+          <h2 className="font-semibold">Förfrågningar och historik</h2>
+          <ul className="divide-y">
+            {otherLinks.map(link => (
+              <li key={link.id} className="py-2">
+                {companyNames.get(link.company_id) ?? `Kund • ${link.company_id.slice(0, 8)}`} · {' '}
+                {link.status === 'ended' && !link.approved_at ? 'Avslutad utan godkännande' : formatAgencyStatus(link.status)}
+                {link.ended_at && ` · ${link.ended_at.slice(0, 10)}`}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </NordklartPageShell>
   )
 }

@@ -1,3 +1,4 @@
+import { missingSupplierRate, supplierRate } from '@/lib/currency/supplier-rate'
 import { expensePeriodFields, finishSupplierAccruals, supplierAccrualError } from '@/lib/bookkeeping/accruals/supplier-registration'
 import { privatePaymentFields, linkPrivateExpense } from '@/lib/bookkeeping/private-expense'
 import { allocateRepresentationVat, representationWarnings } from '@/lib/vat/representation'
@@ -1801,6 +1802,9 @@ export const invoiceInboxExtension: Extension = {
           entityType = company.entity_type
         }
 
+        const fx = await supplierRate(body, true)
+        if (!fx) return errorResponseFromCode('VALIDATION_ERROR', ctx.log, { messageSv: missingSupplierRate })
+        const exchangeRate = fx.exchange_rate
         const { data: arrivalNum, error: arrivalError } = await ctx.supabase
           .rpc('get_next_arrival_number', { p_company_id: ctx.companyId })
 
@@ -1833,28 +1837,13 @@ export const invoiceInboxExtension: Extension = {
         })
 
         const { items, movedToCost } = allocateRepresentationVat(
-          rawItems, body.representation_persons ?? 0, (body.currency ?? 'SEK') === 'SEK' ? 1 : body.exchange_rate,
+          rawItems, body.representation_persons ?? 0, exchangeRate ?? 1,
         )
         const warnings = representationWarnings(movedToCost, body.currency)
         const subtotal = items.reduce((sum, i) => sum + i.line_total, 0)
         const totalVat = items.reduce((sum, i) => sum + i.vat_amount, 0)
         const total = roundOre(subtotal + (body.reverse_charge ? 0 : totalVat))
 
-        // FX: prefer the caller-supplied rate (from the invoice document);
-        // otherwise fetch the Riksbanken rate for the INVOICE date
-        // (ML 8 kap 21–23 §§) instead of silently storing null.
-        let exchangeRate = body.exchange_rate || null
-        const bodyCurrency = body.currency || 'SEK'
-        if (!exchangeRate && bodyCurrency !== 'SEK') {
-          try {
-            const { fetchExchangeRate } = await import('@/lib/currency/riksbanken')
-            const rateData = await fetchExchangeRate(bodyCurrency, new Date(body.invoice_date))
-            if (rateData) exchangeRate = rateData.rate
-          } catch {
-            // Rate lookup failed — leave null; SEK columns stay null and the
-            // registration entry falls back to nominal amounts for review.
-          }
-        }
         const subtotalSek = exchangeRate ? roundOre(subtotal * exchangeRate) : null
         const vatAmountSek = exchangeRate ? roundOre(totalVat * exchangeRate) : null
         const totalSek = exchangeRate ? roundOre(total * exchangeRate) : null
@@ -1872,7 +1861,7 @@ export const invoiceInboxExtension: Extension = {
             delivery_date: body.delivery_date || null,
             status: 'registered',
             currency: body.currency || 'SEK',
-            exchange_rate: exchangeRate,
+            ...fx,
             vat_treatment: body.vat_treatment || 'standard_25',
             reverse_charge: body.reverse_charge || false,
             payment_reference: body.payment_reference || null,

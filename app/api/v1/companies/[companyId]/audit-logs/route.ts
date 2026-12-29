@@ -61,7 +61,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.object({ audit_logs: z.array(AuditLogEntry) }) },
+  response: { success: z.array(AuditLogEntry) },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(

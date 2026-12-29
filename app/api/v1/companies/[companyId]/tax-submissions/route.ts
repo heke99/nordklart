@@ -45,7 +45,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.object({ submissions: z.array(TaxSubmission) }) },
+  response: { success: z.array(TaxSubmission) },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>('tax_submissions.list', async (_request, ctx) => {

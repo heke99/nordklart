@@ -1,3 +1,4 @@
+import { isSaneDateString } from '@/lib/utils'
 /**
  * POST /api/v1/companies/{companyId}/transactions/ingest
  *
@@ -26,7 +27,7 @@ import { contentBucketKey, descriptionsBridge, normalizeImportedDescription } fr
 import type { RawTransaction } from '@/types'
 
 const RawTx = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be ISO yyyy-MM-dd'),
+  date: z.string().refine(isSaneDateString, 'date must be a valid ISO yyyy-MM-dd date'),
   description: z.string().min(1).max(500),
   amount: z.number().refine((n) => n !== 0, 'amount must be non-zero'),
   currency: z.string().min(1).max(8),
@@ -142,22 +143,24 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       const dateFrom = dates[0]
       const dateTo = dates[dates.length - 1]
 
-      const { data: existingByExtId } = await ctx.supabase
+      const { data: existingByExtId, error: extError } = await ctx.supabase
         .from('transactions')
         .select('external_id')
         .eq('company_id', ctx.companyId!)
         .in('external_id', externalIds)
+      if (extError) return v1ErrorResponse(extError, ctx.log, { requestId: ctx.requestId })
       const knownExtIds = new Set(
         (existingByExtId ?? []).map((r) => (r as { external_id: string }).external_id),
       )
 
-      const { data: bookedInRange } = await ctx.supabase
+      const { data: bookedInRange, error: bookedError } = await ctx.supabase
         .from('transactions')
         .select('date, amount, original_description, description')
         .eq('company_id', ctx.companyId!)
         .not('journal_entry_id', 'is', null)
         .gte('date', dateFrom)
         .lte('date', dateTo)
+      if (bookedError) return v1ErrorResponse(bookedError, ctx.log, { requestId: ctx.requestId })
       // Mirror the live pipeline's content-dedup bridge (lib/transactions/ingest.ts):
       // bucket booked rows by (date, öre) and match by description prefix-containment
       // (keyed off the immutable original_description), consumed with the SAME
@@ -200,6 +203,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         const contentHit =
           !extIdHit && consumeBookedTwin(tx.date, tx.amount, normalizeImportedDescription(tx.description))
         const wouldSkip = extIdHit || contentHit
+        if (!wouldSkip) knownExtIds.add(tx.external_id)
         const reason = extIdHit
           ? 'external_id_match'
           : contentHit

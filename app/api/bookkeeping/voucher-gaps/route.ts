@@ -1,3 +1,4 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { validateBody, validateQuery } from '@/lib/api/validate'
@@ -124,6 +125,7 @@ export const POST = withRouteContext('bookkeeping.voucher_gaps.post', async (req
     .single()
 
   if (error) {
+    if (error.message.includes('VOUCHER_GAP_NOT_FOUND')) return errorResponseFromCode('VOUCHER_GAP_NOT_FOUND', ctx.log, { requestId: ctx.requestId })
     if (error.code === '42501') {
       return NextResponse.json(
         { error: 'Only company owners and admins can document gap explanations' },

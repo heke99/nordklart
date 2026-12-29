@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import Link from 'next/link'
+import { useCompany } from '@/contexts/CompanyContext'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -120,6 +122,11 @@ interface DryRunMatch {
 // ============================================================
 
 export function BankReconciliationView() {
+  const { company } = useCompany()
+  return company?.id ? <CompanyReconciliation key={company.id} /> : null
+}
+
+function CompanyReconciliation() {
   const [status, setStatus] = useState<ReconciliationStatus | null>(null)
   const [unmatchedTx, setUnmatchedTx] = useState<UnmatchedTransaction[]>([])
   const [glLines, setGlLines] = useState<UnlinkedGLLine[]>([])
@@ -133,7 +140,9 @@ export function BankReconciliationView() {
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState(() => new Date().toISOString().slice(0, 10))
   const [accountNumber, setAccountNumber] = useState('1930')
-  const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([])
+  const [cashAccounts, setCashAccounts] = useState<CashAccount[] | null>(null)
+  const [accountError, setAccountError] = useState(false)
+  const [retryAccounts, setRetryAccounts] = useState(0)
   // Date filters apply on demand (the "Filtrera" button or an account switch),
   // never on every keystroke. Editing a date used to re-create fetchAll and
   // re-trigger its effect — the "switching months reloads automatically"
@@ -186,7 +195,7 @@ export function BankReconciliationView() {
   // Without this the lists below would hardcode SEK and silently return zero
   // rows for users on 1932 EUR (or any other non-SEK cash account).
   const accountCurrency =
-    cashAccounts.find((a) => a.ledger_account === accountNumber)?.currency ?? 'SEK'
+    cashAccounts?.find((a) => a.ledger_account === accountNumber)?.currency
 
   // glLines feeds the per-row picker (which may include already-matched vouchers
   // when includeMatched is on). The "Omatchade verifikationer" table below must
@@ -195,21 +204,26 @@ export function BankReconciliationView() {
   const unmatchedGlLines = glLines.filter((l) => !(l.linked_transaction_count ?? 0))
 
   useEffect(() => {
-    let cancelled = false
-    fetch('/api/cash-accounts')
-      .then((r) => r.json())
-      .then((j) => {
-        if (!cancelled && Array.isArray(j.data)) setCashAccounts(j.data as CashAccount[])
+    const controller = new AbortController()
+    fetch('/api/cash-accounts', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) })
+      .then(async r => {
+        if (!r.ok) throw new Error('Cash account service unavailable')
+        const { data } = await r.json()
+        if (!Array.isArray(data)) throw new Error('Invalid cash account response')
+        if (controller.signal.aborted) return
+        const accounts = data as CashAccount[]
+        const primary = accounts.find(a => a.is_primary) ?? accounts[0]
+        if (primary) setAccountNumber(primary.ledger_account)
+        setCashAccounts(accounts)
       })
       .catch(() => {
-        // Non-critical — falls back to 'SEK' currency, matches old behaviour.
+        if (!controller.signal.aborted) setAccountError(true)
       })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    return () => controller.abort()
+  }, [retryAccounts])
 
   const fetchAll = useCallback(async () => {
+    if (!accountCurrency) return
     // Cancel any in-flight load — it may be for a different account. Without
     // this, switching accounts quickly lets an older response land last and
     // overwrite the current account's data.
@@ -262,7 +276,11 @@ export function BankReconciliationView() {
       // stale results rather than clobber the current account's data.
       if (signal.aborted) return
 
-      if (statusData.data) setStatus(statusData.data)
+      if (![statusRes, glRes, unmatchedRes, matchedRes].every(r => r.ok) || !statusData.data ||
+          !Array.isArray(glData.data) || !Array.isArray(unmatchedData.data) || !Array.isArray(matchedData.data)) {
+        throw new Error('Ofullständiga avstämningsuppgifter')
+      }
+      setStatus(statusData.data)
       setGlLines(glData.data || [])
       setUnmatchedTx(unmatchedData.data || [])
       setMatchedTx(matchedData.data || [])
@@ -285,7 +303,8 @@ export function BankReconciliationView() {
       // Aborts are expected when the user switches account/date quickly.
       if (signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
       console.error('[reconciliation] fetchAll failed', e)
-      setError('Kunde inte hämta avstämningsdata')
+      setStatus(null)
+      setError('Kunde inte hämta avstämningsdata. Kontrollera kopplingen till kassakontot och försök igen.')
     } finally {
       // Only the latest load owns the spinner; a superseded load must not flip
       // it off while the fresh one is still running.
@@ -303,7 +322,7 @@ export function BankReconciliationView() {
     const timer = setTimeout(() => {
       fetchAll()
     }, 0)
-    return () => clearTimeout(timer)
+    return () => { clearTimeout(timer); fetchAbortRef.current?.abort() }
   }, [fetchAll])
 
   // Reset transient per-account UI state when the selected account changes. A
@@ -550,7 +569,27 @@ export function BankReconciliationView() {
     }
   }
 
-  if (loading) {
+  if (accountError || cashAccounts?.length === 0 || (cashAccounts && !accountCurrency)) {
+    return (
+      <Card>
+        <CardContent className="space-y-3 p-6 text-sm">
+          <p role="status">{accountError ? 'Kassakontona kunde inte hämtas.' :
+            'Koppla ett bankkonto till ett kassakonto innan du stämmer av. Att 1930 finns i kontoplanen räcker inte. Välj rätt bankkonto och bokföringskonto i bankinställningarna.'}</p>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline"><Link href="/settings/banking">Öppna bankinställningar</Link></Button>
+            <Button type="button" onClick={() => {
+              setAccountError(false)
+              setCashAccounts(null)
+              setLoading(true)
+              setRetryAccounts(n => n + 1)
+            }}>Försök igen</Button>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (loading || !cashAccounts) {
     return (
       <Card>
         <CardContent className="p-8 text-center text-muted-foreground">
@@ -566,6 +605,10 @@ export function BankReconciliationView() {
         <CardContent className="p-8 text-center text-destructive">
           <AlertCircle className="h-6 w-6 mx-auto mb-2" />
           {error}
+          <div className="mt-3 flex flex-wrap justify-center gap-3">
+            <Button variant="outline" asChild><Link href="/settings/banking">Öppna bankinställningar</Link></Button>
+            <Button type="button" onClick={() => void fetchAll()}>Försök igen</Button>
+          </div>
         </CardContent>
       </Card>
     )
@@ -944,7 +987,7 @@ export function BankReconciliationView() {
                   return (
                     <tr key={line.line_id} className="border-b last:border-0">
                       <td className="py-2 font-mono text-xs">
-                        {formatVoucher(line)}
+                        <Link className="underline" href={`/bookkeeping/${line.journal_entry_id}`}>{formatVoucher(line)}</Link>
                       </td>
                       <td className="py-2 tabular-nums">{formatDate(line.entry_date)}</td>
                       <td className="py-2 truncate max-w-[300px]">

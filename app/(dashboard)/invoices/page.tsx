@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { invoiceTab, sumReceivablesSek } from '@/lib/invoices/outstanding'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
@@ -78,21 +81,30 @@ export default function InvoicesPage() {
   const [oreRounding, setOreRounding] = useState<boolean>(true)
   const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
-  const [activeTab, setActiveTab] = useState('all')
+  const router = useRouter()
+  const search = useSearchParams()
+  const activeTab = invoiceTab(search.get('status'))
+  function setActiveTab(next: string) {
+    const query = new URLSearchParams(search.toString())
+    if (next === 'all') query.delete('status')
+    else query.set('status', next)
+    router.push(query.size ? `/invoices?${query}` : '/invoices', { scroll: false })
+  }
   const { toast } = useToast()
   const supabase = createClient()
   const t = useTranslations('invoices')
   const getRelativeTimeLabel = useRelativeTimeLabel()
 
-  async function fetchInvoices() {
+  async function fetchInvoices(signal: AbortSignal) {
     if (!company) return
     setIsLoading(true)
     const [invoicesResult, settingsResult] = await Promise.all([
-      supabase
+      fetchAllRows<Invoice>(({ from, to }) => supabase
         .from('invoices')
         .select('*, customer:customers(name)')
         .eq('company_id', company.id)
-        .order('invoice_date', { ascending: false }),
+        .order('invoice_date', { ascending: false }).order('id').range(from, to).abortSignal(signal))
+        .then(data => ({ data, error: null })).catch(error => ({ data: [], error })),
       supabase
         .from('company_settings')
         .select('ore_rounding')
@@ -100,7 +112,9 @@ export default function InvoicesPage() {
         .maybeSingle(),
     ])
 
+    if (signal.aborted) return
     if (invoicesResult.error) {
+      setInvoices([])
       toast({
         title: t('load_failed_title'),
         description: t('load_failed_description'),
@@ -116,12 +130,13 @@ export default function InvoicesPage() {
   useEffect(() => {
     // Defer to the next macrotask so the synchronous setState inside
     // fetchInvoices does not run directly within the effect body.
+    const controller = new AbortController()
     const timer = setTimeout(() => {
-      fetchInvoices()
+      fetchInvoices(controller.signal)
     }, 0)
-    return () => clearTimeout(timer)
+    return () => { controller.abort(); clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [company?.id])
 
   const filteredInvoices = invoices.filter((invoice) => {
     const matchesSearch =
@@ -144,18 +159,13 @@ export default function InvoicesPage() {
   })
 
   const isOutstandingReceivable = (i: Invoice) =>
-    ['sent', 'partially_paid', 'overdue', 'disputed', 'collection_ready'].includes(i.status) && !i.credited_invoice_id
+    ['sent', 'partially_paid', 'overdue', 'disputed', 'collection_ready'].includes(i.status)
+    && !i.credited_invoice_id && ((i as Invoice & { document_type?: string }).document_type ?? 'invoice') === 'invoice'
+  const outstanding = invoices.filter(isOutstandingReceivable)
   const stats = {
-    unpaid: invoices.filter(isOutstandingReceivable).length,
-    unpaidAmount: invoices
-      .filter(isOutstandingReceivable)
-      .reduce((sum, i) => {
-        if (i.currency === 'SEK') {
-          return sum + getDisplayTotal({ total: Number(i.remaining_amount ?? i.total), currency: 'SEK', ore_rounding: i.ore_rounding }, { ore_rounding: oreRounding }).displayed
-        }
-        return sum + Number(i.remaining_amount ?? i.total_sek ?? i.total)
-      }, 0),
-    overdue: invoices.filter((i) => ['overdue', 'collection_ready'].includes(i.status) && !i.credited_invoice_id).length,
+    unpaid: outstanding.length,
+    unpaidAmount: sumReceivablesSek(outstanding, { ore_rounding: oreRounding }),
+    overdue: outstanding.filter(i => ['overdue', 'collection_ready'].includes(i.status)).length,
   }
 
   return (
@@ -199,7 +209,7 @@ export default function InvoicesPage() {
               {' · '}
               <span className="text-foreground">{t('summary_unpaid', { count: stats.unpaid })}</span>
               {' · '}
-              {t('summary_to_collect', { amount: formatCurrency(stats.unpaidAmount) })}
+              {stats.unpaidAmount === null ? t('missing_exchange_rate') : t('summary_to_collect', { amount: formatCurrency(stats.unpaidAmount) })}
               {stats.overdue > 0 && (
                 <>
                   {' · '}

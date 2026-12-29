@@ -210,11 +210,10 @@ describe('buildInvoicePaymentClearingLines', () => {
         { currency: 'USD', exchange_rate: 10, remaining_amount: 100, total: 100, paid_amount: 0 },
         'desc',
       )
-      // Same-currency path: bank-leg uses resolveSekAmount (which honours
-      // amount_sek), AR-leg equals bank-leg, no FX diff line.
       expect(result.bankSek).toBe(1100)
-      expect(result.arSek).toBe(1100)
-      expect(result.fxDiffSek).toBe(0)
+      expect(result.arSek).toBe(1000)
+      expect(result.fxDiffSek).toBe(-100)
+      expect(result.lines[2]).toMatchObject({ account_number: '3960', credit_amount: 100 })
     })
   })
 })

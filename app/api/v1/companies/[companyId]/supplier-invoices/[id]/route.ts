@@ -1,3 +1,4 @@
+import { checkSupplierReference } from '@/lib/supplier-invoices/edit-check'
 /**
  * /api/v1/companies/{companyId}/supplier-invoices/{id} — detail + update.
  *
@@ -31,7 +32,7 @@ import { UpdateSupplierInvoiceSchema } from '@/lib/api/schemas'
 const V1PatchSupplierInvoiceSchema = UpdateSupplierInvoiceSchema.strict()
 
 const SI_DETAIL_COLUMNS =
-  'id, supplier_id, arrival_number, supplier_invoice_number, invoice_date, due_date, received_date, delivery_date, status, currency, exchange_rate, exchange_rate_date, subtotal, subtotal_sek, vat_amount, vat_amount_sek, total, total_sek, vat_treatment, reverse_charge, payment_reference, paid_at, paid_amount, remaining_amount, is_credit_note, credited_invoice_id, registration_journal_entry_id, payment_journal_entry_id, transaction_id, document_id, notes, reversed_at, created_at, updated_at'
+  'id, supplier_id, arrival_number, supplier_invoice_number, invoice_date, due_date, received_date, delivery_date, status, currency, exchange_rate, exchange_rate_date, exchange_rate_source, subtotal, subtotal_sek, vat_amount, vat_amount_sek, total, total_sek, vat_treatment, reverse_charge, payment_reference, paid_at, paid_amount, remaining_amount, is_credit_note, credited_invoice_id, registration_journal_entry_id, payment_journal_entry_id, transaction_id, document_id, notes, reversed_at, created_at, updated_at'
 
 const SI_ITEM_COLUMNS =
   'id, sort_order, description, quantity, unit, unit_price, line_total, account_number, vat_code, vat_rate, vat_amount, reverse_charge_rate'
@@ -54,6 +55,11 @@ const SupplierInvoiceDetail = z.object({
   status: z.string(),
   currency: z.string(),
   exchange_rate: z.number().nullable(),
+  exchange_rate_date: z.string().nullable(),
+  exchange_rate_source: z.enum(['manual', 'riksbanken']).nullable(),
+  subtotal_sek: z.number().nullable(),
+  vat_amount_sek: z.number().nullable(),
+  total_sek: z.number().nullable(),
   subtotal: z.number(),
   vat_amount: z.number(),
   total: z.number(),
@@ -182,7 +188,7 @@ registerEndpoint({
     'Editing line items (immutable — credit the SI and register a new one). Changing status (use action verbs). Approved/paid/credited SIs (returns 400 SI_NOT_DRAFT).',
   pitfalls: [
     'Returns 400 SI_NOT_DRAFT when current status !== "registered".',
-    'invoice_date / due_date changes do not re-post the registration JE; if the entry date needs to change, credit the SI and re-register.',
+    'A posted invoice date requires reversal and re-registration.',
   ],
   example: {
     request: { payment_reference: 'OCR-1234567890' },
@@ -276,6 +282,11 @@ export const PATCH = withApiV1<{ params: Promise<{ companyId: string; id: string
       })
     }
 
+    const conflict = await checkSupplierReference(ctx.supabase, ctx.companyId!, existing.supplier_id, body, existing)
+    if (conflict) return v1ErrorResponseFromCode(conflict.code, ctx.log, {
+      requestId: ctx.requestId, details: 'details' in conflict ? conflict.details : undefined,
+    })
+
     if (ctx.dryRun) {
       return dryRunPreview({ ...existing, ...updateData }, { requestId: ctx.requestId, log: ctx.log })
     }
@@ -291,6 +302,10 @@ export const PATCH = withApiV1<{ params: Promise<{ companyId: string; id: string
       .select(SI_DETAIL_COLUMNS)
       .maybeSingle()
 
+    if (error?.code === '23505') return v1ErrorResponseFromCode(
+      error.message.includes('payment reference') ? 'SI_CREATE_DUPLICATE_PAYMENT_REFERENCE' : 'SI_CREATE_DUPLICATE_INVOICE_NUMBER',
+      ctx.log, { requestId: ctx.requestId },
+    )
     if (error) {
       return v1ErrorResponse(error, ctx.log, { requestId: ctx.requestId })
     }

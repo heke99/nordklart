@@ -5996,11 +5996,13 @@ export const tools: McpTool[] = [
         ?? 'standard_25'
 
       // FX: if non-SEK, fetch rate at fakturadatum (best-effort; agent can re-stage on failure)
+      let observedDate: string | null = null
       let exchangeRate: number | null = null
       if (currency !== 'SEK' && invoiceDate) {
         try {
           const result = await fetchExchangeRate(currency as Currency, new Date(invoiceDate))
           exchangeRate = result?.rate ?? null
+          observedDate = result?.date ?? null
         } catch {
           exchangeRate = null  // Agent will be informed via preview; can override later
         }
@@ -6029,6 +6031,7 @@ export const tools: McpTool[] = [
         due_date: dueDate,
         currency,
         exchange_rate: exchangeRate,
+        exchange_rate_date: observedDate,
         vat_treatment: vatTreatment,
         subtotal: Math.round(subtotal * 100) / 100,
         vat_amount: Math.round(vatAmount * 100) / 100,
@@ -6048,6 +6051,7 @@ export const tools: McpTool[] = [
         due_date: dueDate,
         currency,
         exchange_rate: exchangeRate,
+        exchange_rate_date: observedDate,
         exchange_rate_source: exchangeRate !== null ? 'riksbanken' : currency === 'SEK' ? 'not_applicable' : 'lookup_failed',
         vat_treatment: vatTreatment,
         subtotal: params.subtotal,

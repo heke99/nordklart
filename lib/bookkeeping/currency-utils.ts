@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 /**
  * Currency conversion helpers for journal entry generators.
  *
@@ -13,7 +14,7 @@
  * 1. If currency is SEK → return amount as-is
  * 2. If amountSek is populated → return it (pre-computed SEK value)
  * 3. If exchangeRate is available → compute amount * exchangeRate
- * 4. Fallback → return amount (legacy data safety — assumes SEK)
+ * 4. Missing FX data must prevent booking a foreign amount as SEK.
  */
 export function resolveSekAmount(
   amount: number,
@@ -26,15 +27,14 @@ export function resolveSekAmount(
   }
 
   if (amountSek != null) {
-    return Math.round(amountSek * 100) / 100
+    return roundOre(amountSek)
   }
 
-  if (exchangeRate != null && exchangeRate > 0) {
-    return Math.round(amount * exchangeRate * 100) / 100
+  if (exchangeRate != null && Number.isFinite(exchangeRate) && exchangeRate > 0) {
+    return roundOre(amount * exchangeRate)
   }
 
-  // Fallback: legacy data without conversion info — return original amount
-  return amount
+  throw new Error(`Valutakurs saknas för ${currency}. Ange en kurs innan bokföring.`)
 }
 
 /**
@@ -57,6 +57,6 @@ export function buildCurrencyMetadata(
   return {
     ...(currency ? { currency } : {}),
     ...(amountInCurrency != null ? { amount_in_currency: amountInCurrency } : {}),
-    ...(exchangeRate != null && exchangeRate > 0 ? { exchange_rate: exchangeRate } : {}),
+    ...(exchangeRate != null && Number.isFinite(exchangeRate) && exchangeRate > 0 ? { exchange_rate: exchangeRate } : {}),
   }
 }

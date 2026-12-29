@@ -41,7 +41,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.object({ projects: z.array(YearEndProject) }) },
+  response: { success: z.array(YearEndProject) },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>('year_end.projects.list', async (_request, ctx) => {

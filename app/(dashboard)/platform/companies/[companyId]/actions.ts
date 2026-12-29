@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
+import { redirect, unstable_rethrow } from 'next/navigation'
 import { requirePlatformAdmin } from '@/lib/auth/platform'
 
 function fail(companyId: string, message: string): never {
@@ -86,6 +86,7 @@ export async function setCompanySubscriptionFromCardAction(formData: FormData) {
     revalidatePath(`/platform/companies/${companyId}`)
     done(companyId, 'Bolagets abonnemang har uppdaterats och audit-loggats.')
   } catch (error) {
+    unstable_rethrow(error)
     fail(companyId, error instanceof Error && error.message !== 'required' ? error.message : 'Ett obligatoriskt fält saknas.')
   }
 }
@@ -113,6 +114,7 @@ export async function addSubscriptionItemFromCardAction(formData: FormData) {
     revalidatePath(`/platform/companies/${companyId}`)
     done(companyId, 'Tillägget har lagts till och audit-loggats.')
   } catch (error) {
+    unstable_rethrow(error)
     fail(companyId, error instanceof Error && error.message !== 'required' ? error.message : 'Ett obligatoriskt fält saknas.')
   }
 }
@@ -145,6 +147,7 @@ export async function grantCompanyAccessFromCardAction(formData: FormData) {
     }
     revalidateCompanyCommercialAccess(companyId)
   } catch (error) {
+    unstable_rethrow(error)
     fail(companyId, error instanceof Error && error.message !== 'required' ? error.message : 'Ett obligatoriskt fält saknas.')
   }
 
@@ -164,6 +167,7 @@ export async function revokeCompanyAccessFromCardAction(formData: FormData) {
     if (error) throw new Error(error.message || 'Åtkomsten kunde inte återkallas.')
     revalidateCompanyCommercialAccess(companyId)
   } catch (error) {
+    unstable_rethrow(error)
     fail(companyId, error instanceof Error && error.message !== 'required' ? error.message : 'Ett obligatoriskt fält saknas.')
   }
 
@@ -194,6 +198,7 @@ export async function createFiscalYearFromCompanyCardAction(formData: FormData) 
     revalidatePath(`/platform/companies/${companyId}`)
     done(companyId, `Räkenskapsåret ${period?.name ?? name} har skapats atomiskt.`)
   } catch (error) {
+    unstable_rethrow(error)
     fail(companyId, error instanceof Error && error.message !== 'required' ? error.message : 'Kontrollera namn och datum.')
   }
 }

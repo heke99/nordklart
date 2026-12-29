@@ -96,6 +96,14 @@ describe('validateYearEndReadiness', () => {
     ]
   }
 
+  it('blocks year-end readiness on a locked open period', async () => {
+    results = noGapResults(makeFiscalPeriod({ is_closed: false, locked_at: '2025-12-31T23:59:59Z' }))
+    vi.mocked(generateTrialBalance).mockResolvedValue({ rows: [], isBalanced: true } as never)
+    const result = await validateYearEndReadiness(makeClient() as never, 'company-1', 'user-1', 'fp-1')
+    expect(result.ready).toBe(false)
+    expect(result.errors).toContain('Unlock the fiscal period before previewing or posting year-end closing')
+  })
+
   it('returns errors when drafts exist', async () => {
     const period = makeFiscalPeriod({ id: 'fp-1', is_closed: false, closing_entry_id: null })
     results = noGapResults(period, { draftCount: 3, postedCount: 10 })

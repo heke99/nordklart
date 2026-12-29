@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, use } from 'react'
+import { useRef, useState, useEffect, useCallback, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
@@ -46,6 +46,11 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
   const [isCommitting, setIsCommitting] = useState(false)
   const [isLastInSeries, setIsLastInSeries] = useState(false)
   const [attachmentCount, setAttachmentCount] = useState(0)
+  const noteTrigger = useRef<HTMLButtonElement>(null)
+  function closeNote() {
+    setEditingNotes(false)
+    requestAnimationFrame(() => noteTrigger.current?.focus())
+  }
   const [editingNotes, setEditingNotes] = useState(false)
   const [notesValue, setNotesValue] = useState('')
   const [savingNotes, setSavingNotes] = useState(false)
@@ -81,7 +86,7 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
       })
       if (res.ok) {
         setEntry(prev => prev ? { ...prev, notes: value || null } : prev)
-        setEditingNotes(false)
+        closeNote()
       } else {
         toast({ title: t('toast_save_note_failed'), variant: 'destructive' })
       }
@@ -335,6 +340,7 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
                     variant="ghost"
                     size="icon"
                     onClick={() => { setNotesValue(entry.notes || ''); setEditingNotes(true) }}
+                    ref={noteTrigger}
                     aria-label={t('edit_note_aria')}
                   >
                     <Pencil className="h-3.5 w-3.5" />
@@ -344,6 +350,8 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
               {editingNotes ? (
                 <div className="space-y-2">
                   <Textarea
+                    disabled={savingNotes}
+                    aria-label={t('field_note')}
                     value={notesValue}
                     onChange={(e) => setNotesValue(e.target.value)}
                     placeholder={t('note_placeholder')}
@@ -357,7 +365,8 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
                       variant="ghost"
                       size="sm"
                       className="h-7 px-2"
-                      onClick={() => setEditingNotes(false)}
+                      aria-label={t('cancel_note_aria')}
+                      onClick={closeNote}
                       disabled={savingNotes}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -365,6 +374,7 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
                     <Button
                       size="sm"
                       className="h-7 px-2"
+                      aria-label={t('save_note_aria')}
                       onClick={() => saveNotes(notesValue)}
                       disabled={savingNotes}
                     >

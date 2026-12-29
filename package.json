@@ -105,6 +105,7 @@
     "@types/react-dom": "^19",
     "@types/sharp": "^0.31.1",
     "@types/web-push": "^3.6.4",
+    "ajv": "^6.15.0",
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",

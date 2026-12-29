@@ -75,6 +75,8 @@ export async function validateYearEndReadiness(
   // Check: period not already closed
   if (period.is_closed) {
     errors.push('Period is already closed')
+  } else if (period.locked_at) {
+    errors.push('Unlock the fiscal period before previewing or posting year-end closing')
   }
 
   // Check: closing entry doesn't already exist

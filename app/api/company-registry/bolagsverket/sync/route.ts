@@ -65,17 +65,22 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: 'Ogiltig begäran.' }, { status: 400 })
 
   const service = createServiceClient()
-  const { data: company } = await service
+  const { data: company, error: companyError } = await service
     .from('companies')
     .select('id, name, org_number')
     .eq('id', companyId)
     .maybeSingle()
 
-  const { data: settings } = await service
+  const { data: settings, error: settingsError } = await service
     .from('company_settings')
     .select('company_name, org_number, address_line1, postal_code, city')
     .eq('company_id', companyId)
     .maybeSingle()
+
+  if (companyError || settingsError || !company || !settings) {
+    await logSyncEvent(service, { companyId, userId: user.id, status: 'failed', appliedSafeFields: false, errorMessage: 'Kunde inte läsa företagsuppgifter.' })
+    return NextResponse.json({ error: 'Kunde inte läsa företagsuppgifter.' }, { status: 500 })
+  }
 
   const settingsRow = settings as Record<string, unknown> | null
   const companyRow = company as Record<string, unknown> | null
@@ -89,7 +94,7 @@ export async function POST(request: Request) {
       companyId,
       userId: user.id,
       status: 'failed',
-      appliedSafeFields: parsed.data.applySafeFields,
+      appliedSafeFields: false,
       errorMessage: 'Företaget saknar giltigt organisationsnummer.',
     })
     return NextResponse.json({ error: 'Företaget saknar giltigt organisationsnummer.', code: 'invalid_organization_number' }, { status: 400 })
@@ -103,7 +108,7 @@ export async function POST(request: Request) {
       userId: user.id,
       organizationNumber,
       status: 'unavailable',
-      appliedSafeFields: parsed.data.applySafeFields,
+      appliedSafeFields: false,
       errorMessage,
     })
     return NextResponse.json({
@@ -120,7 +125,7 @@ export async function POST(request: Request) {
       userId: user.id,
       organizationNumber,
       status: 'not_found',
-      appliedSafeFields: parsed.data.applySafeFields,
+      appliedSafeFields: false,
       errorMessage: 'Företaget hittades inte hos Bolagsverket.',
     })
     return NextResponse.json({ error: 'Företaget hittades inte hos Bolagsverket.', code: 'not_found' }, { status: 404 })
@@ -130,6 +135,10 @@ export async function POST(request: Request) {
     companyId,
     company: result.company,
   })
+  if (!snapshot) {
+    await logSyncEvent(service, { companyId, userId: user.id, organizationNumber, status: 'failed', appliedSafeFields: false, errorMessage: 'Kunde inte spara registerkopian.' })
+    return NextResponse.json({ error: 'Kunde inte spara registerkopian.' }, { status: 500 })
+  }
   const normalized = normalizedDataFromLookup(result.company)
   const diff = diffRegistryAgainstSettings(normalized, settings as Record<string, unknown> | null)
 
@@ -143,16 +152,18 @@ export async function POST(request: Request) {
         .eq('company_id', companyId)
         .select('*')
         .maybeSingle()
-      if (error) {
-        console.error('[company-registry] settings update from Bolagsverket failed', { companyId, message: error.message })
+      // Verify the actual stored values returned by UPDATE ... RETURNING.
+      if (error || !data || Object.entries(patch).some(([key, value]) => data[key] !== value)) {
+        const message = error?.message ?? 'Uppdateringen kunde inte bekräftas.'
+        console.error('[company-registry] settings update from Bolagsverket failed', { companyId, message })
         await logSyncEvent(service, {
           companyId,
           userId: user.id,
           organizationNumber,
           status: 'failed',
           diff,
-          appliedSafeFields: parsed.data.applySafeFields,
-          errorMessage: error.message,
+          appliedSafeFields: false,
+          errorMessage: message,
         })
         return NextResponse.json({ error: 'Uppgifterna hämtades men kunde inte uppdateras i företagsinställningar.', code: 'settings_update_failed' }, { status: 500 })
       }
@@ -166,7 +177,7 @@ export async function POST(request: Request) {
     organizationNumber,
     status: 'success',
     diff,
-    appliedSafeFields: parsed.data.applySafeFields,
+    appliedSafeFields: updatedSettings !== null,
   })
 
   return NextResponse.json({ snapshot, normalized, diff, updatedSettings })
