@@ -194,7 +194,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateWebhookSchema },
-  response: { success: WebhookCreated },
+  response: { status: 201, success: WebhookCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

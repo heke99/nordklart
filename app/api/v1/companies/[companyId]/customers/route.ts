@@ -301,7 +301,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateCustomerSchema },
-  response: { success: CustomerCreated },
+  response: { status: 201, success: CustomerCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

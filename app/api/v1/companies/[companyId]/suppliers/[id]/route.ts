@@ -452,7 +452,7 @@ registerEndpoint({
   idempotent: true,
   reversible: true,
   dryRunSupported: true,
-  response: { success: z.object({}) },
+  response: { status: 204, success: z.object({}) },
 })
 
 export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: string }> }>(
@@ -506,7 +506,7 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       }
 
       return dryRunPreview(
-        { ...current, archived_at: new Date().toISOString() },
+        { ...current, archived_at: current.archived_at ?? new Date().toISOString(), is_active: false },
         { requestId: ctx.requestId, log: ctx.log },
       )
     }
@@ -516,6 +516,7 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       .update({ archived_at: new Date().toISOString(), is_active: false })
       .eq('company_id', ctx.companyId!)
       .eq('id', supplierId)
+      .is('archived_at', null)
       .select('id')
       .maybeSingle()
 
@@ -523,6 +524,11 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       return v1ErrorResponse(error, ctx.log, { requestId: ctx.requestId })
     }
     if (!data) {
+      // A repeated DELETE must preserve the original archive and update timestamps.
+      const existing = await ctx.supabase.from('suppliers').select('id')
+        .eq('company_id', ctx.companyId!).eq('id', supplierId).not('archived_at', 'is', null).maybeSingle()
+      if (existing.error) return v1ErrorResponse(existing.error, ctx.log, { requestId: ctx.requestId })
+      if (existing.data) return noContent({ requestId: ctx.requestId })
       ctx.log.warn('suppliers.delete: not found', { supplierId, companyId: ctx.companyId })
       return v1ErrorResponseFromCode('NOT_FOUND', ctx.log, {
         requestId: ctx.requestId,

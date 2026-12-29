@@ -221,7 +221,7 @@ registerEndpoint({
   reversible: false,
   dryRunSupported: false,
   request: { body: MultipartBodySchema, contentType: 'multipart/form-data' },
-  response: { success: DocumentUploaded },
+  response: { status: 201, success: DocumentUploaded },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

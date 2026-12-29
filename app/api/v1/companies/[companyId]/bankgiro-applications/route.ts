@@ -68,7 +68,9 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateBankgiroApplication },
-  response: { success: BankgiroApplication },
+  response: { status: 201,
+    createdPreview: CreateBankgiroApplication.extend({ id: z.literal('dry_run'), company_id: z.string().uuid(), provider_setup_status: z.literal('not_started'), documents_status: z.literal('not_started') }),
+    success: BankgiroApplication },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>('bankgiro_applications.create', async (request, ctx) => {

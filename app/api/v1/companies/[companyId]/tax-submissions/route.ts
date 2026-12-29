@@ -70,7 +70,9 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateTaxSubmission },
-  response: { success: TaxSubmission },
+  response: { status: 201,
+    createdPreview: CreateTaxSubmission.extend({ id: z.literal('dry_run'), company_id: z.string().uuid(), status: z.literal('prepared') }),
+    success: TaxSubmission },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>('tax_submissions.create', async (request, ctx) => {

@@ -82,7 +82,9 @@ export interface EndpointDefinition {
     contentType?: 'application/json' | 'multipart/form-data'
   }
   response: {
-    status?: 200 | 202
+    status?: 200 | 201 | 202 | 204
+    /** Legacy creation routes return their preview with 201 and a synthetic ID. */
+    createdPreview?: ZodTypeAny
     /** Successful response body. */
     success: ZodTypeAny
     /** Stable error codes this endpoint can emit (cross-referenced with the docs). */
@@ -164,9 +166,13 @@ const errorSchema = jsonSchema(z.object({
   }),
 }))
 
+const preview = z.object({ dry_run: z.literal(true), preview: z.unknown() })
+
 function successSchema(def: EndpointDefinition) {
-  const data = def.dryRunSupported
-    ? z.union([def.response.success, z.object({ dry_run: z.literal(true), preview: z.unknown() })])
+  const data = def.response.createdPreview
+    ? z.union([def.response.success, def.response.createdPreview])
+    : def.dryRunSupported && (def.response.status ?? 200) === 200
+    ? z.union([def.response.success, preview])
     : def.response.success
   return jsonSchema(z.object({ data, meta: metadata }))
 }
@@ -198,6 +204,8 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
       ? { [def.response.contentType]: { schema: { type: 'string', format: 'binary' } } }
       : { 'application/json': { schema: successSchema(def) } }
 
+    const status = def.response.status ?? 200
+    const separatePreview = def.dryRunSupported && status !== 200 && !def.response.createdPreview
     const operationDef: Record<string, unknown> = {
       operationId: def.operation,
       ...(def.scope === null ? { security: [] } : {}),
@@ -223,10 +231,16 @@ export function generateOpenApiSpec(serverUrl: string): OpenApiSpec {
       'x-dry-run-supported': def.dryRunSupported,
       ...(def.scope ? { 'x-required-scope': def.scope } : {}),
       responses: {
-        [def.response.status ?? 200]: {
-          description: def.response.status === 202 ? 'Accepted' : 'Success',
+        [status]: status === 204 ? { description: 'No Content' } : {
+          description: status === 202 ? 'Accepted' : status === 201 ? 'Created' : 'Success',
           content: successContent,
         },
+        ...(separatePreview ? {
+          200: {
+            description: 'Dry-run preview',
+            content: { 'application/json': { schema: jsonSchema(z.object({ data: preview, meta: metadata })) } },
+          },
+        } : {}),
         '400': { description: 'Validation error', $ref: '#/components/responses/Error' },
         '401': { description: 'Unauthorized', $ref: '#/components/responses/Error' },
         '403': { description: 'Insufficient scope', $ref: '#/components/responses/Error' },

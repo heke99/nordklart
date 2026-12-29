@@ -236,6 +236,11 @@ async function request(path: string, method = 'get', id = entryId, body?: object
   const text = await response.text()
   expect(response.status, text.slice(0, 800)).toBe(status)
   if (status >= 400) return JSON.parse(text)
+  if (status === 204) {
+    expect(op.responses[204]).toBeDefined()
+    expect(text).toBe('')
+    return
+  }
   if (path.endsWith('/reports/sie-export')) {
     expect(op.responses[status].content['application/octet-stream']).toBeTruthy()
     expect(response.headers.get('content-type')).toContain('application/octet-stream')
@@ -294,4 +299,47 @@ it.each(cases)('F45 %s', async (path, shape) => {
 
 it('F45 downloads SIE', async () => {
   await request(prefix + 'reports/sie-export')
+})
+
+it.each([
+  ['customers', { customer_type: 'swedish_business' }],
+  ['suppliers', { supplier_type: 'swedish_business' }],
+  ['articles', { price_excl_vat: 125.25 }],
+] as const)('F05 F45 creates, updates, reads and archives %s twice', async (resource, fields) => {
+  const path = prefix + resource
+  const created = await request(path, 'post', entryId, { ...fields, name: 'Syntetisk provrad' }, 201)
+  expect(created.id).toBeTruthy()
+  const detail = path + '/{id}'
+  const name = 'Ändrad provrad'
+  const updated = await request(detail, 'patch', created.id, { name })
+  expect(updated.name).toBe(name)
+  const read = await request(detail, 'get', created.id)
+  expect(read.name).toBe(name)
+  if (resource === 'articles') expect(read.price_excl_vat).toBe(125.25)
+  else expect(read.default_payment_terms).toBe(30)
+  const snapshot = async () => {
+    await request(detail, 'delete', created.id, undefined, 204)
+    const { rows } = await getPool().query(
+      'select to_jsonb(t) as state from public.' + resource + ' t where company_id=$1 and id=$2',
+      [companyId, created.id],
+    )
+    expect(rows).toHaveLength(1)
+    return rows[0].state
+  }
+  const first = await snapshot()
+  if (resource === 'articles') expect(first.active).toBe(false)
+  else expect(first.archived_at).toBeTruthy()
+  if (resource === 'suppliers') expect(first.is_active).toBe(false)
+  const second = await snapshot()
+  expect(second.archived_at).toEqual(first.archived_at)
+  expect(second.updated_at).toEqual(first.updated_at)
+  if (resource !== "articles") {
+    await request(detail, "patch", created.id, { archived_at: null })
+    const restored = await request(detail, "get", created.id)
+    expect(restored.archived_at).toBeNull()
+    if (resource === "suppliers") {
+      const active = await getPool().query("select is_active from suppliers where company_id=$1 and id=$2", [companyId, created.id])
+      expect(active.rows[0].is_active).toBe(true)
+    }
+  }
 })

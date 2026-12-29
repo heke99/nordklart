@@ -70,6 +70,15 @@ describe('ResendEmailService header injection', () => {
     expect(sendMock.mock.calls.map(call => call[1])).toEqual([{ idempotencyKey: key }, { idempotencyKey: key }])
   })
 
+  it.each([null, {}, {id: ''}, {id: '   '}, {id: 42}])('requires a message receipt, without automatically retrying an ambiguous send (%j)', async data => {
+    sendMock.mockResolvedValueOnce({data, error: null})
+    const result = await new ResendEmailService().sendEmail({
+      to: 'recipient@example.test', subject: 'Prov', html: '<p>Prov</p>',
+    })
+    expect(result).toEqual({success: false, error: 'Email delivery receipt missing'})
+    expect(sendMock).toHaveBeenCalledTimes(1)
+  })
+
   it('reports unconfigured when RESEND_FROM_EMAIL is the localhost placeholder', async () => {
     const original = process.env.RESEND_FROM_EMAIL
     process.env.RESEND_FROM_EMAIL = 'noreply@localhost'

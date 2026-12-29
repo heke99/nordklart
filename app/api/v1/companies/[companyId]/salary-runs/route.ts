@@ -232,7 +232,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateSalaryRunSchema },
-  response: { success: SalaryRunCreated },
+  response: { status: 201, success: SalaryRunCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

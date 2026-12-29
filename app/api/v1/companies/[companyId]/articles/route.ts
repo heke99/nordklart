@@ -172,7 +172,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateArticleSchema },
-  response: { success: ArticleSummary },
+  response: { status: 201, success: ArticleSummary },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

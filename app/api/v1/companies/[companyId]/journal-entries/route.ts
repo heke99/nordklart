@@ -247,7 +247,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateJournalEntrySchema },
-  response: { success: JournalEntryDetail },
+  response: { status: 201, success: JournalEntryDetail },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

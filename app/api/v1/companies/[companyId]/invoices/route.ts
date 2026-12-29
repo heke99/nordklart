@@ -379,7 +379,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateInvoiceSchema },
-  response: { success: InvoiceCreated },
+  response: { status: 201, success: InvoiceCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

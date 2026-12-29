@@ -435,7 +435,7 @@ registerEndpoint({
   idempotent: true,
   reversible: true,
   dryRunSupported: true,
-  response: { success: z.object({}) },
+  response: { status: 204, success: z.object({}) },
 })
 
 export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: string }> }>(
@@ -503,6 +503,7 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       .update({ archived_at: new Date().toISOString() })
       .eq('company_id', ctx.companyId!)
       .eq('id', customerId)
+      .is('archived_at', null)
       .select('id')
       .maybeSingle()
 
@@ -510,6 +511,11 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       return v1ErrorResponse(error, ctx.log, { requestId: ctx.requestId })
     }
     if (!data) {
+      // A repeated DELETE must preserve the original archive and update timestamps.
+      const existing = await ctx.supabase.from('customers').select('id')
+        .eq('company_id', ctx.companyId!).eq('id', customerId).not('archived_at', 'is', null).maybeSingle()
+      if (existing.error) return v1ErrorResponse(existing.error, ctx.log, { requestId: ctx.requestId })
+      if (existing.data) return noContent({ requestId: ctx.requestId })
       ctx.log.warn('customers.delete: not found', { customerId, companyId: ctx.companyId })
       return v1ErrorResponseFromCode('NOT_FOUND', ctx.log, {
         requestId: ctx.requestId,

@@ -101,7 +101,7 @@ registerEndpoint({
   reversible: false,
   dryRunSupported: true,
   request: { body: CreditNoteRequest },
-  response: { success: CreditNoteCreated },
+  response: { status: 201, success: CreditNoteCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string }> }>(

@@ -162,6 +162,7 @@ registerEndpoint({
   dryRunSupported: false,
   request: { body: CreateApplicationSchema },
   response: {
+    status: 201,
     success: z.object({
       application: ApplicationSummary,
       offer: z

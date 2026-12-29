@@ -334,7 +334,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateSupplierInvoiceSchema },
-  response: { success: SupplierInvoiceCreated },
+  response: { status: 201, success: SupplierInvoiceCreated },
 })
 
 interface ComputedItem {

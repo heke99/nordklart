@@ -83,7 +83,7 @@ registerEndpoint({
   reversible: false,
   dryRunSupported: true,
   request: { body: CreateVoucherGapExplanation },
-  response: { success: VoucherGapExplanationCreated },
+  response: { status: 201, success: VoucherGapExplanationCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

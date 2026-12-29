@@ -320,7 +320,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateEmployeeSchema },
-  response: { success: EmployeeCreated },
+  response: { status: 201, success: EmployeeCreated },
 })
 
 const EMPLOYEE_RESPONSE_COLUMNS =

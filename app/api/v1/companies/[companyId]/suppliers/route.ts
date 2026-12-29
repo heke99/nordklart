@@ -307,7 +307,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateSupplierSchema },
-  response: { success: SupplierCreated },
+  response: { status: 201, success: SupplierCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

@@ -72,7 +72,9 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateYearEndProject },
-  response: { success: YearEndProject },
+  response: { status: 201,
+    createdPreview: CreateYearEndProject.extend({ id: z.literal('dry_run'), company_id: z.string().uuid(), status: z.literal('draft') }),
+    success: YearEndProject },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>('year_end.projects.create', async (request, ctx) => {

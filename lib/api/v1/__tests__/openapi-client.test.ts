@@ -127,6 +127,33 @@ async function generateClient() {
 
 describe('F45 generated OpenAPI response client', () => {
   const generated = generateClient()
+  it('distinguishes created resources, previews and empty archive responses', async () => {
+    const { spec } = await generated
+    const prefix = '/api/v1/companies/{companyId}/'
+    const ajv = new Ajv()
+    const preview = { data: { dry_run: true, preview: {} }, meta: { request_id: 'test', api_version: '1' } }
+    for (const resource of [
+      'articles', 'bankgiro-applications', 'customers', 'documents', 'employees', 'invoice-financing/applications',
+      'invoices', 'invoices/{id}/credit', 'journal-entries', 'salary-runs', 'supplier-invoices', 'suppliers',
+      'tax-submissions', 'voucher-gap-explanations', 'webhooks', 'year-end/projects',
+    ]) {
+      const responses = spec.paths[prefix + resource].post.responses
+      const schema = responses[201].content['application/json'].schema
+      expect(ajv.validate(schema, preview), resource).toBe(false)
+      if (['bankgiro-applications', 'tax-submissions', 'year-end/projects', 'documents', 'invoice-financing/applications'].includes(resource)) {
+        expect(responses[200], resource).toBeUndefined()
+      } else {
+        expect(ajv.validate(responses[200].content['application/json'].schema, preview), resource).toBe(true)
+      }
+    }
+    for (const resource of ['articles', 'customers', 'employees', 'salary-runs', 'suppliers', 'webhooks']) {
+      const responses = spec.paths[prefix + resource + '/{id}'].delete.responses
+      expect(responses[204], resource).toEqual({ description: 'No Content' })
+      if (['articles', 'webhooks'].includes(resource)) expect(responses[200]).toBeUndefined()
+      else expect(ajv.validate(responses[200].content['application/json'].schema, preview), resource).toBe(true)
+    }
+  })
+
   it('covers the 31 audited routes and declares SIE binary and error responses', async () => {
     const { client, spec } = await generated
     expect(client.size).toBe(31)
