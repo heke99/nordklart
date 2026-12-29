@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { createClient } from '@/lib/supabase/server'
 import { AGENCY_ADMIN_ROLES } from '@/lib/agency/commercial'
 import { AGENCY_INVITE_ROLE_LABELS } from '@/lib/email/invite-templates'
@@ -15,13 +16,22 @@ export default async function AgencyTeamPage() {
   if (error) throw new Error('Byråerna kunde inte läsas.')
   if (!memberships?.length) redirect('/app')
 
-  const { data: staff, error: staffError } = await supabase.from('agency_members')
-    .select('id, agency_id, user_id, role')
-    .in('agency_id', memberships.map(row => row.agency_id)).eq('status', 'active').order('joined_at')
-  if (staffError) throw new Error('Byråns medarbetare kunde inte läsas.')
-  const { data: profiles } = await supabase.from('profiles')
-    .select('id, full_name').in('id', staff.map(row => row.user_id))
-  const names = new Map((profiles ?? []).map(row => [row.id, row.full_name]))
+  const staff = await fetchAllRows<{ id: string; agency_id: string; user_id: string; role: string }>(({ from, to }) =>
+    supabase.from('agency_members')
+      .select('id, agency_id, user_id, role')
+      .in('agency_id', memberships.map(row => row.agency_id)).eq('status', 'active')
+      .order('joined_at').order('id').range(from, to))
+  // Keep the IN list below request URL limits, including on large teams.
+  const ids = [...new Set(staff.map(row => row.user_id))]
+  const names = new Map<string, string>()
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const { data: profiles, error: profileError } = await supabase.from('profiles')
+      .select('id, full_name').in('id', ids.slice(offset, offset + 100))
+    if (profileError) throw new Error('Byråns medarbetarprofiler kunde inte läsas.')
+    for (const profile of profiles ?? []) {
+      if (profile.full_name) names.set(profile.id, profile.full_name)
+    }
+  }
 
   return (
     <div className="space-y-6">

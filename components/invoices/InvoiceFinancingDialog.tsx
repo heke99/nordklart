@@ -81,32 +81,42 @@ export default function InvoiceFinancingDialog({
   const [state, setState] = useState<FinancingState | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/invoices/${invoiceId}/financing`)
-    const json = await res.json().catch(() => null)
-    if (res.ok && json) setState(json.data as FinancingState)
+  const [recourse, setRecourse] = useState<boolean | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setState(null)
+    setLoadFailed(false)
+    try {
+      const res = await fetch(`/api/invoices/${invoiceId}/financing`, { signal })
+      const json = await res.json()
+      if (!res.ok || !json?.data) throw new Error('Financing status unavailable')
+      if (!signal?.aborted) {
+        setNow(Date.now())
+        setState(json.data as FinancingState)
+      }
+    } catch {
+      if (!signal?.aborted) setLoadFailed(true)
+    }
   }, [invoiceId])
 
   useEffect(() => {
     if (!open) return
-    let cancelled = false
-    void (async () => {
-      const res = await fetch(`/api/invoices/${invoiceId}/financing`)
-      const json = await res.json().catch(() => null)
-      if (!cancelled && res.ok && json) setState(json.data as FinancingState)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [open, invoiceId])
+    const controller = new AbortController()
+    setRecourse(null)
+    void load(controller.signal)
+    return () => controller.abort()
+  }, [open, load])
 
   async function apply() {
+    if (recourse === null) return
     setIsSubmitting(true)
     try {
       const res = await fetch(`/api/invoices/${invoiceId}/financing`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ recourse }),
       })
       const json = await res.json()
       if (!res.ok) {
@@ -114,8 +124,10 @@ export default function InvoiceFinancingDialog({
       } else {
         toast({ title: t('apply_done'), description: json.data?.message_sv })
       }
-      await load()
+    } catch {
+      toast({ title: t('unknown_result'), variant: 'destructive' })
     } finally {
+      await load()
       setIsSubmitting(false)
     }
   }
@@ -140,8 +152,10 @@ export default function InvoiceFinancingDialog({
           description: json.data?.message_sv,
         })
       }
-      await load()
+    } catch {
+      toast({ title: t('unknown_result'), variant: 'destructive' })
     } finally {
+      await load()
       setIsSubmitting(false)
     }
   }
@@ -149,6 +163,16 @@ export default function InvoiceFinancingDialog({
   const application = state?.application ?? null
   const openOffer = application?.offers?.find((o) => o.status === 'open') ?? null
   const acceptedOffer = application?.offers?.find((o) => o.status === 'accepted') ?? null
+  const expiresAt = openOffer?.valid_until ? Date.parse(openOffer.valid_until) : null
+  const expired = application?.status === 'offer_created' && (
+    (expiresAt !== null && expiresAt <= now) ||
+    (!openOffer && application.offers?.some(offer => offer.status === 'expired'))
+  )
+  useEffect(() => {
+    if (!open || expiresAt === null || !Number.isFinite(expiresAt) || expiresAt <= now) return
+    const timeout = setTimeout(() => setNow(Date.now()), Math.min(expiresAt - Date.now(), 2_147_483_647))
+    return () => clearTimeout(timeout)
+  }, [expiresAt, now, open])
   const isTerminal = application
     ? ['rejected', 'cancelled', 'settled'].includes(application.status)
     : false
@@ -160,7 +184,7 @@ export default function InvoiceFinancingDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="h-5 w-5" />
@@ -169,12 +193,17 @@ export default function InvoiceFinancingDialog({
           <DialogDescription>{t('description')}</DialogDescription>
         </DialogHeader>
 
-        {!state ? (
+        {loadFailed ? (
+          <Button variant="outline" onClick={() => void load()}>{t('retry_status')}</Button>
+        ) : !state ? (
           <div className="flex justify-center py-8">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : (
           <div className="space-y-4">
+            {state.readiness === 'sandbox_ready' && (
+              <p className="text-sm font-medium">{t('sandbox_info')}</p>
+            )}
             {state.readiness === 'requires_agreement' ? (
               <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -187,14 +216,19 @@ export default function InvoiceFinancingDialog({
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">{t('application_status')}</span>
                   <Badge variant={STATUS_VARIANT[application.status] ?? 'secondary'}>
-                    {t(`status_${application.status}`)}
+                    {expired ? t('offer_expired') : t(`status_${application.status}`)}
                   </Badge>
                 </div>
                 {application.error_message ? (
                   <p className="text-sm text-muted-foreground">{application.error_message}</p>
                 ) : null}
 
-                {openOffer ? (
+                {application.status === 'accepted' && (
+                  <p role="status">{t('awaiting_payout')}</p>
+                )}
+                {expired ? (
+                  <p role="status">{t('expired_help')}</p>
+                ) : openOffer ? (
                   <div className="space-y-2 rounded-md border p-3">
                     <p className="text-sm font-medium">{t('offer_title')}</p>
                     <div className="grid grid-cols-2 gap-1 text-sm">
@@ -212,7 +246,9 @@ export default function InvoiceFinancingDialog({
                     {openOffer.valid_until ? (
                       <p className="text-xs text-muted-foreground">
                         {t('offer_valid_until', {
-                          date: new Date(openOffer.valid_until).toLocaleDateString('sv-SE'),
+                          date: new Date(openOffer.valid_until).toLocaleString('sv-SE', {
+                            timeZone: 'Europe/Stockholm', dateStyle: 'short', timeStyle: 'short',
+                          }),
                         })}
                       </p>
                     ) : null}
@@ -249,6 +285,22 @@ export default function InvoiceFinancingDialog({
               )
             ) : null}
 
+            {canApply && (
+              <fieldset disabled={!canWrite || isSubmitting} className="space-y-2">
+                <legend className="font-medium">{t('offer_type')}</legend>
+                {[false, true].map((loan) => (
+                  <label key={String(loan)} className="flex items-start gap-2 text-sm">
+                    <input type="radio" name="financing-type" checked={recourse === loan}
+                      onChange={() => setRecourse(loan)} className="mt-1" />
+                    <span>
+                      <strong>{t(loan ? 'recourse_label' : 'non_recourse_label')}</strong>
+                      <span className="block">{t(loan ? 'loan_terms' : 'sale_terms')}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+
             {isTerminal && application ? (
               <>
                 <Separator />
@@ -268,10 +320,10 @@ export default function InvoiceFinancingDialog({
               disabled={isSubmitting || !canWrite}
             >
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {t('cancel_application')}
+              {expired ? t('close_expired') : t('cancel_application')}
             </Button>
           ) : null}
-          {openOffer && application?.status === 'offer_created' ? (
+          {openOffer && !expired && application?.status === 'offer_created' && state?.readiness === 'sandbox_ready' && state.eligible ? (
             <Button onClick={() => act('accept')} disabled={isSubmitting || !canWrite}>
               {isSubmitting ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -282,7 +334,7 @@ export default function InvoiceFinancingDialog({
             </Button>
           ) : null}
           {canApply ? (
-            <Button onClick={apply} disabled={isSubmitting || !canWrite}>
+            <Button onClick={apply} disabled={isSubmitting || !canWrite || recourse === null}>
               {isSubmitting ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (

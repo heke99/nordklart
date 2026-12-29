@@ -1,3 +1,4 @@
+import { reconciledAgi } from '@/lib/salary/agi/payment'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { VatPeriodType } from '@/types'
 import { calculateVatDeclaration } from '@/lib/reports/vat-declaration'
@@ -171,7 +172,7 @@ export async function buildAgiUnderlag(
   // in place per the existing /api/salary/runs/[id]/agi/xml route).
   const { data: declaration, error: declarationError } = await supabase
     .from('agi_declarations')
-    .select('xml_content, period_year, period_month')
+    .select('xml_content, period_year, period_month, status, salary_run_id, employee_count, is_correction, total_tax, total_avgifter')
     .eq('company_id', companyId)
     .eq('salary_run_id', salaryRunId)
     .order('created_at', { ascending: false })
@@ -186,7 +187,13 @@ export async function buildAgiUnderlag(
 
   const period = formatRedovisningsperiod('monthly', declaration.period_year, declaration.period_month)
   if (run.payment_date?.slice(0, 7).replace('-', '') !== period) {
-    throw new Error('AGI gäller fel utbetalningsmånad. Stäm av deklarationen.')
+    throw new AgiConflict()
+  }
+  const employers = [...String(declaration.xml_content).matchAll(/<gem:AgRegistreradId faltkod="201">(\d+)<\/gem:AgRegistreradId>/g)]
+  if (!['generated', 'exported'].includes(declaration.status)
+      || !employers.length || employers.some(m => m[1] !== arbetsgivare)
+      || !await reconciledAgi(supabase, companyId, run.payment_date.slice(0, 7), declaration)) {
+    throw new AgiConflict()
   }
 
   return {
@@ -197,4 +204,35 @@ export async function buildAgiUnderlag(
     periodYear: declaration.period_year,
     periodMonth: declaration.period_month,
   }
+}
+
+
+export class AgiConflict extends Error {
+  constructor() {
+    super('AGI kan inte användas. Kontrollera status, arbetsgivare och alla lönekörningar i utbetalningsmånaden.')
+  }
+}
+
+// Bind a later signing request to the exact XML previously sent for review.
+// Store only a fingerprint in extension settings, never payroll XML.
+export async function agiFingerprint(xml: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(xml))
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export async function checkAgiSubmission(
+  db: SupabaseClient, companyId: string, saved: string | null | undefined,
+  expected: { period?: string; arbetsgivare?: string; inlamningId?: number; salaryRunId?: string },
+) {
+  if (!saved) throw new AgiConflict()
+  let previous
+  try { previous = JSON.parse(saved) } catch { throw new AgiConflict() }
+  if (!previous?.salaryRunId || !previous.inlamningId ||
+      Object.entries(expected).some(([key, value]) => value !== undefined && previous[key] !== value)) {
+    throw new AgiConflict()
+  }
+  const current = await buildAgiUnderlag(db, companyId, previous.salaryRunId)
+  if (current.period !== previous.period || current.arbetsgivare !== previous.arbetsgivare ||
+      await agiFingerprint(current.xml) !== previous.xmlFingerprint) throw new AgiConflict()
+  return { salaryRunId: current.salaryRunId, inlamningId: previous.inlamningId, xmlFingerprint: previous.xmlFingerprint }
 }

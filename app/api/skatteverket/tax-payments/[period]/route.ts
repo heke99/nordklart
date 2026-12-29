@@ -1,3 +1,4 @@
+import { singlePaymentRun } from '@/lib/salary/agi/payment'
 import { agiDates } from '@/lib/tax/agi-dates'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -36,6 +37,10 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
 
   if (!agi) {
     return NextResponse.json({ data: null })
+  }
+
+  if (!await singlePaymentRun(supabase, companyId, period, agi.salary_run_id)) {
+    return NextResponse.json({ error: 'Stäm av alla lönekörningar i utbetalningsmånaden innan du betalar.' }, { status: 409 })
   }
 
   const { data: settings, error } = await supabase.from('company_settings')

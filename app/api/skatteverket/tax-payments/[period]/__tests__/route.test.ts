@@ -50,6 +50,7 @@ const url = 'http://localhost/api/skatteverket/tax-payments/2026-04'
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockFrom.mockReset()
   mockRequireWrite.mockResolvedValue({ ok: true })
   mockCheckFeatureAccess.mockResolvedValue({ allowed: true })
 })
@@ -99,18 +100,19 @@ describe('GET /api/skatteverket/tax-payments/[period]', () => {
     expect(body.data).toBeNull()
   })
 
-  it('returns the AGI payment fields', async () => {
+  it.each([1,2])('checks %i payrolls before showing payment fields', async runs => {
     mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
-    mockFrom.mockReturnValue(mockChain({
-      data: { total_tax: 1000, total_avgifter: 314, tax_paid_at: null },
-      error: null,
-    }))
+    mockFrom.mockReset()
+      .mockReturnValueOnce(mockChain({data:{salary_run_id:'run', total_tax:1000, total_avgifter:314, tax_paid_at:null}}))
+      .mockReturnValueOnce(mockChain({data:[{id:'run'},{id:'other'}].slice(0,runs)}))
+      .mockReturnValueOnce(mockChain({data:{vat_base_over_40m:false}}))
 
     const response = await GET(new Request(url), createMockRouteParams({ period: '2026-04' }))
     const body = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(body.data.total_tax).toBe(1000)
+    expect(response.status).toBe(runs === 1 ? 200 : 409)
+    if (runs === 1) expect(body.data.total_tax).toBe(1000)
+    else expect(body.data).toBeUndefined()
   })
 })
 
@@ -142,9 +144,16 @@ describe('POST /api/skatteverket/tax-payments/[period]/mark-paid', () => {
     expect(response.status).toBe(404)
   })
 
-  it('marks the period paid', async () => {
+  it.each([[1,true,200],[2,true,409],[1,false,409]])('checks %i runs and unchanged=%s', async (runs, unchanged, status) => {
     mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
-    mockFrom.mockReturnValue(mockChain({ data: { id: 'agi-1' }, error: null }))
+    const stamp = mockChain({data: unchanged ? {id:'agi'} : null})
+    mockFrom.mockReset()
+      .mockReturnValueOnce(mockChain({data:{id:'agi',total_tax:0,total_avgifter:314,salary_run_id:'run',employee_count:1,
+        updated_at:'version',xml_content:'<gem:RedovisningsPeriod faltkod="006">202604</gem:RedovisningsPeriod>' +
+          '<gem:SummaArbAvgSlf faltkod="487">314</gem:SummaArbAvgSlf>'}}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{tax_withheld:0,avgifter_rate:0.3142,avgifter_amount:314}]}))
+      .mockReturnValueOnce(mockChain({data:[{id:'run'},{id:'other'}].slice(0,runs)}))
+      .mockReturnValueOnce(stamp)
 
     const response = await POST(
       new Request(`${url}/mark-paid`, { method: 'POST' }),
@@ -152,8 +161,10 @@ describe('POST /api/skatteverket/tax-payments/[period]/mark-paid', () => {
     )
     const body = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(body.data.ok).toBe(true)
+    expect(response.status).toBe(status)
+    if (runs === 2) expect(stamp.update).not.toHaveBeenCalled()
+    else expect(stamp.eq).toHaveBeenCalledWith('updated_at','version')
+    if (status === 200) expect(body.data.ok).toBe(true)
   })
 })
 
@@ -168,7 +179,7 @@ describe('AGI Bankgiro file', () => {
     const stamp = mockChain({data:{id:'agi'}})
     mockFrom.mockReset()
       .mockReturnValueOnce(mockChain({data:{id:'agi',total_tax:tax,total_avgifter:6500,xml_content,
-        salary_run_id:'run',salary_runs:{status:'booked',payment_date:'2026-11-25'}}}))
+        salary_run_id:'run',employee_count:1,salary_runs:{status:'booked',payment_date:'2026-11-25'}}}))
       .mockReturnValueOnce(mockChain({count:1,data:[{tax_withheld:6300,tax_withheld_override:6100,avgifter_rate:0.3142,
         avgifter_amount:6598.2,avgifter_amount_override:6500}]}))
       .mockReturnValueOnce(mockChain({data:[{id:'run'}]}))

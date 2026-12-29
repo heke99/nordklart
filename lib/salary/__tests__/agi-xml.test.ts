@@ -155,7 +155,10 @@ describe('generateAGIXml — Huvuduppgift (HU)', () => {
 
   it('emits TotalSjuklonekostnad FK499 when sjuklön cost is reported', () => {
     const withSjuklon = { ...totals, totalSjuklonekostnad: 4200 }
-    const xml = generateAGIXml(company, employees, withSjuklon)
+    const xml = generateAGIXml({ ...company, periodYear: 2024, periodMonth: 6 }, employees, withSjuklon)
+    for (const periodYear of [2024, 2026]) {
+      expect(generateAGIXml({ ...company, periodYear, periodMonth: 7 }, employees, withSjuklon)).not.toContain('TotalSjuklonekostnad')
+    }
     expect(xml).toContain('<gem:TotalSjuklonekostnad faltkod="499">4200</gem:TotalSjuklonekostnad>')
   })
 
@@ -327,6 +330,12 @@ describe('generateAGIXml — Frånvarouppgift', () => {
       ],
     },
   ]
+
+  it('keeps IU identifiers but never repeats absence after submission', () => {
+    const xml = generateAGIXml(company, employeesWithAbsence, totals, true)
+    expect(xml).not.toContain('Franvarouppgift')
+    expect(xml).toContain('faltkod="570"')
+  })
 
   it('emits a <gem:Franvarouppgift> per absence event', () => {
     const xml = generateAGIXml(company, employeesWithAbsence, totals)

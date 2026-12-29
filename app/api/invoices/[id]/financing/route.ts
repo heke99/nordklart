@@ -29,26 +29,28 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     try {
       const readiness = getFinancingReadiness()
 
-      const { data: invoiceRow } = await supabase
+      const { data: invoiceRow, error: invoiceError } = await supabase
         .from('invoices')
         .select('*, customer:customers(*)')
         .eq('id', id)
         .eq('company_id', companyId!)
         .maybeSingle()
 
+      if (invoiceError) throw invoiceError
       if (!invoiceRow) {
         return NextResponse.json({ error: 'Fakturan kunde inte hittas.' }, { status: 404 })
       }
       const invoice = invoiceRow as unknown as Invoice & { customer: Customer | null }
 
-      const { data: providerRow } = await supabase
+      const { data: providerRow, error: providerError } = await supabase
         .from('invoice_financing_providers')
         .select('slug, name, status, min_amount, max_amount, fee_percent_default')
         .eq('slug', 'sandbox')
         .maybeSingle()
 
+      if (providerError) throw providerError
       const issues =
-        providerRow != null
+        providerRow?.status === 'active'
           ? checkFinancingEligibility({
               invoice,
               customer: invoice.customer,
@@ -57,9 +59,9 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
                 max_amount: providerRow.max_amount == null ? null : Number(providerRow.max_amount),
               },
             })
-          : []
+          : [{ code: 'PROVIDER_NOT_CONFIGURED', message_sv: FINANCING_REQUIRES_AGREEMENT_MESSAGE_SV }]
 
-      const { data: application } = await supabase
+      const { data: application, error: applicationError } = await supabase
         .from('invoice_financing_applications')
         .select('*, offers:invoice_financing_offers(*)')
         .eq('invoice_id', id)
@@ -68,6 +70,7 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
         .limit(1)
         .maybeSingle()
 
+      if (applicationError) throw applicationError
       return NextResponse.json({
         data: {
           readiness,

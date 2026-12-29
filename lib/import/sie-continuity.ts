@@ -1,9 +1,28 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { roundOre } from '@/lib/money'
-import type { ParsedSIEFile } from './types'
+import { getEffectiveOpeningBalances, isBalanceSheetAccount } from './sie-parser'
+import type { ParsedSIEFile, SIEBalance } from './types'
 
-export function closingDifference(parsed: ParsedSIEFile): number {
-  return roundOre(parsed.closingBalances.reduce((sum, b) => b.yearIndex === 0 ? sum + b.amount : sum, 0))
+// SIE4 may omit #UB. Compute each balance from IB and the signed
+// movements. The finalize RPC still compares these to the posted ledger.
+export function currentYearClosingBalances(parsed: ParsedSIEFile): SIEBalance[] {
+  const closing = parsed.closingBalances.filter(b => b.yearIndex === 0)
+  if (closing.length || !parsed.vouchers.length) return closing
+
+  const totals = new Map<string, number>()
+  function add({ account, amount }: { account: string; amount: number }) {
+    if (isBalanceSheetAccount(account)) totals.set(account, (totals.get(account) ?? 0) + amount)
+  }
+  for (const balance of getEffectiveOpeningBalances(parsed).balances) add(balance)
+  for (const voucher of parsed.vouchers) {
+    for (const line of voucher.lines) add(line)
+  }
+  return Array.from(totals, ([account, amount]) => ({ yearIndex: 0, account, amount: roundOre(amount) }))
+}
+
+export function closingDifference(parsed: ParsedSIEFile, balances = currentYearClosingBalances(parsed)): number {
+  if (balances.length) return roundOre(balances.reduce((sum, b) => sum + b.amount, 0))
+  return roundOre(parsed.resultBalances.reduce((sum, b) => b.yearIndex === 0 ? sum - b.amount : sum, 0))
 }
 
 /** An unclosed result is not a rounding line on 2099. If a later period

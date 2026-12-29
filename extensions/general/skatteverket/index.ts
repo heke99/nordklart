@@ -16,7 +16,7 @@ import { skvAuthCodeToStructured } from './lib/error-map'
 import { checkFeatureAccess, NORDKLART_FEATURES } from '@/lib/platform/entitlements'
 import {
   buildMomsuppgift,
-  buildAgiUnderlag,
+  buildAgiUnderlag, AgiConflict, agiFingerprint, checkAgiSubmission,
   checkVatDeclarationLockBlockers,
   type VatDeclarationPrep,
   type AgiUnderlagPrep,
@@ -968,6 +968,7 @@ export const skatteverketExtension: Extension = {
             `agi_submission_${period}`,
             JSON.stringify({
               status: 'underlag_submitted',
+              xmlFingerprint: await agiFingerprint(xml),
               arbetsgivare,
               period,
               salaryRunId,
@@ -1104,14 +1105,6 @@ export const skatteverketExtension: Extension = {
             return NextResponse.json({ error: 'Saknar inlamningId' }, { status: 400 })
           }
 
-          const result = await agiSparaUnderlag(ctx.supabase, ctx.userId, inlamningId)
-          if (!result.ok) {
-            return NextResponse.json(
-              { error: result.error, code: result.body?.kod },
-              { status: result.status },
-            )
-          }
-
           // Promote the matching declaration to 'exported'. salaryRunId is
           // accepted in the body for the happy path; if missing we can still
           // fall back to the locally-cached submission state, which always
@@ -1137,6 +1130,18 @@ export const skatteverketExtension: Extension = {
               } catch { /* skip malformed */ }
             }
           }
+          if (!runId) throw new AgiConflict()
+          const { period } = await buildAgiUnderlag(ctx.supabase, ctx.companyId, runId)
+          await checkAgiSubmission(ctx.supabase, ctx.companyId,
+            await ctx.settings.get<string>(`agi_submission_${period}`), { inlamningId, salaryRunId: runId })
+          const result = await agiSparaUnderlag(ctx.supabase, ctx.userId, inlamningId)
+          if (!result.ok) {
+            return NextResponse.json(
+              { error: result.error, code: result.body?.kod },
+              { status: result.status },
+            )
+          }
+
           if (runId) {
             // Monotonicity guard: only flip from a pre-filing state. If the
             // kvittens cron or the interactive /agi/kvittenser handler has
@@ -1299,6 +1304,8 @@ export const skatteverketExtension: Extension = {
             )
           }
 
+          const submitted = await checkAgiSubmission(ctx.supabase, ctx.companyId,
+            await ctx.settings.get<string>(`agi_submission_${period}`), { arbetsgivare, period })
           const result = await agiSkapaGranskningsunderlag(
             ctx.supabase, ctx.userId, arbetsgivare, period, { lasPeriod },
           )
@@ -1325,6 +1332,7 @@ export const skatteverketExtension: Extension = {
           await ctx.settings.set(
             `agi_submission_${period}`,
             JSON.stringify({
+              ...submitted,
               status: canSign ? 'awaiting_signing' : 'underlag_rejected',
               arbetsgivare,
               period,
@@ -1349,9 +1357,10 @@ export const skatteverketExtension: Extension = {
               .from('agi_declarations')
               .update({ status: 'pending_signature' })
               .eq('company_id', ctx.companyId)
+              .eq('salary_run_id', submitted.salaryRunId)
               .eq('period_year', periodYear)
               .eq('period_month', periodMonth)
-              .in('status', ['generated', 'rejected'])
+              .in('status', ['generated', 'exported'])
 
             // Unified pipeline: granskningsunderlag klart — väntar på signering.
             await transitionTaxSubmission(ctx.supabase, {
@@ -2334,6 +2343,7 @@ async function loadAGIXml(
  * Convert Skatteverket errors to appropriate HTTP responses.
  */
 function handleSkvError(err: unknown): NextResponse {
+  if (err instanceof AgiConflict) return NextResponse.json({ error: err.message }, { status: 409 })
   if (err instanceof SkatteverketAuthError) {
     // MISSING_SCOPE returns 401 — the existing token works, but it doesn't
     // grant access to this resource. Treating it as 401 (rather than 403)
@@ -2399,6 +2409,9 @@ async function mapServiceError(
   endpoint: string,
   err: unknown,
 ): Promise<Extract<SkvSubmitResult, { ok: false }>> {
+  if (err instanceof AgiConflict) {
+    return { ok: false, code: 'AGI_CONFLICT', http_status: 409, recoverable: false, error: err.message }
+  }
   if (err instanceof SkatteverketAuthError) {
     const mapped = skvAuthCodeToStructured(err.code)
     await writeSkatteverketAudit(ctx, {
@@ -2543,9 +2556,10 @@ async function commitSubmitAgi(
         recoverable: false, error: submit.error }
     }
     const inlamningId = submit.data.inlamningId
+    const submitted = { salaryRunId, xmlFingerprint: await agiFingerprint(xml), inlamningId }
     await ctx.settings.set(`agi_submission_${period}`, JSON.stringify({
-      status: 'underlag_submitted', arbetsgivare, period, salaryRunId,
-      inlamningId, updatedAt: new Date().toISOString(),
+      status: 'underlag_submitted', arbetsgivare, period, ...submitted,
+      updatedAt: new Date().toISOString(),
     }))
 
     // 2. Poll kontrollresultat (bounded; SKV is typically sub-second).
@@ -2580,6 +2594,8 @@ async function commitSubmitAgi(
     }
 
     // 3. skapaGranskningsunderlag (lasPeriod=true) → Mina Sidor signing link.
+    await checkAgiSubmission(supabase, companyId, await ctx.settings.get<string>(`agi_submission_${period}`),
+      { salaryRunId, inlamningId, arbetsgivare, period })
     const gransk = await agiSkapaGranskningsunderlag(supabase, userId, arbetsgivare, period, { lasPeriod: true })
     await writeSkatteverketAudit(ctx, {
       endpoint: 'agi/granskningsunderlag', agRegistreradId: arbetsgivare, redovisningsperiod: period,
@@ -2594,7 +2610,7 @@ async function commitSubmitAgi(
     const canSign = tillstand === 'LOCKED_FOR_SIGNING' || tillstand === 'UNLOCKED'
 
     await ctx.settings.set(`agi_submission_${period}`, JSON.stringify({
-      status: canSign ? 'awaiting_signing' : 'underlag_rejected', arbetsgivare, period,
+      ...submitted, status: canSign ? 'awaiting_signing' : 'underlag_rejected', arbetsgivare, period,
       signeringslank: gransk.data.link, tillstand, meddelande: gransk.data.meddelande,
       updatedAt: new Date().toISOString(),
     }))
@@ -2615,7 +2631,7 @@ async function commitSubmitAgi(
     await supabase.from('agi_declarations').update({ status: 'pending_signature' })
       .eq('company_id', companyId).eq('salary_run_id', salaryRunId)
       .eq('period_year', periodYear).eq('period_month', periodMonth)
-      .in('status', ['generated', 'rejected'])
+      .in('status', ['generated', 'exported'])
 
     return {
       ok: true,

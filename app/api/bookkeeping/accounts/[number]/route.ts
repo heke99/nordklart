@@ -23,7 +23,10 @@ export const DELETE = withRouteContext<{ params: Promise<{ number: string }> }>(
       .eq('account_number', number)
       .single()
 
-    if (fetchError || !account) {
+    if (fetchError && fetchError.code !== 'PGRST116') {
+      return NextResponse.json({ error: 'Kontot kunde inte läsas' }, { status: 500 })
+    }
+    if (!account) {
       return NextResponse.json({ error: 'Kontot hittades inte' }, { status: 404 })
     }
 
@@ -43,15 +46,26 @@ export const DELETE = withRouteContext<{ params: Promise<{ number: string }> }>(
 
     if (usageError) return NextResponse.json({ error: 'Kunde inte kontrollera kontots användning' }, { status: 500 })
     if (count && count > 0) {
-      return NextResponse.json(
-        { error: 'Kontot kan inte tas bort eftersom det används i utkast eller bokförda verifikationer. Inaktivera det istället.' },
-        { status: 400 }
-      )
+      const { count: drafts, error: draftError } = await supabase
+        .from('journal_entry_lines')
+        .select('id, journal_entries!inner(company_id, status)', { count: 'exact', head: true })
+        .eq('journal_entries.company_id', companyId)
+        .eq('journal_entries.status', 'draft')
+        .eq('account_number', number)
+      if (draftError || drafts == null) {
+        return NextResponse.json({ error: 'Kunde inte kontrollera kontots användning' }, { status: 500 })
+      }
+      const reason = drafts === count
+        ? 'Kontot används i utkast. Byt konto i utkasten eller inaktivera kontot.'
+        : drafts > 0
+          ? 'Kontot används i både utkast och bokförda verifikationer. Inaktivera kontot i stället.'
+          : 'Kontot används i bokförda verifikationer. Inaktivera kontot i stället.'
+      return NextResponse.json({ error: reason }, { status: 400 })
     }
 
-    const { error: deleteError } = await supabase
+    const { count: deleted, error: deleteError } = await supabase
       .from('chart_of_accounts')
-      .delete()
+      .delete({ count: 'exact' })
       .eq('id', account.id)
       .eq('company_id', companyId)
 
@@ -59,6 +73,7 @@ export const DELETE = withRouteContext<{ params: Promise<{ number: string }> }>(
       return NextResponse.json({ error: deleteError.message }, { status: 500 })
     }
 
+    if (!deleted) return NextResponse.json({ error: 'Kontot hittades inte' }, { status: 404 })
     return NextResponse.json({ success: true })
   },
 )

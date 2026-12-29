@@ -354,6 +354,12 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
                     aria-label={t('field_note')}
                     value={notesValue}
                     onChange={(e) => setNotesValue(e.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape' && !savingNotes) {
+                        event.preventDefault()
+                        closeNote()
+                      }
+                    }}
                     placeholder={t('note_placeholder')}
                     className="resize-none text-sm"
                     rows={3}

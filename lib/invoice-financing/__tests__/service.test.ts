@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { acceptFinancingOffer } from '../service'
-import { POST } from '@/app/api/invoices/[id]/financing/route'
+import { GET, POST } from '@/app/api/invoices/[id]/financing/route'
 
 const { access, rpc, acceptOffer, book } = vi.hoisted(() => ({ access: vi.fn(), rpc: vi.fn(), acceptOffer: vi.fn(), book: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ createServiceClient: () => ({
@@ -9,7 +9,7 @@ vi.mock('@/lib/supabase/server', () => ({ createServiceClient: () => ({
 vi.mock('@/lib/api/with-route-context', () => ({ withRouteContext: (_key: string, handler: unknown) => handler }))
 vi.mock('@/lib/init', () => ({ ensureInitialized: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ eventBus: { emit: vi.fn() } }))
-vi.mock('../provider', () => ({ getFinancingProvider: () => ({ acceptOffer }), FinancingOfferRejected: class extends Error {} }))
+vi.mock('../provider', () => ({ getFinancingReadiness: () => 'sandbox_ready', getFinancingProvider: () => ({ acceptOffer }), FinancingOfferRejected: class extends Error {} }))
 vi.mock('../accounting', () => ({ createFinancingPayoutEntry: book }))
 
 const args = { companyId: 'company', applicationId: 'application', userId: 'user' }
@@ -78,4 +78,25 @@ it('requires current company write access before claiming a financing offer', as
   expect(access).toHaveBeenCalledWith({ p_company_id: 'company', p_user_id: 'user' })
   expect(rpc).not.toHaveBeenCalled()
   expect(acceptOffer).not.toHaveBeenCalled()
+})
+
+it.each([null, 'inactive'])('F139 does not invite a new application when the provider is %s', async (status) => {
+  const supabase = {
+    from(table: string) {
+      const row = table === 'invoices' ? { id: 'i' }
+        : table === 'invoice_financing_providers' && status ? { status } : null
+      return {
+        select() { return this }, eq() { return this }, order() { return this }, limit() { return this },
+        async maybeSingle() { return { data: row } },
+      }
+    },
+  }
+  const response = await (GET as unknown as (...args: unknown[]) => Promise<Response>)(
+    new Request('http://localhost/'),
+    { supabase, companyId: 'company', log: { error: vi.fn() } },
+    { params: Promise.resolve({ id: 'i' }) },
+  )
+  expect(await response.json()).toMatchObject({
+    data: { eligible: false, issues: [{ code: 'PROVIDER_NOT_CONFIGURED' }] },
+  })
 })

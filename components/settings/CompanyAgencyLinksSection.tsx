@@ -39,18 +39,27 @@ export function CompanyAgencyLinksSection() {
   const t = useTranslations('settings_company')
   const { toast } = useToast()
   const [links, setLinks] = useState<AgencyLink[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [forbidden, setForbidden] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [levels, setLevels] = useState<Record<string, AccessLevel>>({})
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/company/agency-links')
-    if (res.status === 403) {
-      setForbidden(true)
-      return
+    setLoadFailed(false)
+    setLinks(null)
+    try {
+      const res = await fetch('/api/company/agency-links')
+      if (res.status === 403) {
+        setForbidden(true)
+        return
+      }
+      if (!res.ok) throw new Error()
+      const body = await res.json()
+      if (!Array.isArray(body.data)) throw new Error()
+      setLinks(body.data)
+    } catch {
+      setLoadFailed(true)
     }
-    const body = await res.json().catch(() => ({ data: [] })) as { data?: AgencyLink[] }
-    setLinks(body.data ?? [])
   }, [])
 
   useEffect(() => {
@@ -67,9 +76,12 @@ export function CompanyAgencyLinksSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(action === 'approve'
           ? { action, access_level: levels[link.id] ?? link.access_level }
-          : { action }),
+          : { action: link.status === 'pending' ? 'decline' : 'revoke' }),
       })
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        if (res.status === 409) await load()
+        throw new Error()
+      }
       toast({ title: action === 'approve' ? t('agency_toast_approved') : t(link.status === 'pending' ? 'agency_toast_declined' : 'agency_toast_revoked') })
       await load()
     } catch {
@@ -90,7 +102,12 @@ export function CompanyAgencyLinksSection() {
         <CardDescription>{t('agency_description')}</CardDescription>
       </CardHeader>
       <CardContent>
-        {links === null ? (
+        {loadFailed ? (
+          <div role="alert" className="space-y-2">
+            <p>{t('agency_read_failed')}</p>
+            <Button variant="outline" onClick={load}>{t('agency_retry')}</Button>
+          </div>
+        ) : links === null ? (
           <div className="flex justify-center py-6"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
         ) : visible.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('agency_empty')}</p>
@@ -124,12 +141,12 @@ export function CompanyAgencyLinksSection() {
                           ))}
                         </SelectContent>
                       </Select>
-                      <Button size="sm" onClick={() => update(link, 'approve')} disabled={busyId === link.id}>
+                      <Button size="sm" onClick={() => update(link, 'approve')} disabled={busyId !== null}>
                         {t('agency_approve')}
                       </Button>
                     </>
                   ) : null}
-                  <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => update(link, 'revoke')} disabled={busyId === link.id}>
+                  <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => update(link, 'revoke')} disabled={busyId !== null}>
                     {link.status === 'pending' ? t('agency_decline') : t('agency_revoke')}
                   </Button>
                 </div>

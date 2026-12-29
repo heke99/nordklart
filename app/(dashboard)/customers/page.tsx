@@ -123,6 +123,9 @@ function CustomersPageInner() {
     window.history.replaceState(null, '', pathname + '?' + params)
   }
   const customerUrl = (id: string) => '/customers/' + id + (searchParams.size ? '?' + searchParams : '')
+  const otherList = new URLSearchParams(searchParams.toString())
+  if (archived) otherList.delete('archived')
+  else otherList.set('archived', '1')
   const openFromCommand = searchParams.get('new') === '1'
   const isDialogOpen = canWrite && (dialogRequested || openFromCommand)
 
@@ -299,7 +302,7 @@ function CustomersPageInner() {
         }
       />
 
-      <Link href={archived ? '/customers' : '/customers?archived=1'} className="text-sm underline">
+      <Link href={otherList.size ? '/customers?' + otherList : '/customers'} className="text-sm underline">
         {archived ? t('show_active') : t('show_archive')}
       </Link>
       {/* Search */}

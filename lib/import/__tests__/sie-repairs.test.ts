@@ -2,7 +2,9 @@ import { expect, it, vi } from 'vitest'
 import { DELETE } from '@/app/api/import/sie/[id]/route'
 import { POST } from '@/app/api/import/sie/create-accounts/route'
 import { saveMappings } from '../sie-import'
-import { checkSieCarryForward } from '../sie-continuity'
+import { parseSIEFile } from '../sie-parser'
+import { buildNextPeriodObLines } from '../sie-staging'
+import { closingDifference, checkSieCarryForward } from '../sie-continuity'
 import { hasAllowedSIEFileExtension } from '../sie-limits'
 
 vi.mock('@/lib/api/with-route-context', () => ({ withRouteContext: (_key: string, handler: unknown) => handler }))
@@ -64,4 +66,34 @@ it('blocks unclosed balances only when a following year exists', async () => {
     'co', { stats: { fiscalYearEnd: '2024-12-31' }, closingBalances: [{ yearIndex: 0, amount: 100 }] } as Parameters<typeof checkSieCarryForward>[2])
   expect(await check()).toBeNull()
   expect(await check()).toMatch(/SIE_CONTINUITY/)
+})
+
+it('derives missing #UB from effective IB and vouchers without counting the previous year twice', () => {
+  const parsed = parseSIEFile(`#SIETYP 4
+#RAR 0 20250101 20251231
+#UB -1 1930 20
+#UB -1 2091 -20
+#IB 0 1930 40
+#IB 0 2091 -40
+#VER "A" 1 20250305 "Test"
+{
+#TRANS 1930 {} 85.10
+#TRANS 2091 {} -85.10
+}
+`)
+  expect(buildNextPeriodObLines(parsed, new Map())).toMatchObject([
+    { account_number: '1930', debit_amount: 125.1 },
+    { account_number: '2091', credit_amount: 125.1 },
+  ])
+  parsed.openingBalances = []
+  expect(buildNextPeriodObLines(parsed, new Map())).toMatchObject([
+    { account_number: '1930', debit_amount: 105.1 },
+    { account_number: '2091', credit_amount: 105.1 },
+  ])
+})
+
+it('detects an open result when there are no vouchers or current-year #UB lines', () => {
+  const parsed = parseSIEFile('#SIETYP 2\n#RAR 0 20250101 20251231\n#RES 0 3001 -125.45\n#RES -1 3001 -10')
+  expect(closingDifference(parsed)).toBe(125.45)
+  expect(buildNextPeriodObLines(parsed, new Map())).toBeNull()
 })

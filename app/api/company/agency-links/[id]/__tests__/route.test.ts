@@ -91,6 +91,37 @@ describe('PATCH /api/company/agency-links/[id]', () => {
     expect(res.status).toBe(409)
   })
 
+  it.each([
+    ['decline', ['pending'], 'agency_link_declined'],
+    ['revoke', ['active', 'paused', 'suspended'], 'agency_link_revoked'],
+  ] as const)('limits %s to the reviewed state and identifies the event', async (action, statuses, event) => {
+    const update = chain({ data: { id: 'link-1', agency_id: 'a1', status: 'ended' } })
+    const audit = chain({ data: null })
+    mockServiceFrom.mockReturnValueOnce(update).mockReturnValueOnce(audit)
+    const result = await PATCH(req({ action }), createMockRouteParams({ id: 'link-1' }))
+    expect(result.status).toBe(200)
+    expect(update.in).toHaveBeenCalledWith('status', statuses)
+    expect(update.eq).toHaveBeenCalledWith('company_id', 'company-1')
+    expect(audit.insert).toHaveBeenCalledWith(expect.objectContaining({ event_type: event }))
+  })
+
+  it('rejects a stale decline after approval and does not record a false event', async () => {
+    const update = chain({ data: null })
+    mockServiceFrom.mockReturnValueOnce(update)
+    const result = await PATCH(req({ action: 'decline' }), createMockRouteParams({ id: 'link-1' }))
+    expect(result.status).toBe(409)
+    expect(update.in).toHaveBeenCalledWith('status', ['pending'])
+    expect(mockServiceFrom).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not continue with approval after a failed capacity lookup', async () => {
+    const lookup = chain({ error: { message: 'unavailable' } })
+    mockServiceFrom.mockReturnValueOnce(lookup)
+    const result = await PATCH(req({ action: 'approve' }), createMockRouteParams({ id: 'link-1' }))
+    expect(result.status).toBe(500)
+    expect(mockServiceFrom).toHaveBeenCalledTimes(1)
+  })
+
   it('returns 409 when the link was already handled', async () => {
     mockServiceFrom.mockReturnValue(chain({ data: null, error: null }))
     const res = await PATCH(req({ action: 'revoke' }), createMockRouteParams({ id: 'link-1' }))

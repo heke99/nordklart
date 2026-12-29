@@ -143,7 +143,7 @@ export async function listPlatformCompanies(filters: PlatformCompanyFilters): Pr
     const org = /^\d{12}$/.test(digits) ? digits.slice(2) : digits
     const alternatives = [`name.ilike.%${safe}%`, `org_number.ilike.%${org}%`]
     if (/^\d{10}$/.test(org)) alternatives.push(`org_number.eq.${org.slice(0, 6)}-${org.slice(6)}`)
-    if (safe) query = query.or(alternatives.join(','))
+    if (digits) query = query.or(alternatives.join(','))
     else query = query.is('id', null)
   }
   if (filters.accountingStatus === 'issues') {

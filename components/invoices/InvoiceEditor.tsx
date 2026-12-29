@@ -235,6 +235,10 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // re-derive forced VAT rates from it — those came from the saved
   // draft. Starts true for create (always derive), false for edit (skip once).
   const didInitialCustomerSync = useRef(!isEditMode)
+  // A forced export/RC rate must not leak into a later domestic sale.
+  // Stable field IDs follow rows through deletion and drag-and-drop.
+  const domesticRates = useRef(new Map<string, number>())
+  const wasRateLocked = useRef(false)
 
   const {
     register,
@@ -410,6 +414,9 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     // Only adopt the article's VAT rate when it's allowed for this customer
     // (and the rate isn't locked, e.g. reverse charge / export). Otherwise keep
     // the line's current rate so the API's per-customer VAT rule isn't violated.
+    if (wasRateLocked.current && fields[index]) {
+      domesticRates.current.set(fields[index].id, a.vat_rate)
+    }
     if (!isRateLocked && availableRates.some((r) => r.rate === a.vat_rate)) {
       setValue(`items.${index}.vat_rate`, a.vat_rate, { shouldValidate: true, shouldDirty: true })
     }
@@ -545,17 +552,21 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       // the saved draft and must not be overwritten. Applied normally on every
       // subsequent (user-initiated) customer change, and always in create mode.
       if (customer) {
-        if (didInitialCustomerSync.current) {
-          // When the customer forces a single rate (reverse charge/export),
-          // update all lines so the picker can't leave stale 25% values behind.
-          const rates = getAvailableVatRates(customer.customer_type, customer.vat_number_validated)
-          if (rates.length === 1) {
-            const forcedRate = rates[0].rate
-            watchItems.forEach((_, i) => {
-              setValue(`items.${i}.vat_rate`, forcedRate)
-            })
-          }
+        const rates = getAvailableVatRates(customer.customer_type, customer.vat_number_validated)
+        const locked = rates.length === 1
+        if (didInitialCustomerSync.current && (locked || wasRateLocked.current)) {
+          watchItems.forEach((item, index) => {
+            const rowId = fields[index]?.id
+            if (!rowId || item.line_type === 'text') return
+            if (locked && !wasRateLocked.current) {
+              domesticRates.current.set(rowId, item.vat_rate ?? 25)
+            }
+            const rate = locked ? rates[0].rate : (domesticRates.current.get(rowId) ?? rates[0].rate)
+            setValue(`items.${index}.vat_rate`, rate, { shouldDirty: true })
+          })
+          if (!locked) domesticRates.current.clear()
         }
+        wasRateLocked.current = locked
         didInitialCustomerSync.current = true
       }
     }
@@ -1169,7 +1180,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                 control={control}
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label={isSelfBilled ? ts('customer_label') : t('customer_card_title')}>
                       <SelectValue placeholder={t('select_customer_placeholder')} />
                     </SelectTrigger>
                     <SelectContent>
@@ -1493,7 +1504,13 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                             render={({ field }) => (
                               <Select
                                 value={String(field.value ?? 25)}
-                                onValueChange={(v) => field.onChange(Number(v))}
+                                onValueChange={(v) => {
+                                  // Radix can emit an empty value as the native options
+                                  // change. An empty string is not a deliberate 0% choice.
+                                  if (v !== '' && !isRateLocked && availableRates.some(option => String(option.rate) === v)) {
+                                    field.onChange(Number(v))
+                                  }
+                                }}
                                 disabled={isRateLocked}
                               >
                                 <SelectTrigger id={`invoice-${index}-vat`} aria-label={t('row_field', { label: t('vat_label'), row: index + 1 })}>

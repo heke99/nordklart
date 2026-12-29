@@ -67,9 +67,11 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
       return NextResponse.json({ error: 'AGI gäller fel utbetalningsmånad. Stäm av deklarationen.' }, { status: 409 })
     }
 
-    if (agiDeclaration.status === 'submitted' || agiDeclaration.status === 'accepted') {
+    if (!['generated', 'exported'].includes(agiDeclaration.status)) {
       return NextResponse.json(
-        { error: 'AGI har redan skickats till Skatteverket för denna period' },
+        { error: ['submitted', 'accepted'].includes(agiDeclaration.status)
+          ? 'AGI har redan skickats till Skatteverket för denna period'
+          : 'Kontrollera deklarationens status innan du försöker skicka AGI igen.' },
         { status: 409 }
       )
     }

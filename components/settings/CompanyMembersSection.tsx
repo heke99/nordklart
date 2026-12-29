@@ -107,8 +107,9 @@ export function CompanyMembersSection() {
       })
       const data = await res.json()
 
-      if (!res.ok) {
-        toast({ title: data.error, variant: 'destructive' })
+      if (!res.ok || data.data?.status !== 'pending' ||
+        !['submitted', 'development'].includes(data.data?.delivery)) {
+        toast({ title: typeof data.error === 'string' ? data.error : t('members_invite_failed'), variant: 'destructive' })
         if (data.delivery === 'failed') void fetchMembers()
         return
       }

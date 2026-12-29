@@ -60,11 +60,12 @@ export function InviteStaffDialog({ agencyId }: { agencyId?: string }) {
       })
       const body = await response.json().catch(() => ({}))
 
-      if (!response.ok) {
+      if (!response.ok || body.data?.status !== 'pending' ||
+        !['submitted', 'development'].includes(body.data?.delivery)) {
         if (body.delivery === 'failed') window.dispatchEvent(new Event(AGENCY_INVITES_CHANGED_EVENT))
         toast({
           title: 'Inbjudan kunde inte skickas',
-          description: body.error ?? 'Ett oväntat fel uppstod. Försök igen.',
+          description: typeof body.error === 'string' ? body.error : 'Leveransen kunde inte bekräftas. Kontrollera väntande inbjudningar.',
           variant: 'destructive',
         })
         return

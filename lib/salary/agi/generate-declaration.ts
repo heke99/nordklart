@@ -1,4 +1,5 @@
-import { agiPayment, feeCategory, singlePaymentRun } from './payment'
+import { roundOre } from '@/lib/money'
+import { agiPayment, feeCategory, paymentMatches, singlePaymentRun } from './payment'
 import { forPayrollCalculation } from '@/lib/salary/employee-identity'
 /**
  * Shared AGI XML generation + persistence orchestration.
@@ -208,6 +209,32 @@ export async function generateAgiDeclaration(
     contactEmail: (settings?.email || profile?.email || userEmail || '').trim(),
   }
 
+  // A correction may supersede its own predecessor only. Never lose an
+  // unrelated run if two work periods are paid in the same month.
+  const { data: existingAgi, error: existingError } = await supabase
+    .from('agi_declarations')
+    .select('id, salary_run_id, status, updated_at, xml_content, is_correction, submitted_at, total_tax, total_avgifter, total_gross, total_avgifter_basis, employee_count')
+    .eq('company_id', companyId)
+    .eq('period_year', periodYear)
+    .eq('period_month', periodMonth)
+    .maybeSingle()
+  if (existingError) return { ok: false, code: 'DATABASE_ERROR', details: existingError }
+  const replacesRun = existingAgi && existingAgi.salary_run_id !== run.id
+  if ((replacesRun && (!run.corrects_run_id || existingAgi.salary_run_id !== run.corrects_run_id))
+      || !await singlePaymentRun(supabase, companyId, paymentPeriod, run.id)) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: 'En annan lönekörning finns i samma utbetalningsmånad. Stäm av samtliga utbetalningar före AGI.',
+    } }
+  }
+  if (replacesRun && existingAgi.status === 'pending_signature') {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: 'Tidigare AGI väntar på underskrift. Kontrollera status före rättelse.',
+    } }
+  }
+  // Replacing an unfiled draft is still the first report of absence.
+  const isCorrection = Boolean(existingAgi?.is_correction || (replacesRun &&
+    (existingAgi.submitted_at || ['submitted', 'accepted'].includes(existingAgi.status))))
+
   // Load per-day absence (VAB + parental only — sick days go to FK separately).
   const periodStart = `${run.period_year}-${String(run.period_month).padStart(2, '0')}-01`
   const periodEndDate = new Date(Date.UTC(run.period_year, run.period_month, 0))
@@ -225,7 +252,7 @@ export async function generateAgiDeclaration(
       specifikationsnummer: number
     }>
   >()
-  if (employeeIds.length > 0) {
+  if (!isCorrection && paymentPeriod >= '2025-01' && employeeIds.length > 0) {
     const { data: absenceRows, error: absenceError, count } = await supabase
       .from('salary_absence_days')
       .select('employee_id, absence_date, absence_type, hours, franvaro_specifikationsnummer', {count:'exact'})
@@ -387,15 +414,14 @@ export async function generateAgiDeclaration(
     cat.amount += sre.avgifter_amount_override ?? sre.avgifter_amount
     ;(avgifterByCategory as Record<string, { basis: number; amount: number }>)[category] = cat
   }
-  // FK499 sjuklönekostnad — sum of paid sjuklön (days 2-14) across all
-  // employees. Day 1 is karens (unpaid); day 15+ is Försäkringskassan.
+  // The legacy FK499 calculation applies only through June 2024.
   const calcParams = ((run.calculation_params as Record<string, unknown>) ?? {}) as {
     sjuklonRate?: number
     sjuklon_rate?: number
   }
   const sjuklonRate = calcParams.sjuklonRate ?? calcParams.sjuklon_rate ?? 0.8
   let totalSjuklonekostnad = 0
-  for (const sre of activeEmployees) {
+  for (const sre of paymentPeriod <= '2024-06' ? activeEmployees : []) {
     const monthly = sre.employee?.monthly_salary ?? 0
     if (!monthly) continue
     const dailyRate = monthly / 21
@@ -414,7 +440,7 @@ export async function generateAgiDeclaration(
       (s, e) => s + ((e.avgifter_basis_override ?? e.avgifter_basis) || 0),
       0,
     ),
-    totalSjuklonekostnad: Math.round(totalSjuklonekostnad * 100) / 100,
+    totalSjuklonekostnad: roundOre(totalSjuklonekostnad),
     avgifterByCategory,
   }
 
@@ -442,25 +468,6 @@ export async function generateAgiDeclaration(
       })
     }
   }
-
-  // A correction may supersede its own predecessor only. Never lose an
-  // unrelated run if two work periods are paid in the same month.
-  const { data: existingAgi, error: existingError } = await supabase
-    .from('agi_declarations')
-    .select('id, salary_run_id, status, updated_at, xml_content, is_correction')
-    .eq('company_id', companyId)
-    .eq('period_year', periodYear)
-    .eq('period_month', periodMonth)
-    .maybeSingle()
-  if (existingError) return { ok: false, code: 'DATABASE_ERROR', details: existingError }
-  const replacesRun = existingAgi && existingAgi.salary_run_id !== run.id
-  if ((replacesRun && (!run.corrects_run_id || existingAgi.salary_run_id !== run.corrects_run_id))
-      || !await singlePaymentRun(supabase, companyId, paymentPeriod, run.id)) {
-    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
-      message: 'En annan lönekörning finns i samma utbetalningsmånad. Stäm av samtliga utbetalningar före AGI.',
-    } }
-  }
-  const isCorrection = Boolean(replacesRun || existingAgi?.is_correction)
 
   // 7. Generate XML.
   let xml: string
@@ -499,6 +506,14 @@ export async function generateAgiDeclaration(
   }
   const locked = !replacesRun && ['submitted', 'accepted', 'pending_signature'].includes(existingAgi?.status)
   if (locked && existingAgi) {
+    if (!existingAgi.xml_content || !paymentMatches(paymentPeriod, existingAgi, activeEmployees)
+        || existingAgi.employee_count !== payload.employee_count
+        || existingAgi.total_gross !== roundOre(payload.total_gross)
+        || existingAgi.total_avgifter_basis !== roundOre(payload.total_avgifter_basis)) {
+      return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+        message: 'Sparad AGI stämmer inte med löneunderlaget. Kontrollera behovet av rättelse.',
+      } }
+    }
     return {
       ok: true, xml: existingAgi.xml_content, agiDeclarationId: existingAgi.id,
       periodYear, periodMonth, employeeCount: employeeData.length, isCorrection, totals,

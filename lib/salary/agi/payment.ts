@@ -62,3 +62,24 @@ export async function singlePaymentRun(db: SupabaseClient, companyId: string, pe
     .limit(2)
   return !error && data?.length === 1 && data[0].id === runId
 }
+
+type PaymentDeclaration = Parameters<typeof paymentMatches>[1] & {
+  salary_run_id: string
+  employee_count: number
+  is_correction: boolean
+}
+
+export async function reconciledAgi(
+  db: SupabaseClient, companyId: string, period: string, declaration: PaymentDeclaration,
+) {
+  const xml = declaration.xml_content
+  if (!xml || !declaration.salary_run_id ||
+      (period > '2024-06' && xml.includes('<gem:TotalSjuklonekostnad')) ||
+      (declaration.is_correction && xml.includes('<gem:Franvarouppgift>'))) return false
+  const { data: roster, count, error } = await db.from('salary_run_employees')
+    .select('tax_withheld, tax_withheld_override, avgifter_amount, avgifter_amount_override, avgifter_category, avgifter_rate, removed_from_agi', { count: 'exact' })
+    .eq('salary_run_id', declaration.salary_run_id)
+  return !error && !!roster?.length && roster.length === count && count === declaration.employee_count
+    && paymentMatches(period, declaration, roster)
+    && await singlePaymentRun(db, companyId, period, declaration.salary_run_id)
+}

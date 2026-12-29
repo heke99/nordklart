@@ -70,6 +70,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [addEmployeeKey, setAddEmployeeKey] = useState(0)
   const [preferredPaymentFormat, setPreferredPaymentFormat] = useState<'bg_lb' | 'pain001'>('bg_lb')
+  const [taxConflict, setTaxConflict] = useState(false)
   const [taxPayment, setTaxPayment] = useState<{
     tax_payment_file_generated_at: string | null
     tax_paid_at: string | null
@@ -86,9 +87,11 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       const { data } = await res.json()
       setRun(data)
       setTaxPayment(null)
+      setTaxConflict(false)
       if (data?.payment_date && data.agi_generated_at) {
         const period = data.payment_date.slice(0, 7)
         const txRes = await fetch(`/api/skatteverket/tax-payments/${period}`)
+        if (txRes.status === 409) setTaxConflict(true)
         if (txRes.ok) {
           const tx = await txRes.json()
           setTaxPayment(tx.data?.salary_run_id === id ? tx.data : null)
@@ -560,6 +563,11 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       )}
 
       {/* Tax payment (skatt + arbetsgivaravgifter) — once AGI has been generated */}
+      {taxConflict && (
+        <p role="alert" className="text-destructive">
+          Skattebetalningen kunde inte stämmas av. Kontrollera alla lönekörningar i utbetalningsmånaden före betalning.
+        </p>
+      )}
       {run.status === 'booked' && run.agi_generated_at && taxPayment && (
         <TaxPaymentPanel
           period={run.payment_date.slice(0, 7)}

@@ -1,3 +1,4 @@
+import { reconciledAgi } from '@/lib/salary/agi/payment'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -27,7 +28,7 @@ export const POST = withRouteContext<{ params: Promise<{ period: string }> }>(
 
   const { data: agi } = await supabase
     .from('agi_declarations')
-    .select('id')
+    .select('id, salary_run_id, total_tax, total_avgifter, employee_count, is_correction, xml_content, updated_at, tax_paid_at')
     .eq('company_id', companyId)
     .eq('period_year', periodYear)
     .eq('period_month', periodMonth)
@@ -40,17 +41,25 @@ export const POST = withRouteContext<{ params: Promise<{ period: string }> }>(
     )
   }
 
-  const { error } = await supabase
+  if (agi.tax_paid_at || !await reconciledAgi(supabase, companyId, period, agi)) {
+    return NextResponse.json({ error: 'Kontrollera betalningsstatus och löneunderlag först.' }, { status: 409 })
+  }
+
+  const { data: saved, error } = await supabase
     .from('agi_declarations')
     .update({ tax_paid_at: new Date().toISOString() })
     .eq('id', agi.id)
     .eq('company_id', companyId)
+    .eq('updated_at', agi.updated_at)
     .is('tax_paid_at', null)
+    .select('id')
+    .maybeSingle()
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
+  if (!saved) return NextResponse.json({ error: 'Betalningsunderlaget ändrades. Läs in igen.' }, { status: 409 })
   return NextResponse.json({ data: { ok: true } })
 },
   { requireWrite: true },

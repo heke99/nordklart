@@ -19,11 +19,15 @@ describe('AGI tax payments', () => {
   })
 
   it.each([
-    [null, null, 6300, 6598, false],
-    [6100, null, 6100, 6598, true],
-    [null, 6500, 6300, 6500, true],
-    [6100, 6500, 6100, 6500, true],
-  ] as const)('December work paid in January with tax=%s fees=%s', async (tax, fee, totalTax, totalAvgifterAmount, absent) => {
+    [null, null, 6300, 6598, false, null],
+    [null, null, 6300, 6598, true, 'generated'],
+    [null, null, 6300, 6598, true, 'submitted'],
+    [null, null, 6300, 6598, true, 'pending_signature'],
+    [null, null, 6300, 6598, true, 'competing'],
+    [6100, null, 6100, 6598, true, null],
+    [null, 6500, 6300, 6500, true, null],
+    [6100, 6500, 6100, 6500, true, null],
+  ] as const)('December work paid in January with tax=%s fees=%s', async (tax, fee, totalTax, totalAvgifterAmount, absent, status) => {
     const row = {
       employee_id: '10000000-0000-4000-8000-000000000001', gross_salary: 21000,
       tax_withheld: 6300, tax_withheld_override: tax, avgifter_basis: 21000, avgifter_amount: 6598.2,
@@ -42,21 +46,33 @@ describe('AGI tax payments', () => {
         return {
           select(){return this},limit(){return this},eq(){return this},in(){return this},
           gte(...args:unknown[]){dates(...args);return this},lte(...args:unknown[]){dates(...args);return this},
-          insert(payload: unknown){insert(payload);writing=true;return this}, update(){writing=true;return this},
-          maybeSingle:async()=>({data:null}),
+          insert(payload: unknown){insert(payload);writing=true;return this}, update(payload:unknown){if(table==='agi_declarations')insert(payload);writing=true;return this},
+          maybeSingle:async()=>({data:table==='agi_declarations' && status ? {id:'saved',status,salary_run_id:'old'} : null}),
           single:async()=>({data:writing?{id:'saved'}:table==='salary_runs'?{
-            id:'run',status:'booked',payment_date:'2026-01-23',period_year:2025,period_month:12,total_tax:6300,
+            id:'run',corrects_run_id:'old',status:'booked',payment_date:'2026-01-23',period_year:2025,period_month:12,total_tax:6300,
           }:{name:'AB',org_number:'556123-4567',phone:'0701234567',email:'test@example.com'}}),
-          then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?{data:absences,count:absences.length}:table==='salary_runs'?{data:[{id:'run'}]}:{data:[row],count:1})},
+          then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?{data:absences,count:absences.length}:table==='salary_runs'?{data:status==='competing'?[{id:'run'},{id:'other'}]:[{id:'run'}]}:{data:[row],count:1})},
         }
       },
     }
     const result = await generateAgiDeclaration({supabase:db as never,companyId:'c',userId:'u',salaryRunId:'run',requestId:'r',userEmail:null,log:{child:()=>console} as never})
-    expect(result).toMatchObject({ok:true,periodYear:2026,periodMonth:1,totals:{totalTax,totalAvgifterAmount}})
+    if (status === 'pending_signature' || status === 'competing') {
+      expect(result).toMatchObject({ok:false,status:409})
+      expect(insert).not.toHaveBeenCalled()
+      return
+    }
+    if (status === 'submitted') {
+      expect(result).toMatchObject({ok:true,isCorrection:true})
+      expect(insert.mock.calls[0][0].xml_content).not.toContain('Franvarouppgift')
+      expect(dates).not.toHaveBeenCalledWith('absence_date','2025-12-01')
+      return
+    }
+    expect(result).toMatchObject({ok:true,isCorrection:false,periodYear:2026,periodMonth:1,totals:{totalTax,totalAvgifterAmount}})
     expect(dates).toHaveBeenCalledWith('absence_date','2025-12-01')
     expect(dates).toHaveBeenCalledWith('absence_date','2025-12-31')
     const report = insert.mock.calls[0][0]
-    expect(report).toMatchObject({period_year:2026,period_month:1,total_tax:totalTax,total_avgifter:totalAvgifterAmount})
+    if (!status) expect(report).toMatchObject({period_year:2026,period_month:1})
+    expect(report).toMatchObject({total_tax:totalTax,total_avgifter:totalAvgifterAmount})
     expect(paymentMatches('2026-01', report, [row])).toBe(true)
     expect(paymentMatches('2026-01', {...report,total_tax:totalTax+200}, [row])).toBe(false)
     expect(paymentMatches('2025-12', report, [row])).toBe(false)

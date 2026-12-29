@@ -266,22 +266,8 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         duplicate_count: Math.max(0, ingestResult.duplicates - counters.imported_count),
         matched_count: counters.matched_count + ingestResult.auto_matched_invoices,
       }
-      const { error: finishError, data: finished } = await ctx.supabase.from('bank_file_imports')
-        .update({
-          ...counters,
-          status: ingestResult.errors ? (counters.imported_count ? 'partial' : 'failed') : 'completed',
-          updated_at: new Date().toISOString(),
-          imported_rows: counters.imported_count, duplicate_rows: counters.duplicate_count,
-          failed_rows: ingestResult.errors,
-          error_message: ingestResult.errors ? `${ingestResult.errors} rader kunde inte importeras.` : null,
-        })
-        .eq('id', claimedId).eq('company_id', companyId).eq('status', 'processing')
-        .select('id').maybeSingle()
-      if (finishError || !finished) throw new Error(finishError?.message ?? 'Bankimportens slutstatus kunde inte sparas.')
-      claimedId = null
-
-      // Emit transaction.synced so event subscribers (extensions, webhooks)
-      // see v1 imports exactly like dashboard imports.
+      // Persisted transactions become duplicates on retry, so emit before
+      // the status write even when that write subsequently fails.
       if (ingestResult.imported > 0 && ingestResult.transaction_ids.length > 0) {
         try {
           const { data: importedTransactions } = await ctx.supabase
@@ -304,6 +290,20 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         }
       }
 
+      const { error: finishError, data: finished } = await ctx.supabase.from('bank_file_imports')
+        .update({
+          ...counters,
+          status: ingestResult.errors ? (counters.imported_count ? 'partial' : 'failed') : 'completed',
+          updated_at: new Date().toISOString(),
+          imported_rows: counters.imported_count, duplicate_rows: counters.duplicate_count,
+          failed_rows: ingestResult.errors,
+          error_message: ingestResult.errors ? `${ingestResult.errors} rader kunde inte importeras.` : null,
+        })
+        .eq('id', claimedId).eq('company_id', companyId).eq('status', 'processing')
+        .select('id').maybeSingle()
+      if (finishError || !finished) throw new Error(finishError?.message ?? 'Bankimportens slutstatus kunde inte sparas.')
+      claimedId = null
+
       if (ingestResult.errors) throw new Error(`${ingestResult.errors} rader kunde inte importeras.`)
       await completeOperation(
         ctx.supabase,
@@ -312,8 +312,8 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
           result: {
             format,
             file_hash: fileHash,
-            transactions_imported: ingestResult.imported,
-            transactions_duplicates: ingestResult.duplicates,
+            transactions_imported: counters.imported_count,
+            transactions_duplicates: counters.duplicate_count,
             transactions_reconciled: ingestResult.reconciled,
             transactions_auto_categorized: ingestResult.auto_categorized,
             transactions_errors: ingestResult.errors,

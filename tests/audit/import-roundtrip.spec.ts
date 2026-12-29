@@ -4,7 +4,12 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
+import { POST as importBank } from '@/app/api/v1/companies/[companyId]/imports/bank/route'
+import { eventBus } from '@/lib/events'
+import { parseSIEFile } from '@/lib/import/sie-parser'
+import { executeSIEImport } from '@/lib/import/sie-import'
+import { validateBalanceContinuity } from '@/lib/reports/continuity-check'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { getPool } from '@/tests/pg/setup'
 import { seedCompany } from '@/tests/pg/fixtures'
 import { emptyRouteParams } from '@/tests/helpers'
@@ -29,6 +34,21 @@ vi.mock('@/lib/platform/entitlements', async (original) => ({
 }))
 vi.mock('@/extensions/general/skatteverket/lib/audit', () => ({ writeSkatteverketAudit: vi.fn() }))
 
+vi.mock('@/lib/api/v1/with-api-v1', () => ({
+  withApiV1: (_name: string, handler: (req: Request, ctx: object) => Promise<Response>) => (req: Request) =>
+    handler(req, { ...test.ctx, supabase: serviceClient() }),
+}))
+vi.mock('@/lib/transactions/ingest', async (orig) => {
+  const actual = await orig<typeof import('@/lib/transactions/ingest')>()
+  return {
+    ...actual,
+    ingestTransactions: (...[db, co, user, rows, opts]: Parameters<typeof actual.ingestTransactions>) =>
+      actual.ingestTransactions(db, co, user, rows, { ...opts, rawInsertOnly: true }),
+  }
+})
+let serviceClient: (userId?: string) => SupabaseClient
+let simulateFinishFailure = false
+let simulateArchiveFailure = false
 let server: ChildProcess | undefined
 let companyId: string
 beforeAll(async () => {
@@ -62,23 +82,44 @@ beforeAll(async () => {
     stdio: 'inherit',
   })
   const encode = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url')
-  const claims =
-    encode({ alg: 'HS256', typ: 'JWT' }) +
-    '.' +
-    encode({ sub: seed.userId, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600 })
-  const token = claims + '.' + createHmac('sha256', secret).update(claims).digest('base64url')
-  const supabase = createClient(base, token, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: {
-      fetch: async (input, init) => {
-        const url = new URL(String(input))
-        expect(url.origin).toBe(base)
-        expect(url.pathname.startsWith('/rest/v1/')).toBe(true)
-        url.pathname = url.pathname.slice('/rest/v1'.length)
-        return fetch(url, { ...init, redirect: 'error' })
+  const clientFor = (role: 'authenticated' | 'service_role', sub = seed.userId) => {
+    const claims =
+      encode({ alg: 'HS256', typ: 'JWT' }) +
+      '.' +
+      encode({ sub, role, exp: Math.floor(Date.now() / 1000) + 600 })
+    const token = claims + '.' + createHmac('sha256', secret).update(claims).digest('base64url')
+    return createClient(base, token, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: {
+        fetch: async (input, init) => {
+          const url = new URL(String(input))
+          expect(url.origin).toBe(base)
+          if (url.pathname.startsWith('/storage/v1/object/sie-files/')) {
+            if (simulateArchiveFailure) {
+              simulateArchiveFailure = false
+              return Response.json({ message: 'Test archive unavailable' }, { status: 400 })
+            }
+            return Response.json({ Key: url.pathname })
+          }
+          if (
+            simulateFinishFailure &&
+            url.pathname.endsWith('/bank_file_imports') &&
+            init?.method === 'PATCH' &&
+            typeof init.body === 'string' &&
+            JSON.parse(init.body).status === 'completed'
+          ) {
+            simulateFinishFailure = false
+            return Response.json({ code: 'TEST', message: 'Simulated status error' }, { status: 409 })
+          }
+          expect(url.pathname.startsWith('/rest/v1/')).toBe(true)
+          url.pathname = url.pathname.slice('/rest/v1'.length)
+          return fetch(url, { ...init, redirect: 'error' })
+        },
       },
-    },
-  })
+    })
+  }
+  serviceClient = (userId) => clientFor('service_role', userId)
+  const supabase = clientFor('authenticated')
   for (let i = 0; i < 30; i++) {
     const { data, error } = await supabase.from('companies').select('id').eq('id', companyId).single()
     if (data?.id === companyId) break
@@ -86,7 +127,14 @@ beforeAll(async () => {
     await delay(150)
   }
   const log = { child: () => log, info: vi.fn(), warn: vi.fn(), error: vi.fn() }
-  test.ctx = { supabase, companyId, userId: seed.userId, user: { id: seed.userId }, log }
+  test.ctx = {
+    requestId: 'rk-test',
+    supabase,
+    companyId,
+    userId: seed.userId,
+    user: { id: seed.userId },
+    log,
+  }
 })
 afterAll(() => {
   server?.kill()
@@ -184,4 +232,127 @@ it('F168 counts actual inserts on identical and mixed statements', async () => {
     [companyId],
   )
   expect(stored.rows[0]).toEqual({ n: 3, total: '13090.29' })
+})
+
+it.each([
+  [true, false],
+  [false, false],
+  [true, true],
+])('F15 multi-year SIE with explicit UB %s and archive failure %s', async (explicit, archiveFailure) => {
+  const { companyId, userId: localUserId, fiscalPeriodId: currentPeriod } = await seedCompany()
+  async function run(account: string, closing: boolean) {
+    const fileContent = `#FLAGGA 0
+#PROGRAM "Test" 1
+#FORMAT PC8
+#GEN 20260101
+#SIETYP 4
+#ORGNR 5560000001
+#FNAMN "Test AB"
+#RAR 0 20250101 20251231
+#KONTO 1930 "Bank"
+#KONTO ${account} "Test"
+${closing ? '#UB 0 1930 125.00\n#UB 0 2091 -125.00' : ''}
+#VER "A" 1 20250305 "Test"
+{
+#TRANS 1930 {} 125.00
+#TRANS ${account} {} -125.00
+}
+`
+    const mappings = ['1930', account].map((n) => ({
+      sourceAccount: n,
+      targetAccount: n,
+      sourceName: 'Test',
+      targetName: 'Test',
+      confidence: 1,
+      matchType: 'exact' as const,
+      isOverride: false,
+    }))
+    return executeSIEImport(
+      serviceClient(localUserId),
+      companyId,
+      localUserId,
+      parseSIEFile(fileContent),
+      mappings,
+      {
+        filename: '2025.se',
+        fileContent,
+        createFiscalPeriod: true,
+        importOpeningBalances: true,
+        importTransactions: true,
+        updateAccountNames: false,
+      },
+    )
+  }
+  const rejected = await run('3001', false)
+  expect(rejected.errors, JSON.stringify(rejected)).toEqual(
+    expect.arrayContaining([expect.stringContaining('SIE_CONTINUITY')]),
+  )
+  expect(
+    (await getPool().query('select id from fiscal_periods where company_id=$1', [companyId])).rows,
+  ).toEqual([{ id: currentPeriod }])
+  simulateArchiveFailure = archiveFailure
+  const result = await run('2091', explicit)
+  expect(result.success, JSON.stringify(result)).toBe(!archiveFailure)
+  if (archiveFailure) expect(result.errors.join(' ')).toContain('partial')
+  expect((await run('2091', explicit)).success).toBe(false)
+  // Both the 2025 voucher and the 2026 opening balance are posted.
+  const persisted = await getPool().query(
+    "select status,transactions_count from sie_imports where company_id=$1 and status in ('completed','partial')",
+    [companyId],
+  )
+  expect(persisted.rows).toEqual([
+    { status: archiveFailure ? 'partial' : 'completed', transactions_count: 2 },
+  ])
+  expect(await validateBalanceContinuity(serviceClient(localUserId), companyId, currentPeriod)).toMatchObject(
+    {
+      valid: true,
+      checked_accounts: 2,
+      discrepancies: [],
+    },
+  )
+})
+
+it('R1 retries a failed v1 bank import status write with no duplicate counters or missing events', async () => {
+  async function send() {
+    const body = new FormData()
+    body.set(
+      'file',
+      new File(
+        ['Reskontradatum;Transaktionsdatum;Text;Belopp;Saldo\n2026-04-01;2026-04-01;R1;125,45;125,45\n'],
+        'test.csv',
+      ),
+    )
+    return importBank(new Request('http://localhost/bank?format=handelsbanken', { method: 'POST', body }), {
+      params: Promise.resolve({ companyId }),
+    })
+  }
+  const stats = async () =>
+    (
+      await getPool().query(
+        'select status, imported_count, duplicate_count from bank_file_imports where company_id=$1',
+        [companyId],
+      )
+    ).rows
+  simulateFinishFailure = true
+  const failed = await send()
+  expect(failed.status, await failed.text()).toBe(500)
+  expect(simulateFinishFailure).toBe(false)
+  expect(await stats()).toEqual([{ status: 'failed', imported_count: 1, duplicate_count: 0 }])
+  const retries = await Promise.all([send(), send()])
+  expect(retries.map((r) => r.status).sort()).toEqual([202, 409])
+  expect(await stats()).toEqual([{ status: 'completed', imported_count: 1, duplicate_count: 0 }])
+  expect(
+    (await getPool().query('select id from transactions where company_id=$1 and amount=125.45', [companyId]))
+      .rows,
+  ).toHaveLength(1)
+  expect(
+    (
+      await getPool().query("select result from operations where company_id=$1 and status='succeeded'", [
+        companyId,
+      ])
+    ).rows,
+  ).toMatchObject([{ result: { transactions_imported: 1, transactions_duplicates: 0 } }])
+  expect(
+    vi.mocked(eventBus.emit).mock.calls.filter(([event]) => event.type === 'transaction.synced'),
+  ).toHaveLength(1)
 })

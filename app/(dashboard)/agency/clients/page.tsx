@@ -28,7 +28,7 @@ export default async function AgencyClientsPage() {
   if (!agencyIds.length) redirect('/app')
   // The bankgiro column in the overview performs a further subquery per
   // client. This page never displays it. Keep the two result sets complete.
-  const [clients, history] = await Promise.all([
+  const [overview, history] = await Promise.all([
     fetchAllRows<ClientListRow>(({ from, to }) =>
       supabase.from('agency_client_overview_v')
         .select('agency_id, company_id, company_name, org_number, primary_accountant_name, bank_status, review_items_count, vat_status, year_end_status, invoice_status, supplier_invoice_status, next_deadline_at')
@@ -38,6 +38,15 @@ export default async function AgencyClientsPage() {
       supabase.from('agency_clients').select('id, agency_id, company_id, status, approved_at, ended_at')
         .in('agency_id', agencyIds).order('created_at', { ascending: false }).order('id').range(from, to)),
   ])
+  // A relationship can end between reading the view and the history.
+  // Never offer a workspace action unless both reads still show it as active.
+  const active = new Set(history.filter(link => link.status === 'active')
+    .map(link => `${link.agency_id}:${link.company_id}`))
+  const clients = overview.filter(row => active.has(`${row.agency_id}:${row.company_id}`))
+  const agencyNames = new Map(memberships.map(membership => {
+    const agency = Array.isArray(membership.agencies) ? membership.agencies[0] : membership.agencies
+    return [membership.agency_id, agency?.name] as const
+  }))
   const otherLinks = history.filter(row => row.status !== 'active')
   const companyNames = new Map(accessibleCompanies.map(company => [company.companyId, company.name]))
   const needsReview = clients.filter((c) => c.review_items_count > 0).length
@@ -67,7 +76,7 @@ export default async function AgencyClientsPage() {
     <NordklartPageShell
       eyebrow="Redovisningsbyrå"
       title="Kundbolag och status"
-      description="Byrån ser kundbolag, ansvarig konsult, bankstatus, granskningskö, fakturastatus, bokslut, Bankgiro och nästa deadline på ett ställe."
+      description="Byrån ser kundbolag, ansvarig konsult, bankstatus, granskningskö, fakturastatus, bokslut och nästa deadline på ett ställe."
       actions={
         <div className="flex flex-wrap gap-2">
           {invitations}
@@ -88,7 +97,8 @@ export default async function AgencyClientsPage() {
           <h2 className="font-semibold">Förfrågningar och historik</h2>
           <ul className="divide-y">
             {otherLinks.map(link => (
-              <li key={link.id} className="py-2">
+              <li key={link.id} className="py-2 [overflow-wrap:anywhere]">
+                {memberships.length > 1 && `${agencyNames.get(link.agency_id) ?? 'Byrå'} · `}
                 {companyNames.get(link.company_id) ?? `Kund • ${link.company_id.slice(0, 8)}`} · {' '}
                 {link.status === 'ended' && !link.approved_at ? 'Avslutad utan godkännande' : formatAgencyStatus(link.status)}
                 {link.ended_at && ` · ${link.ended_at.slice(0, 10)}`}

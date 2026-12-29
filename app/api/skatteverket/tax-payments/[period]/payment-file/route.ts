@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { agiDates } from '@/lib/tax/agi-dates'
-import { paymentMatches, singlePaymentRun } from '@/lib/salary/agi/payment'
+import { reconciledAgi } from '@/lib/salary/agi/payment'
 import { generateBankgiroPaymentBgLb } from '@/lib/salary/payment/bg-lb-generator'
 import { generateSkattekontoOcr, SKATTEKONTO_BANKGIRO } from '@/lib/skatteverket/skattekonto-ocr'
 import { validateBankgiroNumber } from '@/lib/bankgiro/luhn'
@@ -35,7 +35,7 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
 
   const { data: agi } = await supabase
     .from('agi_declarations')
-    .select('id, total_tax, total_avgifter, salary_run_id, xml_content, updated_at, tax_paid_at, salary_runs(payment_date,status)')
+    .select('id, employee_count, is_correction, total_tax, total_avgifter, salary_run_id, xml_content, updated_at, tax_paid_at, salary_runs(payment_date,status)')
     .eq('company_id', companyId)
     .eq('period_year', periodYear)
     .eq('period_month', periodMonth)
@@ -52,12 +52,7 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
   if (agi.tax_paid_at || run?.payment_date?.slice(0, 7) !== period || run.status !== 'booked') {
     return NextResponse.json({ error: 'Kontrollera betalningsstatus, utbetalningsmånad och bokföring först.' }, { status: 409 })
   }
-  const { data: roster, count, error: rosterError } = await supabase
-    .from('salary_run_employees')
-    .select('tax_withheld, tax_withheld_override, avgifter_amount, avgifter_amount_override, avgifter_category, avgifter_rate, removed_from_agi', { count: 'exact' })
-    .eq('salary_run_id', agi.salary_run_id)
-  if (rosterError || !roster?.length || count !== roster.length || !paymentMatches(period, agi, roster)
-      || !await singlePaymentRun(supabase, companyId, period, agi.salary_run_id)) {
+  if (!await reconciledAgi(supabase, companyId, period, agi)) {
     return NextResponse.json({ error: 'Löneunderlag och AGI kunde inte stämmas av. Kontrollera skatten och avgifterna.' }, { status: 409 })
   }
   const totalAmount = agi.total_tax + agi.total_avgifter

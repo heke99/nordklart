@@ -31,18 +31,13 @@ import { decryptPersonnummer } from '../personnummer'
  *     Nordklart tracks hours, not percent.
  *   - FranvaroSpecifikationsnummer is persisted on salary_absence_days
  *     (column franvaro_specifikationsnummer; assigned by DB trigger on
- *     INSERT, never re-numbered). Skatteverket replaces a Frånvarouppgift
- *     on match of (BetalningsmottagarId, FranvaroDatum,
- *     FranvaroSpecifikationsnummer, RedovisningsPeriod, AgRegistreradId).
- *     Because the number is stable, corrections survive day deletions:
- *     remaining events keep their original numbers, and Skatteverket
- *     matches each event back to its prior submission.
+ *     INSERT, never re-numbered).
+ *     The number is stable across drafts. After filing, absence records
+ *     cannot be added or corrected via AGI.
  *   - Periods before 202501 emit no Frånvarouppgift (Skatteverket rejects).
  *
  * Per-employee sick days are NOT reported via AGI under any version — they
- * go to Försäkringskassan separately. The company-level FK499
- * TotalSjuklonekostnad in HU is correctly emitted from sick_day2_14 line
- * items × dailyRate × 0.80 (see agi/xml/route.ts).
+ * go to Försäkringskassan separately. FK499 ended after June 2024.
  */
 
 const INSTANS_NS = 'http://xmls.skatteverket.se/se/skatteverket/da/instans/schema/1.1'
@@ -172,9 +167,7 @@ export interface AGITotals {
   totalAvgifterBasis: number      // retained for compat (sum of IU underlag)
   totalAvgifterAmount: number     // FK487 SummaArbAvgSlf (sum of calculated avgifter across categories)
   /**
-   * FK499 TotalSjuklonekostnad — company's total sjuklön cost for the period
-   * (sum of sjuklön paid days 2–14 across all employees). Required per 2025+ rules.
-   * Day 1 is karens (unpaid); day 15+ is Försäkringskassan, not employer.
+   * Historical FK499 through June 2024 (SFS 2024:400).
    */
   totalSjuklonekostnad?: number
   avgifterByCategory: {
@@ -357,7 +350,7 @@ export function generateAGIXml(
   company: AGICompanyData,
   employees: AGIEmployeeData[],
   totals: AGITotals,
-  _isCorrection: boolean = false
+  isCorrection: boolean = false
 ): string {
   assertRequiredCompanyData(company)
   assertRequiredPeriod(company.periodYear, company.periodMonth)
@@ -424,8 +417,8 @@ export function generateAGIXml(
     lines.push(`        <gem:SummaArbAvgSlf faltkod="487">${formatAmount(totals.totalAvgifterAmount)}</gem:SummaArbAvgSlf>`)
   }
 
-  // FK499 — Total sjuklönekostnad (legal requirement from 2025 when > 0)
-  if (totals.totalSjuklonekostnad && totals.totalSjuklonekostnad > 0) {
+  // FK499 — Total sjuklönekostnad (through 202406)
+  if (Number(period) <= 202406 && totals.totalSjuklonekostnad && totals.totalSjuklonekostnad > 0) {
     lines.push(`        <gem:TotalSjuklonekostnad faltkod="499">${formatAmount(totals.totalSjuklonekostnad)}</gem:TotalSjuklonekostnad>`)
   }
 
@@ -568,12 +561,7 @@ export function generateAGIXml(
       lines.push('        <gem:VaxaStod faltkod="063">1</gem:VaxaStod>')
     }
 
-    // Sjuk/VAB/föräldra-dagar flows elsewhere:
-    //   - Per-employee sick days are reported to Försäkringskassan, not AGI.
-    //     The company-level total goes in HU as TotalSjuklonekostnad (FK499).
-    //   - VAB and parental leave are reported via the top-level
-    //     <Franvarouppgift> section (FK820-827) as per-event date records,
-    //     not as per-IU day counts. Not implemented in this generator yet.
+    // VAB and parental leave are separate per-event records below.
     void emp.sickDays
     void emp.vabDays
     void emp.parentalDays
@@ -586,7 +574,7 @@ export function generateAGIXml(
   // ── Frånvarouppgift (per-event VAB/parental records, FK820-827) ───────
   // Skatteverket only accepts Frånvarouppgift from period 202501 onward.
   const periodAsNumber = company.periodYear * 100 + company.periodMonth
-  if (periodAsNumber >= 202501) {
+  if (!isCorrection && periodAsNumber >= 202501) {
     for (const emp of employees) {
       if (!emp.absenceEvents || emp.absenceEvents.length === 0) continue
       // Tombstoned IU: skip absence records too. A removed individuppgift
