@@ -63,17 +63,19 @@ const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'success' | 'warn
   cancelled: 'secondary',
 }
 
-export default function InvoiceFinancingDialog({
-  invoiceId,
-  open,
-  onOpenChange,
-  canWrite,
-}: {
+type FinancingDialogProps = {
   invoiceId: string
   open: boolean
   onOpenChange: (open: boolean) => void
   canWrite: boolean
-}) {
+}
+
+export default function InvoiceFinancingDialog(props: FinancingDialogProps) {
+  // A new session never reuses a financing choice or offer from an earlier invoice.
+  return props.open ? <FinancingSession key={props.invoiceId} {...props} /> : null
+}
+
+function FinancingSession({invoiceId,open,onOpenChange,canWrite}: FinancingDialogProps) {
   const t = useTranslations('invoice_financing')
   const { toast } = useToast()
 
@@ -85,29 +87,30 @@ export default function InvoiceFinancingDialog({
   const [loadFailed, setLoadFailed] = useState(false)
   const [now, setNow] = useState(() => Date.now())
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    setState(null)
-    setLoadFailed(false)
-    try {
-      const res = await fetch(`/api/invoices/${invoiceId}/financing`, { signal })
+  const load = useCallback((signal?: AbortSignal) =>
+    fetch(`/api/invoices/${invoiceId}/financing`, { signal }).then(async res => {
       const json = await res.json()
       if (!res.ok || !json?.data) throw new Error('Financing status unavailable')
       if (!signal?.aborted) {
         setNow(Date.now())
         setState(json.data as FinancingState)
       }
-    } catch {
+    }).catch(() => {
       if (!signal?.aborted) setLoadFailed(true)
-    }
-  }, [invoiceId])
+    }), [invoiceId])
 
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
-    setRecourse(null)
     void load(controller.signal)
     return () => controller.abort()
   }, [open, load])
+
+  async function reload() {
+    setState(null)
+    setLoadFailed(false)
+    await load()
+  }
 
   async function apply() {
     if (recourse === null) return
@@ -127,7 +130,7 @@ export default function InvoiceFinancingDialog({
     } catch {
       toast({ title: t('unknown_result'), variant: 'destructive' })
     } finally {
-      await load()
+      await reload()
       setIsSubmitting(false)
     }
   }
@@ -155,7 +158,7 @@ export default function InvoiceFinancingDialog({
     } catch {
       toast({ title: t('unknown_result'), variant: 'destructive' })
     } finally {
-      await load()
+      await reload()
       setIsSubmitting(false)
     }
   }
@@ -170,7 +173,7 @@ export default function InvoiceFinancingDialog({
   )
   useEffect(() => {
     if (!open || expiresAt === null || !Number.isFinite(expiresAt) || expiresAt <= now) return
-    const timeout = setTimeout(() => setNow(Date.now()), Math.min(expiresAt - Date.now(), 2_147_483_647))
+    const timeout = setTimeout(() => setNow(Date.now()), Math.min(expiresAt - now, 2_147_483_647))
     return () => clearTimeout(timeout)
   }, [expiresAt, now, open])
   const isTerminal = application
@@ -194,7 +197,7 @@ export default function InvoiceFinancingDialog({
         </DialogHeader>
 
         {loadFailed ? (
-          <Button variant="outline" onClick={() => void load()}>{t('retry_status')}</Button>
+          <Button variant="outline" onClick={() => void reload()}>{t('retry_status')}</Button>
         ) : !state ? (
           <div className="flex justify-center py-8">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

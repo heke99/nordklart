@@ -347,7 +347,7 @@ async function categorizeOne(
     }
   }
 
-  const { data: updated, error: updateErr } = await supabase
+  const categoryUpdate = supabase
     .from('transactions')
     .update({
       is_business,
@@ -358,7 +358,11 @@ async function categorizeOne(
     .eq('company_id', companyId)
     // The database can already have linked the voucher during commit.
     .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
-    .select('id,journal_entry_id')
+  // Only one request may learn from the original category and emit an event.
+  if (transaction.category != null) categoryUpdate.eq('category', transaction.category)
+  else categoryUpdate.is('category', null)
+  if (transaction.is_business == null) categoryUpdate.is('is_business', null)
+  const { data: updated, error: updateErr } = await categoryUpdate.select('id,journal_entry_id')
   if (updateErr) {
     return {
       ok: false,
@@ -373,10 +377,14 @@ async function categorizeOne(
     // it. That is success, not a race — and the voucher must not be reversed.
     const { data: current } = await supabase
       .from('transactions')
-      .select('journal_entry_id')
+      .select('journal_entry_id,category,is_business')
       .eq('id', transactionId)
       .eq('company_id', companyId)
       .maybeSingle()
+    if (!current?.journal_entry_id || (current.journal_entry_id === journalEntryId &&
+        (current.category !== finalCategory || current.is_business !== is_business))) {
+      return { ok: false, request_index: index, transaction_id: transactionId, error: { code: 'TX_CATEGORIZE_RACE', message: 'Concurrent state change.' } }
+    }
     if (current?.journal_entry_id === journalEntryId) {
       return {
         ok: true,
