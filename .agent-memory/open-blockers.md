@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — omprov på 1e3d650
+
+Å1 saknar bekräftat Stripe-testkonto och testpriser. Det lokala bygget saknade prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar, utskick eller produktionsändringar. Den externa avstämningen av bank, kvittenser, aktieuppgifter och prisversioner är fortfarande öppen.
+
 ## 2026-12-29 — omprov på 114212e
 
 Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar. Verkliga kvittenser, verifiering över HTTPS och avstämning mot historiska underlag återstår.

@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — omprov på 1e3d650
+
+290 lokalt verifierade, 26 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftat Stripe-testkonto och testpriser. Det lokala bygget saknade prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar, utskick eller produktionsändringar.
+
 ## 2026-12-29 — omprov på 114212e
 
 289 lokalt verifierade, 26 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.

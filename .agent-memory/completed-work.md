@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov på 1e3d650
+
+F72 räknar alla delrader i första IB-verifikationen. Provet gav 375,25 före och 575 kr efter rättningen. F71, Å3, B8 och D1 delar datumkontroll. F100 korrigerar OCR till 13 siffror och F101 stoppar utgångna LB-filer. L1, D2 och B7 har ytterligare kontroller av mottagare, händelsenummer och avdrag. F05 bevarar kundfält och aviseringsval. F45 har tolv specificerade rapporter och rätt status vid omförsök.
+
 ## 2026-12-29 — omprov på 114212e
 
 F91 skiljer tekniska avbrott från avvisning och bekräftar status utan att upprepa åtgärden. KÖP-8 kontrollerar bytesperiod, provperiod och fakturans utfärdandedag. F17 avbryter exporten vid en sen post som annars kunde tränga undan en rad. F216 varnar för osäkra EU-konton och stoppar CSV respektive XLSX. Bekräfta faktisk kontoplan och affär innan ruta 38 används. Inga kundposter ändrades.

@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — omprov på 1e3d650
+
+Prioritera de fem kvarvarande P0-fynden F100, L1, Å1, B7 och D2. Stäm av eventuella äldre skattefiler mot bank och skattekonto före ny betalning. Ansluten drift visade noll AGI- och inlämningsposter. Kontrollera åter före utrullning. Behåll spärrar för gemensam AGI och slutlig EF-export. Verifiera med oberoende myndighetsbesked, bankens och Stripes testmiljöer samt deklarationsunderlag för aktuell period. Följ sista kolumnen i bevisfilerna för resterande poster.
+
 ## 2026-12-29 — omprov på 114212e
 
 Prioritera öppna P0 F100, L1, Å1, B7 och D2. För L1 krävs en samlad AGI med stabila specifikationsnummer, rättelser, frånvaro och kvittenser. Behåll spärren vid flera aktiva körningar. Stäm av F100 med bankens och Skatteverkets testmiljöer. Kontrollera B7 mot deklarationer, konto- och saldobesked, särskilda avdragsvillkor, R46 och aktuell NE, INK1 och SRU. Slutexport är spärrad. Stäm av historiska avslut för D2 mot oberoende myndighetsbeslut. Fortsätt med sista kolumnen i bevisfilerna.

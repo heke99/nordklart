@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på 1e3d650
+
+F13 kunde verifieras efter att skrivskyddad kontroll av Nordklart visat noll anställda. R5 har nu fyra mätpunkter och två identifierade katalogfrågor. De förklarar inte hela den historiska volymen. R4 hade noll regelkonflikter, båda reglerna väntar på formell validering i drift. I R3 skiljer sig versionsmetadata trots att alla 108 texter matchar. Ingen driftliggare ändrad. Bygget 1e3d650 genererade 363 av 363 statiska sidor. Turbopacks filsystemscache för bygge stängdes av enbart i den lokala byggkopian efter avvikande CSS i ett äldre bygge. Båda kontrollfärgerna stämde. Det lokala prisuppslaget gav PGRST301 och använde reservvärden. Av 120 webbfall på 185321a hade ett fortfarande en kontrastträff. Efter färgrättning gav samtliga tolv riktade omprov på 1e3d650 noll axe-träffar. Fyra vyer hade fortsatt 503 i delanrop till skattetjänster. Typkontroll och projektets spärrkontroller passerade, liksom 439 riktade prov i 34 filer. 53 HTTP-prov passerade och rapportbelopp för 1 000, 2 000 och 2 002 konton stämde mot direkt SQL i separat lokalt prov.
+
 ## 2026-12-29 — omprov på 114212e
 
 F97, F147, F187, F191, F209, F211, F212 och F215 fick lokala omprov med tangentbord och Orcas talutdata. Rättningar omfattar redigering av profil, fakturaraders ordning, bestående sparfel, namngivna mallknappar och PDF i separat flik. F216 fick även uppläsningsprov men kräver fortsatt avstämning av skatteunderlaget.

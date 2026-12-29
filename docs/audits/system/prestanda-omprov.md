@@ -62,3 +62,19 @@ Minnesmåtten inkluderar Vitest, båda läsarna och rapportkoden. De mäter vark
 En sen insättning nedanför sidans sista nyckel kunde förskjuta en ursprunglig rad ur exporten när återstående antal var exakt en hel sida. Nu lämnas utrymme för en extra rad vid den sista läsningen så att avvikelsen bryter strömmen. Ett avbrutet försök kunde startas om med 1 001 av 1 001 id. Det ger ingen generell garanti för en fryst databasbild över flera anrop.
 
 Kör `node_modules/.bin/vitest run --config tests/audit/export-concurrency.vitest.ts` i ett separat lokalt PostgreSQL-testkluster med `LOCAL_POSTGREST_BIN` och de lokala PG-variablerna i `tests/audit/export-concurrency.spec.ts`. Nästa steg är att mäta även webbläsare, Next-server och nätverk vid inloggad last med separat lastgenerator.
+
+## R5, skrivskyddat omprov 29 december 2026
+
+**Fyndet är delvis utrett.** Det går nu att skilja två katalogfrågor från övriga temporära skrivningar i den bevarade frågestatistiken. Den visar inte hela perioden i databasräknaren. Ingen minnesinställning eller indexering har ändrats på denna grund.
+
+| UTC | Temporära byte i databasen | Antal temporära filer | Skrivna block i bevarad frågestatistik | Därav de två katalogfrågorna |
+| --- | ---: | ---: | ---: | ---: |
+| 21.47.25 | 2 137 794 405 057 | 531 781 | 506 083 | 463 631 |
+| 21.51.51 | 2 137 827 877 160 | 531 791 | 506 701 | 463 631 |
+| 21.52.03 | 2 137 832 938 798 | 531 792 | 507 319 | 463 631 |
+| 21.52.40 | 2 137 834 835 908 | 531 793 | 507 551 | 463 631 |
+
+- Databasräknaren startade den 22 maj och frågeräknaren den 16 juni. Fem utrensningar i frågestatistiken registrerades. De bevarade 506 083 blocken à 8 192 byte vid första provet är bara cirka 4,15 GB. De kan inte förklara historiska 2,12 TB. Block och filstorlek mäter dessutom olika saker.
+- Bland bevarade frågor identifierades två med referenser till PostgreSQL:s funktionskatalog, namnrymder, typer, språk och JSON-aggregering. De hade 234 respektive 81 anrop och skrev 319 613 respektive 144 018 block. Frågorna ändrade inte sina räknare under intervallet. Inget underlag knyter dem till en viss användare, applikation eller kundåtgärd.
+- Under första intervallet ökade filvolymen med 33 472 103 byte, medan synliga frågor ökade med bara 618 block. Mätning av statistik kan i sig skapa temporära filer. De två sista avläsningarna utelämnade frågetexter. Även det intervallet var för kort för att bedöma representativ last.
+- Upprepa `tests/audit/temp-write-counts.sql` vid dokumenterad jämförbar aktivitet. Kontrollera återställningstider, bortfall och aktuella fråge-ID:n innan deltan jämförs. Skilj på övervakning och affärsflöden. Det finns inget stöd för att belasta driftmiljön med syntetisk trafik eller att tillskriva SIE-exporten totalsumman.

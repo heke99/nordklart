@@ -1,0 +1,13 @@
+Roll	Sökväg	Tidigare regler	Försök	Status	Mål	HTTP	Skriptfel	HTTP-fel	Överbredd px	Regler	Regel, nivå och antal noder	Första element per regel	Antal kontroller	Avbrott
+admin	/platform/skatteverket	1	1	measured	/platform/skatteverket	200	0		0	0			22	—
+owner	/reports/resultatrapport	2	1	measured	/reports/resultatrapport	200	0		0	0			31	—
+owner	/reports/balansrapport	2	1	measured	/reports/balansrapport	200	0		0	0			25	—
+owner	/reports/trial-balance	2	1	measured	/reports/trial-balance	200	0		0	0			25	—
+owner	/reports/income-statement	2	1	measured	/reports/income-statement	200	0		0	0			25	—
+owner	/reports/balance-sheet	2	1	measured	/reports/balance-sheet	200	0		0	0			31	—
+owner	/reports/vat-declaration	3	1	degraded	/reports/vat-declaration	200	0	503 /api/extensions/ext/skatteverket/status, 503 /api/extensions/ext/skatteverket/status	0	0			31	—
+owner	/app	1	1	measured	/app	200	0		0	0			26	—
+owner	/salary/employees/new	1	1	degraded	/salary/employees/new	200	0	503 /api/salary/tax-tables/kommuner	0	0			54	—
+owner	/skattekonto	1	1	degraded	/skattekonto	200	0	503 /api/extensions/ext/skatteverket/skattekonto/saldo, 503 /api/extensions/ext/skatteverket/skattekonto/transaktioner	0	0			24	—
+owner	/transactions	1	1	degraded	/transactions	200	0	503 /api/extensions/ext/skatteverket/skattekonto/transaktioner	0	0			30	—
+viewer	/app	1	1	measured	/app	200	0		0	0			23	—
