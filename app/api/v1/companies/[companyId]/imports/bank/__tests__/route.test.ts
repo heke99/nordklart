@@ -77,8 +77,11 @@ it('records the actual failed reversal number with its owner and propagates inse
   const record = () => recordFailedReversal({ from: () => table } as unknown as Parameters<typeof recordFailedReversal>[0], 'co', 'u', 'je-id')
   await record()
   expect(table.insert).toHaveBeenCalledWith({
-    company_id: 'co', user_id: 'u', fiscal_period_id: 'period', voucher_series: 'B',
-    gap_start: 14, gap_end: 14, explanation: expect.stringContaining('je-id'),
+    company_id: 'co', user_id: 'u', actor_id: 'u', action: 'INTEGRITY_FAILURE',
+    table_name: 'journal_entries', record_id: 'je-id', description: expect.stringContaining('je-id'),
+    new_state: {
+      reason: 'TX_CATEGORIZE_REVERSAL_FAILED', fiscal_period_id: 'period', voucher_series: 'B', voucher_number: 14,
+    },
   }, { count: 'exact' })
   await expect(record()).rejects.toThrow('conflict')
 })

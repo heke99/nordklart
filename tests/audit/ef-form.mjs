@@ -1,7 +1,7 @@
-// CHROMIUM=/usr/bin/chromium node tests/audit/ef-form.mjs
-// Real wizard controls with a deterministic HTTP fixture. The engine and the
-// HTTP/MCP contract are covered in ef-declaration-preview.test.ts.
+// Real NE computation on synthetic account sums. HTTP and database adapters are local fixtures.
 import { build } from 'esbuild'
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
@@ -19,35 +19,64 @@ const bundle = await build({
   bundle:true,write:false,jsx:'automatic',
 })
 
+const engine = await build({
+  stdin: {resolveDir: fileURLToPath(new URL('../../', import.meta.url)), loader:'ts', contents:`
+    export { computeEfDeclarationPreview } from '@/lib/bokslut/enskild-firma/ef-declaration-preview'
+    export { efQueryInput } from '@/lib/bokslut/enskild-firma/ef-input'
+  `},
+  bundle:true,platform:'node',conditions:['react-server'],format:'cjs',write:false,
+})
+const api = {}
+new Function('module','require',engine.outputFiles[0].text)(api,createRequire(import.meta.url))
+const db = {
+  from(table) {
+    return {
+      select(){return this},eq(){return this},order(){return this},range(){return {data:[]}},
+      single(){return {data:table==='fiscal_periods'
+        ?{id:'p',name:'2025',period_start:'2025-01-01',period_end:'2025-12-31',is_closed:true}
+        :{company_name:'Prov',entity_type:'enskild_firma',vat_registered:true}}},
+    }
+  },
+  rpc(name,args) {
+    assert.equal(name,'account_period_sums')
+    assert.equal(args.p_fiscal_period_id,'p')
+    assert.equal(args.p_company_id,'c')
+    return {data:[
+      {account_number:'1930',debit:100000,credit:0},
+      {account_number:'3001',debit:0,credit:100000},
+    ]}
+  },
+}
+
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM})
 try {
   for (const width of [390,1280]) {
     const page=await browser.newPage({viewport:{width,height:900}})
-    page.setDefaultTimeout(15000)
+    page.setDefaultTimeout(60000)
     const requests=[]
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
-    await page.route('**/*',route=>{
+    await page.route('**/*',async route=>{
       const url=new URL(route.request().url())
       if(url.pathname==='/') return route.fulfill({contentType:'text/html',body:'<main></main><script src="/fixture.js"></script>'})
       if(url.pathname==='/fixture.js') return route.fulfill({contentType:'text/javascript',body:bundle.outputFiles[0].text})
       if(!url.pathname.endsWith('/p/ef-declaration')) return route.abort()
       const inputs=Object.fromEntries(url.searchParams)
       requests.push(inputs)
-      if(inputs.pfondDesiredAmount==='-1') return route.fulfill({status:400,json:{error:'Ogiltigt belopp'}})
-      return route.fulfill({json:{data:{
-        draft:true,inputWarnings:['Kontrollera föregående NE'],bookedSurplus:100000,rutor:{R11:100000},balance:{B10:100000},
-        scenario:{R34:Number(inputs.pfondDesiredAmount??0),R43:inputs.category?17500:null},
-        items:inputs.category?[{kind:'egenavgifter',label:'Egenavgifter',ne_ruta:'R43',description:'Test',warnings:[]}]:[],
-      }}})
+      const parsed = api.exports.efQueryInput(url.searchParams)
+      if(!parsed) return route.fulfill({status:400,json:{error:'Ogiltigt belopp'}})
+      const data = await api.exports.computeEfDeclarationPreview(db,'c','p',parsed)
+      assert.equal(data.taxAnalysis.blockerCount > 0,true)
+      return route.fulfill({json:{data}})
     })
     await page.goto('http://ef.invalid/')
-    await page.getByText('Kontrollera föregående NE').waitFor()
+    await page.getByText('Bokfört resultat R11').waitFor()
     await page.locator('#ef-category').selectOption('full')
     await page.locator('#ef-kapitalunderlag').fill('1000000')
     await page.locator('#ef-expansionsfondKapitalunderlag').fill('20000')
     await page.locator('#ef-pfondDesiredAmount').fill('30000')
     await page.getByText('R43 · Egenavgifter').waitFor()
+    await page.locator('#ef-pensionIncomeBasis').fill('40000')
     await page.locator('#ef-pensionDeduction').fill('10000')
     await page.locator('#ef-pensionTaxExempt').fill('5000')
     await page.locator('#ef-sicknessBenefit').fill('2000')
@@ -56,13 +85,24 @@ try {
     await page.reload()
     await page.getByText('R43 · Egenavgifter').waitFor()
     assert.equal(await page.locator('#ef-pfondDesiredAmount').inputValue(),'30000')
-    assert.deepEqual(requests.at(-1),{company_id:'c',category:'full',kapitalunderlag:'1000000',expansionsfondKapitalunderlag:'20000',pfondDesiredAmount:'30000',pensionDeduction:'10000',pensionTaxExempt:'5000',sicknessBenefit:'2000',lossUsedCapital:'0',lossUsedGeneral:'0'})
+    assert.deepEqual(requests.at(-1),{company_id:'c',category:'full',kapitalunderlag:'1000000',expansionsfondKapitalunderlag:'20000',pfondDesiredAmount:'30000',pensionIncomeBasis:'40000',pensionDeduction:'10000',pensionTaxExempt:'5000',sicknessBenefit:'2000',lossUsedCapital:'0',lossUsedGeneral:'0'})
     await page.locator('summary').click()
     await page.getByText('B10',{exact:true}).waitFor()
     assert.equal(await page.locator('a').count(),0)
+    const button = page.getByRole('button',{name:'Hämta NE-arbetskopia (.txt)'})
+    const [download] = await Promise.all([page.waitForEvent('download'),button.click()])
+    assert.equal(download.suggestedFilename(),'NE-arbetskopia-2025-01-01-2025-12-31.txt')
+    const copy = await readFile(await download.path(),'utf8')
+    for (const text of ['FÅR INTE LÄMNAS IN','R11\t100000','B10\t100000','R34\t30000','R39\t1213','R42\t58787','R43\t14696','R47\t46091','R48\t0','R12–R48 kräver']) {
+      assert.ok(copy.includes(text),text+' missing in '+copy)
+    }
+    await page.locator('#ef-pensionIncomeBasis').fill('10000')
+    await page.getByText('R38 överstiger 35 procent').waitFor()
+    assert.equal(await button.count(),0)
     await page.locator('#ef-pfondDesiredAmount').fill('-1')
     await page.getByText('Ogiltigt belopp').waitFor()
     assert.equal(await page.getByText('R43 · Egenavgifter').count(),0)
+    assert.equal(await button.count(),0)
     assert.deepEqual(errors,[])
     console.log('B6 UI OK',width)
     await page.close()

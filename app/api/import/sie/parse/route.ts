@@ -184,6 +184,17 @@ export const POST = withRouteContext(
         )
       }
 
+      // A posted import with an archive failure must not be booked again.
+      // Let the owner explicitly retry with the byte-identical original.
+      const { data: partial, error: partialError } = await supabase.from('sie_imports')
+        .select('id,fiscal_period_id')
+        .eq('company_id', companyId).eq('file_hash', fileHash).eq('status', 'partial')
+        .not('archive_error', 'is', null).maybeSingle()
+      if (partialError) throw partialError
+      if (partial && partial.fiscal_period_id === fiscalAccess.fiscalPeriodId && !replacementRecord) {
+        return NextResponse.json({ success: true, retryArchiveId: partial.id, parseSessionId: parseSession.id })
+      }
+
       const excludedSystemAccounts = parsed.accounts
         .filter((a) => isSystemAccount(a.number))
         .map((a) => ({ number: a.number, name: a.name }))

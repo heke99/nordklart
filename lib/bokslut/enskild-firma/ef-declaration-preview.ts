@@ -77,6 +77,17 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     inputWarnings.push('Kontrollera R38. Utkastet stöder avdrag upp till tio prisbasbelopp och undantaget får högst motsvara avdraget.')
     return {...base, scenario:null}
   }
+  // IL 59 kap. 3–6 §§. R35 alone cannot establish qualifying income.
+  // Never sum the current and preceding years or infer a basis from R35.
+  if (R38 && input.pensionIncomeBasis !== undefined) {
+    const limit = Math.floor(input.pensionIncomeBasis * 35 / 100)
+    if (R38 > limit) {
+      inputWarnings.push(`R38 överstiger 35 procent av angiven avdragsgrundande inkomst. Högst ${limit} kr ryms i detta räkneexempel. Kontrollera valt år och eventuella särskilda beslut.`)
+      return {...base, scenario:null}
+    }
+  } else if (R38) {
+    inputWarnings.push('Avdragsgrundande inkomst saknas. Gränsen på 35 procent för R38 har inte kontrollerats.')
+  }
   const R39 = Math.floor((R38 - exempt) * 2426 / 10000)
   if (R38) {
     inputWarnings.push('Kontrollera aktiv näringsverksamhet och avdragsutrymme för R38, normalt högst 35 procent av avdragsgrundande inkomst för året eller föregående år. Kontrollera eventuellt undantag från löneskatt enligt 3 § lagen om särskild löneskatt på pensionskostnader. Stäm av underlaget för särskild löneskatt i INK1.')

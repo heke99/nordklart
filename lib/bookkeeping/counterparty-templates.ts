@@ -377,6 +377,7 @@ function buildMultiLineMappingResult(
 // ── Feedback / Upsert ──────────────────────────────────────────
 
 export interface TemplateUpsertParams {
+  userId?: string
   counterpartyName: string
   aliases: string[]
   debitAccount: string
@@ -477,6 +478,7 @@ export async function insertOrUpdateTemplate(
       .from('categorization_templates')
       .insert({
         company_id: companyId,
+        user_id: params.userId,
         counterparty_name: params.counterpartyName,
         counterparty_aliases: params.aliases,
         debit_account: params.debitAccount,
@@ -502,7 +504,8 @@ export async function upsertCounterpartyTemplate(
   companyId: string,
   transaction: Transaction,
   mappingResult: MappingResult,
-  source: CategorizationTemplateSource
+  source: CategorizationTemplateSource,
+  userId = transaction.user_id,
 ): Promise<void> {
   const rawName = transaction.merchant_name || transaction.description
   if (!rawName) return
@@ -513,6 +516,7 @@ export async function upsertCounterpartyTemplate(
   const category = transaction.category !== 'uncategorized' ? transaction.category : null
 
   await insertOrUpdateTemplate(supabase, companyId, {
+    userId,
     counterpartyName: normalized,
     aliases: [rawName.toLowerCase()],
     debitAccount: mappingResult.debit_account,
@@ -784,7 +788,7 @@ export async function populateTemplatesFromSieVouchers(
   supabase: SupabaseClient,
   companyId: string,
   vouchers: SIEVoucher[],
-  options?: { recencyMonths?: number }
+  options?: { recencyMonths?: number; userId?: string }
 ): Promise<number> {
   if (vouchers.length === 0) return 0
 
@@ -932,6 +936,7 @@ export async function populateTemplatesFromSieVouchers(
     const vatTreatment = vatAccount ? (VAT_ACCOUNT_TREATMENT[vatAccount] ?? null) : null
 
     await insertOrUpdateTemplate(supabase, companyId, {
+      userId: options?.userId,
       counterpartyName: item.normalizedName,
       aliases: item.aliases,
       debitAccount,

@@ -62,6 +62,16 @@ describe('B6/B7 NE preview',()=>{
     })).scenario).toEqual(data.scenario)
     expect(buildEfPreview(await declaration(),{category:'passive',pensionDeduction:10000}).scenario).toBeNull()
   })
+  it('checks one confirmed pension income year for R38 and distinguishes missing from zero', async () => {
+    const d = await declaration()
+    const values = efAgentInput({category:'full',pension_income_basis:40001,pension_deduction:14000})
+    expect(buildEfPreview(d,values).scenario).toMatchObject({R38:14000,R39:3396})
+    expect(buildEfPreview(d,{...values,pensionDeduction:14001}).scenario).toBeNull()
+    expect(buildEfPreview(d,{...values,pensionIncomeBasis:0}).scenario).toBeNull()
+    expect(buildEfPreview(d,{...values,pensionIncomeBasis:undefined}).inputWarnings.join(' ')).toContain('har inte kontrollerats')
+    const response = await http('category=full&pensionIncomeBasis=40001&pensionDeduction=14001')
+    expect((await response.json()).data.scenario).toBeNull()
+  })
   it('respects the R39 exemption and supported year ceiling',async()=>{
     const d=await declaration()
     const inputs=efAgentInput({category:'full',pension_deduction:15000,pension_tax_exempt:5000})

@@ -612,7 +612,8 @@ async function writeSieSourceFiles(
             import_id: imp.id,
             filename: imp.filename,
             storage_path: imp.file_storage_path,
-            sha256_hash: imp.file_hash,
+            // file_hash identifies decoded SIE text. The archive stores the original bytes.
+            sha256_hash: createHash('sha256').update(new Uint8Array(buffer)).digest('hex'),
             sie_type: imp.sie_type,
             fiscal_year_start: imp.fiscal_year_start,
             fiscal_year_end: imp.fiscal_year_end,

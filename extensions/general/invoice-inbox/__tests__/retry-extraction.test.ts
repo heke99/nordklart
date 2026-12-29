@@ -109,6 +109,14 @@ describe('POST /items/:id/retry-extraction', () => {
     expect(body.error).toMatch(/redan bokfört/i)
   })
 
+  it('refuses retries on booked journal entries', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: { id: 'item-1', document_id: 'doc-1', created_journal_entry_id: 'entry' }, error: null })
+    const res = await retryRoute.handler(makeReq(), buildCtx(supabase))
+    expect(res.status).toBe(409)
+    expect(extractInvoiceFields).not.toHaveBeenCalled()
+  })
+
   it('returns 400 when the item has no attached document', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({
@@ -132,7 +140,7 @@ describe('POST /items/:id/retry-extraction', () => {
       data: { storage_path: 'path/to.pdf', mime_type: 'application/pdf', file_name: 'invoice.pdf' },
       error: null,
     })
-    enqueue({ data: null, error: null }) // inbox update on success
+    enqueue({ data: { id: 'item-1' }, error: null }) // inbox update on success
 
     supabase.storage.from = vi.fn().mockReturnValue({
       download: vi.fn().mockResolvedValue({

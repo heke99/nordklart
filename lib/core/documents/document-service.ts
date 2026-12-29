@@ -154,6 +154,13 @@ export async function computeSHA256(buffer: ArrayBuffer): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+// Two tabs can upload the same filename in the same millisecond. Give each
+// attempt its own storage key so the RPC decides version conflicts and the
+// losing request can remove its own object without touching the winner.
+function documentStoragePath(userId: string, fileName: string): string {
+  return `documents/${userId}/${Date.now()}_${crypto.randomUUID()}_${sanitizeFileName(fileName)}`
+}
+
 /**
  * Upload a document and create a record with SHA-256 integrity hash
  */
@@ -180,8 +187,7 @@ export async function uploadDocument(
   const sha256Hash = await computeSHA256(file.buffer)
 
   // Generate storage path
-  const timestamp = Date.now()
-  const storagePath = `documents/${userId}/${timestamp}_${sanitizeFileName(file.name)}`
+  const storagePath = documentStoragePath(userId, file.name)
 
   // Upload to Supabase Storage
   const { error: uploadError } = await supabase.storage
@@ -258,8 +264,7 @@ export async function createNewVersion(
   const sha256Hash = await computeSHA256(file.buffer)
 
   // Upload new file to Storage
-  const timestamp = Date.now()
-  const storagePath = `documents/${userId}/${timestamp}_${sanitizeFileName(file.name)}`
+  const storagePath = documentStoragePath(userId, file.name)
 
   const { error: uploadError } = await supabase.storage
     .from('documents')

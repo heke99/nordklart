@@ -1033,7 +1033,9 @@ export async function finalizeImportRecord(
   companyId: string,
   result: ImportResult,
   fileContent: string,
-  documentation?: MigrationDocumentation
+  documentation?: MigrationDocumentation,
+  verifiedArchivePath?: string,
+  rawFileBytes?: Uint8Array,
 ): Promise<void> {
   // Safety net: if the import ran without errors but didn't actually create
   // any journal entries (no OB entry, no vouchers), refuse to mark it as
@@ -1077,9 +1079,14 @@ export async function finalizeImportRecord(
   let archived = false
   let archiveError: string | null = null
   let storagePath: string | null = null
-  if (result.success) {
+  if (result.success && verifiedArchivePath) {
+    // The web route has re-read the immutable session original, checked
+    // both hashes, and the finalize RPC has linked the import to it.
+    storagePath = verifiedArchivePath
+    archived = true
+  } else if (result.success) {
     storagePath = `${companyId}/${importId}.se`
-    const fileBlob = new Blob([fileContent], { type: 'text/plain' })
+    const fileBlob = new Blob([rawFileBytes ? new Uint8Array(rawFileBytes) : fileContent], { type: 'text/plain' })
     const { error: uploadError } = await supabase.storage
       .from('sie-files')
       .upload(storagePath, fileBlob, { upsert: false })
@@ -1122,7 +1129,7 @@ export async function finalizeImportRecord(
   } else if (finalStatus === 'partial') {
     result.success = false
     result.errors.push(
-      'Importen bokfördes men originalfilen kunde inte arkiveras — status "partial". Försök arkivera igen från importhistoriken.'
+      'Importen bokfördes men originalfilen kunde inte arkiveras — status "partial". Ladda upp samma originalfil igen för att slutföra arkiveringen.'
     )
   }
 }
@@ -1314,6 +1321,8 @@ export async function executeSIEImport(
     rawFileBytes?: Uint8Array
     /** Durable parse session whose archived original is the execute source. */
     parseSessionId?: string | null
+    /** Supplied only by the server after reading and verifying the original. */
+    verifiedArchivePath?: string
   }
 ): Promise<ImportResult> {
   const result: ImportResult = {
@@ -2000,14 +2009,16 @@ export async function executeSIEImport(
       companyId,
       result,
       options.fileContent,
-      documentation
+      documentation,
+      options.parseSessionId ? options.verifiedArchivePath : undefined,
+      options.rawFileBytes,
     )
 
     // Populate counterparty templates from voucher patterns (non-blocking)
     if (result.success && parsed.vouchers.length > 0) {
       try {
         const templateCount = await populateTemplatesFromSieVouchers(
-          supabase, companyId, parsed.vouchers
+          supabase, companyId, parsed.vouchers, { userId }
         )
         if (templateCount > 0) {
           console.info(`[sie-import] ${templateCount} counterparty templates extracted from voucher history`)

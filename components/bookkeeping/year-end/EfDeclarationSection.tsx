@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/utils'
@@ -26,6 +27,7 @@ const fields = {
   expansionsfondKapitalunderlag: 'Justerat kapitalunderlag för expansionsfond vid årets slut',
   expansionsfondExistingBalance: 'Tidigare expansionsfond, saldo',
   expansionsfondDesiredChange: 'Ändring av expansionsfond (+ ökning, − minskning)',
+  pensionIncomeBasis: 'Avdragsgrundande inkomst av aktiv näringsverksamhet för valt år (antingen detta eller föregående år)',
   pensionDeduction: 'Avdragsgillt eget pensionssparande (R38, löneskatt i R39 beräknas automatiskt)',
   pensionTaxExempt: 'Del av R38 som är undantagen från löneskatt enligt 3 § tredje stycket (normalt 0 kr)',
   priorYearSchablonavdrag: 'Föregående års medgivna schablonavdrag (R40)',
@@ -56,8 +58,31 @@ function restore(storageKey: string): Overrides {
   }
 }
 
+function downloadWorkingCopy(preview: EfDeclarationPreview, values: Overrides) {
+  const {period_start,period_end} = preview.fiscalPeriod
+  const lines = [
+    'NE · ARBETSKOPIA · FÅR INTE LÄMNAS IN',
+    `Räkenskapsår ${period_start} – ${period_end}`,
+    'Belopp i hela kronor. R13–R28 är inte specificerade var för sig.',
+    '', 'Räkenskapsschema och preliminärt räkneexempel',
+    ...Object.entries({...preview.balance, ...preview.rutor, ...preview.scenario})
+      .map(([key,value]) => `${key}\t${value ?? 'Saknar underlag'}`),
+    '', 'Inmatade val',
+    `Avgiftskategori\t${values.category ? ({full:'Aktiv',pensioner:'Enbart ålderspensionsavgift',passive:'Passiv'} as Record<string,string>)[values.category] : 'Ej angiven'}`,
+    ...Object.entries(fields).map(([key,label]) => `${label}\t${values[key as keyof Overrides] || 'Ej angivet'}`),
+    '', 'Återstår att kontrollera', ...preview.inputWarnings,
+    ...preview.items.flatMap(item => item.warnings),
+  ]
+  const url = URL.createObjectURL(new Blob(['\uFEFF', lines.join('\r\n')], {type:'text/plain;charset=utf-8'}))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `NE-arbetskopia-${period_start}-${period_end}.txt`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export function EfDeclarationSection(props: EfDeclarationSectionProps) {
-  return <EfForm key={props.fiscalPeriodId} {...props} />
+  return <EfForm key={`${props.companyId}-${props.fiscalPeriodId}`} {...props} />
 }
 
 function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps) {
@@ -87,7 +112,9 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
         if (controller.signal.aborted) return
         if (!res.ok) {
           setError(getYearEndApiErrorMessage(body,'Kontrollera NE-uppgifterna och ange hela kronor.',res.status))
-        } else if (body.data?.draft !== true || !Array.isArray(body.data?.items) || !Array.isArray(body.data?.inputWarnings)) {
+        } else if (body.data?.draft !== true || body.data.fiscalPeriod?.id !== fiscalPeriodId ||
+            !body.data.fiscalPeriod?.period_start || !body.data.fiscalPeriod?.period_end ||
+            !body.data.rutor || !body.data.balance || !Array.isArray(body.data?.items) || !Array.isArray(body.data?.inputWarnings)) {
           setError('NE-underlaget är ofullständigt. Försök igen.')
         } else {
           setPreview(body.data)
@@ -159,6 +186,14 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
               <summary className="cursor-pointer">Visa räkenskapsschema R1–R11 och B1–B16</summary>
               <Amounts rows={{...preview.rutor,...preview.balance}}/>
             </details>
+            {values && preview.scenario && (
+              <div className="space-y-2">
+                <Button type="button" variant="outline" onClick={() => downloadWorkingCopy(preview,values)}>
+                  Hämta NE-arbetskopia (.txt)
+                </Button>
+                <p className="text-sm">Arbetskopian innehåller dina val, beräkningar och kvarstående frågor. Den kan inte lämnas in till Skatteverket.</p>
+              </div>
+            )}
             <h4 className="font-medium">Återstår att kontrollera</h4>
             <ul className="list-disc pl-5 text-sm space-y-1">
               {preview.inputWarnings.map((w,i) => <li key={i}>{w}</li>)}

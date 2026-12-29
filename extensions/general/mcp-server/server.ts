@@ -8933,6 +8933,7 @@ export const tools: McpTool[] = [
         pfond_reversal: { type: 'integer', minimum: 0, description: 'R32 including mandatory reversals' },
         expansionsfond_kapitalunderlag: { type: 'integer', description: 'Adjusted closing capital for expansionsfond' },
         kapitalunderlag: { type: 'integer', description: 'Justerat eget kapital vid föregående års utgång (default 0)' },
+        pension_income_basis: { type: 'integer', minimum: 0, description: 'Confirmed qualifying active business income for either this or the previous year, never combined' },
         pension_deduction: { type: 'integer', minimum: 0, description: 'R38, deductible amount only. R39 is calculated automatically.' },
         pension_tax_exempt: { type: 'integer', minimum: 0, description: 'Part of R38 exempt from pension tax under 3 § third paragraph, SFS 1991:687' },
         sickness_benefit: { type: 'integer', minimum: 0, description: 'R44' },
@@ -9285,7 +9286,7 @@ export const tools: McpTool[] = [
       required: ['inbox_item_id', 'extracted_data'],
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    async execute(args, companyId, userId, supabase, actor) {
+    async execute(args, companyId, _userId, supabase) {
       const inboxItemId = args.inbox_item_id as string
       if (!inboxItemId) throw new Error('inbox_item_id is required')
 
@@ -9297,7 +9298,7 @@ export const tools: McpTool[] = [
 
       const { data: item, error: fetchError } = await supabase
         .from('invoice_inbox_items')
-        .select('id, company_id, created_supplier_invoice_id')
+        .select('id, company_id, created_supplier_invoice_id, created_journal_entry_id')
         .eq('id', inboxItemId)
         .eq('company_id', companyId)
         .maybeSingle()
@@ -9310,8 +9311,8 @@ export const tools: McpTool[] = [
       if (item.company_id !== companyId) {
         throw new Error('Inbox item belongs to a different company')
       }
-      if (item.created_supplier_invoice_id) {
-        throw new Error('Inbox item is already linked to a supplier invoice and cannot be modified')
+      if (item.created_supplier_invoice_id || item.created_journal_entry_id) {
+        throw new Error('Inbox item is already linked to a supplier invoice or journal entry and cannot be modified')
       }
 
       // Re-run supplier match so agent-supplied fields trigger the same
@@ -9338,46 +9339,28 @@ export const tools: McpTool[] = [
         if (s) matchedSupplierId = s.id
       }
 
-      const { error: updateError } = await supabase
+      const { data: updated, error: updateError } = await supabase
         .from('invoice_inbox_items')
         .update({
           extracted_data: extracted as unknown as Record<string, unknown>,
           matched_supplier_id: matchedSupplierId,
+          status: 'received',
+          error_message: null,
+          extraction_skipped: false,
         })
         .eq('id', inboxItemId)
         .eq('company_id', companyId)
+        .is('created_supplier_invoice_id', null)
+        .is('created_journal_entry_id', null)
+        .select('id')
+        .maybeSingle()
 
       if (updateError) throw new Error(`Failed to update inbox item: ${updateError.message}`)
 
-      // Audit the BYO override so financial-data provenance is traceable
-      // (GDPR Art. 5(1)(f), SOC 2 CC9.2). Failure must not block the user
-      // flow — the override has already landed in the DB.
-      try {
-        await appendProcessingHistory({
-          companyId,
-          correlationId: inboxItemId,
-          aggregateType: 'Document',
-          aggregateId: inboxItemId,
-          eventType: 'DocumentExtractionOverridden',
-          payload: {
-            inbox_item_id: inboxItemId,
-            channel: 'mcp',
-            has_supplier_org_number: extracted.supplier.orgNumber != null,
-            has_invoice_number: extracted.invoice.invoiceNumber != null,
-            extracted_total: extracted.totals.total,
-            matched_supplier_id: matchedSupplierId,
-          },
-          actor: {
-            type: actor?.type === 'api_key' ? 'api_key' : 'user',
-            id: actor?.id ?? userId,
-            ...(actor?.label ? { label: actor.label } : {}),
-          },
-          occurredAt: new Date(),
-        })
-      } catch (auditErr) {
-        log.warn('Failed to append DocumentExtractionOverridden audit event', auditErr)
-      }
+      if (!updated) throw new Error('Inbox item changed during extraction')
 
+      // The database records the change under the original correlation.
+      // MCP tool telemetry records the caller separately.
       return {
         inbox_item_id: inboxItemId,
         matched_supplier_id: matchedSupplierId,

@@ -601,7 +601,7 @@ export const POST = withRouteContext(
 
     try {
       await upsertCounterpartyTemplate(
-        supabase, user.id, transaction as Transaction, mappingResult, 'user_approved',
+        supabase, companyId, { ...transaction, category: finalCategory } as Transaction, mappingResult, 'user_approved', user.id,
       )
     } catch (err) {
       txLog.warn('failed to upsert counterparty template (non-critical)', err as Error)
@@ -703,7 +703,7 @@ export const POST = withRouteContext(
       .eq('company_id', companyId)
       // The database can already have linked the voucher during commit.
       .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
-      .select('id')
+      .select('id,journal_entry_id')
 
     if (updateError) {
       txLog.error('failed to update transaction', updateError)

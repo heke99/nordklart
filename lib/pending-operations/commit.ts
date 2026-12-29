@@ -377,7 +377,7 @@ async function commitCategorizeTransaction(
 
   try {
     await upsertCounterpartyTemplate(
-      supabase, userId, transaction as Transaction, mappingResult, 'user_approved'
+      supabase, companyId, { ...transaction, category } as Transaction, mappingResult, 'user_approved', userId
     )
   } catch { /* non-critical */ }
 

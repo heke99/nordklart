@@ -493,6 +493,25 @@ function SIEImportWizard() {
         return
       }
 
+      if (data.retryArchiveId) {
+        const accepted = await confirm({
+          title: 'Slutför arkiveringen',
+          description: 'Verifikationerna är redan bokförda. Vill du arkivera originalfilen utan att skapa nya verifikationer?',
+          confirmLabel: 'Arkivera originalfil',
+          variant: 'warning',
+        })
+        if (!accepted) return
+        const archive = new FormData()
+        archive.append('parseSessionId', data.parseSessionId)
+        archive.append('options', JSON.stringify({ retryArchiveId: data.retryArchiveId }))
+        const restored = await fetch('/api/import/sie/execute', { method: 'POST', body: archive })
+        const result = await restored.json()
+        if (!restored.ok || !result.archiveRestored) throw new Error(getErrorMessage(result))
+        setFile(null)
+        toast({ title: 'Originalfilen har arkiverats', description: 'Inga nya verifikationer skapades.' })
+        return
+      }
+
       setParsed({
         header: data.parsed.header,
         accounts: data.parsed.accounts,
@@ -534,7 +553,7 @@ function SIEImportWizard() {
     } finally {
       setIsLoading(false)
     }
-  }, [toast])
+  }, [toast, confirm])
 
   const handleUndo = useCallback(async (importId: string) => {
     setIsLoading(true)

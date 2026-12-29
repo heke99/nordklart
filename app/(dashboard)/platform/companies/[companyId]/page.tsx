@@ -19,6 +19,8 @@ export const dynamic = 'force-dynamic'
 
 type SearchParams = { notice?: string; error?: string }
 
+const sectionClass = 'min-w-0 rounded-3xl border bg-card p-4 shadow-sm [overflow-wrap:anywhere] sm:p-6 [&_button]:h-auto [&_button]:whitespace-normal'
+
 const dateTime = (value: unknown) => typeof value === 'string' && value
   ? new Intl.DateTimeFormat('sv-SE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   : '–'
@@ -65,7 +67,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
       title={company.name}
       description="Granska bolagets användare, byråkoppling, åtkomst, abonnemang, bokslut, Bankgiro och bokföringskontroller. Alla ändringar sker via kontrollerade server actions och audit-loggas."
       actions={
-        <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 flex-wrap gap-2 [overflow-wrap:anywhere]">
           <Button asChild variant="outline">
             <a href={`/api/platform/companies/${company.id}/troubleshooting`} download>
               Felsökningsrapport
@@ -79,7 +81,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
       {query.notice ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">{query.notice}</div> : null}
       {query.error ? <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-5 py-4 text-sm text-destructive">{query.error}</div> : null}
 
-      <div className="grid gap-4 md:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] md:grid-cols-5">
         <NordklartStatCard label="Typ" value={companyKindLabel(company.workspace_kind)} description={entityTypeLabel(company.entity_type)} />
         <NordklartStatCard label="Användare" value={company.active_member_count} description={`${company.member_count} totalt`} />
         <NordklartStatCard label="Åtkomst" value={accessStatusLabel(commercial?.access_status)} description={commercial?.plan_name || 'Ingen aktiv plan'} tone={commercial?.access_status === 'active' ? 'success' : 'warning'} />
@@ -87,8 +89,8 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
         <NordklartStatCard label="Kontrollpunkter" value={accountingIssues} description="Bokföring/underlag" tone={accountingIssues > 0 ? 'warning' : 'success'} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
-        <section className="rounded-3xl border bg-card p-6 shadow-sm">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className={sectionClass}>
           <div className="flex items-start gap-3"><Building2 className="mt-1 h-5 w-5 text-primary" /><div><h2 className="text-xl font-semibold">Bolagsinformation</h2><p className="mt-1 text-sm text-muted-foreground">Grunddata och kopplingar.</p></div></div>
           <dl className="mt-5 grid gap-3 text-sm md:grid-cols-2">
             <Info label="Org.nr" value={company.org_number} />
@@ -100,7 +102,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
           </dl>
         </section>
 
-        <section className="rounded-3xl border bg-card p-6 shadow-sm">
+        <section className={sectionClass}>
           <div className="flex items-start gap-3"><UsersRound className="mt-1 h-5 w-5 text-primary" /><div><h2 className="text-xl font-semibold">Användare</h2><p className="mt-1 text-sm text-muted-foreground">Roller, status och åtkomstkälla.</p></div></div>
           <div className="mt-5 space-y-3">
             {detail.users.map((user) => (
@@ -118,8 +120,8 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
         </section>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
-        <section className="rounded-3xl border bg-card p-6 shadow-sm">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className={sectionClass}>
           <div className="flex items-start gap-3"><CreditCard className="mt-1 h-5 w-5 text-primary" /><div><h2 className="text-xl font-semibold">Abonnemang och åtkomst</h2><p className="mt-1 text-sm text-muted-foreground">Ändra plan, lägg till tillägg och hantera särskild åtkomst.</p></div></div>
           <div className="mt-5 rounded-2xl border bg-background/60 p-4 text-sm">
             <div className="flex flex-wrap items-center gap-2"><Badge variant={commercial?.access_status === 'active' ? 'success' : 'warning'}>{accessStatusLabel(commercial?.access_status)}</Badge><span>{commercial?.plan_name || 'Ingen aktiv plan'}</span></div>
@@ -155,7 +157,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
           </form> : null}
         </section>
 
-        <section className="rounded-3xl border bg-card p-6 shadow-sm">
+        <section className={sectionClass}>
           <div className="flex items-start gap-3"><Banknote className="mt-1 h-5 w-5 text-primary" /><div><h2 className="text-xl font-semibold">Särskild åtkomst och köp</h2><p className="mt-1 text-sm text-muted-foreground">Tillfällig eller kostnadsfri åtkomst ska alltid ha intern anteckning.</p></div></div>
           {canWrite ? <form action={grantCompanyAccessFromCardAction} className="mt-5 grid gap-3 rounded-2xl border p-4">
             <input type="hidden" name="company_id" value={company.id} />
@@ -185,7 +187,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
         </section>
       </div>
 
-      <section className="rounded-3xl border bg-card p-6 shadow-sm">
+      <section className={sectionClass}>
         <div className="flex items-start gap-3"><BookOpenCheck className="mt-1 h-5 w-5 text-primary" /><div><h2 className="text-xl font-semibold">Bokslut och räkenskapsår</h2><p className="mt-1 text-sm text-muted-foreground">Superadmin kan öppna bolagets bokslutsvy eller skapa det första räkenskapsåret utan medlemskap i bolaget.</p></div></div>
         {canWrite ? <form action={createFiscalYearFromCompanyCardAction} className="mt-5 grid gap-3 rounded-2xl border p-4 md:grid-cols-4">
           <input type="hidden" name="company_id" value={company.id} />
@@ -196,7 +198,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
         </form> : null}
       </section>
 
-      <section className="rounded-3xl border bg-card p-6 shadow-sm">
+      <section className={sectionClass}>
         <div className="flex items-start gap-3"><BookOpenCheck className="mt-1 h-5 w-5 text-primary" /><div><h2 className="text-xl font-semibold">Bokföringskontroll</h2><p className="mt-1 text-sm text-muted-foreground">Kontrollerar att underlag, kvitto, utlägg, leverantörsfaktura, verifikation och bankhändelse hänger ihop.</p></div></div>
         <div className="mt-5 grid gap-4 md:grid-cols-4">
           <NordklartStatCard label="O-länkade underlag" value={operational?.unlinked_document_count || 0} description="Dokument utan verifikation" tone={(operational?.unlinked_document_count || 0) > 0 ? 'warning' : 'success'} />

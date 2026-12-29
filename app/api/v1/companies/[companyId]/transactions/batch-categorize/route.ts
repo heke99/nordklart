@@ -358,7 +358,7 @@ async function categorizeOne(
     .eq('company_id', companyId)
     // The database can already have linked the voucher during commit.
     .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
-    .select('id')
+    .select('id,journal_entry_id')
   if (updateErr) {
     return {
       ok: false,
@@ -402,11 +402,11 @@ async function categorizeOne(
         request_index: index,
         orphanJournalEntryId: journalEntryId,
       })
-      // Document the gap so the orphan is traceable per BFL 5 kap 5 §.
+      // Record the failed reversal, never a fictitious gap.
       try {
         await recordFailedReversal(supabase, companyId, userId, journalEntryId)
       } catch (gapErr) {
-        log.error('batch-categorize: failed to log voucher_gap_explanations', gapErr as Error, {
+        log.error('batch-categorize: failed to record reversal failure', gapErr as Error, {
           request_index: index,
           orphanJournalEntryId: journalEntryId,
         })

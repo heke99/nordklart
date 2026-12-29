@@ -404,10 +404,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     try {
       await upsertCounterpartyTemplate(
         ctx.supabase,
-        ctx.userId,
-        transaction as Transaction,
+        ctx.companyId!,
+        { ...transaction, category: finalCategory } as Transaction,
         mappingResult,
         'user_approved',
+        ctx.userId,
       )
     } catch (err) {
       txLog.warn('counterparty template upsert failed (non-critical)', err as Error)
@@ -426,7 +427,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       .eq('company_id', ctx.companyId!)
       // The database can already have linked the voucher during commit.
       .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
-      .select('id')
+      .select('id,journal_entry_id')
 
     if (updateErr) return v1ErrorResponse(updateErr, txLog, { requestId: ctx.requestId })
 
@@ -456,7 +457,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       } catch (revErr) {
         // Storno failure on the orphan is rare but creates an unreconcilable
         // ledger state (posted JE with no reversal). BFL 5 kap 5 § requires
-        // every correction be traceable. Document the gap explicitly so a
+        // every correction be traceable. Record the failure explicitly so a
         // human can reconcile manually rather than losing the trail to logs.
         txLog.error('TX_CATEGORIZE_RACE: failed to storno orphaned JE', revErr as Error, {
           orphanJournalEntryId: journalEntryId,
@@ -465,7 +466,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
           await recordFailedReversal(ctx.supabase, ctx.companyId!, ctx.userId, journalEntryId)
         } catch (gapErr) {
           txLog.error(
-            'TX_CATEGORIZE_RACE: failed to log voucher_gap_explanations after storno failure',
+            'TX_CATEGORIZE_RACE: failed to record reversal failure after storno failure',
             gapErr as Error,
             { orphanJournalEntryId: journalEntryId },
           )

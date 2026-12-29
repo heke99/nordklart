@@ -741,7 +741,7 @@ export const invoiceInboxExtension: Extension = {
 
         const { data: item } = await ctx.supabase
           .from('invoice_inbox_items')
-          .select('id, company_id, created_supplier_invoice_id')
+          .select('id, company_id, created_supplier_invoice_id, created_journal_entry_id')
           .eq('id', id)
           .eq('company_id', ctx.companyId)
           .maybeSingle()
@@ -753,9 +753,9 @@ export const invoiceInboxExtension: Extension = {
         if (item.company_id !== ctx.companyId) {
           return NextResponse.json({ error: 'Not found' }, { status: 404 })
         }
-        if (item.created_supplier_invoice_id) {
+        if (item.created_supplier_invoice_id || item.created_journal_entry_id) {
           return NextResponse.json(
-            { error: 'Posten är redan kopplad till en leverantörsfaktura och kan inte ändras.' },
+            { error: 'Posten är redan kopplad till en leverantörsfaktura eller verifikation och kan inte ändras.' },
             { status: 409 }
           )
         }
@@ -795,11 +795,17 @@ export const invoiceInboxExtension: Extension = {
           })
           .eq('id', id)
           .eq('company_id', ctx.companyId)
+          .is('created_supplier_invoice_id', null)
+          .is('created_journal_entry_id', null)
           .select('id, extracted_data, matched_supplier_id')
-          .single()
+          .maybeSingle()
 
         if (updateError) {
           return NextResponse.json({ error: updateError.message }, { status: 500 })
+        }
+
+        if (!updated) {
+          return NextResponse.json({ error: 'Posten ändrades under tolkningen.' }, { status: 409 })
         }
 
         // The database appends the history under the original correlation id
@@ -1113,13 +1119,13 @@ export const invoiceInboxExtension: Extension = {
 
         const { data: item } = await ctx.supabase
           .from('invoice_inbox_items')
-          .select('id, document_id, correlation_id, created_supplier_invoice_id')
+          .select('id, document_id, created_supplier_invoice_id, created_journal_entry_id')
           .eq('id', id)
           .eq('company_id', ctx.companyId)
           .maybeSingle()
 
         if (!item) return NextResponse.json({ error: 'Inbox item not found' }, { status: 404 })
-        if (item.created_supplier_invoice_id) {
+        if (item.created_supplier_invoice_id || item.created_journal_entry_id) {
           return NextResponse.json(
             { error: 'Redan bokfört — kan inte köra om tolkningen.' },
             { status: 409 },
@@ -1172,7 +1178,7 @@ export const invoiceInboxExtension: Extension = {
             companyId: ctx.companyId,
           })
 
-          const { error: updateError } = await ctx.supabase
+          const { data: updated, error: updateError } = await ctx.supabase
             .from('invoice_inbox_items')
             .update({
               status: 'received',
@@ -1184,31 +1190,20 @@ export const invoiceInboxExtension: Extension = {
             })
             .eq('id', id)
             .eq('company_id', ctx.companyId)
+            .eq('document_id', item.document_id)
+            .is('created_supplier_invoice_id', null)
+            .is('created_journal_entry_id', null)
+            .select('id')
+            .maybeSingle()
 
           if (updateError) {
             return NextResponse.json({ error: updateError.message }, { status: 500 })
           }
 
-          if (item.correlation_id) {
-            try {
-              await appendProcessingHistory({
-                companyId: ctx.companyId,
-                correlationId: item.correlation_id,
-                aggregateType: 'Document',
-                aggregateId: item.document_id,
-                eventType: 'DocumentExtractionRetried',
-                payload: {
-                  inbox_item_id: id,
-                  document_id: item.document_id,
-                },
-                actor: { type: 'user', id: ctx.userId },
-                occurredAt: new Date(),
-              })
-            } catch (logErr) {
-              console.error('[invoice-inbox/retry-extraction] history append failed:', logErr)
-            }
+          if (!updated) {
+            return NextResponse.json({ error: 'Posten ändrades under tolkningen.' }, { status: 409 })
           }
-
+          // The database logs the replacement atomically with the update.
           return NextResponse.json({ data: { extracted_data: extracted } })
         } catch (error) {
           console.error('[invoice-inbox/retry-extraction] extraction failed:', error)
@@ -1218,6 +1213,9 @@ export const invoiceInboxExtension: Extension = {
             .update({ status: 'error', error_message: message })
             .eq('id', id)
             .eq('company_id', ctx.companyId)
+            .eq('document_id', item.document_id)
+            .is('created_supplier_invoice_id', null)
+            .is('created_journal_entry_id', null)
           return NextResponse.json({ error: message }, { status: 500 })
         }
       },

@@ -181,4 +181,28 @@ describe('inbox transaction document consistency', () => {
     expect((await db.query('select event_type from public.processing_history where correlation_id=$1 order by seq',[tx])).rows)
       .toEqual(['TransactionDocumentAttached','TransactionDocumentReplaced','TransactionDocumentDetached'].map(event_type=>({event_type})))
   })
+
+  it('logs recovery of identical extraction once under the original correlation', async () => {
+    const s = await seedCompany()
+    const document = await insertDocument(s)
+    const correlation = randomUUID()
+    const db = getPool()
+    await db.query(
+      `insert into public.invoice_inbox_items(company_id,user_id,document_id,correlation_id,status,extracted_data)
+       values ($1,$2,$3,$4,'error','{"confidence":0.95}')`,
+      [s.companyId, s.userId, document, correlation],
+    )
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await db.query(
+        `update public.invoice_inbox_items set status='received', extracted_data='{"confidence":0.95}'
+         where document_id=$1`,
+        [document],
+      )
+    }
+    const history = await db.query(
+      'select aggregate_id,event_type from public.processing_history where correlation_id=$1',
+      [correlation],
+    )
+    expect(history.rows).toEqual([{ aggregate_id: document, event_type: 'DocumentExtractionOverridden' }])
+  })
 })
