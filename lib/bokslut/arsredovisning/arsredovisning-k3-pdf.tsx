@@ -584,7 +584,7 @@ export function ArsredovisningK3PDF({
               </View>
               <Text style={{ width: 180 }}>
                 {clean(sig.role)}
-                {signatureCaption(sig.signed_at, data.fiscal_period.period_end)}
+                {signatureCaption(sig.status === 'signed' ? sig.signed_at : null, data.fiscal_period.period_end)}
               </Text>
             </View>
           ))
@@ -615,7 +615,7 @@ export function ArsredovisningK3PDF({
           <View style={styles.signatureSlot}>
             <Text>{clean(data.forvaltningsberattelse.certificate_signer_name) || ' '}</Text>
           </View>
-          <Text style={{ width: 240 }}>{clean(data.forvaltningsberattelse.certificate_signer_role) || 'Styrelseledamot (närvarande vid stämman)'}</Text>
+          <Text style={{ width: 240 }}>{clean(data.forvaltningsberattelse.certificate_signer_role) || 'Roll saknas'}</Text>
         </View>
         <Text style={[styles.paragraph, { marginTop: 30, fontSize: 9, color: '#666' }]}>
           {data.company.city ? `${data.company.city}, ` : ''}

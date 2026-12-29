@@ -32,9 +32,6 @@ export const PROGRAMVARA_VERSION = '2026.1'
 export interface BuildIxbrlOptions {
   /** Finalisation uses the same server-built report as the PDF. */
   annualReport?: Awaited<ReturnType<typeof buildArsredovisningData>>
-  /** Undertecknare of the fastställelseintyg (chosen in the wizard). When
-   *  omitted, the first signed board member is used. */
-  undertecknare?: { firstName: string; lastName: string; role: string }
   /** Override "today" for deterministic tests (ISO date). */
   todayIso?: string
 }
@@ -306,17 +303,12 @@ export async function buildIxbrlInput(
       'Datum för årsstämma saknas — fastställelseintyget kan inte fyllas i (kontrollera-kod 1103).',
     )
   }
-  const fallbackSigner = signers[0] ?? { firstName: '', lastName: '', role: null }
-  const narrativeCertificateSigner = pdfData.forvaltningsberattelse.certificate_signer_name
-    ? splitName(pdfData.forvaltningsberattelse.certificate_signer_name)
-    : null
-  const undertecknare = options.undertecknare ?? {
-    firstName: narrativeCertificateSigner?.firstName ?? fallbackSigner.firstName,
-    lastName: narrativeCertificateSigner?.lastName ?? fallbackSigner.lastName,
-    role:
-      pdfData.forvaltningsberattelse.certificate_signer_role ??
-      fallbackSigner.role ??
-      'Styrelseledamot',
+  // The certificate belongs to the report. Never substitute a board
+  // member or an identity entered only in the transport form.
+  const certificateName = pdfData.forvaltningsberattelse.certificate_signer_name?.trim() ?? ''
+  const undertecknare = {
+    ...(certificateName.includes(' ') ? splitName(certificateName) : { firstName: certificateName, lastName: '' }),
+    role: pdfData.forvaltningsberattelse.certificate_signer_role?.trim() ?? '',
   }
   if (!undertecknare.firstName) {
     warnings.push('Undertecknare av fastställelseintyget saknas (kontrollera-kod 1169).')
@@ -398,7 +390,7 @@ export async function buildIxbrlInput(
       arsstammaDatum: agmDate ?? null,
       accountsAdopted: pdfData.forvaltningsberattelse.agm_accounts_adopted === true,
       dispositionDecision: pdfData.forvaltningsberattelse.agm_result_disposition_decision?.trim() || null,
-      certificateDate: pdfData.forvaltningsberattelse.certificate_signed_at?.slice(0, 10) ?? null,
+      certificateDate: pdfData.forvaltningsberattelse.certificate_signed_at ?? null,
       signerFirstName: undertecknare.firstName,
       signerLastName: undertecknare.lastName,
       signerRole: undertecknare.role,

@@ -2826,6 +2826,11 @@
       "file": "20261229201800_account_period_sums_snapshot.sql",
       "version": "20261229201800",
       "sha256": "c13356ceb7c20bfbd19928d50be1218974a48054d8a5e20f0f1b8db2561ac659"
+    },
+    {
+      "file": "20261229201900_annual_submission_reservation.sql",
+      "version": "20261229201900",
+      "sha256": "909f936e616b83e2c5fc87ca0cf436b8de5a757040bd16d089dac3c3308ad5c9"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { isCalendarDate } from '../../arsredovisning/annual-deadlines'
 import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { digitalIntegrityProblems } from '../../arsredovisning/k2-integrity'
@@ -79,16 +80,17 @@ const RULES: Rule[] = [
       ? issue('1201', 'error', 'Det saknas för- eller efternamn på den eller de som skrivit under årsredovisningen.')
       : null,
   (input) =>
-    input.underskrifter.signers.some((signer) => !signer.signedDate)
+    input.underskrifter.signers.some((signer) => !signer.signedDate || !isCalendarDate(signer.signedDate))
       ? issue('1214', 'error', 'Datum för underskrifter saknas — alla underskrifter måste ha ett datum.')
       : null,
   (input) =>
     !input.faststallelseintyg.signerFirstName.trim() ||
-    !input.faststallelseintyg.signerLastName.trim()
-      ? issue('1169', 'error', 'Namnförtydligandet saknas i fastställelseintyget (välj undertecknare).')
+    !input.faststallelseintyg.signerLastName.trim() ||
+    !input.faststallelseintyg.signerRole.trim()
+      ? issue('1169', 'error', 'Namnförtydligande eller roll saknas i fastställelseintyget (välj undertecknare).')
       : null,
   (input) =>
-    input.faststallelseintyg.arsstammaDatum
+    input.faststallelseintyg.arsstammaDatum && isCalendarDate(input.faststallelseintyg.arsstammaDatum)
       ? null
       : issue('1103', 'error', 'Datum för årsstämman saknas i fastställelseintyget.'),
 
@@ -97,7 +99,7 @@ const RULES: Rule[] = [
     if (!cert.accountsAdopted || !cert.dispositionDecision?.trim()) {
       return issue('ACC-AGM', 'error', 'Fastställelse och stämmans beslut om resultatdisposition krävs.')
     }
-    if (!cert.certificateDate || cert.certificateDate > today ||
+    if (!cert.certificateDate || !isCalendarDate(cert.certificateDate) || cert.certificateDate > today ||
         (cert.arsstammaDatum && cert.certificateDate < cert.arsstammaDatum)) {
       return issue('ACC-CERT', 'error', 'Intygets datum måste ligga mellan stämman och dagens datum.')
     }
@@ -145,7 +147,7 @@ const RULES: Rule[] = [
   },
   (input) => {
     const datering = input.underskrifter.dateringsdatum
-    if (!datering && input.period.start >= '2024-07-01' || datering && datering <= input.period.end) {
+    if (!datering && input.period.start >= '2024-07-01' || datering && (!isCalendarDate(datering) || datering <= input.period.end)) {
       return issue('ACC-DATE', 'error', 'Ange årsredovisningens datum efter balansdagen.')
     }
     if (!datering) return null

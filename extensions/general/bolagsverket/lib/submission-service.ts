@@ -18,8 +18,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { eventBus } from '@/lib/events/bus'
 import { createServiceClientNoCookies } from '@/lib/auth/api-keys'
 import { uploadDocument } from '@/lib/core/documents/document-service'
+import { loadCurrentAnnualReportArtifact } from '@/lib/bokslut/arsredovisning/version-service'
 import { buildIxbrlInput } from '@/lib/bokslut/ixbrl/build-input'
-import { generateK2IxbrlDocument, embedKontrollsumma } from '@/lib/bokslut/ixbrl/document/k2-document'
+import { generateK2IxbrlDocument, embedKontrollsumma, archivedGenerationDate } from '@/lib/bokslut/ixbrl/document/k2-document'
 import { runPreflightChecks } from '@/lib/bokslut/ixbrl/validate/rules'
 import { BolagsverketClient } from './client'
 import type { ExtensionLogger } from '@/lib/extensions/types'
@@ -123,6 +124,7 @@ interface ServiceDeps {
 async function markSubmissionError(
   supabase: SupabaseClient,
   log: ExtensionLogger,
+  companyId: string,
   submissionId: string,
   err: unknown,
 ): Promise<void> {
@@ -130,7 +132,7 @@ async function markSubmissionError(
   const { error } = await supabase
     .from('arsredovisning_submissions')
     .update({ status: 'error', error_message: message.slice(0, 2_000) })
-    .eq('id', submissionId)
+    .eq('company_id', companyId).eq('id', submissionId)
   if (error) {
     log.error('could not mark submission as error', { submissionId, dbError: error.message })
   }
@@ -157,16 +159,22 @@ export async function submitArsredovisning(
   // 0. Double-submission guard: once an upload reached Bolagsverket, a retry
   //    would file a second handling (and store a second audit document).
   //    Refuse while a submission for this period is still open with the
-  //    authority. Rows in draft/kontrollerad/error/registrerad/avslutad do
-  //    not block — retries after failure create a fresh row.
-  const { data: activeRows } = await supabase
+  //    authority. A checked row carrying an archive ID is a pending
+  //    transmission whose receipt must be reconciled before another attempt.
+  const { data: activeRows, error: activeError } = await supabase
     .from('arsredovisning_submissions')
     .select('id, status')
     .eq('company_id', params.companyId)
     .eq('fiscal_period_id', params.fiscalPeriodId)
-    .in('status', [...ACTIVE_SUBMISSION_STATUSES])
+    .eq('environment', client.environment)
+    .or(`status.in.(${ACTIVE_SUBMISSION_STATUSES.join(',')}),and(status.eq.kontrollerad,archived_document_id.not.is.null)`)
     .limit(1)
+  if (activeError) throw activeError
   const active = (activeRows as Array<{ id: string; status: string }> | null)?.[0]
+  if (active?.status === 'kontrollerad') {
+    throw new BolagsverketSubmissionError('BOLAGSVERKET_RECEIPT_UNCONFIRMED',
+      'Föregående försök måste stämmas av.', { submission_id: active.id })
+  }
   if (active) {
     throw new BolagsverketSubmissionError(
       'BOLAGSVERKET_SUBMISSION_EXISTS',
@@ -175,18 +183,49 @@ export async function submitArsredovisning(
     )
   }
 
+  // The form must identify the signer of the actual certificate. It
+  // cannot supply missing facts or change them in the transport document.
+  const input = await buildIxbrlInput(supabase, params.companyId, params.fiscalPeriodId)
+  const preflight = runPreflightChecks(input)
+  if (!preflight.ok) return { outcome: 'preflight_failed', issues: preflight.issues }
+  const cert = input.faststallelseintyg
+  const canonical = (value: string) => value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+  if (canonical(`${cert.signerFirstName} ${cert.signerLastName}`) !==
+      canonical(`${params.undertecknare.fornamn} ${params.undertecknare.efternamn}`) ||
+      canonical(cert.signerRole) !== canonical(params.undertecknare.roll)) {
+    return { outcome: 'preflight_failed', issues: [{ code: 'ACC-CERT', severity: 'error',
+      message: 'Ange samma namn och roll som i årsredovisningens fastställelseintyg.' }] }
+  }
+  const archive = client.environment === 'prod'
+    ? await loadCurrentAnnualReportArtifact(supabase, params.companyId, params.fiscalPeriodId, 'ixbrl')
+    : null
+  // A later transport day must not change the generation-date placeholder.
+  // Read only that date from the integrity-checked archive and require exact
+  // byte equality of the entire rebuilt document below.
+  const generated = archive ? archivedGenerationDate(Buffer.from(archive.bytes).toString('utf8')) : null
+  if (generated && generated >= (cert.certificateDate ?? '') && generated <= cert.genereratDatum) {
+    cert.genereratDatum = generated
+  }
+  let { xhtml } = generateK2IxbrlDocument(input, { isDraft: false })
+  if (client.environment === 'prod' && (!archive || archive.status !== 'signed' ||
+      !Buffer.from(archive.bytes).equals(Buffer.from(xhtml, 'utf8')))) {
+    return { outcome: 'preflight_failed', issues: [{ code: 'ACC-ARCHIVE', severity: 'error',
+      message: 'Underlaget måste vara identiskt med den signerade och arkiverade iXBRL-versionen.' }] }
+  }
+
   // 1. Token (also carries the avtalstext we must gate on).
   const token = await client.createInlamningToken(params.avsandarePnr, orgnr)
 
   // 2. Avtalstext gate (GUIDE §4.2): the user must have accepted THIS version
   //    of the text for THIS company before kontrollera/inlämning may run.
-  const { data: acceptance } = await supabase
+  const { data: acceptance, error: acceptanceError } = await supabase
     .from('bolagsverket_avtal_acceptances')
     .select('id')
     .eq('company_id', params.companyId)
     .eq('user_id', params.userId)
     .eq('avtalstext_andrad', token.avtalstextAndrad)
     .maybeSingle()
+  if (acceptanceError) throw acceptanceError
   const acceptedNow = params.acceptedAvtalstextAndrad === token.avtalstextAndrad
   if (!acceptance && !acceptedNow) {
     return {
@@ -196,56 +235,44 @@ export async function submitArsredovisning(
     }
   }
   if (!acceptance && acceptedNow) {
-    await supabase.from('bolagsverket_avtal_acceptances').insert({
+    const { error } = await supabase.from('bolagsverket_avtal_acceptances').insert({
       company_id: params.companyId,
       user_id: params.userId,
       avtalstext_andrad: token.avtalstextAndrad,
     })
+    if (error) throw error
   }
-
-  // 3. Generate the iXBRL + local pre-flight (layer 1) — cheaper than a
-  //    kontrollera round-trip and catches data problems with better messages.
-  const input = await buildIxbrlInput(supabase, params.companyId, params.fiscalPeriodId, {
-    undertecknare: {
-      firstName: params.undertecknare.fornamn,
-      lastName: params.undertecknare.efternamn,
-      role: params.undertecknare.roll,
-    },
-  })
-  const preflight = runPreflightChecks(input)
-  if (!preflight.ok) {
-    return { outcome: 'preflight_failed', issues: preflight.issues }
-  }
-  let { xhtml } = generateK2IxbrlDocument(input)
 
   // 4. Kontrollsumma (TA §4.5, recommended): tag the checksum into <head> so
   //    the kvittens email carries a verifiable hash. Non-fatal on failure.
   let kontrollsumma: string | null = null
-  try {
-    const checksumToken = await client.createChecksumToken(params.avsandarePnr, orgnr)
-    const checksum = await client.createChecksum(
-      checksumToken.token,
-      Buffer.from(xhtml, 'utf8').toString('base64'),
-    )
-    kontrollsumma = checksum.kontrollsumma
-    xhtml = embedKontrollsumma(xhtml, checksum.kontrollsumma, checksum.algoritm)
-  } catch (err) {
-    kontrollsumma = null
-    log.warn('kontrollsumma generation failed — continuing without embedded checksum', {
-      companyId: params.companyId,
-      fiscalPeriodId: params.fiscalPeriodId,
-      error: err instanceof Error ? err.message : String(err),
-    })
+  // Never modify the signed archive by embedding optional metadata.
+  if (!archive) {
+    try {
+      const checksumToken = await client.createChecksumToken(params.avsandarePnr, orgnr)
+      const checksum = await client.createChecksum(
+        checksumToken.token,
+        Buffer.from(xhtml, 'utf8').toString('base64'),
+      )
+      kontrollsumma = checksum.kontrollsumma
+      xhtml = embedKontrollsumma(xhtml, checksum.kontrollsumma, checksum.algoritm)
+    } catch (err) {
+      kontrollsumma = null
+      log.warn('kontrollsumma generation failed — continuing without embedded checksum', {
+        companyId: params.companyId,
+        fiscalPeriodId: params.fiscalPeriodId,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    }
   }
 
   const fileBase64 = Buffer.from(xhtml, 'utf8').toString('base64')
 
   // R14: hash the EXACT payload and derive a deterministic idempotency key.
-  // A retry of the identical document maps to the same key; the partial
-  // unique index on active submissions makes a double-filing impossible even
-  // if the app-level guard above is bypassed.
+  // The payload key covers repeated identical uploads. A separate unique
+  // reservation below serializes the period even for different documents.
   const payloadHash = createHash('sha256').update(xhtml, 'utf8').digest('hex')
-  const idempotencyKey = `${params.fiscalPeriodId}:${payloadHash.slice(0, 32)}`
+  const idempotencyKey = `${client.environment}:${params.fiscalPeriodId}:${payloadHash.slice(0, 32)}`
 
   // 5. Create the submission row (draft) before talking to Bolagsverket so
   //    every attempt is traceable.
@@ -275,19 +302,20 @@ export async function submitArsredovisning(
   }
   const submissionId = (submissionRow as { id: string }).id
 
-  // Steps 6–8 talk to Bolagsverket with a persisted row in play. Any failure
-  // here must flip the row to status='error' with the message — otherwise it
-  // sits in draft/kontrollerad forever and the failed attempt is invisible.
+  // Once transmission starts, even a timeout may mean the authority
+  // holds a copy. Keep the durable marker until the receipt is reconciled.
+  let transmissionStarted = false
   let svar: Awaited<ReturnType<BolagsverketClient['lamnaIn']>>
   let utfall: KontrolleraUtfall[]
   try {
     // 6. Kontrollera (layer 3) — always run; surface utfall to the user.
     const kontrollSvar = await client.kontrollera(token.token, fileBase64, 'arsredovisning_komplett')
     utfall = kontrollSvar.utfall ?? []
-    await supabase
+    const checked = await supabase
       .from('arsredovisning_submissions')
       .update({ status: 'kontrollerad', kontrollera_utfall: utfall })
-      .eq('id', submissionId)
+      .eq('company_id', params.companyId).eq('id', submissionId).eq('status', 'draft').select('id').single()
+    if (checked.error || !checked.data) throw new Error('Kunde inte spara kontrollresultatet.')
     const hasBlocking = utfall.some((item) => item.typ?.toLowerCase() === 'error')
     if (utfall.length > 0 && (hasBlocking || !params.ignoreWarnings)) {
       return { outcome: 'kontrollera_stopped', submissionId, utfall }
@@ -295,47 +323,72 @@ export async function submitArsredovisning(
 
     // 7. Store the exact uploaded bytes as räkenskapsinformation (7-year
     //    retention, Accounting Guard Rail #7) BEFORE upload.
-    let dokumentId: string | null = null
-    try {
-      const buffer = Buffer.from(xhtml, 'utf8')
-      const doc = await uploadDocument(
-        supabase,
-        params.userId,
-        params.companyId,
-        {
-          name: `arsredovisning-${input.period.end}-inlamnad.xhtml`,
-          buffer: buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
-          type: 'application/xhtml+xml',
-        },
-        { upload_source: 'system' },
-      )
-      dokumentId = doc.id
-    } catch (err) {
-      // R14: an archiving failure BLOCKS the filing. Without the stored
-      // bytes the legally-filed document is not reproducible from our
-      // archive (Guard Rail #7 / BFL 7 kap) — the submission must not
-      // proceed and the row is marked error for a clean retry.
-      const message = err instanceof Error ? err.message : String(err)
-      log.error('failed to archive the filed .xhtml as räkenskapsinformation — blocking submission', {
-        submissionId,
-        companyId: params.companyId,
-        error: message,
-      })
-      await supabase
-        .from('arsredovisning_submissions')
-        .update({
-          status: 'error',
-          error_message: `Dokumentarkivering misslyckades — inlämningen blockerades: ${message}`.slice(0, 2_000),
+    let dokumentId = archive?.document_id
+    if (!dokumentId) {
+      try {
+        const buffer = Buffer.from(xhtml, 'utf8')
+        const doc = await uploadDocument(
+          supabase,
+          params.userId,
+          params.companyId,
+          {
+            name: `arsredovisning-${input.period.end}-inlamnad.xhtml`,
+            buffer: buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
+            type: 'application/xhtml+xml',
+          },
+          { upload_source: 'system' },
+        )
+        dokumentId = doc.id
+      } catch (err) {
+        // R14: an archiving failure BLOCKS the filing. Without the stored
+        // bytes the legally-filed document is not reproducible from our
+        // archive (Guard Rail #7 / BFL 7 kap) — the submission must not
+        // proceed and the row is marked error for a clean retry.
+        const message = err instanceof Error ? err.message : String(err)
+        log.error('failed to archive the filed .xhtml as räkenskapsinformation — blocking submission', {
+          submissionId,
+          companyId: params.companyId,
+          error: message,
         })
-        .eq('id', submissionId)
-      throw new BolagsverketSubmissionError(
-        'BOLAGSVERKET_ARCHIVE_FAILED',
-        'Dokumentet kunde inte arkiveras som räkenskapsinformation — inlämningen avbröts. Försök igen.',
-        { submission_id: submissionId },
-      )
+        await supabase
+          .from('arsredovisning_submissions')
+          .update({
+            status: 'error',
+            error_message: `Dokumentarkivering misslyckades — inlämningen blockerades: ${message}`.slice(0, 2_000),
+          })
+          .eq('company_id', params.companyId).eq('id', submissionId)
+        throw new BolagsverketSubmissionError(
+          'BOLAGSVERKET_ARCHIVE_FAILED',
+          'Dokumentet kunde inte arkiveras som räkenskapsinformation — inlämningen avbröts. Försök igen.',
+          { submission_id: submissionId },
+        )
+      }
     }
 
+    if (archive) {
+      // Recheck the version after approval and remote validation.
+      const current = await supabase.from('annual_report_projects').select('id')
+        .eq('company_id', params.companyId).eq('fiscal_period_id', params.fiscalPeriodId)
+        .eq('current_version_id', archive.version_id).eq('annual_report_locked', true)
+        .eq('submission_blocked', false).eq('status', 'signed').single()
+      if (current.error || !current.data) throw new BolagsverketSubmissionError(
+        'BOLAGSVERKET_ARCHIVE_FAILED', 'Den signerade versionen är inte längre aktuell.')
+    }
+    const prepared = await supabase.from('arsredovisning_submissions')
+      // dokument_id also keeps the archive FK protected from deletion while
+      // the outcome is uncertain (archived_document_id alone is ON DELETE SET NULL).
+      .update({ archived_document_id: dokumentId, dokument_id: dokumentId,
+        error_message: 'Kvittens inväntas. Kontrollera ärendet före nytt försök.' })
+      .eq('company_id', params.companyId).eq('id', submissionId)
+      .eq('status', 'kontrollerad').is('archived_document_id', null).select('id').single()
+    if (prepared.error?.code === '23505') {
+      throw new BolagsverketSubmissionError('BOLAGSVERKET_SUBMISSION_EXISTS',
+        'Ett annat inlämningsförsök för perioden har redan påbörjats.', { submission_id: submissionId })
+    }
+    if (prepared.error || !prepared.data) throw new Error('Kunde inte spara arkivreferensen.')
+
     // 8. Lämna in till eget utrymme.
+    transmissionStarted = true
     svar = await client.lamnaIn(token.token, {
       undertecknare: params.undertecknare.pnr,
       epostadresser: [params.undertecknare.epost],
@@ -344,10 +397,11 @@ export async function submitArsredovisning(
       typ: 'arsredovisning_komplett',
     })
 
-    const { error: uploadUpdateError } = await supabase
+    const { data: stored, error: uploadUpdateError } = await supabase
       .from('arsredovisning_submissions')
       .update({
         status: 'uploaded',
+        error_message: null,
         idnummer: svar.handlingsinfo.idnummer,
         sha256_checksumma: svar.handlingsinfo.sha256checksumma,
         bolagsverket_url: svar.url,
@@ -355,20 +409,23 @@ export async function submitArsredovisning(
         archived_document_id: dokumentId,
         uploaded_at: new Date().toISOString(),
       })
-      .eq('id', submissionId)
-    if (uploadUpdateError) {
+      .eq('company_id', params.companyId).eq('id', submissionId).eq('status', 'kontrollerad').select('id').single()
+    if (uploadUpdateError || !stored) {
       log.error('failed to persist uploaded state after successful inlämning', {
         submissionId,
         idnummer: svar.handlingsinfo.idnummer,
-        dbError: uploadUpdateError.message,
+        dbError: uploadUpdateError?.message,
       })
+      throw new Error('Kvittensen kunde inte sparas.')
     }
   } catch (err) {
-    await markSubmissionError(supabase, log, submissionId, err)
+    if (transmissionStarted) throw new BolagsverketSubmissionError(
+      'BOLAGSVERKET_RECEIPT_UNCONFIRMED', 'Kvittensen måste stämmas av.', { submission_id: submissionId })
+    await markSubmissionError(supabase, log, params.companyId, submissionId, err)
     throw err // preserved for the route's error mapping (5xx / upstream status)
   }
 
-  await eventBus.emit({
+  if (client.environment === 'prod') await eventBus.emit({
     type: 'arsredovisning.uploaded',
     payload: {
       submissionId,
@@ -484,6 +541,7 @@ const STATUS_MAP: Record<string, SubmissionStatus> = {
 const notification = z.object({
   id: z.string().regex(/^\d{10}$/),
   nr: z.number().int().safe().min(-1),
+  tid: z.string().datetime({ offset: true }).refine(value => Date.parse(value) <= Date.now()),
   data: z.object({
     version: z.literal('2.0'),
     status: z.string().min(1),
@@ -508,7 +566,7 @@ export function orderPolledHandelser(messages: HandelseMeddelande[], orgnr: stri
     if (!notification.safeParse(message).success) throw new Error('Invalid annual report notification')
     if (message.id !== orgnr || message.nr < 0 || !Object.hasOwn(STATUS_MAP, message.data.status)) continue
     const prior = unique.get(message.nr)
-    if (prior && (prior.data.status !== message.data.status ||
+    if (prior && (Date.parse(prior.tid) !== Date.parse(message.tid) || prior.data.status !== message.data.status ||
         documentNumbers(prior) !== documentNumbers(message))) {
       throw new Error('Conflicting annual report notifications')
     }
@@ -591,7 +649,7 @@ export async function applyHandelse(
     // delayed request between the two receipts can undo a later response.
     const update: Record<string, unknown> = { last_handelse_nr: message.nr }
     if (!unchanged) update.status = mapped
-    if (mapped === 'registrerad') update.registered_at = new Date().toISOString()
+    if (mapped === 'registrerad') update.registered_at = new Date(message.tid).toISOString()
     const write = serviceClient
       .from('arsredovisning_submissions')
       .update(update)

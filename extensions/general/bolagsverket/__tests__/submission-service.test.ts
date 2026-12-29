@@ -3,14 +3,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { eventBus } from '@/lib/events/bus'
 import { createQueuedMockSupabase } from '@/tests/helpers'
 
+vi.mock('@/lib/bokslut/arsredovisning/version-service', () => ({
+  loadCurrentAnnualReportArtifact: vi.fn(),
+}))
 vi.mock('@/lib/bokslut/ixbrl/build-input', () => ({
   buildIxbrlInput: vi.fn(async () => ({
     entryPointId: 'k2-ab-risbs-2024-09-12',
+    faststallelseintyg: { signerFirstName: 'Anna', signerLastName: 'Svensson', signerRole: 'VD' },
     period: { start: '2025-01-01', end: '2025-12-31' },
   })),
 }))
 vi.mock('@/lib/bokslut/ixbrl/document/k2-document', () => ({
   generateK2IxbrlDocument: vi.fn(() => ({ xhtml: '<?xml version="1.0"?><html></html>' })),
+  archivedGenerationDate: vi.fn(() => null),
   embedKontrollsumma: vi.fn((xhtml: string) => xhtml),
 }))
 vi.mock('@/lib/bokslut/ixbrl/validate/rules', () => ({
@@ -25,6 +30,7 @@ vi.mock('@/lib/auth/api-keys', () => ({
   }),
 }))
 
+import { loadCurrentAnnualReportArtifact } from '@/lib/bokslut/arsredovisning/version-service'
 import { uploadDocument } from '@/lib/core/documents/document-service'
 import {
   applyHandelse,
@@ -52,21 +58,32 @@ function makeRecordingSupabase(results: Array<{ data?: unknown; error?: unknown 
   const inserts: Array<{ table: string; payload: Record<string, unknown> }> = []
   const next = () => results[idx++] ?? { data: null, error: null }
   const makeBuilder = (table: string) => {
+    const filters = new Map<string, unknown>()
+    let update = false
     const b: Record<string, unknown> = {}
-    for (const m of ['select', 'eq', 'in', 'order', 'limit']) {
+    for (const m of ['select', 'eq', 'or', 'in', 'order', 'limit', 'is']) {
       b[m] = () => b
+    }
+    b.eq = (key: string, value: unknown) => { filters.set(key, value); return b }
+    const finish = () => {
+      if (update && table === 'arsredovisning_submissions') {
+        expect(filters.get('company_id')).toBe('company-1')
+        expect(filters.get('id')).toBeTruthy()
+      }
+      return next()
     }
     b.insert = (payload: Record<string, unknown>) => {
       inserts.push({ table, payload })
       return b
     }
     b.update = (payload: Record<string, unknown>) => {
+      update = true
       updates.push({ table, payload })
       return b
     }
-    b.single = async () => next()
-    b.maybeSingle = async () => next()
-    b.then = (resolve: (v: unknown) => void) => resolve(next())
+    b.single = async () => finish()
+    b.maybeSingle = async () => finish()
+    b.then = (resolve: (v: unknown) => void) => resolve(finish())
     return b
   }
   return { supabase: { from: (table: string) => makeBuilder(table) } as never, updates, inserts }
@@ -309,6 +326,18 @@ describe('applyHandelse', () => {
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('conflicting sequence'), expect.anything())
   })
 
+  it('uses the original decision timestamp on delayed deliveries and rejects impossible instants', async () => {
+    const event = message({ data: { ...message().data, status: 'arsred_registrerad' } })
+    const db = makeRecordingSupabase([{ data: [{ id: 'one', status: 'inkommen' }] }, { data: { id: 'one' } }])
+    expect(await applyHandelse(db.supabase, event, ['company-1'], undefined, 'prod')).toBe(1)
+    expect(db.updates[0].payload.registered_at).toBe('2026-06-01T08:00:00.000Z')
+    for (const tid of ['2099-01-01T00:00:00Z', '2026-02-29T11:00:00Z', '2026-03-01T11:00:00']) {
+      expect(await applyHandelse(db.supabase, { ...event, tid }, ['company-1'], undefined, 'prod')).toBe(0)
+    }
+    expect(db.updates).toHaveLength(1)
+    expect(() => orderPolledHandelser([event, { ...event, tid: '2026-06-01T10:01:00+02:00' }], event.id)).toThrow('Conflicting')
+  })
+
   it('keeps acceptance registrations out of production notifications', async () => {
     const emitted = vi.fn()
     eventBus.on('arsredovisning.registered', emitted)
@@ -450,14 +479,14 @@ describe('submitArsredovisning', () => {
     })
   })
 
-  it('marks the submission row as error and rethrows when inlämning fails', async () => {
+  it('retains the archive pending reconciliation after a transport failure', async () => {
     const { supabase, updates } = makeRecordingSupabase([
       { data: { org_number: '5560001111' } }, // getOrgnr
       { data: [] },                            // no active submission
       { data: { id: 'acc-1' } },               // avtal acceptance exists
       { data: { id: 'sub-1' } },               // insert submission row
-      {},                                      // update → kontrollerad
-      {},                                      // markSubmissionError update
+      { data: { id: 'sub-1' } },               // update → kontrollerad
+      { data: { id: 'sub-1' } },               // prepared
     ])
     const client = makeClientMock({
       lamnaIn: vi.fn(async () => {
@@ -468,12 +497,111 @@ describe('submitArsredovisning', () => {
 
     await expect(
       submitArsredovisning({ supabase, client, appUrl: 'https://app.test', log }, submitParams),
-    ).rejects.toThrow('inlamning exploded')
+    ).rejects.toMatchObject({ code: 'BOLAGSVERKET_RECEIPT_UNCONFIRMED' })
+    expect(updates.at(-1)?.payload).toMatchObject({ archived_document_id: 'doc-1' })
+    expect(updates.some(u => u.payload.status === 'error')).toBe(false)
+  })
 
-    const errorUpdate = updates.find((u) => u.payload.status === 'error')
-    expect(errorUpdate).toBeDefined()
-    expect(errorUpdate!.table).toBe('arsredovisning_submissions')
-    expect(errorUpdate!.payload.error_message).toContain('inlamning exploded')
+  const preparation = [
+    { data: { org_number: '5560001111' } }, { data: [] }, { data: { id: 'acc-1' } },
+    { data: { id: 'sub-1' } }, { data: { id: 'sub-1' } },
+  ]
+
+  it('refuses a change of signer or role before requesting a token', async () => {
+    for (const change of [{ roll: 'Styrelseledamot' }, { efternamn: 'Persson' }]) {
+      const { supabase } = makeRecordingSupabase(preparation)
+      const createInlamningToken = vi.fn()
+      const result = await submitArsredovisning(
+        { supabase, client: makeClientMock({ createInlamningToken }), appUrl: '', log: makeLog() },
+        { ...submitParams, undertecknare: { ...submitParams.undertecknare, ...change } },
+      )
+      expect(result).toMatchObject({ outcome: 'preflight_failed', issues: [{ code: 'ACC-CERT' }] })
+      expect(createInlamningToken).not.toHaveBeenCalled()
+    }
+  })
+
+  it('does not send if the signed artifact is missing or differs from the checked document', async () => {
+    for (const archive of [null, { status: 'signed', bytes: new ArrayBuffer(1) }]) {
+      vi.mocked(loadCurrentAnnualReportArtifact).mockResolvedValueOnce(archive as never)
+      const { supabase } = makeRecordingSupabase(preparation)
+      const createInlamningToken = vi.fn()
+      const result = await submitArsredovisning(
+        { supabase, client: makeClientMock({ environment: 'prod', createInlamningToken }), appUrl: '', log: makeLog() },
+        submitParams,
+      )
+      expect(result).toMatchObject({ outcome: 'preflight_failed', issues: [{ code: 'ACC-ARCHIVE' }] })
+      expect(createInlamningToken).not.toHaveBeenCalled()
+    }
+  })
+
+  it('sends only unchanged signed bytes, using the existing document id and no optional injection', async () => {
+    const bytes = new TextEncoder().encode('<?xml version="1.0"?><html></html>').buffer
+    vi.mocked(loadCurrentAnnualReportArtifact).mockResolvedValueOnce({
+      status: 'signed', bytes, version_id: 'v1', document_id: 'archive-1',
+    } as never)
+    const { supabase, updates } = makeRecordingSupabase([...preparation, { data: { id: 'project' } },
+      { data: { id: 'sub-1' } }, { data: { id: 'sub-1' } }])
+    const createChecksumToken = vi.fn()
+    const emitted = vi.fn()
+    eventBus.on('arsredovisning.uploaded', emitted)
+    const client = makeClientMock({ environment: 'prod', createChecksumToken })
+    const result = await submitArsredovisning({ supabase, client, appUrl: '', log: makeLog() }, submitParams)
+    expect(result.outcome).toBe('uploaded')
+    expect(emitted).toHaveBeenCalledOnce()
+    expect(uploadDocument).not.toHaveBeenCalled()
+    expect(createChecksumToken).not.toHaveBeenCalled()
+    expect(updates.at(-1)?.payload).toMatchObject({ status: 'uploaded', archived_document_id: 'archive-1' })
+  })
+
+  it('D2 returns a conflict before transmission when the competing preparation wins', async () => {
+    const { supabase, updates } = makeRecordingSupabase([
+      ...preparation, { error: { code: '23505', message: 'annual_submission_reservation' } },
+    ])
+    const lamnaIn = vi.fn()
+    const emitted = vi.fn()
+    eventBus.on('arsredovisning.uploaded', emitted)
+    await expect(submitArsredovisning({
+      supabase, client: makeClientMock({ lamnaIn }), appUrl: '', log: makeLog(),
+    }, submitParams)).rejects.toMatchObject({
+      code: 'BOLAGSVERKET_SUBMISSION_EXISTS', details: { submission_id: 'sub-1' },
+    })
+    expect(lamnaIn).not.toHaveBeenCalled()
+    expect(emitted).not.toHaveBeenCalled()
+    expect(updates.at(-2)?.payload).toMatchObject({ archived_document_id: 'doc-1', dokument_id: 'doc-1' })
+    expect(updates.at(-1)?.payload.status).toBe('error')
+  })
+
+  it('does not send when archive marking fails or the current project changed', async () => {
+    for (const environment of ['test', 'prod']) {
+      if (environment === 'prod') vi.mocked(loadCurrentAnnualReportArtifact).mockResolvedValueOnce({
+        status: 'signed', bytes: new TextEncoder().encode('<?xml version="1.0"?><html></html>').buffer,
+        version_id: 'v1', document_id: 'archive-1',
+      } as never)
+      const { supabase } = makeRecordingSupabase([...preparation, { data: null }])
+      const lamnaIn = vi.fn()
+      await expect(submitArsredovisning({
+        supabase, client: makeClientMock({ environment, lamnaIn }), appUrl: '', log: makeLog(),
+      }, submitParams)).rejects.toThrow()
+      expect(lamnaIn).not.toHaveBeenCalled()
+    }
+  })
+
+  it('requires manual reconciliation if a successful upload cannot be recorded locally', async () => {
+    const emitted = vi.fn()
+    eventBus.on('arsredovisning.uploaded', emitted)
+    const { supabase, updates } = makeRecordingSupabase([...preparation, { data: { id: 'sub-1' } },
+      { error: { message: 'write failed' } }])
+    await expect(submitArsredovisning({
+      supabase, client: makeClientMock(), appUrl: '', log: makeLog(),
+    }, submitParams)).rejects.toMatchObject({ code: 'BOLAGSVERKET_RECEIPT_UNCONFIRMED' })
+    expect(updates.some(u => u.payload.status === 'error')).toBe(false)
+    expect(emitted).not.toHaveBeenCalled()
+    const pending = makeRecordingSupabase([preparation[0], { data: [{ id: 'sub-1', status: 'kontrollerad' }] }])
+    const createInlamningToken = vi.fn()
+    await expect(submitArsredovisning({
+      supabase: pending.supabase, client: makeClientMock({ createInlamningToken }), appUrl: '', log: makeLog(),
+    }, submitParams)).rejects.toMatchObject({ code: 'BOLAGSVERKET_RECEIPT_UNCONFIRMED' })
+    expect(createInlamningToken).not.toHaveBeenCalled()
   })
 
   it('BLOCKS the filing when the document archive fails (R14): row → error, throws, no lamnaIn', async () => {
@@ -483,7 +611,7 @@ describe('submitArsredovisning', () => {
       { data: [] },                            // no active submission
       { data: { id: 'acc-1' } },               // avtal acceptance exists
       { data: { id: 'sub-1' } },               // insert submission row
-      {},                                      // update → kontrollerad
+      { data: { id: 'sub-1' } },               // update → kontrollerad
       {},                                      // update → error (archive block)
       {},                                      // markSubmissionError (outer catch)
     ])
@@ -526,8 +654,9 @@ describe('submitArsredovisning', () => {
       { data: [] },                            // no active submission
       { data: { id: 'acc-1' } },               // avtal acceptance exists
       { data: { id: 'sub-1' } },               // insert submission row
-      {},                                      // update → kontrollerad
-      {},                                      // update → uploaded
+      { data: { id: 'sub-1' } },               // update → kontrollerad
+      { data: { id: 'sub-1' } },               // prepared
+      { data: { id: 'sub-1' } },               // update → uploaded
       // ensureSubscription throws on the empty appUrl before any query.
     ])
     const log = makeLog()
@@ -545,7 +674,7 @@ describe('submitArsredovisning', () => {
     const xhtml = '<?xml version="1.0"?><html></html>'
     const expectedHash = createHash('sha256').update(xhtml, 'utf8').digest('hex')
     expect(insert!.payload.payload_hash).toBe(expectedHash)
-    expect(insert!.payload.idempotency_key).toBe(`period-1:${expectedHash.slice(0, 32)}`)
+    expect(insert!.payload.idempotency_key).toBe(`test:period-1:${expectedHash.slice(0, 32)}`)
 
     // The uploaded row references the archived räkenskapsinformation copy.
     const uploadedUpdate = updates.find((u) => u.payload.status === 'uploaded')

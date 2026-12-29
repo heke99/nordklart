@@ -1,7 +1,7 @@
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { isSwedishHolidayISO } from '@/lib/tax/swedish-holidays'
 
-function isCalendarDate(value: string) {
+export function isCalendarDate(value: string) {
   const date = new Date(value)
   return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value
 }
@@ -52,8 +52,12 @@ export function annualDeadlines(periodEnd: string, meeting: string) {
 export function signatureDay(value?: string | null) {
   if (!value) return null
   if (isCalendarDate(value)) return value
+  // Date alone normalizes 29 February in a non-leap year to 1 March.
+  // An instant without a zone would also depend on the viewer's time zone.
+  if (!isCalendarDate(value.slice(0, 10)) ||
+      !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return null
   const instant = new Date(value)
-  return value.includes('T') && Number.isFinite(instant.valueOf()) ? stockholmToday(instant) : null
+  return Number.isFinite(instant.valueOf()) ? stockholmToday(instant) : null
 }
 
 export function validSignatureDay(

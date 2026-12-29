@@ -8,7 +8,7 @@ import { ArsredovisningPDF } from '../arsredovisning-pdf'
 import { runAnnualReportPreflight } from '../preflight'
 import { compareCoreAmounts, coreAmountsFromAnnualReport, coreAmountsFromIxbrl } from '../core-amounts'
 import { buildIxbrlInput } from '../../ixbrl/build-input'
-import { generateK2IxbrlDocument } from '../../ixbrl/document/k2-document'
+import { archivedGenerationDate, generateK2IxbrlDocument } from '../../ixbrl/document/k2-document'
 import { runPreflightChecks } from '../../ixbrl/validate/rules'
 import {
   buildK2FormalReportModel,
@@ -318,4 +318,33 @@ it.each([
   const ix = await input()
   const check = runPreflightChecks({ ...ix, period: { ...ix.period, start, end } }, '2027-04-01')
   expect(check.errors.map(e => e.code).filter(code => ['1046','ACC-PERIOD'].includes(code))).toEqual(problem ? [problem] : [])
+})
+
+it.each([
+  { certificate_signer_name: null },
+  { certificate_signer_role: null },
+  { certificate_signed_at: '2026-04-31', agm_date: '2026-04-30' },
+  { certificate_signed_at: '2026-05-25' },
+])('F140 does not fill in missing certificate details or accept invalid dates (%j)', async (changes) => {
+  const annualReport = {
+    ...data,
+    forvaltningsberattelse: { ...data.forvaltningsberattelse, ...changes },
+  }
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  expect(runPreflightChecks(ix, todayIso).errors.map(issue => issue.code)).toContain(
+    'certificate_signed_at' in changes ? 'ACC-CERT' : '1169',
+  )
+  if ('certificate_signer_name' in changes) expect(ix.faststallelseintyg.signerFirstName).toBe('')
+  if ('certificate_signer_role' in changes) expect(ix.faststallelseintyg.signerRole).toBe('')
+})
+
+it('D2 preserves a prior generation day when comparing a later export to the signed archive', async () => {
+  const ix = await input()
+  const original = generateK2IxbrlDocument(ix).xhtml
+  const later = { ...ix, faststallelseintyg: { ...ix.faststallelseintyg, genereratDatum: '2026-06-05' } }
+  expect(generateK2IxbrlDocument(later).xhtml).not.toBe(original)
+  const day = archivedGenerationDate(original)
+  expect(day).toBe(todayIso)
+  later.faststallelseintyg.genereratDatum = day!
+  expect(generateK2IxbrlDocument(later).xhtml).toBe(original)
 })

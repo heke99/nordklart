@@ -159,6 +159,7 @@ async function run() {
         {
           nr,
           id: '5560001111',
+          tid: new Date().toISOString(),
           data: {
             version: '2.0',
             status: 'arsred_' + status,

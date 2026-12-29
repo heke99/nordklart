@@ -2905,6 +2905,16 @@ const BOLAGSVERKET: Record<string, StructuredErrorEntry> = {
     message_sv: 'Bolagsverket-integrationen saknar nödvändig konfiguration.',
     message_en: 'Required Bolagsverket configuration is missing.',
   },
+  BOLAGSVERKET_ARCHIVE_FAILED: {
+    httpStatus: 409,
+    message_sv: 'Arkivhandlingen kunde inte säkerställas. Kontrollera årsredovisningens version innan du försöker igen.',
+    message_en: 'The archive could not be verified. Check the report version before trying again.',
+  },
+  BOLAGSVERKET_RECEIPT_UNCONFIRMED: {
+    httpStatus: 409,
+    message_sv: 'Uppladdningen kan ha gått igenom. Kontrollera ärendet hos Bolagsverket och stäm av kvittensen innan du gör ett nytt försök.',
+    message_en: 'The upload may have succeeded. Reconcile the receipt with Bolagsverket before trying again.',
+  },
   BOLAGSVERKET_SUBMISSION_EXISTS: {
     httpStatus: 409,
     message_sv: 'Det finns redan en aktiv inlämning för perioden.',

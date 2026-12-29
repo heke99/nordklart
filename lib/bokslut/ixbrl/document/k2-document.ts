@@ -1270,3 +1270,9 @@ export function embedKontrollsumma(xhtml: string, kontrollsumma: string, algorit
     `<meta name="ixbrl.innehall.kontrollsumman.algoritm" content="${escapeAttr(algoritm)}"/>\n`
   return xhtml.replace('</head>', meta + '</head>')
 }
+
+/** Read the date placeholder of a generated file. This does not authenticate
+ * the file. Transport must still verify the complete archive byte for byte. */
+export function archivedGenerationDate(xhtml: string): string | null {
+  return /<ix:nonNumeric\b[^>]* id="ID_DATUM_UNDERTECKNANDE_FASTSTALLELSEINTYG"[^>]*>(\d{4}-\d{2}-\d{2})<\/ix:nonNumeric>/.exec(xhtml)?.[1] ?? null
+}

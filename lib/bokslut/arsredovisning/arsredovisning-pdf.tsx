@@ -177,7 +177,7 @@ function PageChrome({
  * so instead of asserting it.
  */
 export function FaststallelseText({ data }: { data: ArsredovisningData }) {
-  const role = clean(data.forvaltningsberattelse.certificate_signer_role) || 'styrelseledamot'
+  const role = clean(data.forvaltningsberattelse.certificate_signer_role) || '____________________'
   const company = clean(data.company.name)
   const date = data.forvaltningsberattelse.agm_date ?? '____________________'
   if (data.forvaltningsberattelse.agm_accounts_adopted !== true) {
@@ -433,7 +433,7 @@ export function ArsredovisningPDF({
               </View>
               <Text style={{ width: 180 }}>
                 {clean(signature.role)}
-                {signatureCaption(signature.signed_at, data.fiscal_period.period_end)}
+                {signatureCaption(signature.status === 'signed' ? signature.signed_at : null, data.fiscal_period.period_end)}
               </Text>
             </View>
           ))
@@ -459,7 +459,7 @@ export function ArsredovisningPDF({
             <Text>{clean(data.forvaltningsberattelse.certificate_signer_name) || ' '}</Text>
           </View>
           <Text style={{ width: 240 }}>
-            {clean(data.forvaltningsberattelse.certificate_signer_role) || 'Styrelseledamot (närvarande vid stämman)'}
+            {clean(data.forvaltningsberattelse.certificate_signer_role) || 'Roll saknas'}
           </Text>
         </View>
         <Text style={[styles.paragraph, { marginTop: 30, fontSize: 9, color: '#666' }]}>
