@@ -55,6 +55,10 @@ export function SalaryOverridePanel(props: SalaryOverridePanelProps) {
     props.avgifterBasisOverride !== null
 
   async function handleSave() {
+    if (taxStr.trim() && !Number.isSafeInteger(num(taxStr))) {
+      toast({ title: 'Ange skatteavdraget i hela kronor.', variant: 'destructive' })
+      return
+    }
     setSaving(true)
     try {
       const body = {
@@ -151,11 +155,11 @@ export function SalaryOverridePanel(props: SalaryOverridePanelProps) {
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="tax_override" className="text-xs">
-                Skatteavdrag (kr)
+                Skatteavdrag (hela kr)
               </Label>
               <Input
                 id="tax_override"
-                inputMode="decimal"
+                inputMode="numeric"
                 placeholder={String(props.taxWithheld)}
                 value={taxStr}
                 onChange={(e) => setTaxStr(e.target.value)}

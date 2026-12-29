@@ -1,3 +1,4 @@
+import { agiPayment } from './agi/payment'
 import { bookedMonthBases, type MonthBases, payHistory } from './pay-history'
 import { effectivePay, isNetDeduction } from './effective-pay'
 import { forPayrollCalculation } from '@/lib/salary/employee-identity'
@@ -330,7 +331,7 @@ export async function runSalaryCalculation(
   let totalGross = 0
   let totalTax = 0
   let totalNet = 0
-  let totalAvgifter = 0
+  const feeRows: Parameters<typeof agiPayment>[0] = []
   let totalVacationAccrual = 0
   let totalEmployerCost = 0
 
@@ -676,10 +677,21 @@ export async function runSalaryCalculation(
     totalGross += result.grossSalary
     totalTax += result.taxWithheld
     totalNet += result.netSalary
-    totalAvgifter += result.avgifterAmount
+    feeRows.push({
+      gross_salary: result.grossSalary,
+      tax_withheld: result.taxWithheld,
+      avgifter_rate: result.avgifterRate,
+      avgifter_basis: result.avgifterBasis,
+      avgifter_category: result.avgifterCategory,
+      avgifter_amount: result.avgifterAmount,
+      calculation_breakdown: { bookedMonthAvgifterBasis: monthBases?.byEmployee.get(sre.employee_id) ?? 0 },
+      line_items: lineItems.map(item => ({ item_type: item.itemType, amount: item.amount })),
+    })
     totalVacationAccrual += result.vacationAccrual
-    totalEmployerCost += result.totalEmployerCost
+    totalEmployerCost += result.totalEmployerCost - result.avgifterAmount
   }
+
+  const { totalAvgifterAmount } = agiPayment(feeRows, serializePayrollConfig(config))
 
   // 9. Persist line items, per-employee snapshots, run totals and the frozen
   //    calculation_params in ONE transaction — only while the run is a draft.
@@ -692,9 +704,9 @@ export async function runSalaryCalculation(
       total_gross: roundOre(totalGross),
       total_tax: roundOre(totalTax),
       total_net: roundOre(totalNet),
-      total_avgifter: roundOre(totalAvgifter),
+      total_avgifter: totalAvgifterAmount,
       total_vacation_accrual: roundOre(totalVacationAccrual),
-      total_employer_cost: roundOre(totalEmployerCost),
+      total_employer_cost: roundOre(totalEmployerCost + totalAvgifterAmount),
     },
     p_calculation_params: serializePayrollConfig(config),
   })

@@ -1358,3 +1358,9 @@ describe('L1 monthly youth cap', () => {
     expect(amount).toBeCloseTo(6773.5, 2)
   })
 })
+
+it.each([true, false])('withholds whole SEK before paying the remaining öre, side income=%s', isSidoinkomst => {
+  const result = calculateSalary(makeBasicInput({ monthlySalary: 21029.99, isSidoinkomst }), config2026, [])
+  // 6308.997 must never round to 6309 and take a krona from the recipient.
+  expect(result).toMatchObject({ taxWithheld: 6308, netSalary: 14721.99 })
+})

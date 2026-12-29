@@ -1,5 +1,5 @@
 import { roundOre } from '@/lib/money'
-import { agiPayment, feeCategory, paymentMatches, singlePaymentRun } from './payment'
+import { FUEL_NOT_SUPPORTED, agiFeeBasis, agiPayment, feeCategory, paymentMatches, singlePaymentRun } from './payment'
 import { forPayrollCalculation } from '@/lib/salary/employee-identity'
 /**
  * Shared AGI XML generation + persistence orchestration.
@@ -123,7 +123,7 @@ function sumLineItemAmounts(
 ): number {
   return lineItems
     .filter((li) => types.includes(li.item_type as string))
-    .reduce((sum, li) => sum + ((li.amount as number) || 0), 0)
+    .reduce((sum, li) => sum + Math.round(((li.amount as number) || 0) * 100), 0) / 100
 }
 
 export async function generateAgiDeclaration(
@@ -304,6 +304,15 @@ export async function generateAgiDeclaration(
     return parsed.data
   })
 
+  if (parsedRows.some(row => !row.removed_from_agi && row.line_items?.some(item => item.item_type === 'benefit_fuel'))) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: { message: FUEL_NOT_SUPPORTED } }
+  }
+  if (periodYear >= 2026 && parsedRows.some(row => !row.removed_from_agi && row.avgifter_category === 'vaxa_stod')) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: 'Beräkna om lönen. Från januari 2026 söks växa-stöd separat efter redovisning av arbetsgivaravgifter.',
+    } }
+  }
+
   // Cutoff for the Växa-stöd FK062/FK063 split: pre-2024-05-01 hires get the
   // legacy "första anställda"-flag (FK062); 2024-05-01 and later get the
   // utvidgat växa-stöd flag (FK063). Cutoff from Skatteverket spec (Prop.
@@ -315,10 +324,8 @@ export async function generateAgiDeclaration(
       const lineItems = (sre.line_items ?? []) as Array<{ item_type: string; amount?: number | null; quantity?: number | null }>
 
       const benefitCar = sumLineItemAmounts(lineItems, ['benefit_car'])
-      const benefitFuel = sumLineItemAmounts(lineItems, ['benefit_fuel'])
       const benefitHousing = sumLineItemAmounts(lineItems, ['benefit_housing'])
-      // FK015 kostförmån has its own field — never fold into FK012.
-      // Skatteverket cross-checks the krona-amount against the PBB-schablon.
+      // Meals and other benefits share one box. Drop öre only on the combined value.
       const benefitMeals = sumLineItemAmounts(lineItems, ['benefit_meals'])
       // FK012 SkatteplOvrigaFormanerUlagAG is the catch-all for taxable
       // benefits without their own FK code (bike, wellness, "other") PLUS
@@ -370,7 +377,7 @@ export async function generateAgiDeclaration(
       const isFSkatt = emp?.f_skatt_status === 'f_skatt'
       // Honor advanced-mode per-employee overrides set during review.
       const effectiveTax = Math.trunc(sre.tax_withheld_override ?? sre.tax_withheld)
-      const effectiveAvgifterBasis = sre.avgifter_basis_override ?? sre.avgifter_basis
+      const effectiveAvgifterBasis = agiFeeBasis(sre)
       return {
         personnummer: forPayrollCalculation(emp?.personnummer ?? ''),
         specificationNumber: emp?.specification_number ?? 0,
@@ -380,14 +387,13 @@ export async function generateAgiDeclaration(
         avgifterBasis: effectiveAvgifterBasis,
         fSkattPayment: isFSkatt ? sre.gross_salary : undefined,
         // F-skatt payees: cash goes to FK131 and benefits to the ej-UlagSA
-        // variants (FK132/FK133/FK134/FK137/FK138/FK139). Regular employees
-        // get FK011 + FK012/FK013/FK015/FK018/FK041/FK043.
+        // variants (FK132/FK133/FK134/FK137/FK138). Regular employees
+        // get FK011 + FK012/FK013/FK018/FK041/FK043.
         benefitsExcludedFromSAUnderlag: isFSkatt ? true : undefined,
         benefitCar: benefitCar > 0 ? benefitCar : undefined,
-        benefitFuel: benefitFuel > 0 ? benefitFuel : undefined,
         benefitMeals: benefitMeals > 0 ? benefitMeals : undefined,
         housingBenefit,
-        benefitOther: benefitOther > 0 ? benefitOther : undefined,
+        benefitOther: benefitOther > 0 ? roundOre(benefitOther) : undefined,
         benefitsAdjusted: Boolean(sre.benefits_adjusted),
         vaxaStod,
         sickDays: (sre.sick_days ?? 0) > 0 ? (sre.sick_days ?? 0) : undefined,
@@ -410,7 +416,7 @@ export async function generateAgiDeclaration(
     const cat = (avgifterByCategory as Record<string, { basis: number; amount: number }>)[
       category
     ] || { basis: 0, amount: 0 }
-    cat.basis += sre.avgifter_basis_override ?? sre.avgifter_basis
+    cat.basis += agiFeeBasis(sre)
     cat.amount += sre.avgifter_amount_override ?? sre.avgifter_amount
     ;(avgifterByCategory as Record<string, { basis: number; amount: number }>)[category] = cat
   }
@@ -435,9 +441,9 @@ export async function generateAgiDeclaration(
   }
 
   const totals: AGITotals = {
-    ...agiPayment(activeEmployees),
+    ...agiPayment(activeEmployees, run.calculation_params),
     totalAvgifterBasis: activeEmployees.reduce(
-      (s, e) => s + ((e.avgifter_basis_override ?? e.avgifter_basis) || 0),
+      (s, e) => s + agiFeeBasis(e),
       0,
     ),
     totalSjuklonekostnad: roundOre(totalSjuklonekostnad),
@@ -499,14 +505,14 @@ export async function generateAgiDeclaration(
 
   const payload = {
     xml_content: xml, individuppgifter, salary_run_id: run.id,
-    total_gross: activeEmployees.reduce((sum, e) => sum + e.gross_salary, 0),
+    total_gross: activeEmployees.reduce((sum, e) => sum + Math.trunc(e.gross_salary), 0),
     total_tax: totals.totalTax, total_avgifter_basis: totals.totalAvgifterBasis,
     total_avgifter: totals.totalAvgifterAmount, employee_count: employeeData.length,
     is_correction: isCorrection, status: 'generated',
   }
   const locked = !replacesRun && ['submitted', 'accepted', 'pending_signature'].includes(existingAgi?.status)
   if (locked && existingAgi) {
-    if (!existingAgi.xml_content || !paymentMatches(paymentPeriod, existingAgi, parsedRows)
+    if (!existingAgi.xml_content || !paymentMatches(paymentPeriod, existingAgi, parsedRows, run.calculation_params)
         || existingAgi.employee_count !== payload.employee_count
         || existingAgi.total_gross !== roundOre(payload.total_gross)
         || existingAgi.total_avgifter_basis !== roundOre(payload.total_avgifter_basis)) {

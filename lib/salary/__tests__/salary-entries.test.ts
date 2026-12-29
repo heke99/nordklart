@@ -164,3 +164,34 @@ describe('Shared payroll preview and ledger L2–4', () => {
     expect(debits).toMatchObject({'2920':714.87,'2940':224.61})
   })
 })
+
+it('F100 books 2731 and 2710 in declared kronor without changing the bank payout', async () => {
+  const { toBookingEmployee } = await import('../booking-employee')
+  const row = toBookingEmployee({
+    employee_id:'a', gross_salary:21028.99, tax_withheld:6308, net_salary:14720.99,
+    avgifter_amount:6607.31, avgifter_basis:21028.99, avgifter_rate:.3142,
+    vacation_accrual:0, vacation_accrual_avgifter:0,
+  })
+  const run = {id:'run',period_year:2025,period_month:12,payment_date:'2026-01-23',voucher_series:'L',
+    total_gross:21028.99,total_tax:6308,total_net:14720.99,total_avgifter:6607.31,total_vacation_accrual:0,
+    employees:[row]}
+  const {salaryInput,avgifterInput}=buildPayrollInputs(run,'fy')
+  expect(balance(salaryInput)).toBe(0)
+  expect(balance(avgifterInput!)).toBe(0)
+  const lines=[...salaryInput.lines,...avgifterInput!.lines]
+  expect(Object.fromEntries(lines.map(l=>[l.account_number,l.credit_amount-l.debit_amount])))
+    .toMatchObject({'2710':6308,'1930':14720.99,'2731':6606,'7510':-6606})
+  const benefit = (item_type: string) => ({
+    item_type, amount:.50, account_number:null, is_net_deduction:false, is_gross_deduction:false,
+  })
+  const withMeals = buildPayrollInputs({...run,employees:[
+    {...row,avgifter_basis:21029.99,line_items:[benefit('benefit_meals'),benefit('benefit_other')]},
+  ]},'fy')
+  expect(withMeals.avgifterInput?.lines.find(l => l.account_number === '2731')?.credit_amount).toBe(6607)
+  expect(() => buildPayrollInputs({...run,employees:[{...row,line_items:[benefit('benefit_fuel')]}]},'fy'))
+    .toThrow('Drivmedelsförmån')
+  expect(() => buildPayrollInputs({...run,employees:[{...row,avgifter_category:'vaxa_stod'}]},'fy'))
+    .toThrow('växa-stöd')
+  expect(() => buildPayrollInputs({...run,employees:[{...row,tax_withheld:6308.99,net_salary:14720}]},'fy'))
+    .toThrow('öre')
+})

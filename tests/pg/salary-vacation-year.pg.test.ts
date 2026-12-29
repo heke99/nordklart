@@ -179,7 +179,9 @@ it('L1 posts the youth cap once per payment month, including out-of-order bookin
       SELECT EXTRACT(MONTH FROM j.entry_date)::int AS month, sum(credit_amount-debit_amount)::float AS amount
       FROM public.journal_entries j JOIN public.journal_entry_lines l ON l.journal_entry_id=j.id
       WHERE j.company_id=$1 AND j.status='posted' AND l.account_number='2731' GROUP BY 1 ORDER BY 1`,[companyId])
-    expect(amounts.rows).toEqual([{month:4,amount:6773.50},{month:5,amount:2081}])
+    // April: 25,000 × 20.81% = 5,202.50 and 5,000 × 31.42% = 1,571.
+    // Keep the employee snapshot in öre but credit 2731 in declared kronor.
+    expect(amounts.rows).toEqual([{month:4,amount:6773},{month:5,amount:2081}])
     await c.query('SET CONSTRAINTS ALL IMMEDIATE')
   })
 },90000)

@@ -82,6 +82,7 @@ it('F31 carries 105 hours, benefit, deduction and manual overrides through appro
   expect(await runSalaryCalculation(ctx)).toMatchObject({ok:true})
   expect(person).toMatchObject({hours_worked:105,gross_salary:21000,benefit_values:100,net_deductions:500})
   expect((await call(review)).status).toBe(200)
+  expect((await call(adjust,{tax_withheld_override:6100.99,reason:'Avstämning'})).status).toBe(400)
   expect((await call(adjust,{tax_withheld_override:6100,avgifter_amount_override:6500,reason:'Avstämning'})).status).toBe(200)
   expect((await call(approve)).status).toBe(200)
   expect(run.status).toBe('approved')

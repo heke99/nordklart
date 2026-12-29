@@ -1,7 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+export const FUEL_NOT_SUPPORTED = 'Drivmedelsförmån vid bilförmån stöds inte i lönekörningen. Stäm av ruta 018 eller 134 och eventuell egen betalning i ruta 098 separat före bokföring och AGI.'
+
 type TaxRow = {
-  employee?: { specification_number: number } | null
+  gross_salary?: number
+  calculation_breakdown?: Record<string, unknown> | null
+  avgifter_basis?: number
+  avgifter_basis_override?: number | null
+  line_items?: Array<{ item_type: string; amount?: number | null }> | null
   tax_withheld: number
   tax_withheld_override?: number | null
   avgifter_amount: number
@@ -17,32 +23,81 @@ export function feeCategory(row: Pick<TaxRow, 'avgifter_category' | 'avgifter_ra
   return row.avgifter_rate <= 0.1022 ? 'reduced65plus' : row.avgifter_rate <= 0.2082 ? 'youth' : 'standard'
 }
 
-// IU tax is reported in whole SEK. Sum fees in öre within each rate
-// group before dropping the fractional kronor on the declaration.
-export function agiPayment(rows: TaxRow[]) {
+// Skatteverket, Lämna arbetsgivardeklaration, “Avrunda”. Each IU box
+// drops öre separately. Fuel (FK018) includes a 20% uplift for tax only.
+export function agiFeeBasis(row: TaxRow) {
+  if (row.avgifter_basis_override != null) return Math.trunc(row.avgifter_basis_override)
+  if (row.avgifter_basis == null || row.avgifter_basis === 0 || row.gross_salary == null) {
+    return Math.trunc(row.avgifter_basis ?? 0)
+  }
+  const lines = row.line_items ?? []
+  function box(...types: string[]) {
+    const ore = lines.reduce((sum, line) => types.includes(line.item_type)
+      ? sum + Math.round((line.amount ?? 0) * 100) : sum, 0)
+    return Math.max(0, Math.trunc(ore / 100))
+  }
+  return Math.trunc(row.gross_salary) + box('benefit_car')
+    + box('benefit_meals', 'benefit_housing', 'benefit_bike', 'benefit_wellness', 'benefit_other')
+    + Math.trunc(box('benefit_fuel') * 5 / 6)
+}
+
+// Use integer ten-thousandths of SEK until each rate group is complete.
+// A fee rounded to öre per employee can already have crossed a krona.
+export function agiPayment(rows: TaxRow[], config?: Record<string, unknown> | null) {
   let totalTax = 0
-  const fees = new Map<string, number>()
+  const fees = new Map<number, number>()
+  const add = (rate: number, basis: number, fixed?: number) => {
+    const bp = Math.round(rate * 10000)
+    const amount = fixed == null ? basis * bp : Math.round(fixed * 100) * 100
+    const sum = (fees.get(bp) ?? 0) + amount
+    if (!Number.isSafeInteger(sum) || amount < 0) throw new Error('Ogiltigt avgiftsunderlag i AGI.')
+    fees.set(bp, sum)
+  }
   for (const row of rows) {
     if (row.removed_from_agi) continue
     totalTax += Math.trunc(row.tax_withheld_override ?? row.tax_withheld)
+    const rate = row.avgifter_rate
+    if (row.avgifter_amount_override != null || row.avgifter_basis == null) {
+      // Preserve approved manual relief and pre-basis historical records.
+      add(rate, 0, row.avgifter_amount_override ?? row.avgifter_amount)
+      continue
+    }
+    const basis = agiFeeBasis(row)
     const category = feeCategory(row)
-    fees.set(category, (fees.get(category) ?? 0) + Math.round((row.avgifter_amount_override ?? row.avgifter_amount) * 100))
+    const cap = category === 'youth' ? config?.avgifterYouthSalaryCap
+      : row.avgifter_category === 'vaxa_stod' ? config?.avgifterVaxaStodCap : null
+    const previous = category === 'youth' ? row.calculation_breakdown?.bookedMonthAvgifterBasis : 0
+    const available = typeof cap === 'number' && cap > 0
+      ? Math.max(0, cap - (typeof previous === 'number' ? Math.trunc(previous) : 0)) : null
+    if (available != null && basis > available && typeof config?.avgifterTotal === 'number') {
+      add(rate, available)
+      add(config.avgifterTotal, basis - available)
+    } else {
+      add(rate, basis)
+    }
   }
-  const totalAvgifterAmount = [...fees.values()].reduce((sum, ore) => sum + Math.trunc(ore / 100), 0)
+  const totalAvgifterAmount = [...fees.values()].reduce((sum, units) => sum + Math.trunc(units / 10000), 0)
   return { totalTax, totalAvgifterAmount }
 }
+
+type IdentifiedRow = TaxRow & { employee?: { specification_number: number; f_skatt_status?: string | null } | null }
 
 export function paymentMatches(
   period: string,
   declaration: { total_tax: number; total_avgifter: number; xml_content: string },
-  rows: TaxRow[],
+  rows: IdentifiedRow[],
+  config?: Record<string, unknown> | null,
 ) {
-  const { totalTax, totalAvgifterAmount } = agiPayment(rows)
+  if (rows.some(row => !row.removed_from_agi && (row.line_items?.some(item => item.item_type === 'benefit_fuel')
+      || (period >= '2026-01' && row.avgifter_category === 'vaxa_stod')))) return false
+  const { totalTax, totalAvgifterAmount } = agiPayment(rows, config)
   if (totalTax !== declaration.total_tax || totalAvgifterAmount !== declaration.total_avgifter) return false
   // Check the format produced by xml-generator. A matching sum cannot
   // detect one missing IU, an extra zero-tax IU or two exchanged deductions.
   const xml = declaration.xml_content
   if (!xml || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return false
+  if (/faltkod="(?:015|139|018|134|098)"/.test(xml)
+      || (period >= '2026-01' && /faltkod="(?:062|063)"/.test(xml))) return false
   const headers = [...xml.matchAll(/<gem:HU>([\s\S]*?)<\/gem:HU>/g)]
   const individuals = [...xml.matchAll(/<gem:IU>([\s\S]*?)<\/gem:IU>/g)]
   if (headers.length !== 1 || individuals.length !== rows.length) return false
@@ -58,7 +113,7 @@ export function paymentMatches(
       || !hasPeriod(header) || !matchesField(header, 'SummaSkatteavdr', '497', totalTax)
       || !matchesField(header, 'SummaArbAvgSlf', '487', totalAvgifterAmount)) return false
 
-  const expected = new Map<number, TaxRow>()
+  const expected = new Map<number, IdentifiedRow>()
   for (const row of rows) {
     const number = row.employee?.specification_number
     if (!number || !Number.isSafeInteger(number) || number < 1 || expected.has(number)) return false
@@ -72,6 +127,14 @@ export function paymentMatches(
     const row = expected.get(number)
     if (!row) return false
     expected.delete(number)
+    // A prior XML file may have rounded FK011 up even when this did not
+    // change the tax or contribution total. Check the recipient, too.
+    if (row.gross_salary != null) {
+      const cash = row.removed_from_agi ? 0 : Math.max(0, Math.trunc(row.gross_salary))
+      const excluded = row.employee?.f_skatt_status === 'f_skatt'
+      if (!matchesField(block, 'KontantErsattningUlagAG', '011', excluded ? 0 : cash)
+          || !matchesField(block, 'KontantErsattningEjUlagSA', '131', excluded ? cash : 0)) return false
+    }
     const tax = row.removed_from_agi ? 0 : Math.trunc(row.tax_withheld_override ?? row.tax_withheld)
     if (!matchesField(block, 'Borttag', '205', row.removed_from_agi ? 1 : 0)
         || !matchesField(block, 'AvdrPrelSkatt', '001', tax)) return false
@@ -96,7 +159,7 @@ export async function singlePaymentRun(db: SupabaseClient, companyId: string, pe
 
 export function paymentRuns(db: SupabaseClient, companyId: string, period: string) {
   const [year, month] = period.split('-').map(Number)
-  return db.from('salary_runs').select('id', { count: 'exact' })
+  return db.from('salary_runs').select('id, calculation_params', { count: 'exact' })
     .eq('company_id', companyId).in('status', ['review', 'approved', 'paid', 'booked'])
     .gte('payment_date', period + '-01')
     .lte('payment_date', new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10))
@@ -116,12 +179,13 @@ export async function reconciledAgi(
       (period > '2024-06' && xml.includes('<gem:TotalSjuklonekostnad')) ||
       (declaration.is_correction && xml.includes('<gem:Franvarouppgift>'))) return false
   const { data: roster, count, error } = await db.from('salary_run_employees')
-    .select('employee:employees(specification_number), tax_withheld, tax_withheld_override, avgifter_amount, avgifter_amount_override, avgifter_category, avgifter_rate, removed_from_agi', { count: 'exact' })
+    .select('employee:employees(specification_number,f_skatt_status), calculation_breakdown, gross_salary, avgifter_basis, avgifter_basis_override, line_items:salary_line_items(item_type,amount), tax_withheld, tax_withheld_override, avgifter_amount, avgifter_amount_override, avgifter_category, avgifter_rate, removed_from_agi', { count: 'exact' })
     .eq('salary_run_id', declaration.salary_run_id)
-  return !error && !!roster?.length && roster.length === count && count === declaration.employee_count
-    && paymentMatches(period, declaration, roster.map(row => {
-      const employee = row.employee
-      return { ...row, employee: !Array.isArray(employee) ? employee : employee.length === 1 ? employee[0] : null }
-    }))
-    && await singlePaymentRun(db, companyId, period, declaration.salary_run_id)
+  if (error || !roster?.length || roster.length !== count || count !== declaration.employee_count) return false
+  const runs = await paymentRuns(db, companyId, period).limit(2)
+  if (runs.error || runs.count !== 1 || runs.data?.length !== 1 || runs.data[0].id !== declaration.salary_run_id) return false
+  return paymentMatches(period, declaration, roster.map(row => {
+    const employee = row.employee
+    return { ...row, employee: !Array.isArray(employee) ? employee : employee.length === 1 ? employee[0] : null }
+  }), runs.data[0].calculation_params)
 }

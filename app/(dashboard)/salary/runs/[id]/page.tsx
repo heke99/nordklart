@@ -21,6 +21,7 @@ import { formatCurrency, formatDate } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
 import type { SalaryRun, SalaryRunEmployee, Employee, CreateJournalEntryLineInput } from '@/types'
 import { MonthReviewNotice } from '@/components/salary/MonthReviewNotice'
+import { FUEL_NOT_SUPPORTED, agiPayment } from '@/lib/salary/agi/payment'
 import type { MonthReview } from '@/lib/salary/agi/month-review'
 import { AGIPanel } from '@/components/salary/AGIPanel'
 import { PaymentFilePanel } from '@/components/salary/PaymentFilePanel'
@@ -296,6 +297,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
 
   const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
   const employees = (run.employees || []) as SalaryRunEmployee[]
+  const unsupportedFuel = employees.some(row => row.line_items?.some(line => String(line.item_type) === 'benefit_fuel'))
   const stale = run.calculated_revision == null || run.calculated_revision !== run.input_revision
   const addedEmployeeIds = new Set(employees.map(e => e.employee_id))
   const notAdded = availableEmployees.filter(e => !addedEmployeeIds.has(e.id))
@@ -328,26 +330,27 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
         </p>
       )}
 
+      {unsupportedFuel && <p role="alert" className="text-sm text-destructive">{FUEL_NOT_SUPPORTED}</p>}
+
       {/* Summary cards — recompute from per-employee rows so manual overrides
           (avancerat läge) are reflected immediately, without relying on
           run.total_* columns which are frozen at calculate-time. */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {(() => {
-          const effTax = employees.reduce((s, e) => s + (e.tax_withheld_override ?? e.tax_withheld), 0)
-          const effAvgifter = employees.reduce((s, e) => s + (e.avgifter_amount_override ?? e.avgifter_amount), 0)
+          const { totalTax: effTax, totalAvgifterAmount: effAvgifter } = agiPayment(employees, run.calculation_params)
           const effNet = employees.reduce(
             (s, e) => s + (e.net_salary + (e.tax_withheld - (e.tax_withheld_override ?? e.tax_withheld))),
             0,
           )
           const effEmployerCost = employees.reduce(
-            (s, e) => s + e.gross_salary + (e.avgifter_amount_override ?? e.avgifter_amount) + e.vacation_accrual + e.vacation_accrual_avgifter,
-            0,
+            (s, e) => s + e.gross_salary + e.vacation_accrual + e.vacation_accrual_avgifter,
+            effAvgifter,
           )
           return [
             { label: 'Brutto', value: run.total_gross },
             { label: 'Skatt', value: effTax },
             { label: 'Netto', value: effNet, accent: true },
-            { label: 'Avgifter', value: effAvgifter },
+            { label: 'Avgifter (AGI)', value: effAvgifter },
             { label: 'Total kostnad', value: effEmployerCost },
           ]
         })().map(({ label, value, accent }) => (
@@ -423,7 +426,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
                   <TableHead className="hidden md:table-cell text-right">Brutto</TableHead>
                   <TableHead className="hidden lg:table-cell text-right">Skatt</TableHead>
                   <TableHead className="text-right">Netto</TableHead>
-                  <TableHead className="hidden lg:table-cell text-right">Avgifter</TableHead>
+                  <TableHead className="hidden lg:table-cell text-right">Avgifter före avrundning</TableHead>
                   <TableHead className="hidden md:table-cell text-right">Semester</TableHead>
                   <TableHead className="text-right w-[80px]">Lönespec</TableHead>
                 </TableRow>
@@ -599,10 +602,10 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
             filingDeadline={taxPayment?.filingDeadline}
             agiGeneratedAt={run.agi_generated_at}
             agiSubmittedAt={run.agi_submitted_at}
-            readOnly={!canWrite || !!monthReview || taxConflict}
+            readOnly={!canWrite || !!monthReview || taxConflict || unsupportedFuel}
             onChange={loadRun}
           />
-          {canWrite && !monthReview && (
+          {canWrite && !monthReview && !unsupportedFuel && (
             <div className="flex justify-end">
               <Button
                 variant="outline"

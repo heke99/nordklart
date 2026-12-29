@@ -218,6 +218,16 @@ export function EmployeeBenefitsPanel({ employeeId, canWrite }: { employeeId: st
               </div>
             </div>
 
+            {type === 'meals' && (
+              <p className="text-sm text-muted-foreground">
+                Ange månadens skattepliktiga kostförmån efter eventuell egen betalning. Värdet ingår i övriga förmåner i ruta 012 eller 132.
+              </p>
+            )}
+            {(type === 'car' || type === 'other') && (
+              <p className="text-sm text-muted-foreground">
+                Registrera inte drivmedel här. Drivmedelsförmån och egen betalning behöver hanteras separat i ruta 018 eller 134 respektive 098.
+              </p>
+            )}
             {type === 'bike' ? (
               <div className="space-y-2">
                 <Label htmlFor="annual_market_value">Årligt marknadsvärde (SEK)</Label>

@@ -13,6 +13,7 @@ import type {
   JournalEntry,
 } from '@/types'
 import { roundOre } from '@/lib/money'
+import { FUEL_NOT_SUPPORTED, agiPayment } from './agi/payment'
 
 const log = createLogger('salary-entries')
 
@@ -24,6 +25,11 @@ export interface SalaryRunEmployee {
   net_salary: number
   avgifter_amount: number
   avgifter_rate: number
+  avgifter_category?: string | null
+  calculation_breakdown?: Record<string, unknown> | null
+  avgifter_basis?: number
+  avgifter_basis_override?: number | null
+  avgifter_amount_override?: number | null
   vacation_accrual: number
   vacation_accrual_avgifter: number
   cost_center?: string
@@ -51,6 +57,7 @@ interface SalaryRunData {
   total_net: number
   total_avgifter: number
   total_vacation_accrual: number
+  calculation_params?: Record<string, unknown> | null
   employees: SalaryRunEmployee[]
 }
 
@@ -59,13 +66,22 @@ export function buildPayrollInputs(run: SalaryRunData, fiscalPeriodId: string) {
   if (run.employees.some(row => !effectivePay(row).valid)) {
     throw new Error('Ogiltigt skatteavdrag eller negativ nettolön. Beräkna om lönekörningen.')
   }
+  if (run.employees.some(row => row.line_items.some(item => item.item_type === 'benefit_fuel'))) {
+    throw new Error(FUEL_NOT_SUPPORTED)
+  }
+  if (run.payment_date >= '2026-01-01' && run.employees.some(row => row.avgifter_category === 'vaxa_stod')) {
+    throw new Error('Beräkna om lönen. Från januari 2026 söks växa-stöd separat efter redovisning av arbetsgivaravgifter.')
+  }
+  if (run.employees.some(row => !Number.isSafeInteger(row.tax_withheld))) {
+    throw new Error('Skatteavdraget innehåller ören. Stäm av utbetald nettolön och korrigera lönekörningen före bokföring.')
+  }
   const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
   const desc = `Lön ${periodLabel}`
 
   const salaryInput = buildSalaryInput(run, fiscalPeriodId, desc)
 
-  const totalAvgifter = roundOre(run.employees.reduce((sum, e) => sum + e.avgifter_amount, 0))
-  const avgifterInput = totalAvgifter > 0 ? buildAvgifterInput(run, fiscalPeriodId, desc) : null
+  const { totalAvgifterAmount } = agiPayment(run.employees, run.calculation_params)
+  const avgifterInput = totalAvgifterAmount > 0 ? buildAvgifterInput(run, fiscalPeriodId, desc, totalAvgifterAmount) : null
 
   const totalVacation = run.employees.reduce((sum, e) => sum + e.vacation_accrual, 0)
   const totalVacationAvgifter = run.employees.reduce((sum, e) => sum + e.vacation_accrual_avgifter, 0)
@@ -328,10 +344,9 @@ function buildSalaryInput(
 function buildAvgifterInput(
   run: SalaryRunData,
   fiscalPeriodId: string,
-  desc: string
+  desc: string,
+  roundedAvgifter: number,
 ): CreateJournalEntryInput {
-  const totalAvgifter = run.employees.reduce((sum, e) => sum + e.avgifter_amount, 0)
-  const roundedAvgifter = roundOre(totalAvgifter)
 
   const lines: CreateJournalEntryLineInput[] = [
     {

@@ -40,6 +40,7 @@ type Recipient = {
   tax: number
   basis: number
   amount: number
+  adjusted: boolean
 }
 
 // Preview one IU per recipient for this payment month. Never manufacture a
@@ -111,9 +112,9 @@ export function reviewTotals(
 
     const category = feeCategory(row)
     const person = recipients.get(number) ?? {
-      category, rate: row.avgifter_rate, gross: 0, net: 0, tax: 0, basis: 0, amount: 0,
+      category, rate: row.avgifter_rate, gross: 0, net: 0, tax: 0, basis: 0, amount: 0, adjusted: false,
     }
-    if (person.category !== category) return identityConflict
+    if (person.category !== category || person.rate !== row.avgifter_rate) return identityConflict
     const { tax, net, valid } = effectivePay(row)
     const basis = row.avgifter_basis_override ?? row.avgifter_basis
     const amount = row.avgifter_amount_override ?? row.avgifter_amount
@@ -123,6 +124,7 @@ export function reviewTotals(
     person.tax = roundOre(person.tax + tax)
     person.basis = roundOre(person.basis + basis)
     person.amount = roundOre(person.amount + amount)
+    person.adjusted ||= row.avgifter_amount_override != null
     recipients.set(number, person)
   }
   // An earlier IU may not vanish silently. Require an explicit removal.
@@ -138,6 +140,7 @@ export function reviewTotals(
     // across different recipients. Fees still use whole rate groups.
     paymentRows.push({
       tax_withheld: person.tax, avgifter_amount: amount, avgifter_category: category, avgifter_rate: person.rate,
+      avgifter_basis: basis, avgifter_amount_override: person.adjusted ? amount : null,
     })
     if (category !== 'youth') continue
     if (!rates?.avgifterYouthRate || !rates.avgifterYouthSalaryCap || !rates.avgifterTotal) return incomplete
@@ -146,7 +149,7 @@ export function reviewTotals(
       roundOre(roundOre(basis - reduced) * rates.avgifterTotal))
     if (amount !== expected) differences++
   }
-  return { state: 'multiple' as const, people: recipients.size, gross, net, excluded, differences, ...agiPayment(paymentRows) }
+  return { state: 'multiple' as const, people: recipients.size, gross, net, excluded, differences, ...agiPayment(paymentRows, rates) }
 }
 
 export async function reviewMonth(db: SupabaseClient, companyId: string, period: string, id: string) {

@@ -56,8 +56,8 @@ describe('calculateJamkningTax', () => {
     expect(calculateJamkningTax(40000, 20)).toBe(8000)
   })
 
-  it('rounds to 2 decimal places', () => {
-    expect(calculateJamkningTax(33333, 15.5)).toBe(5166.62)
+  it('drops fractional kronor', () => {
+    expect(calculateJamkningTax(33333, 15.5)).toBe(5166)
   })
 })
 
@@ -66,8 +66,8 @@ describe('calculateSidoinkomstTax', () => {
     expect(calculateSidoinkomstTax(40000)).toBe(12000)
   })
 
-  it('rounds to 2 decimal places', () => {
-    expect(calculateSidoinkomstTax(33333)).toBe(9999.90)
+  it('drops fractional kronor', () => {
+    expect(calculateSidoinkomstTax(33333)).toBe(9999)
   })
 })
 
@@ -189,6 +189,13 @@ describe('fetchKommunTaxRates', () => {
     // Deduped: Stockholm appears once despite 500 rows.
     expect(result.filter((r) => r.kommun === 'Stockholm')).toHaveLength(1)
     expect(result.find((r) => r.kommun === 'Stockholm')!.tableNumber).toBe(31) // 30.62 → 31
+  })
+
+  it('selects the lower table at exactly fifty öre and the higher one above it', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      results: [row('TEST A', '33.50'), row('TEST B', '33.501')], resultCount: 2,
+    }) })
+    expect((await fetchKommunTaxRates(2026)).map(r => r.tableNumber)).toEqual([33, 34])
   })
 
   it('normalizes Skatteverket uppercase names to title case', async () => {

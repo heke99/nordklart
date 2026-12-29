@@ -107,13 +107,7 @@ export interface AGIEmployeeData {
   fSkattPayment?: number      // FK131 KontantErsattningEjUlagSA
   benefitCar?: number         // FK013 SkatteplBilformanUlagAG (amount, BELOPP7)
   benefitFuel?: number        // FK018 DrivmVidBilformanUlagAG (amount, BELOPP7)
-  /**
-   * FK015 KostformanUlagAG (amount, BELOPP10). Kostförmån has its own
-   * dedicated field in the AGI spec with a PBB-linked schablon value —
-   * Skatteverket cross-checks the reported amount against the schablon.
-   * Aggregating meals into FK012 (övriga förmåner) triggers automated
-   * discrepancy notices. Always emit FK015 separately when > 0.
-   */
+  /** Kostförmån belongs in the same amount as other taxable benefits (FK012/FK132). */
   benefitMeals?: number
   /**
    * Housing benefit indicator. FK041 (smahus) and FK043 (ej_smahus) are
@@ -127,7 +121,7 @@ export interface AGIEmployeeData {
    * FK012 SkatteplOvrigaFormanerUlagAG (amount, BELOPP10). Catch-all for
    * taxable benefits without their own dedicated FK code — bike, wellness,
    * "other", AND the full krona-amount for housing (since FK041/FK043
-   * carry only the flag). Meals go in benefitMeals (FK015), NOT here.
+   * carry only the flag). Meals passed separately are added once below.
    */
   benefitOther?: number
   /**
@@ -510,16 +504,6 @@ export function generateAGIXml(
       lines.push(`        <gem:${elem} faltkod="${code}">${formatAmount(emp.benefitFuel)}</gem:${elem}>`)
     }
 
-    // Kostförmån AMOUNT: FK015 (UlagAG) or FK139 (ej UlagSA). Has its own
-    // field because Skatteverket cross-checks the krona-belopp against the
-    // PBB-anchored schablon — folding it into FK012 triggers discrepancy
-    // notices. Always emit separately when > 0.
-    if (emp.benefitMeals && emp.benefitMeals > 0) {
-      const code = exclSA ? '139' : '015'
-      const elem = exclSA ? 'KostformanEjUlagSA' : 'KostformanUlagAG'
-      lines.push(`        <gem:${elem} faltkod="${code}">${formatAmount(emp.benefitMeals)}</gem:${elem}>`)
-    }
-
     // Housing benefit FLAGS (KRYSS, no amount on this element). The
     // krona-amount belongs in benefitOther (FK012/FK132).
     //   FK041 BostadsformanSmahusUlagAG    | FK137 BostadsformanSmahusEjUlagSA
@@ -536,10 +520,11 @@ export function generateAGIXml(
 
     // Övriga skattepliktiga förmåner AMOUNT: FK012 (UlagAG) or FK132 (ej UlagSA).
     // Includes meals, bike, wellness, "other", and the full housing krona-amount.
-    if (emp.benefitOther && emp.benefitOther > 0) {
+    const otherOre = Math.round((emp.benefitOther ?? 0) * 100) + Math.round((emp.benefitMeals ?? 0) * 100)
+    if (otherOre >= 100) {
       const code = exclSA ? '132' : '012'
       const elem = exclSA ? 'SkatteplOvrigaFormanerEjUlagSA' : 'SkatteplOvrigaFormanerUlagAG'
-      lines.push(`        <gem:${elem} faltkod="${code}">${formatAmount(emp.benefitOther)}</gem:${elem}>`)
+      lines.push(`        <gem:${elem} faltkod="${code}">${formatAmount(otherOre / 100)}</gem:${elem}>`)
     }
 
     // FK131 — Ersättning till mottagare med F-skattsedel (ej underlag SA)
@@ -555,9 +540,9 @@ export function generateAGIXml(
     // FK062 / FK063 — Växa-stöd. Mutually exclusive: FK062 for employees
     // hired before 2024-05-01 (legacy "första anställda"-reglerna), FK063
     // for those hired 2024-05-01 and later (utvidgat växa-stöd).
-    if (emp.vaxaStod === 'forsta_anstalld') {
+    if (Number(period) < 202601 && emp.vaxaStod === 'forsta_anstalld') {
       lines.push('        <gem:ForstaAnstalld faltkod="062">1</gem:ForstaAnstalld>')
-    } else if (emp.vaxaStod === 'vaxa_stod') {
+    } else if (Number(period) < 202601 && emp.vaxaStod === 'vaxa_stod') {
       lines.push('        <gem:VaxaStod faltkod="063">1</gem:VaxaStod>')
     }
 
@@ -656,8 +641,8 @@ export function buildIndividuppgifterSnapshot(
     return {
       personnummer: pnr,
       specificationNumber: emp.specificationNumber,
-      grossSalary: emp.grossSalary,
-      taxWithheld: emp.taxWithheld,
+      grossSalary: Math.trunc(emp.grossSalary),
+      taxWithheld: Math.trunc(emp.taxWithheld),
       avgifterBasis: emp.avgifterBasis,
       removed: emp.removed ?? false,
     }
@@ -678,7 +663,7 @@ function escapeXml(str: string): string {
 }
 
 function formatAmount(amount: number): string {
-  return Math.round(amount).toString()
+  return Math.trunc(amount).toString()
 }
 
 /**

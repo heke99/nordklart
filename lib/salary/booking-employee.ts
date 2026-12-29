@@ -18,6 +18,10 @@ export function toBookingEmployee(sre: {
   avgifter_amount: number
   avgifter_amount_override?: number | null
   avgifter_rate: number
+  avgifter_category?: string | null
+  calculation_breakdown?: Record<string, unknown> | null
+  avgifter_basis?: number
+  avgifter_basis_override?: number | null
   vacation_accrual: number
   vacation_accrual_avgifter: number
   line_items?: Array<Record<string, unknown>> | null
@@ -31,6 +35,11 @@ export function toBookingEmployee(sre: {
     net_salary: net,
     avgifter_amount: sre.avgifter_amount_override ?? sre.avgifter_amount,
     avgifter_rate: sre.avgifter_rate,
+    avgifter_category: sre.avgifter_category,
+    calculation_breakdown: sre.calculation_breakdown,
+    avgifter_basis: sre.avgifter_basis,
+    avgifter_basis_override: sre.avgifter_basis_override,
+    avgifter_amount_override: sre.avgifter_amount_override,
     vacation_accrual: sre.vacation_accrual,
     vacation_accrual_avgifter: sre.vacation_accrual_avgifter,
     line_items: (sre.line_items || []).map((li) => ({

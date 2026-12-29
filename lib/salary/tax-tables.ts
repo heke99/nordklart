@@ -379,8 +379,8 @@ export async function fetchKommunTaxRates(year: number): Promise<Array<{
   return Array.from(byKommun.entries()).map(([kommun, rate]) => ({
     kommun,
     totalRate: rate,
-    // Table number: round total rate. ≤0.50 rounds down, ≥0.51 rounds up
-    tableNumber: Math.round(rate),
+    // SFF 13 kap. 5 §. Exactly fifty öre still selects the lower table.
+    tableNumber: Math.ceil(rate - 0.5),
   }))
 }
 
@@ -409,14 +409,15 @@ function normalizeKommunName(raw: string): string {
  * Calculate tax using jämkning (custom percentage from Skatteverket decision).
  */
 export function calculateJamkningTax(monthlyIncome: number, jamkningPercentage: number): number {
-  return Math.round(monthlyIncome * (jamkningPercentage / 100) * 100) / 100
+  // SFF 22 kap. 1 §. Drop fractional kronor without first rounding to öre.
+  return Math.trunc(Math.round(monthlyIncome * 100) * jamkningPercentage / 10000)
 }
 
 /**
  * Calculate tax for sidoinkomst (flat 30%).
  */
 export function calculateSidoinkomstTax(monthlyIncome: number): number {
-  return Math.round(monthlyIncome * 0.30 * 100) / 100
+  return calculateJamkningTax(monthlyIncome, 30)
 }
 
 /**

@@ -320,7 +320,7 @@ describe('L1 payment-month cap in persisted pay', () => {
     expect(args.p_employees[0].update).toMatchObject({
       ytd_gross:10000,avgifter_category:'youth',avgifter_basis:10000,avgifter_amount:2611.5,
     })
-    expect(args.p_totals.total_avgifter).toBe(2611.5)
+    expect(args.p_totals.total_avgifter).toBe(2611) // 5 000 × 20.81% + 5 000 × 31.42%, truncated per rate
   })
 
   it('never applies an uncapped discount when the configured rate lacks a cap', async () => {

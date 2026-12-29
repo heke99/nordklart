@@ -65,6 +65,9 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
       if (!pay.valid) {
         validationErrors.push(`${name}: Kontrollera skatteavdrag och nettolön före godkännande`)
       }
+      if (pay.valid && !Number.isSafeInteger(pay.tax)) {
+        validationErrors.push(`${name}: Beräkna om lönen eller justera skatteavdraget till hela kronor före godkännande`)
+      }
       if (pay.net > 0 && !salaryAccount(emp.clearing_number, emp.bank_account_number)) {
         validationErrors.push(`${name}: Bankuppgifter saknas eller är ogiltiga (clearingnummer och/eller kontonummer)`)
       }

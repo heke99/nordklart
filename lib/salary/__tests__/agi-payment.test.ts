@@ -76,6 +76,9 @@ describe('AGI tax payments', () => {
     expect(paymentMatches('2026-01', report, [row])).toBe(true)
     expect(paymentMatches('2026-01', {...report,total_tax:totalTax+200}, [row])).toBe(false)
     expect(paymentMatches('2025-12', report, [row])).toBe(false)
+    expect(paymentMatches('2026-01', {
+      ...report, xml_content: report.xml_content.replace('faltkod="011">21000<','faltkod="011">21001<'),
+    }, [row])).toBe(false)
     if (absent) {
       expect(report.xml_content).toContain('FranvaroTimmarTFP')
       expect(report.xml_content).toContain('FranvaroTimmarFP')
@@ -119,5 +122,41 @@ describe('matching individual deductions by FK570', () => {
   })
   it('refuses duplicate specifications in payroll even if amounts still match', () => {
     expect(matches(correct, [roster[0], {...roster[1], employee: roster[0].employee}, roster[2]])).toBe(false)
+  })
+})
+
+describe('F100 and L1 — whole kronor per rate, after aggregating IU boxes', () => {
+  const ordinary = { tax_withheld: 6308, gross_salary: 21028, avgifter_basis: 21028,
+    avgifter_rate: .3142, avgifter_amount: 6607, avgifter_category: 'standard' }
+  const cap = { avgifterYouthSalaryCap: 25000, avgifterTotal: .3142 }
+  it.each([0, .01, .49, .50, .99])('drops öre before computing 21028 + %s times 31.42 percent', fraction => {
+    const row = { ...ordinary, gross_salary: 21028 + fraction, avgifter_basis: 21028 + fraction }
+    // 6606.9976 rounds to 6607.00 in pay information. FK487 must be 6606.
+    expect(agiPayment([row])).toEqual({ totalTax: 6308, totalAvgifterAmount: 6606 })
+    expect(agiPayment([row, row])).toEqual({ totalTax: 12616, totalAvgifterAmount: 13213 })
+  })
+  it('keeps rate groups distinct and combines the full-rate excess with ordinary pay', () => {
+    const young = { ...ordinary, avgifter_category: 'youth', avgifter_rate: .2081,
+      avgifter_basis: 25001, gross_salary: 25001, avgifter_amount: 5202.81 }
+    // 25000 * .2081 = 5202.50 and 21029 * .3142 = 6607.3118.
+    expect(agiPayment([ordinary, young], cap).totalAvgifterAmount).toBe(11809)
+    expect(agiPayment([young, ordinary], cap).totalAvgifterAmount).toBe(11809)
+    expect(agiPayment([{ ...young, gross_salary: 25000, avgifter_basis: 25000 }, ordinary], cap)
+      .totalAvgifterAmount).toBe(11808)
+    expect(agiPayment([{ ...young, calculation_breakdown: { bookedMonthAvgifterBasis: 25000 } }], cap)
+      .totalAvgifterAmount).toBe(7855)
+  })
+  it('honors fee overrides as amounts, segregating different rates even under the same category', () => {
+    const fixed = { ...ordinary, avgifter_amount_override: 6500.99 }
+    expect(agiPayment([fixed, fixed]).totalAvgifterAmount).toBe(13001)
+    expect(agiPayment([fixed, { ...fixed, avgifter_rate: .1021 }]).totalAvgifterAmount).toBe(13000)
+  })
+  it('aggregates items in FK012 before dropping öre and removes the fuel uplift for the fee', () => {
+    const lines = [
+      { item_type: 'benefit_housing', amount: .55 }, { item_type: 'benefit_other', amount: .45 },
+      { item_type: 'benefit_fuel', amount: 120.99 }, { item_type: 'benefit_car', amount: 2.99 },
+    ]
+    // 21028 + 1 + 100 + 2 = 21131.
+    expect(agiPayment([{ ...ordinary, gross_salary: 21028.99, line_items: lines }]).totalAvgifterAmount).toBe(6639)
   })
 })

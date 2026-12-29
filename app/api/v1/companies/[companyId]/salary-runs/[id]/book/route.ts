@@ -235,6 +235,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         total_tax: (run as { total_tax: number }).total_tax,
         total_net: (run as { total_net: number }).total_net,
         total_avgifter: (run as { total_avgifter: number }).total_avgifter,
+        calculation_params: (run as { calculation_params?: Record<string, unknown> | null }).calculation_params,
         total_vacation_accrual: (run as { total_vacation_accrual: number }).total_vacation_accrual,
         employees: (employees as EmpRow[]).map(toBookingEmployee),
       })

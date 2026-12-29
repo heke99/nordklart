@@ -463,7 +463,7 @@ export function calculateSalary(
     })
   } else if (input.fSkattStatus === 'not_verified') {
     // Unverified: flat 30%
-    taxWithheld = r(taxableIncome * 0.30)
+    taxWithheld = calculateSidoinkomstTax(taxableIncome)
     steps.push({
       label: 'Skatteavdrag (ej verifierad)',
       formula: 'skattegrundande inkomst × 30 %',
@@ -499,7 +499,7 @@ export function calculateSalary(
     })
   } else {
     // Fallback: flat 30%
-    taxWithheld = r(taxableIncome * 0.30)
+    taxWithheld = calculateSidoinkomstTax(taxableIncome)
     steps.push({
       label: 'Skatteavdrag (30 % schablon)',
       formula: 'skattegrundande inkomst × 30 %',
@@ -510,7 +510,7 @@ export function calculateSalary(
 
   // In-kind benefits increase the tax and contribution bases but do not
   // provide cash from which to withhold tax.
-  const availableCash = Math.max(0, grossSalary)
+  const availableCash = Math.trunc(Math.max(0, grossSalary))
   const taxShortfall = r(Math.max(0, taxWithheld - availableCash))
   if (taxShortfall > 0) {
     steps.push({

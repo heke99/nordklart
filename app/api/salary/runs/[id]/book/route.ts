@@ -56,6 +56,7 @@ export const POST = withRouteContext(
           total_tax: run.total_tax,
           total_net: run.total_net,
           total_avgifter: run.total_avgifter,
+          calculation_params: run.calculation_params,
           total_vacation_accrual: run.total_vacation_accrual,
           employees: employees.map(toBookingEmployee),
         },

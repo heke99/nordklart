@@ -250,3 +250,34 @@ function paymentXml(month:string,tax:number,fees:number) {
     (tax ? `<gem:AvdrPrelSkatt faltkod="001">${tax}</gem:AvdrPrelSkatt>` : '') +
     '</gem:IU>'
 }
+
+it.each([6606, 6607])('F100 rejects premature öre rounding in the LB payment at FK487=%i', async fee => {
+  mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
+  const stamp = mockChain({data:{id:'agi'}})
+  const xml_content = paymentXml('202610',6308,fee)
+    .replace('</gem:IU>', '<gem:KontantErsattningUlagAG faltkod="011">21028</gem:KontantErsattningUlagAG></gem:IU>')
+  mockFrom.mockReturnValueOnce(mockChain({data:{
+    id:'agi',total_tax:6308,total_avgifter:fee,xml_content,
+    salary_run_id:'run',employee_count:1,salary_runs:{status:'booked',payment_date:'2026-10-25'},
+  }})).mockReturnValueOnce(mockChain({count:1,data:[{
+    employee:{specification_number:1},gross_salary:21028.99,avgifter_basis:21028.99,
+    tax_withheld:6308,avgifter_rate:.3142,avgifter_amount:6607.31,
+  }]}))
+    .mockReturnValueOnce(mockChain({count:1,data:[{id:'run'}]}))
+    .mockReturnValueOnce(mockChain({data:{name:'AB',org_number:'556012-3456'}}))
+    .mockReturnValueOnce(mockChain({data:{bankgiro:'991-2346',vat_base_over_40m:false}}))
+    .mockReturnValueOnce(stamp)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-01'))
+  const response = await download(new Request(url), createMockRouteParams({period:'2026-10'}))
+    .finally(() => vi.useRealTimers())
+  if(fee===6607){
+    expect(response.status).toBe(409)
+    expect(stamp.update).not.toHaveBeenCalled()
+  } else {
+    expect(response.status).toBe(200)
+    const [,payment,end]=(await response.text()).split(/\r?\n/)
+    expect(payment.slice(37,49)).toBe('000001291400')
+    expect(end).toContain('000001291400')
+  }
+})

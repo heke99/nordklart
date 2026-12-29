@@ -139,7 +139,7 @@ describe('generateAGIXml — Huvuduppgift (HU)', () => {
 
   it('emits total employer contributions as SummaArbAvgSlf FK487', () => {
     const xml = generateAGIXml(company, employees, totals)
-    expect(xml).toContain('<gem:SummaArbAvgSlf faltkod="487">24076</gem:SummaArbAvgSlf>')
+    expect(xml).toContain('<gem:SummaArbAvgSlf faltkod="487">24075</gem:SummaArbAvgSlf>')
   })
 
   it('does NOT emit FK060/061/062 — those field codes do not exist in HU', () => {
@@ -492,4 +492,19 @@ describe('generateAGIXml — Frånvarouppgift', () => {
     const xml = generateAGIXml(company, employees, totals)
     expect(xml).not.toContain('Franvarouppgift')
   })
+})
+
+it('drops fractional kronor in cash, benefits and tax fields without rounding up', () => {
+  const xml=generateAGIXml(company,[{...employees[0],grossSalary:21028.99,taxWithheld:6308.99,benefitOther:111.5}],
+    {...totals,totalTax:6308,totalAvgifterAmount:6641})
+  expect(xml).toContain('faltkod="011">21028<')
+  expect(xml).toContain('faltkod="012">111<')
+  expect(xml).toContain('faltkod="001">6308<')
+})
+
+it.each([false, true])('combines meals and other benefits before dropping öre, excluded=%s', excluded => {
+  const xml = generateAGIXml(company, [{...employees[0], benefitMeals:120.50, benefitOther:50.50,
+    benefitsExcludedFromSAUnderlag:excluded, vaxaStod:'vaxa_stod'}], totals)
+  expect(xml).toContain('faltkod="' + (excluded ? '132' : '012') + '">171<')
+  expect(xml).not.toMatch(/faltkod="(?:015|139|062|063)"/)
 })
