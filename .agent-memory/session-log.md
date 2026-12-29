@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på fa60b26
+
+Första riktade årsrapportkörningen föll på saknad order-metod i testdubbeln och fem sekunders tidsgräns för PDF. Kompletterade dubbeln, provade fel vid läsning av signeringsunderlag och upplysningar. Hela sviten godkänd med 90 sekunders gräns. Arbetslista med 78 kvarvarande ID kontrollerad mot alla 317.
+
 ## 2026-12-29 — individuella omprov på 53621c8
 
 Första fulla körningen med pågående filändringar gav två fel i löneprov. Tidigare NE-omprov nådde tidsgräns. Båda grupperna godkända på fast kod. Arkivomprov återläste 14 register och tre bilagor. Nya PostgreSQL-prov omfattade makulering och konkurrerande upplösningar. Inga externa transaktioner.

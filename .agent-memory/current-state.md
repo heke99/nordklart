@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — omprov på fa60b26
+
+239 lokalt verifierade, 76 delvis och 2 blockerade. 317 unika ID i 50 arbeten. Inga skarpa åtgärder. Testklustren för denna omgång avstängda.
+
 ## 2026-12-29 — individuella omprov på 53621c8
 
 317 fynd i 50 arbeten. 228 lokalt verifierade i angiven omfattning, 87 delvis och 2 blockerade. 70 av 78 P0 lokalt verifierade. Se docs/audits/system/plan-status.md och bevis-*.md. Ingen driftändring. Lokala testkluster avstängda.

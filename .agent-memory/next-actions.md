@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — omprov på fa60b26
+
+Åtta öppna P0. Börja med L1, utred flera lönekörningar med samma utbetalningsmånad och överföring till en gemensam AGI. Behåll befintlig spärr tills sammanslagning och ersättningshantering har verifierats. Se även F11, L5, F84, F100, Å1, B7, D2 i docs/audits/system/bevis-*.md. Kör python3 tests/audit/plan-status.py --export ../ för Nordklart-kvar.csv.
+
 ## 2026-12-29 — individuella omprov på 53621c8
 
 Prioritera P0 F11, L5, L1, F84, F100, B7, D2 och Å1. Följ respektive sista kolumn i bevisfilerna. Kör python3 tests/audit/plan-status.py --export ../ för uppdaterad lista. Fortsätt med de återstående P1 och P2 samt R5. Läs även plan-status.md om omfattning.

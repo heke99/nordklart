@@ -70,11 +70,16 @@ for state in states:
 def export(folder):
     folder.mkdir(exist_ok=True, parents=True)
     records = [[key, *item, *proof[key]] for key, item in items.items()]
-    with (folder / "Nordklart-omprov.csv").open("w", encoding="utf-8-sig", newline="") as out:
-        writer = csv.writer(out, delimiter=";")
-        writer.writerow(["ID", "Prioritet", "Arbete", "Observation", "Status", "Åtgärd", "Omprov", "Återstår"])
-        for record in records:
-            writer.writerow([cell.replace("`", "") for cell in record])
+    outstanding = sorted(
+        (record for record in records if record[4] in ("Delvis", "Blockerad")),
+        key=lambda record: (record[1], record[2]),
+    )
+    for filename, rows in (("Nordklart-omprov.csv", records), ("Nordklart-kvar.csv", outstanding)):
+        with (folder / filename).open("w", encoding="utf-8-sig", newline="") as out:
+            writer = csv.writer(out, delimiter=";")
+            writer.writerow(["ID", "Prioritet", "Arbete", "Observation", "Status", "Åtgärd", "Omprov", "Återstår"])
+            for record in rows:
+                writer.writerow([cell.replace("`", "") for cell in record])
 
     def display(text):
         return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
@@ -100,7 +105,7 @@ def export(folder):
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--export", type=Path, help="Skapa ett fristående HTML-register och en CSV-fil.")
+parser.add_argument("--export", type=Path, help="Skapa ett fristående HTML-register och CSV-filer för alla respektive kvarstående fynd.")
 args = parser.parse_args()
 if args.export:
     export(args.export)

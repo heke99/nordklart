@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov på fa60b26
+
+fa60b26 rättade transaktionellt utkastbyte, omtag av återkommande faktura, import, sena svar, periodval, gräns för omklassificering per konto, återkallelse efter rapportfel och kontroll av äldre K2-år. Elva nya lokalt verifierade poster i bevisfilerna.
+
 ## 2026-12-29 — individuella omprov på 53621c8
 
 2dd5443 och 53621c8 innehåller återkoppling av Stripe-session, schema- och fakturafält, kreditlänkar, K2-soliditet, visning av bilagor, NE R38–39 och R44–46, semesterunderlag, arkiv och periodisering vid helkredit och makulering. En individuell bevisrad per fynd i docs/audits/system/bevis-*.md.

@@ -45,3 +45,9 @@ Detta jämför schema. Återläsningen av data ovan gäller den tidigare version
 ## Makulering av leverantörsfaktura med periodisering
 
 Efter `20261229200700_cancel_registered_accruals.sql` matchade åter alla tio summeringar vid 554 migreringar på nyinstallation och uppgradering från 494. Funktionen behåller tidigare kontroller och anropar befintlig återföring även för periodiseringens bokförda upplösningar i samma transaktion. Följande fall ingick i de tolv godkända proven i `tests/pg/accrual-credit.pg.test.ts` och `tests/pg/payment-corrections.pg.test.ts` — vanliga makuleringar, två upplösta och två väntande månader, gemensam slutverifikation och redan vänd verifikation. Kreditproven använde databasadapter för HTTP-lagret.
+
+## Fakturautkast och årsredovisning efter 556 migreringar
+
+Den 29 december 2026 kördes nyinstallation och uppgradering från 494 igen. Samma tio schemasummeringar i båda fallen, inklusive 380 funktioner. Den nya funktionen i `20261229200800_replace_invoice_draft.sql` ersätter huvud och rader tillsammans. I felprovet stannade beloppet på 125 kr efter ett underkänt radbyte och blev 315 kr efter ett lyckat försök. Lokal PostgREST på den uppgraderade databasen gav tre godkända prov i `tests/audit/import-roundtrip.spec.ts`. Två databasprov av fakturor och kopiering på samma installation gick igenom.
+
+`20261229200900_annual_presentation_snapshot.sql` låser årsredovisningsprojektet under lagringen och jämför aktiva ändringar med de ID som gällde inför modellkontrollen. I `tests/pg/annual-presentation-snapshot.pg.test.ts` tävlade två försök på 17,55 kr om 20 kr. Bara ett gick igenom. Därefter avvisades 2,46 kr och 2,45 accepterades. En återkallad rad behölls i historiken och det gamla underlaget avvisades. Huvudboken ändrades inte av presentationsändringen. Detta prov använder ett angivet debetsaldo. Ändringar av själva huvudboken under modellbygget ingick inte.

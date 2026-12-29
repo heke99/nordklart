@@ -8,11 +8,20 @@ Kör `python3 tests/audit/plan-status.py` för att kontrollera att alla ID finns
 
 De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis-ekonomi.md), [köp, bokslut och årsredovisning](bevis-ar.md) och [lön, webb och drift](bevis-lon-webb.md). De har företräde framför de tidigare gruppanteckningarna nedan. Lokalt verifierad gäller precis den prövade situationen. Delvis anger ett kvarstående steg i fyndet. Blockerad kräver ett externt underlag. För avskrivning behövs ett dokumenterat motbevis.
 
-- Kör `python3 tests/audit/plan-status.py --export ../` från projektroten för att kontrollera unika ID, arbetsnummer och obligatoriska fält samt skapa ett sökbart HTML-register och semikolonseparerad CSV. Kontrollen avser täckning. Den avgör inte om rättningen är ekonomiskt riktig.
+- Kör `python3 tests/audit/plan-status.py --export ../` från projektroten för att kontrollera unika ID, arbetsnummer och obligatoriska fält samt skapa ett sökbart HTML-register och semikolonseparerade CSV-filer. `Nordklart-kvar.csv` innehåller bara delvis verifierade och blockerade fynd i prioritetsordning. Kontrollen avser täckning. Den avgör inte om rättningen är ekonomiskt riktig.
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering på 53621c8 den 29 december 2026
+## Verifiering på fa60b26 den 29 december 2026
+
+**239 lokalt verifierade, 76 delvis verifierade och två blockerade.** De elva nya lokala omproven gäller F55, F57, F58, F64, F77, F134, F162, F168, F202, F210 och F219. Av de 78 återstående posterna är åtta P0, 47 P1, 21 P2 och två under utredning. P0-listan i föregående omgång är oförändrad. De individuella bevisraderna anger också vilka fortsatta kontroller som gäller efter lokalt godkända prov.
+
+- Helkörning av fast version med samma testkommandon som nedan. 7 282 av 7 282 enhetsprov i 612 filer och 993 av 993 PostgreSQL-prov i 155 filer. Typkontroll och projektets automatiska kontroller godkända efter komplettering av testmiljön för import. Isolerat bygge gav 363 av 363 sidor. Med lokala testvärden var den externa prislistan otillgänglig och bank- och AI-inställningar saknades. Separata lokala PostgREST-prov och två installationsvägar finns i [databasomprovet](databas-omprov.md).
+- Före omprovet kunde en misslyckad läsning av signaturer eller upplysningar se ut som tomma uppgifter. När vi lät läsfelet stoppa bygget visade sig en saknad databasmetod i testdubbeln. Vi kompletterade den och lade till uttryckliga felprov. Ett PDF-prov gick också över fem sekunder. Båda grupperna godkändes i helkörningen med gränsen 90 sekunder.
+- I fyrårsfallet var tillgångarna 100 000 kr varje år och obeskattade reserver 10 000 kr. Eget kapital steg från 20 000 till 50 000 kr i steg om 10 000. Justeringen för reserver var 7 940 kr varje år. Flerårsöversikten stämdes av mot 27,9, 37,9, 47,9 och 57,9 procent. Noter och hänvisningar behöver fortsatt oberoende granskning.
+- `node tests/audit/annual-recovery.mjs` provade äldre presentationsändringar. `tests/audit/controls604.mjs`, `tests/audit/register-edit.mjs` och `tests/audit/invoice-editor.cjs` omfattade bland annat sena svar, intervallfel, registerredigering och omtag av fakturautkast. Komponentproven använde simulerade svar. Manuell skärmläsarkontroll och leverans till externa mottagare återstår.
+
+## Tidigare verifiering på 53621c8 den 29 december 2026
 
 **228 lokalt verifierade, 87 delvis verifierade och 2 blockerade.** Inget fynd är avskrivet. Av 78 P0 återstår sju delvis verifierade och ett blockerat. F11 gäller mejl till ny inloggning. L5 gäller avtal och individuella frånvarovillkor. L1, F84 och F100 kräver fortsatt AGI- och betalningskontroll. B7 behöver en avstämning av NE och historik. D2 kräver testkvittenser från mottagaren. Å1 är blockerat av sju saknade prisreferenser. Det andra blockerade fyndet R5 behöver driftstatistik för att knyta tillfälliga skrivningar till rätt databasfråga.
 

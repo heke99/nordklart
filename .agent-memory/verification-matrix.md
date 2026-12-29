@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov på fa60b26
+
+fa60b26 gav 7 282/7 282 enhetsprov, 993/993 PostgreSQL-prov, 363/363 byggda sidor, godkänd typkontroll och guards. 556 migreringar jämförda på två installationsvägar. Tre importprov via lokal PostgREST samt riktade Chromiumprov.
+
 ## 2026-12-29 — individuella omprov på 53621c8
 
 53621c8 gav 7 264/7 264 enhetsprov och 990/990 PostgreSQL-prov. Typecheck och guards godkända. Nyinstallation och uppgradering gav samma tio schemasummeringar vid 554 migreringar. Bygge 363/363 med testvärden och varningar om priser, bank och AI. Se plan-status.md för webbläsarprov.

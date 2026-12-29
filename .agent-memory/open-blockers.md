@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — omprov på fa60b26
+
+Å1 och R5 kvarstår. Prislistan gick inte att nå med lokala värden. Extern kvittens och omtag F135, verklig skärmläsning F191/F216, juridisk notgranskning Å4 och de individuella fortsatta kontrollerna i bevisfilerna återstår.
+
 ## 2026-12-29 — individuella omprov på 53621c8
 
 Å1 saknar sju prisreferenser, bekräftat konto och testprisunderlag. R5 behöver statistik per fråga i drift. Externa kvittenser, migrationshistorik R3 och R4, verklig e-post och fullständiga provbolag återstår. Inga skarpa åtgärder inom uppdraget.
