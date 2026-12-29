@@ -84,7 +84,7 @@ export default async function AgencyClientsPage() {
         </div>
       }
     >
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <NordklartStatCard label="Kunder" value={clients.length} description="Kopplade kundbolag." tone="primary" />
         <NordklartStatCard label="Behöver granskning" value={needsReview} description="Kunder med öppna granskningspunkter." tone="warning" />
         <NordklartStatCard label="Bank åtgärd" value={bankNeedsAttention} description="Saknad/avvikande bankkoppling." />

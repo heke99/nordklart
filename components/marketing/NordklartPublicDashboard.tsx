@@ -372,7 +372,7 @@ function DashboardPreview() {
             <p className="text-sm font-semibold text-primary">Nordklart automation</p>
             <h2 className="mt-1 text-2xl font-semibold">Dagens bokföringsflöde</h2>
           </div>
-          <span className="rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">Exempelvy</span>
+          <span className="rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-foreground">Exempelvy</span>
         </div>
 
         <div className="grid gap-3">

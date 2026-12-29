@@ -223,7 +223,7 @@ function CopyBlock({ text, copyAriaLabel }: { text: string; copyAriaLabel: strin
       <Button
         variant="ghost"
         size="sm"
-        className="absolute right-1.5 top-1.5 h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+        className="absolute right-1.5 top-1.5 h-8 w-8 p-0"
         onClick={handleCopy}
         aria-label={copyAriaLabel}
       >

@@ -54,7 +54,18 @@ function normalizePlan(row: Record<string, unknown>): PublicPricePlan {
   }
 }
 
-export async function listPublicPricePlans() {
+// Only the anonymous public catalogue is shared. Never cache completed
+// reads or use this pending request for a selected plan at registration.
+let pendingCatalogue: Promise<PublicPricePlan[]> | undefined
+
+export function listPublicPricePlans(): Promise<PublicPricePlan[]> {
+  pendingCatalogue ??= readPublicCatalogue().finally(() => {
+    pendingCatalogue = undefined
+  })
+  return pendingCatalogue
+}
+
+async function readPublicCatalogue(): Promise<PublicPricePlan[]> {
   const supabase = createServiceClient()
   const { data, error } = await supabase
     .from('public_price_plans_v')

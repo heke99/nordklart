@@ -81,7 +81,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
       {query.notice ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">{query.notice}</div> : null}
       {query.error ? <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-5 py-4 text-sm text-destructive">{query.error}</div> : null}
 
-      <div className="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] md:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 [overflow-wrap:anywhere] sm:grid-cols-2 xl:grid-cols-5">
         <NordklartStatCard label="Typ" value={companyKindLabel(company.workspace_kind)} description={entityTypeLabel(company.entity_type)} />
         <NordklartStatCard label="Användare" value={company.active_member_count} description={`${company.member_count} totalt`} />
         <NordklartStatCard label="Åtkomst" value={accessStatusLabel(commercial?.access_status)} description={commercial?.plan_name || 'Ingen aktiv plan'} tone={commercial?.access_status === 'active' ? 'success' : 'warning'} />
@@ -189,7 +189,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
 
       <section className={sectionClass}>
         <div className="flex items-start gap-3"><BookOpenCheck className="mt-1 h-5 w-5 text-primary" /><div><h2 className="text-xl font-semibold">Bokslut och räkenskapsår</h2><p className="mt-1 text-sm text-muted-foreground">Superadmin kan öppna bolagets bokslutsvy eller skapa det första räkenskapsåret utan medlemskap i bolaget.</p></div></div>
-        {canWrite ? <form action={createFiscalYearFromCompanyCardAction} className="mt-5 grid gap-3 rounded-2xl border p-4 md:grid-cols-4">
+        {canWrite ? <form action={createFiscalYearFromCompanyCardAction} className="mt-5 grid gap-3 rounded-2xl border p-4 sm:grid-cols-2 xl:grid-cols-4">
           <input type="hidden" name="company_id" value={company.id} />
           <label className="grid min-w-0 gap-1 text-sm">Räkenskapsårets namn<input required name="name" placeholder="Exempel: 2026" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label>
           <label className="grid min-w-0 gap-1 text-sm">Räkenskapsårets början<input required name="period_start" type="date" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label>
@@ -200,7 +200,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
 
       <section className={sectionClass}>
         <div className="flex items-start gap-3"><BookOpenCheck className="mt-1 h-5 w-5 text-primary" /><div><h2 className="text-xl font-semibold">Bokföringskontroll</h2><p className="mt-1 text-sm text-muted-foreground">Kontrollerar att underlag, kvitto, utlägg, leverantörsfaktura, verifikation och bankhändelse hänger ihop.</p></div></div>
-        <div className="mt-5 grid gap-4 md:grid-cols-4">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <NordklartStatCard label="O-länkade underlag" value={operational?.unlinked_document_count || 0} description="Dokument utan verifikation" tone={(operational?.unlinked_document_count || 0) > 0 ? 'warning' : 'success'} />
           <NordklartStatCard label="Inkorg" value={operational?.pending_inbox_count || 0} description="Väntar/tolkade/fel" tone={(operational?.pending_inbox_count || 0) > 0 ? 'warning' : 'success'} />
           <NordklartStatCard label="Bankhändelser" value={operational?.unbooked_transaction_count || 0} description="Saknar verifikation" tone={(operational?.unbooked_transaction_count || 0) > 0 ? 'warning' : 'success'} />

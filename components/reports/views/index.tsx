@@ -741,12 +741,12 @@ export function ResultatrapportView({ periodId, dateRange, onNavigateToAccount }
 
       <Card className="border-2">
         <CardContent className="py-4">
-          <div className="grid gap-x-6 items-baseline grid-cols-[1fr_auto_auto]">
-            <span className="font-bold text-lg">Beräknat resultat</span>
-            <span className={`tabular-nums font-bold text-lg w-32 text-right ${data.net_result_current >= 0 ? 'text-success' : 'text-destructive'}`}>
+          <div className="grid grid-cols-2 items-baseline gap-2 [overflow-wrap:anywhere] lg:grid-cols-[1fr_auto_auto] lg:gap-x-6">
+            <span className="col-span-2 font-bold text-lg lg:col-span-1">Beräknat resultat</span>
+            <span className={`tabular-nums font-bold text-lg min-w-0 text-right lg:w-32 ${data.net_result_current >= 0 ? 'text-success' : 'text-destructive'}`}>
               {formatAmount(data.net_result_current)} kr
             </span>
-            <span className="tabular-nums text-base text-muted-foreground w-32 text-right">
+            <span className="tabular-nums text-base text-muted-foreground min-w-0 text-right lg:w-32">
               {hasPrior ? `${formatAmount(data.net_result_prior)} kr` : '—'}
             </span>
           </div>

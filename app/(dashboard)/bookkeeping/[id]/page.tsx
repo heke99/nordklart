@@ -227,8 +227,8 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
       </Link>
 
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+        <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="font-display text-2xl md:text-3xl font-medium tracking-tight font-mono">
               {formatVoucher(entry)}
@@ -239,7 +239,7 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
         </div>
 
         {(entry.status === 'posted' || entry.status === 'draft') && (
-          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <div className="flex flex-col flex-wrap gap-2 sm:flex-row xl:shrink-0">
             {entry.status === 'draft' && (
               <Button
                 size="sm"

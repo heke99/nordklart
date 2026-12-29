@@ -35,7 +35,7 @@ type StatCardProps = {
 
 export function NordklartStatCard({ label, value, description, tone = 'default' }: StatCardProps) {
   return (
-    <div className="nordklart-glass rounded-3xl p-5">
+    <div className="nordklart-glass min-w-0 rounded-3xl p-5 [overflow-wrap:anywhere]">
       <div className="text-sm text-muted-foreground">{label}</div>
       <div className={cn('mt-3 text-3xl font-semibold tabular-nums', tone === 'success' && 'text-success', tone === 'warning' && 'text-warning', tone === 'primary' && 'text-primary')}>
         {value}

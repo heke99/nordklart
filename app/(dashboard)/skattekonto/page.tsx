@@ -301,7 +301,7 @@ export default function SkattekontoPage() {
         <CardContent>
           {txIssue && hasLocalRows && <p role="status">Visar tidigare hämtade uppgifter. Hämta på nytt innan du matchar eller skapar utkast.</p>}
           {txIssue && !hasLocalRows ? <p>Transaktionslistan är inte tillgänglig.</p> : loading ? <p>Hämtar transaktioner…</p> : <Tabs defaultValue="booked">
-            <TabsList>
+            <TabsList className="h-auto w-full flex-wrap [&_button]:flex-1">
               <TabsTrigger value="booked">
                 Genomförda {tx?.booked ? `(${tx.booked.length})` : ''}
               </TabsTrigger>

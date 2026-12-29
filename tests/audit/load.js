@@ -23,7 +23,7 @@ const timings = {
   login: new Trend('login', true),
   home: new Trend('home', true),
 }
-const cases = [
+const cases = __ENV.AUDIT_HEALTH_ONLY === '1' ? [['health', '/api/health', '"healthy"']] : [
   ['home', '/', 'Nordklart'],
   ['pricing', '/priser', 'Nordklart'],
   ['login', '/login', 'password'],
@@ -32,7 +32,10 @@ const cases = [
 export default function readPublicPages() {
   for (let n = 0; n < cases.length; n++) {
     const [label, path, content] = cases[(__VU + n) % cases.length]
-    const r = http.get('http://127.0.0.1:3420' + path, { timeout: '30s' })
+    const r = http.get('http://127.0.0.1:3420' + path, {
+      timeout: '30s',
+      headers: { 'X-Audit-Start': String(Date.now()) },
+    })
     timings[label].add(r.timings.duration)
     check(r, { 'HTTP 200 with expected content': (res) => res.status === 200 && res.body.includes(content) })
     sleep(0.35)
