@@ -9,8 +9,12 @@ import { readFileSync } from 'node:fs'
 import Ajv from 'ajv'
 import { GET as openApi } from '@/app/api/v1/openapi.json/route'
 import { journalSourcePage } from '@/lib/reports/journal-source-page'
+import { generateARLedger } from '@/lib/reports/ar-ledger'
 import { generateSupplierLedger, supplierOpenInvoices } from '@/lib/reports/supplier-ledger'
-import { insertSupplierInvoice, settleSupplierV2, supplierPlan } from '@/tests/pg/settlement-fixtures'
+import {
+  customerPlan, insertCustomerInvoice, settleCustomerV2,
+  insertSupplierInvoice, settleSupplierV2, supplierPlan,
+} from '@/tests/pg/settlement-fixtures'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { getPool } from '@/tests/pg/setup'
 import {
@@ -476,13 +480,17 @@ it('F216 reads every VAT and trial balance line when a single voucher spans thre
   }
 })
 
-it('reconciles supplier ageing and invoice details before and after the April settlement', async () => {
-  const db = getPool()
-  const periods = await db.query(
+async function settlementPeriod(): Promise<string> {
+  const periods = await getPool().query<{ id: string }>(
     "select id from fiscal_periods where company_id=$1 and period_start='2026-01-01'",
     [companyId],
   )
-  const fiscalPeriodId = periods.rows[0]?.id ?? await insertFiscalPeriod(seed)
+  return periods.rows[0]?.id ?? insertFiscalPeriod(seed)
+}
+
+it('reconciles supplier ageing and invoice details before and after the April settlement', async () => {
+  const db = getPool()
+  const fiscalPeriodId = await settlementPeriod()
   await insertChartAccounts({ ...seed, accountNumbers: ['2440', '4000'] })
   const amount = 1250.25
   const invoiceId = await insertSupplierInvoice({ ...seed, total: amount })
@@ -529,5 +537,66 @@ it('reconciles supplier ageing and invoice details before and after the April se
         id: invoiceId, remaining_amount: expected, registration_journal_entry_id: registration,
       })
     }
+  }
+})
+
+it('reconciles historical customer balances with payments and 1510 across month-end', async () => {
+  const db = getPool()
+  const fiscalPeriodId = await settlementPeriod()
+  await insertChartAccounts({ ...seed, accountNumbers: ['1510'] })
+  const total = 1750.50
+  const invoiceId = await insertCustomerInvoice({ ...seed, total })
+  const registration = await insertDraftJournalEntry({ ...seed, fiscalPeriodId, entryDate: '2026-03-01' })
+  await db.query(
+    `insert into journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount)
+     values ($1,'1510',$2,0), ($1,'3001',0,$2)`,
+    [registration, total],
+  )
+  await db.query('select commit_journal_entry($1,$2)', [companyId, registration])
+  await db.query('update invoices set journal_entry_id=$1 where company_id=$2 and id=$3',
+    [registration, companyId, invoiceId])
+  for (const [paymentDate, amount, expectedRemaining] of [
+    ['2026-03-25', 425.15, total],
+    ['2026-04-04', 1325.35, 1325.35],
+  ] as const) {
+    await settleCustomerV2({
+      companyId, userId: seed.userId, invoiceId, amount, paymentDate, expectedRemaining,
+      idempotencyKey: crypto.randomUUID(), plan: customerPlan({ fiscalPeriodId, invoiceId, amount, paymentDate }),
+    })
+  }
+
+  // Both payments have committed. Historical results cannot rely on today's paid status.
+  for (const [cutoff, outstanding, paid, overdue] of [
+    ['2026-03-24', total, 0, 0],
+    ['2026-03-25', 1325.35, 425.15, 0],
+    ['2026-03-31', 1325.35, 425.15, 0],
+    ['2026-04-01', 1325.35, 425.15, 1],
+    ['2026-04-04', 0, total, 0],
+  ] as const) {
+    const { rows: [sql] } = await db.query(
+      `select i.status, i.remaining_amount::float8 as current_open,
+        (i.total - coalesce(sum(p.amount) filter (where p.payment_date <= $3),0))::float8 as historical_open,
+        (select sum(l.debit_amount-l.credit_amount)::float8 from journal_entry_lines l
+          join journal_entries j on j.id=l.journal_entry_id
+          where j.company_id=$1 and l.account_number='1510' and j.status='posted'
+            and j.entry_date <= $3 and (j.id=i.journal_entry_id or j.source_id=i.id)) as ledger
+       from invoices i left join invoice_payments p on p.invoice_id=i.id and p.company_id=i.company_id
+       where i.company_id=$1 and i.id=$2 group by i.id`,
+      [companyId, invoiceId, cutoff],
+    )
+    expect(sql).toEqual({ status: 'paid', current_open: 0, historical_open: outstanding, ledger: outstanding })
+    const report = await generateARLedger(service, companyId, cutoff)
+    expect(report.total_outstanding).toBe(sql.ledger)
+    expect(report.total_current).toBe(overdue ? 0 : outstanding)
+    expect(report.total_overdue).toBe(overdue ? outstanding : 0)
+    expect(report.unpaid_count).toBe(outstanding ? 1 : 0)
+    expect(report.entries).toHaveLength(report.unpaid_count)
+    if (outstanding) {
+      expect(report.entries[0].days_1_30).toBe(overdue ? outstanding : 0)
+      expect(report.entries[0].invoices).toMatchObject([{
+        invoice_id: invoiceId, total, paid_amount: paid, outstanding, outstanding_sek: outstanding, days_overdue: overdue,
+      }])
+    }
+    expect(await request(prefix + 'reports/ar-ledger?as_of_date=' + cutoff)).toEqual(report)
   }
 })
