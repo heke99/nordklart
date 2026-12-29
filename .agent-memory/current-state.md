@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — rättningsplan för 317 poster
+
+Åtgärdsplanen för produktversion 1b1bee5 omfattar 317 historiska poster i 50 arbeten. Alla 78 P0 står kvar. NY-20261229-001 gäller två publika texter om villkor och ånger. Lokal rättning och riktade tester klara. Ingen driftsättning eller ny kontroll av kunddata. [Plan](../docs/audits/system/plan.md)
+
 ## 2026-12-29 — omprov av hela systemet
 
 Systemomprovet av 1b1bee5 tillförde 38 observationer, varav 13 P0. Samlat 317 poster, 78 P0. Avvakta med godkännande av berörda flöden. Fyra nya skrivskyddade Supabase-frågor bekräftar 36 saknade fält och sju katalogversioner utan prisreferens. [Översikt](../docs/audits/system/helhet.md)

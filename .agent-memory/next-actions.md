@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — rättningsplan för 317 poster
+
+Starta skydd och avstämning före nästa betalning. Rätta mottagare och Enter (2.01), reskontra (2.06) och kredit (2.10) med schema (1.01), bokföringsregler (1.04) och katalog (3.01) parallellt. Kör varje berörd period via båda köpsätten. Registrera nya fel separat, rätta under pågående arbete och kräv omprov och granskare. [Plan](../docs/audits/system/plan.md)
+
 ## 2026-12-29 — omprov av hela systemet
 
 Prioritera M1–M4, M9–M11, M13 och L1–L3, L5, L8 tillsammans med äldre stopp. Stäm av per konto, momssats, person och period. Bekräfta prisreferenser och köpvägar. Kräv läsbart och fullständigt underlag vid omprov av bokslut och leveranser. [Översikt](../docs/audits/system/helhet.md)

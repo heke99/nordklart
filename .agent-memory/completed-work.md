@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — rättningsplan för 317 poster
+
+Sammanställde arbetsordning, checklista med ansvar och omprov, regelunderlag för bokslut, årsredovisning, lön, moms, köp och drift samt ett interaktivt arbetsregister med PDF-utskrift. Rättade felaktigt absoluta formuleringar om avtal på /angerratt och /prisvillkor. Se tests/unit/public-purchase-terms.test.ts. [Plan](../docs/audits/system/plan.md)
+
 ## 2026-12-29 — omprov av hela systemet
 
 Körde om bokslut, köp, fakturabelopp, lön, direktlänkar och 352 visningsprov. 9 477 postlänkar hade motsvarande testdata. Uppdaterade sökbart register, Excel, rapport och reproduktionsprov. Produktkod och drift orörda. [Översikt](../docs/audits/system/helhet.md)

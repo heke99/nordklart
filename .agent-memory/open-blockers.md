@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — rättningsplan för 317 poster
+
+Inget produktionsgodkännande. Avstäm alla 78 P0 i berörd kedja och utred Å2 och R5. Bekräfta myndigheternas aktuella format, tillämplig EU-lydelse och juridiska villkor för tjänster som faktiskt säljs. Bolagsverket och taxonomier.se visade besökskontroll och EUR-Lex gav ingen läsbar originaltext. Textändringen NY-20261229-001 ersätter inte kontroll av eventuella konsumentköp och ångerfunktion enligt distansavtalslagen. [Plan](../docs/audits/system/plan.md)
+
 ## 2026-12-29 — omprov av hela systemet
 
 M1 gav 1 487 kr i konteringen för kredit på 1 237 kr. L2 gav 800 kr differens mellan bankkonto och betalningsurval. E1 kan byta uttryckligt vald period. Ingen verklig betalning eller myndighetsinlämning provades. Påverkan på enskilda kunder är inte fastställd. [Översikt](../docs/audits/system/helhet.md)

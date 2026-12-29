@@ -181,3 +181,16 @@ npm test --prefix tests/audit
 ```
 
 Registret läser de granskade källorna från docs/audits/system och normaliserar prioritering enligt samlat.md. Äldre rapporter och deras HTML-filter gäller tidigare omgångar. De nya lokala proven kräver dessutom en separat kopia av produktversion 1b1bee5 med projektets utvecklingsberoenden. Prova enligt djup-kop.md, djup-bok.md, djup-digital.md och djup-kassa.md. De granskade observationerna är förväntningar på den här versionen och ska omformuleras till rätt beteende vid rättning.
+
+## Åtgärdsplan för 317 poster
+
+[Arbetsordning och regler](../../docs/audits/system/plan.md) och [checklista per ID](../../docs/audits/system/plan-fynd.md) följer granskningen vid b7073e5. Använd det befintliga filparet Nordklart-system.html och Nordklart-system.tsv eller motsvarande nygenererat par Nordklart-fynd ovan. Utgå från oförändrade källor. Planbyggaren läser registret och stämmer av mot texttabellen. Den skriver ingen arbetsbok. För PDF och webbläsarkontroll behövs även Playwright för Python och Chromium.
+
+```sh
+python3 tests/audit/plan.py /tmp/nordklart-register/Nordklart-fynd.html /tmp/nordklart-register/plan.html
+CHROMIUM=/usr/bin/chromium python3 tests/audit/plan_check.py /tmp/nordklart-register/plan.html /tmp/nordklart-register/plan.pdf
+```
+
+Ändra gruppindelningen i `docs/audits/system/underlag/plan-grupper.txt`. Uppdatera sedan den genererade Markdown-listan med `--update-checklist` till plan.py. Kör utan flaggan för att kontrollera att den versionshanterade listan stämmer. Webbläsarprovet använder en isolerad testsida, skapar PDF och testar filter, status, kryssrutor, nya fynd, export och återläsning. Ingen webbserver eller databas behövs.
+
+I HTML-filen sparas egna statusar, nya fynd och anteckningar i webbläsaren där lagring tillåts. Spara alltid en separat JSON-kopia före byte av fil, enhet eller webbläsare. Vid återläsning ersätts lokalt läge efter bekräftelse. Filen har ingen delad synkronisering. Vid parallellt arbete ska en utsedd samordnare föra det gemensamma registret och länka till teamets omprov. Lägg aldrig kunddata i arbetslistan.

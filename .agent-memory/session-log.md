@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — rättningsplan för 317 poster
+
+Tre parallella dokumentgranskningar och gemensam plan med sex steg. Kontrollerade de 317 ID mot arkivets HTML och TSV. Ett ytterligare textfel på två sidor rättades med tre regressionstester. Ingen ändring av migreringar, produktion eller betalningar. HTML och PDF byggda lokalt. [Plan](../docs/audits/system/plan.md)
+
 ## 2026-12-29 — omprov av hela systemet
 
 Aktiverade granskningen igen. Jämförde 2 890 filer i testkopian, granskade drift med fyra aggregerade läsningar och upprepade prov efter omstart av lokal testmiljö. E1 har även verifierats med svensk klocka vid kalenderår och brutet år. Samma produktversion som den 27 december. [Översikt](../docs/audits/system/helhet.md)

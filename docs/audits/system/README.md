@@ -1,5 +1,7 @@
 # Nordklart · Systemgranskning
 
+**[Åtgärdsplan med 50 arbeten](plan.md)** · [Alla 317 poster](plan-fynd.md) · [Regler](plan-regler.md) · [Lön, moms och fakturor](plan-lon-moms.md) · [Bokslut](plan-bokslut.md) · [Årsredovisning](plan-arsredovisning.md)
+
 **[Senaste systemgranskning och samlat register](helhet.md)** · 29 december 2026 · 317 poster, varav 78 P0. Börja här. [Knappar och länkar](hel-webb.md) · [Köp och bokslut](hel-kop.md) · [Fakturor och moms](hel-belopp.md) · [Lön och AGI](hel-lon.md) · [Ny läskontroll i drift](underlag/hel-drift.json)
 
 **[Samlat register och nya fördjupningsprov](samlat.md)** · 279 poster inklusive 65 stoppande. Det äldre filtret i systemrapporten omfattar de ursprungliga 219. Den fullständiga listan finns i Nordklart-fynd.html och Nordklart-fynd.xlsx.
