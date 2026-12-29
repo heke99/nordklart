@@ -158,9 +158,11 @@ try {
     await page.getByRole('button',{name:'Lägg till underlag'}).press('Enter')
     await page.keyboard.press('Tab')
     assert.equal(await page.evaluate(()=>document.activeElement.ariaLabel),'Välj filer att ladda upp')
-    const chooser=page.waitForEvent('filechooser')
-    await page.keyboard.press('Enter')
-    await (await chooser).setFiles([])
+    const chooser=page.waitForEvent('filechooser',{timeout:60000})
+    // Wait for Chromium to enable native chooser interception before Enter.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)))
+    const [opened]=await Promise.all([chooser,page.keyboard.press('Enter')])
+    await opened.setFiles([])
     await page.close()
     console.log('F97 OK',width)
   }

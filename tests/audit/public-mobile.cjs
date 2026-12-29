@@ -6,17 +6,26 @@ const origin = 'http://127.0.0.1:3420'
 ;(async () => {
   const browser = process.env.CHROMIUM
     ? await chromium.launch({ executablePath: process.env.CHROMIUM })
-    : await firefox.launch({ executablePath: process.env.FIREFOX, timeout: 30000 })
+    : await firefox.launch({ executablePath: process.env.FIREFOX, timeout: 90000 })
   try {
     const page = await browser.newPage({ serviceWorkers: 'block', reducedMotion: 'reduce', locale: 'sv-SE' })
     await page.route('**/*', (route) =>
       new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
     )
     const errors = []
+    const violations = []
     page.on('pageerror', (e) => errors.push(e.message))
-    for (const path of ['/dpa', '/personuppgiftsbitradesavtal', '/', '/priser', '/login']) {
+    page.setDefaultTimeout(90000)
+    const paths = ['/dpa', '/personuppgiftsbitradesavtal', '/', '/priser', '/login']
+    if (process.argv.includes('--public')) paths.push(
+      '/allmanna-villkor', '/angerratt', '/bankgiro', '/boka-demo', '/bokforing', '/bokslut',
+      '/bokslut/villkor', '/byra', '/cookies', '/dashboard', '/integritetspolicy', '/kontakt',
+      '/om-oss', '/personuppgifter', '/prisvillkor', '/privacy', '/systemdokumentation',
+    )
+    for (const path of paths) {
       await page.setViewportSize({ width: 390, height: 844 })
       const response = await page.goto(origin + path, { waitUntil: 'domcontentloaded' })
+      console.log('ROUTE', path, response.status(), new URL(response.url()).pathname)
       assert.equal(response.status(), 200)
       await page.addStyleTag({ content: '* { transition: none !important; animation: none !important; }' })
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
@@ -58,6 +67,20 @@ const origin = 'http://127.0.0.1:3420'
         ]),
       )
       console.log(path, JSON.stringify(findings))
+      if (process.argv.includes('--public')) {
+        if (findings.length) violations.push([path, findings])
+        if (path === '/privacy') {
+          const table = page.getByRole('region', { name: 'Underbiträden', exact: true })
+          await page.getByRole('link', { name: 'personuppgiftsbiträdesavtal (DPA)', exact: true }).focus()
+          await page.keyboard.press('Tab')
+          assert(await table.evaluate(el => document.activeElement === el && el.scrollWidth > el.clientWidth))
+          await page.keyboard.press('ArrowRight')
+          await page.waitForFunction(() => document.activeElement.scrollLeft > 0)
+          await page.keyboard.press('Shift+Tab')
+          assert(!await table.evaluate(el => document.activeElement === el))
+          console.log('PASS privacy keyboard')
+        }
+      }
       if (path === '/' && process.env.CHECK_LOCAL_BADGE === '1') {
         // Compare local markup with a previously built page without changing that build.
         const source = readFileSync('components/marketing/NordklartPublicDashboard.tsx', 'utf8')
@@ -72,6 +95,7 @@ const origin = 'http://127.0.0.1:3420'
         console.log('Local Exempelvy class with production CSS passed contrast')
       }
     }
+    assert.deepEqual(violations, [])
     assert.deepEqual(
       errors.filter((x) => x.includes('#418')),
       [],
