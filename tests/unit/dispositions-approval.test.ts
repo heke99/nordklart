@@ -1,3 +1,4 @@
+import type { ExistingFond } from '@/lib/bokslut/reserves/periodiseringsfond-service'
 import { test, expect, vi } from 'vitest'
 import {
   GET,
@@ -6,6 +7,8 @@ import {
 const adjustments = vi.hoisted(() => [] as { field_code: string; amount: number; requires_review?: boolean }[])
 vi.mock('@/lib/tax-declaration/adjustments', () => ({ listTaxDeclarationAdjustments: async () => adjustments }))
 const scenario = vi.hoisted(() => ({
+  entity: 'aktiebolag',
+  funds: [] as ExistingFond[],
   expense: '6072',
   amount: 10000,
   profit: 100000,
@@ -18,7 +21,7 @@ vi.mock('@/lib/year-end/access', () => ({
 }))
 vi.mock('@/lib/supabase/server', () => ({ createServiceClient: () => ({}) }))
 vi.mock('@/lib/company/entity-type', () => ({
-  getCompanyEntityType: async () => 'aktiebolag',
+  getCompanyEntityType: async () => scenario.entity,
 }))
 vi.mock('@/lib/core/bookkeeping/year-end-staging', () => ({
   getYearEndRuleset: async () => ({
@@ -33,7 +36,7 @@ vi.mock('@/lib/core/bookkeeping/year-end-staging', () => ({
 }))
 vi.mock('@/lib/bokslut/reserves/periodiseringsfond-service', async (load) => ({
   ...(await load<object>()),
-  listExistingPeriodiseringsfonder: async () => [],
+  listExistingPeriodiseringsfonder: async () => scenario.funds,
 }))
 vi.mock('@/lib/reports/income-statement', () => ({
   generateIncomeStatement: async () => ({ net_result: scenario.profit }),
@@ -121,16 +124,50 @@ async function compare(expense: string, amount: number) {
     ),
   ]
 }
-test('6072, 10 000 kr: proposal matches approval', async () => {
+async function approve(items: unknown[]) {
+  return (POST as unknown as Handler)(new Request('https://example.invalid/', {
+    method:'POST', body:JSON.stringify({items}),
+  }),...args)
+}
+test('6072 increases the reserve ceiling, while a smaller selected reserve is respected', async () => {
   const [get, post] = await compare('6072', 10000)
   expect(get).toEqual([
-    ['periodiseringsfond_avsattning', 25000],
-    ['bolagsskatt', 17510],
+    ['periodiseringsfond_avsattning', 27500],
+    ['bolagsskatt', 16995],
   ])
-  expect(post).toEqual([
-    ['periodiseringsfond_avsattning', 25000],
-    ['bolagsskatt', 17510],
-  ])
+  expect(post).toEqual(get)
+  for (const [chosen, exempt, expected, tax] of [[25000,0,25000,17510],[30000,20000,22500,13905]]) {
+    const response = await approve([
+      {kind:'bolagsskatt',manualAdjustments:{ nonTaxableIncome:exempt }},
+      {kind:'periodiseringsfond_avsattning',desiredAmount:chosen},
+    ])
+    const {data} = await response.json()
+    expect(data.staged.map((s:{calculation_payload:{proposal:{amount:number}}})=>s.calculation_payload.proposal.amount))
+      .toEqual([expected,tax])
+  }
+})
+test('keeps EF out of the bookable AB disposition path', async () => {
+  scenario.entity='enskild_firma'
+  try {
+    expect((await approve([{kind:'periodiseringsfond_avsattning',desiredAmount:10000}])).status).toBe(422)
+  } finally { scenario.entity='aktiebolag' }
+})
+test('oldest fund first, mandatory reversal and unknown cohort', async () => {
+  const older = {account_number:'2121',cohort_year:2021,balance:10000,opening_balance:10000,must_return_this_year:false}
+  const newer = {...older,account_number:'2122',cohort_year:2022}
+  const reverse = (returns:Record<string,number>)=>approve([{kind:'periodiseringsfond_ateforing',returns}])
+  try {
+    scenario.funds=[newer,older]
+    expect((await reverse({'2122':1000})).status).toBe(422)
+    expect((await reverse({'2121':9999,'2122':1000})).status).toBe(422)
+    expect((await reverse({'2121':10000,'2122':1000})).status).toBe(200)
+    scenario.funds=[{...older,account_number:'2129',cohort_year:2019,must_return_this_year:true}]
+    expect((await approve([{kind:'bolagsskatt'}])).status).toBe(422)
+    expect((await reverse({'2129':1})).status).toBe(422)
+    expect((await reverse({'2129':10000})).status).toBe(200)
+    scenario.funds=[{...older,account_number:'2110',cohort_year:null}]
+    expect((await reverse({'2110':500})).status).toBe(422)
+  } finally { scenario.funds=[] }
 })
 test('7410, 100 000 kr: pension tax precedes cap', async () => {
   const [get, post] = await compare('7410', 100000)
@@ -196,4 +233,18 @@ test('T8 overbooked SLP produces a reconciliation notice and cannot be staged wi
       expect((await response.json()).error).toContain('740')
     }
   } finally { adjustments.length = 0 }
+})
+
+test('edited reserve requires confirmation of recalculated tax before staging', async () => {
+  Object.assign(scenario, { expense: '6072', amount: 10000, profit: 100000 })
+  const save = (tax:number) => (POST as unknown as Handler)(new Request('https://example.invalid/', {
+    method:'POST', body:JSON.stringify({
+      items:[{kind:'periodiseringsfond_avsattning',desiredAmount:25000},{kind:'bolagsskatt'}],
+      expectedAmounts:{periodiseringsfond_avsattning:25000,bolagsskatt:tax},
+    }),
+  }),...args)
+  const changed = await save(16995)
+  expect(changed.status).toBe(409)
+  expect((await changed.json()).recalculated).toEqual({periodiseringsfond_avsattning:25000,bolagsskatt:17510})
+  expect((await save(17510)).status).toBe(200)
 })

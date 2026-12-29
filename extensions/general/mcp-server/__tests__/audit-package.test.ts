@@ -93,7 +93,7 @@ describe('nordklart_audit_package — execute', () => {
     expect(generateFullArchive).not.toHaveBeenCalled()
   })
 
-  it('throws when archive would exceed size limit and include_documents=true', async () => {
+  it.each([true, false])('enforces the size limit with include_documents=%s', async (includeDocuments) => {
     vi.mocked(estimateArchiveSize).mockResolvedValue({
       total_bytes: 100 * 1024 * 1024,  // > 80 MB limit
       breakdown: {} as never,
@@ -107,10 +107,12 @@ describe('nordklart_audit_package — execute', () => {
 
     await expect(
       tool.execute(
-        { fiscal_period_id: 'p1' },
+        { fiscal_period_id: 'p1', include_documents: includeDocuments },
         'company-1', 'user-1', supabase,
       ),
     ).rejects.toThrow(/exceed.*MB/)
+    expect(estimateArchiveSize).toHaveBeenCalledWith(supabase, 'company-1', 'period', 'p1', includeDocuments)
+    expect(generateFullArchive).not.toHaveBeenCalled()
   })
 
   it('throws when fiscal period is not found', async () => {

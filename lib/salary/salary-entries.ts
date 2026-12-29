@@ -1,4 +1,4 @@
-import { effectivePay } from './effective-pay'
+import { effectivePay, isTaxFreeAllowance } from './effective-pay'
 import { createDraftEntry, findFiscalPeriod } from '@/lib/bookkeeping/engine'
 import { getActor } from '@/lib/bookkeeping/actor-context'
 import { BookkeepingDatabaseError } from '@/lib/bookkeeping/errors'
@@ -221,7 +221,6 @@ function buildSalaryInput(
     // Skattefria traktamenten/bilersättningar are paid with the net salary
     // but are not bruttolön: debit their own accounts (7321/7331) outside the
     // gross reconciliation below.
-    const TAX_FREE_TYPES = ['traktamente_taxfree', 'mileage_taxfree']
     let lineItemTotal = 0
     for (const li of emp.line_items) {
       if (li.is_gross_deduction) continue
@@ -238,7 +237,7 @@ function buildSalaryInput(
       const account = resolveLineAccount(li, emp.employment_type)
       const current = expenseByAccount.get(account) || 0
       expenseByAccount.set(account, current + li.amount)
-      if (!TAX_FREE_TYPES.includes(li.item_type)) lineItemTotal += li.amount
+      if (!isTaxFreeAllowance(li.item_type)) lineItemTotal += li.amount
     }
 
     // Ensure the debit side always equals gross_salary (minus gross deductions,

@@ -96,6 +96,22 @@ try {
     for (const text of ['FÅR INTE LÄMNAS IN','R11\t100000','B10\t100000','R34\t30000','R39\t1213','R42\t58787','R43\t14696','R47\t46091','R48\t0','R12–R48 kräver']) {
       assert.ok(copy.includes(text),text+' missing in '+copy)
     }
+    await page.locator('#ef-pfondOpening2019').fill('10000')
+    await page.getByText('Fyll i kvarvarande saldo').waitFor()
+    assert.equal(await button.count(),0)
+    for(const [year,amount] of Object.entries({2020:0,2021:5000,2022:10000,2023:0,2024:2000})){
+      await page.locator('#ef-pfondOpening'+year).fill(String(amount))
+    }
+    await page.locator('#ef-pfondReversal').fill('17000')
+    await page.reload()
+    await page.getByText('R32 · Periodiseringsfond 2022').waitFor()
+    const [updated] = await Promise.all([page.waitForEvent('download'),button.click()])
+    const withHistory = await readFile(await updated.path(),'utf8')
+    for (const text of ['R32\t17000','R33\t117000','2019\t10000','Kvar 8000 kr.']) assert.ok(withHistory.includes(text),text)
+    await page.locator('#ef-pfondReversal').fill('0')
+    await page.getByText('Kontrollera R32. Minst').waitFor()
+    assert.equal(await button.count(),0)
+    await page.locator('#ef-pfondReversal').fill('17000')
     await page.locator('#ef-pensionIncomeBasis').fill('10000')
     await page.getByText('R38 överstiger 35 procent').waitFor()
     assert.equal(await button.count(),0)

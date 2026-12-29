@@ -67,6 +67,36 @@ const GENERIC: Record<string, StructuredErrorEntry> = {
     message_sv: 'Välj ett tillämpligt regelverk i företagsinställningarna före årsredovisningen.',
     message_en: 'Select the applicable accounting framework first.',
   },
+  ANNUAL_REPORT_LOCKED_CREATE_NEW_VERSION_REQUIRED: {
+    httpStatus: 409,
+    message_sv: 'Årsredovisningen är redan låst. Öppna den sparade slutversionen eller skapa en ny version för ändringar.',
+    message_en: 'The annual report is locked. View the archived version or create a new version for edits.',
+  },
+  ANNUAL_REPORT_DOCUMENT_CHANGED_DURING_FINALIZATION: {
+    httpStatus: 409,
+    message_sv: 'Underlaget ändrades under färdigställandet. Läs in årsredovisningen igen och granska ändringarna.',
+    message_en: 'The annual report changed during finalization. Reload and review it.',
+  },
+  ANNUAL_REPORT_ALREADY_FILED: {
+    httpStatus: 409,
+    message_sv: 'Årsredovisningen är redan inlämnad. Kontrollera inlämningsstatus innan du går vidare.',
+    message_en: 'The annual report has already been filed. Check the submission status.',
+  },
+  ANNUAL_REPORT_ARCHIVE_UNAVAILABLE: {
+    httpStatus: 409,
+    message_sv: 'Den låsta slutversionen saknas i arkivet eller kunde inte verifieras. Kontakta supporten innan du går vidare.',
+    message_en: 'The archived final document is missing or could not be verified. Contact support.',
+  },
+  ANNUAL_REPORT_MODEL_INVALID: {
+    httpStatus: 422,
+    message_sv: 'K2-underlaget är ofullständigt eller innehåller motstridiga uppgifter. Kontrollera resultat- och balansräkningen samt jämförelsetalen.',
+    message_en: 'Check the income statement, balance sheet and comparatives in the incomplete or inconsistent K2 model.',
+  },
+  ANNUAL_REPORT_PERIOD_MISMATCH: {
+    httpStatus: 409,
+    message_sv: 'Perioderna i årsredovisningen och iXBRL skiljer sig. Kontrollera räkenskapsåret och läs in årsredovisningen igen.',
+    message_en: 'The annual report and iXBRL periods differ. Check the fiscal year and reload.',
+  },
   IXBRL_NOT_READY: {
     httpStatus: 409,
     message_sv: 'Slutför bokslutet och godkänn resultatdispositionen innan du skapar iXBRL.',

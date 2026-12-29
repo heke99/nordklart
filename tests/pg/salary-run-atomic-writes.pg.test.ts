@@ -1,3 +1,4 @@
+import { generateAgiDeclaration } from '@/lib/salary/agi/generate-declaration'
 import type { PoolClient } from 'pg'
 import { describe, expect, it } from 'vitest'
 import { insertAuthUser, insertCompany, insertCompanyMember } from '@/tests/pg/fixtures'
@@ -186,6 +187,64 @@ describe('persist_salary_run_calculation', () => {
       expect(parental.franvaro_specifikationsnummer).toBe(2)
       await c.query('DELETE FROM public.salary_absence_days WHERE id=$1',[parental.id])
       expect((await save('2026-06-09',4,'parental')).franvaro_specifikationsnummer).toBe(3)
+    })
+  })
+  it('F32 keeps VAB and parental identifiers through retries, withdrawal and AGI draft regeneration', async () => {
+    await inDraftRun(async (c, r) => {
+      const { rows: [{ employee_id }] } = await c.query('SELECT employee_id FROM public.salary_run_employees WHERE id=$1', [r.sreId])
+      const save = async (date:string, type:string) => (await c.query(
+        'SELECT public.save_salary_day($1,$2,$3,8,$4,NULL,$5,NULL,NULL) AS row',
+        [r.companyId, employee_id, date, type, r.sreId],
+      )).rows[0].row
+      // Only calendar rows and their audit triggers use the real authenticated transaction.
+      // Keep the remaining payroll snapshot constant and capture writes locally.
+      let draft: Record<string, unknown> | null = null
+      async function generate() {
+        const { rows } = await c.query(
+          "SELECT to_jsonb(d) AS day FROM public.salary_absence_days d WHERE employee_id=$1 AND absence_date BETWEEN '2026-06-01' AND '2026-06-30' ORDER BY absence_date", [employee_id])
+        const run = {id:r.runId,period_year:2026,period_month:6,payment_date:'2026-07-25',status:'review'}
+        const roster = {employee_id,employee:{personnummer:'199001019802',specification_number:1,f_skatt_status:'a_skatt'},
+          gross_salary:30000,tax_withheld:9000,avgifter_basis:30000,avgifter_amount:9426,avgifter_rate:0.3142,line_items:[]}
+        const db={from(table:string){
+          const records=table==='salary_absence_days'?rows.map(row=>row.day):table==='salary_runs'?[run]:[roster]
+          return {
+            select(){return this},eq(){return this},in(){return this},limit(){return this},
+            gte(field:string,value:string){if(field==='absence_date')expect(value).toBe('2026-06-01');return this},
+            lte(field:string,value:string){if(field==='absence_date')expect(value).toBe('2026-06-30');return this},
+            single:async()=>({data:table==='salary_runs'?run:table==='agi_declarations'?draft:
+              {name:'Prov AB',org_number:'5560125790',phone:'0701234567',email:'prov@example.test'}}),
+            maybeSingle:async()=>({data:draft}),
+            then(resolve:(value:unknown)=>void){resolve({data:records,count:records.length})},
+            insert(data:Record<string,unknown>){draft={id:'agi',...data};return this},
+            update(data:Record<string,unknown>){if(table==='agi_declarations')draft={id:'agi',...data};return this},
+          }
+        }}
+        const result=await generateAgiDeclaration({supabase:db as never,companyId:r.companyId,userId:r.userId,
+          salaryRunId:r.runId,requestId:'test',userEmail:null,log:{child:()=>console} as never})
+        if(!result.ok)throw Error(JSON.stringify(result))
+        expect(result.isCorrection).toBe(false)
+        expect(result.periodMonth).toBe(7)
+        return result.xml
+      }
+      const vab=await save('2026-06-08','vab')
+      const fp=await save('2026-06-09','parental')
+      expect(await save('2026-06-08','vab')).toMatchObject({id:vab.id,franvaro_specifikationsnummer:1})
+      expect(await save('2026-06-09','parental')).toMatchObject({id:fp.id,franvaro_specifikationsnummer:2})
+      const first=await generate()
+      expect(first.match(/<gem:Franvarouppgift>/g)).toHaveLength(2)
+      expect(first).toContain('FranvaroTimmarTFP faltkod="825">8<')
+      expect(first).toContain('FranvaroTimmarFP faltkod="827">8<')
+      await c.query('DELETE FROM public.salary_absence_days WHERE id=$1',[vab.id])
+      const remaining=await generate()
+      expect(remaining).not.toContain('FranvaroTimmarTFP')
+      expect(remaining).toContain('FranvaroSpecifikationsnummer faltkod="822">2<')
+      await c.query('DELETE FROM public.salary_absence_days WHERE id=$1',[fp.id])
+      expect(await generate()).not.toContain('Franvarouppgift')
+      expect((await save('2026-06-08','vab')).franvaro_specifikationsnummer).toBe(3)
+      expect((await save('2026-06-09','parental')).franvaro_specifikationsnummer).toBe(4)
+      const restored=await generate()
+      expect(restored).toContain('FranvaroSpecifikationsnummer faltkod="822">3<')
+      expect(restored).toContain('FranvaroSpecifikationsnummer faltkod="822">4<')
     })
   })
 })

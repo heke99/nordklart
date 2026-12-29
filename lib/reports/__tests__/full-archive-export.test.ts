@@ -603,8 +603,9 @@ describe('estimateArchiveSize', () => {
     enqueueMany = mock.enqueueMany
   })
 
-  it('sums document file_size_bytes in all-mode plus overhead', async () => {
+  it('sums attachments, manifests, vouchers and audit overhead in all-mode', async () => {
     enqueueMany([
+      { count: 100000 }, { count: 10 },
       {
         data: [
           { document_count: '2', document_bytes: '3500000' },
@@ -617,12 +618,13 @@ describe('estimateArchiveSize', () => {
 
     expect(result.document_bytes).toBe(3_500_000)
     expect(result.document_count).toBe(2)
-    // overhead is +8 MB
-    expect(result.total_bytes).toBe(3_500_000 + 8 * 1024 * 1024)
+    expect(result.total_bytes).toBe(3_500_000 + 8 * 1024 * 1024 + 2 * 1024 + 100000 * 1536 + 10 * 2048)
   })
 
   it('returns overhead only when no documents in scope', async () => {
     enqueueMany([
+      { data: { id:'p-1',period_start:'2025-01-01',period_end:'2025-12-31' } },
+      { count: 0 }, { count: 0 },
       { data: [{ document_count: 0, document_bytes: 0 }] },
     ])
 
@@ -632,4 +634,16 @@ describe('estimateArchiveSize', () => {
     expect(result.document_count).toBe(0)
     expect(result.total_bytes).toBe(8 * 1024 * 1024)
   })
+  it('excludes attachments but counts audit data even without vouchers', async () => {
+    enqueueMany([{ count: 0 }, { count: 50000 }])
+    const result = await estimateArchiveSize(supabase as any, 'company-1', 'all', undefined, false)
+    expect(result).toEqual({ total_bytes: 8 * 1024 * 1024 + 50000 * 2048, document_bytes: 0, document_count: 0 })
+    expect(supabase.rpc).not.toHaveBeenCalled()
+  })
+
+  it('does not silently treat an unavailable count as zero', async () => {
+    enqueueMany([{ count: null }, { count: 1 }])
+    await expect(estimateArchiveSize(supabase as any, 'company-1', 'all', undefined, false)).rejects.toThrow('storlek')
+  })
+
 })

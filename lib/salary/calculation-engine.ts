@@ -1,3 +1,4 @@
+import { isTaxFreeAllowance } from './effective-pay'
 import { roundOre as r } from '@/lib/money'
 import type { PayrollConfig } from './payroll-config'
 import type { TaxTableRate } from './tax-tables'
@@ -522,9 +523,8 @@ export function calculateSalary(
 
   // Skattefria traktamenten och bilersättningar (inom schablonbeloppen) are
   // paid out on top of the net salary: not bruttolön, not taxed, no avgifter.
-  const TAX_FREE_TYPES: SalaryLineItemType[] = ['traktamente_taxfree', 'mileage_taxfree']
   const totalTaxFree = r(input.lineItems
-    .filter(li => TAX_FREE_TYPES.includes(li.itemType) && li.amount > 0)
+    .filter(li => isTaxFreeAllowance(li.itemType) && li.amount > 0)
     .reduce((sum, li) => sum + li.amount, 0))
 
   const netSalary = r(grossSalary - taxWithheld - totalNetDeductions + totalTaxFree)

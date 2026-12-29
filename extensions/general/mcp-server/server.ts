@@ -7273,7 +7273,7 @@ export const tools: McpTool[] = [
       const generatedAt = new Date().toISOString()
 
       // Pre-flight size estimate — also serves the estimate-only path
-      const estimate = await estimateArchiveSize(supabase, companyId, 'period', fiscalPeriodId)
+      const estimate = await estimateArchiveSize(supabase, companyId, 'period', fiscalPeriodId, includeDocuments)
       const sizeBytes = estimate.total_bytes
       const withinLimit = sizeBytes <= SIZE_LIMIT_BYTES
 
@@ -7299,9 +7299,9 @@ export const tools: McpTool[] = [
         }
       }
 
-      if (includeDocuments && !withinLimit) {
+      if (!withinLimit) {
         throw new Error(
-          `Archive would exceed ${Math.round(SIZE_LIMIT_BYTES / 1024 / 1024)} MB (estimate: ${Math.round(sizeBytes / 1024 / 1024)} MB). Retry with include_documents=false to omit receipt binaries.`
+          `Archive would exceed ${Math.round(SIZE_LIMIT_BYTES / 1024 / 1024)} MB (estimate: ${Math.round(sizeBytes / 1024 / 1024)} MB).`
         )
       }
 
@@ -7311,6 +7311,10 @@ export const tools: McpTool[] = [
         period_id: fiscalPeriodId,
         include_documents: includeDocuments,
       })
+
+      if (zipBuffer.byteLength > SIZE_LIMIT_BYTES) {
+        throw new Error(`Archive exceeds ${SIZE_LIMIT_BYTES / 1024 / 1024} MB.`)
+      }
 
       // Upload to Storage under a per-user audit-packages folder
       const storagePath = `${userId}/audit-packages/${Date.now()}_${fileName}`
@@ -8930,13 +8934,20 @@ export const tools: McpTool[] = [
         adjustments_before_allocation: { type: 'integer', description: 'Net adjustment from R12 to R29, including prior losses' },
         positive_allocation_desired: { type: 'integer', minimum: 0, description: 'Requested voluntary R30' },
         saved_allocation: { type: 'integer', minimum: 0 },
-        pfond_reversal: { type: 'integer', minimum: 0, description: 'R32 including mandatory reversals' },
+        pfond_reversal: { type: 'integer', minimum: 0, description: 'R32 total including mandatory reversals. Omit for mandatory only.' },
+        pfond_history: {
+          type: 'object', minProperties: 6, maxProperties: 6,
+          description: 'Remaining opening balances by allocation year for each of the six prior calendar years. Include zero balances.',
+          propertyNames: { pattern: '^[0-9]{4}$' },
+          additionalProperties: { type: 'integer', minimum: 0 },
+        },
         expansionsfond_kapitalunderlag: { type: 'integer', description: 'Adjusted closing capital for expansionsfond' },
         kapitalunderlag: { type: 'integer', description: 'Justerat eget kapital vid föregående års utgång (default 0)' },
         pension_income_basis: { type: 'integer', minimum: 0, description: 'Confirmed qualifying active business income for either this or the previous year, never combined' },
         pension_deduction: { type: 'integer', minimum: 0, description: 'R38, deductible amount only. R39 is calculated automatically.' },
         pension_tax_exempt: { type: 'integer', minimum: 0, description: 'Part of R38 exempt from pension tax under 3 § third paragraph, SFS 1991:687' },
         sickness_benefit: { type: 'integer', minimum: 0, description: 'R44' },
+        loss_start_year: { type: 'integer', minimum: 1900, maximum: 9999, description: 'Start year for ordinary new-business loss relief under IL 62:3' },
         loss_used_general: { type: 'integer', minimum: 0, description: 'R45' },
         loss_used_capital: { type: 'integer', minimum: 0, description: 'R46' },
         prior_year_schablonavdrag: { type: 'integer' },

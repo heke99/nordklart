@@ -841,7 +841,7 @@ function AnnualPeriod() {
         if (hasUnsavedNarrative && !window.confirm('Osparade ändringar försvinner om du byter år. Fortsätta?')) return
         const params = new URLSearchParams(searchParams.toString())
         params.set('period', id)
-        router.replace('/bookkeeping/year-end/arsredovisning?' + params.toString())
+        router.push('/bookkeeping/year-end/arsredovisning?' + params.toString())
       }} />
   )
 

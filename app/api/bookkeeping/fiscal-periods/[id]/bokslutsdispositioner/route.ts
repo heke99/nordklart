@@ -1,14 +1,16 @@
+import { getCompanyEntityType } from '@/lib/company/entity-type'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { validateBody } from '@/lib/api/validate'
-import { calculateBolagsskatt } from '@/lib/bokslut/tax-provision/bolagsskatt-calculator'
+import { calculateBolagsskatt, taxBasis, type BolagsskattInput } from '@/lib/bokslut/tax-provision/bolagsskatt-calculator'
 import { calculateSarskildLoneskatt } from '@/lib/bokslut/tax-provision/sarskild-loneskatt-calculator'
 import {
   listExistingPeriodiseringsfonder,
   proposeAvsattning,
   proposeAteforing,
+  reversalIssue,
 } from '@/lib/bokslut/reserves/periodiseringsfond-service'
 import { proposeOveravskrivningar } from '@/lib/bokslut/reserves/overavskrivningar-service'
 import {
@@ -134,6 +136,7 @@ const ItemSchema = z.discriminatedUnion('kind', [
 
 const PostBodySchema = z.object({
   items: z.array(ItemSchema),
+  expectedAmounts: z.record(z.string(), z.number()).optional(),
 }).superRefine(({ items }, ctx) => {
   const kinds = new Set<string>()
   for (const [index, item] of items.entries()) {
@@ -165,6 +168,9 @@ export const POST = withRouteContext(
         requireWrite: true,
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
+      if (await getCompanyEntityType(supabase, companyId) !== 'aktiebolag') {
+        return NextResponse.json({error:'Dessa bokslutsdispositioner gäller aktiebolag.'}, {status:422})
+      }
       const serviceDb = createServiceClient()
 
       const { data: period, error: periodError } = await supabase
@@ -201,6 +207,12 @@ export const POST = withRouteContext(
       )
 
       const kinds = new Set(sortedItems.map(item => item.kind))
+      const reversal = sortedItems.find(item => item.kind === 'periodiseringsfond_ateforing')
+      if (reversal || kinds.has('periodiseringsfond_avsattning') || kinds.has('bolagsskatt')) {
+        const issue = reversalIssue(existing, reversal?.returns)
+        if (issue) return NextResponse.json({error:issue}, {status:422})
+      }
+      const tax = sortedItems.find(item => item.kind === 'bolagsskatt')
       if (!kinds.has('sarskild_loneskatt') &&
           (kinds.has('periodiseringsfond_avsattning') || kinds.has('bolagsskatt'))) {
         const slp = await calculateSarskildLoneskatt(supabase, companyId, id, {
@@ -216,6 +228,7 @@ export const POST = withRouteContext(
       }
 
       const stagedItems: StageYearEndAdjustmentInput[] = []
+      const recalculated: Record<string,number> = {}
       for (const item of sortedItems) {
         const proposal = await computeProposal(
           item,
@@ -227,7 +240,9 @@ export const POST = withRouteContext(
           projected,
           existing,
           schablonintaktAmount,
+          tax?.manualAdjustments,
         )
+        recalculated[item.kind] = proposal?.amount ?? 0
         if (!proposal) continue
         if (proposal.kind === 'sarskild_loneskatt' && !proposal.lines.length) {
           return NextResponse.json({ error: proposal.warnings.join(' ') }, { status: 422 })
@@ -246,6 +261,13 @@ export const POST = withRouteContext(
         projected.applyLines(proposal.lines)
       }
 
+      const expected = validation.data.expectedAmounts
+      if (expected && sortedItems.some(item => expected[item.kind] !== recalculated[item.kind])) {
+        return NextResponse.json({
+          error: 'Beloppen ändrades när dina val räknades om. Kontrollera dem före sparande.',
+          recalculated,
+        }, {status:409})
+      }
       const staged = await stageYearEndAdjustments(
         serviceDb,
         companyId,
@@ -275,16 +297,15 @@ async function computeProposal(
   projected: ProjectedLedger,
   existing: Awaited<ReturnType<typeof listExistingPeriodiseringsfonder>>,
   schablonintaktAmount: number,
+  manualAdjustments?: BolagsskattInput['manualAdjustments'],
 ): Promise<ProposedDisposition | null> {
+  const adjustments = { ...automaticTaxAdjustments(projected, schablonintaktAmount), ...manualAdjustments }
   switch (item.kind) {
     case 'bolagsskatt':
       return calculateBolagsskatt(supabase, companyId, fiscalPeriodId, {
         resultBeforeTax: projected.resultBeforeTax(),
         taxRate: ruleset.corporate_tax_rate,
-        manualAdjustments: {
-          ...automaticTaxAdjustments(projected, schablonintaktAmount),
-          ...item.manualAdjustments,
-        },
+        manualAdjustments: adjustments,
       })
     case 'sarskild_loneskatt':
       return calculateSarskildLoneskatt(supabase, companyId, fiscalPeriodId, {
@@ -296,7 +317,7 @@ async function computeProposal(
     case 'periodiseringsfond_avsattning': {
       // Re-derive the cap base from current state so the user can't sneak in
       // a higher desiredAmount than 25 % of actual skattemässigt resultat.
-      const base = projected.resultBeforeTax() + schablonintaktAmount
+      const base = taxBasis(projected.resultBeforeTax(), adjustments).taxableResult
       return proposeAvsattning({
         skattemassigtResultatBeforeAvsattning: base,
         desiredAmount: item.desiredAmount,

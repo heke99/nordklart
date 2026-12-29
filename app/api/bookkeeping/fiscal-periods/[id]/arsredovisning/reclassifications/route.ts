@@ -197,12 +197,14 @@ export const POST = withRouteContext(
           },
         })
       }
-      if (validation.data.amount > Math.min(abnormalDebit, Math.abs(sourceAmount)) + 0.005) {
+      const maximum = Math.min(abnormalDebit, Math.abs(sourceAmount))
+      if (validation.data.amount > maximum + 0.005) {
         return errorResponseFromCode('VALIDATION_FAILED', log, {
           requestId,
+          messageSv: `Beloppet överstiger debetsaldot som kan flyttas. Ange högst ${maximum.toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kr.`,
           details: {
             code: 'RECLASSIFICATION_AMOUNT_EXCEEDS_ABNORMAL_BALANCE',
-            maximum_amount: Math.min(abnormalDebit, Math.abs(sourceAmount)),
+            maximum_amount: maximum,
           },
         })
       }

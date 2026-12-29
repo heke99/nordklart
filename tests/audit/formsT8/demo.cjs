@@ -18,7 +18,18 @@ import { DispositionsStep } from './components/bookkeeping/year-end/Dispositions
 window.readCount=0
 window.sent=null
 window.fetch=async (url,options={})=>{
- if(options.method==='POST'){window.sent=JSON.parse(options.body);return Response.json({data:{staged:{count:1}}})}
+ if(options.method==='POST'){
+   window.sent=JSON.parse(options.body)
+   if(window.sent.expectedAmounts.bolagsskatt===16995){
+     return Response.json({recalculated:{periodiseringsfond_avsattning:25000,bolagsskatt:17510}},{status:409})
+   }
+   window.saves=(window.saves||0)+1
+   return Response.json({data:{staged:{count:1}}})
+ }
+ if(window.funds) return Response.json({data:{entityType:'aktiebolag',netResultBefore:100000,proposals:[
+   {kind:'periodiseringsfond_avsattning',label:'Fond',amount:27500,warnings:[],lines:[{},{}]},
+   {kind:'bolagsskatt',label:'Bolagsskatt',amount:16995,warnings:[],lines:[{},{}]},
+ ]}})
  const slp = {kind:'sarskild_loneskatt',label:'Stäm av särskild löneskatt',description:'Kontrollera',amount:0,lines:[],warnings:['740 kr för mycket']}
  if (window.readCount++) Object.assign(slp,{label:'Pensionsskatt',amount:4260,warnings:['Preliminärt underlag'],lines:[{},{}]})
  return Response.json({data:{proposals:[slp],entityType:'aktiebolag',netResultBefore:100000}})

@@ -227,6 +227,9 @@ export interface PayslipData {
   grossSalary: number
   taxWithheld: number
   netSalary: number
+  netDeductions?: number
+  taxFreeAllowances?: number
+  avgifterAdjusted?: boolean
   taxReference: string // e.g. "Tabell 33, kolumn 1"
 
   // Employer cost (transparency feature)
@@ -298,7 +301,7 @@ export function PayslipPDF({ data }: { data: PayslipData }) {
             <Text style={styles.infoValue}>{data.paymentDate}</Text>
           </View>
           <View style={styles.infoColumn}>
-            <Text style={styles.infoLabel}>Skattetabell</Text>
+            <Text style={styles.infoLabel}>Skatteavdrag</Text>
             <Text style={styles.infoValue}>{data.taxReference}</Text>
             {data.bankAccount && (
               <>
@@ -338,6 +341,18 @@ export function PayslipPDF({ data }: { data: PayslipData }) {
             <Text style={styles.summaryLabel}>Preliminär skatt ({data.taxReference})</Text>
             <Text style={styles.summaryValue}>−{fmt(data.taxWithheld)}</Text>
           </View>
+          {data.netDeductions ? (
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Nettolöneavdrag</Text>
+              <Text style={styles.summaryValue}>−{fmt(data.netDeductions)}</Text>
+            </View>
+          ) : null}
+          {data.taxFreeAllowances ? (
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Skattefria ersättningar</Text>
+              <Text style={styles.summaryValue}>{fmt(data.taxFreeAllowances)}</Text>
+            </View>
+          ) : null}
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Nettolön (utbetalas)</Text>
             <Text style={styles.totalValue}>{fmt(data.netSalary)}</Text>
@@ -348,7 +363,7 @@ export function PayslipPDF({ data }: { data: PayslipData }) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Arbetsgivarkostnad</Text>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Arbetsgivaravgifter ({(data.avgifterRate * 100).toFixed(2)}%)</Text>
+            <Text style={styles.summaryLabel}>Arbetsgivaravgifter ({data.avgifterAdjusted ? 'manuell justering' : `${(data.avgifterRate * 100).toFixed(2)}%`})</Text>
             <Text style={styles.summaryValue}>{fmt(data.avgifterAmount)}</Text>
           </View>
           <View style={styles.summaryRow}>

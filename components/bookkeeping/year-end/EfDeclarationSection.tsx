@@ -33,22 +33,27 @@ const fields = {
   priorYearSchablonavdrag: 'Föregående års medgivna schablonavdrag (R40)',
   priorYearActualCharged: 'Påförda avgifter enligt slutskattebeskedet (R41)',
   sicknessBenefit: 'Sjukpenning som hör till näringsverksamheten (R44)',
+  lossStartYear: 'Startår vid allmänt avdrag för nystartad verksamhet (R45)',
   lossUsedGeneral: 'Underskott som utnyttjas som allmänt avdrag (R45)',
   lossUsedCapital: 'Underskott som utnyttjas i kapital (R46)',
-} satisfies Record<Exclude<keyof EfDeclarationPreviewInput, 'category'>, string>
+} satisfies Record<Exclude<keyof EfDeclarationPreviewInput, 'category' | 'pfondHistory'>, string>
 
-type Overrides = Partial<Record<keyof EfDeclarationPreviewInput, string>>
+type FundKey = `pfondOpening${number}`
+type Overrides = Partial<Record<keyof typeof fields | 'category' | FundKey, string>>
+function fundKeys(year: number): FundKey[] {
+  return Array.from({length:6}, (_, i) => `pfondOpening${year-6+i}` as FundKey)
+}
 const oldKeys: Record<string, string> = {
   priorYearSchablonavdrag:'priorSchablon', priorYearActualCharged:'priorActual',
   pfondDesiredAmount:'pfondDesired', expansionsfondExistingBalance:'expansionsfondBalance',
   expansionsfondDesiredChange:'expansionsfondChange',
 }
 
-function restore(storageKey: string): Overrides {
+function restore(storageKey: string, year: number): Overrides {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
     const values: Overrides = {}
-    for (const key of ['category', ...Object.keys(fields)] as Array<keyof Overrides>) {
+    for (const key of ['category', ...Object.keys(fields), ...fundKeys(year)] as Array<keyof Overrides>) {
       const value = saved[key] ?? saved[oldKeys[key]]
       if (typeof value === 'string') values[key] = value
     }
@@ -70,6 +75,9 @@ function downloadWorkingCopy(preview: EfDeclarationPreview, values: Overrides) {
     '', 'Inmatade val',
     `Avgiftskategori\t${values.category ? ({full:'Aktiv',pensioner:'Enbart ålderspensionsavgift',passive:'Passiv'} as Record<string,string>)[values.category] : 'Ej angiven'}`,
     ...Object.entries(fields).map(([key,label]) => `${label}\t${values[key as keyof Overrides] || 'Ej angivet'}`),
+    '', 'Periodiseringsfonder vid årets ingång',
+    ...fundKeys(Number(period_end.slice(0,4))).map(key => `${key.slice(-4)}\t${values[key] || 'Ej angivet'}`),
+    ...preview.items.filter(item => item.ne_ruta === 'R32').map(item => `${item.label}. ${item.description}`),
     '', 'Återstår att kontrollera', ...preview.inputWarnings,
     ...preview.items.flatMap(item => item.warnings),
   ]
@@ -82,7 +90,7 @@ function downloadWorkingCopy(preview: EfDeclarationPreview, values: Overrides) {
 }
 
 export function EfDeclarationSection(props: EfDeclarationSectionProps) {
-  return <EfForm key={`${props.companyId}-${props.fiscalPeriodId}`} {...props} />
+  return <EfForm key={`${props.companyId}-${props.fiscalPeriodId}-${props.fiscalYear}`} {...props} />
 }
 
 function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps) {
@@ -93,9 +101,9 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
   const [storageFailed,setStorageFailed] = useState(false)
 
   useEffect(() => {
-    const timer = setTimeout(() => setValues(restore(storageKey)), 0)
+    const timer = setTimeout(() => setValues(restore(storageKey,fiscalYear)), 0)
     return () => clearTimeout(timer)
-  }, [storageKey])
+  }, [storageKey,fiscalYear])
 
   useEffect(() => {
     if (!values) return
@@ -171,6 +179,20 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
                   onChange={e => update(key,e.target.value)} className="tabular-nums h-9"/>
               </div>
             ))}
+            <fieldset className="sm:col-span-2 grid gap-3 sm:grid-cols-3">
+              <legend className="text-sm font-medium">Periodiseringsfonder vid årets ingång</legend>
+              <p className="sm:col-span-3 text-sm text-muted-foreground">
+                Ange kvarvarande belopp per avsättningsår. Fyll i alla sex år med noll för år utan fond.
+                Lämna R32 tom för att bara återföra den äldsta fonden. Om alla sex fälten är tomma visas ett exempel utan kontroll av fondhistoriken.
+              </p>
+              {fundKeys(fiscalYear).map(key => (
+                <div key={key} className="space-y-1">
+                  <Label htmlFor={`ef-${key}`}>Avsatt {key.slice(-4)} (kr)</Label>
+                  <Input id={`ef-${key}`} type="number" step="1" min="0" value={values?.[key] ?? ''}
+                    onChange={e => update(key,e.target.value)} />
+                </div>
+              ))}
+            </fieldset>
           </fieldset>
         </CardContent>
       </Card>
@@ -186,7 +208,7 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
               <summary className="cursor-pointer">Visa räkenskapsschema R1–R11 och B1–B16</summary>
               <Amounts rows={{...preview.rutor,...preview.balance}}/>
             </details>
-            {values && preview.scenario && (
+            {values && preview.scenario?.R47 != null && preview.scenario.R48 != null && (
               <div className="space-y-2">
                 <Button type="button" variant="outline" onClick={() => downloadWorkingCopy(preview,values)}>
                   Hämta NE-arbetskopia (.txt)
@@ -202,7 +224,7 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
               <h4 className="font-medium">Preliminärt räkneexempel</h4>
               <Amounts rows={preview.scenario}/>
               {preview.items.map(item => (
-                <div key={item.kind} className="text-sm">
+                <div key={`${item.kind}-${item.label}`} className="text-sm">
                   <strong>{item.ne_ruta} · {item.label}</strong>
                   <p>{item.description}</p>
                   {item.warnings.map((w,i) => <p key={i}>{w}</p>)}

@@ -1491,7 +1491,7 @@
     "attachment_singular": "attachment",
     "attachment_plural": "attachments",
     "size_will_calculate": "Size is calculated when scope is selected.",
-    "over_limit_message": "The archive is larger than {limit} and cannot be downloaded directly. Pick a single period or disable attachments for now — automatic cloud sync is coming in a later version.",
+    "over_limit_message": "The estimate exceeds {limit}. Select one period or omit attachments. If the annual archive is still too large, export reports, SIE and supporting documents separately.",
     "creating_backup": "Creating backup…",
     "create_and_download": "Create and download",
     "last_download": "Last download",

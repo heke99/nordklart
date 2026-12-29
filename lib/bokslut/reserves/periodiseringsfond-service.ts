@@ -369,3 +369,27 @@ export function fundIncome(
   const numerator = BigInt(Math.round(openingFunds * 100)) * BigInt(Math.round(fundIncomeRate(annualRate) * 1e6)) * BigInt(months)
   return Number(numerator / BigInt(12 * 100 * 1e6))
 }
+
+/** IL 30 kap. 7 §. Never silently book a different account than approved. */
+export function reversalIssue(funds: ExistingFond[], requested?: Record<string, number>): string | null {
+  const active = funds.filter(f => f.balance > 0)
+  if (active.some(f => f.cohort_year === null)) {
+    return 'Fördela periodiseringsfonderna på avsättningsår innan du fortsätter.'
+  }
+  if (!requested && active.some(f => f.must_return_this_year)) {
+    return 'Hantera obligatorisk återföring innan du godkänner avsättning eller bolagsskatt.'
+  }
+  for (const [account, amount] of Object.entries(requested ?? {})) {
+    const fund = active.find(f => f.account_number === account)
+    if (!fund || amount < 0 || amount > fund.balance || (fund.must_return_this_year && amount !== fund.balance)) {
+      return `Kontrollera saldo och obligatorisk återföring på konto ${account}.`
+    }
+  }
+  const returning = (f: ExistingFond) => f.must_return_this_year ? f.balance : requested?.[f.account_number] ?? 0
+  for (const fund of active) {
+    if (returning(fund) <= 0) continue
+    const older = active.find(f => f.cohort_year! < fund.cohort_year! && returning(f) < f.balance)
+    if (older) return `Återför först hela den äldre fonden på konto ${older.account_number}.`
+  }
+  return null
+}

@@ -66,18 +66,8 @@ export async function calculateBolagsskatt(
     await generateIncomeStatement(supabase, companyId, fiscalPeriodId)
   ).net_result
 
-  const adjustments = input.manualAdjustments ?? {}
-  const nonDeductibleExpenses = adjustments.nonDeductibleExpenses ?? 0
-  const nonTaxableIncome = adjustments.nonTaxableIncome ?? 0
-  const schablonintaktPeriodiseringsfond = adjustments.schablonintaktPeriodiseringsfond ?? 0
-  const otherAdjustments = adjustments.other ?? 0
-
-  const taxableResult =
-    resultBeforeTax +
-    nonDeductibleExpenses -
-    nonTaxableIncome +
-    schablonintaktPeriodiseringsfond +
-    otherAdjustments
+  const { nonDeductibleExpenses, nonTaxableIncome, schablonintaktPeriodiseringsfond, otherAdjustments, taxableResult } =
+    taxBasis(resultBeforeTax, input.manualAdjustments)
 
   // Beskattningsbar inkomst for a juridisk person: rounded down to whole
   // tens of kronor (IL 1 kap. 7 §). Negative taxable result = no tax provision
@@ -138,4 +128,22 @@ export async function calculateBolagsskatt(
     warnings: [],
     computation: computation as unknown as Record<string, unknown>,
   }
+}
+
+/** Shared taxable result before the final rounding for corporation tax. */
+export function taxBasis(resultBeforeTax: number, manualAdjustments?: BolagsskattInput['manualAdjustments']) {
+  const adjustments = manualAdjustments ?? {}
+  const nonDeductibleExpenses = adjustments.nonDeductibleExpenses ?? 0
+  const nonTaxableIncome = adjustments.nonTaxableIncome ?? 0
+  const schablonintaktPeriodiseringsfond = adjustments.schablonintaktPeriodiseringsfond ?? 0
+  const otherAdjustments = adjustments.other ?? 0
+
+  const taxableResult =
+    resultBeforeTax +
+    nonDeductibleExpenses -
+    nonTaxableIncome +
+    schablonintaktPeriodiseringsfond +
+    otherAdjustments
+
+  return { nonDeductibleExpenses, nonTaxableIncome, schablonintaktPeriodiseringsfond, otherAdjustments, taxableResult }
 }

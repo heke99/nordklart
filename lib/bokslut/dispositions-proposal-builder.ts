@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getCompanyEntityType } from '@/lib/company/entity-type'
 import { buildProjectedLedger } from '@/lib/core/bookkeeping/projected-ledger'
 import { getYearEndRuleset } from '@/lib/core/bookkeeping/year-end-staging'
-import { calculateBolagsskatt } from './tax-provision/bolagsskatt-calculator'
+import { calculateBolagsskatt, taxBasis } from './tax-provision/bolagsskatt-calculator'
 import { calculateSarskildLoneskatt } from './tax-provision/sarskild-loneskatt-calculator'
 import { NON_DEDUCTIBLE_COST_ACCOUNTS } from '@/lib/reports/ink2/ink2-engine'
 import {
@@ -104,9 +104,8 @@ export async function buildDispositionsProposal(
     projected.applyLines(slp.lines)
   }
 
-  const taxableBeforeAvsattning =
-    projected.resultBeforeTax() +
-    ateforing.schablonintaktAmount
+  const adjustments = automaticTaxAdjustments(projected, ateforing.schablonintaktAmount)
+  const taxableBeforeAvsattning = taxBasis(projected.resultBeforeTax(), adjustments).taxableResult
   const avsattning = proposeAvsattning({
     skattemassigtResultatBeforeAvsattning: taxableBeforeAvsattning,
     fiscalYear,
@@ -120,7 +119,7 @@ export async function buildDispositionsProposal(
   const bolagsskatt = await calculateBolagsskatt(supabase, companyId, fiscalPeriodId, {
     resultBeforeTax: projected.resultBeforeTax(),
     taxRate: ruleset.corporate_tax_rate,
-    manualAdjustments: automaticTaxAdjustments(projected, ateforing.schablonintaktAmount),
+    manualAdjustments: adjustments,
   })
   if (bolagsskatt) {
     proposals.push(bolagsskatt)

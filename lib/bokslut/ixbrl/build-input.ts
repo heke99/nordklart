@@ -88,7 +88,9 @@ export async function buildIxbrlInput(
   const period = periodRow.data
   if (pdfData.fiscal_period.id !== period.id || pdfData.fiscal_period.period_start !== period.period_start ||
       pdfData.fiscal_period.period_end !== period.period_end) {
-    throw new Error('Räkenskapsperioden i PDF-underlaget stämmer inte med iXBRL-perioden.')
+    throw Object.assign(new Error('Räkenskapsperioden i PDF-underlaget stämmer inte med iXBRL-perioden.'), {
+      code: 'ANNUAL_REPORT_PERIOD_MISMATCH',
+    })
   }
   if (committedRun.error) throw committedRun.error
   if (!committedRun.data?.preview_id) {
@@ -124,12 +126,12 @@ export async function buildIxbrlInput(
   }
 
   const mapping = pdfData.formal_report
-  if (!mapping) {
-    throw new Error(
-      'K2-underlaget saknar den kanoniska formella rapportmodellen. Generering blockeras för att PDF och iXBRL inte ska kunna drifta.',
-    )
+  try {
+    if (!mapping || !Array.isArray(mapping.warnings)) throw new Error('Missing K2 model')
+    assertK2FormalReportModel(mapping)
+  } catch (cause) {
+    throw Object.assign(new Error('Invalid K2 report model', { cause }), { code: 'ANNUAL_REPORT_MODEL_INVALID' })
   }
-  assertK2FormalReportModel(mapping)
   warnings.push(...mapping.warnings)
 
   // ---- flerårsöversikt (reuse PDF rows; whole SEK) -------------------------

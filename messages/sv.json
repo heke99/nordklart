@@ -1491,7 +1491,7 @@
     "attachment_singular": "bilaga",
     "attachment_plural": "bilagor",
     "size_will_calculate": "Storlek beräknas när omfattning är vald.",
-    "over_limit_message": "Arkivet är större än {limit} och kan inte laddas ner direkt. Välj en enskild period eller stäng av bilagor tills vidare — automatisk molnsynkronisering kommer i senare version.",
+    "over_limit_message": "Den uppskattade storleken överstiger {limit}. Välj en enskild period eller ta bort bilagor. Om årsarkivet ändå är för stort behöver du exportera rapporter, SIE och underlag separat.",
     "creating_backup": "Skapar backup…",
     "create_and_download": "Skapa och ladda ner",
     "last_download": "Senaste nedladdning",

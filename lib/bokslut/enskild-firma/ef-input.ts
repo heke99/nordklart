@@ -11,6 +11,7 @@ export const efInputSchema = z.object({
   positiveAllocationDesired: positive,
   savedAllocation: positive,
   pfondReversal: positive,
+  pfondHistory: z.record(z.string().regex(/^\d{4}$/), amount.nonnegative()).optional(),
   pfondDesiredAmount: positive,
   expansionsfondKapitalunderlag: amount.optional(),
   expansionsfondExistingBalance: positive,
@@ -19,6 +20,7 @@ export const efInputSchema = z.object({
   pensionDeduction: positive,
   pensionTaxExempt: positive,
   sicknessBenefit: positive,
+  lossStartYear: z.number().int().min(1900).max(9999).optional(),
   lossUsedGeneral: positive,
   lossUsedCapital: positive,
   priorYearSchablonavdrag: positive,
@@ -29,11 +31,20 @@ export type EfDeclarationPreviewInput = z.infer<typeof efInputSchema>
 
 export function efQueryInput(params: URLSearchParams) {
   const values = new Map<string, unknown>()
+  const funds = new Map<string, number>()
   for (const [key, value] of params) {
+    const year = /^pfondOpening(\d{4})$/.exec(key)?.[1]
+    if (year) {
+      if (funds.has(year) || !/^\d+$/.test(value)) return null
+      funds.set(year, Number(value))
+      continue
+    }
     if (key === 'company_id') continue
     if (values.has(key)) return null
     values.set(key, key !== 'category' && /^-?\d+$/.test(value) ? Number(value) : value)
   }
+  if (values.has('pfondHistory')) return null
+  if (funds.size) values.set('pfondHistory', Object.fromEntries(funds))
   const parsed = efInputSchema.safeParse(Object.fromEntries(values))
   return parsed.success ? parsed.data : null
 }

@@ -29,3 +29,7 @@ export function isNetDeduction(row: { item_type?: unknown; is_net_deduction?: un
   return row.is_net_deduction === true ||
     (typeof row.item_type === 'string' && row.item_type.startsWith('net_deduction_'))
 }
+
+export function isTaxFreeAllowance(itemType: unknown) {
+  return itemType === 'traktamente_taxfree' || itemType === 'mileage_taxfree'
+}

@@ -4,7 +4,7 @@ import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
 import type { NEDeclaration } from '@/lib/reports/ne-bilaga/types'
 import { calculateEgenavgifter } from './egenavgifter-calculator'
 import { calculateRantefordelning } from './rantefordelning-calculator'
-import { proposeEfPfondAvsattning } from './periodiseringsfond-ef'
+import { proposeEfPfondAteforing, proposeEfPfondAvsattning, PFOND_EF_MAX_HOLD_YEARS } from './periodiseringsfond-ef'
 import { calculateExpansionsfondChange } from './expansionsfond-calculator'
 import { efInputSchema, type EfDeclarationPreviewInput } from './ef-input'
 import type { EfDeclarationItem } from './types'
@@ -32,7 +32,6 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
 
   inputWarnings.push('Räkneexempel i hela kronor. Tomma beloppsfält räknas som noll. Stäm av tidigare NE, fondhistorik och beslutade avgifter. Kontrollera att sjukpenning i R44 inte redan ingår i R29.')
   if (input.kapitalunderlag === undefined) inputWarnings.push('Ange justerat ingående kapitalunderlag för att kontrollera räntefördelningen.')
-  if (input.pfondReversal === undefined) inputWarnings.push('Kontrollera obligatorisk återföring av periodiseringsfond vid R32, inklusive fonder från sjätte föregående beskattningsåret.')
   const R12 = rutor.R11
   const R29 = R12 + (input.adjustmentsBeforeAllocation ?? 0)
   const interest = calculateRantefordelning({
@@ -44,7 +43,30 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   const R31 = interest?.ne_ruta === 'R31' ? interest.amount : 0
   if (R30 < (input.positiveAllocationDesired ?? 0)) inputWarnings.push('R30 har begränsats till tillgängligt fördelningsbelopp och positivt resultat i R29.')
 
-  const R32 = input.pfondReversal ?? 0
+  let R32 = input.pfondReversal ?? 0
+  const history = input.pfondHistory
+  if (history) {
+    const oldest = year - PFOND_EF_MAX_HOLD_YEARS
+    const years = Array.from({length: PFOND_EF_MAX_HOLD_YEARS}, (_,i) => oldest + i)
+    if (Object.keys(history).length !== years.length || years.some(y => history[y] === undefined)) {
+      inputWarnings.push(`Fyll i kvarvarande saldo för varje avsättningsår ${oldest}–${year-1}. Skriv 0 för år utan fond.`)
+      return {...base, scenario:null}
+    }
+    const available = years.reduce((sum,y) => sum + history[y], 0)
+    if (input.pfondReversal !== undefined && (R32 < history[oldest] || R32 > available)) {
+      inputWarnings.push(`Kontrollera R32. Minst ${history[oldest]} kr måste återföras från ${oldest}. Totalt finns ${available} kr.`)
+      return {...base, scenario:null}
+    }
+    const returns = proposeEfPfondAteforing({
+      existingFonder: years.map(y => ({cohort_year:y, balance:history[y]})),
+      closingYear:year, totalReturn:R32,
+    })
+    items.push(...returns)
+    R32 = returns.reduce((sum,item) => sum + item.amount, 0)
+    inputWarnings.push('Kontrollera om verksamheten har upphört eller om andra särskilda regler kräver tidigare återföring eller medger övertagande.')
+  } else {
+    inputWarnings.push('Fondhistorik saknas. R32 och obligatorisk återföring har inte kontrollerats.')
+  }
   const R33 = R29 - R30 + R31 + R32
   const fund = proposeEfPfondAvsattning({surplus:R33, fiscalYear:year, desiredAmount:input.pfondDesiredAmount})
   if (fund) items.push(fund)
@@ -116,6 +138,20 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   const R43 = deduction.amount
   const beforeLossUse = R42 - R43 + R44
   const calculated = {...rows,R43,R44,R45,R46}
+  if (R45) {
+    // IL 62 kap. 2–4 §§. Special relief for artists requires separate review.
+    if (input.category === 'passive') {
+      inputWarnings.push('R45 kräver aktiv näringsverksamhet. Kontrollera avdraget och avgiftskategorin.')
+      return {...base,scenario:{...calculated,R47:null,R48:null}}
+    }
+    const start = input.lossStartYear
+    if (R45 > 100000 || (start !== undefined && (start > year || year-start > 4))) {
+      inputWarnings.push('R45 för nystartad verksamhet gäller högst 100 000 kr per år under startåret och de fyra följande beskattningsåren. Litterär eller konstnärlig verksamhet kräver separat prövning.')
+      return {...base,scenario:{...calculated,R47:null,R48:null}}
+    }
+    if (start === undefined) inputWarnings.push('Startår saknas. Femårsgränsen för R45 har inte kontrollerats.')
+    inputWarnings.push('Kontrollera liknande verksamhet under de fem beskattningsåren före starten, fastighetsval och förvärv från närstående enligt 62 kap. 3 § inkomstskattelagen.')
+  }
   if (R45 || R46) {
     inputWarnings.push('Kontrollera villkoren för allmänt avdrag och avdrag i kapital. Samma underskott får bara användas en gång.')
     if (R45 + R46 > Math.max(0, -beforeLossUse)) {

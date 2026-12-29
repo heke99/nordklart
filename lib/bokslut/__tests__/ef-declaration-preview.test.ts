@@ -124,3 +124,45 @@ describe('B6/B7 NE preview',()=>{
     expect(p.scenario).toMatchObject({R42:-14000,R43:0,R47:0,R48:14000})
   })
 })
+
+describe('B7 R32, IL 30 kap. 7 §', () => {
+  const history = {2019:10000,2020:0,2021:5000,2022:10000,2023:0,2024:2000}
+  const query = Object.entries(history).map(([year,amount]) => `pfondOpening${year}=${amount}`).join('&')
+
+  it('carries oldest balances into R32 before computing the new R34 and R43', async () => {
+    const input = efAgentInput({category:'full',pfond_history:history,pfond_reversal:17000,pfond_desired_amount:50000})
+    const result = buildEfPreview(await declaration(), input)
+    const response = await http(query+'&category=full&pfondReversal=17000&pfondDesiredAmount=50000')
+    expect(response.status).toBe(200)
+    const {data} = await response.json()
+    expect(data.scenario).toEqual(result.scenario)
+    expect(result.scenario).toMatchObject({R32:17000,R33:117000,R34:35100,R42:81900,R43:20475,R47:61425})
+    expect(result.items.filter(i=>i.ne_ruta==='R32').map(i=>[i.computation.cohort_year,i.amount]))
+      .toEqual([[2019,10000],[2021,5000],[2022,2000]])
+  })
+  it('distinguishes omitted R32 from explicit zero and incomplete history', async () => {
+    const d = await declaration()
+    expect(buildEfPreview(d,{pfondHistory:history}).scenario?.R32).toBe(10000)
+    for (const pfondReversal of [0,9999,27001]) {
+      expect(buildEfPreview(d,{pfondHistory:history,pfondReversal}).scenario).toBeNull()
+    }
+    expect(buildEfPreview(d,{pfondHistory:{2019:10000}}).scenario).toBeNull()
+    expect(buildEfPreview(await declaration(2026),{pfondHistory:history}).scenario).toBeNull()
+    expect(buildEfPreview(d,{pfondReversal:2000}).inputWarnings.join(' ')).toContain('Fondhistorik saknas')
+    expect((await http(query+'&pfondOpening2020=100')).status).toBe(400)
+    expect((await http('pfondOpening2023=-1')).status).toBe(400)
+    expect(()=>efAgentInput({pfond_history:{2019:0.1}})).toThrow()
+  })
+})
+
+it('B7 R45 uses the start year plus four years, and requires active business', async () => {
+  const d = await declaration()
+  const input = efAgentInput({category:'full',adjustments_before_allocation:-250000,loss_start_year:2021,loss_used_general:100000})
+  expect(buildEfPreview(d,input).scenario).toMatchObject({R48:50000})
+  for (const change of [{category:'passive' as const},{lossStartYear:2020},{lossStartYear:2026},{lossUsedGeneral:100001}]) {
+    expect(buildEfPreview(d,{...input,...change}).scenario).toMatchObject({R47:null,R48:null})
+  }
+  expect(buildEfPreview(d,{...input,lossStartYear:undefined}).inputWarnings.join(' ')).toContain('Femårsgränsen')
+  const result = await http('category=full&lossStartYear=2020&adjustmentsBeforeAllocation=-250000&lossUsedGeneral=100000')
+  expect((await result.json()).data.scenario.R48).toBeNull()
+})

@@ -59,21 +59,30 @@ export interface EfPfondAteforingInput {
   /** Per-cohort återföringsbelopp (kan vara delar av saldot). Mandatory
    *  cohorts återförs alltid till fullo. */
   returns?: Record<number, number>
+  /** Total R32, including any mandatory reversal. */
+  totalReturn?: number
 }
 
 export function proposeEfPfondAteforing(
   input: EfPfondAteforingInput,
 ): EfDeclarationItem[] {
   const items: EfDeclarationItem[] = []
-  for (const fond of input.existingFonder) {
-    const isMandatory = fond.cohort_year + PFOND_EF_MAX_HOLD_YEARS <= input.closingYear
+  const funds = [...input.existingFonder].sort((a,b) => a.cohort_year - b.cohort_year)
+  // IL 30 kap. 7 §. Allocate even legacy per-cohort requests oldest first.
+  let remaining = input.totalReturn ?? funds.reduce((sum, fond) => {
     const requested = input.returns?.[fond.cohort_year] ?? 0
-    const amount = isMandatory ? fond.balance : Math.min(Math.max(0, requested), fond.balance)
+    return sum + (fond.cohort_year + PFOND_EF_MAX_HOLD_YEARS <= input.closingYear
+      ? fond.balance : Math.min(Math.max(0, requested), fond.balance))
+  }, 0)
+  for (const fond of funds) {
+    const isMandatory = fond.cohort_year + PFOND_EF_MAX_HOLD_YEARS <= input.closingYear
+    const amount = isMandatory ? fond.balance : Math.min(Math.max(0, remaining), fond.balance)
+    remaining -= amount
     if (amount === 0) continue
     items.push({
       kind: 'periodiseringsfond_ateforing',
       label: `Periodiseringsfond ${fond.cohort_year} — återföring`,
-      description: 'Återförs i NE-bilaga R32.',
+      description: `Ingående saldo ${fond.balance} kr. Återföring i R32 ${amount} kr. Kvar ${fond.balance - amount} kr.`,
       amount,
       ne_ruta: 'R32',
       computation: {

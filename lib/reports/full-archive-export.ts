@@ -94,10 +94,14 @@ function fetchArchiveRows<T>(read: Parameters<typeof fetchAllRows<T>>[0]) {
 }
 
 const REPORT_CONCURRENCY = 3
-// 5 MB for SIE + reports + audit + system doc, +3 MB headroom for master-data
-// JSON dumps and raw imported SIE files (the bucket caps each file at 50 MB,
-// but typical SIE4 files are tens of KB so a few MB covers most companies).
+// Keep headroom for fixed reports, company registers and source files.
+// ZIP uses STORE. Two-line entries appear in both ledgers and SIE. Audit
+// rows include before/after state. Variable text and line counts make these
+// estimates, so the route checks the actual buffer as well.
 const ARCHIVE_OVERHEAD_BYTES = 8 * 1024 * 1024
+const BYTES_PER_VOUCHER = 1536
+const BYTES_PER_AUDIT_RECORD = 2048
+const BYTES_PER_DOCUMENT_MANIFEST_ENTRY = 1024
 
 /**
  * Generate a full archive ZIP for a company.
@@ -176,13 +180,7 @@ export async function generateFullArchive(
 
   const revision = zip.folder('revision')!
 
-  const auditFilters =
-    options.scope === 'period'
-      ? {
-          from_date: periods[0].period_start,
-          to_date: `${periods[0].period_end}T23:59:59.999Z`,
-        }
-      : {}
+  const auditFilters = archiveAuditRange(options.scope === 'period' ? periods[0] : undefined)
   const auditEntries = await fetchAllAuditEntries(supabase, companyId, auditFilters)
   revision.file('behandlingshistorik.json', JSON.stringify(auditEntries, null, 2))
 
@@ -192,34 +190,48 @@ export async function generateFullArchive(
   return zip.generateAsync({ type: 'arraybuffer' })
 }
 
-/**
- * Estimate the uncompressed size of the archive in bytes.
- *
- * Sums `file_size_bytes` across all documents in scope plus a fixed overhead
- * for SIE, reports, audit trail, and system documentation. Used by the API
- * route to short-circuit generation when the payload would exceed the
- * platform's response-size ceiling.
- */
+function archiveAuditRange(period?: FiscalPeriodRow) {
+  return period ? { from_date: period.period_start, to_date: `${period.period_end}T23:59:59.999Z` } : {}
+}
+
+function archiveCount(value: unknown): number {
+  const count = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+    throw new Error('Kunde inte beräkna arkivets storlek.')
+  }
+  return count
+}
+
+/** Count on the server. No arrays of voucher IDs are transferred. */
 export async function estimateArchiveSize(
   supabase: SupabaseClient,
   companyId: string,
   scope: ArchiveScope,
-  periodId?: string
+  periodId?: string,
+  includeDocuments = true,
 ): Promise<{ total_bytes: number; document_bytes: number; document_count: number }> {
   if (scope === 'period' && !periodId) throw new Error('period_id is required for scope=period')
-  const { data, error } = await supabase.rpc('archive_document_totals', {
-    p_company_id: companyId, p_period_id: scope === 'period' ? periodId : null,
-  })
-  const documentBytes = Number(data?.[0]?.document_bytes)
-  const count = Number(data?.[0]?.document_count)
-  if (error || !Number.isSafeInteger(documentBytes) || !Number.isSafeInteger(count) || count < 0 || documentBytes < 0) {
-    throw new Error('Kunde inte beräkna arkivets storlek.')
-  }
-  return {
-    total_bytes: documentBytes + ARCHIVE_OVERHEAD_BYTES,
-    document_bytes: documentBytes,
-    document_count: count,
-  }
+  const period = scope === 'period' ? await fetchSinglePeriod(supabase, companyId, periodId!) : undefined
+  const range = archiveAuditRange(period)
+  const entries = supabase.from('journal_entries').select('id', { head: true, count: 'exact' })
+    .eq('company_id', companyId).in('status', ['posted', 'reversed'])
+  if (period) entries.eq('fiscal_period_id', period.id)
+  const audit = supabase.from('audit_log').select('id', { head: true, count: 'exact' })
+    .eq('company_id', companyId)
+  if (range.from_date && range.to_date) audit.gte('created_at', range.from_date).lte('created_at', range.to_date)
+
+  const [vouchers, history, documents] = await Promise.all([
+    entries, audit,
+    includeDocuments ? supabase.rpc('archive_document_totals', {
+      p_company_id: companyId, p_period_id: period?.id ?? null,
+    }) : null,
+  ])
+  if (vouchers.error || history.error || documents?.error) throw new Error('Kunde inte beräkna arkivets storlek.')
+  const documentBytes = includeDocuments ? archiveCount(documents?.data?.[0]?.document_bytes) : 0
+  const count = includeDocuments ? archiveCount(documents?.data?.[0]?.document_count) : 0
+  const total = ARCHIVE_OVERHEAD_BYTES + documentBytes + count * BYTES_PER_DOCUMENT_MANIFEST_ENTRY
+    + archiveCount(vouchers.count) * BYTES_PER_VOUCHER + archiveCount(history.count) * BYTES_PER_AUDIT_RECORD
+  return { total_bytes: archiveCount(total), document_bytes: documentBytes, document_count: count }
 }
 
 async function fetchCompany(supabase: SupabaseClient, companyId: string): Promise<CompanyInfo> {

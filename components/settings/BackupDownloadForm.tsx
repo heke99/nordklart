@@ -190,7 +190,7 @@ export function BackupDownloadForm() {
     }
   }, [downloadUrl, scope, selectedPeriodId, storageKey, toast, t])
 
-  const isOverLimit = !!estimate && !estimate.within_limit && includeDocuments
+  const isOverLimit = !!estimate && !estimate.within_limit
   const canDownload = !isDownloading && !isOverLimit && (scope === 'all' || !!selectedPeriodId)
 
   return (
