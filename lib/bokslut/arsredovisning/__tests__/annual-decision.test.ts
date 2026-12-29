@@ -219,7 +219,7 @@ it('Å4 links generated notes to the same statement rows and amounts in PDF and 
   const { xhtml } = generateK2IxbrlDocument(ix, { isDraft: false })
   const pdf = await renderToBuffer(ArsredovisningPDF({ data: annualReport, isDraft: false, draftBlockers: [] }))
   const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-nopgbrk', '-', '-'], { input: pdf, encoding: 'utf8' })
-  const rows = xhtml.match(/<tr[^>]*>.*?<\/tr>/gs) ?? []
+  const rows = xhtml.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) ?? []
   const compact = (value: string) => value.replace(/\s/g, '')
   const expected = [
     [3, 'Personalkostnader', 'Personalkostnader', -1500],

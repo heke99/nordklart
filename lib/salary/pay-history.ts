@@ -4,7 +4,7 @@ import { effectivePay, type StoredPay } from './effective-pay'
 import { roundOre } from '@/lib/money'
 
 export async function payHistory(db: SupabaseClient, companyId: string, paymentDate: string) {
-  const rows = await fetchAllRows<StoredPay & { employee_id: string; vacation_earned?: number | null }>(async ({from, to}) => {
+  const rows = await fetchAllRows<StoredPay & { employee_id: string; vacation_earned?: unknown }>(async ({from, to}) => {
     const { data, error } = await db.from('salary_run_employees')
       .select('employee_id, gross_salary, tax_withheld, tax_withheld_override, net_salary, vacation_earned:calculation_breakdown->vacationEarned, salary_run:salary_runs!inner(payment_date, status)')
       .eq('company_id', companyId)
