@@ -234,6 +234,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
+  request: { query: z.object({ type: CheckTypeSchema, fiscal_period_id: z.string().uuid() }) },
   response: { success: ComplianceCheckResponse },
 })
 

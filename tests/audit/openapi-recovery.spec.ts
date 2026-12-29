@@ -46,7 +46,7 @@ vi.mock('@/lib/api/v1/with-api-v1', () => ({
 
 interface Operation {
   operationId: string
-  parameters: Array<{ name: string; in: string }>
+  parameters: Array<{ name: string; in: string; required?: boolean }>
   responses: Record<string, { content: Record<string, { schema: object }> }>
 }
 
@@ -325,6 +325,45 @@ it('F108 previews, closes and polls an open period', async () => {
   ])
   await request(path + '/preview', 'post', seed.fiscalPeriodId, undefined, 409)
 })
+// Produce a method per operation from the served contract. No path or query
+// interpolation is shared with the hand-written request helper above.
+it('F45 generates clients for all 31 rejected responses and calls them over HTTP', async () => {
+  const specification = await (await fetch(origin + '/api/v1/openapi.json')).json()
+  const rejected = readFileSync('docs/audits/system/underlag/fort-kontrakt.tsv', 'utf8')
+    .trim().split('\n').map(line => line.split('\t')).filter(row => row[7].startsWith('FAIL'))
+  const generated = new Map<string, () => Promise<void>>()
+  for (const [source] of rejected) {
+    const template = source.replace(/\[(\w+)\]/g, '{$1}')
+    const operation: Operation = specification.paths[template].get
+    const validate = ajv.compile(operation.responses['200'].content['application/json'].schema)
+    generated.set(operation.operationId, async () => {
+      const inputs: Record<string, string> = {
+        companyId, id: detailIds[template.split('/').at(-2)!],
+        period_id: seed.fiscalPeriodId, fiscal_period_id: seed.fiscalPeriodId, type: 'voucher_gaps',
+      }
+      const query = new URLSearchParams()
+      let path = template
+      for (const parameter of operation.parameters.filter(p => p.required)) {
+        const value = inputs[parameter.name]
+        expect(value, template + ' ' + parameter.name).toBeTruthy()
+        if (parameter.in === 'path') path = path.replace('{' + parameter.name + '}', encodeURIComponent(value))
+        if (parameter.in === 'query') query.set(parameter.name, value)
+      }
+      expect(path).not.toContain('{')
+      const url = new URL(path, origin)
+      url.search = query.toString()
+      const response = await fetch(url)
+      expect(response.status, template).toBe(200)
+      const json = await response.json()
+      expect(validate(json), template + ' ' + ajv.errorsText(validate.errors)).toBe(true)
+      expect(validate(json.data), template).toBe(false)
+      expect(validate({ data: json.data }), template).toBe(false)
+    })
+  }
+  expect(generated.size).toBe(31)
+  for (const get of generated.values()) await get()
+}, 90000)
+
 it.each(cases)('F45 %s', async (path, shape) => {
   const data = await request(path, 'get', detailIds[path.split('/').at(-2)!])
   expect(Array.isArray(data)).toBe(shape === 'lista')
