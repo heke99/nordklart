@@ -1,0 +1,5 @@
+profil	http_ok	http_fel	start_p95_ms	pris_p95_ms	login_p95_ms	halsa_p95_ms	fore_node_p95_ms	node_p95_ms	postgrest_halsa_ms	antal_prisfragor	halsa_median_ms	halsa_max_ms	fore_node_minst_500_ms_antal	node_minst_500_ms_antal
+1	100	0	1647.3	806.86	1108.14	803.58	24.0	940.22	3.24,3.12,146.92,2.89,7.71,4.93,1.68,2.32,4.98,2.07	25	14.16	1134.18	0	2
+10	120	0	553.71	743.54	649.29	293.74	291.0	11.58	2.15	11	22.98	299.48	0	0
+50	200	0	2565.2	3148.11	2546.24	1019.58	1017.0	284.57	1.69	4	325.34	1110.49	16	0
+50-health	50	0	-	-	-	196.87	151.0	141.94	8.35	0	190.52	197.28	0	0

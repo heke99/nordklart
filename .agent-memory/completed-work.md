@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — omprov på 1d03805
+
+F24, F25 och F145 verifierades lokalt. Samtliga 72 kombinationer av vy, bredd och språk rymdes i Chromium efter omprov av den engelska personalknappen. Escape återställde fokus. Inbjudningar till bolag och byrå kräver meddelande-id. Återkallelse av bolagsinbjudan måste fortfarande avse samma väntande inbjudan. Se [lokalt leveransprov](inbjudan-omprov.md).
+
 ## 2026-12-29 — omprov på 15be687
 
 KÖP-3 och KÖP-5 verifierades lokalt för saknat år och återupptaget köp. L4 stämde över tolv lönekörningar med två syntetiska anställda. M6 kontrollerar köparens uppgivna ROT och RUT för betalningsåret, även hos andra utförare. Varje köpare kräver egen faktura. Beloppen måste kontrolleras på nytt vid ändring och v1 avvisar dessa fakturor.

@@ -87,3 +87,35 @@ Båda bytena till det största testbolaget gjordes sist. Det är ett enstaka mä
 2. **Undvik att räkna alla rader när en räcker.** [Översikten](../../../app/(dashboard)/app/page.tsx#L68) räknar bland annat alla bokförda verifikationer. [Beräkningen av startläge](../../../lib/dashboard/workspace-state.ts#L40) behöver veta om någon finns. Vid 100 139 bokförda verifikationer tog den exakta räkningen 42,33 ms i median och en existensfråga 14,06 ms. Alla tolv jämförelser gav samma ja eller nej i två bolag och sex tabeller. För transaktioner och SIE blev skillnaden ibland omvänd. [Resultat och delade block](underlag/tryck-oversikt.tsv) · [Prov](../../../tests/audit/continuation/dashcost.mjs). Byt bara för de konsumenter där antalet saknar betydelse.
 
 Den första jämförelsen avser tre mätningar efter uppvärmning per databasfunktion. Den andra avser sju efter uppvärmning per frågevariant. Inga tider ska summeras till en påstådd besparing per sidbesök. Mät en ändring i taget med samma bokföringsdata och jämför visat belopp för både månad och räkenskapsår efter bokning, storno och årsskifte.
+
+## F09 · Lokalt omprov med separat lastgenerator
+
+**Hälsokontrollen missade 500 ms vid blandad last.** Samtliga 470 svar hade status 200 och förväntat innehåll. [Mätvärden per profil](underlag/last-lokal-omprov.tsv) omfattar varje lokal PostgREST-prob och antalet prisfrågor.
+
+| Användare | Anrop | P95 hälsa, ms | P95 före Node, ms | P95 i Node, ms | Databasprober |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 100 | 80,74 | 14 | 80,70 | 8 |
+| 10 | 120 | 509,59 | 513 | 278,54 | 2 |
+| 50 | 200 | 880,99 | 611 | 724,54 | 2 |
+| 50, bara hälsa | 50 | 465,88 | 475 | 85,66 | 1 |
+
+Next.js fristående produktionsbygge från 15be6879, syntetisk PostgreSQL med 13 perioder och lokal PostgREST. Alla vägar värmdes före provet. k6 1.3.0 kördes i separat process på logisk CPU 0 och Next.js på 1–3 på samma delade maskin. Kör [load.js](../../../tests/audit/load.js) med `--no-usage-report` och `AUDIT_USERS` satt till 1, 10 eller 50. Sätt även `AUDIT_HEALTH_ONLY=1` för kontrollgruppen med 50. Ingen CDN eller extern last.
+
+[Servermätningen](../../../tests/audit/local-http-timing.cjs) använder klientens tidsstämpel strax före GET fram till Nodes request-händelse. Det inkluderar k6, anslutning och schemaläggning. I Node avser tiden från request till finish. Serverns p95 är närmaste rang uppåt medan k6 interpolerar och exkluderar anslutningsfasen från HTTP-tiden. Percentilerna kan därför inte adderas eller subtraheras. Vid 50 blandade användare tog de två HEAD-anropen från lokal gateway till PostgRESTs svarshuvuden 30,73 och 30,67 ms inklusive SQL. SQL-tiden isolerades inte. Även svar som inte behövde fråga databasen fördröjdes.
+
+Vid 50 användare hämtade prissidan samma katalog 50 gånger. Efter mätningen ändrades `lib/commercial/public-pricing.ts` till att dela pågående katalogläsning i samma process. [Enhetsprovet](../../../lib/commercial/__tests__/public-pricing.test.ts) visade en fråga för 50 samtidiga läsningar och ny fråga efter avslutad eller avbruten läsning. HTTP-omprovet nedan visar hur många databasfrågor som behövdes i varje profil.
+
+### F09 · Ombyggd version c307534
+
+**Färre prisfrågor vid samtidig last, men hälsokontrollen missar fortfarande målet.** Vid 50 användare minskade katalogläsningarna från 50 till 4. Prissidans p95 gick från 6 089 till 3 148 ms. Hälsokontrollens p95 ökade från 881 till 1 020 ms under samma blandade profil. Alla 470 innehållskontroller godkändes.
+
+| Användare | Anrop | Prisfrågor före → efter | P95 pris, ms | Median hälsa, ms | P95 hälsa, ms | Under 500 ms vid p95 |
+|---:|---:|---:|---:|---:|---:|:---|
+| 1 | 100 | 25 → 25 | 806,86 | 14,16 | 803,58 | Nej |
+| 10 | 120 | 30 → 11 | 743,54 | 22,98 | 293,74 | Ja |
+| 50 | 200 | 50 → 4 | 3 148,11 | 325,34 | 1 019,58 | Nej |
+| 50, bara hälsa | 50 | 0 → 0 | – | 190,52 | 196,87 | Ja |
+
+[Ny mätserie](underlag/last-lokal-c307534.tsv) med samma lokala processorfördelning, lastprofiler, mätpunkter och syntetiska databas som [föregående prov](underlag/last-lokal-omprov.tsv). Lasten startade efter föregående testsvit och mobilprovet, före nästa testsvit. Sex sekunders paus efter uppvärmning och före den isolerade kontrollen lät hälsocachen löpa ut. Varje profil kördes en gång på delad maskin. Skillnaden i svarstid kan inte tillskrivas enbart kodändringen.
+
+Vid 50 blandade användare tog 16 av 50 hälsokontroller minst 500 ms fram till Nodes request-händelse. Ingen tog så lång tid från den händelsen till finish. Den enda hälsoproben via PostgREST tog 1,69 ms. Med en användare var däremot två av 25 svar långsamma inne i Node, 940 och 1 117 ms. Den spridningen förklarar varför p95 blev högre än vid tio användare. Fortsätt med upprepade prov på isolerade maskiner och mät händelseloopens fördröjning samt klientens anslutningstid separat.

@@ -12,7 +12,17 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering på 15be687 den 29 december 2026
+## Verifiering på 1d03805 den 29 december 2026
+
+**279 lokalt verifierade, 36 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 38 återstår, varav fem P0, 19 P1, tolv P2 och två utredningar.
+
+- **Helkörning.** 7 441 av 7 441 enhetsprov i 623 filer och 1 005 av 1 005 PostgreSQL-prov i 157 filer godkändes på 1d03805. Den första körningen under pågående kodändringar gav fem fel i mejlprovet. Alla nio prov i filen godkändes vid riktat omprov. På c307534 godkändes typkontroll, projektets spärrkontroller och produktionsbygge med 363 av 363 statiska sidor. ESLint på ändrade TypeScript-filer gav noll fel och sju varningar. Efter bygget tillkom enbart ett PostgreSQL-prov för samtidig granskning. 561 migreringar gav samma schema från tom databas som vid uppgradering av den lokala PostgreSQL 17-databasen. Körkommandona var `TZ=UTC npm test -- --maxWorkers=3 --testTimeout=90000` och `npm run test:pg -- --maxWorkers=1 --testTimeout=90000` med syntetiska bolag.
+- **Webb och inbjudningar.** F24, F25 och F145 verifierades lokalt. Samtliga 72 kombinationer av vy, bredd och språk rymdes i Chromium efter omprov av den engelska personalknappen. Escape återställde fokus. Inbjudningar till bolag och byrå kräver meddelande-id. Återkallelse av bolagsinbjudan måste fortfarande avse samma väntande inbjudan. Se [lokalt leveransprov](inbjudan-omprov.md). [Prestandaproven](prestanda.md) är lokala och kan inte användas som kapacitetslöfte.
+- **Löner och API.** L1 och F100 har månadsavstämning före export och kontroll av betalningsvyn mot löner och XML. April gav 6 773,50 kr på konto 2731 vid 30 000 kr i två utbetalningar. Två samtidiga granskningar för samma ungdomsrabatt lämnade en körning i utkast. F05 och F45 fick tre nya skrivprov för kund, leverantör och artikel. 22 svarskoder korrigerades och upprepad arkivering bevarar tidsstämplarna. Samtliga 36 lokala HTTP-prov i tests/audit/openapi-recovery.spec.ts passerade mot PostgREST med syntetisk kontext. Se [lön och webb](bevis-lon-webb.md) och [grundflöden](bevis-1.md).
+- **Nästa verifiering.** Prioritera öppna P0 F100, L1, Å1, B7 och D2. För L1 krävs en samlad AGI med stabila specifikationsnummer, rättelser, frånvaro och kvittenser. Behåll spärren vid flera aktiva körningar. Stäm av F100 med bankens och Skatteverkets testmiljöer. För B7 återstår saldon, undantag, R46, aktuella blanketter och SRU. Slutexport är spärrad. D2 kräver externa testkvittenser och separat genomgång av äldre statusar. Fortsätt med sista kolumnen i bevisfilerna.
+- **Driftgräns.** Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## Tidigare verifiering på 15be687 den 29 december 2026
 
 **276 lokalt verifierade, 39 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet.** 41 återstår, varav fem P0, 21 P1, 13 P2 och två utredningar.
 

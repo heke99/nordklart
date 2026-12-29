@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — omprov på 1d03805
+
+L1 och F100 har månadsavstämning före export och kontroll av betalningsvyn mot löner och XML. April gav 6 773,50 kr på konto 2731 vid 30 000 kr i två utbetalningar. Två samtidiga granskningar för samma ungdomsrabatt lämnade en körning i utkast. F05 och F45 fick tre nya skrivprov för kund, leverantör och artikel. 22 svarskoder korrigerades och upprepad arkivering bevarar tidsstämplarna. Samtliga 36 lokala HTTP-prov i tests/audit/openapi-recovery.spec.ts passerade mot PostgREST med syntetisk kontext.
+
 ## 2026-12-29 — omprov på 15be687
 
 För KÖP-6 gav två simulerade betalda besked utan köprad tidigare 200. Efter rättning gav de 500 med sparad felorsak. Återbetalning av en annan betalning påverkade inte den ursprungliga köprätten. Å4 fick fem noter jämförda mellan PDF, iXBRL och underlag. Båda fynden är fortsatt delvis verifierade.

@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — omprov på 1d03805
+
+7 441 av 7 441 enhetsprov i 623 filer och 1 005 av 1 005 PostgreSQL-prov i 157 filer godkändes på 1d03805. Den första körningen under pågående kodändringar gav fem fel i mejlprovet. Alla nio prov i filen godkändes vid riktat omprov. På c307534 godkändes typkontroll, projektets spärrkontroller och produktionsbygge med 363 av 363 statiska sidor. ESLint på ändrade TypeScript-filer gav noll fel och sju varningar. Efter bygget tillkom enbart ett PostgreSQL-prov för samtidig granskning. 561 migreringar gav samma schema från tom databas som vid uppgradering av den lokala PostgreSQL 17-databasen.
+
 ## 2026-12-29 — omprov på 15be687
 
 7 415 av 7 415 enhetsprov i 621 filer och 1 003 av 1 003 PostgreSQL-prov i 157 filer godkändes i helkörningen som startades på 5193e15. Första typkontrollen och bygget föll på typen för JSON-värdet i lönehistoriken och ett uttryck i PDF-provet. Efter rättning på 15be687 godkändes 152 riktade enhetsprov och 14 PostgreSQL-prov. Typkontroll och projektets spärrkontroller passerade. ESLint på ändrade TypeScript-filer gav noll fel och sex varningar. Isolerat produktionsbygge skapade 363 av 363 statiska sidor. Samma 560 migreringar som på cddee03. Manifestet stämde med den lokala PostgreSQL 17-databasen.
