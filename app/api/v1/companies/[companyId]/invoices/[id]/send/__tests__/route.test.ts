@@ -205,6 +205,10 @@ describe('POST /api/v1/companies/:companyId/invoices/:id/send', () => {
     expect(body.data.sent_to).toBe('billing@acme.test')
     expect(body.data.journal_entry_id).toBe('jjjjjjjj-jjjj-4jjj-8jjj-jjjjjjjjjjjj')
     expect(mockSendEmail).toHaveBeenCalledTimes(1)
+    expect(mockSendEmail.mock.calls[0][0].context).toMatchObject({
+      companyId: COMPANY_ID, templateKey: 'invoice.send',
+      dedupeKey: `v1.invoice.send:${COMPANY_ID}:${INVOICE_ID}`, requireClaim: true,
+    })
     expect(vi.mocked(InvoicePDF).mock.calls.at(-1)?.[0]).toMatchObject({
       invoice: { ore_rounding: false }, customer: { address_line2 },
     })

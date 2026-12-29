@@ -76,7 +76,12 @@ export class ResendEmailService implements EmailService {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         const resend = getResendClient()
-        const response = await resend.emails.send(payload)
+        // If a response is lost after acceptance, the bounded transport retry
+        // must reuse the invoice's initial delivery key.
+        const deliveryKey = options.context?.requireClaim && options.context.dedupeKey
+        const response = deliveryKey
+          ? await resend.emails.send(payload, { idempotencyKey: deliveryKey })
+          : await resend.emails.send(payload)
 
         if (response.error) {
           log.error('Resend error:', response.error)

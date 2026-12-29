@@ -18,7 +18,7 @@ const template = read('docs/supabase-auth-email-templates.md')
   .split('```html')[1]
   .split('```')[0]
 const email = 'labsignup' + randomUUID().slice(0, 8) + '@audit.example.org'
-const password = process.env.NKPW + '!Aa3'
+const password = randomUUID() + '!Aa3'
 const server = http((req, res) => {
   if (req.url !== '/signup') {
     res.writeHead(404).end()
@@ -81,7 +81,7 @@ const other = process.env.BROWSER === 'firefox'
 const browser = other
   ? await firefox.launch({ timeout: 45000 })
   : await chromium.launch({ executablePath: process.env.CHROMIUM })
-const output = other ? 'signup-firefox' : 'signup'
+const output = (other ? 'signup-firefox' : 'signup') + (process.env.SIGNUP_RETEST === '1' ? '-retest' : '')
 async function exercise() {
   for (const [s, port] of [
     [server, 58437],
@@ -95,7 +95,7 @@ async function exercise() {
     [origin, 'http://127.0.0.1:58431'].includes(new URL(r.request().url()).origin) ? r.continue() : r.abort(),
   )
   const page = await ctx.newPage()
-  page.setDefaultTimeout(16000)
+  page.setDefaultTimeout(90000)
   await page.goto(origin + '/register')
   await page.getByText('Enskild firma', { exact: true }).first().click()
   for (const [label, value] of [
@@ -153,10 +153,36 @@ async function exercise() {
   await page.locator('[name=password]').fill(password)
   await page.locator('form button[type=submit]').last().click()
   await page.waitForURL((u) => u.pathname !== '/login', { waitUntil: 'domcontentloaded' })
-  await page.waitForTimeout(3000)
+  await page.waitForURL(u => u.pathname === '/onboarding/workspace')
   check('signup.login', new URL(page.url()).pathname.startsWith('/onboarding'), true, {
     target: new URL(page.url()).pathname,
   })
+  await page.reload()
+  const checkWorkspace = (label) => {
+    check(label+'.provisioned',sql(`
+      SELECT count(*) FROM public.signup_drafts d
+      JOIN auth.users u ON u.id=d.claimed_by_user_id
+      JOIN public.companies c ON c.id=d.provisioned_company_id AND c.created_by=u.id
+      JOIN public.company_members cm ON cm.company_id=c.id AND cm.user_id=u.id
+      WHERE d.login_email='${email}' AND u.email=d.login_email AND d.status='provisioned'
+      AND d.email_verified_at IS NOT NULL AND d.password_set_at IS NOT NULL
+      AND c.entity_type='enskild_firma' AND cm.role='owner' AND cm.status='active'`),'1')
+    check(label+'.companyCount',sql(`SELECT count(*) FROM public.companies c
+      JOIN auth.users u ON c.created_by=u.id WHERE u.email='${email}'`),'1')
+  }
+  checkWorkspace('signup.reload')
+  await ctx.close()
+  const second=await browser.newContext({locale:'sv-SE',serviceWorkers:'block'})
+  await second.route('**/*',r=>[origin,'http://127.0.0.1:58431'].includes(new URL(r.request().url()).origin)?r.continue():r.abort())
+  const again=await second.newPage()
+  again.setDefaultTimeout(90000)
+  await again.goto(origin+'/login')
+  await again.locator('[name=email]').fill(email)
+  await again.locator('[name=password]').fill(password)
+  await again.locator('form button[type=submit]').last().click()
+  await again.waitForURL(u=>u.pathname.startsWith('/onboarding') || u.pathname==='/dashboard')
+  checkWorkspace('signup.return')
+  await second.close()
 }
 try {
   await exercise()

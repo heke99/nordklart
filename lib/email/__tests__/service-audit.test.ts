@@ -77,6 +77,23 @@ describe('AuditedEmailService', () => {
     })
   })
 
+  it('requires a durable claim before sending a non-repeatable email', async () => {
+    insertResult = { data: null, error: { code: '08006' } }
+    const inner = makeInnerService()
+    registerEmailService(inner)
+    const email = { to: 'local@example.test', subject: 'Faktura', html: '<p>Prov</p>' }
+    for (const dedupeKey of [undefined, 'v1.invoice.send:synthetic']) {
+      const result = await getEmailService().sendEmail({
+        ...email, context: { requireClaim: true, dedupeKey },
+      })
+      expect(result.success).toBe(false)
+    }
+    expect(inner.sendCount()).toBe(0)
+    // An ordinary resendable message retains its best-effort audit policy.
+    expect((await getEmailService().sendEmail(email)).success).toBe(true)
+    expect(inner.sendCount()).toBe(1)
+  })
+
   it('records the failure when the provider rejects', async () => {
     const inner = makeInnerService({
       sendEmail: async () => ({ success: false, error: 'quota exceeded' }),

@@ -14,6 +14,8 @@ export default function CompanySwitcher() {
   const t = useTranslations('company_switcher')
   const [open, setOpen] = useState(false)
   const [isPending, setIsPending] = useState(false)
+  const [switchError, setSwitchError] = useState<string | null>(null)
+  const [portal, setPortal] = useState<HTMLElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0 })
@@ -43,7 +45,13 @@ export default function CompanySwitcher() {
   // Update position when opening (run twice: once to render, once to measure)
   useEffect(() => {
     if (!open) return
-    const raf = requestAnimationFrame(() => updatePosition())
+    const raf = requestAnimationFrame(() => {
+      updatePosition()
+      const dropdown = dropdownRef.current
+      const selected = dropdown?.querySelector<HTMLElement>('[aria-selected="true"]')
+      const first = dropdown?.querySelector<HTMLElement>('button, a')
+      ;(selected ?? first)?.focus({ preventScroll: true })
+    })
     return () => cancelAnimationFrame(raf)
   }, [open, updatePosition])
 
@@ -67,7 +75,10 @@ export default function CompanySwitcher() {
   useEffect(() => {
     if (!open) return
     function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
@@ -79,8 +90,10 @@ export default function CompanySwitcher() {
       return
     }
     setIsPending(true)
-    const result = await switchCompany(companyId)
+    setSwitchError(null)
+    const result = await switchCompany(companyId).catch(() => ({ error: 'Försök igen.' }))
     if (result.error) {
+      setSwitchError(result.error === 'Unauthorized' ? 'Logga in igen.' : result.error)
       setIsPending(false)
       return
     }
@@ -126,7 +139,13 @@ export default function CompanySwitcher() {
     <div>
       <button
         ref={triggerRef}
-        onClick={() => setOpen(!open)}
+        onClick={(event) => {
+          // A modal menu makes the rest of the document inert. Keep the
+          // options within its focus and pointer boundary when open.
+          setPortal(event.currentTarget.closest<HTMLElement>('[role="dialog"]') ?? document.body)
+          setSwitchError(null)
+          setOpen(!open)
+        }}
         className="flex items-center gap-1.5 w-full text-left rounded-lg border border-transparent hover:border-border/60 hover:bg-muted/40 -mx-1 px-2 py-1.5 transition-all duration-150"
         aria-expanded={open}
         aria-haspopup="listbox"
@@ -140,9 +159,10 @@ export default function CompanySwitcher() {
         <ChevronsUpDown className="h-3 w-3 text-muted-foreground flex-shrink-0" />
       </button>
 
-      {open && createPortal(
+      {open && portal && createPortal(
         <div
           ref={dropdownRef}
+          data-company-list=""
           className="fixed min-w-56 w-max max-w-[calc(100vw-1rem)] bg-card border border-border/60 rounded-lg shadow-lg z-[60] py-1 animate-in fade-in slide-in-from-top-1 duration-150"
           style={{ top: dropdownPos.top, left: dropdownPos.left }}
         >
@@ -156,7 +176,18 @@ export default function CompanySwitcher() {
                 </div>
               )}
 
-              <div className="max-h-48 overflow-y-auto px-1">
+              <div role="listbox" aria-label={t('company_label')} className="max-h-48 overflow-y-auto px-1"
+                onKeyDown={(event) => {
+                  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+                  const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+                  if (!options.length) return
+                  event.preventDefault()
+                  const i = options.findIndex(option => option === document.activeElement)
+                  const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+                    : (i + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
+                  options[next]?.focus()
+                }}
+              >
                 {companies.map(({ company: c, role }) => (
                   <button
                     key={c.id}
@@ -190,6 +221,11 @@ export default function CompanySwitcher() {
             </>
           )}
 
+          {switchError && (
+            <p role="alert" className="max-w-60 px-3 py-2 text-sm text-destructive">
+              Kunde inte byta företag. {switchError}
+            </p>
+          )}
           {!isSandbox && (
             <div className={cn(companies.length > 0 && 'border-t border-border/40 mt-1 pt-1', 'px-1')}>
               <Link
@@ -203,7 +239,7 @@ export default function CompanySwitcher() {
             </div>
           )}
         </div>,
-        document.body
+        portal
       )}
     </div>
   )

@@ -2791,6 +2791,16 @@
       "file": "20261229201100_annual_submission_receipts.sql",
       "version": "20261229201100",
       "sha256": "f37b1c945b62b4e2754d7901516274e4ef014c0594b46a3abd083a8c1fd3c844"
+    },
+    {
+      "file": "20261229201200_company_list_candidates.sql",
+      "version": "20261229201200",
+      "sha256": "b94571bd33ae652546781d1b9511ec60882de4160a29776ca4056f030e5d939d"
+    },
+    {
+      "file": "20261229201300_atomic_skattekonto_draft.sql",
+      "version": "20261229201300",
+      "sha256": "fff54694208e10cef12d3ad952fda7fd7d5ca90293cfdbcfb475aeba62bdf764"
     }
   ]
 }

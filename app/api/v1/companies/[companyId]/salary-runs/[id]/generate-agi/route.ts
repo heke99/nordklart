@@ -4,22 +4,17 @@
  * Generates the Skatteverket AGI (arbetsgivardeklaration på individnivå) XML
  * for a salary run and persists the declaration. Calls the shared
  * `generateAgiDeclaration()` helper that the dashboard's GET /agi/xml also
- * uses, so the XML is byte-equivalent across surfaces.
+ * uses. A new export can have a different creation timestamp.
  *
- * SYNC, not async. Despite the original plan annotating this as "(async)",
- * the actual work is sub-second: in-memory XML generation, one UPSERT into
- * agi_declarations, one UPDATE on salary_runs.agi_generated_at, one
- * optimistic-lock UPDATE on deadlines, one event emit. Using the
- * `operations` substrate here would be over-engineering — the response
- * comes back fast enough that polling would just be friction. Documented
- * as a deliberate plan deviation.
+ * Generation stores a draft and stamps salary_runs.agi_generated_at.
+ * A signed receipt completes the filing deadline.
  *
  * Response shape: v1 JSON envelope with the XML embedded as a string field
  * (`xml`). Agents extract `data.xml` and save / forward as needed. This
  * preserves the v1 envelope's request_id + audit headers; an agent who
  * wants a download-flavored response can wrap the call themselves.
  *
- * Status gate: review|approved|paid|booked|corrected. Mirrors the
+ * Status gate: review|approved|paid|booked. Mirrors the
  * dashboard exactly. The Swedish-compliance review in PR-1 suggested
  * tightening to `approved+` because AGI from `review` could submit
  * incorrect figures to Skatteverket. That's a real concern but a design
@@ -61,15 +56,15 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/salary-runs/:id/generate-agi',
   summary: 'Generate the Skatteverket AGI XML for a salary run.',
   description:
-    'Generates the arbetsgivardeklaration-på-individnivå XML for the run (HU section + per-employee IU + Frånvarouppgift for VAB/parental), upserts the agi_declarations row (correction-aware), stamps salary_runs.agi_generated_at, emits `agi.generated`, and auto-completes the `arbetsgivardeklaration` deadline. Returns the XML as a string field in the v1 envelope — agents extract `data.xml` and forward to Skatteverket directly (Mina Sidor upload or via a connected extension).',
+    'Generates the arbetsgivardeklaration-på-individnivå XML for the run (HU section + per-employee IU + Frånvarouppgift for VAB/parental), upserts the agi_declarations row (correction-aware), stamps salary_runs.agi_generated_at, and emits `agi.generated`. Only a signed receipt completes the filing deadline. Returns the XML as a string field in the v1 envelope — agents extract `data.xml` and forward to Skatteverket directly (Mina Sidor upload or via a connected extension).',
   useWhen:
-    'You\'ve reviewed (or approved / paid / booked) a salary run and need to file AGI with Skatteverket. The Skatteverket filing deadline is the 12th of the following month (17th in Jan / Aug for companies ≤40 MSEK turnover).',
+    'You\'ve reviewed (or approved / paid / booked) a salary run and need to file AGI with Skatteverket. Check the filing deadline for the payment period and company size separately from the payment deadline.',
   doNotUseFor:
     'Submitting the AGI to Skatteverket — this endpoint only generates and persists the XML. Submission is a separate flow via the (optional) `skatteverket` extension.',
   pitfalls: [
-    'Run status must be one of review, approved, paid, booked, corrected — `draft` returns 400 AGI_GENERATE_NOT_BOOKABLE.',
+    'Run status must be one of review, approved, paid or booked — `draft` returns 400 AGI_GENERATE_NOT_BOOKABLE.',
     'Generating AGI from a `review`-status run risks submitting figures that will change at `:approve`. The dashboard allows this for flexibility; agents should prefer `approved+` unless an early-warning workflow specifically wants the preview.',
-    'Subsequent calls for the same period UPDATE the agi_declarations row (is_correction=true) and overwrite the XML. The FK570 specifikationsnummer stays consistent per employee — different number = new record per Skatteverket spec.',
+    'Regenerating an unfiled draft does not mark it as a correction. A signed declaration requires a separate correction run. The FK570 specifikationsnummer stays consistent per employee — different number = new record per Skatteverket spec.',
     'AGI_INCOMPLETE_DATA returns 400 when company contact info is missing (org_number, contact name, phone, email). Fix via /settings/company before retrying.',
     'The XML content is räkenskapsinformation — BFL 7 kap retention applies. The agi_declarations row is never auto-deleted.',
   ],
@@ -115,15 +110,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     }
     const salaryRunId = idParse.data
 
-    // The helper is essentially idempotent — calling twice produces the
-    // same XML with the second call marked is_correction=true. We do NOT
-    // expose a dry-run here because the only state the helper changes is
-    // (a) the agi_declarations row (cheap, idempotent), (b) the
-    // salary_runs.agi_generated_at timestamp (cheap, idempotent), and
-    // (c) the deadlines auto-complete (idempotent if already completed).
-    // Adding dry-run plumbing would more than double the code for no
-    // agent-facing benefit.
-
+    // Regenerating an unfiled draft preserves its reporting status.
     // Pull the user's email so we can fall back to it when neither
     // company_settings.email nor profiles.email is present. The wrapper
     // doesn't carry the email — fetch via supabase auth admin.

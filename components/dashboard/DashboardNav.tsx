@@ -280,7 +280,12 @@ export default function DashboardNav({
       </div>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-sm" />
-        <Dialog.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 w-72 max-w-[90vw] bg-card">
+        <Dialog.Content
+          aria-describedby={undefined}
+          onEscapeKeyDown={event => {
+            if (document.querySelector('[role="dialog"] [data-company-list]')) event.preventDefault()
+          }}
+          className="fixed inset-y-0 left-0 z-50 w-72 max-w-[90vw] bg-card">
           <Dialog.Title className="sr-only">Huvudmeny</Dialog.Title>
           {Sidebar}
         </Dialog.Content>

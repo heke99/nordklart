@@ -59,6 +59,17 @@ describe('ResendEmailService header injection', () => {
     expect(payload.from).toMatch(/^Acme attacker@evil\.se via Nordklart <[^<>]+>$/)
   })
 
+  it('uses the same delivery key when the first invoice receipt is lost', async () => {
+    sendMock.mockRejectedValueOnce(new Error('Synthetic transport interruption'))
+    const key = 'v1.invoice.send:synthetic:invoice'
+    const result = await new ResendEmailService().sendEmail({
+      to: 'recipient@example.test', subject: 'Faktura', html: '<p>Prov</p>',
+      context: { requireClaim: true, dedupeKey: key },
+    })
+    expect(result.success).toBe(true)
+    expect(sendMock.mock.calls.map(call => call[1])).toEqual([{ idempotencyKey: key }, { idempotencyKey: key }])
+  })
+
   it('reports unconfigured when RESEND_FROM_EMAIL is the localhost placeholder', async () => {
     const original = process.env.RESEND_FROM_EMAIL
     process.env.RESEND_FROM_EMAIL = 'noreply@localhost'

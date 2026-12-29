@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { getPool } from './setup'
-import { seedCompany } from './fixtures'
+import { getPool, withUserContext } from './setup'
+import { seedCompany, insertChartAccounts } from './fixtures'
 
 it('retains a removed skattekonto link marker until a new draft is linked', async () => {
   const { userId, companyId, fiscalPeriodId } = await seedCompany()
@@ -30,4 +30,43 @@ it('retains a removed skattekonto link marker until a new draft is linked', asyn
   expect(await read()).toEqual({ journal_link_removed_at: expect.any(Date), status: null })
   await db.query('UPDATE public.skattekonto_transactions SET journal_entry_id=$1 WHERE id=$2', [await draft(), id])
   expect(await read()).toEqual({ journal_link_removed_at: null, status: 'draft' })
+})
+
+it('creates the linked draft in one transaction and rejects stale or closed-period requests', async () => {
+  const seed = await seedCompany()
+  const { companyId, userId, fiscalPeriodId } = seed
+  await insertChartAccounts({ ...seed, accountNumbers: ['1630', '1930'] })
+  const db = getPool()
+  const { rows: [{ id }] } = await db.query(
+    `INSERT INTO public.skattekonto_transactions
+       (company_id, dedup_key, transaktionsdatum, transaktionstext, belopp_skatteverket, status)
+     VALUES ($1,'draft-check','2026-06-01','Inbetalning',14380.55,'booked') RETURNING id`,
+    [companyId],
+  )
+  const create = (amount: number) => withUserContext(userId, async client => {
+    const { rows: [{ entry }] } = await client.query(
+      `SELECT public.create_skattekonto_draft(
+         $1,$2,$3,$4,'2026-06-01','Inbetalning',$5,'1930','Bank','A'
+       ) AS entry`,
+      [companyId, userId, id, fiscalPeriodId, amount],
+    )
+    const link = await client.query(
+      'SELECT journal_entry_id FROM public.skattekonto_transactions WHERE company_id=$1 AND id=$2',
+      [companyId, id],
+    )
+    expect(link.rows).toEqual([{ journal_entry_id: entry.id }])
+    return entry
+  })
+  // withUserContext rolls back each attempt so this source can be reused.
+  await expect(create(14380.50)).rejects.toThrow('SKATTEKONTO_TRANSACTION_CHANGED')
+  await expect(create(14380.55)).resolves.toMatchObject({
+    status: 'draft', voucher_number: 0,
+    lines: [
+      { account_number: '1630', debit_amount: 14380.55 },
+      { account_number: '1930', credit_amount: 14380.55 },
+    ],
+  })
+  await db.query('UPDATE public.fiscal_periods SET locked_at=now() WHERE company_id=$1 AND id=$2',
+    [companyId, fiscalPeriodId])
+  await expect(create(14380.55)).rejects.toThrow('PERIOD_LOCKED')
 })

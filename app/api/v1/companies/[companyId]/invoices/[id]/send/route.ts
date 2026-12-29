@@ -52,7 +52,7 @@ import { uploadDocument } from '@/lib/core/documents/document-service'
 import { ensureInvoiceNumber } from '@/lib/invoices/ensure-invoice-number'
 import { eventBus } from '@/lib/events'
 import { guardSandbox } from '@/lib/sandbox/guard'
-import type { CompanySettings, Customer, EntityType, Invoice, InvoiceItem } from '@/types'
+import type { CompanySettings, Customer, Invoice, InvoiceItem } from '@/types'
 import { getCompanyEntityType } from '@/lib/company/entity-type'
 
 const INVOICE_SEND_RESPONSE_COLUMNS =
@@ -393,17 +393,32 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     const filename = invoiceEmailFilename(renderableInvoice)
 
     const ccAddress = settings.email ?? null
-    const result = await emailService.sendEmail(
-      buildInvoiceEmailOptions({
-        invoice: renderableInvoice,
-        customer,
-        company: settings,
-        companyId: ctx.companyId!,
-        pdfBuffer,
-        to: customer.email,
-        ccAddress,
-      }),
-    )
+    const options = buildInvoiceEmailOptions({
+      invoice: renderableInvoice,
+      customer,
+      company: settings,
+      companyId: ctx.companyId!,
+      pdfBuffer,
+      to: customer.email,
+      ccAddress,
+    })
+    // v1 only supports initial delivery. Claim it before handing the PDF to
+    // the provider, even if concurrent callers used different request keys.
+    const result = await emailService.sendEmail({
+      ...options,
+      context: {
+        ...options.context,
+        dedupeKey: `v1.invoice.send:${ctx.companyId}:${invoiceId}`,
+        requireClaim: true,
+      },
+    })
+    if (result.deduped) {
+      // A pending claim is not evidence that the customer received the PDF.
+      return v1ErrorResponseFromCode('CONFLICT', ctx.log, {
+        requestId: ctx.requestId,
+        details: { reason: 'Delivery pending or already recorded. Check invoice status before retrying.' },
+      })
+    }
 
     if (!result.success) {
       ctx.log.error('invoices.send: email provider failed', new Error(result.error ?? 'unknown'), {
