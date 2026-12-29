@@ -64,7 +64,7 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
     )
   }
 
-  const { error: updateError } = await supabase
+  const { data: rejected, error: updateError } = await supabase
     .from('pending_operations')
     .update({
       status: 'rejected',
@@ -73,11 +73,16 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
       ...(rejectionReason ? { rejection_reason: rejectionReason } : {}),
     })
     .eq('id', id)
+    .eq('company_id', companyId)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle()
 
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 })
   }
 
+  if (!rejected) return NextResponse.json({ error: 'Förslaget har redan hanterats.' }, { status: 409 })
   return NextResponse.json({ data: { id, status: 'rejected' } })
   },
   { requireWrite: true },

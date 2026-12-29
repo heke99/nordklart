@@ -7,6 +7,7 @@ import type { Extension, ExtensionContext } from '@/lib/extensions/types'
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import { inboxCurrency, inboxDate } from './lib/validation'
 import { uploadDocument } from '@/lib/core/documents/document-service'
 import { extractInvoiceFields, ExtractionSchema, emptyResult } from './lib/extract-invoice-fields'
 import {
@@ -95,15 +96,6 @@ async function isSandboxCompany(
 // scalar fields the UI exposes for inline editing — line items and
 // vatBreakdown stay AI-managed for now and are preserved by the merge.
 const NullableString = z.string().trim().max(500).nullable()
-const NullableDate = z
-  .string()
-  .regex(
-    /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/,
-    'Invalid date — expected YYYY-MM-DD'
-  )
-  // Catch impossible calendar dates like 2026-02-30 that pass the regex.
-  .refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid calendar date')
-  .nullable()
 const NullableNumber = z.number().nullable()
 
 const UpdateExtractedDataSchema = z.object({
@@ -121,14 +113,10 @@ const UpdateExtractedDataSchema = z.object({
   invoice: z
     .object({
       invoiceNumber: NullableString,
-      invoiceDate: NullableDate,
-      dueDate: NullableDate,
+      invoiceDate: inboxDate,
+      dueDate: inboxDate,
       paymentReference: NullableString,
-      // ISO 4217 — three uppercase letters. We accept the user's edit only
-      // if it looks like a real currency code; loose strings would otherwise
-      // flow into the supplier-invoice-creation step and produce a faktura
-      // with an invalid currency (cf. ML 17 kap 24§ p.9).
-      currency: z.string().regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO 4217 code'),
+      currency: inboxCurrency,
     })
     .partial()
     .optional(),
@@ -563,6 +551,7 @@ export const invoiceInboxExtension: Extension = {
             matched_supplier_id, document_id, email_from, email_subject,
             email_received_at, error_message, created_supplier_invoice_id,
             matched_transaction_id, created_journal_entry_id,
+            duplicate_of_supplier_invoice_id, duplicate_of_inbox_item_id, duplicate_reason,
             resend_email_id, extraction_skipped
           `)
           .eq('company_id', ctx.companyId)
@@ -630,7 +619,7 @@ export const invoiceInboxExtension: Extension = {
           .select('*')
           .eq('id', id)
           .eq('company_id', ctx.companyId)
-          .single()
+          .maybeSingle()
 
         if (error) return NextResponse.json({ error: error.message }, { status: 500 })
         if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -800,6 +789,9 @@ export const invoiceInboxExtension: Extension = {
           .update({
             extracted_data: extracted as unknown as Record<string, unknown>,
             matched_supplier_id: matchedSupplierId,
+            status: 'received',
+            error_message: null,
+            extraction_skipped: false,
           })
           .eq('id', id)
           .eq('company_id', ctx.companyId)
@@ -810,31 +802,8 @@ export const invoiceInboxExtension: Extension = {
           return NextResponse.json({ error: updateError.message }, { status: 500 })
         }
 
-        // Audit the BYO override so financial-data provenance is traceable
-        // (GDPR Art. 5(1)(f), SOC 2 CC9.2). Failure logged but never blocks
-        // the response — the override has already happened.
-        try {
-          await appendProcessingHistory({
-            companyId: ctx.companyId,
-            correlationId: id,
-            aggregateType: 'Document',
-            aggregateId: id,
-            eventType: 'DocumentExtractionOverridden',
-            payload: {
-              inbox_item_id: id,
-              channel: 'rest_api',
-              has_supplier_org_number: extracted.supplier.orgNumber != null,
-              has_invoice_number: extracted.invoice.invoiceNumber != null,
-              extracted_total: extracted.totals.total,
-              matched_supplier_id: matchedSupplierId,
-            },
-            actor: { type: 'user', id: ctx.userId },
-            occurredAt: new Date(),
-          })
-        } catch (auditErr) {
-          console.error('[invoice-inbox] Failed to append DocumentExtractionOverridden:', auditErr)
-        }
-
+        // The database appends the history under the original correlation id
+        // in the same transaction as the replacement.
         return NextResponse.json({ data: updated })
       },
     },
@@ -1002,15 +971,16 @@ export const invoiceInboxExtension: Extension = {
           return NextResponse.json({ error: 'Supplier not found' }, { status: 404 })
         }
 
-        const { error: updateError } = await ctx.supabase
+        const { count, error: updateError } = await ctx.supabase
           .from('invoice_inbox_items')
-          .update({ matched_supplier_id: body.supplier_id })
+          .update({ matched_supplier_id: body.supplier_id }, { count: 'exact' })
           .eq('id', id)
           .eq('company_id', ctx.companyId)
 
         if (updateError) {
           return NextResponse.json({ error: updateError.message }, { status: 500 })
         }
+        if (count === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 })
         return NextResponse.json({ data: { id, matched_supplier_id: body.supplier_id } })
       },
     },
@@ -1055,46 +1025,30 @@ export const invoiceInboxExtension: Extension = {
           return NextResponse.json({ error: 'Transaction not found' }, { status: 404 })
         }
 
-        // Fetch the inbox item's document_id so we can mirror it to
-        // transactions.document_id below — the TransactionInboxCard reads
-        // that column to decide whether to show the paperclip/file-check
-        // indicators on the /transactions list. Without this, a row that
-        // has a matched inbox item still appears doc-less in the UI.
-        const { data: inboxItem } = await ctx.supabase
+        const { data: inboxItem, error: lookupError } = await ctx.supabase
           .from('invoice_inbox_items')
-          .select('id, document_id')
+          .select('id, document_id, matched_transaction_id')
           .eq('id', id)
           .eq('company_id', ctx.companyId)
           .maybeSingle()
-
-        const { data: updated, error: updateError } = await ctx.supabase
-          .from('invoice_inbox_items')
-          .update({ matched_transaction_id: body.transaction_id })
-          .eq('id', id)
-          .eq('company_id', ctx.companyId)
-          .select('id, matched_transaction_id')
-          .single()
-
-        if (updateError) {
-          return NextResponse.json({ error: updateError.message }, { status: 500 })
+        if (lookupError) return NextResponse.json({ error: lookupError.message }, { status: 500 })
+        if (!inboxItem) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+        if ((tx.document_id && tx.document_id !== inboxItem.document_id)
+          || (inboxItem.matched_transaction_id && inboxItem.matched_transaction_id !== tx.id)) {
+          return NextResponse.json({ error: 'Koppla loss den befintliga bilagan först.' }, { status: 409 })
         }
 
-        // Mirror the inbox document onto the transaction so the list view
-        // reflects "underlag bifogat" immediately. Only when the tx has
-        // no other doc already (we never overwrite an existing link).
-        if (inboxItem?.document_id && !tx.document_id) {
-          const { error: txUpdateError } = await ctx.supabase
-            .from('transactions')
-            .update({ document_id: inboxItem.document_id })
-            .eq('id', body.transaction_id)
-            .eq('company_id', ctx.companyId)
-            .is('document_id', null)
-          if (txUpdateError) {
-            // Non-fatal: the match itself succeeded; the UI indicator just
-            // won't flip until next page refresh. Log but don't roll back.
-            console.error('[invoice-inbox/match-transaction] tx.document_id backfill failed:', txUpdateError)
-          }
+        // Conditional update and a database trigger keep both sides atomic.
+        const change = ctx.supabase.from('invoice_inbox_items')
+          .update({ matched_transaction_id: tx.id })
+          .eq('id', id).eq('company_id', ctx.companyId)
+        const { data: updated, error: updateError } = await (inboxItem.matched_transaction_id
+          ? change.eq('matched_transaction_id', tx.id) : change.is('matched_transaction_id', null))
+          .select('id, matched_transaction_id').maybeSingle()
+        if (updateError?.code === '23505' || (!updated && !updateError)) {
+          return NextResponse.json({ error: 'Kopplingen har ändrats. Ladda om sidan.' }, { status: 409 })
         }
+        if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 })
 
         return NextResponse.json({ data: updated })
       },
@@ -1111,42 +1065,19 @@ export const invoiceInboxExtension: Extension = {
         const id = url.searchParams.get('_id')
         if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
 
-        // Capture the current match before clearing so we can mirror the
-        // unmatch onto transactions.document_id below.
-        const { data: existing } = await ctx.supabase
-          .from('invoice_inbox_items')
-          .select('id, document_id, matched_transaction_id')
-          .eq('id', id)
-          .eq('company_id', ctx.companyId)
-          .maybeSingle()
-
         const { data: updated, error: updateError } = await ctx.supabase
           .from('invoice_inbox_items')
           .update({ matched_transaction_id: null })
           .eq('id', id)
           .eq('company_id', ctx.companyId)
           .select('id, matched_transaction_id')
-          .single()
+          .maybeSingle()
 
-        if (updateError) {
-          return NextResponse.json({ error: updateError.message }, { status: 500 })
+        if (updateError?.message.includes('BFL_DOCUMENT_IMMUTABILITY')) {
+          return NextResponse.json({ error: 'Bokfört underlag kan inte kopplas loss.' }, { status: 409 })
         }
-
-        // Clear the mirrored tx.document_id only when it currently points
-        // at the same doc this inbox item brought in. Guards against
-        // clobbering a doc that came from another source (paperclip
-        // upload, SIE import, etc.).
-        if (existing?.matched_transaction_id && existing.document_id) {
-          const { error: txUpdateError } = await ctx.supabase
-            .from('transactions')
-            .update({ document_id: null })
-            .eq('id', existing.matched_transaction_id)
-            .eq('company_id', ctx.companyId)
-            .eq('document_id', existing.document_id)
-          if (txUpdateError) {
-            console.error('[invoice-inbox/unmatch-transaction] tx.document_id clear failed:', txUpdateError)
-          }
-        }
+        if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 })
+        if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
         return NextResponse.json({ data: updated })
       },
@@ -1674,12 +1605,15 @@ export const invoiceInboxExtension: Extension = {
 
         const { data: item } = await ctx.supabase
           .from('invoice_inbox_items')
-          .select('id, created_supplier_invoice_id, created_journal_entry_id')
+          .select('id, created_supplier_invoice_id, created_journal_entry_id, matched_transaction_id')
           .eq('id', id)
           .eq('company_id', ctx.companyId)
           .maybeSingle()
 
         if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+        if (item.matched_transaction_id) {
+          return NextResponse.json({ error: 'Koppla loss transaktionen före borttagning.' }, { status: 409 })
+        }
         if (item.created_supplier_invoice_id) {
           return NextResponse.json(
             { error: 'Posten är kopplad till en leverantörsfaktura och kan inte tas bort.' },
@@ -1693,13 +1627,17 @@ export const invoiceInboxExtension: Extension = {
           )
         }
 
-        const { error } = await ctx.supabase
+        const { error, count } = await ctx.supabase
           .from('invoice_inbox_items')
-          .delete()
+          .delete({ count: 'exact' })
+          .is('matched_transaction_id', null)
+          .is('created_supplier_invoice_id', null)
+          .is('created_journal_entry_id', null)
           .eq('id', id)
           .eq('company_id', ctx.companyId)
 
         if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+        if (count === 0) return NextResponse.json({ error: 'Posten har ändrats. Ladda om sidan.' }, { status: 409 })
         return NextResponse.json({ data: { id, deleted: true } })
       },
     },

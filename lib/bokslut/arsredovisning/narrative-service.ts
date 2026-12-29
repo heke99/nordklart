@@ -1,8 +1,13 @@
+import type { FrameworkAssessmentInput } from './framework-assessment'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export interface NarrativeOverrides {
   description: string | null
   important_events: string | null
+  turnover_comment?: string | null
+  framework_assessment?: FrameworkAssessmentInput | null
+  report_framework?: 'k2' | 'k3' | null
+  framework_version?: 'previous' | 'new' | null
   events_after_balance_sheet: string | null
   report_legal_name: string | null
   report_registered_office: string | null
@@ -47,6 +52,10 @@ export interface NarrativeRow {
   fiscal_period_id: string
   description: string | null
   important_events: string | null
+  turnover_comment?: string | null
+  framework_assessment?: FrameworkAssessmentInput | null
+  report_framework?: 'k2' | 'k3' | null
+  framework_version?: 'previous' | 'new' | null
   events_after_balance_sheet: string | null
   report_legal_name: string | null
   report_registered_office: string | null
@@ -74,7 +83,7 @@ const TABLE = 'arsredovisning_narratives'
 // of API responses. GDPR Art.25.2 / ISO A.8.3 data-minimization: callers
 // only need the narrative content + last-updated timestamp.
 const NARRATIVE_API_COLUMNS =
-  'id, company_id, fiscal_period_id, description, important_events, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, resultatdisposition, report_date, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
+  'id, company_id, fiscal_period_id, description, important_events, turnover_comment, framework_assessment, report_framework, framework_version, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, resultatdisposition, report_date, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
 
 /**
  * Load persisted narrative overrides for a fiscal period. Returns null when
@@ -119,6 +128,10 @@ export async function upsertNarrative(
     company_id: companyId,
     fiscal_period_id: fiscalPeriodId,
     description: input.description !== undefined ? input.description : existing?.description ?? null,
+    framework_assessment: input.framework_assessment ?? existing?.framework_assessment ?? null,
+    report_framework: input.report_framework ?? existing?.report_framework ?? null,
+    framework_version: input.framework_version !== undefined ? input.framework_version : existing?.framework_version ?? null,
+    turnover_comment: input.turnover_comment !== undefined ? input.turnover_comment : existing?.turnover_comment ?? null,
     important_events:
       input.important_events !== undefined ? input.important_events : existing?.important_events ?? null,
     events_after_balance_sheet:
@@ -201,6 +214,8 @@ export async function upsertNarrative(
   // primary operation; the confirmation is the audit trail on top.
   const confirmedFields: Array<{ field: string; text: string }> = []
   if (input.description != null) confirmedFields.push({ field: 'description', text: input.description })
+  if (input.turnover_comment != null)
+    confirmedFields.push({ field: 'turnover_comment', text: input.turnover_comment })
   if (input.important_events != null)
     confirmedFields.push({ field: 'important_events', text: input.important_events })
   if (input.events_after_balance_sheet != null)

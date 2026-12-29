@@ -1,3 +1,4 @@
+import { k1Figures } from '@/lib/reports/ne-bilaga/k1'
 import { NextResponse } from 'next/server'
 import JSZip from 'jszip'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
@@ -41,6 +42,55 @@ export const GET = withRouteContext(
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
 
+      if (format === 'k1') {
+        const { data: company, error: companyError } = await supabase
+          .from('companies')
+          .select('entity_type')
+          .eq('id', companyId)
+          .single()
+        if (companyError) throw companyError
+        if (company.entity_type !== 'enskild_firma')
+          return NextResponse.json({ error: 'K1-valet gäller endast enskild firma.' }, { status: 422 })
+        const { data: period, error } = await supabase
+          .from('fiscal_periods')
+          .select('closing_entry_id')
+          .eq('id', periodId)
+          .eq('company_id', companyId)
+          .single()
+        if (error) throw error
+        if (!period.closing_entry_id)
+          return NextResponse.json({ error: 'Bokslutsverifikation saknas.' }, { status: 422 })
+        const { data: entry, error: entryError } = await supabase
+          .from('journal_entries')
+          .select('journal_entry_lines(account_number,debit_amount,credit_amount)')
+          .eq('company_id', companyId)
+          .eq('fiscal_period_id', periodId)
+          .eq('id', period.closing_entry_id)
+          .eq('status', 'posted')
+          .single()
+        if (entryError || !entry?.journal_entry_lines?.length)
+          throw entryError ?? new Error('Bokslutsrader saknas.')
+        const result = entry.journal_entry_lines.reduce(
+          (sum: number, line: { account_number: string; credit_amount: number; debit_amount: number }) =>
+            /^20[0-9]{2}$/.test(line.account_number)
+              ? sum + Number(line.credit_amount) - Number(line.debit_amount)
+              : sum,
+          0,
+        )
+        const statement = await generateNEDeclaration(supabase, companyId, periodId, 'statement')
+        try {
+          return NextResponse.json(
+            { data: k1Figures(statement, result) },
+            { headers: { 'Cache-Control': 'private, no-store' } },
+          )
+        } catch (issue) {
+          return NextResponse.json(
+            { error: issue instanceof Error ? issue.message : 'Kontrollera bokslutet.' },
+            { status: 422 },
+          )
+        }
+      }
+
       const declaration = await generateNEDeclaration(supabase, companyId!, periodId)
       const readiness = declaration.taxAnalysis
       if (readiness) {
@@ -59,21 +109,28 @@ export const GET = withRouteContext(
 
       if (format === 'sru') {
         if (readiness?.blockerCount && searchParams.get('allow_draft') !== '1') {
-          return NextResponse.json({
-            error: 'NE_DECLARATION_NOT_READY',
-            message: 'NE-deklarationen saknar fortfarande komplett R12–R48-/EF-underlag. Exportera endast som utkast med allow_draft=1.',
-            blockers: readiness.issues.filter((item) => item.severity === 'blocker'),
-          }, { status: 409 })
+          return NextResponse.json(
+            {
+              error: 'NE_DECLARATION_NOT_READY',
+              message:
+                'NE-deklarationen saknar fortfarande komplett R12–R48-/EF-underlag. Exportera endast som utkast med allow_draft=1.',
+              blockers: readiness.issues.filter((item) => item.severity === 'blocker'),
+            },
+            { status: 409 },
+          )
         }
 
         const submission = generateNESRUSubmission(declaration)
         const validation = validateNESRUSubmission(submission)
         if (!validation.isValid) {
-          return NextResponse.json({
-            error: 'SRU_VALIDATION_FAILED',
-            message: 'NE SRU-paketet klarade inte lokal strukturvalidering.',
-            validation,
-          }, { status: 422 })
+          return NextResponse.json(
+            {
+              error: 'SRU_VALIDATION_FAILED',
+              message: 'NE SRU-paketet klarade inte lokal strukturvalidering.',
+              validation,
+            },
+            { status: 422 },
+          )
         }
 
         const zip = new JSZip()
@@ -87,7 +144,9 @@ export const GET = withRouteContext(
           filename,
           readinessScore: readiness?.readinessScore ?? 0,
           blockerCount: readiness?.blockerCount ?? 0,
-          warningCount: validation.warnings.length + (readiness?.issues.filter((item) => item.severity === 'warning').length ?? 0),
+          warningCount:
+            validation.warnings.length +
+            (readiness?.issues.filter((item) => item.severity === 'warning').length ?? 0),
           validation,
         })
 
@@ -117,7 +176,7 @@ function encodeISO88591(str: string): Uint8Array {
   const bytes = new Uint8Array(str.length)
   for (let i = 0; i < str.length; i++) {
     const code = str.charCodeAt(i)
-    bytes[i] = code <= 0xFF ? code : 0x3F
+    bytes[i] = code <= 0xff ? code : 0x3f
   }
   return bytes
 }

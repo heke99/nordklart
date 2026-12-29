@@ -99,8 +99,7 @@ export const POST = withRouteContext(
     const transactionCurrency = (transaction.currency ?? 'SEK') as Currency
     const invoiceCurrency = (invoice.currency ?? 'SEK') as Currency
     const transactionAmount = Math.abs(Number(transaction.amount))
-    if ((transactionCurrency !== 'SEK' && transaction.amount_sek == null && !(transaction.exchange_rate > 0))
-        || (invoiceCurrency !== 'SEK' && !(invoice.exchange_rate > 0))) {
+    if (transactionCurrency !== 'SEK' && transaction.amount_sek == null && !(transaction.exchange_rate > 0)) {
       return errorResponseFromCode('MATCH_INVOICE_FX_RATE_UNAVAILABLE', txLog, { requestId })
     }
     const transactionSek = resolveSekAmount(transactionAmount, transaction.amount_sek == null ? null : Math.abs(transaction.amount_sek), transactionCurrency, transaction.exchange_rate)
@@ -147,6 +146,11 @@ export const POST = withRouteContext(
           // review manually but not what the discrepancy is.
           overpayment_amount: roundOre(paymentAmount - Number(invoice.remaining_amount)),
         },
+      })
+    }
+    if (invoiceCurrency !== 'SEK' && !(invoice.exchange_rate > 0)) {
+      return errorResponseFromCode('VALIDATION_ERROR', txLog, {
+        requestId, messageSv: 'Fakturans ursprungliga bokföringskurs saknas. Kontrollera fakturaunderlaget.',
       })
     }
     if (!customLines && unbookedCashInvoice && invoiceCurrency !== 'SEK') {

@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — femte genomförandeomgången
+
+Efter bcaa054. Alla grupper följs upp i statusloggen, som skiljer lokala delprov från slutlig verifiering. K3 utkast och ordinarie årsbokslut externt. K1 från år med start 2026 och senare.
+
 ## 2026-12-29 — fjärde genomförandeomgången
 
 Efter 01d507d fortsätter genomförandet. Nytt år skapas efter kryssruta och behålls om betalningen avbryts. Inga skarpa transaktioner.

@@ -65,7 +65,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
       title={company.name}
       description="Granska bolagets användare, byråkoppling, åtkomst, abonnemang, bokslut, Bankgiro och bokföringskontroller. Alla ändringar sker via kontrollerade server actions och audit-loggas."
       actions={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <a href={`/api/platform/companies/${company.id}/troubleshooting`} download>
               Felsökningsrapport
@@ -129,15 +129,15 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
           {canWrite ? <form action={setCompanySubscriptionFromCardAction} className="mt-5 grid gap-3 rounded-2xl border p-4">
             <input type="hidden" name="company_id" value={company.id} />
             <h3 className="font-semibold">Byt eller sätt basplan</h3>
-            <select required name="plan_version_id" className="h-10 rounded-lg border bg-background px-3 text-sm" defaultValue={commercial?.plan_version_id || ''}>
+            <label className="grid min-w-0 gap-1 text-sm">Abonnemangsplan<select required name="plan_version_id" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" defaultValue={commercial?.plan_version_id || ''}>
               <option value="" disabled>Välj plan</option>
               {basePlans.map((plan) => <option key={plan.id} value={plan.id}>{planName(plan)}</option>)}
-            </select>
+            </select></label>
             <div className="grid gap-3 md:grid-cols-2">
-              <select name="status" defaultValue="active" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="active">Aktiv</option><option value="trialing">Provperiod</option><option value="paused">Pausad</option><option value="cancelled">Avslutad</option></select>
-              <input name="current_period_end" type="datetime-local" className="h-10 rounded-lg border bg-background px-3 text-sm" />
+              <label className="grid min-w-0 gap-1 text-sm">Abonnemangsstatus<select name="status" defaultValue="active" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm"><option value="active">Aktiv</option><option value="trialing">Provperiod</option><option value="paused">Pausad</option><option value="cancelled">Avslutad</option></select></label>
+              <label className="grid min-w-0 gap-1 text-sm">Abonnemangets slut<input name="current_period_end" type="datetime-local" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label>
             </div>
-            <input name="note" placeholder="Intern anteckning" className="h-10 rounded-lg border bg-background px-3 text-sm" />
+            <label className="grid min-w-0 gap-1 text-sm">Intern anteckning om abonnemang<input name="note" placeholder="Intern anteckning" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label>
             <Button type="submit" size="sm">Spara abonnemang</Button>
           </form> : null}
 
@@ -145,12 +145,12 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
             <input type="hidden" name="company_id" value={company.id} />
             <input type="hidden" name="subscription_id" value={activeSubscriptionId || ''} />
             <h3 className="font-semibold">Lägg till tillägg/quantity</h3>
-            <select required name="plan_version_id" className="h-10 rounded-lg border bg-background px-3 text-sm" disabled={!activeSubscriptionId || addonPlans.length === 0}>
+            <label className="grid min-w-0 gap-1 text-sm">Tillägg<select required name="plan_version_id" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" disabled={!activeSubscriptionId || addonPlans.length === 0}>
               <option value="">Välj tillägg</option>
               {addonPlans.map((plan) => <option key={plan.id} value={plan.id}>{planName(plan)}</option>)}
-            </select>
-            <div className="grid gap-3 md:grid-cols-2"><input name="quantity" type="number" min="1" step="1" defaultValue="1" className="h-10 rounded-lg border bg-background px-3 text-sm" /><input name="current_period_end" type="datetime-local" className="h-10 rounded-lg border bg-background px-3 text-sm" /></div>
-            <input name="note" placeholder="Intern anteckning" className="h-10 rounded-lg border bg-background px-3 text-sm" />
+            </select></label>
+            <div className="grid gap-3 md:grid-cols-2"><label className="grid min-w-0 gap-1 text-sm">Antal tillägg<input name="quantity" type="number" min="1" step="1" defaultValue="1" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label><label className="grid min-w-0 gap-1 text-sm">Tilläggets slut<input name="current_period_end" type="datetime-local" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label></div>
+            <label className="grid min-w-0 gap-1 text-sm">Intern anteckning om tillägg<input name="note" placeholder="Intern anteckning" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label>
             <Button type="submit" size="sm" disabled={!activeSubscriptionId || addonPlans.length === 0}>Lägg till</Button>
           </form> : null}
         </section>
@@ -160,9 +160,9 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
           {canWrite ? <form action={grantCompanyAccessFromCardAction} className="mt-5 grid gap-3 rounded-2xl border p-4">
             <input type="hidden" name="company_id" value={company.id} />
             <h3 className="font-semibold">Bevilja åtkomst</h3>
-            <select name="grant_type" defaultValue="complimentary_full_access" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="complimentary_full_access">Kostnadsfri full åtkomst</option><option value="complimentary_bankgiro">Kostnadsfri Bankgiro-åtkomst</option></select>
-            <div className="grid gap-3 md:grid-cols-2"><input name="starts_at" type="datetime-local" className="h-10 rounded-lg border bg-background px-3 text-sm" /><input name="expires_at" type="datetime-local" className="h-10 rounded-lg border bg-background px-3 text-sm" /></div>
-            <input required name="note" placeholder="Orsak / intern anteckning" className="h-10 rounded-lg border bg-background px-3 text-sm" />
+            <label className="grid min-w-0 gap-1 text-sm">Typ av åtkomst<select name="grant_type" defaultValue="complimentary_full_access" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm"><option value="complimentary_full_access">Kostnadsfri full åtkomst</option><option value="complimentary_bankgiro">Kostnadsfri Bankgiro-åtkomst</option></select></label>
+            <div className="grid gap-3 md:grid-cols-2"><label className="grid min-w-0 gap-1 text-sm">Åtkomst från<input name="starts_at" type="datetime-local" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label><label className="grid min-w-0 gap-1 text-sm">Åtkomst till<input name="expires_at" type="datetime-local" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label></div>
+            <label className="grid min-w-0 gap-1 text-sm">Orsak till särskild åtkomst<input required name="note" placeholder="Orsak / intern anteckning" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label>
             <Button type="submit" size="sm">Bevilja åtkomst</Button>
           </form> : null}
           <div className="mt-5 space-y-3">
@@ -174,7 +174,7 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
                   <form action={revokeCompanyAccessFromCardAction} className="mt-3 flex flex-wrap gap-2">
                     <input type="hidden" name="company_id" value={company.id} />
                     <input type="hidden" name="grant_id" value={String(grant.id)} />
-                    <input required name="reason" placeholder="Orsak" className="h-9 rounded-lg border bg-card px-3 text-sm" />
+                    <label className="grid min-w-0 gap-1 text-sm">Orsak till återkallande<input required name="reason" placeholder="Orsak" className="min-w-0 max-w-full h-9 rounded-lg border bg-card px-3 text-sm" /></label>
                     <Button type="submit" size="sm" variant="outline">Återkalla</Button>
                   </form>
                 ) : null}
@@ -189,9 +189,9 @@ export default async function PlatformCompanyDetailPage({ params, searchParams }
         <div className="flex items-start gap-3"><BookOpenCheck className="mt-1 h-5 w-5 text-primary" /><div><h2 className="text-xl font-semibold">Bokslut och räkenskapsår</h2><p className="mt-1 text-sm text-muted-foreground">Superadmin kan öppna bolagets bokslutsvy eller skapa det första räkenskapsåret utan medlemskap i bolaget.</p></div></div>
         {canWrite ? <form action={createFiscalYearFromCompanyCardAction} className="mt-5 grid gap-3 rounded-2xl border p-4 md:grid-cols-4">
           <input type="hidden" name="company_id" value={company.id} />
-          <input required name="name" placeholder="Exempel: 2026" className="h-10 rounded-lg border bg-background px-3 text-sm" />
-          <input required name="period_start" type="date" className="h-10 rounded-lg border bg-background px-3 text-sm" />
-          <input required name="period_end" type="date" className="h-10 rounded-lg border bg-background px-3 text-sm" />
+          <label className="grid min-w-0 gap-1 text-sm">Räkenskapsårets namn<input required name="name" placeholder="Exempel: 2026" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label>
+          <label className="grid min-w-0 gap-1 text-sm">Räkenskapsårets början<input required name="period_start" type="date" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label>
+          <label className="grid min-w-0 gap-1 text-sm">Räkenskapsårets slut<input required name="period_end" type="date" className="min-w-0 max-w-full h-10 rounded-lg border bg-background px-3 text-sm" /></label>
           <Button type="submit">Skapa räkenskapsår</Button>
         </form> : null}
       </section>

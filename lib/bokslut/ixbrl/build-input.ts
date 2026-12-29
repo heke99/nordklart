@@ -366,6 +366,9 @@ export async function buildIxbrlInput(
       allmantOmVerksamheten: allmant,
       vasentligaHandelser: [
         pdfData.forvaltningsberattelse.important_events,
+        pdfData.forvaltningsberattelse.turnover_comment
+          ? `Förändring av nettoomsättning — ${pdfData.forvaltningsberattelse.turnover_comment}`
+          : '',
         pdfData.forvaltningsberattelse.events_after_balance_sheet
           ? `Händelser efter balansdagen: ${pdfData.forvaltningsberattelse.events_after_balance_sheet}`
           : '',

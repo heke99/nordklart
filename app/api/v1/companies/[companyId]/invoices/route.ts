@@ -426,6 +426,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       .select('id, customer_type, vat_number, vat_number_validated')
       .eq('company_id', ctx.companyId!)
       .eq('id', input.customer_id)
+      .is('archived_at', null)
       .maybeSingle()
 
     if (customerErr) {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { use } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
@@ -53,7 +53,6 @@ interface RelatedInvoice {
   status: string
   total: number
   currency: string
-  payment_status: string
 }
 
 interface CustomerWithRelations extends Customer {
@@ -67,9 +66,12 @@ export default function CustomerDetailPage({
 }) {
   const { id } = use(params)
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const listUrl = '/customers' + (searchParams.size ? '?' + searchParams : '')
   const { toast } = useToast()
   const { canWrite } = useCanWrite()
   const t = useTranslations('customer_detail')
+  const invoiceT = useTranslations('invoices')
   const [customer, setCustomer] = useState<CustomerWithRelations | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -95,19 +97,26 @@ export default function CustomerDetailPage({
         description: t('load_failed_description'),
         variant: 'destructive',
       })
-      router.push('/customers')
+      router.push(listUrl)
     } finally {
       setIsLoading(false)
     }
   }
 
-  async function handleUpdate(data: CreateCustomerInput) {
+  async function handleUpdate(data: Partial<CreateCustomerInput> & { archived_at?: null }, changedFields?: string[]) {
+    const patch = Object.fromEntries(Object.entries(data)
+      .filter(([key]) => !changedFields || changedFields.includes(key))
+      .map(([key, value]) => [key, key === 'personal_number' && !value ? null : value]))
+    if (!Object.keys(patch).length) {
+      setIsEditOpen(false)
+      return
+    }
     setIsUpdating(true)
     try {
       const response = await fetch(`/api/customers/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(patch),
       })
 
       if (!response.ok) {
@@ -133,6 +142,10 @@ export default function CustomerDetailPage({
 
   async function handleDelete() {
     if (!customer) return
+    if (customer.invoices?.length) {
+      toast({ title: t('linked_invoices'), description: t('invoice_count', { count: customer.invoices.length }), variant: 'destructive' })
+      return
+    }
     const ok = await confirmAction({
       title: t('delete_confirm_title', { name: customer.name }),
       description: t('delete_confirm_description'),
@@ -154,7 +167,7 @@ export default function CustomerDetailPage({
         title: t('deleted_title'),
         description: customer.name,
       })
-      router.push('/customers')
+      router.push(listUrl)
     } catch {
       toast({
         title: t('delete_failed_title'),
@@ -189,10 +202,10 @@ export default function CustomerDetailPage({
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link
-            href="/customers"
+            href={listUrl}
             className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1 mb-2"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -203,13 +216,19 @@ export default function CustomerDetailPage({
               <Icon className="h-6 w-6 text-primary" />
             </div>
             <div>
-              <h1 className="font-display text-2xl md:text-3xl font-medium tracking-tight">{customer.name}</h1>
+              <h1 className="font-display text-2xl md:text-3xl font-medium tracking-tight break-all">{customer.name}</h1>
+              {customer.archived_at && <Badge variant="outline">{t('archived')}</Badge>}
               <Badge variant="secondary">{t(CUSTOMER_TYPE_KEY[customer.customer_type])}</Badge>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {customer.archived_at && (
+            <Button size="sm" disabled={!canWrite || isUpdating} onClick={() => handleUpdate({ archived_at: null })}>
+              {t('restore')}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -360,12 +379,8 @@ export default function CustomerDetailPage({
                     <span className="text-sm tabular-nums">
                       {formatCurrency(invoice.total, invoice.currency)}
                     </span>
-                    <Badge variant={invoice.payment_status === 'paid' ? 'success' : 'secondary'}>
-                      {invoice.payment_status === 'paid'
-                        ? t('invoice_status_paid')
-                        : invoice.payment_status === 'overdue'
-                          ? t('invoice_status_overdue')
-                          : t('invoice_status_unpaid')}
+                    <Badge variant={invoice.status === 'paid' ? 'success' : 'secondary'}>
+                      {invoiceT('status_' + invoice.status)}
                     </Badge>
                   </div>
                 </Link>
@@ -404,6 +419,7 @@ export default function CustomerDetailPage({
               vat_number: customer.vat_number || undefined,
               default_payment_terms: customer.default_payment_terms ?? undefined,
               language: customer.language,
+              personal_number: customer.personal_number ?? undefined,
               peppol_id: customer.peppol_id ?? undefined,
               notes: customer.notes || undefined,
             }}

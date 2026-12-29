@@ -239,6 +239,9 @@ export function ArsredovisningK3PDF({
 
         <Text style={styles.sectionTitle}>Väsentliga händelser under räkenskapsåret</Text>
         <Text style={styles.paragraph}>{data.forvaltningsberattelse.important_events}</Text>
+        {data.forvaltningsberattelse.turnover_comment && (
+          <Text style={styles.paragraph}>Förändring av nettoomsättning — {data.forvaltningsberattelse.turnover_comment}</Text>
+        )}
 
         {data.forvaltningsberattelse.kontrollbalans_required && (
           <>

@@ -95,8 +95,10 @@ export default function JournalEntryAttachments({
       const res = await fetch(
         `/api/documents?journal_entry_id=${journalEntryId}&current_only=true`
       )
+      if (!res.ok) return
       const { data } = await res.json()
-      setDocuments(data || [])
+      if (!Array.isArray(data)) return
+      setDocuments(data)
       onCountChangeRef.current?.(data?.length || 0)
     } catch {
       // Non-critical — silently ignore
@@ -151,12 +153,12 @@ export default function JournalEntryAttachments({
       try {
         const res = await fetch(`/api/documents/${doc.id}`)
         const { data } = await res.json()
-        if (data?.download_url) {
-          setDocuments((prev) =>
-            prev.map((d) => (d.id === doc.id ? { ...d, download_url: data.download_url } : d))
-          )
-        }
+        if (!res.ok || !data?.download_url) throw new Error('Missing document URL')
+        setDocuments((prev) =>
+          prev.map((d) => (d.id === doc.id ? { ...d, download_url: data.download_url } : d))
+        )
       } catch {
+        toast({ title: t('preview_failed'), variant: 'destructive' })
         return
       }
     }
@@ -275,6 +277,16 @@ export default function JournalEntryAttachments({
                 <div className="flex items-center gap-2 text-sm py-1.5 px-2 rounded bg-muted/50">
                   {isPreviewable(doc.mime_type) ? (
                     <button
+                      type="button"
+                      aria-label={t('preview', { file: doc.file_name })}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && expandedDoc === doc.id) {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          setExpandedDoc(null)
+                        }
+                      }}
+                      aria-expanded={expandedDoc === doc.id}
                       onClick={() => handlePreviewToggle(doc)}
                       className="shrink-0 hover:text-primary transition-colors"
                     >

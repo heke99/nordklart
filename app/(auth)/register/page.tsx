@@ -297,7 +297,7 @@ function AuthShell({ children }: { children: React.ReactNode }) {
 }
 
 function ChoiceCard({ active, onClick, icon, title, description }: { active: boolean; onClick: () => void; icon?: ReactNode; title: string; description: string }) {
-  return <button type="button" onClick={onClick} className={`rounded-xl border p-4 text-left transition ${active ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/40'}`}>
+  return <button type="button" aria-pressed={active} onClick={onClick} className={`rounded-xl border p-4 text-left transition ${active ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/40'}`}>
     {icon ? <span className="mb-3 block text-primary">{icon}</span> : null}
     <span className="block font-medium">{title}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span>
   </button>

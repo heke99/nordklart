@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useId, useEffect, useRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
@@ -39,6 +39,7 @@ export function BankNameCombobox({ defaultValue = '', value: controlledValue, on
     onChange?.(v)
   }
   const [banks, setBanks] = useState<BankOption[]>(FALLBACK_BANKS)
+  const listId = useId()
   const [isOpen, setIsOpen] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -70,15 +71,6 @@ export function BankNameCombobox({ defaultValue = '', value: controlledValue, on
     : banks
 
   useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setHighlightedIndex(-1)
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [value])
-
-  useEffect(() => {
     if (!isOpen) return
     function handleClickOutside(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -97,6 +89,7 @@ export function BankNameCombobox({ defaultValue = '', value: controlledValue, on
   }, [highlightedIndex])
 
   function selectBank(bank: BankOption) {
+    setHighlightedIndex(-1)
     setValue(bank.name)
     setIsOpen(false)
     inputRef.current?.focus()
@@ -105,6 +98,7 @@ export function BankNameCombobox({ defaultValue = '', value: controlledValue, on
   function handleKeyDown(e: React.KeyboardEvent) {
     if (!isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       setIsOpen(true)
+      setHighlightedIndex(e.key === 'ArrowDown' ? 0 : filtered.length - 1)
       e.preventDefault()
       return
     }
@@ -127,6 +121,8 @@ export function BankNameCombobox({ defaultValue = '', value: controlledValue, on
         }
         break
       case 'Escape':
+        e.preventDefault()
+        e.stopPropagation()
         setIsOpen(false)
         break
     }
@@ -142,26 +138,31 @@ export function BankNameCombobox({ defaultValue = '', value: controlledValue, on
         maxLength={100}
         value={value}
         onChange={(e) => {
+          setHighlightedIndex(-1)
           setValue(e.target.value)
           if (!isOpen) setIsOpen(true)
         }}
-        onFocus={() => setIsOpen(true)}
+        onBlur={() => setIsOpen(false)}
+        onClick={() => setIsOpen(true)}
         onKeyDown={handleKeyDown}
         role="combobox"
-        aria-expanded={isOpen}
+        aria-label="Bankens namn"
+        aria-activedescendant={isOpen && filtered[highlightedIndex] ? `${listId}-${highlightedIndex}` : undefined}
+        aria-expanded={isOpen && filtered.length > 0}
         aria-autocomplete="list"
-        aria-controls="bank-name-listbox"
+        aria-controls={isOpen && filtered.length > 0 ? listId : undefined}
         autoComplete="off"
       />
       {isOpen && filtered.length > 0 && (
         <ul
           ref={listRef}
-          id="bank-name-listbox"
+          id={listId}
           role="listbox"
           className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border border-border bg-popover shadow-md"
         >
           {filtered.map((bank, i) => (
             <li
+              id={`${listId}-${i}`}
               key={bank.name}
               role="option"
               aria-selected={highlightedIndex === i}
@@ -169,7 +170,7 @@ export function BankNameCombobox({ defaultValue = '', value: controlledValue, on
                 'flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer transition-colors',
                 highlightedIndex === i && 'bg-accent text-accent-foreground',
               )}
-              onMouseEnter={() => setHighlightedIndex(i)}
+              onMouseMove={() => setHighlightedIndex(i)}
               onMouseDown={(e) => {
                 e.preventDefault() // prevent blur before click registers
                 selectBank(bank)

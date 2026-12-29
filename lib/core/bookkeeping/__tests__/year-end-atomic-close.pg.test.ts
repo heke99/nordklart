@@ -603,6 +603,51 @@ describe('post_currency_revaluation (database-verified FX snapshot, B05)', () =>
     return rows[0].result as Record<string, unknown>
   }
 
+  it('revalues an open EUR invoice once, closes once and reverses the gain on the first day of the new year', async () => {
+    const { userId, companyId, fiscalPeriodId } = await seedCompany()
+    const pool = getPool()
+    const { rows: [invoice] } = await pool.query(
+      `INSERT INTO public.invoices (user_id,company_id,invoice_date,due_date,invoice_number,status,currency,exchange_rate,total,subtotal)
+       VALUES ($1,$2,'2025-12-10','2026-01-10','FX-1','sent','EUR',10,100,100) RETURNING id`,
+      [userId,companyId])
+    await pool.query(
+      `SELECT public.__ye_post_entry($1,$2,$3,'2025-12-10','EUR','manual','A',$4::jsonb,null)`,
+      [companyId,userId,fiscalPeriodId,JSON.stringify([
+        { account_number:'1510',debit_amount:1000,credit_amount:0 },
+        { account_number:'3001',debit_amount:0,credit_amount:1000 },
+      ])])
+    const item = { invoice_id: invoice.id, currency:'EUR', open_amount_currency:100, rate_original:10,
+      rate_closing:11, rate_closing_date:'2025-12-30', rate_source:'riksbanken',
+      open_amount_sek_original:1000, unrealized_diff_sek:100 }
+    const lines = [
+      { account_number:'1510', debit_amount:100, credit_amount:0, line_description:'Omvärdering kundfordringar — orealiserad kursvinst' },
+      { account_number:'3960', debit_amount:0, credit_amount:100, line_description:'Orealiserade valutakursvinster' },
+    ]
+    const post = () => callReval(companyId,fiscalPeriodId,userId,'fx',lines,[item])
+    await expect(post()).rejects.toThrow(/FX_RATE_SNAPSHOT_MISSING/)
+    await pool.query(
+      `INSERT INTO public.year_end_fx_rate_snapshots(company_id,fiscal_period_id,balance_date,currency,observed_date,rate,source,source_reference,source_payload_hash)
+       VALUES ($1,$2,'2025-12-31','EUR','2025-12-30',11,'riksbanken','synthetic',repeat('a',64))`,
+      [companyId,fiscalPeriodId])
+    const fx = await post()
+    expect(fx.entry_id).toBeTruthy()
+    expect((await post()).entry_id).toBe(fx.entry_id)
+    const close = () => closePeriodViaRpc(companyId,fiscalPeriodId,userId,'fx-close')
+    const result = await close()
+    expect(result.revaluation_entry_id).toBe(fx.entry_id)
+    expect((await close()).closing_entry_id).toBe(result.closing_entry_id)
+    const { rows } = await pool.query(
+      `SELECT j.entry_date::text AS day, j.source_type, (l.credit_amount-l.debit_amount)::int AS net
+       FROM journal_entries j JOIN journal_entry_lines l ON l.journal_entry_id=j.id
+       WHERE j.company_id=$1 AND l.account_number='3960' AND j.status='posted'
+       ORDER BY j.entry_date,j.source_type`, [companyId])
+    expect(rows).toEqual([
+      { day:'2025-12-31', source_type:'currency_revaluation', net:100 },
+      { day:'2025-12-31', source_type:'year_end_closing', net:-100 },
+      { day:'2026-01-01', source_type:'currency_revaluation_reversal', net:-100 },
+    ])
+  })
+
   it('derives the canonical empty snapshot in PostgreSQL and reuses it regardless of a client key', async () => {
     const { userId, companyId, fiscalPeriodId } = await seedCompany()
 

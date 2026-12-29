@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — femte genomförandeomgången
+
+202 riktade års- och kassaprov, 85 NE/INK2/API, 29 rapportprov, 7+7 datumprov samt 2 SIE-prov godkända. Tidigare helsvit 6864 godkända, 2 överhoppade och 13 middlewarefel som passerade omprov. Produktionsbygge på tidigare kopia klart med simulerade miljövärden. Ny bred körning pågår.
+
 ## 2026-12-29 — fjärde genomförandeomgången
 
 950 av 953 PG på tidigare kopia. 18 av 18 vid omprov av betalningskontroller. 13 av 13 vid omprov av middleware. 18 PG för utdelningsflödet, två för köpår och ett för samtidiga periodiseringar.

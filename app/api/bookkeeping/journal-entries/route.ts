@@ -1,3 +1,4 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
 import { createDraftEntry, createJournalEntry } from '@/lib/bookkeeping/engine'
 import { bookkeepingErrorResponse } from '@/lib/bookkeeping/errors'
@@ -12,7 +13,7 @@ ensureInitialized()
 // prefix map, which is the same gate these handlers applied by hand.
 export const GET = withRouteContext(
   'journal_entry.list',
-  async (request, { supabase, companyId }) => {
+  async (request, { supabase, companyId, log, requestId }) => {
   const { searchParams } = new URL(request.url)
   const periodId = searchParams.get('period_id')
   const status = searchParams.get('status')
@@ -38,6 +39,23 @@ export const GET = withRouteContext(
 
   const dateAscending = sortDate === 'asc' || sortBy === 'date_asc'
   const sortDateParam = sortBy === 'date_asc' || sortDate === 'asc' ? 'asc' : 'desc'
+
+  if (searchParams.has('missingUnderlag')) {
+    const { data: rows, error } = await supabase.rpc('list_journal_entries_with_documents', {
+      p_company_id: companyId, p_period_id: periodId, p_include_related: includeRelated && !isVoucherSort,
+      p_status: status, p_date_from: dateFrom, p_date_to: dateTo, p_series: seriesFilter,
+      p_sort_date: isVoucherSort ? sortBy : sortDateParam,
+      p_limit: limit, p_offset: offset, p_missing_only: searchParams.get('missingUnderlag') === 'true',
+    })
+    if (error || !Array.isArray(rows)) {
+      if (error) log.error('Journal entries with attachments failed', error)
+      return errorResponseFromCode('INTERNAL_ERROR', log, { requestId })
+    }
+    return NextResponse.json({
+      data: rows.map((row: { entry: unknown }) => row.entry),
+      count: Number(rows[0]?.total_count ?? 0),
+    })
+  }
 
   // Voucher-sort path: include_related RPC doesn't support voucher ordering,
   // so fall through to the direct query below. This means voucher sort is

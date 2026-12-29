@@ -50,3 +50,15 @@ export async function readSkv<K extends keyof Reads>(path: K): Promise<
     return { data: null, error: 'unavailable' }
   }
 }
+
+/** At Skatteverket "booked" describes their transaction, not our voucher. */
+export function voucherStatusLabel(row: Pick<StoredSkattekontoTransaction, 'journal_entry_id' | 'journal_entry' | 'journal_link_removed_at'>) {
+  if (!row.journal_entry_id) return row.journal_link_removed_at ? 'Länk borttagen' : 'Ej bokförd'
+  switch (row.journal_entry?.status) {
+    case 'posted': return 'Bokförd'
+    case 'draft': return 'Utkast'
+    case 'reversed': return 'Vänd'
+    case 'cancelled': return 'Makulerad'
+    default: return 'Status saknas'
+  }
+}

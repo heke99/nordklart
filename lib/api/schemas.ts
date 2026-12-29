@@ -596,6 +596,7 @@ export const CreateCustomerSchema = z.object({
 })
 
 export const UpdateCustomerSchema = CreateCustomerSchema.partial().extend({
+  archived_at: z.null().optional(),
   email: CreateCustomerSchema.shape.email.or(z.literal('').transform(() => null)).nullable(),
 })
 
@@ -620,8 +621,8 @@ export const CreateSupplierSchema = z.object({
   bank_account: z.string().optional(),
   iban: z.string().optional(),
   bic: z.string().optional(),
-  default_expense_account: accountNumber.optional(),
-  default_payment_terms: z.number().int().positive().optional(),
+  default_expense_account: accountNumber.nullable().optional(),
+  default_payment_terms: z.number().int().nonnegative().optional(),
   default_currency: CurrencySchema.nullable().optional(),
   notes: z.string().optional(),
 })
@@ -1313,9 +1314,9 @@ export const EvaluateMappingRulesSchema = z.union([
 // ============================================================
 
 export const CreateDeadlineSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  due_date: isoDate,
-  due_time: timeString.nullish(),
+  title: z.string().trim().min(1, 'Title is required'),
+  due_date: saneIsoDate,
+  due_time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/, 'Expected HH:MM or HH:MM:SS').nullish(),
   deadline_type: DeadlineTypeSchema,
   priority: DeadlinePrioritySchema.nullish(),
   customer_id: uuid.nullish(),
@@ -1326,6 +1327,9 @@ export const CreateDeadlineSchema = z.object({
   linked_report_type: z.string().nullish(),
   linked_report_period: z.record(z.string(), z.unknown()).nullish(),
 })
+
+export const UpdateDeadlineSchema = CreateDeadlineSchema.omit({ source: true }).partial()
+  .refine(body => Object.keys(body).length > 0, 'No deadline fields supplied')
 
 // ============================================================
 // Account schemas

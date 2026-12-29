@@ -82,10 +82,12 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
   const oldParams = (op.params as Record<string, unknown>) ?? {}
   const newCategory =
     body.category ?? (oldParams.category as TransactionCategory | undefined)
-  const newVatTreatment =
-    body.vat_treatment !== undefined
-      ? (body.vat_treatment ?? undefined)
-      : (oldParams.vat_treatment as VatTreatment | undefined)
+  const changedCategory = newCategory !== oldParams.category
+  const newVatTreatment = body.vat_treatment !== undefined || changedCategory
+    ? body.vat_treatment ?? undefined
+    : (oldParams.vat_treatment as VatTreatment | null) ?? undefined
+  const vatAmount = !changedCategory && newVatTreatment === (oldParams.vat_treatment ?? undefined)
+    && typeof oldParams.vat_amount === 'number' ? oldParams.vat_amount : undefined
 
   if (!newCategory) {
     return NextResponse.json({ error: 'category is required' }, { status: 400 })
@@ -110,11 +112,14 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     return NextResponse.json({ error: 'Transaction not found' }, { status: 404 })
   }
 
-  const { data: settings } = await supabase
+  const { data: settings, error: settingsError } = await supabase
     .from('company_settings')
     .select('entity_type')
     .eq('company_id', companyId)
     .maybeSingle()
+  if (settingsError || !settings?.entity_type) {
+    return NextResponse.json({ error: 'Företagsformen kunde inte läsas.' }, { status: 500 })
+  }
   const entityType = ((settings?.entity_type as EntityType) || 'enskild_firma')
 
   const isBusiness = newCategory !== 'private'
@@ -124,7 +129,7 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     isBusiness,
     entityType,
     newVatTreatment,
-    typeof oldParams.vat_amount === 'number' && newVatTreatment === oldParams.vat_treatment ? oldParams.vat_amount : undefined,
+    vatAmount,
   )
 
   if (!mapping.debit_account || !mapping.credit_account) {
@@ -150,7 +155,8 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     ...oldParams,
     category: newCategory,
     vat_treatment: newVatTreatment ?? null,
-    vat_amount: newVatTreatment === oldParams.vat_treatment ? oldParams.vat_amount ?? null : null,
+    vat_amount: vatAmount ?? null,
+    approved_transaction_version: tx.updated_at,
   }
 
   const { data: updated, error } = await createServiceClient().rpc('replace_pending_category', {

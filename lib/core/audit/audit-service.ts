@@ -16,6 +16,8 @@ export interface AuditLogFilters {
   to_date?: string
   page?: number
   pageSize?: number
+  /** Internal cursor from the last database row of a running export. */
+  before?: Pick<AuditLogEntry, 'created_at' | 'id'>
 }
 
 /**
@@ -32,11 +34,19 @@ export async function getAuditLog(
 
   let query = supabase
     .from('audit_log')
-    .select('*', { count: 'exact' })
+    .select('*', filters.before ? {} : { count: 'exact' })
     .eq('company_id', companyId)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(offset, offset + pageSize - 1)
 
+  if (filters.before) {
+    // A single transaction can produce many rows with an identical timestamp.
+    // Keep the upper bound indexable and break ties with the primary key.
+    const { created_at, id } = filters.before
+    query = query.lte('created_at', created_at)
+      .or(`created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`)
+  }
   if (filters.action) {
     query = query.eq('action', filters.action)
   }

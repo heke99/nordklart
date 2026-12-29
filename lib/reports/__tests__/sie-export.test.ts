@@ -26,7 +26,7 @@ function makeClient() {
     // `rpc` drains the same queue so tests can intersperse RPC + table fetches.
     // SIE export calls `compute_prior_opening_balances` via getOpeningBalances
     // whenever `opening_balance_entry_id` is null (the multi-year-import path).
-    rpc: vi.fn().mockImplementation(async () => results[resultIdx++] ?? { data: null, error: null }),
+    rpc: vi.fn().mockImplementation(() => makeBuilder()),
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any
 }
@@ -676,23 +676,25 @@ describe('generateSIEExport', () => {
       { data: [], error: null }, // projects
       // compute_prior_opening_balances RPC → IB 0 (= UB -1 by continuity)
       { data: [{ account_number: '1930', debit: 5000, credit: 0 }], error: null },
-      // prior-period journal entries for #RES -1 (fetchAllRows page 1)
+      // Prior-year account sums are ordered and paged.
       {
         data: [
-          {
-            id: 'je-prev',
-            lines: [
-              { account_number: '3001', debit_amount: 0, credit_amount: 8000 },
-              { account_number: '1930', debit_amount: 8000, credit_amount: 0 },
-            ],
-          },
+          ...Array.from({ length: 999 }, (_, i) => ({ account_number: String(1000 + i), debit: 0, credit: 0 })),
+          { account_number: '3001', debit: '0.00', credit: '8000.00' },
         ],
         error: null,
       },
+      { data: [{ account_number: '4010', debit: '0.32', credit: '0.10' }], error: null },
     ]
 
     const output = await generateSIEExport(supabase, 'company-1', baseOptions)
 
+    expect(supabase.rpc).toHaveBeenLastCalledWith('account_period_sums', {
+      p_company_id: 'company-1',
+      p_fiscal_period_id: 'period-0',
+      p_exclude_source_types: ['year_end', 'year_end_closing'],
+    })
+    expect(output).toContain('#RES -1 4010 0.22')
     expect(output).toContain('#RAR -1 20230101 20231231')
     expect(output).toContain('#UB -1 1930 5000.00')
     expect(output).toContain('#RES -1 3001 -8000.00')

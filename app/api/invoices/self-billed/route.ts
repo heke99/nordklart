@@ -70,9 +70,13 @@ export const POST = withRouteContext(
       .select('id, name, customer_type, vat_number_validated')
       .eq('id', input.customer_id)
       .eq('company_id', companyId!)
+      .is('archived_at', null)
       .single()
 
-    if (customerError || !customer) {
+    if (customerError && customerError.code !== 'PGRST116') {
+      return errorResponse(customerError, log, { requestId })
+    }
+    if (!customer) {
       return errorResponseFromCode('INVOICE_CUSTOMER_NOT_FOUND', log, {
         requestId,
         details: { customerId: input.customer_id },

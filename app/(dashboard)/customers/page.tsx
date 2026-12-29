@@ -1,9 +1,9 @@
 'use client'
 
+import { loadRegister } from '@/lib/api/load-register'
 import { useState, useEffect, useMemo, useCallback, Suspense } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -104,17 +104,36 @@ function CustomersPageInner() {
   const { canWrite } = useCanWrite()
   const [customers, setCustomers] = useState<Customer[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [dialogRequested, setDialogRequested] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const { toast } = useToast()
-  const supabase = createClient()
   const t = useTranslations('customers')
   const errorLocale = useLocale() as ErrorLocale
 
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
+
+  const archived = searchParams.get('archived') === '1'
+  const searchTerm = searchParams.get('q') ?? ''
+  function setSearchTerm(value: string) {
+    const params = new URLSearchParams(searchParams.toString())
+    if (value) params.set('q', value)
+    else params.delete('q')
+    window.history.replaceState(null, '', pathname + '?' + params)
+  }
+  const customerUrl = (id: string) => '/customers/' + id + (searchParams.size ? '?' + searchParams : '')
+  const openFromCommand = searchParams.get('new') === '1'
+  const isDialogOpen = canWrite && (dialogRequested || openFromCommand)
+
+  function setIsDialogOpen(next: boolean) {
+    setDialogRequested(next)
+    if (!next && openFromCommand) {
+      const params = new URLSearchParams(searchParams.toString())
+      params.delete('new')
+      router.replace(params.size ? `${pathname}?${params}` : pathname, { scroll: false })
+    }
+  }
 
   const sortParam = searchParams.get('sort')
   const dirParam = searchParams.get('dir')
@@ -137,16 +156,13 @@ function CustomersPageInner() {
     [searchParams, sortColumn, sortDir, router, pathname]
   )
 
-  async function fetchCustomers() {
+  async function fetchCustomers(signal: AbortSignal) {
     if (!company) return
     setIsLoading(true)
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('company_id', company.id)
-      .order('name', { ascending: true })
-
-    if (error) {
+    const data = await loadRegister<Customer>('customers', company.id, signal, archived)
+    if (signal.aborted) return
+    if (!data) {
+      setCustomers([])
       toast({
         title: t('load_failed_title'),
         description: t('load_failed_description'),
@@ -161,12 +177,13 @@ function CustomersPageInner() {
   useEffect(() => {
     // Defer to the next macrotask so the synchronous setState inside
     // fetchCustomers does not run directly within the effect body.
+    const controller = new AbortController()
     const timer = setTimeout(() => {
-      fetchCustomers()
+      fetchCustomers(controller.signal)
     }, 0)
-    return () => clearTimeout(timer)
+    return () => { controller.abort(); clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [company?.id, archived])
 
   async function handleCreateCustomer(data: CreateCustomerInput) {
     setIsCreating(true)
@@ -190,7 +207,8 @@ function CustomersPageInner() {
         title: t('created_title'),
         description: t('created_description', { name: data.name }),
       })
-      setCustomers([...customers, result.data])
+      if (archived) router.push('/customers')
+      else setCustomers([...customers, result.data])
       setIsDialogOpen(false)
     }
 
@@ -281,6 +299,9 @@ function CustomersPageInner() {
         }
       />
 
+      <Link href={archived ? '/customers' : '/customers?archived=1'} className="text-sm underline">
+        {archived ? t('show_active') : t('show_archive')}
+      </Link>
       {/* Search */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -321,7 +342,7 @@ function CustomersPageInner() {
       ) : sortedCustomers.length === 0 ? (
         <Card>
           <CardContent className="p-0">
-            {searchTerm ? (
+            {searchTerm || archived ? (
               <EmptyState
                 icon={Users}
                 title={t('no_search_results_title')}
@@ -392,11 +413,11 @@ function CustomersPageInner() {
                       <TableRow
                         key={customer.id}
                         className="cursor-pointer"
-                        onClick={() => router.push(`/customers/${customer.id}`)}
+                        onClick={() => router.push(customerUrl(customer.id))}
                       >
                         <TableCell className="font-medium">
                           <Link
-                            href={`/customers/${customer.id}`}
+                            href={customerUrl(customer.id)}
                             className="hover:text-primary transition-colors"
                             onClick={(e) => e.stopPropagation()}
                           >
@@ -438,7 +459,7 @@ function CustomersPageInner() {
           {/* Mobile card list */}
           <div className="grid gap-4 md:hidden">
             {sortedCustomers.map((customer) => (
-              <Link key={customer.id} href={`/customers/${customer.id}`}>
+              <Link key={customer.id} href={customerUrl(customer.id)}>
                 <Card className="cursor-pointer transition-colors duration-150 hover:bg-secondary/60 h-full group">
                   <CardHeader className="pb-3">
                     <div className="flex items-center gap-3.5">

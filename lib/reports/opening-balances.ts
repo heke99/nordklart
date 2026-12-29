@@ -87,3 +87,21 @@ export async function getOpeningBalances(
 
   return { balances, obEntryId }
 }
+
+/** One request only. Month-to-date rolls the map forward and must not mutate year-to-date. */
+export function createOpeningBalanceReader(): typeof getOpeningBalances {
+  const reads = new Map<string, ReturnType<typeof getOpeningBalances>>()
+  return async (client, companyId, period) => {
+    const key = JSON.stringify([companyId, period?.period_start, period?.opening_balance_entry_id])
+    let pending = reads.get(key)
+    if (!pending) {
+      pending = getOpeningBalances(client, companyId, period)
+      reads.set(key, pending)
+    }
+    const { balances, obEntryId } = await pending
+    return {
+      balances: new Map([...balances].map(([account, line]) => [account, { ...line }] as const)),
+      obEntryId,
+    }
+  }
+}

@@ -149,3 +149,41 @@ describe('annual-report preflight', () => {
     )
   })
 })
+
+it.each([[130, false], [70, false], [130.01, true], [69.99, true], [150, true]] as const)(
+  'checks the K2 turnover comment for an earlier year at %s',
+  (amount, required) => {
+    const data = validData()
+    const fb = data.forvaltningsberattelse
+    fb.flerarsoversikt = [100, amount, amount, amount].map((net_revenue, i) => ({
+      year: String(2022 + i), net_revenue, result_after_financial: 10, soliditet_pct: 50,
+    }))
+    const missing = () => runAnnualReportPreflight(data, {
+      ledger_locked: true, period_closed: true, closing_entry_id: 'entry',
+    }).issues.some(issue => issue.code === 'TURNOVER_COMMENT_REQUIRED')
+    expect(missing()).toBe(required)
+    fb.turnover_comment = 'Den största kunden bytte leverantör under 2023.'
+    expect(missing()).toBe(false)
+  },
+)
+
+it('requires the private AB assessment to cover the same fiscal period and rule edition', () => {
+  const data = validData()
+  const check = () => runAnnualReportPreflight(data, {
+    ledger_locked: true, period_closed: true, closing_entry_id: 'entry',
+  }).issues.map(issue=>issue.code)
+  data.framework_assessment = null
+  expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+  data.framework_assessment = {
+    periodStart:'2025-01-01',periodEnd:'2025-12-31',entity:'private_ab',history:'first',
+    regulatedMarket:false,specialRegulated:false,groupRole:'standalone',
+    registeredAuditorAtYearEnd:false,articlesRequireAudit:false,
+  }
+  data.framework_version = 'previous'
+  expect(check()).not.toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+  data.framework_version = 'new'
+  expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+  data.framework_version = 'previous'
+  data.framework_assessment.periodStart = '2025-02-01'
+  expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+})

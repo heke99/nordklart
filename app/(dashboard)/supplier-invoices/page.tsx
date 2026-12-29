@@ -51,6 +51,7 @@ export default function SupplierInvoicesPage() {
   const { canWrite } = useCanWrite()
   const { toast } = useToast()
   const [invoices, setInvoices] = useState<(SupplierInvoice & { supplier?: { id: string; name: string } })[]>([])
+  const [listError, setListError] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const router = useRouter()
   const search = useSearchParams()
@@ -69,10 +70,18 @@ export default function SupplierInvoicesPage() {
 
   async function fetchInvoices() {
     setIsLoading(true)
-    const res = await fetch('/api/supplier-invoices?status=all')
-    const { data } = await res.json()
-    setInvoices(data || [])
-    setIsLoading(false)
+    setListError(false)
+    try {
+      const res = await fetch('/api/supplier-invoices?status=all')
+      const { data } = await res.json()
+      if (!res.ok || !Array.isArray(data)) throw new Error()
+      setInvoices(data)
+    } catch {
+      setInvoices([])
+      setListError(true)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -221,7 +230,8 @@ export default function SupplierInvoicesPage() {
           {receipt && <p role="status" className="break-all text-sm">{receipt}</p>}
         </div>
       )}
-      {activeTab === 'to_pay' && (
+      {listError && <p role="alert">Fakturorna kunde inte läsas. <Button variant="outline" onClick={fetchInvoices}>Försök igen</Button></p>}
+      {!listError && !isLoading && activeTab === 'to_pay' && (
         <section className="space-y-2">
           <p>Betalfil i SEK · {payableInvoices.length} fakturor · Kontrollsumma {formatAmount(total)} kr</p>
           <details>
@@ -239,7 +249,7 @@ export default function SupplierInvoicesPage() {
       )}
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      {!listError && <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="all">{t('tab_all')}</TabsTrigger>
           <TabsTrigger value="registered">{t('tab_registered')}</TabsTrigger>
@@ -328,7 +338,7 @@ export default function SupplierInvoicesPage() {
             )}
           </DataList>
         </TabsContent>
-      </Tabs>
+      </Tabs>}
     </div>
   )
 }

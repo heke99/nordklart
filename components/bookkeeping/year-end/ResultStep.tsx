@@ -21,7 +21,11 @@ import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
 import { yearEndHref } from '@/lib/year-end/period-selection'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 
+import { SoleTraderStatement } from './SoleTraderStatement'
+
 interface ResultStepProps {
+  entityType?: string
+  periodEnd?: string
   result: YearEndResult
   companyId?: string | null
 }
@@ -30,7 +34,7 @@ const ORE_TOLERANCE = 0.005
 const ACKNOWLEDGEMENT_TEXT =
   'Jag har granskat bokslutet och IB/UB-kontinuiteten ovan, och bekräftar att alla balanskonton stämmer mot föregående periods utgående balans.'
 
-export function ResultStep({ result, companyId }: ResultStepProps) {
+export function ResultStep({ result, companyId, entityType, periodEnd }: ResultStepProps) {
   const [acknowledged, setAcknowledged] = useState(Boolean(result.acknowledgedAt))
   const [savingAcknowledgement, setSavingAcknowledgement] = useState(false)
   const [acknowledgementError, setAcknowledgementError] = useState<string | null>(null)
@@ -84,7 +88,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
             <CheckCircle2 className="h-7 w-7 text-success" />
           </div>
-          <h2 className="font-display text-2xl">Bokslutet är klart</h2>
+          <h2 className="font-display text-2xl">Räkenskapsåret är stängt</h2>
           <p className="text-muted-foreground">
             {result.nextPeriodCreated === false
               ? 'Perioden är stängd och ett befintligt nästa räkenskapsår återanvändes.'
@@ -93,6 +97,11 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
         </CardContent>
       </Card>
 
+      <p>Bekräftelsen gäller avstämningen av saldon. Bokslutshandlingen behöver upprättas, dateras och skrivas under separat.</p>
+      {entityType === 'enskild_firma' && periodEnd && (
+        <SoleTraderStatement periodId={result.closingEntry.fiscal_period_id} periodEnd={periodEnd}
+          companyId={companyId ?? result.closingEntry.company_id} acknowledged={acknowledged && Boolean(continuity?.valid)} />
+      )}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Resultat</CardTitle>
@@ -141,7 +150,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
                 if (v === true) void acknowledge()
               }}
               className="mt-0.5"
-              aria-label="Bekräfta bokslut"
+              aria-label="Bekräfta avstämningen av ingående och utgående balans"
             />
             <span className="text-sm leading-relaxed">
               {ACKNOWLEDGEMENT_TEXT}
@@ -177,7 +186,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
                 Generera rapporter
               </Link>
             </Button>
-            <Button asChild disabled={!acknowledged}>
+            {entityType === 'aktiebolag' && <Button asChild disabled={!acknowledged}>
               <Link
                 href={withCompany(
                   `/bookkeeping/year-end/arsredovisning?period=${result.closingEntry.fiscal_period_id}`,
@@ -189,7 +198,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
               >
                 Skapa årsredovisning
               </Link>
-            </Button>
+            </Button>}
           </div>
         </CardContent>
       </Card>

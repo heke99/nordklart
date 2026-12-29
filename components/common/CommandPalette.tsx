@@ -37,9 +37,9 @@ type Entry = {
 const ACTION_ENTRIES: Entry[] = [
   { id: 'new-invoice', label: 'Ny faktura', hint: 'Skapa & skicka faktura', icon: Receipt, href: '/invoices/new', keywords: 'fakturera ny invoice send create' },
   { id: 'book-transaction', label: 'Boka transaktion', hint: 'Gå till transaktionsinkorgen', icon: ArrowLeftRight, href: '/transactions', keywords: 'transaktion bokför kategorisera categorize' },
-  { id: 'new-customer', label: 'Lägg till kund', icon: Users, href: '/customers', keywords: 'kund customer ny lägg till' },
+  { id: 'new-customer', label: 'Lägg till kund', icon: Users, href: '/customers?new=1', keywords: 'kund customer ny lägg till' },
   { id: 'new-supplier-invoice', label: 'Skapa leverantörsfaktura', icon: Wallet, href: '/supplier-invoices/new', keywords: 'leverantörsfaktura supplier invoice ny' },
-  { id: 'reports', label: 'Visa resultaträkning', hint: 'Rapporter', icon: BarChart3, href: '/reports', keywords: 'rapport resultat balans report' },
+  { id: 'reports', label: 'Visa resultaträkning', hint: 'Rapporter', icon: BarChart3, href: '/reports/income-statement', keywords: 'rapport resultat balans report' },
 ]
 
 const PAGE_ENTRIES: Entry[] = [
@@ -137,6 +137,11 @@ export default function CommandPalette() {
     ...(annaFallback && (filteredActions.length > 0 || filteredPages.length > 0) ? [annaFallback] : []),
   ]
 
+  const activeId = flatEntries[activeIndex]?.id
+  useEffect(() => {
+    if (open && activeId) document.getElementById(`command-${activeId}`)?.scrollIntoView({ block: 'nearest' })
+  }, [open, activeId])
+
   function commit(entry: Entry) {
     setOpen(false)
     router.push(entry.href)
@@ -172,6 +177,10 @@ export default function CommandPalette() {
           </DialogPrimitive.Description>
           <div className="px-4 py-3 border-b border-border">
             <input
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="command-results"
+              aria-activedescendant={activeId ? `command-${activeId}` : undefined}
               ref={inputRef}
               value={query}
               onChange={e => { setQuery(e.target.value); setActiveIndex(0) }}
@@ -182,7 +191,7 @@ export default function CommandPalette() {
             />
           </div>
 
-          <div className="max-h-[60vh] overflow-y-auto py-1.5" role="listbox">
+          <div className="max-h-[60vh] overflow-y-auto py-1.5" id="command-results" role="listbox" aria-label="Sökresultat">
             {filteredActions.length > 0 && (
               <Section title="Åtgärder">
                 {filteredActions.map((entry) => {
@@ -266,7 +275,9 @@ function Row({
   return (
     <button
       type="button"
+      id={`command-${entry.id}`}
       role="option"
+      tabIndex={-1}
       aria-selected={active}
       onMouseEnter={onHover}
       onFocus={onHover}

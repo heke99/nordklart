@@ -150,12 +150,13 @@ describe('POST /transactions/ingest', () => {
     const res = await ingestPOST(
       makeRequest(
         `https://x.test/api/v1/companies/${COMPANY_ID}/transactions/ingest?dry_run=true`,
-        { transactions: [SAMPLE_TX] },
+        { transactions: [SAMPLE_TX, SAMPLE_TX] },
       ),
       { params: Promise.resolve({ companyId: COMPANY_ID }) },
     )
     expect(res.status).toBe(200)
     expect(res.headers.get('X-Dry-Run')).toBe('true')
+    expect((await res.json()).data.preview).toMatchObject({ would_import: 1, would_skip_duplicates: 1 })
     expect(ingestMock).not.toHaveBeenCalled()
   })
 

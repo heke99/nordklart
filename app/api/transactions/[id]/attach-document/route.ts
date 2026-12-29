@@ -3,7 +3,6 @@ import { withRouteContext } from '@/lib/api/with-route-context'
 import { ensureInitialized } from '@/lib/init'
 import { validateBody } from '@/lib/api/validate'
 import { AttachDocumentSchema } from '@/lib/api/schemas'
-import { appendProcessingHistory } from '@/lib/processing-history/append'
 
 ensureInitialized()
 
@@ -21,7 +20,7 @@ export const POST = withRouteContext(
   'transaction.attach_document',
   async (
     request,
-    { supabase, companyId, user },
+    { supabase, companyId },
     { params }: { params: Promise<{ id: string }> },
   ) => {
   const { id: transactionId } = await params
@@ -54,12 +53,17 @@ export const POST = withRouteContext(
     return NextResponse.json({ error: 'Document not found' }, { status: 404 })
   }
 
-  const { error: updateError } = await supabase
-    .from('transactions')
-    .update({ document_id })
+  // Both pointers and the audit event are written by the same transaction.
+  const change = supabase.from('transactions')
+    .update({ document_id }, { count: 'exact' })
     .eq('id', transactionId)
     .eq('company_id', companyId)
-
+  const { count, error: updateError } = await (previousDocumentId
+    ? change.eq('document_id', previousDocumentId)
+    : change.is('document_id', null))
+  if (count === 0 || updateError?.code === '23505') {
+    return NextResponse.json({ error: 'Bilagan eller kopplingen har ändrats. Ladda om sidan.' }, { status: 409 })
+  }
   if (updateError) {
     const errMsg = (updateError as { message?: string }).message ?? ''
     if (errMsg.includes('BFL_DOCUMENT_IMMUTABILITY')) {
@@ -73,48 +77,6 @@ export const POST = withRouteContext(
     }
     console.error('[attach-document] Failed to attach:', updateError)
     return NextResponse.json({ error: 'Failed to attach document' }, { status: 500 })
-  }
-
-  // If this document came from an invoice_inbox_items row, mark that row
-  // as matched so the inbox UI can show it as "Kopplad" + link back to the
-  // transaction. Best-effort: a failure here must not roll back the
-  // (compliant) document attach.
-  //
-  // The Supabase client resolves with { error } rather than rejecting on
-  // RLS/DB errors, so we destructure rather than try/catch.
-  const { error: inboxLinkErr } = await supabase
-    .from('invoice_inbox_items')
-    .update({ matched_transaction_id: transactionId })
-    .eq('document_id', document_id)
-    .eq('company_id', companyId)
-    .is('matched_transaction_id', null)
-    .is('created_supplier_invoice_id', null)
-  if (inboxLinkErr) {
-    console.error('[attach-document] Failed to link inbox item:', inboxLinkErr)
-  }
-
-  // Rättelse audit trail (BFL 5 kap 5 §): record swaps where a non-null doc
-  // was replaced. Best-effort — a logging failure must not roll back the
-  // (compliant) attach.
-  if (previousDocumentId && previousDocumentId !== document_id) {
-    try {
-      await appendProcessingHistory({
-        companyId,
-        correlationId: transactionId,
-        aggregateType: 'BankTransaction',
-        aggregateId: transactionId,
-        eventType: 'TransactionDocumentReplaced',
-        payload: {
-          transaction_id: transactionId,
-          previous_document_id: previousDocumentId,
-          new_document_id: document_id,
-        },
-        actor: { type: 'user', id: user.id },
-        occurredAt: new Date(),
-      })
-    } catch (logErr) {
-      console.error('[attach-document] Failed to append rättelse event:', logErr)
-    }
   }
 
   return NextResponse.json({
@@ -137,7 +99,7 @@ export const DELETE = withRouteContext(
   'transaction.detach_document',
   async (
     _request,
-    { supabase, companyId, user },
+    { supabase, companyId },
     { params }: { params: Promise<{ id: string }> },
   ) => {
   const { id: transactionId } = await params
@@ -171,12 +133,17 @@ export const DELETE = withRouteContext(
     }
   }
 
-  const { error: updateError } = await supabase
-    .from('transactions')
-    .update({ document_id: null })
+  // Both pointers and the audit event are written by the same transaction.
+  const change = supabase.from('transactions')
+    .update({ document_id: null }, { count: 'exact' })
     .eq('id', transactionId)
     .eq('company_id', companyId)
-
+  const { count, error: updateError } = await (tx.document_id
+    ? change.eq('document_id', tx.document_id)
+    : change.is('document_id', null))
+  if (count === 0 || updateError?.code === '23505') {
+    return NextResponse.json({ error: 'Bilagan eller kopplingen har ändrats. Ladda om sidan.' }, { status: 409 })
+  }
   if (updateError) {
     // The enforce_transactions_document_immutability trigger raises a
     // P0001 exception with a stable BFL_DOCUMENT_IMMUTABILITY: prefix when the

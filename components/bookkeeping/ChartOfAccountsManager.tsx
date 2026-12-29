@@ -401,6 +401,7 @@ export default function ChartOfAccountsManager() {
                               </td>
                               <td className="py-2 text-center">
                                 <Switch
+                                  aria-label={`Aktivera konto ${account.account_number}`}
                                   checked={account.is_active}
                                   onCheckedChange={() => toggleActive(account)}
                                   disabled={togglingAccount === account.account_number}
@@ -413,6 +414,7 @@ export default function ChartOfAccountsManager() {
                                     variant="ghost"
                                     size="icon"
                                     className="h-10 w-10"
+                                    aria-label={`Redigera konto ${account.account_number}`}
                                     onClick={() => setEditAccount(account)}
                                   >
                                     <Pencil className="h-3.5 w-3.5" />
@@ -422,6 +424,7 @@ export default function ChartOfAccountsManager() {
                                       variant="ghost"
                                       size="icon"
                                       className="h-10 w-10 text-destructive hover:text-destructive"
+                                      aria-label={`Ta bort konto ${account.account_number}`}
                                       onClick={() => deleteAccount(account)}
                                       disabled={deletingAccount === account.account_number}
                                     >

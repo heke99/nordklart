@@ -119,6 +119,7 @@ export function SupportLink({
         ) : (
           <form onSubmit={handleSubmit}>
             <Textarea
+              aria-label={t('placeholder')}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={t('placeholder')}
@@ -134,7 +135,7 @@ export function SupportLink({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setOpen(false)}
+                onClick={() => handleOpenChange(false)}
                 disabled={isSending}
               >
                 {t('cancel')}

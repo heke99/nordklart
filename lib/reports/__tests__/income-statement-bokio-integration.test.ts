@@ -1,12 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { readFileSync, existsSync } from 'node:fs'
-import { join } from 'node:path'
-
-// Fixtures live in /dev_docs which is gitignored (contains anonymised real-world
-// customer exports). Skip the suite when running outside a dev machine.
-const fixtureDir = join(process.cwd(), 'dev_docs', 'example_sie')
-const fixturesAvailable = existsSync(join(fixtureDir, '8812090614_2025.se'))
-
 vi.mock('../trial-balance', () => ({
   generateTrialBalance: vi.fn(),
 }))
@@ -31,16 +23,36 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-/**
- * Load a real SIE file from dev_docs/example_sie and parse it with the real
- * parser (encoding detection included). These are anonymised real-world Bokio
- * exports — regression data for the multi-year-import + year-end-close bug
- * reported by an onboarding user in April 2026.
- */
-function loadSIE(filename: string): ParsedSIEFile {
-  const path = join(process.cwd(), 'dev_docs', 'example_sie', filename)
-  const buffer = readFileSync(path)
-  // readFileSync on Node returns a Buffer; slice to an ArrayBuffer view.
+// Synthetic, balanced SIE fixtures with independent amounts in kronor and öre.
+function loadSIE(year: 2024 | 2025): ParsedSIEFile {
+  const close = year === 2025
+  const buffer = Buffer.from(`#FLAGGA 0
+#FORMAT PC8
+#SIETYP 4
+#FNAMN "Exempel"
+#RAR 0 ${year}0101 ${year}1231
+#KONTO 1930 "Bank"
+#KONTO 3001 "Sales"
+#KONTO 5010 "Rent"
+#KONTO 8999 "Result"
+#KONTO 2019 "Equity"
+#VER A 1 ${year}0301 "Sales"
+{
+#TRANS 1930 {} ${close ? '370314.68' : '620702.71'}
+#TRANS 3001 {} -${close ? '370314.68' : '620702.71'}
+}
+#VER A 2 ${year}0401 "Rent"
+{
+#TRANS 5010 {} ${close ? '149408.41' : '80000.00'}
+#TRANS 1930 {} -${close ? '149408.41' : '80000.00'}
+}
+${close ? `#VER A 3 20251231 "Closing"
+{
+#TRANS 8999 {} 220906.27
+#TRANS 2019 {} -220906.27
+}` : ''}
+`, 'ascii')
+  // Only decode the bytes of this fixture.
   const arrayBuffer = buffer.buffer.slice(
     buffer.byteOffset,
     buffer.byteOffset + buffer.byteLength
@@ -109,13 +121,10 @@ function buildTrialBalanceFromSIE(parsed: ParsedSIEFile): TrialBalanceRow[] {
   return rows.sort((a, b) => a.account_number.localeCompare(b.account_number))
 }
 
-describe.skipIf(!fixturesAvailable)('income statement — Bokio SIE regression (dev_docs/example_sie)', () => {
-  it('2025: net_result matches Bokio 221 316 kr despite Yearly result closing voucher', async () => {
-    // Bokio's 2025 export contains V194 "Yearly result": debit 8999 / credit 2099
-    // with 221 316.27. Before the fix, treating 8999 as a regular class-8
-    // financial item cancelled the computed profit and net_result dropped to ~0.
-    // NE-bilaga was unaffected because it ignores 8999 by design.
-    const parsed = loadSIE('8812090614_2025.se')
+describe('income statement — synthetic SIE regression', () => {
+  it('excludes the 8999 closing voucher from financial items', async () => {
+    const parsed = loadSIE(2025)
+    expect(parsed.vouchers).toHaveLength(3)
     const rows = buildTrialBalanceFromSIE(parsed)
 
     mockTrialBalance.mockResolvedValue({
@@ -127,10 +136,6 @@ describe.skipIf(!fixturesAvailable)('income statement — Bokio SIE regression (
 
     const report = await generateIncomeStatement(supabase, 'company-1', 'period-2025')
 
-    // Bokio shows årets resultat = 221 316.27 kr on their V194 voucher.
-    // Nordklart computes 220 906.27 (Revenue 370 314.68 − Expenses 149 408.41),
-    // which is the mathematically exact figure. The 410 kr difference is
-    // öresutjämning/rounding that Bokio absorbed into V194 itself.
     expect(report.net_result).toBeCloseTo(220_906.27, 2)
     expect(report.total_revenue).toBeCloseTo(370_314.68, 2)
     expect(report.total_expenses).toBeCloseTo(149_408.41, 2)
@@ -147,11 +152,9 @@ describe.skipIf(!fixturesAvailable)('income statement — Bokio SIE regression (
     expect(flat.find((r) => r.account_number === '8999')).toBeUndefined()
   })
 
-  it('2024: no year-end close in SIE — net_result equals the sum of #RES accounts (~541k)', async () => {
-    // 2024 SIE has no "Yearly result" voucher, so 8999 stays at 0 and the
-    // computation is a plain revenue-minus-expenses. This proves the fix
-    // doesn't regress the non-closed case.
-    const parsed = loadSIE('8812090614_2024.se')
+  it('preserves the unclosed result in the preceding year', async () => {
+    const parsed = loadSIE(2024)
+    expect(parsed.vouchers).toHaveLength(2)
     const rows = buildTrialBalanceFromSIE(parsed)
 
     mockTrialBalance.mockResolvedValue({
@@ -163,7 +166,7 @@ describe.skipIf(!fixturesAvailable)('income statement — Bokio SIE regression (
 
     const report = await generateIncomeStatement(supabase, 'company-1', 'period-2024')
 
-    // Bokio internal total = 540 702.71 (from summing #RES 0 without 8999).
+    // 620 702.71 less 80 000.00.
     expect(report.net_result).toBeCloseTo(540_702.71, 2)
   })
 })

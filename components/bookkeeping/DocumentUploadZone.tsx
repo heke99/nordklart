@@ -203,10 +203,20 @@ export default function DocumentUploadZone({
 
   return (
     <div className="space-y-2">
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept={ACCEPTED_EXTENSIONS}
+        className="hidden"
+        onChange={handleInputChange}
+        disabled={disabled}
+      />
+
       {/* Drop zone */}
-      <div
+      <button type="button" disabled={disabled} aria-label="Välj filer att ladda upp"
         className={`
-          relative border-2 border-dashed rounded-lg text-center transition-colors
+          relative w-full border-2 border-dashed rounded-lg text-center transition-colors
           ${compact ? 'p-3' : 'p-5'}
           ${isDragging ? 'border-primary bg-primary/5' : 'border-muted-foreground/25'}
           ${disabled ? 'pointer-events-none opacity-50' : 'cursor-pointer hover:border-primary/50'}
@@ -216,30 +226,20 @@ export default function DocumentUploadZone({
         onDrop={handleDrop}
         onClick={() => inputRef.current?.click()}
       >
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept={ACCEPTED_EXTENSIONS}
-          className="hidden"
-          onChange={handleInputChange}
-          disabled={disabled}
-        />
-
-        <div className={compact ? 'flex items-center justify-center gap-2' : 'space-y-2'}>
+        <span className={compact ? 'flex items-center justify-center gap-2' : 'block space-y-2'}>
           <Upload className={compact ? 'h-4 w-4 text-muted-foreground' : 'mx-auto h-8 w-8 text-muted-foreground'} />
-          <div>
-            <p className={compact ? 'text-sm text-muted-foreground' : 'text-sm font-medium'}>
+          <span>
+            <span className={compact ? 'text-sm text-muted-foreground' : 'text-sm font-medium'}>
               {compact ? 'Dra och släpp eller klicka' : 'Dra och släpp filer här'}
-            </p>
+            </span>
             {!compact && (
-              <p className="text-xs text-muted-foreground">
+              <span className="block text-xs text-muted-foreground">
                 PDF, bilder (max 10 MB)
-              </p>
+              </span>
             )}
-          </div>
-        </div>
-      </div>
+          </span>
+        </span>
+      </button>
 
       {/* File list */}
       {files.length > 0 && (

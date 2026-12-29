@@ -1,3 +1,4 @@
+import { FrameworkAssessmentSchema, assessFramework } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -34,6 +35,9 @@ const PostSchema = z.object({
   // control bytes (NUL, ESC, etc.) at the schema layer — otherwise a
   // tampered payload could corrupt PDF output or hide content from auditors.
   description: sanitizedText(4000).nullable().optional(),
+  framework_assessment: FrameworkAssessmentSchema.optional(),
+  report_framework: z.enum(['k2','k3']).optional(),
+  turnover_comment: sanitizedText(4000).nullable().optional(),
   important_events: sanitizedText(4000).nullable().optional(),
   events_after_balance_sheet: sanitizedText(4000).nullable().optional(),
   report_legal_name: sanitizedText(200).nullable().optional(),
@@ -137,7 +141,7 @@ export const POST = withRouteContext(
       const [{ data: period }, { data: project }] = await Promise.all([
         supabase
           .from('fiscal_periods')
-          .select('id, ledger_locked')
+          .select('id, ledger_locked, period_start, period_end')
           .eq('id', id)
           .eq('company_id', companyId)
           .maybeSingle(),
@@ -161,7 +165,14 @@ export const POST = withRouteContext(
           },
         })
       }
-      const data = await upsertNarrative(supabase, companyId, user.id, id, validation.data)
+      const assessment = validation.data.framework_assessment
+      if (assessment && (assessment.periodStart !== period.period_start || assessment.periodEnd !== period.period_end)) {
+        return errorResponseFromCode('VALIDATION_FAILED', log, { requestId, details: { reason: 'Prövningen avser fel år.' } })
+      }
+      const data = await upsertNarrative(supabase, companyId, user.id, id, {
+        ...validation.data,
+        ...(assessment ? { framework_version: assessFramework(assessment).version } : {}),
+      })
       return NextResponse.json({ data })
     } catch (err) {
       return errorResponse(err, log, { requestId })

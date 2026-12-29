@@ -61,6 +61,7 @@ export const PATCH = withRouteContext(
     const body = result.data
 
     const updateData: Record<string, unknown> = {}
+    if (body.archived_at === null) updateData.archived_at = null
     if (body.name !== undefined) updateData.name = body.name
     if (body.customer_type !== undefined) updateData.customer_type = body.customer_type
     if (body.email !== undefined) updateData.email = body.email
@@ -89,6 +90,7 @@ export const PATCH = withRouteContext(
       .single()
 
     if (error) {
+      if (error.code === 'PGRST116') return errorResponseFromCode('CUSTOMER_NOT_FOUND', opLog, { requestId })
       if (error.code === '23505') {
         return errorResponseFromCode('CUSTOMER_DUPLICATE_ORG_NUMBER', opLog, {
           requestId,

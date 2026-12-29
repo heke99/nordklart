@@ -1,5 +1,6 @@
 'use client'
 
+import { stockholmToday, stockholmStartOfYear } from '@/lib/dates/stockholm'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useCompany } from '@/contexts/CompanyContext'
@@ -134,11 +135,9 @@ function CompanyReconciliation() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // dateFrom stays empty by default (full history) so nothing the user needs to
-  // reconcile is hidden on first load. dateTo defaults to today so the field
-  // isn't a blank "åååå-mm-dd" and the upper bound is concrete.
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState(() => new Date().toISOString().slice(0, 10))
+  // Start with this year so long histories don't block a first reconciliation.
+  const [dateFrom, setDateFrom] = useState(() => stockholmStartOfYear())
+  const [dateTo, setDateTo] = useState(() => stockholmToday())
   const [accountNumber, setAccountNumber] = useState('1930')
   const [cashAccounts, setCashAccounts] = useState<CashAccount[] | null>(null)
   const [accountError, setAccountError] = useState(false)
@@ -233,6 +232,8 @@ function CompanyReconciliation() {
     const { signal } = controller
 
     setLoading(true)
+    setDryRunResults(null)
+    setSelectedMatch({})
     setError(null)
     try {
       const fromValue = dateFromRef.current
@@ -589,18 +590,60 @@ function CompanyReconciliation() {
     )
   }
 
-  if (loading || !cashAccounts) {
-    return (
+  const filters = (
       <Card>
-        <CardContent className="p-8 text-center text-muted-foreground">
-          Laddar bankavstämning...
+        <CardContent className="pt-6">
+          <div className="flex flex-wrap items-end gap-4">
+            <CashAccountSelector
+              value={accountNumber}
+              onChange={setAccountNumber}
+            />
+            <div>
+              <Label htmlFor="bank-from">Datum från</Label>
+              <input
+                type="date"
+                id="bank-from"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <Label htmlFor="bank-to">Datum till</Label>
+              <input
+                type="date"
+                id="bank-to"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
+            <Button onClick={fetchAll} variant="outline">
+              Filtrera
+            </Button>
+            <Button variant="ghost" onClick={() => {
+              setDateFrom('')
+              dateFromRef.current = ''
+              void fetchAll()
+            }}>Hela historiken</Button>
+          </div>
         </CardContent>
       </Card>
+  )
+
+  if (loading || !cashAccounts) {
+    return (
+      <div className="space-y-4">
+        {filters}
+        <p role="status" className="text-center text-muted-foreground">Laddar bankavstämning...</p>
+      </div>
     )
   }
 
   if (error && !status) {
     return (
+      <div className="space-y-4">
+        {filters}
       <Card>
         <CardContent className="p-8 text-center text-destructive">
           <AlertCircle className="h-6 w-6 mx-auto mb-2" />
@@ -611,11 +654,13 @@ function CompanyReconciliation() {
           </div>
         </CardContent>
       </Card>
+      </div>
     )
   }
 
   return (
     <div className="space-y-4">
+      {filters}
       {error && (
         <Card>
           <CardContent className="py-3 text-center text-destructive text-sm">
@@ -690,31 +735,6 @@ function CompanyReconciliation() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-wrap items-end gap-4">
-            <CashAccountSelector
-              value={accountNumber}
-              onChange={setAccountNumber}
-            />
-            <div>
-              <Label>Datum från</Label>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <Label>Datum till</Label>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <Button onClick={fetchAll} variant="outline">
-              Filtrera
-            </Button>
             <div className="flex-1" />
             <Button onClick={handleDryRun} disabled={runLoading} variant="outline">
               <Eye className="h-4 w-4 mr-2" />

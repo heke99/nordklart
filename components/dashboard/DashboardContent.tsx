@@ -20,6 +20,7 @@ import {
 import type { Deadline, OnboardingProgress } from '@/types'
 import type { SuggestedMatch, WorklistCounts } from '@/lib/worklist/types'
 import { getBranding } from '@/lib/branding/service'
+import { useCompanyOptional } from '@/contexts/CompanyContext'
 import { useCanWrite } from '@/lib/hooks/use-can-write'
 
 interface DashboardContentProps {
@@ -63,6 +64,7 @@ export default function DashboardContent({
 }: DashboardContentProps) {
   const t = useTranslations('dashboard')
   const { canWrite } = useCanWrite()
+  const company = useCompanyOptional()
 
   const formatLargeNumber = (amount: number) => {
     return new Intl.NumberFormat('sv-SE', {
@@ -151,7 +153,7 @@ export default function DashboardContent({
   return (
     <div className="stagger-enter space-y-8">
       {showEmptyWorkspacePanel ? <QuickStartPanel companyId={companyId} /> : null}
-      {showEmptyWorkspacePanel ? null : !agentBuilt ? (
+      {showEmptyWorkspacePanel ? null : !agentBuilt && company?.aiAvailable && !company.isSandbox && canWrite ? (
         /* Build-assistant hero — shown until the company has a verified
            agent_profile. Takes the hero slot so existing/migrated users get a
            clear prompt instead of a full-screen onboarding takeover. */

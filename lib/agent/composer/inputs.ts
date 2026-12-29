@@ -47,7 +47,7 @@ export async function loadCompanyTicSnapshot(
 }
 
 // Known facts from `company_settings` — the onboarding form persists these
-// (moms_period, fiscal_year_start_month, f_skatt, employees, city). Composer
+// (moms_period, fiscal_year_start_month, f_skatt, pays_salaries, city). Composer
 // uses them as KNOWN inputs so it stops generating verification questions
 // about already-settled values.
 export interface CompanySettingsForComposer {
@@ -69,11 +69,12 @@ export async function loadCompanySettings(
   const { data } = await supabase
     .from('company_settings')
     .select(
-      'city, moms_period, fiscal_year_start_month, f_skatt, vat_registered, employee_count, has_employees, pays_salaries, accounting_method',
+      'city, moms_period, fiscal_year_start_month, f_skatt, vat_registered, pays_salaries, accounting_method',
     )
     .eq('company_id', companyId)
     .maybeSingle()
-  return (data ?? null) as CompanySettingsForComposer | null
+  // Paying salaries does not establish a headcount. Keep it unknown without registry data.
+  return data ? { ...data, employee_count: null, has_employees: null } : null
 }
 
 // Whether the currently-onboarding user is a confirmed director / signatory

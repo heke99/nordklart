@@ -9,6 +9,7 @@ import {
 const { supabase: mockSupabase, enqueue, reset } = createQueuedMockSupabase()
 vi.mock('@/lib/supabase/server', () => ({
   createClient: () => Promise.resolve(mockSupabase),
+  createServiceClient: () => mockSupabase,
 }))
 
 const requireCompanyIdMock = vi.fn()
@@ -146,7 +147,7 @@ describe('PATCH /api/pending-operations/[id]', () => {
     //   1. pending_operations lookup
     //   2. transactions lookup
     //   3. company_settings lookup
-    //   4. pending_operations update → returns updated row
+    //   4. replace_pending_category → returns a new row
     enqueue({
       data: {
         id: 'op-1',
@@ -174,7 +175,7 @@ describe('PATCH /api/pending-operations/[id]', () => {
     enqueue({ data: { entity_type: 'aktiebolag' } })
     enqueue({
       data: {
-        id: 'op-1',
+        id: 'op-2',
         params: { transaction_id: 'tx-1', category: 'expense_software', vat_treatment: null },
         preview_data: {
           debit_account: '5410',
@@ -197,9 +198,14 @@ describe('PATCH /api/pending-operations/[id]', () => {
       createMockRouteParams({ id: 'op-1' }),
     )
     const { status, body } = await parseJsonResponse<{
-      data: { preview_data: { category: string; debit_account: string } }
+      data: { id: string; preview_data: { category: string; debit_account: string } }
     }>(res)
     expect(status).toBe(200)
+    expect(body.data.id).toBe('op-2')
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('replace_pending_category', expect.objectContaining({
+      p_user_id: 'user-1', p_company_id: 'company-1', p_id: 'op-1',
+      p_preview: expect.objectContaining({ amount: 500, category: 'expense_software' }),
+    }))
     expect(body.data.preview_data.category).toBe('expense_software')
     expect(body.data.preview_data.debit_account).toBe('5410')
     expect(mappingMock).toHaveBeenCalledTimes(1)

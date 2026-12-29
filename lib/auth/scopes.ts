@@ -102,6 +102,7 @@ export const V1_ENDPOINT_SCOPES: Record<string, ApiKeyScope> = {
   'POST /api/v1/companies/:companyId/fiscal-periods/:id/lock': 'bookkeeping:write',
   'POST /api/v1/companies/:companyId/fiscal-periods/:id/close': 'bookkeeping:write',
   'POST /api/v1/companies/:companyId/fiscal-periods/:id/year-end': 'bookkeeping:write',
+  'POST /api/v1/companies/:companyId/fiscal-periods/:id/year-end/preview': 'bookkeeping:write',
   'POST /api/v1/companies/:companyId/fiscal-periods/:id/opening-balances': 'bookkeeping:write',
   'POST /api/v1/companies/:companyId/fiscal-periods/:id/currency-revaluation': 'bookkeeping:write',
   // Compliance check (Nordklart's defensible edge).

@@ -12,6 +12,7 @@ export type FiscalPeriodAccessDecision = {
   canWrite: boolean
   canCreateFiscalYear: boolean
   companyExists: boolean
+  entityType?: string
   accessSource?: FiscalPeriodAccessSource
   effectiveRole?: string | null
   allowedPeriodIds: string[] | null
@@ -90,7 +91,7 @@ export async function resolveFiscalPeriodAccess(
 ): Promise<FiscalPeriodAccessDecision> {
   const { data: company, error: companyError } = await db
     .from('companies')
-    .select('id')
+    .select('id,entity_type')
     .eq('id', companyId)
     .is('archived_at', null)
     .maybeSingle()
@@ -152,6 +153,7 @@ export async function resolveFiscalPeriodAccess(
   if (access.can_manage_platform && access.effective_role === 'platform_admin') {
     return {
       allowed: true,
+      entityType: company.entity_type,
       canWrite: true,
       canCreateFiscalYear: true,
       companyExists: true,
@@ -196,6 +198,7 @@ export async function resolveFiscalPeriodAccess(
   if (hasFeature) {
     return {
       allowed: true,
+      entityType: company.entity_type,
       canWrite: access.can_write,
       canCreateFiscalYear: access.can_write,
       companyExists: true,
@@ -217,6 +220,7 @@ export async function resolveFiscalPeriodAccess(
   if (activePurchases.length > 0) {
     return {
       allowed: true,
+      entityType: company.entity_type,
       canWrite: access.can_write,
       canCreateFiscalYear: access.can_write && Boolean(unassigned),
       companyExists: true,

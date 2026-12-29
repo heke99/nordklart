@@ -6,8 +6,7 @@
  * that populates it. Keeping these types in core means components can
  * render the table's shape without depending on the extension module.
  *
- * If skatteverket is disabled, the API returns 503 and the UI just sees
- * an empty list — the types remain valid descriptors of the schema.
+ * Disabled integrations return 503 separately from an empty account.
  */
 
 /** Row shape for the `skattekonto_transactions` table (DB → app). */
@@ -24,6 +23,8 @@ export interface StoredSkattekontoTransaction {
   belopp_kronofogden: number | null
   status: 'booked' | 'upcoming'
   journal_entry_id: string | null
+  journal_link_removed_at?: string | null
+  journal_entry?: { status: 'draft' | 'posted' | 'reversed' | 'cancelled' } | null
   imported_at: string
   updated_at: string
 }

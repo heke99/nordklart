@@ -275,6 +275,9 @@ async function commitCategorizeTransaction(
     return { error: 'Transaction already has a journal entry — it was categorized in the meantime.', status: 409 }
   }
 
+  if (params.approved_transaction_version && transaction.updated_at !== params.approved_transaction_version) {
+    return { error: 'Transaktionen har ändrats efter förhandsgranskningen. Granska den på nytt.', status: 409 }
+  }
   const isBusiness = category !== 'private'
 
   const { data: settings } = await supabase
@@ -3501,11 +3504,7 @@ async function commitPendingOperationInner(
         result = await commitSubmitAgi(supabase, userId, companyId, pendingOp.params)
         break
       default:
-        return {
-          status: 'failed',
-          error: `Unknown operation type: ${pendingOp.operation_type}`,
-          http_status: 400,
-        }
+        result = { error: `Unknown operation type: ${pendingOp.operation_type}`, status: 400 }
     }
   } catch (err) {
     // Accounts-not-in-chart is RECOVERABLE: the booking itself is valid; the
@@ -3589,7 +3588,7 @@ async function commitPendingOperationInner(
   }
 
   const now = new Date().toISOString()
-  await supabase
+  const { error: resolveError } = await supabase
     .from('pending_operations')
     .update({
       status: 'committed',
@@ -3598,7 +3597,12 @@ async function commitPendingOperationInner(
     })
     .eq('id', pendingOp.id)
     .eq('company_id', companyId)
+    .eq('status', 'committing')
 
+  if (resolveError) {
+    log.error('Could not confirm committed operation', { id: pendingOp.id, code: resolveError.code })
+    return { status: 'failed', error: 'Åtgärden utfördes men status kunde inte bekräftas. Kontrollera resultatet.', http_status: 500 }
+  }
   return {
     status: 'committed',
     data: result.data,

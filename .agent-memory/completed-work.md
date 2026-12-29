@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-29 — femte genomförandeomgången
+
+Lokala rättningar av K1, årsvis K2-prövning, omsättningskommentar och registrerat säte, avstämning av valuta, API, skatte-, assistent-, inkorgs- och byråflöden, tillgänglighet, prestanda och testdata. Se docs/audits/system/plan-status.md.
+
 ## 2026-12-29 — fjärde genomförandeomgången
 
 Lokala ändringar för årsval, jämförelse, upplysningar, utdelningsbeslut, köpår, periodisering, boksluts-API, företagskort, byrå, team och lönebesked. Se docs/audits/system/plan-status.md.

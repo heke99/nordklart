@@ -336,7 +336,7 @@ export function NordklartPublicDashboard() {
               <p className="text-lg leading-8 text-muted-foreground">
                 Byråer kan samla kundbolag, ansvariga konsulter, deadlines, moms, bokslut, fakturor och betalstatus på en tydlig översikt. Kunden kan arbeta i sitt bolag medan byrån behåller kontroll.
               </p>
-              <Link href="/register?intent=agency" className={marketingSecondaryCta}>Boka byrådemo</Link>
+              <Link href="/boka-demo" className={marketingSecondaryCta}>Boka byrådemo</Link>
             </div>
           </div>
         </section>

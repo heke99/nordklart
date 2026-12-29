@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useState, useEffect, useCallback } from 'react'
+import { useSyncExternalStore, useState, useEffect, useCallback } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -407,9 +407,8 @@ export function ApiKeysPanel() {
     })
   }
 
-  const mcpUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/api/extensions/ext/mcp-server/mcp`
-    : '/api/extensions/ext/mcp-server/mcp'
+  const origin = useSyncExternalStore(() => () => {}, () => window.location.origin, () => '')
+  const mcpUrl = `${origin}/api/extensions/ext/mcp-server/mcp`
 
   return (
     <div className="space-y-6">

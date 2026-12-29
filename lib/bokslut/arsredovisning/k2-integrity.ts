@@ -1,3 +1,4 @@
+import { assessFramework } from './framework-assessment'
 import { formalIncomeStatementLines, formalBalanceSheetLines } from '../formal-report/k2-model'
 import { roundOre, sumOre } from '@/lib/money'
 import { computeK2Totals, K2_BR_MAPPINGS, K2_RR_MAPPINGS, type K2MappingResult } from '../ixbrl/k2-mapper'
@@ -104,6 +105,33 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
     ...columnProblems(model, 'current', data.fiscal_period.name, rows.at(-1)),
     ...assetProblems(model, data.noter),
   ]
+  // This template always presents net sales (full income statement).
+  // BFNAR 2016:10 p. 5.5. Compare adjacent verified years in öre.
+  const overview = data.forvaltningsberattelse.flerarsoversikt.slice(-4)
+  const varies = overview.some((row, i) => {
+    const prior = overview[i - 1]
+    if (!prior || row.data_missing || prior.data_missing) return false
+    const base = roundOre(prior.net_revenue)
+    const current = roundOre(row.net_revenue)
+    return roundOre(Math.abs(current - base) * 10) > roundOre(Math.abs(base) * 3)
+  })
+  if (data.accounting_framework === 'k2' && varies && !data.forvaltningsberattelse.turnover_comment?.trim()) {
+    problems.push({ code: 'TURNOVER_COMMENT_REQUIRED', message:
+      'Kommentera varför nettoomsättningen varierar med mer än 30 procent mellan åren i flerårsöversikten.',
+    })
+  }
+
+  // The builder always sets this field, including null for older reports.
+  if ('framework_assessment' in data) {
+    const answers = data.framework_assessment
+    const decision = answers && assessFramework(answers)
+    if (!answers || answers.entity !== 'private_ab' || decision?.status !== 'eligible'
+        || decision.auditRequired === null || decision.version !== data.framework_version
+        || answers.periodStart !== data.fiscal_period.period_start || answers.periodEnd !== data.fiscal_period.period_end) {
+      problems.push({ code:'FRAMEWORK_ASSESSMENT_REQUIRED',
+        message:'Slutför kontrollen av K2, regelversion och revisionskrav för räkenskapsåret innan handlingen färdigställs.' })
+    }
+  }
   if (new Set(rows.map(row => row.year)).size !== rows.length) {
     problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Flera rader i flerårsöversikten avser samma år.' })
   }

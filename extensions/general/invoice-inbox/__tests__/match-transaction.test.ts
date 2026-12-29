@@ -74,11 +74,10 @@ describe('POST /items/:id/match-transaction', () => {
   })
 
   it('sets matched_transaction_id and mirrors document_id onto the transaction', async () => {
-    // Sequence: tx lookup (no doc yet) → inbox doc lookup → inbox update → tx update
+    // Sequence: tx lookup (no doc yet) → inbox doc lookup → atomic inbox update
     mock.enqueue({ data: { id: 'tx-1', document_id: null } })
     mock.enqueue({ data: { id: 'item-1', document_id: 'doc-1' } })
     mock.enqueue({ data: { id: 'item-1', matched_transaction_id: 'tx-1' } })
-    mock.enqueue({ data: null }) // tx update result (we don't read)
     const ctx = buildCtx(mock.supabase)
     const res = await matchRoute.handler(
       makeReq('/items/item-1/match-transaction', { transaction_id: 'tx-1' }),
@@ -90,8 +89,6 @@ describe('POST /items/:id/match-transaction', () => {
   })
 
   it('does not overwrite an existing tx.document_id', async () => {
-    // tx already has a doc — match still succeeds but the tx update for
-    // document_id is skipped (no enqueue beyond the inbox update).
     mock.enqueue({ data: { id: 'tx-1', document_id: 'existing-doc' } })
     mock.enqueue({ data: { id: 'item-1', document_id: 'doc-1' } })
     mock.enqueue({ data: { id: 'item-1', matched_transaction_id: 'tx-1' } })
@@ -100,9 +97,7 @@ describe('POST /items/:id/match-transaction', () => {
       makeReq('/items/item-1/match-transaction', { transaction_id: 'tx-1' }),
       ctx,
     )
-    const { body } = await parseJsonResponse<{ data: { matched_transaction_id: string } }>(res)
-    expect(res.status).toBe(200)
-    expect(body.data.matched_transaction_id).toBe('tx-1')
+    expect(res.status).toBe(409)
   })
 })
 
@@ -113,16 +108,7 @@ describe('POST /items/:id/unmatch-transaction', () => {
   })
 
   it('clears matched_transaction_id and mirrors the unmatch onto the transaction', async () => {
-    // Sequence: existing-state lookup → inbox update → tx update
-    mock.enqueue({
-      data: {
-        id: 'item-1',
-        document_id: 'doc-1',
-        matched_transaction_id: 'tx-1',
-      },
-    })
     mock.enqueue({ data: { id: 'item-1', matched_transaction_id: null } })
-    mock.enqueue({ data: null }) // tx update result
     const ctx = buildCtx(mock.supabase)
     const res = await unmatchRoute.handler(
       makeReq('/items/item-1/unmatch-transaction'),
@@ -139,4 +125,13 @@ describe('POST /items/:id/unmatch-transaction', () => {
     const res = await unmatchRoute.handler(makeReq('/items/item-1/unmatch-transaction'))
     expect(res.status).toBe(401)
   })
+})
+
+it('refuses deletion while linked and reports a deleted item on read', async () => {
+  const mock = createQueuedMockSupabase()
+  const ctx = buildCtx(mock.supabase)
+  mock.enqueue({ data: { id: 'item-1', matched_transaction_id: 'tx-1' } })
+  expect((await findRoute('DELETE', '/items/:id').handler(makeReq('/items/item-1'), ctx)).status).toBe(409)
+  mock.enqueue({ data: null })
+  expect((await findRoute('GET', '/items/:id').handler(makeReq('/items/item-1'), ctx)).status).toBe(404)
 })

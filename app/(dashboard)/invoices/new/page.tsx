@@ -1,5 +1,6 @@
 'use client'
 
+import { loadRegister } from '@/lib/api/load-register'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { roundOre } from '@/lib/money'
@@ -164,7 +165,7 @@ export default function NewInvoicePage() {
     },
   })
 
-  useUnsavedChanges(isDirty)
+  const confirmLeaving = useUnsavedChanges(isDirty, t('leave_dirty'))
 
   // Set date defaults on client only to avoid hydration mismatch
   useEffect(() => {
@@ -195,8 +196,10 @@ export default function NewInvoicePage() {
 
   useEffect(() => {
     if (!company?.id) return
-    fetchCustomers()
+    const controller = new AbortController()
+    fetchCustomers(controller.signal)
     fetchDefaultNotes()
+    return () => controller.abort()
   }, [company?.id])
 
   async function fetchDefaultNotes() {
@@ -295,15 +298,12 @@ export default function NewInvoicePage() {
     }
   }, [watchCustomerId, customers, setValue])
 
-  async function fetchCustomers() {
+  async function fetchCustomers(signal: AbortSignal) {
     if (!company?.id) return
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('company_id', company.id)
-      .order('name', { ascending: true })
-
-    if (error) {
+    const data = await loadRegister<Customer>('customers', company.id, signal)
+    if (signal.aborted) return
+    if (!data) {
+      setCustomers([])
       toast({
         title: t('load_customers_failed_title'),
         description: t('load_customers_failed_description'),
@@ -356,7 +356,7 @@ export default function NewInvoicePage() {
   const availableRates = selectedCustomer
     ? getAvailableVatRates(selectedCustomer.customer_type, selectedCustomer.vat_number_validated)
     : []
-  const isRateLocked = availableRates.length === 1
+  const isRateLocked = availableRates.length <= 1
   // Show a warning when a non-registered seller has picked any non-zero VAT
   // rate. ML 16 kap. 23 § (faktureringsmoms): stated VAT is owed to
   // Skatteverket regardless of registration, but the buyer cannot deduct it
@@ -734,7 +734,7 @@ export default function NewInvoicePage() {
   return (
     <div className="space-y-8">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label={t('back')}>
+        <Button variant="ghost" size="icon" onClick={() => { if (confirmLeaving()) router.push('/invoices') }} aria-label={t('back')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -881,6 +881,7 @@ export default function NewInvoicePage() {
                           variant="ghost"
                           size="icon"
                           className="shrink-0 min-h-[44px] min-w-[44px] -mr-2 -mt-1 md:hidden"
+                          aria-label={`Ta bort fakturarad ${index + 1}`}
                           onClick={() => remove(index)}
                           disabled={fields.length === 1}
                         >
@@ -935,7 +936,7 @@ export default function NewInvoicePage() {
 
                       {/* Moms */}
                       <div className="space-y-1 md:col-span-2 md:space-y-2">
-                        <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('vat_label')}</Label>
+                        <Label htmlFor={`invoice-${index}-vat`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('vat_label')}</Label>
                         <Controller
                           name={`items.${index}.vat_rate`}
                           control={control}
@@ -945,8 +946,8 @@ export default function NewInvoicePage() {
                               onValueChange={(v) => field.onChange(Number(v))}
                               disabled={isRateLocked}
                             >
-                              <SelectTrigger>
-                                <SelectValue />
+                              <SelectTrigger id={`invoice-${index}-vat`} aria-label={t('row_field', { label: t('vat_label'), row: index + 1 })}>
+                                {selectedCustomer ? <SelectValue /> : <span>{t('choose_customer_first')}</span>}
                               </SelectTrigger>
                               <SelectContent>
                                 {availableRates.map((opt) => (
@@ -966,6 +967,7 @@ export default function NewInvoicePage() {
                           type="button"
                           variant="ghost"
                           size="icon"
+                          aria-label={`Ta bort fakturarad ${index + 1}`}
                           onClick={() => remove(index)}
                           disabled={fields.length === 1}
                         >

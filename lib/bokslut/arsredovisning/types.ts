@@ -1,3 +1,4 @@
+import type { FrameworkAssessmentInput } from './framework-assessment'
 import type { K2FormalReportModel } from '@/lib/bokslut/formal-report/k2-model'
 
 /**
@@ -85,6 +86,8 @@ export interface ArsredovisningData {
    *  page and a richer note set) and lets the UI label the document
    *  correctly. K2 is the default for AB without an explicit election. */
   accounting_framework: 'k2' | 'k3'
+  framework_assessment?: FrameworkAssessmentInput | null
+  framework_version?: 'previous' | 'new' | null
   /** Canonical row model shared by K2 PDF, preview, preflight and iXBRL. */
   formal_report?: K2FormalReportModel
   forvaltningsberattelse: {
@@ -92,6 +95,7 @@ export interface ArsredovisningData {
     description: string
     /** Viktiga händelser (företaget kan editera). */
     important_events: string
+    turnover_comment?: string | null
     /** Verifierade händelser efter balansdagen, e.g. a legal-name change. */
     events_after_balance_sheet?: string
     /** Har kontrollbalansräkning upprättats? */

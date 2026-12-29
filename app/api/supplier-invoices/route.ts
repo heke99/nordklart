@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { checkSupplierReference } from '@/lib/supplier-invoices/edit-check'
 import { PAYABLE_STATUSES } from '@/lib/payments/selection'
 import { missingSupplierRate, supplierRate } from '@/lib/currency/supplier-rate'
@@ -30,27 +31,21 @@ export const GET = withRouteContext(
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status')
 
-    let query = supabase
-      .from('supplier_invoices')
-      .select('*, supplier:suppliers(id, name)')
-      .eq('company_id', companyId)
-
-    if (status && status !== 'all') {
-      if (status === 'to_pay') {
-        query = query.in('status', PAYABLE_STATUSES).eq('currency', 'SEK').gt('remaining_amount', 0).eq('is_credit_note', false)
-      } else {
-        query = query.eq('status', status)
-      }
-    }
-
-    const { data, error } = await query.order('due_date', { ascending: true })
-
-    if (error) {
-      log.error('supplier_invoice list failed', error)
+    try {
+      const data = await fetchAllRows(({ from, to }) => {
+        let query = supabase.from('supplier_invoices').select('*, supplier:suppliers(id, name)').eq('company_id', companyId)
+        if (status === 'to_pay') {
+          query = query.in('status', PAYABLE_STATUSES).eq('currency', 'SEK').gt('remaining_amount', 0).eq('is_credit_note', false)
+        } else if (status && status !== 'all') {
+          query = query.eq('status', status)
+        }
+        return query.order('due_date', { ascending: true }).order('id').range(from, to)
+      })
+      return NextResponse.json({ data })
+    } catch (error) {
+      log.error('supplier_invoice list failed', error as Error)
       return errorResponse(error, log, { requestId })
     }
-
-    return NextResponse.json({ data })
   },
 )
 
@@ -85,7 +80,10 @@ export const POST = withRouteContext(
       .eq('company_id', companyId)
       .single()
 
-    if (supplierError || !supplier) {
+    if (supplierError && supplierError.code !== 'PGRST116') {
+      return errorResponse(supplierError, log, { requestId })
+    }
+    if (!supplier || supplier.archived_at) {
       return errorResponseFromCode('SUPPLIER_NOT_FOUND', log, { requestId })
     }
 

@@ -223,7 +223,7 @@ registerEndpoint({
     'Lines must sum to zero (Σ debit = Σ credit). Engine rejects with JOURNAL_ENTRY_NOT_BALANCED on imbalance.',
     'entry_date must fall within fiscal_period_id\'s [period_start, period_end]; otherwise ENTRY_DATE_OUTSIDE_FISCAL_PERIOD.',
     'All account_numbers must be active in the chart_of_accounts; otherwise ACCOUNTS_NOT_IN_CHART.',
-    'voucher_series defaults to "A" if omitted. Must be a single uppercase letter.',
+    'voucher_series defaults to the configured series for this source type, then "A". Must be a single uppercase letter.',
     'This creates a DRAFT only — call POST /{id}/commit to assign the voucher_number and post atomically.',
   ],
   example: {

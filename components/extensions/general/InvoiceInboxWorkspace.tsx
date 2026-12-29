@@ -1707,7 +1707,7 @@ function FieldsRail({
           size="sm"
           className="w-full"
           onClick={onDelete}
-          disabled={isDeleting || isResolved}
+          disabled={isDeleting || isResolved || isLinkedToTransaction}
           title={
             isProcessed
               ? 'Kopplad till leverantörsfaktura — kan inte tas bort'

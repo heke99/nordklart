@@ -176,11 +176,12 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
       <TrialBalanceChart rows={data.rows} />
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>Saldobalans</CardTitle>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-0.5 rounded-md border border-border bg-card p-0.5">
                 <button
+                  aria-pressed={viewMode === 'simplified'}
                   onClick={() => setViewMode('simplified')}
                   className={`px-3 py-1 text-xs rounded-sm transition-colors ${
                     viewMode === 'simplified'
@@ -191,6 +192,7 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
                   Förenklad
                 </button>
                 <button
+                  aria-pressed={viewMode === 'detailed'}
                   onClick={() => setViewMode('detailed')}
                   className={`px-3 py-1 text-xs rounded-sm transition-colors ${
                     viewMode === 'detailed'
@@ -1082,8 +1084,8 @@ export function VatDeclarationView({
         <CardContent>
           <div className="flex flex-wrap items-end gap-4">
             <div>
-              <Label>Periodicitet</Label>
-              <select
+              <Label htmlFor="vat-type">Periodicitet</Label>
+              <select id="vat-type"
                 value={periodType}
                 onChange={(e) => setPeriodType(e.target.value as VatPeriodType)}
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -1107,8 +1109,8 @@ export function VatDeclarationView({
             ) : (
               <>
                 <div>
-                  <Label>År</Label>
-                  <select
+                  <Label htmlFor="vat-year">År</Label>
+                  <select id="vat-year"
                     value={year}
                     onChange={(e) => setYear(parseInt(e.target.value))}
                     className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -1121,8 +1123,8 @@ export function VatDeclarationView({
                   </select>
                 </div>
                 <div>
-                  <Label>Period</Label>
-                  <select
+                  <Label htmlFor="vat-period">Period</Label>
+                  <select id="vat-period"
                     value={period}
                     onChange={(e) => setPeriod(parseInt(e.target.value))}
                     className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"

@@ -288,7 +288,9 @@ export default function NewSupplierInvoicePage() {
   const [pendingData, setPendingData] = useState<FormData | null>(null)
   const [showNewSupplier, setShowNewSupplier] = useState(false)
   const [isCreatingSupplier, setIsCreatingSupplier] = useState(false)
-  const [pendingSupplierSelect, setPendingSupplierSelect] = useState<string | null>(null)
+  const [pendingSupplierSelect, setPendingSupplierSelect] = useState<string | null>(
+    () => inboxItemId ? null : searchParams.get('supplier_id')
+  )
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [newSupplier, setNewSupplier] = useState<NewSupplierForm>(EMPTY_NEW_SUPPLIER)
 
@@ -578,6 +580,11 @@ export default function NewSupplierInvoicePage() {
     void lookup()
     return () => controller.abort()
   }, [watchedCurrency, watchedInvoiceDate, setValue, retryRate])
+
+  // The URL is only a request. Select only suppliers in the active company's
+  // current list. A deleted/archived id must not fall through to a namesake.
+  const requestedSupplierMissing = suppliersLoaded && !inboxItemId && !!searchParams.get('supplier_id')
+    && !watchedSupplierId && !suppliers.some(s => s.id === searchParams.get('supplier_id'))
 
   // Auto-select newly created supplier once it shows up in the list
   useEffect(() => {
@@ -1189,6 +1196,7 @@ export default function NewSupplierInvoicePage() {
         </div>
       </div>
 
+      {requestedSupplierMissing && <p role="alert" className="text-sm text-destructive">{t('requested_supplier_missing')}</p>}
       {isLoadingInbox && (
         <Card>
           <CardContent className="py-4 flex items-center gap-3 text-sm text-muted-foreground">

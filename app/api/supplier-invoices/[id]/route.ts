@@ -13,7 +13,7 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
   const { data: invoice, error } = await supabase
     .from('supplier_invoices')
     .select(
-      '*, supplier:suppliers(*), items:supplier_invoice_items(*), payments:supplier_invoice_payments(*), credited_original:supplier_invoices!credited_invoice_id(id, supplier_invoice_number, arrival_number)'
+      '*, supplier:suppliers(*), items:supplier_invoice_items(*), payments:supplier_invoice_payments(*)'
     )
     .eq('id', id)
     .eq('company_id', companyId)
@@ -23,6 +23,15 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     return NextResponse.json({ error: 'Supplier invoice not found' }, { status: 404 })
   }
 
+  // The self-reference embed can resolve to the inverse (list) relation.
+  // Read the original explicitly by id, in the same company.
+  if (invoice.is_credit_note && invoice.credited_invoice_id) {
+    const { data: original, error: originalError } = await supabase.from('supplier_invoices')
+      .select('id, supplier_invoice_number, arrival_number')
+      .eq('company_id', companyId).eq('id', invoice.credited_invoice_id).maybeSingle()
+    if (originalError) return NextResponse.json({ error: 'Kunde inte läsa originalfaktura' }, { status: 500 })
+    return NextResponse.json({ data: { ...invoice, credited_original: original } })
+  }
   return NextResponse.json({ data: invoice })
   },
 )

@@ -97,7 +97,7 @@ export function MarketingChrome({ children }: { children: ReactNode }) {
 export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/88 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 md:px-8">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-y-2 px-4 py-2 md:py-4 md:px-8">
         <Link href="/" aria-label="Nordklart startsida" className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
             <Scale className="h-5 w-5" aria-hidden="true" />
@@ -110,7 +110,7 @@ export function MarketingHeader() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex" aria-label="Huvudmeny">
+        <nav className="order-last flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium text-muted-foreground lg:order-none lg:w-auto xl:gap-7" aria-label="Huvudmeny">
           {navItems.map((item) => (
             <Link key={item.href} href={item.href} className="transition hover:text-foreground">
               {item.label}
@@ -119,13 +119,13 @@ export function MarketingHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Link href="/login" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground sm:inline-flex">
+          <Link href="/login" className="inline-flex rounded-full px-2 sm:px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground sm:inline-flex">
             Logga in
           </Link>
           <Link href="/boka-demo" className="hidden rounded-full border border-border bg-card/80 px-4 py-2 text-sm font-semibold text-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-secondary md:inline-flex">
             Boka demo
           </Link>
-          <Link href="/register?intent=auto" className="inline-flex items-center rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <Link href="/register?intent=auto" className="hidden min-[390px]:inline-flex items-center rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
             Starta <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

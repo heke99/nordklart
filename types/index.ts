@@ -621,6 +621,7 @@ export interface BankFileImport {
 
 // Customer
 export interface Customer {
+  archived_at?: string | null
   id: string
   user_id: string
   company_id: string
@@ -1244,7 +1245,7 @@ export interface CreateSupplierInput {
   bank_account?: string
   iban?: string
   bic?: string
-  default_expense_account?: string
+  default_expense_account?: string | null
   default_payment_terms?: number
   default_currency?: string
   notes?: string

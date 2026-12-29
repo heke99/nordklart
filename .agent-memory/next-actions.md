@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — femte genomförandeomgången
+
+Slutför breda omprov, stäm av senaste migreringar, produktgränser, årsredovisning och verklig driftlik last. Följ öppna kontroller i plan-status.md.
+
 ## 2026-12-29 — fjärde genomförandeomgången
 
 Omprov på samlad kod och migreringar i ordning. Verifiera särskilt valutakörning, årskontinuitet, K2/K3 och poster utan oberoende facit.

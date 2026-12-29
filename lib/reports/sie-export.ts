@@ -296,7 +296,7 @@ export async function generateSIEExport(
 
     if (accountClass <= 2) {
       // Balance sheet: UB = IB + movements during period
-      const ub = Math.round((ib + movement) * 100) / 100
+      const ub = roundOre(ib + movement)
       lines.push(`#UB 0 ${accountNumber} ${formatAmount(ub)}`)
     } else {
       // Income statement: RES = movements only (IB should be zero)
@@ -319,22 +319,15 @@ export async function generateSIEExport(
       }
     }
 
-    // Fail closed (I23): a failure to read the prior year's movements blocks
-    // the export instead of emitting a seemingly-valid file with missing
-    // #RES -1 records. Paginated (I21).
-    const prevEntries = await fetchAllRows<JournalEntry>(
-      ({ from, to }) =>
-        supabase
-          .from('journal_entries')
-          .select('id, source_type, reverses_id, lines:journal_entry_lines(account_number, debit_amount, credit_amount)')
-          .eq('company_id', companyId)
-          .eq('fiscal_period_id', (prevPeriod as { id: string }).id)
-          .in('status', ['posted', 'reversed'])
-          .order('id', { ascending: true })
-          .range(from, to) as unknown as PromiseLike<{
-          data: JournalEntry[] | null
-          error: { message: string } | null
-        }>,
+    // Only totals are needed for the comparative year. This RPC excludes
+    // both closing vouchers and their reversals. Page the grouped rows too,
+    // since broad account plans can exceed PostgREST's 1,000-row cap.
+    const prevSums = await fetchAllRows<{ account_number: string; debit: number | string; credit: number | string }>(
+      ({ from, to }) => supabase.rpc('account_period_sums', {
+        p_company_id: companyId,
+        p_fiscal_period_id: prevPeriod.id,
+        p_exclude_source_types: ['year_end', 'year_end_closing'],
+      }).order('account_number').range(from, to),
     ).catch((err: Error) => {
       throw new Error(
         `SIE-exporten avbröts: föregående års verifikationer kunde inte läsas (${err.message}). ` +
@@ -342,10 +335,11 @@ export async function generateSIEExport(
       )
     })
 
-    const prevMovements = calculateBalances(withoutClosings(prevEntries))
-    for (const [accountNumber, movement] of [...prevMovements.entries()].sort(([a], [b]) =>
-      a.localeCompare(b),
-    )) {
+    for (const { account_number: accountNumber, debit, credit } of prevSums) {
+      if (!accountNumber || debit == null || credit == null || !Number.isFinite(Number(debit) - Number(credit))) {
+        throw new Error('SIE-exporten avbröts: ogiltigt jämförelsesaldo för föregående år.')
+      }
+      const movement = roundOre(Number(debit) - Number(credit))
       if (parseInt(accountNumber[0]) >= 3 && movement !== 0) {
         lines.push(`#RES -1 ${accountNumber} ${formatAmount(movement)}`)
       }
@@ -424,7 +418,7 @@ function dateStringToSIE(dateStr: string): string {
  * Format amount for SIE (no thousands separator, . as decimal)
  */
 function formatAmount(amount: number): string {
-  const rounded = Math.round(amount * 100) / 100
+  const rounded = roundOre(amount)
   return rounded.toFixed(2)
 }
 
@@ -448,7 +442,7 @@ function calculateBalances(
     for (const line of lines) {
       const current = balances.get(line.account_number) || 0
       const netAmount = (Number(line.debit_amount) || 0) - (Number(line.credit_amount) || 0)
-      balances.set(line.account_number, Math.round((current + netAmount) * 100) / 100)
+      balances.set(line.account_number, roundOre(current + netAmount))
     }
   }
 

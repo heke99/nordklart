@@ -115,14 +115,14 @@ export function DeadlineForm({
         completed_at: initialData?.completed_at || null,
         is_auto_generated: false,
         // New tax deadline fields with defaults for user-created deadlines
-        tax_deadline_type: null,
-        tax_period: null,
+        tax_deadline_type: formData.deadline_type === 'tax' ? initialData?.tax_deadline_type ?? null : null,
+        tax_period: formData.deadline_type === 'tax' ? initialData?.tax_period ?? null : null,
         source: 'user',
         reminder_offsets: [14, 7, 1, 0],
         status: 'upcoming',
         status_changed_at: new Date().toISOString(),
-        linked_report_type: null,
-        linked_report_period: null,
+        linked_report_type: formData.deadline_type === 'tax' ? initialData?.linked_report_type ?? null : null,
+        linked_report_period: formData.deadline_type === 'tax' ? initialData?.linked_report_period ?? null : null,
       })
     } finally {
       setIsLoading(false)

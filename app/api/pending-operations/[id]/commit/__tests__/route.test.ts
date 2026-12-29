@@ -225,6 +225,18 @@ describe('POST /api/pending-operations/:id/commit', () => {
     })
   })
 
+  it('recovers the original customer after a lost response, without inserting a second row', async () => {
+    enqueueMany([
+      { data: { id: 'op-1', company_id: 'company-1', operation_type: 'create_customer', status: 'pending', params: { name: 'Prov AB', customer_type: 'swedish_business' } } },
+      { data: { id: 'op-1' } },
+      { error: { code: '23505', message: 'duplicate' } },
+      { data: { id: 'existing-id' } },
+      { data: null, error: null },
+    ])
+    const res = await POST(createMockRequest('/api/pending-operations/op-1/commit', { method: 'POST' }), routeParams)
+    expect(await res.json()).toMatchObject({ data: { customer_id: 'existing-id' } })
+  })
+
   describe('create_invoice', () => {
     const pendingOp = {
       id: 'op-1',

@@ -12,6 +12,7 @@ import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/components/ui/use-toast'
 import { formatCurrency, formatDate, cn } from '@/lib/utils'
 import { getVatTreatmentLabel } from '@/lib/invoices/vat-rules'
+import { isEditableInvoiceDraft } from '@/lib/invoices/is-editable-draft'
 import { invoiceDisplayNumber } from '@/lib/invoices/display'
 import { roundOre } from '@/lib/money'
 import { getDisplayTotal } from '@/lib/invoices/rounding'
@@ -584,6 +585,9 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
 
         {/* Actions */}
         <div className="flex flex-wrap items-center gap-2">
+          {canWrite && isEditableInvoiceDraft(invoice) && (
+            <Button asChild variant="outline"><Link href={`/invoices/${invoice.id}/edit`}>{editor('edit_draft')}</Link></Button>
+          )}
           {isProforma && invoice.status !== 'cancelled' && (
             <Button
               onClick={convertToInvoice}

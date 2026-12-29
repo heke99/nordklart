@@ -296,12 +296,18 @@ export async function bokforSkattekontoTransaction(
 
   const entry = await createDraftEntry(supabase, companyId, userId, input)
 
-  // Link the row back so the dashboard can show "Bokförd" status.
-  await supabase
+  // Never replace a match confirmed by another request.
+  const { data: linked, error: linkError } = await supabase
     .from('skattekonto_transactions')
     .update({ journal_entry_id: entry.id })
     .eq('id', tx.id)
     .eq('company_id', companyId)
+    .is('journal_entry_id', null)
+    .select('id')
+    .maybeSingle()
+  if (linkError || !linked) {
+    throw new Error('Utkastet skapades men kopplingen kunde inte bekräftas. Kontrollera verifikatet innan du försöker igen.')
+  }
 
   return entry
 }

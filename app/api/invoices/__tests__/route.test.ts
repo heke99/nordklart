@@ -169,7 +169,7 @@ describe('POST /api/invoices (create invoice)', () => {
   })
 
   it('returns 404 when customer not found', async () => {
-    enqueue({ data: null, error: { message: 'Not found' } })
+    enqueue({ data: null, error: { message: 'Not found', code: 'PGRST116' } })
 
     const request = createMockRequest('/api/invoices', {
       method: 'POST',

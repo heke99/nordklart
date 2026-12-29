@@ -280,6 +280,8 @@ function TemplateSection({
               <div className="flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors">
                 <button
                   type="button"
+                  aria-expanded={isExpanded}
+                  aria-controls={isExpanded ? `template-${tt.id}` : undefined}
                   onClick={() => onToggle(isExpanded ? null : tt.id)}
                   className="flex items-center gap-3 flex-1 min-w-0 text-left"
                 >
@@ -320,7 +322,7 @@ function TemplateSection({
                 )}
               </div>
               {isExpanded && (
-                <div className="px-3 pb-3 pt-0">
+                <div id={`template-${tt.id}`} className="px-3 pb-3 pt-0">
                   {tt.description && (
                     <p className="text-xs text-muted-foreground mb-2">{tt.description}</p>
                   )}

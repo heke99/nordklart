@@ -1,3 +1,4 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { requireWritePermission } from '@/lib/auth/require-write'
@@ -22,9 +23,9 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     const result = await validateBody(request, UpdateNotesSchema)
     if (!result.success) return result.response
 
-    const { error } = await supabase
+    const { count, error } = await supabase
       .from('journal_entries')
-      .update({ notes: result.data.notes })
+      .update({ notes: result.data.notes }, { count: 'exact' })
       .eq('id', id)
       .eq('company_id', companyId)
 
@@ -32,6 +33,7 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
 
+    if (count === 0) return errorResponseFromCode('JOURNAL_ENTRY_NOT_FOUND', ctx.log, { requestId: ctx.requestId })
     return NextResponse.json({ data: { updated: true } })
   },
 )

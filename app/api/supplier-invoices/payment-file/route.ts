@@ -61,16 +61,6 @@ export const POST = withRouteContext(
       return errorResponseFromCode('PAYMENT_FILE_COMPANY_BANK_MISSING', log, { requestId })
     }
 
-    const { data: invoices, error: invErr } = await supabase
-      .from('supplier_invoices')
-      .select('id, supplier_invoice_number, status, currency, is_credit_note, remaining_amount, payment_reference, supplier:suppliers(id, name, bankgiro, plusgiro, iban)')
-      .eq('company_id', companyId)
-      .in('id', body.supplier_invoice_ids)
-
-    if (invErr) {
-      return errorResponse(invErr, log, { requestId })
-    }
-
     type Row = {
       id: string
       supplier_invoice_number: string
@@ -80,8 +70,18 @@ export const POST = withRouteContext(
       payment_reference: string | null
       supplier: { id: string; name: string; bankgiro: string | null; plusgiro: string | null; iban: string | null } | null
     }
-    const rows = (invoices ?? []) as unknown as Row[]
+    const rows: Row[] = []
+    for (let offset = 0; offset < body.supplier_invoice_ids.length; offset += 100) {
+      const { data, error } = await supabase.from('supplier_invoices')
+        .select('id, supplier_invoice_number, status, currency, is_credit_note, remaining_amount, payment_reference, supplier:suppliers(id, name, bankgiro, plusgiro, iban)')
+        .eq('company_id', companyId).in('id', body.supplier_invoice_ids.slice(offset, offset + 100))
+      if (error) return errorResponse(error, log, { requestId })
+      rows.push(...((data ?? []) as unknown as Row[]))
+    }
 
+    if (new Set(body.supplier_invoice_ids).size !== body.supplier_invoice_ids.length) {
+      return errorResponseFromCode('VALIDATION_ERROR', log, { requestId, messageSv: 'En faktura förekommer flera gånger.' })
+    }
     const payable = rows.filter(isPayable)
     const current = new Map(payable.map(row => [row.id, row]))
     const rejected = body.supplier_invoice_ids.filter(id => {

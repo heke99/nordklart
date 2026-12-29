@@ -279,6 +279,9 @@ export function ArsredovisningPDF({
 
         <Text style={styles.sectionTitle}>Väsentliga händelser under räkenskapsåret</Text>
         <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.important_events)}</Text>
+        {data.forvaltningsberattelse.turnover_comment && (
+          <Text style={styles.paragraph}>Förändring av nettoomsättning — {data.forvaltningsberattelse.turnover_comment}</Text>
+        )}
 
         <Text style={styles.sectionTitle}>Händelser efter balansdagen</Text>
         <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.events_after_balance_sheet)}</Text>

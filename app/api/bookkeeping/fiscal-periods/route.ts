@@ -152,6 +152,7 @@ export async function GET(request: Request) {
     status: periods.length === 0 ? 'empty' : 'ok',
     data: periods,
     periods,
+    entityType: access.entityType,
     canCreateFiscalYear: access.canCreateFiscalYear,
     accessSource: access.accessSource,
     requestId: rid,

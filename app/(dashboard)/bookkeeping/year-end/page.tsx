@@ -73,6 +73,7 @@ function YearEndWizard() {
   const companyId = searchParams.get('company_id')
   const companySuffix = companyId ? `?company_id=${encodeURIComponent(companyId)}` : ''
   const [periodRefresh, setPeriodRefresh] = useState(0)
+  const [entityType, setEntityType] = useState<string>()
   const [canCreateFiscalYear, setCanCreateFiscalYear] = useState(false)
   const today = stockholmToday()
   const defaultYear = Number(today.slice(0, 4))
@@ -128,6 +129,7 @@ function YearEndWizard() {
         if (!Array.isArray(data)) throw new Error('Periodlistan kunde inte läsas.')
         if (!cancelled) setCanCreateFiscalYear(Boolean(body.canCreateFiscalYear))
         if (cancelled) return
+        setEntityType(body.entityType)
         setPeriodsError(null)
         setPeriods(data.sort((a, b) => a.period_start.localeCompare(b.period_start)))
       } catch (error) {
@@ -631,7 +633,7 @@ function YearEndWizard() {
         />
       )}
 
-      {step === 'result' && result && result.closingEntry.fiscal_period_id === selectedPeriodId && <ResultStep result={result} companyId={companyId} />}
+      {step === 'result' && result && result.closingEntry.fiscal_period_id === selectedPeriodId && <ResultStep result={result} companyId={companyId} entityType={entityType} periodEnd={activePeriod?.period_end} />}
     </div>
   )
 }

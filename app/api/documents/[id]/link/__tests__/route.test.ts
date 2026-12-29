@@ -120,17 +120,19 @@ describe('POST /api/documents/[id]/link', () => {
     expect(mockSupabase.from).not.toHaveBeenCalledWith('invoice_inbox_items')
   })
 
-  it('maps an already-linked error to DOC_LINK_ALREADY_LINKED', async () => {
+  it.each(['document already linked to another entry', 'BFL_DOCUMENT_IMMUTABILITY: cannot clear or change journal_entry_id'])(
+    'maps a document link conflict to 409: %s', async message => {
     enqueue({ data: { id: 'je-1' } }) // journal entry company check
     enqueue({
       data: null,
-      error: { message: 'document already linked to another entry' },
+      error: { message },
     })
     const res = await POST(
       makeReq({ journal_entry_id: 'je-1' }),
       createMockRouteParams({ id: 'doc-1' }),
     )
     const { body } = await parseJsonResponse<{ error: { code: string } }>(res)
+    expect(res.status).toBe(409)
     expect(body.error.code).toBe('DOC_LINK_ALREADY_LINKED')
   })
 

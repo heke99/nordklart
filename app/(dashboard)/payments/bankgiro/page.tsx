@@ -26,6 +26,10 @@ type BankgiroApplication = {
   risk_score: number | null
   expected_monthly_volume: number | null
   updated_at: string
+  provider_id: string | null
+  use_case: string | null
+  beneficial_owners?: { name?: string; role?: string }[]
+  company_questions?: { customer_type?: string; activity?: string }
   payment_providers?: { name: string | null } | { name: string | null }[] | null
 }
 
@@ -38,7 +42,6 @@ type PaymentProvider = {
 }
 
 const ACTIVE_APPLICATION_STATUSES = new Set([
-  'draft',
   'submitted',
   'needs_information',
   'under_review',
@@ -48,13 +51,15 @@ const ACTIVE_APPLICATION_STATUSES = new Set([
 ])
 
 const NOTICE_COPY: Record<string, string> = {
-  application_created: 'Ansökan är sparad och kan följas här. Nästa steg visas när betalpartnern behöver komplettering eller aktivering.',
+  application_created: 'Ansökan har sparats i Nordklart. En bekräftelse från betalpartnern krävs innan tjänsten kan aktiveras.',
 }
 
 const ERROR_COPY: Record<string, string> = {
   bankgiro_access_required: 'Bankgiro ingår inte i nuvarande plan eller tillägg. Aktivera Bankgiro innan ansökan skickas.',
   active_application_exists: 'Det finns redan en aktiv Bankgiroansökan för bolaget. Fortsätt med den befintliga ansökan i stället.',
   not_allowed: 'Du saknar behörighet att skapa Bankgiroansökan för det här bolaget.',
+  draft_changed: 'Utkastet eller betalpartnern har ändrats. Ladda om sidan innan du fortsätter.',
+  invalid_volume: 'Ange en positiv månadsvolym eller noll i kronor och ören.',
   application_failed: 'Ansökan kunde inte sparas just nu. Kontrollera uppgifterna och försök igen.',
   access_unavailable: 'Åtkomsten kunde inte verifieras just nu. Ingen planändring krävs. Försök igen om en stund.',
 }
@@ -82,7 +87,7 @@ export default async function BankgiroPage({ searchParams }: BankgiroPageProps) 
   if (!companyId) redirect('/onboarding?intent=bankgiro')
 
   const [applicationsRes, providersRes, mandatesRes, collectionsRes, reconciliationRes, featureAccess] = await Promise.all([
-    supabase.from('bankgiro_applications').select('id,status,provider_setup_status,documents_status,risk_score,expected_monthly_volume,updated_at,payment_providers(name)').eq('company_id', companyId).order('updated_at', { ascending: false }).limit(5),
+    supabase.from('bankgiro_applications').select('id,status,provider_id,use_case,beneficial_owners,company_questions,provider_setup_status,documents_status,risk_score,expected_monthly_volume,updated_at,payment_providers(name)').eq('company_id', companyId).order('updated_at', { ascending: false }).limit(5),
     supabase.from('payment_providers').select('id,name,code,status,capabilities').eq('status', 'active').order('name'),
     supabase.from('payment_mandates').select('*', { count: 'exact', head: true }).eq('company_id', companyId).in('status', ['active', 'pending']),
     supabase.from('payment_collections').select('*', { count: 'exact', head: true }).eq('company_id', companyId).in('status', ['pending', 'submitted', 'paid']),
@@ -93,9 +98,11 @@ export default async function BankgiroPage({ searchParams }: BankgiroPageProps) 
   const applications = (applicationsRes.data ?? []) as BankgiroApplication[]
   const providers = (providersRes.data ?? []) as PaymentProvider[]
   const latest = applications[0]
+  const draft = applications.find(application => application.status === 'draft')
   const hasActiveApplication = applications.some((application) => ACTIVE_APPLICATION_STATUSES.has(application.status))
   const featureResolutionFailed = featureAccess.reason === 'database_error'
-  const canStartApplication = featureAccess.allowed && !hasActiveApplication && providers.length > 0
+  const staleProvider = !!draft?.provider_id && !providers.some(provider => provider.id === draft.provider_id)
+  const canStartApplication = featureAccess.allowed && !hasActiveApplication && providers.length > 0 && !staleProvider && !applicationsRes.error
 
   return (
     <NordklartPageShell
@@ -105,7 +112,7 @@ export default async function BankgiroPage({ searchParams }: BankgiroPageProps) 
       actions={
         featureAccess.allowed ? (
           <Button asChild disabled={!providers.length || hasActiveApplication}>
-            <Link href="#bankgiro-application-form">Påbörja ansökan</Link>
+            <Link href="#bankgiro-application-form">{draft ? 'Fortsätt med utkast' : 'Påbörja ansökan'}</Link>
           </Button>
         ) : featureResolutionFailed ? null : (
           <Button asChild>
@@ -190,7 +197,7 @@ export default async function BankgiroPage({ searchParams }: BankgiroPageProps) 
         <section id="bankgiro-application-form" className="rounded-3xl border bg-card p-5 shadow-sm scroll-mt-24">
           <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
             <div>
-              <h2 className="text-xl font-semibold">Ny Bankgiroansökan</h2>
+              <h2 className="text-xl font-semibold">{draft ? 'Fortsätt med utkast' : 'Ny Bankgiroansökan'}</h2>
               <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
                 Fyll i grunduppgifterna här. Ansökan sparas i Nordklart och skickas vidare enligt betalpartnerns krav när den är redo.
               </p>
@@ -204,14 +211,21 @@ export default async function BankgiroPage({ searchParams }: BankgiroPageProps) 
             </div>
           ) : null}
 
-          <form action={requestBankgiroApplicationAction} className="mt-5 grid gap-4 md:grid-cols-2">
+          {staleProvider || applicationsRes.error ? <p role="alert">{ERROR_COPY.draft_changed}</p> : null}
+          <form key={draft?.updated_at ?? 'new'} action={requestBankgiroApplicationAction} className="mt-5 grid gap-4 md:grid-cols-2">
+            {draft && <>
+              <input type="hidden" name="draft_id" value={draft.id} />
+              <input type="hidden" name="updated_at" value={draft.updated_at} />
+              {draft.provider_id && <input type="hidden" name="provider_id" value={draft.provider_id} />}
+            </>}
             <div className="space-y-2">
               <Label htmlFor="provider_id">Betalpartner</Label>
               <select
                 id="provider_id"
                 name="provider_id"
                 required
-                disabled={!canStartApplication}
+                defaultValue={draft?.provider_id ?? ''}
+                disabled={!canStartApplication || !!draft?.provider_id}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <option value="">Välj betalpartner</option>
@@ -222,31 +236,31 @@ export default async function BankgiroPage({ searchParams }: BankgiroPageProps) 
             </div>
             <div className="space-y-2">
               <Label htmlFor="expected_monthly_volume">Förväntad månadsvolym</Label>
-              <Input id="expected_monthly_volume" name="expected_monthly_volume" inputMode="numeric" placeholder="Ex. 250000" disabled={!canStartApplication} />
+              <Input id="expected_monthly_volume" name="expected_monthly_volume" defaultValue={draft?.expected_monthly_volume ?? ''} inputMode="decimal" placeholder="Ex. 250000" disabled={!canStartApplication} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="beneficial_owner_name">Verklig huvudman / ansvarig</Label>
-              <Input id="beneficial_owner_name" name="beneficial_owner_name" placeholder="Namn" disabled={!canStartApplication} />
+              <Input id="beneficial_owner_name" name="beneficial_owner_name" defaultValue={draft?.beneficial_owners?.[0]?.name ?? ''} placeholder="Namn" disabled={!canStartApplication} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="beneficial_owner_role">Roll</Label>
-              <Input id="beneficial_owner_role" name="beneficial_owner_role" placeholder="Ex. ägare, firmatecknare" disabled={!canStartApplication} />
+              <Input id="beneficial_owner_role" name="beneficial_owner_role" defaultValue={draft?.beneficial_owners?.[0]?.role ?? ''} placeholder="Ex. ägare, firmatecknare" disabled={!canStartApplication} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="customer_type">Kundtyp</Label>
-              <Input id="customer_type" name="customer_type" placeholder="Ex. företag, förening, byråkund" disabled={!canStartApplication} />
+              <Input id="customer_type" name="customer_type" defaultValue={draft?.company_questions?.customer_type ?? ''} placeholder="Ex. företag, förening, byråkund" disabled={!canStartApplication} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="company_activity">Verksamhet</Label>
-              <Input id="company_activity" name="company_activity" placeholder="Kort beskrivning av verksamheten" disabled={!canStartApplication} />
+              <Input id="company_activity" name="company_activity" defaultValue={draft?.company_questions?.activity ?? ''} placeholder="Kort beskrivning av verksamheten" disabled={!canStartApplication} />
             </div>
             <div className="space-y-2 md:col-span-2">
               <Label htmlFor="use_case">Hur ska Bankgiro/Autogiro användas?</Label>
-              <Textarea id="use_case" name="use_case" placeholder="Ex. kundinbetalningar, återkommande autogiro, leverantörsbetalningar" disabled={!canStartApplication} />
+              <Textarea id="use_case" name="use_case" defaultValue={draft?.use_case ?? ''} placeholder="Ex. kundinbetalningar, återkommande autogiro, leverantörsbetalningar" disabled={!canStartApplication} />
             </div>
             <div className="flex flex-wrap gap-3 md:col-span-2">
               <Button type="submit" name="status" value="draft" variant="secondary" disabled={!canStartApplication}>Spara utkast</Button>
-              <Button type="submit" name="status" value="submitted" disabled={!canStartApplication}>Skicka in ansökan</Button>
+              <Button type="submit" name="status" value="submitted" disabled={!canStartApplication}>Lämna till Nordklart för granskning</Button>
               {hasActiveApplication ? <p className="text-sm text-muted-foreground">Fortsätt med den befintliga ansökan i listan ovan innan du skapar en ny.</p> : null}
             </div>
           </form>

@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import type { FiscalPeriod } from '@/types'
@@ -34,9 +35,11 @@ function emptyBalance(): NEBalanceRutor {
 export async function generateNEDeclaration(
   supabase: SupabaseClient,
   companyId: string,
-  fiscalPeriodId: string
+  fiscalPeriodId: string,
+  precision: 'sru' | 'statement' = 'sru',
 ): Promise<NEDeclaration> {
 
+  const amountForForm = precision === 'statement' ? roundOre : toKrona
   const { data: period, error: periodError } = await supabase
     .from('fiscal_periods')
     .select('*')
@@ -142,30 +145,33 @@ export async function generateNEDeclaration(
     breakdown[mapping.ruta].accounts.push({
       accountNumber,
       accountName: nameOf(accountNumber),
-      amount: toKrona(amount),
+      amount: amountForForm(amount),
     })
   }
 
   for (const key of Object.keys(rutor) as (keyof NEDeclarationRutor)[]) {
     if (key === 'R11') continue
-    rutor[key] = toKrona(rutor[key])
+    rutor[key] = amountForForm(rutor[key])
     breakdown[key].total = rutor[key]
   }
 
   // R11 Bokfört resultat
   const totalRevenue = rutor.R1 + rutor.R2 + rutor.R3 + rutor.R4
   const totalExpenses = rutor.R5 + rutor.R6 + rutor.R7 + rutor.R8 + rutor.R9 + rutor.R10
-  rutor.R11 = totalRevenue - totalExpenses
+  rutor.R11 = roundOre(totalRevenue - totalExpenses)
   breakdown.R11.total = rutor.R11
 
   // B1–B16 in whole kronor; B10 = tillgångar − skulder as the form defines it.
-  for (const key of Object.keys(balance) as (keyof NEBalanceRutor)[]) balance[key] = toKrona(balance[key])
+  for (const key of Object.keys(balance) as (keyof NEBalanceRutor)[]) balance[key] = amountForForm(balance[key])
   const assets = balance.B1 + balance.B2 + balance.B3 + balance.B4 + balance.B5 + balance.B6 + balance.B7 + balance.B8 + balance.B9
   const liabilities = balance.B11 + balance.B12 + balance.B13 + balance.B14 + balance.B15 + balance.B16
-  balance.B10 = assets - liabilities
+  balance.B10 = roundOre(assets - liabilities)
 
   // B10 must equal the bookkept equity (20xx) plus the year's result.
-  const bookedEquity = toKrona(equityAccounts) + rutor.R11
+  const bookedEquity = roundOre(amountForForm(equityAccounts) + rutor.R11)
+  if (precision === 'statement' && (balance.B10 !== bookedEquity || !settings)) {
+    throw new Error('Bokfört eget kapital, resultat och balans måste stämma före utskrift.')
+  }
   if (Math.abs(balance.B10 - bookedEquity) > 2 && (assets !== 0 || liabilities !== 0)) {
     warnings.push(`Eget kapital enligt NE (${balance.B10} kr) stämmer inte med bokfört eget kapital plus årets resultat (${bookedEquity} kr). Kontrollera omappade konton.`)
   }

@@ -57,6 +57,11 @@ const GENERIC: Record<string, StructuredErrorEntry> = {
     message_sv: 'Kontrollera uppgifterna och åtgärda de angivna felen innan du fortsätter.',
     message_en: 'Correct the reported validation issues before continuing.',
   },
+  ANNUAL_WRONG_ENTITY: {
+    httpStatus: 422,
+    message_sv: 'Årsredovisningsmallen gäller aktiebolag. För enskild firma finns årsbokslut i bokslutsguiden.',
+    message_en: 'This annual report template is for Swedish limited companies.',
+  },
   ANNUAL_FRAMEWORK_REQUIRED: {
     httpStatus: 409,
     message_sv: 'Välj ett tillämpligt regelverk i företagsinställningarna före årsredovisningen.',
@@ -679,6 +684,16 @@ const INVOICE: Record<string, StructuredErrorEntry> = {
     httpStatus: 404,
     message_sv: 'Kunden kunde inte hittas.',
     message_en: 'Customer not found.',
+  },
+  INVOICE_CREATE_REVENUE_ACCOUNT_INVALID: {
+    httpStatus: 400,
+    message_sv: 'Välj ett aktivt intäktskonto i kontoklass 3.',
+    message_en: 'Choose an active class-3 revenue account.',
+  },
+  INVOICE_CREATE_ACCRUAL_INVALID: {
+    httpStatus: 400,
+    message_sv: 'Periodisering kan inte användas med de valda fakturauppgifterna.',
+    message_en: 'Accruals cannot be used with these invoice details.',
   },
   INVOICE_CREATE_VAT_RULE_VIOLATION: {
     httpStatus: 400,

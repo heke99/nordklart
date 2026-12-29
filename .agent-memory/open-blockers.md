@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — femte genomförandeomgången
+
+Supabase läst utan skrivning. R3 gäller liggare och metadata i en rad. Alla 108 texter matchar vid SQL-tolkning. R4 väntar validering i drift. Å1 ej löst i drift. Externa kvittenser, belastning och oberoende juridiska facit återstår.
+
 ## 2026-12-29 — fjärde genomförandeomgången
 
 Å1 och externa leverantörer kvarstår. Ingen slutsats om juridisk fullständighet eller produktionsdrift från lokala omprov.

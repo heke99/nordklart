@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readSkv } from '../read-service'
+import { readSkv, voucherStatusLabel } from '../read-service'
 
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -39,4 +39,13 @@ describe('Skatteverket dashboard reads', () => {
     expect((await readSkv('skattekonto/transaktioner')).error).toBe('unavailable')
     expect((await readSkv('skattekonto/transaktioner')).error).toBeNull()
   })
+})
+
+it('uses voucher status, not the existence of a link', () => {
+  for (const [status, label] of [['draft','Utkast'], ['posted','Bokförd'], ['reversed','Vänd'], ['cancelled','Makulerad']] as const) {
+    expect(voucherStatusLabel({ journal_entry_id: 'j', journal_entry: { status } })).toBe(label)
+  }
+  expect(voucherStatusLabel({ journal_entry_id: 'j', journal_entry: null })).toBe('Status saknas')
+  expect(voucherStatusLabel({ journal_entry_id: null, journal_link_removed_at: 'stamp' })).toBe('Länk borttagen')
+  expect(voucherStatusLabel({ journal_entry_id: null })).toBe('Ej bokförd')
 })

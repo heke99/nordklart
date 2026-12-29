@@ -102,7 +102,7 @@ export async function buildArsredovisningData(
     // carry from earlier phases. Caller-supplied overrides (passed in via
     // the second arg) still win, so the API can layer per-request edits on
     // top of the saved baseline if needed.
-    getNarrative(supabase, companyId, fiscalPeriodId).catch(() => null),
+    getNarrative(supabase, companyId, fiscalPeriodId),
   ])
 
   if (periodResult.error || !periodResult.data) {
@@ -140,19 +140,17 @@ export async function buildArsredovisningData(
     ?? (settings as { entity_type?: string } | null)?.entity_type
     ?? 'unknown'
   if (companyResult.error) throw companyResult.error
-  if (companyRow?.accounting_framework !== 'k2' && companyRow?.accounting_framework !== 'k3') {
+  if (companyRow?.entity_type !== 'aktiebolag') {
+    throw Object.assign(new Error('Den här årsredovisningen stöder endast aktiebolag.'), { code: 'ANNUAL_WRONG_ENTITY' })
+  }
+  const framework = narrative?.report_framework ?? companyRow.accounting_framework
+  if (framework !== 'k2' && framework !== 'k3') {
     throw Object.assign(new Error('Välj regelverk före årsredovisningen.'), {code:'ANNUAL_FRAMEWORK_REQUIRED'})
   }
-  const accountingFramework: AccountingFramework = companyRow.accounting_framework
+  const accountingFramework: AccountingFramework = framework
 
-  type AddressShape = { city?: string | null; postal_city?: string | null } | null
-  const addressUnknown = (settings as { address?: AddressShape } | null)?.address ?? null
-  const city =
-    narrative?.report_registered_office
-    ?? lockedCompanySnapshot?.registered_office
-    ?? lockedCompanySnapshot?.city
-    ?? (addressUnknown && (addressUnknown.city ?? addressUnknown.postal_city))
-    ?? null
+  // The postal city and the registered office can be different municipalities.
+  const city = narrative?.report_registered_office?.trim() || lockedCompanySnapshot?.registered_office?.trim() || null
 
   // Merge precedence: caller overrides → persisted narrative → boilerplate
   const persistedDescription = narrative?.description ?? undefined
@@ -504,12 +502,15 @@ export async function buildArsredovisningData(
       period_end: period.period_end,
     },
     accounting_framework: accountingFramework,
+    framework_assessment: narrative?.framework_assessment ?? null,
+    framework_version: narrative?.framework_version ?? null,
     formal_report,
     forvaltningsberattelse: {
       description:
         overrides.description ??
         persistedDescription ??
         '[Verksamhetsbeskrivning saknas – beskriv vad bolaget faktiskt har gjort och hur intäkterna har uppkommit.]',
+      turnover_comment: disclosureText(narrative?.turnover_comment) ?? null,
       important_events:
         overrides.important_events ??
         persistedEvents ??

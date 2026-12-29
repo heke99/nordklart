@@ -71,7 +71,7 @@ export default async function AgentOnboardingPage() {
       supabase
         .from('company_settings')
         .select(
-          'city, address_line1, postal_code, f_skatt, vat_registered, moms_period, fiscal_year_start_month, employee_count, has_employees',
+          'city, address_line1, postal_code, f_skatt, vat_registered, moms_period, fiscal_year_start_month',
         )
         .eq('company_id', companyId)
         .maybeSingle(),
@@ -140,8 +140,6 @@ interface CompanySettingsForPhaseB {
   vat_registered: boolean | null
   moms_period: string | null
   fiscal_year_start_month: number | null
-  employee_count: number | null
-  has_employees: boolean | null
 }
 
 function buildInitialFields(
@@ -205,11 +203,7 @@ function buildInitialFields(
     if (!fiscalPeriod && settings.fiscal_year_start_month != null) {
       fiscalPeriod = fiscalYearLabel(settings.fiscal_year_start_month)
     }
-    if (!employees && settings.employee_count != null) {
-      employees = String(settings.employee_count)
-    } else if (!employees && settings.has_employees != null) {
-      employees = settings.has_employees ? 'Ja' : 'Nej'
-    }
+
   }
 
   return {

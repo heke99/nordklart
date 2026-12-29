@@ -148,8 +148,10 @@ describe('POST /api/supplier-invoices', () => {
     expect(body).toEqual({ error: 'Unauthorized' })
   })
 
-  it('returns 404 when supplier not found', async () => {
-    enqueue({ data: null, error: { message: 'Not found' } })
+  it.each(['missing', 'archived'])('returns 404 for a %s supplier', async state => {
+    enqueue(state === 'missing'
+      ? { data: null, error: { message: 'Not found', code: 'PGRST116' } }
+      : { data: { id: VALID_UUID_2, archived_at: '2026-03-01T00:00:00Z' } })
 
     const request = createMockRequest('/api/supplier-invoices', {
       method: 'POST',

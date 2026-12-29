@@ -1874,8 +1874,9 @@ export const skatteverketExtension: Extension = {
 
         let query = ctx.supabase
           .from('skattekonto_transactions')
-          .select('*')
+          .select('*, journal_entry:journal_entries!skattekonto_transactions_journal_entry_id_fkey(status)')
           .eq('company_id', ctx.companyId)
+          .eq('journal_entry.company_id', ctx.companyId)
           .order('transaktionsdatum', { ascending: false })
 
         if (from) query = query.gte('transaktionsdatum', from)

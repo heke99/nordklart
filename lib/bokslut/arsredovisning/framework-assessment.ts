@@ -1,0 +1,211 @@
+import { z } from 'zod'
+
+// The two years immediately BEFORE the report year. Use the actual age of the
+// company/group, never the number of years imported into the application.
+const history = z.enum(['first', 'second', 'established']).nullish()
+const flag = z.boolean().nullish()
+const amount = z.number().nonnegative().finite().nullish()
+const figures = z.object({
+  employees: amount, // annual average
+  balance: amount,   // SEK
+  turnover: amount,  // SEK, adjusted to a twelve-month year
+}).nullish()
+
+export const FrameworkAssessmentSchema = z.object({
+  periodStart: z.iso.date(),
+  periodEnd: z.iso.date(),
+  entity: z.enum(['private_ab', 'public_ab', 'sole_trader', 'estate', 'housing', 'other']).nullish(),
+  history,
+  regulatedMarket: flag, // includes equivalent markets outside the EEA
+  specialRegulated: flag, // entities subject to ÅRKL or ÅRFL
+  previous: figures,
+  penultimate: figures,
+  groupRole: z.enum(['standalone', 'parent', 'subsidiary']).nullish(),
+  groupHistory: history,
+  groupRegulatedMarket: flag, // parent or any subsidiary
+  groupSpecialRegulated: flag, // subsidiary subject to ÅRKL or ÅRFL
+  groupConsolidated: flag, // figures after ÅRL 1:3 eliminations
+  groupPrevious: figures,
+  groupPenultimate: figures,
+  preparesGroupAccounts: flag,
+  foreignBranch: flag,
+  shareBasedPurchases: flag,
+  compoundInstruments: flag,
+  // Occasional payments only. Keeping the assets for an extended period is 'other'.
+  crypto: z.enum(['none', 'occasional_payment', 'other']).nullish(),
+  // K2 1.1B, latest completed annual report. Exclude untaxed reserves.
+  materialDeferredTax: flag,
+  buildingRevenuePercent: z.number().min(0).max(100).nullish(),
+  priorK2: flag,
+  normallyOutside1B: flag,
+  articlesRequireAudit: flag, // false only when the articles allow opting out
+  registeredAuditorAtYearEnd: flag,
+  auditGroupPrevious: figures, // after the specific eliminations in ABL 9:1
+  auditGroupPenultimate: figures,
+}).superRefine((input, ctx) => {
+  const endExclusive = new Date(input.periodStart)
+  endExclusive.setUTCMonth(endExclusive.getUTCMonth() + 18)
+  if (input.periodEnd < input.periodStart || Date.parse(input.periodEnd) >= endExclusive.getTime()) {
+    ctx.addIssue({ code: 'custom', path: ['periodEnd'], message: 'Kontrollera räkenskapsårets datum och längd (BFL 3 kap. 3 §).' })
+  }
+  for (const [age, last, earlier, path] of [
+    [input.history, input.previous, input.penultimate, 'history'],
+    [input.groupHistory, input.groupPrevious, input.groupPenultimate, 'groupHistory'],
+    [input.groupHistory, input.auditGroupPrevious, input.auditGroupPenultimate, 'groupHistory'],
+  ] as const) {
+    const present = (year: typeof last) => year && Object.values(year).some(value => value != null)
+    if ((age === 'first' && present(last)) || ((age === 'first' || age === 'second') && present(earlier))) {
+      ctx.addIssue({ code: 'custom', path: [path], message: 'Antalet räkenskapsår motsäger jämförelsetalen.' })
+    }
+  }
+})
+
+export type FrameworkAssessmentInput = z.infer<typeof FrameworkAssessmentSchema>
+type Size = 'small' | 'large' | null
+export interface FrameworkAssessment {
+  /** K2 eligibility only. Product support, K3 transition and audit are separate. */
+  status: 'eligible' | 'ineligible' | 'missing'
+  version: 'previous' | 'new' | null
+  size: Size
+  groupSize: Size
+  auditRequired: boolean | null
+  reasons: string[]
+  missing: string[]
+  versionReason: string
+}
+
+const large = { employees: 50, balance: 40_000_000, turnover: 80_000_000 }
+const grossGroup = { employees: 50, balance: 48_000_000, turnover: 96_000_000 }
+const lower = { employees: 3, balance: 1_500_000, turnover: 3_000_000 }
+
+// ÅRL 1:3, ABL 9:1 and BFNAR 2016:10 1.1C. Count criteria, not years.
+function exceeds(
+  age: FrameworkAssessmentInput['history'],
+  first: FrameworkAssessmentInput['previous'],
+  second: FrameworkAssessmentInput['previous'],
+  limits: typeof large,
+): boolean | null {
+  if (age === 'first' || age === 'second') return false
+  if (!first || !second) return null
+  let count = 0
+  let incomplete = false
+  for (const key of ['employees', 'balance', 'turnover'] as const) {
+    const a = first[key]
+    const b = second[key]
+    if (a == null || b == null) incomplete = true
+    else if (a > limits[key] && b > limits[key]) count++
+  }
+  if (count >= 2) return true
+  return incomplete ? null : false
+}
+
+function classify(...grounds: (boolean | null | undefined)[]): Size {
+  if (grounds.includes(true)) return 'large'
+  return grounds.every(v => v === false) ? 'small' : null
+}
+
+// BFNAR 2024:4, BFNAR 2025:2 and 2025:3, commencement provisions.
+function selectVersion(i: FrameworkAssessmentInput): Pick<FrameworkAssessment, 'version' | 'versionReason'> {
+  if (i.periodStart < '2024-07-01') {
+    return { version: null, versionReason: 'Äldre period kräver separat versionskontroll.' }
+  }
+  if (i.periodStart >= '2026-01-01') {
+    return { version: 'new', versionReason: 'Räkenskapsåret inleddes efter 31 december 2025.' }
+  }
+  if (i.periodStart > '2025-06-30' && i.periodEnd >= '2026-12-31') {
+    if (i.history == null) return { version: null, versionReason: 'Ange om detta är verksamhetens första räkenskapsår.' }
+    if (i.history === 'first') {
+      return { version: 'new', versionReason: 'Nystart efter 30 juni 2025 med förlängt första år som slutar tidigast 31 december 2026.' }
+    }
+  }
+  return { version: 'previous', versionReason: 'Räkenskapsåret inleddes 1 juli 2024–31 december 2025 utan undantag för nystart.' }
+}
+
+function audit(i: FrameworkAssessmentInput, companyExceeds: boolean | null): boolean | null {
+  if (i.entity === 'public_ab') return true
+  if (i.entity !== 'private_ab') return null
+  if (i.articlesRequireAudit || i.registeredAuditorAtYearEnd || companyExceeds) return true
+  const groupExceeds = i.groupRole === 'parent'
+    ? exceeds(i.groupHistory, i.auditGroupPrevious, i.auditGroupPenultimate, lower)
+    : false
+  if (groupExceeds) return true
+  if (!i.groupRole || groupExceeds == null || companyExceeds == null || i.articlesRequireAudit == null ||
+      i.registeredAuditorAtYearEnd == null || i.specialRegulated !== false || i.regulatedMarket !== false) return null
+  return false
+}
+
+export function assessFramework(input: FrameworkAssessmentInput): FrameworkAssessment {
+  const parsed = FrameworkAssessmentSchema.safeParse(input)
+  if (!parsed.success) {
+    return {
+      status: 'missing', version: null, size: null, groupSize: null, auditRequired: null,
+      reasons: [], missing: parsed.error.issues.map(issue => issue.path.join('.') + ': ' + issue.message),
+      versionReason: 'Kontrollera prövningsunderlaget.',
+    }
+  }
+  const i = parsed.data
+  const { version, versionReason } = selectVersion(i)
+  const size = classify(i.regulatedMarket, exceeds(i.history, i.previous, i.penultimate, large))
+  const groupSize = i.groupRole === 'parent' || i.groupRole === 'subsidiary'
+    ? classify(i.regulatedMarket || i.groupRegulatedMarket, i.groupSpecialRegulated,
+      i.groupConsolidated == null ? null : exceeds(i.groupHistory, i.groupPrevious, i.groupPenultimate, i.groupConsolidated ? large : grossGroup))
+    : null
+  const companyExceeds = exceeds(i.history, i.previous, i.penultimate, lower)
+  const auditRequired = audit(i, companyExceeds)
+  const reasons: string[] = []
+  const missing: string[] = []
+  const check = (v: boolean | null | undefined, question: string, reason: string) => {
+    if (v == null) missing.push(question)
+    else if (v) reasons.push(reason)
+  }
+
+  if (!version) missing.push(versionReason)
+  if (!i.entity || i.entity === 'other') missing.push('Kontrollera företagsformen särskilt.')
+  if (i.entity === 'public_ab') reasons.push('Publika aktiebolag får inte tillämpa K2.')
+  if (i.entity === 'sole_trader' || i.entity === 'estate') reasons.push('Fysiska personer och dödsbon omfattas inte av K2 för årsredovisning. Pröva bokslutsreglerna separat.')
+  check(i.specialRegulated, 'Ange om särskild årsredovisningslag gäller.', 'Företaget omfattas av särskild årsredovisningslag.')
+  if (size === 'large') reasons.push(i.regulatedMarket ? 'Handel på reglerad eller motsvarande marknad gör företaget större.' : 'Företaget är större enligt ÅRL 1 kap. 3 §.')
+  if (size == null) {
+    if (i.regulatedMarket == null) missing.push('Ange om överlåtbara värdepapper handlas på reglerad eller motsvarande marknad.')
+    if (exceeds(i.history, i.previous, i.penultimate, large) == null) missing.push('Ange företagets faktiska ålder och jämförelsetal för de två föregående åren.')
+  }
+  if (!i.groupRole) missing.push('Ange företagets koncernroll.')
+  if (i.groupRole === 'parent') {
+    if (groupSize === 'large') reasons.push('Moderföretag i en större koncern får inte tillämpa K2.')
+    else {
+      if (!groupSize) missing.push('Ange koncernens jämförelsetal, elimineringar, reglerad handel och specialreglerade dotterföretag.')
+      check(i.preparesGroupAccounts, 'Ange om koncernredovisning upprättas.', 'Moderföretag som upprättar koncernredovisning får inte tillämpa K2.')
+    }
+  }
+  let exception: string | null = null
+  if (version === 'new') {
+    if (i.entity === 'housing') reasons.push('Bostadsrättsföreningar och bostadsföreningar omfattas inte av nya K2.')
+    check(i.foreignBranch, 'Ange om utländsk filial funnits under året.', 'Utländsk filial under året hindrar K2.')
+    check(i.shareBasedPurchases, 'Ange om köp gjorts mot aktierelaterad ersättning.', 'Förvärv mot aktierelaterad ersättning hindrar K2.')
+    check(i.compoundInstruments, 'Ange om instrument enligt K2 1.1A h funnits under året.', 'Sammansatta finansiella instrument enligt K2 1.1A h hindrar K2.')
+    if (!i.crypto) missing.push('Ange eventuell användning och innehav av kryptotillgångar.')
+    if (i.crypto === 'other') reasons.push('Kryptotillgångarna omfattas inte av undantaget för enstaka betalningar.')
+
+    if (companyExceeds === false) exception = 'Undantag enligt K2 1.1C första stycket.'
+    else if (i.priorK2 && i.normallyOutside1B) exception = 'Fortsatt K2 enligt 1.1C andra stycket.'
+    else {
+      const building = i.buildingRevenuePercent == null ? null : i.buildingRevenuePercent >= 75
+      const blocked = i.materialDeferredTax || building
+      const possibleException = companyExceeds == null || (i.priorK2 !== false && i.normallyOutside1B !== false)
+      if (blocked && possibleException) missing.push('Pröva undantagen i 1.1C med tvåårstal, tidigare K2 och normala förhållanden.')
+      else if (blocked) {
+        if (i.materialDeferredTax) reasons.push('Väsentlig uppskjuten skatteskuld enligt K2 1.1B a.')
+        if (building) reasons.push('Byggnader genererar minst 75 procent av nettoomsättningen enligt K2 1.1B b.')
+      } else {
+        if (i.materialDeferredTax == null) missing.push('Bedöm väsentlig uppskjuten skatteskuld enligt senaste färdigställda årsredovisning.')
+        if (building == null) missing.push('Ange byggnadernas andel av nettoomsättningen enligt senaste färdigställda årsredovisning.')
+      }
+    }
+  }
+  const status = reasons.length ? 'ineligible' : missing.length ? 'missing' : 'eligible'
+  if (status === 'eligible') {
+    reasons.push('Mindre företag enligt ÅRL 1 kap. 3 § utan tillämpligt K2-hinder.')
+    if (exception) reasons.push(exception)
+  }
+  return { status, version, versionReason, size, groupSize, auditRequired, reasons, missing }
+}

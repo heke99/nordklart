@@ -1,6 +1,6 @@
 export const BANKGIRO_APPLICATION_STEPS = [
   'Utkast',
-  'Inskickad',
+  'Mottagen av Nordklart',
   'Behöver komplettering',
   'Under granskning',
   'Godkänd',
@@ -12,7 +12,7 @@ export function bankgiroStatusLabel(status?: string | null) {
   const labels: Record<string, string> = {
     not_requested: 'Ej påbörjad',
     draft: 'Utkast',
-    submitted: 'Inskickad',
+    submitted: 'Mottagen av Nordklart',
     needs_information: 'Behöver komplettering',
     under_review: 'Under granskning',
     approved: 'Godkänd',

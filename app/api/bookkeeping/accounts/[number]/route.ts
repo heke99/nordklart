@@ -34,15 +34,17 @@ export const DELETE = withRouteContext<{ params: Promise<{ number: string }> }>(
       )
     }
 
-    // Check if account is referenced in posted journal entries
-    const { count } = await supabase
+    // Draft lines also retain their account references.
+    const { count, error: usageError } = await supabase
       .from('journal_entry_lines')
-      .select('id', { count: 'exact', head: true })
+      .select('id, journal_entries!inner(company_id)', { count: 'exact', head: true })
+      .eq('journal_entries.company_id', companyId)
       .eq('account_number', number)
 
+    if (usageError) return NextResponse.json({ error: 'Kunde inte kontrollera kontots användning' }, { status: 500 })
     if (count && count > 0) {
       return NextResponse.json(
-        { error: 'Kontot kan inte tas bort eftersom det används i bokförda verifikationer. Inaktivera det istället.' },
+        { error: 'Kontot kan inte tas bort eftersom det används i utkast eller bokförda verifikationer. Inaktivera det istället.' },
         { status: 400 }
       )
     }
@@ -84,6 +86,7 @@ export const PUT = withRouteContext<{ params: Promise<{ number: string }> }>(
       .select()
       .single()
 
+    if (error?.code === 'PGRST116') return NextResponse.json({ error: 'Kontot hittades inte' }, { status: 404 })
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
     }

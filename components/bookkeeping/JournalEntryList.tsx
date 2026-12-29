@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -55,7 +55,14 @@ export default function JournalEntryList({ periodId }: Props) {
   const [page, setPage] = useState(0)
   const [attachmentCounts, setAttachmentCounts] = useState<Record<string, number>>({})
   const [noDocRequired, setNoDocRequired] = useState<Map<string, string | null>>(new Map())
-  const [showMissingOnly, setShowMissingOnly] = useState(false)
+  const showMissingOnly = useSearchParams().get('missingUnderlag') === 'true'
+  function setShowMissingOnly(value: boolean) {
+    const next = new URL(location.href)
+    if (value) next.searchParams.set('missingUnderlag', 'true')
+    else next.searchParams.delete('missingUnderlag')
+    setPage(0)
+    window.history.replaceState(null, '', next)
+  }
   const [correctionEntry, setCorrectionEntry] = useState<JournalEntry | null>(null)
   const [previewEntryId, setPreviewEntryId] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<'date_desc' | 'date_asc' | 'voucher_asc' | 'voucher_desc'>('date_desc')
@@ -112,45 +119,9 @@ export default function JournalEntryList({ periodId }: Props) {
     }
   }
 
-  const fetchAttachmentCounts = useCallback(async (entryIds: string[], signal: AbortSignal) => {
-    if (entryIds.length === 0) return
-    try {
-      const res = await fetch(
-        `/api/documents/counts?journal_entry_ids=${entryIds.join(',')}`, { signal }
-      )
-      const { data } = await res.json()
-      if (!signal.aborted) setAttachmentCounts(data || {})
-    } catch {
-      // Non-critical — silently ignore
-    }
-  }, [])
-
-  const fetchNoDocRequired = useCallback(async () => {
-    try {
-      const res = await fetch('/api/bookkeeping/no-doc-required')
-      if (!res.ok) return
-      const { data } = await res.json()
-      const map = new Map<string, string | null>()
-      for (const row of (data || []) as { journal_entry_id: string; reason: string | null }[]) {
-        map.set(row.journal_entry_id, row.reason)
-      }
-      setNoDocRequired(map)
-    } catch {
-      // Non-critical — silently ignore
-    }
-  }, [])
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState inside
-    // fetchNoDocRequired does not run directly within the effect body.
-    const timer = setTimeout(() => {
-      fetchNoDocRequired()
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [fetchNoDocRequired])
-
   const params = new URLSearchParams({
     limit: String(pageSize),
+    missingUnderlag: String(showMissingOnly),
     offset: String(page * pageSize),
     sort_by: sortBy,
   })
@@ -175,11 +146,21 @@ export default function JournalEntryList({ periodId }: Props) {
           setPage(0)
           return
         }
+        const counts: Record<string, number> = {}
+        const exempt = new Map<string, string | null>()
+        for (const entry of data) {
+          if (!Number.isInteger(entry.attachment_count) || entry.attachment_count < 0 || typeof entry.exempt !== 'boolean') {
+            throw new Error('Incomplete attachment information')
+          }
+          counts[entry.id] = entry.attachment_count
+          if (entry.exempt) exempt.set(entry.id, entry.exemption_reason)
+        }
+        setAttachmentCounts(counts)
+        setNoDocRequired(exempt)
         setEntries(data)
         setCount(total || 0)
         setLoadError(false)
         setLoadedKey(requestKey)
-        void fetchAttachmentCounts(data.map((e: JournalEntry) => e.id), signal)
       })
       .catch(() => {
         if (signal.aborted) return
@@ -189,11 +170,12 @@ export default function JournalEntryList({ periodId }: Props) {
         setLoadedKey(requestKey)
       })
     return () => controller.abort()
-  }, [url, requestKey, page, fetchAttachmentCounts])
+  }, [url, requestKey, page])
 
   const handleAttachmentCountChange = useCallback((entryId: string, count: number) => {
-    setAttachmentCounts((prev) => ({ ...prev, [entryId]: count }))
-  }, [])
+    if (showMissingOnly && count > 0) setReload(v => v + 1)
+    else setAttachmentCounts((prev) => ({ ...prev, [entryId]: count }))
+  }, [showMissingOnly])
 
   const toggleExpand = (id: string) => {
     setExpandedId(expandedId === id ? null : id)
@@ -242,7 +224,7 @@ export default function JournalEntryList({ periodId }: Props) {
     )
   }
 
-  if (entries.length === 0 && !dateFrom && !dateTo && seriesFilter === 'all') {
+  if (!showMissingOnly && entries.length === 0 && !dateFrom && !dateTo && seriesFilter === 'all') {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center py-12">
@@ -258,15 +240,7 @@ export default function JournalEntryList({ periodId }: Props) {
     )
   }
 
-  const filteredEntries = showMissingOnly
-    ? entries.filter(
-        (e) =>
-          NEEDS_ATTACHMENT.has(e.source_type) &&
-          !attachmentCounts[e.id] &&
-          e.status === 'posted' &&
-          !noDocRequired.has(e.id)
-      )
-    : entries
+  const filteredEntries = entries
 
   return (
     <div className="space-y-4">
@@ -284,7 +258,7 @@ export default function JournalEntryList({ periodId }: Props) {
             </Label>
             {showMissingOnly && (
               <Badge variant="secondary" className="text-xs">
-                {filteredEntries.length}
+                {count}
               </Badge>
             )}
           </div>
@@ -629,6 +603,7 @@ export default function JournalEntryList({ periodId }: Props) {
                       initialReason={noDocRequired.get(entry.id) ?? null}
                       canWrite={canWrite}
                       onChange={(exempted, reason) => {
+                        if (showMissingOnly && exempted) fetchEntries()
                         setNoDocRequired((prev) => {
                           const next = new Map(prev)
                           if (exempted) next.set(entry.id, reason ?? null)

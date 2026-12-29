@@ -130,7 +130,7 @@ export default function ArticleDetailPage({
   async function handleDeactivate() {
     if (!article) return
     const ok = await confirmAction({
-      title: t('deactivate_confirm_title', { name: article.name }),
+      title: t('deactivate_confirm_title', { name: [article.article_number, article.name].filter(Boolean).join(' · ') }),
       description: t('deactivate_confirm_description'),
       confirmLabel: t('deactivate_confirm_label'),
       variant: 'destructive',
@@ -175,7 +175,7 @@ export default function ArticleDetailPage({
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 [overflow-wrap:anywhere]">
         <div>
           <Link
             href="/articles"
@@ -190,7 +190,7 @@ export default function ArticleDetailPage({
             </div>
             <div>
               <h1 className="font-display text-2xl md:text-3xl font-medium tracking-tight">{article.name}</h1>
-              <div className="flex items-center gap-2 mt-1">
+              <div className="flex flex-wrap items-center gap-2 mt-1">
                 <Badge variant="secondary">{t(ARTICLE_TYPE_KEY[article.type])}</Badge>
                 {article.article_number && (
                   <span className="text-sm text-muted-foreground tabular-nums">
@@ -205,7 +205,7 @@ export default function ArticleDetailPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"

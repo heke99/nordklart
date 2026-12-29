@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { roundOre } from '@/lib/money'
 import { useTranslations } from 'next-intl'
+import { loadRegister } from '@/lib/api/load-register'
 import { createClient } from '@/lib/supabase/client'
 import { useForm, useFieldArray, Controller } from 'react-hook-form'
 import { Reorder } from 'framer-motion'
@@ -312,7 +313,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
         },
   })
 
-  useUnsavedChanges(isDirty)
+  const confirmLeaving = useUnsavedChanges(isDirty, t('leave_dirty'))
 
   // Set date defaults on client only to avoid hydration mismatch. Skipped when
   // editing — the draft's own dates are already loaded into the form.
@@ -357,22 +358,16 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
 
   useEffect(() => {
     if (!company?.id) return
-    fetchCustomers()
+    const controller = new AbortController()
+    const signal = controller.signal
+    fetchCustomers(signal)
     fetchDefaultNotes()
-    fetchArticles()
+    loadRegister<ArticleOption>('articles', company.id, signal).then(data => {
+      if (!signal.aborted) setArticles(data ?? [])
+    })
     fetchRevenueAccounts()
+    return () => controller.abort()
   }, [company?.id])
-
-  async function fetchArticles() {
-    if (!company?.id) return
-    const { data } = await supabase
-      .from('articles')
-      .select('id, article_number, name, unit, price_excl_vat, vat_rate, revenue_account')
-      .eq('company_id', company.id)
-      .eq('active', true)
-      .order('name')
-    setArticles((data ?? []) as ArticleOption[])
-  }
 
   async function fetchRevenueAccounts() {
     if (!company?.id) return
@@ -562,15 +557,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     }
   }, [watchCustomerId, customers, setValue])
 
-  async function fetchCustomers() {
+  async function fetchCustomers(signal: AbortSignal) {
     if (!company?.id) return
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('company_id', company.id)
-      .order('name', { ascending: true })
-
-    if (error) {
+    const data = await loadRegister<Customer>('customers', company.id, signal)
+    if (signal.aborted) return
+    if (!data) {
+      setCustomers([])
       toast({
         title: t('load_customers_failed_title'),
         description: t('load_customers_failed_description'),
@@ -624,7 +616,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const availableRates = selectedCustomer
     ? getAvailableVatRates(selectedCustomer.customer_type, selectedCustomer.vat_number_validated)
     : []
-  const isRateLocked = availableRates.length === 1
+  const isRateLocked = availableRates.length <= 1
   // A non-momsregistrerad company never charges VAT: hide the Moms column and
   // book every line momsfritt. `vatRegistered` is the single switch the whole
   // form keys off — no rate picker, no warning, no VAT in the totals/preview.
@@ -1112,7 +1104,11 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   return (
     <div className="space-y-8">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label={t('back')}>
+        <Button variant="ghost" size="icon" onClick={() => {
+          if (!confirmLeaving()) return
+          if (initial) router.push(`/invoices/${initial.id}`)
+          else router.push('/invoices')
+        }} aria-label={t('back')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -1242,14 +1238,14 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                       <SortableRow
                         key={field.id}
                         value={field}
-                        handleLabel={t('drag_handle_aria')}
+                        handleLabel={t('drag_handle_aria', { row: index + 1 })}
                         disabled={fields.length === 1}
                       >
                         <div className="rounded-lg border bg-card p-4 md:rounded-none md:border-0 md:bg-transparent md:p-0">
                           <div className="flex items-end gap-2">
                             <div className="flex-1 space-y-1">
-                              <Label className="text-xs text-muted-foreground">{t('text_row_label')}</Label>
-                              <Input
+                              <Label htmlFor={`invoice-${index}-text_row`} className="text-xs text-muted-foreground">{t('text_row_label')}</Label>
+                              <Input id={`invoice-${index}-text_row`} aria-label={t('row_field', { label: t('text_row_label'), row: index + 1 })}
                                 placeholder={t('text_row_placeholder')}
                                 {...register(`items.${index}.description`)}
                               />
@@ -1261,7 +1257,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                               className="shrink-0 min-h-[44px] min-w-[44px] text-muted-foreground hover:text-destructive"
                               onClick={() => remove(index)}
                               disabled={fields.length === 1}
-                              aria-label={t('remove_row_aria')}
+                              aria-label={t('remove_row_aria', { row: index + 1 })}
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -1283,7 +1279,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                             variant="ghost"
                             size="icon"
                             className={triggerClassName}
-                            aria-label={t('row_actions_aria')}
+                            aria-label={t('row_actions_aria', { row: index + 1 })}
                           >
                             <MoreVertical className="h-4 w-4" />
                           </Button>
@@ -1355,7 +1351,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                         className={triggerClassName}
                         onClick={() => remove(index)}
                         disabled={fields.length === 1}
-                        aria-label={t('remove_row_aria')}
+                        aria-label={t('remove_row_aria', { row: index + 1 })}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -1364,7 +1360,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                     <SortableRow
                       key={field.id}
                       value={field}
-                      handleLabel={t('drag_handle_aria')}
+                      handleLabel={t('drag_handle_aria', { row: index + 1 })}
                       disabled={fields.length === 1}
                     >
                     <div
@@ -1422,8 +1418,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                       {/* Description + mobile delete button */}
                       <div className="flex items-start gap-2 md:contents">
                         <div className={`flex-1 space-y-1 ${descColSpan} md:space-y-2`}>
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('description_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-description`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('description_label')}</Label>
+                          <Input id={`invoice-${index}-description`} aria-label={t('row_field', { label: t('description_label'), row: index + 1 })}
                             placeholder={t('description_placeholder')}
                             {...register(`items.${index}.description`)}
                           />
@@ -1439,8 +1435,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                       {/* Antal, Enhet, à-pris */}
                       <div className="grid grid-cols-3 gap-2 md:contents">
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('quantity_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-quantity`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('quantity_label')}</Label>
+                          <Input id={`invoice-${index}-quantity`} aria-label={t('row_field', { label: t('quantity_label'), row: index + 1 })}
                             type="number"
                             step="0.01"
                             inputMode="decimal"
@@ -1449,13 +1445,13 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           />
                         </div>
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_label')}</Label>
+                          <Label htmlFor={`invoice-${index}-unit`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_label')}</Label>
                           <Controller
                             name={`items.${index}.unit`}
                             control={control}
                             render={({ field }) => (
                               <Select value={field.value} onValueChange={field.onChange}>
-                                <SelectTrigger>
+                                <SelectTrigger id={`invoice-${index}-unit`} aria-label={t('row_field', { label: t('unit_label'), row: index + 1 })}>
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1470,8 +1466,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           />
                         </div>
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_price_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-unit_price`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_price_label')}</Label>
+                          <Input id={`invoice-${index}-unit_price`} aria-label={t('row_field', { label: t('unit_price_label'), row: index + 1 })}
                             type="number"
                             step="any"
                             inputMode="decimal"
@@ -1485,7 +1481,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           momsregistrerad (no VAT may be charged). */}
                       {vatRegistered && (
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('vat_label')}</Label>
+                          <Label htmlFor={`invoice-${index}-vat`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('vat_label')}</Label>
                           <Controller
                             name={`items.${index}.vat_rate`}
                             control={control}
@@ -1495,8 +1491,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                                 onValueChange={(v) => field.onChange(Number(v))}
                                 disabled={isRateLocked}
                               >
-                                <SelectTrigger>
-                                  <SelectValue />
+                                <SelectTrigger id={`invoice-${index}-vat`} aria-label={t('row_field', { label: t('vat_label'), row: index + 1 })}>
+                                  {selectedCustomer ? <SelectValue /> : <span>{t('choose_customer_first')}</span>}
                                 </SelectTrigger>
                                 <SelectContent>
                                   {availableRates.map((opt) => (

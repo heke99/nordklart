@@ -67,7 +67,7 @@ export function DestructiveConfirmDialog({
             >
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
               <DialogTitle>{title}</DialogTitle>
               <DialogDescription>{description}</DialogDescription>
             </div>

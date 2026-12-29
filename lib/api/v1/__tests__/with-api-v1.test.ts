@@ -293,6 +293,37 @@ describe('withApiV1 — company membership', () => {
 })
 
 describe('withApiV1 — idempotency', () => {
+  it('F43 allows preview, one real write and a replay after a lost response using one key', async () => {
+    mockValidate.mockResolvedValue({ userId: 'user-1', companyId: 'company-1', scopes: ['invoices:write'], mode: 'live' })
+    mockServiceClient.mockReturnValue(makeSupabaseStub({ company_id: 'company-1', role: 'owner' }))
+    let saved: unknown = null
+    let writes = 0
+    mockCheckIdempotency.mockImplementation(async () => saved)
+    mockStoreIdempotency.mockImplementation(async (_db, _user, _company, _key, _hash, status, body) => {
+      saved = { status, body }
+    })
+    const handler = withApiV1<CompanyRouteParams>('invoices.create', async (_req, ctx) =>
+      ok(ctx.dryRun ? { preview: true } : { id: ++writes }, { requestId: ctx.requestId, dryRun: ctx.dryRun }),
+    { requireScope: 'invoices:write', requireIdempotencyKey: true })
+    const invoke = (query = '') => handler(makeRequest('https://x.test/api/v1/companies/company-1/invoices' + query, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer nordklart_sk_x', 'Idempotency-Key': 'key-1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ customer_id: 'cust-1' }),
+    }), companyParams('company-1'))
+    expect((await (await invoke('?dry_run=true')).json()).data).toEqual({ preview: true })
+    expect(mockCheckIdempotency).not.toHaveBeenCalled()
+    expect(mockStoreIdempotency).not.toHaveBeenCalled()
+    expect((await (await invoke()).json()).data).toEqual({ id: 1 })
+    const retry = await invoke()
+    expect(retry.headers.get('Idempotent-Replayed')).toBe('true')
+    expect((await retry.json()).data).toEqual({ id: 1 })
+    expect((await (await invoke('?dry_run=true')).json()).data).toEqual({ preview: true })
+    expect(writes).toBe(1)
+    expect(mockStoreIdempotency).toHaveBeenCalledTimes(1)
+    mockCheckIdempotency.mockResolvedValue(null)
+    mockStoreIdempotency.mockResolvedValue(undefined)
+  })
+
   it('replays a cached response when the idempotency key matches', async () => {
     mockValidate.mockResolvedValue({
       userId: 'user-1',

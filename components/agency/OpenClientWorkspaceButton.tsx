@@ -11,14 +11,14 @@ import { switchCompany } from '@/lib/company/actions'
  * navigation to /app — the same teardown semantics as CompanySwitcher, so
  * nothing from the previous company context can survive the switch.
  */
-export function OpenClientWorkspaceButton({ companyId }: { companyId: string }) {
+export function OpenClientWorkspaceButton({ companyId, companyName }: { companyId: string; companyName?: string }) {
   const { toast } = useToast()
   const [isPending, setIsPending] = useState(false)
 
   const openWorkspace = async () => {
     if (isPending) return
     setIsPending(true)
-    const result = await switchCompany(companyId)
+    const result = await switchCompany(companyId).catch(() => ({ error: 'Försök igen.' }))
     if (result.error) {
       setIsPending(false)
       toast({
@@ -41,7 +41,7 @@ export function OpenClientWorkspaceButton({ companyId }: { companyId: string }) 
   }
 
   return (
-    <Button variant="ghost" size="sm" onClick={openWorkspace} disabled={isPending}>
+    <Button aria-label={companyName ? `Öppna ${companyName}` : undefined} variant="ghost" size="sm" onClick={openWorkspace} disabled={isPending}>
       {isPending ? (
         <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
       ) : (

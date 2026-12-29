@@ -2454,6 +2454,8 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     sru_code: '7212',
     k2_excluded: false,
   },
+  // INK2R 2.26, BAS INK2_P1_intervall-241119 (2024-11-19), accounts 1900–1999.
+  // NE B9 has a separate form-specific mapping (7280).
   {
     account_number: '1910',
     account_name: 'Kassa',
@@ -2462,7 +2464,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Kontanta pengar i företagets kassa.',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2473,7 +2475,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Huvudkassa',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2484,7 +2486,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Kassa 2',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2495,7 +2497,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Kassa 3',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2506,7 +2508,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Pengar på företagets PlusGiro-konto.',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2517,7 +2519,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Företagets huvudsakliga bankkonto för dagliga in- och utbetalningar.',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2528,7 +2530,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Ytterligare bankkonton utöver huvudkontot, t.ex. sparkonto.',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2539,7 +2541,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Bankcertifikat och liknande kortfristiga vardepapper.',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2550,7 +2552,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Koncernkonto moderföretag',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2561,7 +2563,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Särskilda bankkonton',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2572,7 +2574,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Upphovsmannakonto',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2583,7 +2585,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Skogskonto',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2594,7 +2596,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Spärrade bankmedel',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2605,7 +2607,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Övriga särskilda bankkonton',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2616,7 +2618,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Valutakonton',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
   {
@@ -2627,7 +2629,7 @@ export const CLASS_1_ACCOUNTS: BASReferenceAccount[] = [
     account_type: 'asset',
     normal_balance: 'debit',
     description: 'Redovisningsmedel',
-    sru_code: '7212',
+    sru_code: '7281',
     k2_excluded: false,
   },
 ]

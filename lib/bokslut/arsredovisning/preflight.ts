@@ -68,6 +68,11 @@ export function runAnnualReportPreflight(
   const add = (value: AnnualReportPreflightIssue) => issues.push(value)
 
   for (const problem of annualIntegrityProblems(data)) {
+    if (['FRAMEWORK_ASSESSMENT_REQUIRED','TURNOVER_COMMENT_REQUIRED'].includes(problem.code)) {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message,
+        [{ id: 'edit_narrative', label: 'Komplettera årsredovisningen' }]))
+      continue
+    }
     const asset = problem.code.startsWith('K2_ASSET')
     add(issue(problem.code, 'blocking', asset ? 'ledger' : 'annual_report', problem.message,
       asset ? [{ id: 'show_balance_analysis', label: 'Stäm av anläggningsregistret' }]

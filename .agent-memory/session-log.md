@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — femte genomförandeomgången
+
+Första nya valutaprovet stoppades när SEK-saldot efter omvärdering jämfördes med ursprungskurs. Avgränsad rättning i 153100 och PG-omprov godkänt. Ny kontroll av liggaren fann felaktig historisk textjämförelse. Två tidigare överhoppade SIE-prov har nu syntetiska data.
+
 ## 2026-12-29 — fjärde genomförandeomgången
 
 Databasomgång på tidigare kopia med 524 migreringar gav tre fel. Ny kontroll av ordningen mellan faktura- och betalningsvillkor. Rättade även en gammal testdubbel för påminnelselänk.

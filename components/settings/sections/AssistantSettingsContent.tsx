@@ -1,6 +1,6 @@
 'use client'
 
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { AgentMemoryPanel } from '@/components/settings/AgentMemoryPanel'
 import { AgentSkillsPanel } from '@/components/settings/AgentSkillsPanel'
@@ -14,20 +14,16 @@ type View = 'memory' | 'skills' | 'faq'
 
 export function AssistantSettingsContent() {
   const searchParams = useSearchParams()
-  const router = useRouter()
   const param = searchParams.get('view')
   const view: View = param === 'skills' ? 'skills' : param === 'faq' ? 'faq' : 'memory'
 
   function setView(next: string) {
-    // 'memory' is the default — keep its URL clean (no query string).
-    router.replace(
-      next === 'skills'
-        ? '/settings/assistant?view=skills'
-        : next === 'faq'
-          ? '/settings/assistant?view=faq'
-          : '/settings/assistant',
-      { scroll: false },
-    )
+    // A soft navigation intercepts the full-page route as a settings dialog.
+    // Replace only the query so Next keeps the current full-page or modal tree.
+    const url = new URL(window.location.href)
+    if (next === 'memory') url.searchParams.delete('view')
+    else url.searchParams.set('view', next)
+    window.history.replaceState(null, '', url.href)
   }
 
   return (

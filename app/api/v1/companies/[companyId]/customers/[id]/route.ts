@@ -493,7 +493,7 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       }
 
       return dryRunPreview(
-        { ...current, archived_at: new Date().toISOString() },
+        { ...current, archived_at: current.archived_at ?? new Date().toISOString() },
         { requestId: ctx.requestId, log: ctx.log },
       )
     }

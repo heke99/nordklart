@@ -82,7 +82,8 @@ async function runHealthCheck(): Promise<CheckResult> {
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
     const { error } = await supabase
       .from('fiscal_periods')
-      .select('id', { count: 'exact', head: true })
+      // Probe reachability only. An exact count scans every fiscal period.
+      .select('id', { head: true })
       .limit(1)
 
     if (error) {

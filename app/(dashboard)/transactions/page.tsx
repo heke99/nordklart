@@ -1897,7 +1897,7 @@ export default function TransactionsPage() {
 
       {/* Batch mode floating action bar */}
       {isBatchMode && selectedIds.size > 0 && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 bg-background border rounded-xl shadow-lg px-4 py-3">
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex w-[calc(100%-1rem)] max-w-[calc(100%-1rem)] sm:w-max max-h-[50dvh] overflow-y-auto flex-wrap items-center justify-center gap-2 bg-background border rounded-xl shadow-lg px-3 py-3">
           {batchProgress ? (
             <>
               <Badge variant="secondary">

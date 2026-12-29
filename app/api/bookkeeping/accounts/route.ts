@@ -17,7 +17,7 @@ export const GET = withRouteContext('bookkeeping.accounts.get', async (request, 
         .from('chart_of_accounts')
         .select('*')
         .eq('company_id', companyId)
-        .order('sort_order')
+        .order('sort_order').order('id')
 
       if (activeOnly) {
         query = query.eq('is_active', true)

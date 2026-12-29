@@ -12,11 +12,11 @@ export function generateMetadata(): Metadata {
 export default function DPAPage() {
   const { appName, legalEntity, privacyEmail } = getBranding()
   return (
-    <div className="min-h-screen bg-background py-12 px-4">
+    <div className="min-h-screen bg-background py-12 px-4 [overflow-wrap:anywhere]">
       <div className="max-w-3xl mx-auto space-y-8">
         <div className="text-center space-y-2">
           <h1 className="font-display text-3xl md:text-4xl tracking-tight text-foreground">
-            Personuppgiftsbitradesavtal (DPA)
+            Personuppgiftsbiträdesavtal (DPA)
           </h1>
           <p className="text-sm text-muted-foreground">
             Enligt GDPR Art. 28 &middot; Senast uppdaterad: 2026-06-03
@@ -29,7 +29,7 @@ export default function DPAPage() {
           </CardHeader>
           <CardContent className="prose prose-sm max-w-none">
             <p>
-              Detta personuppgiftsbitradesavtal (&quot;DPA&quot;) ingår mellan:
+              Detta personuppgiftsbiträdesavtal (&quot;DPA&quot;) ingår mellan:
             </p>
             <ul>
               <li><strong>Personuppgiftsansvarig (&quot;den Ansvarige&quot;):</strong> Du som användare av {appName},
@@ -243,7 +243,7 @@ export default function DPAPage() {
         <Card>
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground text-center">
-              Detta personuppgiftsbitradesavtal träder i kraft när du skapar ett konto på
+              Detta personuppgiftsbiträdesavtal träder i kraft när du skapar ett konto på
               {' '}{appName} och gäller så länge du använder tjänsten. För frågor, kontakta oss
               på {privacyEmail}.
             </p>

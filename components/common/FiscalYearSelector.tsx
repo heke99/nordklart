@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useId, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { Label } from '@/components/ui/label'
@@ -80,6 +80,7 @@ export function FiscalYearSelector({
   const t = useTranslations('fiscal_year')
   const [periods, setPeriods] = useState<FiscalPeriod[]>([])
   const [loaded, setLoaded] = useState(false)
+  const triggerId = useId()
   const effectiveLabel = label === null ? null : (label ?? t('label'))
   const effectiveCompanyId = companyId ?? company?.id ?? null
 
@@ -168,14 +169,14 @@ export function FiscalYearSelector({
 
   return (
     <div className={className}>
-      {effectiveLabel && <Label>{effectiveLabel}</Label>}
-      <div className={`flex items-center gap-2 ${effectiveLabel ? 'mt-1' : ''}`}>
+      {effectiveLabel && <Label htmlFor={triggerId}>{effectiveLabel}</Label>}
+      <div className={`flex flex-wrap items-center gap-2 ${effectiveLabel ? 'mt-1' : ''}`}>
         <Select
           value={selectValue}
           onValueChange={handleChange}
           disabled={!loaded || periods.length === 0}
         >
-          <SelectTrigger className="w-full sm:w-[280px]">
+          <SelectTrigger id={triggerId} aria-label={effectiveLabel || t('label')} className="min-w-0 w-full sm:max-w-full sm:w-[280px]">
             <SelectValue placeholder={loaded ? t('placeholder') : t('loading')} />
           </SelectTrigger>
           <SelectContent>

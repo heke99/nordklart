@@ -16,7 +16,7 @@ import { useCanWrite } from '@/lib/hooks/use-can-write'
 import type { CreateCustomerInput } from '@/types'
 
 interface CustomerFormProps {
-  onSubmit: (data: CreateCustomerInput) => Promise<void>
+  onSubmit: (data: CreateCustomerInput, changedFields?: string[]) => Promise<void>
   isLoading: boolean
   initialData?: Partial<CreateCustomerInput>
 }
@@ -69,7 +69,7 @@ export default function CustomerForm({
     handleSubmit,
     watch,
     control,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -142,7 +142,7 @@ export default function CustomerForm({
       ...data,
       email: data.email || (initialData?.email ? '' : undefined),
       personal_number: data.personal_number || undefined,
-    })
+    }, initialData ? Object.keys(dirtyFields) : undefined)
   }
 
   return (

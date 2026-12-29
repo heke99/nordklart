@@ -29,7 +29,7 @@ export const GET = withRouteContext(
       .from('invoices')
       .select('*, customer:customers(*)', { count: 'exact' })
       .eq('company_id', companyId)
-      .order('invoice_date', { ascending: false })
+      .order('invoice_date', { ascending: false }).order('id')
       .range(offset, offset + limit - 1)
 
     if (status) {
@@ -101,9 +101,13 @@ export const POST = withRouteContext(
       .select('*')
       .eq('id', invoiceInput.customer_id)
       .eq('company_id', companyId!)
+      .is('archived_at', null)
       .single()
 
-    if (customerError || !customer) {
+    if (customerError && customerError.code !== 'PGRST116') {
+      return errorResponse(customerError, log, { requestId })
+    }
+    if (!customer) {
       return errorResponseFromCode('INVOICE_CUSTOMER_NOT_FOUND', log, {
         requestId,
         details: { customerId: invoiceInput.customer_id },

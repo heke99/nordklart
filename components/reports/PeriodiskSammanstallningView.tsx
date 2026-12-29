@@ -128,8 +128,8 @@ export function PeriodiskSammanstallningView() {
         <CardContent>
           <div className="flex flex-wrap items-end gap-4">
             <div>
-              <Label>Periodicitet</Label>
-              <select
+              <Label htmlFor="ps-type">Periodicitet</Label>
+              <select id="ps-type"
                 value={periodType}
                 onChange={e => setPeriodType(e.target.value as PsPeriodType)}
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -139,8 +139,8 @@ export function PeriodiskSammanstallningView() {
               </select>
             </div>
             <div>
-              <Label>År</Label>
-              <select
+              <Label htmlFor="ps-year">År</Label>
+              <select id="ps-year"
                 value={year}
                 onChange={e => setYear(parseInt(e.target.value))}
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -149,8 +149,8 @@ export function PeriodiskSammanstallningView() {
               </select>
             </div>
             <div>
-              <Label>Period</Label>
-              <select
+              <Label htmlFor="ps-period">Period</Label>
+              <select id="ps-period"
                 value={period}
                 onChange={e => setPeriod(parseInt(e.target.value))}
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"

@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, Fragment } from 'react'
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/components/transactions/transaction-types'
+import { useRef, useState, useEffect, useCallback, useMemo, Fragment } from 'react'
 import { useTranslations } from 'next-intl'
 import { PageHeader } from '@/components/ui/page-header'
 import { Badge } from '@/components/ui/badge'
@@ -64,6 +65,7 @@ import { useCanWrite } from '@/lib/hooks/use-can-write'
 
 const OPERATION_LABEL_KEYS: Record<string, { labelKey: string; icon: typeof ArrowLeftRight; variant: 'default' | 'secondary' | 'outline' }> = {
   categorize_transaction: { labelKey: 'type_categorize_transaction', icon: ArrowLeftRight, variant: 'default' },
+  create_supplier: { labelKey: 'type_create_supplier', icon: Users, variant: 'secondary' },
   create_customer: { labelKey: 'type_create_customer', icon: Users, variant: 'secondary' },
   create_invoice: { labelKey: 'type_create_invoice', icon: Receipt, variant: 'outline' },
   create_transaction: { labelKey: 'type_create_transaction', icon: ArrowLeftRight, variant: 'secondary' },
@@ -83,6 +85,7 @@ const OPERATION_LABEL_KEYS: Record<string, { labelKey: string; icon: typeof Arro
 const bulkActionDescriptions: Record<string, (count: number) => string> = {
   create_transaction: (n) =>
     n === 1 ? 'En transaktion skapas.' : `${n} transaktioner skapas.`,
+  create_supplier: (n) => (n === 1 ? 'En ny leverantör skapas.' : `${n} nya leverantörer skapas.`),
   create_customer: (n) => (n === 1 ? 'En ny kund skapas.' : `${n} nya kunder skapas.`),
   create_invoice: (n) =>
     n === 1 ? 'Ett fakturautkast skapas (skickas inte).' : `${n} fakturautkast skapas (skickas inte).`,
@@ -551,7 +554,7 @@ const sourceFilterLabels = (
   high_risk: t('tab_high_risk'),
 })
 
-type TabStatus = Extract<PendingOperationStatus, 'pending' | 'committed' | 'rejected'>
+type TabStatus = Extract<PendingOperationStatus, 'pending' | 'committed' | 'rejected' | 'failed'>
 type StatusCounts = Record<TabStatus, number | null>
 
 export default function PendingOperationsPage() {
@@ -561,7 +564,11 @@ export default function PendingOperationsPage() {
   const { canWrite } = useCanWrite()
   const [operations, setOperations] = useState<PendingOperation[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<PendingOperationStatus>('pending')
+  const [activeTab, setActiveTab] = useState<TabStatus>('pending')
+  const [page, setPage] = useState(0)
+  const [matched, setMatched] = useState(0)
+  const [bulkResults, setBulkResults] = useState<string[]>([])
+  const sequence = useRef(0)
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
   const [conversationFilter, setConversationFilter] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null
@@ -571,6 +578,7 @@ export default function PendingOperationsPage() {
     pending: null,
     committed: null,
     rejected: null,
+    failed: null,
   })
   // ?operation=<id> deep link (from the transaction automation badge) —
   // pre-expand that operation so the reviewer lands directly on its preview.
@@ -578,6 +586,16 @@ export default function PendingOperationsPage() {
     if (typeof window === 'undefined') return null
     return new URL(window.location.href).searchParams.get('operation')
   })
+  const [linkedId, setLinkedId] = useState(expandedId)
+  function changeLinkedId(id: string | null) {
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set('operation', id)
+    else url.searchParams.delete('operation')
+    window.history.replaceState({}, '', url.toString())
+    setLinkedId(id)
+    setExpandedId(id)
+    setPage(0)
+  }
   const [selectedOp, setSelectedOp] = useState<PendingOperation | null>(null)
   const [showCommitDialog, setShowCommitDialog] = useState(false)
   const [isCommitting, setIsCommitting] = useState(false)
@@ -593,20 +611,36 @@ export default function PendingOperationsPage() {
   const { toast } = useToast()
 
   const fetchOperations = useCallback(async () => {
+    const current = ++sequence.current
     setIsLoading(true)
+    const query = new URLSearchParams({ status: activeTab, limit: '50', offset: String(page * 50), source: sourceFilter })
+    if (conversationFilter) query.set('conversation', conversationFilter)
+    if (linkedId) query.set('operation', linkedId)
     try {
-      const res = await fetch(`/api/pending-operations?status=${activeTab}`)
+      const res = await fetch(`/api/pending-operations?${query}`)
       const json = await res.json()
-      setOperations(json.data ?? [])
-      setCounts((prev) => ({ ...prev, [activeTab]: json.count ?? json.data?.length ?? 0 }))
+      if (current !== sequence.current) return
+      if (!res.ok) throw new Error()
+      const count = json.count ?? json.data.length
+      if (page > 0 && page * 50 >= count) {
+        setPage(Math.max(0, Math.ceil(count / 50) - 1))
+        return
+      }
+      setMatched(count)
+      setOperations(json.data)
+      const visible = new Set((json.data as PendingOperation[]).map(op => op.id))
+      setSelectedIds(ids => new Set([...ids].filter(id => visible.has(id))))
     } catch {
+      if (current !== sequence.current) return
+      setOperations([])
+      setSelectedIds(new Set())
       toast({ title: 'Kunde inte ladda operationer', variant: 'destructive' })
     }
     setIsLoading(false)
-  }, [activeTab, toast])
+  }, [activeTab, toast, page, sourceFilter, conversationFilter, linkedId])
 
   const fetchAllCounts = useCallback(async () => {
-    const statuses: TabStatus[] = ['pending', 'committed', 'rejected']
+    const statuses: TabStatus[] = ['pending', 'committed', 'rejected', 'failed']
     try {
       const results = await Promise.all(
         statuses.map((s) =>
@@ -617,6 +651,7 @@ export default function PendingOperationsPage() {
         pending: results[0]?.count ?? 0,
         committed: results[1]?.count ?? 0,
         rejected: results[2]?.count ?? 0,
+        failed: results[3]?.count ?? 0,
       })
     } catch {
       // Counts are best-effort; the active tab's count will still update via fetchOperations
@@ -658,7 +693,7 @@ export default function PendingOperationsPage() {
   // Clear selection when filters/tab change
   useEffect(() => {
     queueMicrotask(() => setSelectedIds(new Set()))
-  }, [activeTab, sourceFilter, conversationFilter])
+  }, [activeTab, sourceFilter, conversationFilter, page, linkedId])
 
   async function handleCommit() {
     if (!selectedOp) return
@@ -670,6 +705,7 @@ export default function PendingOperationsPage() {
       toast({ title: 'Godkänd', description: selectedOp.title })
       setShowCommitDialog(false)
       setSelectedOp(null)
+      if (linkedId) changeLinkedId(null)
       fetchOperations()
       fetchAllCounts()
     } catch (err) {
@@ -698,6 +734,12 @@ export default function PendingOperationsPage() {
         | { committed: number; failed: number; skipped: number; rejected: number }
         | undefined
 
+      const results = json.data?.results as { id: string; status: string; error?: string }[] | undefined
+      setBulkResults((results ?? []).map(item => {
+        const title = operations.find(op => op.id === item.id)?.title ?? item.id
+        const outcome = item.status === 'committed' ? 'Godkänd' : item.status === 'skipped' ? 'Överhoppad' : item.status === 'rejected' ? 'Avvisad' : 'Misslyckades'
+        return `${title} · ${outcome}${item.error ? ' · ' + item.error : ''}`
+      }))
       if (summary) {
         const parts: string[] = []
         if (summary.committed > 0) parts.push(`${summary.committed} godkända`)
@@ -769,22 +811,7 @@ export default function PendingOperationsPage() {
     setIsRejecting(false)
   }
 
-  const filteredOperations = operations.filter((op) => {
-    if (conversationFilter && op.agent_metadata?.conversation_id !== conversationFilter) {
-      return false
-    }
-    switch (sourceFilter) {
-      case 'agent':
-        return op.actor_type === 'api_key' || op.actor_type === 'mcp_oauth' || op.actor_type === 'cron'
-      case 'automation':
-        return op.actor_type === 'automation'
-      case 'high_risk':
-        return op.risk_level === 'high'
-      case 'all':
-      default:
-        return true
-    }
-  })
+  const filteredOperations = operations
 
   const showBulkControls = activeTab === 'pending' && canWrite
   // Pending ops that meet two criteria: not high risk AND the period covering
@@ -870,6 +897,11 @@ export default function PendingOperationsPage() {
         description={t('subtitle')}
       />
 
+      {bulkResults.length > 0 && <div role="status" className="rounded-md border p-3 text-sm">
+        <ul>{bulkResults.map((item, index) => <li key={index}>{item}</li>)}</ul>
+        <Button size="sm" variant="ghost" onClick={() => setBulkResults([])}>Stäng resultat</Button>
+      </div>}
+      {linkedId && <Button variant="outline" onClick={() => changeLinkedId(null)}>Visa hela listan</Button>}
       {conversationFilter && (
         <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-sm">
           <div className="flex items-center gap-2">
@@ -884,6 +916,7 @@ export default function PendingOperationsPage() {
             variant="ghost"
             className="h-7 px-2 text-xs"
             onClick={() => {
+              setPage(0)
               setConversationFilter(null)
               if (typeof window !== 'undefined') {
                 const url = new URL(window.location.href)
@@ -898,11 +931,12 @@ export default function PendingOperationsPage() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as PendingOperationStatus)}>
-          <TabsList>
+        <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as TabStatus); changeLinkedId(null) }}>
+          <TabsList className="h-auto flex-wrap">
             <TabsTrigger value="pending">{tabLabel(t('tab_pending'), 'pending')}</TabsTrigger>
             <TabsTrigger value="committed">{tabLabel(t('tab_committed'), 'committed')}</TabsTrigger>
             <TabsTrigger value="rejected">{tabLabel(t('tab_rejected'), 'rejected')}</TabsTrigger>
+            <TabsTrigger value="failed">{tabLabel('Misslyckade', 'failed')}</TabsTrigger>
           </TabsList>
         </Tabs>
 
@@ -923,10 +957,11 @@ export default function PendingOperationsPage() {
             <DropdownMenuLabel>Källa</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={sourceFilter}
-              onValueChange={(v) => setSourceFilter(v as SourceFilter)}
+              onValueChange={(v) => { setSourceFilter(v as SourceFilter); changeLinkedId(null) }}
             >
               <DropdownMenuRadioItem value="all">{t('tab_all')}</DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="agent">{t('tab_agent')}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="automation">Bankautomation</DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="high_risk">{t('tab_high_risk')}</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
@@ -1014,7 +1049,7 @@ export default function PendingOperationsPage() {
                 ? t('empty_pending_title')
                 : activeTab === 'committed'
                   ? t('empty_committed_title')
-                  : t('empty_rejected_title')
+                  : activeTab === 'failed' ? 'Inga misslyckade förslag' : t('empty_rejected_title')
             }
             description={
               activeTab === 'pending'
@@ -1099,6 +1134,9 @@ export default function PendingOperationsPage() {
                     )}
                     <AutomationReasonsPanel data={op.preview_data} />
                     <OperationPreview op={op} />
+                    {op.status === 'pending' && canWrite && !periodLocked && op.operation_type === 'categorize_transaction' && (
+                      <EditProposal op={op} onReplaced={changeLinkedId} />
+                    )}
                   </>
                 }
               >
@@ -1140,6 +1178,8 @@ export default function PendingOperationsPage() {
                     <span>{warningSentence}</span>
                   </p>
                 )}
+                {op.status === 'failed' && <p role="alert">Körningen misslyckades. Kontrollera vad som har sparats innan du skapar ett nytt förslag.</p>}
+                {op.status === 'pending' && !!op.result_data?.error && <p role="alert">Körningen misslyckades. Förslaget kan godkännas igen.</p>}
                 {op.status === 'rejected' && op.rejection_category && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     Avvisad: {REJECTION_CATEGORY_LABELS[op.rejection_category]}
@@ -1151,6 +1191,13 @@ export default function PendingOperationsPage() {
           })
         )}
       </DataList>
+      {matched > 50 && (
+        <nav className="flex items-center justify-between gap-2" aria-label="Förslagssidor">
+          <Button size="sm" variant="outline" disabled={!page || isLoading} onClick={() => setPage(page - 1)}>Föregående</Button>
+          <span>{page * 50 + 1}–{Math.min((page + 1) * 50, matched)} av {matched}</span>
+          <Button size="sm" variant="outline" disabled={(page + 1) * 50 >= matched || isLoading} onClick={() => setPage(page + 1)}>Nästa</Button>
+        </nav>
+      )}
 
       {/* Commit confirmation dialog */}
       <ConfirmationDialog
@@ -1247,6 +1294,56 @@ export default function PendingOperationsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+function EditProposal({ op, onReplaced }: { op: PendingOperation; onReplaced: (id: string) => void }) {
+  const { toast } = useToast()
+  const t = useTranslations('tx_categories')
+  const [saving, setSaving] = useState(false)
+  const [category, setCategory] = useState(String(op.params.category ?? ''))
+  const [vat, setVat] = useState(String(op.params.vat_treatment ?? ''))
+  const choices = String(op.params.category).startsWith('income_') ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+
+  async function save() {
+    setSaving(true)
+    try {
+      const response = await fetch(`/api/pending-operations/${op.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category, vat_treatment: vat || null }),
+      })
+      const json = await response.json()
+      if (!response.ok || !json.data?.id) throw new Error()
+      onReplaced(json.data.id)
+    } catch {
+      toast({ title: 'Förslaget kunde inte ersättas. Läs in listan igen.', variant: 'destructive' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap items-end gap-3 text-sm">
+      <label>Kategori
+        <select className="block rounded border bg-background p-2" value={category} onChange={event => {
+          setCategory(event.target.value)
+          setVat('')
+        }}>
+          {choices.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          <option value="private">Privat</option>
+        </select>
+      </label>
+      <label>Moms
+        <select className="block rounded border bg-background p-2" value={vat} onChange={event => setVat(event.target.value)}>
+          <option value="">Enligt kategori</option>
+          {['standard_25', 'reduced_12', 'reduced_6', 'exempt', 'reverse_charge', 'export'].map(value => (
+            <option key={value} value={value}>{t(`vat_${value}`)}</option>
+          ))}
+        </select>
+      </label>
+      <Button size="sm" variant="outline" disabled={saving || !category} onClick={save}>Ersätt förslaget</Button>
     </div>
   )
 }

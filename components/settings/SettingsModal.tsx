@@ -20,7 +20,7 @@ import { SettingsShell } from './SettingsShell'
  * `children` slot behind the scrim). On hard load / refresh / deep-link the
  * interceptor doesn't fire and the real full-page settings render instead.
  */
-export function SettingsModal({ sectionId }: { sectionId?: string }) {
+export function SettingsModal({ sectionId, children }: { sectionId?: string; children?: React.ReactNode }) {
   const router = useRouter()
   const { company } = useCompany()
   const t = useTranslations('settings_modal')
@@ -49,7 +49,9 @@ export function SettingsModal({ sectionId }: { sectionId?: string }) {
           </DialogTitle>
         </div>
         <DialogDescription className="sr-only">{t('description')}</DialogDescription>
-        <SettingsShell variant="modal" activeSection={resolved} />
+        {children ? (
+          <div className="min-h-0 overflow-y-auto p-4">{children}</div>
+        ) : <SettingsShell variant="modal" activeSection={resolved} />}
       </DialogContent>
     </Dialog>
   )

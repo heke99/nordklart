@@ -124,11 +124,13 @@ export default function DeadlinesPage() {
           action: (
             <ToastAction altText={t('undo')} onClick={async () => {
               try {
-                await fetch(`/api/deadlines/${deadline.id}/complete`, {
+                const undo = await fetch(`/api/deadlines/${deadline.id}/complete`, {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ is_completed: false }),
                 })
+                if (!undo.ok) throw new Error()
+                await fetchData()
               } catch {
                 toast({
                   title: t('undo_failed'),

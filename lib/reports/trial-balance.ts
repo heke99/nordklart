@@ -28,6 +28,7 @@ export async function generateTrialBalance(
   companyId: string,
   fiscalPeriodId: string,
   options?: {
+    readOpening?: typeof getOpeningBalances
     excludeYearEndClosing?: boolean
     fromDate?: string
     toDate?: string
@@ -48,7 +49,7 @@ export async function generateTrialBalance(
     .single()
 
   // ── Opening balances (IB) at period_start ──────────────────────
-  const { balances: openingBalances, obEntryId } = await getOpeningBalances(
+  const { balances: openingBalances, obEntryId } = await (options?.readOpening ?? getOpeningBalances)(
     supabase, companyId, period
   )
 

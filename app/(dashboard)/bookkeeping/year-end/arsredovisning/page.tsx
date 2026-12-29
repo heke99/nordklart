@@ -1,5 +1,7 @@
 'use client'
 
+import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
+import type { FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -118,6 +120,11 @@ function AnnualPeriod() {
   // the PDF always reflects the latest saved version and a refresh / new
   // user picks up the same content.
   const [description, setDescription] = useState('')
+  const [assessment, setAssessment] = useState<FrameworkAssessmentInput>()
+  const [savedAssessment, setSavedAssessment] = useState<FrameworkAssessmentInput>()
+  const [chosenFramework, setChosenFramework] = useState<'k2'|'k3'>()
+  const [turnoverComment, setTurnoverComment] = useState('')
+  const [savedTurnoverComment, setSavedTurnoverComment] = useState('')
   const [importantEvents, setImportantEvents] = useState('')
   const [eventsAfterBalanceSheet, setEventsAfterBalanceSheet] = useState('')
   const [reportLegalName, setReportLegalName] = useState('')
@@ -201,6 +208,12 @@ function AnnualPeriod() {
         // unless they edit. Track both "current draft" and "last saved" so
         // we can disable Spara when there's nothing pending.
         setDescription(d.forvaltningsberattelse.description)
+        const answers = d.framework_assessment ?? {periodStart:d.fiscal_period.period_start,periodEnd:d.fiscal_period.period_end}
+        setAssessment(answers)
+        setSavedAssessment(answers)
+        setChosenFramework(d.accounting_framework)
+        setTurnoverComment(d.forvaltningsberattelse.turnover_comment ?? '')
+        setSavedTurnoverComment(d.forvaltningsberattelse.turnover_comment ?? '')
         setImportantEvents(d.forvaltningsberattelse.important_events)
         setEventsAfterBalanceSheet(d.forvaltningsberattelse.events_after_balance_sheet ?? '')
         setReportLegalName(d.company.name)
@@ -263,6 +276,9 @@ function AnnualPeriod() {
 
   const hasUnsavedNarrative =
     description !== savedDescription ||
+    assessment !== savedAssessment ||
+    (chosenFramework !== undefined && chosenFramework !== data?.accounting_framework) ||
+    turnoverComment !== savedTurnoverComment ||
     importantEvents !== savedImportantEvents ||
     eventsAfterBalanceSheet !== savedEventsAfterBalanceSheet ||
     reportLegalName !== savedReportLegalName ||
@@ -312,6 +328,9 @@ function AnnualPeriod() {
           body: JSON.stringify({
             description,
             important_events: importantEvents,
+            framework_assessment: assessment,
+            report_framework: chosenFramework,
+            turnover_comment: turnoverComment.trim() || null,
             events_after_balance_sheet: eventsAfterBalanceSheet,
             report_legal_name: reportLegalName.trim() || null,
             report_registered_office: reportRegisteredOffice.trim() || null,
@@ -344,6 +363,8 @@ function AnnualPeriod() {
       }
       setSavedDescription(description)
       setSavedImportantEvents(importantEvents)
+      setSavedAssessment(assessment)
+      setSavedTurnoverComment(turnoverComment)
       setSavedEventsAfterBalanceSheet(eventsAfterBalanceSheet)
       setSavedReportLegalName(reportLegalName)
       setSavedReportRegisteredOffice(reportRegisteredOffice)
@@ -378,6 +399,9 @@ function AnnualPeriod() {
     companySuffix,
     description,
     importantEvents,
+    turnoverComment,
+    assessment,
+    chosenFramework,
     eventsAfterBalanceSheet,
     reportLegalName,
     reportRegisteredOffice,
@@ -940,6 +964,15 @@ function AnnualPeriod() {
             </div>
           )}
           <fieldset disabled={lifecycle?.annual_report_locked} className="space-y-4 disabled:opacity-70">
+          <label className="grid gap-1 text-sm">Regelverk för detta räkenskapsår
+            <select className="rounded border bg-background p-2" value={chosenFramework ?? data.accounting_framework}
+              onChange={event => setChosenFramework(event.target.value === 'k3' ? 'k3' : 'k2')}>
+              <option value="k2">K2 för mindre aktiebolag</option>
+              <option value="k3">K3 – endast utkast</option>
+            </select>
+          </label>
+          {assessment && chosenFramework === 'k2' && <FrameworkReview value={assessment} onChange={setAssessment} />}
+          {chosenFramework === 'k3' && <p>K3 behöver färdigställas externt. Kontrollera ingångsbalans, jämförelsetal och övergångsupplysningar enligt kapitel 35 vid första tillämpning.</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ar-legal-name">Juridiskt företagsnamn i årsredovisningen</Label>
@@ -954,7 +987,7 @@ function AnnualPeriod() {
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ar-registered-office">Säte</Label>
+              <Label htmlFor="ar-registered-office">Registrerat säte (kommun)</Label>
               <Input
                 id="ar-registered-office"
                 value={reportRegisteredOffice}
@@ -980,6 +1013,12 @@ function AnnualPeriod() {
               onChange={(e) => setImportantEvents(e.target.value)}
               rows={4}
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ar-turnover">Förändring av nettoomsättning</Label>
+            <p className="text-sm text-muted-foreground">Förklara förändringar över 30 procent mellan åren i flerårsöversikten.</p>
+            <Textarea id="ar-turnover" rows={3} maxLength={4000} value={turnoverComment}
+              onChange={(e) => setTurnoverComment(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ar-after-balance">Händelser efter balansdagen</Label>

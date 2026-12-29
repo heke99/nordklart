@@ -20,7 +20,12 @@ type PurchasablePlan = {
 type FiscalPeriod = { id: string; name: string; periodStart: string; periodEnd: string }
 type ChangeRequest = { id: string; requestType: 'change_plan' | 'cancel_subscription'; status: string; requestedAt: string; targetPlanVersionId: string | null }
 
+import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
+import { assessFramework, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
+
 type Props = {
+  companyEntity?: string | null
+  companyFramework?: string | null
   plans: PurchasablePlan[]
   fiscalPeriods: FiscalPeriod[]
   hasActiveBaseSubscription: boolean
@@ -49,7 +54,7 @@ function formatPrice(plan: PurchasablePlan) {
   return `${amount} exkl. moms`
 }
 
-export function BillingActions({ plans, fiscalPeriods, hasActiveBaseSubscription, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [] }: Props) {
+export function BillingActions({ companyEntity, companyFramework, plans, fiscalPeriods, hasActiveBaseSubscription, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [] }: Props) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -57,6 +62,16 @@ export function BillingActions({ plans, fiscalPeriods, hasActiveBaseSubscription
   const [yearStart, setYearStart] = useState('')
   const [yearEnd, setYearEnd] = useState('')
   const [confirmYear, setConfirmYear] = useState(false)
+  const [review, setReview] = useState<FrameworkAssessmentInput>()
+  const [external, setExternal] = useState(false)
+  const selected = fiscalPeriods.find(period => period.id === yearEndPeriodId)
+  const start = selected?.periodStart ?? yearStart
+  const end = selected?.periodEnd ?? yearEnd
+  const assessment = review?.periodStart === start && review.periodEnd === end ? review : { periodStart:start, periodEnd:end }
+  const decision = assessFramework(assessment)
+  const isAB = companyEntity === 'aktiebolag'
+  const k2Ready = isAB && companyFramework === 'k2' && decision.status === 'eligible' && decision.auditRequired !== null
+
   const recommendedPlan = useMemo(() => plans.find((plan) => plan.id === preselectedPlanVersionId) ?? null, [plans, preselectedPlanVersionId])
   const [targetPlanVersionId, setTargetPlanVersionId] = useState(
     hasActiveBaseSubscription && recommendedPlan?.productType === 'subscription' ? recommendedPlan.id : '',
@@ -134,17 +149,27 @@ export function BillingActions({ plans, fiscalPeriods, hasActiveBaseSubscription
         if (isAddon && hasComplimentaryFullAccess && !plan.planCode.includes('bankgiro')) return null
         const isPreselected = plan.id === preselectedPlanVersionId
         const selectedPeriodPurchased = isYearEnd && Boolean(yearEndPeriodId) && yearEndPurchasedPeriodIds.includes(yearEndPeriodId)
-        const disabled = pending || !plan.stripeReady || (isAddon && !hasBaseCommercialAccess) || (isYearEnd && (!yearEndPeriodId || selectedPeriodPurchased || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
+        const disabled = pending || !plan.stripeReady || (isAddon && !hasBaseCommercialAccess) || (isYearEnd && (!yearEndPeriodId || selectedPeriodPurchased || (isAB && !external && !k2Ready) || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
         const label = !plan.stripeReady ? 'Inte redo för betalning' : isAddon && !hasBaseCommercialAccess ? 'Kräver basabonnemang eller Full Access' : isYearEnd ? (selectedPeriodPurchased ? 'Redan köpt för räkenskapsåret' : 'Köp bokslut') : isAddon ? 'Lägg till tjänst' : 'Välj plan'
         const anchorId = isYearEnd ? 'year-end' : plan.planCode.includes('bankgiro') ? 'bankgiro' : undefined
         return <article id={anchorId} key={plan.id} className={`scroll-mt-24 rounded-2xl border bg-background/70 p-5${isPreselected ? ' border-primary shadow-sm ring-1 ring-primary/30' : ''}`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{isYearEnd ? 'Engångsköp' : isAddon ? 'Tillägg' : isPreselected ? 'Ditt planval' : 'Abonnemang'}</p><h3 className="mt-2 text-xl font-semibold">{plan.name}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{isYearEnd ? 'Ladda upp SIE och förbered bokslut. Årsredovisningsunderlag och INK2 gäller aktiebolag. Enskild firma använder NE-bilaga.' : plan.description || 'Produktinformation saknas.'}</p><div className="mt-5 text-lg font-semibold tabular-nums">{formatPrice(plan)}</div>{isYearEnd ? <>
           {companyName ? <p className="mt-3 text-sm"><span className="text-muted-foreground">Företag:</span> <strong>{companyName}</strong></p> : null}
-          <label className="mt-3 block text-sm font-medium">Räkenskapsår<select className="mt-2 flex h-10 w-full rounded-lg border bg-card px-3 text-sm" value={yearEndPeriodId} onChange={(event) => { setYearEndPeriodId(event.target.value); setConfirmYear(false) }}><option value="">{fiscalPeriods.length ? 'Välj räkenskapsår' : 'Inget räkenskapsår tillgängligt'}</option>{fiscalPeriods.map((period) => <option key={period.id} value={period.id}>{period.name} · {period.periodStart}–{period.periodEnd}{yearEndPurchasedPeriodIds.includes(period.id) ? ' · redan köpt' : ''}</option>)}<option value="new">Lägg till ett saknat räkenskapsår</option></select></label>
+          <label className="mt-3 block text-sm font-medium">Räkenskapsår<select className="mt-2 flex h-10 w-full rounded-lg border bg-card px-3 text-sm" value={yearEndPeriodId} onChange={(event) => { setYearEndPeriodId(event.target.value); setConfirmYear(false); setReview(undefined); setExternal(false) }}><option value="">{fiscalPeriods.length ? 'Välj räkenskapsår' : 'Inget räkenskapsår tillgängligt'}</option>{fiscalPeriods.map((period) => <option key={period.id} value={period.id}>{period.name} · {period.periodStart}–{period.periodEnd}{yearEndPurchasedPeriodIds.includes(period.id) ? ' · redan köpt' : ''}</option>)}<option value="new">Lägg till ett saknat räkenskapsår</option></select></label>
           {yearEndPeriodId === 'new' && <div className="mt-3 space-y-3 text-sm">
-            <label className="block">Första dagen<input className="block w-full rounded border p-2" type="date" value={yearStart} onChange={e => { setYearStart(e.target.value); setConfirmYear(false) }} /></label>
-            <label className="block">Sista dagen<input className="block w-full rounded border p-2" type="date" value={yearEnd} onChange={e => { setYearEnd(e.target.value); setConfirmYear(false) }} /></label>
+            <label className="block">Första dagen<input className="block w-full rounded border p-2" type="date" value={yearStart} onChange={e => { setYearStart(e.target.value); setConfirmYear(false); setReview(undefined); setExternal(false) }} /></label>
+            <label className="block">Sista dagen<input className="block w-full rounded border p-2" type="date" value={yearEnd} onChange={e => { setYearEnd(e.target.value); setConfirmYear(false); setReview(undefined); setExternal(false) }} /></label>
             <label className="block"><input type="checkbox" checked={confirmYear} onChange={e => setConfirmYear(e.target.checked)} /> Skapa räkenskapsåret {yearStart} – {yearEnd} före betalning. Året finns kvar även om jag avbryter köpet.</label>
           </div>}
+          {isAB && yearEndPeriodId && start && end && !selectedPeriodPurchased && <div className="mt-3 space-y-3 text-sm">
+            <p>Köpet avser bokslut för det valda året. K3 finns bara som utkast. För en färdig K2-årsredovisning behöver bolaget uppfylla reglerna för året.</p>
+            {companyFramework === 'k2' && <>
+              <FrameworkReview value={assessment} onChange={next=>{setReview(next); setExternal(false)}} />
+              <p>Kontrollen här är preliminär. Spara uppgifterna i årsredovisningen efter köpet.</p>
+            </>}
+            {!k2Ready && <label className="flex items-start gap-2"><input type="checkbox" checked={external} onChange={e=>setExternal(e.target.checked)} />
+              Jag vill köpa bokslut och är införstådd med att årsredovisningen kan behöva färdigställas externt.</label>}
+          </div>}
+          {companyEntity === 'enskild_firma' && <p className="mt-3 text-sm">För enskild firma finns K1-utskrift från räkenskapsår som börjar 2026 om villkoren är uppfyllda. Ordinarie årsbokslut färdigställs externt.</p>}
           {selectedPeriodPurchased ? <p className="mt-2 rounded-lg bg-success/10 px-3 py-2 text-xs text-success">Bokslutsåtkomst är redan aktiv för det valda räkenskapsåret.</p> : null}
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Köpet gäller endast det valda räkenskapsåret för företaget ovan. Underlagen skapas för din granskning — ingenting lämnas in automatiskt utan ditt godkännande. Ingår inte: löpande bokföring, bank, fakturering och lön (kräver abonnemang).</p>
         </> : null}<Button className="mt-5 w-full" disabled={disabled} onClick={() => openCheckout(plan.id, isYearEnd ? yearEndPeriodId : undefined)}>{pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}{label}</Button></article>
