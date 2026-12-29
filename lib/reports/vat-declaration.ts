@@ -1,3 +1,4 @@
+import { REVIEW_EU_ACCOUNTS } from '@/lib/vat/triangulation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import type {
@@ -132,7 +133,7 @@ export const ACCOUNT_RUTA: Record<string, { box: keyof VatDeclarationRutor; side
   '4547': { box: 'ruta50', side: 'debit' },   // Beskattningsunderlag import 6%
 }
 
-const VAT_ACCOUNTS = Object.keys(ACCOUNT_RUTA)
+const VAT_ACCOUNTS = [...Object.keys(ACCOUNT_RUTA), ...REVIEW_EU_ACCOUNTS]
 
 /**
  * Calculate period start and end dates
@@ -377,7 +378,8 @@ export async function calculateVatDeclaration(
   const reconciliation: VatDeclarationReconciliation = {
     gl_balances: glBalances,
     unmapped_accounts: unmappedAccounts,
-    rutor_match_gl: unmappedAccounts.length === 0,
+    rutor_match_gl: unmappedAccounts.length === 0 && !REVIEW_EU_ACCOUNTS.some(account => totals.has(account)),
+    eu_accounts_to_review: REVIEW_EU_ACCOUNTS.filter(account => totals.has(account)),
   }
 
   return {

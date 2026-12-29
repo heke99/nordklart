@@ -37,8 +37,8 @@ export const GET = withRouteContext(
       })
     }
 
-    const year = parseInt(yearStr, 10)
-    const period = parseInt(periodStr, 10)
+    const year = /^\d{4}$/.test(yearStr) ? Number(yearStr) : NaN
+    const period = /^\d{1,2}$/.test(periodStr) ? Number(periodStr) : NaN
 
     if (isNaN(year) || year < 2000 || year > 2100) {
       return errorResponseFromCode('PS_REPORT_INVALID_YEAR', log, {

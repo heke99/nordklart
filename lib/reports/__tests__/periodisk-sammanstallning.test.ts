@@ -29,6 +29,8 @@ import {
   normalizeVatNumber,
   reconcilePsAgainstVatDeclaration,
 } from '../periodisk-sammanstallning'
+import { buildPeriodiskSammanstallningCsv } from '../periodisk-sammanstallning-csv'
+import { calculateVatDeclaration } from '../vat-declaration'
 import { calculatePeriodDates, formatPeriodLabel } from '../period-dates'
 
 let supabase: ReturnType<typeof makeClient>
@@ -409,4 +411,49 @@ describe('reconcilePsAgainstVatDeclaration', () => {
     const reconciled = await reconcilePsAgainstVatDeclaration(supabase, 'c1', report, 'monthly')
     expect(reconciled.reconciliation.matches).toBeNull()
   })
+})
+
+describe('EU account reconciliation across reports', () => {
+  it.each(['3107', '3109'])('requires review before exporting ambiguous account %s', async account => {
+    const data = [lineEU(account, 4500, 'inv')]
+    results = [{ data }, { data }, { data: [] }]
+    const report = await generatePeriodiskSammanstallning(supabase, 'c1', 'monthly', 2025, 5)
+    expect(report.warnings).toContainEqual(expect.objectContaining({ code: 'EU_ACCOUNT_REVIEW', level: 'error' }))
+    expect(report.rows).toHaveLength(0)
+    expect(() => buildPeriodiskSammanstallningCsv(report, {
+      organizationNumber: '5560000000', contactName: 'Prov', contactPhone: '010000000', contactEmail: 'info@example.org',
+    })).toThrow(/blockerande fel/)
+    const vat = await calculateVatDeclaration(supabase, 'c1', 'monthly', 2025, 5)
+    expect(vat.rutor.ruta38).toBe(0)
+    expect(vat.reconciliation).toMatchObject({ eu_accounts_to_review: [account], rutor_match_gl: false })
+  })
+
+  it('does not silently match an unrelated source id to an invoice', async () => {
+    const manual = lineEU('3108', 2500, 'inv')
+    manual.journal_entries.source_type = 'manual'
+    results = [{ data: [manual, lineEU('3308', 5000, 'inv')] }, { data: [invDE('inv')] }]
+    const report = await generatePeriodiskSammanstallning(supabase, 'c1', 'monthly', 2025, 5)
+    expect(report.warnings).toContainEqual(expect.objectContaining({ code: 'CUSTOMER_NOT_FOUND', level: 'error' }))
+    expect(report.rows).toContainEqual(expect.objectContaining({ country: 'DE', goods: 0, services: 5000, hasBlockingIssue: false }))
+    expect(report.rows).toContainEqual(expect.objectContaining({ customerId: null, goods: 2500, hasBlockingIssue: true }))
+  })
+
+  it.each([0, 100])('reconciles goods and services net of credit with a VAT difference of %i', async difference => {
+    const data = [lineEU('3108', 5000, 'goods'), lineEU('3308', 8000, 'services'), lineCredit('3308', 1000, 'credit')]
+    results = [{ data }, { data: data.map(l => invDE(l.journal_entries.source_id)) },
+      { data: [...data, lineEU('3108', difference, 'other')] }, { data: [] }]
+    const report = await generatePeriodiskSammanstallning(supabase, 'c1', 'monthly', 2025, 5)
+    expect(report.totals).toMatchObject({ goods: 5000, services: 7000 })
+    const checked = await reconcilePsAgainstVatDeclaration(supabase, 'c1', report, 'monthly')
+    expect(checked.reconciliation).toMatchObject({ ruta35: 5000 + difference, ruta39: 7000, matches: difference === 0 })
+  })
+})
+
+it('loads invoice references in bounded batches for a large EU customer', async () => {
+  const lines = Array.from({ length: 205 }, (_, i) => lineEU('3308', 10, 'inv-' + i))
+  const invoices = lines.map(l => invDE(l.journal_entries.source_id))
+  results = [{ data: lines }, { data: invoices.slice(0, 100) }, { data: invoices.slice(100, 200) }, { data: invoices.slice(200) }]
+  const report = await generatePeriodiskSammanstallning(supabase, 'c1', 'monthly', 2025, 5)
+  expect(report.warnings).toEqual([])
+  expect(report.totals).toMatchObject({ rowCount: 1, services: 2050 })
 })

@@ -72,9 +72,6 @@ export const ACCOUNT_TO_BOX: Record<string, MomsBox> = {
   '3105': '36',  // Försäljning varor export utanför EU
   '3522': '36',  // Fakturerade frakter export
 
-  // Triangular trade → Box 38
-  '3109': '38',  // Mellanmans försäljning trepartshandel
-
   // EU services (reverse charge, main rule) → Box 39
   '3308': '39',  // Försäljning tjänster EU
 

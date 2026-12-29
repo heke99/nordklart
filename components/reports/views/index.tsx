@@ -4,6 +4,7 @@
 // Rendered by the focused /reports/[slug] route (see components/reports/FocusedReport.tsx).
 // The regulated table/figure rendering is unchanged from the original monolith.
 
+import { REVIEW_EU_MESSAGE } from '@/lib/vat/triangulation'
 import React, { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -1156,6 +1157,11 @@ export function VatDeclarationView({
 
       {data && (
         <>
+          {!!data.reconciliation?.eu_accounts_to_review?.length && (
+            <p role="alert" className="text-destructive">
+              Konto {data.reconciliation.eu_accounts_to_review.join(', ')}. {REVIEW_EU_MESSAGE}
+            </p>
+          )}
           <VatCompositionChart rutor={data.rutor} />
 
           {/* Summary */}

@@ -2679,7 +2679,9 @@ export interface VatDeclarationReconciliation {
   gl_balances: Record<string, number>
   /** 26xx accounts with a non-zero period balance that map to NO ruta. */
   unmapped_accounts: Array<{ account: string; balance: number }>
-  /** True when every 26xx GL balance in the period ties to a declaration ruta. */
+  /** Imported accounts whose use for triangular trade needs confirmation. */
+  eu_accounts_to_review?: string[]
+  /** All material 26xx balances mapped and no unresolved EU account. */
   rutor_match_gl: boolean
 }
 
