@@ -23,7 +23,7 @@ async function download(now: string, paymentDate: string, format: 'bg-lb' | 'pai
     { data: { status: 'approved', period_year: 2026, period_month: 12, payment_date: paymentDate } },
     { data: { name: 'Prov AB', org_number: '556000-0001' } },
     { data: { bankgiro: '123-4566', iban: 'SE4550000000058398257466', bic: 'ESSESESS' } },
-    { data: [{
+    { count: 1, data: [{
       employee: { first_name: 'Anna', last_name: 'Prov', clearing_number: '6000', bank_account_number: '1234567' },
       gross_salary: 30000, net_salary: 21000, tax_withheld: 9000,
     }] },

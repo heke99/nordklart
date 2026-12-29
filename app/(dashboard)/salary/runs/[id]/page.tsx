@@ -61,6 +61,10 @@ interface PreviewData {
 
 export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
+  return <SalaryRunDetail key={id} id={id} />
+}
+
+function SalaryRunDetail({ id }: { id: string }) {
   const router = useRouter()
   const { toast } = useToast()
   const { canWrite } = useCanWrite()
@@ -121,10 +125,9 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setPreview(null)
-    void loadRun()
-    async function loadOptions() {
+    async function load() {
+      await loadRun()
+      if (!active) return
       const [employees, settings] = await Promise.allSettled(
         ['/api/salary/employees', '/api/settings'].map(async url => {
           const response = await fetch(url)
@@ -136,8 +139,8 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       const format = settings.status === 'fulfilled' && settings.value?.preferred_payment_format
       setPreferredPaymentFormat(format === 'pain001' ? 'pain001' : 'bg_lb')
     }
-    void loadOptions()
-    return () => { active = false; generation.current++ }
+    void load()
+    return () => { active = false }
   }, [loadRun])
 
   async function handleAction(action: string, method: string = 'POST') {
