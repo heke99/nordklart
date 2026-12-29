@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import { useToast } from '@/components/ui/use-toast'
 import { AccountNumber } from '@/components/ui/account-number'
 import { AddAccountDialog } from './AddAccountDialog'
@@ -60,6 +60,7 @@ export default function ChartOfAccountsManager() {
 
   // View state
   const [view, setView] = useState<'my-accounts' | 'bas-catalog'>('my-accounts')
+  const listTabs = useListTabs(view)
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedClasses, setExpandedClasses] = useState<Set<number>>(new Set())
   const [hideK2Excluded, setHideK2Excluded] = useState<boolean | null>(null)
@@ -280,14 +281,14 @@ export default function ChartOfAccountsManager() {
             setExpandedClasses(new Set())
           }}
         >
-          <TabsList>
-            <TabsTrigger value="my-accounts">
+          <TabsList aria-label="Kontoplan">
+            <TabsTrigger {...listTabs.trigger('my-accounts')}>
               {t('tab_my_accounts')}
               <Badge variant="secondary" className="ml-1.5 text-xs">
                 {accounts.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="bas-catalog">
+            <TabsTrigger {...listTabs.trigger('bas-catalog')}>
               <BookOpen className="mr-1.5 h-3.5 w-3.5" />
               {t('tab_bas_catalog')}
             </TabsTrigger>
@@ -327,7 +328,7 @@ export default function ChartOfAccountsManager() {
 
       {/* My Accounts view */}
       {view === 'my-accounts' && (
-        <div className="space-y-2">
+        <div {...listTabs.panel} className="space-y-2">
           {Object.entries(groupedAccounts)
             .sort(([a], [b]) => Number(a) - Number(b))
             .map(([cls, classAccounts]) => {
@@ -461,7 +462,7 @@ export default function ChartOfAccountsManager() {
 
       {/* BAS Catalog view */}
       {view === 'bas-catalog' && (
-        <div className="space-y-2">
+        <div {...listTabs.panel} className="space-y-2">
           {Object.entries(groupedReference)
             .sort(([a], [b]) => Number(a) - Number(b))
             .map(([cls, classAccounts]) => {

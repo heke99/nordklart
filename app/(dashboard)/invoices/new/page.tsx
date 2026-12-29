@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import { useToast } from '@/components/ui/use-toast'
 import { formatCurrency } from '@/lib/utils'
 import { getVatRules, getAvailableVatRates } from '@/lib/invoices/vat-rules'
@@ -62,6 +62,7 @@ export default function NewInvoicePage() {
   // Toggle between a normal customer invoice (default) and registering a
   // self-billing invoice we received (mottagen självfaktura, ML 17 kap 15§).
   const [mode, setMode] = useState<'invoice' | 'self_billed'>('invoice')
+  const listTabs = useListTabs(mode)
 
   const schema = useMemo(() => {
     const itemSchema = z.object({
@@ -767,9 +768,9 @@ export default function NewInvoicePage() {
       </div>
 
       <Tabs value={mode} onValueChange={(v) => setMode(v as 'invoice' | 'self_billed')}>
-        <TabsList>
-          <TabsTrigger value="invoice">{t('mode_invoice')}</TabsTrigger>
-          <TabsTrigger value="self_billed">{t('mode_self_billed')}</TabsTrigger>
+        <TabsList aria-label="Fakturatyp">
+          <TabsTrigger {...listTabs.trigger('invoice')}>{t('mode_invoice')}</TabsTrigger>
+          <TabsTrigger {...listTabs.trigger('self_billed')}>{t('mode_self_billed')}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -784,7 +785,7 @@ export default function NewInvoicePage() {
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-28 md:pb-0">
-        <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
+        <div {...listTabs.panel} className="grid gap-6 lg:grid-cols-3 lg:items-start">
           {/* Main content */}
           <div className="lg:col-span-2 space-y-6">
             {/* Customer selection */}

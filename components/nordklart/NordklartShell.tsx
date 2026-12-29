@@ -37,7 +37,7 @@ export function NordklartStatCard({ label, value, description, tone = 'default' 
   return (
     <div className="nordklart-glass min-w-0 rounded-3xl p-5 [overflow-wrap:anywhere]">
       <div className="text-sm text-muted-foreground">{label}</div>
-      <div className={cn('mt-3 text-3xl font-semibold tabular-nums', tone === 'success' && 'text-success', tone === 'warning' && 'text-warning', tone === 'primary' && 'text-primary')}>
+      <div className={cn('mt-3 text-3xl font-semibold tabular-nums', tone === 'success' && 'text-success', tone === 'warning' && 'text-warning-foreground dark:text-warning', tone === 'primary' && 'text-primary')}>
         {value}
       </div>
       {description ? <div className="mt-2 text-sm leading-6 text-muted-foreground">{description}</div> : null}

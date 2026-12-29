@@ -223,7 +223,7 @@ export default function AccrualSchedulesPage() {
         </TabsList>
       </Tabs>
 
-      <div {...listTabs.panel}>
+      <div {...listTabs.panel} tabIndex={0}>
       {isLoading ? (
         <Card>
           <CardContent className="space-y-3 p-6">

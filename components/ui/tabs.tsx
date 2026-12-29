@@ -20,7 +20,6 @@ export function useListTabs(activeValue: string) {
     panel: {
       id: panelId,
       role: "tabpanel",
-      tabIndex: 0,
       "aria-labelledby": triggerId(activeValue),
     },
   }

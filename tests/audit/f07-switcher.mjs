@@ -60,6 +60,7 @@ const bundle = await build({
         <DataList {...listTabs.panel}>{active}</DataList>
       </>
     }
+    import {NordklartStatCard} from './components/nordklart/NordklartShell'
     import {Badge} from './components/ui/badge'
     import {CashAccountSelector} from './components/common/CashAccountSelector'
     import DashboardNav from './components/dashboard/DashboardNav'
@@ -77,6 +78,7 @@ const bundle = await build({
       <CashAccountSelector value="1930" onChange={()=>{}} />
       <CashAccountSelector value="1930" onChange={()=>{}} label="Betalkonto" />
       <Input aria-label="Namn" placeholder="Exempelnamn" />
+      <NordklartStatCard label="Koppling" value="Ej kopplad" tone="warning" />
       <Textarea aria-label="Anteckning" placeholder="Exempeltext" />
     </>)`,
   },
@@ -106,6 +108,7 @@ const css = sheet.build([
   ...read('components/dashboard/CompanySwitcher.tsx').split(/[\s'"`]+/),
   ...read('components/common/CashAccountSelector.tsx').split(/[\s'"`]+/),
   ...read('components/ui/tabs.tsx').split(/[\s'"`]+/),
+  ...read('components/nordklart/NordklartShell.tsx').split(/[\s'"`]+/),
   ...read('components/ui/select.tsx').split(/[\s'"`]+/),
   ...read('components/ui/badge.tsx').split(/[\s'"`]+/),
   ...read('components/ui/input.tsx').split(/[\s'"`]+/),
@@ -149,6 +152,7 @@ try {
       await active.waitFor()
       const panel = page.getByRole('tabpanel', { name })
       await panel.waitFor()
+      assert.equal(await panel.evaluate((el) => el.tabIndex), -1)
       for (const tab of await tabs.all())
         assert.equal(await tab.getAttribute('aria-controls'), await panel.getAttribute('id'))
       assert.equal(await panel.getAttribute('aria-labelledby'), await active.getAttribute('id'))
