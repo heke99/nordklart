@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageHeader } from '@/components/ui/page-header'
 import {
@@ -84,6 +84,7 @@ export default function InvoicesPage() {
   const router = useRouter()
   const search = useSearchParams()
   const activeTab = invoiceTab(search.get('status'))
+  const listTabs = useListTabs(activeTab)
   function setActiveTab(next: string) {
     const query = new URLSearchParams(search.toString())
     if (next === 'all') query.delete('status')
@@ -174,19 +175,19 @@ export default function InvoicesPage() {
         title={t('title')}
         action={
           <div className="flex gap-2">
-            <Link href="/invoices/recurring">
-              <Button variant="secondary">
+            <Button asChild variant="secondary">
+              <Link href="/invoices/recurring">
                 <Repeat className="mr-2 h-4 w-4" />
                 {t('recurring')}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             {canWrite ? (
-              <Link href="/invoices/new">
-                <Button>
+              <Button asChild>
+                <Link href="/invoices/new">
                   <Plus className="mr-2 h-4 w-4" />
                   {t('new_invoice')}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             ) : (
               <Button
                 disabled
@@ -226,6 +227,7 @@ export default function InvoicesPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label={t('search_placeholder')}
             placeholder={t('search_placeholder')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -234,7 +236,7 @@ export default function InvoicesPage() {
         </div>
         {/* Mobile: dropdown select */}
         <Select value={activeTab} onValueChange={setActiveTab}>
-          <SelectTrigger className="sm:hidden w-full">
+          <SelectTrigger aria-label="Filtrera fakturor" className="sm:hidden w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -250,20 +252,20 @@ export default function InvoicesPage() {
         </Select>
         {/* Desktop: tab bar */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="hidden sm:block">
-          <TabsList>
-            <TabsTrigger value="all">{t('tab_all')}</TabsTrigger>
-            <TabsTrigger value="unpaid">{t('tab_unpaid')}</TabsTrigger>
-            <TabsTrigger value="paid">{t('tab_paid')}</TabsTrigger>
-            <TabsTrigger value="draft">{t('tab_draft')}</TabsTrigger>
-            <TabsTrigger value="proforma">{t('tab_proforma')}</TabsTrigger>
-            <TabsTrigger value="delivery_note">{t('tab_delivery_note')}</TabsTrigger>
-            <TabsTrigger value="credit">{t('tab_credit')}</TabsTrigger>
-            <TabsTrigger value="cancelled">{t('tab_cancelled')}</TabsTrigger>
+          <TabsList aria-label="Filtrera fakturor">
+            <TabsTrigger {...listTabs.trigger('all')}>{t('tab_all')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('unpaid')}>{t('tab_unpaid')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('paid')}>{t('tab_paid')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('draft')}>{t('tab_draft')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('proforma')}>{t('tab_proforma')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('delivery_note')}>{t('tab_delivery_note')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('credit')}>{t('tab_credit')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('cancelled')}>{t('tab_cancelled')}</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
 
-      <DataList>
+      <DataList {...listTabs.panel}>
         {isLoading ? (
           [1, 2, 3].map((i) => (
             <div key={i} className="flex items-center gap-3 px-4 py-3 animate-pulse">
@@ -315,7 +317,7 @@ export default function InvoicesPage() {
               { ore_rounding: oreRounding },
             ).displayed
             return (
-              <Link key={invoice.id} href={`/invoices/${invoice.id}`} className="block focus:outline-none">
+              <Link key={invoice.id} href={`/invoices/${invoice.id}`} className="block focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
                 <DataListRow
                   trailing={
                     <div className="text-right">

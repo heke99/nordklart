@@ -146,7 +146,7 @@ const getEntries = async (action, match = () => true) => {
   const body = await response.json()
   await sleep(230)
   const visible = await main
-    .locator('button:visible')
+    .locator('[data-journal-header]:visible')
     .filter({ hasText: /[ABC]\d+\s*2026-/ })
     .count()
   return { body, visible }
@@ -191,7 +191,7 @@ async function journalChecks() {
       const label = name.startsWith('Datum') ? r.entry_date : r.voucher_series + r.voucher_number
       return (
         await main
-          .locator('button:visible')
+          .locator('[data-journal-header]:visible')
           .filter({ hasText: /[ABC]\d+\s*2026-/ })
           .first()
           .innerText()
@@ -248,7 +248,7 @@ async function journalChecks() {
 async function detailChecks() {
   await chooseYear()
   const entry = main
-    .locator('button:visible')
+    .locator('[data-journal-header]:visible')
     .filter({ hasText: new RegExp('^' + sale + '\\s*2026-08-14') })
     .first()
   await check('Öppna betalning', '1930 debet 75 och 1510 kredit 75', async () => {

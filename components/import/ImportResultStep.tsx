@@ -127,7 +127,7 @@ export default function ImportResultStep({ result, onNewImport, onUndo }: Import
               </div>
               <div className="text-2xl font-display font-medium">
                 {result.fiscalPeriodId ? (
-                  <Badge variant="default" className="bg-success">Skapat</Badge>
+                  <Badge variant="default" className="bg-success text-success-foreground">Skapat</Badge>
                 ) : (
                   <Badge variant="secondary">Befintligt</Badge>
                 )}
@@ -142,7 +142,7 @@ export default function ImportResultStep({ result, onNewImport, onUndo }: Import
               </div>
               <div className="text-2xl font-display font-medium">
                 {result.openingBalanceEntryId ? (
-                  <Badge variant="default" className="bg-success">Importerade</Badge>
+                  <Badge variant="default" className="bg-success text-success-foreground">Importerade</Badge>
                 ) : (
                   <Badge variant="secondary">Inga</Badge>
                 )}

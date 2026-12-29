@@ -68,6 +68,7 @@ function NewCompanyContent() {
   const { toast } = useToast()
   const supabase = createClient()
   const t = useTranslations('companies_new')
+  const common = useTranslations('common')
   const STEP_INFO = buildStepInfo(t)
 
   const [isLoading, setIsLoading] = useState(true)
@@ -238,6 +239,7 @@ function NewCompanyContent() {
             <div className="flex items-center gap-2.5">
               <Link
                 href="/app"
+                aria-label={common('back')}
                 className="flex items-center gap-2 text-white/60 hover:text-white transition-colors"
               >
                 <ArrowLeft className="h-4 w-4" />

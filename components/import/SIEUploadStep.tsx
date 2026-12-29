@@ -66,6 +66,7 @@ export default function SIEUploadStep({ onFileSelect, isLoading, error, errorTyp
     e.preventDefault()
     setIsDragging(false)
 
+    if (isLoading) return
     const files = e.dataTransfer.files
     if (files.length > 0) {
       const file = files[0]
@@ -74,7 +75,7 @@ export default function SIEUploadStep({ onFileSelect, isLoading, error, errorTyp
         onFileSelect(file)
       }
     }
-  }, [onFileSelect])
+  }, [onFileSelect, isLoading])
 
   const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
@@ -128,20 +129,20 @@ export default function SIEUploadStep({ onFileSelect, isLoading, error, errorTyp
           {/* Drop zone */}
           <div
             className={`
-              relative border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer hover:border-primary/50
+              relative focus-within:ring-2 focus-within:ring-ring border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer hover:border-primary/50
               ${isDragging ? 'border-primary bg-primary/5' : 'border-muted-foreground/25'}
               ${error ? 'border-destructive bg-destructive/5' : ''}
             `}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            onClick={() => document.getElementById('file-input')?.click()}
           >
             <input
               id="file-input"
               type="file"
               accept={ALLOWED_SIE_FILE_EXTENSIONS.join(',')}
-              className="hidden"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              aria-label="Välj SIE-fil"
               onChange={handleFileInput}
               disabled={isLoading}
             />

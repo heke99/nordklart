@@ -101,12 +101,12 @@ export default function RecurringInvoicesPage() {
         title={t('title')}
         action={
           canWrite ? (
-            <Link href="/invoices/recurring/new">
-              <Button>
+            <Button asChild>
+              <Link href="/invoices/recurring/new">
                 <Plus className="mr-2 h-4 w-4" />
                 {t('new_schedule')}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           ) : (
             <Button disabled title={t('viewer_disabled_tooltip')}>
               <Lock className="mr-2 h-4 w-4" />
@@ -158,7 +158,10 @@ export default function RecurringInvoicesPage() {
                   >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
-                        {s.name}
+                        <Link className="rounded hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                          href={`/invoices/recurring/${s.id}`} onClick={e => e.stopPropagation()}>
+                          {s.name}
+                        </Link>
                         {s.last_run_warning && (
                           <AlertTriangle
                             className="h-4 w-4 shrink-0 text-warning-foreground"
@@ -199,6 +202,7 @@ export default function RecurringInvoicesPage() {
                             <Button
                               variant="secondary"
                               size="sm"
+                              aria-label={`${s.status === 'active' ? t('pause') : t('resume')} ${s.name}`}
                               onClick={() => togglePause(s)}
                             >
                               {s.status === 'active' ? t('pause') : t('resume')}
@@ -206,6 +210,7 @@ export default function RecurringInvoicesPage() {
                             <Button
                               variant="ghost"
                               size="sm"
+                              aria-label={`${t('delete')} ${s.name}`}
                               onClick={() => deleteSchedule(s)}
                             >
                               {t('delete')}

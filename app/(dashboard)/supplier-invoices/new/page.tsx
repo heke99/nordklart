@@ -141,7 +141,7 @@ function rateToPctString(rate: number): string {
 
 const VAT_RATE_PRESETS = [0.25, 0.12, 0.06, 0]
 
-function VatRateCell({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+function VatRateCell({ rowLabel, value, onChange }: { rowLabel: string; value: number; onChange: (v: number) => void }) {
   const t = useTranslations('supplier_invoice_editor')
   const inputRef = useRef<HTMLInputElement>(null)
   // Local draft so the user can type "12," or "12." mid-keystroke without the
@@ -191,7 +191,7 @@ function VatRateCell({ value, onChange }: { value: number; onChange: (v: number)
             onChange(clamped / 100)
           }}
           className="text-right tabular-nums pr-6"
-          aria-label={t('col_vat_rate')}
+          aria-label={`${t('col_vat_rate')}, ${rowLabel}`}
         />
         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
           %
@@ -204,7 +204,7 @@ function VatRateCell({ value, onChange }: { value: number; onChange: (v: number)
             variant="ghost"
             size="icon"
             className="h-8 w-8 shrink-0"
-            aria-label={t('vat_rate_presets_aria')}
+            aria-label={`${t('vat_rate_presets_aria')}, ${rowLabel}`}
           >
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
@@ -229,11 +229,11 @@ function VatRateCell({ value, onChange }: { value: number; onChange: (v: number)
 // invoice is reverse charge. The supplier charges no VAT (the line vat_rate is
 // 0); this is the Swedish statutory rate the buyer self-assesses at — 25%
 // huvudregeln for EU services, 12%/6% for reduced-rated services (ML 6 kap 34 §).
-function RcRateSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+function RcRateSelect({ rowLabel, value, onChange }: { rowLabel: string; value: number; onChange: (v: number) => void }) {
   const t = useTranslations('supplier_invoice_editor')
   return (
     <Select value={String(value ?? 0.25)} onValueChange={(v) => onChange(parseFloat(v))}>
-      <SelectTrigger className="h-9 tabular-nums" aria-label={t('col_rc_vat_rate')}>
+      <SelectTrigger className="h-9 tabular-nums" aria-label={`${t('col_rc_vat_rate')}, ${rowLabel}`}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -287,6 +287,8 @@ export default function NewSupplierInvoicePage() {
   const [showReview, setShowReview] = useState(false)
   const [pendingData, setPendingData] = useState<FormData | null>(null)
   const [showNewSupplier, setShowNewSupplier] = useState(false)
+  const supplierTrigger = useRef<HTMLButtonElement>(null)
+  const supplierOpener = useRef<HTMLButtonElement | null>(null)
   const [isCreatingSupplier, setIsCreatingSupplier] = useState(false)
   const [pendingSupplierSelect, setPendingSupplierSelect] = useState<string | null>(
     () => inboxItemId ? null : searchParams.get('supplier_id')
@@ -704,7 +706,8 @@ export default function NewSupplierInvoicePage() {
     !hasMatchedSupplier &&
     !watchedSupplierId
 
-  function openSupplierDialogPrefilled() {
+  function openSupplierDialogPrefilled(event: React.MouseEvent<HTMLButtonElement>) {
+    supplierOpener.current = event.currentTarget
     setNewSupplier({
       name: extractedData?.supplier?.name || '',
       supplier_type: 'swedish_business',
@@ -719,6 +722,7 @@ export default function NewSupplierInvoicePage() {
   }
 
   function openSupplierDialogBlank() {
+    supplierOpener.current = supplierTrigger.current
     setNewSupplier(EMPTY_NEW_SUPPLIER)
     setShowNewSupplier(true)
   }
@@ -1267,7 +1271,7 @@ export default function NewSupplierInvoicePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>{t('supplier_label')}<RequiredMark /></Label>
+                <Label htmlFor="bill-supplier">{t('supplier_label')}<RequiredMark /></Label>
                 <Controller
                   name="supplier_id"
                   control={control}
@@ -1282,7 +1286,7 @@ export default function NewSupplierInvoicePage() {
                         }
                       }}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger ref={supplierTrigger} id="bill-supplier">
                         <SelectValue placeholder={t('supplier_placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
@@ -1299,13 +1303,13 @@ export default function NewSupplierInvoicePage() {
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label>{t('supplier_invoice_number_label')}<RequiredMark /></Label>
+                  <Label htmlFor="bill-supplier-invoice-number">{t('supplier_invoice_number_label')}<RequiredMark /></Label>
                   <AiFilledIndicator active={aiFlags.invoiceNumber} label="AI-fyllt" />
                 </div>
                 {(() => {
                   const { ref: rhfRef, ...rest } = register('supplier_invoice_number')
                   return (
-                    <Input
+                    <Input id="bill-supplier-invoice-number"
                       placeholder={t('supplier_invoice_number_placeholder')}
                       {...rest}
                       ref={(el) => {
@@ -1323,29 +1327,29 @@ export default function NewSupplierInvoicePage() {
             )}>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label>{t('invoice_date_label')}<RequiredMark /></Label>
+                  <Label htmlFor="bill-invoice-date">{t('invoice_date_label')}<RequiredMark /></Label>
                   <AiFilledIndicator active={aiFlags.invoiceDate} label="AI-fyllt" />
                 </div>
-                <Input type="date" {...register('invoice_date')} />
+                <Input id="bill-invoice-date" type="date" {...register('invoice_date')} />
               </div>
               {!watchedPaidPrivately && (
                 <>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label>{t('due_date_label')}<RequiredMark /></Label>
+                      <Label htmlFor="bill-due-date">{t('due_date_label')}<RequiredMark /></Label>
                       <AiFilledIndicator active={aiFlags.dueDate} label="AI-fyllt" />
                     </div>
-                    <Input type="date" {...register('due_date')} />
+                    <Input id="bill-due-date" type="date" {...register('due_date')} />
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label>{t('payment_reference_label')}</Label>
+                      <Label htmlFor="bill-payment-reference">{t('payment_reference_label')}</Label>
                       <AiFilledIndicator
                         active={aiFlags.paymentReference}
                         label="AI-fyllt"
                       />
                     </div>
-                    <Input placeholder={t('payment_reference_placeholder')} {...register('payment_reference')} />
+                    <Input id="bill-payment-reference" placeholder={t('payment_reference_placeholder')} {...register('payment_reference')} />
                   </div>
                 </>
               )}
@@ -1394,13 +1398,13 @@ export default function NewSupplierInvoicePage() {
                 normal moms) collapse to nothing so most users don't see this. */}
             <div className="mb-5 pb-5 border-b grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs">{t('currency_label')}</Label>
+                <Label htmlFor="bill-currency" className="text-xs">{t('currency_label')}</Label>
                 <Controller
                   name="currency"
                   control={control}
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger className="h-9">
+                      <SelectTrigger id="bill-currency" className="h-9">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1417,10 +1421,10 @@ export default function NewSupplierInvoicePage() {
               </div>
               {watchedCurrency !== 'SEK' && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs">
+                  <Label htmlFor="bill-exchange-rate" className="text-xs">
                     {t('exchange_rate_label')} <span className="text-muted-foreground">{t('exchange_rate_to_sek')}</span>
                   </Label>
-                  <Input
+                  <Input id="bill-exchange-rate"
                     type="number"
                     step="any"
                     min="0"
@@ -1493,7 +1497,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.account_number`}
                           control={control}
                           render={({ field: f }) => (
-                            <AccountCombobox
+                            <AccountCombobox ariaLabel={`${t('col_account')}, ${t('row_label', { index: index + 1 })}`}
                               value={f.value}
                               accounts={accounts}
                               onChange={(val) => handleAccountChange(index, val)}
@@ -1506,7 +1510,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.description`}
                           control={control}
                           render={({ field }) => (
-                            <Input
+                            <Input aria-label={`${t('col_description')}, ${t('row_label', { index: index + 1 })}`}
                               placeholder={t('description_placeholder')}
                               ref={field.ref}
                               value={field.value ?? ''}
@@ -1521,7 +1525,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.amount`}
                           control={control}
                           render={({ field }) => (
-                            <Input
+                            <Input aria-label={`${t('col_amount_excl')}, ${t('row_label', { index: index + 1 })}`}
                               type="number"
                               step="0.01"
                               inputMode="decimal"
@@ -1539,7 +1543,7 @@ export default function NewSupplierInvoicePage() {
                             name={`items.${index}.reverse_charge_rate`}
                             control={control}
                             render={({ field: f }) => (
-                              <RcRateSelect value={f.value ?? 0.25} onChange={f.onChange} />
+                              <RcRateSelect rowLabel={t('row_label', { index: index + 1 })} value={f.value ?? 0.25} onChange={f.onChange} />
                             )}
                           />
                         ) : (
@@ -1547,7 +1551,7 @@ export default function NewSupplierInvoicePage() {
                             name={`items.${index}.vat_rate`}
                             control={control}
                             render={({ field: f }) => (
-                              <VatRateCell value={f.value} onChange={f.onChange} />
+                              <VatRateCell rowLabel={t('row_label', { index: index + 1 })} value={f.value} onChange={f.onChange} />
                             )}
                           />
                         )}
@@ -1586,7 +1590,7 @@ export default function NewSupplierInvoicePage() {
                       name={`items.${index}.account_number`}
                       control={control}
                       render={({ field: f }) => (
-                        <AccountCombobox value={f.value} accounts={accounts} onChange={(val) => handleAccountChange(index, val)} />
+                        <AccountCombobox ariaLabel={`${t('col_account')}, ${t('row_label', { index: index + 1 })}`} value={f.value} accounts={accounts} onChange={(val) => handleAccountChange(index, val)} />
                       )}
                     />
                   </div>
@@ -1596,7 +1600,7 @@ export default function NewSupplierInvoicePage() {
                       name={`items.${index}.description`}
                       control={control}
                       render={({ field }) => (
-                        <Input
+                        <Input aria-label={`${t('col_description')}, ${t('row_label', { index: index + 1 })}`}
                           placeholder={t('description_placeholder')}
                           ref={field.ref}
                           value={field.value ?? ''}
@@ -1613,7 +1617,7 @@ export default function NewSupplierInvoicePage() {
                         name={`items.${index}.amount`}
                         control={control}
                         render={({ field }) => (
-                          <Input
+                          <Input aria-label={`${t('col_amount_excl')}, ${t('row_label', { index: index + 1 })}`}
                             type="number"
                             step="0.01"
                             inputMode="decimal"
@@ -1632,7 +1636,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.reverse_charge_rate`}
                           control={control}
                           render={({ field: f }) => (
-                            <RcRateSelect value={f.value ?? 0.25} onChange={f.onChange} />
+                            <RcRateSelect rowLabel={t('row_label', { index: index + 1 })} value={f.value ?? 0.25} onChange={f.onChange} />
                           )}
                         />
                       ) : (
@@ -1640,7 +1644,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.vat_rate`}
                           control={control}
                           render={({ field: f }) => (
-                            <VatRateCell value={f.value} onChange={f.onChange} />
+                            <VatRateCell rowLabel={t('row_label', { index: index + 1 })} value={f.value} onChange={f.onChange} />
                           )}
                         />
                       )}
@@ -1789,12 +1793,12 @@ export default function NewSupplierInvoicePage() {
           {advancedOpen && (
             <CardContent className="space-y-4 pt-0">
               <div className="space-y-2">
-                <Label>{t('delivery_date_label')}</Label>
-                <Input type="date" {...register('delivery_date')} />
+                <Label htmlFor="bill-delivery-date">{t('delivery_date_label')}</Label>
+                <Input id="bill-delivery-date" type="date" {...register('delivery_date')} />
               </div>
               <div className="space-y-2">
-                <Label>{t('notes_label')}</Label>
-                <Textarea placeholder={t('notes_placeholder')} {...register('notes')} />
+                <Label htmlFor="bill-notes">{t('notes_label')}</Label>
+                <Textarea id="bill-notes" placeholder={t('notes_placeholder')} {...register('notes')} />
               </div>
             </CardContent>
           )}
@@ -1914,26 +1918,32 @@ export default function NewSupplierInvoicePage() {
 
       {/* New supplier dialog */}
       <Dialog open={showNewSupplier} onOpenChange={setShowNewSupplier}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" onCloseAutoFocus={event => {
+          // A select option is unmounted as the dialog opens. The prefilled
+          // entry point can also disappear after successful creation.
+          event.preventDefault()
+          const target = supplierOpener.current?.isConnected ? supplierOpener.current : supplierTrigger.current
+          target?.focus()
+        }}>
           <DialogHeader>
             <DialogTitle>{t('new_supplier_dialog_title')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>{t('new_supplier_name_label')}<RequiredMark /></Label>
-              <Input
+              <Label htmlFor="bill-new-supplier-name">{t('new_supplier_name_label')}<RequiredMark /></Label>
+              <Input id="bill-new-supplier-name"
                 placeholder={t('new_supplier_name_placeholder')}
                 value={newSupplier.name}
                 onChange={(e) => setNewSupplier((p) => ({ ...p, name: e.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label>{t('new_supplier_type_label')}</Label>
+              <Label htmlFor="bill-new-supplier-type">{t('new_supplier_type_label')}</Label>
               <Select
                 value={newSupplier.supplier_type}
                 onValueChange={(v) => setNewSupplier((p) => ({ ...p, supplier_type: v }))}
               >
-                <SelectTrigger>
+                <SelectTrigger id="bill-new-supplier-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1945,16 +1955,16 @@ export default function NewSupplierInvoicePage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>{t('new_supplier_org_number_label')}</Label>
-                <Input
+                <Label htmlFor="bill-new-supplier-org-number">{t('new_supplier_org_number_label')}</Label>
+                <Input id="bill-new-supplier-org-number"
                   placeholder="XXXXXX-XXXX"
                   value={newSupplier.org_number}
                   onChange={(e) => setNewSupplier((p) => ({ ...p, org_number: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label>{t('new_supplier_vat_number_label')}</Label>
-                <Input
+                <Label htmlFor="bill-new-supplier-vat-number">{t('new_supplier_vat_number_label')}</Label>
+                <Input id="bill-new-supplier-vat-number"
                   placeholder="SE..."
                   value={newSupplier.vat_number}
                   onChange={(e) => setNewSupplier((p) => ({ ...p, vat_number: e.target.value }))}
@@ -1962,8 +1972,8 @@ export default function NewSupplierInvoicePage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>{t('new_supplier_address_label')}</Label>
-              <Input
+              <Label htmlFor="bill-new-supplier-address">{t('new_supplier_address_label')}</Label>
+              <Input id="bill-new-supplier-address"
                 placeholder={t('new_supplier_address_placeholder')}
                 value={newSupplier.address_line1}
                 onChange={(e) => setNewSupplier((p) => ({ ...p, address_line1: e.target.value }))}
@@ -1971,16 +1981,16 @@ export default function NewSupplierInvoicePage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>{t('new_supplier_bankgiro_label')}</Label>
-                <Input
+                <Label htmlFor="bill-new-supplier-bankgiro">{t('new_supplier_bankgiro_label')}</Label>
+                <Input id="bill-new-supplier-bankgiro"
                   placeholder="XXX-XXXX"
                   value={newSupplier.bankgiro}
                   onChange={(e) => setNewSupplier((p) => ({ ...p, bankgiro: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label>{t('new_supplier_plusgiro_label')}</Label>
-                <Input
+                <Label htmlFor="bill-new-supplier-plusgiro">{t('new_supplier_plusgiro_label')}</Label>
+                <Input id="bill-new-supplier-plusgiro"
                   placeholder="XXXXXX-X"
                   value={newSupplier.plusgiro}
                   onChange={(e) => setNewSupplier((p) => ({ ...p, plusgiro: e.target.value }))}
@@ -1988,8 +1998,8 @@ export default function NewSupplierInvoicePage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>{t('new_supplier_default_account_label')}</Label>
-              <Input
+              <Label htmlFor="bill-new-supplier-default-account">{t('new_supplier_default_account_label')}</Label>
+              <Input id="bill-new-supplier-default-account"
                 placeholder={t('new_supplier_default_account_placeholder')}
                 value={newSupplier.default_expense_account}
                 onChange={(e) => setNewSupplier((p) => ({ ...p, default_expense_account: e.target.value }))}

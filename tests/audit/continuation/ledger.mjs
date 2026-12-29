@@ -710,7 +710,7 @@ await suite('ledger', async ({ check, compare, blocked }) => {
       })
       await button('Filtrera')
       await waiting
-      const row = main.locator('button:visible').filter({ hasText: title }).first()
+      const row = main.locator('[data-journal-header]:visible').filter({ hasText: title }).first()
       await row.waitFor()
       return row
     }

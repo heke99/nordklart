@@ -255,7 +255,7 @@ export default function SIEPreviewStep({
             <div>
               <p className="text-sm text-muted-foreground">Status</p>
               {preview.trialBalance.isBalanced ? (
-                <Badge variant="default" className="bg-success">Balanserar</Badge>
+                <Badge variant="default" className="bg-success text-success-foreground">Balanserar</Badge>
               ) : (
                 <Badge variant="secondary">
                   Diff: {formatCurrency(preview.trialBalance.totalDebit - preview.trialBalance.totalCredit)}

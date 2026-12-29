@@ -476,7 +476,7 @@ async function invoice() {
     invoiceCount("id in (select invoice_id from invoice_items where description='" + stamp + " tjänst')")
   if (
     !(await probe('Ny faktura', 'Formulär utan sparade uppgifter', async () => {
-      await button(/^Ny faktura$/).click()
+      await main.getByRole('link', { name: 'Ny faktura', exact: true }).click()
       await item(0, 'description').waitFor({ timeout: 24000 })
       const ok = new URL(p.url()).pathname === '/invoices/new' && !(await item(0, 'description').inputValue())
       return [ok, ok ? 'Tom första rad' : 'Fel väg eller data']

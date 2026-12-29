@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import {
   DataList,
   DataListHeader,
@@ -85,6 +85,7 @@ export default function TransactionHistoryList({
 }: TransactionHistoryListProps) {
   const t = useTranslations('tx_history')
   const [filter, setFilter] = useState<HistoryFilter>('all')
+  const listTabs = useListTabs(filter)
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
 
   // The bank/private filter doesn't apply to SKV rows — they have no
@@ -128,14 +129,14 @@ export default function TransactionHistoryList({
     <div className="space-y-4">
       {/* Business/private tabs */}
       <Tabs value={filter} onValueChange={(v) => setFilter(v as HistoryFilter)}>
-        <TabsList>
-          <TabsTrigger value="all">{t('filter_all')}</TabsTrigger>
-          <TabsTrigger value="business">{t('filter_business')}</TabsTrigger>
-          <TabsTrigger value="private">{t('filter_private')}</TabsTrigger>
+        <TabsList aria-label="Filtrera transaktioner">
+          <TabsTrigger {...listTabs.trigger('all')}>{t('filter_all')}</TabsTrigger>
+          <TabsTrigger {...listTabs.trigger('business')}>{t('filter_business')}</TabsTrigger>
+          <TabsTrigger {...listTabs.trigger('private')}>{t('filter_private')}</TabsTrigger>
         </TabsList>
       </Tabs>
 
-      <DataList>
+      <DataList {...listTabs.panel}>
         {showHeader && (
           <DataListHeader>
             <span className="text-xs uppercase tracking-wider text-muted-foreground">

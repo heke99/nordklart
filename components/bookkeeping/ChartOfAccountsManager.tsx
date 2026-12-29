@@ -317,6 +317,7 @@ export default function ChartOfAccountsManager() {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
+          aria-label={t('search_placeholder')}
           placeholder={t('search_placeholder')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -337,6 +338,7 @@ export default function ChartOfAccountsManager() {
               return (
                 <Card key={cls}>
                   <button
+                    aria-expanded={isExpanded}
                     onClick={() => toggleClass(classNum)}
                     className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors"
                   >
@@ -470,6 +472,7 @@ export default function ChartOfAccountsManager() {
               return (
                 <Card key={cls}>
                   <button
+                    aria-expanded={isExpanded}
                     onClick={() => toggleClass(classNum)}
                     className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors"
                   >

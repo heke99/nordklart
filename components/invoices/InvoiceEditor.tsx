@@ -1248,15 +1248,15 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
               {isSelfBilled && (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>{ts('external_number_label')}<RequiredMark /></Label>
-                    <Input placeholder={ts('external_number_placeholder')} {...register('external_invoice_number')} />
+                    <Label htmlFor="invoice-external-number">{ts('external_number_label')}<RequiredMark /></Label>
+                    <Input id="invoice-external-number" placeholder={ts('external_number_placeholder')} {...register('external_invoice_number')} />
                     {errors.external_invoice_number && (
                       <p className="text-sm text-destructive">{errors.external_invoice_number.message}</p>
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label>{ts('agreement_ref_label')}</Label>
-                    <Input placeholder={ts('agreement_ref_placeholder')} {...register('self_billing_agreement_ref')} />
+                    <Label htmlFor="invoice-agreement-ref">{ts('agreement_ref_label')}</Label>
+                    <Input id="invoice-agreement-ref" placeholder={ts('agreement_ref_placeholder')} {...register('self_billing_agreement_ref')} />
                   </div>
                 </div>
               )}
@@ -1425,7 +1425,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           revenue-account override. */}
                       <div className="md:col-span-12 flex flex-wrap items-end gap-2">
                         <div className="flex-1 min-w-[180px] space-y-1 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('article_label')}</Label>
+                          <Label htmlFor={`invoice-${index}-article`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('article_label')}</Label>
                           <Controller
                             name={`items.${index}.article_id`}
                             control={control}
@@ -1434,7 +1434,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                                 value={field.value ?? 'none'}
                                 onValueChange={(v) => applyArticle(index, v)}
                               >
-                                <SelectTrigger>
+                                <SelectTrigger id={`invoice-${index}-article`} aria-label={t('row_field', { label: t('article_label'), row: index + 1 })}>
                                   <SelectValue placeholder={t('article_placeholder')} />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1455,6 +1455,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                             variant="ghost"
                             size="sm"
                             className="h-10 shrink-0"
+                            aria-label={t('row_field', { label: t('save_as_article'), row: index + 1 })}
                             onClick={() => saveLineAsArticle(index)}
                             disabled={savingArticleIndex === index}
                           >
@@ -1601,7 +1602,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                                     value={workField.value ?? ''}
                                     onValueChange={(v) => workField.onChange(v || null)}
                                   >
-                                    <SelectTrigger className="h-8 w-56">
+                                    <SelectTrigger aria-label={t('row_field', { label: t('deduction_work_type_placeholder'), row: index + 1 })} className="h-8 w-56">
                                       <SelectValue placeholder={t('deduction_work_type_placeholder')} />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -1615,7 +1616,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                                 )
                               }}
                             />
-                            <Input
+                            <Input aria-label={t('row_field', { label: t('deduction_hours_placeholder'), row: index + 1 })}
                               type="number"
                               step="0.5"
                               inputMode="decimal"
@@ -1630,7 +1631,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                             <label className="flex items-center gap-2 text-xs">
                               {t('deduction_limit_label')}
                               <Input
-                                type="number" step="0.01" min="0.01" max="75000"
+                                aria-label={t('row_field', { label: t('deduction_limit_label'), row: index + 1 })} type="number" step="0.01" min="0.01" max="75000"
                                 className="h-8 w-32 text-right tabular-nums"
                                 {...register(`items.${index}.deduction_limit`, {
                                   setValueAs: value => value === '' || value == null ? null : Number(value),
@@ -1882,6 +1883,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             </CardHeader>
               <CardContent>
                 <Textarea
+                  aria-label={t('notes_card_title')}
                   placeholder={t('notes_placeholder')}
                   {...register('notes')}
                 />
@@ -1899,13 +1901,13 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             <CardContent className="space-y-4">
               {!isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{t('document_type_label')}</Label>
+                  <Label htmlFor="invoice-document-type">{t('document_type_label')}</Label>
                   <Controller
                     name="document_type"
                     control={control}
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger>
+                        <SelectTrigger id="invoice-document-type">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1920,13 +1922,13 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
               )}
 
               <div className="space-y-2">
-                <Label>{t('currency_label')}</Label>
+                <Label htmlFor="invoice-currency">{t('currency_label')}</Label>
                 <Controller
                   name="currency"
                   control={control}
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger>
+                      <SelectTrigger id="invoice-currency">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1942,19 +1944,19 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
               </div>
 
               <div className="space-y-2">
-                <Label>{t('invoice_date_label')}<RequiredMark /></Label>
-                <Input type="date" {...register('invoice_date')} aria-required="true" />
+                <Label htmlFor="invoice-invoice-date">{t('invoice_date_label')}<RequiredMark /></Label>
+                <Input id="invoice-invoice-date" type="date" {...register('invoice_date')} aria-required="true" />
               </div>
 
               <div className="space-y-2">
-                <Label>{t('due_date_label')}<RequiredMark /></Label>
-                <Input type="date" {...register('due_date')} aria-required="true" />
+                <Label htmlFor="invoice-due-date">{t('due_date_label')}<RequiredMark /></Label>
+                <Input id="invoice-due-date" type="date" {...register('due_date')} aria-required="true" />
               </div>
 
               {isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{ts('received_date_label')}<RequiredMark /></Label>
-                  <Input type="date" {...register('received_date')} aria-required="true" />
+                  <Label htmlFor="invoice-received-date">{ts('received_date_label')}<RequiredMark /></Label>
+                  <Input id="invoice-received-date" type="date" {...register('received_date')} aria-required="true" />
                   {errors.received_date && (
                     <p className="text-sm text-destructive">{errors.received_date.message}</p>
                   )}
@@ -1963,8 +1965,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
 
               {watchDocumentType === 'invoice' && !isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{t('delivery_date_label')}</Label>
-                  <Input type="date" {...register('delivery_date')} placeholder={t('delivery_date_placeholder')} />
+                  <Label htmlFor="invoice-delivery-date">{t('delivery_date_label')}</Label>
+                  <Input id="invoice-delivery-date" type="date" {...register('delivery_date')} placeholder={t('delivery_date_placeholder')} />
                 </div>
               )}
 
@@ -1973,12 +1975,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   <Separator />
 
                   <div className="space-y-2">
-                    <Label>{t('your_reference_label')}</Label>
+                    <Label htmlFor="invoice-your-reference">{t('your_reference_label')}</Label>
                     <Controller
                       name="your_reference"
                       control={control}
                       render={({ field }) => (
-                        <TagInput
+                        <TagInput id="invoice-your-reference"
                           value={field.value ?? ''}
                           onChange={field.onChange}
                           placeholder={t('your_reference_placeholder')}
@@ -1988,12 +1990,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   </div>
 
                   <div className="space-y-2">
-                    <Label>{t('our_reference_label')}</Label>
+                    <Label htmlFor="invoice-our-reference">{t('our_reference_label')}</Label>
                     <Controller
                       name="our_reference"
                       control={control}
                       render={({ field }) => (
-                        <TagInput
+                        <TagInput id="invoice-our-reference"
                           value={field.value ?? ''}
                           onChange={field.onChange}
                           placeholder={t('our_reference_placeholder')}

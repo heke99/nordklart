@@ -303,6 +303,20 @@ function makeTrialBalanceFetcher(accountNumber: string, periodId: string): Repor
   }
 }
 
+// Keep a single tab stop per account, alongside the separate voucher toggle.
+// Click bubbles to the cell or row so pointer and keyboard share one action.
+function AccountAction({row}: {row: {account_number: string; account_name: string}}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Öppna huvudbok för konto ${row.account_number} ${row.account_name}`}
+      className="rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      {row.account_name}
+    </button>
+  )
+}
+
 function TrialBalanceSimplifiedRow({
   row,
   periodId,
@@ -320,7 +334,7 @@ function TrialBalanceSimplifiedRow({
     () => makeTrialBalanceFetcher(row.account_number, periodId),
     [row.account_number, periodId]
   )
-  const { Toggle, Panel } = useReportRowExpansion(fetcher, `tb-${row.account_number}`)
+  const { toggleButton, renderPanel } = useReportRowExpansion(fetcher, `tb-${row.account_number}`, `Konto ${row.account_number}`)
 
   const ob = getNetBalance(row, 'opening')
   const ch = getNetBalance(row, 'period')
@@ -329,8 +343,8 @@ function TrialBalanceSimplifiedRow({
   return (
     <>
       <tr className="border-b last:border-0 hover:bg-muted/50 transition-colors">
-        <td className="py-2" onClick={(e) => e.stopPropagation()}>
-          <Toggle />
+        <td className="py-2">
+          {toggleButton}
         </td>
         <td
           className="py-2 cursor-pointer"
@@ -342,7 +356,7 @@ function TrialBalanceSimplifiedRow({
           className="py-2 cursor-pointer"
           onClick={() => onNavigateToAccount(row.account_number)}
         >
-          {row.account_name}
+          <AccountAction row={row} />
         </td>
         <td className={`py-2 text-right tabular-nums ${ob < 0 ? 'text-destructive' : ''}`}>
           {formatSigned(ob)}
@@ -354,7 +368,7 @@ function TrialBalanceSimplifiedRow({
           {formatSigned(cb)}
         </td>
       </tr>
-      <Panel colSpan={6} />
+      {renderPanel(6)}
     </>
   )
 }
@@ -372,13 +386,13 @@ function TrialBalanceDetailedRow({
     () => makeTrialBalanceFetcher(row.account_number, periodId),
     [row.account_number, periodId]
   )
-  const { Toggle, Panel } = useReportRowExpansion(fetcher, `tb-det-${row.account_number}`)
+  const { toggleButton, renderPanel } = useReportRowExpansion(fetcher, `tb-det-${row.account_number}`, `Konto ${row.account_number}`)
 
   return (
     <>
       <tr className="border-b last:border-0 hover:bg-muted/50 transition-colors">
-        <td className="py-2" onClick={(e) => e.stopPropagation()}>
-          <Toggle />
+        <td className="py-2">
+          {toggleButton}
         </td>
         <td
           className="py-2 cursor-pointer"
@@ -390,7 +404,7 @@ function TrialBalanceDetailedRow({
           className="py-2 cursor-pointer"
           onClick={() => onNavigateToAccount(row.account_number)}
         >
-          {row.account_name}
+          <AccountAction row={row} />
         </td>
         <td className="py-2 text-right">
           {row.period_debit > 0 ? formatAmount(row.period_debit) : ''}
@@ -405,7 +419,7 @@ function TrialBalanceDetailedRow({
           {row.closing_credit > 0 ? formatAmount(row.closing_credit) : ''}
         </td>
       </tr>
-      <Panel colSpan={7} />
+      {renderPanel(7)}
     </>
   )
 }
@@ -716,7 +730,7 @@ export function ResultatrapportView({ periodId, dateRange, onNavigateToAccount }
                         <td className="px-4 py-1.5">
                           <AccountNumber number={row.account_number} name={row.account_name} />
                         </td>
-                        <td className="px-4 py-1.5">{row.account_name}</td>
+                        <td className="px-4 py-1.5"><AccountAction row={row} /></td>
                         <td className="px-4 py-1.5 text-right tabular-nums">{formatAmount(row.current_period)}</td>
                         <td className="px-4 py-1.5 text-right tabular-nums text-muted-foreground">
                           {hasPrior ? formatAmount(row.prior_period) : '—'}
@@ -831,7 +845,7 @@ export function BalansrapportView({ periodId, dateRange, onNavigateToAccount }: 
                         <td className="px-4 py-1.5">
                           <AccountNumber number={row.account_number} name={row.account_name} />
                         </td>
-                        <td className="px-4 py-1.5">{row.account_name}</td>
+                        <td className="px-4 py-1.5"><AccountAction row={row} /></td>
                         <td className="px-4 py-1.5 text-right tabular-nums text-muted-foreground">{formatAmount(row.ib)}</td>
                         <td className="px-4 py-1.5 text-right tabular-nums text-muted-foreground">{formatAmount(row.period_change)}</td>
                         <td className="px-4 py-1.5 text-right tabular-nums">{formatAmount(row.ub)}</td>
@@ -914,7 +928,7 @@ function ReportSectionTable({
                   onClick={onNavigateToAccount ? () => onNavigateToAccount(row.account_number) : undefined}
                 >
                   <td className="py-1 w-16"><AccountNumber number={row.account_number} name={row.account_name} /></td>
-                  <td className="py-1">{row.account_name}</td>
+                  <td className="py-1">{onNavigateToAccount ? <AccountAction row={row} /> : row.account_name}</td>
                   <td className="py-1 text-right w-28">
                     {negate ? `-${formatAmount(row.amount)}` : formatAmount(row.amount)} kr
                   </td>
@@ -1438,7 +1452,8 @@ function VatRutaRow({
   // is disabled. The early-return for zero rows lives below the hooks.
   const expansion = useReportRowExpansion(
     fetcher ?? (async () => ({ lines: [], next_cursor: null })),
-    `vat-${ruta}`
+    `vat-${ruta}`,
+    `Momsruta ${ruta}`
   )
 
   // Don't show rows with zero values
@@ -1450,7 +1465,7 @@ function VatRutaRow({
         <td className="py-2">
           {canDrill && (
             <span className="inline-block align-middle mr-1">
-              <expansion.Toggle />
+              {expansion.toggleButton}
             </span>
           )}
           <span className="font-mono text-xs bg-muted px-1 rounded mr-2">{ruta}</span>
@@ -1464,7 +1479,7 @@ function VatRutaRow({
           <td className="py-1 text-right text-xs tabular-nums">{formatAmount(baseAmount)} kr</td>
         </tr>
       )}
-      {canDrill && <expansion.Panel colSpan={2} />}
+      {canDrill && expansion.renderPanel(2)}
     </>
   )
 }
@@ -1713,11 +1728,11 @@ function SupplierLedgerRow({
     () => makeSupplierFetcher(entry.supplier_id),
     [entry.supplier_id]
   )
-  const { Toggle, Panel } = useReportRowExpansion(fetcher, `sup-${entry.supplier_id}`)
+  const { toggleButton, renderPanel } = useReportRowExpansion(fetcher, `sup-${entry.supplier_id}`, entry.supplier_name)
   return (
     <>
       <tr className="border-b last:border-0 hover:bg-muted/30 transition-colors">
-        <td className="py-2"><Toggle /></td>
+        <td className="py-2">{toggleButton}</td>
         <td className="py-2">{entry.supplier_name}</td>
         <td className="py-2 text-right tabular-nums">{entry.current > 0 ? formatAmount(entry.current) : ''}</td>
         <td className="py-2 text-right tabular-nums">{entry.days_1_30 > 0 ? formatAmount(entry.days_1_30) : ''}</td>
@@ -1726,7 +1741,7 @@ function SupplierLedgerRow({
         <td className="py-2 text-right tabular-nums text-destructive">{entry.days_90_plus > 0 ? formatAmount(entry.days_90_plus) : ''}</td>
         <td className="py-2 text-right tabular-nums font-semibold">{formatAmount(entry.total_outstanding)}</td>
       </tr>
-      <Panel colSpan={8} />
+      {renderPanel(8)}
     </>
   )
 }
@@ -2019,11 +2034,14 @@ export function JournalRegisterView({ periodId }: { periodId: string }) {
                       onClick={() => toggleEntry(index)}
                     >
                       <td className="py-2">
-                        {isExpanded ? (
-                          <ChevronDown className="h-4 w-4" />
-                        ) : (
-                          <ChevronRight className="h-4 w-4" />
-                        )}
+                        <button
+                          type="button"
+                          className="inline-flex size-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-ring"
+                          aria-expanded={isExpanded}
+                          aria-label={`Verifikat ${formatVoucher(entry)}`}
+                        >
+                          {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                        </button>
                       </td>
                       <td className="py-2 font-mono text-xs">
                         {formatVoucher(entry)}
@@ -2355,11 +2373,14 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
                         onClick={() => toggleCustomer(entry.customer_id)}
                       >
                         <td className="py-2">
-                          {isExpanded ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
+                          <button
+                            type="button"
+                            className="inline-flex size-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-ring"
+                            aria-expanded={isExpanded}
+                            aria-label={`Fakturor för ${entry.customer_name}`}
+                          >
+                            {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          </button>
                         </td>
                         <td className="py-2">{entry.customer_name}</td>
                         <td className="py-2 text-right">{entry.current > 0 ? formatAmount(entry.current) : ''}</td>

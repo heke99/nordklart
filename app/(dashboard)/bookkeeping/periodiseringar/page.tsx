@@ -21,7 +21,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCanWrite } from '@/lib/hooks/use-can-write'
@@ -68,6 +68,7 @@ export default function AccrualSchedulesPage() {
   const { canWrite } = useCanWrite()
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active')
+  const listTabs = useListTabs(statusFilter)
   const [schedules, setSchedules] = useState<ScheduleWithInstallments[]>([])
   const [dueCount, setDueCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
@@ -215,13 +216,14 @@ export default function AccrualSchedulesPage() {
       )}
 
       <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-        <TabsList>
-          <TabsTrigger value="active">Aktiva</TabsTrigger>
-          <TabsTrigger value="completed">Avslutade</TabsTrigger>
-          <TabsTrigger value="all">Alla</TabsTrigger>
+        <TabsList aria-label="Filtrera periodiseringar">
+          <TabsTrigger {...listTabs.trigger('active')}>Aktiva</TabsTrigger>
+          <TabsTrigger {...listTabs.trigger('completed')}>Avslutade</TabsTrigger>
+          <TabsTrigger {...listTabs.trigger('all')}>Alla</TabsTrigger>
         </TabsList>
       </Tabs>
 
+      <div {...listTabs.panel}>
       {isLoading ? (
         <Card>
           <CardContent className="space-y-3 p-6">
@@ -391,6 +393,8 @@ export default function AccrualSchedulesPage() {
           </CardContent>
         </Card>
       )}
+
+      </div>
 
       {dissolveTarget && (
         <ConfirmationDialog

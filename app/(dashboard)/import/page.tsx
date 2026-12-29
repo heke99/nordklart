@@ -2086,7 +2086,7 @@ export default function ImportPage() {
                 </p>
                 <div className="flex flex-wrap gap-1.5 mt-2.5">
                   {['CSV', 'OFX', 'SEB', 'Swedbank', 'Nordea'].map(fmt => (
-                    <span key={fmt} className="text-[11px] text-muted-foreground/80 bg-muted/80 px-1.5 py-0.5 rounded leading-none">
+                    <span key={fmt} className="text-[11px] text-muted-foreground bg-muted/80 px-1.5 py-0.5 rounded leading-none">
                       {fmt}
                     </span>
                   ))}
@@ -2125,7 +2125,7 @@ export default function ImportPage() {
                     { key: 'customers', label: t('csv_chip_customers') },
                     { key: 'suppliers', label: t('csv_chip_suppliers') },
                   ].map(chip => (
-                    <span key={chip.key} className="text-[11px] text-muted-foreground/80 bg-muted/80 px-1.5 py-0.5 rounded leading-none">
+                    <span key={chip.key} className="text-[11px] text-muted-foreground bg-muted/80 px-1.5 py-0.5 rounded leading-none">
                       {chip.label}
                     </span>
                   ))}
@@ -2158,7 +2158,7 @@ export default function ImportPage() {
                 </p>
                 <div className="flex flex-wrap gap-1.5 mt-2.5">
                   {['SIE4', '.se', '.si'].map(fmt => (
-                    <span key={fmt} className="text-[11px] text-muted-foreground/80 bg-muted/80 px-1.5 py-0.5 rounded leading-none">
+                    <span key={fmt} className="text-[11px] text-muted-foreground bg-muted/80 px-1.5 py-0.5 rounded leading-none">
                       {fmt}
                     </span>
                   ))}

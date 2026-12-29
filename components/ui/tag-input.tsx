@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface TagInputProps {
+  id?: string
   value?: string
   onChange?: (value: string) => void
   placeholder?: string
@@ -13,7 +14,7 @@ interface TagInputProps {
 }
 
 const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
-  ({ value = '', onChange, placeholder, className, disabled }, ref) => {
+  ({ id, value = '', onChange, placeholder, className, disabled }, ref) => {
     const [inputValue, setInputValue] = React.useState('')
     const inputRef = React.useRef<HTMLInputElement>(null)
 
@@ -96,8 +97,10 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
                 onClick={(e) => {
                   e.stopPropagation()
                   removeTag(i)
+                  inputRef.current?.focus()
                 }}
-                className="rounded-sm opacity-60 hover:opacity-100 focus:outline-none"
+                aria-label={`Ta bort ${tag}`}
+                className="rounded-sm opacity-60 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -105,6 +108,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
           </span>
         ))}
         <input
+          id={id}
           ref={inputRef}
           type="text"
           value={inputValue}

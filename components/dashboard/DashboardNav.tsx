@@ -113,7 +113,7 @@ function NavLink({ item, pathname, disabled, onClick }: {
         onClick={onClick}
         title="Tjänsten är inte aktiv — välj rätt plan eller tillägg"
       >
-        <span className="group flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground/70 transition-all hover:bg-accent/60 hover:text-accent-foreground">
+        <span className="group flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-all hover:bg-accent/60 hover:text-accent-foreground">
           <span className="flex min-w-0 items-center gap-3">
             <Icon className="h-4 w-4 shrink-0 opacity-60" />
             <span className="truncate">{item.label}</span>

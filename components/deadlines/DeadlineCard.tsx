@@ -94,6 +94,13 @@ export function DeadlineCard({
     if (onEdit) onEdit(deadline)
   }
 
+  const title = onEdit ? (
+    <button type="button" aria-label={`Redigera ${deadline.title}`} disabled={confirming}
+      className="block w-full truncate rounded text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+      {deadline.title}
+    </button>
+  ) : deadline.title
+
   // -- Compact variant (used in dashboard widgets) --
   if (compact) {
     return (
@@ -113,7 +120,7 @@ export function DeadlineCard({
           'text-sm truncate flex-1 min-w-0',
           completed ? 'line-through text-muted-foreground' : 'text-foreground',
         )}>
-          {deadline.title}
+          {title}
         </p>
 
         {!completed && relative && (
@@ -171,7 +178,7 @@ export function DeadlineCard({
                 'text-sm font-medium truncate',
                 completed && 'line-through text-muted-foreground',
               )}>
-                {deadline.title}
+                {title}
               </p>
               {deadline.deadline_type !== 'other' && (
                 <span className="text-[11px] text-muted-foreground/60 flex-shrink-0 hidden sm:inline">
@@ -215,6 +222,7 @@ export function DeadlineCard({
               </span>
             ) : (
               <button
+                aria-label={`Markera klar: ${deadline.title}`}
                 onClick={handleToggleClick}
                 className={cn(
                   'text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md border border-border hover:border-foreground/30 hover:bg-accent',

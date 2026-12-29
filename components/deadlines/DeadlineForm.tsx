@@ -184,12 +184,12 @@ export function DeadlineForm({
           {/* Type and Priority */}
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label>Typ *</Label>
+              <Label htmlFor="deadline-type">Typ *</Label>
               <Select
                 value={formData.deadline_type}
                 onValueChange={(v) => { if (v) updateField('deadline_type', v as DeadlineType) }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="deadline-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -202,12 +202,12 @@ export function DeadlineForm({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Prioritet</Label>
+              <Label htmlFor="deadline-priority">Prioritet</Label>
               <Select
                 value={formData.priority}
                 onValueChange={(v) => { if (v) updateField('priority', v as DeadlinePriority) }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="deadline-priority">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -224,12 +224,12 @@ export function DeadlineForm({
           {/* Customer */}
           {customers.length > 0 && (
             <div className="space-y-2">
-              <Label>Kund (valfritt)</Label>
+              <Label htmlFor="deadline-customer">Kund (valfritt)</Label>
               <Select
                 value={formData.customer_id || 'none'}
                 onValueChange={(v) => { if (v) updateField('customer_id', v === 'none' ? '' : v) }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="deadline-customer">
                   <SelectValue placeholder="Välj kund..." />
                 </SelectTrigger>
                 <SelectContent>

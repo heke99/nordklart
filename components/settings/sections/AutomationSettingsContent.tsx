@@ -366,7 +366,7 @@ function ModeField({
       <Label>{label}</Label>
       <div className="space-y-1">
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger className="w-full sm:w-64">
+          <SelectTrigger aria-label={label} className="w-full sm:w-64">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -243,17 +243,18 @@ function NEDeclarationRow({
   return (
     <>
       <tr
-        className="border-b cursor-pointer hover:bg-muted/50"
-        onClick={() => accounts.length > 0 && setExpanded(!expanded)}
+        className={accounts.length > 0 ? "border-b cursor-pointer hover:bg-muted/50" : "border-b"}
+        onClick={accounts.length > 0 ? () => setExpanded(!expanded) : undefined}
       >
         <td className="py-2">
           <span className="font-mono text-xs bg-muted px-1 rounded mr-2">{ruta}</span>
-          {label}
-          {accounts.length > 0 && (
-            <span className="text-xs text-muted-foreground ml-2">
-              ({accounts.length} konton)
-            </span>
-          )}
+          {accounts.length > 0 ? (
+            <button type="button" aria-expanded={expanded} aria-label={`Konton för ${ruta} ${label}`}
+              className="rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+              {label}
+              <span className="text-xs text-muted-foreground ml-2">({accounts.length} konton)</span>
+            </button>
+          ) : label}
         </td>
         <td className="py-2 text-right">
           {isExpense && amount > 0 ? '-' : ''}{formatCurrency(Math.abs(amount))}

@@ -264,7 +264,7 @@ export default function JournalEntryList({ periodId }: Props) {
           </div>
         </div>
         <Select value={sortBy} onValueChange={(v) => { setSortBy(v as typeof sortBy); setPage(0) }}>
-          <SelectTrigger className="h-8 w-auto gap-1.5 text-xs sm:w-[200px]">
+          <SelectTrigger aria-label="Sortera verifikationer" className="h-8 w-auto gap-1.5 text-xs sm:w-[200px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -365,13 +365,31 @@ export default function JournalEntryList({ periodId }: Props) {
           const isExpanded = expandedId === entry.id
           const lines = (entry.lines || []) as JournalEntryLine[]
 
+          const voucher = formatVoucher(entry)
+          const headerLabel = [voucher, formatDate(entry.entry_date), entry.description].filter(Boolean).join(' ')
+          const attachment = attachmentCounts[entry.id] ? (
+            <Button
+              type="button" variant="ghost" size="icon"
+              className="relative h-8 w-8 text-muted-foreground hover:bg-secondary"
+              aria-label={`${t('view_attachments')} ${headerLabel}`}
+              title={t('attachment_count_tooltip', { count: attachmentCounts[entry.id] })}
+              onClick={() => setPreviewEntryId(entry.id)}
+            >
+              <Paperclip className="h-3.5 w-3.5" />
+              <span className="text-xs">{attachmentCounts[entry.id]}</span>
+            </Button>
+          ) : null
           return (
             <Card key={entry.id}>
-              <button
-                onClick={() => toggleExpand(entry.id)}
-                aria-expanded={isExpanded}
-                className="w-full p-4 text-left hover:bg-muted/50 transition-colors min-h-[44px]"
-              >
+              <div data-journal-header className="relative w-full p-4 text-left hover:bg-muted/50 transition-colors min-h-[44px]">
+                {/* Keep the header action, detail link and attachments separate in the tab order. */}
+                <button
+                  type="button"
+                  onClick={() => toggleExpand(entry.id)}
+                  aria-expanded={isExpanded}
+                  aria-label={headerLabel}
+                  className="absolute inset-0 w-full cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-ring"
+                />
                 {/* Desktop: single row */}
                 <div className="hidden sm:flex items-center gap-3 flex-1">
                   {isExpanded ? (
@@ -381,10 +399,9 @@ export default function JournalEntryList({ periodId }: Props) {
                   )}
                   <Link
                     href={`/bookkeeping/${entry.id}`}
-                    className="font-mono text-sm text-primary hover:underline w-16"
-                    onClick={(e) => e.stopPropagation()}
+                    className="relative font-mono text-sm text-primary hover:underline w-16"
                   >
-                    {formatVoucher(entry)}
+                    {voucher}
                   </Link>
                   <span className="text-sm text-muted-foreground tabular-nums w-24">
                     {formatDate(entry.entry_date)}
@@ -402,38 +419,7 @@ export default function JournalEntryList({ periodId }: Props) {
                     <JournalEntryStatusBadge entry={entry} showStatus={entry.status === 'reversed' || entry.status === 'draft'} />
                   )}
                   <span className="flex-1 truncate">{entry.description}</span>
-                  {attachmentCounts[entry.id] ? (
-                    <Button
-                      asChild
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 mr-1 text-muted-foreground transition-colors duration-150 hover:bg-secondary"
-                    >
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        aria-label={t('view_attachments')}
-                        title={t('attachment_count_tooltip', { count: attachmentCounts[entry.id] })}
-                        onClick={(e) => {
-                          e.preventDefault()
-                          e.stopPropagation()
-                          setPreviewEntryId(entry.id)
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            setPreviewEntryId(entry.id)
-                          }
-                        }}
-                      >
-                        <span className="flex items-center gap-0.5">
-                          <Paperclip className="h-3.5 w-3.5" />
-                          <span className="text-xs">{attachmentCounts[entry.id]}</span>
-                        </span>
-                      </span>
-                    </Button>
-                  ) : (
+                  {attachment ?? (
                     NEEDS_ATTACHMENT.has(entry.source_type) && entry.status === 'posted' && (
                       noDocRequired.has(entry.id) ? (
                         <span className="mr-1" title={t('no_doc_required_indicator_tooltip')}>
@@ -457,10 +443,9 @@ export default function JournalEntryList({ periodId }: Props) {
                     )}
                     <Link
                       href={`/bookkeeping/${entry.id}`}
-                      className="font-mono text-sm text-primary hover:underline"
-                      onClick={(e) => e.stopPropagation()}
+                      className="relative font-mono text-sm text-primary hover:underline"
                     >
-                      {formatVoucher(entry)}
+                      {voucher}
                     </Link>
                     <span className="text-sm text-muted-foreground tabular-nums">
                       {formatDate(entry.entry_date)}
@@ -478,38 +463,7 @@ export default function JournalEntryList({ periodId }: Props) {
                       <JournalEntryStatusBadge entry={entry} showStatus={entry.status === 'reversed' || entry.status === 'draft'} />
                     )}
                     <span className="ml-auto flex items-center gap-1">
-                      {attachmentCounts[entry.id] ? (
-                        <Button
-                          asChild
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground transition-colors duration-150 hover:bg-secondary"
-                        >
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            aria-label={t('view_attachments')}
-                            title={t('attachment_count_tooltip', { count: attachmentCounts[entry.id] })}
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              setPreviewEntryId(entry.id)
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault()
-                                e.stopPropagation()
-                                setPreviewEntryId(entry.id)
-                              }
-                            }}
-                          >
-                            <span className="flex items-center gap-0.5">
-                              <Paperclip className="h-3.5 w-3.5" />
-                              <span className="text-xs">{attachmentCounts[entry.id]}</span>
-                            </span>
-                          </span>
-                        </Button>
-                      ) : (
+                      {attachment ?? (
                         NEEDS_ATTACHMENT.has(entry.source_type) && entry.status === 'posted' && (
                           noDocRequired.has(entry.id) ? (
                             <span title={t('no_doc_required_indicator_tooltip')}>
@@ -526,7 +480,7 @@ export default function JournalEntryList({ periodId }: Props) {
                   </div>
                   <p className="mt-1 ml-6 text-sm truncate">{entry.description}</p>
                 </div>
-              </button>
+              </div>
 
               {isExpanded && (
                 <CardContent className="pt-0 pb-4">

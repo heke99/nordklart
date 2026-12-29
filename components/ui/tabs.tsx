@@ -6,6 +6,26 @@ import { cn } from "@/lib/utils"
 
 const Tabs = TabsPrimitive.Root
 
+// Filter tabs update one persistent list instead of mounting a TabsContent
+// per option. Give every trigger the existing target, including inactive ones.
+export function useListTabs(activeValue: string) {
+  const panelId = React.useId()
+  const triggerId = (value: string) => panelId + "-tab-" + value
+  return {
+    trigger: (value: string) => ({
+      value,
+      id: triggerId(value),
+      "aria-controls": panelId,
+    }),
+    panel: {
+      id: panelId,
+      role: "tabpanel",
+      tabIndex: 0,
+      "aria-labelledby": triggerId(activeValue),
+    },
+  }
+}
+
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>

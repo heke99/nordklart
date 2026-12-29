@@ -7,6 +7,7 @@ import { getAccountClassName } from '@/lib/bookkeeping/account-descriptions'
 import type { BASAccount } from '@/types'
 
 interface AccountComboboxProps {
+  ariaLabel?: string
   value: string
   accounts: BASAccount[]
   onChange: (accountNumber: string) => void
@@ -26,7 +27,7 @@ interface AccountComboboxProps {
 
 const MAX_RESULTS = 50
 
-export default function AccountCombobox({ value, accounts, onChange, onCommit, onCreateAccount, className }: AccountComboboxProps) {
+export default function AccountCombobox({ ariaLabel = 'Sök konto', value, accounts, onChange, onCommit, onCreateAccount, className }: AccountComboboxProps) {
   const listId = useId()
   const [search, setSearch] = useState(value)
   const [isOpen, setIsOpen] = useState(false)
@@ -211,7 +212,7 @@ export default function AccountCombobox({ value, accounts, onChange, onCommit, o
         onKeyDown={handleKeyDown}
         placeholder="Sök konto…"
         role="combobox"
-        aria-label="Sök konto"
+        aria-label={ariaLabel}
         aria-autocomplete="list"
         aria-expanded={isOpen && flatList.length > 0}
         aria-controls={isOpen && flatList.length ? listId : undefined}

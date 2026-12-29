@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import {
   DataList,
   DataListHeader,
@@ -565,6 +565,7 @@ export default function PendingOperationsPage() {
   const [operations, setOperations] = useState<PendingOperation[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<TabStatus>('pending')
+  const listTabs = useListTabs(activeTab)
   const [page, setPage] = useState(0)
   const [matched, setMatched] = useState(0)
   const [bulkResults, setBulkResults] = useState<string[]>([])
@@ -932,11 +933,11 @@ export default function PendingOperationsPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as TabStatus); changeLinkedId(null) }}>
-          <TabsList className="h-auto flex-wrap">
-            <TabsTrigger value="pending">{tabLabel(t('tab_pending'), 'pending')}</TabsTrigger>
-            <TabsTrigger value="committed">{tabLabel(t('tab_committed'), 'committed')}</TabsTrigger>
-            <TabsTrigger value="rejected">{tabLabel(t('tab_rejected'), 'rejected')}</TabsTrigger>
-            <TabsTrigger value="failed">{tabLabel('Misslyckade', 'failed')}</TabsTrigger>
+          <TabsList aria-label="Filtrera granskningar" className="h-auto flex-wrap">
+            <TabsTrigger {...listTabs.trigger('pending')}>{tabLabel(t('tab_pending'), 'pending')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('committed')}>{tabLabel(t('tab_committed'), 'committed')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('rejected')}>{tabLabel(t('tab_rejected'), 'rejected')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('failed')}>{tabLabel('Misslyckade', 'failed')}</TabsTrigger>
           </TabsList>
         </Tabs>
 
@@ -968,7 +969,7 @@ export default function PendingOperationsPage() {
         </DropdownMenu>
       </div>
 
-      <DataList>
+      <DataList {...listTabs.panel}>
         {showBulkControls && bulkEligible.length > 0 && (
           <DataListHeader>
             <div className="flex items-center gap-2">
@@ -1087,7 +1088,7 @@ export default function PendingOperationsPage() {
                       <Checkbox
                         checked={isSelected}
                         onCheckedChange={() => toggleSelected(op.id)}
-                        aria-label={t('select_operation_aria')}
+                        aria-label={`${t('select_operation_aria')} ${op.title}`}
                       />
                     </div>
                   ) : undefined
@@ -1140,7 +1141,12 @@ export default function PendingOperationsPage() {
                   </>
                 }
               >
-                <DataListPrimary>{op.title}</DataListPrimary>
+                <DataListPrimary>
+                  <button type="button" aria-expanded={isExpanded}
+                    className="block w-full truncate rounded text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+                    {op.title}
+                  </button>
+                </DataListPrimary>
                 <DataListMeta>
                   <span className="font-medium text-foreground/70">{config.label}</span>
                   {isAgent && (

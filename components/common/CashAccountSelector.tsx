@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -56,6 +56,7 @@ export function CashAccountSelector({
   className,
 }: Props) {
   const { company } = useCompany()
+  const triggerId = useId()
   const [accounts, setAccounts] = useState<CashAccount[]>([])
   const [loaded, setLoaded] = useState(false)
 
@@ -126,14 +127,14 @@ export function CashAccountSelector({
 
   return (
     <div className={className}>
-      {label && <Label>{label}</Label>}
+      {label && <Label htmlFor={triggerId}>{label}</Label>}
       <div className={`flex items-center gap-2 ${label ? 'mt-1' : ''}`}>
         <Select
           value={value}
           onValueChange={handleChange}
           disabled={!loaded && accounts.length === 0}
         >
-          <SelectTrigger className="w-full sm:w-[280px]">
+          <SelectTrigger id={triggerId} aria-label={label ? undefined : 'Konto'} className="w-full sm:w-[280px]">
             <SelectValue placeholder={loaded ? 'Välj konto' : 'Laddar…'} />
           </SelectTrigger>
           <SelectContent>

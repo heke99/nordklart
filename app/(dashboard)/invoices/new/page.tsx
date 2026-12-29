@@ -138,6 +138,7 @@ export default function NewInvoicePage() {
     handleSubmit,
     watch,
     setValue,
+    setFocus,
     setError,
     getFieldState,
     formState: { errors, isDirty, dirtyFields },
@@ -180,6 +181,13 @@ export default function NewInvoicePage() {
     control,
     name: 'items',
   })
+
+  function removeRow(index: number) {
+    const next = Math.min(index, fields.length - 2)
+    if (next < 0) return
+    remove(index)
+    requestAnimationFrame(() => setFocus(`items.${next}.description`))
+  }
 
   const watchItems = watch('items')
   const watchCurrency = watch('currency')
@@ -791,7 +799,7 @@ export default function NewInvoicePage() {
                 control={control}
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label={isSelfBilled ? ts('customer_label') : t('customer_card_title')}>
                       <SelectValue placeholder={t('select_customer_placeholder')} />
                     </SelectTrigger>
                     <SelectContent>
@@ -821,15 +829,15 @@ export default function NewInvoicePage() {
               {isSelfBilled && (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>{ts('external_number_label')}<RequiredMark /></Label>
-                    <Input placeholder={ts('external_number_placeholder')} {...register('external_invoice_number')} />
+                    <Label htmlFor="invoice-external-number">{ts('external_number_label')}<RequiredMark /></Label>
+                    <Input id="invoice-external-number" placeholder={ts('external_number_placeholder')} {...register('external_invoice_number')} />
                     {errors.external_invoice_number && (
                       <p className="text-sm text-destructive">{errors.external_invoice_number.message}</p>
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label>{ts('agreement_ref_label')}</Label>
-                    <Input placeholder={ts('agreement_ref_placeholder')} {...register('self_billing_agreement_ref')} />
+                    <Label htmlFor="invoice-agreement-ref">{ts('agreement_ref_label')}</Label>
+                    <Input id="invoice-agreement-ref" placeholder={ts('agreement_ref_placeholder')} {...register('self_billing_agreement_ref')} />
                   </div>
                 </div>
               )}
@@ -868,8 +876,8 @@ export default function NewInvoicePage() {
                       {/* Description + mobile delete button */}
                       <div className="flex items-start gap-2 md:contents">
                         <div className="flex-1 space-y-1 md:col-span-3 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('description_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-description`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('description_label')}</Label>
+                          <Input id={`invoice-${index}-description`} aria-label={t('row_field', { label: t('description_label'), row: index + 1 })}
                             placeholder={t('description_placeholder')}
                             {...register(`items.${index}.description`)}
                           />
@@ -885,7 +893,7 @@ export default function NewInvoicePage() {
                           size="icon"
                           className="shrink-0 min-h-[44px] min-w-[44px] -mr-2 -mt-1 md:hidden"
                           aria-label={`Ta bort fakturarad ${index + 1}`}
-                          onClick={() => remove(index)}
+                          onClick={() => removeRow(index)}
                           disabled={fields.length === 1}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -895,8 +903,8 @@ export default function NewInvoicePage() {
                       {/* Antal, Enhet, à-pris */}
                       <div className="grid grid-cols-3 gap-2 md:contents">
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('quantity_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-quantity`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('quantity_label')}</Label>
+                          <Input id={`invoice-${index}-quantity`} aria-label={t('row_field', { label: t('quantity_label'), row: index + 1 })}
                             type="number"
                             step="0.01"
                             inputMode="decimal"
@@ -905,13 +913,13 @@ export default function NewInvoicePage() {
                           />
                         </div>
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_label')}</Label>
+                          <Label htmlFor={`invoice-${index}-unit`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_label')}</Label>
                           <Controller
                             name={`items.${index}.unit`}
                             control={control}
                             render={({ field }) => (
                               <Select value={field.value} onValueChange={field.onChange}>
-                                <SelectTrigger>
+                                <SelectTrigger id={`invoice-${index}-unit`} aria-label={t('row_field', { label: t('unit_label'), row: index + 1 })}>
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -926,8 +934,8 @@ export default function NewInvoicePage() {
                           />
                         </div>
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_price_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-unit_price`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_price_label')}</Label>
+                          <Input id={`invoice-${index}-unit_price`} aria-label={t('row_field', { label: t('unit_price_label'), row: index + 1 })}
                             type="number"
                             step="any"
                             inputMode="decimal"
@@ -971,7 +979,7 @@ export default function NewInvoicePage() {
                           variant="ghost"
                           size="icon"
                           aria-label={`Ta bort fakturarad ${index + 1}`}
-                          onClick={() => remove(index)}
+                          onClick={() => removeRow(index)}
                           disabled={fields.length === 1}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -1007,7 +1015,7 @@ export default function NewInvoicePage() {
                                       }
                                     }}
                                   >
-                                    <SelectTrigger className="h-8 w-32">
+                                    <SelectTrigger aria-label={t('row_field', { label: t('deduction_menu_label'), row: index + 1 })} className="h-8 w-32">
                                       <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -1031,7 +1039,7 @@ export default function NewInvoicePage() {
                                               value={workField.value ?? ''}
                                               onValueChange={(v) => workField.onChange(v || null)}
                                             >
-                                              <SelectTrigger className="h-8 w-56">
+                                              <SelectTrigger aria-label={t('row_field', { label: t('deduction_work_type_placeholder'), row: index + 1 })} className="h-8 w-56">
                                                 <SelectValue placeholder="Välj arbetstyp" />
                                               </SelectTrigger>
                                               <SelectContent>
@@ -1045,7 +1053,7 @@ export default function NewInvoicePage() {
                                           )
                                         }}
                                       />
-                                      <Input
+                                      <Input aria-label={t('row_field', { label: t('deduction_hours_placeholder'), row: index + 1 })}
                                         type="number"
                                         step="0.5"
                                         inputMode="decimal"
@@ -1060,7 +1068,7 @@ export default function NewInvoicePage() {
                                       <label className="flex items-center gap-2 text-xs">
                                         {t('deduction_limit_label')}
                                         <Input
-                                          type="number" step="0.01" min="0.01" max="75000"
+                                          aria-label={t('row_field', { label: t('deduction_limit_label'), row: index + 1 })} type="number" step="0.01" min="0.01" max="75000"
                                           className="h-8 w-32 text-right tabular-nums"
                                           {...register(`items.${index}.deduction_limit`, {
                                             setValueAs: value => value === '' || value == null ? null : Number(value),
@@ -1190,6 +1198,7 @@ export default function NewInvoicePage() {
             </CardHeader>
               <CardContent>
                 <Textarea
+                  aria-label={t('notes_card_title')}
                   placeholder={t('notes_placeholder')}
                   {...register('notes')}
                 />
@@ -1211,13 +1220,13 @@ export default function NewInvoicePage() {
             <CardContent className="space-y-4">
               {!isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{t('document_type_label')}</Label>
+                  <Label htmlFor="invoice-document-type">{t('document_type_label')}</Label>
                   <Controller
                     name="document_type"
                     control={control}
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger>
+                        <SelectTrigger id="invoice-document-type">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1232,13 +1241,13 @@ export default function NewInvoicePage() {
               )}
 
               <div className="space-y-2">
-                <Label>{t('currency_label')}</Label>
+                <Label htmlFor="invoice-currency">{t('currency_label')}</Label>
                 <Controller
                   name="currency"
                   control={control}
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger>
+                      <SelectTrigger id="invoice-currency">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1254,19 +1263,19 @@ export default function NewInvoicePage() {
               </div>
 
               <div className="space-y-2">
-                <Label>{t('invoice_date_label')}<RequiredMark /></Label>
-                <Input type="date" {...register('invoice_date')} aria-required="true" />
+                <Label htmlFor="invoice-invoice-date">{t('invoice_date_label')}<RequiredMark /></Label>
+                <Input id="invoice-invoice-date" type="date" {...register('invoice_date')} aria-required="true" />
               </div>
 
               <div className="space-y-2">
-                <Label>{t('due_date_label')}<RequiredMark /></Label>
-                <Input type="date" {...register('due_date')} aria-required="true" />
+                <Label htmlFor="invoice-due-date">{t('due_date_label')}<RequiredMark /></Label>
+                <Input id="invoice-due-date" type="date" {...register('due_date')} aria-required="true" />
               </div>
 
               {isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{ts('received_date_label')}<RequiredMark /></Label>
-                  <Input type="date" {...register('received_date')} aria-required="true" />
+                  <Label htmlFor="invoice-received-date">{ts('received_date_label')}<RequiredMark /></Label>
+                  <Input id="invoice-received-date" type="date" {...register('received_date')} aria-required="true" />
                   {errors.received_date && (
                     <p className="text-sm text-destructive">{errors.received_date.message}</p>
                   )}
@@ -1275,8 +1284,8 @@ export default function NewInvoicePage() {
 
               {watchDocumentType === 'invoice' && !isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{t('delivery_date_label')}</Label>
-                  <Input type="date" {...register('delivery_date')} placeholder={t('delivery_date_placeholder')} />
+                  <Label htmlFor="invoice-delivery-date">{t('delivery_date_label')}</Label>
+                  <Input id="invoice-delivery-date" type="date" {...register('delivery_date')} placeholder={t('delivery_date_placeholder')} />
                 </div>
               )}
 
@@ -1285,12 +1294,12 @@ export default function NewInvoicePage() {
                   <Separator />
 
                   <div className="space-y-2">
-                    <Label>{t('your_reference_label')}</Label>
+                    <Label htmlFor="invoice-your-reference">{t('your_reference_label')}</Label>
                     <Controller
                       name="your_reference"
                       control={control}
                       render={({ field }) => (
-                        <TagInput
+                        <TagInput id="invoice-your-reference"
                           value={field.value ?? ''}
                           onChange={field.onChange}
                           placeholder={t('your_reference_placeholder')}
@@ -1300,12 +1309,12 @@ export default function NewInvoicePage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label>{t('our_reference_label')}</Label>
+                    <Label htmlFor="invoice-our-reference">{t('our_reference_label')}</Label>
                     <Controller
                       name="our_reference"
                       control={control}
                       render={({ field }) => (
-                        <TagInput
+                        <TagInput id="invoice-our-reference"
                           value={field.value ?? ''}
                           onChange={field.onChange}
                           placeholder={t('our_reference_placeholder')}

@@ -185,9 +185,9 @@ export function WebhooksSettingsContent() {
                 <Input id="wh-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="t.ex. ERP-synk" />
               </div>
               <div className="space-y-2">
-                <Label>Händelse</Label>
+                <Label htmlFor="webhook-event">Händelse</Label>
                 <Select value={eventType} onValueChange={setEventType}>
-                  <SelectTrigger>
+                  <SelectTrigger id="webhook-event">
                     <SelectValue placeholder="Välj händelse" />
                   </SelectTrigger>
                   <SelectContent>

@@ -99,12 +99,12 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
               </div>
 
               <div className="max-w-xs space-y-2">
-                <Label>{t('moms_period_label')}</Label>
+                <Label htmlFor="tax-moms-period">{t('moms_period_label')}</Label>
                 <Select
                   name="moms_period"
                   defaultValue={settings.moms_period || undefined}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="tax-moms-period">
                     <SelectValue placeholder={t('select_period_placeholder')} />
                   </SelectTrigger>
                   <SelectContent>
@@ -119,12 +119,12 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
               </div>
 
               <div className="max-w-xs space-y-2">
-                <Label>{t('periodisk_label')}</Label>
+                <Label htmlFor="tax-periodisk">{t('periodisk_label')}</Label>
                 <Select
                   name="periodisk_sammanstallning_period"
                   defaultValue={settings.periodisk_sammanstallning_period || 'monthly'}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="tax-periodisk">
                     <SelectValue placeholder={t('select_period_placeholder')} />
                   </SelectTrigger>
                   <SelectContent>
@@ -222,10 +222,10 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
         </h2>
 
         <div className="max-w-xs space-y-2">
-          <Label>{t('fiscal_year_start_label')}</Label>
+          <Label htmlFor="tax-fiscal-year-start">{t('fiscal_year_start_label')}</Label>
           {isEnskildFirma ? (
             <>
-              <Input value={t('month_jan')} disabled />
+              <Input id="tax-fiscal-year-start" value={t('month_jan')} disabled />
               <input type="hidden" name="fiscal_year_start_month" value="1" />
               <p className="text-xs text-muted-foreground">
                 {t('fiscal_year_ef_help')}
@@ -237,7 +237,7 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
                 name="fiscal_year_start_month"
                 defaultValue={String(settings.fiscal_year_start_month || 1)}
               >
-                <SelectTrigger>
+                <SelectTrigger id="tax-fiscal-year-start">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

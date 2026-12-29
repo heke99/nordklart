@@ -32,7 +32,7 @@ export function DeadlineFilters({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Select value={status} onValueChange={(v) => onStatusChange(v as typeof status)}>
-        <SelectTrigger className="w-[140px]">
+        <SelectTrigger aria-label="Status" className="w-[140px]">
           <SelectValue placeholder="Status" />
         </SelectTrigger>
         <SelectContent>
@@ -43,7 +43,7 @@ export function DeadlineFilters({
       </Select>
 
       <Select value={type} onValueChange={(v) => onTypeChange(v as typeof type)}>
-        <SelectTrigger className="w-[140px]">
+        <SelectTrigger aria-label="Typ" className="w-[140px]">
           <SelectValue placeholder="Typ" />
         </SelectTrigger>
         <SelectContent>

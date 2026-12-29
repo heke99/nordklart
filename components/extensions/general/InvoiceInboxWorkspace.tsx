@@ -1063,14 +1063,14 @@ function InboxRow({
           className={cn(
             'flex items-center pl-2.5 pr-1.5 transition-opacity',
             // Always visible on touch (no hover), or when any selection is active.
-            anyChecked ? 'opacity-100' : 'md:opacity-0 md:group-hover:opacity-100 opacity-100'
+            anyChecked ? 'opacity-100' : 'md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 opacity-100'
           )}
           onClick={(e) => e.stopPropagation()}
         >
           <Checkbox
             checked={isChecked}
             onCheckedChange={onToggleChecked}
-            aria-label="Markera post"
+            aria-label={`Markera post ${supplierName ?? item.email_subject ?? item.fileName ?? 'Okänt dokument'}`}
             className="h-3.5 w-3.5"
           />
         </div>

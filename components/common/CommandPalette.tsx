@@ -76,6 +76,7 @@ export default function CommandPalette() {
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
 
   function handleOpenChange(next: boolean) {
     setOpen(next)
@@ -90,12 +91,14 @@ export default function CommandPalette() {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setOpen(prev => !prev)
+        if (e.repeat) return
+        if (!open) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        handleOpenChange(!open)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [])
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -143,7 +146,8 @@ export default function CommandPalette() {
   }, [open, activeId])
 
   function commit(entry: Entry) {
-    setOpen(false)
+    opener.current = null
+    handleOpenChange(false)
     router.push(entry.href)
   }
 
@@ -169,6 +173,12 @@ export default function CommandPalette() {
         />
         <DialogPrimitive.Content
           aria-label="Snabbkommandon"
+          onCloseAutoFocus={event => {
+            if (opener.current?.isConnected) {
+              event.preventDefault()
+              opener.current.focus()
+            }
+          }}
           className="fixed left-[50%] top-[20%] z-50 w-[calc(100vw-2rem)] max-w-xl translate-x-[-50%] rounded-xl border border-border bg-card data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
         >
           <DialogPrimitive.Title className="sr-only">Snabbkommandon</DialogPrimitive.Title>

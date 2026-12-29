@@ -231,6 +231,7 @@ await suite('salespress', async ({ compare, blocked }) => {
         const main = p.locator('main').first(),
           dialog = p.locator('[role="dialog"]:visible,[role="alertdialog"]:visible').last()
         const btn = (name, root = main) => root.getByRole('button', { name, exact: true }).first()
+        const navLink = (name) => main.getByRole('link', { name, exact: true }).first()
         const tap = async (l) => {
           if (mobile) {
             await l.evaluate((el) =>
@@ -311,19 +312,19 @@ await suite('salespress', async ({ compare, blocked }) => {
         }
         await section('Fakturalista', async () => {
           await get(v)
-          await tap(btn('Återkommande'))
+          await tap(navLink('Återkommande'))
           mark(
             v,
             'Återkommande',
             'Klick',
             'Listan med scheman öppnas',
-            (await reached(rec)) && (await visible(btn('Nytt schema'))),
+            (await reached(rec)) && (await visible(writer ? navLink('Nytt schema') : btn('Nytt schema'))),
           )
           if (!writer)
             eq('Nytt schema spärrat även efter öppning som läsare', await btn('Nytt schema').isDisabled())
           await get(v)
           if (!writer) return noWrite(v, 'Ny faktura')
-          await tap(btn('Ny faktura'))
+          await tap(navLink('Ny faktura'))
           mark(
             v,
             'Ny faktura',
@@ -528,13 +529,13 @@ await suite('salespress', async ({ compare, blocked }) => {
             await get(draftUrl + '/edit')
             await field(0, 'description').waitFor()
             await extra(edit)
+            // mark() references the original inventory keys. Locate controls by their current Swedish names.
             const handle = 'invoice_editor.drag_handle_aria',
               menu = 'invoice_editor.row_actions_aria'
+            const rowMenu = btn('Åtgärder för rad 1')
             const grips = main.locator('button:visible:has(svg.lucide-grip-vertical)')
             const single = await grips.first().isDisabled()
-            const saveAs = main
-              .locator('button:visible:has(span:text-is("invoice_editor.save_as_article"))')
-              .first()
+            const saveAs = btn('Spara som artikel, rad 1')
             const key = mobile ? '' : 'invoice_editor.save_as_article'
             const title = await saveAs.innerText()
             eq(
@@ -553,7 +554,7 @@ await suite('salespress', async ({ compare, blocked }) => {
               ],
               [200, 1],
             )
-            await tap(btn(menu))
+            await tap(rowMenu)
             const actions = p.getByRole('menu')
             await actions.waitFor()
             const options = await actions.getByRole('menuitemradio').count()
@@ -569,7 +570,7 @@ await suite('salespress', async ({ compare, blocked }) => {
               [3, true],
             )
             const textkey = 'invoice_editor.add_text_row'
-            await tap(btn(textkey))
+            await tap(btn('Lägg till textrad'))
             await field(1, 'description').fill('Förklarande text')
             mark(
               edit,
@@ -657,7 +658,7 @@ await suite('salespress', async ({ compare, blocked }) => {
               'Redigering · svenska namn på handtag, radmeny och spara',
               [
                 (await grips.first().getAttribute('aria-label'))?.includes('invoice_editor.'),
-                (await btn(menu).getAttribute('aria-label'))?.includes('invoice_editor.'),
+                (await rowMenu.getAttribute('aria-label'))?.includes('invoice_editor.'),
                 (await save.innerText()).includes('invoice_editor.'),
               ],
               [false, false, false],
@@ -698,7 +699,7 @@ await suite('salespress', async ({ compare, blocked }) => {
           })
           await section('Schema och återläsning', async () => {
             await get(rec)
-            await tap(btn('Nytt schema'))
+            await tap(navLink('Nytt schema'))
             mark(
               rec,
               'Nytt schema',
@@ -715,7 +716,7 @@ await suite('salespress', async ({ compare, blocked }) => {
               'Avbruten namngiven plan lämnar inga SQL-rader',
               (await reached(rec)) && count(sch, "name='" + name + "'") === 0,
             )
-            await tap(btn('Nytt schema'))
+            await tap(navLink('Nytt schema'))
             await p.locator('#name').fill(name)
             await customerSelect(p.locator('#customer_id'))
             await p.locator('#day_of_month').fill('15')
@@ -794,7 +795,7 @@ await suite('salespress', async ({ compare, blocked }) => {
                 confirmed = d.type() === 'confirm' && d.message().includes(name)
                 await d.dismiss()
               })
-              await tap(btn('Ta bort', root))
+              await tap(btn(view === rec ? 'Ta bort ' + name : 'Ta bort', root))
               mark(
                 view,
                 'Ta bort',
@@ -805,8 +806,8 @@ await suite('salespress', async ({ compare, blocked }) => {
             }
             await row.waitFor()
             await dismiss(rec, row)
-            const paused = await req('PATCH', url, btn('Pausa', row))
-            await btn('Aktivera', row).waitFor()
+            const paused = await req('PATCH', url, btn('Pausa ' + name, row))
+            await btn('Aktivera ' + name, row).waitFor()
             mark(
               rec,
               'Pausa',
@@ -815,8 +816,8 @@ await suite('salespress', async ({ compare, blocked }) => {
               [paused.http, stored("status='paused'"), where() === rec],
               [200, 1, true],
             )
-            const resumed = await req('PATCH', url, btn('Aktivera', row))
-            await btn('Pausa', row).waitFor()
+            const resumed = await req('PATCH', url, btn('Aktivera ' + name, row))
+            await btn('Pausa ' + name, row).waitFor()
             eq(
               'Återaktivera från listan utan att generera fakturor',
               [resumed.http, stored("status='active' and generated_count=0")],

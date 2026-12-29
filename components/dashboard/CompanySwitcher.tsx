@@ -151,7 +151,7 @@ export default function CompanySwitcher() {
         aria-haspopup="listbox"
       >
         <div className="flex-1 min-w-0">
-          <p className="text-[10px] text-muted-foreground/60 uppercase tracking-[0.06em] leading-none mb-1">{t('company_label')}</p>
+          <p className="text-[10px] text-muted-foreground uppercase tracking-[0.06em] leading-none mb-1">{t('company_label')}</p>
           <p className="text-[13px] font-semibold text-foreground truncate tracking-[-0.01em]">
             {company?.name || t('default_company_name')}
           </p>
@@ -205,7 +205,7 @@ export default function CompanySwitcher() {
                   >
                     <span className="flex-1 min-w-0">{c.name}</span>
                     {role !== 'owner' && (
-                      <span className="text-[10px] text-muted-foreground/60 flex-shrink-0">
+                      <span className="text-[10px] text-muted-foreground flex-shrink-0">
                         {role}
                       </span>
                     )}

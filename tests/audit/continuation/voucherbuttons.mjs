@@ -101,7 +101,7 @@ await suite('voucherbuttons', async ({ compare, blocked }) => {
             }
             await attempt('Bokföring', async () => {
               await visit('/bookkeeping')
-              const cards = main.locator('button[aria-expanded]:has(a[href^="/bookkeeping/"]):visible')
+              const cards = main.locator('[data-journal-header]:has(a[href^="/bookkeeping/"]):visible')
               await cards.nth(19).waitFor({ timeout: 35000 })
               const year = main.getByRole('combobox').first()
               if (!(await year.innerText()).includes('2026')) {
@@ -145,7 +145,7 @@ await suite('voucherbuttons', async ({ compare, blocked }) => {
                 test(
                   label + ' verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk',
                   [
-                    (await row.getAttribute('aria-expanded')) === 'true',
+                    (await row.locator('button[aria-expanded]').getAttribute('aria-expanded')) === 'true',
                     header.includes(expected[0].v) &&
                       header.includes(expected[0].d) &&
                       header.includes(expected[0].descr),
@@ -163,7 +163,7 @@ await suite('voucherbuttons', async ({ compare, blocked }) => {
               await cards.last().click()
               test(
                 'Sista raden stänger efter andra klicket',
-                await main.locator('button[aria-expanded=true]:has(a[href^="/bookkeeping/"])').count(),
+                await main.locator('[data-journal-header] button[aria-expanded=true]').count(),
                 0,
               )
               await btn('Nästa').click()
