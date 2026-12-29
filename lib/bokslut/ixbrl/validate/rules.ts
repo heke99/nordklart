@@ -1,3 +1,4 @@
+import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { digitalIntegrityProblems } from '../../arsredovisning/k2-integrity'
 /**
@@ -38,16 +39,6 @@ const issue = (code: string, severity: 'error' | 'warn', message: string): Prefl
   severity,
   message,
 })
-
-function monthsBetween(startIso: string, endIso: string): number {
-  const start = new Date(`${startIso}T00:00:00Z`)
-  const end = new Date(`${endIso}T00:00:00Z`)
-  return (
-    (end.getUTCFullYear() - start.getUTCFullYear()) * 12 +
-    (end.getUTCMonth() - start.getUTCMonth()) +
-    (end.getUTCDate() >= start.getUTCDate() ? 0 : -1)
-  )
-}
 
 const RULES: Rule[] = [
   // ---- completeness -------------------------------------------------------
@@ -117,10 +108,13 @@ const RULES: Rule[] = [
     input.period.end >= today
       ? issue('1015', 'error', `Räkenskapsårets sista dag (${input.period.end}) har inte passerats ännu.`)
       : null,
-  (input) =>
-    monthsBetween(input.period.start, input.period.end) >= 18
+  (input) => {
+    const problem = fiscalPeriodProblem(input.period.start, input.period.end)
+    if (problem === 'dates') return issue('ACC-PERIOD', 'error', 'Kontrollera räkenskapsårets datum och ordningsföljd.')
+    return problem === 'length'
       ? issue('1046', 'error', `Räkenskapsåret ${input.period.start} – ${input.period.end} är längre än 18 månader.`)
-      : null,
+      : null
+  },
   (input) =>
     input.faststallelseintyg.arsstammaDatum &&
     input.faststallelseintyg.arsstammaDatum <= input.period.end

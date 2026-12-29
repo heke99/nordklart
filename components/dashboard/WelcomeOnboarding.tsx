@@ -63,7 +63,7 @@ function parseStartMonthDay(value: string | null | undefined): number | null {
 
 // Derive the Step-3 first-year defaults from TIC's `registrationDate`.
 // A company is treated as "first year" when registered less than 12 months
-// ago — fits BFL's 6-18 month opening-period window comfortably. Returns
+// ago. This is a suggested default, subject to confirmation. Returns
 // both the toggle state and a seeded `first_year_start` (always the 1st of
 // the registration month, the format Step 3's date inputs expect).
 function deriveFirstYearDefaults(registrationDate: number | null | undefined): {

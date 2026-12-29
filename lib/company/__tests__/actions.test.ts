@@ -268,3 +268,23 @@ it('rejects a VAT number built from the unnormalized 12-digit number before crea
   expect(result.error).toContain('momsregistreringsnummer')
   expect(supabase.rpc).not.toHaveBeenCalled()
 })
+
+it.each([
+  ['aktiebolag', true, '2026-12-20', '2026-12-31', true],
+  ['enskild_firma', true, '2026-09-10', '2026-12-31', true],
+  ['enskild_firma', true, '2026-09-10', '2026-11-30', false],
+  ['aktiebolag', false, '2026-09-01', '2026-12-31', false],
+  ['aktiebolag', true, '2025-06-01', '2026-12-31', false],
+] as const)('onboarding %s first=%s %s to %s valid=%s', async (entity_type, is_first_fiscal_year, startDate, endDate, valid) => {
+  mockVerifyFounder.mockResolvedValue({ kind: 'bankid_required' })
+  const { supabase } = buildSupabase({ user: { id: 'user-1' } })
+  mockCreateClient.mockResolvedValue(supabase as never)
+  mockCreateServiceClient.mockReturnValue(supabase as never)
+  const result = await createCompanyFromOnboarding({
+    ...input, settings: { ...input.settings, entity_type, is_first_fiscal_year },
+    fiscalPeriod: { ...input.fiscalPeriod, startDate, endDate },
+  })
+  if (valid) expect(result.bankIdRequired).toBe(true)
+  else expect(result.error).toContain('räkenskapsårets')
+  expect(supabase.rpc).not.toHaveBeenCalled()
+})

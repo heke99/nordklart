@@ -111,3 +111,9 @@ describe('K2 1.1A–C', () => {
     expect(run(medium).status).toBe('missing')
   })
 })
+
+it('does not roll an August start over into March when checking eighteen months', () => {
+  const periodStart = '2025-08-31'
+  expect(run({ ...newBusiness, periodStart, periodEnd: '2027-02-28' }).status).toBe('eligible')
+  expect(run({ ...newBusiness, periodStart, periodEnd: '2027-03-01' }).status).toBe('missing')
+})

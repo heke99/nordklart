@@ -1,3 +1,4 @@
+import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { luhnValidate } from '@/lib/bankgiro/luhn'
 import { roundOre } from '@/lib/money'
 import type { NEDeclaration } from './types'
@@ -7,17 +8,8 @@ export function k1Allowed(turnover: string, noAnnualReport: boolean) {
   return noAnnualReport && /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) <= 3_000_000
 }
 
-function validDate(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
-    new Date(value).toISOString().slice(0, 10) === value
-}
-
 export function k1PeriodValid(start: string, end: string) {
-  if (!validDate(start) || !validDate(end) || start < '2026-01-01' || end < start) return false
-  // BFL 3:3. A first, changed or final period may differ from a calendar year.
-  const limit = new Date(start)
-  limit.setUTCMonth(limit.getUTCMonth() + 18)
-  return Date.parse(end) < limit.getTime()
+  return start >= '2026-01-01' && fiscalPeriodProblem(start, end) === null
 }
 
 export function k1IdentityValid(value: string | null) {

@@ -1,3 +1,4 @@
+import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { z } from 'zod'
 
 // The two years immediately BEFORE the report year. Use the actual age of the
@@ -43,9 +44,7 @@ export const FrameworkAssessmentSchema = z.object({
   auditGroupPrevious: figures, // after the specific eliminations in ABL 9:1
   auditGroupPenultimate: figures,
 }).superRefine((input, ctx) => {
-  const endExclusive = new Date(input.periodStart)
-  endExclusive.setUTCMonth(endExclusive.getUTCMonth() + 18)
-  if (input.periodEnd < input.periodStart || Date.parse(input.periodEnd) >= endExclusive.getTime()) {
+  if (fiscalPeriodProblem(input.periodStart, input.periodEnd)) {
     ctx.addIssue({ code: 'custom', path: ['periodEnd'], message: 'Kontrollera räkenskapsårets datum och längd (BFL 3 kap. 3 §).' })
   }
   for (const [age, last, earlier, path] of [

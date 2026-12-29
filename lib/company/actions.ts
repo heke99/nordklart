@@ -4,6 +4,7 @@ import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { setActiveCompany } from '@/lib/company/context'
 import { revalidatePath } from 'next/cache'
 import { normalizeOrgNumber } from '@/lib/company-lookup/normalize-org-number'
+import { monthsBetween, validatePeriodDuration } from '@/lib/bookkeeping/validate-period-duration'
 import { verifyFounder } from '@/lib/company/verify-signatory'
 
 export async function switchCompany(companyId: string): Promise<{ error?: string }> {
@@ -78,6 +79,14 @@ async function createCompanyFromOnboardingImpl(params: {
   const entityType = params.settings.entity_type as string | undefined
   if (entityType !== 'enskild_firma' && entityType !== 'aktiebolag') {
     return { error: 'Ogiltig företagsform.' }
+  }
+
+  const { startDate, endDate } = params.fiscalPeriod
+  const isFirstPeriod = params.settings.is_first_fiscal_year === true
+  if (validatePeriodDuration(startDate, endDate, { isFirstPeriod }) ||
+      (!isFirstPeriod && monthsBetween(startDate, endDate) !== 12) ||
+      (entityType === 'enskild_firma' && !endDate.endsWith('-12-31'))) {
+    return { error: 'Kontrollera räkenskapsårets start- och slutdatum.' }
   }
 
   const companyName = (params.settings.company_name as string | undefined) || 'Mitt företag'

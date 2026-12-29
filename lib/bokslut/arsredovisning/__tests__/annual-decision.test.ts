@@ -308,3 +308,14 @@ it('Å4 detects an omitted statement row instead of publishing an orphaned iXBRL
   expect(() => generateK2IxbrlDocument(ix)).toThrow(/Not 2 saknar hänvisning/)
   expect(generateK2IxbrlDocument(ix, { isDraft: true }).warnings.join(' ')).toContain('Not 2 saknar hänvisning')
 })
+
+it.each([
+  ['2025-08-31', '2027-02-28', null],
+  ['2025-08-31', '2027-03-01', '1046'],
+  ['2025-02-29', '2025-12-31', 'ACC-PERIOD'],
+  ['2026-01-01', '2025-12-31', 'ACC-PERIOD'],
+] as const)('iXBRL period %s – %s', async (start, end, problem) => {
+  const ix = await input()
+  const check = runPreflightChecks({ ...ix, period: { ...ix.period, start, end } }, '2027-04-01')
+  expect(check.errors.map(e => e.code).filter(code => ['1046','ACC-PERIOD'].includes(code))).toEqual(problem ? [problem] : [])
+})

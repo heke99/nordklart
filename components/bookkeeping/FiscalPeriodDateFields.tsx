@@ -34,7 +34,7 @@ function toSwedishError(msg: string): string {
   if (msg.includes('1st of a month')) return 'Startdatum måste vara den första i månaden.'
   if (msg.includes('last day of a month')) return 'Slutdatum måste vara den sista i månaden.'
   if (msg.includes('exceeds maximum 18 months')) return 'Räkenskapsåret får vara högst 18 månader (BFL 3 kap.).'
-  if (msg.includes('at least 6 months')) return 'Första räkenskapsåret måste vara minst 6 månader (BFL 3 kap.).'
+  if (msg.includes('Invalid fiscal period date')) return 'Ange giltiga kalenderdatum.'
   return msg
 }
 
@@ -68,6 +68,9 @@ export function validateFirstPeriod(
   }
 
   const baseError = validatePeriodDuration(startDate, endDate, { isFirstPeriod: true })
+  if (baseError === 'Invalid fiscal period date') {
+    return { error: toSwedishError(baseError), months: null, canSummarise: false }
+  }
   if (baseError) {
     return {
       error: toSwedishError(baseError),
@@ -112,7 +115,7 @@ interface FiscalPeriodDateFieldsProps {
 /**
  * Shared first-fiscal-period date entry: day-level start (native date input),
  * caller-provided end-date control, and a Swedish summary card with inline
- * validation errors (6–18 months, EF calendar-year rule, last-day-of-month).
+ * validation errors (up to 18 months, EF calendar-year rule, last-day-of-month).
  *
  * Used by onboarding Step 3 and the settings FiscalPeriodEditor so the two
  * screens stay in lockstep.
@@ -162,7 +165,7 @@ export function FiscalPeriodDateFields({
             <p
               className={`text-xs ${validation.error ? 'text-destructive' : 'text-muted-foreground'}`}
             >
-              {validation.months} månader
+              {validation.months} {validation.months === 1 ? 'månad' : 'månader'}
               {validation.error ? ` — ${validation.error}` : ''}
             </p>
           )}

@@ -59,3 +59,8 @@ it('rejects missing and malformed identifiers on the signing copy', () => {
     expect(() => k1Figures({ ...d, companyInfo: { ...d.companyInfo, orgNumber } }, 90.35)).toThrow('nummer')
   }
 })
+
+it('stops a K1 period running past the last day of the leap month', () => {
+  expect(k1PeriodValid('2026-08-31', '2028-02-29')).toBe(true)
+  expect(k1PeriodValid('2026-08-31', '2028-03-01')).toBe(false)
+})

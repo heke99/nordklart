@@ -26,6 +26,20 @@ export function monthsBetween(start: string, end: string): number {
   return (e.year - s.year) * 12 + (e.month - s.month) + 1
 }
 
+export function validPeriodDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
+    && new Date(value).toISOString().slice(0, 10) === value
+}
+
+// BFL 3:3. Both dates are inclusive. Compare calendar parts directly:
+// shifting 31 August by 18 months with setUTCMonth can roll into March.
+export function fiscalPeriodProblem(start: string, end: string): 'dates' | 'length' | null {
+  if (!validPeriodDate(start) || !validPeriodDate(end) || end < start) return 'dates'
+  const difference = monthsBetween(start, end) - 1
+  if (difference > 18 || (difference === 18 && parseDateParts(end).day >= parseDateParts(start).day)) return 'length'
+  return null
+}
+
 export interface ValidatePeriodOptions {
   /** Allow any start day (not just 1st of month) for the first fiscal period per BFL 3 kap. */
   isFirstPeriod?: boolean
@@ -36,6 +50,7 @@ export interface ValidatePeriodOptions {
  * Returns null if valid, or an error message string if invalid.
  */
 export function validatePeriodDuration(start: string, end: string, options?: ValidatePeriodOptions): string | null {
+  if (!validPeriodDate(start) || !validPeriodDate(end)) return 'Invalid fiscal period date'
   const startParts = parseDateParts(start)
   const endParts = parseDateParts(end)
 
@@ -58,13 +73,8 @@ export function validatePeriodDuration(start: string, end: string, options?: Val
 
   // Max 18 months per BFL 3 kap.
   const months = monthsBetween(start, end)
-  if (months > 18) {
+  if (fiscalPeriodProblem(start, end) === 'length') {
     return `Period duration ${months} months exceeds maximum 18 months (BFL 3 kap.)`
-  }
-
-  // First fiscal period must be at least 6 months per BFL 3 kap.
-  if (options?.isFirstPeriod && months < 6) {
-    return `First fiscal period must be at least 6 months (BFL 3 kap.)`
   }
 
   return null
