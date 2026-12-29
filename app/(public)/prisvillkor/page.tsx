@@ -13,7 +13,7 @@ export default function PrisvillkorPage() {
       showLegalEntity
       eyebrow="Juridik"
       title="Prisvillkor"
-      description="Dessa villkor beskriver hur priser, betalning och ändringar av abonnemang fungerar i Nordklart. Den version som accepteras vid teckning gäller alltid."
+      description="Dessa villkor beskriver hur priser, betalning och ändringar av abonnemang fungerar i Nordklart. Se de villkor som gäller för ditt avtal. Tvingande lag har företräde framför avtalsvillkoren."
       sections={[
         {
           title: "Abonnemang och betalning",

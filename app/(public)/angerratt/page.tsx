@@ -13,8 +13,12 @@ export default function AngerrattPage() {
       showLegalEntity
       eyebrow="Juridik"
       title="Ångerrätt"
-      description="Här sammanfattas hur ångerrätt hanteras för Nordklarts digitala tjänster. Den avtalade versionen som accepteras vid köp eller teckning gäller alltid."
+      description="När du köper en tjänst för din näringsverksamhet styr avtalet om du får ångra köpet. Avtalsvillkor kan inte begränsa rättigheter som du har enligt tvingande lag."
       sections={[
+        {
+          title: "Om du handlar som konsument",
+          body: "Om du som privatperson handlar huvudsakligen utanför din näringsverksamhet har du normalt 14 dagar på dig att ångra ett distansavtal om en tjänst. Fristen räknas från avtalets ingående, men börjar först när du fått föreskriven information om ångerrätten. Det finns undantag, bland annat för helt utförda tjänster och digitalt innehåll när lagens särskilda villkor är uppfyllda.",
+        },
         {
           title: "Digital tjänst",
           body: "Nordklart levereras digitalt. För vissa flöden kan tjänsten börja användas direkt efter att konto skapats, betalning genomförts eller åtkomst aktiverats.",
@@ -30,7 +34,7 @@ export default function AngerrattPage() {
         },
         {
           title: "Kontakt",
-          body: "Kontakta Nordklart om du vill utöva ångerrätt eller har frågor om ett köp. Ange e-post, bolag och vilket köp frågan gäller.",
+          body: "Om du vill ångra köpet kan du skicka ett tydligt meddelande till Nordklart via kontaktsidan nedan. Ange gärna namn, e-post och vilket köp det gäller så att vi kan hitta ditt avtal.",
         },
       ]}
     />
