@@ -1,5 +1,6 @@
 'use client'
 
+import { hasCompleteBankBooking, isBankRowReserved } from '@/lib/reconciliation/transaction-booking'
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -229,13 +230,20 @@ function BankHistoryRow({
   // dead end.
   const { canWrite } = useCanWrite()
   const isIncome = transaction.amount > 0
-  const isBooked = !!transaction.journal_entry_id
+  const isBooked = isBankRowReserved(transaction)
+  const voucherIds = [...new Set([
+    ...(transaction.journal_entry_id ? [transaction.journal_entry_id] : []),
+    ...(transaction.transaction_voucher_links ?? []).map(l => l.journal_entry_id),
+  ])]
   const isLinkedToInvoice = !!transaction.invoice_id
   const hasInvoiceMatch =
     !isLinkedToInvoice && !!transaction.potential_invoice && !isBooked
 
   // Primary status badge — pick the most informative one.
   const statusBadge = (() => {
+    if (isBooked && !hasCompleteBankBooking(transaction)) {
+      return <Badge variant="warning">{t('partial_allocation')}</Badge>
+    }
     if (isBooked) {
       return (
         <Badge variant="success" className="h-4 gap-1 px-1.5 py-0 text-[10px]">
@@ -256,7 +264,7 @@ function BankHistoryRow({
     !(
       transaction.is_business &&
       transaction.category === 'uncategorized' &&
-      transaction.journal_entry_id
+      isBooked
     )
       ? transaction.is_business
         ? getCategoryDisplayName(transaction.category)
@@ -309,14 +317,14 @@ function BankHistoryRow({
               {t('book')}
             </Button>
           )}
-          {isBooked && (
-            <Button asChild size="sm" variant="ghost" className="h-8 px-3 text-xs">
-              <Link href={`/bookkeeping/${transaction.journal_entry_id}`}>
-                {t('view_voucher_short')}
+          {voucherIds.map((id, i) => (
+            <Button key={id} asChild size="sm" variant="ghost" className="h-8 px-3 text-xs">
+              <Link href={`/bookkeeping/${id}`}>
+                {t('view_voucher_short')}{voucherIds.length > 1 ? ` ${i + 1}` : ''}
               </Link>
             </Button>
-          )}
-          {(hasInvoiceMatch || (!isBooked && onDelete) || (isBooked && canWrite)) && (
+          ))}
+          {(hasInvoiceMatch || (!isBooked && onDelete) || (transaction.journal_entry_id && canWrite)) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button

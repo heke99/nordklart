@@ -1,3 +1,4 @@
+import { creditAmounts, creditItemsFor } from '@/lib/invoices/credit-note'
 /**
  * Unified entry point for executing a pending_operation.
  *
@@ -407,7 +408,7 @@ async function commitCreateCustomer(
       email: (params.email as string) || null,
       org_number: (params.org_number as string) || null,
       vat_number: (params.vat_number as string) || null,
-      default_payment_terms: (params.payment_terms as number) || 30,
+      default_payment_terms: (params.payment_terms as number) ?? 30,
       address_line1: (params.address as string) || null,
       postal_code: (params.postal_code as string) || null,
       city: (params.city as string) || null,
@@ -424,7 +425,7 @@ async function commitCreateCustomer(
       if (vatResult.valid) {
         await supabase
           .from('customers')
-          .update({ vat_number_validated: true, vat_number_validated_at: new Date().toISOString() })
+          .update({ vat_number_validated_at: new Date().toISOString() })
           .eq('id', data.id)
           .eq('company_id', companyId)
       }
@@ -2114,7 +2115,7 @@ async function commitCreditSupplierInvoice(
     .single()
 
   if (fetchError || !original) return { error: 'Supplier invoice not found', status: 404 }
-  if (original.status === 'credited') return { error: 'Fakturan har redan krediterats', status: 409 }
+  if (original.is_credit_note || original.status === 'credited' || original.status === 'reversed') return { error: 'Fakturan har redan krediterats', status: 409 }
 
   const { data: arrivalNum } = await supabase.rpc('get_next_arrival_number', { p_company_id: companyId })
 
@@ -2133,6 +2134,7 @@ async function commitCreditSupplierInvoice(
       exchange_rate: original.exchange_rate,
       vat_treatment: original.vat_treatment,
       reverse_charge: original.reverse_charge,
+      reverse_charge_type: original.reverse_charge_type,
       subtotal: original.subtotal,
       subtotal_sek: original.subtotal_sek,
       vat_amount: original.vat_amount,
@@ -2160,11 +2162,16 @@ async function commitCreditSupplierInvoice(
     vat_code: item.vat_code,
     vat_rate: item.vat_rate,
     vat_amount: item.vat_amount,
+    reverse_charge_rate: item.reverse_charge_rate,
   }))
-  await supabase.from('supplier_invoice_items').insert(creditItems)
+  const { error: itemsError } = await supabase.from('supplier_invoice_items').insert(creditItems)
 
-  const { data: settings } = await supabase
+  const { data: settings, error: settingsError } = await supabase
     .from('company_settings').select('accounting_method').eq('company_id', companyId).single()
+  if (itemsError || settingsError) {
+    await supabase.from('supplier_invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
+    return { error: 'Kunde inte spara kreditrader eller läsa bokföringsmetod.', status: 500 }
+  }
   const accountingMethod = settings?.accounting_method || 'accrual'
 
   let journalEntryId: string | null = null
@@ -2179,13 +2186,8 @@ async function commitCreditSupplierInvoice(
         original.supplier?.supplier_type || 'swedish_business',
         original.supplier?.name
       )
-      if (je) {
-        journalEntryId = je.id
-        await supabase
-          .from('supplier_invoices')
-          .update({ registration_journal_entry_id: je.id })
-          .eq('id', creditNote.id)
-      }
+      if (!je) throw new Error('Ingen verifikation skapades.')
+      journalEntryId = je.id
     } catch (err) {
       await supabase.from('supplier_invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
       if (isBookkeepingError(err)) throw err
@@ -2193,13 +2195,24 @@ async function commitCreditSupplierInvoice(
     }
   }
 
+  if (journalEntryId) {
+    const { error: linkError } = await supabase.from('supplier_invoices')
+      .update({ registration_journal_entry_id: journalEntryId })
+      .eq('id', creditNote.id).eq('company_id', companyId)
+    if (linkError) return { error: 'Krediten bokfördes men verifikationen kunde inte länkas.', status: 500 }
+  }
+
   const newRemaining = Math.max(0, original.remaining_amount - original.total)
   const newStatus = newRemaining <= 0 ? 'credited' : original.status
 
-  await supabase
+  const { error: flipError, data: updated } = await supabase
     .from('supplier_invoices')
     .update({ status: newStatus, remaining_amount: newRemaining })
     .eq('id', id)
+    .eq('company_id', companyId)
+    .eq('status', original.status)
+    .select('id').single()
+  if (flipError || !updated) return { error: 'Krediten skapades men originalfakturan kunde inte uppdateras.', status: 500 }
 
   try {
     await eventBus.emit({
@@ -2229,7 +2242,7 @@ async function commitCreditInvoice(
     .single()
 
   if (fetchError || !original) return { error: 'Original invoice not found', status: 404 }
-  if (original.document_type && original.document_type !== 'invoice') {
+  if (original.credited_invoice_id || (original.document_type && original.document_type !== 'invoice')) {
     return { error: 'Credit notes can only be created from standard invoices', status: 400 }
   }
   if (original.status === 'credited') return { error: 'Invoice has already been credited', status: 409 }
@@ -2253,12 +2266,7 @@ async function commitCreditInvoice(
       currency: original.currency,
       exchange_rate: original.exchange_rate,
       exchange_rate_date: original.exchange_rate_date,
-      subtotal: -Math.abs(original.subtotal),
-      subtotal_sek: original.subtotal_sek != null ? -Math.abs(original.subtotal_sek) : null,
-      vat_amount: -Math.abs(original.vat_amount),
-      vat_amount_sek: original.vat_amount_sek != null ? -Math.abs(original.vat_amount_sek) : null,
-      total: -Math.abs(original.total),
-      total_sek: original.total_sek != null ? -Math.abs(original.total_sek) : null,
+      ...creditAmounts(original),
       vat_treatment: original.vat_treatment,
       vat_rate: original.vat_rate,
       moms_ruta: original.moms_ruta,
@@ -2276,68 +2284,34 @@ async function commitCreditInvoice(
     return { error: creditNoteError?.message ?? 'Failed to create credit note', status: 500 }
   }
 
-  const creditItems = (original.items || []).map((item: {
-    sort_order: number
-    line_type?: 'product' | 'text'
-    description: string
-    quantity: number
-    unit: string
-    unit_price: number
-    line_total: number
-    vat_rate?: number
-    vat_amount?: number
-    revenue_account?: string | null
-    article_id?: string | null
-  }) => ({
-    invoice_id: creditNote.id,
-    sort_order: item.sort_order,
-    line_type: item.line_type ?? 'product',
-    description: item.description,
-    quantity: -Math.abs(item.quantity),
-    unit: item.unit,
-    unit_price: item.unit_price,
-    line_total: -Math.abs(item.line_total),
-    // Credit-note VAT must mirror the ORIGINAL invoice's VAT (ML 17 kap
-    // 24 §). Legacy items without a per-line rate inherit the invoice-level
-    // rate — never a blind 0%.
-    vat_rate: item.vat_rate ?? (original as { vat_rate?: number | null }).vat_rate ?? 0,
-    vat_amount: -(
-      item.vat_amount != null
-        ? Math.abs(item.vat_amount)
-        : Math.round(
-            Math.abs(item.line_total) *
-              (((item.vat_rate ?? (original as { vat_rate?: number | null }).vat_rate ?? 0) as number) / 100) *
-              100,
-          ) / 100
-    ),
-    // Reverse to the SAME account the original credited (e.g. 3041, not the
-    // VAT-derived 3001) so the override account doesn't keep a dangling balance.
-    revenue_account: item.revenue_account ?? null,
-    article_id: item.article_id ?? null,
-  }))
+  const creditItems = creditItemsFor(original).map(item => ({ ...item, invoice_id: creditNote.id }))
 
   const { error: itemsError } = await supabase
     .from('invoice_items')
     .insert(creditItems)
 
   if (itemsError) {
-    await supabase.from('invoices').delete().eq('id', creditNote.id)
+    await supabase.from('invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
     return { error: itemsError.message, status: 500 }
   }
 
-  await supabase.from('invoices').update({ status: 'credited' }).eq('id', id)
-
-  const { data: completeCreditNote } = await supabase
+  const { data: completeCreditNote, error: readError } = await supabase
     .from('invoices')
     .select('*, customer:customers(*), items:invoice_items(*)')
     .eq('id', creditNote.id)
+    .eq('company_id', companyId)
     .single()
 
-  const { data: settings } = await supabase
+  const { data: settings, error: settingsError } = await supabase
     .from('company_settings')
     .select('entity_type, accounting_method')
     .eq('company_id', companyId)
     .single()
+
+  if (readError || !completeCreditNote || settingsError || !settings) {
+    await supabase.from('invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
+    return { error: 'Could not reload credit note or accounting settings', status: 500 }
+  }
 
   const entityType = (settings?.entity_type as EntityType) || 'enskild_firma'
   const accountingMethod = (settings?.accounting_method as AccountingMethod) || 'accrual'
@@ -2369,20 +2343,29 @@ async function commitCreditInvoice(
         completeCreditNote as Invoice,
         entityType,
         completeCreditNote.customer?.name,
-        originalVoucherRef
+        originalVoucherRef,
+        original
       )
-      if (journalEntry) {
-        journalEntryId = journalEntry.id
-        await supabase
-          .from('invoices')
-          .update({ journal_entry_id: journalEntry.id })
-          .eq('id', creditNote.id)
-      }
+      if (!journalEntry) throw new Error('No credit voucher was created')
+      journalEntryId = journalEntry.id
     } catch (err) {
+      await supabase.from('invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
       if (isBookkeepingError(err)) throw err
       log.error('Failed to create credit note journal entry:', err)
+      return { error: 'Failed to book credit note', status: 500 }
     }
+    const { error: linkError } = await supabase.from('invoices')
+      .update({ journal_entry_id: journalEntryId })
+      .eq('id', creditNote.id)
+      .eq('company_id', companyId)
+    if (linkError) return { error: 'Credit booked but voucher link failed. Reconcile before retrying.', status: 500 }
+  }
 
+  const { error: statusError } = await supabase.from('invoices').update({ status: 'credited' })
+    .eq('id', id).eq('company_id', companyId).in('status', ['sent', 'paid', 'overdue'])
+  if (statusError) return { error: 'Could not update original invoice. Reconcile before retrying.', status: 500 }
+
+  if (accountingMethod === 'accrual') {
     try {
       await eventBus.emit({
         type: 'credit_note.created',

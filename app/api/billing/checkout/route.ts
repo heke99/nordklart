@@ -1,7 +1,10 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { canManageCompanyBilling } from '@/lib/billing/access'
-import { createStripeCheckoutSession, createStripeCustomer, isStripeConfigured, StripeRequestError } from '@/lib/billing/stripe'
+import { checkFeatureAccess } from '@/lib/platform/entitlements'
+import { expiredYearEndPurchase } from '@/lib/billing/year-end-purchase'
+import { expireStripeCheckoutSession, createStripeCheckoutSession, createStripeCustomer, isStripeConfigured, StripeRequestError } from '@/lib/billing/stripe'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { createServiceClient } from '@/lib/supabase/server'
 import { requireAuth } from '@/lib/auth/require-auth'
@@ -88,11 +91,12 @@ export async function POST(request: Request) {
   // Same rule as the billing page: base plans are sold only when public and
   // meant for this buyer (an agency's own company buys agency plans).
   if (checkoutKind === 'subscription') {
-    const { data: agencyRow } = await service
+    const { data: agencyRow, error: agencyRowError } = await service
       .from('agencies')
       .select('id')
       .eq('company_id', companyId)
       .maybeSingle()
+    if (agencyRowError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
     const buyerAudience = agencyRow ? 'agency' : 'company'
     if (plan.is_public !== true || (plan.audience_type !== buyerAudience && plan.audience_type !== 'both')) {
       return jsonError('Planen är inte tillgänglig för det här företaget.', 409)
@@ -101,7 +105,7 @@ export async function POST(request: Request) {
 
   let parentSubscriptionId: string | null = null
   if (checkoutKind === 'subscription') {
-    const { data: currentBase } = await service
+    const { data: currentBase, error: currentBaseError } = await service
       .from('company_subscriptions')
       .select('id')
       .eq('company_id', companyId)
@@ -109,6 +113,7 @@ export async function POST(request: Request) {
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
+    if (currentBaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
     if (currentBase) {
       // The Stripe customer portal only covers invoices and payment method.
       // Plan changes go through the reviewed change-request flow on the
@@ -118,7 +123,7 @@ export async function POST(request: Request) {
   }
 
   if (checkoutKind === 'addon') {
-    const { data: activeBase } = await service
+    const { data: activeBase, error: activeBaseError } = await service
       .from('company_subscriptions')
       .select('id')
       .eq('company_id', companyId)
@@ -126,6 +131,7 @@ export async function POST(request: Request) {
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
+    if (activeBaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
     if (!activeBase) return jsonError('Ett aktivt basabonnemang krävs innan ett tillägg kan beställas.', 409)
     parentSubscriptionId = activeBase.id
   }
@@ -133,31 +139,41 @@ export async function POST(request: Request) {
   let fiscalPeriodId: string | null = null
   if (checkoutKind === 'one_time' && product.code === 'year_end') {
     if (!parsed.data.fiscalPeriodId) return jsonError('Välj vilket räkenskapsår bokslutet gäller.', 422)
-    const { data: period } = await service
+    const { data: period, error: periodError } = await service
       .from('fiscal_periods')
-      .select('id')
+      .select('id,period_end')
       .eq('id', parsed.data.fiscalPeriodId)
       .eq('company_id', companyId)
       .maybeSingle()
+    if (periodError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
     if (!period) return jsonError('Det valda räkenskapsåret tillhör inte företaget.', 403)
 
-    const { data: existingPurchase } = await service
+    if (!period.period_end || period.period_end > stockholmToday()) {
+      return jsonError('Bokslut kan köpas från räkenskapsårets sista dag.', 422)
+    }
+    const access = await checkFeatureAccess(supabase, companyId, 'year_end.projects')
+    if (access.reason === 'database_error') return jsonError('Bokslutsåtkomsten kunde inte kontrolleras.', 503)
+    if (access.allowed) return jsonError('Företaget har redan tillgång till bokslut.', 409)
+
+    const { data: existingPurchase, error: existingPurchaseError } = await service
       .from('one_time_purchases')
-      .select('id')
+      .select('id,status,permanent_access,access_starts_at,access_expires_at,access_revoked_at')
       .eq('company_id', companyId)
       .eq('purchase_type', 'year_end')
       .eq('fiscal_period_id', period.id)
       .in('status', ['pending_payment', 'paid', 'active', 'fulfilled'])
       .maybeSingle()
-    if (existingPurchase) return jsonError('Det finns redan ett pågående eller aktivt bokslutsköp för räkenskapsåret.', 409)
+    if (existingPurchaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
+    if (existingPurchase && (existingPurchase.status === 'pending_payment' || !expiredYearEndPurchase(existingPurchase))) return jsonError('Det finns redan ett pågående eller aktivt bokslutsköp för räkenskapsåret.', 409)
     fiscalPeriodId = period.id
   }
 
-  const { data: existingProfile } = await service
+  const { data: existingProfile, error: existingProfileError } = await service
     .from('company_billing_profiles')
     .select('stripe_customer_id, billing_email, billing_name')
     .eq('company_id', companyId)
     .maybeSingle()
+  if (existingProfileError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
 
   let stripeCustomerId = existingProfile?.stripe_customer_id || null
   if (!stripeCustomerId) {
@@ -200,7 +216,8 @@ export async function POST(request: Request) {
       ? openCheckoutQuery.eq('fiscal_period_id', fiscalPeriodId)
       : openCheckoutQuery.is('fiscal_period_id', null)
   }
-  const { data: existingCheckout } = await openCheckoutQuery.maybeSingle()
+  const { data: existingCheckout, error: existingCheckoutError } = await openCheckoutQuery.maybeSingle()
+  if (existingCheckoutError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
   if (existingCheckout) {
     return jsonError('Det finns redan en pågående betalning för den här tjänsten. Avsluta eller avbryt den i Stripe innan du försöker igen.', 409)
   }
@@ -209,12 +226,13 @@ export async function POST(request: Request) {
   // base subscription.
   let trialPeriodDays = 0
   if (checkoutKind === 'subscription' && Number(plan.trial_days) > 0) {
-    const { data: priorBase } = await service
+    const { data: priorBase, error: priorBaseError } = await service
       .from('company_subscriptions')
       .select('id')
       .eq('company_id', companyId)
       .limit(1)
       .maybeSingle()
+    if (priorBaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
     if (!priorBase) trialPeriodDays = Math.min(Number(plan.trial_days), 730)
   }
 
@@ -237,15 +255,14 @@ export async function POST(request: Request) {
   if (checkoutInsertError) return jsonError('Betalningen kunde inte förberedas.', 500)
 
   const origin = billingAppOrigin(request)
+  let createdAtStripe = false
   try {
     const stripeSession = await createStripeCheckoutSession({
       customerId: stripeCustomerId,
       priceId: version.stripe_price_id,
       mode: checkoutKind === 'one_time' ? 'payment' : 'subscription',
       successUrl: `${origin}/settings/billing?checkout=success`,
-      // checkout_id lets the billing page mark the local session failed on
-      // the cancel return, so the open-session guard doesn't block a retry
-      // until Stripe's own 24h expiry fires.
+      // A browser return does not establish that the payment expired.
       cancelUrl: `${origin}/settings/billing?checkout=cancelled&checkout_id=${checkoutId}`,
       clientReferenceId: checkoutId,
       trialPeriodDays,
@@ -259,7 +276,8 @@ export async function POST(request: Request) {
       idempotencyKey: `nordklart-checkout-${checkoutId}`,
     })
 
-    if (!stripeSession.url) throw new StripeRequestError('Stripe returnerade ingen betalningslänk.', 502)
+
+    createdAtStripe = true
     const { error: sessionUpdateError } = await service
       .from('billing_checkout_sessions')
       .update({
@@ -269,11 +287,26 @@ export async function POST(request: Request) {
         metadata: { plan_code: plan.code, initiated_by: user.id, stripe_mode: checkoutKind === 'one_time' ? 'payment' : 'subscription' },
       })
       .eq('id', checkoutId)
-    if (sessionUpdateError) return jsonError('Betalningen skapades men kunde inte sparas. Kontakta Nordklart.', 500)
+      .eq('status', 'created')
+      .select('id')
+      .single()
+    if (sessionUpdateError || !stripeSession.url) {
+      // Only a confirmed expiry releases this attempt for another checkout.
+      const expired = await expireStripeCheckoutSession(stripeSession.id)
+      if (expired.status === 'expired') {
+        await service.from('billing_checkout_sessions').update({ status: 'expired', stripe_checkout_session_id: stripeSession.id })
+          .eq('id', checkoutId).in('status', ['created', 'open'])
+      }
+      return jsonError('Betalningslänken kunde inte sparas. Kontrollera betalningsstatus.', 500)
+    }
 
     return NextResponse.json({ url: stripeSession.url })
   } catch (error) {
-    await service.from('billing_checkout_sessions').update({ status: 'failed' }).eq('id', checkoutId)
+    // A timeout may leave a payable session. Only release definitive rejections.
+    if (!createdAtStripe && error instanceof StripeRequestError && [400, 401, 403, 404, 422].includes(error.status)) {
+      await service.from('billing_checkout_sessions').update({ status: 'failed' })
+        .eq('id', checkoutId).eq('status', 'created')
+    }
     const message = error instanceof StripeRequestError ? error.message : 'Stripe kunde inte starta betalningen.'
     return jsonError(message, error instanceof StripeRequestError ? error.status : 502)
   }

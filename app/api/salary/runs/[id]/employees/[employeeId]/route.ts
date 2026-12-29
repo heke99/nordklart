@@ -4,7 +4,8 @@ import { ensureInitialized } from '@/lib/init'
 import { requireWritePermission } from '@/lib/auth/require-write'
 import { validateBody } from '@/lib/api/validate'
 import { SalaryEmployeeOverrideSchema } from '@/lib/api/schemas'
-import { decryptPersonnummer, maskPersonnummer } from '@/lib/salary/personnummer'
+import { readEmployeeIdentity } from '@/lib/salary/employee-identity'
+import { maskPersonnummer } from '@/lib/salary/personnummer'
 
 ensureInitialized()
 
@@ -40,7 +41,8 @@ export const GET = withRouteContext<{ params: Promise<{ id: string; employeeId: 
       employee: data.employee
         ? {
             ...data.employee,
-            personnummer: maskPersonnummer(decryptPersonnummer(data.employee.personnummer)),
+            identity_reference: undefined,
+            personnummer: maskPersonnummer(readEmployeeIdentity(data.employee.personnummer)),
           }
         : data.employee,
     }

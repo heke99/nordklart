@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-29 — genomförande av åtgärdsplanen
+
+Äldre anställningar utan identitetsreferenser behöver kontrolleras. Extern validering av filer, myndighetskvittens och produktionsschema är inte verifierade av lokala tester.
+
 ## 2026-12-29 — rättningsplan för 317 poster
 
 Inget produktionsgodkännande. Avstäm alla 78 P0 i berörd kedja och utred Å2 och R5. Bekräfta myndigheternas aktuella format, tillämplig EU-lydelse och juridiska villkor för tjänster som faktiskt säljs. Bolagsverket och taxonomier.se visade besökskontroll och EUR-Lex gav ingen läsbar originaltext. Textändringen NY-20261229-001 ersätter inte kontroll av eventuella konsumentköp och ångerfunktion enligt distansavtalslagen. [Plan](../docs/audits/system/plan.md)

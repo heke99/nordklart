@@ -41,40 +41,21 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
     // (e.g. shift-clicking over the same date twice).
     const uniqueDates = Array.from(new Set(body.dates))
 
-    // Bulk delete existing rows on these dates first so the per-row insert step
-    // is a clean replace. Stays within RLS via company_id + employee_id filter.
-    const { error: deleteError } = await supabase
-      .from('salary_worked_days')
-      .delete()
-      .eq('company_id', companyId)
-      .eq('employee_id', employeeId)
-      .in('work_date', uniqueDates)
-
-    if (deleteError) {
-      return NextResponse.json({ error: deleteError.message }, { status: 500 })
-    }
-
-    // Per-row insert so we can isolate trigger failures (24h cap on a date with
-    // existing absence) without aborting the whole batch. A single multi-row
-    // insert would fail-fast and surface only the first conflict.
+    // One transaction per day allows partial success without removing
+    // earlier entries on rejected dates.
     const conflicts: BatchConflict[] = []
     let inserted = 0
 
     for (const date of uniqueDates) {
-      const { error } = await supabase
-        .from('salary_worked_days')
-        .insert({
-          company_id: companyId,
-          employee_id: employeeId,
-          work_date: date,
-          hours: body.hours,
-          notes: body.notes ?? null,
-          salary_run_employee_id: body.salary_run_employee_id ?? null,
-        })
+      const { error } = await supabase.rpc('save_salary_day', {
+        p_company_id: companyId, p_employee_id: employeeId, p_date: date, p_hours: body.hours,
+        p_notes: body.notes ?? null, p_run_employee_id: body.salary_run_employee_id ?? null,
+        p_start: body.start_time ?? null, p_end: body.end_time ?? null,
+      })
       if (error) {
         // 24h cap trigger uses ERRCODE check_violation (23514) and a Swedish
         // message starting with "Total tid". Other failures are unexpected.
-        if (error.message?.includes('Total tid') || error.code === '23514') {
+        if (error.message?.includes('Total tid') || error.code === '23514' || error.code === '22023') {
           conflicts.push({ date, reason: error.message })
           continue
         }

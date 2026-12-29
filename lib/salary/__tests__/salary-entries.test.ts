@@ -10,7 +10,7 @@ vi.mock('@/lib/bookkeeping/engine', () => ({
 }))
 vi.mock('@/lib/events', () => ({ eventBus: { emit: vi.fn() } }))
 
-import { createSalaryRunEntries, resolveLineAccount } from '../salary-entries'
+import { buildPayrollInputs, createSalaryRunEntries, resolveLineAccount } from '../salary-entries'
 import { calculateSalary } from '../calculation-engine'
 
 function supabaseWithAllAccounts() {
@@ -128,5 +128,39 @@ describe('resolveLineAccount', () => {
   })
   it('keeps a deliberately chosen account', () => {
     expect(resolveLineAccount({ item_type: 'net_deduction_other', account_number: '2750', is_net_deduction: true }, 'employee')).toBe('2750')
+  })
+})
+
+describe('Shared payroll preview and ledger L2–4', () => {
+  const employee = {
+    employee_id:'e1',employment_type:'employee',gross_salary:21000,tax_withheld:6300,net_salary:14700,
+    avgifter_amount:6598.2,avgifter_rate:0.3142,vacation_accrual:0,vacation_accrual_avgifter:0,line_items:[],
+  }
+  const run = {
+    id:'run-1',period_year:2026,period_month:1,payment_date:'2026-01-25',voucher_series:'L',
+    total_gross:21000,total_tax:6300,total_net:14700,total_avgifter:6598.2,total_vacation_accrual:0,
+  }
+  it('only credits the bank for cash payments and blocks negative amounts before aggregation', () => {
+    const other = {...employee, employee_id:'e2',gross_salary:1000,tax_withheld:1000,net_salary:0}
+    const {salaryInput} = buildPayrollInputs({...run,employees:[employee,other]},'fp')
+    expect(salaryInput.lines.find(l => l.account_number === '1930')?.credit_amount).toBe(14700)
+    expect(balance(salaryInput)).toBe(0)
+    expect(() => buildPayrollInputs({...run,employees:[employee,{...other,tax_withheld:1800,net_salary:-800}]},'fp'))
+      .toThrow('negativ nettolön')
+  })
+  it('credits both deductions and reverses the liability and corresponding contributions on payout', () => {
+    const {salaryInput,vacationInput} = buildPayrollInputs({...run,employees:[{
+      ...employee,net_salary:13400,vacation_accrual:-714.87,vacation_accrual_avgifter:-224.61,
+      line_items:[
+        {item_type:'net_deduction_union',amount:-300,account_number:null,is_net_deduction:true,is_gross_deduction:false},
+        {item_type:'net_deduction_advance',amount:1000,account_number:null,is_net_deduction:true,is_gross_deduction:false},
+      ],
+    }]},'fp')
+    expect(balance(salaryInput)).toBe(0)
+    expect(balance(vacationInput!)).toBe(0)
+    const credits = Object.fromEntries(salaryInput.lines.map(line => [line.account_number,line.credit_amount]))
+    expect(credits).toMatchObject({'1610':1000,'2790':300,'1930':13400})
+    const debits = Object.fromEntries(vacationInput!.lines.map(line => [line.account_number,line.debit_amount]))
+    expect(debits).toMatchObject({'2920':714.87,'2940':224.61})
   })
 })

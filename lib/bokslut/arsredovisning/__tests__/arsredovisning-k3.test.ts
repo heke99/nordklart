@@ -402,3 +402,28 @@ describe('buildArsredovisningData — K2 byte-equivalence', () => {
     expect(mockedKassaflode).not.toHaveBeenCalled()
   })
 })
+
+it('X2 freezes K2 depreciation policies and roll-forward at fiscal year-end', async () => {
+  const common = { acquisition_cost: 60_000, salvage_value: 0, useful_life_months: 60 }
+  const computer = { ...common, category: 'computer', acquisition_date: '2025-01-01', disposed_at: null }
+  const report = async () => {
+    const db = makeSupabase({ accountingFramework: 'k2', agmDate: '2026-05-01' })
+    const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
+    return data.noter.filter(n => n.title === 'Avskrivningar' || n.title === 'Anläggningstillgångar')
+  }
+  mockedListAssets.mockResolvedValueOnce([computer] as never)
+  const before = await report()
+  mockedListAssets.mockResolvedValueOnce([
+    { ...computer, disposed_at: '2026-02-01' },
+    { ...common, category: 'vehicle', acquisition_date: '2026-03-01', disposed_at: null },
+  ] as never)
+  const after = await report()
+  expect(after).toEqual(before)
+  expect(after).toHaveLength(2)
+  for (const note of after) {
+    expect(note.body).toContain('Datorer')
+    expect(note.body).not.toContain('Fordon')
+  }
+  mockedListAssets.mockResolvedValueOnce([{ ...computer, disposed_at: '2025-12-31' }] as never)
+  expect((await report())[0].body).toContain('Datorer')
+})

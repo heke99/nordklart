@@ -149,13 +149,11 @@ async function createOneCustomer(
 
   // Best-effort VIES validation. Resolve BEFORE the insert so the row
   // reflects validation state atomically.
-  let vatValidated = false
   let vatValidatedAt: string | null = null
   if (input.customer_type === 'eu_business' && input.vat_number) {
     try {
       const vatResult = await validateVatNumber(input.vat_number)
       if (vatResult.valid) {
-        vatValidated = true
         vatValidatedAt = new Date().toISOString()
       }
     } catch (err) {
@@ -181,7 +179,6 @@ async function createOneCustomer(
       country: input.country ?? 'Sweden',
       org_number: input.org_number ?? null,
       vat_number: input.vat_number ?? null,
-      vat_number_validated: vatValidated,
       vat_number_validated_at: vatValidatedAt,
       default_payment_terms: input.default_payment_terms ?? 30,
       notes: input.notes ?? null,

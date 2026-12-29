@@ -518,15 +518,26 @@ export async function applyHandelse(
       'id' | 'status' | 'fiscal_period_id' | 'user_id' | 'company_id'
     >[] | null)?.[0]
     if (!submission) continue
+    // Both final outcomes are terminal. A late notification cannot replace either verdict.
     if (submission.status === mapped) continue
+    if (submission.status === 'registrerad' || submission.status === 'avslutad') {
+      log?.warn('handelse rejected after final decision', {
+        submissionId: submission.id, companyId, fromStatus: submission.status, toStatus: mapped,
+      })
+      continue
+    }
 
     const update: Record<string, unknown> = { status: mapped }
     if (mapped === 'registrerad') update.registered_at = new Date().toISOString()
-    const { error } = await serviceClient
+    const { data: updated, error } = await serviceClient
       .from('arsredovisning_submissions')
       .update(update)
+      .eq('company_id', companyId)
+      .eq('status', submission.status)
       .eq('id', submission.id)
-    if (error) {
+      .select('id')
+      .maybeSingle()
+    if (error || !updated) {
       // Transition rejected by the DB state machine (or other write failure).
       // Don't apply, but never silently — a divergence between our status and
       // Bolagsverket's must be investigable.
@@ -536,7 +547,7 @@ export async function applyHandelse(
         fromStatus: submission.status,
         toStatus: mapped,
         bolagsverketStatus: message.data.status,
-        dbError: error.message,
+        dbError: error?.message ?? 'Submission status changed concurrently',
       })
       continue
     }

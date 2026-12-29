@@ -87,7 +87,7 @@ describe('persist_salary_run_calculation', () => {
     replace_item_types: ['sick_day2_14', 'semesterersattning'],
     replace_benefit_rows: true,
     insert_lines: [{ item_type: 'sick_day2_14', description: 'Sjuklön', quantity: 2, amount: 2500, account_number: '7281', sort_order: 100, ...extraLine }],
-    update: { gross_salary: 40000, tax_withheld: 9000, net_salary: 31000, avgifter_amount: 12568, sick_days: 2, ytd_gross: 40000 },
+    update: { calculation_breakdown: {steps: []}, gross_salary: 40000, tax_withheld: 9000, net_salary: 31000, avgifter_amount: 12568, sick_days: 2, ytd_gross: 40000 },
   }])
 
   async function inDraftRun(fn: (c: PoolClient, r: { companyId: string; runId: string; sreId: string; userId: string }) => Promise<void>) {
@@ -102,7 +102,7 @@ describe('persist_salary_run_calculation', () => {
   }
 
   const persist = (c: PoolClient, companyId: string, runId: string, employees: string, totals = '{"total_gross": 40000, "total_tax": 9000}') =>
-    c.query(`SELECT public.persist_salary_run_calculation($1, $2, $3::jsonb, $4::jsonb, '{"config_year": 2026}'::jsonb) AS run`,
+    c.query(`SELECT public.persist_salary_run_calculation($1, $2, $3::jsonb, $4::jsonb || jsonb_build_object('input_revision', (SELECT input_revision FROM public.salary_runs WHERE id=$2)), '{"config_year": 2026}'::jsonb) AS run`,
       [companyId, runId, employees, totals])
 
   it('replaces derived lines, updates the snapshot and the run totals together (idempotent)', async () => {
@@ -132,6 +132,7 @@ describe('persist_salary_run_calculation', () => {
 
   it('refuses a run that is no longer a draft', async () => {
     await inDraftRun(async (c, r) => {
+      await persist(c, r.companyId, r.runId, payload(r.sreId))
       await c.query(`UPDATE public.salary_runs SET status = 'review' WHERE id = $1`, [r.runId])
       await expect(persist(c, r.companyId, r.runId, '[]')).rejects.toMatchObject({ code: '55000' })
     })
@@ -140,6 +141,51 @@ describe('persist_salary_run_calculation', () => {
   it('refuses an employee row that is not on the run', async () => {
     await inDraftRun(async (c, r) => {
       await expect(persist(c, r.companyId, r.runId, payload('00000000-0000-4000-8000-000000000000'))).rejects.toMatchObject({ code: '22023' })
+    })
+  })
+  it('rejects stale calculations, invalidates a review on a line edit and zeroes an empty run', async () => {
+    await inDraftRun(async (c,r) => {
+      await persist(c,r.companyId,r.runId,payload(r.sreId))
+      const {rows:[review]} = await c.query("UPDATE public.salary_runs SET status='review' WHERE id=$1 RETURNING input_revision",[r.runId])
+      await c.query("UPDATE public.salary_line_items SET amount=800 WHERE salary_run_employee_id=$1 AND item_type='monthly_salary'",[r.sreId])
+      const {rows:[run]} = await c.query('SELECT status, calculated_revision FROM public.salary_runs WHERE id=$1',[r.runId])
+      expect(run).toEqual({status:'draft',calculated_revision:null})
+      await c.query('SAVEPOINT stale')
+      await expect(c.query("UPDATE public.salary_runs SET status='review' WHERE id=$1",[r.runId])).rejects.toMatchObject({code:'55000'})
+      await c.query('ROLLBACK TO SAVEPOINT stale')
+      await expect(c.query("SELECT public.persist_salary_run_calculation($1,$2,$3,$4,'{}')",
+        [r.companyId,r.runId,payload(r.sreId),JSON.stringify({input_revision:review.input_revision})])).rejects.toMatchObject({code:'40001'})
+      await c.query('ROLLBACK TO SAVEPOINT stale')
+      await persist(c,r.companyId,r.runId,payload(r.sreId))
+      await c.query('DELETE FROM public.salary_run_employees WHERE id=$1',[r.sreId])
+      expect((await c.query('SELECT total_gross::float FROM public.salary_runs WHERE id=$1',[r.runId])).rows[0].total_gross).toBe(0)
+    })
+  })
+
+  it('keeps hours and absence intact on rejection, including shift times and VAB numbering', async () => {
+    await inDraftRun(async (c,r) => {
+      const {rows:[sre]} = await c.query('SELECT employee_id FROM public.salary_run_employees WHERE id=$1',[r.sreId])
+      const save = async (date:string,hours:number,absence:string|null) => (await c.query(
+        'SELECT public.save_salary_day($1,$2,$3,$4,$5,NULL,$6,$7,$8) AS row',
+        [r.companyId,sre.employee_id,date,hours,absence,r.sreId,absence?null:'18:00',absence?null:'22:00'],
+      )).rows[0].row
+      const d='2026-06-08'
+      const worked=await save(d,4,null)
+      const vab=await save(d,8,'vab')
+      expect(worked).toMatchObject({start_time:'18:00:00',end_time:'22:00:00'})
+      expect(vab.franvaro_specifikationsnummer).toBe(1)
+      await c.query('SAVEPOINT day')
+      await expect(save(d,17,null)).rejects.toMatchObject({code:'23514'})
+      await c.query('ROLLBACK TO SAVEPOINT day')
+      await expect(save(d,21,'vab')).rejects.toMatchObject({code:'23514'})
+      await c.query('ROLLBACK TO SAVEPOINT day')
+      expect((await c.query('SELECT to_jsonb(d) AS row FROM public.salary_worked_days d WHERE id=$1',[worked.id])).rows[0].row).toEqual(worked)
+      expect((await c.query('SELECT to_jsonb(d) AS row FROM public.salary_absence_days d WHERE id=$1',[vab.id])).rows[0].row).toEqual(vab)
+      expect(await save(d,4,'vab')).toMatchObject({id:vab.id,franvaro_specifikationsnummer:1})
+      const parental=await save('2026-06-09',8,'parental')
+      expect(parental.franvaro_specifikationsnummer).toBe(2)
+      await c.query('DELETE FROM public.salary_absence_days WHERE id=$1',[parental.id])
+      expect((await save('2026-06-09',4,'parental')).franvaro_specifikationsnummer).toBe(3)
     })
   })
 })

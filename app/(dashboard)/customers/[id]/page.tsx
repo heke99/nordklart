@@ -256,7 +256,7 @@ export default function CustomerDetailPage({
                 {customer.phone}
               </div>
             )}
-            {(customer.address_line1 || customer.city) && (
+            {(customer.address_line1 || customer.address_line2 || customer.city) && (
               <div className="flex items-start gap-2 text-sm">
                 <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
                 <div>
@@ -269,7 +269,7 @@ export default function CustomerDetailPage({
                 </div>
               </div>
             )}
-            {!customer.email && !customer.phone && !customer.address_line1 && !customer.city && (
+            {!customer.email && !customer.phone && !customer.address_line1 && !customer.address_line2 && !customer.city && (
               <p className="text-sm text-muted-foreground">{t('no_contact_info')}</p>
             )}
           </CardContent>
@@ -298,7 +298,7 @@ export default function CustomerDetailPage({
             )}
             <div className="text-sm">
               <span className="text-muted-foreground">{t('label_payment_terms')} </span>
-              {t('payment_terms_value', { days: customer.default_payment_terms || 30 })}
+              {t('payment_terms_value', { days: customer.default_payment_terms ?? 30 })}
             </div>
             {!customer.org_number && !customer.vat_number && (
               <p className="text-sm text-muted-foreground">{t('no_business_info')}</p>
@@ -402,7 +402,9 @@ export default function CustomerDetailPage({
               country: customer.country || undefined,
               org_number: customer.org_number || undefined,
               vat_number: customer.vat_number || undefined,
-              default_payment_terms: customer.default_payment_terms || undefined,
+              default_payment_terms: customer.default_payment_terms ?? undefined,
+              language: customer.language,
+              peppol_id: customer.peppol_id ?? undefined,
               notes: customer.notes || undefined,
             }}
           />

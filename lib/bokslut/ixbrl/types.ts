@@ -60,6 +60,7 @@ export interface Resultatdisposition {
 }
 
 export interface IxbrlNote {
+  asset_rollforward?: import('../arsredovisning/anlaggningstillgangar-note').CategoryRollforward[]
   number: number
   title: string
   body: string
@@ -77,6 +78,7 @@ export interface IxbrlSigner {
 }
 
 export interface IxbrlArsredovisningInput {
+  sourceProblems?: Array<{ code: string; message: string }>
   company: {
     name: string
     /** Formatted with dash, e.g. "556999-9999". */
@@ -134,6 +136,9 @@ export interface IxbrlArsredovisningInput {
      *  placeholder instead of a fabricated date and preflight 1103 blocks
      *  filing (Bolagsverket kontrollera 1103 semantics). */
     arsstammaDatum: string | null
+    accountsAdopted: boolean
+    dispositionDecision: string | null
+    certificateDate: string | null
     /** The företrädare who will sign at Bolagsverket. */
     signerFirstName: string
     signerLastName: string

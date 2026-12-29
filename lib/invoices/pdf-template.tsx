@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import {
   Document,
   Page,
@@ -64,7 +65,7 @@ const LABELS = {
     deductionApartmentNumber: 'Lägenhetsnummer:',
     deductionWorkType: 'Arbete:',
     deductionLaborHours: 'Arbetstimmar:',
-    deductionNotice: 'Köparen ansöker om utbetalning hos Skatteverket via fakturamodellen. Säljaren begär utbetalning för den del köparen inte betalat.',
+    deductionNotice: 'Avdraget är preliminärt. Betala elektroniskt. Säljaren begär utbetalning hos Skatteverket när arbetet är utfört och betalt.',
     toCredit: 'Att kreditera:',
     toPay: 'Att betala:',
     vatInSek: (rate: number | string) => `Moms i SEK (kurs ${rate}):`,
@@ -130,7 +131,7 @@ const LABELS = {
     deductionApartmentNumber: 'Apartment number:',
     deductionWorkType: 'Service type:',
     deductionLaborHours: 'Labor hours:',
-    deductionNotice: 'The customer claims the deduction via fakturamodellen at Skatteverket. The seller requests payment from the agency for the portion not paid by the customer.',
+    deductionNotice: 'This deduction is preliminary. Pay electronically. The seller requests payment from Skatteverket after the work is completed and paid for.',
     toCredit: 'To credit:',
     toPay: 'Total due:',
     vatInSek: (rate: number | string) => `VAT in SEK (rate ${rate}):`,
@@ -579,7 +580,7 @@ function formatCurrency(amount: number, currency: string = 'SEK', language: PdfL
     style: 'decimal',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount)
+  }).format(amount).replace(/−/g, '-') // Standard PDF fonts omit the Swedish locale minus glyph.
   return `${formatted} ${currency}`
 }
 
@@ -648,10 +649,11 @@ export function InvoicePDF({ invoice, customer, items, company, originalInvoiceN
   const vatByRate = new Map<number, { base: number; vat: number }>()
   if (hasPerLineVat) {
     for (const item of items) {
-      const rate = item.vat_rate ?? 0
+      if (item.line_type === 'text') continue
+      const rate = item.vat_rate ?? invoice.vat_rate ?? 0
       const group = vatByRate.get(rate) || { base: 0, vat: 0 }
-      group.base += Math.abs(item.line_total)
-      group.vat += Math.abs(item.vat_amount || 0)
+      group.base = roundOre(group.base + item.line_total)
+      group.vat = roundOre(group.vat + (item.vat_amount ?? roundOre(item.line_total * rate / 100)))
       vatByRate.set(rate, group)
     }
   }
@@ -872,7 +874,7 @@ export function InvoicePDF({ invoice, customer, items, company, originalInvoiceN
                       <Text style={styles.totalLabel}>{L.net(rate)}</Text>
                       <Text style={styles.totalValue}>{formatCurrency(group.base, invoice.currency, lang)}</Text>
                     </View>
-                    {group.vat > 0 && (
+                    {group.vat !== 0 && (
                       <View style={styles.totalRow}>
                         <Text style={styles.totalLabel}>{L.vatRow(rate)}</Text>
                         <Text style={styles.totalValue}>{formatCurrency(group.vat, invoice.currency, lang)}</Text>
@@ -900,7 +902,7 @@ export function InvoicePDF({ invoice, customer, items, company, originalInvoiceN
               // via fakturamodellen. The rule does not apply to credit notes.
               const showDeduction = !isCreditNote && (invoice.deduction_total ?? 0) > 0
               const grandTotal = showDeduction
-                ? Math.round((rounding.displayed - (invoice.deduction_total ?? 0)) * 100) / 100
+                ? roundOre(rounding.displayed - (invoice.deduction_total ?? 0))
                 : rounding.displayed
               return (
                 <>
@@ -914,7 +916,7 @@ export function InvoicePDF({ invoice, customer, items, company, originalInvoiceN
                     <View style={styles.totalRow}>
                       <Text style={styles.totalLabel}>{L.deductionRow}</Text>
                       <Text style={styles.totalValue}>
-                        −{formatCurrency(invoice.deduction_total ?? 0, invoice.currency, lang)}
+                        -{formatCurrency(invoice.deduction_total ?? 0, invoice.currency, lang)}
                       </Text>
                     </View>
                   )}

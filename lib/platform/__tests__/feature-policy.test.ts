@@ -84,6 +84,11 @@ describe('featureForOperation', () => {
       'report.balance_sheet',
       'report.income_statement',
       'report.general_ledger',
+      'reports.income_statement.xlsx',
+      'reports.income_statement.pdf',
+      'reports.balance_sheet.xlsx',
+      'reports.balance_sheet.pdf',
+      'reports.general_ledger.xlsx',
       'tax_declaration.ef_preview',
     ]) {
       expect(featureForOperation(op)).toBeNull()

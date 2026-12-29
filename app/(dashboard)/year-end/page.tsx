@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { checkFeatureAccess, NORDKLART_FEATURES } from '@/lib/platform/entitlements'
+import { yearEndHref } from '@/lib/year-end/period-selection'
 import { YEAR_END_PRODUCT_STEPS, exportPackageLabel, yearEndStatusLabel } from '@/lib/year-end/product'
 import { NordklartActionCard, NordklartPageShell, NordklartStatCard } from '@/components/nordklart/NordklartShell'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +13,8 @@ export const dynamic = 'force-dynamic'
 
 type YearEndProject = {
   id: string
+  fiscal_period_id: string
+  period: { name: string; period_start: string; period_end: string } | null
   status: string
   source: string | null
   readiness_score: number | null
@@ -30,7 +33,7 @@ export default async function YearEndProductPage() {
 
   const [featureAccess, projectsRes, checksRes, purchasesRes, deliverablesRes] = await Promise.all([
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.yearEndProjects),
-    supabase.from('year_end_projects').select('id,status,source,readiness_score,export_package_status,next_action,updated_at').eq('company_id', companyId).order('updated_at', { ascending: false }).limit(6),
+    supabase.from('year_end_projects').select('id,fiscal_period_id,period:fiscal_periods(name,period_start,period_end),status,source,readiness_score,export_package_status,next_action,updated_at').eq('company_id', companyId).order('updated_at', { ascending: false }).limit(6),
     supabase.from('year_end_checks').select('*', { count: 'exact', head: true }).eq('company_id', companyId).in('status', ['warning', 'error']),
     supabase
       .from('one_time_purchases')
@@ -50,14 +53,14 @@ export default async function YearEndProductPage() {
     featureAccess.reason === 'database_error'
     || Boolean(purchasesRes.error)
   ) && !hasYearEnd
-  const projects = (projectsRes.data ?? []) as YearEndProject[]
+  const projects = (projectsRes.data ?? []) as unknown as YearEndProject[]
 
   return (
     <NordklartPageShell
       eyebrow="Bokslut"
       title="Bokslut från SIE eller befintlig bokföring"
       description="Starta bokslut från SIE eller befintlig bokföring, gå igenom kontroller, skapa justeringar och bygg ett exportpaket med tydlig historik."
-      actions={<Button asChild><Link href="/bookkeeping/year-end">Starta bokslut</Link></Button>}
+      actions={<Button asChild><Link href={yearEndHref(null, companyId)}>Starta bokslut</Link></Button>}
     >
       <div className="grid gap-4 md:grid-cols-4">
         <NordklartStatCard
@@ -86,6 +89,12 @@ export default async function YearEndProductPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="font-medium">{yearEndStatusLabel(project.status)}</div>
                   <Badge variant={project.status === 'completed' || project.status === 'locked' ? 'success' : 'secondary'}>{project.source === 'sie_import' ? 'SIE-import' : project.source === 'existing_bookkeeping' ? 'Befintlig bokföring' : 'Bokslut'}</Badge>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-4">
+                  <Link className="underline" href={yearEndHref(project.fiscal_period_id, companyId)}>
+                    Öppna bokslut {project.period ? `${project.period.name} (${project.period.period_start} – ${project.period.period_end})` : ''}
+                  </Link>
+                  <Link className="underline" href={yearEndHref(project.fiscal_period_id, companyId, true)}>Visa rapporter</Link>
                 </div>
                 <div className="mt-2 text-sm text-muted-foreground">Kontrollstatus: {project.readiness_score ?? 'saknas'}% · Exportpaket: {exportPackageLabel(project.export_package_status)}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Nästa steg: {project.next_action ?? 'kör kontroller'}</div>
@@ -116,7 +125,7 @@ export default async function YearEndProductPage() {
           <Button asChild size="sm" variant="secondary"><Link href="/import?mode=sie">Importera SIE</Link></Button>
         </NordklartActionCard>
         <NordklartActionCard meta="Rapportpaket" title="Bygg exportpaket" description="Resultat, balans, bokslutsbilagor och underlag ska skapas från låst och spårbar data.">
-          <Button asChild size="sm" variant="secondary"><Link href="/reports">Visa rapporter</Link></Button>
+          <Button asChild size="sm" variant="secondary"><Link href={yearEndHref(null, companyId, true)}>Visa rapporter</Link></Button>
         </NordklartActionCard>
         <NordklartActionCard meta="Bokslutsköp" title="Bokslut utan månadsabonnemang" description="Kunden kan köpa bokslut separat och ändå få samma kontroller, rapporter och exportpaket.">
           <Button asChild size="sm" variant="secondary"><Link href="/settings/billing">Hantera plan</Link></Button>

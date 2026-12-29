@@ -639,8 +639,8 @@ describe('hardening — vacation rule contract', () => {
     )
     expect(r.grossSalary).toBe(40000)
     expect(r.vacationCompensation).toBe(0)
-    // dagslön 40000/21 × 0.43% × 25 ≈ 204.76
-    expect(r.vacationAccrual).toBeCloseTo(204.76, 1)
+    // 40000 × 0.43% × 25 / 12
+    expect(r.vacationAccrual).toBeCloseTo(358.33, 1)
   })
 
   it('none: nothing accrued, nothing paid out', () => {
@@ -753,8 +753,8 @@ describe('hardening — sammalöneregeln', () => {
       }),
       config2026, emptyTaxRates
     )
-    // 40000/21 × 0.8% × 25 ≈ 380.95
-    expect(r.vacationAccrual).toBeCloseTo(380.95, 1)
+    // 40000 × 0.8% × 25 / 12
+    expect(r.vacationAccrual).toBeCloseTo(666.67, 1)
   })
 })
 
@@ -943,8 +943,8 @@ describe('calculateVacationAccrual (standalone export)', () => {
       vacationBasis: 40000,
     })
     expect(partTime.accrual).toBeCloseTo(fullTime.accrual / 2, 1)
-    // Independent check: 20000/21 × 0.43% × 25 ≈ 102.38
-    expect(partTime.accrual).toBeCloseTo(102.38, 1)
+    // Independent check: 20000 × 0.43% × 25 / 12
+    expect(partTime.accrual).toBeCloseTo(179.17, 1)
   })
 
   it('semesterersattning: 0 accrual with the correct step label', () => {
@@ -1252,5 +1252,44 @@ describe('calculateSalary — shift premiums (OB-tillägg och övertid)', () => 
     const additionStep = result.steps.find((s) => s.label.includes('Tillägg'))
     expect(additionStep).toBeDefined()
     expect(additionStep?.output).toBe(2400)
+  })
+})
+
+describe('L2–4 salary reconciliation', () => {
+  it.each([0, 1000])('limits tax to %i cash while keeping the full contribution basis', monthlySalary => {
+    const pay = calculateSalary(makeBasicInput({
+      monthlySalary, isSidoinkomst: true,
+      lineItems: [lineItem({itemType: 'benefit_car', amount: 5000})],
+    }), config2026, [])
+    expect(pay.taxWithheld).toBe(monthlySalary)
+    expect(pay.netSalary).toBe(0)
+    expect(pay.taxShortfall).toBe(monthlySalary === 0 ? 1500 : 800)
+    expect(pay.avgifterBasis).toBe(monthlySalary + 5000)
+  })
+
+  it.each([[-300,1000],[300,-1000],[300,1000],[-300,-1000]])('deducts %i and %i separately', (fee, advance) => {
+    const pay = calculateSalary(makeBasicInput({
+      monthlySalary: 21000, isSidoinkomst: true,
+      lineItems: [
+        lineItem({itemType:'net_deduction_union', amount:fee, isNetDeduction:true}),
+        lineItem({itemType:'net_deduction_advance', amount:advance, isNetDeduction:true}),
+      ],
+    }), config2026, [])
+    expect(pay.netDeductions).toBe(1300)
+    expect(pay.netSalary).toBe(13400)
+  })
+
+  it('accrues a full year of supplement and releases paid supplements', () => {
+    const input = {monthlySalary:21000, vacationRule:'sammaloneregeln'}
+    const monthly = Array.from({length:12}, (_, i) => calculateSalary(makeBasicInput({
+      ...input, paymentDate: `2026-${String(i+1).padStart(2,'0')}-25`,
+    }), config2026, []))
+    expect(monthly.reduce((total,row) => total + row.vacationAccrual,0)).toBeCloseTo(2257.50, 2)
+    const taken = calculateSalary(makeBasicInput({
+      ...input, lineItems:[lineItem({itemType:'vacation', amount:903})],
+    }), config2026, [])
+    expect(taken.grossSalary).toBe(21903)
+    expect(taken.vacationAccrual).toBeCloseTo(monthly[3].vacationAccrual - 903, 2)
+    expect(taken.vacationAccrualAvgifter).toBeLessThan(0)
   })
 })

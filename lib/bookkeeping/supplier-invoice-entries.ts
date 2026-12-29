@@ -114,8 +114,29 @@ export async function createSupplierInvoiceRegistrationEntry(
     return null
   }
 
-  const lines: CreateJournalEntryLineInput[] = []
   const desc = buildSupplierDescription('Leverantörsfaktura', invoice.supplier_invoice_number, supplierName, `(ankomst ${invoice.arrival_number})`)
+  const lines = await supplierRegistrationLines(supabase, companyId, invoice, items, supplierType, desc)
+  const input: CreateJournalEntryInput = {
+    fiscal_period_id: fiscalPeriodId,
+    entry_date: invoice.invoice_date,
+    description: desc,
+    source_type: 'supplier_invoice_registered',
+    source_id: invoice.id,
+    lines,
+  }
+
+  return createJournalEntry(supabase, companyId, userId, input)
+}
+
+async function supplierRegistrationLines(
+  supabase: SupabaseClient,
+  companyId: string,
+  invoice: SupplierInvoice,
+  items: SupplierInvoiceItem[],
+  supplierType: string,
+  desc: string,
+): Promise<CreateJournalEntryLineInput[]> {
+  const lines: CreateJournalEntryLineInput[] = []
   const isForeign = invoice.currency !== 'SEK'
 
   // Aggregate expense amounts by account number and convert to SEK
@@ -207,7 +228,7 @@ export async function createSupplierInvoiceRegistrationEntry(
     // Domestic standard: Debit ingående moms per rate group. In a blandad
     // verksamhet only the deductible share books to 2641 — the rest is a
     // cost (IL 16 kap 16 §).
-    const vatByRate = groupVatByRate(items, invoice.currency, invoice.exchange_rate)
+    const vatByRate = groupVatByRate(items, invoice.vat_amount, invoice.currency, invoice.exchange_rate)
     for (const [rate, amount] of vatByRate) {
       if (amount > 0) {
         const { deductible, nonDeductible } = splitDeductibleVat(amount, vatDeductionPercent)
@@ -238,16 +259,7 @@ export async function createSupplierInvoiceRegistrationEntry(
     ...buildCurrencyMetadata(invoice.currency, isForeign ? invoice.total : undefined, invoice.exchange_rate),
   })
 
-  const input: CreateJournalEntryInput = {
-    fiscal_period_id: fiscalPeriodId,
-    entry_date: invoice.invoice_date,
-    description: desc,
-    source_type: 'supplier_invoice_registered',
-    source_id: invoice.id,
-    lines,
-  }
-
-  return createJournalEntry(supabase, companyId, userId, input)
+  return lines
 }
 
 /**
@@ -542,7 +554,7 @@ export async function planSupplierInvoiceCashEntry(
     // Domestic standard: Debit ingående moms per rate group (at the payment-
     // date rate when settling a foreign invoice — see effectiveRate above).
     // Blandad verksamhet: only the deductible share books to 2641.
-    const vatByRate = groupVatByRate(items, invoice.currency, effectiveRate)
+    const vatByRate = groupVatByRate(items, invoice.vat_amount, invoice.currency, effectiveRate)
     for (const [rate, amount] of vatByRate) {
       if (amount > 0) {
         const { deductible, nonDeductible } = splitDeductibleVat(amount, vatDeductionPercent)
@@ -656,7 +668,7 @@ export async function createSupplierInvoicePrivatelyPaidEntry(
   if (invoice.vat_amount > 0) {
     const vatDeductionPercent = await getVatDeductionPercent(supabase, companyId)
     const nonDeductibleCostAccount = largestExpenseAccount(expenseByAccount)
-    const vatByRate = groupVatByRate(items, invoice.currency, invoice.exchange_rate)
+    const vatByRate = groupVatByRate(items, invoice.vat_amount, invoice.currency, invoice.exchange_rate)
     for (const [rate, amount] of vatByRate) {
       if (amount > 0) {
         const { deductible, nonDeductible } = splitDeductibleVat(amount, vatDeductionPercent)
@@ -718,130 +730,49 @@ export async function createSupplierCreditNoteEntry(
     return null
   }
 
-  const desc = buildSupplierDescription('Kreditfaktura leverantör', creditNote.supplier_invoice_number, supplierName, `(ankomst ${creditNote.arrival_number})`)
-  const lines: CreateJournalEntryLineInput[] = []
-
-  // Credit: Expense accounts (reverse, in SEK)
-  const creditLines: CreateJournalEntryLineInput[] = []
-  const expenseByAccount = new Map<string, number>()
-  for (const item of items) {
-    const bookingAccount = resolveBookingAccount('expense', item, item.account_number)
-    const current = expenseByAccount.get(bookingAccount) || 0
-    const itemSek = Math.abs(resolveSekAmount(item.line_total, null, creditNote.currency, creditNote.exchange_rate))
-    expenseByAccount.set(bookingAccount, current + itemSek)
-  }
-
-  for (const [accountNumber, amount] of expenseByAccount) {
-    creditLines.push({
-      account_number: accountNumber,
-      debit_amount: 0,
-      credit_amount: roundOre(amount),
-      line_description: desc,
-    })
-  }
-
-  const rcType = creditNote.reverse_charge_type ?? null
-  const isImport = creditNote.reverse_charge && rcType === 'import'
-  const isReverseCharge = !isImport && (supplierType === 'eu_business' || supplierType === 'non_eu_business' || supplierType === 'swedish_business') && creditNote.reverse_charge
-  const isDomesticRC = creditNote.reverse_charge &&
-    (supplierType === 'swedish_business' || rcType === 'construction' || rcType === 'electronics')
-
-  if (isImport) {
-    // Reverse the importmoms pair + basis lines (swap debit/credit).
-    const baseByRate = groupBaseByRate(items, creditNote.currency, creditNote.exchange_rate, true)
-    for (const [rate, baseAmount] of baseByRate) {
-      if (rate > 0 && baseAmount > 0) {
-        for (const line of [...generateImportVatLines(baseAmount, rate), ...generateImportBasisLines(baseAmount, rate)]) {
-          lines.push({
-            account_number: line.account_number,
-            debit_amount: line.credit_amount,
-            credit_amount: line.debit_amount,
-            line_description: line.line_description,
-          })
-        }
-      }
+  let desc = buildSupplierDescription('Kreditfaktura leverantör', creditNote.supplier_invoice_number, supplierName, `(ankomst ${creditNote.arrival_number})`)
+  let sale: CreateJournalEntryLineInput[]
+  if (creditNote.credited_invoice_id) {
+    // All full-credit routes link the source invoice. Reverse its posted lines
+    // exactly, including deduction splits and the original exchange rate.
+    const { data, error } = await supabase
+      .from('journal_entries')
+      .select('voucher_series, voucher_number, lines:journal_entry_lines(account_number, debit_amount, credit_amount, currency, amount_in_currency, exchange_rate, tax_code, cost_center, project)')
+      .eq('company_id', companyId)
+      .eq('source_type', 'supplier_invoice_registered')
+      .eq('source_id', creditNote.credited_invoice_id)
+      .eq('status', 'posted')
+      .single()
+    if (error || !data?.lines?.length) throw new Error('Ursprungsverifikation saknas för leverantörskrediten.')
+    if (data.voucher_series && data.voucher_number) {
+      desc += ` (avser verifikation ${data.voucher_series}-${data.voucher_number})`
     }
-  } else if (isReverseCharge) {
-    // Reverse the fiktiv moms per rate group (swap debit/credit from registration)
-    // Input VAT account: 2647 for domestic RC, 2645 for EU/non-EU
-    // Drive iteration off the basis — fiktiv moms is always statutory base × rate.
-    const inputAccount = isDomesticRC ? '2647' : '2645'
-    const baseByRate = groupBaseByRate(items, creditNote.currency, creditNote.exchange_rate, true)
-    const nonBasisBaseByRate = groupNonBasisBaseByRate(items, creditNote.currency, creditNote.exchange_rate, true)
-    const rcSupplierType = supplierType as 'eu_business' | 'non_eu_business' | 'swedish_business'
-    // Only reverse basbeloppsraderna for the portion the registration would
-    // have emitted them — namely the non-basis-account base per rate. Items
-    // booked directly to 44xx/45xx had no parallel basis lines in registration
-    // and so are reversed only via the expense credit line above.
-    for (const [rate, baseAmount] of baseByRate) {
-      if (rate > 0 && baseAmount > 0) {
-        const fiktivVat = roundOre(baseAmount * rate)
-        // Determine the output account for this rate
-        let outputAccount: string
-        switch (rate) {
-          case 0.12: outputAccount = '2624'; break
-          case 0.06: outputAccount = '2634'; break
-          default: outputAccount = '2614'; break
-        }
-        creditLines.push({
-          account_number: inputAccount,
-          debit_amount: 0,
-          credit_amount: fiktivVat,
-          line_description: `Omvänd fiktiv ingående moms ${Math.round(rate * 100)}% ${desc}`,
-        })
-        lines.push({
-          account_number: outputAccount,
-          debit_amount: fiktivVat,
-          credit_amount: 0,
-          line_description: `Omvänd fiktiv utgående moms ${Math.round(rate * 100)}% ${desc}`,
-        })
-        const nonBasisBase = nonBasisBaseByRate.get(rate) || 0
-        if (nonBasisBase > 0) {
-          // Reverse the basbeloppsrader (44xx/45xx debit & 4598 credit on the
-          // registration entry become credits & debits here). Without this the
-          // credit note would only undo the VAT amounts (ruta 30-32 + 48) but
-          // leave ruta 20-24 still showing the original basbelopp — exactly
-          // the same FK004-style mismatch the registration fix prevents.
-          const basisLines = generateReverseChargeBasisLines(nonBasisBase, rate, rcSupplierType, rcType)
-          // Swap debit/credit on every basis line so the credit note nets
-          // against the original registration verifikat.
-          for (const line of basisLines) {
-            lines.push({
-              account_number: line.account_number,
-              debit_amount: line.credit_amount,
-              credit_amount: line.debit_amount,
-              line_description: line.line_description,
-            })
-          }
-        }
-      }
+    sale = data.lines
+    const debt = roundOre(sale.reduce((sum, line) => line.account_number === '2440'
+      ? sum + line.credit_amount - line.debit_amount : sum, 0))
+    if (debt <= 0 || (creditNote.currency === 'SEK' && debt !== Math.abs(creditNote.total))) {
+      throw new Error('Kreditens belopp stämmer inte med ursprungsverifikationen.')
     }
   } else {
-    // Domestic: Credit ingående moms per rate group (reverse)
-    const vatByRate = groupVatByRate(items, creditNote.currency, creditNote.exchange_rate, true)
-    for (const [rate, amount] of vatByRate) {
-      if (amount > 0) {
-        creditLines.push({
-          account_number: '2641',
-          debit_amount: 0,
-          credit_amount: amount,
-          line_description: `Ingående moms ${Math.round(rate * 100)}% ${desc}`,
-        })
-      }
-    }
+    // Standalone credits have no linked voucher. Use the same VAT split,
+    // basis and account mapping as a registration of the equivalent purchase.
+    sale = await supplierRegistrationLines(supabase, companyId, {
+      ...creditNote,
+      vat_amount: Math.abs(creditNote.vat_amount),
+      total: Math.abs(creditNote.total),
+    }, items.map(item => ({
+      ...item,
+      line_total: Math.abs(item.line_total),
+      vat_amount: item.vat_amount == null ? item.vat_amount : Math.abs(item.vat_amount),
+    })), supplierType, desc)
   }
 
-  lines.push(...creditLines)
-
-  // Debit: Leverantörsskulder — balance guarantee: debit = sum of credits minus other debits
-  const totalCredits = lines.reduce((sum, l) => sum + l.credit_amount, 0)
-  const totalDebits = lines.reduce((sum, l) => sum + l.debit_amount, 0)
-  lines.unshift({
-    account_number: '2440',
-    debit_amount: roundOre((totalCredits - totalDebits)),
-    credit_amount: 0,
+  const lines = sale.map(line => ({
+    ...line,
+    debit_amount: line.credit_amount,
+    credit_amount: line.debit_amount,
     line_description: desc,
-  })
+  })).sort((a, b) => Number(b.account_number === '2440') - Number(a.account_number === '2440'))
 
   const input: CreateJournalEntryInput = {
     fiscal_period_id: fiscalPeriodId,
@@ -864,31 +795,32 @@ export async function createSupplierCreditNoteEntry(
  * for partial-deductible cases (bilförmån 50%, representation 300 kr-tak),
  * foreign-currency rounding, and supplier POS rounding.
  *
- * Fallback to line_total × rate when vat_amount is null/0 but rate > 0 —
- * legacy import paths (SIE, CSV, demo seed) sometimes leave vat_amount at
- * the column DEFAULT of 0. Silently dropping input VAT to 2641 would
- * understate ruta 48 in the momsdeklaration.
+ * An explicit zero is a manual override. Recover old imports with only
+ * default zeros only when recalculation fully agrees with the VAT header.
  *
  * Reverse-charge fiktiv moms doesn't use this — see groupBaseByRate, which
  * derives the basis directly so fiktiv VAT is always base × statutory rate.
  */
 function groupVatByRate(
   items: SupplierInvoiceItem[],
+  invoiceVat: number,
   currency: string,
   exchangeRate: number | null,
-  useAbsoluteValues = false
 ): Map<number, number> {
   const vatByRate = new Map<number, number>()
+  const legacyZero = invoiceVat > 0 && items.every(item => !item.vat_amount)
+  let vatTotal = 0
   for (const item of items) {
     const rate = item.vat_rate ?? 0.25
-    const storedVat = item.vat_amount ?? 0
-    const computedVat = rate > 0
-      ? roundOre((item.line_total ?? 0) * rate)
-      : 0
-    const sourceVat = storedVat > 0 ? storedVat : computedVat
-    let vatSek = resolveSekAmount(sourceVat, null, currency, exchangeRate)
-    if (useAbsoluteValues) vatSek = Math.abs(vatSek)
+    const sourceVat = item.vat_amount == null || legacyZero
+      ? roundOre(item.line_total * rate)
+      : item.vat_amount
+    vatTotal += sourceVat
+    const vatSek = resolveSekAmount(sourceVat, null, currency, exchangeRate)
     vatByRate.set(rate, (vatByRate.get(rate) || 0) + vatSek)
+  }
+  if (legacyZero && roundOre(vatTotal) !== invoiceVat) {
+    throw new Error('Leverantörsfakturans moms kan inte styrkas från raderna.')
   }
   return vatByRate
 }

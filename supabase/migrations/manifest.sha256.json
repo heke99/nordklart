@@ -2471,6 +2471,61 @@
       "file": "20261001140000_prior_period_correction_source.sql",
       "version": "20261001140000",
       "sha256": "e2641c0f365386785e4e32ce114dd5c4297dcb8975ecc1bcf2bbe37c71b2eabb"
+    },
+    {
+      "file": "20261229110000_customer_invoice_contract.sql",
+      "version": "20261229110000",
+      "sha256": "7537f742fd21543f94a5f2fa40976719173ae3954bc172006c2cd445965ed9fb"
+    },
+    {
+      "file": "20261229110100_bank_booking_links.sql",
+      "version": "20261229110100",
+      "sha256": "e20d513a73e616dc5d3a24257d07e15b96ed72ff1eb415d5bf241576c3959982"
+    },
+    {
+      "file": "20261229113000_salary_defaults.sql",
+      "version": "20261229113000",
+      "sha256": "d4d3e012c1a83cd1cfe140ecf7d4745d5fc94a98ecbb153ba0e81a87cf2521a1"
+    },
+    {
+      "file": "20261229113500_active_employee_identity.sql",
+      "version": "20261229113500",
+      "sha256": "e3bf579f2ae71cc8ceafe499ccaa5c8ef8ef640f260a41b66d240f5b06dce6e5"
+    },
+    {
+      "file": "20261229121000_inventory_revision.sql",
+      "version": "20261229121000",
+      "sha256": "7629683c104f767bea3bab3fca39365b069ca587e522e0552985d519911b7c31"
+    },
+    {
+      "file": "20261229123000_save_tax_declaration.sql",
+      "version": "20261229123000",
+      "sha256": "4488108a558d34bb5a71cbdda8a30017d6130da4a7cdf80760bc237352728046"
+    },
+    {
+      "file": "20261229124000_payment_corrections.sql",
+      "version": "20261229124000",
+      "sha256": "5538423ac8f137b35b7fd5435edbce9751f7fe3a5b6b7ed2ae3f067a96bfe817"
+    },
+    {
+      "file": "20261229125000_period_checkout.sql",
+      "version": "20261229125000",
+      "sha256": "b68dd19f6c4aa91b112932903e0aebf2339915638fbd360b063c1eb1e4a8178e"
+    },
+    {
+      "file": "20261229130000_annual_report_decisions.sql",
+      "version": "20261229130000",
+      "sha256": "e084860a9a92633bfe5e702dfac5408448e8ff366ed93a6f45f280437811c0e0"
+    },
+    {
+      "file": "20261229180000_salary_calendar_atomic.sql",
+      "version": "20261229180000",
+      "sha256": "f0f89979a0377b61f4200e46ec3cf554708263c7dbf6ece5b39692cf97e9918f"
+    },
+    {
+      "file": "20261229181000_salary_calculation_revision.sql",
+      "version": "20261229181000",
+      "sha256": "cc6c2fcc8dcc9d941f352aedd888d4d5886059cd24b7e4039eb4030a21383d90"
     }
   ]
 }

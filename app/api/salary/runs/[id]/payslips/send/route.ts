@@ -1,3 +1,4 @@
+import { effectivePay, effectiveYearTotals } from '@/lib/salary/effective-pay'
 import { createClient } from '@/lib/supabase/server'
 import { requireAuth } from '@/lib/auth/require-auth'
 import { NextResponse } from 'next/server'
@@ -10,7 +11,8 @@ import { getEmailService } from '@/lib/email/service'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { PayslipPDF } from '@/lib/salary/pdf/payslip-template'
 import type { PayslipData, PayslipLineItem } from '@/lib/salary/pdf/payslip-template'
-import { decryptPersonnummer, maskPersonnummer } from '@/lib/salary/personnummer'
+import { readEmployeeIdentity } from '@/lib/salary/employee-identity'
+import { maskPersonnummer } from '@/lib/salary/personnummer'
 
 ensureInitialized()
 
@@ -130,15 +132,14 @@ async function _sendPayslipsImpl(
         taxReference = `Tabell ${emp.tax_table_number}, kol ${emp.tax_column}`
       }
 
-      const effectiveTax = sre.tax_withheld_override ?? sre.tax_withheld
+      const { tax: effectiveTax, net: effectiveNet } = effectivePay(sre)
       const effectiveAvgifter = sre.avgifter_amount_override ?? sre.avgifter_amount
-      const effectiveNet = sre.net_salary + (sre.tax_withheld - effectiveTax)
 
       const data: PayslipData = {
         companyName: company.name,
         companyOrgNumber: company.org_number || '',
         employeeName: `${emp.first_name} ${emp.last_name}`,
-        personnummerMasked: maskPersonnummer(decryptPersonnummer(emp.personnummer)),
+        personnummerMasked: maskPersonnummer(readEmployeeIdentity(emp.personnummer)),
         employmentType: emp.employment_type,
         periodYear: run.period_year,
         periodMonth: run.period_month,
@@ -154,8 +155,7 @@ async function _sendPayslipsImpl(
         vacationAccrualAvgifter: sre.vacation_accrual_avgifter,
         totalEmployerCost: sre.gross_salary + effectiveAvgifter + sre.vacation_accrual + sre.vacation_accrual_avgifter,
         ytdGross: sre.ytd_gross,
-        ytdTax: sre.ytd_tax,
-        ytdNet: sre.ytd_net,
+        ...effectiveYearTotals(sre),
       }
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

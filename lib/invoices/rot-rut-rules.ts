@@ -1,27 +1,10 @@
-/**
- * ROT/RUT-avdrag rules.
- *
- * Implements the calculation and validation logic for Sweden's tax deduction
- * for household services (RUT) and home renovation (ROT). As of 2026:
- *   - ROT: 30% of labor cost, max 50 000 kr per person per year.
- *   - RUT: 50% of labor cost, max 75 000 kr per person per year.
- *
- * The deduction applies to labor only — material costs and travel time are
- * NOT eligible. In this v1 we treat the entire invoice item amount as labor
- * when the user flags it ROT/RUT; the user is expected to either invoice
- * labor on its own row or split materials onto a non-flagged row. A future
- * iteration can add per-line "labor portion" handling if needed.
- *
- * We CAN'T verify that the customer has remaining yearly headroom (they may
- * have claimed elsewhere). We surface a warning when the per-invoice total
- * already exceeds the statutory max — the customer must then handle the
- * excess outside of fakturamodellen.
- *
- * All functions are pure and deterministic. No I/O, no DB calls — easy to
- * unit-test and easy to embed in the API validator and the live total
- * preview in the invoice editor.
- */
+import { roundOre } from '@/lib/money'
 
+/**
+ * Preliminary 2026 invoice deduction under IL 67 kap. 18–19 §§.
+ * Only flag labour, at its discounted price including VAT. The actual
+ * entitlement depends on payment year, other providers and available tax.
+ */
 /** Percentage of eligible amount deducted for ROT (renovation). 2026 rule. */
 export const ROT_PERCENT = 0.30
 
@@ -48,7 +31,6 @@ export const ROT_WORK_TYPES = [
   { code: 'MURNING', label: 'Murnings- och putsarbete' },
   { code: 'MALNING', label: 'Mål- och tapetseringsarbete' },
   { code: 'VVS', label: 'VVS-arbete' },
-  { code: 'IT', label: 'IT-tjänster i hemmet' },
 ] as const
 
 export const RUT_WORK_TYPES = [
@@ -71,12 +53,13 @@ export interface ItemForDeduction {
   quantity: number
   /** 'rot' | 'rut' | null. Drives whether the deduction kicks in at all. */
   deduction_type?: DeductionType | null
-  /**
-   * Optional. Reserved for a future iteration where the eligible portion of
-   * the row is just the labor hours × hourly rate. v1 ignores this and
-   * deducts on the full line total; we still take the field so the API
-   * schema accepts it without rejecting future-shaped payloads.
-   */
+  line_type?: 'text' | 'product'
+  /** Rate in percentage points. The invoice builder resolves default rates. */
+  vat_rate?: number
+  /** Stored VAT for an existing line, including an explicit zero. */
+  vat_amount?: number | null
+  /** Buyer may request a smaller deduction, never an increase. */
+  deduction_limit?: number | null
   labor_hours?: number | null
 }
 
@@ -86,15 +69,13 @@ export interface ItemForDeduction {
  * total (no over-deduction even if percentages are tweaked).
  */
 export function computeDeduction(item: ItemForDeduction): number {
-  if (!item.deduction_type) return 0
-  const lineTotal = item.unit_price * item.quantity
-  if (lineTotal <= 0) return 0
+  if (item.line_type === 'text' || !item.deduction_type) return 0
+  const net = roundOre(item.unit_price * item.quantity)
+  if (net <= 0) return 0
+  const vat = item.vat_amount ?? roundOre(net * (item.vat_rate ?? 0) / 100)
+  const gross = roundOre(net + vat)
   const percent = item.deduction_type === 'rot' ? ROT_PERCENT : RUT_PERCENT
-  const raw = lineTotal * percent
-  // Cap at line total — defensive against future rule changes that would
-  // push percent past 1.0.
-  const capped = Math.min(raw, lineTotal)
-  return Math.round(capped * 100) / 100
+  return roundOre(Math.max(0, Math.min(gross * percent, item.deduction_limit ?? gross)))
 }
 
 /**
@@ -106,7 +87,7 @@ export function computeInvoiceDeductionTotal(items: ItemForDeduction[]): number 
   for (const item of items) {
     total += computeDeduction(item)
   }
-  return Math.round(total * 100) / 100
+  return roundOre(total)
 }
 
 /**
@@ -124,8 +105,8 @@ export function computeDeductionTotalsByKind(items: ItemForDeduction[]): {
     else if (item.deduction_type === 'rut') rut += amount
   }
   return {
-    rot: Math.round(rot * 100) / 100,
-    rut: Math.round(rut * 100) / 100,
+    rot: roundOre(rot),
+    rut: roundOre(rut),
   }
 }
 
@@ -141,9 +122,7 @@ export interface ValidationResult {
 /**
  * Validate ROT/RUT prerequisites against a draft invoice.
  *
- * Errors block invoice creation; warnings surface in the UI but don't
- * block (we can't verify a customer's yearly headroom across providers,
- * but we can surface a "this invoice alone exceeds the cap" warning).
+ * The UI warns on caps. A write must not create an excessive tax receivable.
  *
  * The function takes invoice-level metadata as separate arguments rather
  * than reading them off the items array so callers can compose it from
@@ -157,8 +136,9 @@ export function validateInvoice(
   const errors: string[] = []
   const warnings: string[] = []
 
-  const hasAnyDeduction = items.some((item) => item.deduction_type)
-  const hasAnyRot = items.some((item) => item.deduction_type === 'rot')
+  const products = items.filter(item => item.line_type !== 'text')
+  const hasAnyDeduction = products.some((item) => item.deduction_type)
+  const hasAnyRot = products.some((item) => item.deduction_type === 'rot')
 
   if (hasAnyDeduction && !personnummerProvided) {
     errors.push('Personnummer krävs för ROT/RUT-avdrag.')
@@ -170,7 +150,10 @@ export function validateInvoice(
     errors.push('Fastighetsbeteckning krävs för ROT-avdrag.')
   }
 
-  const { rot, rut } = computeDeductionTotalsByKind(items)
+  if (hasAnyDeduction && products.some(item => item.unit_price * item.quantity < 0)) {
+    errors.push('Ange priser efter rabatt på respektive rad för fakturor med ROT/RUT.')
+  }
+  const { rot, rut } = computeDeductionTotalsByKind(products)
 
   if (rot > ROT_MAX) {
     warnings.push(
@@ -178,12 +161,55 @@ export function validateInvoice(
         'Kunden behöver kontrollera sitt återstående utrymme själv.',
     )
   }
-  if (rut > RUT_MAX) {
+  if (roundOre(rot + rut) > RUT_MAX) {
     warnings.push(
-      `RUT-avdraget på denna faktura (${rut.toFixed(2)} kr) överstiger årsmaximum ${RUT_MAX.toLocaleString('sv-SE')} kr. ` +
+      `ROT och RUT tillsammans (${roundOre(rot + rut).toFixed(2)} kr) överstiger årsmaximum ${RUT_MAX.toLocaleString('sv-SE')} kr. ` +
         'Kunden behöver kontrollera sitt återstående utrymme själv.',
     )
   }
 
   return { errors, warnings }
+}
+
+/**
+ * Upper bound for one buyer's share of a paid instalment, in SEK.
+ * 7–8 §§ lagen (2009:194). This never submits or approves a claim.
+ * The caller allocates gross labour and payment separately for each buyer
+ * and instalment. Prior usage includes outstanding requests for that year.
+ * Unknown usage is deliberately distinct from verified zero.
+ */
+export function paymentCeiling2026(input: {
+  kind: DeductionType
+  paidOn: string
+  completedOn: string | null
+  asOf: string
+  electronicallyPaid: boolean
+  labourIncludingVat: number
+  labourPaid: number
+  invoiceDeduction: number
+  priorUsage: { rot: number; rut: number } | null
+}): { paymentYear: 2026; statutoryDeadline: string; ceiling: number | null } {
+  const { paidOn, completedOn, asOf, priorUsage, labourIncludingVat, labourPaid, invoiceDeduction } = input
+  const validDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day)
+    && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day
+  if (!validDay(paidOn) || !paidOn.startsWith('2026-') || !validDay(asOf) || (completedOn !== null && !validDay(completedOn))) {
+    throw new Error('Kontrollera datumen. Beräkningen gäller betalningar under 2026.')
+  }
+  if ([labourIncludingVat, labourPaid, invoiceDeduction, priorUsage?.rot ?? 0, priorUsage?.rut ?? 0]
+    .some(value => !Number.isFinite(value) || value < 0)) throw new Error('Ogiltigt belopp för ROT/RUT.')
+  // The statutory deadline is nominal. A filing workflow must check holiday
+  // extensions before treating an application as late.
+  const period = { paymentYear: 2026 as const, statutoryDeadline: '2027-01-31' }
+  if (!input.electronicallyPaid || !completedOn || completedOn > asOf || paidOn > asOf || !labourPaid) {
+    return { ...period, ceiling: 0 }
+  }
+  if (!priorUsage || asOf > period.statutoryDeadline) return { ...period, ceiling: null }
+  const ceiling = Math.min(
+    invoiceDeduction, roundOre(labourIncludingVat - labourPaid),
+    input.kind === 'rot' ? labourPaid * 3 / 7 : labourPaid,
+    roundOre(RUT_MAX - priorUsage.rot - priorUsage.rut),
+    input.kind === 'rot' ? roundOre(ROT_MAX - priorUsage.rot) : RUT_MAX,
+  )
+  // A ceiling must never be rounded up beyond the statutory fraction.
+  return { ...period, ceiling: Math.max(0, Math.floor(ceiling)) }
 }

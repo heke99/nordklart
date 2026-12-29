@@ -34,6 +34,7 @@ export const POST = withRouteContext(
     const { data, error } = await supabase
       .from('supplier_invoices')
       .update({ status: 'approved' })
+      .eq('status', 'registered')
       .eq('id', id)
       .eq('company_id', companyId)
       .select()

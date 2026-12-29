@@ -175,7 +175,7 @@ export async function finalizeAnnualReport(
     )
   }
 
-  const ixbrlInput = await buildIxbrlInput(supabase, companyId, fiscalPeriodId)
+  const ixbrlInput = await buildIxbrlInput(supabase, companyId, fiscalPeriodId, { annualReport })
   const ixbrlPreflight = runPreflightChecks(ixbrlInput)
   if (!ixbrlPreflight.ok) {
     const report: AnnualReportPreflightReport = {

@@ -18,6 +18,7 @@ import Link from 'next/link'
 import type { YearEndResult, ContinuityDiscrepancy } from '@/types'
 import { formatCurrency } from '@/lib/utils'
 import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
+import { yearEndHref } from '@/lib/year-end/period-selection'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 
 interface ResultStepProps {
@@ -168,7 +169,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
             </Button>
             <Button variant="outline" asChild disabled={!acknowledged}>
               <Link
-                href={withCompany('/reports', companyId)}
+                href={yearEndHref(result.closingEntry.fiscal_period_id, companyId ?? result.closingEntry.company_id, true)}
                 aria-disabled={!acknowledged}
                 tabIndex={acknowledged ? undefined : -1}
                 className={!acknowledged ? 'pointer-events-none opacity-50' : ''}

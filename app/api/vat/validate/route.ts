@@ -27,7 +27,6 @@ export const POST = withRouteContext(
       .from('customers')
       .update({
         vat_number: validation.vat_number,
-        vat_number_validated: true,
         vat_number_validated_at: new Date().toISOString(),
       })
       .eq('id', customer_id)

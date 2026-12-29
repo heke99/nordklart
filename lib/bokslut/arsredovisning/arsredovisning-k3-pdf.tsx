@@ -209,12 +209,6 @@ export function ArsredovisningK3PDF({
   isDraft?: boolean
   draftBlockers?: string[]
 }) {
-  const latestSignatureDate = data.signatures
-    .map((signature) => signature.signed_at?.slice(0, 10) ?? null)
-    .filter((value): value is string => Boolean(value))
-    .sort()
-    .at(-1) ?? null
-
   return (
     <Document>
       {/* Cover */}
@@ -560,7 +554,7 @@ export function ArsredovisningK3PDF({
         <Text style={styles.sectionTitle}>Underskrifter</Text>
         <Text style={styles.paragraph}>
           {data.company.city ? `${data.company.city}, ` : ''}
-          {latestSignatureDate ?? 'underskriftsdatum saknas'}
+          {data.forvaltningsberattelse.report_date ?? 'årsredovisningens datum saknas'}
         </Text>
         {data.signatures.length > 0 ? (
           data.signatures.map((sig, i) => (

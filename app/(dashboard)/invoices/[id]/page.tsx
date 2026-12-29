@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { formatCurrency, formatDate, cn } from '@/lib/utils'
 import { getVatTreatmentLabel } from '@/lib/invoices/vat-rules'
 import { invoiceDisplayNumber } from '@/lib/invoices/display'
+import { roundOre } from '@/lib/money'
 import { getDisplayTotal } from '@/lib/invoices/rounding'
 import {
   Loader2,
@@ -76,6 +77,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const { toast } = useToast()
   const supabase = createClient()
   const t = useTranslations('invoice_detail')
+  const editor = useTranslations('invoice_editor')
 
   const [invoice, setInvoice] = useState<InvoiceWithRelations | null>(null)
   const [reminders, setReminders] = useState<InvoiceReminder[]>([])
@@ -789,12 +791,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                 {(() => {
                   const vatByRate = new Map<number, number>()
                   for (const item of invoice.items) {
-                    const rate = item.vat_rate ?? 0
-                    const lineVat = Math.round(item.line_total * (rate / 100) * 100) / 100
-                    vatByRate.set(rate, (vatByRate.get(rate) || 0) + lineVat)
+                    if (item.line_type === 'text') continue
+                    const rate = item.vat_rate ?? invoice.vat_rate ?? 0
+                    const lineVat = item.vat_amount ?? roundOre(item.line_total * rate / 100)
+                    vatByRate.set(rate, roundOre((vatByRate.get(rate) ?? 0) + lineVat))
                   }
                   const entries = Array.from(vatByRate.entries())
-                    .filter(([, vat]) => vat > 0)
+                    .filter(([, vat]) => vat !== 0)
                     .sort(([a], [b]) => b - a)
 
                   if (entries.length === 0) {
@@ -831,6 +834,18 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                         <span>{t('total')}</span>
                         <span>{formatCurrency(rounding.displayed, invoice.currency)}</span>
                       </div>
+                      {!!invoice.deduction_total && !invoice.credited_invoice_id && (
+                        <>
+                          <div className="flex justify-between text-sm">
+                            <span>{editor('deduction_summary_label')}</span>
+                            <span>{formatCurrency(-invoice.deduction_total, invoice.currency)}</span>
+                          </div>
+                          <div className="flex justify-between font-bold text-lg">
+                            <span>{editor('to_pay_label')}</span>
+                            <span>{formatCurrency(roundOre(rounding.displayed - invoice.deduction_total), invoice.currency)}</span>
+                          </div>
+                        </>
+                      )}
                     </>
                   )
                 })()}

@@ -54,7 +54,7 @@ const SI_FULL_COLUMNS = `
   id, supplier_id, supplier_invoice_number, invoice_date, status,
   currency, exchange_rate,
   subtotal, subtotal_sek, vat_amount, vat_amount_sek, total, total_sek,
-  vat_treatment, reverse_charge, remaining_amount,
+  vat_treatment, reverse_charge, reverse_charge_type, remaining_amount,
   is_credit_note, credited_invoice_id, arrival_number,
   supplier:suppliers(id, name, supplier_type),
   items:supplier_invoice_items(id, sort_order, description, quantity, unit, unit_price, line_total, account_number, vat_code, vat_rate, vat_amount, reverse_charge_rate)
@@ -148,6 +148,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       total_sek: number | null
       vat_treatment: string
       reverse_charge: boolean
+      reverse_charge_type: string | null
       remaining_amount: number
       paid_amount: number
       is_credit_note: boolean
@@ -178,7 +179,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         details: { field: 'id', message: 'Cannot credit a credit note. Reverse from the dashboard instead.' },
       })
     }
-    if (typed.status === 'credited') {
+    if (typed.status === 'credited' || typed.status === 'reversed') {
       return v1ErrorResponseFromCode('SI_CREDIT_ALREADY_CREDITED', ctx.log, { requestId: ctx.requestId })
     }
 
@@ -269,6 +270,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         exchange_rate: typed.exchange_rate,
         vat_treatment: typed.vat_treatment,
         reverse_charge: typed.reverse_charge,
+        reverse_charge_type: typed.reverse_charge_type,
         subtotal: typed.subtotal,
         subtotal_sek: typed.subtotal_sek,
         vat_amount: typed.vat_amount,
@@ -329,11 +331,18 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     // Accrual: post the reversing JE. Cash basis: skip (no original
     // registration entry to reverse; refund is recognized when the bank
     // transaction is booked).
-    const { data: settings } = await ctx.supabase
+    const { data: settings, error: settingsError } = await ctx.supabase
       .from('company_settings')
       .select('accounting_method')
       .eq('company_id', ctx.companyId!)
       .maybeSingle()
+    if (settingsError) {
+      await rollbackCreditNote(ctx.supabase, creditNoteId, ctx.companyId!, ctx.log, 'accounting_method', false)
+      return v1ErrorResponseFromCode('SI_CREDIT_FAILED', ctx.log, {
+        requestId: ctx.requestId,
+        details: { step: 'accounting_method' },
+      })
+    }
     const accountingMethod = ((settings as { accounting_method?: string } | null)?.accounting_method
       ?? 'accrual') as AccountingMethod
 

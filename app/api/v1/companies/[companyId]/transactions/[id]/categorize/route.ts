@@ -131,7 +131,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
 
     const { data: transaction, error: fetchErr } = await ctx.supabase
       .from('transactions')
-      .select('*')
+      .select('*, transaction_voucher_links(journal_entry_id)')
       .eq('id', txId)
       .eq('company_id', ctx.companyId!)
       .single()
@@ -143,6 +143,10 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     }
 
     const txLog = ctx.log.child({ transactionId: txId })
+
+    if (transaction.transaction_voucher_links?.length) {
+      return v1ErrorResponseFromCode('TX_CATEGORIZE_RACE', txLog, { requestId: ctx.requestId })
+    }
 
     // Already-categorized fast path: just flip flags. Skip on dry-run so the
     // caller can preview the full mapping that would be applied to a fresh tx.
@@ -419,7 +423,8 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       })
       .eq('id', txId)
       .eq('company_id', ctx.companyId!)
-      .is('journal_entry_id', null)
+      // The database can already have linked the voucher during commit.
+      .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
       .select('id')
 
     if (updateErr) return v1ErrorResponse(updateErr, txLog, { requestId: ctx.requestId })

@@ -147,7 +147,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem()]
 
     const result = await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     expect(result).toBeNull()
@@ -163,7 +163,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 8000, account_number: '6200', vat_rate: 0.25 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     expect(mockedCreateEntry).toHaveBeenCalledOnce()
@@ -206,7 +206,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     ]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -240,7 +240,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     ]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -265,7 +265,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     ]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -297,7 +297,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     ]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -315,7 +315,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 5000, account_number: '5410', vat_rate: 0 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -342,7 +342,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 10000, account_number: '6540', vat_rate: 0.25 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -392,7 +392,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 12000, account_number: '5910', vat_rate: 0, reverse_charge_rate: null })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -415,7 +415,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 10000, account_number: '6540', vat_rate: 0, reverse_charge_rate: 0.12 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -435,7 +435,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 10000, account_number: '6540', vat_rate: 0, reverse_charge_rate: 0.06 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -460,7 +460,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 8000, account_number: '6540', vat_rate: 0.25 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'non_eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'non_eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -483,7 +483,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 20000, account_number: '4170', vat_rate: 0.25 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -508,7 +508,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 5000, account_number: '6540', vat_rate: 0.12 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -539,7 +539,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     ]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -568,7 +568,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     ]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -593,7 +593,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     ]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -621,7 +621,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 800, account_number: '6200', vat_rate: 0 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -636,7 +636,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem()]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -652,7 +652,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem()]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -668,7 +668,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem()]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business', 'Leverantör AB'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business', 'Leverantör AB'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -683,7 +683,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem()]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -700,7 +700,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 5000, vat_rate: 0.25, account_number: '6540' })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'non_eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'non_eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -722,7 +722,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 20000, vat_rate: 0.25, account_number: '4425' })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -765,7 +765,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     const items = [makeItem({ line_total: 8000, vat_rate: 0.25, account_number: '4010' })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -792,7 +792,7 @@ describe('createSupplierInvoiceRegistrationEntry', () => {
     ]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1021,7 +1021,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem()]
 
     const result = await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
     )
 
     expect(result).toBeNull()
@@ -1037,7 +1037,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem({ line_total: 8000, account_number: '6200', vat_rate: 0.25 })]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1059,7 +1059,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem({ line_total: 8000, account_number: '6200', vat_rate: 0.25 })]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business',
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business',
       undefined, '2018'
     )
 
@@ -1078,7 +1078,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem({ line_total: 5000, account_number: '5410', vat_rate: 0 })]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1100,7 +1100,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem({ line_total: 10000, account_number: '6540', vat_rate: 0.25 })]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1124,7 +1124,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem({ line_total: 12000, account_number: '5910', vat_rate: 0, reverse_charge_rate: null })]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1140,7 +1140,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem()]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1155,7 +1155,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     ]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-06-01', 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-06-01', 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1172,7 +1172,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem()]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1185,7 +1185,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem()]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business', 'Leverantör AB'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business', 'Leverantör AB'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1197,7 +1197,7 @@ describe('createSupplierInvoiceCashEntry', () => {
     const items = [makeItem()]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1228,7 +1228,7 @@ describe('createSupplierInvoiceCashEntry — foreign-currency settlement', () =>
     const items = [makeItem({ line_total: 19, account_number: '4000', vat_rate: 0, vat_amount: 0 })]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2026-01-19', 'non_eu_business',
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2026-01-19', 'non_eu_business',
       undefined, undefined, 175.28,
     )
 
@@ -1251,7 +1251,7 @@ describe('createSupplierInvoiceCashEntry — foreign-currency settlement', () =>
     const items = [makeItem({ line_total: 100, account_number: '6540', vat_rate: 0.25, vat_amount: 0 })]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2026-01-19', 'eu_business',
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2026-01-19', 'eu_business',
       undefined, undefined, 922.50,
     )
 
@@ -1278,7 +1278,7 @@ describe('createSupplierInvoiceCashEntry — foreign-currency settlement', () =>
     ]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2026-01-19', 'swedish_business',
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2026-01-19', 'swedish_business',
       undefined, undefined, 175.28,
     )
 
@@ -1298,7 +1298,7 @@ describe('createSupplierInvoiceCashEntry — foreign-currency settlement', () =>
     const items = [makeItem({ line_total: 8000, account_number: '6200', vat_rate: 0.25 })]
 
     await createSupplierInvoiceCashEntry(
-      null as never, 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business',
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, '2024-07-01', 'swedish_business',
       undefined, undefined, 9999, // bogus settlement SEK must be ignored for a SEK invoice
     )
 
@@ -1326,7 +1326,7 @@ describe('createSupplierCreditNoteEntry', () => {
     const items = [makeItem()]
 
     const result = await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'swedish_business'
     )
 
     expect(result).toBeNull()
@@ -1343,7 +1343,7 @@ describe('createSupplierCreditNoteEntry', () => {
     const items = [makeItem({ line_total: -8000, account_number: '6200', vat_rate: 0.25 })]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1373,7 +1373,7 @@ describe('createSupplierCreditNoteEntry', () => {
     const items = [makeItem({ line_total: -5000, account_number: '6200', vat_rate: 0 })]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1396,7 +1396,7 @@ describe('createSupplierCreditNoteEntry', () => {
     const items = [makeItem({ line_total: -10000, account_number: '6540', vat_rate: 0.25 })]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1444,7 +1444,7 @@ describe('createSupplierCreditNoteEntry', () => {
     const items = [makeItem({ line_total: -12000, account_number: '5910', vat_rate: 0, reverse_charge_rate: null })]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1465,7 +1465,7 @@ describe('createSupplierCreditNoteEntry', () => {
     const items = [makeItem({ line_total: -7500, account_number: '6200', vat_rate: 0 })]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1484,7 +1484,7 @@ describe('createSupplierCreditNoteEntry', () => {
     const items = [makeItem({ line_total: -8000, account_number: '6200', vat_rate: 0.25 })]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1502,7 +1502,7 @@ describe('createSupplierCreditNoteEntry', () => {
     const items = [makeItem({ line_total: -8000, account_number: '6200', vat_rate: 0.25 })]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'swedish_business', 'Leverantör AB'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'swedish_business', 'Leverantör AB'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1514,7 +1514,7 @@ describe('createSupplierCreditNoteEntry', () => {
     const items = [makeItem()]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'swedish_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'swedish_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1535,7 +1535,7 @@ describe('createSupplierCreditNoteEntry', () => {
     ]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1569,7 +1569,7 @@ describe('createSupplierInvoicePrivatelyPaidEntry', () => {
     const items = [makeItem()]
 
     const result = await createSupplierInvoicePrivatelyPaidEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'aktiebolag'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'aktiebolag'
     )
 
     expect(result).toBeNull()
@@ -1585,7 +1585,7 @@ describe('createSupplierInvoicePrivatelyPaidEntry', () => {
     const items = [makeItem({ line_total: 400, account_number: '6110', vat_rate: 0.25 })]
 
     await createSupplierInvoicePrivatelyPaidEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'aktiebolag', 'Pressbyrån'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'aktiebolag', 'Pressbyrån'
     )
 
     expect(mockedCreateEntry).toHaveBeenCalledOnce()
@@ -1624,7 +1624,7 @@ describe('createSupplierInvoicePrivatelyPaidEntry', () => {
     const items = [makeItem({ line_total: 400, account_number: '6110', vat_rate: 0.25 })]
 
     await createSupplierInvoicePrivatelyPaidEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'enskild_firma', 'Pressbyrån'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'enskild_firma', 'Pressbyrån'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1648,7 +1648,7 @@ describe('createSupplierInvoicePrivatelyPaidEntry', () => {
     const items = [makeItem({ line_total: 500, account_number: '5460', vat_rate: 0 })]
 
     await createSupplierInvoicePrivatelyPaidEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'aktiebolag'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'aktiebolag'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1673,7 +1673,7 @@ describe('createSupplierInvoicePrivatelyPaidEntry', () => {
     ]
 
     await createSupplierInvoicePrivatelyPaidEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'aktiebolag'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'aktiebolag'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1703,7 +1703,7 @@ describe('createSupplierInvoicePrivatelyPaidEntry', () => {
     ]
 
     await createSupplierInvoicePrivatelyPaidEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'aktiebolag'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'aktiebolag'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1825,7 +1825,7 @@ describe('reverse_charge_type — forwarded to basis-line routing', () => {
     const items = [makeItem({ line_total: 10000, account_number: '4000', vat_rate: 0, reverse_charge_rate: 0.25 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'eu_business'
     )
 
     expect(vi.mocked(generateReverseChargeBasisLines)).toHaveBeenCalledWith(
@@ -1841,7 +1841,7 @@ describe('reverse_charge_type — forwarded to basis-line routing', () => {
     const items = [makeItem({ line_total: 10000, account_number: '4010', vat_rate: 0, reverse_charge_rate: 0.25 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1864,7 +1864,7 @@ describe('import — importmoms path (reverse_charge_type=import)', () => {
     const items = [makeItem({ line_total: 10000, account_number: '4000', vat_rate: 0, reverse_charge_rate: 0.25 })]
 
     await createSupplierInvoiceRegistrationEntry(
-      null as never, 'company-1', 'user-1', invoice, items, 'non_eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', invoice, items, 'non_eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1891,7 +1891,7 @@ describe('import — importmoms path (reverse_charge_type=import)', () => {
     const items = [makeItem({ line_total: -10000, account_number: '4000', vat_rate: 0, reverse_charge_rate: 0.25 })]
 
     await createSupplierCreditNoteEntry(
-      null as never, 'company-1', 'user-1', creditNote, items, 'non_eu_business'
+      makeSettingsClient(100), 'company-1', 'user-1', creditNote, items, 'non_eu_business'
     )
 
     const input = mockedCreateEntry.mock.calls[0][3]
@@ -1901,5 +1901,62 @@ describe('import — importmoms path (reverse_charge_type=import)', () => {
     expect(findByAccount(input.lines, '4545')[0].credit_amount).toBe(10000)
     expect(findByAccount(input.lines, '4598')[0].debit_amount).toBe(10000)
     assertBalanced(input)
+  })
+})
+
+describe('M9–M11 supplier VAT integrity', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockedFindFiscalPeriod.mockResolvedValue('period-1')
+  })
+
+  it.each([0, 50, 100])('reverses the actual voucher booked at %i percent after settings change', async pct => {
+    const invoice = makeSupplierInvoice({ subtotal: 1000, vat_amount: 250, total: 1250 })
+    const items = [makeItem({ line_total: 1000, vat_amount: 250, account_number: '6110' })]
+    await createSupplierInvoiceRegistrationEntry(makeSettingsClient(pct), 'company-1', 'user-1', invoice, items, 'swedish_business')
+    const sale = mockedCreateEntry.mock.calls[0][3].lines
+    const db = {
+      from: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: { lines: sale }, error: null }),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { vat_deduction_percent: 100 - pct } }),
+    }
+    await createSupplierCreditNoteEntry(db as never, 'company-1', 'user-1',
+      { ...invoice, id: 'credit', is_credit_note: true, credited_invoice_id: invoice.id }, items, 'swedish_business')
+    expect(db.eq).toHaveBeenCalledWith('company_id', 'company-1')
+    expect(db.eq).toHaveBeenCalledWith('source_id', invoice.id)
+    expect(db.eq).toHaveBeenCalledWith('status', 'posted')
+    expect(db.maybeSingle).not.toHaveBeenCalled()
+    const credit = mockedCreateEntry.mock.calls[1][3].lines
+    expect(findByAccount(credit, '2641').reduce((n, l) => n + l.credit_amount, 0)).toBe(250 * pct / 100)
+    for (const account of ['6110', '2641', '2440']) {
+      expect(findByAccount([...sale, ...credit], account).reduce((n, l) => n + l.debit_amount - l.credit_amount, 0)).toBe(0)
+    }
+  })
+
+  it.each([true, false])('keeps zero VAT on one of two same-rate lines (zero first %s)', async zeroFirst => {
+    const invoice = makeSupplierInvoice({ subtotal: 2000, vat_amount: 250, total: 2250 })
+    const items = [0, 250].map(vat_amount => makeItem({ line_total: 1000, vat_amount, vat_rate: 0.25 }))
+    await createSupplierInvoiceRegistrationEntry(makeSettingsClient(100), 'company-1', 'user-1',
+      invoice, zeroFirst ? items : items.reverse(), 'swedish_business')
+    const lines = mockedCreateEntry.mock.calls[0][3].lines
+    expect(findByAccount(lines, '2641')[0].debit_amount).toBe(250)
+    expect(findByAccount(lines, '2440')[0].credit_amount).toBe(2250)
+  })
+
+  it('does not post on a failed lookup and only posts the recovered deduction', async () => {
+    const bad = {
+      from() { return this }, select() { return this }, eq() { return this },
+      maybeSingle: async () => ({ data: null, error: { message: 'timeout' } }),
+    }
+    const invoice = makeSupplierInvoice({ subtotal: 1000, vat_amount: 250, total: 1250 })
+    const items = [makeItem({ line_total: 1000, vat_amount: 250 })]
+    await expect(createSupplierInvoiceRegistrationEntry(bad as never, 'company-1', 'user-1', invoice, items, 'swedish_business'))
+      .rejects.toThrow('avdragsrätten')
+    expect(mockedCreateEntry).not.toHaveBeenCalled()
+    await createSupplierInvoiceRegistrationEntry(makeSettingsClient(50), 'company-1', 'user-1', invoice, items, 'swedish_business')
+    expect(mockedCreateEntry).toHaveBeenCalledOnce()
+    expect(findByAccount(mockedCreateEntry.mock.calls[0][3].lines, '2641')[0].debit_amount).toBe(125)
   })
 })

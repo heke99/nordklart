@@ -407,4 +407,25 @@ describe('POST /api/invoices/[id]/mark-paid', () => {
     expect(body.error.details.candidates[1].id).toBe('tx-name')
     expect(body.error.details.candidates[1].match_reason).toBe('name_amount_fuzzy')
   })
+
+  it.each([50, 0.01, 125, 125.01])('passes an explicit amount of %s through to settlement', async amount => {
+    enqueue({ data: makeInvoice({ status: 'sent', total: 125, remaining_amount: 125 }), error: null })
+    const response = await POST(createMockRequest('/api/invoices/inv-1/mark-paid', {
+      method: 'POST', body: { amount, payment_date: '2026-04-01' },
+    }), createMockRouteParams({ id: 'inv-1' }))
+    expect(response.status).toBe(200)
+    expect(mockMarkInvoicePaid).toHaveBeenCalledWith(expect.anything(), 'company-1', 'user-1',
+      expect.objectContaining({ paymentAmount: amount, paymentDate: '2026-04-01' }))
+  })
+
+  it.each(['{', 'null', 'false', '{"amount":0.001}', JSON.stringify({
+    amount: 50, lines: [{ account_number: '1930', debit_amount: 51 }, { account_number: '1510', credit_amount: 51 }],
+  })])('does not default invalid input to a full settlement (%s)', async text => {
+    enqueue({ data: makeInvoice({ status: 'sent', total: 125, remaining_amount: 125 }), error: null })
+    const request = createMockRequest('/api/invoices/inv-1/mark-paid', { method: 'POST' })
+    vi.spyOn(request, 'text').mockResolvedValue(text)
+    const response = await POST(request, createMockRouteParams({ id: 'inv-1' }))
+    expect(response.status).toBe(400)
+    expect(mockMarkInvoicePaid).not.toHaveBeenCalled()
+  })
 })

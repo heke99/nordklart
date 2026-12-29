@@ -1,3 +1,6 @@
+import { effectivePay } from '@/lib/salary/effective-pay'
+import { employeeIdentityReadable } from '@/lib/salary/employee-identity'
+import { salaryAccount } from '@/lib/salary/payment/employee-bank'
 /**
  * POST /api/v1/companies/{companyId}/salary-runs/{id}/approve
  *
@@ -109,7 +112,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     const { data: runEmployees, error: empErr } = await ctx.supabase
       .from('salary_run_employees')
       .select(
-        'calculation_breakdown, employee:employees(first_name, last_name, clearing_number, bank_account_number, email)',
+        'gross_salary, tax_withheld, tax_withheld_override, net_salary, calculation_breakdown, employee:employees(first_name, last_name, personnummer, clearing_number, bank_account_number, email)',
       )
       .eq('salary_run_id', salaryRunId)
       // Defense-in-depth: every query carries the company_id filter per
@@ -121,6 +124,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     }
 
     const validationErrors: string[] = []
+    if (!runEmployees?.length) validationErrors.push('Lönekörningen saknar anställda')
     const warnings: string[] = []
     // Supabase's generated types model nested FK joins as arrays even when
     // the FK is non-null one-to-one. Cast through `unknown` (matches the
@@ -128,8 +132,13 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     // type-clean. The runtime shape is { employee: T | null } per the
     // single-FK join.
     for (const sre of ((runEmployees ?? []) as unknown) as Array<{
+      gross_salary: number
+      tax_withheld: number
+      tax_withheld_override: number | null
+      net_salary: number
       calculation_breakdown: unknown
       employee: {
+        personnummer: string
         first_name: string
         last_name: string
         clearing_number: string | null
@@ -138,11 +147,21 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       } | null
     }>) {
       const emp = sre.employee
-      if (!emp) continue
+      if (!emp) {
+        validationErrors.push('En anställd i lönekörningen kunde inte läsas')
+        continue
+      }
       const name = `${emp.first_name} ${emp.last_name}`
-      if (!emp.clearing_number || !emp.bank_account_number) {
+      if (!employeeIdentityReadable(emp.personnummer)) {
+        validationErrors.push(`${name}: Kontrollera personnummer före godkännande`)
+      }
+      const pay = effectivePay(sre)
+      if (!pay.valid) {
+        validationErrors.push(`${name}: Kontrollera skatteavdrag och nettolön före godkännande`)
+      }
+      if (pay.net > 0 && !salaryAccount(emp.clearing_number, emp.bank_account_number)) {
         validationErrors.push(
-          `${name}: Bankuppgifter saknas (clearingnummer och/eller kontonummer)`,
+          `${name}: Bankuppgifter saknas eller är ogiltiga (clearingnummer och/eller kontonummer)`,
         )
       }
       if (!sre.calculation_breakdown) {

@@ -1,3 +1,5 @@
+import { roundOre } from '@/lib/money'
+import { isNetDeduction } from '@/lib/salary/effective-pay'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -53,6 +55,7 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
     // Auto-resolve account if not provided
     const accountNumber = body.account_number || getLineItemAccount(body.item_type as never)
 
+    const netDeduction = isNetDeduction(body)
     const { data: lineItem, error } = await supabase
       .from('salary_line_items')
       .insert({
@@ -62,12 +65,12 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
         description: body.description,
         quantity: body.quantity || null,
         unit_price: body.unit_price || null,
-        amount: Math.round(body.amount * 100) / 100,
-        is_taxable: body.is_taxable,
-        is_avgift_basis: body.is_avgift_basis,
-        is_vacation_basis: body.is_vacation_basis,
-        is_gross_deduction: body.is_gross_deduction,
-        is_net_deduction: body.is_net_deduction,
+        amount: roundOre(netDeduction ? -Math.abs(body.amount) : body.amount),
+        is_taxable: !netDeduction && body.is_taxable,
+        is_avgift_basis: !netDeduction && body.is_avgift_basis,
+        is_vacation_basis: !netDeduction && body.is_vacation_basis,
+        is_gross_deduction: !netDeduction && body.is_gross_deduction,
+        is_net_deduction: netDeduction,
         account_number: accountNumber,
         sort_order: body.sort_order,
       })

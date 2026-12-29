@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-29 — genomförande av åtgärdsplanen
+
+Följ upp röda breda körningar mot färdig kod, verifiera migreringar och ta återstående öppna ID i plan-fynd.md. Kontrollera också köp och årsredovisning för samma år i bägge försäljningskanalerna.
+
 ## 2026-12-29 — rättningsplan för 317 poster
 
 Starta skydd och avstämning före nästa betalning. Rätta mottagare och Enter (2.01), reskontra (2.06) och kredit (2.10) med schema (1.01), bokföringsregler (1.04) och katalog (3.01) parallellt. Kör varje berörd period via båda köpsätten. Registrera nya fel separat, rätta under pågående arbete och kräv omprov och granskare. [Plan](../docs/audits/system/plan.md)

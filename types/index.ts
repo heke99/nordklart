@@ -942,6 +942,7 @@ export interface InvoicePaymentAdjustment {
 
 // Invoice
 export interface Invoice {
+  ore_rounding?: boolean | null
   id: string
   user_id: string
   company_id: string

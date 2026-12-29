@@ -1,3 +1,5 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { annualIntegrityProblems } from './k2-integrity'
 import type { ArsredovisningData } from './types'
 import { containsForbiddenAnnualReportCharacters } from './format'
 
@@ -64,6 +66,13 @@ export function runAnnualReportPreflight(
 ): AnnualReportPreflightReport {
   const issues: AnnualReportPreflightIssue[] = []
   const add = (value: AnnualReportPreflightIssue) => issues.push(value)
+
+  for (const problem of annualIntegrityProblems(data)) {
+    const asset = problem.code.startsWith('K2_ASSET')
+    add(issue(problem.code, 'blocking', asset ? 'ledger' : 'annual_report', problem.message,
+      asset ? [{ id: 'show_balance_analysis', label: 'Stäm av anläggningsregistret' }]
+        : [{ id: 'enter_verified_comparatives', label: 'Granska jämförelsetal' }]))
+  }
 
   const legalName = data.company.name.trim()
   const registeredOffice = data.company.city?.trim() ?? ''
@@ -274,6 +283,22 @@ export function runAnnualReportPreflight(
   }
 
   const fb = data.forvaltningsberattelse
+  const today = stockholmToday()
+  const date = fb.report_date
+  const cert = fb.certificate_signed_at?.slice(0, 10)
+  const signatures = data.signatures.flatMap(s => s.signed_at ? [s.signed_at.slice(0, 10)] : [])
+  if ((!date && data.fiscal_period.period_start >= '2024-07-01') ||
+      (date && (date <= data.fiscal_period.period_end || date > today || signatures.some(d => date > d)))) {
+    add(issue('REPORT_DATE_INVALID', 'blocking', 'annual_report',
+      'Ange dagen då årsredovisningen bestämdes, efter balansdagen och senast vid första underskrift.',
+      [{ id: 'complete_agm', label: 'Kontrollera årsredovisningens datum' }]))
+  }
+  if (fb.agm_date && (fb.agm_date <= data.fiscal_period.period_end || fb.agm_date > today ||
+      signatures.some(d => d > fb.agm_date!) || (cert && (cert < fb.agm_date || cert > today)))) {
+    add(issue('AGM_DATE_INVALID', 'blocking', 'annual_report',
+      'Kontrollera ordningen mellan underskrifter, årsstämma och fastställelseintyg.',
+      [{ id: 'complete_agm', label: 'Kontrollera datum' }]))
+  }
   if (!fb.agm_date || fb.agm_accounts_adopted !== true) {
     add(
       issue(

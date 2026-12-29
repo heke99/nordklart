@@ -1,3 +1,4 @@
+import { loadSalaryDefaults } from '@/lib/salary/defaults'
 /**
  * /api/v1/companies/{companyId}/salary-runs — list + create salary runs.
  *
@@ -203,7 +204,7 @@ registerEndpoint({
     'Idempotency-Key is mandatory.',
     'Duplicate (period_year, period_month) for the same company returns 409 SALARY_RUN_DUPLICATE_PERIOD.',
     'period_month is 1–12. The DB CHECK enforces this — a 0 or 13 returns 400 VALIDATION_ERROR before reaching the DB.',
-    'voucher_series defaults to "A". If the company uses a dedicated salary voucher series, set it explicitly.',
+    'Omitting voucher_series uses the current company salary series.',
     'A newly-created run has no employees — :calculate without employees returns 400 SALARY_RUN_NO_EMPLOYEES.',
   ],
   example: {
@@ -260,6 +261,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
     const body = parsed.data
+    if (body.voucher_series === undefined) {
+      const defaults = await loadSalaryDefaults(ctx.supabase, ctx.companyId!)
+      if (!defaults) return v1ErrorResponse(new Error('Löneinställningar kunde inte läsas'), ctx.log, { requestId: ctx.requestId })
+      body.voucher_series ??= defaults.voucher_series
+    }
 
     const salaryAccess = await checkFeatureAccess(ctx.supabase, ctx.companyId!, NORDKLART_FEATURES.salaryRuns)
     if (!salaryAccess.allowed) {

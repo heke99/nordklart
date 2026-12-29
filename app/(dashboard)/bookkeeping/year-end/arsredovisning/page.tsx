@@ -125,6 +125,8 @@ export default function ArsredovisningPage() {
   const [savedReportRegisteredOffice, setSavedReportRegisteredOffice] = useState('')
   const [savedPriorLegalName, setSavedPriorLegalName] = useState('')
   const [savedResultatdisposition, setSavedResultatdisposition] = useState('')
+  const [reportDate, setReportDate] = useState('')
+  const [savedReportDate, setSavedReportDate] = useState('')
   const [agmDate, setAgmDate] = useState('')
   const [savedAgmDate, setSavedAgmDate] = useState('')
   const [agmAccountsAdopted, setAgmAccountsAdopted] = useState(false)
@@ -199,6 +201,8 @@ export default function ArsredovisningPage() {
         setReportRegisteredOffice(d.company.city ?? '')
         setPriorLegalName(d.company.prior_legal_name ?? '')
         setResultatdisposition(d.forvaltningsberattelse.resultatdisposition)
+        setReportDate(d.forvaltningsberattelse.report_date ?? '')
+        setSavedReportDate(d.forvaltningsberattelse.report_date ?? '')
         setAgmDate(d.forvaltningsberattelse.agm_date ?? '')
         setSavedDescription(d.forvaltningsberattelse.description)
         setSavedImportantEvents(d.forvaltningsberattelse.important_events)
@@ -259,6 +263,7 @@ export default function ArsredovisningPage() {
     reportRegisteredOffice !== savedReportRegisteredOffice ||
     priorLegalName !== savedPriorLegalName ||
     resultatdisposition !== savedResultatdisposition ||
+    reportDate !== savedReportDate ||
     agmDate !== savedAgmDate ||
     agmAccountsAdopted !== savedAgmAccountsAdopted ||
     agmDecision !== savedAgmDecision ||
@@ -306,6 +311,7 @@ export default function ArsredovisningPage() {
             report_registered_office: reportRegisteredOffice.trim() || null,
             prior_legal_name: priorLegalName.trim() || null,
             resultatdisposition,
+            report_date: reportDate || null,
             agm_date: agmDate || null,
             agm_accounts_adopted: agmAccountsAdopted,
             agm_result_disposition_decision: agmDecision.trim() || null,
@@ -337,6 +343,7 @@ export default function ArsredovisningPage() {
       setSavedReportRegisteredOffice(reportRegisteredOffice)
       setSavedPriorLegalName(priorLegalName)
       setSavedResultatdisposition(resultatdisposition)
+      setSavedReportDate(reportDate)
       setSavedAgmDate(agmDate)
       setSavedAgmAccountsAdopted(agmAccountsAdopted)
       setSavedAgmDecision(agmDecision)
@@ -370,6 +377,7 @@ export default function ArsredovisningPage() {
     reportRegisteredOffice,
     priorLegalName,
     resultatdisposition,
+    reportDate,
     agmDate,
     agmAccountsAdopted,
     agmDecision,
@@ -976,6 +984,11 @@ export default function ArsredovisningPage() {
               onChange={(e) => setResultatdisposition(e.target.value)}
               rows={3}
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ar-report-date">Årsredovisningens datum</Label>
+            <Input id="ar-report-date" type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="max-w-[220px]" />
+            <p className="text-xs text-muted-foreground">Ange dagen då innehållet bestämdes. Den får inte ligga efter den första underskriften.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ar-agm-date">Datum för årsstämma</Label>

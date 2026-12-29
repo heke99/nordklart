@@ -9,6 +9,8 @@ import { createMockRequest, parseJsonResponse, createQueuedMockSupabase } from '
 const { supabase: mockUserSupabase } = createQueuedMockSupabase()
 const { supabase: mockServiceSupabase, enqueue: enqueueService, reset: resetService } = createQueuedMockSupabase()
 
+const yearEndAccess = vi.hoisted(() => vi.fn().mockResolvedValue({ allowed: false }))
+vi.mock('@/lib/platform/entitlements', () => ({ checkFeatureAccess: yearEndAccess }))
 const requireAuthMock = vi.fn()
 vi.mock('@/lib/auth/rate-limit-durable', () => ({
   checkDurableRateLimit: vi.fn().mockResolvedValue({ ok: true }),
@@ -33,6 +35,7 @@ vi.mock('@/lib/billing/access', () => ({
 
 vi.mock('@/lib/billing/stripe', () => ({
   isStripeConfigured: () => true,
+  expireStripeCheckoutSession: vi.fn().mockResolvedValue({ status: 'expired' }),
   createStripeCustomer: vi.fn().mockResolvedValue({ id: 'cus_1', email: 'a@b.se', name: 'Acme' }),
   createStripeCheckoutSession: vi.fn().mockResolvedValue({ id: 'cs_1', url: 'https://stripe.test/session' }),
   StripeRequestError: class StripeRequestError extends Error {
@@ -90,7 +93,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     enqueueService({ data: version, error: null })
     enqueueService({ data: plan, error: null })
     enqueueService({ data: product, error: null })
-    enqueueService({ data: { id: PERIOD_ID }, error: null }) // period ok
+    enqueueService({ data: { id: PERIOD_ID, period_end: '2024-12-31' }, error: null }) // period ok
     enqueueService({ data: { id: 'purchase-1' }, error: null }) // existing purchase
 
     const response = await POST(checkoutRequest({ planVersionId: VERSION_ID, fiscalPeriodId: PERIOD_ID }))
@@ -104,7 +107,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     enqueueService({ data: version, error: null })
     enqueueService({ data: plan, error: null })
     enqueueService({ data: product, error: null })
-    enqueueService({ data: { id: PERIOD_ID }, error: null }) // period ok
+    enqueueService({ data: { id: PERIOD_ID, period_end: '2024-12-31' }, error: null }) // period ok
     enqueueService({ data: null, error: null }) // no existing purchase
     enqueueService({ data: { stripe_customer_id: 'cus_1' }, error: null }) // billing profile
     enqueueService({ data: { id: 'checkout-open' }, error: null }) // open checkout exists
@@ -128,7 +131,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     enqueueService({ data: version, error: null })
     enqueueService({ data: plan, error: null })
     enqueueService({ data: product, error: null })
-    enqueueService({ data: { id: PERIOD_ID }, error: null }) // period ok
+    enqueueService({ data: { id: PERIOD_ID, period_end: '2024-12-31' }, error: null }) // period ok
     enqueueService({ data: null, error: null }) // no existing purchase
     enqueueService({ data: { stripe_customer_id: 'cus_1' }, error: null }) // billing profile
     enqueueService({ data: null, error: null }) // no open checkout
@@ -195,5 +198,24 @@ describe('POST /api/billing/checkout — base plans', () => {
 
     const response = await POST(checkoutRequest({ planVersionId: VERSION_ID }))
     expect(response.status).toBe(409)
+  })
+
+  it.each(['included', 'lookup', 'persist'] as const)('handles %s without leaving a second payable link', async scenario => {
+    const stripe = await import('@/lib/billing/stripe')
+    for (const data of [version, plan, product, { id: PERIOD_ID, period_end: '2024-12-31' }]) enqueueService({ data, error: null })
+    if (scenario === 'included') yearEndAccess.mockResolvedValueOnce({allowed:true})
+    if (scenario === 'lookup') enqueueService({ data:null,error:{message:'unavailable'} })
+    if (scenario === 'persist') {
+      enqueueService({data:{status:'paid', permanent_access:false, access_expires_at:'2025-01-01'},error:null})
+      enqueueService({data:{stripe_customer_id:'cus_1'},error:null})
+      enqueueService({data:null,error:null})
+      enqueueService({data:null,error:null})
+      enqueueService({data:null,error:{message:'unavailable'}})
+      enqueueService({data:null,error:null})
+    }
+    const response = await POST(checkoutRequest({planVersionId:VERSION_ID,fiscalPeriodId:PERIOD_ID}))
+    expect(response.status).toBe({included:409,lookup:503,persist:500}[scenario])
+    if (scenario === 'persist') expect(stripe.expireStripeCheckoutSession).toHaveBeenCalledWith('cs_1')
+    else expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
   })
 })

@@ -1,3 +1,4 @@
+import { digitalIntegrityProblems } from '../../arsredovisning/k2-integrity'
 /**
  * Pre-flight validation of an iXBRL årsredovisning — local mirror of the
  * Bolagsverket `kontrollera` service (GUIDE.md Appendix E codes).
@@ -99,6 +100,17 @@ const RULES: Rule[] = [
       ? null
       : issue('1103', 'error', 'Datum för årsstämman saknas i fastställelseintyget.'),
 
+  (input, today) => {
+    const cert = input.faststallelseintyg
+    if (!cert.accountsAdopted || !cert.dispositionDecision?.trim()) {
+      return issue('ACC-AGM', 'error', 'Fastställelse och stämmans beslut om resultatdisposition krävs.')
+    }
+    if (!cert.certificateDate || cert.certificateDate > today ||
+        (cert.arsstammaDatum && cert.certificateDate < cert.arsstammaDatum)) {
+      return issue('ACC-CERT', 'error', 'Intygets datum måste ligga mellan stämman och dagens datum.')
+    }
+    return null
+  },
   // ---- date ordering ------------------------------------------------------
   (input, today) =>
     input.period.end >= today
@@ -138,6 +150,9 @@ const RULES: Rule[] = [
   },
   (input) => {
     const datering = input.underskrifter.dateringsdatum
+    if (!datering && input.period.start >= '2024-07-01' || datering && datering <= input.period.end) {
+      return issue('ACC-DATE', 'error', 'Ange årsredovisningens datum efter balansdagen.')
+    }
     if (!datering) return null
     const earliest = input.underskrifter.signers.reduce<string | null>(
       (min, signer) =>
@@ -147,7 +162,7 @@ const RULES: Rule[] = [
       null,
     )
     return earliest && datering > earliest
-      ? issue('1232', 'warn', `Datum för årsredovisningen (${datering}) är senare än styrelsens tidigaste underskrift (${earliest}).`)
+      ? issue('1232', 'error', `Datum för årsredovisningen (${datering}) är senare än styrelsens tidigaste underskrift (${earliest}).`)
       : null
   },
   (input) =>
@@ -208,7 +223,8 @@ export function runPreflightChecks(
   todayIso?: string,
 ): PreflightResult {
   const today = todayIso ?? new Date().toISOString().slice(0, 10)
-  const issues: PreflightIssue[] = []
+  const issues: PreflightIssue[] = digitalIntegrityProblems(input).map(problem =>
+    issue(problem.code, 'error', problem.message))
   for (const rule of RULES) {
     const result = rule(input, today)
     if (result) issues.push(result)

@@ -11,6 +11,7 @@ export interface NarrativeOverrides {
   /** ISO date of the AGM (årsstämma) where the årsredovisning was adopted.
    *  Populates the fastställelseintyg date blank — without it the PDF
    *  cannot be filed at Bolagsverket without manual pen-and-ink edit. */
+  report_date?: string | null
   agm_date: string | null
   agm_accounts_adopted: boolean | null
   agm_result_disposition_decision: string | null
@@ -51,6 +52,7 @@ export interface NarrativeRow {
   report_registered_office: string | null
   prior_legal_name: string | null
   resultatdisposition: string | null
+  report_date?: string | null
   agm_date: string | null
   agm_accounts_adopted: boolean | null
   agm_result_disposition_decision: string | null
@@ -72,7 +74,7 @@ const TABLE = 'arsredovisning_narratives'
 // of API responses. GDPR Art.25.2 / ISO A.8.3 data-minimization: callers
 // only need the narrative content + last-updated timestamp.
 const NARRATIVE_API_COLUMNS =
-  'id, company_id, fiscal_period_id, description, important_events, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, resultatdisposition, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
+  'id, company_id, fiscal_period_id, description, important_events, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, resultatdisposition, report_date, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
 
 /**
  * Load persisted narrative overrides for a fiscal period. Returns null when
@@ -137,6 +139,7 @@ export async function upsertNarrative(
       input.resultatdisposition !== undefined
         ? input.resultatdisposition
         : existing?.resultatdisposition ?? null,
+    report_date: input.report_date !== undefined ? input.report_date : existing?.report_date ?? null,
     agm_date: input.agm_date !== undefined ? input.agm_date : existing?.agm_date ?? null,
     agm_accounts_adopted:
       input.agm_accounts_adopted !== undefined

@@ -126,7 +126,7 @@ async function categorizeOne(
 ): Promise<Item> {
   const { data: transaction, error: fetchErr } = await supabase
     .from('transactions')
-    .select('*')
+    .select('*, transaction_voucher_links(journal_entry_id)')
     .eq('id', transactionId)
     .eq('company_id', companyId)
     .single()
@@ -136,6 +136,15 @@ async function categorizeOne(
       request_index: index,
       transaction_id: transactionId,
       error: { code: 'TX_CATEGORIZE_TX_NOT_FOUND', message: 'Transaction not found.' },
+    }
+  }
+
+  if (transaction.transaction_voucher_links?.length) {
+    return {
+      ok: false,
+      request_index: index,
+      transaction_id: transactionId,
+      error: { code: 'TX_CATEGORIZE_RACE', message: 'Bankraden ingår redan i en bokning' },
     }
   }
 
@@ -346,7 +355,8 @@ async function categorizeOne(
     })
     .eq('id', transactionId)
     .eq('company_id', companyId)
-    .is('journal_entry_id', null)
+    // The database can already have linked the voucher during commit.
+    .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
     .select('id')
   if (updateErr) {
     return {

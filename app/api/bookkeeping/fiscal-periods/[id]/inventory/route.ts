@@ -9,12 +9,12 @@ import { createServiceClient } from '@/lib/supabase/server'
 import {
   INVENTORY_CHANGE_ACCOUNTS,
   InventoryValuationError,
-  valueInventory,
+  valueInventoryBatch,
 } from '@/lib/bokslut/inventory/inventory-valuation'
 import {
   bookInventoryAdjustment,
   InventoryAdjustmentError,
-  loadInventoryBalances,
+  loadInventorySnapshot,
 } from '@/lib/bokslut/inventory/book-inventory-adjustment'
 
 ensureInitialized()
@@ -27,14 +27,19 @@ ensureInitialized()
  * two concurrent counts cannot both post (commit_inventory_adjustment).
  */
 
-const CountSchema = z.object({
-  account: z.enum(Object.keys(INVENTORY_CHANGE_ACCOUNTS) as [string, ...string[]]),
+const GroupSchema = z.object({
   cost: z.number().nonnegative(),
   net_realizable_value: z.number().nonnegative().nullable().optional(),
+})
+const CountSchema = GroupSchema.extend({
+  account: z.enum(Object.keys(INVENTORY_CHANGE_ACCOUNTS) as [string, ...string[]]),
+  additional_groups: z.array(GroupSchema).max(500).optional(),
   method: z.enum(['lowest_value', 'alternative_97']).default('lowest_value'),
 })
 
 const BodySchema = z.object({
+  expected_version: z.guid(),
+  complete_eligible_inventory: z.boolean().optional(),
   counts: z.array(CountSchema).min(1).max(Object.keys(INVENTORY_CHANGE_ACCOUNTS).length),
 })
 
@@ -61,15 +66,16 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
     const period = await loadPeriod(ctx.supabase, ctx.companyId, id)
     if (!period) return errorResponseFromCode('FISCAL_PERIOD_NOT_FOUND', ctx.log, { requestId: ctx.requestId })
-    const balances = await loadInventoryBalances(service, ctx.companyId, period.period_end)
+    const snapshot = await loadInventorySnapshot(service, ctx.companyId, id)
     return NextResponse.json({
       data: {
-        balance_date: period.period_end,
+        balance_date: snapshot.balance_date,
+        version: snapshot.version,
         accounts: Object.entries(INVENTORY_CHANGE_ACCOUNTS).map(([account, meta]) => ({
           account,
           label: meta.label,
           change_account: meta.changeAccount,
-          booked_balance: balances[account] ?? 0,
+          booked_balance: snapshot.balances[account] ?? 0,
         })),
       },
     })
@@ -106,19 +112,18 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
       })
     }
 
-    let valuations
     try {
-      valuations = validation.data.counts.map((c) =>
-        valueInventory({ account: c.account, cost: c.cost, netRealizableValue: c.net_realizable_value ?? null, method: c.method }),
-      )
-    } catch (error) {
-      if (error instanceof InventoryValuationError) {
-        return errorResponseFromCode('VALIDATION_ERROR', ctx.log, { requestId: ctx.requestId, messageSv: error.message })
+      const alternative97 = validation.data.counts.some((c) => c.method === 'alternative_97')
+      if (alternative97 && !validation.data.complete_eligible_inventory) {
+        throw new InventoryValuationError('Bekräfta att hela varulagret ingår och att inga undantagna tillgångar omfattas.')
       }
-      throw error
-    }
-
-    try {
+      const valuations = valueInventoryBatch(validation.data.counts.map((c) => ({
+        account: c.account,
+        cost: c.cost,
+        netRealizableValue: c.net_realizable_value,
+        additionalGroups: c.additional_groups?.map((g) => ({ cost: g.cost, netRealizableValue: g.net_realizable_value })),
+        method: c.method,
+      })))
       const entry = await bookInventoryAdjustment(
         {
           supabase: ctx.supabase,
@@ -127,11 +132,16 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
           userId: ctx.user.id,
           fiscalPeriodId: id,
           balanceDate: period.period_end,
+          expectedVersion: validation.data.expected_version,
+          alternative97,
         },
         valuations,
       )
       return NextResponse.json({ data: { journal_entry: entry, valuations } }, { status: entry ? 201 : 200 })
     } catch (error) {
+      if (error instanceof InventoryValuationError) {
+        return errorResponseFromCode('VALIDATION_ERROR', ctx.log, { requestId: ctx.requestId, messageSv: error.message })
+      }
       if (error instanceof InventoryAdjustmentError) {
         return errorResponseFromCode(error.code, ctx.log, { requestId: ctx.requestId, reason: error.details })
       }

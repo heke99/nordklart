@@ -1,3 +1,4 @@
+import { annualIntegrityProblems } from './k2-integrity'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import type { ArsredovisningData, EgenKapitalRow } from './types'
 import { formatAnnualReportAmount, normalizeAnnualReportText } from './format'
@@ -237,14 +238,12 @@ export function ArsredovisningPDF({
   isDraft?: boolean
   draftBlockers?: string[]
 }) {
+  if (!isDraft) {
+    const problems = annualIntegrityProblems(data)
+    if (problems.length) throw new Error(problems.map(problem => problem.message).join(' '))
+  }
   const comparison = comparisonSource(data)
   const equityCols = equityColumns(data.forvaltningsberattelse.egen_kapital_changes)
-  const signedDates = data.signatures
-    .map((signature) => signature.signed_at?.slice(0, 10) ?? null)
-    .filter((value): value is string => Boolean(value))
-    .sort()
-  const latestSignatureDate = signedDates.at(-1) ?? null
-
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -419,7 +418,7 @@ export function ArsredovisningPDF({
         <Text style={styles.sectionTitle}>Underskrifter</Text>
         <Text style={styles.paragraph}>
           {data.company.city ? `${clean(data.company.city)}, ` : ''}
-          {latestSignatureDate ?? 'underskriftsdatum saknas'}
+          {data.forvaltningsberattelse.report_date ?? 'årsredovisningens datum saknas'}
         </Text>
         {data.signatures.length > 0 ? (
           data.signatures.map((signature, index) => (

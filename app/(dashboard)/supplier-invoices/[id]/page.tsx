@@ -365,6 +365,37 @@ export default function SupplierInvoiceDetailPage() {
     setIsProcessing(false)
   }
 
+  async function handleCancellation() {
+    const registration = invoice?.registration_journal_entry_id
+    if (!registration || isProcessing) return
+    const ok = await confirmAction({
+      title: t('cancel_registration'),
+      description: t('cancel_registration_description'),
+      confirmLabel: t('cancel_registration'),
+      variant: 'destructive',
+    })
+    if (!ok) return
+    setIsProcessing(true)
+    try {
+      const response = await fetch(`/api/supplier-invoices/${params.id}/cancel`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ registration_journal_entry_id: registration }),
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        toast({ title: t('cancel_registration_failed'), description: getErrorMessage(result, { context: 'supplier_invoice' }), variant: 'destructive' })
+        return
+      }
+      toast({ title: t('status_reversed') })
+      await fetchInvoice()
+    } catch {
+      toast({ title: t('cancel_registration_unknown'), variant: 'destructive' })
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
   async function handleDelete() {
     const ok = await confirmAction({
       title: t('delete_confirm_title'),
@@ -477,16 +508,23 @@ export default function SupplierInvoiceDetailPage() {
                 {canWrite ? <CheckCircle className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
                 {t('approve')}
               </Button>
-              <Button
-                variant="destructive"
-                size="icon"
-                onClick={handleDelete}
-                disabled={isProcessing || !canWrite}
-                title={!canWrite ? t('viewer_disabled_tooltip') : undefined}
-                aria-label={t('delete_confirm_label')}
-              >
-                {canWrite ? <Trash2 className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-              </Button>
+              {invoice.registration_journal_entry_id ? (
+                <Button variant="outline" onClick={handleCancellation} disabled={isProcessing || !canWrite}>
+                  <Undo2 className="mr-2 h-4 w-4" />
+                  {t('cancel_registration')}
+                </Button>
+              ) : (
+                <Button
+                  variant="destructive"
+                  size="icon"
+                  onClick={handleDelete}
+                  disabled={isProcessing || !canWrite}
+                  title={!canWrite ? t('viewer_disabled_tooltip') : undefined}
+                  aria-label={t('delete_confirm_label')}
+                >
+                  {canWrite ? <Trash2 className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                </Button>
+              )}
             </>
           )}
           {['approved', 'overdue', 'partially_paid'].includes(invoice.status) && (

@@ -67,4 +67,5 @@ export const GET = withRouteContext(
       })
     }
   },
+  { allowRequestedCompany: true },
 )

@@ -36,7 +36,7 @@ export default function CustomerForm({
   } | null>(null)
 
   const schema = useMemo(() => z.object({
-    name: z.string().min(1, t('name_required')),
+    name: z.string().trim().min(1, t('name_required')),
     customer_type: z.enum(['individual', 'swedish_business', 'eu_business', 'non_eu_business']),
     email: z.string().email(t('email_invalid')).optional().or(z.literal('')),
     phone: z.string().optional(),
@@ -53,7 +53,7 @@ export default function CustomerForm({
       .optional()
       .or(z.literal('')),
     language: z.enum(['sv', 'en']).optional(),
-    default_payment_terms: z.number().min(1).optional(),
+    default_payment_terms: z.number().int().min(0).optional(),
     peppol_id: z
       .string()
       .regex(/^\d{4}:[A-Za-z0-9][A-Za-z0-9\-.]{1,48}$/, t('peppol_invalid'))
@@ -78,6 +78,7 @@ export default function CustomerForm({
       email: initialData?.email || '',
       phone: initialData?.phone || '',
       address_line1: initialData?.address_line1 || '',
+      address_line2: initialData?.address_line2 || '',
       postal_code: initialData?.postal_code || '',
       city: initialData?.city || '',
       country: initialData?.country || 'Sweden',
@@ -85,7 +86,7 @@ export default function CustomerForm({
       vat_number: initialData?.vat_number || '',
       personal_number: initialData?.personal_number || '',
       language: initialData?.language || 'sv',
-      default_payment_terms: initialData?.default_payment_terms || 30,
+      default_payment_terms: initialData?.default_payment_terms ?? 30,
       peppol_id: initialData?.peppol_id || '',
       notes: initialData?.notes || '',
     },
@@ -139,7 +140,7 @@ export default function CustomerForm({
   const onFormSubmit = (data: FormData) => {
     onSubmit({
       ...data,
-      email: data.email || undefined,
+      email: data.email || (initialData?.email ? '' : undefined),
       personal_number: data.personal_number || undefined,
     })
   }
@@ -218,6 +219,10 @@ export default function CustomerForm({
             placeholder={t('street_placeholder')}
             {...register('address_line1')}
           />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="address_line2">{t('street_label')} 2</Label>
+          <Input id="address_line2" {...register('address_line2')} />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-2">

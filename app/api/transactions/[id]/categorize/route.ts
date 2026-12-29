@@ -110,7 +110,7 @@ export const POST = withRouteContext(
 
     const { data: transaction, error: fetchError } = await supabase
       .from('transactions')
-      .select('*')
+      .select('*, transaction_voucher_links(journal_entry_id)')
       .eq('id', id)
       .eq('company_id', companyId)
       .single()
@@ -120,6 +120,10 @@ export const POST = withRouteContext(
     }
 
     const txLog = log.child({ transactionId: id })
+
+    if (transaction.transaction_voucher_links?.length) {
+      return NextResponse.json({ error: 'Bankraden ingår redan i en bokning' }, { status: 409 })
+    }
 
     // Already-categorized fast path: just update flags, leave the JE alone.
     if (transaction.journal_entry_id) {
@@ -248,17 +252,10 @@ export const POST = withRouteContext(
         .eq('id', transaction.cash_account_id)
         .eq('company_id', companyId)
         .maybeSingle()
-      if (cashAccountError) {
-        // Don't fail the booking — fall back to 1930 — but surface the lookup
-        // failure so a silent mis-booking to the wrong bank leg stays auditable.
-        txLog.warn('settlement-account lookup failed; defaulting to 1930', {
-          cashAccountId: transaction.cash_account_id,
-          error: cashAccountError.message,
-        })
+      if (cashAccountError || !txCashAccount?.ledger_account) {
+        return NextResponse.json({ error: 'Bankkontot kunde inte verifieras' }, { status: 409 })
       }
-      if (txCashAccount?.ledger_account) {
-        settlementAccount = txCashAccount.ledger_account as string
-      }
+      settlementAccount = txCashAccount.ledger_account as string
     }
     mappingResult = applySettlementAccount(mappingResult, settlementAccount)
 
@@ -704,7 +701,8 @@ export const POST = withRouteContext(
       })
       .eq('id', id)
       .eq('company_id', companyId)
-      .is('journal_entry_id', null)
+      // The database can already have linked the voucher during commit.
+      .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
       .select('id')
 
     if (updateError) {

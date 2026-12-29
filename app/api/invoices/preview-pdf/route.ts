@@ -1,3 +1,6 @@
+import { roundOre, sumOre } from '@/lib/money'
+import { computeDeduction, ROT_MAX, RUT_MAX } from '@/lib/invoices/rot-rut-rules'
+import type { InvoiceWriteItemInput } from '@/lib/invoices/build-invoice-write'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { renderToBuffer } from '@react-pdf/renderer'
@@ -88,37 +91,46 @@ export const POST = withRouteContext('invoices.preview_pdf', async (request, ctx
     return NextResponse.json({ error: 'Företagsinställningar saknas' }, { status: 404 })
   }
 
-  // VAT rules are customer-type-driven; the seller's registration status no
-  // longer constrains the preview. A non-momsregistrerad seller who chose a
-  // non-zero rate sees the rate they picked rendered — the form surfaces the
-  // ML 16 kap. 23 § warning at submit time.
   const vatRules = getVatRules(customer.customer_type, customer.vat_number_validated)
 
   const docType: InvoiceDocumentType = document_type || 'invoice'
   const isDeliveryNote = docType === 'delivery_note'
 
   // Build items with line totals and per-item VAT
-  const invoiceItems: InvoiceItem[] = items.map((item: { description: string; quantity: number; unit: string; unit_price: number; vat_rate?: number }, index: number) => {
-    const lineTotal = Math.round(item.quantity * item.unit_price * 100) / 100
-    const rate = item.vat_rate ?? vatRules.rate
+  const invoiceItems: InvoiceItem[] = items.map((item: InvoiceWriteItemInput, index: number) => {
+    const text = item.line_type === 'text'
+    const lineTotal = text ? 0 : roundOre(item.quantity * item.unit_price)
+    const rate = text || company.vat_registered === false ? 0 : item.vat_rate ?? vatRules.rate
+    const vat = isDeliveryNote ? 0 : roundOre(lineTotal * rate / 100)
+    const kind = !text && docType === 'invoice' ? item.deduction_type : null
     return {
       id: `preview-${index}`,
       invoice_id: 'preview',
       sort_order: index,
+      line_type: item.line_type ?? 'product',
       description: item.description,
       quantity: item.quantity,
       unit: item.unit,
       unit_price: item.unit_price,
       line_total: lineTotal,
       vat_rate: rate,
-      vat_amount: isDeliveryNote ? 0 : Math.round(lineTotal * (rate / 100) * 100) / 100,
+      vat_amount: vat,
+      deduction_type: kind,
+      deduction_amount: kind ? computeDeduction({ ...item, vat_amount: vat }) : 0,
+      work_type: kind ? item.work_type : null,
+      housing_designation: kind ? body.deduction_housing_designation || item.housing_designation : null,
       created_at: new Date().toISOString(),
     }
   })
 
-  const subtotal = invoiceItems.reduce((sum, item) => sum + item.line_total, 0)
-  const vatAmount = isDeliveryNote ? 0 : invoiceItems.reduce((sum, item) => sum + item.vat_amount, 0)
-  const total = isDeliveryNote ? 0 : subtotal + vatAmount
+  const deduction = sumOre(invoiceItems.map(item => item.deduction_amount ?? 0))
+  const rot = sumOre(invoiceItems.map(item => item.deduction_type === 'rot' ? item.deduction_amount ?? 0 : 0))
+  if (deduction > RUT_MAX || rot > ROT_MAX) {
+    return NextResponse.json({ error: 'ROT/RUT överstiger årstaket.' }, { status: 400 })
+  }
+  const subtotal = sumOre(invoiceItems.map(item => item.line_total))
+  const vatAmount = sumOre(invoiceItems.map(item => item.vat_amount))
+  const total = isDeliveryNote ? 0 : roundOre(subtotal + vatAmount)
 
   // Derive vat_rate from items: single rate → that rate, mixed → null
   const itemRates = new Set(invoiceItems.map((item) => item.vat_rate))
@@ -145,6 +157,8 @@ export const POST = withRouteContext('invoices.preview_pdf', async (request, ctx
     vat_amount_sek: null,
     total,
     total_sek: null,
+    deduction_total: deduction,
+    ore_rounding: typeof body.ore_rounding === 'boolean' ? body.ore_rounding : null,
     vat_treatment: vatRules.treatment,
     vat_rate: effectiveVatRate,
     moms_ruta: vatRules.momsRuta,

@@ -439,6 +439,21 @@ describe('POST /api/invoices (create credit note)', () => {
     expect((body.error as unknown as { code: string }).code).toBe('INVOICE_CREDIT_NOT_SENT')
   })
 
+  it('M13 rejects a failed reload without issuing an unbooked credit', async () => {
+    enqueue({ data: makeInvoice({ id: VALID_UUID, status: 'sent', items: [] }), error: null })
+    enqueue({ data: makeInvoice({ id: 'cn-error', credited_invoice_id: VALID_UUID }), error: null })
+    enqueue({ data: null, error: null })
+    enqueue({ data: null, error: { message: 'read failed' } })
+    enqueue({ data: { entity_type: 'aktiebolag', accounting_method: 'accrual' }, error: null })
+    enqueue({ data: null, error: null }) // rollback
+    const response = await POST(createMockRequest('/api/invoices', {
+      method: 'POST', body: { credited_invoice_id: VALID_UUID },
+    }))
+    expect(response.status).toBe(500)
+    expect(mockCreateCreditNoteJournalEntry).not.toHaveBeenCalled()
+    expect(eventBus.emit).not.toHaveBeenCalled()
+  })
+
   it('removes the credit note and leaves the original untouched when booking fails', async () => {
     const original = makeInvoice({ id: VALID_UUID, status: 'sent', subtotal: 1000, vat_amount: 250, total: 1250, items: [] })
     const creditNote = makeInvoice({ id: 'cn-2', credited_invoice_id: VALID_UUID, total: -1250, status: 'sent' })

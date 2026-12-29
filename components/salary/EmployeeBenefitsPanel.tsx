@@ -40,6 +40,7 @@ export function EmployeeBenefitsPanel({ employeeId, canWrite }: { employeeId: st
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const [type, setType] = useState<BenefitType>('bike')
   const [description, setDescription] = useState('')
@@ -113,13 +114,21 @@ export function EmployeeBenefitsPanel({ employeeId, canWrite }: { employeeId: st
     setSubmitting(false)
   }
 
-  async function handleDelete(id: string) {
-    const res = await fetch(`/api/salary/employees/${employeeId}/benefits/${id}`, { method: 'DELETE' })
-    if (res.ok) {
+  async function handleDelete(benefit: EmployeeBenefit) {
+    if (!canWrite || deleting || !confirm(`Ta bort förmånen ”${benefit.description}”?`)) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/salary/employees/${employeeId}/benefits/${benefit.id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        toast({ title: 'Kunde inte ta bort', variant: 'destructive' })
+        return
+      }
+      setBenefits(current => current.filter(item => item.id !== benefit.id))
       toast({ title: 'Förmån borttagen' })
-      await load()
-    } else {
-      toast({ title: 'Kunde inte ta bort', variant: 'destructive' })
+    } catch {
+      toast({ title: 'Kunde inte bekräfta borttagningen. Läs om uppgifterna.', variant: 'destructive' })
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -133,7 +142,7 @@ export function EmployeeBenefitsPanel({ employeeId, canWrite }: { employeeId: st
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">Förmåner</CardTitle>
         {canWrite && !adding && (
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+          <Button type="button" size="sm" variant="outline" onClick={() => setAdding(true)}>
             <Plus className="mr-2 h-4 w-4" />
             Lägg till förmån
           </Button>
@@ -170,7 +179,7 @@ export function EmployeeBenefitsPanel({ employeeId, canWrite }: { employeeId: st
                     </TableCell>
                     <TableCell className="text-right">
                       {canWrite && (
-                        <Button size="icon" variant="ghost" onClick={() => handleDelete(b.id)} aria-label="Ta bort">
+                        <Button type="button" size="icon" variant="ghost" disabled={deleting} onClick={() => handleDelete(b)} aria-label={`Ta bort ${b.description}`}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       )}
@@ -258,8 +267,8 @@ export function EmployeeBenefitsPanel({ employeeId, canWrite }: { employeeId: st
             </div>
 
             <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={reset} disabled={submitting}>Avbryt</Button>
-              <Button size="sm" onClick={handleAdd} disabled={submitting}>
+              <Button type="button" variant="outline" size="sm" onClick={reset} disabled={submitting}>Avbryt</Button>
+              <Button type="button" size="sm" onClick={handleAdd} disabled={submitting}>
                 {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Spara
               </Button>

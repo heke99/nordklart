@@ -153,6 +153,7 @@ async function periodFondLines(
 function creditBalances(lines: BalanceLine[]): Map<string, number> {
   const byAccount = new Map<string, number>()
   for (const row of lines) {
+    if (!/^21[1-3]\d$/.test(row.account_number)) continue
     const balance = (Number(row.credit_amount) || 0) - (Number(row.debit_amount) || 0)
     byAccount.set(row.account_number, (byAccount.get(row.account_number) ?? 0) + balance)
   }
@@ -186,14 +187,15 @@ export async function listExistingPeriodiseringsfonder(
   let opening = creditBalances(openingLines)
 
   if (openingLines.length === 0) {
-    const { data: current } = await supabase
+    const { data: current, error: currentError } = await supabase
       .from('fiscal_periods')
       .select('period_start')
       .eq('id', fiscalPeriodId)
       .eq('company_id', companyId)
       .maybeSingle()
+    if (currentError) throw currentError
     if (current?.period_start) {
-      const { data: previous } = await supabase
+      const { data: previous, error: previousError } = await supabase
         .from('fiscal_periods')
         .select('id')
         .eq('company_id', companyId)
@@ -201,6 +203,7 @@ export async function listExistingPeriodiseringsfonder(
         .order('period_end', { ascending: false })
         .limit(1)
         .maybeSingle()
+      if (previousError) throw previousError
       if (previous?.id) {
         opening = creditBalances(await periodFondLines(supabase, companyId, previous.id, false))
       }
@@ -269,14 +272,15 @@ export function proposeAteforing(
     /** Schablonintäkt rate as a decimal (0.0196 for 1,96 %). Applied to the
      *  opening balance of every fund. */
     schablonintaktRate: number
+    period?: { period_start: string; period_end: string }
   },
 ): PfondAteforingProposal {
   const proposals: ProposedDisposition[] = []
-  let schablonintaktAmount = 0
+  let openingFunds = 0
 
   for (const fond of existingFonder) {
     // IL 30 kap. 6 a §: on the funds at the START of the tax year.
-    schablonintaktAmount += Math.max(0, fond.opening_balance) * options.schablonintaktRate
+    openingFunds += Math.max(0, fond.opening_balance)
     if (fond.balance <= 0) continue
 
     const desiredReturn = options.returns?.[fond.account_number] ?? 0
@@ -332,6 +336,30 @@ export function proposeAteforing(
   return {
     proposals,
     // Whole kronor, truncated like the INK2S field it feeds.
-    schablonintaktAmount: Math.floor(schablonintaktAmount),
+    schablonintaktAmount: fundIncome(openingFunds, options.schablonintaktRate, options.period),
   }
+}
+
+
+/** IL 30 kap. 6 a §. Apply the period factor before rounding to whole kronor. */
+export function fundIncome(
+  openingFunds: number,
+  annualRate: number,
+  period?: { period_start: string; period_end: string },
+): number {
+  if (openingFunds <= 0) return 0
+  let months = 12
+  if (period) {
+    const start = new Date(period.period_start)
+    const next = new Date(period.period_end)
+    next.setUTCDate(next.getUTCDate() + 1)
+    months = (next.getUTCFullYear() - start.getUTCFullYear()) * 12
+      + next.getUTCMonth() - start.getUTCMonth()
+    if (!(months > 0) || next.getUTCDate() !== start.getUTCDate()) {
+      throw new Error('Schablonintäkt för del av månad kräver manuell bedömning.')
+    }
+  }
+  // Compute with integer öre and millionths of the rate to avoid flooring 979.999... to 979.
+  const numerator = BigInt(Math.round(openingFunds * 100)) * BigInt(Math.round(annualRate * 1e6)) * BigInt(months)
+  return Number(numerator / BigInt(12 * 100 * 1e6))
 }

@@ -1,3 +1,6 @@
+import { salaryVacationRule, salarySupplement } from '@/lib/salary/defaults'
+import { roundOre, sumOre } from '@/lib/money'
+import { invalidSalaryAccount, salaryAccount } from '@/lib/salary/payment/employee-bank'
 import { z } from 'zod'
 import { normaliseSwish, isValidSwish } from '@/lib/payments/swish'
 import { isSaneDateString } from '@/lib/utils'
@@ -277,6 +280,7 @@ export const CreateInvoiceItemSchema = z
     revenue_account: revenueAccount.nullable().optional(),
     // ROT/RUT-avdrag fields. deduction_amount is computed server-side.
     deduction_type: z.enum(['rot', 'rut']).nullable().optional(),
+    deduction_limit: z.number().positive().max(75000).multipleOf(0.01).nullable().optional(),
     labor_hours: z.number().nonnegative().nullable().optional(),
     work_type: z.string().max(64).nullable().optional(),
     housing_designation: z.string().max(128).nullable().optional(),
@@ -535,7 +539,7 @@ export const UpdateRecurringScheduleSchema = z.object({
 
 export const MarkInvoicePaidSchema = z.object({
   payment_date: isoDate.optional(),
-  amount: z.number().positive().optional(),
+  amount: z.number().positive().refine(n => roundOre(n) === n, 'Ange belopp i hela ören').optional(),
   exchange_rate_difference: z.number().optional(),
   notes: z.string().optional(),
   lines: z.array(z.object({
@@ -549,6 +553,10 @@ export const MarkInvoicePaidSchema = z.object({
   // none of them are this payment. v1 callers must use a fresh
   // Idempotency-Key on the retry — the original is body-hash bound.
   force: z.boolean().optional(),
+}).superRefine(({ amount, lines }, ctx) => {
+  if (amount !== undefined && lines && amount !== sumOre(lines.map(l => l.debit_amount))) {
+    ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Beloppet stämmer inte med konteringsraderna' })
+  }
 })
 
 // ============================================================
@@ -556,7 +564,7 @@ export const MarkInvoicePaidSchema = z.object({
 // ============================================================
 
 export const CreateCustomerSchema = z.object({
-  name: z.string().min(1, 'Customer name is required'),
+  name: z.string().trim().min(1, 'Customer name is required'),
   customer_type: CustomerTypeSchema,
   email: z.string().email('Invalid email address').optional(),
   phone: z.string().optional(),
@@ -573,7 +581,7 @@ export const CreateCustomerSchema = z.object({
     .optional()
     .nullable(),
   language: z.enum(['sv', 'en']).optional(),
-  default_payment_terms: z.number().int().positive().optional(),
+  default_payment_terms: z.number().int().nonnegative().optional(),
   // Peppol participant identifier (elektronisk adress) för e-faktura,
   // t.ex. 0007:5566778899 (0007 = svenskt organisationsnummer-schema).
   peppol_id: z
@@ -585,7 +593,9 @@ export const CreateCustomerSchema = z.object({
   notes: z.string().optional(),
 })
 
-export const UpdateCustomerSchema = CreateCustomerSchema.partial()
+export const UpdateCustomerSchema = CreateCustomerSchema.partial().extend({
+  email: CreateCustomerSchema.shape.email.or(z.literal('').transform(() => null)).nullable(),
+})
 
 // ============================================================
 // Supplier schemas
@@ -1123,7 +1133,7 @@ export const UpdateSettingsSchema = z.object({
   accounting_method: AccountingMethodSchema.optional(),
   invoice_prefix: z.string().nullable().optional(),
   next_invoice_number: z.number().int().positive().optional(),
-  invoice_default_days: z.number().int().positive().optional(),
+  invoice_default_days: z.number().int().nonnegative().optional(),
   invoice_default_notes: z.string().nullable().optional(),
   phone: z.string().optional(),
   email: z.string().email().optional().or(z.literal('')),
@@ -1139,8 +1149,10 @@ export const UpdateSettingsSchema = z.object({
   // values; values are single uppercase letters A–Z. Read by the engine
   // (`createDraftEntry`) when no explicit voucher_series is passed, with a
   // fallback to 'A' for unknown keys.
+  salary_vacation_rule: salaryVacationRule.optional(),
+  salary_semestertillagg_rate: salarySupplement.optional(),
   default_voucher_series_per_source_type: z
-    .record(
+    .partialRecord(
       JournalEntrySourceTypeSchema,
       z.string().regex(/^[A-Z]$/, 'Verifikationsserie måste vara en bokstav A–Z'),
     )
@@ -1528,34 +1540,62 @@ const EmployeeSchemaBase = z.object({
   first_name: z.string().min(1).max(200),
   last_name: z.string().min(1).max(200),
   personnummer: z.string().regex(/^\d{12}$/, 'Personnummer måste vara 12 siffror (ÅÅÅÅMMDDNNNN)'),
-  employment_type: EmploymentTypeSchema.default('employee'),
+  employment_type: EmploymentTypeSchema,
   employment_start: isoDate,
   employment_end: isoDate.optional(),
-  employment_degree: z.number().min(1).max(100).default(100),
-  salary_type: SalaryTypeSchema.default('monthly'),
+  employment_degree: z.number().min(1).max(100),
+  salary_type: SalaryTypeSchema,
   monthly_salary: z.number().nonnegative().optional(),
   hourly_rate: z.number().nonnegative().optional(),
   tax_table_number: z.number().int().min(29).max(42).optional(),
-  tax_column: z.number().int().min(1).max(6).default(1),
+  tax_column: z.number().int().min(1).max(6),
   tax_municipality: z.string().max(100).optional(),
-  is_sidoinkomst: z.boolean().default(false),
-  f_skatt_status: FSkattStatusSchema.default('a_skatt'),
+  is_sidoinkomst: z.boolean(),
+  f_skatt_status: FSkattStatusSchema,
   clearing_number: z.string().max(10).optional(),
   bank_account_number: z.string().max(20).optional(),
-  vacation_rule: VacationRuleSchema.default('procentregeln'),
-  vacation_days_per_year: z.number().int().min(25).max(40).default(25),
-  semestertillagg_rate: z.number().min(0).max(0.05).default(0.0043),
+  vacation_rule: VacationRuleSchema,
+  vacation_days_per_year: z.number().int().min(25).max(40),
+  semestertillagg_rate: z.number().min(0).max(0.05),
   email: z.string().email().optional(),
   phone: z.string().max(20).optional(),
   address_line1: z.string().max(200).optional(),
   postal_code: z.string().max(10).optional(),
   city: z.string().max(100).optional(),
-  vaxa_stod_eligible: z.boolean().default(false),
+  vaxa_stod_eligible: z.boolean(),
   vaxa_stod_start: isoDate.optional(),
   vaxa_stod_end: isoDate.optional(),
 })
 
-export const CreateEmployeeSchema = EmployeeSchemaBase.superRefine((data, ctx) => {
+// In Zod 4 defaults survive partial(). Apply them only on creation, so a
+// bank-only PATCH cannot reset salary type, tax, employment or vacation fields.
+const EmployeeCreateBase = EmployeeSchemaBase.extend({
+  employment_type: EmployeeSchemaBase.shape.employment_type.default('employee'),
+  employment_degree: EmployeeSchemaBase.shape.employment_degree.default(100),
+  salary_type: EmployeeSchemaBase.shape.salary_type.default('monthly'),
+  tax_column: EmployeeSchemaBase.shape.tax_column.default(1),
+  is_sidoinkomst: EmployeeSchemaBase.shape.is_sidoinkomst.default(false),
+  f_skatt_status: EmployeeSchemaBase.shape.f_skatt_status.default('a_skatt'),
+  vacation_rule: EmployeeSchemaBase.shape.vacation_rule.optional(),
+  vacation_days_per_year: EmployeeSchemaBase.shape.vacation_days_per_year.default(25),
+  semestertillagg_rate: EmployeeSchemaBase.shape.semestertillagg_rate.optional(),
+  vaxa_stod_eligible: EmployeeSchemaBase.shape.vaxa_stod_eligible.default(false),
+})
+
+function checkEmployeeBank(
+  data: { clearing_number?: string | null; bank_account_number?: string | null },
+  ctx: z.RefinementCtx
+) {
+  const { clearing_number: clearing, bank_account_number: account } = data
+  if (clearing === undefined && account === undefined) return
+  if (clearing === null && account === null) return
+  if (!salaryAccount(clearing, account)) {
+    ctx.addIssue({ code: 'custom', message: invalidSalaryAccount, path: ['bank_account_number'] })
+  }
+}
+
+export const CreateEmployeeSchema = EmployeeCreateBase.superRefine((data, ctx) => {
+  checkEmployeeBank(data, ctx)
   // Salary amount required based on salary_type
   if (data.salary_type === 'monthly' && (data.monthly_salary === undefined || data.monthly_salary === null || data.monthly_salary <= 0)) {
     ctx.addIssue({
@@ -1617,7 +1657,17 @@ export const CreateEmployeeSchema = EmployeeSchemaBase.superRefine((data, ctx) =
   }
 })
 
-export const UpdateEmployeeSchema = EmployeeSchemaBase.partial().superRefine((data, ctx) => {
+export const UpdateEmployeeSchema = EmployeeSchemaBase.extend({
+  clearing_number: EmployeeSchemaBase.shape.clearing_number.nullable(),
+  bank_account_number: EmployeeSchemaBase.shape.bank_account_number.nullable(),
+  employment_end: EmployeeSchemaBase.shape.employment_end.nullable(),
+  email: EmployeeSchemaBase.shape.email.nullable(),
+  phone: EmployeeSchemaBase.shape.phone.nullable(),
+  address_line1: EmployeeSchemaBase.shape.address_line1.nullable(),
+  postal_code: EmployeeSchemaBase.shape.postal_code.nullable(),
+  city: EmployeeSchemaBase.shape.city.nullable(),
+}).partial().superRefine((data, ctx) => {
+  checkEmployeeBank(data, ctx)
   // Only validate salary when salary_type is being changed in this update
   if (data.salary_type === 'monthly' && data.monthly_salary !== undefined && data.monthly_salary <= 0) {
     ctx.addIssue({
@@ -1730,8 +1780,8 @@ export const UpdateEmployeeBenefitSchema = z.object({
 export const CreateSalaryRunSchema = z.object({
   period_year: z.number().int().min(2020).max(2100),
   period_month: z.number().int().min(1).max(12),
-  payment_date: isoDate,
-  voucher_series: z.string().regex(/^[A-Z]$/, 'Verifikationsserie måste vara en bokstav A–Z').default('A'),
+  payment_date: z.iso.date(),
+  voucher_series: z.string().regex(/^[A-Z]$/, 'Verifikationsserie måste vara en bokstav A–Z').optional(),
   notes: z.string().max(2000).optional(),
 })
 
@@ -1756,7 +1806,15 @@ export const CreateSalaryLineItemSchema = z.object({
   sort_order: z.number().int().default(0),
 })
 
-export const UpdateSalaryLineItemSchema = CreateSalaryLineItemSchema.partial().omit({ salary_run_employee_id: true })
+// Do not apply create defaults when only the amount or description changes.
+export const UpdateSalaryLineItemSchema = CreateSalaryLineItemSchema.omit({ salary_run_employee_id: true }).extend({
+  is_taxable: z.boolean(),
+  is_avgift_basis: z.boolean(),
+  is_vacation_basis: z.boolean(),
+  is_gross_deduction: z.boolean(),
+  is_net_deduction: z.boolean(),
+  sort_order: z.number().int(),
+}).partial()
 
 // ── Absence (frånvaro) per-day records ──────────────────────────────
 //
@@ -1777,7 +1835,7 @@ export const AbsenceTypeSchema = z.enum([
 ])
 
 export const UpsertAbsenceDaySchema = z.object({
-  absence_date: isoDate,
+  absence_date: z.iso.date(),
   absence_type: AbsenceTypeSchema,
   hours: z.number().positive().max(24).default(8),
   notes: z.string().max(2000).optional(),
@@ -1801,7 +1859,7 @@ export const AbsenceRangeQuerySchema = z.object({
 
 export const UpsertWorkedDaySchema = z
   .object({
-    work_date: isoDate,
+    work_date: z.iso.date(),
     hours: z.number().positive().max(24).default(8),
     notes: z.string().max(2000).optional(),
     salary_run_employee_id: uuid.optional(),
@@ -1831,7 +1889,7 @@ export const BatchUpsertWorkedDaysSchema = z
   .object({
     // 100-row sanity cap: typical use is one pay period (~22 weekdays). A larger
     // value usually indicates the caller is iterating wrong.
-    dates: z.array(isoDate).min(1).max(100),
+    dates: z.array(z.iso.date()).min(1).max(100),
     hours: z.number().positive().max(24).default(8),
     notes: z.string().max(2000).optional(),
     salary_run_employee_id: uuid.optional(),

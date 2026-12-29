@@ -65,6 +65,9 @@ function makeFlexibleSupabase(byTable: Record<string, TableResp | TableResp[]>) 
             resolve(next)
           }
         }
+        if (table === 'employees' && prop === 'is') {
+          return () => ({ eq: () => Promise.resolve({ data: [], count: 0, error: null }) })
+        }
         return (..._args: unknown[]) => buildChain(table)
       },
     }
@@ -108,12 +111,8 @@ beforeEach(() => {
   })
 })
 
-// 12-digit synthetic personnummer — passes the schema's `^\d{12}$` regex
-// while being obviously not a real birthdate (year 1900, day 1, zero
-// suffix). ISO A.5.34 / GDPR Art.5(1)(c): test fixtures must not look like
-// production-format PII. Last-4 is '0000' so the mask assertion is still
-// easy to spot.
-const SAMPLE_PERSONNUMMER = '190001010000'
+// Synthetic test identity with a valid check digit.
+const SAMPLE_PERSONNUMMER = '190001010008'
 
 const SAMPLE_EMPLOYEE = {
   id: EMPLOYEE_ID,
@@ -274,6 +273,8 @@ describe('POST /api/v1/companies/:companyId/employees', () => {
     monthly_salary: 35000,
     tax_table_number: 33,
     tax_municipality: 'Stockholm',
+    vacation_rule: 'procentregeln',
+    semestertillagg_rate: 0.0043,
   }
 
   it('creates an employee and returns the masked personnummer (happy path)', async () => {

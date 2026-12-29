@@ -525,7 +525,7 @@ interface CustomerSeed {
   customer_type: 'swedish_business' | 'eu_business' | 'non_eu_business' | 'individual'
   org_number?: string
   vat_number?: string
-  vat_number_validated?: boolean
+  vat_number_validated_at?: string
   email: string
   country: string
   address_line1?: string
@@ -2072,7 +2072,7 @@ async function main(): Promise<void> {
       customer_type: 'swedish_business',
       org_number: '5566778899',
       vat_number: 'SE556677889901',
-      vat_number_validated: true,
+      vat_number_validated_at: new Date().toISOString(),
       email: 'bo@klient.se',
       country: 'SE',
       address_line1: 'Storgatan 10',
@@ -2096,7 +2096,7 @@ async function main(): Promise<void> {
       name: 'Berlin GmbH',
       customer_type: 'eu_business',
       vat_number: 'DE123456789',
-      vat_number_validated: true,
+      vat_number_validated_at: new Date().toISOString(),
       email: 'klaus@berlin.de',
       country: 'DE',
       address_line1: 'Hauptstraße 5',
@@ -2109,7 +2109,7 @@ async function main(): Promise<void> {
       name: 'Helsinki Oy',
       customer_type: 'eu_business',
       vat_number: 'FI12345678',
-      vat_number_validated: true,
+      vat_number_validated_at: new Date().toISOString(),
       email: 'mikko@helsinki.fi',
       country: 'FI',
       address_line1: 'Mannerheimintie 12',
@@ -2137,7 +2137,7 @@ async function main(): Promise<void> {
       customer_type: 'swedish_business',
       org_number: '5591234567',
       vat_number: 'SE559123456701',
-      vat_number_validated: true,
+      vat_number_validated_at: new Date().toISOString(),
       email: 'info@konsult.se',
       country: 'SE',
       address_line1: 'Vasagatan 16',

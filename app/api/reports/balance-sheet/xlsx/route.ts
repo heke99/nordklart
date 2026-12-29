@@ -1,3 +1,4 @@
+import { requireYearEndReportAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
@@ -26,6 +27,10 @@ export const GET = withRouteContext('reports.balance_sheet.xlsx', async (request
   if (!periodId) {
     return errorResponseFromCode('REPORT_PERIOD_REQUIRED', log, { requestId })
   }
+  const access = await requireYearEndReportAccess(supabase, companyId, ctx.user.id, periodId, {
+    operation: 'reports.balance_sheet.xlsx', requestId,
+  })
+  if (!access.allowed) return yearEndAccessDeniedResponse('reports.core', access.reason)
 
   const [{ data: period }, { data: companyRow }] = await Promise.all([
     supabase
@@ -150,4 +155,4 @@ export const GET = withRouteContext('reports.balance_sheet.xlsx', async (request
       { status: 500 }
     )
   }
-})
+}, { allowRequestedCompany: true })

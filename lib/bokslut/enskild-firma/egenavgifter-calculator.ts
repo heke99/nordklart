@@ -70,10 +70,10 @@ export function calculateEgenavgifter(input: EgenavgifterInput): EfDeclarationIt
   const warnings: string[] = []
   if (category === 'full' && netSurplus > 40_000) {
     warnings.push(
-      'För aktiv näringsverksamhet med överskott > 40 000 kr ges en automatisk nedsättning av egenavgifterna (7,5 %, max 15 000 kr/år) av Skatteverket.',
+      'Kontrollera om villkoren för nedsättning av egenavgifter är uppfyllda (7,5 %, högst 15 000 kr per år).',
     )
   }
-  if (input.surplusBeforeEgenavgifter <= 0) {
+  if (netSurplus <= 0) {
     warnings.push('Inget överskott att beräkna egenavgifter på.')
   }
 

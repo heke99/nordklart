@@ -56,6 +56,7 @@ export const PUT = withRouteContext<{ params: Promise<{ id: string }> }>(
   const { data, error } = await supabase
     .from('supplier_invoices')
     .update(body)
+    .eq('status', 'registered')
     .eq('id', id)
     .eq('company_id', companyId)
     .select()
@@ -108,15 +109,27 @@ export const DELETE = withRouteContext<{ params: Promise<{ id: string }> }>(
     )
   }
 
-  // Delete items first, then invoice
-  await supabase.from('supplier_invoice_items').delete().eq('supplier_invoice_id', id)
+  if (existing.registration_journal_entry_id) {
+    return NextResponse.json({ error: 'Bokförda fakturor måste makuleras.' }, { status: 409 })
+  }
 
-  const { error } = await supabase
+  // The invoice FK cascades to its items in the same statement. Never delete
+  // items separately before the status, registration and company checks.
+  const { data: removed, error } = await supabase
     .from('supplier_invoices')
     .delete()
     .eq('id', id)
     .eq('company_id', companyId)
+    .eq('status', 'registered')
+    .eq('is_credit_note', false)
+    .is('registration_journal_entry_id', null)
+    .is('payment_journal_entry_id', null)
+    .select('id')
+    .maybeSingle()
 
+  if (error?.code === '23514' || (!error && !removed)) {
+    return NextResponse.json({ error: 'Fakturan har ändrats eller är redan bokförd.' }, { status: 409 })
+  }
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }

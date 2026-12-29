@@ -6,7 +6,7 @@ import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structure
 import { generateINK2Declaration } from '@/lib/reports/ink2/ink2-engine'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
-import { listTaxDeclarationAdjustments, upsertTaxDeclarationProject } from '@/lib/tax-declaration/adjustments'
+import { listTaxDeclarationAdjustments } from '@/lib/tax-declaration/adjustments'
 import { INK2S_ADJUSTABLE_CODES } from '@/lib/reports/ink2/types'
 import { SKV_FIELD_CODES } from '@/lib/reports/sru/skv-field-codes'
 
@@ -21,7 +21,7 @@ const ADJUSTABLE_FIELDS: Record<string, ReadonlySet<string>> = {
 }
 
 const AdjustmentSchema = z.object({
-  declaration_type: z.enum(['INK2', 'NE']).default('INK2'),
+  declaration_type: z.enum(['INK2', 'NE']).optional(),
   form: z.string().min(2).max(20).default('INK2S'),
   field_code: z.string().regex(/^\d{4}$/),
   amount: z.number().finite(),
@@ -36,8 +36,8 @@ const AdjustmentSchema = z.object({
 )
 
 const AnswerSchema = z.object({
-  declaration_type: z.enum(['INK2', 'NE']).default('INK2'),
-  question_key: z.string().min(2).max(120),
+  declaration_type: z.enum(['INK2', 'NE']).optional(),
+  question_key: z.string().trim().min(2).max(120),
   answer: z.unknown(),
   requires_review: z.boolean().default(false),
 })
@@ -46,6 +46,21 @@ const PostSchema = z.object({
   declaration_type: z.enum(['INK2', 'NE']).default('INK2'),
   adjustments: z.array(AdjustmentSchema).default([]),
   answers: z.array(AnswerSchema).default([]),
+}).superRefine((body, ctx) => {
+  const keys = new Set<string>()
+  body.answers.forEach((answer, index) => {
+    if (keys.has(answer.question_key) || answer.answer === undefined ||
+        (answer.declaration_type && answer.declaration_type !== body.declaration_type)) {
+      ctx.addIssue({ code: 'custom', path: ['answers', index], message: 'Dubblerat eller ogiltigt deklarationssvar.' })
+    }
+    keys.add(answer.question_key)
+  })
+  const form = body.declaration_type === 'NE' ? 'NE' : 'INK2S'
+  body.adjustments.forEach((row, index) => {
+    if (row.form !== form || (row.declaration_type && row.declaration_type !== body.declaration_type)) {
+      ctx.addIssue({ code: 'custom', path: ['adjustments', index], message: 'Justeringen hör till en annan deklaration.' })
+    }
+  })
 })
 
 export const GET = withRouteContext(
@@ -100,60 +115,19 @@ export const POST = withRouteContext(
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
 
       const payload = validation.data
-      const projectId = await upsertTaxDeclarationProject(
-        supabase,
-        companyId,
-        id,
-        payload.declaration_type,
-        user.id,
-        'needs_review',
-        0,
-        [],
-        [],
-      )
-
+      const { data: projectId, error } = await supabase.rpc('save_tax_declaration', {
+        p_company_id: companyId,
+        p_period_id: id,
+        p_type: payload.declaration_type,
+        p_adjustments: payload.adjustments.map(item => ({
+          ...item,
+          requires_review: item.requires_review || !item.approved,
+        })),
+        p_answers: payload.answers,
+      })
+      if (error) throw error
       if (!projectId) {
         return NextResponse.json({ error: 'TAX_DECLARATION_PROJECT_NOT_AVAILABLE' }, { status: 503 })
-      }
-
-      if (payload.adjustments.length) {
-        const rows = payload.adjustments.map((item) => ({
-          company_id: companyId,
-          fiscal_period_id: id,
-          tax_declaration_project_id: projectId,
-          declaration_type: item.declaration_type,
-          form: item.form,
-          field_code: item.field_code,
-          amount: item.amount,
-          description: item.description ?? null,
-          source: item.source,
-          confidence: item.confidence ?? null,
-          requires_review: item.requires_review,
-          approved_by: item.approved ? user.id : null,
-          approved_at: item.approved ? new Date().toISOString() : null,
-          created_by: user.id,
-          updated_at: new Date().toISOString(),
-        }))
-        const { error } = await supabase.from('tax_declaration_adjustments').insert(rows)
-        if (error) throw error
-      }
-
-      if (payload.answers.length) {
-        const rows = payload.answers.map((item) => ({
-          company_id: companyId,
-          fiscal_period_id: id,
-          tax_declaration_project_id: projectId,
-          declaration_type: item.declaration_type,
-          question_key: item.question_key,
-          answer: item.answer,
-          requires_review: item.requires_review,
-          answered_by: user.id,
-          answered_at: new Date().toISOString(),
-        }))
-        const { error } = await supabase
-          .from('tax_declaration_questionnaire_answers')
-          .upsert(rows, { onConflict: 'company_id,fiscal_period_id,declaration_type,question_key' })
-        if (error) throw error
       }
 
       return NextResponse.json({ data: { project_id: projectId } })

@@ -10,14 +10,14 @@ export interface EfPfondAvsattningInput {
   surplus: number
   /** Året då avsättningen görs. */
   fiscalYear: number
-  /** Önskat belopp; defaults to maximum. */
+  /** Önskat belopp; uteblivet val innebär ingen avsättning. */
   desiredAmount?: number
 }
 
 export function proposeEfPfondAvsattning(input: EfPfondAvsattningInput): EfDeclarationItem | null {
   const base = Math.max(0, Math.floor(input.surplus))
   const max = Math.floor(base * PFOND_EF_RATE)
-  const desired = Math.max(0, Math.floor(input.desiredAmount ?? max))
+  const desired = Math.max(0, Math.floor(input.desiredAmount ?? 0))
   const amount = Math.min(desired, max)
   if (amount === 0) return null
 
@@ -31,9 +31,9 @@ export function proposeEfPfondAvsattning(input: EfPfondAvsattningInput): EfDecla
   return {
     kind: 'periodiseringsfond_avsattning',
     label: `Periodiseringsfond ${input.fiscalYear} — avsättning`,
-    description: `Max 30 % av skattemässigt överskott. Sätts av i NE-bilaga R30 (uppskjuten skatt). Bokförs inte.`,
+    description: `Max 30 % av skattemässigt överskott. Sätts av i NE-bilaga R34 (uppskjuten skatt). Bokförs inte.`,
     amount,
-    ne_ruta: 'R30',
+    ne_ruta: 'R34',
     computation: {
       surplus: input.surplus,
       rate: PFOND_EF_RATE,
@@ -73,9 +73,9 @@ export function proposeEfPfondAteforing(
     items.push({
       kind: 'periodiseringsfond_ateforing',
       label: `Periodiseringsfond ${fond.cohort_year} — återföring`,
-      description: 'Återförs i NE-bilaga R29.',
+      description: 'Återförs i NE-bilaga R32.',
       amount,
-      ne_ruta: 'R29',
+      ne_ruta: 'R32',
       computation: {
         cohort_year: fond.cohort_year,
         opening_balance: fond.balance,

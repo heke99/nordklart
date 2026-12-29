@@ -264,7 +264,12 @@ describe('ArsredovisningPDF (K2) — byte-equivalence guard', () => {
       expect(text).toContain('-1 456')
       expect(text).toContain('-2 154')
       expect(text).toMatch(/Sida\s+1\s+av\s+\d+/)
-      expect(text).not.toMatch(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/)
+      // pdftotext inserts a form feed between pages and after the last page.
+      const pages = text.replace(/\f$/, '').split('\f')
+      for (const [index, page] of pages.entries()) {
+        expect(page).toMatch(new RegExp(`Sida\\s+${index + 1}\\s+av\\s+${pages.length}\\b`))
+        expect(page).not.toMatch(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/)
+      }
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }

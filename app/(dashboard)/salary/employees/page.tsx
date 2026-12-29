@@ -21,7 +21,7 @@ const EMPLOYMENT_LABEL_KEYS: Record<string, string> = {
 
 export default function EmployeesPage() {
   const t = useTranslations('employees')
-  const [employees, setEmployees] = useState<Employee[]>([])
+  const [employees, setEmployees] = useState<(Employee & {identity_review?: "invalid" | "duplicate" | null})[]>([])
   const [loading, setLoading] = useState(true)
   const { canWrite } = useCanWrite()
 
@@ -101,6 +101,11 @@ export default function EmployeesPage() {
                     </TableCell>
                     <TableCell className="text-muted-foreground tabular-nums">
                       {emp.personnummer}
+                      {emp.identity_review && (
+                        <p className="text-sm text-destructive">
+                          {t(emp.identity_review === 'duplicate' ? 'duplicate' : 'invalid_identity')}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {EMPLOYMENT_LABEL_KEYS[emp.employment_type]

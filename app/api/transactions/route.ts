@@ -62,18 +62,18 @@ export async function GET(request: Request) {
 
   let query = supabase
     .from('transactions')
-    .select('id, date, description, amount, currency, amount_sek, exchange_rate, reference, journal_entry_id, reconciliation_method, is_ignored')
+    .select('id, date, description, amount, currency, amount_sek, exchange_rate, reference, journal_entry_id, reconciliation_method, is_ignored, transaction_voucher_links(journal_entry_id, allocated_amount)')
     .eq('company_id', companyId)
 
   // unmatched and reconciled are mutually exclusive — unmatched wins if both set
   if (unmatched) {
-    query = query.is('journal_entry_id', null)
+    query = query.is('journal_entry_id', null).is('transaction_voucher_links', null)
     // Hide rows the user has explicitly suppressed from the reconciliation
     // view. Other callers (e.g. BookDirectlyDialog) also benefit — once
     // ignored, the row stops surfacing in the "to book" funnel everywhere.
     if (!onlyIgnored) query = query.eq('is_ignored', false)
   } else if (reconciled) {
-    query = query.not('journal_entry_id', 'is', null)
+    query = query.or('journal_entry_id.not.is.null,transaction_voucher_links.not.is.null')
   }
 
   if (onlyIgnored) query = query.eq('is_ignored', true)

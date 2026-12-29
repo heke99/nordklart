@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { formatRedovisare } from '@/lib/skatteverket/format'
-import { decryptPersonnummer, maskPersonnummer } from '@/lib/salary/personnummer'
+import { readEmployeeIdentity } from '@/lib/salary/employee-identity'
+import { maskPersonnummer } from '@/lib/salary/personnummer'
 
 ensureInitialized()
 
@@ -25,7 +26,7 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     // Load employees with line items
     const { data: employees } = await supabase
       .from('salary_run_employees')
-      .select('*, employee:employees(id, first_name, last_name, personnummer, personnummer_last4, employment_type), line_items:salary_line_items(*)')
+      .select('*, employee:employees(id, first_name, last_name, personnummer, employment_type), line_items:salary_line_items(*)')
       .eq('salary_run_id', id)
       .order('created_at')
 
@@ -54,7 +55,8 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
           ...emp,
           employee: emp.employee ? {
             ...emp.employee,
-            personnummer: maskPersonnummer(decryptPersonnummer(emp.employee.personnummer)),
+            identity_reference: undefined,
+            personnummer: maskPersonnummer(readEmployeeIdentity(emp.employee.personnummer)),
           } : null,
         })),
       },

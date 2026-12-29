@@ -4,7 +4,7 @@ import { eventBus } from '@/lib/events'
 import { createLogger } from '@/lib/logger'
 import type { CreateJournalEntryLineInput, JournalEntry } from '@/types'
 import {
-  INVENTORY_CHANGE_ACCOUNTS,
+  InventoryValuationError,
   planInventoryAdjustment,
   type InventoryValuation,
 } from './inventory-valuation'
@@ -34,29 +34,17 @@ const KNOWN_CODES: InventoryErrorCode[] = [
   'INVENTORY_DRAFT_INVALID',
 ]
 
-/**
- * Booked balance (debit-positive) of every inventory account at the balance
- * date. `service` must be a service-role client (__ledger_balance_at).
- */
-export async function loadInventoryBalances(
+export async function loadInventorySnapshot(
   service: SupabaseClient,
   companyId: string,
-  balanceDate: string,
-): Promise<Record<string, number>> {
-  const entries = await Promise.all(
-    Object.keys(INVENTORY_CHANGE_ACCOUNTS).map(async (account) => {
-      const { data, error } = await service.rpc('__ledger_balance_at', {
-        p_company_id: companyId,
-        p_account_from: account,
-        p_account_to: account,
-        p_date: balanceDate,
-      })
-      if (error) throw new Error(error.message)
-      // The helper is credit-positive; inventory is debit-normal.
-      return [account, -(Number(data) || 0)] as const
-    }),
-  )
-  return Object.fromEntries(entries)
+  fiscalPeriodId: string,
+): Promise<{ balances: Record<string, number>; version: string; balance_date: string }> {
+  const { data, error } = await service.rpc('inventory_snapshot', {
+    p_company_id: companyId, p_fiscal_period_id: fiscalPeriodId,
+  })
+  if (error) throw new Error(error.message)
+  if (!data) throw new InventoryAdjustmentError('INVENTORY_PERIOD_NOT_FOUND')
+  return data
 }
 
 /**
@@ -74,11 +62,21 @@ export async function bookInventoryAdjustment(
     userId: string
     fiscalPeriodId: string
     balanceDate: string
+    expectedVersion: string
+    alternative97: boolean
   },
   valuations: InventoryValuation[],
 ): Promise<JournalEntry | null> {
   const { supabase, service, companyId, userId, fiscalPeriodId, balanceDate } = params
-  const balances = await loadInventoryBalances(service, companyId, balanceDate)
+  const { balances, version, balance_date } = await loadInventorySnapshot(service, companyId, fiscalPeriodId)
+  if (version !== params.expectedVersion || balance_date !== balanceDate) {
+    throw new InventoryAdjustmentError('INVENTORY_BALANCE_CHANGED')
+  }
+  if (params.alternative97 && Object.entries(balances).some(
+    ([account, amount]) => amount !== 0 && account !== '1470' && !valuations.some((v) => v.account === account),
+  )) {
+    throw new InventoryValuationError('Ange hela varulagret, även konton där inventerat värde nu är noll.')
+  }
   const expected: Record<string, number> = {}
   const lines: CreateJournalEntryLineInput[] = []
   for (const v of valuations) {
@@ -93,14 +91,16 @@ export async function bookInventoryAdjustment(
     entry_date: balanceDate,
     description: 'Lagerförändring enligt inventering',
     source_type: 'year_end_inventory',
+    source_id: version, // one inventory operation per displayed revision
     lines,
   })
 
-  const { error } = await service.rpc('commit_inventory_adjustment', {
+  const { data, error } = await service.rpc('commit_inventory_adjustment', {
     p_company_id: companyId,
     p_fiscal_period_id: fiscalPeriodId,
     p_draft_entry_id: draft.id,
     p_expected: expected,
+    p_expected_version: version,
   })
   if (error) {
     const { error: cancelError } = await supabase
@@ -113,6 +113,13 @@ export async function bookInventoryAdjustment(
     const code = KNOWN_CODES.find((c) => c === error.message)
     if (code) throw new InventoryAdjustmentError(code, error.details)
     throw new Error(error.message)
+  }
+
+  if (data?.error) {
+    // The RPC has already cancelled this draft in the same transaction.
+    const code = KNOWN_CODES.find((c) => c === data.error)
+    if (code) throw new InventoryAdjustmentError(code)
+    throw new Error(data.error)
   }
 
   const { data: entry, error: loadError } = await supabase

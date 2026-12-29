@@ -37,6 +37,8 @@ type Props = {
   /** Name of the active company — shown on the one-time purchase card so the buyer always sees WHICH company the purchase binds to. */
   companyName?: string | null
   /** Fiscal periods that already have an active/paid year-end purchase. */
+  yearEndIncluded?: boolean
+  yearEndUnavailable?: boolean
   yearEndPurchasedPeriodIds?: string[]
 }
 
@@ -47,11 +49,11 @@ function formatPrice(plan: PurchasablePlan) {
   return `${amount} exkl. moms`
 }
 
-export function BillingActions({ plans, fiscalPeriods, hasActiveBaseSubscription, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, companyName = null, yearEndPurchasedPeriodIds = [] }: Props) {
+export function BillingActions({ plans, fiscalPeriods, hasActiveBaseSubscription, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [] }: Props) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [yearEndPeriodId, setYearEndPeriodId] = useState(fiscalPeriods[0]?.id || '')
+  const [yearEndPeriodId, setYearEndPeriodId] = useState('')
   const recommendedPlan = useMemo(() => plans.find((plan) => plan.id === preselectedPlanVersionId) ?? null, [plans, preselectedPlanVersionId])
   const [targetPlanVersionId, setTargetPlanVersionId] = useState(
     hasActiveBaseSubscription && recommendedPlan?.productType === 'subscription' ? recommendedPlan.id : '',
@@ -122,16 +124,17 @@ export function BillingActions({ plans, fiscalPeriods, hasActiveBaseSubscription
       <div className="mt-6 grid gap-4 lg:grid-cols-3">{plans.map((plan) => {
         const isBase = plan.productType === 'subscription'; const isAddon = plan.productType === 'addon'; const isYearEnd = plan.productType === 'one_time' && plan.productCode === 'year_end'
         if (isBase && hasBaseCommercialAccess) return null
-        if (isYearEnd && hasComplimentaryFullAccess) return null
+        if (isYearEnd && (hasComplimentaryFullAccess || yearEndIncluded)) return null
+        if (isYearEnd && yearEndUnavailable) return <p key={plan.id}>Bokslutsåtkomsten kunde inte kontrolleras. Ladda om sidan.</p>
         if (isAddon && hasComplimentaryFullAccess && !plan.planCode.includes('bankgiro')) return null
         const isPreselected = plan.id === preselectedPlanVersionId
         const selectedPeriodPurchased = isYearEnd && Boolean(yearEndPeriodId) && yearEndPurchasedPeriodIds.includes(yearEndPeriodId)
         const disabled = pending || !plan.stripeReady || (isAddon && !hasBaseCommercialAccess) || (isYearEnd && (!yearEndPeriodId || selectedPeriodPurchased))
         const label = !plan.stripeReady ? 'Inte redo för betalning' : isAddon && !hasBaseCommercialAccess ? 'Kräver basabonnemang eller Full Access' : isYearEnd ? (selectedPeriodPurchased ? 'Redan köpt för räkenskapsåret' : 'Köp bokslut') : isAddon ? 'Lägg till tjänst' : 'Välj plan'
         const anchorId = isYearEnd ? 'year-end' : plan.planCode.includes('bankgiro') ? 'bankgiro' : undefined
-        return <article id={anchorId} key={plan.id} className={`scroll-mt-24 rounded-2xl border bg-background/70 p-5${isPreselected ? ' border-primary shadow-sm ring-1 ring-primary/30' : ''}`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{isYearEnd ? 'Engångsköp' : isAddon ? 'Tillägg' : isPreselected ? 'Ditt planval' : 'Abonnemang'}</p><h3 className="mt-2 text-xl font-semibold">{plan.name}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{isYearEnd ? 'Ladda upp SIE och skapa bokslut, årsredovisningsunderlag och INK2-deklarationspaket.' : plan.description || 'Produktinformation saknas.'}</p><div className="mt-5 text-lg font-semibold tabular-nums">{formatPrice(plan)}</div>{isYearEnd ? <>
+        return <article id={anchorId} key={plan.id} className={`scroll-mt-24 rounded-2xl border bg-background/70 p-5${isPreselected ? ' border-primary shadow-sm ring-1 ring-primary/30' : ''}`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{isYearEnd ? 'Engångsköp' : isAddon ? 'Tillägg' : isPreselected ? 'Ditt planval' : 'Abonnemang'}</p><h3 className="mt-2 text-xl font-semibold">{plan.name}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{isYearEnd ? 'Ladda upp SIE och förbered bokslut. Årsredovisningsunderlag och INK2 gäller aktiebolag. Enskild firma använder NE-bilaga.' : plan.description || 'Produktinformation saknas.'}</p><div className="mt-5 text-lg font-semibold tabular-nums">{formatPrice(plan)}</div>{isYearEnd ? <>
           {companyName ? <p className="mt-3 text-sm"><span className="text-muted-foreground">Företag:</span> <strong>{companyName}</strong></p> : null}
-          <label className="mt-3 block text-sm font-medium">Räkenskapsår<select className="mt-2 flex h-10 w-full rounded-lg border bg-card px-3 text-sm" value={yearEndPeriodId} onChange={(event) => setYearEndPeriodId(event.target.value)}>{fiscalPeriods.length === 0 ? <option value="">Inget räkenskapsår tillgängligt</option> : null}{fiscalPeriods.map((period) => <option key={period.id} value={period.id}>{period.name} · {period.periodStart}–{period.periodEnd}{yearEndPurchasedPeriodIds.includes(period.id) ? ' · redan köpt' : ''}</option>)}</select></label>
+          <label className="mt-3 block text-sm font-medium">Räkenskapsår<select className="mt-2 flex h-10 w-full rounded-lg border bg-card px-3 text-sm" value={yearEndPeriodId} onChange={(event) => setYearEndPeriodId(event.target.value)}><option value="">{fiscalPeriods.length ? 'Välj räkenskapsår' : 'Inget räkenskapsår tillgängligt'}</option>{fiscalPeriods.map((period) => <option key={period.id} value={period.id}>{period.name} · {period.periodStart}–{period.periodEnd}{yearEndPurchasedPeriodIds.includes(period.id) ? ' · redan köpt' : ''}</option>)}</select></label>
           {selectedPeriodPurchased ? <p className="mt-2 rounded-lg bg-success/10 px-3 py-2 text-xs text-success">Bokslutsåtkomst är redan aktiv för det valda räkenskapsåret.</p> : null}
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Köpet gäller endast det valda räkenskapsåret för företaget ovan. Underlagen skapas för din granskning — ingenting lämnas in automatiskt utan ditt godkännande. Ingår inte: löpande bokföring, bank, fakturering och lön (kräver abonnemang).</p>
         </> : null}<Button className="mt-5 w-full" disabled={disabled} onClick={() => openCheckout(plan.id, isYearEnd ? yearEndPeriodId : undefined)}>{pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}{label}</Button></article>

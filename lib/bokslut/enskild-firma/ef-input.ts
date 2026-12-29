@@ -1,0 +1,40 @@
+import { z } from 'zod'
+
+// Whole kronor in the NE form. Do not silently coerce blanks or decimals to 0.
+const amount = z.number().int().min(-999_999_999_999).max(999_999_999_999)
+const positive = amount.nonnegative().optional()
+
+export const efInputSchema = z.object({
+  category: z.enum(['full', 'pensioner', 'passive']).optional(),
+  adjustmentsBeforeAllocation: amount.optional(),
+  kapitalunderlag: amount.optional(),
+  positiveAllocationDesired: positive,
+  savedAllocation: positive,
+  pfondReversal: positive,
+  pfondDesiredAmount: positive,
+  expansionsfondKapitalunderlag: amount.optional(),
+  expansionsfondExistingBalance: positive,
+  expansionsfondDesiredChange: amount.optional(),
+  priorYearSchablonavdrag: positive,
+  priorYearActualCharged: amount.optional(),
+}).strict()
+
+export type EfDeclarationPreviewInput = z.infer<typeof efInputSchema>
+
+export function efQueryInput(params: URLSearchParams) {
+  const values = new Map<string, unknown>()
+  for (const [key, value] of params) {
+    if (key === 'company_id') continue
+    if (values.has(key)) return null
+    values.set(key, key !== 'category' && /^-?\d+$/.test(value) ? Number(value) : value)
+  }
+  const parsed = efInputSchema.safeParse(Object.fromEntries(values))
+  return parsed.success ? parsed.data : null
+}
+
+export function efAgentInput(args: Record<string, unknown>) {
+  const values = Object.entries(args)
+    .filter(([key]) => key !== 'fiscal_period_id')
+    .map(([key,value]) => [key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), value])
+  return efInputSchema.parse(Object.fromEntries(values))
+}

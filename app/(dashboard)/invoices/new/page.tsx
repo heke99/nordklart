@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { roundOre } from '@/lib/money'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { useForm, useFieldArray, Controller } from 'react-hook-form'
@@ -69,6 +70,7 @@ export default function NewInvoicePage() {
       vat_rate: z.number().min(0).max(25),
       // ROT/RUT-avdrag per line. Optional — null means "no deduction".
       deduction_type: z.enum(['rot', 'rut']).nullable().optional(),
+      deduction_limit: z.number().positive().max(75000).multipleOf(0.01).nullable().optional(),
       labor_hours: z.number().nonnegative().nullable().optional(),
       work_type: z.string().nullable().optional(),
       housing_designation: z.string().nullable().optional(),
@@ -271,7 +273,7 @@ export default function NewInvoicePage() {
       setSelectedCustomer(customer || null)
 
       // Update due date based on customer payment terms
-      if (customer?.default_payment_terms) {
+      if (customer?.default_payment_terms != null) {
         setValue(
           'due_date',
           format(addDays(new Date(), customer.default_payment_terms), 'yyyy-MM-dd')
@@ -342,9 +344,9 @@ export default function NewInvoicePage() {
     setIsCreatingCustomer(false)
   }
 
-  const subtotal = watchItems.reduce((sum, item) => {
-    return sum + (item.quantity || 0) * (item.unit_price || 0)
-  }, 0)
+  const subtotal = roundOre(watchItems.reduce((sum, item) => {
+    return sum + roundOre((item.quantity || 0) * (item.unit_price || 0))
+  }, 0))
 
   const vatRules = selectedCustomer
     ? getVatRules(selectedCustomer.customer_type, selectedCustomer.vat_number_validated)
@@ -365,16 +367,16 @@ export default function NewInvoicePage() {
   const vatByRate = new Map<number, { base: number; vat: number }>()
   let vatAmount = 0
   for (const item of watchItems) {
-    const rate = item.vat_rate ?? (vatRules?.rate || 25)
-    const lineTotal = (item.quantity || 0) * (item.unit_price || 0)
-    const lineVat = Math.round(lineTotal * rate / 100 * 100) / 100
+    const rate = vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0
+    const lineTotal = roundOre((item.quantity || 0) * (item.unit_price || 0))
+    const lineVat = roundOre(lineTotal * rate / 100)
     vatAmount += lineVat
     const existing = vatByRate.get(rate) || { base: 0, vat: 0 }
     existing.base += lineTotal
     existing.vat += lineVat
     vatByRate.set(rate, existing)
   }
-  const total = subtotal + vatAmount
+  const total = roundOre(subtotal + vatAmount)
 
   // ROT/RUT-avdrag live preview. Computed client-side for instant feedback;
   // the API recomputes server-side as the source of truth. Skipped for
@@ -383,23 +385,16 @@ export default function NewInvoicePage() {
   const isSelfBilled = mode === 'self_billed'
   // ROT/RUT is an own-issued, B2C concept — never shown for a received self-bill.
   const isInvoiceDoc = watchDocumentType === 'invoice' && !isSelfBilled
-  const deductionByKind = { rot: 0, rut: 0 }
-  if (isInvoiceDoc) {
-    for (const item of watchItems) {
-      if (!item.deduction_type) continue
-      const amount = computeDeduction({
-        unit_price: item.unit_price || 0,
-        quantity: item.quantity || 0,
-        deduction_type: item.deduction_type,
-      })
-      if (item.deduction_type === 'rot') deductionByKind.rot += amount
-      else deductionByKind.rut += amount
-    }
-  }
-  const deductionTotal = Math.round((deductionByKind.rot + deductionByKind.rut) * 100) / 100
+  const deductionAmounts = watchItems.map(item => isInvoiceDoc ? computeDeduction({
+    ...item, unit_price: item.unit_price || 0, quantity: item.quantity || 0,
+    vat_rate: vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0,
+  }) : 0)
+  const deductionTotal = roundOre(deductionAmounts.reduce((sum, amount) => sum + amount, 0))
+  const rotTotal = roundOre(deductionAmounts.reduce((sum, amount, i) =>
+    watchItems[i]?.deduction_type === 'rot' ? sum + amount : sum, 0))
   const hasAnyDeduction = deductionTotal > 0
   const hasAnyRotLine = isInvoiceDoc && watchItems.some((i) => i.deduction_type === 'rot')
-  const toPay = Math.round((total - deductionTotal) * 100) / 100
+  const toPay = roundOre(total - deductionTotal)
 
   // Self-billing path: no review dialog, no PDF, no send — it arrives already
   // booked. POST straight to the dedicated endpoint and open the verifikat.
@@ -688,6 +683,8 @@ export default function NewInvoicePage() {
           our_reference: pendingData.our_reference,
           notes: pendingData.notes,
           invoice_number: numberPreview,
+          ore_rounding: oreRounding,
+          deduction_housing_designation: pendingData.deduction_housing_designation,
         }),
       })
 
@@ -995,8 +992,9 @@ export default function NewInvoicePage() {
                                     onValueChange={(v) => {
                                       const next = v === 'none' ? null : (v as 'rot' | 'rut')
                                       field.onChange(next)
+                                      setValue(`items.${index}.deduction_limit`, null)
+                                      setValue(`items.${index}.work_type`, null)
                                       if (next === null) {
-                                        setValue(`items.${index}.work_type`, null)
                                         setValue(`items.${index}.labor_hours`, null)
                                         setValue(`items.${index}.housing_designation`, null)
                                         setValue(`items.${index}.apartment_number`, null)
@@ -1053,12 +1051,18 @@ export default function NewInvoicePage() {
                                             v === '' || Number.isNaN(v) ? null : Number(v),
                                         })}
                                       />
+                                      <label className="flex items-center gap-2 text-xs">
+                                        {t('deduction_limit_label')}
+                                        <Input
+                                          type="number" step="0.01" min="0.01" max="75000"
+                                          className="h-8 w-32 text-right tabular-nums"
+                                          {...register(`items.${index}.deduction_limit`, {
+                                            setValueAs: value => value === '' || value == null ? null : Number(value),
+                                          })}
+                                        />
+                                      </label>
                                       {(() => {
-                                        const amt = computeDeduction({
-                                          unit_price: watchItems[index]?.unit_price || 0,
-                                          quantity: watchItems[index]?.quantity || 0,
-                                          deduction_type: watchItems[index]?.deduction_type,
-                                        })
+                                        const amt = deductionAmounts[index]
                                         return amt > 0 ? (
                                           <span className="text-xs tabular-nums text-muted-foreground">
                                             −{formatCurrency(amt, watchCurrency)}
@@ -1162,12 +1166,10 @@ export default function NewInvoicePage() {
                       </p>
                     </div>
                   )}
-                  {(deductionByKind.rot > ROT_MAX || deductionByKind.rut > RUT_MAX) && (
-                    <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                      Fakturans avdrag överstiger årstaket
-                      {deductionByKind.rot > ROT_MAX && ` (ROT ${ROT_MAX.toLocaleString('sv-SE')} kr)`}
-                      {deductionByKind.rut > RUT_MAX && ` (RUT ${RUT_MAX.toLocaleString('sv-SE')} kr)`}
-                      . Kunden behöver kontrollera sitt återstående utrymme själv.
+                  <p className="text-sm text-muted-foreground">{t('deduction_cap_check')}</p>
+                  {(rotTotal > ROT_MAX || deductionTotal > RUT_MAX) && (
+                    <div role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">
+                      {t('deduction_cap_over')}
                     </div>
                   )}
                 </CardContent>
@@ -1470,11 +1472,12 @@ export default function NewInvoicePage() {
             currency={(pendingData?.currency || 'SEK') as Currency}
             items={(pendingData?.items || []).map((item) => ({
               ...item,
-              vat_rate: item.vat_rate ?? (vatRules?.rate || 25),
+              vat_rate: vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0,
             }))}
             subtotal={subtotal}
             vatAmount={vatAmount}
             total={total}
+            deductionTotal={deductionTotal}
             yourReference={pendingData?.your_reference}
             ourReference={pendingData?.our_reference}
             notes={pendingData?.notes}

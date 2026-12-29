@@ -437,15 +437,15 @@ describe('commitPendingOperation: credit_invoice', () => {
     enqueue({ data: creditNoteRow, error: null })
     // 3: insert items (await thenable)
     enqueue({ data: null, error: null })
-    // 4: update original status='credited'
-    enqueue({ data: null, error: null })
-    // 5: re-fetch complete credit note with customer + items
+    // Re-fetch complete credit note with customer + items
     enqueue({ data: completeCreditNote, error: null })
-    // 6: company_settings
+    // company_settings
     enqueue({ data: { entity_type: 'aktiebolag', accounting_method: 'accrual' }, error: null })
-    // 7: update invoice with journal_entry_id
+    // update invoice with journal_entry_id
     enqueue({ data: null, error: null })
-    // 8: dispatcher's pending_operations update
+    // Mark original credited only after posting
+    enqueue({ data: null, error: null })
+    // dispatcher's pending_operations update
     enqueue({ data: null, error: null })
 
     vi.mocked(createCreditNoteJournalEntry).mockResolvedValueOnce({ id: 'je-1' } as never)
@@ -473,9 +473,9 @@ describe('commitPendingOperation: credit_invoice', () => {
     enqueue({ data: originalWithItems, error: null })
     enqueue({ data: creditNoteRow, error: null })
     enqueue({ data: null, error: null })
-    enqueue({ data: null, error: null })
     enqueue({ data: completeCreditNote, error: null })
     enqueue({ data: { entity_type: 'enskild_firma', accounting_method: 'cash' }, error: null })
+    enqueue({ data: null, error: null }) // mark original credited
     // no JE update; go straight to dispatcher update
     enqueue({ data: null, error: null })
 

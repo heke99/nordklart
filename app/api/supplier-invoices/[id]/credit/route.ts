@@ -28,7 +28,7 @@ export const POST = withRouteContext(
       return errorResponseFromCode('SI_NOT_FOUND', opLog, { requestId })
     }
 
-    if (original.status === 'credited') {
+    if (original.is_credit_note || original.status === 'credited' || original.status === 'reversed') {
       return errorResponseFromCode('SI_CREDIT_ALREADY_CREDITED', opLog, { requestId })
     }
 
@@ -57,6 +57,7 @@ export const POST = withRouteContext(
         exchange_rate: original.exchange_rate,
         vat_treatment: original.vat_treatment,
         reverse_charge: original.reverse_charge,
+        reverse_charge_type: original.reverse_charge_type,
         subtotal: original.subtotal,
         subtotal_sek: original.subtotal_sek,
         vat_amount: original.vat_amount,
@@ -105,12 +106,16 @@ export const POST = withRouteContext(
       })
     }
 
-    const { data: settings } = await supabase
+    const { data: settings, error: settingsError } = await supabase
       .from('company_settings')
       .select('accounting_method')
       .eq('company_id', companyId)
       .single()
 
+    if (settingsError) {
+      await supabase.from('supplier_invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
+      return errorResponseFromCode('SI_CREDIT_FAILED', opLog, { requestId, details: { step: 'accounting_method' } })
+    }
     const accountingMethod = (settings?.accounting_method as AccountingMethod) || 'accrual'
 
     // Cash method: skip — no original registration entry to reverse;

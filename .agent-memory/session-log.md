@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2026-12-29 — genomförande av åtgärdsplanen
+
+Parallella ändringar för bank och lager, löner, fakturor, API, skatt och bokslut. Se docs/audits/system/plan-status.md. Isolerad PostgreSQL och syntetiska testunderlag.
+
 ## 2026-12-29 — rättningsplan för 317 poster
 
 Tre parallella dokumentgranskningar och gemensam plan med sex steg. Kontrollerade de 317 ID mot arkivets HTML och TSV. Ett ytterligare textfel på två sidor rättades med tre regressionstester. Ingen ändring av migreringar, produktion eller betalningar. HTML och PDF byggda lokalt. [Plan](../docs/audits/system/plan.md)

@@ -15,7 +15,7 @@ import {
   buildMateriellaAnlaggningsNot,
   buildUppskjutenSkattNot,
 } from './k3-noter-builder'
-import { buildAnlaggningstillgangarNote } from './anlaggningstillgangar-note'
+import { buildAnlaggningstillgangarNote, overlapsPeriod } from './anlaggningstillgangar-note'
 import { computeMedelantalAnstallda } from '@/lib/salary/medelantal'
 import { roundOre } from '@/lib/money'
 import { YEAR_END_CLOSING_SOURCE_TYPES } from '@/lib/reports/period-account-nets'
@@ -212,6 +212,7 @@ export async function buildArsredovisningData(
     fiscalPeriodId,
     (periodList ?? []) as Array<{ id: string; name: string; period_start: string; period_end: string }>,
     accountingFramework,
+    verifiedComparative,
   )
 
   let egen_kapital_changes = buildEquityChanges(balanceSheet.equity_liability_sections)
@@ -521,6 +522,7 @@ export async function buildArsredovisningData(
         persistedRd ??
         structuredDisposition ??
         'Styrelsen föreslår att årets resultat balanseras i ny räkning.',
+      report_date: narrative?.report_date ?? null,
       agm_date: persistedAgmDate,
       agm_accounts_adopted: narrative?.agm_accounts_adopted ?? null,
       agm_result_disposition_decision:
@@ -701,6 +703,7 @@ async function buildFlerarsoversikt(
   currentPeriodId: string,
   allPeriods: PeriodRow[],
   accountingFramework: AccountingFramework,
+  verifiedComparative: VerifiedComparativeSnapshot | null,
 ): Promise<FlerarsoversiktRow[]> {
   // Current year is computed from the current locked ledger. Historical rows
   // are accepted only from a verified annual-report snapshot.
@@ -712,11 +715,10 @@ async function buildFlerarsoversikt(
 
   for (const period of slice) {
     if (period.id !== currentPeriodId) {
-      const snapshot = await loadVerifiedComparativeSnapshot(
-        supabase,
-        companyId,
-        period.id,
-      ).catch(() => null)
+      // A replacement snapshot must not change the overview between reads.
+      const snapshot = verifiedComparative?.source_fiscal_period_id === period.id
+        ? verifiedComparative
+        : await loadVerifiedComparativeSnapshot(supabase, companyId, period.id).catch(() => null)
       const verifiedRow = snapshot ? overviewRowFromSnapshot(snapshot, period.name) : null
       rows.push(
         verifiedRow ?? {
@@ -856,11 +858,10 @@ async function buildK2Noter(
 
   // Avskrivningstider — derive from asset register (supplementary
   // disclosure; the statutory ÅRL 5:8 § roll-forward follows below).
-  const assets = await listAssets(supabase, companyId)
+  const assets = (await listAssets(supabase, companyId)).filter(asset => overlapsPeriod(asset, periodStart, periodEnd))
   if (assets.length > 0) {
     const byCategory = new Map<string, Set<number>>()
     for (const a of assets) {
-      if (a.disposed_at) continue
       const years = Math.round(a.useful_life_months / 12)
       if (!byCategory.has(a.category)) byCategory.set(a.category, new Set())
       byCategory.get(a.category)!.add(years)
@@ -898,6 +899,7 @@ async function buildK2Noter(
     noteNumber: notes.length + 1,
     assets: assets.map((a) => ({
       category: a.category,
+      bas_asset_account: a.bas_asset_account,
       acquisition_date: a.acquisition_date,
       acquisition_cost: a.acquisition_cost,
       salvage_value: a.salvage_value,
@@ -1025,7 +1027,9 @@ async function buildK3Noter(
   // (months elapsed / useful life) which matches what the per-component
   // depreciation engine (computeComponentDepreciation) produces over a year.
   // The fiscal period end is the as-of date for the depreciation snapshot.
-  const assets = (await listAssets(supabase, companyId)) as Asset[]
+  const assets = (await listAssets(supabase, companyId))
+    .filter(asset => overlapsPeriod(asset, periodStartIso, periodEndIso))
+    .map(asset => asset.disposed_at && asset.disposed_at > periodEndIso ? { ...asset, disposed_at: null } : asset)
   const monthsBetween = (fromIso: string, toIso: string): number => {
     const from = new Date(`${fromIso}T00:00:00Z`)
     const to = new Date(`${toIso}T00:00:00Z`)
@@ -1123,6 +1127,7 @@ async function buildK3Noter(
     noteNumber: notes.length + 1,
     assets: assets.map((a) => ({
       category: a.category,
+      bas_asset_account: a.bas_asset_account,
       acquisition_date: a.acquisition_date,
       acquisition_cost: a.acquisition_cost,
       salvage_value: a.salvage_value,

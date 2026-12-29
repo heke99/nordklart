@@ -37,6 +37,7 @@ export async function calculateSarskildLoneskatt(
   options: {
     manualAdjustment?: number
     pensionCostsBooked?: number
+    slpAlreadyBooked?: number
     rate?: number
   } = {},
 ): Promise<ProposedDisposition | null> {
@@ -66,7 +67,8 @@ export async function calculateSarskildLoneskatt(
   const manualAdjustment = options.manualAdjustment ?? 0
   const base = Math.max(0, pensionCostsBooked + manualAdjustment)
   const rate = options.rate ?? SLP_RATE
-  const slpAmount = Math.round(base * rate)
+  const slpAlreadyBooked = options.slpAlreadyBooked ?? 0
+  const slpAmount = roundOre(Math.round(base * rate) - slpAlreadyBooked)
   const rateLabel = `${roundOre(rate * 100).toLocaleString('sv-SE')} %`
 
   const computation: SlpComputation = {
@@ -77,7 +79,7 @@ export async function calculateSarskildLoneskatt(
     slpAmount,
   }
 
-  if (slpAmount === 0) {
+  if (slpAmount <= 0) {
     return null
   }
 
@@ -101,6 +103,6 @@ export async function calculateSarskildLoneskatt(
       },
     ],
     warnings: [],
-    computation: computation as unknown as Record<string, unknown>,
+    computation: { ...computation, slpAlreadyBooked },
   }
 }

@@ -1,5 +1,7 @@
 # Så rättar vi Nordklart
 
+[Genomförande, lokala omprov och öppna kontroller](plan-status.md)
+
 **Beslutsunderlag • 29 december 2026**
 
 **317 registrerade poster • 78 P0 • 188 P1 • 49 P2 • 2 att utreda**

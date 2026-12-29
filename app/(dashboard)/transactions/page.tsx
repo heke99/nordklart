@@ -212,7 +212,7 @@ export default function TransactionsPage() {
 
   // Computed lists
   const uncategorizedTransactions = transactions
-    .filter((t) => t.is_business === null && !t.is_ignored && !exitingIds.has(t.id))
+    .filter((t) => t.is_business === null && !t.journal_entry_id && !t.transaction_voucher_links?.length && !t.is_ignored && !exitingIds.has(t.id))
     .sort((a, b) => {
       const aHasMatch = a.potential_invoice || a.potential_supplier_invoice ? 1 : 0
       const bHasMatch = b.potential_invoice || b.potential_supplier_invoice ? 1 : 0
@@ -288,14 +288,16 @@ export default function TransactionsPage() {
     const [{ data: txData, error: txError }, { count: uncatCount }] = await Promise.all([
       supabase
         .from('transactions')
-        .select('*')
+        .select('*, transaction_voucher_links(journal_entry_id, allocated_amount)')
         .eq('company_id', company.id)
         .order('date', { ascending: false })
         .limit(PAGE_SIZE),
       supabase
         .from('transactions')
-        .select('*', { count: 'exact', head: true })
+        .select('id, transaction_voucher_links()', { count: 'exact', head: true })
         .eq('company_id', company.id)
+        .is('transaction_voucher_links', null)
+        .is('journal_entry_id', null)
         .is('is_business', null)
         // Same predicate as lib/worklist countUnbookedTransactions — ignored
         // rows are handled, not pending.
@@ -372,7 +374,7 @@ export default function TransactionsPage() {
     const offset = transactions.length
     const { data: txData, error: txError } = await supabase
       .from('transactions')
-      .select('*')
+      .select('*, transaction_voucher_links(journal_entry_id, allocated_amount)')
       .eq('company_id', company.id)
       .order('date', { ascending: false })
       .range(offset, offset + PAGE_SIZE - 1)

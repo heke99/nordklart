@@ -38,11 +38,18 @@ function makeSupabase(tables: Record<string, unknown>, rpcResult: { data: unknow
     fromCalls.push(table)
     const q: Record<string, unknown> = {}
     let rangeFrom = 0
+    let history = false
     for (const m of ['select', 'eq', 'in', 'gte', 'lte', 'lt', 'or', 'order', 'not', 'is']) q[m] = () => q
+    q.select = (fields: string) => {
+      history = fields.includes('salary_runs!inner')
+      return q
+    }
     q.range = (a: number) => { rangeFrom = a; return q }
     q.single = async () => ({ data: tables[table], error: null })
-    q.then = (resolve: (v: unknown) => void) =>
+    q.then = (resolve: (v: unknown) => void) => {
+      if (history) return resolve({ data: tables.history ?? [], error: tables.historyError ?? null })
       resolve({ data: rangeFrom === 0 ? (Array.isArray(tables[table]) ? tables[table] : []) : [], error: null })
+    }
     return q
   }
   return { client: { from, rpc } as never, rpc, fromCalls }
@@ -90,5 +97,58 @@ describe('runSalaryCalculation', () => {
 
     const result = await runSalaryCalculation({ supabase: client, companyId: COMPANY, salaryRunId: 'run-1', log, requestId: 'r' })
     expect(result).toMatchObject({ ok: false, code: 'SALARY_RUN_CALCULATE_FAILED' })
+  })
+})
+
+describe('L6–7 persistence of year totals', () => {
+  it('refuses to write after a history error', async () => {
+    const {client, rpc} = makeSupabase({
+      salary_runs: RUN, salary_run_employees: [employee('e1')], historyError: {message:'failed'},
+    }, {data: RUN, error:null})
+    const result = await runSalaryCalculation({supabase:client,companyId:COMPANY,salaryRunId:RUN.id,log,requestId:'r'})
+    expect(result).toMatchObject({ok:false,code:'DATABASE_ERROR'})
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('persists previous adjusted pay plus current pay', async () => {
+    const {client,rpc} = makeSupabase({
+      salary_runs:RUN, salary_run_employees:[employee('e1',{monthly_salary:21000})],
+      history:[{employee_id:'e1',gross_salary:21000,tax_withheld:6300,tax_withheld_override:6100,net_salary:14700}],
+    }, {data:RUN,error:null})
+    const result = await runSalaryCalculation({supabase:client,companyId:COMPANY,salaryRunId:RUN.id,log,requestId:'r'})
+    expect(result.ok).toBe(true)
+    expect(rpc.mock.calls[0][1].p_employees[0].update).toMatchObject({ytd_gross:42000,ytd_net:29600,ytd_tax:12400})
+  })
+
+  it('rejects negative net after an excessive advance before writing', async () => {
+    const row = employee('e1')
+    row.line_items.push({...row.line_items[0],item_type:'net_deduction_advance',amount:50000,is_net_deduction:true})
+    const {client,rpc} = makeSupabase({salary_runs:RUN,salary_run_employees:[row]},{data:RUN,error:null})
+    const result = await runSalaryCalculation({supabase:client,companyId:COMPANY,salaryRunId:RUN.id,log,requestId:'r'})
+    expect(result).toMatchObject({ok:false,code:'VALIDATION_ERROR'})
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('F27, F33, L5, L9 calendar to persisted pay', () => {
+  it.each([
+    ['sick',8,1,20224.62,2520],
+    ['sick',8,2,20024.62,2520],
+    ['unpaid_leave',8,1,20000,2400],
+    ['unpaid_leave',4,1,20500,2460],
+    ['unpaid_leave',8,2,19000,2280],
+    ['vab',8,1,20000,2520],
+    ['parental',4,1,20500,2520],
+  ] as const)('%s %i hours for %i days', async (absence_type,hours,count,gross,accrual) => {
+    const {client,rpc} = makeSupabase({
+      salary_runs:RUN, salary_run_employees:[employee('e1',{monthly_salary:21000,vacation_rule:'procentregeln'})],
+      salary_absence_days:Array.from({length:count},(_,i)=>({employee_id:'e1',absence_date:`2026-03-${10+i}`,absence_type,hours})),
+    }, {data:RUN,error:null})
+    const result = await runSalaryCalculation({supabase:client,companyId:COMPANY,salaryRunId:RUN.id,log,requestId:'r'})
+    expect(result.ok).toBe(true)
+    const row=rpc.mock.calls[0][1].p_employees[0]
+    expect(row.update.gross_salary).toBe(gross)
+    expect(row.update.vacation_accrual).toBe(accrual)
+    if (absence_type==='sick') expect(row.insert_lines.filter((line:{item_type:string})=>line.item_type==='sick_karens')).toHaveLength(1)
   })
 })

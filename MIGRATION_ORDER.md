@@ -3,7 +3,7 @@
 > Genererad av `node scripts/checks/migration-integrity.mjs --write`.
 > Ändra inte filen manuellt.
 
-Antal SQL-migreringar: **494**.
+Antal SQL-migreringar: **505**.
 
 ## Kända versionskollisioner som måste reconcileras framåtriktat
 
@@ -518,3 +518,14 @@ Verktyget jämför både `supabase_migrations.schema_migrations` och Nordklarts 
 | 492 | 20261001120000 | `20261001120000_agent_response_cache.sql` | `425fa11d3c06a79c457c090078e172e68bf8e09696039a4548be4ccfad50cf57` |
 | 493 | 20261001130000 | `20261001130000_recurring_invoices_v2.sql` | `f925f8a39f26e4d565e8e97e373b8d8c1c448b7f3bfba7bff6beffa262ca1722` |
 | 494 | 20261001140000 | `20261001140000_prior_period_correction_source.sql` | `e2641c0f365386785e4e32ce114dd5c4297dcb8975ecc1bcf2bbe37c71b2eabb` |
+| 495 | 20261229110000 | `20261229110000_customer_invoice_contract.sql` | `7537f742fd21543f94a5f2fa40976719173ae3954bc172006c2cd445965ed9fb` |
+| 496 | 20261229110100 | `20261229110100_bank_booking_links.sql` | `e20d513a73e616dc5d3a24257d07e15b96ed72ff1eb415d5bf241576c3959982` |
+| 497 | 20261229113000 | `20261229113000_salary_defaults.sql` | `d4d3e012c1a83cd1cfe140ecf7d4745d5fc94a98ecbb153ba0e81a87cf2521a1` |
+| 498 | 20261229113500 | `20261229113500_active_employee_identity.sql` | `e3bf579f2ae71cc8ceafe499ccaa5c8ef8ef640f260a41b66d240f5b06dce6e5` |
+| 499 | 20261229121000 | `20261229121000_inventory_revision.sql` | `7629683c104f767bea3bab3fca39365b069ca587e522e0552985d519911b7c31` |
+| 500 | 20261229123000 | `20261229123000_save_tax_declaration.sql` | `4488108a558d34bb5a71cbdda8a30017d6130da4a7cdf80760bc237352728046` |
+| 501 | 20261229124000 | `20261229124000_payment_corrections.sql` | `5538423ac8f137b35b7fd5435edbce9751f7fe3a5b6b7ed2ae3f067a96bfe817` |
+| 502 | 20261229125000 | `20261229125000_period_checkout.sql` | `b68dd19f6c4aa91b112932903e0aebf2339915638fbd360b063c1eb1e4a8178e` |
+| 503 | 20261229130000 | `20261229130000_annual_report_decisions.sql` | `e084860a9a92633bfe5e702dfac5408448e8ff366ed93a6f45f280437811c0e0` |
+| 504 | 20261229180000 | `20261229180000_salary_calendar_atomic.sql` | `f0f89979a0377b61f4200e46ec3cf554708263c7dbf6ece5b39692cf97e9918f` |
+| 505 | 20261229181000 | `20261229181000_salary_calculation_revision.sql` | `cc6c2fcc8dcc9d941f352aedd888d4d5886059cd24b7e4039eb4030a21383d90` |

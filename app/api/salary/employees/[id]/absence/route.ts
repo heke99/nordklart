@@ -82,41 +82,16 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
     if (!validation.success) return validation.response
     const body = validation.data
 
-    // Upsert via DELETE+INSERT on the natural key (employee, date, type) so the
-    // notes/hours/run-link can be replaced cleanly. The unique index makes ON
-    // CONFLICT viable too, but Supabase's typed client doesn't expose
-    // onConflict for our composite key without a named constraint name —
-    // delete-then-insert keeps the pattern consistent with token-store.ts.
-    const { error: deleteError } = await supabase
-      .from('salary_absence_days')
-      .delete()
-      .eq('company_id', companyId)
-      .eq('employee_id', employeeId)
-      .eq('absence_date', body.absence_date)
-      .eq('absence_type', body.absence_type)
-
-    if (deleteError) {
-      return NextResponse.json({ error: deleteError.message }, { status: 500 })
-    }
-
-    const { data, error } = await supabase
-      .from('salary_absence_days')
-      .insert({
-        company_id: companyId,
-        employee_id: employeeId,
-        absence_date: body.absence_date,
-        absence_type: body.absence_type,
-        hours: body.hours,
-        notes: body.notes ?? null,
-        salary_run_employee_id: body.salary_run_employee_id ?? null,
-      })
-      .select()
-      .single()
+    const { data, error } = await supabase.rpc('save_salary_day', {
+      p_company_id: companyId, p_employee_id: employeeId, p_hours: body.hours,
+      p_notes: body.notes ?? null, p_run_employee_id: body.salary_run_employee_id ?? null,
+      p_date: body.absence_date, p_absence_type: body.absence_type,
+    })
 
     if (error) {
       // The 24h cap trigger raises check_violation when worked + absence > 24h
       // for the same date. Surface a clean 409 with the Swedish message.
-      if (error.message?.includes('Total tid') || error.code === '23514') {
+      if (error.message?.includes('Total tid') || error.code === '23514' || error.code === '22023') {
         return NextResponse.json({ error: error.message }, { status: 409 })
       }
       return NextResponse.json({ error: error.message }, { status: 500 })

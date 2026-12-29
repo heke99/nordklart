@@ -1,3 +1,4 @@
+import { forPayrollCalculation } from '@/lib/salary/employee-identity'
 /**
  * Shared AGI XML generation + persistence orchestration.
  *
@@ -330,7 +331,7 @@ export async function generateAgiDeclaration(
       const effectiveTax = sre.tax_withheld_override ?? sre.tax_withheld
       const effectiveAvgifterBasis = sre.avgifter_basis_override ?? sre.avgifter_basis
       return {
-        personnummer: emp?.personnummer ?? '',
+        personnummer: forPayrollCalculation(emp?.personnummer ?? ''),
         specificationNumber: emp?.specification_number ?? 0,
         removed: Boolean(sre.removed_from_agi),
         grossSalary: sre.gross_salary,

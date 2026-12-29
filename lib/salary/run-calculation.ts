@@ -1,3 +1,6 @@
+import { payHistory } from './pay-history'
+import { effectivePay, isNetDeduction } from './effective-pay'
+import { forPayrollCalculation } from '@/lib/salary/employee-identity'
 /**
  * Shared salary-calculation orchestration.
  *
@@ -230,30 +233,13 @@ export async function runSalaryCalculation(
     }
   }
 
-  // 6. YTD aggregation across prior BOOKED runs in the same period_year.
-  //    Drives the engine's progressive-tax + capped-avgift calculations.
-  const { data: priorRuns } = await supabase
-    .from('salary_run_employees')
-    .select(
-      'employee_id, gross_salary, tax_withheld, net_salary, salary_run:salary_runs!inner(period_year, period_month, status)',
-    )
-    .eq('company_id', companyId)
-    .eq('salary_run.period_year', run.period_year)
-    .eq('salary_run.status', 'booked')
-    .lt('salary_run.period_month', run.period_month)
-
-  const ytdByEmployee = new Map<string, { gross: number; tax: number; net: number }>()
-  for (const prior of (priorRuns || []) as Array<{
-    employee_id: string
-    gross_salary: number
-    tax_withheld: number
-    net_salary: number
-  }>) {
-    const current = ytdByEmployee.get(prior.employee_id) || { gross: 0, tax: 0, net: 0 }
-    current.gross += prior.gross_salary
-    current.tax += prior.tax_withheld
-    current.net += prior.net_salary
-    ytdByEmployee.set(prior.employee_id, current)
+  // 6. Booked payments in the same calendar year, including earlier
+  // bookings on the same payment date. The current run is still in draft.
+  let ytdByEmployee: Awaited<ReturnType<typeof payHistory>>
+  try {
+    ytdByEmployee = await payHistory(supabase, companyId, run.payment_date)
+  } catch {
+    return { ok: false, code: 'DATABASE_ERROR', details: { reason: 'salary_history_unavailable' } }
   }
 
   // 7. Pay period bounds — used to load per-day absence + worked-day records.
@@ -340,6 +326,7 @@ export async function runSalaryCalculation(
 
   // Surfaced as warnings — UI / agent shows alongside the successful
   // calculation, not an error.
+  const warnings: string[] = []
   const lakarintygEmployees: string[] = []
   const fkReportingEmployees: string[] = []
 
@@ -368,7 +355,9 @@ export async function runSalaryCalculation(
     const absenceResult = deriveAbsenceFromRows({
       employeeId: emp.id,
       rows: absenceRows,
-      monthlySalary: emp.monthly_salary || 0,
+      // Calendar convention for monthly pay is five equal weekdays.
+      monthlySalary: roundOre((emp.monthly_salary || 0) * emp.employment_degree / 100),
+      scheduledHoursPerDay: 8 * emp.employment_degree / 100,
       payrollConfig: config,
       periodStart,
       periodEnd,
@@ -506,9 +495,9 @@ export async function runSalaryCalculation(
         amount: li.amount as number,
         isTaxable: li.is_taxable as boolean,
         isAvgiftBasis: li.is_avgift_basis as boolean,
-        isVacationBasis: li.is_vacation_basis as boolean,
-        isGrossDeduction: li.is_gross_deduction as boolean,
-        isNetDeduction: li.is_net_deduction as boolean,
+        isVacationBasis: !isNetDeduction(li) && Boolean(li.is_vacation_basis),
+        isGrossDeduction: !isNetDeduction(li) && Boolean(li.is_gross_deduction),
+        isNetDeduction: isNetDeduction(li),
       }))
     const derivedLineItems = absenceResult.lineItems.map((li) => ({
       itemType: li.item_type as SalaryLineItemType,
@@ -558,7 +547,7 @@ export async function runSalaryCalculation(
         jamkningValidFrom: emp.jamkning_valid_from,
         jamkningValidTo: emp.jamkning_valid_to,
         fSkattStatus: emp.f_skatt_status,
-        personnummer: emp.personnummer,
+        personnummer: forPayrollCalculation(emp.personnummer),
         paymentDate: run.payment_date,
         vacationRule: emp.vacation_rule,
         vacationDaysPerYear: emp.vacation_days_per_year,
@@ -582,6 +571,23 @@ export async function runSalaryCalculation(
         taxAmount: r.taxAmount,
       })),
     )
+
+    const pay = effectivePay({
+      gross_salary: result.grossSalary,
+      tax_withheld: result.taxWithheld,
+      tax_withheld_override: sre.tax_withheld_override,
+      net_salary: result.netSalary,
+    })
+    if (!pay.valid || result.netSalary < 0) {
+      return {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        details: { issues: [`${emp.first_name} ${emp.last_name}: Kontrollera skatteavdrag och nettolön före beräkning.`] },
+      }
+    }
+    if (result.taxShortfall > 0) {
+      warnings.push(`${emp.first_name} ${emp.last_name}: Kontantlönen räcker inte för hela skatteavdraget. Skillnad ${result.taxShortfall} kr.`)
+    }
 
     // Aggregated absence counts derived from per-day records.
     const vacationDays = (sre.line_items || [])
@@ -685,7 +691,6 @@ export async function runSalaryCalculation(
   }
 
   // 10. Warnings — non-blocking annotations the caller should surface.
-  const warnings: string[] = []
   if (taxTableSource === 'fallback') {
     warnings.push(
       `Skatteverkets skattetabell-API är inte nåbart — beräkningen använder lokal reservdata för ${paymentYear}. Kontrollera att Skatteverket inte publicerat ändringar innan lönekörningen bokförs.`,

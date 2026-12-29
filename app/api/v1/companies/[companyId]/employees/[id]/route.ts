@@ -1,3 +1,4 @@
+import { readEmployeeIdentity } from '@/lib/salary/employee-identity'
 /**
  * /api/v1/companies/{companyId}/employees/{id}
  *
@@ -93,7 +94,7 @@ type ExistingRow = {
  */
 function maskExistingForResponse(row: ExistingRow): Record<string, unknown> {
   const { personnummer, ...rest } = row
-  return { ...rest, personnummer_masked: maskPersonnummer(personnummer) }
+  return { ...rest, personnummer_masked: maskPersonnummer(readEmployeeIdentity(personnummer)) }
 }
 
 registerEndpoint({
@@ -165,7 +166,7 @@ export const GET = withApiV1<{ params: Promise<{ companyId: string; id: string }
       return v1ErrorResponseFromCode('EMPLOYEE_NOT_FOUND', ctx.log, { requestId: ctx.requestId })
     }
 
-    return ok(data, { requestId: ctx.requestId })
+    return ok({ ...data, personnummer: readEmployeeIdentity(data.personnummer) }, { requestId: ctx.requestId })
   },
 )
 
@@ -388,10 +389,10 @@ registerEndpoint({
   useWhen:
     'An employee has left the company and should no longer appear in active rosters or default to new salary runs.',
   doNotUseFor:
-    'Reactivating later (PATCH `is_active=true` instead). Hard-deleting (not supported — retention).',
+    'Rehiring (create a new active employment record). Hard-deleting (not supported — retention).',
   pitfalls: [
     'Idempotent: deleting an already-inactive employee returns 204 No Content (the same as the first call).',
-    'The row is NOT removed from the database — re-creating with the same personnummer returns 409 EMPLOYEE_DUPLICATE_PERSONNUMMER even after soft-delete.',
+    'The previous employment remains in the database. Only active employment records block re-hiring.',
     'Past salary runs still reference this employee; their data continues to surface in GET /salary-runs/{id} and SIE exports.',
   ],
   example: {

@@ -364,13 +364,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
     // Best-effort VIES validation. Resolve BEFORE the insert so the
     // resulting row reflects the validation state atomically and the
     // API response can't expose stale vat_number_validated.
-    let vatValidated = false
     let vatValidatedAt: string | null = null
     if (body.customer_type === 'eu_business' && body.vat_number) {
       try {
         const vatResult = await validateVatNumber(body.vat_number)
         if (vatResult.valid) {
-          vatValidated = true
           vatValidatedAt = new Date().toISOString()
         }
       } catch (err) {
@@ -394,7 +392,6 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         country: body.country ?? 'Sweden',
         org_number: body.org_number ?? null,
         vat_number: body.vat_number ?? null,
-        vat_number_validated: vatValidated,
         vat_number_validated_at: vatValidatedAt,
         language: body.language ?? 'sv',
         default_payment_terms: body.default_payment_terms ?? 30,

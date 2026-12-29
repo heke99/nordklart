@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-29 — genomförande av åtgärdsplanen
+
+Se docs/audits/system/plan-status.md för riktade prov. Chromium 390 och 1280 med simulerat API för personalkort. Separata lagerprov gav 23 enhetsprov och 6 PostgreSQL-prov godkända. Full körning pågår.
+
 ## 2026-12-29 — rättningsplan för 317 poster
 
 NY-20261229-001 i ren arbetskopia med matchande beroenden. npm test -- tests/unit/public-purchase-terms.test.ts gav 3 fel före och 3 godkända efter. npm run typecheck, npm run check:guards och ESLint för de tre berörda filerna godkända. npm test --prefix tests/audit gav 42/42. tests/audit/plan.py kontrollerade 317/317, prioriteter, 50 arbeten och källrader. plan_check.py provade filter, arbetsstatus, kryss, säkerhetskopia och mobil i Chromium. Avläst PDF med 317 ID och 40 sidor. Full produktsvit, produktionsprov och externa omprov ingick inte i detta planpass. [Plan](../docs/audits/system/plan.md)

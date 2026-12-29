@@ -359,7 +359,7 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
       }
 
       // 5. Resolve URL companyId and verify access.
-      const resolvedParams = (await params.params) as Record<string, string | string[] | undefined>
+      const resolvedParams = ((await params?.params) ?? {}) as Record<string, string | string[] | undefined>
       const rawCompanyId = resolvedParams.companyId
       const companyId = typeof rawCompanyId === 'string' ? rawCompanyId : undefined
 
@@ -434,12 +434,14 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
         })
       }
 
+      // A preview must neither return a committed result nor consume its key.
+      const dryRun = isDryRun(request, url)
       // 7. If idempotency-key supplied, check for cached response. Routes
       //    without a :companyId segment (e.g. global webhook-delivery retry)
       //    cache under a NULL company scope — still isolated per user+key.
       let bodyForHash: unknown = null
       let workingRequest = request
-      if (idempotencyKey && isMutation) {
+      if (!dryRun && idempotencyKey && isMutation) {
         const { body, cloned } = await readBodyForHash(request)
         bodyForHash = body
         workingRequest = cloned
@@ -464,9 +466,6 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
         }
       }
 
-      // 8. Dry-run resolution.
-      const dryRun = isDryRun(workingRequest, url)
-
       const ctx: ApiV1Context = {
         requestId,
         log: userLog.child({ companyId }),
@@ -485,7 +484,7 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
       const response = await handler(workingRequest, ctx, params)
 
       // 10. Persist idempotency cache (best-effort).
-      if (idempotencyKey && isMutation && response.status < 500) {
+      if (!dryRun && idempotencyKey && isMutation && response.status < 500) {
         try {
           const body = await response.clone().json().catch(() => ({}))
           const reqHash = hashRequest({ method: request.method, path, body: bodyForHash })

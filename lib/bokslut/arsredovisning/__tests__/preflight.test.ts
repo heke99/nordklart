@@ -1,3 +1,4 @@
+import { buildK2FormalReportModel } from '../../formal-report/k2-model'
 import { describe, expect, it } from 'vitest'
 import { runAnnualReportPreflight } from '../preflight'
 import type { ArsredovisningData } from '../types'
@@ -12,11 +13,17 @@ function validData(): ArsredovisningData {
       period_end: '2025-12-31',
     },
     accounting_framework: 'k2',
-    formal_report: {
-      totals: {
-        resultatEfterFinansiellaPoster: { current: 19843.5, previous: 0 },
-      },
-    } as ArsredovisningData['formal_report'],
+    formal_report: buildK2FormalReportModel({
+      preClosing: [
+        { account_number: '3001', account_name: 'Försäljning', closing_credit: 21300, closing_debit: 0 },
+        { account_number: '6110', account_name: 'Material', closing_credit: 0, closing_debit: 1456 },
+      ],
+      full: [
+        { account_number: '1930', account_name: 'Bank', closing_credit: 0, closing_debit: 25150 },
+        { account_number: '2099', account_name: 'Resultat', closing_credit: 19844, closing_debit: 0 },
+        { account_number: '2091', account_name: 'Balanserad vinst', closing_credit: 5306, closing_debit: 0 },
+      ],
+    }, null),
     forvaltningsberattelse: {
       description: 'Bolaget utvecklar och säljer energitjänster.',
       important_events: 'Inga väsentliga händelser.',
@@ -30,6 +37,7 @@ function validData(): ArsredovisningData {
         { label: 'Utgående balans', amount: 29294.19, row_kind: 'closing' },
       ],
       resultatdisposition: '4 094,19 kr balanseras i ny räkning.',
+      report_date: '2026-04-29',
       agm_date: '2026-05-20',
       agm_accounts_adopted: true,
       agm_result_disposition_decision: 'Resultatet disponeras enligt styrelsens förslag.',

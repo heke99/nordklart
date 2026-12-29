@@ -1,3 +1,4 @@
+import { loadSalaryDefaults } from '@/lib/salary/defaults'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { validateBody } from '@/lib/api/validate'
@@ -64,6 +65,11 @@ export const POST = withRouteContext(
     })
     if (!validation.success) return validation.response
     const body = validation.data
+    if (body.voucher_series === undefined) {
+      const defaults = await loadSalaryDefaults(ctx.supabase, ctx.companyId!)
+      if (!defaults) return NextResponse.json({ error: 'Löneinställningar kunde inte läsas' }, { status: 500 })
+      body.voucher_series ??= defaults.voucher_series
+    }
 
     const { data: existing } = await supabase
       .from('salary_runs')

@@ -1,3 +1,5 @@
+import { fundIncome, listExistingPeriodiseringsfonder } from '@/lib/bokslut/reserves/periodiseringsfond-service'
+import { sruCompanyId } from './identity'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import type { FiscalPeriod } from '@/types'
@@ -97,51 +99,10 @@ export async function estimatePeriodiseringsfondSchablon(
   periodStart: string,
   periodEnd: string,
 ): Promise<{ amount: number; openingFunds: number; rate: number | null }> {
-  const lines = await fetchAllRows<{
-    debit_amount: number | string | null
-    credit_amount: number | string | null
-  }>(({ from, to }) =>
-    supabase
-      .from('journal_entry_lines')
-      .select('debit_amount, credit_amount, journal_entries!inner(company_id, fiscal_period_id, status, source_type)')
-      .eq('journal_entries.company_id', companyId)
-      .eq('journal_entries.fiscal_period_id', fiscalPeriodId)
-      .eq('journal_entries.source_type', 'opening_balance')
-      .in('journal_entries.status', ['posted', 'reversed'])
-      .gte('account_number', '2110')
-      .lte('account_number', '2139')
-      .order('id', { ascending: true })
-      .range(from, to),
-  )
-
-  let openingFunds = lines.reduce(
-    (sum, l) => sum + (Number(l.credit_amount) || 0) - (Number(l.debit_amount) || 0),
-    0,
-  )
-
-  // No opening-balance voucher in this period (first year in Nordklart with
-  // history in earlier periods): take the ledger balance before the start.
-  if (lines.length === 0) {
-    const prior = await fetchAllRows<{
-      debit_amount: number | string | null
-      credit_amount: number | string | null
-    }>(({ from, to }) =>
-      supabase
-        .from('journal_entry_lines')
-        .select('debit_amount, credit_amount, journal_entries!inner(company_id, status, entry_date)')
-        .eq('journal_entries.company_id', companyId)
-        .in('journal_entries.status', ['posted', 'reversed'])
-        .lt('journal_entries.entry_date', periodStart)
-        .gte('account_number', '2110')
-        .lte('account_number', '2139')
-        .order('id', { ascending: true })
-        .range(from, to),
-    )
-    openingFunds = prior.reduce(
-      (sum, l) => sum + (Number(l.credit_amount) || 0) - (Number(l.debit_amount) || 0),
-      0,
-    )
-  }
+  // The preceding period already contains its opening balances. Looking further
+  // back would count each annual carry-forward as another allocation.
+  const funds = await listExistingPeriodiseringsfonder(supabase, companyId, periodEnd, fiscalPeriodId)
+  const openingFunds = funds.reduce((sum, fund) => sum + Math.max(0, fund.opening_balance), 0)
 
   if (openingFunds <= 0) return { amount: 0, openingFunds: 0, rate: null }
 
@@ -150,10 +111,10 @@ export async function estimatePeriodiseringsfondSchablon(
     .select('schablonintakt_rate')
     .eq('tax_year', Number(periodEnd.slice(0, 4)))
     .maybeSingle()
-  const rate = ruleset ? Number(ruleset.schablonintakt_rate) : null
-  if (rate === null || !Number.isFinite(rate)) return { amount: 0, openingFunds, rate: null }
+  const rate = ruleset?.schablonintakt_rate != null ? Number(ruleset.schablonintakt_rate) : null
+  if (rate === null || !Number.isFinite(rate) || rate <= 0) return { amount: 0, openingFunds, rate: null }
 
-  return { amount: truncateToKrona(openingFunds * rate), openingFunds, rate }
+  return { amount: fundIncome(openingFunds, rate, { period_start: periodStart, period_end: periodEnd }), openingFunds, rate }
 }
 
 function createEmptyINK2SRutor(fyStart: string, fyEnd: string): INK2SRutor {
@@ -395,12 +356,16 @@ export async function generateINK2Declaration(
   ink2s['7750'] = resultAfterFinancial < 0 ? Math.abs(resultAfterFinancial) : 0
   ink2s['7651'] = ink2r['7528']
 
+  const invalidLoss = adjustments.some((row) =>
+    ['7763', '7671', '7672'].includes(row.field_code) && row.amount < 0)
   for (const code of INK2S_ADJUSTABLE_CODES) {
+    if (invalidLoss && ['7763', '7671', '7672'].includes(code)) continue
     if (code === '7651') continue
     ink2s[code] = truncateToKrona(approvedAdjustmentAmount(adjustments, code))
   }
 
-  const hasAdjustment = (code: string) => adjustments.some((row) => row.field_code === code)
+  const hasAdjustment = (code: string) => adjustments.some((row) =>
+    row.field_code === code && (!row.requires_review || Boolean(row.approved_at)))
 
   const nonDeductible = sumNonDeductibleCosts(accountBalances)
   if (!hasAdjustment('7653') && nonDeductible > 0) {
@@ -422,13 +387,25 @@ export async function generateINK2Declaration(
     '7011': fyStart,
     '7012': fyEnd,
     '7104': ink2s['7670'],
-    '7114': ink2s['7770'],
+    // SKV 294, INK2 1.2 includes both 4.16 and the restricted amount in 4.14c.
+    '7114': ink2s['7770'] + ink2s['7672'],
   }
 
   const readinessIssues = [
     issue('ink2r_mapped', 'ok', 'INK2R har beräknats från bokförda konton.', 'ink2-engine'),
     issue('ink2s_calculated', 'ok', 'INK2S har beräknats från resultat, skatt och godkända skattemässiga justeringar.', 'ink2-engine'),
   ]
+
+  if (!sruCompanyId(settings?.org_number)) {
+    const message = 'Ett organisationsnummer krävs för deklarationsfilen.'
+    warnings.push(message)
+    readinessIssues.push(issue('invalid_company_id', 'blocker', message, 'company_settings'))
+  }
+  if (invalidLoss) {
+    const message = 'Ange underskott och reduktioner i 4.14 som positiva belopp.'
+    warnings.push(message)
+    readinessIssues.push(issue('invalid_loss_amount', 'blocker', message, 'ink2s'))
+  }
 
   if (!(period as FiscalPeriod).is_closed) {
     const message = 'Räkenskapsåret är inte stängt. Stäng bokslutet innan deklarationspaketet markeras som färdigt.'
@@ -450,7 +427,7 @@ export async function generateINK2Declaration(
 
   for (const message of pendingAdjustmentMessages) {
     warnings.push(message)
-    readinessIssues.push(issue('tax_adjustment_needs_review', 'warning', message, 'tax_declaration_adjustments'))
+    readinessIssues.push(issue('tax_adjustment_needs_review', 'blocker', message, 'tax_declaration_adjustments'))
   }
 
   if (nonDeductible > 0 && hasAdjustment('7653')) {
@@ -459,7 +436,7 @@ export async function generateINK2Declaration(
     readinessIssues.push(issue('possible_non_deductible_expenses', 'warning', message, 'account_rules'))
   }
 
-  if (ink2r['7321'] > 0 && !hasAdjustment('7654') && schablon.rate === null) {
+  if (schablon.openingFunds > 0 && !hasAdjustment('7654') && schablon.rate === null) {
     const message = 'Periodiseringsfond finns men statslåneräntan för året saknas, så schablonintäkten (ruta 7654) kunde inte beräknas.'
     warnings.push(message)
     readinessIssues.push(issue('periodiseringsfond_schablon_missing', 'blocker', message, 'ink2s'))

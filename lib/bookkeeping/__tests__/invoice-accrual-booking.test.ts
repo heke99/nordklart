@@ -13,6 +13,11 @@ import { roundOre } from '@/lib/money'
 // net to the 17xx/29xx interim account instead of the P&L account, while
 // VAT and AR/AP lines stay untouched.
 
+vi.mock('@/lib/vat/deduction', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/vat/deduction')>(),
+  getVatDeductionPercent: async () => 100,
+}))
+
 vi.mock('../engine', () => ({
   findFiscalPeriod: vi.fn().mockResolvedValue('period-1'),
   createJournalEntry: vi.fn().mockImplementation(

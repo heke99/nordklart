@@ -1,3 +1,5 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { activeYearEndPurchase, expiredYearEndPurchase } from '@/lib/billing/year-end-purchase'
 import { redirect } from 'next/navigation'
 import { CheckCircle2, CircleAlert, ReceiptText } from 'lucide-react'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
@@ -17,7 +19,7 @@ type VersionRow = { id: string; plan_id: string; price_excl_vat: number | string
 type SubscriptionRow = { id: string; plan_version_id: string | null; status: string; current_period_end: string | null; grace_ends_at: string | null; external_provider: string | null; cancel_at_period_end: boolean }
 type ItemRow = { id: string; plan_version_id: string; status: string; current_period_end: string | null; grace_ends_at: string | null; quantity: number | string }
 type GrantRow = { id: string; grant_type: string; status: string; starts_at: string; expires_at: string | null }
-type PurchaseRow = { id: string; plan_version_id: string | null; purchase_type: string; status: string; price_excl_vat: number | string; currency: string; fiscal_period_id: string | null; created_at: string }
+type PurchaseRow = { access_starts_at: string | null; access_expires_at: string | null; permanent_access: boolean; access_revoked_at: string | null; id: string; plan_version_id: string | null; purchase_type: string; status: string; price_excl_vat: number | string; currency: string; fiscal_period_id: string | null; created_at: string }
 type PeriodRow = { id: string; name: string; period_start: string; period_end: string }
 type BillingEventRow = { id: string; event_type: string; amount_excl_vat: number | string | null; currency: string; created_at: string }
 type ChangeRequestRow = { id: string; request_type: 'change_plan' | 'cancel_subscription'; status: string; requested_at: string; target_plan_version_id: string | null }
@@ -76,25 +78,6 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     ? query.feature
     : null
 
-  // Cancel return from Stripe: mark the local checkout session failed so the
-  // open-session guard doesn't block a retry until Stripe's 24h expiry.
-  // Scoped to the active company + created/open status; a later paid webhook
-  // still completes the purchase (stripe_finalize_checkout_v2 only skips
-  // sessions already marked completed).
-  if (
-    query.checkout === 'cancelled'
-    && query.checkout_id
-    && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query.checkout_id)
-    && canManageBilling
-  ) {
-    await createServiceClient()
-      .from('billing_checkout_sessions')
-      .update({ status: 'failed' })
-      .eq('id', query.checkout_id)
-      .eq('company_id', companyId)
-      .in('status', ['created', 'open'])
-  }
-
   const [
     subscriptionsRes,
     itemsRes,
@@ -110,6 +93,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     changeRequestsRes,
     invoicesRes,
     baseFeatureAccess,
+    yearEndAccess,
   ] = await Promise.all([
     supabase.from('company_subscriptions').select('id,plan_version_id,status,current_period_end,grace_ends_at,external_provider,cancel_at_period_end').eq('company_id', companyId).order('created_at', { ascending: false }).limit(10),
     supabase.from('company_subscription_items').select('id,plan_version_id,status,current_period_end,grace_ends_at,quantity').eq('company_id', companyId).order('created_at', { ascending: false }).limit(20),
@@ -122,8 +106,8 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       .or('expires_at.is.null,expires_at.gt.now')
       .order('created_at', { ascending: false })
       .limit(20),
-    supabase.from('one_time_purchases').select('id,plan_version_id,purchase_type,status,price_excl_vat,currency,fiscal_period_id,created_at').eq('company_id', companyId).order('created_at', { ascending: false }).limit(20),
-    supabase.from('fiscal_periods').select('id,name,period_start,period_end').eq('company_id', companyId).order('period_end', { ascending: false }).limit(20),
+    supabase.from('one_time_purchases').select('id,plan_version_id,purchase_type,status,access_starts_at,access_expires_at,permanent_access,access_revoked_at,price_excl_vat,currency,fiscal_period_id,created_at').eq('company_id', companyId).order('created_at', { ascending: false }).limit(20),
+    supabase.from('fiscal_periods').select('id,name,period_start,period_end').eq('company_id', companyId).lte('period_end', stockholmToday()).order('period_end', { ascending: false }),
     supabase.from('billing_events').select('id,event_type,amount_excl_vat,currency,created_at').eq('company_id', companyId).order('created_at', { ascending: false }).limit(12),
     supabase.from('bankgiro_applications').select('id,status,provider_setup_status,documents_status,updated_at').eq('company_id', companyId).order('updated_at', { ascending: false }).limit(1),
     supabase.from('company_billing_profiles').select('stripe_customer_id').eq('company_id', companyId).maybeSingle(),
@@ -136,12 +120,15 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     supabase.from('company_subscription_change_requests').select('id,request_type,status,requested_at,target_plan_version_id').eq('company_id', companyId).order('requested_at', { ascending: false }).limit(20),
     supabase.from('stripe_invoice_records').select('id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,hosted_invoice_url,invoice_pdf_url,invoice_date').eq('company_id', companyId).order('invoice_date', { ascending: false }).limit(20),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.bookkeepingCore),
+    checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.yearEndProjects),
   ])
 
   const subscriptions = (subscriptionsRes.data ?? []) as SubscriptionRow[]
   const items = (itemsRes.data ?? []) as ItemRow[]
   const grants = (grantsRes.data ?? []) as GrantRow[]
-  const purchases = (purchasesRes.data ?? []) as PurchaseRow[]
+  const purchases = ((purchasesRes.data ?? []) as PurchaseRow[]).map(row =>
+    row.purchase_type === 'year_end' && ['paid', 'active', 'fulfilled'].includes(row.status) && expiredYearEndPurchase(row)
+      ? { ...row, status: 'expired' } : row)
   const periods = (periodsRes.data ?? []) as PeriodRow[]
   const events = (eventsRes.data ?? []) as BillingEventRow[]
   const bankgiro = ((bankgiroRes.data ?? []) as BankgiroRow[])[0] ?? null
@@ -279,7 +266,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {query.checkout === 'success' ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">Tack. Betalningen tas emot och tjänsten aktiveras när betalningen har bekräftats.</div> : null}
-      {query.checkout === 'cancelled' ? <div className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">Betalningen avbröts. Ingen ny tjänst har aktiverats.</div> : null}
+      {query.checkout === 'cancelled' ? <div className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">Du lämnade betalningen. Vi inväntar besked från Stripe innan ett nytt försök kan göras.</div> : null}
 
       <section className="rounded-[1.75rem] border bg-card p-6 shadow-sm md:p-8">
         <p className="text-sm font-medium text-primary">Plan och tjänster</p>
@@ -292,12 +279,12 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         </div>
       </section>
 
-      {canManageBilling ? <BillingActions plans={purchasablePlans} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end }))} hasActiveBaseSubscription={activeBase} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequests={changeRequests.map((request) => ({ id: request.id, requestType: request.request_type, status: request.status, requestedAt: request.requested_at, targetPlanVersionId: request.target_plan_version_id }))} companyName={companyName} yearEndPurchasedPeriodIds={purchases.filter((purchase) => purchase.purchase_type === 'year_end' && ['paid', 'active', 'fulfilled'].includes(purchase.status) && purchase.fiscal_period_id).map((purchase) => purchase.fiscal_period_id as string)} /> : <section className="rounded-2xl border bg-card p-5 text-sm text-muted-foreground">Endast företagets ägare eller administratör kan ändra abonnemang och betalning.</section>}
+      {canManageBilling ? <BillingActions plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || Boolean(purchasesRes.error)} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end }))} hasActiveBaseSubscription={activeBase} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequests={changeRequests.map((request) => ({ id: request.id, requestType: request.request_type, status: request.status, requestedAt: request.requested_at, targetPlanVersionId: request.target_plan_version_id }))} companyName={companyName} yearEndPurchasedPeriodIds={purchases.filter((purchase) => purchase.purchase_type === 'year_end' && activeYearEndPurchase(purchase) && purchase.fiscal_period_id).map((purchase) => purchase.fiscal_period_id as string)} /> : <section className="rounded-2xl border bg-card p-5 text-sm text-muted-foreground">Endast företagets ägare eller administratör kan ändra abonnemang och betalning.</section>}
 
       <section className="rounded-3xl border bg-card p-5 shadow-sm"><h2 className="text-xl font-semibold">Aktiva tjänster och åtkomst</h2><div className="mt-4 grid gap-3 lg:grid-cols-2"><div className="rounded-2xl border bg-background/60 p-4"><p className="font-medium">Tillägg</p><div className="mt-3 space-y-2">{activeItems.map((item) => { const version = versionById.get(item.plan_version_id); const plan = version ? planById.get(version.plan_id) : null; return <div key={item.id} className="flex items-center justify-between gap-3 text-sm"><span>{plan?.name ?? 'Tillägg'}</span><span className="text-muted-foreground">{item.status === 'past_due' && item.grace_ends_at ? `Tillgång till ${date(item.grace_ends_at)}` : `Period till ${date(item.current_period_end)}`}</span></div> })}{activeItems.length === 0 ? <p className="text-sm text-muted-foreground">Inga aktiva tillägg.</p> : null}</div></div><div className="rounded-2xl border bg-background/60 p-4"><p className="font-medium">Gratis- och partneråtkomst</p><div className="mt-3 space-y-2">{activeGrants.map((grant) => <div key={grant.id} className="flex items-center justify-between gap-3 text-sm"><span>{grantLabel(grant.grant_type)}</span><span className="text-muted-foreground">{grant.expires_at ? `Gäller till ${date(grant.expires_at)}` : 'Utan slutdatum'}</span></div>)}{activeGrants.length === 0 ? <p className="text-sm text-muted-foreground">Ingen separat kostnadsfri åtkomst.</p> : null}</div></div></div></section>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Köp och fakturering</h2></div><div className="mt-4 space-y-3">{purchases.map((purchase) => <div key={purchase.id} className="rounded-2xl border bg-background/60 p-4"><div className="flex items-center justify-between gap-3"><span className="font-medium">{purchase.purchase_type === 'year_end' ? 'Bokslut' : 'Engångsköp'}</span><Badge variant={['paid', 'active', 'fulfilled'].includes(purchase.status) ? 'success' : 'secondary'}>{statusLabel(purchase.status)}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{money(purchase.price_excl_vat, purchase.currency)} · {purchase.fiscal_period_id ? periodById.get(purchase.fiscal_period_id)?.name ?? 'Räkenskapsår' : '–'} · {date(purchase.created_at)}</p></div>)}{purchases.length === 0 ? <p className="text-sm text-muted-foreground">Inga engångsköp ännu.</p> : null}</div></section>
+        <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Köp och fakturering</h2></div><div className="mt-4 space-y-3">{purchases.map((purchase) => <div key={purchase.id} className="rounded-2xl border bg-background/60 p-4"><div className="flex items-center justify-between gap-3"><span className="font-medium">{purchase.purchase_type === 'year_end' ? 'Bokslut' : 'Engångsköp'}</span><Badge variant={activeYearEndPurchase(purchase) ? 'success' : 'secondary'}>{statusLabel(purchase.status)}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{money(purchase.price_excl_vat, purchase.currency)} · {purchase.fiscal_period_id ? periodById.get(purchase.fiscal_period_id)?.name ?? 'Räkenskapsår' : '–'} · {date(purchase.created_at)}</p></div>)}{purchases.length === 0 ? <p className="text-sm text-muted-foreground">Inga engångsköp ännu.</p> : null}</div></section>
         <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Bankgiro och Autogiro</h2></div><div className="mt-4 rounded-2xl border bg-background/60 p-4"><p className="font-medium">{bankgiro ? `Ansökan: ${statusLabel(bankgiro.status)}` : 'Ingen ansökan ännu'}</p><p className="mt-1 text-sm text-muted-foreground">{bankgiro ? `Underlag: ${statusLabel(bankgiro.documents_status)} · Aktivering: ${statusLabel(bankgiro.provider_setup_status)}` : 'Bankgiro är ett separat tillägg. Bokföringsplanen aktiverar inte Bankgiro automatiskt.'}</p><Button className="mt-4" asChild variant="secondary"><Link href="/payments/bankgiro">Visa Bankgiro</Link></Button></div></section>
       </div>
 

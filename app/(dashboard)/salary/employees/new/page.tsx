@@ -1,5 +1,6 @@
 'use client'
 
+import { useSalaryDefaults } from '@/lib/hooks/use-salary-defaults'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -18,13 +19,14 @@ function RequiredMark() {
 }
 
 export default function NewEmployeePage() {
+  const defaults = useSalaryDefaults()
   const router = useRouter()
   const { toast } = useToast()
   const [saving, setSaving] = useState(false)
   const [employmentType, setEmploymentType] = useState('employee')
   const [salaryType, setSalaryType] = useState('monthly')
   const [personnummer, setPersonnummer] = useState('')
-  const [vacationRule, setVacationRule] = useState('procentregeln')
+  const [vacationRule, setVacationRule] = useState<string>()
   const [tax, setTax] = useState<EmployeeTaxValue>({
     f_skatt_status: 'a_skatt',
     is_sidoinkomst: false,
@@ -35,6 +37,7 @@ export default function NewEmployeePage() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!defaults) return
     setSaving(true)
 
     const form = new FormData(e.currentTarget)
@@ -61,7 +64,8 @@ export default function NewEmployeePage() {
       city: form.get('city') as string || undefined,
       clearing_number: form.get('clearing_number') as string || undefined,
       bank_account_number: form.get('bank_account_number') as string || undefined,
-      vacation_rule: vacationRule,
+      vacation_rule: vacationRule ?? defaults.vacation_rule,
+      semestertillagg_rate: defaults.semestertillagg_rate,
       vacation_days_per_year: parseInt(form.get('vacation_days_per_year') as string) || 25,
     }
 
@@ -85,6 +89,8 @@ export default function NewEmployeePage() {
 
     setSaving(false)
   }
+
+  if (!defaults) return <p role="status">{defaults === null ? 'Kunde inte läsa löneinställningar. Ladda om sidan.' : 'Läser löneinställningar…'}</p>
 
   return (
     <div className="space-y-8">
@@ -244,7 +250,7 @@ export default function NewEmployeePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="vacation_rule">Semesterregel</Label>
-                <Select value={vacationRule} onValueChange={setVacationRule}>
+                <Select value={vacationRule ?? defaults.vacation_rule} onValueChange={setVacationRule}>
                   <SelectTrigger id="vacation_rule">
                     <SelectValue />
                   </SelectTrigger>

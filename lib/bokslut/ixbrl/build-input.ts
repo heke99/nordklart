@@ -1,3 +1,4 @@
+import { annualIntegrityProblems } from '../arsredovisning/k2-integrity'
 /**
  * Assemble IxbrlArsredovisningInput for a fiscal period.
  *
@@ -27,6 +28,8 @@ export const PROGRAMVARA_NAMN = 'Nordklart'
 export const PROGRAMVARA_VERSION = '2026.1'
 
 export interface BuildIxbrlOptions {
+  /** Finalisation uses the same server-built report as the PDF. */
+  annualReport?: Awaited<ReturnType<typeof buildArsredovisningData>>
   /** Undertecknare of the fastställelseintyg (chosen in the wizard). When
    *  omitted, the first signed board member is used. */
   undertecknare?: { firstName: string; lastName: string; role: string }
@@ -55,7 +58,7 @@ export async function buildIxbrlInput(
   // never serve both: with bokslut booked every RR concept would map to 0,
   // without it the BR would not tie.
   const [pdfData, periodRow, signatureRequests, profitDisposition, committedRun] = await Promise.all([
-    buildArsredovisningData(supabase, companyId, fiscalPeriodId),
+    options.annualReport ?? buildArsredovisningData(supabase, companyId, fiscalPeriodId),
     supabase
       .from('fiscal_periods')
       .select('id, period_start, period_end, previous_period_id')
@@ -81,6 +84,10 @@ export async function buildIxbrlInput(
 
   if (periodRow.error || !periodRow.data) throw new Error('Fiscal period not found')
   const period = periodRow.data
+  if (pdfData.fiscal_period.id !== period.id || pdfData.fiscal_period.period_start !== period.period_start ||
+      pdfData.fiscal_period.period_end !== period.period_end) {
+    throw new Error('Räkenskapsperioden i PDF-underlaget stämmer inte med iXBRL-perioden.')
+  }
   if (committedRun.error || !committedRun.data?.preview_id) {
     throw new Error('IXBRL_NOT_READY: canonical year-end run is missing')
   }
@@ -166,28 +173,11 @@ export async function buildIxbrlInput(
     flerarsoversikt.length = 0
     flerarsPerioder.length = 0
   }
-  // Duplicate-fact consistency (TA §2.7.3): the flerårsöversikt repeats
-  // Nettoomsattning / ResultatEfterFinansiellaPoster in the same contexts
-  // (period0/period1) as the RR, and repeated facts must be value-identical
-  // or Bolagsverket rejects the filing. The PDF rows are computed from the
-  // income statement (ALL class-3 revenue), while nettoomsättning per ÅRL is
-  // strictly 3000–3799 — so the current and previous year columns are
-  // overridden with the mapper outputs. Older years have no RR facts and
-  // keep the PDF values.
-  if (flerarsoversikt.length > 0) {
-    flerarsoversikt[0] = {
-      ...flerarsoversikt[0],
-      nettoomsattning: mapping.rr['Nettoomsattning']?.current ?? 0,
-      resultatEfterFinansiellaPoster: mapping.totals.resultatEfterFinansiellaPoster.current,
-    }
-    if (flerarsoversikt.length > 1 && previousPeriod !== null) {
-      flerarsoversikt[1] = {
-        ...flerarsoversikt[1],
-        nettoomsattning: mapping.rr['Nettoomsattning']?.previous ?? 0,
-        resultatEfterFinansiellaPoster:
-          mapping.totals.resultatEfterFinansiellaPoster.previous ?? 0,
-      }
-    }
+  // Never rewrite the verified annual overview only in iXBRL. Inconsistent
+  // source amounts must remain visible in drafts and block both final files.
+  const sourceProblems = annualIntegrityProblems(pdfData)
+  if (flerarsMisaligned || flerarsoversikt.length !== pdfData.forvaltningsberattelse.flerarsoversikt.length) {
+    sourceProblems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Flerårsöversikten saknar ett entydigt räkenskapsår i iXBRL.' })
   }
 
   // ---- eget kapital-förändring ---------------------------------------------
@@ -299,14 +289,6 @@ export async function buildIxbrlInput(
     warnings.push('Alla underskriftsförfrågningar är inte signerade ännu.')
   }
   const harVd = signers.some((signer) => /verkställande direktör|^vd$/i.test(signer.role ?? ''))
-  const latestSignatureDate = signers.reduce<string | null>(
-    (latest, signer) =>
-      signer.signedDate !== null && (latest === null || signer.signedDate > latest)
-        ? signer.signedDate
-        : latest,
-    null,
-  )
-
   // ---- fastställelseintyg ----------------------------------------------------
   // A missing AGM date is NEVER replaced with today's date — it stays null,
   // the document renders a placeholder and preflight 1103 blocks filing
@@ -373,6 +355,7 @@ export async function buildIxbrlInput(
     period: { start: period.period_start, end: period.period_end },
     previousPeriod,
     isFirstFiscalYear: previousPeriod === null,
+    sourceProblems,
     formalReportModelVersion: mapping.modelVersion,
     formalReportMappingVersion: mapping.mappingVersion,
     rr: mapping.rr,
@@ -393,16 +376,19 @@ export async function buildIxbrlInput(
       egetKapital,
       resultatdisposition,
     },
-    noter: pdfData.noter.map((note) => ({ number: note.number, title: note.title, body: note.body })),
+    noter: pdfData.noter.map(note => ({ ...note })),
     medelantalAnstallda,
     underskrifter: {
       ort: pdfData.company.city ?? '',
-      dateringsdatum: latestSignatureDate,
+      dateringsdatum: pdfData.forvaltningsberattelse.report_date ?? null,
       signers,
       harVd,
     },
     faststallelseintyg: {
       arsstammaDatum: agmDate ?? null,
+      accountsAdopted: pdfData.forvaltningsberattelse.agm_accounts_adopted === true,
+      dispositionDecision: pdfData.forvaltningsberattelse.agm_result_disposition_decision?.trim() || null,
+      certificateDate: pdfData.forvaltningsberattelse.certificate_signed_at?.slice(0, 10) ?? null,
       signerFirstName: undertecknare.firstName,
       signerLastName: undertecknare.lastName,
       signerRole: undertecknare.role,

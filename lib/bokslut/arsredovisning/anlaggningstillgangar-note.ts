@@ -21,9 +21,11 @@
  * monthly avskrivningar.
  */
 
+import { roundOre } from '@/lib/money'
 import type { NoteEntry } from './types'
 
 export interface AnlaggningAsset {
+  bas_asset_account?: string
   category: string
   acquisition_date: string
   acquisition_cost: number
@@ -32,7 +34,8 @@ export interface AnlaggningAsset {
   disposed_at: string | null
 }
 
-interface CategoryRollforward {
+export interface CategoryRollforward {
+  account?: string
   category: string
   ibAnskaffning: number
   tillkommande: number
@@ -78,7 +81,7 @@ function accumulatedDepreciation(
   const elapsedDays = Math.min(lifeDays, daysBetween(asset.acquisition_date, asOfIso))
   if (lifeDays === 0) return 0
   const depreciable = asset.acquisition_cost - asset.salvage_value
-  return Math.round((depreciable * elapsedDays) / lifeDays * 100) / 100
+  return roundOre((depreciable * elapsedDays) / lifeDays)
 }
 
 /** ISO date one day before a given ISO date. Used for "day before period start". */
@@ -86,6 +89,10 @@ function isoMinusOneDay(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() - 1)
   return d.toISOString().slice(0, 10)
+}
+
+export function overlapsPeriod(asset: AnlaggningAsset, start: string, end: string): boolean {
+  return asset.acquisition_date <= end && (!asset.disposed_at || asset.disposed_at >= start)
 }
 
 function buildRollforward(
@@ -96,11 +103,13 @@ function buildRollforward(
   const dayBeforeStart = isoMinusOneDay(periodStart)
   const byCategory = new Map<string, CategoryRollforward>()
 
-  const getRow = (category: string): CategoryRollforward => {
-    let row = byCategory.get(category)
+  const getRow = (category: string, account?: string): CategoryRollforward => {
+    const key = category + (account ?? '')
+    let row = byCategory.get(key)
     if (!row) {
       row = {
         category,
+        account,
         ibAnskaffning: 0,
         tillkommande: 0,
         avgaende: 0,
@@ -111,7 +120,7 @@ function buildRollforward(
         ubAck: 0,
         ubRedovisat: 0,
       }
-      byCategory.set(category, row)
+      byCategory.set(key, row)
     }
     return row
   }
@@ -120,18 +129,15 @@ function buildRollforward(
     const acquiredBeforePeriod = asset.acquisition_date < periodStart
     const acquiredDuringPeriod =
       asset.acquisition_date >= periodStart && asset.acquisition_date <= periodEnd
-    const disposedBeforePeriod =
-      asset.disposed_at != null && asset.disposed_at < periodStart
     const disposedDuringPeriod =
       asset.disposed_at != null &&
       asset.disposed_at >= periodStart &&
       asset.disposed_at <= periodEnd
 
     // Skip assets entirely outside the period (acquired or disposed before)
-    if (disposedBeforePeriod) continue
-    if (!acquiredBeforePeriod && !acquiredDuringPeriod) continue
+    if (!overlapsPeriod(asset, periodStart, periodEnd)) continue
 
-    const row = getRow(asset.category)
+    const row = getRow(asset.category, asset.bas_asset_account)
 
     if (acquiredBeforePeriod) {
       // Was on the books at the start of the period
@@ -164,20 +170,20 @@ function buildRollforward(
 
   // Close out totals + ordering
   const rows = Array.from(byCategory.values()).map((r) => {
-    const ub = Math.round((r.ibAnskaffning + r.tillkommande - r.avgaende) * 100) / 100
+    const ub = roundOre(r.ibAnskaffning + r.tillkommande - r.avgaende)
     const ubAck =
-      Math.round((r.ibAck + r.aretsAvskrivning - r.avgaendeAck) * 100) / 100
+      roundOre(r.ibAck + r.aretsAvskrivning - r.avgaendeAck)
     return {
       ...r,
-      ibAnskaffning: Math.round(r.ibAnskaffning * 100) / 100,
-      tillkommande: Math.round(r.tillkommande * 100) / 100,
-      avgaende: Math.round(r.avgaende * 100) / 100,
+      ibAnskaffning: roundOre(r.ibAnskaffning),
+      tillkommande: roundOre(r.tillkommande),
+      avgaende: roundOre(r.avgaende),
       ubAnskaffning: ub,
-      ibAck: Math.round(r.ibAck * 100) / 100,
-      aretsAvskrivning: Math.round(r.aretsAvskrivning * 100) / 100,
-      avgaendeAck: Math.round(r.avgaendeAck * 100) / 100,
+      ibAck: roundOre(r.ibAck),
+      aretsAvskrivning: roundOre(r.aretsAvskrivning),
+      avgaendeAck: roundOre(r.avgaendeAck),
       ubAck,
-      ubRedovisat: Math.round((ub - ubAck) * 100) / 100,
+      ubRedovisat: roundOre(ub - ubAck),
     }
   })
 
@@ -203,10 +209,20 @@ export function buildAnlaggningstillgangarNote(params: {
   const rows = buildRollforward(assets, periodStart, periodEnd)
   if (rows.length === 0) return null
 
+  return {
+    number: noteNumber,
+    title: 'Anläggningstillgångar',
+    body: assetRollforwardBody(rows),
+    asset_rollforward: rows,
+  }
+}
+
+export function assetRollforwardBody(rows: CategoryRollforward[]): string {
   const lines: string[] = []
   for (const row of rows) {
     const label = CATEGORY_LABELS[row.category] ?? row.category
-    lines.push(label)
+    lines.push(rows.some(other => other !== row && other.category === row.category) && row.account
+      ? `${label} (${row.account})` : label)
     lines.push(`  Ingående anskaffningsvärde: ${fmt(row.ibAnskaffning)} kr`)
     if (row.tillkommande !== 0)
       lines.push(`  Årets inköp: ${fmt(row.tillkommande)} kr`)
@@ -223,11 +239,7 @@ export function buildAnlaggningstillgangarNote(params: {
     lines.push('')
   }
 
-  return {
-    number: noteNumber,
-    title: 'Anläggningstillgångar',
-    body: lines.join('\n').trimEnd(),
-  }
+  return lines.join('\n').trimEnd()
 }
 
 export { buildRollforward as _buildRollforwardForTests }

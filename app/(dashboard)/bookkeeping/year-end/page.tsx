@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Card, CardContent } from '@/components/ui/card'
@@ -16,6 +16,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { ArrowLeft, CheckCircle2, RefreshCw } from 'lucide-react'
 import AgentSparkleButton from '@/components/agent/AgentSparkleButton'
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { selectYearEndPeriod } from '@/lib/year-end/period-selection'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/components/ui/use-toast'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
@@ -58,6 +60,12 @@ interface PeriodOption {
 }
 
 export default function YearEndPage() {
+  const query = useSearchParams()
+  // Period changes discard all in-memory state, including in-flight previews.
+  return <YearEndWizard key={JSON.stringify([query.get('company_id'), query.get('period')])} />
+}
+
+function YearEndWizard() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { toast } = useToast()
@@ -65,7 +73,8 @@ export default function YearEndPage() {
   const companySuffix = companyId ? `?company_id=${encodeURIComponent(companyId)}` : ''
   const [periodRefresh, setPeriodRefresh] = useState(0)
   const [canCreateFiscalYear, setCanCreateFiscalYear] = useState(false)
-  const defaultYear = new Date().getFullYear()
+  const today = stockholmToday()
+  const defaultYear = Number(today.slice(0, 4))
   const [newPeriodName, setNewPeriodName] = useState(String(defaultYear))
   const [newPeriodStart, setNewPeriodStart] = useState(`${defaultYear}-01-01`)
   const [newPeriodEnd, setNewPeriodEnd] = useState(`${defaultYear}-12-31`)
@@ -74,9 +83,15 @@ export default function YearEndPage() {
   // ---- Period selection ----
   const [periods, setPeriods] = useState<PeriodOption[] | null>(null)
   const [periodsError, setPeriodsError] = useState<string | null>(null)
-  const [selectedPeriodId, setSelectedPeriodId] = useState<string | null>(
-    searchParams.get('period') ?? null,
-  )
+  const requested = searchParams.get('period')
+  const activePeriod = selectYearEndPeriod(periods ?? [], requested, today)
+  const future = Boolean(activePeriod && !activePeriod.is_closed && activePeriod.period_end > today)
+  const selectedPeriodId = future ? null : activePeriod?.id ?? null
+  const choosePeriod = useCallback((id: string) => {
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('period', id)
+    router.replace(`/bookkeeping/year-end?${params.toString()}`, { scroll: false })
+  }, [router, searchParams])
 
   // ---- Wizard state ----
   const [step, setStep] = useState<Step>('preflight')
@@ -110,26 +125,9 @@ export default function YearEndPage() {
         }
         const data = (body.periods ?? body.data ?? []) as FiscalPeriod[]
         if (!cancelled) setCanCreateFiscalYear(Boolean(body.canCreateFiscalYear))
-        const today = new Date().toISOString().split('T')[0]
-        const eligible = data.filter((p) => p.period_end <= today)
-        // Oldest first — accountants close in order.
-        eligible.sort((a, b) => a.period_start.localeCompare(b.period_start))
         if (cancelled) return
-        const selectedIsAllowed = Boolean(
-          selectedPeriodId && eligible.some((period) => period.id === selectedPeriodId),
-        )
-        const nextPeriodId = selectedIsAllowed
-          ? selectedPeriodId
-          : eligible[0]?.id ?? null
-        setPeriods(eligible)
-        if (nextPeriodId !== selectedPeriodId) {
-          setSelectedPeriodId(nextPeriodId)
-          setStep('preflight')
-          setReport(null)
-          setPreview(null)
-          setResult(null)
-          setExecuteError(null)
-        }
+        setPeriodsError(null)
+        setPeriods(data.sort((a, b) => a.period_start.localeCompare(b.period_start)))
       } catch (error) {
         if (!cancelled) setPeriodsError(getErrorMessage(error))
       }
@@ -138,25 +136,12 @@ export default function YearEndPage() {
     return () => {
       cancelled = true
     }
-  }, [companySuffix, periodRefresh, selectedPeriodId])
+  }, [companySuffix, periodRefresh])
 
   // ---- Sync selected period to URL so users can bookmark / share ----
   useEffect(() => {
-    if (periods === null) return
-    const params = new URLSearchParams(searchParams.toString())
-    if (!selectedPeriodId) {
-      if (!params.has('period')) return
-      params.delete('period')
-      const query = params.toString()
-      router.replace(query ? `/bookkeeping/year-end?${query}` : '/bookkeeping/year-end', {
-        scroll: false,
-      })
-      return
-    }
-    if (params.get('period') === selectedPeriodId) return
-    params.set('period', selectedPeriodId)
-    router.replace(`/bookkeeping/year-end?${params.toString()}`, { scroll: false })
-  }, [selectedPeriodId, periods, router, searchParams])
+    if (requested === null && activePeriod) choosePeriod(activePeriod.id)
+  }, [requested, activePeriod, choosePeriod])
 
   // ---- Failed year-end runs (B10): surface failed attempts so the user can
   // see what happened and retry through the wizard (the close is atomic and
@@ -172,6 +157,7 @@ export default function YearEndPage() {
         .then(async (res) => {
           if (cancelled || !res.ok) return
           const body = await res.json()
+          if (cancelled) return
           const runs = (body.data ?? []) as {
             id: string
             status: string
@@ -197,7 +183,7 @@ export default function YearEndPage() {
           } else {
             setExecuting(false)
           }
-          if (body.committedResult) {
+          if (body.committedResult?.closingEntry?.fiscal_period_id === selectedPeriodId) {
             setExecuting(false)
             setResult(body.committedResult as YearEndResult)
             setCommittedWarning(null)
@@ -418,24 +404,19 @@ export default function YearEndPage() {
         ))
         return
       }
-      setSelectedPeriodId(body.data.id)
-      setPeriodRefresh((value) => value + 1)
+      choosePeriod(body.data.id)
       toast({ title: 'Räkenskapsår skapat', description: `${newPeriodStart} – ${newPeriodEnd}` })
     } catch (error) {
       setPeriodsError(getErrorMessage(error))
     } finally {
       setCreatingPeriod(false)
     }
-  }, [companySuffix, newPeriodName, newPeriodStart, newPeriodEnd, toast])
+  }, [companySuffix, newPeriodName, newPeriodStart, newPeriodEnd, toast, choosePeriod])
 
   const currentStepIndex = STEP_ORDER.indexOf(step)
-  const activePeriod = periods?.find((period) => period.id === selectedPeriodId) ?? null
   const progressValue = ((currentStepIndex + 1) / STEP_ORDER.length) * 100
 
-  const showWizard = useMemo(
-    () => selectedPeriodId !== null && (periods?.length ?? 0) > 0,
-    [selectedPeriodId, periods],
-  )
+  const showWizard = selectedPeriodId !== null && !activePeriod?.is_closed
 
   return (
     <div className="space-y-8">
@@ -475,7 +456,19 @@ export default function YearEndPage() {
         </Card>
       )}
 
-      {periods !== null && periods.length === 0 && (
+      {periods !== null && requested !== null && !activePeriod && (
+        <p role="alert">Det valda räkenskapsåret är inte tillgängligt för företaget. Kontrollera period och åtkomst.</p>
+      )}
+
+      {future && activePeriod && (
+        <p role="status">{activePeriod.name} kan bokslutas från och med {activePeriod.period_end} enligt svensk tid.</p>
+      )}
+
+      {activePeriod?.is_closed && !result && (
+        <p role="status">{activePeriod.name} är stängt. Ett sparat bokslutsresultat visas här om det finns.</p>
+      )}
+
+      {periods !== null && periods.length === 0 && requested === null && (
         <Card>
           <CardContent className="space-y-4 p-6">
             <div><h2 className="text-lg font-semibold">Företaget saknar ett bokslutsbart räkenskapsår</h2><p className="mt-1 text-sm text-muted-foreground">Ett tomt resultat är inte ett databasfel. Skapa kalenderår eller ange ett brutet räkenskapsår nedan.</p></div>
@@ -489,28 +482,18 @@ export default function YearEndPage() {
         </Card>
       )}
 
-      {showWizard && periods && periods.length > 1 && step !== 'result' && (
+      {periods && periods.length > 0 && (
         <Card>
           <CardContent className="p-4 flex items-center gap-4">
-            <label className="text-sm font-medium shrink-0">Period</label>
-            <Select
-              value={selectedPeriodId ?? undefined}
-              onValueChange={(value) => {
-                setSelectedPeriodId(value)
-                setStep('preflight')
-                setPreview(null)
-                setResult(null)
-                setExecuteError(null)
-                setCommittedWarning(null)
-              }}
-            >
-              <SelectTrigger className="w-full max-w-sm">
-                <SelectValue />
+            <label htmlFor="year-end-period" className="text-sm font-medium shrink-0">Period</label>
+            <Select value={activePeriod?.id ?? ''} disabled={executing} onValueChange={choosePeriod}>
+              <SelectTrigger id="year-end-period" className="w-full max-w-sm">
+                <SelectValue placeholder="Välj räkenskapsår" />
               </SelectTrigger>
               <SelectContent>
                 {periods.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.name} ({p.period_start} – {p.period_end}){p.is_closed ? ' · stängd' : ''}
+                    {p.name} ({p.period_start} – {p.period_end}){p.is_closed ? ' · stängd' : p.period_end > today ? ' · kommande bokslut' : ''}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -639,7 +622,7 @@ export default function YearEndPage() {
         />
       )}
 
-      {step === 'result' && result && <ResultStep result={result} companyId={companyId} />}
+      {step === 'result' && result && result.closingEntry.fiscal_period_id === selectedPeriodId && <ResultStep result={result} companyId={companyId} />}
     </div>
   )
 }

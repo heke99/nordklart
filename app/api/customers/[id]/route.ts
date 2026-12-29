@@ -110,24 +110,16 @@ export const PATCH = withRouteContext(
         if (body.vat_number) {
           const vatResult = await validateVatNumber(body.vat_number)
           const validatedAt = vatResult.valid ? new Date().toISOString() : null
-          await supabase
+          const { data: saved, error: validationError } = await supabase
             .from('customers')
-            .update({
-              vat_number_validated: vatResult.valid,
-              vat_number_validated_at: validatedAt,
-            })
+            .update({ vat_number_validated_at: validatedAt })
             .eq('id', id)
             .eq('company_id', companyId)
-          data.vat_number_validated = vatResult.valid
-          data.vat_number_validated_at = validatedAt
-        } else {
-          await supabase
-            .from('customers')
-            .update({ vat_number_validated: false, vat_number_validated_at: null })
-            .eq('id', id)
-            .eq('company_id', companyId)
-          data.vat_number_validated = false
-          data.vat_number_validated_at = null
+            .eq('vat_number', body.vat_number)
+            .select('vat_number_validated, vat_number_validated_at')
+            .maybeSingle()
+          if (validationError) throw validationError
+          if (saved) Object.assign(data, saved)
         }
       } catch (err) {
         opLog.warn('auto-VIES validation failed on customer update', err as Error)

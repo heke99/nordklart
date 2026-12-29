@@ -418,3 +418,11 @@ export function verifyStripeWebhookSignature(rawBody: string, signatureHeader: s
     return received.length === candidate.length && timingSafeEqual(received, candidate)
   })
 }
+
+export function expireStripeCheckoutSession(sessionId: string) {
+  return stripeRequest<StripeCheckoutSession>(
+    `/v1/checkout/sessions/${encodeURIComponent(sessionId)}/expire`,
+    {},
+    { idempotencyKey: `nordklart-expire-${sessionId}` },
+  )
+}

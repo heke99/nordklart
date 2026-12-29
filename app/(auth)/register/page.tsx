@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
+import { registrationSelection, type RegistrationPlan } from '@/lib/onboarding/registration-plan'
 import { flowFromIntent } from '@/lib/onboarding/intents'
 import { normalizeOrgNumber } from '@/lib/company-lookup/normalize-org-number'
 import { CompanyRegistryLookupStatusLine } from '@/components/company-registry/CompanyRegistryLookupStatus'
@@ -64,7 +65,9 @@ function RegisterContent() {
   const [acceptedLegal, setAcceptedLegal] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null)
-  const [selectedPlan, setSelectedPlan] = useState<{ name: string; priceLabel: string } | null>(null)
+  const [resolvedPlan, setSelectedPlan] = useState<RegistrationPlan | null>(null)
+  const { selectedPlan, onboardingIntent, selectedPlanCode, selectedPlanVersionId } =
+    registrationSelection(workspaceType, planVersionId, resolvedIntent || planCode, resolvedPlan)
   const [existingSessionEmail, setExistingSessionEmail] = useState<string | null>(null)
   const [isSwitchingAccount, setIsSwitchingAccount] = useState(false)
   const [supabase] = useState(() => createClient())
@@ -74,7 +77,7 @@ function RegisterContent() {
   const registryLookup = registryCompany
   const registryLookupToken = registry.lookupToken
 
-  const selectedFlow = flowFromIntent(resolvedIntent || planCode)
+  const selectedFlow = flowFromIntent(onboardingIntent)
   const label = workspaceType === 'agency' ? 'redovisningsbyrå' : legalForm === 'aktiebolag' ? 'aktiebolag' : 'enskild firma'
 
   useEffect(() => {
@@ -108,9 +111,9 @@ function RegisterContent() {
     let cancelled = false
     fetch(`/api/public/price-plan?plan_version_id=${encodeURIComponent(planVersionId)}`)
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { data?: { name: string; priceLabel: string } } | null) => {
+      .then((body: { data?: RegistrationPlan } | null) => {
         if (!cancelled && body?.data) {
-          setSelectedPlan({ name: body.data.name, priceLabel: body.data.priceLabel })
+          setSelectedPlan(body.data)
         }
       })
       .catch(() => {
@@ -178,9 +181,9 @@ function RegisterContent() {
           addressLine1,
           postalCode,
           city,
-          onboardingIntent: resolvedIntent || planCode,
-          selectedPlanVersionId: planVersionId || undefined,
-          selectedPlanCode: planCode || undefined,
+          onboardingIntent,
+          selectedPlanVersionId,
+          selectedPlanCode,
           registryLookupToken: registryLookupToken ?? '',
           acceptedTerms: true,
           acceptedPrivacy: true,
@@ -260,7 +263,9 @@ function RegisterContent() {
             <span className="ml-1">({selectedPlan.priceLabel} exkl. moms)</span>
             <span className="ml-1">Planvalet sparas till betalningssteget — inget dras förrän du bekräftar betalningen.</span>
           </div>
-        ) : (selectedFlow || planCode) && workspaceType === 'company' ? <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">Du startar med: <span className="font-medium text-foreground">{selectedFlow === 'bank_automation' ? 'Automatisk bokföring' : selectedFlow === 'year_end_one_time' ? 'Bokslut' : selectedFlow === 'bankgiro_autogiro' ? 'Bankgiro/Autogiro' : planCode ? 'Vald prisplan' : 'Bokföring'}</span>{planVersionId ? <span className="ml-1">Planvalet sparas till betalningssteget.</span> : null}</div> : null}
+        ) : planVersionId ? (
+          <p className="text-sm text-muted-foreground">Ingen prisplan har bekräftats för detta val. Du kan välja plan senare.</p>
+        ) : (selectedFlow || planCode) && workspaceType === 'company' ? <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">Du startar med: <span className="font-medium text-foreground">{selectedFlow === 'bank_automation' ? 'Automatisk bokföring' : selectedFlow === 'year_end_one_time' ? 'Bokslut' : selectedFlow === 'bankgiro_autogiro' ? 'Bankgiro/Autogiro' : planCode ? 'Vald prisplan' : 'Bokföring'}</span></div> : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Förnamn" value={firstName} onChange={setFirstName} autoComplete="given-name" />

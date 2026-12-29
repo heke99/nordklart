@@ -2950,7 +2950,7 @@ export const tools: McpTool[] = [
       let dueDate = args.due_date as string | undefined
       if (!dueDate) {
         const d = new Date(invoiceDate)
-        d.setDate(d.getDate() + (customer.default_payment_terms || 30))
+        d.setDate(d.getDate() + (customer.default_payment_terms ?? 30))
         dueDate = d.toISOString().split('T')[0]
       }
 
@@ -8912,7 +8912,7 @@ export const tools: McpTool[] = [
     name: 'nordklart_preview_ef_declaration',
     title: 'Preview EF Declaration (NE-bilaga)',
     description:
-      'Read-only EF declaration preview: egenavgifter schablonavdrag, räntefördelning, periodiseringsfond, expansionsfond. All declaration-only, never booked. Pass kapitalunderlag and prior-year amounts as inputs.',
+      'Read-only incomplete NE scenario in whole SEK. Never submit or book it. Review inputWarnings, open questions and omitted rows with the user. Positive allocations and funds require explicit choices.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -8921,14 +8921,19 @@ export const tools: McpTool[] = [
         category: {
           type: 'string',
           enum: ['full', 'pensioner', 'passive'],
-          description: 'Egenavgifter category — defaults to "full"',
+          description: 'Confirmed eligibility for 25%, 10% or 20% deduction respectively',
         },
-        kapitalunderlag: { type: 'number', description: 'Justerat eget kapital vid föregående års utgång (default 0)' },
-        prior_year_schablonavdrag: { type: 'number' },
-        prior_year_actual_charged: { type: 'number' },
-        pfond_desired_amount: { type: 'number' },
-        expansionsfond_existing_balance: { type: 'number' },
-        expansionsfond_desired_change: { type: 'number' },
+        adjustments_before_allocation: { type: 'integer', description: 'Net adjustment from R12 to R29, including prior losses' },
+        positive_allocation_desired: { type: 'integer', minimum: 0, description: 'Requested voluntary R30' },
+        saved_allocation: { type: 'integer', minimum: 0 },
+        pfond_reversal: { type: 'integer', minimum: 0, description: 'R32 including mandatory reversals' },
+        expansionsfond_kapitalunderlag: { type: 'integer', description: 'Adjusted closing capital for expansionsfond' },
+        kapitalunderlag: { type: 'integer', description: 'Justerat eget kapital vid föregående års utgång (default 0)' },
+        prior_year_schablonavdrag: { type: 'integer' },
+        prior_year_actual_charged: { type: 'integer' },
+        pfond_desired_amount: { type: 'integer' },
+        expansionsfond_existing_balance: { type: 'integer' },
+        expansionsfond_desired_change: { type: 'integer' },
       },
       required: ['fiscal_period_id'],
     },
@@ -8938,15 +8943,8 @@ export const tools: McpTool[] = [
       const fiscalPeriodId = args.fiscal_period_id as string
       if (!fiscalPeriodId) throw new Error('fiscal_period_id is required')
       const { computeEfDeclarationPreview } = await import('@/lib/bokslut/enskild-firma/ef-declaration-preview')
-      return computeEfDeclarationPreview(supabase, companyId, fiscalPeriodId, {
-        category: args.category as 'full' | 'pensioner' | 'passive' | undefined,
-        kapitalunderlag: args.kapitalunderlag as number | undefined,
-        priorYearSchablonavdrag: args.prior_year_schablonavdrag as number | undefined,
-        priorYearActualCharged: args.prior_year_actual_charged as number | undefined,
-        pfondDesiredAmount: args.pfond_desired_amount as number | undefined,
-        expansionsfondExistingBalance: args.expansionsfond_existing_balance as number | undefined,
-        expansionsfondDesiredChange: args.expansionsfond_desired_change as number | undefined,
-      })
+      const { efAgentInput } = await import('@/lib/bokslut/enskild-firma/ef-input')
+      return computeEfDeclarationPreview(supabase, companyId, fiscalPeriodId, efAgentInput(args))
     },
   },
 

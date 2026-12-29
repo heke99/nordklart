@@ -43,6 +43,7 @@ const PostSchema = z.object({
   // ISO YYYY-MM-DD per the DATE column; null clears it. Validate as a
   // real calendar date (not just regex) so '2024-13-99' returns 400 from
   // the API instead of bubbling up as a Postgres 500.
+  report_date: isoDate.nullable().optional(),
   agm_date: isoDate.nullable().optional(),
   agm_accounts_adopted: z.boolean().nullable().optional(),
   agm_result_disposition_decision: sanitizedText(2000).nullable().optional(),

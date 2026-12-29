@@ -45,7 +45,7 @@ export function InvoiceSettingsForm({ settings }: InvoiceSettingsFormProps) {
             name="invoice_default_days"
             type="number"
             min="0"
-            defaultValue={settings.invoice_default_days || 30}
+            defaultValue={settings.invoice_default_days ?? 30}
           />
         </div>
       </div>

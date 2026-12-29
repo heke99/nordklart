@@ -1,3 +1,4 @@
+import { digitalIntegrityProblems } from '../../arsredovisning/k2-integrity'
 /**
  * K2 AB årsredovisning → iXBRL 1.1 XHTML document (entry point risbs).
  *
@@ -115,6 +116,10 @@ export function generateK2IxbrlDocument(
   input: IxbrlArsredovisningInput,
   options: { isDraft?: boolean } = {},
 ): GeneratedIxbrl {
+  if (!options.isDraft) {
+    const problems = digitalIntegrityProblems(input)
+    if (problems.length) throw new Error(problems.map(problem => problem.message).join(' '))
+  }
   const entryPoint = getEntryPoint(input.entryPointId)
   const registry = getRegistry(entryPoint.registryId)
   const writer = new FactWriter(entryPoint, registry, input.company.orgNumber)
@@ -190,7 +195,7 @@ export function generateK2IxbrlDocument(
           writer.textHtml(
             'ArsstammaIntygande',
             'balans0',
-            writer.textPlain(
+            fb.accountsAdopted && fb.dispositionDecision && fb.arsstammaDatum ? writer.textPlain(
               'FaststallelseResultatBalansrakning',
               'balans0',
               'Jag intygar att resultaträkningen och balansräkningen har fastställts på årsstämma',
@@ -199,10 +204,10 @@ export function generateK2IxbrlDocument(
               arsstammaFact +
               '.<br/>' +
               writer.textPlain(
-                'ArsstammaResultatDispositionGodkannaStyrelsensForslag',
+                'ArsstammaResultatDispositionBeslutstext',
                 'balans0',
-                'Årsstämman beslöt att godkänna styrelsens förslag till resultatdisposition.',
-              ),
+                fb.dispositionDecision,
+              ) : escapeText('[Fastställelse eller resultatbeslut saknas]'),
             { continuedAt: 'intygande_forts' },
           ),
         ),

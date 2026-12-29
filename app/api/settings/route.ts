@@ -38,15 +38,24 @@ export const PUT = withRouteContext(
   'settings.update',
   async (request, { supabase, companyId, user }) => {
   // Fetch current settings to check for tax-relevant changes
-  const { data: oldSettings } = await supabase
+  const { data: oldSettings, error: settingsError } = await supabase
     .from('company_settings')
-    .select('entity_type, moms_period, f_skatt, vat_registered, vat_number, pays_salaries, fiscal_year_start_month, onboarding_complete')
+    .select('entity_type, moms_period, f_skatt, vat_registered, vat_number, pays_salaries, fiscal_year_start_month, onboarding_complete, default_voucher_series_per_source_type, updated_at')
     .eq('company_id', companyId)
     .single()
 
+  if (settingsError || !oldSettings) {
+    return NextResponse.json({ error: 'Företagets inställningar kunde inte läsas' }, { status: 500 })
+  }
   const validation = await validateBody(request, UpdateSettingsSchema)
   if (!validation.success) return validation.response
   const body = validation.data
+  if (body.default_voucher_series_per_source_type) {
+    body.default_voucher_series_per_source_type = {
+      ...oldSettings.default_voucher_series_per_source_type,
+      ...body.default_voucher_series_per_source_type,
+    }
+  }
 
   // Lock org_number after onboarding is complete (legal identifier — changing it
   // would orphan vouchers, SIE history, and tax filings). company_name remains
@@ -67,7 +76,7 @@ export const PUT = withRouteContext(
 
   // Validate: VAT-registered must have VAT number (ML 11 kap. 8§) and moms period (SFL 26 kap.)
   const effectiveVatRegistered = body.vat_registered ?? oldSettings?.vat_registered
-  if (effectiveVatRegistered === true) {
+  if (effectiveVatRegistered === true && ('vat_registered' in body || 'vat_number' in body || 'moms_period' in body)) {
     const effectiveVatNumber = body.vat_number ?? oldSettings?.vat_number
     if (!effectiveVatNumber) {
       return NextResponse.json(
@@ -84,12 +93,12 @@ export const PUT = withRouteContext(
     }
   }
 
-  const { data, error } = await supabase
-    .from('company_settings')
-    .update(body)
-    .eq('company_id', companyId)
-    .select()
-    .single()
+  const update = supabase.from('company_settings').update(body).eq('company_id', companyId)
+  if (body.default_voucher_series_per_source_type) update.eq('updated_at', oldSettings.updated_at)
+  const { data, error } = await update.select().maybeSingle()
+  if (!error && !data) {
+    return NextResponse.json({ error: 'Inställningarna ändrades samtidigt. Läs om sidan och försök igen.' }, { status: 409 })
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })

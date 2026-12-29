@@ -265,10 +265,12 @@ describe('POST /salary-runs/:id/calculate', () => {
 describe('POST /salary-runs/:id/approve', () => {
   it('approves a run with valid bank details + calculation_breakdown', async () => {
     const validEmployee = {
+      gross_salary: 21000, tax_withheld: 6300, net_salary: 14700,
       calculation_breakdown: { steps: [] },
       employee: {
         first_name: 'Anna',
         last_name: 'Andersson',
+        personnummer: '190001010008',
         clearing_number: '6000',
         bank_account_number: '12345678',
         email: 'anna@test',
@@ -300,6 +302,7 @@ describe('POST /salary-runs/:id/approve', () => {
 
   it('returns SALARY_RUN_APPROVE_VALIDATION_FAILED for missing bank details', async () => {
     const noBankEmployee = {
+      gross_salary: 21000, tax_withheld: 6300, net_salary: 14700,
       calculation_breakdown: { steps: [] },
       employee: {
         first_name: 'Bo',

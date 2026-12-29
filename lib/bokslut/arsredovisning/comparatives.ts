@@ -43,11 +43,13 @@ export function overviewRowFromSnapshot(
 ): FlerarsoversiktRow | null {
   const raw = snapshot.overview_snapshot
   const rows = Array.isArray(raw) ? raw : []
-  const row = rows.find((candidate) => {
+  const matches = rows.filter((candidate) => {
     if (!candidate || typeof candidate !== 'object') return false
     return String((candidate as { year?: unknown }).year ?? '') === fallbackYear
-  }) as Partial<FlerarsoversiktRow> | undefined
-  if (!row) return null
+  })
+  if (matches.length !== 1) return null
+  const row = matches[0] as Partial<FlerarsoversiktRow>
+  if (typeof row.net_revenue !== 'number' || typeof row.result_after_financial !== 'number') return null
   const netRevenue = Number(row.net_revenue)
   const resultAfterFinancial = Number(row.result_after_financial)
   const soliditet = row.soliditet_pct == null ? null : Number(row.soliditet_pct)

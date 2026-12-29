@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { AlertCircle, ChevronDown, ChevronRight } from 'lucide-react'
 import AgentSparkleButton from '@/components/agent/AgentSparkleButton'
+import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 import { formatDate } from '@/lib/utils'
 import { roundOre } from '@/lib/money'
 import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
@@ -43,11 +44,40 @@ function formatAmount(amount: number): string {
   return amount.toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-function reportQuery(periodId: string, range?: DateRangeValue): string {
+function reportQuery(periodId: string, range?: DateRangeValue, companyId?: string | null): string {
   const params = new URLSearchParams({ period_id: periodId })
+  if (companyId) params.set('company_id', companyId)
   if (range?.fromDate) params.set('from_date', range.fromDate)
   if (range?.toDate) params.set('to_date', range.toDate)
   return params.toString()
+}
+
+// Bind rows, loading, errors and export availability to the same URL.
+// Abort superseded requests and ignore already resolved bodies after cleanup.
+function useReportResponse<T>(url: string | null) {
+  const [response, setResponse] = useState<{ url: string; data: T | null; error: string | null } | null>(null)
+  useEffect(() => {
+    if (!url) return
+    const controller = new AbortController()
+    const { signal } = controller
+    void fetch(url, { signal })
+      .then(async (res) => {
+        const body = await res.json()
+        if (signal.aborted) return
+        if (!res.ok || body.error || !body.data) {
+          const error = getYearEndApiErrorMessage(body, 'Rapporten kunde inte hämtas.', res.status)
+          setResponse({ url, data: null, error })
+        } else {
+          setResponse({ url, data: body.data, error: null })
+        }
+      })
+      .catch(() => {
+        if (!signal.aborted) setResponse({ url, data: null, error: 'Rapporten kunde inte hämtas.' })
+      })
+    return () => controller.abort()
+  }, [url])
+  if (!url || response?.url !== url) return { data: null, error: null, loading: Boolean(url) }
+  return { ...response, loading: false }
 }
 
 export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: string; onNavigateToAccount: (account: string) => void }) {
@@ -374,53 +404,16 @@ function TrialBalanceDetailedRow({
     </>
   )
 }
-export function IncomeStatementView({ periodId, dateRange, onNavigateToAccount }: { periodId: string; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
-  const [data, setData] = useState<IncomeStatementReport | null>(null)
-  const [monthlyData, setMonthlyData] = useState<MonthlyDataPoint[]>([])
-  const [monthlyLoading, setMonthlyLoading] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const reportQs = reportQuery(periodId, dateRange)
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setLoading(true)
-      setError(null)
-      setMonthlyLoading(true)
-
-      fetch(`/api/reports/income-statement?${reportQs}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.error) {
-            setError(result.error)
-          } else {
-            setData(result.data)
-          }
-          setLoading(false)
-        })
-        .catch(() => {
-          setError('Kunde inte hämta resultaträkning')
-          setLoading(false)
-        })
-
-      // Monthly breakdown is full-period by design (it IS the per-month view),
-      // so the date range only affects the headline numbers above the chart.
-      fetch(`/api/reports/monthly-breakdown?period_id=${periodId}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.data?.months) {
-            setMonthlyData(result.data.months)
-          }
-          setMonthlyLoading(false)
-        })
-        .catch(() => {
-          setMonthlyLoading(false)
-        })
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, reportQs])
+export function IncomeStatementView({ periodId, yearEndCompanyId, dateRange, onNavigateToAccount }: { periodId: string; yearEndCompanyId?: string | null; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
+  const reportQs = reportQuery(periodId, dateRange, yearEndCompanyId)
+  const { data, error, loading } = useReportResponse<IncomeStatementReport>(`/api/reports/income-statement?${reportQs}`)
+  const monthly = useReportResponse<{ months: MonthlyDataPoint[] }>(
+    yearEndCompanyId === undefined && !dateRange.fromDate && !dateRange.toDate
+      ? `/api/reports/monthly-breakdown?period_id=${periodId}`
+      : null,
+  )
+  const monthlyData = monthly.data?.months ?? []
+  const monthlyLoading = monthly.loading
 
   if (loading) {
     return (
@@ -537,35 +530,9 @@ export function IncomeStatementView({ periodId, dateRange, onNavigateToAccount }
   )
 }
 
-export function BalanceSheetView({ periodId, dateRange, onNavigateToAccount }: { periodId: string; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
-  const [data, setData] = useState<BalanceSheetReport | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const reportQs = reportQuery(periodId, dateRange)
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setLoading(true)
-      setError(null)
-      fetch(`/api/reports/balance-sheet?${reportQs}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.error) {
-            setError(result.error)
-          } else {
-            setData(result.data)
-          }
-          setLoading(false)
-        })
-        .catch(() => {
-          setError('Kunde inte hämta balansräkning')
-          setLoading(false)
-        })
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, reportQs])
+export function BalanceSheetView({ periodId, yearEndCompanyId, dateRange, onNavigateToAccount }: { periodId: string; yearEndCompanyId?: string | null; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
+  const reportQs = reportQuery(periodId, dateRange, yearEndCompanyId)
+  const { data, error, loading } = useReportResponse<BalanceSheetReport>(`/api/reports/balance-sheet?${reportQs}`)
 
   if (loading) {
     return (
@@ -664,34 +631,8 @@ export function BalanceSheetView({ periodId, dateRange, onNavigateToAccount }: {
 }
 
 export function ResultatrapportView({ periodId, dateRange, onNavigateToAccount }: { periodId: string; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
-  const [data, setData] = useState<ResultatrapportReport | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const reportQs = reportQuery(periodId, dateRange)
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setLoading(true)
-      setError(null)
-      fetch(`/api/reports/resultatrapport?${reportQs}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.error) {
-            setError(result.error)
-          } else {
-            setData(result.data)
-          }
-          setLoading(false)
-        })
-        .catch(() => {
-          setError('Kunde inte hämta resultatrapport')
-          setLoading(false)
-        })
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, reportQs])
+  const { data, error, loading } = useReportResponse<ResultatrapportReport>(`/api/reports/resultatrapport?${reportQs}`)
 
   if (loading) {
     return (
@@ -807,34 +748,8 @@ export function ResultatrapportView({ periodId, dateRange, onNavigateToAccount }
 }
 
 export function BalansrapportView({ periodId, dateRange, onNavigateToAccount }: { periodId: string; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
-  const [data, setData] = useState<BalansrapportReport | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const reportQs = reportQuery(periodId, dateRange)
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setLoading(true)
-      setError(null)
-      fetch(`/api/reports/balansrapport?${reportQs}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.error) {
-            setError(result.error)
-          } else {
-            setData(result.data)
-          }
-          setLoading(false)
-        })
-        .catch(() => {
-          setError('Kunde inte hämta balansrapport')
-          setLoading(false)
-        })
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, reportQs])
+  const { data, error, loading } = useReportResponse<BalansrapportReport>(`/api/reports/balansrapport?${reportQs}`)
 
   if (loading) {
     return (
@@ -1819,86 +1734,22 @@ interface GeneralLedgerData {
   period: { start: string; end: string }
 }
 
-export function GeneralLedgerView({ periodId, initialAccountFilter }: { periodId: string; initialAccountFilter: string | null }) {
-  const [data, setData] = useState<GeneralLedgerData | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [accountFrom, setAccountFrom] = useState('')
-  const [accountTo, setAccountTo] = useState('')
+export function GeneralLedgerView({ periodId, yearEndCompanyId, initialAccountFilter }: { periodId: string; yearEndCompanyId?: string | null; initialAccountFilter: string | null }) {
+  return <LedgerSelection key={JSON.stringify([periodId, yearEndCompanyId, initialAccountFilter])}
+    periodId={periodId} companyId={yearEndCompanyId} initial={initialAccountFilter ?? ''} />
+}
 
-  const fetchData = useCallback(async (fromOverride?: string, toOverride?: string) => {
-    const from = fromOverride ?? accountFrom
-    const to = toOverride ?? accountTo
-    setLoading(true)
-    setError(null)
-    try {
-      const params = new URLSearchParams({ period_id: periodId })
-      if (from) params.set('account_from', from)
-      if (to) params.set('account_to', to)
-      const res = await fetch(`/api/reports/general-ledger?${params}`)
-      const result = await res.json()
-      if (result.error) {
-        setError(result.error)
-      } else {
-        setData(result.data)
-      }
-    } catch {
-      setError('Kunde inte hämta huvudbok')
-    } finally {
-      setLoading(false)
-    }
-  }, [periodId, accountFrom, accountTo])
-
-  // When initialAccountFilter changes (drill-down from another report), apply it
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState inside
-    // fetchData does not run directly within the effect body.
-    const timer = setTimeout(() => {
-      if (initialAccountFilter) {
-        setAccountFrom(initialAccountFilter)
-        setAccountTo(initialAccountFilter)
-        fetchData(initialAccountFilter, initialAccountFilter)
-      } else {
-        fetchData()
-      }
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, initialAccountFilter])
-
-  if (loading) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center text-muted-foreground">
-          Laddar huvudbok...
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (error) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center text-destructive">
-          <AlertCircle className="h-6 w-6 mx-auto mb-2" />
-          {error}
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (!data || data.accounts.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center text-muted-foreground">
-          Inga bokförda verifikationer i denna period.
-        </CardContent>
-      </Card>
-    )
-  }
+function LedgerSelection({ periodId, companyId, initial }: { periodId: string; companyId?: string | null; initial: string }) {
+  const [accountFrom, setAccountFrom] = useState(initial)
+  const [accountTo, setAccountTo] = useState(initial)
+  const [applied, setApplied] = useState({ from: initial, to: initial })
+  const params = new URLSearchParams(reportQuery(periodId, undefined, companyId))
+  if (applied.from) params.set('account_from', applied.from)
+  if (applied.to) params.set('account_to', applied.to)
+  const { data, loading, error } = useReportResponse<GeneralLedgerData>(`/api/reports/general-ledger?${params}`)
 
   return (
     <div className="space-y-4">
-      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/general-ledger/xlsx?period_id=${periodId}` }]} />
       {/* Account range filter */}
       <Card>
         <CardContent className="pt-6">
@@ -1923,13 +1774,18 @@ export function GeneralLedgerView({ periodId, initialAccountFilter }: { periodId
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
-            <Button onClick={() => fetchData()} variant="outline">
+            <Button onClick={() => setApplied({ from: accountFrom.trim(), to: accountTo.trim() })} variant="outline">
               Filtrera
             </Button>
           </div>
         </CardContent>
       </Card>
 
+      {loading && <p role="status">Laddar huvudbok…</p>}
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+      {data && !data.accounts.length && <p>Inga bokförda verifikationer i detta urval.</p>}
+      {data && data.accounts.length > 0 && <>
+      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/general-ledger/xlsx?${params}` }]} />
       {data.period.start && (
         <p className="text-sm text-muted-foreground">
           Period: {data.period.start} — {data.period.end} | {data.accounts.length} konton
@@ -1965,7 +1821,7 @@ export function GeneralLedgerView({ periodId, initialAccountFilter }: { periodId
                   <tr key={i} className="border-b last:border-0">
                     <td className="py-1.5 font-mono text-xs">
                       <Link
-                        href={`/bookkeeping/${line.journal_entry_id}`}
+                        href={`/bookkeeping/${line.journal_entry_id}${companyId ? `?company_id=${encodeURIComponent(companyId)}` : ''}`}
                         className="text-foreground underline underline-offset-4 decoration-muted-foreground/40 hover:decoration-foreground transition-colors"
                       >
                         {formatVoucher(line)}
@@ -1995,6 +1851,7 @@ export function GeneralLedgerView({ periodId, initialAccountFilter }: { periodId
           </CardContent>
         </Card>
       ))}
+      </>}
     </div>
   )
 }

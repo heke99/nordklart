@@ -1,3 +1,6 @@
+import { effectivePay } from '@/lib/salary/effective-pay'
+import { employeeIdentityReadable } from '@/lib/salary/employee-identity'
+import { salaryAccount } from '@/lib/salary/payment/employee-bank'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -25,28 +28,45 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
     }
 
     // Load all employees in this run for validation
-    const { data: runEmployees } = await supabase
+    const { data: runEmployees, error: employeeError } = await supabase
       .from('salary_run_employees')
-      .select('*, employee:employees(first_name, last_name, clearing_number, bank_account_number, email)')
+      .select('*, employee:employees(first_name, last_name, personnummer, clearing_number, bank_account_number, email)')
       .eq('salary_run_id', id)
+      .eq('company_id', companyId)
+
+    if (employeeError) {
+      return NextResponse.json({ error: 'Lönekörningens anställda kunde inte läsas' }, { status: 500 })
+    }
 
     const validationErrors: string[] = []
+    if (!runEmployees?.length) validationErrors.push('Lönekörningen saknar anställda')
     const warnings: string[] = []
 
     for (const sre of runEmployees || []) {
       const emp = sre.employee as {
+        personnummer: string
         first_name: string
         last_name: string
         clearing_number: string | null
         bank_account_number: string | null
         email: string | null
       } | null
-      if (!emp) continue
+      if (!emp) {
+        validationErrors.push('En anställd i lönekörningen kunde inte läsas')
+        continue
+      }
       const name = `${emp.first_name} ${emp.last_name}`
 
       // Bank details required for payment
-      if (!emp.clearing_number || !emp.bank_account_number) {
-        validationErrors.push(`${name}: Bankuppgifter saknas (clearingnummer och/eller kontonummer)`)
+      if (!employeeIdentityReadable(emp.personnummer)) {
+        validationErrors.push(`${name}: Kontrollera personnummer före godkännande`)
+      }
+      const pay = effectivePay(sre)
+      if (!pay.valid) {
+        validationErrors.push(`${name}: Kontrollera skatteavdrag och nettolön före godkännande`)
+      }
+      if (pay.net > 0 && !salaryAccount(emp.clearing_number, emp.bank_account_number)) {
+        validationErrors.push(`${name}: Bankuppgifter saknas eller är ogiltiga (clearingnummer och/eller kontonummer)`)
       }
 
       // Must have been calculated (calculation_breakdown exists)

@@ -1,3 +1,4 @@
+import { sruCompanyId } from './identity'
 import { getBranding } from '@/lib/branding/service'
 import type {
   INK2Declaration,
@@ -55,11 +56,10 @@ function getIncomeYear(fiscalYearEnd: string): string {
  * Input: "556677-8899" or "5566778899"
  * Output: "165566778899"
  */
-function formatOrgNumber12(orgNumber: string): string {
-  const clean = orgNumber.replace(/-/g, '')
-  if (clean.length === 12) return clean
-  if (clean.length === 10) return `16${clean}`
-  return `16${clean}`
+function formatOrgNumber12(orgNumber: string | null): string {
+  const identity = sruCompanyId(orgNumber)
+  if (!identity) throw new Error('Ogiltigt eller saknat organisationsnummer för INK2')
+  return identity
 }
 
 /**
@@ -95,9 +95,7 @@ function formatAmount(amount: number): string {
  */
 function generateInfoSru(declaration: INK2Declaration, now: Date): string {
   const lines: string[] = []
-  const orgNumber12 = declaration.companyInfo.orgNumber
-    ? formatOrgNumber12(declaration.companyInfo.orgNumber)
-    : '000000000000'
+  const orgNumber12 = formatOrgNumber12(declaration.companyInfo.orgNumber)
 
   // DATABESKRIVNING block (required order)
   lines.push('#DATABESKRIVNING_START')
@@ -132,9 +130,7 @@ function generateInfoSru(declaration: INK2Declaration, now: Date): string {
  */
 function generateBlanketterSru(declaration: INK2Declaration, now: Date): string {
   const lines: string[] = []
-  const orgNumber12 = declaration.companyInfo.orgNumber
-    ? formatOrgNumber12(declaration.companyInfo.orgNumber)
-    : '000000000000'
+  const orgNumber12 = formatOrgNumber12(declaration.companyInfo.orgNumber)
 
   const incomeYear = getIncomeYear(declaration.fiscalYear.end)
   const periodSuffix = computePeriodSuffix(declaration.fiscalYear.end)
@@ -339,8 +335,8 @@ export function validateSRUSubmission(submission: SRUSubmission): {
 /**
  * Get ZIP filename for download
  */
-export function getZipFilename(declaration: INK2Declaration): string {
-  const year = declaration.fiscalYear.start.substring(0, 4)
+export function getZipFilename(declaration: INK2Declaration, draft = false): string {
+  const { start, end } = declaration.fiscalYear
   const orgNumber = declaration.companyInfo.orgNumber?.replace(/-/g, '') || 'unknown'
-  return `INK2_SRU_${orgNumber}_${year}.zip`
+  return `INK2_SRU_${orgNumber}_${start}_${end}${draft ? '_UTKAST' : ''}.zip`
 }

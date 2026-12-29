@@ -109,7 +109,7 @@ export const POST = withRouteContext(
           if (row.city) merged.city = row.city
           if (row.country) merged.country = row.country
           if (row.vat_number) merged.vat_number = row.vat_number
-          if (row.default_payment_terms) merged.default_payment_terms = row.default_payment_terms
+          if (row.default_payment_terms != null) merged.default_payment_terms = row.default_payment_terms
           if (row.notes) merged.notes = row.notes
 
           if (Object.keys(merged).length === 0) {
@@ -150,7 +150,7 @@ export const POST = withRouteContext(
             country: row.country || 'Sweden',
             org_number: row.org_number,
             vat_number: row.vat_number,
-            default_payment_terms: row.default_payment_terms || 30,
+            default_payment_terms: row.default_payment_terms ?? 30,
             notes: row.notes,
           })
           .select()

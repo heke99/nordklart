@@ -34,6 +34,7 @@ export interface EgenKapitalRow {
 }
 
 export interface NoteEntry {
+  asset_rollforward?: import('../arsredovisning/anlaggningstillgangar-note').CategoryRollforward[]
   /** Note number per K2 convention (1 = redovisningsprinciper). */
   number: number
   /** Short Swedish title. */
@@ -103,6 +104,7 @@ export interface ArsredovisningData {
     /** ISO date of the årsstämma where the årsredovisning was adopted.
      *  Populates the fastställelseintyg date blank. Null means "not yet
      *  recorded" — PDF then leaves the blank. */
+    report_date?: string | null
     agm_date: string | null
     /** AGM adoption is separate from the board proposal. */
     agm_accounts_adopted?: boolean | null

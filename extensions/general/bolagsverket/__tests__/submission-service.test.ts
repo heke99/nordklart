@@ -205,7 +205,7 @@ describe('handleWebhook', () => {
       error: null,
     })
     // 3) update
-    enqueue({ data: null, error: null })
+    enqueue({ data: { id: 'sub-1' }, error: null })
 
     const result = await handleWebhook(
       supabase as never,
@@ -253,7 +253,7 @@ describe('applyHandelse', () => {
       ],
       error: null,
     })
-    enqueue({ data: null, error: null })
+    enqueue({ data: { id: 'sub-1' }, error: null })
 
     await applyHandelse(
       supabase as never,
@@ -291,6 +291,19 @@ describe('applyHandelse', () => {
     })
 
     await applyHandelse(supabase as never, message(), ['company-1'])
+    expect(emitted).toEqual([])
+  })
+
+  it('does not emit registration after a closed case or lost concurrent update', async () => {
+    const emitted: string[] = []
+    eventBus.on('arsredovisning.registered', () => { emitted.push('registered') })
+    for (const status of ['avslutad', 'inkommen']) {
+      const { supabase, enqueue } = createQueuedMockSupabase()
+      enqueue({ data: [{ id: 'sub-1', company_id: 'company-1', status }], error: null })
+      enqueue({ data: null, error: null })
+      await applyHandelse(supabase as never,
+        message({ data: { version: '2.0', status: 'arsred_registrerad' } }), ['company-1'], makeLog())
+    }
     expect(emitted).toEqual([])
   })
 

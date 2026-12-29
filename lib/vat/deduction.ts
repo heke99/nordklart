@@ -20,29 +20,26 @@ import type { CreateJournalEntryLineInput } from '@/types'
 
 /**
  * Fetch the company's proportionell avdragsrätt percentage.
- * Returns 100 (full deduction) when unset or on any read failure —
- * the safe default for ordinary single-activity companies.
+ * Only a successful lookup may establish the default. Never grant a full
+ * deduction on a failed read or invalid configuration.
  */
 export async function getVatDeductionPercent(
   supabase: SupabaseClient,
   companyId: string,
 ): Promise<number> {
-  try {
-    const { data } = await supabase
-      .from('company_settings')
-      .select('vat_deduction_percent')
-      .eq('company_id', companyId)
-      .maybeSingle()
-    const raw = data?.vat_deduction_percent
-    if (raw == null) return 100
-    const value = typeof raw === 'number' ? raw : Number(raw)
-    if (!Number.isFinite(value) || value < 0 || value > 100) return 100
-    return value
-  } catch {
-    // Settings read must never block a booking — fall back to full deduction
-    // (the pre-blandad-verksamhet behaviour).
-    return 100
+  const { data, error } = await supabase
+    .from('company_settings')
+    .select('vat_deduction_percent')
+    .eq('company_id', companyId)
+    .maybeSingle()
+  if (error) throw new Error('Kunde inte läsa avdragsrätten för ingående moms.', { cause: error })
+  const raw = data?.vat_deduction_percent
+  if (raw == null) return 100
+  const value = typeof raw === 'number' ? raw : Number(raw)
+  if (!Number.isFinite(value) || value < 0 || value > 100) {
+    throw new Error('Ogiltig avdragsrätt för ingående moms.')
   }
+  return value
 }
 
 /**

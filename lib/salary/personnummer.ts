@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'crypto'
+import { createHmac, createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'crypto'
 
 const ALGORITHM = 'aes-256-gcm'
 const IV_LENGTH = 12
@@ -27,6 +27,13 @@ function getEncryptionKey(): Buffer {
   }
   // Use scrypt to derive a 32-byte key from the env var
   return scryptSync(envKey, 'nordklart-pnr-salt', 32)
+}
+
+/** Stable company-local duplicate check. Rotate with the stored identities. */
+export function employeeIdentityReference(companyId: string, value: string) {
+  return createHmac('sha256', getEncryptionKey())
+    .update('employee-identity-v1:' + companyId.toLowerCase() + ':' + value)
+    .digest('hex')
 }
 
 /**

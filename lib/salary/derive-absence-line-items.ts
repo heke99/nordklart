@@ -151,6 +151,7 @@ export function buildSjukloneperioder(sickDates: string[]): SjukloneperiodSegmen
 export interface DeriveInput {
   monthlySalary: number
   payrollConfig: PayrollConfig
+  scheduledHoursPerDay?: number
   /** Absence rows in the pay period being calculated. */
   periodDays: AbsenceDay[]
   /** All sick dates in the prior 12 months (excluding the period). Needed
@@ -170,6 +171,10 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
   const lineItems: DerivedLineItem[] = []
   const r = (x: number) => Math.round(x * 100) / 100
 
+  const scheduled = input.scheduledHoursPerDay ?? 8
+  const days = (rows: AbsenceDay[]) => rows.reduce(
+    (total,row) => total + Math.min(1, (row.hours ?? scheduled) / scheduled), 0,
+  )
   const periodSickDates = periodDays
     .filter(d => d.absence_type === 'sick')
     .map(d => d.absence_date)
@@ -239,7 +244,7 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
             amount: -karensAmount,
             is_taxable: true,
             is_avgift_basis: true,
-            is_vacation_basis: false,
+            is_vacation_basis: true,
             is_gross_deduction: true,
           })
           karensInWindow += 1
@@ -260,10 +265,10 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
           continue
         }
         if (segDayIndex >= 2 && segDayIndex <= 14) {
-          day2_14CountTotal += 1
+          day2_14CountTotal += days(periodDays.filter(day => day.absence_type === 'sick' && day.absence_date === d))
           if (segDayIndex >= 8) flagLakarintyg = true
         } else if (segDayIndex >= 15) {
-          day15PlusCountTotal += 1
+          day15PlusCountTotal += days(periodDays.filter(day => day.absence_type === 'sick' && day.absence_date === d))
           flagFkReporting = true
         }
       }
@@ -295,7 +300,7 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
         amount: -lostPay,
         is_taxable: true,
         is_avgift_basis: false,
-        is_vacation_basis: false,
+        is_vacation_basis: true,
         is_gross_deduction: true,
       })
     }
@@ -304,7 +309,7 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
   // ── VAB ────────────────────────────────────────────────────────────────
   const vabCount = vabDays.length
   if (vabCount > 0) {
-    const vab = calculateVabDeduction(monthlySalary, vabCount, input.vabDaysYtd)
+    const vab = calculateVabDeduction(monthlySalary, days(vabDays), input.vabDaysYtd)
     lineItems.push({
       item_type: 'vab',
       description: `VAB (${vabCount} dagar)`,
@@ -322,7 +327,7 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
   if (parentalCount > 0) {
     const parental = calculateParentalLeaveDeduction(
       monthlySalary,
-      parentalCount,
+      days(parentalDays),
       input.parentalDaysPregnancyYtd,
     )
     lineItems.push({
@@ -348,11 +353,11 @@ export function deriveAbsenceLineItems(input: DeriveInput): DeriveResult {
   const unpaidLeaveCount = unpaidLeaveDays.length
   if (unpaidLeaveCount > 0) {
     const dailyRate = r(monthlySalary / 21)
-    const deduction = r(dailyRate * unpaidLeaveCount)
+    const deduction = r(dailyRate * days(unpaidLeaveDays))
     lineItems.push({
       item_type: 'unpaid_leave',
       description: `Tjänstledighet utan lön (${unpaidLeaveCount} dagar)`,
-      quantity: unpaidLeaveCount,
+      quantity: days(unpaidLeaveDays),
       amount: -deduction,
       is_taxable: true,
       is_avgift_basis: true,
@@ -400,6 +405,7 @@ export function absenceLookbackStart(periodStart: string): string {
 export function deriveAbsenceFromRows(params: {
   employeeId: string
   rows: PreloadedAbsenceRow[]
+  scheduledHoursPerDay?: number
   monthlySalary: number
   payrollConfig: PayrollConfig
   periodStart: string
@@ -418,6 +424,7 @@ export function deriveAbsenceFromRows(params: {
 
   return deriveAbsenceLineItems({
     monthlySalary: params.monthlySalary,
+    scheduledHoursPerDay: params.scheduledHoursPerDay,
     payrollConfig: params.payrollConfig,
     periodDays,
     lookbackSickDates: before
@@ -433,6 +440,7 @@ export function deriveAbsenceFromRows(params: {
  */
 export async function loadAndDeriveAbsence(params: {
   supabase: SupabaseClient
+  scheduledHoursPerDay?: number
   companyId: string
   employeeId: string
   monthlySalary: number
@@ -488,6 +496,7 @@ export async function loadAndDeriveAbsence(params: {
 
   return deriveAbsenceLineItems({
     monthlySalary: params.monthlySalary,
+    scheduledHoursPerDay: params.scheduledHoursPerDay,
     payrollConfig: params.payrollConfig,
     periodDays,
     lookbackSickDates,

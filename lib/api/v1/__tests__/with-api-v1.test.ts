@@ -542,3 +542,32 @@ describe('truncateIp — privacy-preserving IP logging', () => {
 
 // Suppress unused-import warning — we re-export to keep the type chain visible.
 void mockStoreIdempotency
+
+it('accepts a static companies route without dynamic parameters', async () => {
+  mockValidate.mockResolvedValue({ userId: 'user-1', scopes: ['companies:read'], mode: 'live' })
+  const handler = withApiV1('companies.list', async (_req, ctx) =>
+    ok([], { requestId: ctx.requestId }))
+  const res = await handler(makeRequest('https://x.test/api/v1/companies', {
+    headers: { Authorization: 'Bearer nordklart_sk_x' },
+  }), { params: Promise.resolve(undefined as never) })
+  expect(res.status).toBe(200)
+})
+
+it('only checks and persists the actual write when preview and commit share a key', async () => {
+  mockValidate.mockResolvedValue({ userId: 'user-1', scopes: ['invoices:write'], mode: 'live' })
+  mockServiceClient.mockReturnValue(makeSupabaseStub({ company_id: 'company-1', role: 'owner' }))
+  mockCheckIdempotency.mockResolvedValue(null)
+  const handler = withApiV1<CompanyRouteParams>('invoices.create', async (_req, ctx) =>
+    ok({ preview: ctx.dryRun }, { requestId: ctx.requestId, dryRun: ctx.dryRun }),
+    { requireScope: 'invoices:write' })
+  for (const preview of [true, false]) {
+    const response = await handler(makeRequest('https://x.test/api/v1/companies/company-1/invoices', {
+      method: 'POST', headers: { Authorization: 'Bearer nordklart_sk_x',
+        'Idempotency-Key': 'same-key', 'X-Dry-Run': String(preview), 'Content-Type': 'application/json' },
+      body: '{}',
+    }), companyParams('company-1'))
+    expect(response.status).toBe(200)
+    expect(mockCheckIdempotency).toHaveBeenCalledTimes(preview ? 0 : 1)
+    expect(mockStoreIdempotency).toHaveBeenCalledTimes(preview ? 0 : 1)
+  }
+})

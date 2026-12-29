@@ -4,7 +4,8 @@ import { ensureInitialized } from '@/lib/init'
 import { validateBody } from '@/lib/api/validate'
 import { UpdateEmployeeSchema } from '@/lib/api/schemas'
 import { requireWritePermission } from '@/lib/auth/require-write'
-import { decryptPersonnummer, encryptPersonnummer, extractLast4, maskPersonnummer, validatePersonnummer } from '@/lib/salary/personnummer'
+import { employeeIdentityFields, legacyEmployeeExists, readEmployeeIdentity } from '@/lib/salary/employee-identity'
+import { maskPersonnummer, validatePersonnummer } from '@/lib/salary/personnummer'
 
 ensureInitialized()
 
@@ -30,7 +31,9 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     return NextResponse.json({
       data: {
         ...employee,
-        personnummer: maskPersonnummer(decryptPersonnummer(employee.personnummer)),
+        identity_reference: undefined,
+        personnummer_last4: undefined,
+        personnummer: maskPersonnummer(readEmployeeIdentity(employee.personnummer)),
       },
     })
   },
@@ -89,8 +92,10 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
       if (!pnrValidation.valid) {
         return NextResponse.json({ error: pnrValidation.error }, { status: 400 })
       }
-      updates.personnummer = encryptPersonnummer(body.personnummer)
-      updates.personnummer_last4 = extractLast4(body.personnummer)
+      if (await legacyEmployeeExists(supabase, companyId, body.personnummer, id)) {
+        return NextResponse.json({ error: 'En anställd med detta personnummer finns redan' }, { status: 409 })
+      }
+      Object.assign(updates, employeeIdentityFields(companyId, body.personnummer))
     }
 
     const { data: updated, error } = await supabase
@@ -111,7 +116,9 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     return NextResponse.json({
       data: {
         ...updated,
-        personnummer: maskPersonnummer(decryptPersonnummer(updated.personnummer)),
+        identity_reference: undefined,
+        personnummer_last4: undefined,
+        personnummer: maskPersonnummer(readEmployeeIdentity(updated.personnummer)),
       },
     })
   },

@@ -120,7 +120,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     }
 
     // Body is optional. Empty POST → book full payment today.
-    let rawBody: unknown = null
+    let rawBody: unknown
     try {
       const text = await request.text()
       if (text.trim()) rawBody = JSON.parse(text)
@@ -144,7 +144,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         }[]
       | undefined
     let force = false
-    if (rawBody) {
+    if (rawBody !== undefined) {
       const parsed = MarkInvoicePaidSchema.safeParse(rawBody)
       if (!parsed.success) {
         return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {

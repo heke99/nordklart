@@ -1,4 +1,4 @@
-import { roundOre } from '@/lib/money'
+import { effectivePay, isNetDeduction } from './effective-pay'
 import type { SalaryRunEmployee } from './salary-entries'
 
 /**
@@ -22,13 +22,13 @@ export function toBookingEmployee(sre: {
   vacation_accrual_avgifter: number
   line_items?: Array<Record<string, unknown>> | null
 }): SalaryRunEmployee {
-  const tax = sre.tax_withheld_override ?? sre.tax_withheld
+  const { tax, net } = effectivePay(sre)
   return {
     employee_id: sre.employee_id,
     employment_type: sre.employee?.employment_type || 'employee',
     gross_salary: sre.gross_salary,
     tax_withheld: tax,
-    net_salary: roundOre(sre.net_salary + (sre.tax_withheld - tax)),
+    net_salary: net,
     avgifter_amount: sre.avgifter_amount_override ?? sre.avgifter_amount,
     avgifter_rate: sre.avgifter_rate,
     vacation_accrual: sre.vacation_accrual,
@@ -37,8 +37,8 @@ export function toBookingEmployee(sre: {
       item_type: li.item_type as string,
       amount: li.amount as number,
       account_number: (li.account_number as string | null) ?? null,
-      is_net_deduction: Boolean(li.is_net_deduction),
-      is_gross_deduction: Boolean(li.is_gross_deduction),
+      is_net_deduction: isNetDeduction(li),
+      is_gross_deduction: !isNetDeduction(li) && Boolean(li.is_gross_deduction),
     })),
   }
 }

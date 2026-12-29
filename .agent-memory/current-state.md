@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-29 — genomförande av åtgärdsplanen
+
+Genomförande pågår från 93ccfa7. Se docs/audits/system/plan-status.md för ID, prov och kvarvarande arbete. Ingen utrullning.
+
 ## 2026-12-29 — rättningsplan för 317 poster
 
 Åtgärdsplanen för produktversion 1b1bee5 omfattar 317 historiska poster i 50 arbeten. Alla 78 P0 står kvar. NY-20261229-001 gäller två publika texter om villkor och ånger. Lokal rättning och riktade tester klara. Ingen driftsättning eller ny kontroll av kunddata. [Plan](../docs/audits/system/plan.md)

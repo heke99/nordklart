@@ -363,16 +363,13 @@ export const PATCH = withApiV1<{ params: Promise<{ companyId: string; id: string
         if (body.vat_number) {
           try {
             const vatResult = await validateVatNumber(body.vat_number)
-            updateData.vat_number_validated = vatResult.valid
             updateData.vat_number_validated_at = vatResult.valid ? new Date().toISOString() : null
           } catch (err) {
             ctx.log.warn('auto-VIES re-validation failed on customer update', err as Error)
-            updateData.vat_number_validated = false
             updateData.vat_number_validated_at = null
           }
         } else {
           // vat_number cleared
-          updateData.vat_number_validated = false
           updateData.vat_number_validated_at = null
         }
       }

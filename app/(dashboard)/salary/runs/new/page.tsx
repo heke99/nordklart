@@ -1,5 +1,6 @@
 'use client'
 
+import { useSalaryDefaults } from '@/lib/hooks/use-salary-defaults'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -12,6 +13,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
 
 export default function NewSalaryRunPage() {
+  const defaults = useSalaryDefaults()
   const router = useRouter()
   const { toast } = useToast()
   const [saving, setSaving] = useState(false)
@@ -23,6 +25,7 @@ export default function NewSalaryRunPage() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!defaults) return
     setSaving(true)
 
     const form = new FormData(e.currentTarget)
@@ -30,7 +33,7 @@ export default function NewSalaryRunPage() {
       period_year: parseInt(form.get('period_year') as string),
       period_month: parseInt(form.get('period_month') as string),
       payment_date: form.get('payment_date') as string,
-      voucher_series: form.get('voucher_series') as string || 'A',
+      voucher_series: form.get('voucher_series') as string || defaults.voucher_series,
     }
 
     const res = await fetch('/api/salary/runs', {
@@ -54,6 +57,8 @@ export default function NewSalaryRunPage() {
 
     setSaving(false)
   }
+
+  if (!defaults) return <p role="status">{defaults === null ? 'Kunde inte läsa löneinställningar. Ladda om sidan.' : 'Läser löneinställningar…'}</p>
 
   return (
     <div className="space-y-8 max-w-2xl mx-auto">
@@ -86,8 +91,8 @@ export default function NewSalaryRunPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="voucher_series">Verifikationsserie</Label>
-              <Input id="voucher_series" name="voucher_series" defaultValue="A" maxLength={1} className="max-w-20" />
-              <p className="text-xs text-muted-foreground">En bokstav A–Z. Standard: A</p>
+              <Input id="voucher_series" name="voucher_series" defaultValue={defaults.voucher_series} maxLength={1} className="max-w-20" />
+              <p className="text-xs text-muted-foreground">En bokstav A–Z. Standard: {defaults.voucher_series}</p>
             </div>
           </CardContent>
         </Card>
