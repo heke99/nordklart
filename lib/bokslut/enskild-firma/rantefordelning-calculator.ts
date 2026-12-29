@@ -27,7 +27,7 @@ export interface RantefordelningComputation {
   slrRate: number
   positiveRate: number
   positiveBase: number
-  /** Maximalt belopp att räntefördela till kapital. Voluntarily. */
+  /** Utnyttjad positiv räntefördelning efter vald nivå och resultatgräns. */
   positiveAmount: number
   negativeRate: number
   negativeBase: number
@@ -35,17 +35,20 @@ export interface RantefordelningComputation {
   negativeAmount: number
 }
 
-/**
- * Compute räntefördelning for an enskild firma. Returns at most one of
- * positive or negative — the two are mutually exclusive based on sign of
- * kapitalunderlag.
- *
- * NEVER produces a journal entry — räntefördelning is a tax-only mechanism
- * (Inkomstdeklaration 1, kapitalinkomst-fältet).
- */
-export function calculateRantefordelning(
-  input: RantefordelningInput,
-): EfDeclarationItem | null {
+export interface AllocationBalance {
+  opening: number
+  earned: number
+  offset: number
+  used: number
+  closing: number
+}
+
+// IL 33 kap. 3–8 §§. The supplied adjusted capital already includes
+// opening savings. Do not add them a second time to the interest basis.
+export function calculateAllocation(input: RantefordelningInput): {
+  item: EfDeclarationItem | null
+  balance: AllocationBalance
+} {
   const slrRate = input.slrRate
   // Published SLRs are in basis points. Multiply before dividing so e.g.
   // 1 000 × 8.55 % gives 85.50 rather than 85.49999999999999.
@@ -58,10 +61,19 @@ export function calculateRantefordelning(
   const negative = input.kapitalunderlag < NEGATIVE_THRESHOLD
     ? Math.round(Math.abs(input.kapitalunderlag) * negativePoints / 10000) : 0
   const currentPositive = Math.round(Math.max(0, input.kapitalunderlag) * positivePoints / 10000)
-  const negativeAmount = Math.max(0, negative - saved)
-  const available = Math.max(0, currentPositive + saved - negative)
+  const offset = Math.min(negative, saved)
+  const negativeAmount = negative - offset
+  const available = currentPositive + saved - offset
   const positiveAmount = Math.min(input.desiredAmount ?? 0, Math.max(0, input.surplus), available)
-  if (negativeAmount === 0 && positiveAmount === 0) return null
+  // The balance can grow in a loss year even if both R30 and R31 are zero.
+  const balance = {
+    opening: saved,
+    earned: currentPositive,
+    offset,
+    used: positiveAmount,
+    closing: available - positiveAmount,
+  }
+  if (negativeAmount === 0 && positiveAmount === 0) return { item: null, balance }
 
   const computation: RantefordelningComputation = {
     kapitalunderlag: input.kapitalunderlag,
@@ -73,7 +85,16 @@ export function calculateRantefordelning(
     negativeBase: negative ? Math.abs(input.kapitalunderlag) : 0,
     negativeAmount,
   }
+  return { item: declarationItem(computation), balance }
+}
 
+/** Declaration only. A carry-forward on its own is never a deduction or a journal entry. */
+export function calculateRantefordelning(input: RantefordelningInput): EfDeclarationItem | null {
+  return calculateAllocation(input).item
+}
+
+function declarationItem(computation: RantefordelningComputation): EfDeclarationItem {
+  const { positiveAmount, positiveRate, negativeRate } = computation
   if (positiveAmount > 0) {
     return {
       kind: 'rantefordelning_positive',

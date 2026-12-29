@@ -4,7 +4,7 @@ import { PRISBASBELOPP } from '@/lib/rules/prisbasbelopp'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
 import type { NEDeclaration } from '@/lib/reports/ne-bilaga/types'
 import { calculateEgenavgifter } from './egenavgifter-calculator'
-import { calculateRantefordelning } from './rantefordelning-calculator'
+import { calculateAllocation, type AllocationBalance } from './rantefordelning-calculator'
 import { proposeEfPfondAteforing, proposeEfPfondAvsattning, PFOND_EF_MAX_HOLD_YEARS } from './periodiseringsfond-ef'
 import { calculateExpansionsfondChange } from './expansionsfond-calculator'
 import { efInputSchema, type EfDeclarationPreviewInput } from './ef-input'
@@ -25,6 +25,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   const base = {
     fiscalPeriod: {id:fiscalYear.id, name:fiscalYear.name, period_start:fiscalYear.start, period_end:fiscalYear.end},
     bookedSurplus: rutor.R11, rutor, balance, taxAnalysis, items, inputWarnings, draft: true,
+    allocationBalance: null as AllocationBalance | null,
   }
   if (!rates[year] || fiscalYear.start !== `${year}-01-01` || fiscalYear.end !== `${year}-12-31`) {
     inputWarnings.push('För denna period krävs manuell kontroll av blankett, räntesats och periodlängd. Endast räkenskapsschemat visas.')
@@ -152,7 +153,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   // IL 33 kap. 5 § third paragraph. At cessation the reversals
   // remain in the adjusted surplus used to limit positive allocation.
   const allocationBasis = ceased ? R29 + R32 + expansionBalance : R29
-  const interest = calculateRantefordelning({
+  const {item:interest,balance:allocationBalance} = calculateAllocation({
     slrRate: rates[year], surplus: allocationBasis, kapitalunderlag: input.kapitalunderlag ?? 0,
     desiredAmount: input.positiveAllocationDesired, savedAllocation: input.savedAllocation,
   })
@@ -228,6 +229,19 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   const R44 = input.sicknessBenefit ?? 0
   const R45 = input.lossUsedGeneral ?? 0
   const R46 = input.lossUsedCapital ?? 0
+  // SKV 306 edition 18, NE p. 2 note 4 and the example on p. 9.
+  // A cessation or unknown adjusted basis cannot support next year's balance.
+  if (!ceased && input.kapitalunderlag !== undefined) {
+    base.allocationBalance = allocationBalance
+    if (input.savedAllocation === undefined) {
+      inputWarnings.push('Sparat fördelningsbelopp vid årets ingång saknas och har räknats som noll. Stäm av mot föregående NE och hjälpblankett SKV 2196.')
+    }
+    if (R30 || R31 || allocationBalance.closing > allocationBalance.opening) {
+      inputWarnings.push(year === 2025
+        ? 'Kontrollera kapitalunderlaget i NE, Övriga uppgifter punkt 8 eller 9, och sparat positivt fördelningsbelopp i punkt 10 enligt SKV 306 utgåva 18.'
+        : 'Stäm av kapitalunderlag och sparat positivt fördelningsbelopp mot årets NE och hjälpblankett SKV 2196.')
+    }
+  }
   const rows = {R12,...adjustments,R30,R31,R32,R33,R34,R35,R36,R37,R38,R39,R40,R41,R42}
   if (!input.category) {
     inputWarnings.push('Ange tillämplig avgiftskategori innan R43 och överskott eller underskott kan beräknas.')

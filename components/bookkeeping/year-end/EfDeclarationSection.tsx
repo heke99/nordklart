@@ -27,9 +27,9 @@ const fields = {
   ...adjustmentLabels,
   depositSurplus: 'Särskilt beräknat överskott före avdrag för vald kontotyp (R28)',
   adjustmentsBeforeAllocation: 'Alternativ till R13–R28 · Nettojustering inklusive tidigare underskott',
-  kapitalunderlag: 'Justerat kapitalunderlag vid föregående års slut',
+  kapitalunderlag: 'Justerat kapitalunderlag vid föregående års slut inklusive sparat fördelningsbelopp enligt SKV 2196',
   positiveAllocationDesired: 'Önskad positiv räntefördelning (R30)',
-  savedAllocation: 'Sparat fördelningsbelopp',
+  savedAllocation: 'Sparat positivt fördelningsbelopp vid årets ingång',
   pfondOpeningTotal: 'Totalt ingående saldo för periodiseringsfonder enligt tidigare deklarationer',
   pfondReversal: 'Återföring av periodiseringsfond inklusive obligatorisk del (R32)',
   pfondDesiredAmount: 'Önskad periodiseringsfond (R34, högst 30 % av R33)',
@@ -74,6 +74,16 @@ function restore(storageKey: string, year: number): Overrides {
   }
 }
 
+function allocationRows(balance: NonNullable<EfDeclarationPreview['allocationBalance']>) {
+  return {
+    'Sparat vid årets ingång': balance.opening,
+    'Årets positiva fördelningsbelopp (+)': balance.earned,
+    'Kvittat mot negativt fördelningsbelopp (−)': balance.offset,
+    'Utnyttjat i R30 (−)': balance.used,
+    'Kvar att spara till nästa år': balance.closing,
+  }
+}
+
 function downloadWorkingCopy(preview: EfDeclarationPreview, values: Overrides) {
   const {period_start,period_end} = preview.fiscalPeriod
   const lines = [
@@ -83,6 +93,9 @@ function downloadWorkingCopy(preview: EfDeclarationPreview, values: Overrides) {
     '', 'Räkenskapsschema och preliminärt räkneexempel',
     ...Object.entries({...preview.balance, ...preview.rutor, ...preview.scenario})
       .map(([key,value]) => `${key}\t${value ?? 'Saknar underlag'}`),
+    ...(preview.allocationBalance ? ['', 'Sparat fördelningsbelopp',
+      ...Object.entries(allocationRows(preview.allocationBalance)).map(([key,value]) => `${key}\t${value}`),
+    ] : []),
     '', 'Inmatade val',
     `Avgiftskategori\t${values.category ? ({full:'Aktiv',pensioner:'Enbart ålderspensionsavgift',passive:'Passiv'} as Record<string,string>)[values.category] : 'Ej angiven'}`,
     ...choiceKeys.map(key => `${choices[key].label}\t${(choices[key].options as Record<string,string>)[values[key] ?? ''] ?? 'Ej angivet'}`),
@@ -264,6 +277,11 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
             {preview.scenario && <>
               <h4 className="font-medium">Preliminärt räkneexempel</h4>
               <Amounts rows={preview.scenario}/>
+              {preview.allocationBalance && <>
+                <h4 className="font-medium">Sparat fördelningsbelopp</h4>
+                <Amounts rows={allocationRows(preview.allocationBalance)}/>
+                <p className="text-sm">Stäm av det kvarvarande beloppet mot NE. Det förs inte automatiskt över till nästa år.</p>
+              </>}
               {preview.items.map(item => (
                 <div key={`${item.kind}-${item.label}`} className="text-sm">
                   <strong>{item.ne_ruta} · {item.label}</strong>

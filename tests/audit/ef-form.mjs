@@ -93,9 +93,21 @@ try {
     const [download] = await Promise.all([page.waitForEvent('download'),button.click()])
     assert.equal(download.suggestedFilename(),'NE-arbetskopia-2025-01-01-2025-12-31.txt')
     const copy = await readFile(await download.path(),'utf8')
-    for (const text of ['FÅR INTE LÄMNAS IN','R11\t100000','B10\t100000','R34\t30000','R39\t1213','R42\t58787','R43\t14696','R47\t46091','R48\t0','R12–R48 kräver']) {
+    for (const text of ['FÅR INTE LÄMNAS IN','R11\t100000','B10\t100000','R34\t30000','R39\t1213','R42\t58787','R43\t14696','R47\t46091','R48\t0','R12–R48 kräver','Kvar att spara till nästa år\t79600']) {
       assert.ok(copy.includes(text),text+' missing in '+copy)
     }
+    await page.locator('#ef-savedAllocation').fill('2500')
+    await page.locator('#ef-positiveAllocationDesired').fill('5000')
+    await page.reload()
+    const remaining = page.locator('dl div').filter({has:page.getByText('Kvar att spara till nästa år',{exact:true})})
+    await remaining.waitFor()
+    assert.match((await remaining.locator('dd').innerText()).replace(/\s/g,''),/^77100/)
+    const [saved] = await Promise.all([page.waitForEvent('download'),button.click()])
+    const savedCopy = await readFile(await saved.path(),'utf8')
+    for (const text of ['FÅR INTE LÄMNAS IN','R30\t5000','Sparat vid årets ingång\t2500','Kvar att spara till nästa år\t77100']) {
+      assert.ok(savedCopy.includes(text),text)
+    }
+    for(const key of ['savedAllocation','positiveAllocationDesired'])await page.locator('#ef-'+key).fill('')
     await page.locator('#ef-depositType').selectOption('author')
     await page.locator('#ef-r28').fill('30000')
     await page.locator('#ef-depositSurplus').fill('59999')

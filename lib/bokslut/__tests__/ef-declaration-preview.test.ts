@@ -186,9 +186,64 @@ it('B7 R45 uses the start year plus four years, and requires active business', a
 it('reproduces the passive SKV 306 edition 18 example and INK1 10.4', async()=>{
   const ne = await declaration()
   ne.rutor.R11 = -14500
-  const p = buildEfPreview(ne,{category:'passive',r22:700,r24:21000,r27:27000})
-  expect(p.scenario).toMatchObject({R17:-14500,R21:-14500,R29:-9200,R42:-9200,R47:0,R48:9200})
+  const p = buildEfPreview(ne,{category:'passive',r22:700,r24:21000,r27:27000,kapitalunderlag:74500,savedAllocation:0})
+  expect(p.scenario).toMatchObject({R17:-14500,R21:-14500,R29:-9200,R30:0,R31:0,R42:-9200,R47:0,R48:9200})
+  // Alice, SKV 306 edition 18 p. 9. The 5 930 belong in Övriga uppgifter 10, not R30.
+  expect(p).toMatchObject({draft:true,allocationBalance:{opening:0,earned:5930,offset:0,used:0,closing:5930}})
+  expect(p.inputWarnings.join(' ')).toContain('punkt 10')
   expect(p.inputWarnings.join(' ')).toContain('R48 → 10.4')
+})
+
+describe('B7 saved positive interest allocation, IL 33:5–8',()=>{
+  it('carries forward the unused amount after applying the adjusted result limit',async()=>{
+    const d = await declaration()
+    const input={category:'full' as const,kapitalunderlag:100000,savedAllocation:2500,positiveAllocationDesired:20000}
+    const limited=buildEfPreview(d,{...input,r24:95000})
+    expect(limited).toMatchObject({
+      draft:true,scenario:{R29:5000,R30:5000,R31:0,R47:0},
+      allocationBalance:{opening:2500,earned:7960,offset:0,used:5000,closing:5460},
+    })
+    expect(buildEfPreview(d,input)).toMatchObject({scenario:{R30:10460},allocationBalance:{closing:0}})
+    expect(buildEfPreview(d,{...input,positiveAllocationDesired:0})).toMatchObject({
+      scenario:{R30:0},allocationBalance:{closing:10460},
+    })
+  })
+
+  it('nets prior savings against mandatory negative interest once, including at the threshold',async()=>{
+    const d=await declaration()
+    const values={kapitalunderlag:-600000,savedAllocation:20000,positiveAllocationDesired:500}
+    expect(buildEfPreview(d,values)).toMatchObject({
+      scenario:{R30:500,R31:0},allocationBalance:{opening:20000,earned:0,offset:17760,used:500,closing:1740},
+    })
+    expect(buildEfPreview(d,{...values,savedAllocation:4000})).toMatchObject({
+      scenario:{R30:0,R31:13760},allocationBalance:{offset:4000,used:0,closing:0},
+    })
+    expect(buildEfPreview(d,{...values,kapitalunderlag:-500000})).toMatchObject({
+      scenario:{R30:500,R31:0},allocationBalance:{offset:0,closing:19500},
+    })
+  })
+
+  it('does not project an unsupported carry-forward or assume a missing capital basis',async()=>{
+    const d=await declaration()
+    expect(buildEfPreview(d,{savedAllocation:1000})).toMatchObject({draft:true,allocationBalance:null})
+    expect(buildEfPreview(d,{kapitalunderlag:0,savedAllocation:1000})).toMatchObject({allocationBalance:{closing:1000}})
+    expect(buildEfPreview(d,{kapitalunderlag:74500,fundEvent:'review'})).toMatchObject({allocationBalance:null,scenario:null})
+    expect(buildEfPreview(d,{kapitalunderlag:74500,fundEvent:'ceased',expansionsfondExistingBalance:0,
+      pfondHistory:{2019:0,2020:0,2021:0,2022:0,2023:0,2024:0}})).toMatchObject({allocationBalance:null,scenario:{R30:0}})
+    const next=buildEfPreview(await declaration(2026),{kapitalunderlag:1000})
+    expect(next).toMatchObject({draft:true,allocationBalance:{earned:86,closing:86}})
+    expect(next.inputWarnings.join(' ')).not.toContain('punkt 10')
+  })
+
+  it('returns the same draft balance over HTTP and MCP without creating a fictitious R30',async()=>{
+    const {data}=await (await http('category=full&kapitalunderlag=74500&savedAllocation=0')).json()
+    expect(data).toMatchObject({draft:true,allocationBalance:{closing:5930},scenario:{R30:0,R47:75000}})
+    expect(data.items.map((row:{ne_ruta:string})=>row.ne_ruta)).toEqual(['R43'])
+    const {tools}=await import('@/extensions/general/mcp-server/server')
+    const tool=tools.find(t=>t.name==='nordklart_preview_ef_declaration')!
+    const agent=await tool.execute({fiscal_period_id:'p',category:'full',kapitalunderlag:74500,saved_allocation:0},'c','u',database(),undefined as never)
+    expect(agent).toMatchObject({draft:true,allocationBalance:data.allocationBalance,scenario:data.scenario})
+  },60000)
 })
 
 it('applies each sign and both subtotals identically through HTTP and agent inputs', async()=>{

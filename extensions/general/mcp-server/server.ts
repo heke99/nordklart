@@ -8953,7 +8953,7 @@ export const tools: McpTool[] = [
         pfond_opening_total: { type: 'integer', minimum: 0, description: 'Independent total of remaining opening balances from prior declarations. Requires six years of history.' },
         adjustments_before_allocation: { type: 'integer', description: 'Net adjustment including prior losses. Cannot be combined with individual r13–r28 amounts.' },
         positive_allocation_desired: { type: 'integer', minimum: 0, description: 'Requested voluntary R30' },
-        saved_allocation: { type: 'integer', minimum: 0 },
+        saved_allocation: { type: 'integer', minimum: 0, description: 'Opening saved positive interest allocation from the prior NE. Verify the draft allocationBalance separately from R30 and R31.' },
         pfond_reversal: { type: 'integer', minimum: 0, description: 'R32 total including mandatory reversals. Omit for mandatory only.' },
         pfond_history: {
           type: 'object', minProperties: 6, maxProperties: 6,
@@ -8962,7 +8962,7 @@ export const tools: McpTool[] = [
           additionalProperties: { type: 'integer', minimum: 0 },
         },
         expansionsfond_kapitalunderlag: { type: 'integer', description: 'Adjusted closing capital for expansionsfond' },
-        kapitalunderlag: { type: 'integer', description: 'Justerat eget kapital vid föregående års utgång (default 0)' },
+        kapitalunderlag: { type: 'integer', description: 'Adjusted opening capital basis per SKV 2196, including prior saved allocation exactly once. Omit if unknown.' },
         pension_income_basis: { type: 'integer', minimum: 0, description: 'Confirmed qualifying active business income for either this or the previous year, never combined' },
         pension_deduction: { type: 'integer', minimum: 0, description: 'R38, deductible amount only. R39 is calculated automatically.' },
         pension_tax_exempt: { type: 'integer', minimum: 0, description: 'Part of R38 exempt from pension tax under 3 § third paragraph, SFS 1991:687' },
