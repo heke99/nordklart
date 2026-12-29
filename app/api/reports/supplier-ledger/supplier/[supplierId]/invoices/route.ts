@@ -1,5 +1,5 @@
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
-import { validBalanceDate } from '@/lib/reports/supplier-reconciliation'
+import { validBalanceDate } from '@/lib/reports/ledger-date'
 import { supplierOpenInvoices } from '@/lib/reports/supplier-ledger'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'

@@ -1728,11 +1728,11 @@ function SupplierLedgerRow({
       <tr className="border-b last:border-0 hover:bg-muted/30 transition-colors">
         <td className="py-2">{toggleButton}</td>
         <td className="py-2">{entry.supplier_name}</td>
-        <td className="py-2 text-right tabular-nums">{entry.current > 0 ? formatAmount(entry.current) : ''}</td>
-        <td className="py-2 text-right tabular-nums">{entry.days_1_30 > 0 ? formatAmount(entry.days_1_30) : ''}</td>
-        <td className="py-2 text-right tabular-nums">{entry.days_31_60 > 0 ? formatAmount(entry.days_31_60) : ''}</td>
-        <td className="py-2 text-right tabular-nums">{entry.days_61_90 > 0 ? formatAmount(entry.days_61_90) : ''}</td>
-        <td className="py-2 text-right tabular-nums text-destructive">{entry.days_90_plus > 0 ? formatAmount(entry.days_90_plus) : ''}</td>
+        <td className="py-2 text-right tabular-nums">{entry.current !== 0 ? formatAmount(entry.current) : ''}</td>
+        <td className="py-2 text-right tabular-nums">{entry.days_1_30 !== 0 ? formatAmount(entry.days_1_30) : ''}</td>
+        <td className="py-2 text-right tabular-nums">{entry.days_31_60 !== 0 ? formatAmount(entry.days_31_60) : ''}</td>
+        <td className="py-2 text-right tabular-nums">{entry.days_61_90 !== 0 ? formatAmount(entry.days_61_90) : ''}</td>
+        <td className="py-2 text-right tabular-nums text-destructive">{entry.days_90_plus !== 0 ? formatAmount(entry.days_90_plus) : ''}</td>
         <td className="py-2 text-right tabular-nums font-semibold">{formatAmount(entry.total_outstanding)}</td>
       </tr>
       {renderPanel(8)}
@@ -2119,6 +2119,8 @@ interface ARLedgerData {
   reconciliation: {
     ar_ledger_total: number
     account_1510_balance: number
+    as_of_date: string
+    fx_revaluation_adjustment: number
     difference: number
     is_reconciled: boolean
     unconverted_fx_count: number
@@ -2129,10 +2131,11 @@ interface ARLedgerData {
 // Fetches per-customer invoices (with journal_entry_id) and renders each as a
 // link to /bookkeeping/[id] when posted, /invoices/[id] when still draft.
 function ARCustomerInvoiceRows({
-  customerId,
+  customerId, asOf,
   invoices,
 }: {
   customerId: string
+  asOf?: string
   invoices: {
     invoice_id: string
     invoice_number: string
@@ -2154,7 +2157,7 @@ function ARCustomerInvoiceRows({
 
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/reports/ar-ledger/customer/${encodeURIComponent(customerId)}/invoices`)
+    fetch(`/api/reports/ar-ledger/customer/${encodeURIComponent(customerId)}/invoices${asOf ? '?as_of_date=' + encodeURIComponent(asOf) : ''}`)
       .then((r) => r.json())
       .then((json) => {
         if (cancelled) return
@@ -2173,7 +2176,7 @@ function ARCustomerInvoiceRows({
       .catch(() => { /* fail silently; rows still render without verifikat link */ })
       .finally(() => { if (!cancelled) setLoaded(true) })
     return () => { cancelled = true }
-  }, [customerId])
+  }, [customerId, asOf])
   const loading = !loaded
 
   return (
@@ -2202,7 +2205,7 @@ function ARCustomerInvoiceRows({
               {inv.days_overdue > 0 ? `${inv.days_overdue} dagar förfallen` : 'Ej förfallen'}
             </td>
             <td className="py-1 text-right text-xs text-muted-foreground">
-              {inv.paid_amount > 0 ? `Betalt: ${formatAmount(inv.paid_amount)}` : ''}
+              {inv.paid_amount > 0 ? `Reglerat: ${formatAmount(inv.paid_amount)}` : ''}
             </td>
             <td></td>
             <td className="py-1 text-right text-xs font-medium tabular-nums">
@@ -2222,6 +2225,10 @@ function ARCustomerInvoiceRows({
 }
 
 export function ARLedgerView({ periodId }: { periodId: string }) {
+  return <ARLedgerViewForPeriod key={periodId} periodId={periodId} />
+}
+
+function ARLedgerViewForPeriod({ periodId }: { periodId: string }) {
   const [data, setData] = useState<ARLedgerData | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -2304,7 +2311,8 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
 
   return (
     <div className="space-y-4">
-      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/ar-ledger/xlsx?period_id=${periodId}` }]} />
+      {asOf && <p className="text-sm">Utestående fakturor per {formatDate(asOf)}</p>}
+      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/ar-ledger/xlsx?period_id=${periodId}${dateQuery}` }]} />
       {/* Summary cards */}
       <div className="grid md:grid-cols-3 gap-4">
         <Card>
@@ -2379,16 +2387,17 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
                           </button>
                         </td>
                         <td className="py-2">{entry.customer_name}</td>
-                        <td className="py-2 text-right">{entry.current > 0 ? formatAmount(entry.current) : ''}</td>
-                        <td className="py-2 text-right">{entry.days_1_30 > 0 ? formatAmount(entry.days_1_30) : ''}</td>
-                        <td className="py-2 text-right">{entry.days_31_60 > 0 ? formatAmount(entry.days_31_60) : ''}</td>
-                        <td className="py-2 text-right">{entry.days_61_90 > 0 ? formatAmount(entry.days_61_90) : ''}</td>
-                        <td className="py-2 text-right text-destructive">{entry.days_90_plus > 0 ? formatAmount(entry.days_90_plus) : ''}</td>
+                        <td className="py-2 text-right">{entry.current !== 0 ? formatAmount(entry.current) : ''}</td>
+                        <td className="py-2 text-right">{entry.days_1_30 !== 0 ? formatAmount(entry.days_1_30) : ''}</td>
+                        <td className="py-2 text-right">{entry.days_31_60 !== 0 ? formatAmount(entry.days_31_60) : ''}</td>
+                        <td className="py-2 text-right">{entry.days_61_90 !== 0 ? formatAmount(entry.days_61_90) : ''}</td>
+                        <td className="py-2 text-right text-destructive">{entry.days_90_plus !== 0 ? formatAmount(entry.days_90_plus) : ''}</td>
                         <td className="py-2 text-right font-semibold">{formatAmount(entry.total_outstanding)}</td>
                       </tr>
                       {isExpanded && (
                         <ARCustomerInvoiceRows
                           customerId={entry.customer_id}
+                          asOf={asOf}
                           invoices={entry.invoices}
                         />
                       )}

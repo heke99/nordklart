@@ -1,5 +1,5 @@
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
-import { supplierBalanceDate, validBalanceDate, InvalidBalanceDate } from '@/lib/reports/supplier-reconciliation'
+import { ledgerBalanceDate, validBalanceDate, InvalidBalanceDate } from '@/lib/reports/ledger-date'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { generateSupplierLedger } from '@/lib/reports/supplier-ledger'
@@ -34,7 +34,7 @@ export const GET = withRouteContext('reports.supplier_ledger.xlsx', async (reque
     .single()
 
   try {
-    const asOfDate = periodId ? await supplierBalanceDate(supabase, companyId, periodId, requested) : requested
+    const asOfDate = periodId ? await ledgerBalanceDate(supabase, companyId, periodId, requested) : requested
     const ledger = await generateSupplierLedger(supabase, companyId, asOfDate)
 
     if (ledger.unconverted_fx_count > 0) {

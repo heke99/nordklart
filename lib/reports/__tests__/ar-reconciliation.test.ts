@@ -1,3 +1,4 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { HistoricalOpenItem } from '@/lib/invoices/historical-open-items'
 import type { TrialBalanceRow } from '@/types'
@@ -182,7 +183,7 @@ describe('generateARReconciliation', () => {
     expect(mockedOpenInvoices).toHaveBeenCalledWith(expect.anything(), 'company-1', '2024-12-31')
 
     // Running period (period_end in the future) → today
-    const today = new Date().toISOString().split('T')[0]
+    const today = stockholmToday()
     resultIdx = 0
     results = [
       { data: { period_start: '2024-01-01', period_end: '2099-12-31' }, error: null },

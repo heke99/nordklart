@@ -1,4 +1,4 @@
-import { stockholmToday } from '@/lib/dates/stockholm'
+import { ledgerBalanceDate } from './ledger-date'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { getHistoricalOpenSupplierInvoices } from '@/lib/invoices/historical-open-items'
@@ -37,7 +37,7 @@ export async function generateReconciliation(
   periodId: string,
   asOfDate?: string
 ): Promise<ReconciliationResult> {
-  const effectiveAsOf = await supplierBalanceDate(supabase, companyId, periodId, asOfDate)
+  const effectiveAsOf = await ledgerBalanceDate(supabase, companyId, periodId, asOfDate)
 
   const openItems = await getHistoricalOpenSupplierInvoices(supabase, companyId, effectiveAsOf)
 
@@ -98,35 +98,4 @@ export async function generateReconciliation(
     unconverted_fx_count: unconvertedFxCount,
     fx_revaluation_adjustment: fxAdjustment,
   }
-}
-
-export function validBalanceDate(date: string) {
-  const value = new Date(date)
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(value.getTime()) &&
-    value.toISOString().slice(0, 10) === date && date <= stockholmToday()
-}
-
-export class InvalidBalanceDate extends Error {}
-
-export async function supplierBalanceDate(
-  supabase: SupabaseClient, companyId: string, periodId: string, asOfDate?: string,
-) {
-  const { data: period, error: periodError } = await supabase
-    .from('fiscal_periods')
-    .select('period_start, period_end')
-    .eq('id', periodId)
-    .eq('company_id', companyId)
-    .single()
-  if (periodError || !period) {
-    throw new Error(`Räkenskapsperioden kunde inte läsas: ${periodError?.message ?? 'saknas'}`)
-  }
-
-  const today = stockholmToday()
-  const effectiveAsOf =
-    asOfDate ?? (period.period_end < today ? (period.period_end as string) : today)
-
-  if (!validBalanceDate(effectiveAsOf) || effectiveAsOf < period.period_start || effectiveAsOf > period.period_end) {
-    throw new InvalidBalanceDate('Avstämningsdatumet måste ligga inom räkenskapsåret.')
-  }
-  return effectiveAsOf
 }

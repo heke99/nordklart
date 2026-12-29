@@ -295,10 +295,10 @@ describe('generateReconciliation', () => {
 })
 
 it('refuses another fiscal period and impossible balance dates', async () => {
-  const { validBalanceDate, supplierBalanceDate } = await import('../supplier-reconciliation')
+  const { validBalanceDate, ledgerBalanceDate } = await import('../ledger-date')
   expect(validBalanceDate('2024-02-29')).toBe(true)
   expect(validBalanceDate('2023-02-29')).toBe(false)
   expect(validBalanceDate('2024-06-15x')).toBe(false)
-  await expect(supplierBalanceDate(supabase, 'company-1', 'period-1', '2023-12-31'))
+  await expect(ledgerBalanceDate(supabase, 'company-1', 'period-1', '2023-12-31'))
     .rejects.toThrow('inom räkenskapsåret')
 })

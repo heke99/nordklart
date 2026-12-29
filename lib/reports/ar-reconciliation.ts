@@ -1,3 +1,4 @@
+import { ledgerBalanceDate } from './ledger-date'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { getHistoricalOpenInvoices } from '@/lib/invoices/historical-open-items'
@@ -48,19 +49,7 @@ export async function generateARReconciliation(
   periodId: string,
   asOfDate?: string
 ): Promise<ARReconciliationResult> {
-  const { data: period, error: periodError } = await supabase
-    .from('fiscal_periods')
-    .select('period_start, period_end')
-    .eq('id', periodId)
-    .eq('company_id', companyId)
-    .single()
-  if (periodError || !period) {
-    throw new Error(`Räkenskapsperioden kunde inte läsas: ${periodError?.message ?? 'saknas'}`)
-  }
-
-  const today = new Date().toISOString().split('T')[0]
-  const effectiveAsOf =
-    asOfDate ?? (period.period_end < today ? (period.period_end as string) : today)
+  const effectiveAsOf = await ledgerBalanceDate(supabase, companyId, periodId, asOfDate)
 
   // Subledger: historically open invoices at the reconciliation date.
   const openItems = await getHistoricalOpenInvoices(supabase, companyId, effectiveAsOf)

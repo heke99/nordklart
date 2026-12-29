@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useEffect, useCallback, use } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect, useCallback, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
@@ -49,9 +49,10 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
   const noteTrigger = useRef<HTMLButtonElement>(null)
   const noteField = useRef<HTMLTextAreaElement>(null)
   const pendingNote = useRef(false)
+  const restoreNoteFocus = useRef(false)
   function closeNote() {
+    restoreNoteFocus.current = true
     setEditingNotes(false)
-    requestAnimationFrame(() => noteTrigger.current?.focus())
   }
   const [editingNotes, setEditingNotes] = useState(false)
   const [notesValue, setNotesValue] = useState('')
@@ -102,9 +103,14 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
     }
   }, [id, toast, t])
 
-  // Failed saves keep the draft open. Restore focus once the field is enabled.
-  useEffect(() => {
+  // React may commit an async save after the next animation frame. Wait for
+  // the actual trigger to mount and leave initial page focus unchanged.
+  useLayoutEffect(() => {
     if (editingNotes && !savingNotes) noteField.current?.focus()
+    if (!editingNotes && restoreNoteFocus.current) {
+      restoreNoteFocus.current = false
+      noteTrigger.current?.focus()
+    }
   }, [editingNotes, savingNotes])
 
   const handleCommit = useCallback(async () => {

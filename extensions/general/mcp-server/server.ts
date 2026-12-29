@@ -6724,15 +6724,15 @@ export const tools: McpTool[] = [
   {
     name: 'nordklart_vat_declaration_submit',
     title: 'Submit VAT Declaration (Momsdeklaration)',
-    description: 'Stage the period momsdeklaration for filing with Skatteverket. High-risk — approval sends it for BankID signing (returns a signing link); it is not filed until you sign. Always staged.',
+    description: 'Stage VAT return. Approval requests BankID signing. Filed only after signature.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'], description: 'Period type' },
-        year: { type: 'number', description: 'Year in which the reporting period ends' },
-        fiscal_period_id: { type: 'string', description: 'Required for yearly VAT. Select the actual fiscal year.' },
-        period: { type: 'number', description: '1–12 for monthly, 1–4 for quarterly, 1 for yearly' },
+        period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'] },
+        year: { type: 'number', description: 'End year' },
+        fiscal_period_id: { type: 'string', description: 'Required for yearly VAT' },
+        period: { type: 'number', description: 'Month 1–12, quarter 1–4, year 1' },
       },
       required: ['period_type', 'year', 'period'],
     },
@@ -6793,16 +6793,16 @@ export const tools: McpTool[] = [
   {
     name: 'nordklart_vat_declaration_status',
     title: 'VAT Declaration Status (Momsdeklaration)',
-    description: 'Fetch the filing status of a momsdeklaration from Skatteverket: inlämnat (submitted) and/or beslutat (decided). Sections are null when nothing is on file yet.',
+    description: 'Read VAT status. Missing sections are null.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'], description: 'Period type' },
-        year: { type: 'number', description: 'Year in which the reporting period ends' },
-        fiscal_period_id: { type: 'string', description: 'Required for yearly VAT. Select the actual fiscal year.' },
-        period: { type: 'number', description: '1–12 for monthly, 1–4 for quarterly, 1 for yearly' },
-        state: { type: 'string', enum: ['submitted', 'decided', 'both'], description: "Which view to fetch. Default 'both'." },
+        period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'] },
+        year: { type: 'number', description: 'End year' },
+        fiscal_period_id: { type: 'string', description: 'Required for yearly VAT' },
+        period: { type: 'number', description: 'Month 1–12, quarter 1–4, year 1' },
+        state: { type: 'string', enum: ['submitted', 'decided', 'both'], description: "Default 'both'." },
       },
       required: ['period_type', 'year', 'period'],
     },

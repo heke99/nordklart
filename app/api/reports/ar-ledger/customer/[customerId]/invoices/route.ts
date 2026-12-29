@@ -1,3 +1,8 @@
+import { validBalanceDate } from '@/lib/reports/ledger-date'
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
+import { getHistoricalOpenInvoices } from '@/lib/invoices/historical-open-items'
+import { roundOre } from '@/lib/money'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { resolveSekAmount } from '@/lib/bookkeeping/currency-utils'
@@ -13,11 +18,21 @@ import type { ReportSourceLine } from '@/lib/reports/source-lines'
  * If an invoice has no posted registration entry yet (still draft), the
  * `journal_entry_id` is null and the UI must fall back to `/invoices/[id]`.
  */
-const PAGE_LIMIT = 500
+type SourceInvoice = {
+  id: string
+  invoice_number: string | null
+  invoice_date: string
+  due_date: string | null
+  total: number
+  paid_amount: number
+  currency: string
+  exchange_rate: number | null
+  remaining_amount: number | null
+}
 
 export const GET = withRouteContext<{ params: Promise<{ customerId: string }> }>(
   'reports.ar_ledger.customer.customerId.invoices',
-  async (_request, ctx, { params }) => {
+  async (request, ctx, { params }) => {
     const { supabase, companyId } = ctx
     const { customerId } = await params
 
@@ -33,54 +48,41 @@ export const GET = withRouteContext<{ params: Promise<{ customerId: string }> }>
       return NextResponse.json({ error: 'Kund saknas' }, { status: 404 })
     }
 
-    // Pull this customer's outstanding invoices. Mirrors the filter in
-    // `generateARLedger` so the UI sees the same set the aggregate is built
-    // from.
-    const { data, error } = await supabase
-      .from('invoices')
-      .select(`
-        id,
-        invoice_number,
-        invoice_date,
-        due_date,
-        total,
-        paid_amount,
-        currency,
-        exchange_rate,
-        remaining_amount,
-        notes
-      `)
-      .eq('company_id', companyId)
-      .eq('customer_id', customerId)
-      .in('status', ['sent', 'overdue', 'credited'])
-      .order('invoice_date', { ascending: true })
-      .limit(PAGE_LIMIT)
+    const asOf = new URL(request.url).searchParams.get('as_of_date') || undefined
+    if (asOf && !validBalanceDate(asOf)) return errorResponseFromCode('REPORT_INVALID_DATE', ctx.log, { requestId: ctx.requestId })
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
-    // For each invoice, find the registration journal entry (source_type =
-    // 'invoice_created', source_id = invoice.id). We batch them to keep this
-    // a single DB roundtrip.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const invoices = (data || []) as any[]
+    const invoices: SourceInvoice[] = asOf
+      ? (await getHistoricalOpenInvoices(supabase, companyId, asOf))
+        .filter(item => item.customer_id === customerId)
+        .map(item => ({
+          id: item.id, invoice_number: item.reference, invoice_date: item.invoice_date, due_date: item.due_date,
+          total: item.total, paid_amount: roundOre(item.total - item.open_amount), currency: item.currency,
+          exchange_rate: item.exchange_rate, remaining_amount: item.open_amount,
+        }))
+      : await fetchAllRows<SourceInvoice>(({ from, to }) => supabase
+          .from('invoices')
+          .select('id, invoice_number, invoice_date, due_date, total, paid_amount, currency, exchange_rate, remaining_amount')
+          .eq('company_id', companyId)
+          .eq('customer_id', customerId)
+          .in('status', ['sent', 'partially_paid', 'overdue', 'disputed', 'collection_ready', 'credited'])
+          .order('invoice_date').order('id').range(from, to))
     const ids = invoices.map((i) => i.id)
     const entryMap = new Map<
       string,
       { id: string; voucher_number: number; voucher_series: string; description: string | null }
     >()
 
-    if (ids.length > 0) {
-      const { data: entries } = await supabase
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      const { data: entries, error } = await supabase
         .from('journal_entries')
         .select('id, voucher_number, voucher_series, description, source_id')
         .eq('company_id', companyId)
         .eq('source_type', 'invoice_created')
-        .in('source_id', ids)
+        .in('source_id', ids.slice(offset, offset + 100))
         .in('status', ['posted', 'reversed'])
 
-      for (const e of entries || []) {
+      if (error || !entries) return errorResponseFromCode('REPORT_GENERATION_FAILED', ctx.log, { requestId: ctx.requestId })
+      for (const e of entries) {
         entryMap.set(e.source_id, {
           id: e.id,
           voucher_number: e.voucher_number,
@@ -100,12 +102,12 @@ export const GET = withRouteContext<{ params: Promise<{ customerId: string }> }>
       outstanding_sek: number | null
       currency: string
       paid_amount: number
-      due_date: string
+      due_date: string | null
     })[] = invoices.map((inv) => {
       const entry = entryMap.get(inv.id)
       const paidAmount = Number(inv.paid_amount) || 0
       const total = Number(inv.total) || 0
-      const outstanding = Math.round((total - paidAmount) * 100) / 100
+      const outstanding = roundOre(Number(inv.remaining_amount ?? (total - paidAmount)))
       const isFx = inv.currency && inv.currency !== 'SEK'
       const hasRate = inv.exchange_rate != null && Number(inv.exchange_rate) > 0
       const outstandingSek =
@@ -120,7 +122,7 @@ export const GET = withRouteContext<{ params: Promise<{ customerId: string }> }>
         date: inv.invoice_date || '',
         description:
           entry?.description ?? `Faktura ${inv.invoice_number || '(utkast)'}`,
-        debit: outstandingSek ?? outstanding,
+        debit: outstandingSek ?? 0,
         credit: 0,
         invoice_id: inv.id,
         invoice_number: inv.invoice_number,

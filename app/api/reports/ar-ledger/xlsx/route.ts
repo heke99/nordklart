@@ -1,3 +1,5 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
+import { ledgerBalanceDate, validBalanceDate, InvalidBalanceDate } from '@/lib/reports/ledger-date'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { generateARLedger } from '@/lib/reports/ar-ledger'
@@ -42,7 +44,9 @@ function toDate(s: string): Date | null {
 export const GET = withRouteContext('reports.ar_ledger.xlsx', async (request, ctx) => {
   const { supabase, companyId } = ctx
   const { searchParams } = new URL(request.url)
-  const asOfDate = searchParams.get('as_of_date') || undefined
+  const periodId = searchParams.get('period_id')
+  const requested = searchParams.get('as_of_date') || undefined
+  if (requested && !validBalanceDate(requested)) return errorResponseFromCode('REPORT_INVALID_DATE', ctx.log, { requestId: ctx.requestId })
 
   const { data: companyRow } = await supabase
     .from('company_settings')
@@ -51,8 +55,12 @@ export const GET = withRouteContext('reports.ar_ledger.xlsx', async (request, ct
     .single()
 
   try {
+    const asOfDate = periodId ? await ledgerBalanceDate(supabase, companyId, periodId, requested) : requested
     const ledger = await generateARLedger(supabase, companyId, asOfDate)
 
+    if (ledger.unconverted_fx_count > 0) {
+      return errorResponseFromCode('REPORT_FX_REQUIRED', ctx.log, { requestId: ctx.requestId })
+    }
     const agingRows: AgingRow[] = ledger.entries.map((e) => ({
       customer_name: e.customer_name,
       current: e.current,
@@ -112,7 +120,7 @@ export const GET = withRouteContext('reports.ar_ledger.xlsx', async (request, ct
           dateColumn('Fakturadatum'),
           dateColumn('Förfallodatum'),
           currencyColumn('Totalt'),
-          currencyColumn('Betalt'),
+          currencyColumn('Reglerat'),
           currencyColumn('Utestående'),
           currencyColumn('Utestående (SEK)'),
           integerColumn('Dagar förfallet'),
@@ -146,9 +154,7 @@ export const GET = withRouteContext('reports.ar_ledger.xlsx', async (request, ct
       },
     })
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Kunde inte generera kundreskontra' },
-      { status: 500 }
-    )
+    if (err instanceof InvalidBalanceDate) return errorResponseFromCode('REPORT_INVALID_DATE', ctx.log, { requestId: ctx.requestId })
+    return errorResponseFromCode('REPORT_GENERATION_FAILED', ctx.log, { requestId: ctx.requestId })
   }
 })

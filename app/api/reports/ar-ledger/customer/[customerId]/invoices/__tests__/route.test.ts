@@ -67,7 +67,8 @@ function buildSupabase(
           eq: vi.fn().mockReturnThis(),
           in: vi.fn().mockReturnThis(),
           order: vi.fn().mockReturnThis(),
-          limit: vi.fn().mockReturnThis(),
+          range: (from: number, to: number) => Promise.resolve({ ...invoicesResult, data: Array.isArray(invoicesResult.data)
+            ? invoicesResult.data.slice(from, to + 1) : invoicesResult.data }),
           then: (resolve: (v: QueryResult) => void) => resolve(invoicesResult),
         }
       }
@@ -164,4 +165,19 @@ describe('GET /api/reports/ar-ledger/customer/[customerId]/invoices', () => {
     expect(body.data.lines[0].voucher_number).toBe(22)
     expect(body.data.lines[0].outstanding).toBe(1250)
   })
+})
+
+it('keeps remaining amounts after credits and every row past 1000', async () => {
+  const invoices = Array.from({ length: 1001 }, (_, index) => ({
+    id: 'inv-' + index, invoice_number: String(index), total: 250, paid_amount: 100, remaining_amount: 70,
+    currency: index === 1000 ? 'EUR' : 'SEK', exchange_rate: null,
+  }))
+  mockAuth(buildSupabase({ id: 'u' }, { id: 'c', name: 'AB' }, { data: invoices, error: null },
+    { data: [], error: null }), { id: 'u' })
+  const response = await GET(createMockRequest('/api/reports/ar-ledger/customer/c/invoices'),
+    createMockRouteParams({ customerId: 'c' }))
+  const { data } = await response.json()
+  expect(data.lines).toHaveLength(1001)
+  expect(data.lines[999]).toMatchObject({ debit: 70, outstanding: 70 })
+  expect(data.lines[1000]).toMatchObject({ debit: 0, outstanding: 70, outstanding_sek: null })
 })

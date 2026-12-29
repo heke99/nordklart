@@ -215,13 +215,13 @@ async function generateHistoricalARLedger(
   // Resolve customer names in one paginated query.
   const customerIds = [...new Set(openItems.map((i) => i.customer_id).filter(Boolean))] as string[]
   const customerNames = new Map<string, string>()
-  if (customerIds.length > 0) {
+  for (let offset = 0; offset < customerIds.length; offset += 100) {
     const customers = await fetchAllRows<{ id: string; name: string }>(({ from, to }) =>
       supabase
         .from('customers')
         .select('id, name')
         .eq('company_id', companyId)
-        .in('id', customerIds)
+        .in('id', customerIds.slice(offset, offset + 100))
         .order('id', { ascending: true }).range(from, to)
     ).catch((err: Error) => {
       throw new Error(`Kundregistret kunde inte läsas: ${err.message}`)

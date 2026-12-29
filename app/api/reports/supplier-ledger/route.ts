@@ -2,7 +2,8 @@ import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { generateSupplierLedger } from '@/lib/reports/supplier-ledger'
-import { generateReconciliation, validBalanceDate, InvalidBalanceDate } from '@/lib/reports/supplier-reconciliation'
+import { generateReconciliation } from '@/lib/reports/supplier-reconciliation'
+import { validBalanceDate, InvalidBalanceDate } from '@/lib/reports/ledger-date'
 
 export const GET = withRouteContext('reports.supplier_ledger', async (request, ctx) => {
   const { supabase, companyId } = ctx
