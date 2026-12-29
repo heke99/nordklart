@@ -4209,6 +4209,7 @@
     "date_range_preset_last_month": "Förra månaden",
     "date_range_preset_this_quarter": "Detta kvartal",
     "date_range_preset_custom": "Anpassat",
+    "date_range_invalid_order": "Från-datum får inte ligga efter till-datum.",
     "date_range_from": "Från",
     "date_range_to": "Till"
   },

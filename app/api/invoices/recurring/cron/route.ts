@@ -19,7 +19,8 @@ type DueSchedule = RecurringInvoiceSchedule & { items: RecurringInvoiceScheduleI
 
 type ClaimOutcome =
   | { claimed: true; runId: string }
-  | { claimed: false; reason: 'already_succeeded' | 'concurrent_run' | 'claim_failed' }
+  | { claimed: false; reason: 'already_succeeded'; invoiceId: string | null; warning: string | null; finishedAt: string | null }
+  | { claimed: false; reason: 'concurrent_run' | 'claim_failed' }
 
 /**
  * Claim the (schedule, run_date) slot in recurring_invoice_runs.
@@ -58,19 +59,24 @@ async function claimRun(
   // Unique violation — inspect the holder.
   const { data: existing } = await supabase
     .from('recurring_invoice_runs')
-    .select('id, status')
+    .select('id, status, invoice_id, warning, finished_at')
+    .eq('company_id', schedule.company_id)
     .eq('schedule_id', schedule.id)
     .eq('run_date', runDate)
     .maybeSingle()
 
   if (!existing) return { claimed: false, reason: 'claim_failed' }
-  if (existing.status === 'succeeded') return { claimed: false, reason: 'already_succeeded' }
+  if (existing.status === 'succeeded') return {
+    claimed: false, reason: 'already_succeeded', invoiceId: existing.invoice_id,
+    warning: existing.warning, finishedAt: existing.finished_at,
+  }
   if (existing.status === 'running') return { claimed: false, reason: 'concurrent_run' }
 
   // failed/skipped → CAS takeover. Only one concurrent retryer wins.
   const { data: takenOver, error: takeoverError } = await supabase
     .from('recurring_invoice_runs')
     .update({ status: 'running', started_at: new Date().toISOString(), finished_at: null, error: null, request_id: requestId })
+    .eq('company_id', schedule.company_id)
     .eq('id', existing.id)
     .in('status', ['failed', 'skipped'])
     .select('id')
@@ -83,6 +89,7 @@ async function claimRun(
 
 async function finalizeRun(
   supabase: SupabaseClient,
+  companyId: string,
   runId: string,
   patch: Record<string, unknown>,
   itemLog: CronItemContext['log'],
@@ -90,6 +97,7 @@ async function finalizeRun(
   const { error } = await supabase
     .from('recurring_invoice_runs')
     .update({ ...patch, finished_at: new Date().toISOString() })
+    .eq('company_id', companyId)
     .eq('id', runId)
   if (error) {
     itemLog.error('failed to finalize recurring invoice run row', error, { runId })
@@ -163,12 +171,25 @@ export const GET = withCronContext('cron.recurring_invoices', async (_request, c
         // pointer was never advanced (finalize failure on a previous run).
         // Advance next_run_date so the schedule resumes its normal cadence.
         const nextRunDate = advanceRunDate(runDate, schedule.day_of_month, schedule.interval_months ?? 1)
-        await supabase
+        // Restore the count and end condition as well as the pointer. Otherwise
+        // a one-shot schedule would invoice the following month again.
+        const generatedAfterRun = schedule.generated_count + 1
+        const ends = scheduleEndsAfterRun({
+          generatedAfterRun, maxOccurrences: schedule.max_occurrences ?? null,
+          endDate: schedule.end_date ?? null, nextRunDate,
+        })
+        const { error: repairError } = await supabase
           .from('recurring_invoice_schedules')
-          .update({ next_run_date: nextRunDate })
+          .update({
+            next_run_date: nextRunDate, generated_count: generatedAfterRun,
+            last_invoice_id: claim.invoiceId, last_run_at: claim.finishedAt,
+            last_run_warning: claim.warning,
+            ...(ends ? { status: 'ended', ended_at: new Date().toISOString() } : {}),
+          })
           .eq('id', schedule.id)
           .eq('company_id', schedule.company_id)
           .eq('next_run_date', schedule.next_run_date)
+        if (repairError) throw new Error(`schedule recovery failed: ${repairError.message}`)
         itemCtx.log.warn('run date already succeeded — advanced next_run_date (self-heal)', {
           runDate,
           nextRunDate,
@@ -192,7 +213,7 @@ export const GET = withCronContext('cron.recurring_invoices', async (_request, c
       if (err instanceof RecurringRunSkipped) {
         // Nothing to invoice for this period (every line is limited to other
         // periods). Record it, move on to the next period.
-        await finalizeRun(supabase, claim.runId, { status: 'skipped', warning: err.message }, itemCtx.log)
+        await finalizeRun(supabase, schedule.company_id, claim.runId, { status: 'skipped', warning: err.message }, itemCtx.log)
         const ends = scheduleEndsAfterRun({
           generatedAfterRun: schedule.generated_count,
           maxOccurrences: schedule.max_occurrences ?? null,
@@ -211,14 +232,14 @@ export const GET = withCronContext('cron.recurring_invoices', async (_request, c
         skipped += 1
         return
       }
-      await finalizeRun(supabase, claim.runId, {
+      await finalizeRun(supabase, schedule.company_id, claim.runId, {
         status: 'failed',
         error: err instanceof Error ? err.message : String(err),
       }, itemCtx.log)
       throw err
     }
 
-    await finalizeRun(supabase, claim.runId, {
+    await finalizeRun(supabase, schedule.company_id, claim.runId, {
       status: 'succeeded',
       invoice_id: result.invoiceId,
       auto_sent: result.autoSent,

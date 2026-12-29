@@ -4209,6 +4209,7 @@
     "date_range_preset_last_month": "Last month",
     "date_range_preset_this_quarter": "This quarter",
     "date_range_preset_custom": "Custom",
+    "date_range_invalid_order": "The start date must be on or before the end date.",
     "date_range_from": "From",
     "date_range_to": "To"
   },

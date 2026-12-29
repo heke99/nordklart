@@ -45,6 +45,7 @@ function makeSupabase(opts: {
   accountingFramework: 'k2' | 'k3'
   entityType?: string
   agmDate?: string | null
+  unavailable?: string
 }): ChainableMock {
   const from = vi.fn((table: string) => {
     if (table === 'fiscal_periods') {
@@ -122,6 +123,24 @@ function makeSupabase(opts: {
             }),
           }),
         }),
+      }
+    }
+    if (opts.unavailable === 'signed_consents' && table === 'arsredovisning_signature_requests') {
+      return {
+        select() { return this }, eq() { return this },
+        order: async () => ({ data: [{ bankid_signature_data: { consent_id: 'signed' } }], error: null }),
+      }
+    }
+    if (table === 'signed_consents') {
+      return {
+        select() { return this }, eq() { return this },
+        in: async () => ({data:null, error:new Error('offline')}),
+      }
+    }
+    if (table === 'arsredovisning_signature_requests' || table === 'year_end_annotations') {
+      return {
+        select() { return this }, eq() { return this }, is() { return this },
+        order: async () => ({ data: [], error: table === opts.unavailable ? new Error('offline') : null }),
       }
     }
     if (table === 'employees') {
@@ -437,4 +456,16 @@ it('X2 freezes K2 depreciation policies and roll-forward at fiscal year-end', as
   }
   mockedListAssets.mockResolvedValueOnce([{ ...computer, disposed_at: '2025-12-31' }] as never)
   expect((await report())[0].body).toContain('Datorer')
+})
+
+it.each(['arsredovisning_signature_requests', 'year_end_annotations'])(
+  'Å4 never treats a failed read of %s as an empty list', async unavailable => {
+    const db = makeSupabase({accountingFramework:'k3',unavailable})
+    await expect(buildArsredovisningData(db as never,'co1','fp1')).rejects.toThrow('offline')
+  },
+)
+
+it('Å4 distinguishes a failed consent lookup from absent signer verification', async () => {
+  const db = makeSupabase({accountingFramework:'k3',unavailable:'signed_consents'})
+  await expect(buildArsredovisningData(db as never,'co1','fp1')).rejects.toThrow('kontroll av undertecknare')
 })

@@ -1,20 +1,23 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { POST as compare } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives/route'
-import { POST as reclassify } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications/route'
+import { POST as reclassify, DELETE as revoke } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications/route'
 import { buildK2FormalReportModel } from '@/lib/bokslut/formal-report/k2-model'
 
 const state = vi.hoisted(() => ({
   difference: 0,
   failRead: false,
   rpc: vi.fn(),
-  insert: vi.fn(),
+  update: vi.fn(),
+  allocated: 0,
+  locked: false,
+  missing: false,
 }))
 vi.mock('@/lib/api/with-route-context', () => ({
   withRouteContext: (_key: string, handler: unknown) => handler,
 }))
 vi.mock('@/lib/year-end/access', () => ({ requireYearEndAccess: async () => ({ allowed: true }) }))
 vi.mock('@/lib/supabase/server', () => ({
-  createServiceClient: () => ({ rpc: state.rpc, from: () => ({ insert: state.insert }) }),
+  createServiceClient: () => ({ rpc: state.rpc, from: () => ({ update: state.update }) }),
 }))
 vi.mock('@/lib/reports/trial-balance', () => ({
   generateTrialBalance: async () => ({
@@ -49,13 +52,17 @@ beforeEach(() => {
   state.difference = 0
   state.failRead = false
   state.rpc.mockResolvedValue({ data: 'saved', error: null })
-  state.insert.mockReturnValue({
-    select: () => ({ single: async () => ({ data: { id: 'saved' }, error: null }) }),
-  })
+  state.allocated = 0
+  state.locked = false
+  state.missing = false
+  state.update.mockImplementation(() => ({
+    eq() { return this }, is() { return this }, select() { return this },
+    maybeSingle: async () => ({ data: { id: source }, error: null }),
+  }))
 })
 
-async function submit(route: typeof compare | typeof reclassify, body: object) {
-  const request = new Request('https://example.invalid/', { method: 'POST', body: JSON.stringify(body) })
+async function submit(route: typeof compare | typeof reclassify | typeof revoke, body: object) {
+  const request = new Request('https://example.invalid/', { method: route === revoke ? 'DELETE' : 'POST', body: JSON.stringify(body) })
   const ctx = {
     user: { id: 'user' },
     companyId: 'company',
@@ -66,7 +73,7 @@ async function submit(route: typeof compare | typeof reclassify, body: object) {
         const read = async () =>
           table === 'annual_report_projects'
             ? {
-                data: { id: 'project', annual_report_locked: false },
+                data: state.missing ? null : { id: 'project', annual_report_locked: state.locked },
                 error: state.failRead ? new Error('offline') : null,
               }
             : { data: id === source ? { id, name: '2024' } : { id, previous_period_id: source }, error: null }
@@ -78,6 +85,7 @@ async function submit(route: typeof compare | typeof reclassify, body: object) {
             if (key === 'id') id = v
             return this
           },
+          is: async () => ({ data: state.allocated ? [{id: source, account_number: '2611', amount: state.allocated}] : [] }),
           upsert: async () => ({ error: null }),
           single: read,
           maybeSingle: read,
@@ -111,7 +119,7 @@ it.each([
       reason: 'Verifierad debetpost i momsavstämningen',
     })
     expect(response.status).toBe(status)
-    expect(state.insert).toHaveBeenCalledTimes(status === 201 ? 1 : 0)
+    expect(state.rpc).toHaveBeenCalledTimes(status === 201 ? 1 : 0)
   },
 )
 it.each([
@@ -135,3 +143,30 @@ it.each([
     expect(state.rpc).toHaveBeenCalledTimes(status === 201 ? 1 : 0)
   },
 )
+
+it('F77 never reallocates the same account debit within a larger concept', async () => {
+  state.allocated = 17.55
+  const body = { account_number:'2611', target_concept:'OvrigaFordringarKortfristiga',
+    target_presentation:'Övriga fordringar', reason:'Avstämt mot huvudboken' }
+  expect((await submit(reclassify, {...body,amount:2.46})).status).toBe(422)
+  expect(state.rpc).not.toHaveBeenCalled()
+  expect((await submit(reclassify, {...body,amount:2.45})).status).toBe(201)
+  expect(state.rpc).toHaveBeenCalledWith('add_annual_presentation_change',
+    expect.objectContaining({p_expected_ids:[source], p_amount:2.45, p_account_debit:20}))
+  state.rpc.mockResolvedValueOnce({data:null,error:null})
+  expect((await submit(reclassify, {...body,amount:2.45})).status).toBe(422)
+})
+
+it.each([
+  ['locked',422], ['missing',404], ['failRead',500], ['valid',200],
+] as const)('F77 verifies project before revocation (%s)', async (mode,status) => {
+  if (mode !== 'valid') state[mode] = true
+  const response = await submit(revoke,{ id:source,reason:'Avstämningen behöver rättas' })
+  expect(response.status).toBe(status)
+  expect(state.update).toHaveBeenCalledTimes(mode === 'valid' ? 1 : 0)
+})
+
+it('F77 measures the revocation reason after removing control characters', async () => {
+  expect((await submit(revoke,{id:source,reason:'Kort' + String.fromCharCode(1).repeat(10)})).status).toBe(400)
+  expect(state.update).not.toHaveBeenCalled()
+})

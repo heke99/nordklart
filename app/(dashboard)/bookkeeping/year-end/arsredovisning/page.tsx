@@ -1,5 +1,6 @@
 'use client'
 
+import { PresentationRecovery } from '@/components/bookkeeping/year-end/PresentationRecovery'
 import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlines'
 import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -200,8 +201,8 @@ function AnnualPeriod() {
     ])
       .then(([arBody, sigBody, reopenBody]) => {
         if (cancelled) return
-        if (arBody?.error) {
-          setError(arBody.error.message ?? 'Kunde inte hämta årsredovisning')
+        if (arBody?.error || !arBody?.data) {
+          setError(getYearEndApiErrorMessage(arBody, 'Kunde inte hämta årsredovisning'))
           return
         }
         const d = arBody.data as ArsredovisningData
@@ -911,6 +912,9 @@ function AnnualPeriod() {
             {error ?? 'Kunde inte hämta data'}
           </CardContent>
         </Card>
+        <PresentationRecovery
+          endpoint={`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/reclassifications${companySuffix}`}
+        />
       </div>
     )
   }

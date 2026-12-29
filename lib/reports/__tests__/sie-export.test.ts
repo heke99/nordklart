@@ -32,6 +32,10 @@ function makeClient() {
 }
 
 import { generateSIEExport, encodeSieToPc8 } from '../sie-export'
+import { editableLine, journalLineInput } from '@/lib/bookkeeping/edit-journal-line'
+import { planCorrectionJournal } from '@/lib/bookkeeping/storno-plan'
+import { prepareStagedVouchers } from '@/lib/import/sie-staging'
+import type { JournalEntry, JournalEntryLine } from '@/types'
 import { parseSIEFile } from '@/lib/import/sie-parser'
 
 let supabase: ReturnType<typeof makeClient>
@@ -332,6 +336,40 @@ describe('generateSIEExport', () => {
     // The extra dims also ride on the #TRANS object list (integer-like jsonb
     // keys iterate in ascending numeric order per JS object semantics).
     expect(output).toContain('\t#TRANS 5010 {7 "ANST1" 10 "F1"} 500.00 20240315')
+  })
+
+  it('F58 preserves dimensions and signed SEK amounts when copying and correcting before SIE re-import', async () => {
+    const source = [
+      { account_number:'6110', debit_amount:123.45, credit_amount:0, cost_center:'CC1', project:'P1', tax_code:'I25' },
+      { account_number:'1930', debit_amount:0, credit_amount:123.45, cost_center:'CC2', project:'P2', tax_code:null },
+    ].map(line => ({ ...line, currency:'EUR', amount_in_currency:10, exchange_rate:12.345 })) as JournalEntryLine[]
+    const edit = source.map(editableLine)
+    const copy = edit.map(journalLineInput)
+    edit[0].account_number = '6210'
+    const correction = planCorrectionJournal({ description:'Test',voucher_series:'A' } as JournalEntry,
+      edit.map(journalLineInput), 'period-1', '2024-03-16')
+    results = [
+      { data: { id:'period-1',period_start:'2024-01-01',period_end:'2024-12-31' } },
+      { data:null }, { data:[] },
+      { data:[copy,correction.lines].map((lines,i) => ({
+        id:'entry-'+i, entry_date:'2024-03-1'+(i+5), voucher_number:i+1,
+        voucher_series:'A', description:'Test', status:'posted', lines,
+      })) },
+      { data:['CC1','CC2'].map(code => ({ code, name:code, is_active:true })) },
+      { data:['P1','P2'].map(code => ({ code, name:code, is_active:true })) },
+      { data:[] },
+    ]
+    const parsed = parseSIEFile(await generateSIEExport(supabase, 'company-1', baseOptions))
+    const result = prepareStagedVouchers(parsed, new Map(['6110','6210','1930'].map(n => [n,n])), 'A',
+      { approveOreRounding:false, approveSkippedVouchers:false })
+    expect(result.blockingErrors).toEqual([])
+    expect(result.staged).toHaveLength(2)
+    result.staged.forEach(({ lines },i) => {
+      expect(lines).toMatchObject([
+        { account_number:i ? '6210':'6110', debit_amount:123.45, credit_amount:0, cost_center:'CC1', project:'P1' },
+        { account_number:'1930', debit_amount:0, credit_amount:123.45, cost_center:'CC2', project:'P2' },
+      ])
+    })
   })
 
   it('includes dimension objects in #TRANS lines', async () => {

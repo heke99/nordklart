@@ -1,3 +1,4 @@
+import { columnProblems } from './k2-integrity'
 import { k2EquityRatio } from './k2-equity-ratio'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
@@ -169,7 +170,7 @@ export async function buildArsredovisningData(
     supabase,
     companyId,
     fiscalPeriodId,
-  ).catch(() => [])
+  )
 
   // Comparison figures must come from an established/final/manual verified
   // annual-report snapshot. A live query against the prior ledger would let a
@@ -177,18 +178,19 @@ export async function buildArsredovisningData(
   let verifiedComparative: VerifiedComparativeSnapshot | null = null
   let priorPeriodMeta: ArsredovisningData['prior_period'] = null
   if (period.previous_period_id) {
-    const { data: priorPeriodRow } = await supabase
+    const { data: priorPeriodRow, error: priorError } = await supabase
       .from('fiscal_periods')
       .select('id, name')
       .eq('id', period.previous_period_id)
       .eq('company_id', companyId)
       .maybeSingle()
+    if (priorError) throw priorError
     if (priorPeriodRow) {
       verifiedComparative = await loadVerifiedComparativeSnapshot(
         supabase,
         companyId,
         priorPeriodRow.id as string,
-      ).catch(() => null)
+      )
       let verifiedByName: string | null = null
       if (verifiedComparative?.verified_by) {
         const { data: verifierProfile } = await supabase
@@ -206,17 +208,10 @@ export async function buildArsredovisningData(
         verified_at: verifiedComparative?.verified_at ?? null,
         verified_by: verifiedByName,
       }
+    } else {
+      throw new Error('Föregående räkenskapsår kunde inte läsas.')
     }
   }
-
-  const flerarsoversikt = await buildFlerarsoversikt(
-    supabase,
-    companyId,
-    fiscalPeriodId,
-    (periodList ?? []) as Array<{ id: string; name: string; period_start: string; period_end: string }>,
-    accountingFramework,
-    verifiedComparative,
-  )
 
   let egen_kapital_changes = buildEquityChanges(balanceSheet.equity_liability_sections)
   const equityWarnings: string[] = []
@@ -368,25 +363,6 @@ export async function buildArsredovisningData(
     resultatrakning = formalIncomeStatementLines(formal_report)
     balansrakning = formalBalanceSheetLines(formal_report)
 
-    // The current flerårsöversikt row must use the exact same classified K2
-    // model as the statements. This prevents an abnormal debtor balance on a
-    // liability account from inflating soliditet or letting the overview use
-    // result after tax instead of result after financial items.
-    const currentOverview = flerarsoversikt.find((row) => row.year === period.name)
-    if (currentOverview) {
-      currentOverview.net_revenue = Math.round(
-        formal_report.rr.Nettoomsattning?.current ?? 0,
-      )
-      currentOverview.result_after_financial = Math.round(
-        formal_report.totals.resultatEfterFinansiellaPoster.current,
-      )
-      currentOverview.soliditet_pct = k2EquityRatio(
-        formal_report.totals.tillgangar.current,
-        formal_report.totals.egetKapital.current,
-        formal_report.totals.obeskattadeReserver.current,
-      )
-      currentOverview.data_missing = false
-    }
   } else {
     resultatrakning = flattenIncomeStatement(incomeStatement)
     balansrakning = flattenBalanceSheet(balanceSheet)
@@ -396,6 +372,16 @@ export async function buildArsredovisningData(
     // ledger fallback is allowed here. Finalization preflight reports the
     // missing verified K3 comparatives explicitly.
   }
+
+  const flerarsoversikt = await buildFlerarsoversikt(
+    supabase,
+    companyId,
+    fiscalPeriodId,
+    (periodList ?? []) as Array<{ id: string; name: string; period_start: string; period_end: string }>,
+    accountingFramework,
+    verifiedComparative,
+    formal_report,
+  )
 
   const warnings: string[] = [...noterWarnings, ...equityWarnings]
   if (priorPeriodMeta && !verifiedComparative) {
@@ -680,20 +666,16 @@ async function loadAnnualReportAnnotations(
   companyId: string,
   fiscalPeriodId: string,
 ): Promise<Array<{ target_id: string | null; annotation_text: string }>> {
-  try {
-    const { data, error } = await supabase
-      .from('year_end_annotations')
-      .select('target_id, annotation_text')
-      .eq('company_id', companyId)
-      .eq('fiscal_period_id', fiscalPeriodId)
-      .eq('visibility', 'annual_report')
-      .is('superseded_at', null)
-      .order('created_at')
-    if (error) throw error
-    return (data ?? []) as Array<{ target_id: string | null; annotation_text: string }>
-  } catch {
-    return []
-  }
+  const { data, error } = await supabase
+    .from('year_end_annotations')
+    .select('target_id, annotation_text')
+    .eq('company_id', companyId)
+    .eq('fiscal_period_id', fiscalPeriodId)
+    .eq('visibility', 'annual_report')
+    .is('superseded_at', null)
+    .order('created_at')
+  if (error) throw error
+  return (data ?? []) as Array<{ target_id: string | null; annotation_text: string }>
 }
 
 interface PeriodRow {
@@ -703,13 +685,14 @@ interface PeriodRow {
   period_end: string
 }
 
-async function buildFlerarsoversikt(
+export async function buildFlerarsoversikt(
   supabase: SupabaseClient,
   companyId: string,
   currentPeriodId: string,
   allPeriods: PeriodRow[],
   accountingFramework: AccountingFramework,
   verifiedComparative: VerifiedComparativeSnapshot | null,
+  currentModel?: K2FormalReportModel,
 ): Promise<FlerarsoversiktRow[]> {
   // Current year is computed from the current locked ledger. Historical rows
   // are accepted only from a verified annual-report snapshot.
@@ -724,8 +707,18 @@ async function buildFlerarsoversikt(
       // A replacement snapshot must not change the overview between reads.
       const snapshot = verifiedComparative?.source_fiscal_period_id === period.id
         ? verifiedComparative
-        : await loadVerifiedComparativeSnapshot(supabase, companyId, period.id).catch(() => null)
-      const verifiedRow = snapshot ? overviewRowFromSnapshot(snapshot, period.name) : null
+        : await loadVerifiedComparativeSnapshot(supabase, companyId, period.id)
+      let verifiedRow = snapshot ? overviewRowFromSnapshot(snapshot, period.name) : null
+      if (verifiedRow && accountingFramework === 'k2') {
+        // Older reports may predate validation at import. Check each overview
+        // against the current column in its own year's approved statement.
+        const model = snapshot?.formal_report_snapshot
+        try {
+          if (!model || columnProblems(model, 'current', period.name, verifiedRow).length) verifiedRow = null
+        } catch {
+          verifiedRow = null
+        }
+      }
       rows.push(
         verifiedRow ?? {
           year: period.name,
@@ -738,6 +731,21 @@ async function buildFlerarsoversikt(
       continue
     }
 
+    if (accountingFramework === 'k2') {
+      if (!currentModel) throw new Error('K2-underlag för flerårsöversikten saknas.')
+      // Reuse the classified statements. A second ledger read can disagree
+      // with the report after a presentation adjustment or concurrent posting.
+      const totals = currentModel.totals
+      rows.push({
+        year: period.name,
+        net_revenue: Math.round(currentModel.rr.Nettoomsattning.current),
+        result_after_financial: Math.round(totals.resultatEfterFinansiellaPoster.current),
+        soliditet_pct: k2EquityRatio(totals.tillgangar.current, totals.egetKapital.current,
+          totals.obeskattadeReserver.current),
+        data_missing: false,
+      })
+      continue
+    }
     try {
       const [incomeStatement, trialBalance] = await Promise.all([
         generateIncomeStatement(supabase, companyId, period.id),

@@ -1514,7 +1514,7 @@ export const OpeningBalanceExecuteSchema = z.object({
 
 const ImportedCustomerRowSchema = z.object({
   row_index: z.number().int(),
-  name: z.string().min(1),
+  name: z.string().trim().min(1),
   customer_type: CustomerTypeSchema,
   org_number: z.string().nullable(),
   email: z.string().nullable(),
@@ -1536,7 +1536,7 @@ export const CustomerImportExecuteSchema = z.object({
 
 const ImportedSupplierRowSchema = z.object({
   row_index: z.number().int(),
-  name: z.string().min(1),
+  name: z.string().trim().min(1),
   supplier_type: SupplierTypeSchema,
   org_number: z.string().nullable(),
   email: z.string().nullable(),

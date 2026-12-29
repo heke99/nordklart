@@ -49,6 +49,7 @@ export function overviewRowFromSnapshot(
   })
   if (matches.length !== 1) return null
   const row = matches[0] as Partial<FlerarsoversiktRow>
+  if (row.data_missing || (row.soliditet_pct != null && !Number.isFinite(row.soliditet_pct))) return null
   if (typeof row.net_revenue !== 'number' || typeof row.result_after_financial !== 'number') return null
   const netRevenue = Number(row.net_revenue)
   const resultAfterFinancial = Number(row.result_after_financial)

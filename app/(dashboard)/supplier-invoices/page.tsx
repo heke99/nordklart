@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Skeleton } from "@/components/ui/skeleton"
@@ -57,6 +57,25 @@ export default function SupplierInvoicesPage() {
   const search = useSearchParams()
   const status = search.get('status') ?? 'all'
   const activeTab = ['registered', 'approved', 'to_pay', 'paid'].includes(status) ? status : 'all'
+  const tabsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = tabsRef.current
+    if (!list) return
+    // Keep the entire selection readable after arrow keys, taps and deep
+    // links. Scroll only the strip so a status change never moves the page.
+    const reveal = () => {
+      const tab = list.querySelector('[aria-selected="true"]')
+      if (!tab) return
+      const parent = list.getBoundingClientRect()
+      const rect = tab.getBoundingClientRect()
+      if (rect.left < parent.left + 4) list.scrollLeft += Math.floor(rect.left - parent.left) - 4
+      else if (rect.right > parent.right - 4) list.scrollLeft += Math.ceil(rect.right - parent.right) + 4
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [activeTab, listError])
   function setActiveTab(tab: string) {
     const next = new URLSearchParams(search.toString())
     if (tab === 'all') next.delete('status')
@@ -250,7 +269,7 @@ export default function SupplierInvoicesPage() {
 
       {/* Tabs */}
       {!listError && <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList ref={tabsRef}>
           <TabsTrigger value="all">{t('tab_all')}</TabsTrigger>
           <TabsTrigger value="registered">{t('tab_registered')}</TabsTrigger>
           <TabsTrigger value="approved">{t('tab_approved')}</TabsTrigger>

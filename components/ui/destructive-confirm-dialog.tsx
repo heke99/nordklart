@@ -22,6 +22,7 @@ interface DestructiveConfirmDialogProps {
   cancelLabel?: string
   variant?: 'destructive' | 'warning'
   onConfirm: () => void | Promise<void>
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export function DestructiveConfirmDialog({
@@ -33,6 +34,7 @@ export function DestructiveConfirmDialog({
   cancelLabel = 'Avbryt',
   variant = 'destructive',
   onConfirm,
+  onCloseAutoFocus,
 }: DestructiveConfirmDialogProps) {
   const [isLoading, setIsLoading] = useState(false)
 
@@ -54,7 +56,7 @@ export function DestructiveConfirmDialog({
         onOpenChange(v)
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <div className="flex items-start gap-4">
             <div

@@ -47,11 +47,12 @@ export async function listSignatureRequests(
     .filter((id): id is string => typeof id === 'string')
   const checks = new Map<string, boolean | null>()
   if (consentIds.length > 0) {
-    const { data: consents } = await supabase
+    const { data: consents, error: consentError } = await supabase
       .from('signed_consents')
       .select('id, context')
       .eq('company_id', companyId)
       .in('id', consentIds)
+    if (consentError) throw new Error('Underlaget för kontroll av undertecknare kunde inte läsas.')
     for (const c of consents ?? []) {
       const check = (c.context as Record<string, unknown> | null)?.signer_registry_check as { matched?: boolean } | undefined
       checks.set(c.id as string, typeof check?.matched === 'boolean' ? check.matched : null)

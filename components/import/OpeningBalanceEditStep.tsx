@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback, useRef } from 'react'
 import Fuse from 'fuse.js'
+import { roundOre, sumOre } from '@/lib/money'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,6 +23,7 @@ interface EditableRow {
 
 interface OpeningBalanceEditStepProps {
   rows: ParsedOpeningBalanceRow[]
+  editedRows?: EditableRow[]
   onContinue: (rows: EditableRow[]) => void
   onBack: () => void
 }
@@ -64,10 +66,14 @@ function generateId() {
 
 export default function OpeningBalanceEditStep({
   rows: initialRows,
+  editedRows,
   onContinue,
   onBack,
 }: OpeningBalanceEditStepProps) {
   const [rows, setRows] = useState<EditableRow[]>(() => {
+    // Going back from the period step must preserve individual edited rows,
+    // including multiple lines on the same account and rounding adjustments.
+    if (editedRows?.length) return editedRows
     // Defense-in-depth dedup: if the parser ever leaks duplicates by
     // account_number, collapse them here before the user sees them. Union
     // validation_errors so a warning surfaced only on the later row isn't
@@ -77,8 +83,8 @@ export default function OpeningBalanceEditStep({
       const key = r.account_number.replace(/\D/g, '')
       const existing = byAccount.get(key)
       if (existing) {
-        existing.debit_amount = Math.round((existing.debit_amount + r.debit_amount) * 100) / 100
-        existing.credit_amount = Math.round((existing.credit_amount + r.credit_amount) * 100) / 100
+        existing.debit_amount = roundOre(existing.debit_amount + r.debit_amount)
+        existing.credit_amount = roundOre(existing.credit_amount + r.credit_amount)
         if (!existing.account_name && r.account_name) existing.account_name = r.account_name
         if (r.validation_errors?.length) {
           const seen = new Set(existing.validation_errors)
@@ -107,13 +113,9 @@ export default function OpeningBalanceEditStep({
 
   // Compute totals
   const totals = useMemo(() => {
-    let debit = 0
-    let credit = 0
-    for (const row of rows) {
-      debit = Math.round((debit + row.debit_amount) * 100) / 100
-      credit = Math.round((credit + row.credit_amount) * 100) / 100
-    }
-    const diff = Math.round((debit - credit) * 100) / 100
+    const debit = sumOre(rows.map(row => row.debit_amount))
+    const credit = sumOre(rows.map(row => row.credit_amount))
+    const diff = roundOre(debit - credit)
     return { debit, credit, diff, isBalanced: Math.abs(diff) < 0.01 }
   }, [rows])
 
@@ -306,7 +308,7 @@ export default function OpeningBalanceEditStep({
                       value={row.debit_amount || ''}
                       onChange={(e) =>
                         updateRow(row.id, {
-                          debit_amount: Math.round(parseFloat(e.target.value || '0') * 100) / 100,
+                          debit_amount: roundOre(parseFloat(e.target.value || '0')),
                         })
                       }
                       placeholder="0,00"
@@ -321,7 +323,7 @@ export default function OpeningBalanceEditStep({
                       value={row.credit_amount || ''}
                       onChange={(e) =>
                         updateRow(row.id, {
-                          credit_amount: Math.round(parseFloat(e.target.value || '0') * 100) / 100,
+                          credit_amount: roundOre(parseFloat(e.target.value || '0')),
                         })
                       }
                       placeholder="0,00"

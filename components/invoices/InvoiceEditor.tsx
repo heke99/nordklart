@@ -214,6 +214,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const [oreRounding, setOreRounding] = useState<boolean>(
     typeof initial?.ore_rounding === 'boolean' ? initial.ore_rounding : true,
   )
+  const [roundingOverride, setRoundingOverride] = useState<boolean | undefined>()
   const [vatRegistered, setVatRegistered] = useState<boolean>(true)
   const [numberPreview, setNumberPreview] = useState<string | null>(null)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
@@ -315,7 +316,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
         },
   })
 
-  const confirmLeaving = useUnsavedChanges(isDirty, t('leave_dirty'))
+  const confirmLeaving = useUnsavedChanges(isDirty || (roundingOverride !== undefined && roundingOverride !== oreRounding), t('leave_dirty'))
 
   // Set date defaults on client only to avoid hydration mismatch. Skipped when
   // editing — the draft's own dates are already loaded into the form.
@@ -840,7 +841,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     })
     const sanitizedPayload: CreateInvoiceInput = {
       ...(pendingData as CreateInvoiceInput),
-      ore_rounding: oreRounding,
+      ore_rounding: roundingOverride ?? oreRounding,
       items: sanitizedItems as CreateInvoiceInput['items'],
       ...(anyDeduction
         ? {}
@@ -914,7 +915,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     const payload: CreateInvoiceInput = {
       ...(data as CreateInvoiceInput),
       save_as_draft: true,
-      ore_rounding: oreRounding,
+      ore_rounding: roundingOverride ?? oreRounding,
       items: sanitizedItems as CreateInvoiceInput['items'],
       ...(anyDeduction
         ? {}
@@ -970,7 +971,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     })
     const payload: CreateInvoiceInput = {
       ...(data as CreateInvoiceInput),
-      ore_rounding: oreRounding,
+      ...(initial.sale_type ? { sale_type: initial.sale_type } : {}),
+      ore_rounding: roundingOverride ?? oreRounding,
       items: sanitizedItems as CreateInvoiceInput['items'],
       ...(anyDeduction
         ? {}
@@ -1053,7 +1055,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
           our_reference: pendingData.our_reference,
           notes: pendingData.notes,
           invoice_number: numberPreview,
-          ore_rounding: oreRounding,
+          ore_rounding: roundingOverride ?? oreRounding,
           deduction_housing_designation: pendingData.deduction_housing_designation,
         }),
       })
@@ -1989,8 +1991,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                     </div>
                     <Switch
                       id="ore-rounding"
-                      checked={oreRounding}
-                      onCheckedChange={setOreRounding}
+                      checked={roundingOverride ?? oreRounding}
+                      onCheckedChange={setRoundingOverride}
                       aria-label={t('ore_rounding_label')}
                     />
                   </div>
@@ -2121,7 +2123,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             ourReference={pendingData?.our_reference}
             notes={pendingData?.notes}
             numberPreview={numberPreview}
-            oreRounding={oreRounding}
+            oreRounding={roundingOverride ?? oreRounding}
             vatRegistered={vatRegistered}
           />
         </ConfirmationDialog>

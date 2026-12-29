@@ -1,4 +1,5 @@
 import { applyPresentationReclassifications } from '@/lib/bokslut/formal-report/k2-model'
+import { roundOre } from '@/lib/money'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -14,14 +15,14 @@ import { createServiceClient } from '@/lib/supabase/server'
 const CreateSchema = z.object({
   account_number: z.string().regex(/^[0-9]{4}$/),
   target_concept: z.string().trim().min(3).max(150),
-  target_presentation: z.string().trim().min(3).max(200).transform(stripAnnualReportControlCharacters),
+  target_presentation: z.string().max(200).transform(stripAnnualReportControlCharacters).pipe(z.string().trim().min(3)),
   amount: z.number().positive().finite().multipleOf(0.01),
-  reason: z.string().trim().min(10).max(2000).transform(stripAnnualReportControlCharacters),
+  reason: z.string().max(2000).transform(stripAnnualReportControlCharacters).pipe(z.string().trim().min(10)),
 })
 
 const RevokeSchema = z.object({
   id: z.string().uuid(),
-  reason: z.string().trim().min(10).max(1000).transform(stripAnnualReportControlCharacters),
+  reason: z.string().max(1000).transform(stripAnnualReportControlCharacters).pipe(z.string().trim().min(10)),
 })
 
 function conceptForAccount(accountNumber: string): string | null {
@@ -54,7 +55,15 @@ export const GET = withRouteContext(
         .eq('fiscal_period_id', id)
         .order('created_at')
       if (error) throw error
-      return NextResponse.json({ data: data ?? [] })
+      if (!data?.some(row => !row.revoked_at)) return NextResponse.json({ data: data ?? [] })
+      const { data: project, error: projectError } = await supabase
+        .from('annual_report_projects')
+        .select('annual_report_locked')
+        .eq('company_id', companyId)
+        .eq('fiscal_period_id', id)
+        .maybeSingle()
+      if (projectError) throw projectError
+      return NextResponse.json({ data, annual_report_locked: project?.annual_report_locked !== false })
     } catch (error) {
       return errorResponse(error, log, { requestId })
     }
@@ -130,6 +139,15 @@ export const POST = withRouteContext(
         })
       }
 
+      const { data: active, error: activeError } = await supabase
+        .from('annual_report_presentation_reclassifications')
+        .select('id, account_number, amount')
+        .eq('company_id', companyId)
+        .eq('fiscal_period_id', id)
+        .is('revoked_at', null)
+      if (activeError) throw activeError
+      const allocated = (active ?? []).reduce((sum, row) =>
+        row.account_number === validation.data.account_number ? sum + Number(row.amount) : sum, 0)
       const [annualReport, trialBalance] = await Promise.all([
         buildArsredovisningData(supabase, companyId, id),
         generateTrialBalance(supabase, companyId, id),
@@ -166,7 +184,8 @@ export const POST = withRouteContext(
         })
       }
 
-      const abnormalDebit = Number(account.closing_debit) - Number(account.closing_credit)
+      const accountDebit = roundOre(Number(account.closing_debit) - Number(account.closing_credit))
+      const abnormalDebit = roundOre(accountDebit - allocated)
       if (abnormalDebit <= 0 || sourceAmount >= 0) {
         return errorResponseFromCode('VALIDATION_FAILED', log, {
           requestId,
@@ -204,25 +223,20 @@ export const POST = withRouteContext(
       }
 
       const serviceDb = createServiceClient()
-      const { data, error } = await serviceDb
-        .from('annual_report_presentation_reclassifications')
-        .insert({
-          project_id: project.id,
-          company_id: companyId,
-          fiscal_period_id: id,
-          account_number: validation.data.account_number,
-          source_concept: sourceConcept,
-          target_concept: validation.data.target_concept,
-          original_presentation: sourceConcept,
-          target_presentation: validation.data.target_presentation,
-          amount: validation.data.amount,
-          reason: validation.data.reason,
-          creates_journal_entry: false,
-          created_by: user.id,
-        })
-        .select('id, account_number, source_concept, target_concept, amount, reason, created_at')
-        .single()
+      const { data, error } = await serviceDb.rpc('add_annual_presentation_change', {
+        p_company_id: companyId, p_period_id: id, p_project_id: project.id, p_actor_id: user.id,
+        p_expected_ids: (active ?? []).map(row => row.id).sort(),
+        p_account_debit: accountDebit,
+        p_account_number: validation.data.account_number,
+        p_source: sourceConcept, p_target: validation.data.target_concept,
+        p_label: validation.data.target_presentation, p_amount: validation.data.amount,
+        p_reason: validation.data.reason,
+      })
       if (error) throw error
+      if (!data) return errorResponseFromCode('VALIDATION_FAILED', log, {
+        requestId, details: { code: 'PRESENTATION_CHANGED' },
+        messageSv: 'Presentationen har ändrats eller låsts. Läs om årsredovisningen innan du försöker igen.',
+      })
       return NextResponse.json({ data }, { status: 201 })
     } catch (error) {
       return errorResponse(error, log, { requestId })
@@ -245,13 +259,15 @@ export const DELETE = withRouteContext(
         requireWrite: true,
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
-      const { data: project } = await supabase
+      const { data: project, error: projectError } = await supabase
         .from('annual_report_projects')
         .select('id, annual_report_locked')
         .eq('company_id', companyId)
         .eq('fiscal_period_id', id)
         .maybeSingle()
-      if (project?.annual_report_locked) {
+      if (projectError) throw projectError
+      if (!project) return errorResponseFromCode('NOT_FOUND', log, { requestId })
+      if (project.annual_report_locked) {
         return errorResponseFromCode('VALIDATION_FAILED', log, {
           requestId,
           details: { code: 'ANNUAL_REPORT_LOCKED' },
@@ -266,6 +282,7 @@ export const DELETE = withRouteContext(
           revocation_reason: validation.data.reason,
         })
         .eq('id', validation.data.id)
+        .eq('project_id', project.id)
         .eq('company_id', companyId)
         .eq('fiscal_period_id', id)
         .is('revoked_at', null)

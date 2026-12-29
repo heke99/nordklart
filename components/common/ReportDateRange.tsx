@@ -120,6 +120,8 @@ export function ReportDateRange({
   // compiler otherwise infers the whole `company` object as the dependency.
   const companyId = company?.id
   const inputId = useId()
+  const invalidOrder = Boolean(value.fromDate && value.toDate && value.fromDate > value.toDate)
+  const errorId = inputId + '-error'
   const customKey = `${STORAGE_KEY_PREFIX}${companyId}:${periodStart}:${periodEnd}`
   const [preset, setPreset] = useState<Preset>('ytd')
 
@@ -232,6 +234,8 @@ export function ReportDateRange({
             <Input
               id={inputId + '-from'}
               type="date"
+              aria-invalid={invalidOrder || undefined}
+              aria-describedby={invalidOrder ? errorId : undefined}
               min={periodStart}
               max={periodEnd}
               value={value.fromDate ?? ''}
@@ -244,6 +248,8 @@ export function ReportDateRange({
             <Input
               id={inputId + '-to'}
               type="date"
+              aria-invalid={invalidOrder || undefined}
+              aria-describedby={invalidOrder ? errorId : undefined}
               min={periodStart}
               max={periodEnd}
               value={value.toDate ?? ''}
@@ -251,6 +257,11 @@ export function ReportDateRange({
               className="w-[160px] tabular-nums"
             />
           </div>
+          {invalidOrder && (
+            <p role="alert" id={errorId} className="w-full text-sm text-destructive">
+              {t('date_range_invalid_order')}
+            </p>
+          )}
         </div>
       )}
     </div>

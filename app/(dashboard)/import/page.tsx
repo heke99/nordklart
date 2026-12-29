@@ -834,6 +834,7 @@ function OpeningBalanceFlow() {
   const [editedRows, setEditedRows] = useState<{
     id: string; account_number: string; account_name: string
     debit_amount: number; credit_amount: number
+    validation_errors: string[]; bas_match: string | null
   }[]>([])
   const [executeResult, setExecuteResult] = useState<OpeningBalanceExecuteResult | null>(null)
 
@@ -1033,9 +1034,8 @@ function OpeningBalanceFlow() {
 
       {obStep === 'edit' && parseResult && (
         <OpeningBalanceEditStep
-          rows={editedRows.length ? editedRows.map((row, i) => ({
-            ...row, row_index: i + 1, is_valid: true, validation_errors: [], bas_match: null,
-          })) : parseResult.rows}
+          rows={parseResult.rows}
+          editedRows={editedRows}
           onContinue={handleEditContinue}
           onBack={() => {
             if (needsMapping) {
