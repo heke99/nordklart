@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { creditAmounts, creditItemsFor } from '@/lib/invoices/credit-note'
 /**
  * Unified entry point for executing a pending_operation.
@@ -240,6 +241,20 @@ async function recordSkippedInvoiceJournalEntry(
 
 type ExecutorResult = { data?: Record<string, unknown>; error?: string; status?: number }
 
+// Only use for reads which precede ALL business writes. A failed lookup is
+// not proof that the referenced record was deleted or the proposal is stale.
+class RetryablePreflightError extends Error {
+  constructor(message = 'Underlaget kunde inte läsas. Försök igen.') {
+    super(message)
+  }
+}
+
+async function preflightRead<T extends { error: unknown }>(query: PromiseLike<T>): Promise<T> {
+  const result = await Promise.resolve(query).catch(() => { throw new RetryablePreflightError() })
+  if (result.error) throw new RetryablePreflightError()
+  return result
+}
+
 async function commitCategorizeTransaction(
   supabase: SupabaseClient,
   userId: string,
@@ -265,10 +280,10 @@ async function commitCategorizeTransaction(
       ? params.vat_amount
       : undefined
 
-  const { data: transaction, error: fetchError } = await supabase
-    .from('transactions').select('*').eq('id', txId).eq('company_id', companyId).single()
+  const { data: transaction } = await preflightRead(supabase
+    .from('transactions').select('*').eq('id', txId).eq('company_id', companyId).maybeSingle())
 
-  if (fetchError || !transaction) {
+  if (!transaction) {
     return { error: 'Transaction not found — it may have been deleted.', status: 404 }
   }
   if (transaction.journal_entry_id) {
@@ -280,8 +295,8 @@ async function commitCategorizeTransaction(
   }
   const isBusiness = category !== 'private'
 
-  const { data: settings } = await supabase
-    .from('company_settings').select('entity_type, fiscal_year_start_month').eq('company_id', companyId).single()
+  const { data: settings } = await preflightRead(supabase
+    .from('company_settings').select('entity_type, fiscal_year_start_month').eq('company_id', companyId).maybeSingle())
 
   const entityType: EntityType = (settings?.entity_type as EntityType) || 'enskild_firma'
   const fiscalYearStartMonth = settings?.fiscal_year_start_month ?? 1
@@ -684,10 +699,10 @@ async function commitCreateInvoice(
   // and the mixed-rate detection.
   const billableItems = items.filter((item) => item.line_type !== 'text')
 
-  const { data: customer, error: customerError } = await supabase
-    .from('customers').select('*').eq('id', customerId).eq('company_id', companyId).single()
+  const { data: customer } = await preflightRead(supabase
+    .from('customers').select('*').eq('id', customerId).eq('company_id', companyId).maybeSingle())
 
-  if (customerError || !customer) {
+  if (!customer) {
     return { error: 'Customer not found — they may have been deleted.', status: 404 }
   }
 
@@ -699,11 +714,11 @@ async function commitCreateInvoice(
   // non-momsregistrerad company books no output VAT: force every line to 0%
   // (momsfri → treatment 'exempt'). 0% is allowed for every customer type, so
   // the allowedRates guard below still passes.
-  const { data: vatSettings } = await supabase
+  const { data: vatSettings } = await preflightRead(supabase
     .from('company_settings')
     .select('vat_registered')
     .eq('company_id', companyId)
-    .maybeSingle()
+    .maybeSingle())
   const notVatRegistered = vatSettings?.vat_registered === false
   if (notVatRegistered) for (const item of items) item.vat_rate = 0
 
@@ -919,17 +934,17 @@ async function commitSendInvoice(
 
   const emailService = getEmailService()
   if (!emailService.isConfigured()) {
-    return { error: 'Email service not configured', status: 500 }
+    throw new RetryablePreflightError('Email service not configured')
   }
 
-  const { data: invoice, error: invoiceError } = await supabase
+  const { data: invoice } = await preflightRead(supabase
     .from('invoices')
     .select('*, customer:customers(*), items:invoice_items(*)')
     .eq('id', invoiceId)
     .eq('company_id', companyId)
-    .single()
+    .maybeSingle())
 
-  if (invoiceError || !invoice) return { error: 'Invoice not found', status: 404 }
+  if (!invoice) return { error: 'Invoice not found', status: 404 }
   // partially_paid/credited imply the invoice was already issued too — the
   // status flip below would regress them to 'sent' (PR #666 review, ASVS V2.3).
   if (['sent', 'paid', 'overdue', 'partially_paid', 'credited'].includes(invoice.status)) {
@@ -951,10 +966,10 @@ async function commitSendInvoice(
   const customer = invoice.customer as Customer
   if (!customer.email) return { error: 'Customer has no email address', status: 400 }
 
-  const { data: company, error: companyError } = await supabase
-    .from('company_settings').select('*').eq('company_id', companyId).single()
+  const { data: company } = await preflightRead(supabase
+    .from('company_settings').select('*').eq('company_id', companyId).maybeSingle())
 
-  if (companyError || !company) return { error: 'Company settings missing', status: 500 }
+  if (!company) throw new RetryablePreflightError('Company settings missing')
 
   const items = (invoice.items as InvoiceItem[]).sort(
     (a: InvoiceItem, b: InvoiceItem) => a.sort_order - b.sort_order
@@ -1042,7 +1057,11 @@ async function commitSendInvoice(
 
   if (!result.success) return { error: `Failed to send email: ${result.error}`, status: 500 }
 
-  await supabase.from('invoices').update({ status: 'sent' }).eq('id', invoiceId).eq('company_id', companyId)
+  const { error: sentError, count: sentRows } = await supabase.from('invoices')
+    .update({ status: 'sent' }, { count: 'exact' }).eq('id', invoiceId).eq('company_id', companyId)
+  if (sentError || sentRows === 0) {
+    return { error: 'Fakturan skickades men status kunde inte sparas. Kontrollera leveransen före ny åtgärd.', status: 500 }
+  }
 
   const isRealInvoice = !invoice.document_type || invoice.document_type === 'invoice'
   let createdJournalEntryId: string | undefined
@@ -1082,14 +1101,14 @@ async function commitMarkInvoiceSent(
 ): Promise<ExecutorResult> {
   const invoiceId = params.invoice_id as string
 
-  const { data: invoice, error: invoiceError } = await supabase
+  const { data: invoice } = await preflightRead(supabase
     .from('invoices')
     .select('*, customer:customers(*), items:invoice_items(*)')
     .eq('id', invoiceId)
     .eq('company_id', companyId)
-    .single()
+    .maybeSingle())
 
-  if (invoiceError || !invoice) return { error: 'Invoice not found', status: 404 }
+  if (!invoice) return { error: 'Invoice not found', status: 404 }
   if (invoice.status !== 'draft') return { error: 'Only draft invoices can be marked as sent', status: 409 }
 
   try {
@@ -1140,13 +1159,13 @@ async function commitMatchTransactionInvoice(
     return { error: 'transaction_id and invoice_id are required', status: 400 }
   }
 
-  const { data: transaction, error: txError } = await supabase
+  const { data: transaction } = await preflightRead(supabase
     .from('transactions')
     .select('*')
     .eq('id', transactionId)
     .eq('company_id', companyId)
-    .single()
-  if (txError || !transaction) return { error: 'Transaction not found', status: 404 }
+    .maybeSingle())
+  if (!transaction) return { error: 'Transaction not found', status: 404 }
   if (transaction.amount <= 0) return { error: 'Transaction is not an income payment', status: 400 }
   if (transaction.invoice_id && transaction.invoice_id !== invoiceId) {
     return { error: 'Transaction is already linked to another invoice', status: 409 }
@@ -1156,13 +1175,13 @@ async function commitMatchTransactionInvoice(
     return { error: 'BANK_TRANSACTION_ALREADY_ALLOCATED', status: 409 }
   }
 
-  const { data: invoice, error: invoiceError } = await supabase
+  const { data: invoice } = await preflightRead(supabase
     .from('invoices')
     .select('id, currency, exchange_rate, remaining_amount')
     .eq('id', invoiceId)
     .eq('company_id', companyId)
-    .single()
-  if (invoiceError || !invoice) return { error: 'Invoice not found', status: 404 }
+    .maybeSingle())
+  if (!invoice) return { error: 'Invoice not found', status: 404 }
 
   const transactionCurrency = transaction.currency ?? 'SEK'
   const invoiceCurrency = invoice.currency ?? 'SEK'
@@ -1403,13 +1422,13 @@ async function commitAttachDocumentToTransaction(
     return { error: 'transaction_id and document_id are required', status: 400 }
   }
 
-  const { data: tx, error: txError } = await supabase
+  const { data: tx } = await preflightRead(supabase
     .from('transactions')
     .select('id, document_id, journal_entry_id')
     .eq('id', txId)
     .eq('company_id', companyId)
-    .maybeSingle()
-  if (txError || !tx) return { error: 'Transaction not found', status: 404 }
+    .maybeSingle())
+  if (!tx) return { error: 'Transaction not found', status: 404 }
 
   const previousDocumentId = (tx.document_id as string | null) ?? null
 
@@ -1417,12 +1436,12 @@ async function commitAttachDocumentToTransaction(
   // mirror the DELETE-route 409 instead of letting the DB trigger raise a
   // raw check_violation. Same compliance message in both places.
   if (tx.document_id && tx.document_id !== documentId) {
-    const { data: existing } = await supabase
+    const { data: existing } = await preflightRead(supabase
       .from('document_attachments')
       .select('journal_entry_id')
       .eq('id', tx.document_id)
       .eq('company_id', companyId)
-      .maybeSingle()
+      .maybeSingle())
     if (existing?.journal_entry_id) {
       return {
         error:
@@ -1432,13 +1451,13 @@ async function commitAttachDocumentToTransaction(
     }
   }
 
-  const { data: doc, error: docError } = await supabase
+  const { data: doc } = await preflightRead(supabase
     .from('document_attachments')
     .select('id, journal_entry_id')
     .eq('id', documentId)
     .eq('company_id', companyId)
-    .maybeSingle()
-  if (docError || !doc) return { error: 'Document not found', status: 404 }
+    .maybeSingle())
+  if (!doc) return { error: 'Document not found', status: 404 }
 
   // A document that already serves as underlag for a DIFFERENT verifikation
   // cannot be pinned here — propagating would either corrupt that link or be
@@ -1748,8 +1767,8 @@ async function commitApproveSupplierInvoice(
   const id = params.supplier_invoice_id as string
   if (!id) return { error: 'supplier_invoice_id is required', status: 400 }
 
-  const { data: invoice } = await supabase
-    .from('supplier_invoices').select('*').eq('id', id).eq('company_id', companyId).single()
+  const { data: invoice } = await preflightRead(supabase
+    .from('supplier_invoices').select('*').eq('id', id).eq('company_id', companyId).maybeSingle())
 
   if (!invoice) return { error: 'Supplier invoice not found', status: 404 }
   if (invoice.status !== 'registered') {
@@ -1829,14 +1848,14 @@ async function commitCreateSupplierInvoiceFromInbox(
   // UI, racy MCP call) must not create a second leverantörsfaktura for the
   // same inbox row. The DB FK on invoice_inbox_items.created_supplier_invoice_id
   // is the source of truth.
-  const { data: inbox, error: inboxErr } = await supabase
+  const { data: inbox } = await preflightRead(supabase
     .from('invoice_inbox_items')
     .select('id, created_supplier_invoice_id, status')
     .eq('id', inboxItemId)
     .eq('company_id', companyId)
-    .single()
+    .maybeSingle())
 
-  if (inboxErr || !inbox) return { error: 'Inbox item not found', status: 404 }
+  if (!inbox) return { error: 'Inbox item not found', status: 404 }
   if (inbox.created_supplier_invoice_id) {
     return {
       data: {
@@ -1850,14 +1869,14 @@ async function commitCreateSupplierInvoiceFromInbox(
   // Defense in depth: the staging-time supplier lookup may be stale by the
   // time the human approves. RLS would block a cross-company supplier too,
   // but a 404 here is a cleaner error than an RLS denial later.
-  const { data: supplier, error: supplierErr } = await supabase
+  const { data: supplier } = await preflightRead(supabase
     .from('suppliers')
     .select('id, name, supplier_type')
     .eq('id', supplierId)
     .eq('company_id', companyId)
-    .single()
+    .maybeSingle())
 
-  if (supplierErr || !supplier) return { error: 'Supplier not found', status: 404 }
+  if (!supplier) return { error: 'Supplier not found', status: 404 }
 
   const { data: arrivalNum, error: arrivalErr } = await supabase
     .rpc('get_next_arrival_number', { p_company_id: companyId })
@@ -2054,9 +2073,9 @@ async function commitCreateSupplierInvoiceFromInbox(
         .from('supplier_invoice_items')
         .delete()
         .eq('supplier_invoice_id', invoice.id)
-      const { error: parentDeleteErr } = await supabase
+      const { error: parentDeleteErr, count: parentDeleted } = await supabase
         .from('supplier_invoices')
-        .delete()
+        .delete({ count: 'exact' })
         .eq('id', invoice.id)
         .eq('company_id', companyId)
       if (parentDeleteErr) {
@@ -2068,6 +2087,9 @@ async function commitCreateSupplierInvoiceFromInbox(
           parentDeleteError: parentDeleteErr.message,
           originalError: err instanceof Error ? err.message : String(err),
         })
+      }
+      if (err instanceof AccountsNotInChartError && (parentDeleteErr || parentDeleted !== 1)) {
+        return { error: 'Återställningen av leverantörsfakturan kunde inte bekräftas. Kontrollera fakturan.', status: 500 }
       }
       if (isBookkeepingError(err)) throw err
       log.error('Failed to create registration journal entry; supplier invoice rolled back', {
@@ -2129,14 +2151,14 @@ async function commitCreditSupplierInvoice(
   const id = params.supplier_invoice_id as string
   if (!id) return { error: 'supplier_invoice_id is required', status: 400 }
 
-  const { data: original, error: fetchError } = await supabase
+  const { data: original } = await preflightRead(supabase
     .from('supplier_invoices')
     .select('*, supplier:suppliers(*), items:supplier_invoice_items(*)')
     .eq('id', id)
     .eq('company_id', companyId)
-    .single()
+    .maybeSingle())
 
-  if (fetchError || !original) return { error: 'Supplier invoice not found', status: 404 }
+  if (!original) return { error: 'Supplier invoice not found', status: 404 }
   if (original.is_credit_note || original.status === 'credited' || original.status === 'reversed') return { error: 'Fakturan har redan krediterats', status: 409 }
 
   const { data: arrivalNum } = await supabase.rpc('get_next_arrival_number', { p_company_id: companyId })
@@ -2213,7 +2235,11 @@ async function commitCreditSupplierInvoice(
       if (!je) throw new Error('Ingen verifikation skapades.')
       journalEntryId = je.id
     } catch (err) {
-      await supabase.from('supplier_invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
+      const rollback = await supabase.from('supplier_invoices').delete({ count: 'exact' })
+        .eq('id', creditNote.id).eq('company_id', companyId)
+      if (err instanceof AccountsNotInChartError && (rollback.error || rollback.count !== 1)) {
+        return { error: 'Återställningen av krediten kunde inte bekräftas. Kontrollera fakturan.', status: 500 }
+      }
       if (isBookkeepingError(err)) throw err
       return { error: err instanceof Error ? err.message : 'Failed to book credit note', status: 500 }
     }
@@ -2258,14 +2284,14 @@ async function commitCreditInvoice(
   const reason = params.reason as string | undefined
   if (!id) return { error: 'invoice_id is required', status: 400 }
 
-  const { data: original, error: fetchError } = await supabase
+  const { data: original } = await preflightRead(supabase
     .from('invoices')
     .select('*, items:invoice_items(*)')
     .eq('id', id)
     .eq('company_id', companyId)
-    .single()
+    .maybeSingle())
 
-  if (fetchError || !original) return { error: 'Original invoice not found', status: 404 }
+  if (!original) return { error: 'Original invoice not found', status: 404 }
   if (original.credited_invoice_id || (original.document_type && original.document_type !== 'invoice')) {
     return { error: 'Credit notes can only be created from standard invoices', status: 400 }
   }
@@ -2373,7 +2399,11 @@ async function commitCreditInvoice(
       if (!journalEntry) throw new Error('No credit voucher was created')
       journalEntryId = journalEntry.id
     } catch (err) {
-      await supabase.from('invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
+      const rollback = await supabase.from('invoices').delete({ count: 'exact' })
+        .eq('id', creditNote.id).eq('company_id', companyId)
+      if (err instanceof AccountsNotInChartError && (rollback.error || rollback.count !== 1)) {
+        return { error: 'Återställningen av krediten kunde inte bekräftas. Kontrollera fakturan.', status: 500 }
+      }
       if (isBookkeepingError(err)) throw err
       log.error('Failed to create credit note journal entry:', err)
       return { error: 'Failed to book credit note', status: 500 }
@@ -2410,10 +2440,10 @@ async function commitConvertInvoice(
   const id = params.invoice_id as string
   if (!id) return { error: 'invoice_id is required', status: 400 }
 
-  const { data: proforma, error: proformaError } = await supabase
-    .from('invoices').select('*, items:invoice_items(*)').eq('id', id).eq('company_id', companyId).single()
+  const { data: proforma } = await preflightRead(supabase
+    .from('invoices').select('*, items:invoice_items(*)').eq('id', id).eq('company_id', companyId).maybeSingle())
 
-  if (proformaError || !proforma) return { error: 'Proformafakturan hittades inte', status: 404 }
+  if (!proforma) return { error: 'Proformafakturan hittades inte', status: 404 }
   if (proforma.document_type !== 'proforma') {
     return { error: 'Endast proformafakturor kan konverteras', status: 400 }
   }
@@ -2679,13 +2709,13 @@ async function commitCreateVoucher(
     // on period.period_start). We fetch period_start here because the resolved
     // fiscalPeriodId may have come from either the explicit param or a date
     // lookup; either way the date must line up exactly.
-    const { data: period, error: periodErr } = await supabase
+    const { data: period } = await preflightRead(supabase
       .from('fiscal_periods')
       .select('period_start, name')
       .eq('id', fiscalPeriodId)
       .eq('company_id', companyId)
-      .maybeSingle()
-    if (periodErr || !period) {
+      .maybeSingle())
+    if (!period) {
       return { error: 'Räkenskapsperioden hittades inte.', status: 404 }
     }
     if (entryDate !== period.period_start) {
@@ -2827,14 +2857,14 @@ async function commitCorrectEntry(
   // (is_closed / locked_at) AND company-wide (bookkeeping_locked_through).
   // The staging tool uses resolvePeriodStatusForDate; we reuse it here so the
   // commit-time gate matches the staging-time signal.
-  const { data: original, error: origErr } = await supabase
+  const { data: original } = await preflightRead(supabase
     .from('journal_entries')
     .select('id, status, entry_date, fiscal_period_id, fiscal_periods!journal_entries_fiscal_period_id_fkey!inner(is_closed, locked_at)')
     .eq('id', entryId)
     .eq('company_id', companyId)
-    .maybeSingle()
+    .maybeSingle())
 
-  if (origErr || !original) {
+  if (!original) {
     return { error: 'Verifikationen hittades inte.', status: 404 }
   }
   if (original.status !== 'posted') {
@@ -2910,14 +2940,14 @@ async function commitReverseEntry(
   // Swedish messages before reverseEntry() throws less helpful errors. Period
   // lock check is two-layer (per-period + company-wide bookkeeping_locked_through)
   // via resolvePeriodStatusForDate, matching the staging-time signal.
-  const { data: original, error: origErr } = await supabase
+  const { data: original } = await preflightRead(supabase
     .from('journal_entries')
     .select('id, status, entry_date, fiscal_period_id, fiscal_periods!journal_entries_fiscal_period_id_fkey!inner(is_closed, locked_at)')
     .eq('id', entryId)
     .eq('company_id', companyId)
-    .maybeSingle()
+    .maybeSingle())
 
-  if (origErr || !original) {
+  if (!original) {
     return { error: 'Verifikationen hittades inte.', status: 404 }
   }
   if (original.status !== 'posted') {
@@ -3029,7 +3059,6 @@ async function commitGenerateAgi(
 
   try {
     const { generateAgiDeclaration } = await import('@/lib/salary/agi/generate-declaration')
-    const { randomUUID } = await import('node:crypto')
     const result = await generateAgiDeclaration({
       supabase,
       companyId,
@@ -3087,6 +3116,15 @@ function getSkatteverketServices(): SkatteverketCommitServices {
 
 function handleSkvSubmitResult(result: SkvSubmitResult): ExecutorResult {
   if (!result.ok) {
+    // A processing response is returned only after the external POST. The
+    // executor starts from that POST on every invocation, so a replay could
+    // submit the same declaration twice. A 202 would also look like success.
+    if (result.code === 'SKATTEVERKET_PROCESSING') {
+      return {
+        error: 'Skatteverket bearbetar det skickade underlaget. Kontrollera ärendet innan en ny inlämning.',
+        status: 503,
+      }
+    }
     if (result.recoverable) {
       throw new SkatteverketRecoverableError(result.error, result.code, result.http_status)
     }
@@ -3349,37 +3387,80 @@ async function commitPendingOperationInner(
   pendingOp: PendingOperation,
   opts: CommitOptions = {}
 ): Promise<CommitResult> {
-  // ── Atomic claim: flip status pending → committing in a single conditional
-  //    update. If 0 rows are affected, another caller (auto-commit ↔ human
-  //    approval, or two parallel approvals) already claimed this op and we
-  //    must not run side-effects. Without this, both callers can pass the
-  //    in-memory status check and double-book journal entries, send duplicate
-  //    emails, etc.
-  const { data: claimed, error: claimError } = await supabase
-    .from('pending_operations')
-    .update({ status: 'committing' })
-    .eq('id', pendingOp.id)
-    .eq('company_id', companyId)
-    .eq('status', 'pending')
-    .select('id')
-    .maybeSingle()
+  // The token binds every status write (including a retry after a lost
+  // response) to this invocation. Another approver may already have reclaimed
+  // a released row by the time the first caller receives its response.
+  const claimId = randomUUID()
+  const unconfirmed: CommitResult = {
+    status: 'failed',
+    error: 'Åtgärdens status kunde inte bekräftas. Kontrollera resultatet innan du försöker igen.',
+    http_status: 500,
+  }
 
-  if (claimError) {
-    log.error('Failed to claim pending_operation:', claimError)
+  async function finish(
+    status: 'committed' | 'pending' | 'failed' | 'rejected',
+    resultData: Record<string, unknown> | null,
+  ): Promise<boolean> {
+    const update = {
+      status,
+      resolved_at: status === 'pending' ? null : new Date().toISOString(),
+      result_data: resultData,
+    }
+    // Retry only the compare-and-set, never the executor or its side effects.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const { error, count } = await supabase
+          .from('pending_operations')
+          .update(update, { count: 'exact' })
+          .eq('id', pendingOp.id)
+          .eq('company_id', companyId)
+          .eq('status', 'committing')
+          .eq('result_data->>claim_id', claimId)
+          .select('id')
+          .single()
+        if (!error && count !== 0) return true
+        if (!error) break
+      } catch {
+        // A transport error may mean that only the response was lost.
+      }
+    }
+    try {
+      const { data, error } = await supabase.from('pending_operations')
+        .select('status').eq('id', pendingOp.id).eq('company_id', companyId).maybeSingle()
+      if (!error && data?.status === status) return true
+    } catch {
+      // Do not assume the transition was applied if verification also fails.
+    }
+    log.error('Could not confirm operation status', { id: pendingOp.id, status })
+    return false
+  }
+
+  try {
+    const { data: claimed, error } = await supabase
+      .from('pending_operations')
+      .update({ status: 'committing', result_data: { claim_id: claimId } })
+      .eq('id', pendingOp.id)
+      .eq('company_id', companyId)
+      .eq('status', 'pending')
+      .select('id')
+      .maybeSingle()
+    if (error) throw error
+    if (!claimed) {
+      return {
+        status: 'failed',
+        error: 'Operation already claimed or resolved by another caller',
+        http_status: 409,
+      }
+    }
+  } catch {
+    // No executor has run. If our claim landed, release only our own token.
+    if (!(await finish('pending', pendingOp.result_data))) return unconfirmed
     return { status: 'failed', error: 'Failed to claim operation', http_status: 500 }
   }
-  if (!claimed) {
-    return {
-      status: 'failed',
-      error: 'Operation already claimed or resolved by another caller',
-      http_status: 409,
-    }
-  }
 
-  // Only release retries that are safe even if a response was lost after INSERT.
-  // Non-idempotent operations need reconciliation before another attempt.
+  // Only these inserts have a database uniqueness guarantee for this proposal.
   const retryable = ['create_customer', 'create_supplier'].includes(pendingOp.operation_type)
-  const failureState = { status: retryable ? 'pending' : 'failed', resolved_at: retryable ? null : new Date().toISOString() }
+  const failureState = retryable ? 'pending' : 'failed'
   let result: ExecutorResult
   try {
     switch (pendingOp.operation_type) {
@@ -3513,11 +3594,7 @@ async function commitPendingOperationInner(
     // user can activate the accounts and retry the SAME op — and surface the
     // structured code + numbers so the client can offer one-click activation.
     if (err instanceof AccountsNotInChartError) {
-      await supabase
-        .from('pending_operations')
-        .update({ status: 'pending' })
-        .eq('id', pendingOp.id)
-        .eq('company_id', companyId)
+      if (!(await finish('pending', null))) return unconfirmed
       return {
         status: 'failed',
         error: err.message,
@@ -3527,15 +3604,11 @@ async function commitPendingOperationInner(
       }
     }
     // Recoverable Skatteverket failure (extension disabled, no connection,
-    // rate-limited, still processing). Same contract as accounts-not-in-chart:
+    // rate-limited). Same contract as accounts-not-in-chart:
     // release the claim back to 'pending' so the user can fix the connection/
     // flag and re-approve the SAME op, and surface the structured code.
     if (err instanceof SkatteverketRecoverableError) {
-      await supabase
-        .from('pending_operations')
-        .update({ status: 'pending' })
-        .eq('id', pendingOp.id)
-        .eq('company_id', companyId)
+      if (!(await finish('pending', null))) return unconfirmed
       return {
         status: 'failed',
         error: err.message,
@@ -3545,14 +3618,8 @@ async function commitPendingOperationInner(
     }
     const isBkErr = isBookkeepingError(err)
     const message = err instanceof Error ? err.message : (isBkErr ? 'Bookkeeping error' : 'Executor failed')
-    await supabase
-      .from('pending_operations')
-      .update({
-        ...failureState,
-        result_data: { error: message, threw: true },
-      })
-      .eq('id', pendingOp.id)
-      .eq('company_id', companyId)
+    const state = err instanceof RetryablePreflightError ? 'pending' : failureState
+    if (!(await finish(state, { error: message, threw: true }))) return unconfirmed
     return {
       status: 'failed',
       error: message,
@@ -3560,18 +3627,15 @@ async function commitPendingOperationInner(
     }
   }
 
-  if (result.error) {
+  if (result.error !== undefined) {
     const isAutoReject = result.status === 404 || result.status === 409
-    await supabase
-      .from('pending_operations')
-      .update({
-        ...(isAutoReject ? { status: 'rejected', resolved_at: new Date().toISOString() } : failureState),
-        result_data: isAutoReject
-          ? { auto_rejected: true, reason: result.error }
-          : { error: result.error, http_status: result.status },
-      })
-      .eq('id', pendingOp.id)
-      .eq('company_id', companyId)
+    const saved = await finish(
+      isAutoReject ? 'rejected' : failureState,
+      isAutoReject
+        ? { auto_rejected: true, reason: result.error }
+        : { error: result.error, http_status: result.status },
+    )
+    if (!saved) return unconfirmed
     if (isAutoReject) {
       return {
         status: 'rejected',
@@ -3587,22 +3651,7 @@ async function commitPendingOperationInner(
     }
   }
 
-  const now = new Date().toISOString()
-  const { error: resolveError } = await supabase
-    .from('pending_operations')
-    .update({
-      status: 'committed',
-      resolved_at: now,
-      result_data: result.data || {},
-    })
-    .eq('id', pendingOp.id)
-    .eq('company_id', companyId)
-    .eq('status', 'committing')
-
-  if (resolveError) {
-    log.error('Could not confirm committed operation', { id: pendingOp.id, code: resolveError.code })
-    return { status: 'failed', error: 'Åtgärden utfördes men status kunde inte bekräftas. Kontrollera resultatet.', http_status: 500 }
-  }
+  if (!(await finish('committed', result.data || {}))) return unconfirmed
   return {
     status: 'committed',
     data: result.data,

@@ -65,6 +65,7 @@ export type StripeSubscription = {
   customer: string | null
   status: string
   cancel_at_period_end: boolean
+  trial_end?: number | null
   /** Top-level before API version 2025-03-31.basil; on the item after. */
   current_period_start?: number | null
   current_period_end?: number | null
@@ -72,6 +73,7 @@ export type StripeSubscription = {
   items: {
     data: Array<{
       id: string
+      quantity?: number | null
       current_period_start?: number | null
       current_period_end?: number | null
       price?: { id?: string | null; recurring?: { interval?: 'month' | 'year' | 'week' | 'day' | null } | null } | null
@@ -348,6 +350,7 @@ export async function updateStripeSubscriptionSchedule(input: {
   scheduleId: string
   currentPeriodStart: number
   currentPeriodEnd: number
+  currentTrialEnd?: number
   currentPriceId: string
   targetPriceId: string
   metadata: Record<string, string>
@@ -355,11 +358,15 @@ export async function updateStripeSubscriptionSchedule(input: {
 }) {
   return stripeRequest<StripeSubscriptionSchedule>(`/v1/subscription_schedules/${encodeURIComponent(input.scheduleId)}`, {
     end_behavior: 'release',
+    // Updating the existing phase and later entering the new phase have
+    // separate proration settings. Neither should adjust the current bill.
+    proration_behavior: 'none',
     metadata: input.metadata,
     phases: [
       {
         start_date: input.currentPeriodStart,
         end_date: input.currentPeriodEnd,
+        trial_end: input.currentTrialEnd,
         proration_behavior: 'none',
         items: [{ price: input.currentPriceId, quantity: 1 }],
       },

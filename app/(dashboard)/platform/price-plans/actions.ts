@@ -458,7 +458,7 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
 
   const { data: request, error: requestError } = await service
     .from('company_subscription_change_requests')
-    .select('id,company_id,subscription_id,request_type,target_plan_version_id,status')
+    .select('id,company_id,subscription_id,request_type,target_plan_version_id,status,requested_at')
     .eq('id', requestId)
     .maybeSingle()
   assertRpc(requestError, 'Ändringsbegäran kunde inte läsas.')
@@ -533,11 +533,29 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
       const currentItem = stripeSubscription.items.data[0]
       const currentPriceId = currentItem?.price?.id
       if (!currentPriceId || !periodStart || !periodEnd) throw new Error('Stripe-abonnemanget saknar period- eller prisdata och kan inte bytas säkert.')
+      // A late review must not silently move a customer's change by a
+      // whole billing cycle or replace other items with a single unit.
+      if (
+        periodStart * 1000 > Date.parse(request.requested_at) ||
+        periodEnd * 1000 <= Date.now() ||
+        (subscription.current_period_end && Date.parse(subscription.current_period_end) !== periodEnd * 1000)
+      ) throw new Error('Faktureringsperioden har ändrats. Stäm av bytedatum med kunden.')
+      if (stripeSubscription.items.data.length !== 1 || (currentItem.quantity ?? 1) !== 1) {
+        throw new Error('Abonnemang med flera poster eller enheter behöver hanteras manuellt.')
+      }
+      if (!['active', 'trialing'].includes(stripeSubscription.status) || stripeSubscription.cancel_at_period_end) {
+        throw new Error('Kontrollera abonnemangets status innan du schemalägger ett planbyte.')
+      }
+      const trial = stripeSubscription.status === 'trialing'
+      if (trial && stripeSubscription.trial_end !== periodEnd) {
+        throw new Error('Kontrollera provperiodens slutdatum före planbytet.')
+      }
       const schedule = await stripe.createStripeSubscriptionScheduleFromSubscription({ subscriptionId: subscription.external_subscription_id, idempotencyKey: `nordklart-change-schedule-${request.id}` })
       const updatedSchedule = await stripe.updateStripeSubscriptionSchedule({
         scheduleId: schedule.id,
         currentPeriodStart: periodStart,
         currentPeriodEnd: periodEnd,
+        currentTrialEnd: trial ? periodEnd : undefined,
         currentPriceId,
         targetPriceId: target.stripe_price_id,
         metadata: { nordklart_change_request_id: request.id, nordklart_company_id: request.company_id, nordklart_target_plan_version_id: target.id },

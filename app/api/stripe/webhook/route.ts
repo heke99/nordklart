@@ -48,6 +48,8 @@ type StripeObject = {
   amount_refunded?: number | null
   hosted_invoice_url?: string | null
   invoice_pdf?: string | null
+  effective_at?: number | null
+  status_transitions?: { finalized_at?: number | null } | null
   created?: number | null
   cancel_at_period_end?: boolean | null
 }
@@ -320,7 +322,9 @@ export async function POST(request: Request) {
         p_currency: object.currency || null,
         p_hosted_invoice_url: object.hosted_invoice_url || null,
         p_invoice_pdf_url: object.invoice_pdf || null,
-        p_invoice_date: toIso(object.created),
+        // The issue date shown on an invoice can differ from both the
+        // time its draft was created and the time it was paid.
+        p_invoice_date: toIso(object.effective_at ?? object.status_transitions?.finalized_at ?? object.created),
       }).throwOnError()
     } else {
       ignored = true

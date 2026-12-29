@@ -19,7 +19,16 @@ type PurchasablePlan = {
 }
 
 type FiscalPeriod = { id: string; name: string; periodStart: string; periodEnd: string }
-type ChangeRequest = { id: string; requestType: 'change_plan' | 'cancel_subscription'; status: string; requestedAt: string; targetPlanVersionId: string | null }
+type PlanPrice = Pick<PurchasablePlan, 'name' | 'price' | 'currency' | 'billingInterval'>
+type ChangeRequest = {
+  id: string
+  requestType: 'change_plan' | 'cancel_subscription'
+  status: string
+  requestedAt: string
+  targetPlanVersionId: string | null
+  target: PlanPrice | null
+  effectiveAt: string | null
+}
 
 import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
 import { yearEndDescription, soleTraderScope } from '@/lib/billing/year-end-purchase'
@@ -41,6 +50,7 @@ type Props = {
   preselectedPlanVersionId?: string | null
   requestedFeatureName?: string | null
   changeRequests: ChangeRequest[]
+  changeRequestsUnavailable?: boolean
   /** Name of the active company — shown on the one-time purchase card so the buyer always sees WHICH company the purchase binds to. */
   companyName?: string | null
   /** Fiscal periods that already have an active/paid year-end purchase. */
@@ -50,14 +60,14 @@ type Props = {
   yearEndReservedPeriodIds?: string[]
 }
 
-function formatPrice(plan: PurchasablePlan) {
+function formatPrice(plan: PlanPrice) {
   const amount = new Intl.NumberFormat('sv-SE', { style: 'currency', currency: plan.currency || 'SEK', maximumFractionDigits: 2 }).format(plan.price)
   if (plan.billingInterval === 'month') return `${amount} / månad exkl. moms`
   if (plan.billingInterval === 'year') return `${amount} / år exkl. moms`
   return `${amount} exkl. moms`
 }
 
-export function BillingActions({ companyEntity, companyFramework, plans, fiscalPeriods, hasActiveBaseSubscription, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [], yearEndReservedPeriodIds = [] }: Props) {
+export function BillingActions({ companyEntity, companyFramework, plans, fiscalPeriods, hasActiveBaseSubscription, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, changeRequestsUnavailable, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [], yearEndReservedPeriodIds = [] }: Props) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -81,6 +91,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
     hasActiveBaseSubscription && recommendedPlan?.productType === 'subscription' ? recommendedPlan.id : '',
   )
   const [changeNote, setChangeNote] = useState('')
+  const [submittedFor, setSubmittedFor] = useState<string | null>(null)
   const openRequest = useMemo(() => changeRequests.find((request) => ['requested', 'approved', 'processing', 'scheduled'].includes(request.status)) ?? null, [changeRequests])
   const alternativeBasePlans = useMemo(() => plans.filter((plan) => plan.productType === 'subscription' && plan.id !== activePlanVersionId && plan.stripeReady), [plans, activePlanVersionId])
 
@@ -113,17 +124,22 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   }
 
   const requestChange = (requestType: 'change_plan' | 'cancel_subscription') => {
-    if (!activeSubscriptionId || openRequest) return
-    if (requestType === 'change_plan' && !targetPlanVersionId) { setError('Välj den plan du vill byta till.'); return }
+    if (!activeSubscriptionId || openRequest || submittedFor === activeSubscriptionId || changeRequestsUnavailable) return
+    if (requestType === 'change_plan' && !alternativeBasePlans.some(plan => plan.id === targetPlanVersionId)) { setError('Välj den plan du vill byta till.'); return }
     setError(null); setNotice(null)
     startTransition(async () => {
       const response = await fetch('/api/billing/subscription-changes', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subscriptionId: activeSubscriptionId, requestType, ...(requestType === 'change_plan' ? { targetPlanVersionId } : {}), note: changeNote || undefined }),
-      })
+      }).catch(() => null)
+      if (!response) {
+        setError('Vi kunde inte bekräfta begäran. Ladda om sidan för att kontrollera status.')
+        return
+      }
       const body = await response.json().catch(() => ({})) as { message?: string; error?: string }
       if (!response.ok) { setError(body.error || 'Begäran kunde inte registreras.'); return }
-      setNotice(body.message || 'Begäran är registrerad. Ladda om sidan för aktuell status.')
+      setSubmittedFor(activeSubscriptionId)
+      setNotice(body.message || 'Begäran är registrerad.')
     })
   }
 
@@ -149,7 +165,45 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
         </div>
       ) : null}
 
-      {hasActiveBaseSubscription ? <div className="mt-6 rounded-2xl border bg-background/70 p-5"><div className="flex items-start gap-3"><RotateCcw className="mt-0.5 h-5 w-5 text-primary" /><div className="min-w-0 flex-1"><h3 className="font-semibold">Planbyte eller uppsägning</h3><p className="mt-1 text-sm text-muted-foreground">Ändringen granskas och schemaläggs till nästa faktureringsperiod. Bankgiro och andra tillägg kontrolleras tillsammans med basplanen så att inget fortsätter av misstag.</p></div></div>{openRequest ? <p className="mt-4 rounded-lg bg-muted px-3 py-2 text-sm">Pågående begäran: <strong>{openRequest.requestType === 'cancel_subscription' ? 'uppsägning' : 'planbyte'}</strong> ({openRequest.status}).</p> : <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto_auto]"><select value={targetPlanVersionId} onChange={(event) => setTargetPlanVersionId(event.target.value)} className="h-10 rounded-lg border bg-card px-3 text-sm"><option value="">Välj ny plan</option>{alternativeBasePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {formatPrice(plan)}</option>)}</select><Button variant="secondary" disabled={pending || !alternativeBasePlans.length} onClick={() => requestChange('change_plan')}>{pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}Begär planbyte</Button><Button variant="outline" disabled={pending} onClick={() => requestChange('cancel_subscription')}><XCircle className="mr-2 h-4 w-4" />Begär uppsägning</Button></div>}<textarea value={changeNote} onChange={(event) => setChangeNote(event.target.value)} maxLength={1000} placeholder="Valfri kommentar till Nordklart" className="mt-3 min-h-20 w-full rounded-lg border bg-card px-3 py-2 text-sm" /></div> : null}
+      {hasActiveBaseSubscription && (
+        <div className="mt-6 rounded-2xl border bg-background/70 p-5">
+          <h3 className="font-semibold">Planbyte eller uppsägning</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Ändringen granskas och schemaläggs till nästa faktureringsperiod.
+            Vid planbyte behåller du nuvarande pris perioden ut. Det nya priset faktureras i förskott från nästa period.
+            Bankgiro och andra tillägg kontrolleras tillsammans med basplanen.
+          </p>
+          {changeRequestsUnavailable ? (
+            <p role="alert">Pågående ändringar kunde inte hämtas. Ladda om sidan.</p>
+          ) : openRequest ? (
+            <div className="mt-4 rounded-lg bg-muted px-3 py-2 text-sm">
+              <strong>{openRequest.requestType === 'change_plan' ? 'Planbyte' : 'Uppsägning'}</strong>
+              {openRequest.target && <p>{openRequest.target.name} · {formatPrice(openRequest.target)}</p>}
+              <p>{openRequest.status === 'scheduled' && openRequest.effectiveAt
+                ? `Schemalagt till ${stockholmToday(new Date(openRequest.effectiveAt))}.`
+                : 'Begäran behandlas. Datum har ännu inte bekräftats.'}</p>
+            </div>
+          ) : submittedFor && submittedFor === activeSubscriptionId ? (
+            <p className="mt-3 text-sm">Ladda om sidan för aktuell status.</p>
+          ) : (
+            <>
+              <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto_auto]">
+                <select aria-label="Välj ny plan" value={targetPlanVersionId} onChange={(event) => setTargetPlanVersionId(event.target.value)} className="h-10 rounded-lg border bg-card px-3 text-sm">
+                  <option value="">Välj ny plan</option>
+                  {alternativeBasePlans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · {formatPrice(plan)}</option>)}
+                </select>
+                <Button variant="secondary" disabled={pending || !alternativeBasePlans.length} onClick={() => requestChange('change_plan')}>
+                  <RotateCcw className="mr-2 h-4 w-4" />Begär planbyte
+                </Button>
+                <Button variant="outline" disabled={pending} onClick={() => requestChange('cancel_subscription')}>
+                  <XCircle className="mr-2 h-4 w-4" />Begär uppsägning
+                </Button>
+              </div>
+              <textarea value={changeNote} onChange={(event) => setChangeNote(event.target.value)} maxLength={1000} placeholder="Valfri kommentar till Nordklart" className="mt-3 min-h-20 w-full rounded-lg border bg-card px-3 py-2 text-sm" />
+            </>
+          )}
+        </div>
+      )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">{plans.map((plan) => {
         const isBase = plan.productType === 'subscription'; const isAddon = plan.productType === 'addon'; const isYearEnd = plan.productType === 'one_time' && plan.productCode === 'year_end'
