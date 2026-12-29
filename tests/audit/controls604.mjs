@@ -31,6 +31,7 @@ for(const name of ['NEDeclarationView','INK2DeclarationView','BankReconciliation
 for (const name of ['CorrectionChain','CorrectionEntryDialog','RecordateEntryDialog','JournalEntryAttachments']){
   mocks['@/components/bookkeeping/'+name]='export default ()=>null'
 }
+mocks['@/components/reports/ReportExportMenu']='import React from "react";export const ReportExportMenu=({items})=>React.createElement("a",{href:items[0]?.href},"Provexport")'
 const contents=`
 import {createRoot} from 'react-dom/client'
 import {SupportLink} from './components/ui/support-link'
@@ -42,6 +43,19 @@ const root=createRoot(document.querySelector('main'))
 window.calls=[]
 window.fetch=async (url,options={})=>{
   calls.push([url,options.method || 'GET'])
+  if(url.includes('-ledger?period_id=') && window.ledger){
+    const y=new URL(url,location.href).searchParams.get('period_id')
+    if(y==='2025')await new Promise(resolve=>window.releaseLedger=resolve)
+    const name='Provbolag '+y
+    const row={invoice_id:'iv',invoice_number:'F-'+y,invoice_date:y+'-01-03',due_date:y+'-02-01',outstanding:1250.25,paid_amount:0,days_overdue:1,currency:'SEK'}
+    const entry={customer_id:'customer',supplier_id:'supplier',customer_name:name,supplier_name:name,current:0,days_1_30:1250.25,days_31_60:0,days_61_90:0,days_90_plus:0,total_outstanding:1250.25,invoices:[row]}
+    const ledger={entries:[entry],unpaid_count:1,total_current:0,total_overdue:1250.25,total_outstanding:1250.25,unconverted_fx_count:0}
+    const reconciliation={as_of_date:y+'-06-30',supplier_ledger_total:1250.25,ar_ledger_total:1250.25,account_1510_balance:1250.25,account_2440_balance:1250.25,difference:0,is_reconciled:true,unconverted_fx_count:0,fx_revaluation_adjustment:0}
+    return Response.json({data:{ledger,reconciliation}})
+  }
+  if(url.includes('-ledger/') && url.includes('/invoices?') && window.ledger){
+    return Response.json({data:{lines:[{invoice_id:'iv',supplier_invoice_id:'si',journal_entry_id:'voucher',voucher_number:9,voucher_series:'A',date:'2024-01-03',description:'Verifikat',debit:0,credit:1250.25}],next_cursor:null}})
+  }
   if(url==='/api/settings') return Response.json({data:{org_number:'5566778899',entity_type:'aktiebolag'}})
   if(url.endsWith('/skatteverket/status')) return Response.json({connected:true,scope:'test',expired:false,canRefresh:true,expiresAt:'2030-01-01'})
   if(url.includes('/skatteverket/declaration/')){
@@ -225,6 +239,26 @@ async function F191(page){
   }
 }
 
+async function LedgerDate(page){
+  for(const [slug,action] of [['kundreskontra','Fakturor för Provbolag 2024'],['supplier-ledger','Visa verifikat']]){
+    await page.evaluate(()=>{window.broken=true;window.ledger=true;localStorage.clear();window.releaseLedger=null;window.calls=[]})
+    await show(page,slug)
+    await page.waitForFunction(()=>window.releaseLedger)
+    await page.getByRole('combobox',{name:'Räkenskapsår'}).click()
+    await page.getByRole('option',{name:/2024-06-30/}).click()
+    await button(page,action).waitFor()
+    await page.evaluate(()=>window.releaseLedger())
+    await settle(page)
+    assert.equal(await page.getByText('Provbolag 2025').count(),0)
+    await button(page,action).press('Enter')
+    await page.locator('a[href="/bookkeeping/voucher"]').waitFor()
+    const detail=await page.evaluate(()=>calls.find(([url])=>url.includes('/invoices?'))?.[0])
+    assert.match(detail,/as_of_date=2024-06-30/)
+    const href=await page.getByRole('link',{name:'Provexport'}).getAttribute('href')
+    assert.match(href,/period_id=2024&as_of_date=2024-06-30/)
+  }
+}
+
 async function F216year(page){
   await page.evaluate(()=>window.broken=true)
   await show(page,'vat-declaration')
@@ -356,7 +390,7 @@ if(process.argv.includes('--orca')){
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
   for(const width of [390,1280]){
-    for(const test of [F211,F210,F216,F216year,F219,F162,F191]){
+    for(const test of [F211,F210,F216,F216year,LedgerDate,F219,F162,F191]){
       if(process.argv.length>2 && !process.argv.includes(test.name)) continue
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:true})
       page.setDefaultTimeout(10000)
