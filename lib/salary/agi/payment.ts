@@ -1,3 +1,4 @@
+import { completeRoster } from '../roster'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export const FUEL_NOT_SUPPORTED = 'Drivmedelsförmån vid bilförmån stöds inte i lönekörningen. Stäm av ruta 018 eller 134 och eventuell egen betalning i ruta 098 separat före bokföring och AGI.'
@@ -179,9 +180,10 @@ export async function reconciledAgi(
       (period > '2024-06' && xml.includes('<gem:TotalSjuklonekostnad')) ||
       (declaration.is_correction && xml.includes('<gem:Franvarouppgift>'))) return false
   const { data: roster, count, error } = await db.from('salary_run_employees')
-    .select('employee:employees(specification_number,f_skatt_status), calculation_breakdown, gross_salary, avgifter_basis, avgifter_basis_override, line_items:salary_line_items(item_type,amount), tax_withheld, tax_withheld_override, avgifter_amount, avgifter_amount_override, avgifter_category, avgifter_rate, removed_from_agi', { count: 'exact' })
+    .select('employee:employees(specification_number,f_skatt_status), calculation_breakdown, gross_salary, avgifter_basis, avgifter_basis_override, line_items:salary_line_items(item_type,amount), line_count:salary_line_items(count), tax_withheld, tax_withheld_override, avgifter_amount, avgifter_amount_override, avgifter_category, avgifter_rate, removed_from_agi', { count: 'exact' })
+    .eq('company_id', companyId)
     .eq('salary_run_id', declaration.salary_run_id)
-  if (error || !roster?.length || roster.length !== count || count !== declaration.employee_count) return false
+  if (error || !roster?.length || !completeRoster(roster, count) || count !== declaration.employee_count) return false
   const runs = await paymentRuns(db, companyId, period).limit(2)
   if (runs.error || runs.count !== 1 || runs.data?.length !== 1 || runs.data[0].id !== declaration.salary_run_id) return false
   return paymentMatches(period, declaration, roster.map(row => {

@@ -2248,6 +2248,11 @@ const SALARY: Record<string, StructuredErrorEntry> = {
     message_sv: 'Lönekörningen kunde inte beräknas.',
     message_en: 'Failed to calculate salary run.',
   },
+  SALARY_ROSTER_INCOMPLETE: {
+    httpStatus: 503,
+    message_sv: 'Alla anställda och lönerader kunde inte läsas. Kontrollera underlaget och försök igen.',
+    message_en: 'Could not load all employees and payroll lines. Check the payroll and retry.',
+  },
   SALARY_RUN_BOOK_FAILED: {
     httpStatus: 500,
     message_sv: 'Lönekörningen kunde inte bokföras.',

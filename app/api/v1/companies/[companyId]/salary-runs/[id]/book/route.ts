@@ -35,6 +35,7 @@ import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { checkPeriodLock } from '@/lib/api/v1/check-period-lock'
 import { roundOre } from '@/lib/money'
 import { buildPayrollInputs, createSalaryRunEntries } from '@/lib/salary/salary-entries'
+import { bookingRoster } from '@/lib/salary/roster'
 import { toBookingEmployee } from '@/lib/salary/booking-employee'
 import { isBookkeepingError } from '@/lib/bookkeeping/errors'
 import { eventBus } from '@/lib/events'
@@ -154,15 +155,9 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     }
 
     // 3. Load run + employees + line items for the engine.
-    const { data: employees, error: empErr } = await ctx.supabase
-      .from('salary_run_employees')
-      .select('*, employee:employees(employment_type), line_items:salary_line_items(*)')
-      .eq('company_id', ctx.companyId!)
-      .eq('salary_run_id', salaryRunId)
-    if (empErr) {
-      return v1ErrorResponse(empErr, ctx.log, { requestId: ctx.requestId })
-    }
-    if (!employees || employees.length === 0) {
+    const employees = await bookingRoster(ctx.supabase, ctx.companyId!, salaryRunId)
+    if (!employees) return v1ErrorResponseFromCode('SALARY_ROSTER_INCOMPLETE', ctx.log, { requestId: ctx.requestId })
+    if (employees.length === 0) {
       return v1ErrorResponseFromCode('SALARY_RUN_NO_EMPLOYEES', ctx.log, {
         requestId: ctx.requestId,
       })

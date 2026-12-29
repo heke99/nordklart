@@ -1,7 +1,9 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { buildPayrollInputs } from '@/lib/salary/salary-entries'
+import { bookingRoster } from '@/lib/salary/roster'
 import { toBookingEmployee } from '@/lib/salary/booking-employee'
 import type { CreateJournalEntryLineInput } from '@/types'
 
@@ -35,13 +37,9 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     }
 
     // Load employees with line items
-    const { data: employees } = await supabase
-      .from('salary_run_employees')
-      .select('*, employee:employees(employment_type), line_items:salary_line_items(*)')
-      .eq('salary_run_id', id)
-      .eq('company_id', companyId)
-
-    if (!employees || employees.length === 0) {
+    const employees = await bookingRoster(supabase, companyId!, id)
+    if (!employees) return errorResponseFromCode('SALARY_ROSTER_INCOMPLETE', ctx.log, { requestId: ctx.requestId })
+    if (employees.length === 0) {
       return NextResponse.json({ error: 'Inga beräknade resultat — kör beräkning först' }, { status: 400 })
     }
 

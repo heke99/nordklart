@@ -22,13 +22,13 @@ function payroll(change: string) {
       maybeSingle:async()=>({data:declaration}),
       then(resolve:(value:unknown)=>void) {
         resolve(table==='salary_runs'?{count:change==='second'||change==='truncated'?2:1,data:change==='second'?[{id:'run'},{id:'other'}]:[{id:'run'}]}:
-          {data:[{employee:{specification_number:1},tax_withheld:0,avgifter_rate:0.3142,avgifter_amount:314}],count:change==='short'?2:1})
+          {data:[{line_items:[],line_count:[{count:change==='items'?1:0}],employee:{specification_number:1},tax_withheld:0,avgifter_rate:0.3142,avgifter_amount:314}],count:change==='short'?2:1})
       },
     }
   }} as never
 }
 describe('AGI review',()=>{
-  it.each(['second','truncated','pending','short','<gem:TotalSjuklonekostnad faltkod="499">','<gem:Franvarouppgift>'])(
+  it.each(['second','truncated','pending','short','items','<gem:TotalSjuklonekostnad faltkod="499">','<gem:Franvarouppgift>'])(
     'blocks stale declarations before transfer (%s)',async change=>{
       await expect(buildAgiUnderlag(payroll(change),'company','run')).rejects.toThrow(AgiConflict)
     })

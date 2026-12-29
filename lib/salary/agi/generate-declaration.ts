@@ -1,3 +1,4 @@
+import { completeRoster } from '../roster'
 import { roundOre } from '@/lib/money'
 import { FUEL_NOT_SUPPORTED, agiFeeBasis, agiPayment, feeCategory, paymentMatches, singlePaymentRun } from './payment'
 import { forPayrollCalculation } from '@/lib/salary/employee-identity'
@@ -186,12 +187,13 @@ export async function generateAgiDeclaration(
   const { data: runEmployees, error: rosterError, count: rosterCount } = await supabase
     .from('salary_run_employees')
     .select(
-      '*, employee:employees(personnummer, specification_number, f_skatt_status, monthly_salary, vaxa_stod_eligible, employment_start, housing_benefit_type), line_items:salary_line_items(*)',
+      '*, employee:employees(personnummer, specification_number, f_skatt_status, monthly_salary, vaxa_stod_eligible, employment_start, housing_benefit_type), line_items:salary_line_items(*), line_count:salary_line_items(count)',
       { count: 'exact' },
     )
+    .eq('company_id', companyId)
     .eq('salary_run_id', salaryRunId)
 
-  if (rosterError || rosterCount !== runEmployees?.length) {
+  if (rosterError || !completeRoster(runEmployees, rosterCount)) {
     return { ok: false, code: 'DATABASE_ERROR', details: { reason: 'incomplete_salary_roster' } }
   }
   if (!runEmployees || runEmployees.length === 0) {

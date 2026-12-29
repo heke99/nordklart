@@ -46,6 +46,7 @@ function fixture(){
   const db={
     from(table:string){
       let history=false
+      if(table==='salary_run_employees') Object.assign(person,{line_count:[{count:person.line_items.length}]})
       const value=tables[table]
       return {
         select(fields=''){history=fields.includes('salary_runs!inner');return this},
@@ -53,7 +54,7 @@ function fixture(){
         single:async()=>({data:value}),maybeSingle:async()=>({data:value}),
         eq(){return this},in(){return this},lt(){return this},gte(){return this},lte(){return this},range(){return this},
         order(){return this},not(){return this},is(){return this},or(){return this},
-        then(resolve:(value:unknown)=>void){resolve({data:history?[]:Array.isArray(value)?value:value?[value]:[]})},
+        then(resolve:(value:unknown)=>void){resolve({count:1,data:history?[]:Array.isArray(value)?value:value?[value]:[]})},
       }
     },
     async rpc(name:string,args:{p_employees:{update:object;insert_lines:object[]}[];p_totals:object}){

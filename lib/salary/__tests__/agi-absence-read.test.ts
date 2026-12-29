@@ -13,7 +13,7 @@ describe('L8 AGI absence verification',()=>{
         const q={
           limit(){return this},maybeSingle:async()=>({data:null}),select(){return this},eq(){return this},in(){return this},gte(){return this},lte(){return this},insert:writes,update:writes,
           single:async()=>({data:table==='salary_runs'?{id:'run',status:'review',payment_date:'2026-02-25',period_year:2026,period_month:2}:{name:'EF'}}),
-          then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?response:{data:[{id:'run',employee_id:'emp'}],count:1})},
+          then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?response:{data:[{id:'run',employee_id:'emp',line_items:[],line_count:[{count:0}]}],count:1})},
         }
         return q
       },

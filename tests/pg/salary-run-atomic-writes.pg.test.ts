@@ -207,7 +207,7 @@ describe('persist_salary_run_calculation', () => {
           "SELECT to_jsonb(d) AS day FROM public.salary_absence_days d WHERE employee_id=$1 AND absence_date BETWEEN '2026-06-01' AND '2026-06-30' ORDER BY absence_date", [employee_id])
         const run = {id:r.runId,period_year:2026,period_month:6,payment_date:'2026-07-25',status:'review'}
         const roster = {employee_id,employee:{personnummer:'199001019802',specification_number:1,f_skatt_status:'a_skatt'},
-          gross_salary:30000,tax_withheld:9000,avgifter_basis:30000,avgifter_amount:9426,avgifter_rate:0.3142,line_items:[]}
+          gross_salary:30000,tax_withheld:9000,avgifter_basis:30000,avgifter_amount:9426,avgifter_rate:0.3142,line_items:[],line_count:[{count:0}]}
         const db={from(table:string){
           const records=table==='salary_absence_days'?rows.map(row=>row.day):table==='salary_runs'?[run]:[roster]
           return {

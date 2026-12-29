@@ -21,6 +21,7 @@ describe('AGI tax payments', () => {
   it.each([
     [null, null, 6300, 6598, false, null],
     [null, null, 6300, 6598, true, 'generated'],
+    [null, null, 6300, 6598, true, 'short_items'],
     [null, null, 6300, 6598, true, 'submitted'],
     [null, null, 6300, 6598, true, 'pending_signature'],
     [null, null, 6300, 6598, true, 'competing'],
@@ -29,6 +30,7 @@ describe('AGI tax payments', () => {
     [6100, 6500, 6100, 6500, true, null],
   ] as const)('December work paid in January with tax=%s fees=%s', async (tax, fee, totalTax, totalAvgifterAmount, absent, status) => {
     const row = {
+      line_items: [], line_count: [{ count: status === 'short_items' ? 1 : 0 }],
       employee_id: '10000000-0000-4000-8000-000000000001', gross_salary: 21000,
       tax_withheld: 6300, tax_withheld_override: tax, avgifter_basis: 21000, avgifter_amount: 6598.2,
       avgifter_rate: 0.3142, avgifter_amount_override: fee,
@@ -56,6 +58,11 @@ describe('AGI tax payments', () => {
       },
     }
     const result = await generateAgiDeclaration({supabase:db as never,companyId:'c',userId:'u',salaryRunId:'run',requestId:'r',userEmail:null,log:{child:()=>console} as never})
+    if (status === 'short_items') {
+      expect(result).toMatchObject({ok:false,code:'DATABASE_ERROR',details:{reason:'incomplete_salary_roster'}})
+      expect(insert).not.toHaveBeenCalled()
+      return
+    }
     if (status === 'pending_signature' || status === 'competing') {
       expect(result).toMatchObject({ok:false,status:409})
       expect(insert).not.toHaveBeenCalled()

@@ -112,7 +112,7 @@ describe('GET /api/skatteverket/tax-payments/[period]', () => {
     mockFrom.mockReset()
       .mockReturnValueOnce(mockChain({data:{salary_run_id:'run', total_tax:1000, total_avgifter:314, tax_paid_at:null,
         employee_count:1, xml_content:paymentXml('202604',1000,314)}}))
-      .mockReturnValueOnce(mockChain({count:1,data:[{employee:{specification_number:1},tax_withheld:tax,avgifter_rate:0.3142,avgifter_amount:314}]}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{line_items:[],line_count:[{count:0}],employee:{specification_number:1},tax_withheld:tax,avgifter_rate:0.3142,avgifter_amount:314}]}))
       .mockReturnValueOnce(mockChain({count:1,data:[{id:'run'},{id:'other'}].slice(0,runs)}))
       .mockReturnValueOnce(mockChain({data:{vat_base_over_40m:false}}))
 
@@ -175,7 +175,7 @@ describe('POST /api/skatteverket/tax-payments/[period]/mark-paid', () => {
     mockFrom.mockReset()
       .mockReturnValueOnce(mockChain({data:{id:'agi',total_tax:0,total_avgifter:314,salary_run_id:'run',employee_count:1,
         salary_runs:{status:'booked',payment_date:'2026-04-25'},updated_at:'version',xml_content:paymentXml('202604',0,314)}}))
-      .mockReturnValueOnce(mockChain({count:1,data:[{employee:{specification_number:1},tax_withheld:0,avgifter_rate:0.3142,avgifter_amount:314}]}))
+      .mockReturnValueOnce(mockChain({count:1,data:[{line_items:[],line_count:[{count:0}],employee:{specification_number:1},tax_withheld:0,avgifter_rate:0.3142,avgifter_amount:314}]}))
       .mockReturnValueOnce(mockChain({count:1,data:[{id:'run'},{id:'other'}].slice(0,runs)}))
       .mockReturnValueOnce(stamp)
 
@@ -216,7 +216,7 @@ describe('AGI Bankgiro file', () => {
     mockFrom.mockReset()
       .mockReturnValueOnce(mockChain({data:{id:'agi',total_tax:tax,total_avgifter:6500,xml_content,
         salary_run_id:'run',employee_count:1,salary_runs:{status:'booked',payment_date:period+'-25'}}}))
-      .mockReturnValueOnce(mockChain({count:1,data:[{employee:{specification_number:1},tax_withheld:6300,tax_withheld_override:6100,avgifter_rate:0.3142,
+      .mockReturnValueOnce(mockChain({count:1,data:[{line_items:[],line_count:[{count:0}],employee:{specification_number:1},tax_withheld:6300,tax_withheld_override:6100,avgifter_rate:0.3142,
         avgifter_amount:6598.2,avgifter_amount_override:6500}]}))
       .mockReturnValueOnce(mockChain({count:1,data:[{id:'run'}]}))
       .mockReturnValueOnce(mockChain({data:{name:'AB',org_number:org}}))
@@ -251,7 +251,7 @@ function paymentXml(month:string,tax:number,fees:number) {
     '</gem:IU>'
 }
 
-it.each([6606, 6607])('F100 rejects premature öre rounding in the LB payment at FK487=%i', async fee => {
+it.each([[6606, 0], [6607, 0], [6606, 1]])('F100 checks FK487=%i and %i expected lines before LB export', async (fee, lines) => {
   mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
   const stamp = mockChain({data:{id:'agi'}})
   const xml_content = paymentXml('202610',6308,fee)
@@ -260,7 +260,7 @@ it.each([6606, 6607])('F100 rejects premature öre rounding in the LB payment at
     id:'agi',total_tax:6308,total_avgifter:fee,xml_content,
     salary_run_id:'run',employee_count:1,salary_runs:{status:'booked',payment_date:'2026-10-25'},
   }})).mockReturnValueOnce(mockChain({count:1,data:[{
-    employee:{specification_number:1},gross_salary:21028.99,avgifter_basis:21028.99,
+    line_items:[],line_count:[{count:lines}],employee:{specification_number:1},gross_salary:21028.99,avgifter_basis:21028.99,
     tax_withheld:6308,avgifter_rate:.3142,avgifter_amount:6607.31,
   }]}))
     .mockReturnValueOnce(mockChain({count:1,data:[{id:'run'}]}))
@@ -271,7 +271,7 @@ it.each([6606, 6607])('F100 rejects premature öre rounding in the LB payment at
   vi.setSystemTime(new Date('2026-11-01'))
   const response = await download(new Request(url), createMockRouteParams({period:'2026-10'}))
     .finally(() => vi.useRealTimers())
-  if(fee===6607){
+  if(fee===6607 || lines > 0){
     expect(response.status).toBe(409)
     expect(stamp.update).not.toHaveBeenCalled()
   } else {
