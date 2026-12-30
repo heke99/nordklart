@@ -125,7 +125,9 @@ export class FactWriter {
     // natural sign shows "-X", but a DEVIATING cost (negative fact value,
     // sign="-" — i.e. net income on a cost line) displays positive per the
     // RR convention; conversely a deviating income row displays "-X".
-    if ((opts.displayMinus ?? false) !== rounded < 0) markup = `-${markup}`
+    // A prior-year amount may keep an otherwise empty cost row visible.
+    // Zero has no sign, even when the row convention reverses debit amounts.
+    if (rounded !== 0 && (opts.displayMinus ?? false) !== (rounded < 0)) markup = `-${markup}`
     return markup
   }
 
