@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 3859e7a2
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å3 läser sparat regelverk per år före företagsstandarden. Å4 har nya öreskontroller och versionsmärkt K2-beräkning. Å1 visar samma belopp och valuta i prislista och registrering. Migration 571 för KÖP-6 bevarar ett senare köp vid korrigering av en äldre betalning. F17 och F70 har mindre svarsdata och omprov av kundbyten under samtidig last. Företagsformen i layouten kommer från företagsregistret även om inställningar saknas.
+
 ## 2026-12-30 — omprov till och med 440ae04
 
 307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

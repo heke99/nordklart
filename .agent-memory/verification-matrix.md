@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 3859e7a2
+
+Slutbygget bb3c5cf4 skapade 363 av 363 sidor. 8 247 av 8 247 enhetsprov i 661 filer och 1 033 av 1 033 PostgreSQL-prov i 162 filer passerade. Databasproven kördes på c655983f med 571 migrationer i den uppgraderade lokala kopian. Inga senare SQL-ändringar. Typkontroll, lint och projektkontroller passerade. Sex lokala prislänkar och fyra kundbyten omprovades efter sista appändringen. I föregående bygge gav 600 kundbyten rätt bolag. Av tre lastomgångar på nivå 250 gav blandad trafik 750 av 750 korrekta svar och enbart kundlistor 728 av 750. Tidsmålen missades. Se slutprov-omgang-100.md för versioner, mätvärden och externa begränsningar.
+
 ## 2026-12-30 — omprov till och med 440ae04
 
 Slutbygge 36e9fa0 med 363 av 363 sidor och 8 205 godkända enhetsprov i 660 filer. Syntetisk byggnyckel gav PGRST301 för prislistan. Typkontroll, projektkontroller och lint på berörda filer godkända. Nio riktade PostgreSQL-prov för underskrift. Båda lastserierna gav 826 av 826 korrekta svar. Vid 250 samtidiga kundlistor steg p95 från 58,8 till 62,9 sekunder. Blandad last fick lägre p95 för varje vy. Separat omprov av arbetslistan gav 100 118 saknade underlag på 249 ms mot tidigare 15 591 ms. Fyra kundbyten i slutbygget med rätt bolag och ingen ökning av temporära byte. Rapportens 112 hänvisningar öppnades utan nätanslutning vid både 390 och 1 280 pixlar.

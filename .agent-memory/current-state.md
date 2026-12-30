@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 3859e7a2
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. BankID och myndighetsanslutningar behöver separata tjänsteprov. Å1 kräver moms- och avtalsunderlag. K3 är ett utkast. Lastgenerator och server delade maskin. R5 saknar historisk fördelning av temporära skrivningar.
+
 ## 2026-12-30 — omprov till och med 440ae04
 
 307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. BankID och myndighetsanslutningar behöver separata tjänsteprov. Å1 kräver moms- och avtalsunderlag. K3 är ett utkast. Lastgenerator och server delade maskin. R5 saknar historisk fördelning av temporära skrivningar.

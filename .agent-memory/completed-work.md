@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 3859e7a2
+
+Å3 läser sparat regelverk per år före företagsstandarden. Å4 har nya öreskontroller och versionsmärkt K2-beräkning. Å1 visar samma belopp och valuta i prislista och registrering. Migration 571 för KÖP-6 bevarar ett senare köp vid korrigering av en äldre betalning. F17 och F70 har mindre svarsdata och omprov av kundbyten under samtidig last. Företagsformen i layouten kommer från företagsregistret även om inställningar saknas.
+
 ## 2026-12-30 — omprov till och med 440ae04
 
 F140 och F06 lokalt verifierade. Vyn för underskrift skiljer äldre och pågående bekräftelser från giltiga. Kommunlistan avvisar bland annat upprepade sidor och fel år. Å3 har en valfri prövning inför abonnemang. F17 och F70 har färre företagsfrågor, rättad synkronisering mellan flikar och inloggade omprov mot SQL.
