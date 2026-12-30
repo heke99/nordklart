@@ -305,13 +305,14 @@ export async function POST(request: Request) {
         // Only cancel subscriptions captured when this specific checkout replaced them.
         // On failure the stored event is retryable with the same cancellation targets.
         const { data: checkout, error } = await service.from('billing_checkout_sessions')
-          .select('superseded_stripe_ids')
+          .select('superseded_stripe_ids,base_replacement_review')
           .eq('company_id', companyId)
           .eq('stripe_checkout_session_id', object.id)
           .eq('stripe_subscription_id', newSubscriptionId)
           .eq('status', 'completed')
           .maybeSingle()
         if (error || !checkout) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        if (checkout.base_replacement_review) throw new Error('STRIPE_BASE_REPLACEMENT_REVIEW')
         for (const id of checkout.superseded_stripe_ids ?? []) {
           if (!id || id === newSubscriptionId) continue
           await cancelStripeSubscription({ subscriptionId: id, idempotencyKey: `nordklart-supersede-${id}` })

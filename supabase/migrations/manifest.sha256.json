@@ -2896,6 +2896,11 @@
       "file": "20261230193500_checkout_replay_balances.sql",
       "version": "20261230193500",
       "sha256": "b37d261ad951afabfa359f05c1b196da50830bb77f99a16e8ea7ce0072a8e15a"
+    },
+    {
+      "file": "20261230195400_late_base_checkout.sql",
+      "version": "20261230195400",
+      "sha256": "204970c07beeac375737c3e52d277611456a6d12f1c7fefdfa5f62b945ba5ade"
     }
   ]
 }

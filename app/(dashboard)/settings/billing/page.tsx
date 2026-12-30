@@ -89,6 +89,7 @@ const grantLabel = (grantType: string) => {
 const billingEventLabel = (eventType: string) => {
   const labels: Record<string, string> = {
     checkout_session_completed: 'Betalning bekräftad',
+    'stripe.checkout.base_replacement_review': 'Abonnemangsköp markerat för avstämning',
     customer_subscription_created: 'Abonnemang startat',
     customer_subscription_updated: 'Abonnemang uppdaterat',
     customer_subscription_deleted: 'Abonnemang avslutat',
@@ -128,6 +129,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     invoicesRes,
     baseFeatureAccess,
     yearEndAccess,
+    reviewRes,
   ] = await Promise.all([
     supabase.from('company_subscriptions')
       .select('id,plan_version_id,status,starts_at,current_period_end,trial_ends_at,grace_ends_at,external_provider,cancel_at_period_end')
@@ -166,6 +168,8 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     supabase.from('stripe_invoice_records').select('id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,hosted_invoice_url,invoice_pdf_url,invoice_date').eq('company_id', companyId).order('invoice_date', { ascending: false }).limit(20),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.bookkeepingCore),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.yearEndProjects),
+    canManageBilling ? supabase.from('billing_checkout_sessions').select('id')
+      .eq('company_id', companyId).eq('base_replacement_review', true).limit(1) : null,
   ])
 
   const activeSubscription = (subscriptionsRes.data?.[0] ?? null) as SubscriptionRow | null
@@ -337,7 +341,15 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {query.checkout === 'success' ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">Tack. Tjänsten aktiveras när beställningen har bekräftats. Om du har en provperiod ser du villkoren i din beställning.</div> : null}
+      {reviewRes?.data?.length ? (
+        <div role="alert" className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">
+          Ett abonnemangsköp behöver stämmas av eftersom ett annat abonnemang redan finns. Kontakta Nordklart innan du betalar igen.
+        </div>
+      ) : reviewRes?.error ? (
+        <div role="alert" className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">
+          Betalningsstatus kunde inte kontrolleras. Ladda om sidan innan du betalar igen.
+        </div>
+      ) : query.checkout === 'success' ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">Tack. Tjänsten aktiveras när beställningen har bekräftats. Om du har en provperiod ser du villkoren i din beställning.</div> : null}
       {query.checkout === 'cancelled' ? <div className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">Du lämnade betalningen. Välj samma tjänst och eventuellt räkenskapsår igen för att kontrollera om betalningen kan återupptas.</div> : null}
 
       <section className="rounded-[1.75rem] border bg-card p-6 shadow-sm md:p-8">

@@ -61,6 +61,11 @@ function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status })
 }
 
+function trialTerms(days: number) {
+  if (days === 0) return 'ingen provtid'
+  return days === 1 ? '1 dags provtid' : `${days} dagars provtid`
+}
+
 function paymentReviewRequired() {
   return jsonError('En tidigare betalning för räkenskapsåret behöver stämmas av. Kontakta Nordklart innan du köper på nytt.', 409)
 }
@@ -152,7 +157,7 @@ export async function POST(request: Request) {
     return jsonError('Planversionens provtid är ogiltig. Kontakta Nordklart.', 409)
   }
 
-  if (checkoutKind === 'subscription') {
+  const basePurchaseProblem = async () => {
     const { data: currentBase, error: currentBaseError } = await service
       .from('company_subscriptions')
       .select('id')
@@ -177,6 +182,21 @@ export async function POST(request: Request) {
     if (access.allowed) {
       return jsonError('Företaget har redan tillgång till löpande bokföring. Kontrollera din åtkomst på faktureringssidan eller kontakta Nordklart om du behöver en annan plan.', 409)
     }
+    return null
+  }
+  if (checkoutKind === 'subscription') {
+    const problem = await basePurchaseProblem()
+    if (problem) return problem
+  }
+
+  // A returning subscriber is offered zero days even if this plan includes
+  // a trial. Keep the comparison and new-checkout calculation identical.
+  const offeredTrialDays = async (): Promise<number | null> => {
+    if (checkoutKind !== 'subscription' || version.trial_days === 0) return 0
+    const { data: previous, error } = await service.from('company_subscriptions')
+      .select('id').eq('company_id', companyId).limit(1).maybeSingle()
+    if (error) return null
+    return previous ? 0 : version.trial_days
   }
 
   let addonBase: (AddonBasePeriod & { id: string }) | null = null
@@ -457,9 +477,26 @@ export async function POST(request: Request) {
         priceId:version.stripe_price_id, currency:version.currency, kind:checkoutKind, parentSubscriptionId,
       })
       if (!prior) return pending()
-      if (prior.status === 'open' && checkoutKind !== 'subscription' &&
-          !matchesReservedPrice(existingCheckout.metadata?.checkout_quote, version)) {
+      const quote = existingCheckout.metadata?.checkout_quote
+      if (prior.status === 'open' && !matchesReservedPrice(quote, version)) {
         return jsonError('Det sparade prisunderlaget stämmer inte med den valda planen. Använd inte den tidigare betalningslänken. Kontakta Nordklart innan du försöker igen.', 409)
+      }
+      if (prior.status === 'open' && checkoutKind === 'subscription') {
+        // A subscription or a grant may have arrived during reconciliation.
+        const problem = await basePurchaseProblem()
+        if (problem) return problem
+        // Never retrofit today's offer onto an existing Stripe session.
+        // Settlement still uses the original quote, including an explicit 0.
+        if (quote !== undefined) {
+          if (!validTrialDays(quote.trial_days)) {
+            return jsonError('Provtiden i den tidigare betalningslänken kunde inte bekräftas. Använd inte den tidigare betalningslänken. Kontakta Nordklart innan du försöker igen.', 409)
+          }
+          const currentDays = await offeredTrialDays()
+          if (currentDays === null) return jsonError('Företagets provtid kunde inte kontrolleras. Försök igen senare.', 503)
+          if (quote.trial_days !== currentDays) {
+            return jsonError(`Den tidigare betalningslänken har ${trialTerms(quote.trial_days)}. Nu erbjuds ${trialTerms(currentDays)}. Använd inte den tidigare betalningslänken. Vänta tills den löpt ut eller kontakta Nordklart innan du försöker igen.`, 409)
+          }
+        }
       }
       // Older reservations have no decision. Recover the verified link as is,
       // never retroactively attach today's answers or create a second charge.
@@ -510,19 +547,8 @@ export async function POST(request: Request) {
   // verified earlier expiry remains usable until that instant.
   if (addonWindowTooShort(baseEnd)) return shortWindow()
 
-  // A trial is offered once per company: not to someone who already had a
-  // base subscription.
-  let trialPeriodDays = 0
-  if (checkoutKind === 'subscription' && version.trial_days > 0) {
-    const { data: priorBase, error: priorBaseError } = await service
-      .from('company_subscriptions')
-      .select('id')
-      .eq('company_id', companyId)
-      .limit(1)
-      .maybeSingle()
-    if (priorBaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
-    if (!priorBase) trialPeriodDays = version.trial_days
-  }
+  const trialPeriodDays = await offeredTrialDays()
+  if (trialPeriodDays === null) return jsonError('Företagets provtid kunde inte kontrolleras. Försök igen senare.', 503)
 
   const checkoutId = crypto.randomUUID()
   const { error: checkoutInsertError } = await service.from('billing_checkout_sessions').insert({

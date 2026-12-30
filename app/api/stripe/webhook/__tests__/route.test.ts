@@ -27,6 +27,7 @@ vi.mock('@/lib/billing/stripe', async () => {
 let existingEventRow: Record<string, unknown> | null = null
 let recordedSubscription: string | null = 'sub_1'
 let claimSucceeds = true
+let baseReplacementReview = false
 let liveBaseSubscriptions: Array<{ external_subscription_id: string }> = []
 let rpcResult: unknown = null
 const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = []
@@ -39,7 +40,7 @@ const mockService = {
     chain.eq = () => chain
     chain.in = async () => ({ data: table === 'company_subscriptions' ? liveBaseSubscriptions : [], error: null })
     chain.maybeSingle = async () => ({ data: table === 'stripe_webhook_events' ? existingEventRow
-      : table === 'billing_checkout_sessions' ? {superseded_stripe_ids:liveBaseSubscriptions.map(row=>row.external_subscription_id)}
+      : table === 'billing_checkout_sessions' ? {base_replacement_review: baseReplacementReview, superseded_stripe_ids:liveBaseSubscriptions.map(row=>row.external_subscription_id)}
       : table === 'stripe_invoice_records' && recordedSubscription ? { stripe_subscription_id: recordedSubscription } : null, error: null })
     chain.insert = (row: Record<string, unknown>) => {
       eventWrites.push({ table, kind: 'insert', ...row })
@@ -86,6 +87,7 @@ describe('POST /api/stripe/webhook', () => {
     vi.clearAllMocks()
     existingEventRow = null
     recordedSubscription = 'sub_1'
+    baseReplacementReview = false
     claimSucceeds = true
     liveBaseSubscriptions = []
     rpcResult = null
@@ -331,6 +333,7 @@ describe('payment corrections', () => {
     liveBaseSubscriptions = [{ external_subscription_id:'sub_old' }]
     existingEventRow = null
     recordedSubscription = 'sub_1'
+    baseReplacementReview = false
     rpcResult = null
     rpcCalls.length = 0
     eventWrites.length = 0
@@ -354,6 +357,21 @@ describe('payment corrections', () => {
     amount_subtotal: 79900, amount_total: 89888,
     total_details: { amount_discount: 7990, amount_tax: 17978, amount_shipping: 0 },
   }
+
+  it.each(['checkout.session.completed', 'checkout.session.async_payment_succeeded'])(
+    'Å1 stops before cancelling any base subscription while a late checkout is under review (%s)', async type => {
+      baseReplacementReview = true
+      const deliver = () => POST(webhookRequest({ id: 'evt_review', type, data: { object: session } }))
+      expect((await deliver()).status).toBe(500)
+      existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+      expect((await deliver()).status).toBe(500)
+      expect(rpcCalls.map(call => call.fn)).toEqual([
+        'stripe_recover_checkout_reference', 'stripe_finalize_checkout_v2',
+        'stripe_recover_checkout_reference', 'stripe_finalize_checkout_v2',
+      ])
+      expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_BASE_REPLACEMENT_REVIEW' })
+    })
 
   it.each(['checkout.session.completed', 'checkout.session.async_payment_succeeded'])(
     'Å1 still finalizes a paid add-on reported after its link expired (%s)', async type => {
@@ -668,6 +686,7 @@ describe('payment corrections', () => {
     })
     existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
     recordedSubscription = 'sub_1'
+    baseReplacementReview = false
     expect((await POST(webhookRequest(invoice))).status).toBe(200)
     expect(eventWrites.at(-1)?.status).toBe('processed')
     existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 2 }

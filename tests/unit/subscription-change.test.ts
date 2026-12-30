@@ -666,3 +666,21 @@ it('Å1 does not claim there are no add-ons when the register is truncated', asy
   expect(html).not.toContain('Inga aktiva tillägg')
   expect(html).toContain('Begär uppsägning')
 })
+
+it('Å1 distinguishes a checkout awaiting reconciliation from successful activation, even outside the last twelve events', async () => {
+  tables.billing_events = Array.from({ length: 14 }, (_, i) => ({
+    id: 'event-' + i, company_id: 'company', event_type: 'invoice_paid', created_at: requestedAt,
+  }))
+  const returned = async () => renderToStaticMarkup(await BillingPage({
+    searchParams: Promise.resolve({ checkout: 'success' }),
+  }))
+  tables.billing_checkout_sessions = [
+    { company_id: 'company', base_replacement_review: false },
+    { company_id: 'other', base_replacement_review: true },
+  ]
+  expect(await returned()).toContain('Tjänsten aktiveras')
+  tables.billing_checkout_sessions.push({ id: 'review', company_id: 'company', base_replacement_review: true })
+  expect(await returned()).not.toContain('Tjänsten aktiveras')
+  expect(await returned()).toContain('Ett abonnemangsköp behöver stämmas av')
+  expect(await customerView()).toContain('Kontakta Nordklart innan du betalar igen')
+})

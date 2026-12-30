@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createMockRequest, parseJsonResponse, createQueuedMockSupabase } from '@/tests/helpers'
 
 const { supabase: mockUserSupabase, enqueue: enqueueUser, reset: resetUser } = createQueuedMockSupabase()
-const { supabase: mockServiceSupabase, enqueue: enqueueService, reset: resetService } = createQueuedMockSupabase()
+const { supabase: mockServiceSupabase, enqueue: enqueueService, enqueueFor, reset: resetService } = createQueuedMockSupabase()
 
 const featureAccess = vi.hoisted(() => vi.fn().mockResolvedValue({ allowed: false }))
 vi.mock('@/lib/platform/entitlements', () => ({ checkFeatureAccess: featureAccess }))
@@ -770,7 +770,7 @@ describe('POST /api/billing/checkout — base plans', () => {
     }
     for (const data of [
       { ...baseVersion, trial_days: 0 }, { ...plan, code: 'company_start', is_public: true, audience_type: 'company' },
-      baseProduct, null, null, { stripe_customer_id: 'cus_1' }, reservation, { id: reservation.id },
+      baseProduct, null, null, { stripe_customer_id: 'cus_1' }, reservation, null, { id: reservation.id },
     ]) enqueueService({ data })
     const reconcile = vi.mocked(stripe.reconcileCheckout).mockReset()
     if (!granted) reconcile.mockResolvedValueOnce({ id: 'cs_1', status: 'open', url: 'https://stripe.test/same' })
@@ -780,6 +780,84 @@ describe('POST /api/billing/checkout — base plans', () => {
     expect(reconcile).toHaveBeenCalledTimes(granted ? 0 : 1)
     expect(update).toHaveBeenCalledTimes(granted ? 0 : 1)
     expect(insert).not.toHaveBeenCalled()
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+    expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['first trial', 14, 14, false, 200],
+    ['returning with no trial', 0, 14, true, 200],
+    ['zero plan', 0, 0, false, 200],
+    ['legacy', undefined, 14, true, 200],
+    ['history added', 14, 14, true, 409],
+    ['history removed', 0, 14, false, 409],
+    ['changed duration', 14, 7, false, 409],
+    ['trial removed', 1, 0, false, 409],
+    ['missing duration', undefined, 0, false, 409],
+    ['invalid duration', -1, 0, false, 409],
+    ['fractional duration', 1.5, 14, false, 409],
+    ['overlong duration', 731, 0, false, 409],
+    ['price', 14, 14, false, 409],
+    ['amount', 14, 14, false, 409],
+    ['tax behavior', 14, 14, false, 409],
+    ['inclusive VAT', 14, 14, false, 409],
+    ['history unavailable', 14, 14, false, 503],
+    ['new subscription', 0, 0, false, 409],
+    ['new grant', 0, 0, false, 409],
+    ['expired', 7, 14, false, 409],
+    ['payment', 7, 14, false, 409],
+  ] as const)('Å1 verifies the reserved base offer before reusing a link (%s)', async (mode, quotedDays, planDays, history, status) => {
+    const stripe = await import('@/lib/billing/stripe')
+    const quote = {
+      stripe_price_id: mode === 'price' ? 'price_old' : 'price_1',
+      price_excl_vat: mode === 'amount' ? '200.00' : '199.00',
+      tax_behavior: mode === 'tax behavior' ? 'exclusive' : 'inclusive',
+      vat_rate: mode === 'inclusive VAT' ? 12 : 25,
+      ...(quotedDays !== undefined && { trial_days: quotedDays }),
+    }
+    const reservation = {
+      id: 'existing', company_id: 'company-1', status: 'open', updated_at: '2026-03-01T10:00:00Z',
+      checkout_kind: 'subscription', plan_version_id: VERSION_ID, fiscal_period_id: null, parent_subscription_id: null,
+      stripe_customer_id: 'cus_1', stripe_checkout_session_id: 'cs_1', created_by: 'user-1',
+      amount_excl_vat: 199, currency: 'SEK', metadata: mode === 'legacy' ? {} : { checkout_quote: quote },
+    }
+    const original = structuredClone(reservation)
+    featureAccess.mockReset().mockResolvedValue({ allowed: false })
+    if (mode === 'new grant') featureAccess.mockResolvedValueOnce({ allowed: false }).mockResolvedValueOnce({ allowed: true })
+    for (const data of [
+      { ...baseVersion, trial_days: planDays, stripe_tax_behavior: 'inclusive', vat_rate: 25 },
+      { ...plan, code: 'company_start', is_public: true, audience_type: 'company' },
+      baseProduct, null, { stripe_customer_id: 'cus_1' }, reservation,
+    ]) enqueueService({ data })
+    enqueueFor('company_subscriptions', { data: null })
+    if (mode !== 'expired' && mode !== 'payment') {
+      enqueueFor('company_subscriptions', { data: mode === 'new subscription' ? { id: 'active' } : null })
+      if (mode === 'history unavailable') enqueueFor('company_subscriptions', { error: { code: '57014' } })
+      else if (planDays && mode !== 'legacy') enqueueFor('company_subscriptions', { data: history ? { id: 'old' } : null })
+    }
+    enqueueService({ data: { id: reservation.id } })
+    vi.mocked(stripe.reconcileCheckout).mockReset().mockResolvedValueOnce(
+      mode === 'payment' ? null : mode === 'expired' ? { id: 'cs_1', status: 'expired' }
+        : { id: 'cs_1', status: 'open', url: 'https://stripe.test/same' })
+    const { response, insert, update } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+    expect(response.status).toBe(status)
+    const body = await response.json()
+    expect(body.url).toBe(status === 200 ? 'https://stripe.test/same' : undefined)
+    if (['history added', 'history removed', 'changed duration', 'trial removed'].includes(mode)) {
+      const currentDays = history ? 0 : planDays
+      expect(body.error).toContain(quotedDays ? String(quotedDays) : 'ingen provtid')
+      expect(body.error).toContain(currentDays ? String(currentDays) : 'ingen provtid')
+      expect(body.error).toMatch(/Använd inte den tidigare betalningslänken.*kontakta Nordklart/)
+    }
+    if (['amount', 'price', 'tax behavior', 'inclusive VAT'].includes(mode)) expect(body.error).toMatch(/prisunderlaget/)
+    expect(reservation).toEqual(original)
+    if (status === 200 || mode === 'expired') {
+      expect(update).toHaveBeenCalledExactlyOnceWith({
+        status: mode === 'expired' ? 'expired' : 'open', stripe_checkout_session_id: 'cs_1',
+      })
+    } else expect(update).not.toHaveBeenCalled()
+    expect(insert).not.toHaveBeenCalled()
+    expect(stripe.createStripeCustomer).not.toHaveBeenCalled()
     expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
     expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
   })

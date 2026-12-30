@@ -146,8 +146,8 @@
       "last": "20260722233000_full_access_authoritative_resolver.sql"
     },
     "stripe_finalize_checkout_v2": {
-      "definitions": 2,
-      "last": "20261230090000_checkout_amounts.sql"
+      "definitions": 3,
+      "last": "20261230195400_late_base_checkout.sql"
     },
     "stripe_sync_subscription_v2": {
       "definitions": 2,
