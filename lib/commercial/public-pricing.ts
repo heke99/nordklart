@@ -1,4 +1,5 @@
 import 'server-only'
+import { planMoney, planIntervalSuffix } from './price-display'
 
 import { createServiceClient } from '@/lib/supabase/server'
 
@@ -31,7 +32,17 @@ export type PublicPricePlan = {
   public_sort_order: number
 }
 
-function normalizePlan(row: Record<string, unknown>): PublicPricePlan {
+function normalizePlan(row: Record<string, unknown>): PublicPricePlan | null {
+  const raw = row.monthly_price_ex_vat
+  const amount = Number(raw)
+  const currency = String(row.currency ?? '').toUpperCase()
+  const interval = String(row.billing_interval ?? '')
+  if ((typeof raw !== 'number' && typeof raw !== 'string') || !String(raw).trim() ||
+      !Number.isFinite(amount) || amount < 0 || !/^[A-Z]{3}$/.test(currency) ||
+      !['month', 'year', 'one_time'].includes(interval)) {
+    console.error('[pricing] invalid public plan price')
+    return null
+  }
   return {
     plan_id: String(row.plan_id),
     plan_version_id: String(row.plan_version_id),
@@ -44,10 +55,10 @@ function normalizePlan(row: Record<string, unknown>): PublicPricePlan {
     cta_label: String(row.cta_label ?? 'Kom igång'),
     cta_href: String(row.cta_href ?? '/register'),
     marketing_metadata: typeof row.marketing_metadata === 'object' && row.marketing_metadata !== null ? row.marketing_metadata as Record<string, unknown> : {},
-    currency: String(row.currency ?? 'SEK'),
-    monthly_price_ex_vat: Number(row.monthly_price_ex_vat ?? 0),
-    billing_interval: String(row.billing_interval ?? 'month'),
-    price_from_label: String(row.price_from_label ?? 'Pris från'),
+    currency,
+    monthly_price_ex_vat: amount,
+    billing_interval: interval,
+    price_from_label: `Från ${planMoney(amount, currency)}${planIntervalSuffix(interval)}`,
     features_json: Array.isArray(row.features_json) ? row.features_json as PublicPricePlan['features_json'] : [],
     limits_json: typeof row.limits_json === 'object' && row.limits_json !== null ? row.limits_json as PublicPricePlan['limits_json'] : {},
     public_sort_order: Number(row.public_sort_order ?? 100),
@@ -78,7 +89,7 @@ async function readPublicCatalogue(): Promise<PublicPricePlan[]> {
     return []
   }
 
-  return (data ?? []).map((row) => normalizePlan(row as Record<string, unknown>))
+  return (data ?? []).flatMap(row => normalizePlan(row as Record<string, unknown>) ?? [])
 }
 
 export type PublicPricePlanLookup =
@@ -98,7 +109,9 @@ export async function getPublicPricePlan(planVersionId: string): Promise<PublicP
     console.error('[pricing] public plan unavailable', { code: error.code, message: error.message })
     return { ok: false }
   }
-  return { ok: true, plan: data ? normalizePlan(data as Record<string, unknown>) : null }
+  if (!data) return { ok: true, plan: null }
+  const plan = normalizePlan(data as Record<string, unknown>)
+  return plan ? { ok: true, plan } : { ok: false }
 }
 
 export function planLimitLabel(plan: PublicPricePlan, code: string, fallback: string) {

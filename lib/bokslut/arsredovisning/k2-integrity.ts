@@ -1,3 +1,4 @@
+import { roundAnnualReportAmount } from './format'
 import { annotationProblems, assetPostFor, assetPosts } from './note-references'
 import { k2EquityRatio } from './k2-equity-ratio'
 import { assessFramework } from './framework-assessment'
@@ -8,7 +9,7 @@ import type { IxbrlArsredovisningInput } from '../ixbrl/types'
 import { assetRollforwardBody } from './anlaggningstillgangar-note'
 import type { ArsredovisningData, FlerarsoversiktRow, NoteEntry } from './types'
 
-type Model = Pick<K2MappingResult, 'rr' | 'br' | 'totals'>
+type Model = Pick<K2MappingResult, 'rr' | 'br' | 'totals' | 'sourceDifferences'>
 type Column = 'current' | 'previous'
 type Problem = { code: string; message: string }
 const kr = (n: number) => n.toLocaleString('sv-SE').replace(/\s/g, ' ') + ' kr'
@@ -17,11 +18,17 @@ const kr = (n: number) => n.toLocaleString('sv-SE').replace(/\s/g, ' ') + ' kr'
 export function columnProblems(model: Model, column: Column, year: string, overview?: FlerarsoversiktRow): Problem[] {
   const { rr, br, totals } = model
   const problems: Problem[] = []
+  const exact = model.sourceDifferences?.[column]
   const assets = totals.tillgangar?.[column]
   const debts = totals.egetKapitalSkulder?.[column]
   if (assets != null && debts != null && assets !== debts) {
     problems.push({ code: 'K2_BALANCE_DIFFERENCE', message:
       `${year}: tillgångar ${kr(assets)} mot eget kapital och skulder ${kr(debts)}. Differens ${kr(assets - debts)}.` })
+  }
+
+  if (exact?.balance && assets === debts) {
+    problems.push({ code: 'K2_BALANCE_DIFFERENCE', message:
+      `${year}: balansräkningen skiljer med ${kr(exact.balance)} före avrundning till hela kronor.` })
   }
 
   const missing = [
@@ -43,11 +50,14 @@ export function columnProblems(model: Model, column: Column, year: string, overv
   }
   if (totals.aretsResultat?.[column] !== br.AretsResultatEgetKapital[column]) {
     problems.push({ code: 'K2_YEAR_RESULT_MISMATCH', message: `${year}: årets resultat stämmer inte mellan resultat- och balansräkningen (2099).` })
+  } else if (exact?.result) {
+    problems.push({ code: 'K2_YEAR_RESULT_MISMATCH', message:
+      `${year}: årets resultat avviker från konto 2099 med ${kr(exact.result)} före avrundning till hela kronor.` })
   }
   if (!overview || overview.data_missing || overview.year !== year ||
       !Number.isFinite(overview.net_revenue) || !Number.isFinite(overview.result_after_financial) ||
-      Math.round(overview.net_revenue) !== rr.Nettoomsattning[column] ||
-      Math.round(overview.result_after_financial) !== totals.resultatEfterFinansiellaPoster?.[column]) {
+      roundAnnualReportAmount(overview.net_revenue) !== rr.Nettoomsattning[column] ||
+      roundAnnualReportAmount(overview.result_after_financial) !== totals.resultatEfterFinansiellaPoster?.[column]) {
     problems.push({ code: 'K2_OVERVIEW_MISMATCH', message:
       `${year}: kontrollera flerårsöversikten. Nettoomsättning ska vara ${kr(rr.Nettoomsattning[column] ?? 0)} och resultat efter finansiella poster ${kr(recomputed.resultatEfterFinansiellaPoster[column] ?? 0)}.` })
   }
@@ -82,8 +92,8 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
   for (const post of assetPosts) {
     const matchingRows = rows.filter(row => assetPostFor(row) === post)
     const accounts = post.ranges.map(r => `${r.start}–${r.end}`).join(', ')
-    const ib = Math.round(sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck)))
-    const ub = Math.round(sumOre(matchingRows.map(row => row.ubRedovisat)))
+    const ib = roundAnnualReportAmount(sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck)))
+    const ub = roundAnnualReportAmount(sumOre(matchingRows.map(row => row.ubRedovisat)))
     for (const column of ['current', 'previous'] as const) {
       if (column === 'previous' && model.totals.tillgangar.previous == null) continue
       const balance = model.br[post.concept]?.[column] ?? 0

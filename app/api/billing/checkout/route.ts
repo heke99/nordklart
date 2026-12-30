@@ -6,7 +6,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { canManageCompanyBilling } from '@/lib/billing/access'
 import { checkFeatureAccess } from '@/lib/platform/entitlements'
-import { expiredYearEndPurchase } from '@/lib/billing/year-end-purchase'
+import { expiredYearEndPurchase, purchaseFramework } from '@/lib/billing/year-end-purchase'
 import { stripePriceMatchesPlan, reconcileCheckout, expireStripeCheckoutSession, createStripeCheckoutSession, createStripeCustomer, isStripeConfigured, StripeRequestError } from '@/lib/billing/stripe'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -181,14 +181,20 @@ export async function POST(request: Request) {
       .select('entity_type,accounting_framework').eq('id', companyId).maybeSingle()
     if (companyError || !company?.entity_type) return jsonError('Företagsformen kunde inte kontrolleras.', 503)
     // Validate before creating an empty period. No financial answers go to Stripe.
+    if (company.entity_type !== 'aktiebolag' && (parsed.data.frameworkAssessment || parsed.data.externalCompletion)) {
+      return jsonError('Årsredovisningsvalet avser ett aktiebolag. Kontrollera vilket företag som är aktivt före köp.', 422)
+    }
     const needsAssessment = company.entity_type === 'aktiebolag' && !parsed.data.externalCompletion
     const assessment = parsed.data.frameworkAssessment
     if (needsAssessment) {
       const decision = assessment && assessFramework(assessment)
-      if (company.accounting_framework !== 'k2' || assessment?.entity !== 'private_ab' ||
-          decision?.status !== 'eligible' || decision.auditRequired === null ||
+      if ((requestedYear && company.accounting_framework !== 'k2') || assessment?.entity !== 'private_ab' ||
+          decision?.status !== 'eligible' ||
           (requestedYear && (assessment.periodStart !== requestedYear.start || assessment.periodEnd !== requestedYear.end))) {
         return jsonError('Kontrollera K2 för valt räkenskapsår eller bekräfta extern färdigställning.', 422)
+      }
+      if (decision.auditRequired === null) {
+        return jsonError('Komplettera revisionsprövningen för bolaget och eventuell koncern eller bekräfta extern färdigställning.', 422)
       }
     }
 
@@ -211,7 +217,8 @@ export async function POST(request: Request) {
     }
     const { data: period, error: periodError } = await service
       .from('fiscal_periods')
-      .select('id,period_start,period_end,previous_period_id')
+      .select('id,period_start,period_end,previous_period_id,arsredovisning_narratives(report_framework)')
+      .eq('arsredovisning_narratives.company_id', companyId)
       .eq('id', selectedId)
       .eq('company_id', companyId)
       .maybeSingle()
@@ -220,6 +227,13 @@ export async function POST(request: Request) {
 
     if (needsAssessment && (assessment?.periodStart !== period.period_start || assessment?.periodEnd !== period.period_end)) {
       return jsonError('Kontrollen av K2 gäller ett annat räkenskapsår.', 422)
+    }
+    // prepare_purchase_year can return an existing period on a retry.
+    if (needsAssessment) {
+      const framework = purchaseFramework(period.arsredovisning_narratives, company.accounting_framework)
+      if (framework === 'unavailable') return jsonError('Årets regelverk kunde inte kontrolleras. Försök igen senare.', 503)
+      if (framework === 'k3') return jsonError('K3 gäller för det valda året. Bekräfta extern färdigställning för att köpa bokslut.', 422)
+      if (!framework) return jsonError('Välj regelverk för året eller bekräfta extern färdigställning.', 422)
     }
     if (needsAssessment && assessment?.history === 'first' && period.previous_period_id) {
       return jsonError('Bolaget har ett tidigare räkenskapsår. Kontrollera svaret om första året i K2-prövningen.', 422)
@@ -233,13 +247,19 @@ export async function POST(request: Request) {
     }
     const { data: existingPurchase, error: existingPurchaseError } = await service
       .from('one_time_purchases')
-      .select('id,status,permanent_access,access_starts_at,access_expires_at,access_revoked_at')
+      .select('id,status,permanent_access,access_starts_at,access_expires_at,access_revoked_at,revocation_reason')
       .eq('company_id', companyId)
       .eq('purchase_type', 'year_end')
       .eq('fiscal_period_id', period.id)
-      .in('status', ['pending_payment', 'paid', 'active', 'fulfilled'])
+      .or('status.in.(pending_payment,paid,active,fulfilled),revocation_reason.eq.stripe_repurchase_review')
+      // The earlier charge awaiting reconciliation can coexist with a later purchase.
+      .order('revocation_reason', { ascending: false, nullsFirst: false })
+      .limit(1)
       .maybeSingle()
     if (existingPurchaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
+    if (existingPurchase?.revocation_reason === 'stripe_repurchase_review') {
+      return jsonError('En tidigare betalning för räkenskapsåret behöver stämmas av. Kontakta Nordklart innan du köper på nytt.', 409)
+    }
     if (existingPurchase && (existingPurchase.status === 'pending_payment' || !expiredYearEndPurchase(existingPurchase))) return jsonError('Det finns redan ett pågående eller aktivt bokslutsköp för räkenskapsåret.', 409)
     fiscalPeriodId = period.id
   }

@@ -121,3 +121,22 @@ it('Å4 rejects a two-row overview for a company with two known prior years', ()
   older.data_missing = false
   expect(report().blocking_issue_count).toBe(0)
 })
+
+it.each([1, -1, 0.01, -0.01])('Å4 leaves a genuine %s kr discrepancy visible to the closing checks', difference => {
+  const data = validData()
+  const model = buildK2FormalReportModel({
+    preClosing: [{account_number:'3001', account_name:'Försäljning', closing_credit:100, closing_debit:0}],
+    full: [
+      {account_number:'1930', account_name:'Bank', closing_credit:0, closing_debit:25100},
+      {account_number:'2081', account_name:'Kapital', closing_credit:25000, closing_debit:0},
+      {account_number:'2099', account_name:'Resultat', closing_credit:100 + difference, closing_debit:0},
+    ],
+  }, null)
+  data.formal_report = model
+  data.resultatrakning = formalIncomeStatementLines(model)
+  data.balansrakning = formalBalanceSheetLines(model)
+  expect.soft(model.rr.Nettoomsattning.current).toBe(100)
+  expect.soft(model.br.Aktiekapital.current).toBe(25000)
+  expect(runAnnualReportPreflight(data, state).issues.map(i => i.code))
+    .toEqual(expect.arrayContaining(['K2_YEAR_RESULT_MISMATCH', 'K2_BALANCE_DIFFERENCE']))
+})

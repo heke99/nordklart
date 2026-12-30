@@ -11,15 +11,34 @@ vi.mock('@/lib/supabase/server', () => ({
 }))
 
 it('F09 shares a single public catalogue read across a burst but never retains stale prices', async () => {
-  read.mockResolvedValueOnce({ data: [{ monthly_price_ex_vat: 100 }] })
+  read.mockResolvedValueOnce({ data: [{ monthly_price_ex_vat: 100, currency: 'SEK', billing_interval: 'month' }] })
   const results = await Promise.all(Array.from({ length: 50 }, () => listPublicPricePlans()))
   expect(read).toHaveBeenCalledExactlyOnceWith('public_price_plans_v')
   expect(results.every(plans => plans[0].monthly_price_ex_vat === 100)).toBe(true)
-  read.mockResolvedValueOnce({ data: [{ monthly_price_ex_vat: 200 }] })
+  read.mockResolvedValueOnce({ data: [{ monthly_price_ex_vat: 200, currency: 'SEK', billing_interval: 'month' }] })
   expect((await listPublicPricePlans())[0].monthly_price_ex_vat).toBe(200)
   read.mockRejectedValueOnce(new Error('Simulated outage'))
   await expect(listPublicPricePlans()).rejects.toThrow('Simulated outage')
   read.mockResolvedValueOnce({ data: [] })
   expect(await listPublicPricePlans()).toEqual([])
   expect(read).toHaveBeenCalledTimes(4)
+})
+
+it('Å1 derives the registration label from the exact published amount, currency and period', async () => {
+  read.mockResolvedValueOnce({ data: [
+    { monthly_price_ex_vat: '199.50', currency: 'SEK', billing_interval: 'month', price_from_label: 'Från 200 kr/mån' },
+    { monthly_price_ex_vat: '349.01', currency: 'EUR', billing_interval: 'year', price_from_label: 'Från 349 kr/år' },
+    { monthly_price_ex_vat: 799, currency: 'SEK', billing_interval: 'one_time' },
+  ] })
+  expect((await listPublicPricePlans()).map(plan => plan.price_from_label.replace(/\s/g, ' ')))
+    .toEqual(['Från 199,50 kr/mån', 'Från 349,01 €/år', 'Från 799 kr'])
+})
+
+it('Å1 never advertises incomplete prices as free, or compares them with valid amounts', async () => {
+  const plan = { monthly_price_ex_vat: 0, currency: 'SEK', billing_interval: 'month' }
+  read.mockResolvedValueOnce({ data: [
+    { ...plan, currency: 'kronor' }, { ...plan, billing_interval: '' },
+    { ...plan, monthly_price_ex_vat: null }, { ...plan, monthly_price_ex_vat: ' ' }, plan,
+  ] })
+  expect((await listPublicPricePlans()).map(row => row.monthly_price_ex_vat)).toEqual([0])
 })

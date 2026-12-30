@@ -4,6 +4,7 @@ export type YearEndPurchase = {
   access_starts_at: string | null
   access_expires_at: string | null
   access_revoked_at: string | null
+  revocation_reason?: string | null
   paid_at: string | null
 }
 
@@ -21,6 +22,16 @@ export function activeYearEndPurchase(row: YearEndPurchase, now = Date.now()) {
     row.access_revoked_at === null &&
     (row.access_starts_at === null || Date.parse(row.access_starts_at) <= now) &&
     (row.permanent_access === true || row.access_expires_at === null || Date.parse(row.access_expires_at) > now)
+}
+
+// Like buildArsredovisningData, prefer the saved choice for the fiscal year.
+// The left join is scoped to the same company and can return at most one row.
+export function purchaseFramework(rows: unknown, companyDefault: unknown): 'k2' | 'k3' | null | 'unavailable' {
+  if (!Array.isArray(rows) || rows.length > 1) return 'unavailable'
+  const saved = rows.length ? rows[0]?.report_framework : null
+  const choice = saved === null ? companyDefault : saved
+  if (choice === 'k2' || choice === 'k3') return choice
+  return saved === null && companyDefault == null ? null : 'unavailable'
 }
 
 export const annualReportScope =
@@ -44,7 +55,7 @@ export function purchaseSnapshot(purchases: Array<PeriodPurchase & { purchase_ty
   for (const purchase of purchases) {
     if (purchase.purchase_type !== 'year_end' || !purchase.fiscal_period_id) continue
     if (activeYearEndPurchase(purchase, now)) purchased.push(purchase.fiscal_period_id)
-    else if (purchase.status === 'pending_payment' ||
+    else if (purchase.status === 'pending_payment' || purchase.revocation_reason === 'stripe_repurchase_review' ||
       (['paid', 'active', 'fulfilled'].includes(purchase.status) && !expiredYearEndPurchase(purchase, now))) {
       reserved.push(purchase.fiscal_period_id)
     }

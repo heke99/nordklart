@@ -1,5 +1,5 @@
 import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
-import { activeYearEndPurchase, purchaseSnapshot } from '@/lib/billing/year-end-purchase'
+import { activeYearEndPurchase, purchaseFramework, purchaseSnapshot } from '@/lib/billing/year-end-purchase'
 
 import { expect, it, vi } from 'vitest'
 import { createElement, type ComponentProps } from 'react'
@@ -98,6 +98,16 @@ it.each([
   expect(history(row)).not.toMatch(/>Aktiv<|Öppna bokslut/)
 })
 
+it('KÖP-6 shows a reversed payment for review without offering another checkout or claiming a refund', () => {
+  const review = { ...paid, status: 'cancelled', access_revoked_at: '2026-01-01T10:00:00Z', revocation_reason: 'stripe_repurchase_review' }
+  const html = history(review)
+  expect(html).toContain('Betalning behöver stämmas av')
+  expect(html).toContain('Kontakta Nordklart')
+  expect(html).not.toMatch(/Återbetald|Öppna bokslut|>Aktiv</)
+  expect(purchaseSnapshot([review], now)).toEqual({ now, purchased: [], reserved: ['period'] })
+  expect(purchaseSnapshot([review, { ...paid, id: 'later' }], now).purchased).toEqual(['period'])
+})
+
 it('keeps pending purchases out of both active access and duplicate checkout at expiry', () => {
   const snapshot = purchaseSnapshot([
     paid,
@@ -136,4 +146,23 @@ it('Å3 offers an annual check before subscription without promising a completed
   expect(ef).not.toMatch(/Pröva K2|K3 är endast/)
   const addon = offer({ plans: [{ ...subscription, productType: 'addon' }], companyEntity: 'aktiebolag' })
   expect(addon).not.toContain('Pröva K2')
+})
+
+it('Å3 offers an annual K2 review for a saved K2 year after changing the default to K3', () => {
+  const ui = offer({ plans: [subscription], companyEntity: 'aktiebolag', companyFramework: 'k3',
+    fiscalPeriods: [{ id:'2025', name:'2025', periodStart:'2025-01-01', periodEnd:'2025-12-31',
+      reportFramework:purchaseFramework([{report_framework:'k2'}], 'k3') }] })
+  expect(ui).toContain('Pröva K2 före planvalet')
+  expect(ui).toContain('2025-01-01 – 2025-12-31')
+})
+
+it('Å3 distinguishes no annual choice from an unreadable or ambiguous period', () => {
+  expect(purchaseFramework([], 'k3')).toBe('k3')
+  expect(purchaseFramework([{ report_framework: null }], 'k2')).toBe('k2')
+  expect(purchaseFramework([{ report_framework: 'k3' }], 'k2')).toBe('k3')
+  expect(purchaseFramework([{ report_framework: 'k2' }], null)).toBe('k2')
+  expect(purchaseFramework([], null)).toBeNull()
+  for (const invalid of [undefined, null, [{}], [{ report_framework: 'unknown' }], [{report_framework:'k2'}, {report_framework:'k3'}]]) {
+    expect(purchaseFramework(invalid, 'k2')).toBe('unavailable')
+  }
 })

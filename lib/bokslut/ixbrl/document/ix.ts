@@ -13,6 +13,7 @@
  * units SEK / procent / antal-anstallda.
  */
 
+import { roundAnnualReportAmount } from '../../arsredovisning/format'
 import type { TaxonomyEntryPoint } from '../taxonomy/entry-points'
 import {
   mustGetConcept,
@@ -106,7 +107,7 @@ export class FactWriter {
     }
     this.resolveContext(contextRef, concept, name)
     this.usedUnits.add('SEK')
-    const rounded = Math.round(value)
+    const rounded = roundAnnualReportAmount(value)
     const attrs: Attrs = {
       contextRef,
       name: this.qname(concept, name),

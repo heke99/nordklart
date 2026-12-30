@@ -1,3 +1,4 @@
+import { roundAnnualReportAmount } from '../arsredovisning/format'
 import { unnotedSubsequentEvent } from '../arsredovisning/disclosure-checks'
 import { validSignatureDay } from '../arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -154,8 +155,8 @@ export async function buildIxbrlInput(
     if (!match) continue // can't tag a year without a known period range
     flerarsoversikt.push({
       year: row.year,
-      nettoomsattning: Math.round(row.net_revenue),
-      resultatEfterFinansiellaPoster: Math.round(row.result_after_financial),
+      nettoomsattning: roundAnnualReportAmount(row.net_revenue),
+      resultatEfterFinansiellaPoster: roundAnnualReportAmount(row.result_after_financial),
       soliditetPct: row.soliditet_pct,
     })
     flerarsPerioder.push({ start: match.period_start, end: match.period_end })
@@ -246,7 +247,7 @@ export async function buildIxbrlInput(
   // separate Overkursfond concept instead of being folded into balanserat.
   const proposedDividend = Math.max(
     0,
-    Math.round(Number(profitDisposition.data.proposed_dividend) || 0),
+    roundAnnualReportAmount(Number(profitDisposition.data.proposed_dividend) || 0),
   )
   const dispBalanserat = br['BalanseratResultat']?.current ?? 0
   const dispOverkursfond = br['Overkursfond']?.current ?? 0

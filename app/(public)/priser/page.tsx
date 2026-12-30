@@ -1,3 +1,4 @@
+import { planMoney, planIntervalSuffix } from '@/lib/commercial/price-display'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CheckCircle2 } from 'lucide-react'
@@ -10,12 +11,6 @@ export const metadata: Metadata = {
   title: 'Priser för Nordklart',
   description: 'Jämför pris, bokföring och stöd för bokslut i Nordklarts abonnemang för företag och redovisningsbyråer.',
 }
-
-const money = (value: number, currency = 'SEK') => new Intl.NumberFormat('sv-SE', {
-  style: 'currency',
-  currency,
-  maximumFractionDigits: 0,
-}).format(value)
 
 function includedFeatures(plan: PublicPricePlan) {
   const preferred = [
@@ -47,12 +42,6 @@ function planCtaHref(plan: PublicPricePlan) {
   return `${pathname}?${params.toString()}`
 }
 
-function intervalSuffix(billingInterval: string) {
-  if (billingInterval === 'month') return '/mån'
-  if (billingInterval === 'year') return '/år'
-  return ''
-}
-
 function PlanCard({ plan }: { plan: PublicPricePlan }) {
   const includesYearEnd = plan.features_json.some(feature => feature.code === 'year_end.projects')
   const isAgency = plan.audience_type === 'agency'
@@ -69,7 +58,7 @@ function PlanCard({ plan }: { plan: PublicPricePlan }) {
 
       <div className="mt-6">
         <div className="text-sm text-muted-foreground">Pris från</div>
-        <div className="mt-1 text-3xl font-semibold">{money(plan.monthly_price_ex_vat, plan.currency)}<span className="text-base font-normal text-muted-foreground">{intervalSuffix(plan.billing_interval)}</span></div>
+        <div className="mt-1 text-3xl font-semibold">{planMoney(plan.monthly_price_ex_vat, plan.currency)}<span className="text-base font-normal text-muted-foreground">{planIntervalSuffix(plan.billing_interval)}</span></div>
         <p className="mt-1 text-xs text-muted-foreground">Priser visas exklusive moms. Innehåll och villkor kan variera beroende på vald plan.</p>
       </div>
 
@@ -116,13 +105,15 @@ export default async function PriserPage() {
   const plans = await listPublicPricePlans()
   const companyPlans = plans.filter((plan) => plan.audience_type === 'company')
   const agencyPlans = plans.filter((plan) => plan.audience_type === 'agency')
-  // The hero "från X/mån" claim only holds for monthly-billed plans.
-  const monthlyPrices = (list: PublicPricePlan[]) =>
-    list.filter((plan) => plan.billing_interval === 'month').map((plan) => plan.monthly_price_ex_vat)
-  const companyMonthly = monthlyPrices(companyPlans)
-  const agencyMonthly = monthlyPrices(agencyPlans)
-  const companyFrom = companyMonthly.length ? Math.min(...companyMonthly) : null
-  const agencyFrom = agencyMonthly.length ? Math.min(...agencyMonthly) : null
+  // Compare only like-for-like monthly plans. Suppress the summary when
+  // a price comparison would require a currency conversion.
+  function monthlyFrom(list: PublicPricePlan[]) {
+    const monthly = list.filter(plan => plan.billing_interval === 'month')
+    if (!monthly.length || new Set(monthly.map(plan => plan.currency)).size !== 1) return null
+    return planMoney(Math.min(...monthly.map(plan => plan.monthly_price_ex_vat)), monthly[0].currency)
+  }
+  const companyFrom = monthlyFrom(companyPlans)
+  const agencyFrom = monthlyFrom(agencyPlans)
 
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-col gap-12 px-6 py-16 sm:py-24 lg:px-8">
@@ -133,8 +124,8 @@ export default async function PriserPage() {
           Jämför funktionerna i varje plan och hur många användare, löneanställda eller kundbolag som ingår.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3 text-sm text-muted-foreground">
-          {companyFrom !== null ? <span>Företag från <strong className="text-foreground">{money(companyFrom)}</strong>/mån</span> : null}
-          {agencyFrom !== null ? <span>Byrå från <strong className="text-foreground">{money(agencyFrom)}</strong>/mån</span> : null}
+          {companyFrom !== null ? <span>Företag från <strong className="text-foreground">{companyFrom}</strong>/mån</span> : null}
+          {agencyFrom !== null ? <span>Byrå från <strong className="text-foreground">{agencyFrom}</strong>/mån</span> : null}
         </div>
       </section>
 

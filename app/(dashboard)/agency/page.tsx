@@ -1,7 +1,8 @@
 import { agencyBatches, mergeAgencyClients } from '@/lib/agency/batches'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { dashboardSession } from '@/lib/supabase/dashboard-session'
+import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { AGENCY_ADMIN_ROLES } from '@/lib/agency/commercial'
 import { InviteStaffDialog } from '@/components/agency/InviteStaffDialog'
 import { PendingStaffInvites } from '@/components/agency/PendingStaffInvites'
@@ -19,8 +20,8 @@ async function countOrThrow(query: PromiseLike<{ count: number | null; error: un
 }
 
 export default async function AgencyPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user, unavailable } = await dashboardSession()
+  if (unavailable) return <SessionUnavailable />
   if (!user) redirect('/login')
 
   const memberships = await countedRows(({ from, to }) =>

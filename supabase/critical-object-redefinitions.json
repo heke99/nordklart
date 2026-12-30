@@ -154,8 +154,8 @@
       "last": "20260715140000_stripe_incomplete_no_access.sql"
     },
     "stripe_apply_one_time_purchase_event": {
-      "definitions": 2,
-      "last": "20261229140000_billing_corrections.sql"
+      "definitions": 3,
+      "last": "20261230070000_repurchase_corrections.sql"
     },
     "write_audit_log": {
       "definitions": 5,

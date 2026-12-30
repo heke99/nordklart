@@ -77,7 +77,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
   it.each(['missing', 'wrong_year', 'public', 'external', 'assessed'])('checks AB scope before checkout (%s)', async kind => {
     resetUser()
     enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:kind === 'external' ? 'k3' : 'k2'},error:null})
-    for (const data of [version, plan, product, {id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31'}]) {
+    for (const data of [version, plan, product, {id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',arsredovisning_narratives:[]}]) {
       enqueueService({data,error:null})
     }
     if (kind === 'assessed') enqueueService({data:null,count:0})
@@ -93,12 +93,102 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     expect(response.status).toBe(['external','assessed'].includes(kind) ? 409 : 422)
   })
 
+  it.each([
+    ['k2', 'k3', 422],
+    ['k3', 'k2', 409],
+    [null, 'k2', 409],
+    ['k3', null, 422],
+    ['k2', null, 409],
+    ['k2', 'ambiguous', 503],
+  ] as const)('Å3 checks the saved year before the company default (%s, year %s)', async (companyFramework, saved, status) => {
+    resetUser()
+    enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:companyFramework}})
+    for (const data of [version, plan, product]) enqueueService({data})
+    const choices = saved === 'ambiguous' ? ['k2', 'k3'] : [saved]
+    enqueueService({data:{
+      id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',
+      arsredovisning_narratives: choices.map(report_framework => ({ report_framework })),
+    }})
+    enqueueService({data:null,count:0})
+    // Reaching the duplicate check confirms K2 eligibility without initiating payment.
+    enqueueService({data:{id:'existing'}})
+    const result = await POST(checkoutRequest({
+      planVersionId:VERSION_ID, fiscalPeriodId:PERIOD_ID, frameworkAssessment: assessment,
+    }))
+    expect(result.status).toBe(status)
+    if (status === 422) expect((await result.json()).error).toMatch(/K3/)
+    if (status === 409) expect((await result.json()).error).toMatch(/pågående eller aktivt/)
+    expect(mockServiceSupabase.rpc).not.toHaveBeenCalled()
+  })
+
+  it.each(['audit-missing', 'auditor', 'group-missing', 'group-at-limit', 'group-over-limit'])(
+    'Å3 separates K2 and audit assessment before purchase (%s)', async scenario => {
+      resetUser()
+      enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:'k2'}})
+      for (const data of [version, plan, product]) enqueueService({data})
+      enqueueService({data:{id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',arsredovisning_narratives:[]}})
+      enqueueService({data:{id:'existing'}})
+      const lower = { employees: 3, balance: 1500000, turnover: 3000000 }
+      const above = { ...lower, balance: 1500001, turnover: 3000001 }
+      const figures = scenario === 'group-over-limit' ? above : lower
+      const result = await POST(checkoutRequest({
+        planVersionId:VERSION_ID, fiscalPeriodId:PERIOD_ID, frameworkAssessment:{
+          ...assessment, history:'established', previous:lower, penultimate:lower,
+          registeredAuditorAtYearEnd: scenario === 'audit-missing' ? null : scenario === 'auditor',
+          ...(scenario.startsWith('group-') && {
+            groupRole:'parent', groupHistory:'established', groupRegulatedMarket:false,
+            groupSpecialRegulated:false, groupConsolidated:true, preparesGroupAccounts:false,
+            groupPrevious:figures, groupPenultimate:figures,
+            auditGroupPrevious:figures, auditGroupPenultimate:scenario==='group-missing' ? null : figures,
+          }),
+        },
+      }))
+      if (scenario.endsWith('missing')) {
+        expect(result.status).toBe(422)
+        expect((await result.json()).error).toMatch(/revision/i)
+      } else {
+        expect(result.status).toBe(409)
+        expect((await result.json()).error).toMatch(/pågående eller aktivt/)
+      }
+    },
+  )
+
+  it.each([{frameworkAssessment: assessment}, {externalCompletion: true}])(
+    'Å3 rejects AB answers for an active sole trader before creating a year (%j)', async fields => {
+      for (const data of [version, plan, product]) enqueueService({data})
+      const result = await POST(checkoutRequest({
+        planVersionId:VERSION_ID, newFiscalPeriod:{start:'2025-01-01',end:'2025-12-31',confirmCreation:true}, ...fields,
+      }))
+      expect(result.status).toBe(422)
+      expect(mockServiceSupabase.rpc).not.toHaveBeenCalled()
+    },
+  )
+
+  it('Å3 rechecks the saved framework if preparing a new year returns an existing K3 period', async () => {
+    resetUser()
+    enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:'k2'}})
+    for (const data of [version, plan, product]) enqueueService({data})
+    enqueueService({ data:null, count:0 })
+    enqueueService({ data:PERIOD_ID })
+    enqueueService({ data:{
+      id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',
+      arsredovisning_narratives:[{report_framework:'k3'}],
+    } })
+    const response = await POST(checkoutRequest({
+      planVersionId:VERSION_ID, frameworkAssessment:assessment,
+      newFiscalPeriod:{start:'2025-01-01',end:'2025-12-31',confirmCreation:true},
+    }))
+    expect(response.status).toBe(422)
+    expect((await response.json()).error).toMatch(/K3/)
+    expect(mockServiceSupabase.rpc).toHaveBeenCalledTimes(1)
+  })
+
   it.each(['first', 'unknown', 'new_first'] as const)('Å3 stops inconsistent year history before purchase (%s)', async kind => {
     resetUser()
     enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:'k2'}})
     for (const data of [version, plan, product]) enqueueService({data})
     const figures = {employees:0,balance:10000,turnover:10000}
-    const existing = {id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',previous_period_id:'prior'}
+    const existing = {id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',arsredovisning_narratives:[],previous_period_id:'prior'}
     if (kind === 'new_first') enqueueService({data:null,count:1})
     enqueueService({data:existing})
     enqueueService({data:{id:'existing'}})
@@ -119,7 +209,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     resetUser()
     enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:'k2'}})
     for (const data of [version, plan, product]) enqueueService({data})
-    if (kind === 'existing') enqueueService({data:{id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',previous_period_id:'prior'}})
+    if (kind === 'existing') enqueueService({data:{id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',arsredovisning_narratives:[],previous_period_id:'prior'}})
     enqueueService({data:null,count:2})
     const result = await POST(checkoutRequest({
       planVersionId:VERSION_ID,
@@ -155,6 +245,18 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
 
     expect(status).toBe(403)
     expect(body.error).toContain('tillhör inte företaget')
+  })
+
+  it('KÖP-6 stops another payment while a prior purchase still needs reconciliation', async () => {
+    const stripe = await import('@/lib/billing/stripe')
+    for (const data of [
+      version, plan, product, { id: PERIOD_ID, period_end: '2024-12-31' },
+      { status: 'cancelled', access_expires_at: '2025-01-01', revocation_reason: 'stripe_repurchase_review' },
+    ]) enqueueService({ data, error: null })
+    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID, fiscalPeriodId: PERIOD_ID }))
+    expect(response.status).toBe(409)
+    expect(await response.text()).toContain('behöver stämmas av')
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
   })
 
   it('blocks a duplicate purchase for the same fiscal period', async () => {

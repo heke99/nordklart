@@ -1,14 +1,15 @@
 import { redirect } from 'next/navigation'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
-import { createClient } from '@/lib/supabase/server'
+import { dashboardSession } from '@/lib/supabase/dashboard-session'
+import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { AGENCY_ADMIN_ROLES } from '@/lib/agency/commercial'
 import { AGENCY_INVITE_ROLE_LABELS } from '@/lib/email/invite-templates'
 import { InviteStaffDialog } from '@/components/agency/InviteStaffDialog'
 import { PendingStaffInvites } from '@/components/agency/PendingStaffInvites'
 
 export default async function AgencyTeamPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user, unavailable } = await dashboardSession()
+  if (unavailable) return <SessionUnavailable />
   if (!user) redirect('/login')
   const { data: memberships, error } = await supabase.from('agency_members')
     .select('agency_id, role, agencies:agency_id(name)')

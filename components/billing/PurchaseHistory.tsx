@@ -17,6 +17,7 @@ type Period = { id: string; name: string; period_start: string; period_end: stri
 
 function purchaseLabel(row: PurchaseRow, now: number) {
   if (row.status === 'refunded') return 'Återbetald'
+  if (row.revocation_reason === 'stripe_repurchase_review') return 'Betalning behöver stämmas av'
   if (row.access_revoked_at || row.status === 'revoked') return 'Åtkomst återkallad'
   if (['pending_payment', 'pending'].includes(row.status)) return 'Väntar på betalning'
   if (row.status === 'cancelled') return 'Avbruten'
@@ -58,6 +59,9 @@ export function PurchaseHistory({ purchases, periods, companyId, companyName, en
                 <Badge variant={active ? 'success' : 'secondary'}>{active ? 'Aktiv' : purchaseLabel(row, now)}</Badge>
               </div>
               {yearEnd && <p>{period ? period.period_start + ' – ' + period.period_end : 'Räkenskapsår behöver kontrolleras'}</p>}
+              {yearEnd && row.revocation_reason === 'stripe_repurchase_review' && (
+                <p>Det finns ett annat köp för samma räkenskapsår. Kontakta Nordklart för att stämma av betalningen innan du köper på nytt.</p>
+              )}
               <p>{paid ? 'Betalt' : 'Skapat'} {stockholmToday(new Date(paid ?? row.created_at))}{amount && ' · ' + amount + ' exkl. moms'}</p>
               {yearEnd && active && period && !unavailable && <>
                 <p>{yearEndDescription(entity)}</p>

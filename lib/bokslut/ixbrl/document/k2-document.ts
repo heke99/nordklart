@@ -1,3 +1,4 @@
+import { roundAnnualReportAmount } from '../../arsredovisning/format'
 import { noteNumbers } from '../../arsredovisning/note-references'
 import { runPreflightChecks } from '../validate/rules'
 /**
@@ -405,8 +406,10 @@ export function generateK2IxbrlDocument(
     const td = (content: string): string => el('td', { class: 'num' }, content)
     // Untagged residual cells: plain text, but with the same sign handling as
     // the other untagged rows (negative renders with a minus).
-    const signedSek = (value: number): string =>
-      escapeText(`${value < 0 ? '-' : ''}${formatSekAbs(value)}`)
+    const signedSek = (value: number): string => {
+      const rounded = roundAnnualReportAmount(value)
+      return escapeText(`${rounded < 0 ? '-' : ''}${formatSekAbs(rounded)}`)
+    }
     const ibCells = [
       writer.money('Aktiekapital', ctx.balans1 ?? ctx.balans0, ek.aktiekapital.ib),
       ...(hasOvriga ? [signedSek(ek.ovrigaPoster.ib)] : []),

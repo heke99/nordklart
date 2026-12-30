@@ -866,6 +866,123 @@ describe('KÖP-3/6 missing fiscal year, interruption, settlement and duplicate c
 })
 
 describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
+  it.each(['refund', 'dispute'] as const)('KÖP-6 records a late %s reversal without stealing access from a repurchase', async kind => {
+    const seed = await seedCompany()
+    const { userId, companyId, fiscalPeriodId } = seed
+    const pay = async (createdAt: string) => {
+      const { sessionId } = await openCheckout(seed)
+      const paymentIntentId = 'pi_' + randomUUID()
+      await finalizeCheckout({ sessionId })
+      const result = await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId,
+        paymentIntentId, paymentStatus: 'paid', grossMinor: 123750, createdAt })
+      expect(result.applied).toBe(true)
+      return { paymentIntentId, id: result.purchase_id, sessionId }
+    }
+    const first = await pay('2026-07-01T10:00:00Z')
+    const refs = { paymentIntentId: first.paymentIntentId, chargeId: 'ch_' + randomUUID() }
+    const refund = { refundId: 're_' + randomUUID(), refundedMinor: 123750 }
+    const revoke = await applyEvent({ ...refs, createdAt: '2026-07-02T10:00:00Z', ...(kind === 'refund'
+      ? { ...refund, type: 'refund.created', paymentStatus: 'succeeded' }
+      : { type: 'charge.dispute.created', disputeStatus: 'needs_response' }) })
+    expect(revoke.access_revoked_at).toBeTruthy()
+    const second = await pay('2026-07-03T10:00:00Z')
+    expect(second.id).not.toBe(first.id)
+    const reversal = { ...refs, eventId: 'evt_' + randomUUID(), createdAt: '2026-07-04T10:00:00Z', ...(kind === 'refund'
+      ? { ...refund, type: 'refund.failed', paymentStatus: 'failed' }
+      : { type: 'charge.dispute.closed', disputeStatus: 'won' }) }
+    const result = await applyEvent(reversal)
+    expect(result).toMatchObject({ applied: true, purchase_id: first.id, refunded_minor: 0, gross_paid_minor: 123750,
+      status: 'cancelled', revocation_reason: 'stripe_repurchase_review', access_revoked_at: revoke.access_revoked_at })
+    const count = await billingEventCount(companyId)
+    expect(await applyEvent(reversal)).toEqual(result)
+    expect(await billingEventCount(companyId)).toBe(count)
+    const { rows } = await getPool().query(`
+      select p.id, p.stripe_payment_intent_id as intent, p.status, p.access_revoked_at is null as available,
+        c.stripe_checkout_session_id as session_id, c.gross_paid_minor::int as gross, c.refunded_minor::int as refunded
+      from one_time_purchases p join billing_checkout_sessions c using (stripe_checkout_session_id)
+      where p.company_id=$1 and p.fiscal_period_id=$2 order by available`, [companyId, fiscalPeriodId])
+    expect(rows).toEqual([
+      { id: first.id, intent: first.paymentIntentId, session_id: first.sessionId, status: 'cancelled', available: false, gross: 123750, refunded: 0 },
+      { id: second.id, intent: second.paymentIntentId, session_id: second.sessionId, status: 'paid', available: true, gross: 123750, refunded: 0 },
+    ])
+    const access = await withServiceRole(client => client.query(
+      'select allowed,access_source,purchase_id from resolve_year_end_period_capability_for_user($1,$2,$3,true)',
+      [userId, companyId, fiscalPeriodId]))
+    expect(access.rows).toEqual([{ allowed: true, access_source: 'one_time_purchase', purchase_id: second.id }])
+    const review = await getPool().query(`
+      select metadata->>'stripe_replacement_purchase_id' as replacement from one_time_purchases where id=$1`, [first.id])
+    expect(review.rows).toEqual([{ replacement: second.id }])
+    if (kind === 'dispute') {
+      // If the second charge is refunded before the original is reconciled,
+      // the paid balance flagged for review must still prevent a third charge.
+      await applyEvent({ paymentIntentId: second.paymentIntentId, type: 'charge.refunded', refundedMinor: 123750,
+        createdAt: '2026-07-04T11:00:00Z' })
+      await expect(openCheckout(seed)).rejects.toMatchObject({ code: '23505' })
+    }
+    const reconciled = await applyEvent({ ...refs, type: 'refund.updated', paymentStatus: 'succeeded',
+      refundId: 're_' + randomUUID(), refundedMinor: 123750, createdAt: '2026-07-05T10:00:00Z' })
+    expect(reconciled).toMatchObject({ purchase_id: first.id, status: 'refunded', refunded_minor: 123750 })
+    const replacement = (await purchaseFor(companyId, fiscalPeriodId)).find(p => p.id === second.id)
+    if (kind === 'dispute') {
+      expect(replacement).toMatchObject({ status: 'refunded', refunded_minor: '123750' })
+      expect((await openCheckout(seed)).sessionId).toBeTruthy()
+    } else {
+      expect(replacement).toMatchObject({ status: 'paid', refunded_minor: '0', access_revoked_at: null })
+    }
+  })
+
+  it('KÖP-6 accepts a delayed charge total when a separate refund never succeeded', async () => {
+    const { sessionId } = await openCheckout()
+    const chargeId = 'ch_' + randomUUID()
+    await finalizeCheckout({ sessionId })
+    await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId, chargeId, paymentStatus: 'paid', grossMinor: 123750 })
+    await applyEvent({ chargeId, refundId: 're_' + randomUUID(), type: 'refund.failed', paymentStatus: 'failed',
+      refundedMinor: 100000, createdAt: '2026-07-01T11:00:00Z' })
+    expect(await applyEvent({ chargeId, type: 'charge.refunded', refundedMinor: 23750, createdAt: '2026-07-01T10:00:00Z' }))
+      .toMatchObject({ refunded_minor: 23750, access_revoked_at: null })
+  })
+
+  it('KÖP-6 handles refund updates delivered in reverse order within the same second', async () => {
+    const { sessionId } = await openCheckout()
+    const chargeId = 'ch_' + randomUUID()
+    await finalizeCheckout({ sessionId })
+    await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId, chargeId, paymentStatus: 'paid', grossMinor: 123750 })
+    const refund = { chargeId, refundId: 're_' + randomUUID(), refundedMinor: 123750, createdAt: '2026-07-01T10:00:00Z' }
+    await applyEvent({ ...refund, type: 'refund.updated', paymentStatus: 'succeeded' })
+    expect(await applyEvent({ ...refund, type: 'refund.created', paymentStatus: 'pending' }))
+      .toMatchObject({ status: 'refunded', refunded_minor: 123750 })
+    await applyEvent({ ...refund, type: 'refund.failed', paymentStatus: 'failed' })
+    expect(await applyEvent({ ...refund, type: 'charge.refund.updated', paymentStatus: 'succeeded' }))
+      .toMatchObject({ refunded_minor: 0, access_revoked_at: null })
+    expect(await applyEvent({ chargeId, type: 'charge.refunded', refundedMinor: 123750, createdAt: refund.createdAt }))
+      .toMatchObject({ refunded_minor: 0, access_revoked_at: null })
+  })
+
+  it('KÖP-6 keeps the corrected balance after replayed and delayed charge totals', async () => {
+    const { sessionId, companyId, fiscalPeriodId } = await openCheckout()
+    const chargeId = 'ch_' + randomUUID()
+    await finalizeCheckout({ sessionId })
+    await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId, chargeId, paymentStatus: 'paid', grossMinor: 123750 })
+    await applyEvent({ type: 'refund.created', refundId: 're_' + randomUUID(), chargeId,
+      paymentStatus: 'succeeded', refundedMinor: 23750, createdAt: '2026-07-01T09:00:00Z' })
+    const refund = { chargeId, refundId: 're_' + randomUUID(), refundedMinor: 100000 }
+    await applyEvent({ ...refund, type: 'refund.created', paymentStatus: 'succeeded', createdAt: '2026-07-01T10:00:00Z' })
+    const aggregate = { chargeId, eventId: 'evt_' + randomUUID(), type: 'charge.refunded',
+      refundedMinor: 123750, grossMinor: 123750, createdAt: '2026-07-01T10:00:01Z' }
+    const original = await applyEvent(aggregate)
+    expect(original.status).toBe('refunded')
+    const corrected = await applyEvent({ ...refund, type: 'refund.failed', paymentStatus: 'failed', createdAt: '2026-07-01T11:00:00Z' })
+    expect(corrected).toMatchObject({ refunded_minor: 23750, access_revoked_at: null })
+    expect(await applyEvent(aggregate)).toEqual(original)
+    const session = async () => (await getPool().query(
+      'select refunded_minor::int from billing_checkout_sessions where stripe_checkout_session_id=$1', [sessionId])).rows[0]
+    expect(await session()).toEqual({ refunded_minor: 23750 })
+    const delayed = await applyEvent({ ...aggregate, eventId: 'evt_' + randomUUID() })
+    expect(delayed).toMatchObject({ refunded_minor: 23750, access_revoked_at: null, stale_event: true })
+    expect(await session()).toEqual({ refunded_minor: 23750 })
+    expect((await purchaseFor(companyId, fiscalPeriodId))[0]).toMatchObject({ refunded_minor: '23750', access_revoked_at: null })
+  })
+
   it('KÖP-6 keeps the failed attempt at zero when an earlier unpaid completion arrives during a retry', async () => {
     const seed = await seedCompany()
     const original = await openCheckout(seed)

@@ -45,6 +45,7 @@ export interface K2FormalReportModel {
   rr: K2MappingResult['rr']
   br: K2MappingResult['br']
   totals: K2MappingResult['totals']
+  sourceDifferences?: K2MappingResult['sourceDifferences']
   warnings: string[]
   unmappedAccounts: K2MappingResult['unmappedAccounts']
 }
@@ -440,6 +441,7 @@ export function buildK2FormalReportModel(
     rr: mapping.rr,
     br: mapping.br,
     totals: mapping.totals,
+    ...(mapping.sourceDifferences && { sourceDifferences: mapping.sourceDifferences }),
     warnings: mapping.warnings,
     unmappedAccounts: mapping.unmappedAccounts,
   }
@@ -534,6 +536,12 @@ export function applyVerifiedComparativeSnapshot(
   ) as K2FormalReportModel['totals']
 
   const model: K2FormalReportModel = { ...currentModel, nodes, rr, br, totals }
+  if (currentModel.sourceDifferences || priorModel.sourceDifferences?.current) {
+    model.sourceDifferences = {
+      current: currentModel.sourceDifferences?.current,
+      previous: priorModel.sourceDifferences?.current,
+    }
+  }
   assertK2FormalReportModel(model)
   return model
 }

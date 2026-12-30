@@ -1,12 +1,13 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { dashboardSession } from '@/lib/supabase/dashboard-session'
+import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 
 export default async function AgencyLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user, unavailable } = await dashboardSession()
+  if (unavailable) return <SessionUnavailable />
   if (!user) redirect('/login')
 
-  const { data: membership } = await supabase
+  const { data: membership, error } = await supabase
     .from('agency_members')
     .select('agency_id')
     .eq('user_id', user.id)
@@ -14,6 +15,7 @@ export default async function AgencyLayout({ children }: { children: React.React
     .limit(1)
     .maybeSingle()
 
+  if (error) throw new Error('Byråtillhörigheten kunde inte läsas.')
   if (!membership) redirect('/app')
   return children
 }

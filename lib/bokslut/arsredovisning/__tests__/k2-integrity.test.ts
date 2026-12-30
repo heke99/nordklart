@@ -77,3 +77,42 @@ it('Å4 validates prior equity ratio including untaxed reserves and a zero denom
   expect(columnProblems(empty, 'current', overview.year, { ...zero, soliditet_pct: 0 }))
     .toContainEqual(expect.objectContaining({ code: 'K2_EQUITY_RATIO_MISMATCH' }))
 })
+
+it('Å4 carries a hidden one-öre discrepancy into the verified comparison column only', () => {
+  const prior = buildK2FormalReportModel({
+    full: [row('1930', 25100, 0), row('2081', 0, 25000), row('2099', 0, 100.01)],
+    preClosing: [row('3001', 0, 100)],
+  }, null)
+  const model = applyVerifiedComparativeSnapshot(report(), prior)
+  expect(columnProblems(model, 'current', overview.year, overview)).toEqual([])
+  const issues = columnProblems(model, 'previous', overview.year, overview)
+  expect(issues.map(issue => issue.code)).toEqual(['K2_BALANCE_DIFFERENCE', 'K2_YEAR_RESULT_MISMATCH'])
+  expect(issues.every(issue => issue.message.includes('0,01 kr'))).toBe(true)
+})
+
+it('Å4 still reconciles an actual rounding residual from öre-balanced sources', () => {
+  const model = buildK2FormalReportModel({
+    full: [row('1930', 100.8, 0), row('2099', 0, 100.8)],
+    preClosing: [row('3001', 0, 90.4), row('3990', 0, 10.4)],
+  }, null)
+  expect(model.totals.aretsResultat.current).toBe(101)
+  expect(model.totals.tillgangar.current).toBe(101)
+  expect(model.sourceDifferences).toBeUndefined()
+  expect(model.warnings).toEqual([])
+})
+
+it('Å4 never shifts an öre residual onto whole-krona share capital or sales', () => {
+  const model = buildK2FormalReportModel({
+    full: [row('1930', 24999.5, 0), row('1510', 0.5, 0), row('2081', 0, 25000)],
+    preClosing: [],
+  }, {
+    full: [row('1930', 47799, 0), row('2099', 0, 47799)],
+    preClosing: [row('3001', 0, 50000), row('6110', 1100.5, 0), row('7010', 1100.5, 0)],
+  })
+  expect.soft(model.br.Aktiekapital.current).toBe(25000)
+  expect.soft(model.totals.tillgangar.current).toBe(25000)
+  expect.soft(model.br.BalanseratResultat.current).toBe(0)
+  expect.soft(model.rr.Nettoomsattning.previous).toBe(50000)
+  expect(model.totals.aretsResultat.previous).toBe(47799)
+  expect(model.warnings).toEqual([])
+})

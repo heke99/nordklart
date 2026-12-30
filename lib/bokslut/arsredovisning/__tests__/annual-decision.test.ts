@@ -459,3 +459,69 @@ it.each([true, false])('Å4 separates later events from current-year events, wit
     expect(rendered).toContain(fb.important_events)
   }
 })
+
+it('Å4 preserves opposite half-kronor in both statements and both years without changing share capital', async () => {
+  const offsetYear = (value: number) => {
+    const debit = (account: string) => ({ ...line(account), closing_debit: value, closing_credit: 0 })
+    const credit = (account: string) => ({ ...line(account), closing_credit: value })
+    return {
+      preClosing: [bank, shares, line('3001'), credit('8810'), debit('8850')],
+      full: [bank, shares, line('2099'), debit('2110'), credit('2150')],
+    }
+  }
+  const report = buildK2FormalReportModel(offsetYear(100.50), offsetYear(200.50))
+  const annualReport = {
+    ...data, formal_report: report, resultatrakning: formalIncomeStatementLines(report),
+    balansrakning: formalBalanceSheetLines(report),
+    prior_period: { id: 'prior', name: '2024', source_type: 'manually_verified' as const },
+    framework_assessment: { ...data.framework_assessment!, history: 'second' as const },
+    forvaltningsberattelse: {
+      ...data.forvaltningsberattelse,
+      flerarsoversikt: [{ ...fb.flerarsoversikt[0], year: '2024' }, ...fb.flerarsoversikt],
+    },
+  }
+  const ix = await input()
+  Object.assign(ix, {
+    rr: report.rr, br: report.br, totals: report.totals,
+    previousPeriod: { start: '2024-01-01', end: '2024-12-31' }, isFirstFiscalYear: false,
+  })
+  const { xhtml } = generateK2IxbrlDocument(ix, { isDraft: true })
+  const statements = xhtml.slice(xhtml.indexOf('id="ar-page-3"'), xhtml.indexOf('id="ar-page-5"'))
+  const facts = [...statements.matchAll(/(-?)<ix:nonFraction ([^>]+)>([^<]+)<\/ix:nonFraction>/g)]
+  const pdf = await renderToBuffer(ArsredovisningPDF({ data: annualReport, isDraft: false }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  for (const [concept, current, previous] of [
+    ['ForandringPeriodiseringsfond', 101, 201], ['ForandringOveravskrivningar', -101, -201],
+    ['Bokslutsdispositioner', 0, 0], ['Periodiseringsfonder', -101, -201],
+    ['AckumuleradeOveravskrivningar', 101, 201], ['ObeskattadeReserver', 0, 0],
+    ['Aktiekapital', 25000, 25000], ['AretsResultat', 100, 100],
+    ['Tillgangar', 25100, 25100], ['EgetKapitalSkulder', 25100, 25100],
+  ] as const) {
+    const node = report.nodes.find(n => n.taxonomyConcept === concept)!
+    const values = facts.filter(match => match[2].includes(':' + concept + '"'))
+    expect.soft(values.map(([, sign, , value]) => Number(sign + value.replaceAll(' ', ''))), concept)
+      .toEqual([current, previous])
+    expect.soft(values.map(([, , attrs]) => attrs.includes('sign="-"')), concept)
+      .toEqual([current < 0, previous < 0])
+    const amounts = [current, previous].map(v => v.toLocaleString('en-US').replaceAll(',', ' ')).join(' ')
+    expect.soft(text.includes(node.label + ' ' + amounts), node.label + ' ' + amounts).toBe(true)
+  }
+})
+
+it('Å4 blocks a hidden öre in final PDF and iXBRL even when all printed totals agree', async () => {
+  const report = buildK2FormalReportModel({
+    preClosing: [bank, shares, line('3001')],
+    full: [bank, shares, { ...line('2099'), closing_credit: 100.01 }],
+  }, null)
+  const annualReport = {
+    ...data, formal_report: report, resultatrakning: formalIncomeStatementLines(report),
+    balansrakning: formalBalanceSheetLines(report),
+  }
+  expect(annualReport.balansrakning.total_assets).toBe(25100)
+  expect(annualReport.balansrakning.total_equity_liabilities).toBe(25100)
+  expect(() => ArsredovisningPDF({ data: annualReport, isDraft: false })).toThrow(/0,01 kr/)
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  expect(runPreflightChecks(ix, todayIso).errors.map(issue => issue.code))
+    .toEqual(expect.arrayContaining(['K2_YEAR_RESULT_MISMATCH', 'K2_BALANCE_DIFFERENCE']))
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/0,01 kr/)
+})

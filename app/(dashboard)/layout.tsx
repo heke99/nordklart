@@ -1,4 +1,5 @@
-import { createClient } from '@/lib/supabase/server'
+import { dashboardSession } from '@/lib/supabase/dashboard-session'
+import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import DashboardNav from '@/components/dashboard/DashboardNav'
@@ -46,10 +47,8 @@ export default async function DashboardLayout({
   const headerStore = await headers()
   const pathname = headerStore.get('x-pathname') ?? ''
 
-  const supabase = await createClient()
-
-  const { data: { user } } = await supabase.auth.getUser()
-
+  const { supabase, user, unavailable } = await dashboardSession()
+  if (unavailable) return <SessionUnavailable />
   if (!user) {
     redirect('/login')
   }

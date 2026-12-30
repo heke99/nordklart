@@ -1,7 +1,7 @@
 import { validTrialDays } from '@/lib/billing/trial'
 import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
 import { stockholmToday } from '@/lib/dates/stockholm'
-import { purchaseSnapshot } from '@/lib/billing/year-end-purchase'
+import { purchaseFramework, purchaseSnapshot } from '@/lib/billing/year-end-purchase'
 import { redirect } from 'next/navigation'
 import { CheckCircle2, CircleAlert, ReceiptText } from 'lucide-react'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
@@ -20,7 +20,7 @@ type VersionRow = { trial_days: number; id: string; plan_id: string; price_excl_
 type SubscriptionRow = { id: string; plan_version_id: string | null; status: string; current_period_end: string | null; grace_ends_at: string | null; external_provider: string | null; cancel_at_period_end: boolean }
 type ItemRow = { id: string; plan_version_id: string; status: string; current_period_end: string | null; grace_ends_at: string | null; quantity: number | string }
 type GrantRow = { id: string; grant_type: string; status: string; starts_at: string; expires_at: string | null }
-type PeriodRow = { id: string; name: string; period_start: string; period_end: string }
+type PeriodRow = { id: string; name: string; period_start: string; period_end: string; arsredovisning_narratives: unknown }
 type BillingEventRow = { id: string; event_type: string; amount_excl_vat: number | string | null; currency: string; created_at: string }
 type ChangeRequestRow = { id: string; subscription_id: string; effective_at: string | null; request_type: 'change_plan' | 'cancel_subscription'; status: string; requested_at: string; target_plan_version_id: string | null }
 type StripeInvoiceRow = { id: string; status: string | null; currency: string; amount_excl_vat: number | string | null; tax_amount: number | string | null; amount_incl_vat: number | string | null; hosted_invoice_url: string | null; invoice_pdf_url: string | null; invoice_date: string | null }
@@ -105,8 +105,11 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       .or('expires_at.is.null,expires_at.gt.now')
       .order('created_at', { ascending: false })
       .limit(20),
-    supabase.from('one_time_purchases').select('id,paid_at,purchase_type,status,access_starts_at,access_expires_at,permanent_access,access_revoked_at,price_excl_vat,currency,fiscal_period_id,created_at', { count: 'exact' }).eq('company_id', companyId).order('created_at', { ascending: false }),
-    supabase.from('fiscal_periods').select('id,name,period_start,period_end').eq('company_id', companyId).lte('period_end', stockholmToday()).order('period_end', { ascending: false }),
+    supabase.from('one_time_purchases').select('id,paid_at,purchase_type,status,access_starts_at,access_expires_at,permanent_access,access_revoked_at,revocation_reason,price_excl_vat,currency,fiscal_period_id,created_at', { count: 'exact' }).eq('company_id', companyId).order('created_at', { ascending: false }),
+    supabase.from('fiscal_periods')
+      .select('id,name,period_start,period_end,arsredovisning_narratives(report_framework)')
+      .eq('company_id', companyId).eq('arsredovisning_narratives.company_id', companyId)
+      .lte('period_end', stockholmToday()).order('period_end', { ascending: false }),
     supabase.from('billing_events').select('id,event_type,amount_excl_vat,currency,created_at').eq('company_id', companyId).order('created_at', { ascending: false }).limit(12),
     supabase.from('bankgiro_applications').select('id,status,provider_setup_status,documents_status,updated_at').eq('company_id', companyId).order('updated_at', { ascending: false }).limit(1),
     supabase.from('company_billing_profiles').select('stripe_customer_id').eq('company_id', companyId).maybeSingle(),
@@ -285,7 +288,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         </div>
       </section>
 
-      {canManageBilling ? <BillingActions companyEntity={companyRow?.entity_type} companyFramework={companyRow?.accounting_framework} plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || unavailable} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end }))} hasActiveBaseSubscription={activeBase} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequestsUnavailable={Boolean(changeRequestsRes.error)} changeRequests={changeRequests.filter(request => request.subscription_id === activeSubscription?.id).map(request => {
+      {canManageBilling ? <BillingActions key={companyId} companyEntity={companyRow?.entity_type} companyFramework={companyRow?.accounting_framework} plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || unavailable} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end, reportFramework: purchaseFramework(period.arsredovisning_narratives, companyRow?.accounting_framework) }))} hasActiveBaseSubscription={activeBase} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequestsUnavailable={Boolean(changeRequestsRes.error)} changeRequests={changeRequests.filter(request => request.subscription_id === activeSubscription?.id).map(request => {
         const version = request.target_plan_version_id ? versionById.get(request.target_plan_version_id) : null
         const plan = version ? planById.get(version.plan_id) : null
         return {

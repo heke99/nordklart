@@ -18,7 +18,13 @@ type PurchasablePlan = {
   stripeReady: boolean
 }
 
-type FiscalPeriod = { id: string; name: string; periodStart: string; periodEnd: string }
+type FiscalPeriod = {
+  id: string
+  name: string
+  periodStart: string
+  periodEnd: string
+  reportFramework?: 'k2' | 'k3' | 'unavailable' | null
+}
 type PlanPrice = Pick<PurchasablePlan, 'name' | 'price' | 'currency' | 'billingInterval'>
 type ChangeRequest = {
   id: string
@@ -75,11 +81,13 @@ function previousYears(periods: FiscalPeriod[], start: string) {
 
 // A base plan covers more than one year. Keep this optional review separate
 // from both the subscription payload and the one-time purchase confirmation.
-function SubscriptionReview({ periods }: { periods: FiscalPeriod[] }) {
+function SubscriptionReview({ periods, companyFramework }: { periods: FiscalPeriod[]; companyFramework?: string | null }) {
   const [selectedId, setSelectedId] = useState('')
   const [answers, setAnswers] = useState<FrameworkAssessmentInput>({ periodStart: '', periodEnd: '' })
   const { periodStart, periodEnd } = answers
   const invalid = fiscalPeriodProblem(periodStart, periodEnd)
+  const period = periods.find(item => item.periodStart === periodStart && item.periodEnd === periodEnd)
+  const framework = period?.reportFramework ?? companyFramework
   return (
     <details className="mt-4 rounded-lg border p-4 text-sm">
       <summary className="cursor-pointer font-semibold">Pröva K2 före planvalet</summary>
@@ -105,9 +113,14 @@ function SubscriptionReview({ periods }: { periods: FiscalPeriod[] }) {
               onChange={e => setAnswers({ periodStart, periodEnd: e.target.value })} /></label>
           </div>
         )}
-        {periodStart && periodEnd && (invalid
-          ? <p role="alert">Kontrollera datumen. Räkenskapsåret får omfatta högst 18 månader.</p>
-          : <FrameworkReview {...previousYears(periods, periodStart)} value={answers} onChange={setAnswers} />)}
+        {periodStart && periodEnd && invalid && (
+          <p role="alert">Kontrollera datumen. Räkenskapsåret får omfatta högst 18 månader.</p>
+        )}
+        {!invalid && framework === 'k3' && <p>K3 gäller för det valda året. Årsredovisningen måste färdigställas externt.</p>}
+        {!invalid && framework === 'unavailable' && <p role="alert">Årets regelverk kunde inte kontrolleras. Ladda om sidan.</p>}
+        {!invalid && framework !== 'k3' && framework !== 'unavailable' && (
+          <FrameworkReview {...previousYears(periods, periodStart)} value={answers} onChange={setAnswers} />
+        )}
       </div>
     </details>
   )
@@ -130,7 +143,8 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   const decision = assessFramework(assessment)
   const futureYear = Boolean(yearEndPeriodId && end && end > stockholmToday())
   const isAB = companyEntity === 'aktiebolag'
-  const k2Ready = isAB && companyFramework === 'k2' && review?.entity === 'private_ab' && decision.status === 'eligible' && decision.auditRequired !== null
+  const reportFramework = selected?.reportFramework ?? companyFramework
+  const k2Ready = isAB && reportFramework === 'k2' && review?.entity === 'private_ab' && decision.status === 'eligible' && decision.auditRequired !== null
 
   const subscriptionScope = companyEntity === 'enskild_firma' ? soleTraderScope() : annualReportScope
   const recommendedPlan = useMemo(() => plans.find((plan) => plan.id === preselectedPlanVersionId) ?? null, [plans, preselectedPlanVersionId])
@@ -213,9 +227,9 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
         </div>
       ) : null}
 
-      {isAB && companyFramework !== 'k3' &&
+      {isAB && (companyFramework !== 'k3' || fiscalPeriods.some(period => period.reportFramework === 'k2')) &&
         (hasActiveBaseSubscription ? alternativeBasePlans.length > 0 : !hasBaseCommercialAccess && plans.some(plan => plan.productType === 'subscription')) &&
-        <SubscriptionReview periods={fiscalPeriods} />}
+        <SubscriptionReview periods={fiscalPeriods} companyFramework={companyFramework} />}
 
       {hasActiveBaseSubscription && (
         <div className="mt-6 rounded-2xl border bg-background/70 p-5">
@@ -277,7 +291,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
         const isPreselected = plan.id === preselectedPlanVersionId
         const selectedPeriodPurchased = isYearEnd && Boolean(yearEndPeriodId) && yearEndPurchasedPeriodIds.includes(yearEndPeriodId)
         const reserved = isYearEnd && !selectedPeriodPurchased && yearEndReservedPeriodIds.includes(yearEndPeriodId)
-        const disabled = reserved || pending || !plan.stripeReady || (isAddon && !hasBaseCommercialAccess) || (isYearEnd && (!yearEndPeriodId || futureYear || selectedPeriodPurchased || (isAB && !external && !k2Ready) || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
+        const disabled = reserved || pending || !plan.stripeReady || (isAddon && !hasBaseCommercialAccess) || (isYearEnd && (!yearEndPeriodId || futureYear || selectedPeriodPurchased || (isAB && (reportFramework === 'unavailable' || (!external && !k2Ready))) || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
         const label = reserved ? 'Kontrollera befintligt köp' : !plan.stripeReady ? 'Inte redo för betalning' : isAddon && !hasBaseCommercialAccess ? 'Kräver basabonnemang eller Full Access' : isYearEnd ? (selectedPeriodPurchased ? 'Redan köpt för räkenskapsåret' : 'Köp bokslut') : isAddon ? 'Lägg till tjänst' : 'Välj plan'
         const anchorId = isYearEnd ? 'year-end' : plan.planCode.includes('bankgiro') ? 'bankgiro' : undefined
         return <article id={anchorId} key={plan.id} className={`scroll-mt-24 rounded-2xl border bg-background/70 p-5${isPreselected ? ' border-primary shadow-sm ring-1 ring-primary/30' : ''}`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{isYearEnd ? 'Engångsköp' : isAddon ? 'Tillägg' : isPreselected ? 'Ditt planval' : 'Abonnemang'}</p><h3 className="mt-2 text-xl font-semibold">{plan.name}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{isYearEnd ? yearEndDescription(companyEntity) : plan.description || 'Produktinformation saknas.'}</p><div className="mt-5 text-lg font-semibold tabular-nums">{formatPrice(plan)}</div>
@@ -292,12 +306,14 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
           </div>}
           {futureYear && <p role="status" className="mt-2 text-sm">Bokslut kan köpas från räkenskapsårets sista dag, {end}.</p>}
           {isAB && !futureYear && yearEndPeriodId && start && end && !reserved && !selectedPeriodPurchased && <div className="mt-3 space-y-3 text-sm">
-            {companyFramework === 'k3' && <p>Företagets inställning är K3. Köpet omfattar bokslut och ett utkast till årsredovisning.</p>}
-            {companyFramework === 'k2' && <>
+            {reportFramework === 'unavailable' && <p role="alert">Årets regelverk kunde inte kontrolleras. Ladda om sidan före köp.</p>}
+            {reportFramework === 'k3' && <p>K3 gäller för det valda året. Köpet omfattar bokslut och ett utkast till årsredovisning.</p>}
+            {reportFramework === 'k2' && <>
               <FrameworkReview {...previousYears(fiscalPeriods, start)} value={assessment} onChange={next=>{setReview(next); setExternal(false)}} />
+              {decision.auditRequired === true && <p>Revision krävs. Revisorn ska lämna en separat revisionsberättelse.</p>}
               <p>Kontrollen här är preliminär. Spara uppgifterna i årsredovisningen efter köpet.</p>
             </>}
-            {!k2Ready && <label className="flex items-start gap-2"><input type="checkbox" checked={external} onChange={e=>setExternal(e.target.checked)} />
+            {reportFramework !== 'unavailable' && !k2Ready && <label className="flex items-start gap-2"><input type="checkbox" checked={external} onChange={e=>setExternal(e.target.checked)} />
               Jag vill köpa bokslut och ansvarar för att färdigställa och lämna in årsredovisningen utanför Nordklart.</label>}
           </div>}
           {companyEntity === 'enskild_firma' && <p className="mt-3 text-sm">{soleTraderScope(yearEndPeriodId ? start : undefined)}</p>}

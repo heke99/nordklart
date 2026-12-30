@@ -1,3 +1,8 @@
+'use client'
+
+// Keep the whole interactive table behind one client boundary. Next still
+// renders its HTML on the server, but streams row data instead of a second
+// representation of every cell and button in the Server Component payload.
 import { agencyStatusTone, formatAgencyStatus, type AgencyClientOverview } from '@/lib/agency/dashboard'
 import { OpenClientWorkspaceButton, WorkspaceSwitchGroup } from '@/components/agency/OpenClientWorkspaceButton'
 import { Badge } from '@/components/ui/badge'

@@ -1,7 +1,8 @@
 import { agencyBatches, mergeAgencyClients } from '@/lib/agency/batches'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { dashboardSession } from '@/lib/supabase/dashboard-session'
+import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { listAccessibleCompanies } from '@/lib/access/company'
 import { AGENCY_ADMIN_ROLES } from '@/lib/agency/commercial'
 import { countedRows } from '@/lib/supabase/counted-rows'
@@ -14,8 +15,8 @@ import { Button } from '@/components/ui/button'
 export const dynamic = 'force-dynamic'
 
 export default async function AgencyClientsPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user, unavailable } = await dashboardSession()
+  if (unavailable) return <SessionUnavailable />
   if (!user) redirect('/login')
 
   const memberships = await countedRows(({ from, to }) => supabase.from('agency_members')

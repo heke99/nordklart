@@ -2851,6 +2851,11 @@
       "file": "20261230033000_price_draft_tax.sql",
       "version": "20261230033000",
       "sha256": "d50b9c8f22643dbb536869e0382c80f71317a585eb600fed660efc9897583582"
+    },
+    {
+      "file": "20261230070000_repurchase_corrections.sql",
+      "version": "20261230070000",
+      "sha256": "5d87aafe808ccea5929d558985d668468d0b3b7ab398dc8aaff54c6f1df41c10"
     }
   ]
 }
