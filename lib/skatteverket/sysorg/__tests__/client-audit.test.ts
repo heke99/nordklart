@@ -5,6 +5,11 @@
  */
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 
+// Audit writes must use the test double even with local Supabase configured.
+vi.mock('@/lib/supabase/server', () => ({
+  createServiceClient: () => mockSupabase,
+}))
+
 vi.mock('../token', () => ({
   getSkvSysorgAccessToken: vi.fn().mockResolvedValue({
     accessToken: 'token-1',
