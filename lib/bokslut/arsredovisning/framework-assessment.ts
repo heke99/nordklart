@@ -47,6 +47,9 @@ export const FrameworkAssessmentSchema = z.object({
   if (fiscalPeriodProblem(input.periodStart, input.periodEnd)) {
     ctx.addIssue({ code: 'custom', path: ['periodEnd'], message: 'Kontrollera räkenskapsårets datum och längd (BFL 3 kap. 3 §).' })
   }
+  if (input.history === 'first' && input.priorK2) {
+    ctx.addIssue({ code: 'custom', path: ['priorK2'], message: 'Ett första räkenskapsår kan inte ha ett föregående år med K2.' })
+  }
   for (const [age, last, earlier, path] of [
     [input.history, input.previous, input.penultimate, 'history'],
     [input.groupHistory, input.groupPrevious, input.groupPenultimate, 'groupHistory'],
@@ -120,10 +123,33 @@ function selectVersion(i: FrameworkAssessmentInput): Pick<FrameworkAssessment, '
   return { version: 'previous', versionReason: 'Räkenskapsåret inleddes 1 juli 2024–31 december 2025 utan undantag för nystart.' }
 }
 
+function classifyGroup(i: FrameworkAssessmentInput, companySize: Size): Size {
+  if (i.groupRole !== 'parent' && i.groupRole !== 'subsidiary') return null
+
+  // ÅRL 1:3 p. 6. Either the parent or a subsidiary can be traded on a
+  // regulated market. The special reporting regime applies to subsidiaries.
+  const market = i.regulatedMarket || i.groupRegulatedMarket
+  const special = (i.groupRole === 'subsidiary' && i.specialRegulated) || i.groupSpecialRegulated
+
+  // BFNAR 2006:11 pp. 13–15. In year one the parent's own classification
+  // matters. No choice of gross/net thresholds is needed without two years.
+  if (i.groupHistory === 'first') {
+    const parentLarge = i.groupRole === 'parent' && companySize !== null ? companySize === 'large' : null
+    return classify(market, special, parentLarge)
+  }
+  const threshold = i.groupHistory === 'second' ? false
+    : i.groupConsolidated == null ? null
+    : exceeds(i.groupHistory, i.groupPrevious, i.groupPenultimate, i.groupConsolidated ? large : grossGroup)
+  return classify(market, special, threshold)
+}
+
 function audit(i: FrameworkAssessmentInput, companyExceeds: boolean | null): boolean | null {
   if (i.entity === 'public_ab') return true
   if (i.entity !== 'private_ab') return null
   if (i.articlesRequireAudit || i.registeredAuditorAtYearEnd || companyExceeds) return true
+  // A company preparing its own consolidated accounts must be assessed as
+  // a parent for ABL 9:1, even if it is also a subsidiary of another company.
+  if (i.preparesGroupAccounts && i.groupRole !== 'parent') return null
   const groupExceeds = i.groupRole === 'parent'
     ? exceeds(i.groupHistory, i.auditGroupPrevious, i.auditGroupPenultimate, lower)
     : false
@@ -145,10 +171,7 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
   const i = parsed.data
   const { version, versionReason } = selectVersion(i)
   const size = classify(i.regulatedMarket, exceeds(i.history, i.previous, i.penultimate, large))
-  const groupSize = i.groupRole === 'parent' || i.groupRole === 'subsidiary'
-    ? classify(i.regulatedMarket || i.groupRegulatedMarket, i.groupSpecialRegulated,
-      i.groupConsolidated == null ? null : exceeds(i.groupHistory, i.groupPrevious, i.groupPenultimate, i.groupConsolidated ? large : grossGroup))
-    : null
+  const groupSize = classifyGroup(i, size)
   const companyExceeds = exceeds(i.history, i.previous, i.penultimate, lower)
   const auditRequired = audit(i, companyExceeds)
   const reasons: string[] = []
@@ -169,11 +192,18 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
     if (exceeds(i.history, i.previous, i.penultimate, large) == null) missing.push('Ange företagets faktiska ålder och jämförelsetal för de två föregående åren.')
   }
   if (!i.groupRole) missing.push('Ange företagets koncernroll.')
+  // K2 1.1 b–c (previous) and 1.1A b–c (new). A subgroup parent may
+  // have been entered as a subsidiary. Its own consolidation still rules out K2.
+  if (i.preparesGroupAccounts) reasons.push('Moderföretag som upprättar koncernredovisning får inte tillämpa K2.')
   if (i.groupRole === 'parent') {
     if (groupSize === 'large') reasons.push('Moderföretag i en större koncern får inte tillämpa K2.')
     else {
-      if (!groupSize) missing.push('Ange koncernens jämförelsetal, elimineringar, reglerad handel och specialreglerade dotterföretag.')
-      check(i.preparesGroupAccounts, 'Ange om koncernredovisning upprättas.', 'Moderföretag som upprättar koncernredovisning får inte tillämpa K2.')
+      if (!groupSize) {
+        missing.push(i.groupHistory === 'first' || i.groupHistory === 'second'
+          ? 'Kontrollera moderföretagets storlek, reglerad handel och specialreglerade dotterföretag.'
+          : 'Ange koncernens jämförelsetal, elimineringar, reglerad handel och specialreglerade dotterföretag.')
+      }
+      if (i.preparesGroupAccounts == null) missing.push('Ange om koncernredovisning upprättas.')
     }
   }
   let exception: string | null = null

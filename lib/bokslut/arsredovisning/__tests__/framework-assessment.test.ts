@@ -117,3 +117,55 @@ it('does not roll an August start over into March when checking eighteen months'
   expect(run({ ...newBusiness, periodStart, periodEnd: '2027-02-28' }).status).toBe('eligible')
   expect(run({ ...newBusiness, periodStart, periodEnd: '2027-03-01' }).status).toBe('missing')
 })
+
+describe('Å3 — group formation and competing answers', () => {
+  const newGroup = {
+    ...parent, groupHistory: 'first', groupPrevious: null, groupPenultimate: null,
+  } as const
+  const above = { ...higher, balance: 40_000_001, turnover: 80_000_001 }
+
+  it('BFNAR 2006:11 p. 15 treats a newly formed group of a large parent as large in year one', () => {
+    expect(run({ ...newGroup, previous: above, penultimate: above })).toMatchObject({
+      status: 'ineligible', size: 'large', groupSize: 'large', auditRequired: true,
+    })
+    expect(run({ ...newGroup, penultimate: null })).toMatchObject({ status: 'missing', groupSize: null })
+  })
+
+  it('does not require an elimination method before the new group has two years of figures', () => {
+    const group = { ...newGroup, groupConsolidated: null }
+    expect(run(group)).toMatchObject({ status: 'eligible', groupSize: 'small', auditRequired: false })
+    expect(run({ ...group, groupSpecialRegulated: true })).toMatchObject({ status: 'ineligible', groupSize: 'large' })
+    const incomplete = run({ ...group, groupRegulatedMarket: null })
+    expect(incomplete).toMatchObject({ status: 'missing', groupSize: null })
+    expect(incomplete.missing.join(' ')).not.toContain('elimineringar')
+    expect(run({ ...group, groupHistory: 'second', groupPrevious: above })).toMatchObject({
+      status: 'eligible', groupSize: 'small',
+    })
+    expect(run({ ...group, preparesGroupAccounts: true }).status).toBe('ineligible')
+  })
+
+  it('uses the reporting subsidiary’s special regime even when group-wide answers are incomplete', () => {
+    expect(run({ groupRole: 'subsidiary', specialRegulated: true })).toMatchObject({
+      status: 'ineligible', groupSize: 'large',
+    })
+    expect(run({ groupRole: 'subsidiary', ...medium, buildingRevenuePercent: 0 })).toMatchObject({
+      status: 'eligible', groupSize: null,
+    })
+  })
+
+  it.each(['2025', '2026'])('does not approve %s K2 for a company preparing consolidated accounts under another role', year => {
+    const period = { periodStart: year + '-01-01', periodEnd: year + '-12-31' }
+    for (const groupRole of ['standalone', 'subsidiary'] as const) {
+      expect(run({ ...period, groupRole, preparesGroupAccounts: true })).toMatchObject({
+        status: 'ineligible', auditRequired: null,
+      })
+      expect(run({ ...period, groupRole, preparesGroupAccounts: true, registeredAuditorAtYearEnd: true }).auditRequired).toBe(true)
+      expect(run({ ...period, groupRole, preparesGroupAccounts: false }).status).toBe('eligible')
+    }
+  })
+
+  it('rejects a claim of prior K2 during the very first financial year', () => {
+    expect(run({ ...newBusiness, priorK2: true })).toMatchObject({ status: 'missing', auditRequired: null })
+    expect(run({ ...newBusiness, history: 'second', priorK2: true }).status).toBe('eligible')
+  })
+})
