@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 6a1dd735
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+R3, Å3, Å4, F09, F17 och F70. Årsredovisningens uppgifter om eget kapital första året och saknade kontonamn vid SIE-export och återimport. Förhämtningar vid byte mätta i två webbläsare. Lokalt lastprov med en och tre serverprocesser.
+
 ## 2026-12-30 — omprov till och med 2023782e
 
 309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

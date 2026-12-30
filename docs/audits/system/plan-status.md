@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 2023782e den 30 december 2026
+## Verifiering till och med 6a1dd735 den 30 december 2026
+
+**310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [sju öppna fynd och externa kontroller](slutprov.md) och [Eget kapital, kontonamn och svarstider](slutprov-omgang-123.md).
+
+R3, Å3, Å4, F09, F17 och F70. Årsredovisningens uppgifter om eget kapital första året och saknade kontonamn vid SIE-export och återimport. Förhämtningar vid byte mätta i två webbläsare. Lokalt lastprov med en och tre serverprocesser.
+
+Bygget av 6a1dd735 skapade 365 av 365 sidor och rutter. 8 945 av 8 945 enhetsprov i 681 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 1 091 av 1 091 separata PostgreSQL-prov godkända. Lastproven kördes lokalt på en delad maskin. Produktionsdatabasen har 580 verifierade migreringsposter. Inga skarpa betalningar eller inlämningar.
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+Inga skarpa betalningar eller inlämningar. Produktionsdatabasen uppdaterades med uttryckligt godkännande. En betalningskonflikt på ett basavtal kräver manuell avstämning i Stripe. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Stripe-testkontot saknar skatteregistrering. Kassaregistret var tomt vid läsning i omgång 121. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Kontrollera likvidationsstatus med företaget och låt likvidatorn hantera eventuell likvidation. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. R3 avstämd i produktion med 580 av 580 kontrollsummor och 108 av 108 registerrader. Lastgenerator och server delade maskin.
+
+## Tidigare verifiering till och med 2023782e den 30 december 2026
 
 **309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

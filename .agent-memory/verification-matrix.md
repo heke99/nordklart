@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 6a1dd735
+
+Bygget av 6a1dd735 skapade 365 av 365 sidor och rutter. 8 945 av 8 945 enhetsprov i 681 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 1 091 av 1 091 separata PostgreSQL-prov godkända. Lastproven kördes lokalt på en delad maskin. Produktionsdatabasen har 580 verifierade migreringsposter. Inga skarpa betalningar eller inlämningar.
+
 ## 2026-12-30 — omprov till och med 2023782e
 
 Bygget av 2023782e skapade 365 av 365 sidor och rutter. 8 923 av 8 923 enhetsprov i 680 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. Lastproven kördes lokalt på en delad maskin. Inga skarpa betalningar, inlämningar eller produktionsändringar.
