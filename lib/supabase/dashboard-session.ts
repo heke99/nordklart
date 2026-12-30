@@ -1,3 +1,4 @@
+import { isAuthUnavailable } from '@/lib/auth/unavailable'
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { listAccessibleCompanies } from '@/lib/access/company'
@@ -27,10 +28,7 @@ export const dashboardFetch: typeof fetch = async (input, init) => {
 export const dashboardSession = cache(async () => {
   const supabase = await createClient({ fetch: dashboardFetch })
   const { data: { user }, error } = await supabase.auth.getUser()
-  const unavailable = !user && !!error && (
-    error.name === 'AuthRetryableFetchError' || error.status === 429 ||
-    (error.status ?? 0) >= 500 || (!error.status && error.message === 'fetch failed')
-  )
+  const unavailable = !user && isAuthUnavailable(error)
   return { supabase, user, unavailable }
 })
 

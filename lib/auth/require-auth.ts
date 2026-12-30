@@ -1,3 +1,4 @@
+import { isAuthUnavailable } from '@/lib/auth/unavailable'
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { shouldEnforceMfa } from './mfa'
@@ -15,7 +16,18 @@ type AuthResult =
  */
 export async function requireAuth(): Promise<AuthResult> {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user }, error } = await supabase.auth.getUser()
+
+  if (!user && isAuthUnavailable(error)) {
+    return {
+      user: null,
+      supabase,
+      error: NextResponse.json(
+        { error: 'Inloggningstjänsten svarar inte just nu. Försök igen om en stund.', code: 'auth_unavailable' },
+        { status: 503, headers: { 'Cache-Control': 'private, no-store' } },
+      ),
+    }
+  }
 
   if (!user) {
     return {

@@ -1,3 +1,4 @@
+import { isAuthUnavailable } from '@/lib/auth/unavailable'
 import { createServerClient } from '@supabase/ssr'
 import { isAuthApiError } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
@@ -117,11 +118,7 @@ export async function updateSession(request: NextRequest) {
   if (!user) {
     // A provider outage does not establish that the session expired.
     // Stop this request but leave the selected company intact on retry.
-    if (authError && (
-      authError.name === 'AuthRetryableFetchError' ||
-      authError.status === 429 || (authError.status ?? 0) >= 500 ||
-      (!authError.status && authError.message === 'fetch failed')
-    )) {
+    if (isAuthUnavailable(authError)) {
       return new NextResponse('Inloggningstjänsten svarar inte just nu. Försök igen om en stund.', {
         status: 503,
         headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' },
