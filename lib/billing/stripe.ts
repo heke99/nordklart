@@ -299,7 +299,6 @@ export async function createStripeCheckoutSession(input: {
     subscription_data: input.mode === 'subscription'
       ? {
           metadata: input.metadata,
-          automatic_tax: tax.automaticTax,
           ...(input.trialPeriodDays && input.trialPeriodDays > 0 ? { trial_period_days: input.trialPeriodDays } : {}),
         }
       : undefined,
