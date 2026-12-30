@@ -20,6 +20,7 @@ import { linkSourceDocumentToJournalEntry } from '@/lib/bookkeeping/source-integ
 import { allocateRepresentationVat, representationWarnings } from '@/lib/vat/representation'
 import { roundOre } from '@/lib/money'
 import type { SupplierInvoice, SupplierInvoiceItem } from '@/types'
+import { listUnavailableResponse, readListPage } from '../bookkeeping/list-read'
 
 ensureInitialized()
 
@@ -39,10 +40,12 @@ export const GET = withRouteContext(
         } else if (status && status !== 'all') {
           query = query.eq('status', status)
         }
-        return query.order('due_date', { ascending: true }).order('id').range(from, to)
+        return readListPage(query.order('due_date', { ascending: true }).order('id').range(from, to))
       })
       return NextResponse.json({ data })
     } catch (error) {
+      const unavailable = listUnavailableResponse(error, ctx)
+      if (unavailable) return unavailable
       log.error('supplier_invoice list failed', error as Error)
       return errorResponse(error, log, { requestId })
     }

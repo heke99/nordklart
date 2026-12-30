@@ -24,6 +24,10 @@ try {
   symlinkSync(resolve('node_modules'), join(dest, 'node_modules'), 'dir')
   const files = [
     'app/(dashboard)/layout.tsx',
+    'components/agency/AgencyUnavailable.tsx',
+    'lib/agency/memberships.ts',
+    'lib/logger.ts',
+    'lib/supabase/counted-rows.ts',
     'app/(dashboard)/agency/team/page.tsx',
     'contexts/CompanyContext.tsx',
     ...['CompanySwitcher', 'WorkspaceSwitcher', 'DashboardNav'].map(

@@ -1,35 +1,110 @@
 import { z } from 'zod'
 import { requireAuth } from '@/lib/auth/require-auth'
-import { CompanyAccessDenied, setActiveCompany } from '@/lib/company/context'
+import { CompanyAccessDenied, setActiveCompany, type CompanySwitchStep } from '@/lib/company/context'
+import { createLogger } from '@/lib/logger'
 
 const selection = z.object({ companyId: z.string().uuid() }).strict()
 const headers = { 'Cache-Control': 'private, no-store' }
+const log = createLogger('agency-client-switch')
+const slowMs = 3000
+type Stage = 'input' | 'auth' | CompanySwitchStep | 'response'
+
+// Keep all measurements local to this invocation. Server timings stop when
+// the Response is assembled. They cannot establish delivery to the browser.
+function measureSwitch(signal: AbortSignal) {
+  const requestId = `req_${crypto.randomUUID()}`
+  const started = performance.now()
+  let entered = started
+  let stage: Stage = 'input'
+  let preferenceSaved: boolean | null = false
+  let reported = false
+  const times: Partial<Record<Stage, number>> = {}
+
+  function enter(next: Stage) {
+    const now = performance.now()
+    times[stage] = (times[stage] ?? 0) + now - entered
+    stage = next
+    entered = now
+    if (next === 'save') preferenceSaved = null
+    if (next === 'cookie') preferenceSaved = true
+  }
+
+  function report(phase: 'slow' | 'aborted' | 'finished', status: number | null, at: Stage) {
+    const now = performance.now()
+    const elapsed = (key: Stage) => {
+      const ms = key === stage ? (times[key] ?? 0) + now - entered : times[key]
+      return ms == null ? null : Math.round(ms)
+    }
+    reported = true
+    try {
+      // Only server-generated identifiers, fixed categories and timings.
+      // Never pass a request, user, selected company or caught error here.
+      log.warn('Agency client switch', {
+        requestId, phase, stage: at, status, preferenceSaved,
+        durationMs: Math.round(now - started), inputMs: elapsed('input'), authMs: elapsed('auth'),
+        companyMs: elapsed('company'), saveMs: elapsed('save'), cookieMs: elapsed('cookie'),
+        responseMs: elapsed('response'),
+      })
+    } catch {
+      // Reporting must not turn a committed selection into a failed request.
+    }
+  }
+
+  const timer = setTimeout(() => report('slow', null, stage), slowMs)
+  const aborted = () => report('aborted', null, stage)
+  if (signal.aborted) aborted()
+  else signal.addEventListener('abort', aborted, { once: true })
+
+  function respond(build: () => Response) {
+    const previous = stage
+    enter('response')
+    const result = build()
+    result.headers.set('X-Request-Id', requestId)
+    if (!result.ok || reported || performance.now() - started >= slowMs) {
+      report('finished', result.status, result.ok ? 'response' : previous)
+    }
+    return result
+  }
+
+  function dispose() {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', aborted)
+  }
+
+  return { enter, respond, dispose }
+}
 
 // Keep this under /agency so the same session and onboarding checks run
 // as on the list. A route handler can set cookies without rendering that list.
 export async function POST(request: Request) {
-  const site = request.headers.get('sec-fetch-site')
-  const sameOrigin = site === null
-    ? request.headers.get('origin') === new URL(request.url).origin
-    : site === 'same-origin'
-  if (!sameOrigin ||
-      request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
-    return new Response(null, { status: 403, headers })
-  }
-
-  const auth = await requireAuth()
-  if (auth.error) return auth.error
-  const body = selection.safeParse(await request.json().catch(() => null))
-  if (!body.success) return new Response(null, { status: 400, headers })
-
-  const { companyId } = body.data
+  const { enter, respond, dispose } = measureSwitch(request.signal)
   try {
-    await setActiveCompany(auth.supabase, auth.user.id, companyId)
-    return Response.json({ companyId }, { headers })
+    const site = request.headers.get('sec-fetch-site')
+    const sameOrigin = site === null
+      ? request.headers.get('origin') === new URL(request.url).origin
+      : site === 'same-origin'
+    if (!sameOrigin ||
+        request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
+      return respond(() => new Response(null, { status: 403, headers }))
+    }
+
+    enter('auth')
+    const auth = await requireAuth()
+    if (auth.error) return respond(() => auth.error)
+    enter('input')
+    const body = selection.safeParse(await request.json().catch(() => null))
+    if (!body.success) return respond(() => new Response(null, { status: 400, headers }))
+
+    const { companyId } = body.data
+    await setActiveCompany(auth.supabase, auth.user.id, companyId, enter)
+    return respond(() => Response.json({ companyId }, { headers }))
   } catch (error) {
-    return Response.json(
-      { code: error instanceof CompanyAccessDenied ? 'company_denied' : 'switch_failed' },
-      { status: error instanceof CompanyAccessDenied ? 403 : 503, headers },
-    )
+    const denied = error instanceof CompanyAccessDenied
+    return respond(() => Response.json(
+      { code: denied ? 'company_denied' : 'switch_failed' },
+      { status: denied ? 403 : 503, headers },
+    ))
+  } finally {
+    dispose()
   }
 }

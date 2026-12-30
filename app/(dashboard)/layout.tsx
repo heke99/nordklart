@@ -1,3 +1,5 @@
+import { agencyMemberships } from '@/lib/agency/memberships'
+import { AgencyUnavailable } from '@/components/agency/AgencyUnavailable'
 import { companyEntityTypeFromRow } from '@/lib/company/entity-type'
 import { dashboardCompanies, dashboardCompany, dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
 import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
@@ -53,6 +55,17 @@ export default async function DashboardLayout({
     redirect('/login')
   }
 
+  // The directory, agency layout and shell share a single request-scoped
+  // membership read. Other pages need only the first active agency.
+  const readAgency = async () => {
+    if (pathname === '/agency/clients') {
+      const memberships = await agencyMemberships(supabase, user.id)
+      return { data: memberships?.[0], error: memberships === null }
+    }
+    return supabase.from('agency_members').select('agency_id')
+      .eq('user_id', user.id).eq('status', 'active').order('agency_id').limit(1).maybeSingle()
+  }
+
   // Team membership is user-scoped and independent of the selected company.
   const [
     { companyId, access, workspacePrefs },
@@ -83,14 +96,8 @@ export default async function DashboardLayout({
   // routes (so the user can still reach /settings/account to delete their
   // account after archiving their last company).
   if (!companyId) {
-    const { data: agencyMembership } = await supabase
-      .from('agency_members')
-      .select('agency_id')
-      .eq('user_id', user.id)
-      .eq('status', 'active')
-      .order('agency_id')
-      .limit(1)
-      .maybeSingle()
+    const { data: agencyMembership, error: membershipError } = await readAgency()
+    if (membershipError && !isNoCompanyAllowed) return <AgencyUnavailable />
     if (!isNoCompanyAllowed) {
       if (!agencyMembership) redirect('/onboarding')
       if (!pathname.startsWith('/agency')) redirect('/agency')
@@ -213,7 +220,7 @@ export default async function DashboardLayout({
     { data: agentProfileIdentity },
     { data: userProfile },
     { data: platformRole },
-    { data: agencyMembership },
+    { data: agencyMembership, error: membershipError },
   ] = await Promise.all([
     dashboardSettings(supabase, companyId),
     // Shared worklist predicates (lib/worklist) — the badge must show the
@@ -233,9 +240,10 @@ export default async function DashboardLayout({
     // in, distinct from the active company shown at the top.
     supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
     supabase.from('platform_roles').select('role').eq('user_id', user.id).in('role', PLATFORM_ROLES).is('revoked_at', null).limit(1).maybeSingle(),
-    supabase.from('agency_members').select('agency_id, role').eq('user_id', user.id).eq('status', 'active').order('agency_id').limit(1).maybeSingle(),
+    readAgency(),
   ])
 
+  if (membershipError && pathname === '/agency/clients') return <AgencyUnavailable />
   const isSandbox = settings?.is_sandbox === true
 
   // Feature-aware navigation: enabled feature codes drive which sidebar items

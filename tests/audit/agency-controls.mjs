@@ -56,7 +56,9 @@ window.db={
         return query
       },
       range(a,b){from=a;to=b;return query},
-      then(done){done({data:rows.slice(from,Math.min(to+1,from+1000)),count:rows.length,error:null})}
+      then(done){done(window.failure===table
+        ? {data:null,count:null,error:{message:'Internt läsfel'}}
+        : {data:rows.slice(from,Math.min(to+1,from+1000)),count:rows.length,error:null})}
     }
     return query
   }
@@ -154,6 +156,29 @@ async function F17(page){
   await page.evaluate(()=>{tables.agency_clients[0].status='active';tables.agency_members[1].role='agency_admin'})
   await show(page,'clients')
   assert.equal(await page.evaluate(()=>directoryReads),2,'invitations must load the directory for any administrator membership')
+}
+
+async function F70(page){
+  for(const [table,message] of [
+    ['agency_members','Vi kunde inte läsa din byråtillhörighet'],
+    ['agency_client_overview_v','Vi kunde inte läsa kundlistan'],
+    ['agency_clients','Vi kunde inte läsa kundlistan'],
+  ]){
+    await fail(page,table)
+    await show(page,'clients')
+    assert.equal(await page.getByRole('heading').innerText(),message)
+    assert.equal(await page.getByRole('alert').count(),1)
+    assert.equal(await page.getByRole('table').count(),0)
+    assert.equal(await page.getByText('Internt läsfel').count(),0)
+    const [response]=await Promise.all([page.waitForNavigation(),button(page,'Försök igen').press('Enter')])
+    assert.equal(response.request().method(),'GET')
+    assert.equal(new URL(response.url()).pathname,'/agency/clients')
+    await page.addStyleTag({content:css})
+    await page.addScriptTag({content:bundle.outputFiles[0].text})
+    await show(page,'clients')
+    assert.equal(await button(page,'Öppna Prov AB').count(),1)
+    assert.equal(await page.getByRole('alert').count(),0)
+  }
 }
 
 async function F119(page){
@@ -273,13 +298,13 @@ if(process.argv.includes('--orca')){
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
   for(const width of [390,1280]){
-    for(const test of [F17,F118,F119,F145,F147,F123,F159]){
+    for(const test of [F17,F70,F118,F119,F145,F147,F123,F159]){
       if(process.argv.length>2 && !process.argv.includes(test.name))continue
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:true})
       page.setDefaultTimeout(7500)
       page.on('pageerror',err=>{console.error(err.message);process.exitCode=1})
       await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<main style="padding:16px"></main>'}))
-      await page.goto('http://localhost/')
+      await page.goto(test===F70?'http://localhost/agency/clients':'http://localhost/')
       await page.addStyleTag({content:css})
       await page.addScriptTag({content:bundle.outputFiles[0].text})
       try{await test(page);console.log('PASS',width,test.name)}

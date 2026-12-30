@@ -16,9 +16,17 @@ export function socketFault(marker) {
     }
     const [, target, mode] = test.split(':')
     const path = req.url.split('?')[0]
-    if (target === 'user' && (path !== '/auth/v1/user' || req.method !== 'GET')) return false
-    if (target === 'feature' && path !== '/rest/v1/rpc/company_feature_access') return false
-    if (!['user', 'feature'].includes(target) || !['once', 'always', 'http'].includes(mode)) return false
+    const endpoint = {
+      user: '/auth/v1/user',
+      feature: '/rest/v1/rpc/company_feature_access',
+      suppliers: '/rest/v1/supplier_invoices',
+      accounts: '/rest/v1/chart_of_accounts',
+      journal: '/rest/v1/journal_entries',
+      membership: '/rest/v1/agency_members',
+      selection: '/rest/v1/user_preferences',
+    }[target]
+    if (path !== endpoint || req.method !== (target === 'selection' ? 'POST' : 'GET')) return false
+    if (!['once', 'always', 'http'].includes(mode)) return false
     if (test !== previous) {
       previous = test
       count = 0

@@ -49,3 +49,17 @@ it('does not report a storage outage as a missing membership or retry the write'
   expect(upsert).toHaveBeenCalledTimes(1)
   expect(set).not.toHaveBeenCalled()
 })
+
+it.each(['company', 'save', 'cookie', 'done'])('F70 records only reached stages on %s and upserts at most once', async phase => {
+  const stages = vi.fn()
+  if (phase === 'company') resolve.mockRejectedValueOnce(Error('lookup'))
+  if (phase === 'save') upsert.mockResolvedValueOnce({ error: Error('save') })
+  if (phase === 'cookie') set.mockImplementationOnce(() => { throw Error('cookie') })
+  const operation = setActiveCompany({ from } as unknown as Parameters<typeof setActiveCompany>[0], 'consultant', 'client', stages)
+  if (phase === 'done') await operation
+  else await expect(operation).rejects.toThrow()
+  const expected = phase === 'company' ? ['company'] : phase === 'save' ? ['company', 'save'] : ['company', 'save', 'cookie']
+  expect(stages.mock.calls).toEqual(expected.map(stage => [stage]))
+  expect(upsert).toHaveBeenCalledTimes(phase === 'company' ? 0 : 1)
+  expect(set).toHaveBeenCalledTimes(phase === 'cookie' || phase === 'done' ? 1 : 0)
+})

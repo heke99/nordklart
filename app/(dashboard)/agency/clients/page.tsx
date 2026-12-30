@@ -1,3 +1,7 @@
+import { createLogger } from '@/lib/logger'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { agencyMemberships } from '@/lib/agency/memberships'
+import { AgencyUnavailable } from '@/components/agency/AgencyUnavailable'
 import { agencyBatches, confirmedAgencyClients, mergeAgencyClients } from '@/lib/agency/batches'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -13,18 +17,9 @@ import { Button } from '@/components/ui/button'
 
 export const dynamic = 'force-dynamic'
 
-export default async function AgencyClientsPage() {
-  const { supabase, user, unavailable } = await dashboardSession()
-  if (unavailable) return <SessionUnavailable />
-  if (!user) redirect('/login')
+const log = createLogger('agency-clients')
 
-  const memberships = await countedRows(({ from, to }) => supabase.from('agency_members')
-    .select('agency_id, role, agencies:agency_id(company_id, name)', { count: 'exact' })
-    .eq('user_id', user.id).eq('status', 'active').order('agency_id').range(from, to),
-    row => row.agency_id)
-  const adminMemberships = memberships.filter(m => AGENCY_ADMIN_ROLES.some(role => m.role === role))
-  const agencyIds = memberships.map(row => row.agency_id)
-  if (!agencyIds.length) redirect('/app')
+async function readClients(supabase: SupabaseClient, agencyIds: string[], administrator: boolean) {
   // The bankgiro column in the overview performs a further subquery per
   // client. This page never displays it. Keep the two result sets complete.
   // The active overview already has company names. Only invitations and
@@ -42,7 +37,7 @@ export default async function AgencyClientsPage() {
         supabase.from('agency_clients').select('id, agency_id, company_id, status, created_at, approved_at, ended_at', { count: 'exact' })
           .in('agency_id', ids).order('created_at', { ascending: false }).order('id').range(from, to), row => row.id),
     ]))),
-    adminMemberships.length ? dashboardCompanies(supabase) : null,
+    administrator ? dashboardCompanies(supabase) : null,
   ])
   const clients = mergeAgencyClients(groups.map(group => group.clients))
   const complete = groups.every(group => group.complete)
@@ -50,12 +45,32 @@ export default async function AgencyClientsPage() {
   if (groups.length > 1) {
     history.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id))
   }
+  const otherLinks = history.filter(row => row.status !== 'active')
+  const accessibleCompanies = directory ?? (otherLinks.length ? await dashboardCompanies(supabase) : [])
+  return { clients, complete, history, otherLinks, accessibleCompanies }
+}
+
+export default async function AgencyClientsPage() {
+  const { supabase, user, unavailable } = await dashboardSession()
+  if (unavailable) return <SessionUnavailable />
+  if (!user) redirect('/login')
+
+  const memberships = await agencyMemberships(supabase, user.id)
+  if (memberships === null) return <AgencyUnavailable />
+  const adminMemberships = memberships.filter(m => AGENCY_ADMIN_ROLES.some(role => m.role === role))
+  const agencyIds = memberships.map(row => row.agency_id)
+  if (!agencyIds.length) redirect('/app')
+
+  const result = await readClients(supabase, agencyIds, adminMemberships.length > 0).catch(() => {
+    log.warn('Byråns kundlista kunde inte läsas.')
+    return null
+  })
+  if (!result) return <AgencyUnavailable clients />
+  const { clients, complete, history, otherLinks, accessibleCompanies } = result
   const agencyNames = new Map(memberships.map(membership => {
     const agency = Array.isArray(membership.agencies) ? membership.agencies[0] : membership.agencies
     return [membership.agency_id, agency?.name] as const
   }))
-  const otherLinks = history.filter(row => row.status !== 'active')
-  const accessibleCompanies = directory ?? (otherLinks.length ? await dashboardCompanies(supabase) : [])
   const companyNames = new Map(accessibleCompanies.map(company => [company.companyId, company.name]))
   const needsReview = clients.filter((c) => c.review_items_count > 0).length
   const bankNeedsAttention = clients.filter((c) => ['not_connected', 'needs_attention'].includes(c.bank_status)).length

@@ -5,7 +5,8 @@ import { bookkeepingErrorResponse } from '@/lib/bookkeeping/errors'
 import { ensureInitialized } from '@/lib/init'
 import { validateBody } from '@/lib/api/validate'
 import { CreateJournalEntrySchema } from '@/lib/api/schemas'
-import { withRouteContext } from '@/lib/api/with-route-context'
+import { withRouteContext, type RouteContext } from '@/lib/api/with-route-context'
+import { listUnavailableResponse, readListPage } from '../list-read'
 
 ensureInitialized()
 
@@ -13,7 +14,18 @@ ensureInitialized()
 // prefix map, which is the same gate these handlers applied by hand.
 export const GET = withRouteContext(
   'journal_entry.list',
-  async (request, { supabase, companyId, log, requestId }) => {
+  async (request, ctx) => {
+    try {
+      return await listEntries(request, ctx)
+    } catch (error) {
+      const unavailable = listUnavailableResponse(error, ctx)
+      if (unavailable) return unavailable
+      throw error
+    }
+  },
+)
+
+async function listEntries(request: Request, { supabase, companyId, log, requestId }: RouteContext) {
   const { searchParams } = new URL(request.url)
   const periodId = searchParams.get('period_id')
   const status = searchParams.get('status')
@@ -41,12 +53,12 @@ export const GET = withRouteContext(
   const sortDateParam = sortBy === 'date_asc' || sortDate === 'asc' ? 'asc' : 'desc'
 
   if (searchParams.has('missingUnderlag')) {
-    const { data: rows, error } = await supabase.rpc('list_journal_entries_with_documents', {
+    const { data: rows, error } = await readListPage(supabase.rpc('list_journal_entries_with_documents', {
       p_company_id: companyId, p_period_id: periodId, p_include_related: includeRelated && !isVoucherSort,
       p_status: status, p_date_from: dateFrom, p_date_to: dateTo, p_series: seriesFilter,
       p_sort_date: isVoucherSort ? sortBy : sortDateParam,
       p_limit: limit, p_offset: offset, p_missing_only: searchParams.get('missingUnderlag') === 'true',
-    })
+    }))
     if (error || !Array.isArray(rows)) {
       if (error) log.error('Journal entries with attachments failed', error)
       return errorResponseFromCode('INTERNAL_ERROR', log, { requestId })
@@ -67,7 +79,7 @@ export const GET = withRouteContext(
   // is that the visible row count may differ between sort modes for the same
   // period; the strict count is the BFL-compliant view of that year.
   if (periodId && includeRelated && !isVoucherSort) {
-    const { data, error } = await supabase.rpc('list_fiscal_period_entries_with_related', {
+    const { data, error } = await readListPage(supabase.rpc('list_fiscal_period_entries_with_related', {
       p_company_id: companyId,
       p_period_id: periodId,
       p_include_related: true,
@@ -78,7 +90,7 @@ export const GET = withRouteContext(
       p_limit: limit,
       p_offset: offset,
       p_series: seriesFilter,
-    })
+    }))
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
@@ -135,15 +147,14 @@ export const GET = withRouteContext(
     query = query.eq('voucher_series', seriesFilter)
   }
 
-  const { data, error, count } = await query
+  const { data, error, count } = await readListPage(query)
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
   return NextResponse.json({ data, count })
-  },
-)
+}
 
 // requireWrite mirrors the requireWritePermission() call this handler used to
 // make; the wrapper rejects viewers before the handler body runs.

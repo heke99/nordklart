@@ -49,6 +49,8 @@ export async function getUserCompanies(
 
 export class CompanyAccessDenied extends Error {}
 
+export type CompanySwitchStep = 'company' | 'save' | 'cookie'
+
 /**
  * Sets the active accounting company after resolving effective access. The
  * workspace UI may be agency/platform, but bookkeeping always retains an
@@ -58,12 +60,15 @@ export async function setActiveCompany(
   supabase: SupabaseClient,
   userId: string,
   companyId: string,
+  onStep?: (step: CompanySwitchStep) => void,
 ): Promise<void> {
+  onStep?.('company')
   const access = await resolveCompanyAccess(supabase, companyId)
   if (!access?.canRead) {
     throw new CompanyAccessDenied('User is not allowed to access this company')
   }
 
+  onStep?.('save')
   const { error } = await supabase
     .from('user_preferences')
     .upsert(
@@ -77,6 +82,8 @@ export async function setActiveCompany(
     )
   if (error) throw error
 
+  // Only reaching the cookie step confirms that the preference was saved.
+  onStep?.('cookie')
   const cookieStore = await cookies()
   cookieStore.set(COMPANY_COOKIE, companyId, {
     path: '/',

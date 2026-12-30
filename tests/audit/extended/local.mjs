@@ -74,6 +74,7 @@ export async function login(name = 'owner') {
   async function send(path, method = 'GET', body) {
     if (!path.startsWith('/') || new URL(path, origin).origin !== origin) throw Error('Local path required')
     const headers = { origin, cookie: [...jar].map(([k, v]) => k + '=' + v).join('; ') }
+    if (path === '/agency/clients/switch') headers['sec-fetch-site'] = 'same-origin'
     const form = body instanceof FormData
     if (body && !form) headers['content-type'] = 'application/json'
     const start = performance.now()
