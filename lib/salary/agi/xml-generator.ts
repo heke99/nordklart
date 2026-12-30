@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import { decryptPersonnummer } from '../personnummer'
 
 /**
@@ -520,7 +521,7 @@ export function generateAGIXml(
 
     // Övriga skattepliktiga förmåner AMOUNT: FK012 (UlagAG) or FK132 (ej UlagSA).
     // Includes meals, bike, wellness, "other", and the full housing krona-amount.
-    const otherOre = Math.round((emp.benefitOther ?? 0) * 100) + Math.round((emp.benefitMeals ?? 0) * 100)
+    const otherOre = Math.round(roundOre(emp.benefitOther ?? 0) * 100) + Math.round(roundOre(emp.benefitMeals ?? 0) * 100)
     if (otherOre >= 100) {
       const code = exclSA ? '132' : '012'
       const elem = exclSA ? 'SkatteplOvrigaFormanerEjUlagSA' : 'SkatteplOvrigaFormanerUlagAG'

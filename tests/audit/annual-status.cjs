@@ -130,7 +130,7 @@ async function run() {
  import {createRoot} from 'react-dom/client'
  import {AnnualReceipt} from '@/components/bookkeeping/year-end/AnnualReceipt'
  const root=createRoot(document.body)
- window.refresh=async()=>{const res=await fetch('/api/report');const body=await res.json();root.render(<AnnualReceipt status={body.lifecycle.submission_status}/>)}
+ window.refresh=async()=>{const res=await fetch('/api/report');const body=await res.json();root.render(<AnnualReceipt status={body.lifecycle.submission_status} receipt={body.lifecycle.submission_receipt}/>)}
  `,
     },
   })
@@ -153,13 +153,13 @@ async function run() {
     await page.goto('http://local.invalid/')
     await page.addScriptTag({ content: js.outputFiles[0].text })
     let sequence = 0
-    const notify = (status, id = 'case', nr = ++sequence) =>
+    const notify = (status, id = 'case', nr = ++sequence, tid = new Date().toISOString()) =>
       applyHandelse(
         supabase,
         {
           nr,
           id: '5560001111',
-          tid: new Date().toISOString(),
+          tid,
           data: {
             version: '2.0',
             status: 'arsred_' + status,
@@ -184,11 +184,30 @@ async function run() {
       assert.equal(row.submission_blocked, status === 'avslutad')
       await page.evaluate(() => window.refresh())
       await page.getByRole('status').filter({ hasText: label }).waitFor()
+      const receipt = page.getByRole('region', {name:'Inlämningsstatus'})
+      const receiptText = await receipt.innerText()
+      assert.ok(receiptText.includes('Version 7'))
+      assert.ok(receiptText.includes('Handling ' + (status === 'registrerad' ? 'positive' : 'case')))
+      if (status === 'registrerad') {
+        assert.equal(row.registered_at.toISOString(), '2026-06-01T08:00:00.000Z')
+        assert.equal(await receipt.locator('time').getAttribute('datetime'), row.registered_at.toISOString())
+        assert.ok(receiptText.includes('2026-06-01 10:00:00'))
+      } else {
+        assert.equal(await receipt.locator('time').count(), 0)
+      }
       console.log('D2 PASS', status, row.version, row.project, label)
     }
     await db.query(
       `INSERT INTO arsredovisning_submissions VALUES (1,1,1,1,'uploaded','${doc}',null,'test',now(),null,'prod','case'),(2,1,1,1,'registrerad','${doc}',null,'test',now(),now(),'test','case')`,
     )
+    // A standalone auditor's report must not win an annual-report lookup
+    // even if an old archive linked both submissions to the same bytes.
+    await db.query(
+      `INSERT INTO arsredovisning_submissions
+        (id,company_id,fiscal_period_id,user_id,status,archived_document_id,payload_hash,environment,idnummer,handling_typ)
+        VALUES (3,1,1,1,'uploaded','${doc}','test','prod','auditor','revisionsberattelse')`,
+    )
+    assert.equal(await notify('registrerad', 'auditor'), 0)
     await check('uploaded', 'signed', 'Uppladdad för signering')
     await assert.rejects(db.query("UPDATE annual_report_projects SET status='draft'"), /AWAITING_SIGNATURE/)
     assert.equal(await notify('registrerad', null), 0)
@@ -236,8 +255,12 @@ async function run() {
         doc +
         "',null,'test',now(),null,'prod','positive')",
     )
-    await notify('registrerad', 'positive')
-    await notify('registrerad', 'positive')
+    await db.query("UPDATE arsredovisning_submissions SET created_at='2026-05-30',uploaded_at='2026-05-31' WHERE id=1")
+    const original = '2026-06-01T10:00:00+02:00'
+    assert.equal(await notify('registrerad', 'case'), 0)
+    assert.equal(await notify('registrerad', 'positive', ++sequence, original), 1)
+    assert.equal(await notify('registrerad', 'positive', sequence, original), 0)
+    assert.equal(await notify('registrerad', 'positive'), 0)
     await notify('avslutad_ej_registrerad', 'positive')
     await check('registrerad', 'registered', 'har registrerat årsredovisningen')
     assert.equal(globalThis.events.filter((v) => v === 'arsredovisning.registered').length, 1)

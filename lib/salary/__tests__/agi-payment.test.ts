@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { agiDates } from '@/lib/tax/agi-dates'
 import { generateAgiDeclaration } from '../agi/generate-declaration'
-import { agiPayment, paymentMatches } from '../agi/payment'
+import { agiPayment, paymentMatches, validAgiAmounts } from '../agi/payment'
 
 vi.mock('@/lib/events', () => ({ eventBus: { emit: vi.fn() } }))
 
@@ -184,5 +184,101 @@ describe('F100 and L1 — whole kronor per rate, after aggregating IU boxes', ()
     ]
     // 21028 + 1 + 100 + 2 = 21131.
     expect(agiPayment([{ ...ordinary, gross_salary: 21028.99, line_items: lines }]).totalAvgifterAmount).toBe(6639)
+  })
+})
+
+describe('F100 and L1 — signed benefit adjustments on a replacement IU', () => {
+  const prior = { personnummer: '199001019802', specificationNumber: 41 }
+  const lines = (meals: number, other: number) => [
+    { item_type: 'benefit_meals', amount: meals }, { item_type: 'benefit_other', amount: other },
+  ]
+  async function correct(items: ReturnType<typeof lines>, changes: Record<string, unknown> = {}) {
+    const row = {
+      employee_id: '10000000-0000-4000-8000-000000000001',
+      employee: { personnummer: prior.personnummer, specification_number: 41, f_skatt_status: 'a_skatt' },
+      gross_salary: 21028.99, tax_withheld: 6308, avgifter_rate: .3142, avgifter_amount: 6607,
+      avgifter_basis: 21028.99 + items.reduce((sum, item) => sum + item.amount, 0),
+      line_items: items, line_count: [{ count: items.length }], ...changes,
+    }
+    const save = vi.fn()
+    const db = { from(table: string) {
+      return {
+        select(){return this}, eq(){return this}, in(){return this}, limit(){return this},
+        gte(){return this}, lte(){return this},
+        update(value: unknown){ if(table === 'agi_declarations') save(value); return this },
+        maybeSingle: async () => ({ data: { id: 'existing', salary_run_id: 'old', status: 'submitted',
+          employee_count: 1, individuppgifter: [prior] } }),
+        single: async () => ({ data: table === 'salary_runs'
+          ? { id:'run', corrects_run_id:'old', status:'booked', payment_date:'2026-03-25', period_year:2026, period_month:3 }
+          : { id:'existing', name:'AB', org_number:'556123-4567', phone:'0701234567', email:'test@example.com' } }),
+        then(resolve:(value:unknown)=>void) {
+          resolve({ count:1, data:table === 'salary_runs' ? [{ id:'run' }] : [row] })
+        },
+      }
+    } }
+    const result = await generateAgiDeclaration({ supabase:db as never, companyId:'c', userId:'u',
+      salaryRunId:'run', requestId:'r', userEmail:null, log:{child:()=>console} as never })
+    return { result, save, row }
+  }
+
+  it.each([[1.005,.99,2,6607],[2.75,-1.75,1,6607],[-1.75,2.75,1,6607],[-.75,1.25,0,6606],[1.75,-1.75,0,6606]])(
+    'reports %s + %s only once in FK012, fee basis and tax payment', async (meals,other,whole,fee) => {
+      const { result, save, row } = await correct(lines(meals,other))
+      expect(result).toMatchObject({ ok:true, isCorrection:true, totals:{ totalAvgifterAmount:fee, totalAvgifterBasis:21028+whole } })
+      const report = save.mock.calls[0][0]
+      expect(report.xml_content).toContain('faltkod="570">41<')
+      if (whole) expect(report.xml_content).toContain(`faltkod="012">${whole}<`)
+      else expect(report.xml_content).not.toContain('faltkod="012"')
+      expect(paymentMatches('2026-03',report,[row])).toBe(true)
+    })
+
+  it.each([
+    [lines(-1.01,1), {}],
+    [[{ item_type:'benefit_car',amount:-.01 }], {}],
+    [[], { tax_withheld_override:-.01 }],
+    [[], { gross_salary:-.01, tax_withheld:0, avgifter_basis:0 }],
+    [[], { avgifter_basis_override:-.01 }],
+  ] as const)('rejects a negative amount before truncation and never replaces the saved IU %#', async (items,changes) => {
+    const { result, save } = await correct([...items], changes)
+    expect(result).toMatchObject({ ok:false, status:409 })
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it.each([null, NaN, Infinity, undefined])('withholds approval when a benefit amount is missing or not finite %#', async amount => {
+    const { save, row } = await correct(lines(1,0))
+    const invalid = { ...row, line_items: [...row.line_items, { item_type: 'benefit_other', amount }] }
+    expect(validAgiAmounts(invalid)).toBe(false)
+    expect(paymentMatches('2026-03', save.mock.calls[0][0], [invalid])).toBe(false)
+  })
+
+  it('keeps FK205 free of amounts even for negative values on a deleted IU', async () => {
+    const { result, save, row } = await correct(lines(-1,0), { removed_from_agi: true })
+    expect(result).toMatchObject({ ok: true, totals: { totalTax: 0, totalAvgifterAmount: 0 } })
+    const report = save.mock.calls[0][0]
+    expect(report.xml_content).toContain('faltkod="205">1<')
+    expect(paymentMatches('2026-03', report, [row])).toBe(true)
+  })
+
+  it('checks car and other benefits in FK132 and FK133 for F-skatt', async () => {
+    const { save, row } = await correct([...lines(1.50, .50), { item_type: 'benefit_car', amount: 3.99 }], {
+      employee: { personnummer: prior.personnummer, specification_number: 41, f_skatt_status: 'f_skatt' },
+      tax_withheld: 0, avgifter_basis: 0, avgifter_rate: 0, avgifter_amount: 0,
+    })
+    const report = save.mock.calls[0][0]
+    expect(report.xml_content).toContain('faltkod="132">2<')
+    expect(report.xml_content).toContain('faltkod="133">3<')
+    expect(paymentMatches('2026-03', report, [row])).toBe(true)
+    const xml_content = report.xml_content.replace('faltkod="133">3<','faltkod="133">4<')
+    expect(paymentMatches('2026-03', { ...report, xml_content }, [row])).toBe(false)
+  })
+
+  it('does not release payment on an old XML amount or benefit box with unchanged HU totals', async () => {
+    const { save, row } = await correct(lines(1.75,.25))
+    const report = save.mock.calls[0][0]
+    expect(paymentMatches('2026-03',report,[row])).toBe(true)
+    for (const xml_content of [
+      report.xml_content.replace('faltkod="012">2<','faltkod="012">3<'),
+      report.xml_content.replaceAll('SkatteplOvrigaFormanerUlagAG','SkatteplBilformanUlagAG').replace('faltkod="012"','faltkod="013"'),
+    ]) expect(paymentMatches('2026-03',{...report,xml_content},[row])).toBe(false)
   })
 })

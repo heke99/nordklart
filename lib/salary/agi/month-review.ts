@@ -4,8 +4,9 @@ import { savedDeclaration } from './specifications'
 import { roundOre } from '@/lib/money'
 import { readEmployeeIdentity } from '../employee-identity'
 import { effectivePay } from '../effective-pay'
+import { completeRoster } from '../roster'
 import { loadPayrollConfig, type PayrollConfig } from '../payroll-config'
-import { agiPayment, feeCategory, paymentRuns } from './payment'
+import { agiPayment, feeCategory, paymentRuns, validAgiAmounts } from './payment'
 
 const roster = z.array(z.object({
   salary_run_id: z.string().min(1), employee_id: z.string().min(1),
@@ -16,6 +17,8 @@ const roster = z.array(z.object({
   avgifter_amount: z.number(), avgifter_amount_override: z.number().nullish(),
   avgifter_category: z.string().nullish(), avgifter_rate: z.number(),
   removed_from_agi: z.boolean().nullish(),
+  line_items: z.array(z.object({ item_type: z.string(), amount: z.number() })),
+  line_count: z.array(z.object({ count: z.number().int().nonnegative() })).length(1),
 }))
 
 const incomplete = { state: 'incomplete' as const }
@@ -33,6 +36,8 @@ type Recipient = {
   basis: number
   amount: number
   adjusted: boolean
+  basisAdjusted: boolean
+  items: Array<{ item_type: string; amount: number }>
 }
 
 // Preview one IU per recipient for this payment month. Never manufacture a
@@ -103,20 +108,25 @@ export function reviewTotals(
     }
 
     const category = feeCategory(row)
-    const person = recipients.get(number) ?? {
+    const person: Recipient = recipients.get(number) ?? {
       category, rate: row.avgifter_rate, gross: 0, net: 0, tax: 0, basis: 0, amount: 0, adjusted: false,
+      basisAdjusted: false, items: [],
     }
     if (person.category !== category || person.rate !== row.avgifter_rate) return identityConflict
     const { tax, net, valid } = effectivePay(row)
     const basis = row.avgifter_basis_override ?? row.avgifter_basis
     const amount = row.avgifter_amount_override ?? row.avgifter_amount
-    if (!valid || !Number.isFinite(basis) || !Number.isFinite(amount) || basis < 0 || amount < 0) return incomplete
+    if (!valid || !validAgiAmounts(row) || row.line_items.some(item => item.item_type === 'benefit_fuel')) return incomplete
     person.gross = roundOre(person.gross + row.gross_salary)
     person.net = roundOre(person.net + net)
     person.tax = roundOre(person.tax + tax)
     person.basis = roundOre(person.basis + basis)
     person.amount = roundOre(person.amount + amount)
     person.adjusted ||= row.avgifter_amount_override != null
+    person.basisAdjusted ||= row.avgifter_basis_override != null
+    for (const item of row.line_items) {
+      if (item.item_type.startsWith('benefit_')) person.items.push(item)
+    }
     recipients.set(number, person)
   }
   // An earlier IU may not vanish silently. Require an explicit removal.
@@ -128,9 +138,11 @@ export function reviewTotals(
     const { category, basis, amount } = person
     gross = roundOre(gross + person.gross)
     net = roundOre(net + person.net)
-    // FK001 is truncated once per proposed IU, never per payroll or
-    // across different recipients. Fees still use whole rate groups.
+    // Combine all payments for this IU before truncating each distinct
+    // box. Fractional cash and benefits cannot jointly make a krona.
     paymentRows.push({
+      gross_salary: person.gross, line_items: person.items,
+      avgifter_basis_override: person.basisAdjusted ? basis : null,
       tax_withheld: person.tax, avgifter_amount: amount, avgifter_category: category, avgifter_rate: person.rate,
       avgifter_basis: basis, avgifter_amount_override: person.adjusted ? amount : null,
     })
@@ -155,7 +167,7 @@ export async function reviewMonth(db: SupabaseClient, companyId: string, period:
     const [year, month] = period.split('-').map(Number)
     const [result, prior] = await Promise.all([
       db.from('salary_run_employees')
-        .select('salary_run_id, employee_id, employee:employees(personnummer, specification_number), gross_salary, net_salary, tax_withheld, tax_withheld_override, avgifter_basis, avgifter_basis_override, avgifter_amount, avgifter_amount_override, avgifter_category, avgifter_rate, removed_from_agi', { count: 'exact' })
+        .select('salary_run_id, employee_id, employee:employees(personnummer, specification_number), gross_salary, net_salary, tax_withheld, tax_withheld_override, avgifter_basis, avgifter_basis_override, avgifter_amount, avgifter_amount_override, avgifter_category, avgifter_rate, removed_from_agi, line_items:salary_line_items(item_type,amount), line_count:salary_line_items(count)', { count: 'exact' })
         .eq('company_id', companyId).in('salary_run_id', [...ids]),
       db.from('agi_declarations')
         .select('employee_count, individuppgifter')
@@ -164,7 +176,7 @@ export async function reviewMonth(db: SupabaseClient, companyId: string, period:
     ])
     if (result.error || prior.error) return incomplete
     const rows = roster.parse(result.data)
-    if (result.count !== rows.length) return incomplete
+    if (!completeRoster(rows, result.count)) return incomplete
     const seen = new Set(rows.map(row => row.salary_run_id))
     if (seen.size !== ids.size || [...seen].some(run => !ids.has(run))) return incomplete
     const previous = prior.data === null ? [] : savedDeclaration.parse(prior.data).individuppgifter

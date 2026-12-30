@@ -1,5 +1,8 @@
+import { roundOre } from '@/lib/money'
 import { completeRoster } from '../roster'
 import type { SupabaseClient } from '@supabase/supabase-js'
+
+export const INVALID_AGI_AMOUNTS = 'Kontrollera lön, skatteavdrag och avgifter. Negativa löne- eller förmånsbelopp per AGI-ruta behöver utredas före redovisning.'
 
 export const FUEL_NOT_SUPPORTED = 'Drivmedelsförmån vid bilförmån stöds inte i lönekörningen. Stäm av ruta 018 eller 134 och eventuell egen betalning i ruta 098 separat före bokföring och AGI.'
 
@@ -24,6 +27,36 @@ export function feeCategory(row: Pick<TaxRow, 'avgifter_category' | 'avgifter_ra
   return row.avgifter_rate <= 0.1022 ? 'reduced65plus' : row.avgifter_rate <= 0.2082 ? 'youth' : 'standard'
 }
 
+// Signed adjustments within a box must offset each other before dropping
+// öre. Never offset a negative car benefit against a different IU box.
+export function agiBenefitOre(row: Pick<TaxRow, 'line_items'>) {
+  function sum(...types: string[]) {
+    return (row.line_items ?? []).reduce((total, item) => {
+      if (!types.includes(item.item_type)) return total
+      if (item.amount == null || !Number.isFinite(item.amount)) return NaN
+      return total + Math.round(roundOre(item.amount) * 100)
+    }, 0)
+  }
+  return {
+    car: sum('benefit_car'),
+    other: sum('benefit_meals', 'benefit_housing', 'benefit_bike', 'benefit_wellness', 'benefit_other'),
+    fuel: sum('benefit_fuel'),
+    housing: sum('benefit_housing'),
+  }
+}
+
+// Negative totals cannot be represented in these AGI fields. Check before
+// truncation so that even a small repayment cannot silently become zero.
+export function validAgiAmounts(row: TaxRow) {
+  if (row.removed_from_agi) return true
+  const tax = row.tax_withheld_override ?? row.tax_withheld
+  const { car, other, fuel } = agiBenefitOre(row)
+  return [car, other, fuel, tax, row.gross_salary ?? 0, row.avgifter_basis_override ?? row.avgifter_basis ?? 0,
+    row.avgifter_amount_override ?? row.avgifter_amount, row.avgifter_rate]
+    .every(value => Number.isFinite(value) && value >= 0)
+    && (row.gross_salary == null || tax <= row.gross_salary)
+}
+
 // Skatteverket, Lämna arbetsgivardeklaration, “Avrunda”. Each IU box
 // drops öre separately. Fuel (FK018) includes a 20% uplift for tax only.
 export function agiFeeBasis(row: TaxRow) {
@@ -31,15 +64,9 @@ export function agiFeeBasis(row: TaxRow) {
   if (row.avgifter_basis == null || row.avgifter_basis === 0 || row.gross_salary == null) {
     return Math.trunc(row.avgifter_basis ?? 0)
   }
-  const lines = row.line_items ?? []
-  function box(...types: string[]) {
-    const ore = lines.reduce((sum, line) => types.includes(line.item_type)
-      ? sum + Math.round((line.amount ?? 0) * 100) : sum, 0)
-    return Math.max(0, Math.trunc(ore / 100))
-  }
-  return Math.trunc(row.gross_salary) + box('benefit_car')
-    + box('benefit_meals', 'benefit_housing', 'benefit_bike', 'benefit_wellness', 'benefit_other')
-    + Math.trunc(box('benefit_fuel') * 5 / 6)
+  const { car, other, fuel } = agiBenefitOre(row)
+  return Math.trunc(row.gross_salary) + Math.trunc(car / 100)
+    + Math.trunc(other / 100) + Math.trunc(Math.trunc(fuel / 100) * 5 / 6)
 }
 
 // Use integer ten-thousandths of SEK until each rate group is complete.
@@ -49,7 +76,7 @@ export function agiPayment(rows: TaxRow[], config?: Record<string, unknown> | nu
   const fees = new Map<number, number>()
   const add = (rate: number, basis: number, fixed?: number) => {
     const bp = Math.round(rate * 10000)
-    const amount = fixed == null ? basis * bp : Math.round(fixed * 100) * 100
+    const amount = fixed == null ? basis * bp : Math.round(roundOre(fixed) * 100) * 100
     const sum = (fees.get(bp) ?? 0) + amount
     if (!Number.isSafeInteger(sum) || amount < 0) throw new Error('Ogiltigt avgiftsunderlag i AGI.')
     fees.set(bp, sum)
@@ -89,6 +116,7 @@ export function paymentMatches(
   rows: IdentifiedRow[],
   config?: Record<string, unknown> | null,
 ) {
+  if (!rows.every(validAgiAmounts)) return false
   if (rows.some(row => !row.removed_from_agi && (row.line_items?.some(item => item.item_type === 'benefit_fuel')
       || (period >= '2026-01' && row.avgifter_category === 'vaxa_stod')))) return false
   const { totalTax, totalAvgifterAmount } = agiPayment(rows, config)
@@ -130,9 +158,16 @@ export function paymentMatches(
     expected.delete(number)
     // A prior XML file may have rounded FK011 up even when this did not
     // change the tax or contribution total. Check the recipient, too.
+    const excluded = row.employee?.f_skatt_status === 'f_skatt'
+    const benefits = agiBenefitOre(row)
+    const car = row.removed_from_agi ? 0 : Math.trunc(benefits.car / 100)
+    const other = row.removed_from_agi ? 0 : Math.trunc(benefits.other / 100)
+    if (!matchesField(block, 'SkatteplOvrigaFormanerUlagAG', '012', excluded ? 0 : other)
+        || !matchesField(block, 'SkatteplOvrigaFormanerEjUlagSA', '132', excluded ? other : 0)
+        || !matchesField(block, 'SkatteplBilformanUlagAG', '013', excluded ? 0 : car)
+        || !matchesField(block, 'SkatteplBilformanEjUlagSA', '133', excluded ? car : 0)) return false
     if (row.gross_salary != null) {
       const cash = row.removed_from_agi ? 0 : Math.max(0, Math.trunc(row.gross_salary))
-      const excluded = row.employee?.f_skatt_status === 'f_skatt'
       if (!matchesField(block, 'KontantErsattningUlagAG', '011', excluded ? 0 : cash)
           || !matchesField(block, 'KontantErsattningEjUlagSA', '131', excluded ? cash : 0)) return false
     }

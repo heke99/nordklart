@@ -18,7 +18,7 @@ function database(year = 2025) {
     from(table: string) {
       return {
         select(){return this},eq(){return this},order(){return this},
-        range:async()=>({data:[],error:null}),
+        range:async()=>({data:[],error:null,count:0}),
         single:async()=>({data:table==='fiscal_periods'
           ?{id:'p',name:'EF',period_start:`${year}-01-01`,period_end:`${year}-12-31`,is_closed:true}
           :{entity_type:'enskild_firma',vat_registered:true},error:null}),
@@ -382,4 +382,33 @@ describe('B7 source reconciliation and early reversals', () => {
     },'c','u',database(),undefined as never)
     expect(agent).toMatchObject({draft:true,scenario:result.scenario})
   },60000)
+})
+
+describe('B7 independent R28 and R46 controls', () => {
+  it.each([0, 4999])('does not discard a confirmed R28 surplus of %i when account type is missing', async depositSurplus => {
+    const d = await declaration()
+    const { data } = await (await http('category=full&r28=5000&r28Basis=5000&depositSurplus=' + depositSurplus)).json()
+    expect(data.scenario).toBeNull()
+    expect(data.inputWarnings.join(' ')).toContain('R28 överstiger')
+    const agent = efAgentInput({category:'full',r28:5000,r28_basis:5000,deposit_surplus:depositSurplus})
+    expect(buildEfPreview(d,agent).scenario).toBeNull()
+    expect(buildEfPreview(d,{...agent,depositType:'forest',depositSurplus:5000}).scenario?.R29).toBe(95000)
+  })
+
+  it.each([{}, {category:'passive' as const,lossUsedGeneral:1}])('reports an R46 mismatch even when R43 or R45 needs attention %j', async choices => {
+    const result = buildEfPreview(await declaration(), {
+      ...choices, r24:120000, lossUsedCapital:0, lossCapitalBasis:20000,
+    })
+    expect(result.scenario).toMatchObject({ R46:0, R47:null, R48:null })
+    expect(result.inputWarnings.join(' ')).toContain('R46 avviker')
+  })
+
+  it('only uses the loss remaining after R44 and R45, including a one-krona excess',async () => {
+    const d = await declaration()
+    const input = { category:'full' as const, r24:120000, sicknessBenefit:5000, lossUsedGeneral:4000, lossStartYear:2025 }
+    for (const [used,remaining] of [[10999,1],[11000,0],[11001,null]] as const) {
+      const result = buildEfPreview(d, {...input,lossUsedCapital:used,lossCapitalBasis:used})
+      expect(result.scenario).toMatchObject({R42:-20000,R43:0,R44:5000,R45:4000,R46:used,R47:remaining === null ? null : 0,R48:remaining})
+    }
+  })
 })

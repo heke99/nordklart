@@ -94,10 +94,22 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(requestedAt))
   vi.stubEnv('STRIPE_SECRET_KEY', 'offline')
+  vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
+  vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
   addons.clear()
   beforeRead.mockReset()
   cancellations.length = 0
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (new URL(url).pathname === '/v1/prices/new_price') {
+      const row = tables.platform_plan_versions[1]
+      return Response.json({
+        id: 'new_price', active: true, livemode: false, tax_behavior: 'exclusive',
+        billing_scheme: 'per_unit', type: 'recurring', currency: 'sek',
+        unit_amount: row.billing_interval === 'year' ? 240000 : row.price_excl_vat === 99 ? 9900 : 34960,
+        product: { id: 'prod_plus', active: true, tax_code: 'txcd_10103001' },
+        recurring: { interval: row.billing_interval, interval_count: 1, usage_type: 'licensed' },
+      })
+    }
     submitted = new URLSearchParams(String(init.body))
     if (submitted.get('cancel_at_period_end') === 'true') {
       const id = new URL(url).pathname.split('/').at(-1)!
@@ -118,7 +130,9 @@ beforeEach(() => {
     stripe_invoice_records: [],
     platform_plan_versions: [
       { id: 'old', plan_id: 'current', status: 'retired', price_excl_vat: 199, currency: 'SEK', billing_interval: 'month' },
-      { id: target, plan_id: 'new', status: 'active', stripe_price_id: 'new_price', price_excl_vat: 349.60, currency: 'SEK', billing_interval: 'month' },
+      { id: target, plan_id: 'new', status: 'active', stripe_price_id: 'new_price',
+        stripe_tax_behavior: 'exclusive', stripe_product_id: 'prod_plus',
+        plan: { status: 'active', product: { status: 'active', product_type: 'subscription', stripe_tax_code: 'txcd_10103001' } }, price_excl_vat: 349.60, currency: 'SEK', billing_interval: 'month' },
     ],
     platform_price_plans: [{ id: 'current', name: 'Start' }, { id: 'new', name: 'Plus' }],
   }
@@ -157,6 +171,7 @@ it.each([
   expect(pending).toContain('Start')
   await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/notice=/)
   expect(submitted.get('proration_behavior')).toBe('none')
+  expect(submitted.get('metadata[nordklart_target_plan_version_id]')).toBe(target)
   for (const phase of [0, 1]) expect(submitted.get(`phases[${phase}][proration_behavior]`)).toBe('none')
   expect(submitted.get('phases[0][items][0][price]')).toBe('old_price')
   expect(submitted.get('phases[0][end_date]')).toBe(String(end))
@@ -196,6 +211,17 @@ it.each([
     invoice_date: boundary, amount_excl_vat: price / 100, tax_amount: tax / 100, amount_incl_vat: gross / 100,
   })])
   expect(await customerView()).toContain(`Fakturadatum 2026-07-01 Exkl. moms ${label} kr`)
+})
+
+it.each([
+  { price_excl_vat: 349.61 }, { stripe_product_id: 'prod_wrong' }, { stripe_tax_behavior: 'inclusive' },
+  { plan: { status: 'retired' } },
+])('KÖP-8 refuses to schedule changed terms %#', async patch => {
+  const data = await submit()
+  Object.assign(tables.platform_plan_versions[1], patch)
+  await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/error=/)
+  expect(newSchedule).not.toHaveBeenCalled()
+  expect(tables.company_subscription_change_requests[0].status).toBe('failed')
 })
 
 it('does not silently defer a late review to a different period', async () => {

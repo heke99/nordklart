@@ -327,10 +327,19 @@ it('F108 previews, closes and polls an open period', async () => {
   expect(op.result.opening_balances_created).toBe(true)
   const {
     rows: [period],
-  } = await getPool().query('select is_closed, locked_at, closing_entry_id from fiscal_periods where id=$1', [
+  } = await getPool().query('select is_closed, locked_at, closing_entry_id,period_end::text from fiscal_periods where id=$1', [
     seed.fiscalPeriodId,
   ])
   expect(period).toMatchObject({ is_closed: true, closing_entry_id: op.result.closing_entry_id })
+  // Compare the closing-line reader against SQL, including the period
+  // and company restrictions. This AB fixture tests the read, not K1 eligibility.
+  const { readK1ClosingLines } = await import('@/lib/reports/ne-bilaga/k1')
+  const closing = await readK1ClosingLines(service, companyId, seed.fiscalPeriodId, period.closing_entry_id, period.period_end)
+  const expected = await getPool().query(
+    'select id from journal_entry_lines where journal_entry_id=$1 order by id', [period.closing_entry_id])
+  expect(closing.length).toBeGreaterThan(0)
+  expect(closing.map(row => row.id)).toEqual(expected.rows.map(row => row.id))
+  expect(await readK1ClosingLines(service, companyId, seed.fiscalPeriodId, period.closing_entry_id, '1900-01-01')).toEqual([])
   expect(period.locked_at).toBeTruthy()
   const { rows } = await getPool().query(
     'select account_number,(debit_amount-credit_amount)::integer as amount from journal_entry_lines where journal_entry_id=$1 order by 1',
@@ -1311,5 +1320,30 @@ it('F06 reconciles every tax account transaction and candidate on short pages', 
       .rejects.toMatchObject({ code: 'ENTRY_ALREADY_LINKED' })
   } finally {
     access.mockRestore()
+  }
+})
+
+it('Å1 verifies plan, product and price joins before a scheduled change', async () => {
+  const { readChangeTarget } = await import('@/lib/billing/change-target')
+  const { rows } = await getPool().query(
+    `select p.code, v.id, v.price_excl_vat, v.currency, v.billing_interval, v.stripe_price_id,
+            v.stripe_product_id, v.stripe_tax_behavior, product.stripe_tax_code
+       from platform_plan_versions v
+       join platform_price_plans p on p.id=v.plan_id
+       join platform_products product on product.id=p.product_id
+      where v.status='active' and p.code in
+       ('company_start','company_plus','company_pro','agency_start','agency_plus','agency_pro','year_end_one_time')`)
+  expect(rows).toHaveLength(7)
+  for (const row of rows) {
+    if (row.code === 'year_end_one_time') {
+      await expect(readChangeTarget(service, row.id)).rejects.toThrow('aktivt abonnemangspris')
+    } else {
+      const target = await readChangeTarget(service, row.id)
+      expect(target).toEqual({
+        versionId: row.id, priceId: row.stripe_price_id, productId: row.stripe_product_id,
+        amount: Number(row.price_excl_vat), currency: row.currency, interval: row.billing_interval,
+        taxBehavior: row.stripe_tax_behavior, taxCode: row.stripe_tax_code,
+      })
+    }
   }
 })

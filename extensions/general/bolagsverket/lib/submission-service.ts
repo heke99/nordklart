@@ -622,6 +622,7 @@ export async function applyHandelse(
       .select('id, status, fiscal_period_id, user_id, company_id, last_handelse_nr')
       .eq('company_id', companyId)
       .eq('idnummer', idnummer)
+      .in('handling_typ', ['arsredovisning', 'arsredovisning_komplett'])
       .eq('environment', environment)
     const { data: rows, error: readError } = await base.order('created_at', { ascending: false }).limit(2)
     if (readError) throw readError
@@ -667,6 +668,7 @@ export async function applyHandelse(
       .eq('id', submission.id)
       .eq('environment', environment)
       .eq('idnummer', idnummer)
+      .in('handling_typ', ['arsredovisning', 'arsredovisning_komplett'])
     // Compare and set in one UPDATE, including pre-migration rows with NULL.
     if (previous == null) write.is('last_handelse_nr', null)
     else write.eq('last_handelse_nr', previous)

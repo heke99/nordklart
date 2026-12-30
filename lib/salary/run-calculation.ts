@@ -1,4 +1,4 @@
-import { agiPayment } from './agi/payment'
+import { agiPayment, INVALID_AGI_AMOUNTS, validAgiAmounts } from './agi/payment'
 import { bookedMonthBases, type MonthBases, payHistory } from './pay-history'
 import { effectivePay, isNetDeduction } from './effective-pay'
 import { forPayrollCalculation } from '@/lib/salary/employee-identity'
@@ -691,6 +691,9 @@ export async function runSalaryCalculation(
     totalEmployerCost += result.totalEmployerCost - result.avgifterAmount
   }
 
+  if (!feeRows.every(validAgiAmounts)) {
+    return { ok: false, code: 'VALIDATION_ERROR', details: { issues: [INVALID_AGI_AMOUNTS] } }
+  }
   const { totalAvgifterAmount } = agiPayment(feeRows, serializePayrollConfig(config))
 
   // 9. Persist line items, per-employee snapshots, run totals and the frozen

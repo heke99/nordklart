@@ -11,18 +11,23 @@ import { NE_RUTA_LABELS } from '@/lib/reports/ne-bilaga/types'
 import { formatCurrency } from '@/lib/utils'
 
 export function NEDeclarationView({ periodId }: { periodId: string }) {
+  return <PeriodDeclaration key={periodId} periodId={periodId} />
+}
+
+function PeriodDeclaration({ periodId }: { periodId: string }) {
   const [data, setData] = useState<NEDeclaration | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const fetchDeclaration = async () => {
     setLoading(true)
+    setData(null)
     setError(null)
     try {
-      const res = await fetch(`/api/reports/ne-bilaga?period_id=${periodId}`)
+      const res = await fetch(`/api/reports/ne-bilaga?period_id=${encodeURIComponent(periodId)}`, { cache: 'no-store' })
       const result = await res.json()
-      if (result.error) {
-        setError(result.error)
+      if (!res.ok || result.error || result.data?.fiscalYear?.id !== periodId) {
+        setError('Kunde inte hämta NE-bilaga')
       } else {
         setData(result.data)
       }
@@ -33,8 +38,10 @@ export function NEDeclarationView({ periodId }: { periodId: string }) {
     }
   }
 
+  const canExport = data?.taxAnalysis?.status === 'ready_to_export' && data.taxAnalysis.blockerCount === 0
   const downloadSRU = () => {
-    window.open(`/api/reports/ne-bilaga?period_id=${periodId}&format=sru`, '_blank')
+    if (!canExport) return
+    window.open(`/api/reports/ne-bilaga?period_id=${encodeURIComponent(periodId)}&format=sru`, '_blank')
   }
 
   // NE ruta labels (Skatteverket SKV 2161)
@@ -61,12 +68,15 @@ export function NEDeclarationView({ periodId }: { periodId: string }) {
               {loading ? 'Laddar...' : 'Hämta NE-bilaga'}
             </Button>
             {data && (
-              <Button variant="outline" onClick={downloadSRU}>
+              <Button variant="outline" onClick={downloadSRU} disabled={!canExport}>
                 <Download className="h-4 w-4 mr-2" />
                 Ladda ner SRU-fil
               </Button>
             )}
           </div>
+          {data && !canExport && (
+            <p className="mt-2 text-sm">Utkast i hela kronor. Kontorader visas med ören. Slutlig SRU-export är spärrad tills NE-underlaget inklusive R12–R48 är komplett och granskat.</p>
+          )}
         </CardContent>
       </Card>
 
@@ -179,10 +189,8 @@ export function NEDeclarationView({ periodId }: { periodId: string }) {
                   <tr className="border-t-2 font-semibold">
                     <td className="py-2">Summa kostnader</td>
                     <td className="py-2 text-right">
-                      -{formatCurrency(
-                        data.rutor.R5 + data.rutor.R6 + data.rutor.R7 +
-                        data.rutor.R8 + data.rutor.R9 + data.rutor.R10
-                      )}
+                      {signedAmount(data.rutor.R5 + data.rutor.R6 + data.rutor.R7 +
+                        data.rutor.R8 + data.rutor.R9 + data.rutor.R10, true)}
                     </td>
                   </tr>
                 </tfoot>
@@ -222,6 +230,12 @@ export function NEDeclarationView({ periodId }: { periodId: string }) {
   )
 }
 
+// Expense rows carry a positive amount for a normal debit, negative for
+// a refund. Keep the entered sign on revenues, including returns.
+function signedAmount(amount: number, isExpense = false) {
+  return formatCurrency(amount === 0 ? 0 : isExpense ? -amount : amount)
+}
+
 function NEDeclarationRow({
   ruta,
   label,
@@ -257,7 +271,7 @@ function NEDeclarationRow({
           ) : label}
         </td>
         <td className="py-2 text-right">
-          {isExpense && amount > 0 ? '-' : ''}{formatCurrency(Math.abs(amount))}
+          {signedAmount(amount, isExpense)}
         </td>
       </tr>
       {expanded && accounts.length > 0 && (
@@ -270,7 +284,7 @@ function NEDeclarationRow({
                     <td className="py-1"><AccountNumber number={acc.accountNumber} name={acc.accountName} size="sm" /></td>
                     <td className="py-1">{acc.accountName}</td>
                     <td className="py-1 text-right">
-                      {isExpense && acc.amount > 0 ? '-' : ''}{formatCurrency(Math.abs(acc.amount))}
+                      {signedAmount(acc.amount, isExpense)}
                     </td>
                   </tr>
                 ))}

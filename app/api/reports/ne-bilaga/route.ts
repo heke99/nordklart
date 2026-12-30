@@ -1,4 +1,4 @@
-import { k1ClosingResult, k1Figures, k1PeriodValid } from '@/lib/reports/ne-bilaga/k1'
+import { k1ClosingResult, k1Figures, k1PeriodValid, readK1ClosingLines } from '@/lib/reports/ne-bilaga/k1'
 import { NextResponse } from 'next/server'
 import JSZip from 'jszip'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
@@ -63,19 +63,8 @@ export const GET = withRouteContext(
           return NextResponse.json({ error: 'Välj ett stängt och låst räkenskapsår med start 2026 eller senare.' }, { status: 422 })
         if (!period.closing_entry_id)
           return NextResponse.json({ error: 'Bokslutsverifikation saknas.' }, { status: 422 })
-        const { data: entry, error: entryError } = await supabase
-          .from('journal_entries')
-          .select('journal_entry_lines(account_number,debit_amount,credit_amount)')
-          .eq('company_id', companyId)
-          .eq('fiscal_period_id', periodId)
-          .eq('id', period.closing_entry_id)
-          .eq('status', 'posted')
-          .eq('source_type', 'year_end_closing')
-          .eq('entry_date', period.period_end)
-          .maybeSingle()
-        if (entryError) throw entryError
-        if (!entry?.journal_entry_lines?.length ||
-            entry.journal_entry_lines.some((line: { account_number: string }) =>
+        const lines = await readK1ClosingLines(supabase, companyId, periodId, period.closing_entry_id, period.period_end)
+        if (!lines.length || lines.some(line =>
               line.account_number !== '2010' && !/^[3-8]\d{3}$/.test(line.account_number))) {
           return NextResponse.json({ error: 'Kontrollera bokslutsverifikationen och resultatöverföringen till 2010.' }, { status: 422 })
         }
@@ -91,7 +80,7 @@ export const GET = withRouteContext(
           return NextResponse.json({ error: 'Räkenskapsåret har ändrats. Läs in bokslutet igen.' }, { status: 409 })
         }
         try {
-          const result = k1ClosingResult(statement, entry.journal_entry_lines)
+          const result = k1ClosingResult(statement, lines)
           return NextResponse.json(
             { data: k1Figures(statement, result) },
             { headers: { 'Cache-Control': 'private, no-store' } },

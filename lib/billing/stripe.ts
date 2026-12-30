@@ -176,7 +176,7 @@ function toStripeForm(data: Record<string, unknown>) {
 async function stripeRequest<T>(
   path: string,
   body?: Record<string, unknown>,
-  options?: { idempotencyKey?: string; method?: 'POST' | 'GET' | 'DELETE' },
+  options?: { idempotencyKey?: string; method?: 'POST' | 'GET' | 'DELETE'; signal?: AbortSignal },
 ): Promise<T> {
   const key = stripeSecretKey()
   const method = options?.method ?? (body ? 'POST' : 'GET')
@@ -190,6 +190,7 @@ async function stripeRequest<T>(
     },
     body: body ? toStripeForm(body).toString() : undefined,
     cache: 'no-store',
+    signal: options?.signal,
   })
 
   const raw = await response.text()
@@ -269,6 +270,52 @@ export async function createStripePrice(input: {
     recurring: input.billingInterval === 'one_time' ? undefined : { interval: input.billingInterval },
     metadata: input.metadata,
   }, { idempotencyKey: input.idempotencyKey })
+}
+
+// The dashboard can bind an existing price. Verify its actual terms before
+// reserving a checkout, even when both local Stripe references are populated.
+export async function stripePriceMatchesPlan(input: {
+  priceId: string
+  productId: string | null
+  versionId: string
+  amount: number | string
+  currency: string
+  interval: string
+  taxCode: string
+  taxBehavior: string
+}): Promise<boolean> {
+  if (!input.productId?.trim() || !input.priceId?.trim() || !input.taxCode?.trim() ||
+      !['exclusive', 'inclusive'].includes(input.taxBehavior) ||
+      !['month', 'year', 'one_time'].includes(input.interval) ||
+      !/^[A-Za-z]{3}$/.test(input.currency) ||
+      !/^\d+(?:\.\d{1,2})?$/.test(String(input.amount))) return false
+  getStripeTaxSettings()
+  type Snapshot = Omit<StripePrice, 'product'> & {
+    active: boolean
+    livemode: boolean
+    billing_scheme: string
+    transform_quantity?: unknown
+    custom_unit_amount?: unknown
+    metadata?: { nordklart_plan_version_id?: string }
+    type: string
+    recurring: { interval: string; interval_count: number; usage_type: string } | null
+    product: StripeProduct & { active: boolean }
+  }
+  const price = await stripeRequest<Snapshot>(
+    `/v1/prices/${encodeURIComponent(input.priceId)}?expand[]=product`,
+    undefined, { signal: AbortSignal.timeout(8000) },
+  )
+  const boundVersion = price.metadata?.nordklart_plan_version_id
+  if (price.id !== input.priceId || price.active !== true || price.livemode !== isStripeLiveMode() ||
+      price.product?.id !== input.productId || price.product.active !== true ||
+      price.product.tax_code !== input.taxCode || price.tax_behavior !== input.taxBehavior ||
+      price.currency !== input.currency.toLowerCase() || price.billing_scheme !== 'per_unit' ||
+      price.custom_unit_amount != null || price.transform_quantity != null ||
+      !Number.isSafeInteger(price.unit_amount) || price.unit_amount !== amountToMinorUnits(input.amount) ||
+      (boundVersion != null && boundVersion !== input.versionId)) return false
+  if (input.interval === 'one_time') return price.type === 'one_time' && price.recurring === null
+  return price.type === 'recurring' && price.recurring?.interval === input.interval &&
+    price.recurring.interval_count === 1 && price.recurring.usage_type === 'licensed'
 }
 
 export async function createStripeCheckoutSession(input: {

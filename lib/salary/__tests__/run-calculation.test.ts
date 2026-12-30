@@ -169,6 +169,17 @@ describe('F28–30 calendar inputs', () => {
     expect(payload.p_employees[0].update).toMatchObject({gross_salary:gross,hours_worked:gross / 200})
   })
 
+  it('blocks a negative AGI benefit box before persisting a calculation', async () => {
+    const row = employee('e1', { monthly_salary: 21000 })
+    const benefit = { ...row.line_items[0], item_type: 'benefit_meals', amount: -.01, is_vacation_basis: false }
+    const { client, rpc } = makeSupabase({ salary_runs: RUN, salary_run_employees: [
+      { ...row, line_items: [benefit] },
+    ] }, { data: RUN, error: null })
+    const result = await runSalaryCalculation({ supabase: client, companyId: COMPANY, salaryRunId: RUN.id, log, requestId: 'r' })
+    expect(result).toMatchObject({ ok: false, code: 'VALIDATION_ERROR' })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
   it('removes a deleted derived bike benefit without touching a manual one',async()=>{
     const row=employee('e1',{monthly_salary:21000})
     const benefit={...row.line_items[0],item_type:'benefit_bike',amount:200,is_vacation_basis:false}

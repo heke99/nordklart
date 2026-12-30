@@ -9,6 +9,7 @@ const rates = { avgifterYouthSalaryCap: 25000, avgifterYouthRate: 0.2081, avgift
 const row = {
   employee: { personnummer: '199001019802', specification_number: 41 }, employee_id: 'p', salary_run_id: 'a',
   gross_salary: 20000, net_salary: 16000, tax_withheld: 4000,
+  line_items: [], line_count: [{ count: 0 }],
   avgifter_basis: 20000, avgifter_amount: 4162, avgifter_category: 'youth', avgifter_rate: 0.2081,
 }
 const second = { ...row, salary_run_id: 'b', avgifter_amount_override: 5753.5, tax_withheld_override: 3500 }
@@ -69,6 +70,28 @@ describe('monthly salary review', () => {
       gross: 60000, net: 48497.75, totalTax: 11501, totalAvgifterAmount: 14077 }
     expect(reviewTotals(rows, rates, [savedOther, saved])).toEqual(expected)
     expect(reviewTotals(rows.reverse(), rates, [saved, savedOther])).toEqual(expected)
+  })
+
+  it.each([
+    [10514.49, .01, 'benefit_other', 6606],  // FK011 21028.98 and FK012 .02
+    [10514, .50, 'benefit_car', 6606],       // FK012 .50 and FK013 .50
+    [10514, .50, 'benefit_other', 6607],     // two lines in FK012 add to one krona
+  ] as const)('truncates the monthly IU by box for %s plus %s and %s', async (gross, benefit, kind, expected) => {
+    const payment = (id: string, type: string) => ({
+      ...row, salary_run_id: id, avgifter_category: 'standard', avgifter_rate: .3142,
+      gross_salary: gross, net_salary: gross - 3000, tax_withheld: 3000,
+      avgifter_basis: gross + benefit, avgifter_amount: 3303.50,
+      line_items: [{ item_type: type, amount: benefit }], line_count: [{ count: 1 }],
+    })
+    const payments = [payment('a', 'benefit_meals'), payment('b', kind)]
+    const result = { state: 'multiple', people: 1, totalTax: 6000, totalAvgifterAmount: expected }
+    expect(await reviewMonth(source(payments, 2), 'co', '2026-04', 'b')).toMatchObject(result)
+    expect(reviewTotals(payments.reverse(), null)).toMatchObject(result)
+  })
+
+  it('withholds the monthly preview when an embedded item is missing', async () => {
+    const short = { ...row, line_count: [{ count: 1 }] }
+    expect(await reviewMonth(source([short, second], 2), 'co', '2026-04', 'b')).toEqual({ state: 'incomplete' })
   })
 
   it('requires a valid and stable recipient number and rejects reused identifiers', () => {

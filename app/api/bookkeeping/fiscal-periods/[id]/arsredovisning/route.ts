@@ -53,20 +53,30 @@ export const GET = withRouteContext(
       // A receipt for an earlier document or a sandbox never describes the active version.
       const current = versionsResult.data?.find(v => v.id === projectResult.data?.current_version_id)
       let submissionStatus: string | null = null
+      let submissionReceipt = null
       if (current?.ixbrl_document_id && current.ixbrl_sha256 && projectResult.data?.annual_report_locked) {
         const receipt = await supabase
           .from('arsredovisning_submissions')
-          .select('status')
+          .select('status, idnummer, registered_at')
           .eq('company_id', companyId)
           .eq('fiscal_period_id', id)
           .eq('environment', 'prod')
+          .in('handling_typ', ['arsredovisning', 'arsredovisning_komplett'])
           .eq('payload_hash', current.ixbrl_sha256)
           .or(`archived_document_id.eq.${current.ixbrl_document_id},and(archived_document_id.is.null,dokument_id.eq.${current.ixbrl_document_id})`)
           .in('status', ['uploaded', 'inkommen', 'forelagd', 'komplettering', 'registrerad', 'avslutad'])
           .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
           .limit(1)
           .maybeSingle()
         submissionStatus = receipt.error ? 'unavailable' : receipt.data?.status ?? null
+        if (!receipt.error && receipt.data) {
+          submissionReceipt = {
+            version_number: current.version_number,
+            idnummer: receipt.data.idnummer,
+            registered_at: receipt.data.status === 'registrerad' ? receipt.data.registered_at : null,
+          }
+        }
       }
 
       const preflight = runAnnualReportPreflight(data, {
@@ -83,6 +93,7 @@ export const GET = withRouteContext(
           status: projectResult.data?.status ?? 'draft',
           project: projectResult.data,
           submission_status: submissionStatus,
+          submission_receipt: submissionReceipt,
           versions: versionsResult.data ?? [],
           presentation_reclassifications: reclassificationsResult.data ?? [],
           preflight,

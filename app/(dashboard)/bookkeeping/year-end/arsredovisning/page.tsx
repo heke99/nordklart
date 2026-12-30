@@ -1,7 +1,7 @@
 'use client'
 
 import { PresentationRecovery } from '@/components/bookkeeping/year-end/PresentationRecovery'
-import { AnnualReceipt } from '@/components/bookkeeping/year-end/AnnualReceipt'
+import { AnnualReceipt, type AnnualReceiptDetails } from '@/components/bookkeeping/year-end/AnnualReceipt'
 import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlines'
 import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -52,6 +52,7 @@ type PresentationReclassification = {
 
 type AnnualReportLifecycle = {
   submission_status?: string | null
+  submission_receipt?: AnnualReceiptDetails | null
   versions?: Array<{ version_number: number; status: string }>
   ledger_locked: boolean
   annual_report_locked: boolean
@@ -948,7 +949,7 @@ function AnnualPeriod() {
       />
 
       {yearSelector}
-      <AnnualReceipt status={lifecycle?.submission_status} />
+      <AnnualReceipt status={lifecycle?.submission_status} receipt={lifecycle?.submission_receipt} />
       {data.accounting_framework === 'k2' && (
         <ComparativeReview report={data} companySuffix={companySuffix} onSaved={refreshAnnualReportState} />
       )}

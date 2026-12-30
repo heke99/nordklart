@@ -1,6 +1,6 @@
-import { roundOre } from '@/lib/money'
+import { roundOre, sumOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import type { FiscalPeriod } from '@/types'
 import { buildDeclarationReadiness, issue } from '@/lib/tax-declaration/readiness'
 import { fetchPeriodAccountNets } from '@/lib/reports/period-account-nets'
@@ -91,13 +91,13 @@ export async function generateNEDeclaration(
     excludeYearEndClosing: true,
   })
 
-  const accounts = await fetchAllRows<{ account_number: string; account_name: string }>(({ from, to }) =>
+  const accounts = await countedRows<{ account_number: string; account_name: string }>(({ from, to }) =>
     supabase
       .from('chart_of_accounts')
-      .select('account_number, account_name')
+      .select('account_number, account_name', { count: 'exact' })
       .eq('company_id', companyId)
       .order('account_number', { ascending: true })
-      .range(from, to)
+      .range(from, to), row => row.account_number
   )
   const accountNameMap = new Map<string, string>()
   for (const acc of accounts) accountNameMap.set(acc.account_number, acc.account_name)
@@ -159,7 +159,8 @@ export async function generateNEDeclaration(
     breakdown[mapping.ruta].accounts.push({
       accountNumber,
       accountName: nameOf(accountNumber),
-      amount: amountForForm(amount),
+      // The audit trail retains the booked öre. Truncate only the combined form row.
+      amount,
     })
   }
 
@@ -196,8 +197,17 @@ export async function generateNEDeclaration(
     warnings.push('Räkenskapsåret är inte stängt — deklarationen kan genereras, men siffrorna kan ändras om fler bokföringar görs.')
   }
 
-  if (rutor.R11 === 0 && totalRevenue === 0) {
+  const movements = Object.values(breakdown).flatMap(row => row.accounts)
+  if (movements.length === 0) {
     warnings.push('Inga bokförda intäkter eller kostnader hittades för perioden.')
+  }
+
+  if (precision === 'sru' && movements.some(account => !Number.isInteger(account.amount))) {
+    const mappedResult = sumOre(Object.entries(breakdown).flatMap(([key, row]) =>
+      row.accounts.map(account => /^R[1-4]$/.test(key) ? account.amount : -account.amount)))
+    if (mappedResult !== rutor.R11) {
+      warnings.push(`Kontona i R1–R10 ger ${mappedResult.toLocaleString('sv-SE')} kr före avrundning. R11 blir ${rutor.R11} kr när ören tas bort per ruta. Stäm av mot bokslutet innan belopp förs över.`)
+    }
   }
 
   const readinessIssues = [

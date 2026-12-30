@@ -1,7 +1,7 @@
 import { specificationsMatch } from './specifications'
 import { completeRoster } from '../roster'
 import { roundOre } from '@/lib/money'
-import { FUEL_NOT_SUPPORTED, agiFeeBasis, agiPayment, feeCategory, paymentMatches, singlePaymentRun } from './payment'
+import { FUEL_NOT_SUPPORTED, INVALID_AGI_AMOUNTS, agiBenefitOre, validAgiAmounts, agiFeeBasis, agiPayment, feeCategory, paymentMatches, singlePaymentRun } from './payment'
 import { forPayrollCalculation } from '@/lib/salary/employee-identity'
 /**
  * Shared AGI XML generation + persistence orchestration.
@@ -118,15 +118,6 @@ export type GenerateAgiDeclarationResult =
       details?: unknown
       status?: number
     }
-
-function sumLineItemAmounts(
-  lineItems: Array<Record<string, unknown>>,
-  types: string[],
-): number {
-  return lineItems
-    .filter((li) => types.includes(li.item_type as string))
-    .reduce((sum, li) => sum + Math.round(((li.amount as number) || 0) * 100), 0) / 100
-}
 
 export async function generateAgiDeclaration(
   args: GenerateAgiDeclarationArgs,
@@ -307,6 +298,11 @@ export async function generateAgiDeclaration(
     return parsed.data
   })
 
+  if (!parsedRows.every(validAgiAmounts)) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: INVALID_AGI_AMOUNTS,
+    } }
+  }
   if (parsedRows.some(row => !row.removed_from_agi && row.line_items?.some(item => item.item_type === 'benefit_fuel'))) {
     return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: { message: FUEL_NOT_SUPPORTED } }
   }
@@ -324,26 +320,13 @@ export async function generateAgiDeclaration(
 
   const employeeData: AGIEmployeeData[] = parsedRows.map((sre) => {
       const emp = sre.employee
-      const lineItems = (sre.line_items ?? []) as Array<{ item_type: string; amount?: number | null; quantity?: number | null }>
-
-      const benefitCar = sumLineItemAmounts(lineItems, ['benefit_car'])
-      const benefitHousing = sumLineItemAmounts(lineItems, ['benefit_housing'])
-      // Meals and other benefits share one box. Drop öre only on the combined value.
-      const benefitMeals = sumLineItemAmounts(lineItems, ['benefit_meals'])
-      // FK012 SkatteplOvrigaFormanerUlagAG is the catch-all for taxable
-      // benefits without their own FK code (bike, wellness, "other") PLUS
-      // the krona-amount for housing (since FK041/FK043 carry only the flag).
-      const benefitOther = sumLineItemAmounts(lineItems, [
-        'benefit_bike',
-        'benefit_wellness',
-        'benefit_other',
-      ]) + benefitHousing
+      const benefits = agiBenefitOre(sre)
 
       // Default housing type: if the employee got a housing benefit line
       // item but no housing_benefit_type is set, treat as 'ej_smahus' (the
       // more common case). NULL with no benefit line item → no flag emitted.
       let housingBenefit: 'smahus' | 'ej_smahus' | undefined
-      if (benefitHousing > 0) {
+      if (benefits.housing > 0) {
         housingBenefit = emp?.housing_benefit_type ?? 'ej_smahus'
       }
 
@@ -393,10 +376,9 @@ export async function generateAgiDeclaration(
         // variants (FK132/FK133/FK134/FK137/FK138). Regular employees
         // get FK011 + FK012/FK013/FK018/FK041/FK043.
         benefitsExcludedFromSAUnderlag: isFSkatt ? true : undefined,
-        benefitCar: benefitCar > 0 ? benefitCar : undefined,
-        benefitMeals: benefitMeals > 0 ? benefitMeals : undefined,
+        benefitCar: benefits.car > 0 ? benefits.car / 100 : undefined,
         housingBenefit,
-        benefitOther: benefitOther > 0 ? roundOre(benefitOther) : undefined,
+        benefitOther: benefits.other > 0 ? benefits.other / 100 : undefined,
         benefitsAdjusted: Boolean(sre.benefits_adjusted),
         vaxaStod,
         sickDays: (sre.sick_days ?? 0) > 0 ? (sre.sick_days ?? 0) : undefined,

@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { luhnValidate } from '@/lib/bankgiro/luhn'
 import { roundOre } from '@/lib/money'
@@ -88,4 +90,20 @@ export function k1Figures(d: NEDeclaration, bookedResult: number) {
     assets,
     funds,
   }
+}
+
+// A balanced embedded result can still omit a balanced pair of postings.
+export function readK1ClosingLines(
+  supabase: SupabaseClient, companyId: string, periodId: string, entryId: string, periodEnd: string,
+) {
+  return countedRows<ClosingLine & { id: string }>(({ from, to }) =>
+    supabase.from('journal_entry_lines')
+      .select('id,account_number,debit_amount,credit_amount,journal_entries!inner(id)', { count: 'exact' })
+      .eq('journal_entry_id', entryId)
+      .eq('journal_entries.company_id', companyId)
+      .eq('journal_entries.fiscal_period_id', periodId)
+      .eq('journal_entries.status', 'posted')
+      .eq('journal_entries.source_type', 'year_end_closing')
+      .eq('journal_entries.entry_date', periodEnd)
+      .order('id').range(from, to))
 }

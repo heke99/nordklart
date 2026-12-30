@@ -1,5 +1,6 @@
 'use server'
 
+import { readChangeTarget } from '@/lib/billing/change-target'
 import { validTrialDays } from '@/lib/billing/trial'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -560,14 +561,7 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
       await mark('scheduled', 'Uppsägning är schemalagd i Stripe. Beroende tillägg avslutas samtidigt.', null, cancelled.id, new Date(periodEnd * 1000).toISOString())
     } else {
       if (!request.target_plan_version_id) throw new Error('Målplan saknas.')
-      const { data: target, error: targetError } = await service
-        .from('platform_plan_versions')
-        .select('id,stripe_price_id,status')
-        .eq('id', request.target_plan_version_id)
-        .eq('status', 'active')
-        .maybeSingle()
-      if (targetError) throw targetError
-      if (!target?.stripe_price_id) throw new Error('Målplanen saknar publicerat Stripe-pris.')
+      const target = await readChangeTarget(service, request.target_plan_version_id)
       const currentItem = stripeSubscription.items.data[0]
       const currentPriceId = currentItem?.price?.id
       if (!currentPriceId) throw new Error('Stripe-abonnemanget saknar prisdata och kan inte bytas säkert.')
@@ -582,6 +576,11 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
         throw new Error('Kontrollera provperiodens slutdatum före planbytet.')
       }
       requireOpenPeriod()
+      const matches = await stripe.stripePriceMatchesPlan(target).catch(() => {
+        throw new Error('Målplanens pris kunde inte kontrolleras hos Stripe. Försök igen senare.')
+      })
+      if (!matches) throw new Error('Målplanens pris eller momsinställning stämmer inte med Stripe.')
+      requireOpenPeriod()
       const schedule = await stripe.createStripeSubscriptionScheduleFromSubscription({ subscriptionId: subscription.external_subscription_id, idempotencyKey: `nordklart-change-schedule-${request.id}` })
       requireOpenPeriod()
       const updatedSchedule = await stripe.updateStripeSubscriptionSchedule({
@@ -590,8 +589,8 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
         currentPeriodEnd: periodEnd,
         currentTrialEnd: trial ? periodEnd : undefined,
         currentPriceId,
-        targetPriceId: target.stripe_price_id,
-        metadata: { nordklart_change_request_id: request.id, nordklart_company_id: request.company_id, nordklart_target_plan_version_id: target.id },
+        targetPriceId: target.priceId,
+        metadata: { nordklart_change_request_id: request.id, nordklart_company_id: request.company_id, nordklart_target_plan_version_id: target.versionId },
         idempotencyKey: `nordklart-change-schedule-update-${request.id}`,
       })
       await mark('scheduled', 'Planbyte är schemalagt i Stripe till nästa faktureringsperiod.', null, updatedSchedule.id, new Date(periodEnd * 1000).toISOString())

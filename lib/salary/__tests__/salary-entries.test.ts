@@ -188,6 +188,14 @@ it('F100 books 2731 and 2710 in declared kronor without changing the bank payout
     {...row,avgifter_basis:21029.99,line_items:[benefit('benefit_meals'),benefit('benefit_other')]},
   ]},'fy')
   expect(withMeals.avgifterInput?.lines.find(l => l.account_number === '2731')?.credit_amount).toBe(6607)
+  const correction = (amount: number) => ({ ...benefit('benefit_other'), amount })
+  const corrected = buildPayrollInputs({...run,employees:[{
+    ...row, line_items: [benefit('benefit_meals'), correction(-.49)],
+  }]},'fy')
+  expect(corrected.avgifterInput?.lines.find(l => l.account_number === '2731')?.credit_amount).toBe(6606)
+  expect(() => buildPayrollInputs({...run,employees:[{
+    ...row, line_items: [benefit('benefit_meals'), correction(-.51)],
+  }]},'fy')).toThrow('AGI')
   expect(() => buildPayrollInputs({...run,employees:[{...row,line_items:[benefit('benefit_fuel')]}]},'fy'))
     .toThrow('Drivmedelsförmån')
   expect(() => buildPayrollInputs({...run,employees:[{...row,avgifter_category:'vaxa_stod'}]},'fy'))

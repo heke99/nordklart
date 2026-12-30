@@ -9,8 +9,8 @@ trap 'pg_ctl -D "$tmp/data" -w stop >/dev/null' EXIT
 cat <<'SQL'
 CREATE ROLE anon; CREATE ROLE authenticated;
 CREATE TABLE annual_report_projects(id int,company_id int,fiscal_period_id int,current_version_id int,status text,annual_report_locked boolean,submission_blocked boolean,updated_at timestamptz);
-CREATE TABLE annual_report_versions(id int,status text,ixbrl_document_id uuid,ixbrl_sha256 text,combined_sha256 text,filed_at timestamptz,registered_at timestamptz);
-CREATE TABLE arsredovisning_submissions(id int,company_id int,fiscal_period_id int,user_id int,status text,archived_document_id uuid,dokument_id uuid,payload_hash text,uploaded_at timestamptz,registered_at timestamptz, environment text, idnummer text, created_at timestamptz default now());
+CREATE TABLE annual_report_versions(id int,status text,ixbrl_document_id uuid,ixbrl_sha256 text,combined_sha256 text,filed_at timestamptz,registered_at timestamptz,version_number int default 7);
+CREATE TABLE arsredovisning_submissions(id int,company_id int,fiscal_period_id int,user_id int,status text,archived_document_id uuid,dokument_id uuid,payload_hash text,uploaded_at timestamptz,registered_at timestamptz, environment text, idnummer text, created_at timestamptz default now(),handling_typ text default 'arsredovisning_komplett');
 CREATE TABLE annual_report_audit_events(project_id int,company_id int,fiscal_period_id int,actor_user_id int,event_type text,affects_ledger boolean,report_version_id int,document_hash text,new_value jsonb);
 INSERT INTO annual_report_projects VALUES (1,1,1,1,'signed',true,false,now());
 INSERT INTO annual_report_versions VALUES (1,'signed','11111111-1111-1111-1111-111111111111','test','test',null,null);

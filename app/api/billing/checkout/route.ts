@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { canManageCompanyBilling } from '@/lib/billing/access'
 import { checkFeatureAccess } from '@/lib/platform/entitlements'
 import { expiredYearEndPurchase } from '@/lib/billing/year-end-purchase'
-import { reconcileCheckout, expireStripeCheckoutSession, createStripeCheckoutSession, createStripeCustomer, isStripeConfigured, StripeRequestError } from '@/lib/billing/stripe'
+import { stripePriceMatchesPlan, reconcileCheckout, expireStripeCheckoutSession, createStripeCheckoutSession, createStripeCustomer, isStripeConfigured, StripeRequestError } from '@/lib/billing/stripe'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { createServiceClient } from '@/lib/supabase/server'
 import { requireAuth } from '@/lib/auth/require-auth'
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
   const service = createServiceClient()
   const { data: version, error: versionError } = await service
     .from('platform_plan_versions')
-    .select('id, plan_id, status, price_excl_vat, currency, billing_interval, stripe_price_id, trial_days')
+    .select('id, plan_id, status, price_excl_vat, currency, billing_interval, stripe_price_id, stripe_product_id, stripe_tax_behavior, trial_days')
     .eq('id', parsed.data.planVersionId)
     .eq('status', 'active')
     .maybeSingle()
@@ -145,6 +145,25 @@ export async function POST(request: Request) {
     if (activeBaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
     if (!activeBase) return jsonError('Ett aktivt basabonnemang krävs innan ett tillägg kan beställas.', 409)
     parentSubscriptionId = activeBase.id
+  }
+
+  // Check before creating a new fiscal period, customer or local reservation.
+  try {
+    if ((checkoutKind === 'one_time') !== (version.billing_interval === 'one_time') ||
+        !await stripePriceMatchesPlan({
+          priceId: version.stripe_price_id,
+          productId: version.stripe_product_id,
+          versionId: version.id,
+          amount: version.price_excl_vat,
+          currency: version.currency,
+          interval: version.billing_interval,
+          taxCode: product.stripe_tax_code,
+          taxBehavior: version.stripe_tax_behavior,
+        })) {
+      return jsonError('Priset eller momsinställningen stämmer inte med vald plan. Kontakta Nordklart.', 409)
+    }
+  } catch {
+    return jsonError('Priset och momsinställningen kunde inte verifieras hos Stripe. Försök igen senare.', 503)
   }
 
   let fiscalPeriodId: string | null = null

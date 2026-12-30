@@ -70,6 +70,11 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     // account type, qualifying receipts or the adjusted surplus.
     if (input.r28) {
       if (!input.depositType) {
+        // Every supported single account is capped by the separately
+        // supplied surplus. A missing account type cannot override a zero.
+        if (input.depositSurplus !== undefined && input.r28 > input.depositSurplus) {
+          errors.push(`R28 överstiger angivet överskott på ${input.depositSurplus} kr.`)
+        }
         inputWarnings.push('Ange kontotyp för att kontrollera lägsta belopp, avrundning och överskottsgräns i R28.')
       } else if (input.depositType === 'review') {
         errors.push('R28 med flera eller andra kontotyper behöver bedömas separat.')
@@ -251,6 +256,16 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     }
   }
   const rows = {R12,...adjustments,R30,R31,R32,R33,R34,R35,R36,R37,R38,R39,R40,R41,R42}
+  // Reconcile loss consumed, not the resulting deduction after any quota.
+  // Entitlement and timing under IL 42:33–34, 45:32 and 46:17 need separate review.
+  const capitalMismatch = input.lossCapitalBasis !== undefined && R46 !== input.lossCapitalBasis
+  if (capitalMismatch) {
+    inputWarnings.push(`R46 avviker från utnyttjat underskott enligt kapitalunderlagen (${input.lossCapitalBasis} kr). Stäm av hela beloppet före eventuell kvotering.`)
+  }
+  if (R46) {
+    if (input.lossCapitalBasis === undefined) inputWarnings.push('Underlag saknas för R46. Utnyttjat underskott i kapital har inte stämts av.')
+    inputWarnings.push('Kontrollera år och avdragsrätt för R46, bland annat vid försäljning av näringsfastighet eller näringsbostadsrätt. Pröva slutligt underskott separat.')
+  }
   if (!input.category) {
     inputWarnings.push('Ange tillämplig avgiftskategori innan R43 och överskott eller underskott kan beräknas.')
     return {...base,scenario:{...rows,R43:null,R44,R45,R46,R47:null,R48:null}}
@@ -277,16 +292,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     if (start === undefined) inputWarnings.push('Startår saknas. Femårsgränsen för R45 har inte kontrollerats.')
     inputWarnings.push('Kontrollera liknande verksamhet under de fem beskattningsåren före starten, fastighetsval och förvärv från närstående enligt 62 kap. 3 § inkomstskattelagen.')
   }
-  // Reconcile loss consumed, not the resulting deduction after any quota.
-  // Entitlement and timing under IL 42:33–34, 45:32 and 46:17 need separate review.
-  if (input.lossCapitalBasis !== undefined && R46 !== input.lossCapitalBasis) {
-    inputWarnings.push(`R46 avviker från utnyttjat underskott enligt kapitalunderlagen (${input.lossCapitalBasis} kr). Stäm av hela beloppet före eventuell kvotering.`)
-    return {...base,scenario:{...calculated,R47:null,R48:null}}
-  }
-  if (R46) {
-    if (input.lossCapitalBasis === undefined) inputWarnings.push('Underlag saknas för R46. Utnyttjat underskott i kapital har inte stämts av.')
-    inputWarnings.push('Kontrollera år och avdragsrätt för R46, bland annat vid försäljning av näringsfastighet eller näringsbostadsrätt. Pröva slutligt underskott separat.')
-  }
+  if (capitalMismatch) return {...base,scenario:{...calculated,R47:null,R48:null}}
   if (R45 || R46) {
     inputWarnings.push('Kontrollera villkoren för allmänt avdrag och avdrag i kapital. Samma underskott får bara användas en gång.')
     if (R45 + R46 > Math.max(0, -beforeLossUse)) {

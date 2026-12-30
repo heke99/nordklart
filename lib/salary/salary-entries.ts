@@ -13,7 +13,7 @@ import type {
   JournalEntry,
 } from '@/types'
 import { roundOre } from '@/lib/money'
-import { FUEL_NOT_SUPPORTED, agiPayment } from './agi/payment'
+import { FUEL_NOT_SUPPORTED, INVALID_AGI_AMOUNTS, validAgiAmounts, agiPayment } from './agi/payment'
 
 const log = createLogger('salary-entries')
 
@@ -75,6 +75,7 @@ export function buildPayrollInputs(run: SalaryRunData, fiscalPeriodId: string) {
   if (run.employees.some(row => !Number.isSafeInteger(row.tax_withheld))) {
     throw new Error('Skatteavdraget innehåller ören. Stäm av utbetald nettolön och korrigera lönekörningen före bokföring.')
   }
+  if (!run.employees.every(validAgiAmounts)) throw new Error(INVALID_AGI_AMOUNTS)
   const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
   const desc = `Lön ${periodLabel}`
 

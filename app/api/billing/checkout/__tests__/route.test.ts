@@ -35,6 +35,7 @@ vi.mock('@/lib/billing/access', () => ({
 
 vi.mock('@/lib/billing/stripe', () => ({
   isStripeConfigured: () => true,
+  stripePriceMatchesPlan: vi.fn().mockResolvedValue(true),
   reconcileCheckout: vi.fn(),
   expireStripeCheckoutSession: vi.fn().mockResolvedValue({ status: 'expired' }),
   createStripeCustomer: vi.fn().mockResolvedValue({ id: 'cus_1', email: 'a@b.se', name: 'Acme' }),
@@ -49,7 +50,7 @@ import { POST } from '../route'
 const VERSION_ID = '11111111-1111-4111-8111-111111111111'
 const PERIOD_ID = '22222222-2222-4222-8222-222222222222'
 
-const version = { id: VERSION_ID, plan_id: 'plan-1', status: 'active', price_excl_vat: 990, currency: 'SEK', billing_interval: 'one_time', stripe_price_id: 'price_1' }
+const version = { id: VERSION_ID, plan_id: 'plan-1', status: 'active', price_excl_vat: 990, currency: 'SEK', billing_interval: 'one_time', stripe_price_id: 'price_1', stripe_product_id: 'prod_remote', stripe_tax_behavior: 'exclusive' }
 const plan = { id: 'plan-1', code: 'year_end_one_time', name: 'Bokslut', product_id: 'prod-1', status: 'active' }
 const product = { id: 'prod-1', code: 'year_end', product_type: 'one_time', status: 'active', stripe_tax_code: 'txcd_x' }
 
@@ -192,6 +193,24 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     expect(status).toBe(403)
   })
 
+  it.each(['mismatch', 'unavailable'])('Å1 stops before creating a customer on a price %s', async mode => {
+    const stripe = await import('@/lib/billing/stripe')
+    for (const data of [version, plan, product, { id: PERIOD_ID, period_end: '2024-12-31' }, null, null, null, null, null]) {
+      enqueueService({ data, error: null })
+    }
+    const compare = vi.mocked(stripe.stripePriceMatchesPlan)
+    if (mode === 'mismatch') compare.mockResolvedValueOnce(false)
+    else compare.mockRejectedValueOnce(new Error('timeout'))
+    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID, fiscalPeriodId: PERIOD_ID }))
+    expect(response.status).toBe(mode === 'mismatch' ? 409 : 503)
+    expect(compare).toHaveBeenCalledWith(expect.objectContaining({
+      priceId: 'price_1', productId: 'prod_remote', amount: 990, currency: 'SEK',
+      interval: 'one_time', taxCode: 'txcd_x', taxBehavior: 'exclusive', versionId: VERSION_ID,
+    }))
+    expect(stripe.createStripeCustomer).not.toHaveBeenCalled()
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+  })
+
   it.each([true,false])('creates the checkout session with the fiscal period bound in metadata, new=%s', async prepare => {
     const { createStripeCheckoutSession } = await import('@/lib/billing/stripe')
     enqueueService({ data: version, error: null })
@@ -267,6 +286,19 @@ describe('POST /api/billing/checkout — base plans', () => {
       expect(response.status).toBe(200)
       expect(createStripeCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ trialPeriodDays: expected }))
     }
+  })
+
+  it('Å1 rejects a subscription whose Stripe price no longer matches', async () => {
+    const stripe = await import('@/lib/billing/stripe')
+    vi.mocked(stripe.stripePriceMatchesPlan).mockResolvedValueOnce(false)
+    for (const data of [
+      { ...baseVersion, trial_days: 0 }, { ...plan, is_public: true, audience_type: 'company' },
+      baseProduct, null, null, { stripe_customer_id: 'cus_1' }, null, null, null,
+    ]) enqueueService({ data, error: null })
+    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID }))
+    expect(response.status).toBe(409)
+    expect(stripe.stripePriceMatchesPlan).toHaveBeenCalledWith(expect.objectContaining({ interval: 'month', amount: 199 }))
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
   })
 
   it.each(['price', 'tax'])('stops before checkout with a blank %s setting', async field => {
