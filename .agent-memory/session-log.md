@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med b49e54f6
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. SIE tar med använda inaktiverade konton, kostnadsställen och projekt. Jämförelseårets resultat läses parallellt med ingående balans. Komplett export mätt med 100 000 verifikationer föregående år och vid samtidiga kundbyten.
+
 ## 2026-12-30 — omprov till och med c827ade9
 
 309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

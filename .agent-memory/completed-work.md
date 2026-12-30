@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med b49e54f6
+
+F17 och F70. SIE tar med använda inaktiverade konton, kostnadsställen och projekt. Jämförelseårets resultat läses parallellt med ingående balans. Komplett export mätt med 100 000 verifikationer föregående år och vid samtidiga kundbyten.
+
 ## 2026-12-30 — omprov till och med c827ade9
 
 Å2 är lokalt verifierad. Skattekontrollen ensam gav differens när förberedd justering räknades in. Den andra feltypen gäller funktionsuppslag vid valutaomvärdering. För R3 stoppar migreringsverktyget automatisk körning vid luckor. Alla 493 registrerade kontrollsummor matchar.

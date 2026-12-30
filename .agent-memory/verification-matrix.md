@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med b49e54f6
+
+Bygget av b49e54f6 skapade 365 av 365 sidor och rutter. 8 780 av 8 780 enhetsprov i 678 filer, typkontroll, ESLint på ändrade filer och projektkontroller passerade. 23 SIE-filer kontrollerades före och efter ändringen. Medianen för fyra upprepade exporter per version sjönk från 14,19 till 6,95 sekunder. Efter ändringen klarades 282 av 282 listkontroller och 12 av 12 kundbyten, men inget byte klarade tre sekunder. Bank- och AI-tjänster var inte konfigurerade lokalt. Inga nya migreringar, produktionsändringar, betalningar eller inlämningar.
+
 ## 2026-12-30 — omprov till och med c827ade9
 
 Lokalt verifierades migreringsverktyget mot en tom databas, en testliggare med lucka, 493 poster från basen och en komplett liggare med 577 poster. I luckprovet bevarades 108 av 108 rader. Registerprovet kördes med återställning. 36 av 36 riktade PostgreSQL-prov, typkontroll, ESLint på ändrade skript och projektkontroller passerade. Applikationskoden är oförändrad sedan ad3ecded där 8 777 enhetsprov och bygget med 365 sidor och rutter passerade. Ingen produktionsändring eller ny migrering.
