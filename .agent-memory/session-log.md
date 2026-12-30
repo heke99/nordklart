@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 8de36b6e
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 skiljer tillfälliga läsfel från databasundantag för kontoplan, verifikationer och leverantörsfakturor. För F70 delar kundlistan och båda layouterna medlemsuppslag inom samma sidvisning. Det går att försöka igen när byråuppgifter saknas på grund av fel. Fördröjda och avbrutna byten mäts per steg utan kunduppgifter.
+
 ## 2026-12-30 — omprov till och med 65b88689
 
 307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

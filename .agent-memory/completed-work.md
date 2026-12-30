@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 8de36b6e
+
+F17 skiljer tillfälliga läsfel från databasundantag för kontoplan, verifikationer och leverantörsfakturor. För F70 delar kundlistan och båda layouterna medlemsuppslag inom samma sidvisning. Det går att försöka igen när byråuppgifter saknas på grund av fel. Fördröjda och avbrutna byten mäts per steg utan kunduppgifter.
+
 ## 2026-12-30 — omprov till och med 65b88689
 
 F17 och F70 har omprov av avbrutna användaruppslag och tjänsteläsningar. SIE och bokslut skiljer ofullständigt besked från saknad åtkomst. Å1 och KÖP-6 följer upp öppna tilläggslänkar. Trafexa Nordic AB i testläge hade sju matchande priser, sju obetalda kassor och inga registreringar i Stripe Tax. Å4 har lokala omprov av noter vid nollsummeringar och periodnamn.

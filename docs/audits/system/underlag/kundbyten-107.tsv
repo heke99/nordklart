@@ -1,0 +1,17 @@
+version	serie	bredd	mål	byte_ms	tillbaka_till_lista_ms	till_navigering_ms	till_svarshuvud_ms	till_dom_ms	till_synligt_ms	navigeringar	utfall	svar_post
+8de36b6e	single107	1440	Testkund 1	3213	-	655	1396	683	479	1	ok	200
+8de36b6e	single107	390	Testkund 99	3979	-	848	1375	740	1016	1	ok	200
+8de36b6e	single107	1440	Testbolag A	2312	2555	444	1455	228	184	1	ok	200
+8de36b6e	single107	390	Testbolag A	4052	2938	1255	503	1758	537	1	ok	200
+8de36b6e	new107a	1440	Testkund 1	20917	-	10323	9196	1099	298	1	ok	200
+8de36b6e	new107a	390	Testkund 99	21548	-	14957	5285	389	916	1	ok	200
+8de36b6e	new107a	1440	Testbolag A	1439	1719	249	539	391	259	1	ok	200
+8de36b6e	new107a	390	Testbolag A	1475	1634	444	533	280	218	1	ok	200
+8de36b6e	new107b	1440	Testkund 1	17733	-	8568	8698	344	122	1	ok	200
+8de36b6e	new107b	390	Testkund 99	18563	-	8511	8675	404	974	1	ok	200
+8de36b6e	new107b	1440	Testbolag A	2474	1575	796	1188	235	255	1	ok	200
+8de36b6e	new107b	390	Testbolag A	2392	1742	1262	634	257	239	1	ok	200
+8de36b6e	new107c	1440	Testkund 1	16222	-	11754	4295	78	96	1	ok	200
+8de36b6e	new107c	390	Testkund 99	16654	-	11754	4295	90	515	1	ok	200
+8de36b6e	new107c	1440	Testbolag A	988	1025	253	308	276	152	1	ok	200
+8de36b6e	new107c	390	Testbolag A	1352	867	460	596	29	266	1	ok	200
