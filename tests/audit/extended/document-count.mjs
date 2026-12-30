@@ -8,9 +8,9 @@ import { fixture, login, sql, uuid } from './local.mjs'
 const result = await build({
   entryPoints: ['lib/worklist/categories.ts'], bundle: true, write: false, platform: 'node', format: 'cjs',
 })
-const module = { exports: {} }
+const compiled = { exports: {} }
 new Function('module', 'exports', 'require', result.outputFiles[0].text)(
-  module, module.exports, createRequire(import.meta.url),
+  compiled, compiled.exports, createRequire(import.meta.url),
 )
 const company = uuid(fixture.company)
 const expected = Number(sql(`select count(*) from journal_entries e
@@ -25,7 +25,7 @@ assert(expected > 1000)
 const s = await login('labconsultant247')
 try {
   const started = performance.now()
-  const actual = await module.exports.countVerifikatMissingDocument(s.client, company)
+  const actual = await compiled.exports.countVerifikatMissingDocument(s.client, company)
   assert.equal(actual, expected)
   console.log('SQL = PostgREST', actual, Math.round(performance.now()-started), 'ms')
 } finally {
