@@ -42,7 +42,7 @@ const db = {
     let rows = tables[table] ?? []
     const result = () => ({ data: rows, count: rows.length, error: null })
     return {
-      select() { return this }, order() { return this }, limit() { return this },
+      select() { return this }, not() { return this }, order() { return this }, limit() { return this },
       lte() { return this }, or() { return this }, update() { return this },
       insert: async () => ({ error: null }),
       eq(key: string, value: unknown) { rows = rows.filter(r => r[key] === value); return this },
@@ -307,4 +307,20 @@ it.each([
   await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/error=/)
   expect(newSchedule).not.toHaveBeenCalled()
   expect(tables.company_subscription_change_requests[0].status).toBe('failed')
+})
+
+it('Å1 disables the offer when only the Stripe product reference is missing', async () => {
+  const { checkFeatureAccess } = await import('@/lib/platform/entitlements')
+  for (let i = 0; i < 4; i++) vi.mocked(checkFeatureAccess).mockResolvedValueOnce({ allowed: false, reason: 'missing_entitlement' })
+  tables.company_subscriptions = []
+  tables.platform_products = [{
+    id: 'base', product_type: 'subscription', status: 'active', stripe_tax_code: 'txcd_10103001',
+  }]
+  Object.assign(tables.platform_price_plans[1], {
+    product_id: 'base', code: 'company_plus', status: 'active', audience_type: 'company', is_public: true,
+  })
+  Object.assign(tables.platform_plan_versions[1], { trial_days: 14, stripe_product_id: ' ' })
+  expect(await customerView()).toContain('Inte redo för betalning')
+  tables.platform_plan_versions[1].stripe_product_id = 'prod_plus'
+  expect(await customerView()).toContain('Välj plan')
 })
