@@ -42,7 +42,7 @@ window.tables={
   platform_company_overview_v:Array.from({length:1101},(_,i)=>({id:String(i),name:'Bolag '+i,entity_type:i%2?'enskild_firma':'aktiebolag',pending_inbox_count:[0,2,100,101,1100].includes(i)?1:0,org_number:i===1100?'5560125790':'5555555555'}))
 }
 window.db={
-  auth:{getUser:async()=>({data:{user:{id:'me'}}})},
+  auth:{getUser:async()=>window.failure==='session'?{data:{user:null},error:{status:503}}:{data:{user:{id:'me'}}}},
   from(table){
     let rows=tables[table],from=0,to=999
     const query={
@@ -137,6 +137,12 @@ async function F118(page){
 }
 
 async function F17(page){
+  await fail(page,'session')
+  await show(page,'clients')
+  assert.match(await page.getByRole('alert').innerText(),/Inloggningstjänsten svarar inte/)
+  assert.equal(await button(page,'Försök igen').count(),1)
+  assert.equal(await button(page,'Öppna Prov AB').count(),0)
+  await fail(page,'none')
   await page.evaluate(()=>{for(const member of tables.agency_members)member.role='accountant'})
   await show(page,'clients')
   assert.equal(await button(page,'Öppna Prov AB').count(),1)
