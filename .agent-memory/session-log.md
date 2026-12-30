@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 9d166c7c
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70 stämmer av kundkopplingar mellan två läsningar och delar uppslag inom en och samma rendering. Å3 frågar efter historik vid direkt K3-val. Å4 har skärpt K3-kontroll av historik och jämförelsetal. KÖP-6 och Å1 har omprov av dubbla betalningar, delåterbetalningar och köpstopp med migration 577.
+
 ## 2026-12-30 — omprov till och med 0fefca89
 
 307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

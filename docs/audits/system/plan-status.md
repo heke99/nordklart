@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 0fefca89 den 30 december 2026
+## Verifiering till och med 9d166c7c den 30 december 2026
+
+**307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [tio öppna fynd och externa kontroller](slutprov.md) och [kundbyten, dubbelbetalningar och K3](slutprov-omgang-103.md).
+
+F17 och F70 stämmer av kundkopplingar mellan två läsningar och delar uppslag inom en och samma rendering. Å3 frågar efter historik vid direkt K3-val. Å4 har skärpt K3-kontroll av historik och jämförelsetal. KÖP-6 och Å1 har omprov av dubbla betalningar, delåterbetalningar och köpstopp med migration 577.
+
+Slutbygget 9d166c7c skapade 363 av 363 sidor. 8 323 av 8 323 enhetsprov i 665 filer passerade. 1 066 av 1 066 PostgreSQL-prov i 166 filer passerade med 577 migreringar vid 75f06610. Inga efterföljande SQL-ändringar. Typkontroll och projektkontroller passerade på 1b30f1ed. Lint och kategoriprovet för det efterföljande mätverktyget passerade också. Sex prislänkar, fem skärmbredder och två simulerade sessionsavbrott kontrollerades igen i slutbygget. Lastproven på 27ee7c55 gav 748 av 750 kompletta kundvyer och 750 av 750 blandade svar. Extraprovet gav 250 av 250 i vardera gruppen. Kundbyten under samtidig last tog 35 och 36 sekunder. Se slutprov-omgang-103.md.
+
+Se docs/audits/system/slutprov.md för tio öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag, Å2 och R3 mot historiska loggar samt F09, F17 och F70 med separat lastgenerator.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## Tidigare verifiering till och med 0fefca89 den 30 december 2026
 
 **307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 
