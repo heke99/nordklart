@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 0fefca89
+
+Bygget d5cd99ac skapade 363 av 363 sidor. 8 290 av 8 290 enhetsprov i 664 filer passerade på samma version. Efter datumkontrollen i d3c87e71 passerade 361 av 361 riktade prov i 27 filer, typkontroll och lint. Slutversionen 0fefca89 klarade projektkontrollerna och 1 061 av 1 061 PostgreSQL-prov i 164 filer med 576 migreringar i den lokala kopian. Sex prislänkar, fyra avbrutna databasuppslag och fyra kundbyten verifierades i det byggda gränssnittet. Med slutlig SQL var 750 av 750 kundvyer kompletta och 750 av 750 blandade anrop korrekta. Vid ytterligare 248 samtidiga anrop tog kundbyten 11 respektive 22 sekunder. Tidsmålen kvarstår. Se slutprov-omgang-102.md.
+
 ## 2026-12-30 — omprov till och med 559362cf
 
 Bygget 559362cf skapade 363 av 363 sidor. 8 264 av 8 264 enhetsprov i 662 filer och 1 056 av 1 056 PostgreSQL-prov i 163 filer passerade med 572 migrationer i den lokala databasen. Typkontroll och projektkontroller passerade. Efter borttagning av en oanvänd testimport passerade lint och båda berörda proven igen. Sex lokala prislänkar, fyra avbrutna databasuppslag och fyra kundbyten vid 390 och 1 440 pixlar gav rätt innehåll. Kundvyn var komplett i 719 av 750 fall, blandade anrop i 750 av 750. Två kundbyten med 248 övriga anrop tog 32 och 34 sekunder. Tidsmålen missades. Se slutprov-omgang-101.md.

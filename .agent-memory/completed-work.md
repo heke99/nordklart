@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 0fefca89
+
+F17 och F70 har separata frågor för ett och flera bolag samt entydig sortering efter migration 576. 50 203 rader stämde före och efter. Å4 och F65 följer avskrivningar, vändningar och ersättningar från rapport till försäljning med migration 574. Å1 och KÖP-6 har omprov av förhandsbesked, rabatter och misslyckad momsberäkning.
+
 ## 2026-12-30 — omprov till och med 559362cf
 
 Å1 och KÖP-6 stämmer av nya kassasessioner mot erbjudna belopp och provtid med migration 572. Å4 prövar omsättning före avrundning och hämtar avskrivningar från planer med bokförda verifikat. F17 och F70 har omförsök vid två läsuppslag och separata kontroller av tabell och väljare. Å2 och R3 har ny dokumentation av versionshistoriken.
