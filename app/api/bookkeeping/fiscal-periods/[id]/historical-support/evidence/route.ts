@@ -6,6 +6,28 @@ import { createServiceClient } from '@/lib/supabase/server'
 
 const CATEGORIES = new Set(['ar', 'ap', 'ar_item', 'ap_item', 'equity', 'tax', 'vat'])
 
+// Keep numeric(18,2) values as decimal strings for PostgreSQL. At the top
+// of that range conversion to a JS number can silently drop several öre.
+function equityDetails(form: FormData, balance: string) {
+  const read = (field: string) => String(form.get(field) ?? '').trim().replace(',', '.')
+  const details = {
+    opening_equity: read('opening_equity'),
+    increases: read('increases'),
+    decreases: read('decreases'),
+    current_year_result: read('current_year_result'),
+  }
+  if (![balance, ...Object.values(details)].every(value => /^-?\d{1,16}(?:\.\d{1,2})?$/.test(value))
+    || details.increases.startsWith('-') || details.decreases.startsWith('-')) return null
+
+  const ore = (amount: string) => {
+    const [whole, fraction = ''] = amount.split('.')
+    return BigInt(whole + fraction.padEnd(2, '0'))
+  }
+  const closing = ore(details.opening_equity) + ore(details.increases)
+    - ore(details.decreases) + ore(details.current_year_result)
+  return closing === ore(balance) ? details : null
+}
+
 export const POST = withRouteContext(
   'period.historical_support_evidence',
   async (request, ctx, { params }: { params: Promise<{ id: string }> }) => {
@@ -36,6 +58,15 @@ export const POST = withRouteContext(
     ) {
       return NextResponse.json(
         { error: { code: 'VALIDATION_ERROR', message: 'Underlag och verifieringsuppgifter krävs.' } },
+        { status: 400 },
+      )
+    }
+    const details = category === 'equity' ? equityDetails(form, balanceRaw) : {}
+    if (!details) {
+      return NextResponse.json(
+        { error: { code: 'VALIDATION_ERROR', message:
+          'Ange alla fyra belopp med högst två decimaler. Ökningar och minskningar ska vara minst noll. Ingående eget kapital plus ökningar minus minskningar plus årets resultat ska motsvara verifierat saldo.',
+        } },
         { status: 400 },
       )
     }
@@ -106,16 +137,8 @@ export const POST = withRouteContext(
           : await db.rpc('record_historical_balance_reconciliation', {
               ...common,
               p_category: category,
-              p_verified_balance: Number(balanceRaw),
-              p_details:
-                category === 'equity'
-                  ? {
-                      opening_equity: Number(form.get('opening_equity') ?? 0),
-                      increases: Number(form.get('increases') ?? 0),
-                      decreases: Number(form.get('decreases') ?? 0),
-                      current_year_result: Number(form.get('current_year_result') ?? 0),
-                    }
-                  : {},
+              p_verified_balance: category === 'equity' ? balanceRaw : Number(balanceRaw),
+              p_details: details,
             })
       if (result.error) throw result.error
       persisted = true

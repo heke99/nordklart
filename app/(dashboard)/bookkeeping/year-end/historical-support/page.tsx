@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/table'
 import { useToast } from '@/components/ui/use-toast'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
+import { EquityEvidenceFields } from './EquityEvidenceFields'
 import { DividendDecisionCard } from '@/components/bokslut/DividendDecisionCard'
 import {
   HISTORICAL_WORKPAPER_LABELS,
@@ -160,6 +161,7 @@ export default function HistoricalSupportPage() {
   const [loading, setLoading] = useState(true)
   const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [evidenceCategory, setEvidenceCategory] = useState('ar')
   const [selectedWorkpapers, setSelectedWorkpapers] = useState<Set<string>>(new Set())
   const focus = search.get('focus')
 
@@ -348,7 +350,8 @@ export default function HistoricalSupportPage() {
     event.preventDefault()
     if (!periodId) return
     setBusy(true)
-    const form = new FormData(event.currentTarget)
+    const element = event.currentTarget
+    const form = new FormData(element)
     try {
       const response = await fetch(
         `/api/bookkeeping/fiscal-periods/${encodeURIComponent(periodId)}/historical-support/evidence${suffix}`,
@@ -362,7 +365,8 @@ export default function HistoricalSupportPage() {
       ))
       toast({ title: 'Verifierat', description: 'Underlaget är arkiverat och differensen är noll.' })
       setRefresh((value) => value + 1)
-      event.currentTarget.reset()
+      element.reset()
+      setEvidenceCategory('ar')
     } catch (submitError) {
       toast({
         title: 'Kunde inte verifiera',
@@ -740,7 +744,7 @@ export default function HistoricalSupportPage() {
             <CardContent>
               <form onSubmit={submitEvidence} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 <Field label="Kontroll">
-                  <select name="category" required className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+                  <select name="category" required value={evidenceCategory} onChange={event => setEvidenceCategory(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
                     <option value="ar">Extern kundreskontra</option>
                     <option value="ap">Extern leverantörsreskontra</option>
                     <option value="equity">Eget kapital</option>
@@ -752,13 +756,11 @@ export default function HistoricalSupportPage() {
                 <Field label="Metod"><Input name="verification_method" defaultValue="Manuellt underlag" required /></Field>
                 <Field label="Kommentar"><Input name="comment" required /></Field>
                 <Field label="Underlag"><Input name="file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required /></Field>
+                <EquityEvidenceFields category={evidenceCategory} />
                 <div className="sm:col-span-2 lg:col-span-5 flex justify-end">
                   <Button disabled={busy} type="submit">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Verifiera mot huvudboken</Button>
                 </div>
               </form>
-              <p className="mt-3 text-xs text-muted-foreground">
-                För eget kapital ska saldot även motsvara ingående kapital + ökningar − minskningar + årets resultat. De utökade fälten kan skickas via API.
-              </p>
             </CardContent>
           </Card>
 
