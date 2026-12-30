@@ -208,6 +208,17 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
 export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Problem[] {
   const rows = input.forvaltningsberattelse.flerarsoversikt
   const problems: Problem[] = [...(input.sourceProblems ?? [])]
+  // A zero total still represents a comparison year. Without period1 and
+  // balans1 the writer would omit even nonzero items that cancel each other.
+  const prior = input.previousPeriod
+  const range = input.forvaltningsberattelse.flerarsPerioder[1]
+  const validComparison = input.isFirstFiscalYear
+    ? !prior && !range && rows.length <= 1 && input.totals.tillgangar.previous == null && input.totals.aretsResultat.previous == null
+    : prior && range && prior.start === range.start && prior.end === range.end &&
+      prior.start <= prior.end && prior.end < input.period.start
+  if (!validComparison && !problems.some(problem => problem.code === 'K2_COMPARATIVE_PERIOD')) {
+    problems.push({ code: 'K2_COMPARATIVE_PERIOD', message: 'Kontrollera jämförelseperioden och dess datum i flerårsöversikten före inlämning.' })
+  }
   for (const column of ['current', 'previous'] as const) {
     if (column === 'previous' && input.isFirstFiscalYear && !input.previousPeriod) continue
     const row = rows[column === 'current' ? 0 : 1]

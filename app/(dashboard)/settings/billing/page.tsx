@@ -1,4 +1,4 @@
-import { isStripeCheckoutConfigured, stripeCataloguePrice } from '@/lib/billing/stripe'
+import { catalogueVat, isStripeCheckoutConfigured, stripeCataloguePrice } from '@/lib/billing/stripe'
 import { validTrialDays } from '@/lib/billing/trial'
 import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic'
 type PlanRow = { id: string; product_id: string; code: string; name: string; description: string | null; status: string; is_public: boolean | null; audience_type: string | null }
 type ProductRow = { stripe_tax_code: string | null; id: string; code: string; product_type: 'subscription' | 'addon' | 'one_time'; status: string }
 type VersionRow = { vat_rate: number | string; stripe_tax_behavior: string; trial_days: number; id: string; plan_id: string; price_excl_vat: number | string; currency: string; billing_interval: string; stripe_price_id: string | null; stripe_product_id: string | null; status: string; effective_from: string; grace_days: number }
-type SubscriptionRow = { id: string; plan_version_id: string | null; status: string; current_period_end: string | null; grace_ends_at: string | null; external_provider: string | null; cancel_at_period_end: boolean }
+type SubscriptionRow = { trial_ends_at: string | null; id: string; plan_version_id: string | null; status: string; current_period_end: string | null; grace_ends_at: string | null; external_provider: string | null; cancel_at_period_end: boolean }
 type ItemRow = { id: string; plan_version_id: string; status: string; current_period_end: string | null; grace_ends_at: string | null; quantity: number | string }
 type GrantRow = { id: string; grant_type: string; status: string; starts_at: string; expires_at: string | null }
 type PeriodRow = { id: string; name: string; period_start: string; period_end: string; arsredovisning_narratives: unknown }
@@ -29,6 +29,32 @@ type BankgiroRow = { id: string; status: string; provider_setup_status: string |
 
 const money = (value: number | string, currency = 'SEK') => new Intl.NumberFormat('sv-SE', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value))
 const date = (value: string | null) => value ? stockholmToday(new Date(value)) : '–'
+
+function versionVat(version: VersionRow) {
+  return catalogueVat(version.price_excl_vat, version.stripe_tax_behavior, version.vat_rate)
+}
+
+function versionPrice(version: VersionRow) {
+  const vat = versionVat(version)
+  if (version.stripe_tax_behavior === 'inclusive' && !vat) return 'Pris inklusive moms behöver bekräftas'
+  const amount = vat?.inclusive ? vat.gross : version.price_excl_vat
+  const interval = version.billing_interval === 'year' ? 'årsvis' : 'månadsvis'
+  return `${money(amount, version.currency)} ${vat?.inclusive ? 'inkl.' : 'exkl.'} moms · ${interval}`
+}
+
+function periodLabel(subscription: SubscriptionRow) {
+  const period = subscription.current_period_end
+  if (subscription.status !== 'trialing') {
+    return period ? `nuvarande period slutar ${date(period)}` : 'periodens slutdatum behöver bekräftas'
+  }
+  // The Stripe sync records the trial boundary as current_period_end. Other
+  // subscriptions can have a separate trial_ends_at. Never add list-price days.
+  const trial = subscription.trial_ends_at
+  if ((!trial && !period) || (trial && period && Date.parse(trial) !== Date.parse(period))) {
+    return 'Provperiodens slutdatum behöver bekräftas. Kontakta Nordklart.'
+  }
+  return `Provperioden slutar ${date(trial ?? period)}`
+}
 
 const statusLabel = (status?: string | null) => {
   const labels: Record<string, string> = {
@@ -83,6 +109,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
 
   const [
     subscriptionsRes,
+    subscriptionHistoryRes,
     itemsRes,
     grantsRes,
     purchasesRes,
@@ -97,7 +124,11 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     baseFeatureAccess,
     yearEndAccess,
   ] = await Promise.all([
-    supabase.from('company_subscriptions').select('id,plan_version_id,status,current_period_end,grace_ends_at,external_provider,cancel_at_period_end').eq('company_id', companyId).order('created_at', { ascending: false }).limit(10),
+    supabase.from('company_subscriptions')
+      .select('id,plan_version_id,status,current_period_end,trial_ends_at,grace_ends_at,external_provider,cancel_at_period_end')
+      .eq('company_id', companyId).in('status', ['trialing', 'active', 'past_due', 'paused'])
+      .order('created_at', { ascending: false }).limit(1),
+    supabase.from('company_subscriptions').select('id').eq('company_id', companyId).limit(1),
     supabase.from('company_subscription_items').select('id,plan_version_id,status,current_period_end,grace_ends_at,quantity').eq('company_id', companyId).order('created_at', { ascending: false }).limit(20),
     supabase
       .from('commercial_access_grants')
@@ -127,7 +158,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.yearEndProjects),
   ])
 
-  const subscriptions = (subscriptionsRes.data ?? []) as SubscriptionRow[]
+  const activeSubscription = (subscriptionsRes.data?.[0] ?? null) as SubscriptionRow | null
   const items = (itemsRes.data ?? []) as ItemRow[]
   const grants = (grantsRes.data ?? []) as GrantRow[]
   const purchases = (purchasesRes.data ?? []) as PurchaseRow[]
@@ -144,7 +175,6 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const planById = new Map(plans.map((plan) => [plan.id, plan]))
   const productById = new Map(products.map((product) => [product.id, product]))
   const versionById = new Map(versions.map((version) => [version.id, version]))
-  const activeSubscription = subscriptions.find((subscription) => ['trialing', 'active', 'past_due', 'paused'].includes(subscription.status)) ?? null
   const currentVersion = activeSubscription?.plan_version_id ? versionById.get(activeSubscription.plan_version_id) : null
   const currentPlan = currentVersion ? planById.get(currentVersion.plan_id) : null
   const activeBase = Boolean(activeSubscription && ['trialing', 'active'].includes(activeSubscription.status))
@@ -201,8 +231,8 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         taxBehavior: version.stripe_tax_behavior, vatRate: version.vat_rate, taxCode: product.stripe_tax_code,
       })
       // Checkout checks the entire company history, including ended subscriptions.
-      const trialDays = subscription && !subscriptionsRes.error && validTrialDays(version.trial_days)
-        ? subscriptions.length ? 0 : version.trial_days
+      const trialDays = subscription && !subscriptionsRes.error && !subscriptionHistoryRes.error && validTrialDays(version.trial_days)
+        ? activeSubscription || subscriptionHistoryRes.data?.length ? 0 : version.trial_days
         : null
       return {
         id: version.id,
@@ -299,13 +329,40 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Hantera Nordklart för ditt företag</h1>
         <p className="mt-3 max-w-3xl text-muted-foreground">Se aktiv plan, tillägg, bokslutsköp och Bankgiro-status på ett ställe. Du ser planerade ändringar och datum under Abonnemang och tillägg.</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border bg-background/70 p-5"><p className="text-sm text-muted-foreground">Basplan</p><p className="mt-1 text-lg font-semibold">{currentPlan?.name ?? (hasComplimentaryFullAccess ? 'Full Access · kostnadsfri' : 'Ingen aktiv basplan')}</p><p className="mt-2 text-sm text-muted-foreground">{currentVersion ? `${money(currentVersion.price_excl_vat, currentVersion.currency)} exkl. moms · ${currentVersion.billing_interval === 'year' ? 'årsvis' : 'månadsvis'} · nuvarande period slutar ${date(activeSubscription?.current_period_end ?? null)}` : hasComplimentaryFullAccess ? 'Alla ordinarie Nordklart-funktioner är aktiva utan abonnemangsplan. Bankgiro kräver separat åtkomst.' : 'Välj en plan för löpande Nordklart-tjänster.'}</p>{activeSubscription?.status === 'past_due' && activeSubscription.grace_ends_at ? <p className="mt-2 text-xs font-medium text-warning-foreground">Betalning saknas. Tillgång gäller till {date(activeSubscription.grace_ends_at)}.</p> : null}{activeSubscription?.cancel_at_period_end ? <p className="mt-2 text-xs font-medium text-warning-foreground">Uppsägning är planerad. Abonnemanget avslutas {date(activeSubscription.current_period_end)}.</p> : null}{upcomingVersion ? <p className="mt-2 text-xs text-muted-foreground">Nytt listpris {money(upcomingVersion.price_excl_vat, upcomingVersion.currency)} exkl. moms från {date(upcomingVersion.effective_from)}. Ändringar av ditt avtalspris meddelas separat.</p> : null}</div>
+          <div className="rounded-2xl border bg-background/70 p-5">
+            <p className="text-sm text-muted-foreground">Basplan</p>
+            <p className="mt-1 text-lg font-semibold">
+              {subscriptionsRes.error ? 'Abonnemanget kunde inte kontrolleras' : activeSubscription
+                ? currentPlan?.name ?? 'Befintligt abonnemang'
+                : hasComplimentaryFullAccess ? 'Full Access · kostnadsfri' : 'Ingen aktiv basplan'}
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {subscriptionsRes.error ? 'Ladda om sidan innan du väljer en plan.' : activeSubscription
+                ? `${currentVersion ? versionPrice(currentVersion) : 'Avtalspriset kunde inte hämtas'} · ${periodLabel(activeSubscription)}`
+                : hasComplimentaryFullAccess
+                  ? 'Alla ordinarie Nordklart-funktioner är aktiva utan abonnemangsplan. Bankgiro kräver separat åtkomst.'
+                  : 'Välj en plan för löpande Nordklart-tjänster.'}
+            </p>
+            {activeSubscription?.status === 'past_due' && activeSubscription.grace_ends_at && (
+              <p className="mt-2 text-xs font-medium text-warning-foreground">Betalning saknas. Tillgång gäller till {date(activeSubscription.grace_ends_at)}.</p>
+            )}
+            {activeSubscription?.cancel_at_period_end && (
+              <p className="mt-2 text-xs font-medium text-warning-foreground">
+                Uppsägning är planerad. {activeSubscription.current_period_end
+                  ? `Abonnemanget avslutas ${date(activeSubscription.current_period_end)}.`
+                  : 'Slutdatum behöver bekräftas av Nordklart.'}
+              </p>
+            )}
+            {upcomingVersion && !activeSubscription?.cancel_at_period_end && (
+              <p className="mt-2 text-xs text-muted-foreground">Nytt listpris {versionPrice(upcomingVersion)} från {date(upcomingVersion.effective_from)}. Ändringar av ditt avtalspris meddelas separat.</p>
+            )}
+          </div>
           <div className="rounded-2xl border bg-background/70 p-5"><p className="text-sm text-muted-foreground">Aktiva tillägg</p><p className="mt-1 text-lg font-semibold">{activeItems.length}</p><p className="mt-2 text-sm text-muted-foreground">{activeItems.length ? activeItems.map((item) => planById.get(versionById.get(item.plan_version_id)?.plan_id ?? '')?.name ?? 'Tillägg').join(', ') : 'Exempelvis Bankgiro hanteras separat från bokföringsplanen.'}</p></div>
           <div className="rounded-2xl border bg-background/70 p-5"><p className="text-sm text-muted-foreground">Särskild åtkomst</p><p className="mt-1 text-lg font-semibold">{activeGrants.length ? 'Aktiv' : 'Ordinarie plan'}</p><p className="mt-2 text-sm text-muted-foreground">{activeGrants.length ? activeGrants.map((grant) => grantLabel(grant.grant_type)).join(', ') : 'Bankgiro hanteras som separat tillägg.'}</p></div>
         </div>
       </section>
 
-      {canManageBilling ? <BillingActions key={companyId} companyEntity={companyRow?.entity_type} companyFramework={companyRow?.accounting_framework} plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || unavailable} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end, reportFramework: purchaseFramework(period.arsredovisning_narratives, companyRow?.accounting_framework) }))} hasActiveBaseSubscription={activeBase} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequestsUnavailable={Boolean(changeRequestsRes.error)} changeRequests={changeRequests.filter(request => request.subscription_id === activeSubscription?.id).map(request => {
+      {canManageBilling ? <BillingActions key={companyId} companyEntity={companyRow?.entity_type} companyFramework={companyRow?.accounting_framework} plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || unavailable} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end, reportFramework: purchaseFramework(period.arsredovisning_narratives, companyRow?.accounting_framework) }))} cancelAtPeriodEnd={activeSubscription?.cancel_at_period_end} hasActiveBaseSubscription={activeBase} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequestsUnavailable={Boolean(changeRequestsRes.error)} changeRequests={changeRequests.filter(request => request.subscription_id === activeSubscription?.id).map(request => {
         const version = request.target_plan_version_id ? versionById.get(request.target_plan_version_id) : null
         const plan = version ? planById.get(version.plan_id) : null
         return {
@@ -313,7 +370,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
           requestedAt: request.requested_at, targetPlanVersionId: request.target_plan_version_id,
           effectiveAt: request.effective_at,
           target: version && plan ? {
-            name: plan.name, price: Number(version.price_excl_vat),
+            name: plan.name, price: Number(version.price_excl_vat), vat: versionVat(version),
             currency: version.currency, billingInterval: version.billing_interval,
           } : null,
         }

@@ -461,3 +461,71 @@ it('Å1 grants alone cannot satisfy the checkout requirement for an active subsc
   expect(html).not.toContain('Lägg till tjänst')
   expect(html).not.toContain('Ingen provperiod')
 })
+
+it('Å1 retains the agreed gross price for a retired plan and the pending change, even after its product is archived', async () => {
+  for (const version of tables.platform_plan_versions) Object.assign(version, {
+    stripe_tax_behavior: 'inclusive', vat_rate: 25, stripe_product_id: null,
+  })
+  Object.assign(tables.platform_plan_versions[1], { price_excl_vat: 100.02, billing_interval: 'year' })
+  await submit()
+  const html = await customerView()
+  expect(html).toContain('Basplan Start 248,75 kr inkl. moms · månadsvis')
+  expect(html).toContain('Plus · 125,03 kr / år inkl. moms')
+  expect(html).not.toContain('Plus · 100,02 kr / år exkl. moms')
+})
+
+it('Å1 distinguishes a scheduled inclusive list price from the existing contract', async () => {
+  tables.platform_plan_versions.push({
+    id: 'later', plan_id: 'current', status: 'scheduled', price_excl_vat: 100.02, currency: 'SEK',
+    stripe_tax_behavior: 'inclusive', vat_rate: 25, billing_interval: 'year', effective_from: boundary,
+  })
+  const html = await customerView()
+  expect(html).toContain('Basplan Start 199,00 kr exkl. moms · månadsvis')
+  expect(html).toContain('Nytt listpris 125,03 kr inkl. moms · årsvis från 2026-07-01')
+})
+
+it.each([
+  { trial: boundary, period: null }, { trial: null, period: boundary }, { trial: boundary, period: boundary },
+])('Å1 shows an actual trial boundary in Swedish time, without adding catalogue days %#', async ({ trial, period }) => {
+  Object.assign(tables.company_subscriptions[0], { status: 'trialing', trial_ends_at: trial, current_period_end: period })
+  tables.platform_plan_versions[0].trial_days = 99
+  const html = await customerView()
+  expect(html).toContain('Provperioden slutar 2026-07-01')
+  expect(html).not.toContain('nuvarande period slutar –')
+  expect(html).not.toContain('99 dagars')
+})
+
+it('Å1 does not guess a trial boundary from inconsistent local dates', async () => {
+  Object.assign(tables.company_subscriptions[0], { status: 'trialing', trial_ends_at: '2026-06-29T22:00:00Z' })
+  const html = await customerView()
+  expect(html).toContain('Provperiodens slutdatum behöver bekräftas')
+  expect(html).not.toContain('Provperioden slutar')
+})
+
+it('Å1 finds an existing subscription even after more than ten cancelled rows', async () => {
+  await offerFixture('company_start', 799, 14, 'active')
+  tables.company_subscriptions.unshift(...Array.from({ length: 11 }, (_, i) => ({
+    id: 'ended-' + i, company_id: 'company', status: 'cancelled',
+  })))
+  const html = await customerView()
+  expect(html).toContain('Basplan Start')
+  expect(html).not.toContain('Ingen aktiv basplan')
+  expect(html).not.toContain('Välj plan')
+})
+
+it('Å1 prevents a new change or repeat cancellation on an already ending subscription', async () => {
+  await offerFixture('company_start', 799, 14, 'active')
+  tables.company_subscriptions[0].cancel_at_period_end = true
+  const html = await customerView()
+  expect(html).toContain('Abonnemanget avslutas 2026-07-01')
+  expect(html).not.toContain('Begär planbyte')
+  expect(html).not.toContain('Begär uppsägning')
+})
+
+it('Å1 never describes a missing current price as an absent subscription', async () => {
+  tables.platform_plan_versions.shift()
+  const html = await customerView()
+  expect(html).not.toContain('Ingen aktiv basplan')
+  expect(html).toContain('Avtalspriset kunde inte hämtas')
+  expect(html).toContain('nuvarande period slutar 2026-07-01')
+})

@@ -13,6 +13,7 @@ async function check(browser, width, actor, client, ready, round) {
     join public.companies c on c.id=p.active_company_id where u.email='${email}'`)
   const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: mobile, serviceWorkers: 'block' })
   const prefetch = new Map()
+  const posts = []
   page.on('request', request => {
     const url = new URL(request.url())
     if (url.origin !== origin || !request.headers()['next-router-prefetch']) return
@@ -48,7 +49,10 @@ async function check(browser, width, actor, client, ready, round) {
       let navigationStart, headersAt, appResponse
       let navigations = 0
       const record = request => {
-        if (request.method() === 'POST' && new URL(request.url()).pathname === '/agency/clients') actions.push(request)
+        if (request.method() === 'POST' && ['/agency/clients', '/agency/clients/switch'].includes(new URL(request.url()).pathname)) {
+          actions.push(request)
+          posts.push(new URL(request.url()).pathname)
+        }
         if (request.isNavigationRequest() && new URL(request.url()).pathname === '/app') {
           navigationStart = performance.now()
           navigations++
@@ -86,6 +90,7 @@ async function check(browser, width, actor, client, ready, round) {
         headersMs: Math.round(headersAt - navigationStart), domMs: Math.round(domAt - headersAt),
         visibleMs: Math.round(start + elapsed - domAt) }))
     }
+    assert.deepEqual(posts, targets.map(() => '/agency/clients/switch'))
     const teamPrefetch = prefetch.get('/agency/team') ?? 0
     console.log(JSON.stringify({ width, teamPrefetch, totalPrefetch: [...prefetch.values()].reduce((a, b) => a + b, 0) }))
     if (process.argv.includes('--menu') && !mobile) {

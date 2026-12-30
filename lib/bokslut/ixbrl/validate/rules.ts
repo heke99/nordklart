@@ -64,7 +64,7 @@ const RULES: Rule[] = [
       : issue('1060', 'warn', 'Resultaträkningen verkar sakna belopp — kontrollera att räkenskapsåret innehåller bokförda transaktioner.')
   },
   (input) => {
-    const hasBr = input.totals.tillgangar.current !== 0
+    const hasBr = input.totals.tillgangar.current !== 0 || Object.values(input.br).some(a => a.current !== 0)
     return hasBr
       ? null
       : issue('1064', 'warn', 'Balansräkningen verkar sakna belopp (Summa tillgångar är 0).')

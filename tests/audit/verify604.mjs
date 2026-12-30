@@ -6,12 +6,12 @@ const {chromium}=req('playwright')
 const {build}=req('esbuild')
 const fake={
 'next/navigation':'export const useRouter=()=>({push:x=>window.command=x}),usePathname=()=>"/app"',
-'@/components/ui/use-toast':'export const useToast=()=>({toast:()=>{}})',
+'@/components/ui/use-toast':'export const toast=()=>{window.notified=true},useToast=()=>({toast})',
 'next/link':'export default "a"',
 'next-intl':'export const useTranslations=()=>s=>s',
 '@/contexts/CompanyContext':'export const useCompany=()=>({company:{id:"A"},workspaceType:"company"})',
 '@/components/dashboard/WorkspaceSwitcher':'export default ()=>null',
-'@/lib/company/actions':'export const switchCompany=async x=>{window.opened=x;return {error:"Simulerat fel"}}',
+'@/lib/company/actions':'export const switchCompany=async()=>({error:"Simulerat fel"})',
 '@/lib/branding/service':'export const getBranding=()=>({appName:"Nordklart"})',
 '@/lib/recapt':'export const clearRecaptIdentity=()=>{}',
 }
@@ -49,7 +49,7 @@ createRoot(document.querySelector('main')).render(<App/>)
 `
 const bundle=await build({bundle:true,jsx:'automatic',write:false,metafile:true,define:{'process.env.NODE_ENV':'"production"'},
 stdin:{loader:'tsx',resolveDir:process.cwd(),contents},plugins:[{name:'mocks',setup(b){b.onResolve({filter:/.*/},({path})=>Object.hasOwn(fake,path)?{path,namespace:'fake'}:undefined);b.onLoad({filter:/.*/,namespace:'fake'},({path})=>({contents:fake[path],resolveDir:process.cwd()}))}}]})
-const tw=await req('tailwindcss').compile(read('node_modules/tailwindcss/index.css'))
+const tw=await req('@tailwindcss/node').compile(read('app/globals.css'),{base:process.cwd()+'/app',onDependency:()=>{}})
 const css=tw.build([contents,...Object.keys(bundle.metafile.inputs).filter(k=>k.startsWith('components/')).map(read)].join(' ').split(/[\s'"`]+/))
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
@@ -57,6 +57,12 @@ const page=await browser.newPage()
 page.setDefaultTimeout(30000)
 page.on('pageerror',err=>console.log('error',err))
 await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<main></main>'}))
+await page.route('**/agency/clients/switch',async route=>{
+ const req=route.request()
+ assert.equal(req.method(),'POST')
+ await page.evaluate(id=>{window.opened=id},req.postDataJSON().companyId)
+ await route.fulfill({status:403,json:{code:'company_denied'}})
+})
 await page.goto('http://localhost/')
 await page.addStyleTag({content:css})
 await page.addScriptTag({content:bundle.outputFiles[0].text})
@@ -67,7 +73,13 @@ for(const width of [390,1440]){
  const reachable=await buttons.evaluateAll(btns=>btns.filter(b=>{const r=b.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.width>0 && b.ariaLabel.includes('Långt') && b.closest('table').parentNode.scrollWidth<=b.closest('table').parentNode.clientWidth}).length)
  console.log(width,'reachable',reachable,'scroll',await page.evaluate(()=>document.documentElement.scrollWidth))
  assert.equal(reachable,100)
- for (const i of [0,99]){await buttons.nth(i).focus();await page.keyboard.press('Enter');await page.waitForFunction(x=>window.opened===x,String(i))}
+ for (const i of [0,99]){
+   await page.evaluate(()=>{window.notified=false})
+   await buttons.nth(i).focus()
+   await page.keyboard.press('Enter')
+   await page.waitForFunction(x=>window.opened===x && window.notified,String(i))
+   await page.waitForFunction(()=>!document.querySelector('tbody button:disabled'))
+ }
  for(const text of ['Bokför','Bokför i klump','Avmarkera','Ta bort','Alla bolag','Felsökningsrapport','Administrera bokslut']){
  const btn=page.getByText(text,{exact:true}).last()
  const rect=await btn.boundingBox()

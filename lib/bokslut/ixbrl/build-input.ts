@@ -111,7 +111,10 @@ export async function buildIxbrlInput(
   // comparison values are already locked into the same canonical formal
   // model that projected the PDF rows.
   let previousPeriod: { start: string; end: string } | null = null
-  if (period.previous_period_id) {
+  // The PDF may come from a saved report. Never label its amounts with
+  // another period if the live link changed between the two reads.
+  const priorId = pdfData.prior_period?.id ?? null
+  if (period.previous_period_id && period.previous_period_id === priorId) {
     const { data: prev, error: previousPeriodError } = await supabase
       .from('fiscal_periods')
       .select('id, period_start, period_end')
@@ -121,7 +124,7 @@ export async function buildIxbrlInput(
     if (previousPeriodError) {
       throw new Error(`Jämförelseperioden kunde inte hämtas: ${previousPeriodError.message}`)
     }
-    if (prev) previousPeriod = { start: prev.period_start, end: prev.period_end }
+    if (prev && prev.id === priorId) previousPeriod = { start: prev.period_start, end: prev.period_end }
   }
 
   const mapping = pdfData.formal_report
@@ -137,16 +140,22 @@ export async function buildIxbrlInput(
   // PDF rows are oldest-first; iXBRL columns newest-first. Each row needs the
   // matching fiscal-period range so the document can declare period2/3 +
   // balans2/3 contexts explicitly.
-  const { data: allPeriods } = await supabase
+  const { data: allPeriods, error: periodsError } = await supabase
     .from('fiscal_periods')
     .select('id, name, period_start, period_end')
     .eq('company_id', companyId)
     .order('period_start', { ascending: false })
-  const periodByName = new Map(
-    ((allPeriods ?? []) as Array<{ name: string; period_start: string; period_end: string }>).map(
-      (p) => [p.name, p],
-    ),
-  )
+  if (periodsError) throw new Error(`Flerårsöversiktens perioder kunde inte hämtas: ${periodsError.message}`)
+  type Period = { id: string; name: string; period_start: string; period_end: string }
+  const periodByName = new Map<string, Period | null>()
+  for (const p of (allPeriods ?? []) as Period[]) {
+    periodByName.set(p.name, periodByName.has(p.name) ? null : p)
+  }
+  const previous = pdfData.prior_period && periodByName.get(pdfData.prior_period.name)
+  const priorMismatch = priorId !== (period.previous_period_id ?? null) ||
+    (priorId !== null && (!previous || previous.id !== priorId ||
+      previous.period_start !== previousPeriod?.start || previous.period_end !== previousPeriod?.end))
+  if (priorMismatch) previousPeriod = null
   const flerarsoversikt: FlerarsRow[] = []
   const flerarsPerioder: Array<{ start: string; end: string }> = []
   for (const row of [...pdfData.forvaltningsberattelse.flerarsoversikt].reverse()) {
@@ -167,10 +176,10 @@ export async function buildIxbrlInput(
   // chain is inconsistent; drop the table rather than tag amounts against
   // the wrong period.
   const flerarsMisaligned =
-    (flerarsPerioder.length > 0 && flerarsPerioder[0].start !== period.period_start) ||
+    (flerarsPerioder.length > 0 &&
+      (flerarsPerioder[0].start !== period.period_start || flerarsPerioder[0].end !== period.period_end)) ||
     (flerarsPerioder.length > 1 &&
-      previousPeriod !== null &&
-      flerarsPerioder[1].start !== previousPeriod.start)
+      (!previousPeriod || flerarsPerioder[1].start !== previousPeriod.start || flerarsPerioder[1].end !== previousPeriod.end))
   if (flerarsMisaligned) {
     warnings.push(
       'Flerårsöversikten kunde inte knytas till räkenskapsperioderna — tabellen utelämnas ur iXBRL-dokumentet.',
@@ -181,6 +190,9 @@ export async function buildIxbrlInput(
   // Never rewrite the verified annual overview only in iXBRL. Inconsistent
   // source amounts must remain visible in drafts and block both final files.
   const sourceProblems = annualIntegrityProblems(pdfData)
+  if (priorMismatch) {
+    sourceProblems.push({ code: 'K2_COMPARATIVE_PERIOD', message: 'Jämförelseperioden i PDF-underlaget stämmer inte med iXBRL. Kontrollera föregående räkenskapsår och dess datum.' })
+  }
   if (flerarsMisaligned || flerarsoversikt.length !== pdfData.forvaltningsberattelse.flerarsoversikt.length) {
     sourceProblems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Flerårsöversikten saknar ett entydigt räkenskapsår i iXBRL.' })
   }

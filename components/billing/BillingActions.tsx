@@ -49,6 +49,7 @@ type Props = {
   plans: PurchasablePlan[]
   fiscalPeriods: FiscalPeriod[]
   hasActiveBaseSubscription: boolean
+  cancelAtPeriodEnd?: boolean
   /** Includes access from grants. Add-ons require an actual active subscription. */
   hasBaseCommercialAccess: boolean
   hasComplimentaryFullAccess?: boolean
@@ -153,7 +154,7 @@ function SubscriptionReview({ periods, companyFramework }: { periods: FiscalPeri
   )
 }
 
-export function BillingActions({ companyEntity, companyFramework, plans, fiscalPeriods, hasActiveBaseSubscription, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, changeRequestsUnavailable, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [], yearEndReservedPeriodIds = [] }: Props) {
+export function BillingActions({ companyEntity, companyFramework, plans, fiscalPeriods, hasActiveBaseSubscription, cancelAtPeriodEnd = false, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, changeRequestsUnavailable, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [], yearEndReservedPeriodIds = [] }: Props) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -175,9 +176,10 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
 
   const subscriptionScope = companyEntity === 'enskild_firma' ? soleTraderScope() : annualReportScope
   const needsSubscriptionHelp = Boolean(activeSubscriptionId && !hasActiveBaseSubscription)
+  const ending = hasActiveBaseSubscription && cancelAtPeriodEnd
   const recommendedPlan = useMemo(() => plans.find((plan) => plan.id === preselectedPlanVersionId
-    && !(needsSubscriptionHelp && plan.productType === 'subscription')) ?? null,
-  [plans, preselectedPlanVersionId, needsSubscriptionHelp])
+    && !((needsSubscriptionHelp || ending) && plan.productType === 'subscription')) ?? null,
+  [plans, preselectedPlanVersionId, needsSubscriptionHelp, ending])
   const [targetPlanVersionId, setTargetPlanVersionId] = useState(
     hasActiveBaseSubscription && recommendedPlan?.productType === 'subscription' && recommendedPlan.stripeReady ? recommendedPlan.id : '',
   )
@@ -256,17 +258,20 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
             Du valde <strong>{recommendedPlan.name}</strong> vid registreringen. Planen är markerad nedan. Du kan granska villkoren i kassan innan du beställer.
           </>}
         </div>
-      ) : requestedFeatureName && !needsSubscriptionHelp ? (
+      ) : requestedFeatureName && !needsSubscriptionHelp && !ending ? (
         <div className="mt-5 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning-foreground">
           Din nuvarande åtkomst saknar <strong>{requestedFeatureName}</strong>, men ingen publicerad köpbar tjänst med funktionen kunde hittas. Kontakta Nordklart eller företagets administratör.
         </div>
       ) : null}
 
-      {isAB && (companyFramework !== 'k3' || fiscalPeriods.some(period => period.reportFramework === 'k2')) &&
+      {!ending && !needsSubscriptionHelp && isAB && (companyFramework !== 'k3' || fiscalPeriods.some(period => period.reportFramework === 'k2')) &&
         (hasActiveBaseSubscription ? alternativeBasePlans.length > 0 : !hasBaseCommercialAccess && plans.some(plan => plan.productType === 'subscription')) &&
         <SubscriptionReview periods={fiscalPeriods} companyFramework={companyFramework} />}
 
-      {hasActiveBaseSubscription && (
+      {ending && <p className="mt-4 text-sm">
+        Abonnemanget är redan uppsagt. <SupportLink /> om du vill ändra uppsägningen.
+      </p>}
+      {hasActiveBaseSubscription && !ending && (
         <div className="mt-6 rounded-2xl border bg-background/70 p-5">
           <h3 className="font-semibold">Planbyte eller uppsägning</h3>
           <p className="mt-1 text-sm text-muted-foreground">

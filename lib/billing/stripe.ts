@@ -312,6 +312,13 @@ type StripePlanPrice = {
   vatRate?: number | string
 }
 
+// Existing agreements may predate the current product or its Stripe binding.
+export function catalogueVat(amount: number | string, behavior: string, rate?: number | string) {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(String(amount))) return null
+  const gross = catalogueUnitAmount(amount, 'inclusive', rate)
+  return gross === null ? null : { gross: gross / 100, rate: Number(rate), inclusive: behavior === 'inclusive' }
+}
+
 // Use the same price and rounding for the offer and the server-side comparison.
 // For exclusive prices the gross amount is only an example at the catalogue rate.
 export function stripeCataloguePrice(input: StripePlanPrice) {
@@ -322,11 +329,7 @@ export function stripeCataloguePrice(input: StripePlanPrice) {
       !/^\d+(?:\.\d{1,2})?$/.test(String(input.amount))) return null
   const unitAmount = catalogueUnitAmount(input.amount, input.taxBehavior, input.vatRate)
   if (unitAmount == null) return null
-  const gross = input.taxBehavior === 'inclusive' ? unitAmount : catalogueUnitAmount(input.amount, 'inclusive', input.vatRate)
-  return {
-    unitAmount,
-    vat: gross === null ? null : { gross: gross / 100, rate: Number(input.vatRate), inclusive: input.taxBehavior === 'inclusive' },
-  }
+  return { unitAmount, vat: catalogueVat(input.amount, input.taxBehavior, input.vatRate) }
 }
 
 export async function stripePriceMatchesPlan(input: StripePlanPrice & { priceId: string; versionId: string }): Promise<boolean> {

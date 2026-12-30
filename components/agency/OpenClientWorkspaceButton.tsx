@@ -2,10 +2,9 @@
 
 import { announceCompanySwitch } from '@/lib/company/switch-channel'
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { createWorkspaceSwitch } from '@/lib/agency/workspace-switch'
+import { createWorkspaceSwitch, selectWorkspaceCompany } from '@/lib/agency/workspace-switch'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
 import { toast } from '@/components/ui/use-toast'
-import { switchCompany } from '@/lib/company/actions'
 
 const WorkspaceContext = createContext<{
   pending: string | null
@@ -14,7 +13,7 @@ const WorkspaceContext = createContext<{
 
 export function WorkspaceSwitchGroup({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<string | null>(null)
-  const [open] = useState(() => createWorkspaceSwitch(switchCompany, setPending))
+  const [open] = useState(() => createWorkspaceSwitch(selectWorkspaceCompany, setPending))
   return <WorkspaceContext.Provider value={{ pending, open }}>{children}</WorkspaceContext.Provider>
 }
 

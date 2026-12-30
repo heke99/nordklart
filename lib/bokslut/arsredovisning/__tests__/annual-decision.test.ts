@@ -542,3 +542,83 @@ it('Å4 keeps a free note named Anläggningstillgångar separate from the asset 
   }
   expect(xhtml).not.toContain('href="#not-2"')
 })
+
+const previous = { id: 'prior', name: '2024', period_start: '2024-01-01', period_end: '2024-12-31' }
+
+async function netZeroComparison(mode: 'ok' | 'missing' | 'switched' | 'wrong-end' | 'ambiguous' = 'ok') {
+  const prior = {
+    preClosing: [line('8820'), { ...line('8830'), closing_debit: 100, closing_credit: 0 }],
+    full: [{ ...bank, closing_debit: 25000 }, shares],
+  }
+  const report = buildK2FormalReportModel(
+    { preClosing: [line('3001')], full: [bank, shares, line('2099')] }, prior,
+  )
+  const annualReport: ArsredovisningData = {
+    ...data, formal_report: report, resultatrakning: formalIncomeStatementLines(report),
+    balansrakning: formalBalanceSheetLines(report),
+    prior_period: { id: previous.id, name: previous.name, source_type: 'manually_verified' },
+    framework_assessment: { ...data.framework_assessment!, history: 'second' },
+    forvaltningsberattelse: {
+      ...data.forvaltningsberattelse,
+      turnover_comment: 'Försäljningen startade under året.',
+      flerarsoversikt: [
+        { year: previous.name, net_revenue: 0, result_after_financial: 0, soliditet_pct: 100 },
+        ...fb.flerarsoversikt,
+      ],
+    },
+  }
+  const linked = {
+    ...previous, id: mode === 'switched' ? 'other' : previous.id,
+    period_end: mode === 'wrong-end' ? '2024-12-30' : previous.period_end,
+  }
+  const source = {
+    from(table: string) {
+      const query = db.from(table)
+      if (table === 'fiscal_periods') {
+        query.single = () => ({ data: { ...period, previous_period_id: mode === 'missing' ? null : linked.id } })
+        query.maybeSingle = () => ({ data: linked })
+        const years = mode === 'ambiguous' ? [period, { ...previous, id: 'other' }, previous] : [period, previous]
+        query.order = () => ({ data: years })
+      }
+      return query
+    },
+  }
+  const ix = await buildIxbrlInput(source as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  return { ix, annualReport }
+}
+
+it('Å4 retains prior zero-net contributions in both final documents', async () => {
+  const { ix, annualReport } = await netZeroComparison()
+  const pdf = await renderToBuffer(ArsredovisningPDF({ data: annualReport, isDraft: false }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain('Erhållna koncernbidrag 0 100')
+  expect(text).toContain('Lämnade koncernbidrag 0 -100')
+  const { xhtml } = generateK2IxbrlDocument(ix)
+  const rows = xhtml.split('<tr').filter(row => row.includes('koncernbidrag'))
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toMatch(/contextRef="period1"[^>]*>100</)
+  expect(rows[1]).toMatch(/-<ix:nonFraction [^>]*contextRef="period1"[^>]*>100</)
+})
+
+it.each(['missing', 'switched', 'wrong-end', 'ambiguous'] as const)('Å4 rejects a zero-net comparison with a %s period link', async mode => {
+  const { ix } = await netZeroComparison(mode)
+  expect(runPreflightChecks(ix, todayIso).errors.map(issue => issue.code)).toContain('K2_COMPARATIVE_PERIOD')
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/jämförelseperiod/i)
+  expect(generateK2IxbrlDocument(ix, { isDraft: true }).xhtml).toContain('UTKAST')
+})
+
+it('Å4 checks zero-net comparison contexts again at the time of generation', async () => {
+  const { ix } = await netZeroComparison()
+  ix.previousPeriod = null
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/jämförelseperiod/i)
+})
+
+it('Å4 distinguishes a zero-net balance sheet from one with no posted balances', async () => {
+  const ix = await input()
+  const flags = (full: typeof bank[]) => {
+    const report = buildK2FormalReportModel({ preClosing: [], full }, null)
+    return runPreflightChecks({ ...ix, br: report.br, totals: report.totals }, todayIso).warnings.map(i => i.code)
+  }
+  expect(flags([])).toContain('1064')
+  expect(flags([shares, { ...bank, account_number: '2091', closing_debit: 25000 }])).not.toContain('1064')
+})
