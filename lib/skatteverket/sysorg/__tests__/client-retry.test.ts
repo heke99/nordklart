@@ -4,6 +4,12 @@
  */
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 
+// The service client takes precedence over the caller's client when
+// Supabase is configured. Keep audit writes inside this test in both cases.
+vi.mock('@/lib/supabase/server', () => ({
+  createServiceClient: () => mockSupabase,
+}))
+
 vi.mock('../token', () => ({
   getSkvSysorgAccessToken: vi.fn().mockResolvedValue({
     accessToken: 'token-1',
