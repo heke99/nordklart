@@ -3,7 +3,6 @@ import { agiDates } from '@/lib/tax/agi-dates'
 import { generateAgiDeclaration } from '../agi/generate-declaration'
 import { agiPayment, paymentMatches } from '../agi/payment'
 
-vi.mock('../personnummer', () => ({ decryptPersonnummer: () => '199001011234' }))
 vi.mock('@/lib/events', () => ({ eventBus: { emit: vi.fn() } }))
 
 describe('AGI tax payments', () => {
@@ -23,6 +22,11 @@ describe('AGI tax payments', () => {
     [null, null, 6300, 6598, true, 'generated'],
     [null, null, 6300, 6598, true, 'short_items'],
     [null, null, 6300, 6598, true, 'submitted'],
+    [null, null, 6300, 6598, true, 'renumbered'],
+    [null, null, 6300, 6598, true, 'reused'],
+    [null, null, 6300, 6598, true, 'vanished'],
+    [null, null, 6300, 6598, true, 'removed'],
+    [null, null, 6300, 6598, true, 'no_match'],
     [null, null, 6300, 6598, true, 'pending_signature'],
     [null, null, 6300, 6598, true, 'competing'],
     [6100, null, 6100, 6598, true, null],
@@ -30,12 +34,18 @@ describe('AGI tax payments', () => {
     [6100, 6500, 6100, 6500, true, null],
   ] as const)('December work paid in January with tax=%s fees=%s', async (tax, fee, totalTax, totalAvgifterAmount, absent, status) => {
     const row = {
+      removed_from_agi: status === 'removed' || status === 'no_match',
       line_items: [], line_count: [{ count: status === 'short_items' ? 1 : 0 }],
       employee_id: '10000000-0000-4000-8000-000000000001', gross_salary: 21000,
       tax_withheld: 6300, tax_withheld_override: tax, avgifter_basis: 21000, avgifter_amount: 6598.2,
       avgifter_rate: 0.3142, avgifter_amount_override: fee,
-      employee: { personnummer: 'encrypted', specification_number: 1, f_skatt_status: 'a_skatt' },
+      employee: { personnummer: '199001019802', specification_number: status === 'renumbered' ? 2 : 1, f_skatt_status: 'a_skatt' },
     }
+    const corrected = ['renumbered', 'reused', 'vanished', 'removed', 'no_match'].includes(status ?? '')
+    const prior = [{ personnummer: row.employee.personnummer, specificationNumber: 1 }]
+    if (status === 'reused') prior[0].personnummer = '199001019810'
+    if (status === 'vanished') prior.push({ personnummer: '199001019810', specificationNumber: 2 })
+    if (status === 'no_match') prior[0] = {personnummer: '199001019810', specificationNumber: 2}
     const dates = vi.fn()
     const insert = vi.fn()
     const absences = absent ? ['vab','parental'].map((absence_type,i) => ({
@@ -49,7 +59,7 @@ describe('AGI tax payments', () => {
           select(){return this},limit(){return this},eq(){return this},in(){return this},
           gte(...args:unknown[]){dates(...args);return this},lte(...args:unknown[]){dates(...args);return this},
           insert(payload: unknown){insert(payload);writing=true;return this}, update(payload:unknown){if(table==='agi_declarations')insert(payload);writing=true;return this},
-          maybeSingle:async()=>({data:table==='agi_declarations' && status ? {id:'saved',status,salary_run_id:'old'} : null}),
+          maybeSingle:async()=>({data:table==='agi_declarations' && status ? {id:'saved',status:corrected?'submitted':status,salary_run_id:'old',employee_count:prior.length,individuppgifter:prior} : null}),
           single:async()=>({data:writing?{id:'saved'}:table==='salary_runs'?{
             id:'run',corrects_run_id:'old',status:'booked',payment_date:'2026-01-23',period_year:2025,period_month:12,total_tax:6300,
           }:{name:'AB',org_number:'556123-4567',phone:'0701234567',email:'test@example.com'}}),
@@ -63,7 +73,16 @@ describe('AGI tax payments', () => {
       expect(insert).not.toHaveBeenCalled()
       return
     }
-    if (status === 'pending_signature' || status === 'competing') {
+    if (status === 'removed') {
+      expect(result).toMatchObject({ok:true,isCorrection:true,totals:{totalTax:0,totalAvgifterAmount:0}})
+      const report = insert.mock.calls[0][0]
+      expect(report.xml_content).toContain('faltkod="570">1<')
+      expect(report.xml_content).toContain('faltkod="205">1<')
+      expect(report.xml_content).not.toMatch(/faltkod="(?:001|011)"/)
+      expect(report.total_gross).toBe(0)
+      return
+    }
+    if (corrected || status === 'pending_signature' || status === 'competing') {
       expect(result).toMatchObject({ok:false,status:409})
       expect(insert).not.toHaveBeenCalled()
       return

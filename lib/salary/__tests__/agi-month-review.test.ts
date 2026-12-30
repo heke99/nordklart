@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { specificationsMatch } from '../agi/specifications'
 import { encryptPersonnummer } from '../personnummer'
 import { buildIndividuppgifterSnapshot } from '../agi/xml-generator'
 import { reviewMonth, reviewTotals } from '../agi/month-review'
@@ -120,4 +121,40 @@ describe('monthly salary review', () => {
     }
     expect(await reviewMonth(source([], 0, ['a']), 'co', '2026-04', 'a')).toBeNull()
   })
+})
+
+it('retains the original FK570 across edits, including prior removals and changed row order', () => {
+  const prior = { employee_count: 2, individuppgifter: [saved, { ...savedOther, removed: true }] }
+  expect(specificationsMatch(prior, [savedOther, saved], true)).toBe(true)
+  expect(specificationsMatch(prior, [saved, { ...saved, specificationNumber: 87 }], true)).toBe(false)
+  expect(specificationsMatch(prior, [saved, { ...savedOther, specificationNumber: 88 }], true)).toBe(false)
+  expect(specificationsMatch({ ...prior, employee_count: 3 }, [saved], true)).toBe(false)
+  expect(specificationsMatch(null, [{ ...saved, removed: true }], false)).toBe(false)
+  expect(specificationsMatch(null, [{ ...saved, specificationNumber: 1_000_000_000 }], false)).toBe(false)
+  expect(specificationsMatch(null, [saved, { ...savedOther, specificationNumber: 41 }], false)).toBe(false)
+})
+
+it('counts two payment dates in one month and excludes surrounding dates and a corrected run', async () => {
+  const db = source([row, second], 2)
+  const runs = [
+    { id: 'later', payment_date: '2026-05-01', status: 'paid' },
+    { id: 'b', payment_date: '2026-04-30', status: 'booked' },
+    { id: 'old', payment_date: '2026-04-25', status: 'corrected' },
+    { id: 'a', payment_date: '2026-04-01', status: 'paid' },
+    { id: 'earlier', payment_date: '2026-03-31', status: 'paid' },
+  ]
+  let selected = runs
+  vi.mocked(db.from).mockImplementationOnce(() => ({
+    select(){ return this }, eq(){ return this },
+    in(field: 'status', allowed: string[]){ selected = selected.filter(row => allowed.includes(row[field])); return this },
+    gte(field: 'payment_date', from: string){ selected = selected.filter(row => row[field] >= from); return this },
+    lte(field: 'payment_date', to: string){
+      selected = selected.filter(row => row[field] <= to)
+      return { data: selected, count: selected.length }
+    },
+  }) as never)
+  expect(await reviewMonth(db, 'co', '2026-04', 'a')).toMatchObject({
+    state: 'multiple', runs: 2, people: 1, totalTax: 7500, totalAvgifterAmount: 9915,
+  })
+  expect(selected.map(run => run.id)).toEqual(['b', 'a'])
 })

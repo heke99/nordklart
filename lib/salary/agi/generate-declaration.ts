@@ -1,3 +1,4 @@
+import { specificationsMatch } from './specifications'
 import { completeRoster } from '../roster'
 import { roundOre } from '@/lib/money'
 import { FUEL_NOT_SUPPORTED, agiFeeBasis, agiPayment, feeCategory, paymentMatches, singlePaymentRun } from './payment'
@@ -215,7 +216,7 @@ export async function generateAgiDeclaration(
   // unrelated run if two work periods are paid in the same month.
   const { data: existingAgi, error: existingError } = await supabase
     .from('agi_declarations')
-    .select('id, salary_run_id, status, updated_at, xml_content, is_correction, submitted_at, total_tax, total_avgifter, total_gross, total_avgifter_basis, employee_count')
+    .select('id, salary_run_id, status, updated_at, xml_content, is_correction, submitted_at, total_tax, total_avgifter, total_gross, total_avgifter_basis, employee_count, individuppgifter')
     .eq('company_id', companyId)
     .eq('period_year', periodYear)
     .eq('period_month', periodMonth)
@@ -477,6 +478,13 @@ export async function generateAgiDeclaration(
     }
   }
 
+  const individuppgifter = buildIndividuppgifterSnapshot(employeeData)
+  if (!specificationsMatch(existingAgi, individuppgifter, isCorrection)) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: 'Kontrollera mottagare och specifikationsnummer (FK570) mot tidigare AGI. Borttag kräver en rättelse av samma individuppgift.',
+    } }
+  }
+
   // 7. Generate XML.
   let xml: string
   try {
@@ -503,7 +511,6 @@ export async function generateAgiDeclaration(
     }
     throw err
   }
-  const individuppgifter = buildIndividuppgifterSnapshot(employeeData)
 
   const payload = {
     xml_content: xml, individuppgifter, salary_run_id: run.id,

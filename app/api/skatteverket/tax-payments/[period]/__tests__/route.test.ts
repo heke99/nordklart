@@ -281,3 +281,76 @@ it.each([[6606, 0], [6607, 0], [6606, 1]])('F100 checks FK487=%i and %i expected
     expect(end).toContain('000001291400')
   }
 })
+
+describe('F100/F101 historical AGI files across Swedish calendar boundaries', () => {
+  it.each([
+    // Period, request instant, large company, payroll month end, creation,
+    // execution, payment deadline, filing deadline, LB allowed, tax and fee overrides, expected öre.
+    // April 2020: Good Friday to Easter Monday are not banking days.
+    ['2020-03', '2020-04-01T10:00:00Z', false, '2020-03-31', '200401', '200409', '200414', '200414', true, null, null, '000001289800'],
+    ['2024-02', '2024-03-01T10:00:00Z', false, '2024-02-29', '240301', '240311', '240312', '240312', true, 6100, null, '000001269800'],
+    ['2024-12', '2024-12-31T23:15:00Z', true, '2024-12-31', '250101', '250116', '250117', '250127', true, null, 6500, '000001280000'],
+    ['2025-07', '2025-07-31T22:15:00Z', false, '2025-07-31', '250801', '250815', '250818', '250818', true, 6100, 6500, '000001260000'],
+    ['2025-07', '2025-07-31T22:15:00Z', true, '2025-07-31', '250801', '250811', '250812', '250826', true, 6100, 6500, '000001260000'],
+    ['2025-12', '2025-12-31T23:01:00Z', false, '2025-12-31', '260101', '260116', '260119', '260119', true, 6100, 6500, '000001260000'],
+    ['2025-12', '2026-01-16T22:59:59Z', true, '2025-12-31', '260116', '260116', '260119', '260126', true, 6100, 6500, '000001260000'],
+    ['2025-12', '2026-01-16T23:00:00Z', true, '2025-12-31', '260117', '260116', '260119', '260126', false, 6100, 6500, '000001260000'],
+    ['2024-12', '2026-01-03T10:00:00Z', false, '2024-12-31', '260103', '250116', '250117', '250117', false, 6100, 6500, '000001260000'],
+    ['2026-12', '2026-12-31T23:01:00Z', false, '2026-12-31', '270101', '270115', '270118', '270118', false, 6100, 6500, '000001260000'],
+  ] as const)('checks period %s at %s large=%s', async (
+    period, instant, large, lastDay, created, execution, due, filing, allowed, taxOverride, feeOverride, expectedOre,
+  ) => {
+    mockAuth.mockResolvedValue({ data: { user: { id: 'user-1' } } })
+    const runs = mockChain({ count: 1, data: [{ id: 'run' }] })
+    const stamp = mockChain({ data: { id: 'agi' } })
+    const tax = taxOverride ?? 6300
+    const fees = feeOverride ?? 6598
+    const declaration = mockChain({ data: {
+      id: 'agi', updated_at: 'version', total_tax: tax, total_avgifter: fees,
+      xml_content: paymentXml(period.replace('-', ''), tax, fees),
+      salary_run_id: 'run', employee_count: 1, salary_runs: { status: 'booked', payment_date: lastDay },
+    } })
+    const roster = mockChain({ count: 1, data: [{
+      line_items: [], line_count: [{ count: 0 }], employee: { specification_number: 1 },
+      tax_withheld: 6300, tax_withheld_override: taxOverride, avgifter_rate: 0.3142,
+      avgifter_amount: 6598.2, avgifter_amount_override: feeOverride,
+    }] })
+    const settings = mockChain({ data: { bankgiro: '991-2346', vat_base_over_40m: large } })
+    const endpoint = url.replace('2026-04', period)
+    mockFrom.mockReturnValueOnce(declaration).mockReturnValueOnce(roster)
+      .mockReturnValueOnce(runs).mockReturnValueOnce(settings)
+    const status = await GET(new Request(endpoint), createMockRouteParams({ period }))
+    expect(status.status).toBe(200)
+    const iso = (day: string) => '20' + day.slice(0, 2) + '-' + day.slice(2, 4) + '-' + day.slice(4)
+    expect((await status.json()).data).toMatchObject({
+      total_tax: tax, total_avgifter: fees,
+      paymentDate: iso(execution), paymentDeadline: iso(due), filingDeadline: iso(filing),
+    })
+    mockFrom.mockReturnValueOnce(declaration).mockReturnValueOnce(roster)
+      .mockReturnValueOnce(runs)
+      .mockReturnValueOnce(mockChain({ data: { name: 'AB', org_number: '556012-3456' } }))
+      .mockReturnValueOnce(settings)
+      .mockReturnValueOnce(stamp)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    const response = await download(new Request(endpoint + '/payment-file'), createMockRouteParams({ period }))
+      .finally(() => vi.useRealTimers())
+    expect(declaration.eq).toHaveBeenCalledWith('period_year', Number(period.slice(0, 4)))
+    expect(declaration.eq).toHaveBeenCalledWith('period_month', Number(period.slice(5)))
+    expect(runs.gte).toHaveBeenCalledWith('payment_date', period + '-01')
+    expect(runs.lte).toHaveBeenCalledWith('payment_date', lastDay)
+    if (!allowed) {
+      expect(response.status).toBe(409)
+      expect(stamp.update).not.toHaveBeenCalled()
+      return
+    }
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Disposition')).toContain('bg_lb_skatt_' + period + '.txt')
+    const [opening, payment, closing] = (await response.text()).split('\r\n')
+    expect(opening.slice(44, 50)).toBe(execution)
+    expect(payment.slice(49, 55)).toBe(execution)
+    expect(payment.slice(37, 49)).toBe(expectedOre)
+    expect(closing.slice(20, 32)).toBe(expectedOre)
+    expect(opening.slice(12, 18)).toBe(created)
+  })
+})

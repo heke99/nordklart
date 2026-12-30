@@ -1,3 +1,4 @@
+import { agiReceipts } from '@/lib/salary/agi/receipts'
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -128,11 +129,10 @@ export const GET = withCronContext('cron.skatteverket_agi_kvittenser', async (_r
 
       // Do not assume the provider returns only one receipt or sorts it.
       // Corrections need a signature no older than the pending declaration.
-      const candidates = (kvittRes.data.kvittenser ?? []).filter(receipt =>
-        receipt.uuidKvittens?.trim() && receipt.arbetsgivare === arbetsgivare && receipt.period === period &&
-        (!receipt.signeradTid || Number.isFinite(Date.parse(receipt.signeradTid))) &&
-        (!decl.is_correction || (receipt.signeradTid && Date.parse(receipt.signeradTid) >= Date.parse(decl.updated_at)))
-      )
+      const candidates = agiReceipts(kvittRes.data.kvittenser ?? [], arbetsgivare, period, {
+        is_correction: decl.is_correction as boolean,
+        updated_at: decl.updated_at as string,
+      })
       if (candidates.length > 1) throw new Error('Flera kvittenser kan avse aktuell AGI. Stäm av manuellt.')
       const kvittens = candidates[0]
       if (!kvittens?.uuidKvittens) {

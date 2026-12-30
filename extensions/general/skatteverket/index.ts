@@ -1,3 +1,4 @@
+import { agiReceipts } from '@/lib/salary/agi/receipts'
 import crypto from 'crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Extension, ExtensionContext } from '@/lib/extensions/types'
@@ -1368,21 +1369,29 @@ export const skatteverketExtension: Extension = {
             )
           }
 
-          // Newest kvittens for the period drives the local state.
-          const kvittens = result.data.kvittenser?.[0]
-          if (kvittens?.uuidKvittens) {
+          if (result.data.kvittenser?.length) {
             const periodYear = parseInt(period.slice(0, 4))
             const periodMonth = parseInt(period.slice(4, 6))
-            if (kvittens.period !== period || kvittens.arbetsgivare !== arbetsgivare) {
-              return NextResponse.json({ error: 'Kvittensen gäller en annan arbetsgivare eller period.' }, { status: 409 })
+            const { data: latest, error: loadError } = await ctx.supabase
+              .from('agi_declarations')
+              .select('id, salary_run_id, status, kvittensnummer, is_correction, updated_at')
+              .eq('company_id', ctx.companyId)
+              .eq('period_year', periodYear)
+              .eq('period_month', periodMonth)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle()
+            if (loadError || !latest) {
+              return NextResponse.json({ error: 'Deklarationen saknas.' }, { status: 409 })
             }
-            // Pin the receipt to the most recent declaration for this period
-            // (id desc) so a correction chain doesn't get its kvittens written
-            // onto a superseded row. Also stamp salary_runs.agi_submitted_at
-            // here, mirroring SKV's signeradTid — this is the only place we
-            // know the AGI was actually filed (the orchestrator deliberately
-            // doesn't stamp on underlag-ingest, see route.ts comment).
-            //
+            const candidates = agiReceipts(result.data.kvittenser, arbetsgivare, period, latest)
+            if (candidates.length > 1) {
+              return NextResponse.json({ error: 'Flera kvittenser kan avse aktuell AGI. Stäm av manuellt.' }, { status: 409 })
+            }
+            const kvittens = candidates[0]
+            if (!kvittens?.uuidKvittens) {
+              return NextResponse.json({ data: { kvittenser: [] } })
+            }
             // The presence of `uuidKvittens` confirms SKV signed and accepted
             // the AGI. signeradTid is the precise signing moment; if SKV
             // omits it we fall back to reconciliation time + warn so the
@@ -1397,21 +1406,8 @@ export const skatteverketExtension: Extension = {
                 companyId: ctx.companyId, period, uuidKvittens: kvittens.uuidKvittens,
               })
             }
-            const { data: latest, error: loadError } = await ctx.supabase
-              .from('agi_declarations')
-              .select('id, salary_run_id, status, kvittensnummer, is_correction, updated_at')
-              .eq('company_id', ctx.companyId)
-              .eq('period_year', periodYear)
-              .eq('period_month', periodMonth)
-              .order('created_at', { ascending: false })
-              .limit(1)
-              .maybeSingle()
-            if (loadError || !latest) {
-              return NextResponse.json({ error: 'Deklarationen saknas.' }, { status: 409 })
-            }
             if (latest.kvittensnummer !== kvittens.uuidKvittens) {
-              if (latest.status !== 'pending_signature' || (latest.is_correction &&
-                (!kvittens.signeradTid || !(Date.parse(kvittens.signeradTid) >= Date.parse(latest.updated_at))))) {
+              if (latest.status !== 'pending_signature') {
                 return NextResponse.json({ error: 'Kvittensen kan inte kopplas till aktuell deklaration.' }, { status: 409 })
               }
               // submitted_by is the auth.users UUID we have on hand (the
@@ -1474,6 +1470,7 @@ export const skatteverketExtension: Extension = {
                 uuidKvittens: kvittens.uuidKvittens,
               },
             })
+            return NextResponse.json({ data: { kvittenser: [kvittens] } })
           }
 
           return NextResponse.json({ data: result.data })

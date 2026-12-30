@@ -138,6 +138,7 @@ describe('POST /submissions — environment validation + ceiling', () => {
     enqueue({ data: { value: { environment: 'test' } }, error: null })
     vi.mocked(submitArsredovisning).mockResolvedValue({
       outcome: 'uploaded',
+      subscriptionConfirmed: true,
       submissionId: 'sub-1',
       idnummer: '49679',
       sha256: 'sha',
@@ -215,5 +216,34 @@ describe('GET /status', () => {
     expect(body.data.environment_ceiling).toBe('test')
     // No BOLAGSVERKET_CLIENT_CERT/_KEY in the test env.
     expect(body.data.has_certificate).toBe(false)
+  })
+})
+
+describe('D2 – failed lookups are not default values', () => {
+  it('does not use the installation environment when company settings could not be read', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: { role: 'member' }, error: null })
+    enqueue({ data: null, error: { message: 'timeout' } })
+    const response = await route('POST', '/submissions').handler(makePost('/submissions'), makeCtx(supabase))
+    expect(submitArsredovisning).not.toHaveBeenCalled()
+    expect(response.status).toBe(500)
+  })
+
+  it('distinguishes a subscription lookup failure from a missing subscription', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: { role: 'member' }, error: null })
+    enqueue({ data: null, error: null })
+    enqueue({ data: { org_number: '5560001111' }, error: null })
+    enqueue({ data: null, error: { message: 'timeout' } })
+    const response = await route('POST', '/poll-events').handler(makePost('/poll-events', {}), makeCtx(supabase))
+    expect(response.status).toBe(500)
+    expect((await response.json()).error.code).toBe('INTERNAL_ERROR')
+  })
+
+  it('does not widen invalid date filters to the entire history', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: { role: 'member' }, error: null })
+    const response = await route('POST', '/poll-events').handler(makePost('/poll-events', { fromtidpunkt: 123 }), makeCtx(supabase))
+    expect(response.status).toBe(400)
   })
 })

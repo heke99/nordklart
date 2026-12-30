@@ -1,3 +1,4 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { validateOcrReference } from '@/lib/bankgiro/luhn'
 import { SKATTEKONTO_BANKGIRO } from '@/lib/skatteverket/skattekonto-ocr'
 
@@ -76,13 +77,14 @@ export function generateBgLb(
   }
 
   const paymentDateYyMmDd = toYyMmDd(options.paymentDate)
-  const todayYyMmDd = toYyMmDd(new Date().toISOString().slice(0, 10))
+  const todayYyMmDd = toYyMmDd(stockholmToday())
 
-  const positivePayments = employees.filter((e) => e.netSalary > 0)
-  const totalAmountOre = positivePayments.reduce(
-    (sum, e) => sum + Math.round(e.netSalary * 100),
-    0
-  )
+  if (employees.some(e => !Number.isFinite(e.netSalary))) {
+    throw new Error('Ogiltigt lönebelopp i betalfilen.')
+  }
+  const positivePayments = employees.filter(e => e.netSalary > 0)
+    .map(employee => ({ employee, amountOre: paymentOre(employee.netSalary) }))
+  const totalAmountOre = positivePayments.reduce((sum, item) => sum + item.amountOre, 0)
 
   const records: string[] = []
 
@@ -116,12 +118,11 @@ export function generateBgLb(
   // Pos 42-53: Amount in öre (12 digits, right-justified, zero-padded)
   // Pos 54-59: Payment date YYMMDD
   // Pos 60-80: Free reference / period label (21 chars)
-  for (const emp of positivePayments) {
+  for (const { employee: emp, amountOre } of positivePayments) {
     const bank = salaryAccount(emp.clearingNumber, emp.bankAccountNumber)
     if (!bank) throw new Error(invalidSalaryAccount)
     const clearing4 = bank.clearing.slice(0, 4)
     const accountWithSwedbankPrefix = bank.clearing.slice(4) + bank.account
-    const amountOre = Math.round(emp.netSalary * 100)
     const reference = `Lon ${options.periodLabel}`
 
     records.push(
@@ -208,8 +209,8 @@ export function generateBankgiroPaymentBgLb(
   }
 
   const paymentDateYyMmDd = toYyMmDd(options.paymentDate)
-  const todayYyMmDd = toYyMmDd(new Date().toISOString().slice(0, 10))
-  const amountOre = Math.round(payment.amount * 100)
+  const todayYyMmDd = toYyMmDd(stockholmToday())
+  const amountOre = paymentOre(payment.amount)
 
   const records: string[] = []
 
@@ -276,10 +277,23 @@ function stripBgFormat(bg: string): string {
   return bg.replace(/[-\s]/g, '')
 }
 
+// TK14, TK54 and TK29 have unsigned 12-digit fields. Never strip a
+// sign or silently round an invalid value to a different payment.
+function paymentOre(amount: number): number {
+  const ore = Math.round(amount * 100)
+  if (!Number.isSafeInteger(ore) || ore <= 0 || ore > 999_999_999_999 || ore / 100 !== amount) {
+    throw new Error('Ogiltigt betalningsbelopp. Ange ett positivt belopp i hela ören som ryms i betalfilen.')
+  }
+  return ore
+}
+
 /** Convert YYYY-MM-DD to YYMMDD. */
 function toYyMmDd(isoDate: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
-  if (!m) throw new Error(`Ogiltigt datum: ${isoDate}`)
+  const date = new Date(isoDate + 'T00:00:00Z')
+  if (!m || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) {
+    throw new Error(`Ogiltigt datum: ${isoDate}`)
+  }
   return m[1].slice(2) + m[2] + m[3]
 }
 

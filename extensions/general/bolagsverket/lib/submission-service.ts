@@ -104,6 +104,7 @@ export type SubmitResult =
     }
   | {
       outcome: 'uploaded'
+      subscriptionConfirmed: boolean
       submissionId: string
       idnummer: string
       sha256: string
@@ -438,11 +439,13 @@ export async function submitArsredovisning(
   })
 
   // 9. Subscribe to händelser (idempotent; extends TTL 6 months — GUIDE §4.3).
+  let subscriptionConfirmed = false
   try {
     await ensureSubscription(deps, params.companyId, params.userId, orgnr)
+    subscriptionConfirmed = true
   } catch (err) {
-    // Non-fatal: polling fallback (hamta-handelser) covers missed webhooks.
-    log.warn('handelseprenumeration could not be created/renewed — relying on polling fallback', {
+    // The upload succeeded. Polling also needs the subscription row.
+    log.warn('handelseprenumeration could not be confirmed', {
       submissionId,
       companyId: params.companyId,
       error: err instanceof Error ? err.message : String(err),
@@ -451,6 +454,7 @@ export async function submitArsredovisning(
 
   return {
     outcome: 'uploaded',
+    subscriptionConfirmed,
     submissionId,
     idnummer: svar.handlingsinfo.idnummer,
     sha256: svar.handlingsinfo.sha256checksumma,
@@ -474,7 +478,7 @@ export async function ensureSubscription(
     )
   }
   const url = `${appUrl.replace(/\/$/, '')}/api/extensions/ext/bolagsverket/webhook`
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from('bolagsverket_subscriptions')
     .select('id, auth_secret')
     .eq('company_id', companyId)
@@ -482,6 +486,7 @@ export async function ensureSubscription(
     .eq('url', url)
     .eq('environment', client.environment)
     .maybeSingle()
+  if (lookupError) throw new Error('Kunde inte läsa händelseprenumerationen.')
   // Org-number reuse is allowed in this product, and Bolagsverket dedupes
   // subscriptions per (url, orgnr): registering a NEW secret here would
   // overwrite the delivery auth another company sharing this orgnr already
@@ -492,7 +497,7 @@ export async function ensureSubscription(
   let sharedSecret: string | null = null
   if (!existing) {
     const serviceClient = createServiceClientNoCookies()
-    const { data: shared } = await serviceClient
+    const { data: shared, error: sharedError } = await serviceClient
       .from('bolagsverket_subscriptions')
       .select('auth_secret')
       .eq('orgnr', orgnr)
@@ -500,6 +505,7 @@ export async function ensureSubscription(
       .eq('environment', client.environment)
       .limit(1)
       .maybeSingle()
+    if (sharedError) throw new Error('Kunde inte bekräfta befintlig prenumeration.')
     sharedSecret = (shared as { auth_secret?: string } | null)?.auth_secret ?? null
   }
   const secret =
@@ -509,13 +515,15 @@ export async function ensureSubscription(
   await client.createSubscription(url, orgnr, secret)
   const expires = new Date()
   expires.setMonth(expires.getMonth() + 6)
-  if (existing) {
-    await supabase
-      .from('bolagsverket_subscriptions')
-      .update({ subscribed_at: new Date().toISOString(), expires_at: expires.toISOString() })
+  const table = supabase.from('bolagsverket_subscriptions')
+  const write = existing
+    ? table.update({ subscribed_at: new Date().toISOString(), expires_at: expires.toISOString() })
+      .eq('company_id', companyId)
       .eq('id', (existing as { id: string }).id)
-  } else {
-    await supabase.from('bolagsverket_subscriptions').insert({
+      .eq('environment', client.environment)
+      .eq('orgnr', orgnr)
+      .eq('url', url)
+    : table.insert({
       company_id: companyId,
       user_id: userId,
       orgnr,
@@ -524,7 +532,8 @@ export async function ensureSubscription(
       environment: client.environment,
       expires_at: expires.toISOString(),
     })
-  }
+  const { data: saved, error: writeError } = await write.select('id').single()
+  if (writeError || !saved?.id) throw new Error('Kunde inte bekräfta sparad händelseprenumeration.')
 }
 
 /** Bolagsverket ärendestatus → our submission status. */

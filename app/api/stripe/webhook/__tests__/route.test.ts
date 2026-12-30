@@ -25,6 +25,7 @@ vi.mock('@/lib/billing/stripe', async () => {
 })
 
 let existingEventRow: Record<string, unknown> | null = null
+let recordedSubscription: string | null = 'sub_1'
 let claimSucceeds = true
 let liveBaseSubscriptions: Array<{ external_subscription_id: string }> = []
 let rpcResult: unknown = null
@@ -39,7 +40,7 @@ const mockService = {
     chain.in = async () => ({ data: table === 'company_subscriptions' ? liveBaseSubscriptions : [], error: null })
     chain.maybeSingle = async () => ({ data: table === 'stripe_webhook_events' ? existingEventRow
       : table === 'billing_checkout_sessions' ? {superseded_stripe_ids:liveBaseSubscriptions.map(row=>row.external_subscription_id)}
-      : table === 'stripe_invoice_records' ? {stripe_subscription_id:'sub_1'} : null, error: null })
+      : table === 'stripe_invoice_records' && recordedSubscription ? { stripe_subscription_id: recordedSubscription } : null, error: null })
     chain.insert = (row: Record<string, unknown>) => {
       eventWrites.push({ table, kind: 'insert', ...row })
       return Promise.resolve({ data: null, error: null })
@@ -84,6 +85,7 @@ describe('POST /api/stripe/webhook', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     existingEventRow = null
+    recordedSubscription = 'sub_1'
     claimSucceeds = true
     liveBaseSubscriptions = []
     rpcResult = null
@@ -172,7 +174,7 @@ describe('POST /api/stripe/webhook', () => {
   })
 
   it('marks unknown event types as ignored without side effects', async () => {
-    const response = await POST(webhookRequest({ id: 'evt_2', type: 'charge.refund.updated', data: { object: { id: 'ch_1' } } }))
+    const response = await POST(webhookRequest({ id: 'evt_2', type: 'charge.updated', data: { object: { id: 'ch_1' } } }))
     const { status } = await parseJsonResponse(response)
 
     expect(status).toBe(200)
@@ -272,6 +274,7 @@ describe('payment corrections', () => {
     verifySignatureMock.mockReturnValue(true)
     liveBaseSubscriptions = [{ external_subscription_id:'sub_old' }]
     existingEventRow = null
+    recordedSubscription = 'sub_1'
     rpcResult = null
     rpcCalls.length = 0
     eventWrites.length = 0
@@ -324,10 +327,63 @@ describe('payment corrections', () => {
     await POST(webhookRequest({id:'evt_dp',type:'charge.dispute.created',data:{object:{id:'dp_1',charge:'ch_1',amount:2500}}}))
     expect(rpcCalls[0].args).toMatchObject({p_charge_id:'ch_1',p_gross_paid_minor:null})
   })
-  it('BET-8 distinguishes a known subscription invoice from a missing purchase', async () => {
-    rpcResult={applied:false,reason:'purchase_not_found'}
-    const response=await POST(webhookRequest({id:'evt_re',type:'refund.created',data:{object:{id:'re_1',charge:'ch_1',amount:2500}}}))
-    expect(response.status).toBe(200)
-    expect(eventWrites.at(-1)?.status).toBe('ignored')
+  it.each(['refund.created', 'refund.updated', 'charge.refund.updated'])(
+    'BET-8 distinguishes a known subscription invoice from a missing purchase for %s', async (type) => {
+      rpcResult = { applied: false, reason: 'purchase_not_found' }
+      const response = await POST(webhookRequest({
+        id: 'evt_re', type, data: { object: { id: 're_1', charge: 'ch_1', amount: 2500 } },
+      }))
+      expect(response.status).toBe(200)
+      expect(rpcCalls[0].fn).toBe('stripe_apply_one_time_purchase_event')
+      expect(eventWrites.at(-1)?.status).toBe('ignored')
+    },
+  )
+
+  it.each(['refund.created', 'refund.updated', 'charge.refund.updated'])(
+    'retries an individual %s before the purchase is available and skips the processed duplicate', async (type) => {
+      const refund = {
+        id: 'evt_re', type, data: { object: {
+          id: 're_1', charge: 'ch_1', payment_intent: 'pi_1', amount: 123750, status: 'succeeded',
+        } },
+      }
+      recordedSubscription = null
+      rpcResult = { applied: false, reason: 'purchase_not_found' }
+      expect((await POST(webhookRequest(refund))).status).toBe(500)
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_PURCHASE_NOT_READY' })
+      expect(rpcCalls[0].args).toMatchObject({
+        p_event_type: type, p_charge_id: 'ch_1', p_payment_intent_id: 'pi_1', p_refund_id: 're_1',
+        p_gross_paid_minor: null, p_refunded_minor: 123750,
+      })
+      existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+      rpcResult = { applied: true }
+      expect((await POST(webhookRequest(refund))).status).toBe(200)
+      expect(eventWrites.at(-1)?.status).toBe('processed')
+      existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 2 }
+      expect((await POST(webhookRequest(refund))).status).toBe(200)
+      expect(rpcCalls).toHaveLength(2)
+    },
+  )
+
+  it.each(['legacy', 'parent'])('retries an early subscription invoice with %s details', async (format) => {
+    const metadata = { nordklart_company_id: '33333333-3333-4333-8333-333333333333' }
+    const details = format === 'legacy'
+      ? { subscription: 'sub_1', subscription_details: { metadata } }
+      : { parent: { subscription_details: { subscription: 'sub_1', metadata } } }
+    const invoice = { id: 'evt_in', type: 'invoice.paid', data: { object: {
+      id: 'in_1', customer: 'cus_1', status: 'paid', total: 12500, ...details,
+    } } }
+    recordedSubscription = null
+    expect((await POST(webhookRequest(invoice))).status).toBe(500)
+    expect(eventWrites.at(-1)).toMatchObject({
+      status: 'failed', processing_error: 'STRIPE_SUBSCRIPTION_INVOICE_NOT_READY',
+    })
+    existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+    recordedSubscription = 'sub_1'
+    expect((await POST(webhookRequest(invoice))).status).toBe(200)
+    expect(eventWrites.at(-1)?.status).toBe('processed')
+    existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 2 }
+    expect((await POST(webhookRequest(invoice))).status).toBe(200)
+    expect(rpcCalls).toHaveLength(2)
+    expect(rpcCalls[1].args).toMatchObject({ p_stripe_subscription_id: 'sub_1', p_amount_total_minor: 12500 })
   })
 })

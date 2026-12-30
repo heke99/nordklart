@@ -34,6 +34,7 @@ import { loadCurrentAnnualReportArtifact } from '@/lib/bokslut/arsredovisning/ve
 import { uploadDocument } from '@/lib/core/documents/document-service'
 import {
   applyHandelse,
+  ensureSubscription,
   BolagsverketSubmissionError,
   handleWebhook,
   hashPnr,
@@ -547,6 +548,7 @@ describe('submitArsredovisning', () => {
     const client = makeClientMock({ environment: 'prod', createChecksumToken })
     const result = await submitArsredovisning({ supabase, client, appUrl: '', log: makeLog() }, submitParams)
     expect(result.outcome).toBe('uploaded')
+    expect(result).toMatchObject({ subscriptionConfirmed: false })
     expect(emitted).toHaveBeenCalledOnce()
     expect(uploadDocument).not.toHaveBeenCalled()
     expect(createChecksumToken).not.toHaveBeenCalled()
@@ -666,6 +668,7 @@ describe('submitArsredovisning', () => {
       submitParams,
     )
     expect(result.outcome).toBe('uploaded')
+    expect(result).toMatchObject({ subscriptionConfirmed: false })
 
     // The draft row carries the exact-payload hash and a deterministic
     // idempotency key so retrying the identical document cannot double-file.
@@ -692,5 +695,20 @@ describe('submitArsredovisning', () => {
     })
     expect(err.code).toBe('BOLAGSVERKET_SUBMISSION_EXISTS')
     expect(err.details).toEqual({ submission_id: 'sub-1' })
+  })
+})
+
+describe('D2 – subscription confirmation', () => {
+  it.each([{ error: { message: 'write failed' } }, { data: null }])('requires a stored renewal %j', async result => {
+    const { supabase } = makeRecordingSupabase([{ data: { id: 'existing' } }, result])
+    const createSubscription = vi.fn()
+    const deps = { supabase, client: makeClientMock({ createSubscription }), appUrl: 'https://app.test', log: makeLog() }
+    await expect(ensureSubscription(deps, 'company-1', 'user-1', '5560001111')).rejects.toThrow()
+    expect(createSubscription).toHaveBeenCalledOnce()
+  })
+  it('confirms a persisted renewal', async () => {
+    const { supabase } = makeRecordingSupabase([{ data: { id: 'existing' } }, { data: { id: 'existing' } }])
+    const deps = { supabase, client: makeClientMock({ createSubscription: vi.fn() }), appUrl: 'https://app.test', log: makeLog() }
+    await expect(ensureSubscription(deps, 'company-1', 'user-1', '5560001111')).resolves.toBeUndefined()
   })
 })

@@ -113,3 +113,13 @@ describe('Skattekonto OCR format', () => {
     )).toThrow(/OCR/)
   })
 })
+
+it.each([-100, 0, 0.001, 12.345, Number.NaN, Number.POSITIVE_INFINITY, 1e22])(
+  'rejects amounts that cannot be encoded as a positive integer number of öre (%s)', amount => {
+    expect(() => generateBankgiroPaymentBgLb(
+      company,
+      { receiverBankgiro: '5050-1055', ocr: '1655601234560', amount },
+      { paymentDate: '2026-05-12', periodLabel: '2026-04' },
+    )).toThrow(/belopp/i)
+  },
+)

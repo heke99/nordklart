@@ -78,13 +78,14 @@ function environmentCeiling(): BolagsverketEnvironment {
  * able to point a hosted tenant at prod and ride the platform certificate).
  */
 async function resolveEnvironment(ctx: ExtensionContext): Promise<BolagsverketEnvironment> {
-  const { data } = await ctx.supabase
+  const { data, error } = await ctx.supabase
     .from('extension_data')
     .select('value')
     .eq('company_id', ctx.companyId)
     .eq('extension_id', 'general/bolagsverket')
     .eq('key', 'settings')
     .maybeSingle()
+  if (error) throw new Error('Kunde inte läsa företagsinställningarna.')
   const configured = (data?.value as { environment?: unknown } | null)?.environment
   const ceiling = environmentCeiling()
   if (configured === undefined || configured === null || configured === '') {
@@ -121,11 +122,12 @@ async function clientFor(ctx: ExtensionContext): Promise<BolagsverketClient> {
 }
 
 async function companyOrgnr(ctx: ExtensionContext): Promise<string> {
-  const { data } = await ctx.supabase
+  const { data, error } = await ctx.supabase
     .from('company_settings')
     .select('org_number')
     .eq('company_id', ctx.companyId)
     .maybeSingle()
+  if (error) throw new Error('Kunde inte läsa företagsinställningarna.')
   const orgNumber = (data as { org_number?: string } | null)?.org_number
   if (!orgNumber) throw new Error('Organisationsnummer saknas i företagsinställningarna.')
   return normalizeOrgnr(orgNumber)
@@ -204,8 +206,8 @@ const SubmitSchema = z.object({
 })
 
 const PollSchema = z.object({
-  fromtidpunkt: z.string().optional(),
-})
+  fromtidpunkt: z.string().datetime({ offset: true }).optional(),
+}).strict()
 
 export const bolagsverketExtension: Extension = {
   id: 'bolagsverket',
@@ -376,20 +378,24 @@ export const bolagsverketExtension: Extension = {
         if (forbidden) return forbidden
         let parsed: z.infer<typeof PollSchema>
         try {
-          parsed = PollSchema.parse(await request.json().catch(() => ({})))
+          parsed = PollSchema.parse(request.body === null ? {} : await request.json())
         } catch {
-          parsed = {}
+          return errorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+            requestId: ctx.requestId,
+            reason: 'Ogiltigt tidsfilter för händelser.',
+          })
         }
         try {
           const client = await clientFor(ctx)
           const orgnr = await companyOrgnr(ctx)
-          const { data: sub } = await ctx.supabase
+          const { data: sub, error: subError } = await ctx.supabase
             .from('bolagsverket_subscriptions')
             .select('url')
             .eq('company_id', ctx.companyId)
             .eq('orgnr', orgnr)
             .eq('environment', client.environment)
             .maybeSingle()
+          if (subError) throw new Error('Kunde inte läsa händelseprenumerationen.')
           if (!sub) {
             return errorResponseFromCode('BOLAGSVERKET_NO_SUBSCRIPTION', ctx.log, {
               requestId: ctx.requestId,

@@ -864,3 +864,68 @@ describe('KÖP-3/6 missing fiscal year, interruption, settlement and duplicate c
     expect((await access(year)).allowed).toBe(false)
   })
 })
+
+describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
+  it('can retry a refund that arrived before its payment without granting the same period twice', async () => {
+    const { companyId, fiscalPeriodId, sessionId } = await openCheckout()
+    const paymentIntentId = 'pi_' + randomUUID()
+    const refund = {
+      type: 'charge.refund.updated', eventId: 'evt_' + randomUUID(), paymentIntentId, chargeId: 'ch_' + randomUUID(),
+      refundId: 're_' + randomUUID(), paymentStatus: 'succeeded', refundedMinor: 123750, createdAt: '2026-07-02T10:00:00Z',
+    }
+    const paid = {
+      type: 'checkout.session.async_payment_succeeded', checkoutSessionId: sessionId, paymentIntentId,
+      paymentStatus: 'paid', eventId: 'evt_' + randomUUID(), grossMinor: 123750, createdAt: '2026-07-01T10:00:00Z',
+    }
+    expect(await applyEvent(refund)).toMatchObject({ applied: false, reason: 'purchase_not_found' })
+    expect(await purchaseFor(companyId, fiscalPeriodId)).toHaveLength(0)
+    await finalizeCheckout({ sessionId, eventId: paid.eventId })
+    expect((await applyEvent(paid)).applied).toBe(true)
+    expect(await applyEvent(refund)).toMatchObject({ status: 'refunded', refunded_minor: 123750 })
+    const storedRefund = await getPool().query(`
+      select e.event_type, r.stripe_refund_id, r.amount_minor::int, r.status
+      from stripe_one_time_refunds r
+      join stripe_one_time_event_applications e
+        on e.stripe_event_id = r.last_event_id and e.purchase_id = r.purchase_id
+      where r.company_id = $1 and e.stripe_event_id = $2`, [companyId, refund.eventId])
+    expect(storedRefund.rows).toEqual([{
+      event_type: 'charge.refund.updated', stripe_refund_id: refund.refundId, amount_minor: 123750, status: 'succeeded',
+    }])
+    const count = await billingEventCount(companyId)
+    await applyEvent(refund)
+    await finalizeCheckout({ sessionId, eventId: paid.eventId })
+    await applyEvent(paid)
+    expect(await billingEventCount(companyId)).toBe(count)
+    await applyEvent({ ...refund, type: 'refund.updated', eventId: 'evt_' + randomUUID() })
+    await applyEvent({ ...paid, type: 'checkout.session.completed', eventId: 'evt_' + randomUUID() })
+    const rows = await purchaseFor(companyId, fiscalPeriodId)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ status: 'refunded', gross_paid_minor: '123750', refunded_minor: '123750' })
+    expect(rows[0].access_revoked_at).not.toBeNull()
+  })
+
+  it('shows why a paid subscription invoice needs retry if the company is not yet attached', async () => {
+    const { companyId } = await seedCompany()
+    const customer = 'cus_' + randomUUID()
+    const subscription = 'sub_' + randomUUID()
+    const invoice = 'in_' + randomUUID()
+    const paidEventId = 'evt_' + randomUUID()
+    const record = (status: 'paid' | 'open') => withServiceRole(client => client.query(
+      "select stripe_record_invoice_event_v2($1,$2,$3,$4,$5,10000,2500,12500,'sek')",
+      [status === 'paid' ? paidEventId : 'evt_' + randomUUID(), invoice, customer, subscription, status],
+    ))
+    const invoices = async () => (await getPool().query(
+      'select company_id,stripe_subscription_id,status,amount_incl_vat::int from stripe_invoice_records where stripe_invoice_id=$1',
+      [invoice],
+    )).rows
+    await record('paid')
+    expect(await invoices()).toEqual([])
+    await getPool().query(`insert into company_billing_profiles(company_id,stripe_customer_id) values ($1,$2)
+      on conflict (company_id) do update set stripe_customer_id=excluded.stripe_customer_id`, [companyId, customer])
+    await record('paid')
+    await record('open')
+    expect(await invoices()).toEqual([{
+      company_id: companyId, stripe_subscription_id: subscription, status: 'paid', amount_incl_vat: 125,
+    }])
+  })
+})

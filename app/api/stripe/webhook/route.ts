@@ -41,7 +41,10 @@ type StripeObject = {
   current_period_start?: number | null
   current_period_end?: number | null
   items?: { data?: Array<{ price?: { id?: string | null } | null; current_period_start?: number | null; current_period_end?: number | null }> }
-  parent?: { subscription_details?: { subscription?: string | null } | null } | null
+  subscription_details?: { metadata?: Record<string, string | undefined> } | null
+  parent?: {
+    subscription_details?: { subscription?: string | null; metadata?: Record<string, string | undefined> } | null
+  } | null
   amount_paid?: number | null
   amount_due?: number | null
   amount?: number | null
@@ -82,6 +85,11 @@ function chargeIdFromObject(object: StripeObject) {
   return typeof object.charge === 'string' ? object.charge : object.charge?.id || null
 }
 
+// charge.refund.updated carries a Refund, unlike the cumulative charge.refunded.
+function isIndividualRefund(type: string) {
+  return type.startsWith('refund.') || type === 'charge.refund.updated'
+}
+
 async function applyOneTimeLifecycle(
   service: ReturnType<typeof createServiceClient>,
   event: StripeEvent,
@@ -94,15 +102,15 @@ async function applyOneTimeLifecycle(
     p_checkout_session_id: event.type.startsWith('checkout.session.') ? object.id || null : null,
     p_payment_intent_id: object.payment_intent || null,
     p_charge_id: event.type === 'charge.refunded' ? object.id || null : chargeIdFromObject(object),
-    p_refund_id: event.type.startsWith('refund.') ? object.id || null : null,
+    p_refund_id: isIndividualRefund(event.type) ? object.id || null : null,
     p_payment_status: object.payment_status || object.status || null,
-    p_gross_paid_minor: event.type.startsWith('refund.') || event.type.startsWith('charge.dispute.')
+    p_gross_paid_minor: isIndividualRefund(event.type) || event.type.startsWith('charge.dispute.')
       ? null
       : object.amount_total ?? object.amount_paid ?? object.amount ?? null,
     // For refund.* this is the individual refund amount. PostgreSQL stores it
     // per refund id and sums only successful rows. For charge.refunded it is
     // Stripe's cumulative amount_refunded.
-    p_refunded_minor: event.type.startsWith('refund.')
+    p_refunded_minor: isIndividualRefund(event.type)
       ? object.amount ?? null
       : object.amount_refunded ?? null,
     p_currency: object.currency || null,
@@ -197,7 +205,12 @@ export async function POST(request: Request) {
   const service = createServiceClient()
   const object = event.data?.object || {}
   if (!object.id) return NextResponse.json({ error: 'Stripe event object is missing an id.' }, { status: 400 })
-  const companyId = companyIdFromMetadata(object.metadata)
+  // Subscription metadata is copied to the invoice's subscription details.
+  // The invoice itself need not carry the Nordklart checkout metadata.
+  const companyId = companyIdFromMetadata(object.metadata) ?? (event.type.startsWith('invoice.')
+    ? companyIdFromMetadata(object.parent?.subscription_details?.metadata)
+      ?? companyIdFromMetadata(object.subscription_details?.metadata)
+    : null)
 
   // Events from the other Stripe mode (test vs live) never touch this
   // environment's data.
@@ -297,7 +310,7 @@ export async function POST(request: Request) {
     } else if (event.type.startsWith('customer.subscription.')) {
       ignored = (await syncSubscription(service, event, object)).ignored
     } else if (
-      event.type.startsWith('refund.') ||
+      isIndividualRefund(event.type) ||
       event.type === 'charge.refunded' ||
       event.type === 'charge.dispute.created' ||
       event.type === 'charge.dispute.closed'
@@ -305,6 +318,7 @@ export async function POST(request: Request) {
       const lifecycle = await applyOneTimeLifecycle(service, event, object)
       ignored = lifecycle?.reason === 'subscription_invoice'
     } else if (event.type.startsWith('invoice.')) {
+      const subscriptionId = subscriptionIdFromObject(object)
       const taxes = object.total_taxes ?? object.total_tax_amounts
       const tax = taxes?.reduce((sum, item) => sum + item.amount, 0) ?? object.total_details?.amount_tax
       const total = object.total ?? object.amount_total
@@ -312,7 +326,7 @@ export async function POST(request: Request) {
         p_stripe_event_id: event.id,
         p_stripe_invoice_id: object.id,
         p_stripe_customer_id: object.customer || null,
-        p_stripe_subscription_id: subscriptionIdFromObject(object),
+        p_stripe_subscription_id: subscriptionId,
         p_invoice_status: object.status || event.type.replace('invoice.', ''),
         p_amount_subtotal_minor: object.total_excluding_tax ??
           (total != null && tax != null ? total - tax : object.subtotal ?? object.amount_subtotal ?? null),
@@ -326,6 +340,16 @@ export async function POST(request: Request) {
         // time its draft was created and the time it was paid.
         p_invoice_date: toIso(object.effective_at ?? object.status_transitions?.finalized_at ?? object.created),
       }).throwOnError()
+      // The void RPC can succeed without writing a row before checkout links
+      // the customer or subscription. Retry only our own subscription invoices.
+      if (companyId && subscriptionId) {
+        const { data: record, error } = await service.from('stripe_invoice_records')
+          .select('stripe_subscription_id').eq('stripe_invoice_id', object.id).eq('company_id', companyId).maybeSingle()
+        if (error) throw error
+        if (record?.stripe_subscription_id !== subscriptionId) {
+          throw new Error('STRIPE_SUBSCRIPTION_INVOICE_NOT_READY')
+        }
+      }
     } else {
       ignored = true
     }

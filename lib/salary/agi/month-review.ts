@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import { savedDeclaration } from './specifications'
 import { roundOre } from '@/lib/money'
 import { readEmployeeIdentity } from '../employee-identity'
 import { effectivePay } from '../effective-pay'
@@ -16,15 +17,6 @@ const roster = z.array(z.object({
   avgifter_category: z.string().nullish(), avgifter_rate: z.number(),
   removed_from_agi: z.boolean().nullish(),
 }))
-
-const savedDeclaration = z.object({
-  employee_count: z.number().int().positive(),
-  individuppgifter: z.array(z.object({
-    personnummer: z.string(),
-    specificationNumber: z.number(),
-    removed: z.boolean().optional(),
-  })),
-}).refine(value => value.individuppgifter.length === value.employee_count)
 
 const incomplete = { state: 'incomplete' as const }
 const specificationConflict = { state: 'specification' as const }
