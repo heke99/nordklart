@@ -13,7 +13,7 @@ import {
 
 // Local seed with a PAST fiscal period (2025) — the close requires the
 // period to have ended.
-async function seedCompany(overrides: { isClosed?: boolean } = {}): Promise<{
+async function seedCompany(overrides: { isClosed?: boolean; shortYear?: boolean } = {}): Promise<{
   userId: string
   companyId: string
   fiscalPeriodId: string
@@ -29,7 +29,7 @@ async function seedCompany(overrides: { isClosed?: boolean } = {}): Promise<{
     companyId,
     isClosed: overrides.isClosed,
     periodStart: '2025-01-01',
-    periodEnd: '2025-12-31',
+    periodEnd: overrides.shortYear ? '2025-06-30' : '2025-12-31',
     name: '2025',
   })
 
@@ -161,6 +161,63 @@ async function stageAdjustmentGroup(
 }
 
 describe('execute_year_end_closing (atomic close)', () => {
+  it.each([1000, -1000, 0.01])('keeps prior result %i out of the next closing entry (Å4)', async net => {
+    const { userId, companyId, fiscalPeriodId } = await seedCompany({ shortYear: true })
+    const pool = getPool()
+    const book = async (period: string, type: string, date: string, debit: string, credit: string, amount: number) => {
+      const id = randomUUID()
+      await pool.query(
+        `INSERT INTO public.journal_entries
+           (id,user_id,company_id,fiscal_period_id,voucher_number,voucher_series,entry_date,description,source_type,status)
+         VALUES ($1,$2,$3,$4,0,'A',$5,'Test',$6,'draft')`,
+        [id,userId,companyId,period,date,type],
+      )
+      await pool.query(
+        `INSERT INTO public.journal_entry_lines (journal_entry_id,account_number,debit_amount,credit_amount)
+         VALUES ($1,$2,$4,0), ($1,$3,0,$4)`, [id,debit,credit,amount],
+      )
+      await pool.query('SELECT public.commit_journal_entry($1,$2)', [companyId,id])
+    }
+    await book(fiscalPeriodId, 'manual', '2025-03-01', net > 0 ? '1930' : '5010',
+      net > 0 ? '3001' : '2990', Math.abs(net))
+    const first = await closePeriodViaRpc(companyId, fiscalPeriodId, userId, 'first')
+    const next = String(first.next_period_id)
+    await pool.query(
+      `INSERT INTO public.one_time_purchases
+         (company_id,product_id,purchase_type,status,fiscal_period_id,permanent_access,access_starts_at,paid_at,created_by)
+       SELECT company_id,product_id,purchase_type,'active',$2,true,now(),now(),created_by
+       FROM public.one_time_purchases WHERE company_id=$1 AND fiscal_period_id=$3`,
+      [companyId,next,fiscalPeriodId],
+    )
+    await book(next, 'manual', '2025-09-01', '1930', '3001', 500)
+    const blocked = async () => (await pool.query(
+      `SELECT code FROM public.year_end_db_blockers($1,$2) WHERE code='prior_result_on_2099'`,
+      [companyId,next],
+    )).rowCount
+    expect(await blocked()).toBe(1)
+    await expect(closePeriodViaRpc(companyId, next, userId, 'second')).rejects.toThrow(/YE_READINESS_BLOCKED: prior_result_on_2099/)
+    const transfer = (amount: number) => book(next, 'result_appropriation', '2025-09-02',
+      net > 0 ? '2099' : '2098', net > 0 ? '2098' : '2099', amount)
+    if (Math.abs(net) > 0.01) {
+      await transfer(Math.abs(net) - 0.01)
+      expect(await blocked()).toBe(1)
+    }
+    await transfer(0.01)
+    expect(await blocked()).toBe(0)
+    const preview = await pool.query(
+      `SELECT public.create_year_end_preview($1,$2,$3,'{}'::jsonb) AS result`, [companyId,next,userId],
+    )
+    const closed = await closePeriodViaRpc(companyId, next, userId, 'resolved', preview.rows[0].result.preview_id)
+    expect(closed.status).toBe('closed')
+    const { rows } = await pool.query(
+      `SELECT l.account_number, sum(l.credit_amount-l.debit_amount)::float8 AS balance
+       FROM public.journal_entries j JOIN public.journal_entry_lines l ON l.journal_entry_id=j.id
+       WHERE j.company_id=$1 AND j.fiscal_period_id=$2 AND j.status='posted'
+         AND l.account_number IN ('2098','2099') GROUP BY 1 ORDER BY 1`, [companyId,next],
+    )
+    expect(rows).toEqual([{ account_number: '2098', balance: net }, { account_number: '2099', balance: 500 }])
+  })
+
   it('posts disposition, tax and accrual separately before one canonical closing entry', async () => {
     const { userId, companyId, fiscalPeriodId } = await seedCompany()
     await postSimpleActivity({ userId, companyId, fiscalPeriodId })

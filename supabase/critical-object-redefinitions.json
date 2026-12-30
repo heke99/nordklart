@@ -78,8 +78,8 @@
       "last": "20260731120000_year_end_execution_contract_repair.sql"
     },
     "year_end_db_blockers": {
-      "definitions": 7,
-      "last": "20260807150000_restore_sie_imported_workpaper_blocker_precedence.sql"
+      "definitions": 8,
+      "last": "20261230233000_prior_result_before_closing.sql"
     },
     "year_end_control_status": {
       "definitions": 4,

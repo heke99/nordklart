@@ -2901,6 +2901,11 @@
       "file": "20261230195400_late_base_checkout.sql",
       "version": "20261230195400",
       "sha256": "204970c07beeac375737c3e52d277611456a6d12f1c7fefdfa5f62b945ba5ade"
+    },
+    {
+      "file": "20261230233000_prior_result_before_closing.sql",
+      "version": "20261230233000",
+      "sha256": "b8041083b4b147a92763baa4b4d02254a01063046fba6e65598adbee96101723"
     }
   ]
 }
