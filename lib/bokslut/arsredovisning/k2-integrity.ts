@@ -18,6 +18,13 @@ type Column = 'current' | 'previous'
 type Problem = { code: string; message: string }
 const kr = (n: number) => n.toLocaleString('sv-SE').replace(/\s/g, ' ') + ' kr'
 
+// An incomplete comparison can have empty totals but populated detail lines.
+// Even an explicit zero requires a prior period in the final report.
+function hasPriorAmounts(model: Model): boolean {
+  return [model.rr, model.br, model.totals].some(rows =>
+    Object.values(rows).some(amount => amount?.previous != null))
+}
+
 /** Independently sum concepts. A total copied twice (node + totals) is not evidence of balance. */
 export function columnProblems(model: Model, column: Column, year: string, overview?: FlerarsoversiktRow): Problem[] {
   const { rr, br, totals } = model
@@ -190,7 +197,7 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const hasComparison = model.totals.tillgangar.previous != null
   // A company's first year in Nordklart may be years after incorporation.
   // Never infer an exemption from the absence of an imported period.
-  if (answers?.history === 'first' && (data.prior_period || hasComparison || rows.length > 1)) {
+  if (answers?.history === 'first' && (data.prior_period || hasPriorAmounts(model) || rows.length > 1)) {
     problems.push({ code: 'K2_COMPARATIVE_HISTORY', message:
       'Uppgiften om första räkenskapsår motsägs av tidigare år i rapporten. Kontrollera företagets historik.' })
   } else if (answers?.history === 'second' && rows.length > 2) {
@@ -258,7 +265,7 @@ export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Probl
     problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Kontrollera datum och ordningsföljd för samtliga år i flerårsöversikten.' })
   }
   const validComparison = input.isFirstFiscalYear
-    ? !prior && !range && rows.length <= 1 && input.totals.tillgangar.previous == null && input.totals.aretsResultat.previous == null
+    ? !prior && !range && rows.length <= 1 && !hasPriorAmounts(input) && input.medelantalAnstallda.previous == null
     : prior && range && prior.start === range.start && prior.end === range.end &&
       prior.start <= prior.end && prior.end < input.period.start
   if (!validComparison && !problems.some(problem => problem.code === 'K2_COMPARATIVE_PERIOD')) {

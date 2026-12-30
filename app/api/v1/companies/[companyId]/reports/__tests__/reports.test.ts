@@ -345,6 +345,40 @@ describe('GET /reports/income-statement', () => {
 })
 
 describe('GET /reports/sie-export', () => {
+  it('reports a retryable conflict when the SIE source changes', async () => {
+    mockServiceClient.mockReturnValue(
+      makeFlexibleSupabase({
+        company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
+        fiscal_periods: {
+          data: {
+            id: PERIOD_ID,
+            period_start: '2026-01-01',
+            period_end: '2026-12-31',
+            is_closed: false,
+            locked_at: null,
+          },
+          error: null,
+        },
+        company_settings: {
+          data: { company_name: 'Test AB', org_number: '5566778899' },
+          error: null,
+        },
+      }),
+    )
+    const { SieExportConflict } = await import('@/lib/reports/sie-conflict')
+    mocks.generateSIEExport.mockRejectedValueOnce(new SieExportConflict())
+    const res = await sieExport(
+      makeReq(
+        `https://x.test/api/v1/companies/${COMPANY_ID}/reports/sie-export?period_id=${PERIOD_ID}`,
+      ),
+      companyParams(COMPANY_ID),
+    )
+
+    expect(res.status).toBe(409)
+    expect(await res.text()).toContain('SIE_EXPORT_CHANGED')
+    expect(res.headers.has('Content-Disposition')).toBe(false)
+  })
+
   it('returns CP437-encoded SIE bytes with octet-stream Content-Type + attachment Content-Disposition (I20)', async () => {
     mockServiceClient.mockReturnValue(
       makeFlexibleSupabase({

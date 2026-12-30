@@ -38,7 +38,11 @@ function makeBuilder() {
 
 function makeClient() {
   return {
-    from: vi.fn().mockImplementation(() => makeBuilder()),
+    from: vi.fn().mockImplementation((table: string) => {
+      const query = makeBuilder()
+      if (table === 'audit_log') query.then = (resolve: (v: unknown) => void) => resolve({ data: [], count: 0 })
+      return query
+    }),
     // `rpc` drains the same queue so tests can intersperse RPC + table fetches.
     // SIE export calls `compute_prior_opening_balances` via getOpeningBalances
     // whenever `opening_balance_entry_id` is null (the multi-year-import path).
@@ -772,8 +776,8 @@ describe('generateSIEExport', () => {
         ],
         error: null,
       },
-      { data: [], error: null }, // cost_centers
-      { data: [], error: null }, // projects
+      { data: [{ code:'100', name:'Kostnadsställe' }], error: null },
+      { data: [{ code:'P1', name:'Projekt' }], error: null },
       // compute_prior_opening_balances RPC → IB 0 (= UB -1 by continuity)
       { data: [{ account_number: '1930', debit: 5000, credit: 0 }], error: null },
       { data: { row_count: 2, movements: { '3001': '-8000.00', '4010': '0.22' } }, error: null },

@@ -39,16 +39,16 @@ export default async function DashboardPage() {
   const [
     { ytd, mtd, fiscalYearStart, resultError },
     settings,
-    { count: customerCount },
-    { count: invoiceCount },
-    { count: receiptCount },
-    { count: transactionCount },
+    { data: customerActivity },
+    { data: invoiceActivity },
+    { data: receiptActivity },
+    { data: transactionActivity },
     unpaidInvoicesResult,
     bankConnectionsResult,
     { data: deadlines },
-    { count: sieImportCount },
+    { data: sieImportActivity },
     { count: staleUncategorizedCount },
-    { count: skatteverketTokenCount },
+    { data: skatteverketTokenActivity },
     { data: agentProfile },
     { data: postedActivity },
     worklist,
@@ -56,10 +56,12 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     dashboardResults(supabase, companyId, today, startOfMonthStr),
     dashboardSettings(supabase, companyId),
-    supabase.from('customers').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
-    supabase.from('invoices').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
-    supabase.from('receipts').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
-    supabase.from('transactions').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
+    // Workspace progress needs presence only. Stop at one matching row,
+    // keeping the exact count below for the visible stale transaction badge.
+    supabase.from('customers').select('company_id').eq('company_id', companyId).limit(1),
+    supabase.from('invoices').select('company_id').eq('company_id', companyId).limit(1),
+    supabase.from('receipts').select('company_id').eq('company_id', companyId).limit(1),
+    supabase.from('transactions').select('company_id').eq('company_id', companyId).limit(1),
     // Unpaid AR (R18): every open status, remaining_amount not invoice total.
     supabase
       .from('invoices')
@@ -70,14 +72,14 @@ export default async function DashboardPage() {
     supabase.from('bank_connections').select('id, accounts_data, status, consent_expires, bank_name, last_synced_at').eq('company_id', companyId).eq('status', 'active'),
     supabase.from('deadlines').select('*, customer:customers(id, name)').eq('company_id', companyId).eq('is_completed', false)
       .or(`due_date.lt.${today},due_date.lte.${nextWeek}`).order('due_date', { ascending: true }),
-    supabase.from('sie_imports').select('*', { count: 'exact', head: true }).eq('company_id', companyId).eq('status', 'completed'),
+    supabase.from('sie_imports').select('company_id').eq('company_id', companyId).eq('status', 'completed').limit(1),
     supabase.from('transactions').select('*', { count: 'exact', head: true }).eq('company_id', companyId).is('journal_entry_id', null).eq('is_ignored', false).is('is_business', null).lt('date', new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]),
     // Skatteverket connection status is COMPANY-scoped: the token authorizes
     // filings for this company's org number (unique per company_id since the
     // multi-tenant refactor). Filtering by user_id showed "connected" for the
     // wrong company when a user works across multiple companies. Reads go
     // through the metadata view — the token table itself is service-role only.
-    supabase.from('skatteverket_connections_v').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
+    supabase.from('skatteverket_connections_v').select('company_id').eq('company_id', companyId).limit(1),
     supabase.from('agent_profiles').select('verified_at').eq('company_id', companyId).maybeSingle(),
     // Workspace state only needs to know whether any posted entry exists.
     supabase.from('journal_entries').select('id').eq('company_id', companyId).eq('status', 'posted').limit(1),
@@ -109,14 +111,14 @@ export default async function DashboardPage() {
   // routing gates. Keep the state in one helper so UI and progress cards do
   // not drift apart.
   const workspaceState = resolveDashboardWorkspaceState({
-    customerCount,
-    invoiceCount,
-    receiptCount,
-    transactionCount,
+    customerCount: customerActivity?.length ?? null,
+    invoiceCount: invoiceActivity?.length ?? null,
+    receiptCount: receiptActivity?.length ?? null,
+    transactionCount: transactionActivity?.length ?? null,
     postedEntriesCount: postedActivity?.length ?? null,
-    sieImportCount,
+    sieImportCount: sieImportActivity?.length ?? null,
     bankConnectionCount: bankConnectionsResult.data?.length ?? 0,
-    skatteverketTokenCount,
+    skatteverketTokenCount: skatteverketTokenActivity?.length ?? null,
   })
 
   // Load errors are surfaced as errors, never silently rendered as 0 kr (R20).

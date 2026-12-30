@@ -7,11 +7,13 @@ const options = { fiscal_period_id: 'period', company_name: 'Test AB', org_numbe
 const period = { id: 'period', period_start: '2025-01-01', period_end: '2025-12-31' }
 
 // Exercise the Supabase client's actual Prefer and Range handling without a network.
-function cappedClient(tables: Record<string, unknown[]>, explicitOpening = false) {
+function cappedClient(tables: Record<string, unknown[]>, explicitOpening = false, observe?: (url: URL) => Response | undefined) {
   return createClient('http://127.0.0.1:1', 'local-test', {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: async (input, init) => {
       const url = new URL(String(input))
+      const observed = observe?.(url)
+      if (observed) return observed
       const table = url.pathname.split('/').at(-1)!
       const params = url.searchParams
       if (table === 'fiscal_periods') {
@@ -37,6 +39,71 @@ function cappedClient(tables: Record<string, unknown[]>, explicitOpening = false
     } },
   })
 }
+
+it.each([
+  ['journal_entries', null, '2025-02-01'],
+  ['journal_entries', '2024-12-31', '2026-01-01'],
+  ['fiscal_periods', '2025-01-01', '2025-01-01'],
+  ['chart_of_accounts', null, null],
+] as const)('F17 stops if %s changes after the last voucher page %#', async (table_name, old_date, new_date) => {
+  const marker = '2026-01-02T03:04:05.123456+00:00'
+  let readingBalances = false
+  const probes: URL[] = []
+  const client = cappedClient({ journal_entries: [voucher(1)] }, false, url => {
+    if (url.pathname.endsWith('/compute_prior_opening_balances')) readingBalances = true
+    if (!url.pathname.endsWith('/audit_log')) return
+    probes.push(url)
+    if (!readingBalances) return Response.json([{ created_at: marker }])
+    return Response.json([{ id:'changed', table_name, old_date, new_date,
+      old_start: old_date, new_start: new_date }], { headers:{ 'Content-Range':'0-0/1' } })
+  })
+  await expect(generateSIEExport(client, 'company', options)).rejects.toThrow(/ändrades under exporten/)
+  expect(probes).toHaveLength(2)
+  expect(probes[0].searchParams.get('limit')).toBe('1')
+  expect(probes[1].searchParams.get('created_at')).toBe('gt.' + marker)
+  for (const probe of probes) expect(probe.searchParams.get('company_id')).toBe('eq.company')
+})
+
+it('F17 allows a later year posting during export and does not read complete audit payloads', async () => {
+  const client = cappedClient({ journal_entries: [voucher(1)] }, false, url => {
+    if (!url.pathname.endsWith('/audit_log')) return
+    const select = url.searchParams.get('select')
+    if (select === 'created_at') return Response.json([{ created_at: '2026-01-01T10:00:00Z' }])
+    expect(select).toContain('new_date:new_state->>entry_date')
+    expect(select).not.toContain('*')
+    return Response.json([{ id:'later', table_name:'journal_entries', old_date:null, new_date:'2026-01-01' }],
+      { headers:{ 'Content-Range':'0-0/1' } })
+  })
+  expect(await generateSIEExport(client, 'company', options)).toContain('#VER "A" 1 ')
+})
+
+it.each(['start', 'timestamp', 'finish', 'missing count', 'second page'])(
+  'F17 rejects incomplete change checks at %s', async mode => {
+    const client = cappedClient({ journal_entries: [voucher(1)] }, false, url => {
+      if (!url.pathname.endsWith('/audit_log')) return
+      if (url.searchParams.get('select') === 'created_at') {
+        if (mode === 'start') return Response.json({ message:'unavailable' }, { status: 400 })
+        return Response.json([{ created_at: mode === 'timestamp' ? null : '2026-01-01T10:00:00Z' }])
+      }
+      if (mode === 'finish') return Response.json({ message:'unavailable' }, { status: 400 })
+      if (mode === 'second page') {
+        if (url.searchParams.get('offset') === '1') return Response.json([], { headers: { 'Content-Range':'*/2' } })
+        return Response.json([{ id:'later', table_name:'journal_entries', old_date:null, new_date:'2026-01-01' }],
+          { headers:{ 'Content-Range':'0-0/2' } })
+      }
+      return Response.json([])
+    })
+    await expect(generateSIEExport(client, 'company', options))
+      .rejects.toThrow(/Ändringshistoriken|unavailable|Antalet registerposter/)
+  },
+)
+
+it.each(['project', 'cost_center'])('F17 refuses a missing %s referenced by a posted line', async key => {
+  const entry = voucher(1)
+  Object.assign(entry.lines[0], { [key]:'removed' })
+  const client = cappedClient({ journal_entries: [entry] })
+  await expect(generateSIEExport(client, 'company', options)).rejects.toThrow(/projekt|kostnadsställe/i)
+})
 
 function voucher(n: number, length = 2) {
   return {

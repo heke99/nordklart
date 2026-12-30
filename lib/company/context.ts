@@ -61,13 +61,18 @@ export async function setActiveCompany(
   userId: string,
   companyId: string,
   onStep?: (step: CompanySwitchStep) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
+  signal?.throwIfAborted()
   onStep?.('company')
   const access = await resolveCompanyAccess(supabase, companyId)
   if (!access?.canRead) {
     throw new CompanyAccessDenied('User is not allowed to access this company')
   }
 
+  // A disconnected request waiting on access must not overwrite a newer
+  // selection. Once submitted, the write can commit even after disconnect.
+  signal?.throwIfAborted()
   onStep?.('save')
   const { error } = await supabase
     .from('user_preferences')

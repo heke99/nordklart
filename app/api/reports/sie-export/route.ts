@@ -1,3 +1,4 @@
+import { SieExportConflict } from '@/lib/reports/sie-conflict'
 import { NextResponse } from 'next/server'
 import { generateSIEExport, encodeSieToPc8 } from '@/lib/reports/sie-export'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -48,6 +49,9 @@ export const GET = withRouteContext(
         },
       })
     } catch (err) {
+      if (err instanceof SieExportConflict) {
+        return errorResponseFromCode('SIE_EXPORT_CHANGED', opLog, { requestId })
+      }
       opLog.error('sie export generation failed', err as Error)
       return errorResponseFromCode('SIE_EXPORT_FAILED', opLog, {
         requestId,

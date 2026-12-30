@@ -1,3 +1,4 @@
+import { SieExportConflict } from '@/lib/reports/sie-conflict'
 /**
  * Shared helpers for v1 report endpoints.
  *
@@ -110,6 +111,12 @@ export async function safeGenerate<T>(
     const result = await generate()
     return { ok: true, result }
   } catch (err) {
+    if (err instanceof SieExportConflict) {
+      return {
+        ok: false,
+        response: await v1ErrorResponseFromCode('SIE_EXPORT_CHANGED', ctx.log, { requestId: ctx.requestId }),
+      }
+    }
     ctx.log.error(`${ctx.reportName} report generation failed`, err as Error)
     return {
       ok: false,

@@ -17,6 +17,10 @@ export const options = {
   discardResponseBodies: false,
   thresholds: { checks: ['rate==1'], http_req_failed: ['rate<0.001'], health: ['p(95)<500'] },
 }
+// k6 duration excludes connection setup. Retain the original SLO metric and
+// measure elapsed time separately, including the wait for a connection.
+const healthElapsed = new Trend('health_elapsed', true)
+const healthBlocked = new Trend('health_blocked', true)
 const timings = {
   health: new Trend('health', true),
   pricing: new Trend('pricing', true),
@@ -32,10 +36,15 @@ const cases = __ENV.AUDIT_HEALTH_ONLY === '1' ? [['health', '/api/health', '"hea
 export default function readPublicPages() {
   for (let n = 0; n < cases.length; n++) {
     const [label, path, content] = cases[(__VU + n) % cases.length]
+    const start = Date.now()
     const r = http.get('http://127.0.0.1:3420' + path, {
       timeout: '30s',
-      headers: { 'X-Audit-Start': String(Date.now()) },
+      headers: { 'X-Audit-Start': String(start) },
     })
+    if (label === 'health') {
+      healthElapsed.add(Date.now() - start)
+      healthBlocked.add(r.timings.blocked)
+    }
     timings[label].add(r.timings.duration)
     check(r, { 'HTTP 200 with expected content': (res) => res.status === 200 && res.body.includes(content) })
     sleep(0.35)

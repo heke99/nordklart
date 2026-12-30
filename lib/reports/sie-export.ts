@@ -1,3 +1,4 @@
+import { SieExportConflict } from '@/lib/reports/sie-conflict'
 import { classifyAccount } from '@/lib/bookkeeping/account-classifier'
 import { roundOre } from '@/lib/money'
 import { isValidSruCode, sruCodeForAccount, type SruEntityType } from '@/lib/reports/sru/account-sru'
@@ -8,6 +9,48 @@ import { getOpeningBalances } from './opening-balances'
 import type { SIEExportOptions, JournalEntry, JournalEntryLine, BASAccount } from '@/types'
 
 type SieEntry = JournalEntry & { line_count: { count: number }[] }
+
+// A change can leave row counts unchanged, e.g. correcting the opening
+// voucher reference. Use the existing company audit triggers to detect
+// changes between the independent reads. Keep PostgreSQL's full precision.
+// This is not a transaction snapshot: an older transaction can commit late.
+async function auditStart(supabase: SupabaseClient, companyId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('audit_log').select('created_at')
+    .eq('company_id', companyId).order('created_at', { ascending: false }).limit(1)
+  if (error || !Array.isArray(data) || data.length > 1 ||
+      (data.length && (typeof data[0]?.created_at !== 'string' || !Number.isFinite(Date.parse(data[0].created_at))))) {
+    throw new Error('SIE-exporten avbröts. Ändringshistoriken kunde inte kontrolleras.')
+  }
+  return data[0]?.created_at ?? null
+}
+
+async function verifyExportReads(supabase: SupabaseClient, companyId: string, end: string, since: string | null) {
+  type Change = {
+    id: string
+    table_name: string
+    old_date: string | null
+    new_date: string | null
+    old_start: string | null
+    new_start: string | null
+  }
+  // Only dates from the audit records are needed. Never fetch full before
+  // and after images. Earlier periods contribute to opening balances.
+  const changes = await countedRows<Change>(({ from, to }) => {
+    let query = supabase.from('audit_log')
+      .select('id,table_name,old_date:old_state->>entry_date,new_date:new_state->>entry_date,old_start:old_state->>period_start,new_start:new_state->>period_start', { count:'exact' })
+      .eq('company_id', companyId).in('table_name', ['journal_entries', 'fiscal_periods', 'chart_of_accounts'])
+    if (since) query = query.gt('created_at', since)
+    return query.order('created_at').order('id').range(from, to)
+  })
+  for (const change of changes) {
+    const dates = change.table_name === 'journal_entries' ? [change.old_date, change.new_date]
+      : change.table_name === 'fiscal_periods' ? [change.old_start, change.new_start] : []
+    const known = dates.filter((value): value is string => value != null)
+    if (!known.length || known.some(date => !/^\d{4}-\d{2}-\d{2}$/.test(date) || date <= end)) {
+      throw new SieExportConflict()
+    }
+  }
+}
 
 function withoutClosings(entries: SieEntry[]): SieEntry[] {
   const closingIds = new Set(entries
@@ -35,6 +78,7 @@ export async function generateSIEExport(
   companyId: string,
   options: SIEExportOptions
 ): Promise<string> {
+  const since = await auditStart(supabase, companyId)
 
   // Fetch fiscal period
   const { data: period } = await supabase
@@ -135,6 +179,11 @@ export async function generateSIEExport(
       supabase.from(table).select('id, code, name, is_active', { count: 'exact' })
         .eq('company_id', companyId)
         .order('code').order('id').range(from, to))
+    const available = new Set(rows.map(row => row.code))
+    if ([...used].some(code => !available.has(code))) {
+      const missing = table === 'projects' ? 'projekt' : 'kostnadsställe'
+      throw new Error(`SIE-exporten avbröts. Ett ${missing} på en verifikation saknas i registret. Kontrollera registret och försök igen.`)
+    }
     return rows.filter(row => row.is_active !== false || used.has(row.code))
   }
 
@@ -397,6 +446,7 @@ export async function generateSIEExport(
     }
   }
 
+  await verifyExportReads(supabase, companyId, period.period_end, since)
   return lines.join('\r\n') + '\r\n'
 }
 

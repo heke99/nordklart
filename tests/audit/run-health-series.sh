@@ -11,7 +11,7 @@ if compgen -G "$dir/*.json" >/dev/null; then
 fi
 failed=0
 n=0
-for pair in 1-1 0-1 1-50 0-50 0-50 1-50 0-50 1-50; do
+for pair in 1-1 0-1 0-10 1-50 0-50 0-50 1-50 0-50 1-50; do
   sleep 6
   label=$n-$pair
   echo "$label" >>"$dir/next"

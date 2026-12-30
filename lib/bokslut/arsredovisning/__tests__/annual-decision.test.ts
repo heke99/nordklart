@@ -12,6 +12,7 @@ import { archivedGenerationDate, generateK2IxbrlDocument } from '../../ixbrl/doc
 import { runPreflightChecks } from '../../ixbrl/validate/rules'
 import {
   buildK2FormalReportModel,
+  expectedK2PdfStatements,
   formalIncomeStatementLines,
   formalBalanceSheetLines,
 } from '../../formal-report/k2-model'
@@ -396,6 +397,30 @@ it('Å4 retains offsetting comparative rows in an otherwise empty balance group'
   expect(xhtml).not.toContain('Summa bokslutsdispositioner')
 })
 
+
+it.each(['rr', 'br', 'totals'] as const)('Å3/Å4 rejects isolated %s comparisons in a first-year report', async section => {
+  const report = structuredClone(model)
+  if (section === 'rr') report.rr.Nettoomsattning.previous = 100
+  if (section === 'br') report.br.Aktiekapital.previous = 25000
+  if (section === 'totals') report.totals.egetKapital.previous = 0
+  const annualReport = {
+    ...data, formal_report: report,
+    ...expectedK2PdfStatements(report),
+  }
+  expect.soft(runAnnualReportPreflight(annualReport, state).issues)
+    .toContainEqual(expect.objectContaining({ code: 'K2_COMPARATIVE_HISTORY', severity: 'blocking' }))
+  expect.soft(() => ArsredovisningPDF({ data: annualReport, isDraft: false })).toThrow(/första räkenskapsår/)
+  const ix = { ...await input(), rr: report.rr, br: report.br, totals: report.totals }
+  expect.soft(runPreflightChecks(ix, todayIso).errors.map(issue => issue.code)).toContain('K2_COMPARATIVE_PERIOD')
+  expect.soft(() => generateK2IxbrlDocument(ix)).toThrow(/jämförelseperiod/i)
+  expect(generateK2IxbrlDocument(ix, { isDraft: true }).xhtml).toContain('UTKAST')
+})
+
+it('Å4 rejects a first-year staff comparison with no previous period', async () => {
+  const ix = await input()
+  ix.medelantalAnstallda.previous = 2
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/jämförelseperiod/i)
+})
 
 it.each(['second', 'established'] as const)('Å3/Å4 does not treat an unlinked %s year as a first year', async history => {
   const prior = { employees: 1, balance: 25000, turnover: 100 }

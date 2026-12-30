@@ -1536,6 +1536,11 @@ const SIE_EXPORT: Record<string, StructuredErrorEntry> = {
     message_sv: 'Företagsinställningar saknas — SIE-exporten kan inte skapas.',
     message_en: 'Company settings missing; SIE export cannot be generated.',
   },
+  SIE_EXPORT_CHANGED: {
+    httpStatus: 409,
+    message_sv: 'Bokföringen ändrades under exporten. Försök exportera SIE-filen igen.',
+    message_en: 'The accounting data changed during export. Please retry the SIE export.',
+  },
   SIE_EXPORT_FAILED: {
     httpStatus: 500,
     message_sv: 'SIE-exporten misslyckades.',

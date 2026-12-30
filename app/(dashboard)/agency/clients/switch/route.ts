@@ -129,15 +129,17 @@ export async function POST(request: Request) {
       return respond(() => new Response(null, { status: 403, headers }))
     }
 
+    request.signal.throwIfAborted()
     enter('auth')
     const auth = await requireAuth()
     if (auth.error) return respond(() => auth.error, 'auth_response')
+    request.signal.throwIfAborted()
     enter('input')
     const body = selection.safeParse(await request.json().catch(() => null))
     if (!body.success) return respond(() => new Response(null, { status: 400, headers }))
 
     const { companyId } = body.data
-    await setActiveCompany(auth.supabase, auth.user.id, companyId, enter)
+    await setActiveCompany(auth.supabase, auth.user.id, companyId, enter, request.signal)
     return respond(() => Response.json({ companyId }, { headers }))
   } catch (error) {
     const denied = error instanceof CompanyAccessDenied

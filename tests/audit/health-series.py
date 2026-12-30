@@ -5,6 +5,7 @@ Use local-http-timing.cjs for Next. Before each run append its JSON stem
 The DB gateway logs one 'db duration_ms status' per fiscal-period probe.
 """
 from pathlib import Path
+from collections import Counter
 import json
 import math
 import sys
@@ -34,19 +35,25 @@ def p95(times):
 
 server, gateway = intervals(root / 'next'), intervals(root / 'db')
 assert server and server.keys() == gateway.keys() == {p.stem for p in root.glob('*.json')}
-print('serie\tprofil\tanvändare\tsvar\tfel\thttp_fel\thälsa_ms_p95\tföre_node_ms_p95\ti_node_ms_p95\tpostgrest_ms\tpris_ms_p95')
+print('serie\tprofil\tanvändare\tsvar\tfel\thttp_fel\thälsa_ms_p95\tföre_node_ms_p95\ti_node_ms_p95\tpostgrest_ms\tpris_ms_p95\tklient_hälsa_ms_p95\tblockerad_ms_p95')
 for label, samples in server.items():
     index, isolated, users = map(int, label.split('-'))
     metrics = json.loads((root / (label + '.json')).read_text())['metrics']
-    total = max(25, users) * (1 if isolated else 4)
+    # k6 rounds the iteration count up independently for every virtual user.
+    per_route = users * math.ceil(25 / users)
+    routes = ['/api/health'] if isolated else ['/', '/login', '/priser', '/api/health']
+    total = per_route * len(routes)
+    assert Counter(row[2] for row in samples) == {path: per_route for path in routes}, label
     assert metrics['http_reqs']['count'] == total == len(samples), label
     # A failed run is evidence too. Keep HTTP errors and failed content
     # checks separate, and never silently accept missing server observations.
     errors = sum(row[-1] != '200' for row in samples)
     assert metrics['http_req_failed']['passes'] == errors, label
     health = [row for row in samples if row[2] == '/api/health']
-    assert len(health) == max(users, 25), label
+    # Original runs predate client-side wall time instrumentation.
+    client = [round(metrics[key]['p(95)'], 2) if key in metrics else '-'
+              for key in ('health_elapsed', 'health_blocked')]
     print(index, 'hälsa' if isolated else 'blandad', users, total, metrics['checks']['fails'], errors,
           round(metrics['health']['p(95)'], 2), p95([int(row[3]) for row in health]),
           p95([float(row[4]) for row in health]), ','.join(row[1] if row[2] == '200' else '/'.join(row[1:]) for row in gateway[label]) or '-',
-          '-' if isolated else round(metrics['pricing']['p(95)'], 2), sep='\t')
+          '-' if isolated else round(metrics['pricing']['p(95)'], 2), *client, sep='\t')

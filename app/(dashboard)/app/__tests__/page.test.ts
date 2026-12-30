@@ -16,7 +16,7 @@ vi.mock('@/lib/sandbox/ensure-agent', () => ({ ensureSandboxAgentProfile: vi.fn(
 afterEach(() => vi.useRealTimers())
 
 function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums-error' = 'normal',
-  posted: 'none' | 'many' | 'error' = 'none') {
+  posted: 'none' | 'many' | 'error' = 'none', presence: string | null = null) {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-03-31T22:30:00Z')) // April 1 in Stockholm
   const period = {
@@ -25,6 +25,7 @@ function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums
   }
   const reads: string[] = []
   const activityReads: unknown[] = []
+  const presenceReads: unknown[] = []
   const windows: Record<string, unknown>[] = []
   let releasePeriod: () => void
   let releaseSettings: () => void
@@ -37,6 +38,14 @@ function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums
         const url = new URL(String(input))
         const table = url.pathname.split('/').at(-1)!
         reads.push(table)
+        if (['customers', 'invoices', 'receipts', 'transactions', 'sie_imports', 'skatteverket_connections_v'].includes(table)
+          && !url.searchParams.has('journal_entry_id') && !url.searchParams.has('document_type')) {
+          const prefer = new Headers(init?.headers).get('prefer') ?? ''
+          presenceReads.push({ table, ...Object.fromEntries(url.searchParams), count: prefer.includes('count='), method: init?.method })
+          if (presence === 'error') return Response.json({ message: 'unavailable' }, { status: 403 })
+          if (presence !== table) return Response.json([], { headers: { 'Content-Range': '*/0' } })
+          return Response.json([{ company_id: 'company' }], { headers: { 'Content-Range': '0-0/100000' } })
+        }
         if (table === 'journal_entries') {
           const prefer = new Headers(init?.headers).get('prefer') ?? ''
           activityReads.push({ ...Object.fromEntries(url.searchParams), count: prefer.includes('count='), method: init?.method })
@@ -68,7 +77,7 @@ function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums
   })
   mocks.session.mockResolvedValue({ user: { id: 'user' }, supabase })
   mocks.settings.mockImplementation(async () => { await settingsGate; return null })
-  return { reads, windows, activityReads, periodReady: () => releasePeriod(), settingsReady: () => releaseSettings() }
+  return { reads, windows, activityReads, presenceReads, periodReady: () => releasePeriod(), settingsReady: () => releaseSettings() }
 }
 
 it.each(['none', 'many', 'error'] as const)('F70 checks for posted activity without counting the ledger (%s)', async posted => {
@@ -131,3 +140,23 @@ it.each([
   expect(summary.mtd).toEqual(summary.ytd)
   if (mode !== 'sums-error') expect(db.windows).toHaveLength(0)
 })
+
+it.each(['customers', 'invoices', 'receipts', 'transactions', 'sie_imports', 'skatteverket_connections_v', 'error', null])(
+  'F70 checks presence without counting every company row for %s', async table => {
+    const db = setup('empty', 'none', table)
+    db.periodReady()
+    db.settingsReady()
+    const { props } = await DashboardPage()
+    expect(props.isEmptyWorkspace).toBe(!table || table === 'error' || table === 'skatteverket_connections_v')
+    expect(props.onboardingProgress).toEqual({
+      hasCustomers: table === 'customers', hasInvoices: table === 'invoices', hasBankConnected: false,
+      hasSIEImport: table === 'sie_imports', hasSkatteverketConnected: table === 'skatteverket_connections_v',
+    })
+    expect(db.presenceReads).toHaveLength(6)
+    for (const name of ['customers', 'invoices', 'receipts', 'transactions', 'sie_imports', 'skatteverket_connections_v']) {
+      expect(db.presenceReads).toContainEqual({
+        table: name, method: 'GET', select: 'company_id', company_id: 'eq.company', limit: '1', count: false,
+        ...(name === 'sie_imports' && { status: 'eq.completed' }),
+      })
+    }
+  })

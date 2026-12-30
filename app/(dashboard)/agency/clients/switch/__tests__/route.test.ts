@@ -23,7 +23,7 @@ it('confirms the saved company once without returning the directory', async () =
   const res = await submit()
   expect(res.headers.get('cache-control')).toContain('no-store')
   expect(await res.json()).toEqual({ companyId })
-  expect(save).toHaveBeenCalledExactlyOnceWith(supabase, 'consultant', companyId, expect.any(Function))
+  expect(save).toHaveBeenCalledExactlyOnceWith(supabase, 'consultant', companyId, expect.any(Function), expect.any(AbortSignal))
   expect(warn).not.toHaveBeenCalled()
 })
 
