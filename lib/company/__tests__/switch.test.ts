@@ -19,7 +19,7 @@ beforeEach(() => {
   upsert.mockResolvedValue({ error: null })
 })
 
-it('saves the verified choice once and leaves the cookie to the destination middleware on hard navigation', async () => {
+it('saves the verified choice once and issues the cookie after persistence', async () => {
   expect(await switchCompany('client')).toEqual({})
   expect(resolve).toHaveBeenCalledWith(expect.objectContaining({ from }), 'client')
   expect(from).toHaveBeenCalledWith('user_preferences')
@@ -27,7 +27,8 @@ it('saves the verified choice once and leaves the cookie to the destination midd
   expect(upsert).toHaveBeenCalledWith({
     user_id: 'consultant', active_company_id: 'client', active_workspace_type: 'agency', active_agency_id: 'agency',
   }, { onConflict: 'user_id' })
-  expect(set).not.toHaveBeenCalled()
+  expect(set).toHaveBeenCalledExactlyOnceWith('nordklart-company-id', 'client', expect.objectContaining({ httpOnly: true }))
+  expect(upsert).toHaveBeenCalledBefore(set)
 })
 
 it('retains the immediate cookie for onboarding', async () => {

@@ -16,9 +16,7 @@ export async function switchCompany(companyId: string): Promise<{ error?: string
   }
 
   try {
-    // All switch callers hard-navigate. Destination middleware sets the verified
-    // cookie. Writing it here would also re-render the page we are leaving.
-    await setActiveCompany(supabase, user.id, companyId, 'on-navigation')
+    await setActiveCompany(supabase, user.id, companyId)
     return {}
   } catch (error) {
     return { error: error instanceof CompanyAccessDenied

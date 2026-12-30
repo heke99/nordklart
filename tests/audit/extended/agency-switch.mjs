@@ -12,6 +12,12 @@ async function check(browser, width, actor, client, ready, round) {
   const active = () => sql(`select c.name from public.user_preferences p join auth.users u on u.id=p.user_id
     join public.companies c on c.id=p.active_company_id where u.email='${email}'`)
   const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: mobile, serviceWorkers: 'block' })
+  const prefetch = new Map()
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.origin !== origin || !request.headers()['next-router-prefetch']) return
+    prefetch.set(url.pathname, (prefetch.get(url.pathname) ?? 0) + 1)
+  })
   page.setDefaultTimeout(45000)
   try {
     await page.goto(origin + '/login?next=/agency/clients')
@@ -80,6 +86,14 @@ async function check(browser, width, actor, client, ready, round) {
         actionBytes, beforeNavigationMs: Math.round(navigationStart - start),
         headersMs: Math.round(headersAt - navigationStart), domMs: Math.round(domAt - headersAt),
         visibleMs: Math.round(start + elapsed - domAt) }))
+    }
+    const teamPrefetch = prefetch.get('/agency/team') ?? 0
+    console.log(JSON.stringify({ width, teamPrefetch, totalPrefetch: [...prefetch.values()].reduce((a, b) => a + b, 0) }))
+    if (process.argv.includes('--menu') && !mobile) {
+      assert.equal(teamPrefetch, 0, 'Unexpected automatic team request')
+      await page.locator('aside:visible a[href="/agency/team"]').click()
+      await page.getByRole('heading', { name: 'Byråteam', exact: true }).waitFor()
+      assert.equal(new URL(page.url()).pathname, '/agency/team')
     }
   } finally {
     await page.close()

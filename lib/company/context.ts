@@ -58,7 +58,6 @@ export async function setActiveCompany(
   supabase: SupabaseClient,
   userId: string,
   companyId: string,
-  cookie: 'immediate' | 'on-navigation' = 'immediate',
 ): Promise<void> {
   const access = await resolveCompanyAccess(supabase, companyId)
   if (!access?.canRead) {
@@ -77,7 +76,6 @@ export async function setActiveCompany(
       { onConflict: 'user_id' },
     )
   if (error) throw error
-  if (cookie === 'on-navigation') return
 
   const cookieStore = await cookies()
   cookieStore.set(COMPANY_COOKIE, companyId, {
