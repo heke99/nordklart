@@ -269,6 +269,17 @@ describe('POST /api/billing/checkout — base plans', () => {
     }
   })
 
+  it.each(['price', 'tax'])('stops before checkout with a blank %s setting', async field => {
+    const { createStripeCheckoutSession } = await import('@/lib/billing/stripe')
+    enqueueService({ data: { ...baseVersion, trial_days: 0, stripe_price_id: field === 'price' ? ' ' : 'price_1' }, error: null })
+    enqueueService({ data: { ...plan, is_public: true, audience_type: 'company' }, error: null })
+    enqueueService({ data: { ...baseProduct, stripe_tax_code: field === 'tax' ? ' ' : 'txcd_x' }, error: null })
+    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID }))
+    expect(response.status).toBe(409)
+    expect((await response.text())).toContain(field === 'price' ? 'Stripe-pris' : 'momsinställning')
+    expect(createStripeCheckoutSession).not.toHaveBeenCalled()
+  })
+
   it('refuses a plan that is not public', async () => {
     enqueueService({ data: baseVersion, error: null })
     enqueueService({ data: { ...plan, code: 'company_secret', is_public: false, audience_type: 'company', trial_days: 0 }, error: null })

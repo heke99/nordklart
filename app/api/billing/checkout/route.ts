@@ -1,3 +1,4 @@
+import { validTrialDays } from '@/lib/billing/trial'
 import { assessFramework, FrameworkAssessmentSchema } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { NextResponse } from 'next/server'
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
     .eq('status', 'active')
     .maybeSingle()
   if (versionError || !version) return jsonError('Den valda planversionen är inte tillgänglig.', 404)
-  if (!version.stripe_price_id) return jsonError('Planen saknar ett publicerat Stripe-pris. Kontakta Nordklart.', 409)
+  if (!version.stripe_price_id?.trim()) return jsonError('Planen saknar ett publicerat Stripe-pris. Kontakta Nordklart.', 409)
 
   const { data: plan, error: planError } = await service
     .from('platform_price_plans')
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
     .eq('id', plan.product_id)
     .maybeSingle()
   if (productError || !product || product.status !== 'active') return jsonError('Produkten är inte tillgänglig.', 409)
-  if (!product.stripe_tax_code) return jsonError('Produkten saknar momsinställning och kan inte säljas ännu. Kontakta Nordklart.', 409)
+  if (!product.stripe_tax_code?.trim()) return jsonError('Produkten saknar momsinställning och kan inte säljas ännu. Kontakta Nordklart.', 409)
 
   const checkoutKind = product.product_type === 'subscription'
     ? 'subscription'
@@ -109,7 +110,7 @@ export async function POST(request: Request) {
 
   // Trial terms belong to the purchased version. A catalog default can
   // differ after publication and must never override an explicit zero.
-  if (checkoutKind === 'subscription' && (!Number.isInteger(version.trial_days) || version.trial_days < 0 || version.trial_days > 730)) {
+  if (checkoutKind === 'subscription' && !validTrialDays(version.trial_days)) {
     return jsonError('Planversionens provtid är ogiltig. Kontakta Nordklart.', 409)
   }
 

@@ -1,5 +1,6 @@
 'use server'
 
+import { validTrialDays } from '@/lib/billing/trial'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requirePlatformAdmin } from '@/lib/auth/platform'
@@ -213,7 +214,7 @@ export async function createPricePlanAction(formData: FormData) {
   const price = numberValue(formData, 'price_excl_vat', 0)!
   const vatRate = numberValue(formData, 'vat_rate', 25)!
   const trialDays = numberValue(formData, 'trial_days', 0)!
-  if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 730) {
+  if (!validTrialDays(trialDays)) {
     redirectWith('error', 'Provtiden måste vara ett heltal mellan 0 och 730 dagar.')
   }
   const includedClients = numberValue(formData, 'monthly_included_clients')
@@ -272,7 +273,7 @@ export async function createPlanVersionAction(formData: FormData) {
   const interval = text(formData, 'billing_interval', true)!
   const currency = (text(formData, 'currency') || 'SEK').toUpperCase()
   const trialDays = numberValue(formData, 'trial_days', 0)!
-  if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 730) {
+  if (!validTrialDays(trialDays)) {
     redirectWith('error', 'Provtiden måste vara ett heltal mellan 0 och 730 dagar.')
   }
   const includedClients = numberValue(formData, 'monthly_included_clients')
