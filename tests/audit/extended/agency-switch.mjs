@@ -74,7 +74,6 @@ async function check(browser, width, actor, client, ready, round) {
       page.off('response', responseTime)
       assert.equal(actions.length, 1)
       assert(start <= navigationStart && navigationStart <= headersAt && headersAt <= domAt)
-      const actionBytes = (await actions[0].sizes()).responseBodySize
       const companyId = sql(`select active_company_id from public.user_preferences p join auth.users u on u.id=p.user_id where u.email='${email}'`)
       // Chromium filters Secure cookies on the laboratory HTTP origin.
       // Check the issued cookie on the destination response itself.
@@ -83,7 +82,7 @@ async function check(browser, width, actor, client, ready, round) {
         /; HttpOnly/i.test(value)), 'Missing current company cookie on /app')
       assert.equal(navigations, 1)
       console.log(JSON.stringify({ round, width, name, elapsed, returnMs: index ? returnMs : null, navigations,
-        actionBytes, beforeNavigationMs: Math.round(navigationStart - start),
+        beforeNavigationMs: Math.round(navigationStart - start),
         headersMs: Math.round(headersAt - navigationStart), domMs: Math.round(domAt - headersAt),
         visibleMs: Math.round(start + elapsed - domAt) }))
     }
