@@ -544,9 +544,14 @@ it('F216 reads every VAT and trial balance line when a single voucher spans thre
   for (const filter of [{ accountNumber: '2611', fiscalPeriodId }, { accounts: ['2611'], start, end }]) {
     const ids: string[] = []
     let cursor: string | null = null
-    for (const remaining of [503, 3, 0]) {
+    // The local short-page profile caps the requested 500 rows at 350.
+    const expectedSizes = process.env.AUDIT_SHORT_PAGES === '1' ? [350, 350, 303] : [500, 500, 3]
+    for (const size of expectedSizes) {
       const page = await journalSourcePage(service, companyId, filter, cursor)
+      expect(page.lines).toHaveLength(size)
+      const remaining = rows.length - ids.length - size
       expect(page.remaining).toBe(remaining)
+      expect(page.next_cursor).toBe(remaining ? page.lines.at(-1)?.journal_entry_line_id : null)
       expect(page.lines.every(line => line.journal_entry_id === id && line.credit === 1)).toBe(true)
       ids.push(...page.lines.map(line => line.journal_entry_line_id))
       cursor = page.next_cursor
