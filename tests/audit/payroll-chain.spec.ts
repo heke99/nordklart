@@ -70,19 +70,35 @@ it.each([
   expect(Object.fromEntries(lines.map(l=>[l.account_number,l.credit_amount-l.debit_amount])))
     .toMatchObject({'2710':expectedTax,'2731':expectedFee,'1930':21000-expectedTax})
   const insert = vi.fn()
+  const modifyDeclaration = vi.fn()
+  let otherRun = false
+  let previousDeclaration = false
   const payroll = {
     from(table:string) {
       let writing = false
       return {
         select(){return this},limit(){return this},eq(){return this},in(){return this},gte(){return this},lte(){return this},
-        insert(payload: unknown){insert(payload);writing=true;return this},update(){writing=true;return this},
-        maybeSingle:async()=>({data:null}),
+        insert(payload: unknown){insert(payload);writing=true;return this},update(){if(table==='agi_declarations') modifyDeclaration();writing=true;return this},
+        maybeSingle:async()=>({data:table==='agi_declarations' && previousDeclaration
+          ? {id:'other-declaration',salary_run_id:'other',status:'generated'} : null}),
         single:async()=>({data:writing?{id:'saved'}:table==='salary_runs'?run:company}),
-        then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?{data:[],count:0}:table==='salary_runs'?{count:1,data:[run]}:{data:[row],count:1})},
+        then(resolve:(value:unknown)=>void){resolve(table==='salary_absence_days'?{data:[],count:0}:table==='salary_runs'?(otherRun?{count:2,data:[run,{...run,id:'other'}]}:{count:1,data:[run]}):{data:[row],count:1})},
       }
     },
   }
-  const result = await generateAgiDeclaration({supabase:payroll as never,companyId:'company',userId:'user',salaryRunId:'run',requestId:'local',userEmail:null,log:{child:()=>console} as never})
+  const generate = () => generateAgiDeclaration({supabase:payroll as never,companyId:'company',userId:'user',salaryRunId:'run',requestId:'local',userEmail:null,log:{child:()=>console} as never})
+  if (month === 1 && tax === null && fee === null) {
+    // Either an existing AGI or two payment runs must prevent replacement.
+    for (const existing of [true, false]) {
+      previousDeclaration = existing
+      otherRun = !existing
+      expect(await generate()).toMatchObject({ok:false, status:409, code:'VALIDATION_ERROR'})
+      expect(insert).not.toHaveBeenCalled()
+      expect(modifyDeclaration).not.toHaveBeenCalled()
+    }
+    otherRun = false
+  }
+  const result = await generate()
   expect(result).toMatchObject({ok:true,periodYear:2026,periodMonth:month})
   const saved = insert.mock.calls[0][0]
   expect(saved).toMatchObject({period_year:2026,period_month:month,total_tax:expectedTax,total_avgifter:expectedFee})
