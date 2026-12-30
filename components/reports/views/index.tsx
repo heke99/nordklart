@@ -1342,9 +1342,9 @@ export function VatDeclarationView({
                   <span
                     className={`text-xl font-bold ${
                       data.rutor.ruta49 > 0
-                        ? 'text-warning'
+                        ? 'text-amber-800 dark:text-amber-300'
                         : data.rutor.ruta49 < 0
-                        ? 'text-success'
+                        ? 'text-emerald-800 dark:text-emerald-300'
                         : ''
                     }`}
                   >

@@ -44,7 +44,7 @@ export default function MunicipalityCombobox({
   const listId = useId()
   const search = value
   const [isOpen, setIsOpen] = useState(false)
-  const [highlightedIndex, setHighlightedIndex] = useState(0)
+  const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [lookup, setLookup] = useState<{ year: number; rows: KommunRate[] | null }>()
   const [retry, setRetry] = useState(0)
   const rows = lookup?.year === year ? lookup.rows : undefined
@@ -118,7 +118,7 @@ export default function MunicipalityCombobox({
         break
       case 'ArrowUp':
         e.preventDefault()
-        setHighlightedIndex((p) => Math.max(p - 1, 0))
+        setHighlightedIndex((p) => p < 0 ? filtered.length - 1 : Math.max(p - 1, 0))
         break
       case 'Enter':
         if (filtered[active]) {
@@ -150,12 +150,12 @@ export default function MunicipalityCombobox({
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={expanded ? listId : undefined}
-        aria-activedescendant={expanded ? listId + '-' + active : undefined}
+        aria-activedescendant={expanded && active >= 0 ? listId + '-' + active : undefined}
         aria-describedby={loadFailed ? listId + '-error' : undefined}
         onBlur={() => setIsOpen(false)}
         value={search}
         onChange={handleInputChange}
-        onFocus={() => setIsOpen(true)}
+        onFocus={() => { setHighlightedIndex(-1); setIsOpen(true) }}
         onKeyDown={handleKeyDown}
         placeholder="Sök kommun…"
         autoComplete="off"

@@ -1,12 +1,15 @@
 // CHROMIUM=/usr/bin/chromium node tests/audit/controls604.mjs
 // Synthetic browser checks. No external API, mail delivery or ledger.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import {globSync,readFileSync} from 'node:fs'
 import {chromium} from 'playwright'
 import {build} from 'esbuild'
 import {compile} from 'tailwindcss'
 
 const mocks = {
+  'crypto':'module.exports={}',
+  '@/lib/hooks/use-salary-defaults':"export const useSalaryDefaults=()=>({vacation_rule:'sammalon',semestertillagg_rate:0.0043})",
   '@/lib/extensions/_generated/enabled-extensions':"export const ENABLED_EXTENSION_IDS=new Set(['skatteverket'])",
   'next/navigation':`import {useSyncExternalStore} from 'react'
     function subscribe(f){addEventListener('popstate',f);return ()=>removeEventListener('popstate',f)}
@@ -34,6 +37,8 @@ for (const name of ['CorrectionChain','CorrectionEntryDialog','RecordateEntryDia
 mocks['@/components/reports/ReportExportMenu']='import React from "react";export const ReportExportMenu=({items})=>React.createElement("a",{href:items[0]?.href},"Provexport")'
 const contents=`
 import {createRoot} from 'react-dom/client'
+import NewEmployee from './app/(dashboard)/salary/employees/new/page'
+import EmployeeTaxCard from './components/salary/EmployeeTaxCard'
 import {SupportLink} from './components/ui/support-link'
 import {FocusedReport} from './components/reports/FocusedReport'
 import Article from './app/(dashboard)/articles/[id]/page'
@@ -57,9 +62,19 @@ window.fetch=async (url,options={})=>{
     return Response.json({data:{lines:[{invoice_id:'iv',supplier_invoice_id:'si',journal_entry_id:'voucher',voucher_number:9,voucher_series:'A',date:'2024-01-03',description:'Verifikat',debit:0,credit:1250.25}],next_cursor:null}})
   }
   if(url==='/api/settings') return Response.json({data:{org_number:'5566778899',entity_type:'aktiebolag'}})
+  if(url.startsWith('/api/salary/tax-tables/kommuner')) {
+    if(window.offline) return Response.json({error:'offline'},{status:503})
+    const year=Number(new URL(url,location.href).searchParams.get('year'))
+    return Response.json({data:{year,kommuner:[
+      {kommun:'Alingsås',tableNumber:33,totalRate:33.132},
+      {kommun:'Boden',tableNumber:34,totalRate:34.232},
+    ]}})
+  }
+  if(url.endsWith('/skatteverket/status') && window.offline) return Response.json({error:'offline'},{status:503})
   if(url.endsWith('/skatteverket/status')) return Response.json({connected:true,scope:'test',expired:false,canRefresh:true,expiresAt:'2030-01-01'})
   if(url.includes('/skatteverket/declaration/')){
     if(options.body) (window.payloads??=[]).push(JSON.parse(options.body))
+    if(window.skvReply) return Response.json(window.skvReply.body,{status:window.skvReply.status})
     if(url.includes('/lock?')) return Response.json({error:'Kontrollera aktuellt utkast',can_force:false},{status:409})
     return Response.json({data:{kontrollResultat:{resultat:[]}}})
   }
@@ -99,7 +114,7 @@ window.fetch=async (url,options={})=>{
   return Response.json({error:'Läsfel'},{status:503})
 }
 window.open=url=>window.csv=url
-window.show=(view,id)=>root.render(view==='journal'?<Journal params={Promise.resolve({id})}/>:view==='support'?<SupportLink/>:view==='article'?<Article params={Promise.resolve({id})}/>:view==='invoices'?<Suppliers/>:<FocusedReport key={view} slug={view}/>)
+window.show=(view,id)=>root.render(view==='newEmployee'?<NewEmployee/>:view==='taxCard'?<EmployeeTaxCard year={id} personnummer="" onChange={v=>window.tax=v}/>:view==='journal'?<Journal params={Promise.resolve({id})}/>:view==='support'?<SupportLink/>:view==='article'?<Article params={Promise.resolve({id})}/>:view==='invoices'?<Suppliers/>:<FocusedReport key={view} slug={view}/>)
 `
 const bundle=await build({bundle:true,jsx:'automatic',write:false,metafile:true,define:{'process.env.NODE_ENV':'"production"'},
   stdin:{loader:'tsx',resolveDir:process.cwd(),contents},
@@ -109,10 +124,128 @@ const bundle=await build({bundle:true,jsx:'automatic',write:false,metafile:true,
   }}]})
 const read=file=>readFileSync(file,'utf8')
 const tw=await compile(read('node_modules/tailwindcss/index.css'))
-const css=tw.build(Object.keys(bundle.metafile.inputs).filter(k=>k.startsWith('components/')||k.startsWith('app/')).map(read).join(' ').split(/[\s'"`]+/))
+const css=process.env.AUDIT_CSS ? globSync(process.env.AUDIT_CSS).map(read).join('\n') : tw.build(Object.keys(bundle.metafile.inputs).filter(k=>k.startsWith('components/')||k.startsWith('app/')).map(read).join(' ').split(/[\s'"`]+/))
 const button=(scope,name)=>scope.getByRole('button',{name,exact:true})
 const show=(page,view,id)=>page.evaluate(([view,id])=>window.show(view,id),[view,id])
 const settle=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+
+async function accessibility(page){
+  const require=createRequire(import.meta.url)
+  await page.addScriptTag({content:read(require.resolve('axe-core/axe.min.js'))})
+  const findings=await page.evaluate(async()=>{
+    const result=await window.axe.run(document.querySelector('main'),{
+      runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},
+      rules:{'color-contrast':{enabled:Boolean(window.builtCss)}}})
+    return result.violations.map(v=>[v.id,v.nodes.slice(0,4).map(n=>n.target)])
+  })
+  assert.deepEqual(findings,[])
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+}
+
+async function Kommun(page){
+  await show(page,'taxCard',2026)
+  const field=page.locator('#tax_municipality')
+  await field.fill('Alin')
+  await page.getByText('Tabell 33').waitFor()
+  await field.press('Enter')
+  await page.waitForFunction(()=>window.tax?.tax_table_number===33)
+  await field.fill('Boden')
+  await page.waitForFunction(()=>window.tax.tax_municipality==='Boden')
+  assert.equal(await page.evaluate(()=>window.tax.tax_table_number),null,'new name retained previous table')
+  assert.equal(await field.evaluate(e=>e.validity.valid),false)
+  await field.press('Enter')
+  await page.waitForFunction(()=>window.tax.tax_table_number===34)
+  assert.equal(await field.evaluate(e=>e.validity.valid),true)
+  await button(page,'Ange tabell manuellt').click()
+  await page.locator('#tax_table_number').fill('37')
+  await page.waitForFunction(()=>window.tax.tax_table_number===37)
+  await button(page,'Använd kommunens tabell').click()
+  await settle(page)
+  assert.equal(await page.evaluate(()=>window.tax.tax_table_number),34)
+  await button(page,'Ange tabell manuellt').click()
+  await field.fill('Alin')
+  assert.equal(await page.locator('#tax_table_number').evaluate(e=>e.validity.valid),false)
+  await page.getByText('Tabell 33').waitFor()
+  await field.press('Enter')
+  await page.waitForFunction(()=>window.tax.tax_table_number===33)
+  await show(page,'taxCard',2027)
+  await settle(page)
+  assert.equal(await page.evaluate(()=>window.tax.tax_table_number),null)
+}
+
+async function KommunWebb(page){
+  await page.evaluate(()=>window.offline=true)
+  await show(page,'newEmployee')
+  const retry=button(page,'Försök igen')
+  await retry.waitFor()
+  await page.evaluate(()=>window.offline=false)
+  await retry.press('Enter')
+  const field=page.locator('#tax_municipality')
+  await page.getByText('Tabell 33').waitFor({timeout:3000})
+  assert(await field.evaluate(e=>document.activeElement===e))
+  await field.press('ArrowDown')
+  assert.equal(await field.getAttribute('aria-activedescendant'),await page.getByRole('option',{name:/Alingsås/}).getAttribute('id'))
+  await field.press('ArrowDown')
+  const option=page.getByRole('option',{name:/Boden/})
+  assert.equal(await field.getAttribute('aria-activedescendant'),await option.getAttribute('id'))
+  await accessibility(page)
+  await field.press('Escape')
+  assert.equal(await field.getAttribute('aria-expanded'),'false')
+  await field.press('ArrowDown')
+  await field.press('Tab')
+  await page.getByRole('listbox').waitFor({state:'hidden'})
+  await field.fill('Bod')
+  await option.tap()
+  assert.equal(await field.inputValue(),'Boden')
+  await page.getByText('34',{exact:true}).waitFor()
+}
+
+async function MomsWebb(page){
+  await page.evaluate(()=>{window.broken=true;window.offline=true})
+  await show(page,'vat-declaration')
+  await page.getByRole('combobox',{name:'Periodicitet'}).selectOption('yearly')
+  await page.getByRole('combobox',{name:'Räkenskapsår'}).click()
+  await page.getByRole('option',{name:/2024-06-30/}).click()
+  await button(page,'Hämta').press('Enter')
+  const retry=button(page,'Försök igen')
+  await retry.waitFor()
+  await page.evaluate(()=>window.offline=false)
+  await retry.press('Enter')
+  await page.getByText('Ansluten',{exact:true}).waitFor()
+  await settle(page)
+  assert.equal(await page.evaluate(()=>document.activeElement?.textContent?.trim()),'Skicka till Skatteverket','focus after reconnect')
+  await button(page,'Validera').press('Enter')
+  await page.waitForFunction(()=>window.payloads?.length)
+  assert.equal(await page.evaluate(()=>window.payloads[0].fiscalPeriodId),'2024')
+  await page.getByText(/Skatteverket har inga tekniska invändningar/).waitFor()
+  for(const action of ['Validera','Spara utkast']){
+    for(const [status,body,message] of [
+      [503,{message:'failure'},'Åtgärden kunde inte genomföras'],
+      [200,{},'Ofullständigt svar'],
+      [200,{data:{kontrollResultat:{status:'ERROR'}}},'Valideringsfel'],
+      [200,{data:{kontrollResultat:{status:'WARNING'}}},'Varning från Skatteverket'],
+    ]){
+      await page.evaluate(reply=>window.skvReply=reply,{status,body})
+      await button(page,action).click()
+      await page.getByText(new RegExp(message)).first().waitFor({timeout:3000})
+      if(message!=='Varning från Skatteverket') assert(await button(page,'Lås och signera').isDisabled())
+      assert.equal(await page.getByText(/inga tekniska invändningar|Utkast sparat i/).count(),0)
+    }
+  }
+  await page.evaluate(()=>window.skvReply={status:200,body:{data:{kvittensnummer:'TESTBEVIS'}}})
+  await button(page,'Kontrollera inlämning').click()
+  await page.getByText('TESTBEVIS').waitFor()
+  for(const action of ['Kontrollera inlämning','Hämta utkast','Hämta beslut']){
+    await page.evaluate(()=>window.skvReply={status:503,body:{message:'failure'}})
+    await button(page,action).click()
+    await page.getByText(/Åtgärden kunde inte genomföras/).waitFor()
+    assert.equal(await page.getByText(/TESTBEVIS|Ingen inlämnad|Inget sparat|Inget beslut/).count(),0)
+    await page.evaluate(()=>window.skvReply={status:200,body:{data:{}}})
+    await button(page,action).click()
+    await page.getByText(/Ofullständigt svar/).waitFor()
+  }
+  await accessibility(page)
+}
 
 async function F211(page){
   await show(page,'journal','sample')
@@ -382,6 +515,32 @@ async function F219(page){
   }
 }
 
+if(process.argv.includes('--orca-tax')){
+  const {runOrca}=await import('./orca.mjs')
+  await runOrca({bundle,css,show,scenario:async({page,hear,key,focus})=>{
+    await page.evaluate(()=>window.offline=true)
+    await show(page,'newEmployee')
+    await focus('button','Försök igen')
+    await page.evaluate(()=>window.offline=false)
+    await key('Enter','Folkbokföringskommun')
+    await page.getByText('Tabell 33').waitFor()
+    await key('ArrowDown','Alingsås')
+    await key('ArrowDown','Boden')
+    await page.keyboard.press('Escape')
+    await page.evaluate(()=>{window.broken=true;window.offline=true})
+    await show(page,'vat-declaration')
+    await page.getByRole('combobox',{name:'Periodicitet'}).selectOption('yearly')
+    await page.getByRole('combobox',{name:'Räkenskapsår'}).click()
+    await page.getByRole('option',{name:/2024-06-30/}).click()
+    await button(page,'Hämta').press('Enter')
+    await focus('button','Försök igen')
+    await page.evaluate(()=>window.offline=false)
+    await hear('Skicka till Skatteverket',()=>page.keyboard.press('Enter'))
+    await focus('button','Validera')
+  }})
+  process.exit(0)
+}
+
 if(process.argv.includes('--orca')){
   const {runOrca}=await import('./orca.mjs')
   await runOrca({bundle,css,show,agency:false})
@@ -390,13 +549,17 @@ if(process.argv.includes('--orca')){
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
   for(const width of [390,1280]){
-    for(const test of [F211,F210,F216,F216year,LedgerDate,F219,F162,F191]){
+    for(const test of [Kommun,KommunWebb,MomsWebb,F211,F210,F216,F216year,LedgerDate,F219,F162,F191]){
       if(process.argv.length>2 && !process.argv.includes(test.name)) continue
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:true})
       page.setDefaultTimeout(10000)
       page.on('pageerror',err=>{console.error(err.message);process.exitCode=1})
       await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<main style="padding:16px"></main>'}))
       await page.goto('http://localhost/')
+      if(process.env.AUDIT_CSS){
+        assert(css.length>10000)
+        await page.evaluate(()=>window.builtCss=true)
+      }
       await page.addStyleTag({content:css})
       await page.addScriptTag({content:bundle.outputFiles[0].text})
       try{await test(page);console.log('PASS',width,test.name)}

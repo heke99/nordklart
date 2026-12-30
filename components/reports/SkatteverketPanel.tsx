@@ -1,5 +1,6 @@
 'use client'
 
+import { parseVatControls, type VatControls } from '@/lib/skatteverket/vat-controls'
 import { readSkv, type SkvReadError } from '@/lib/skatteverket/read-service'
 import { SkvReadNotice } from '@/components/skattekonto/SkvReadNotice'
 
@@ -58,14 +59,6 @@ const AUTH_RECONNECT_CODES = new Set([
   'MISSING_SCOPE',
 ])
 
-// Shape per Skatteverket Momsdeklaration v1.0.24 RAML
-// (kontrollResultat.resultat[].{kod, status, beskrivning})
-interface KontrollResult {
-  kod: string
-  status: 'ERROR' | 'WARNING'
-  beskrivning: string
-}
-
 interface SkatteverketPanelProps {
   periodType: VatPeriodType
   year: number
@@ -102,7 +95,8 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
-  const [kontroller, setKontroller] = useState<KontrollResult[]>([])
+  const [checkResult, setCheckResult] = useState<VatControls | 'unconfirmed' | null>(null)
+  const kontroller = checkResult && checkResult !== 'unconfirmed' ? checkResult.resultat : []
   const [lockBlockers, setLockBlockers] = useState<Array<{ code: string; message: string }>>([])
   const [signeringslank, setSigneringslank] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState<{
@@ -213,14 +207,25 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
    * local status so the "Förnya session" CTA appears next to the message —
    * the user shouldn't have to wait for /status to catch up.
    */
-  const applyApiError = useCallback((result: { error?: unknown; code?: string } | null) => {
-    if (!result?.error) return false
-    setError(reportErrorText(result.error, 'Åtgärden kunde inte genomföras.'))
-    if (result.code && AUTH_RECONNECT_CODES.has(result.code)) {
+  const applyApiError = useCallback((res: Response, result: { error?: unknown; code?: string } | null) => {
+    if (res.ok && !result?.error) return false
+    setError(reportErrorText(result?.error, 'Åtgärden kunde inte genomföras.'))
+    if (result?.code && AUTH_RECONNECT_CODES.has(result.code)) {
       setStatus((prev) => prev ? { ...prev, expired: true } : prev)
     }
     return true
   }, [])
+
+  const restoreFocus = React.useRef(false)
+  const statusHeading = React.useRef<HTMLParagraphElement>(null)
+  const retryPanel = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    if (!restoreFocus.current || loading) return
+    restoreFocus.current = false
+    if (document.activeElement !== document.body) return
+    const target = lookupError ? retryPanel.current?.querySelector('button') : statusHeading.current
+    target?.focus()
+  }, [loading, lookupError])
 
   const fetchStatus = useCallback(async () => {
     setLoading(true)
@@ -261,6 +266,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   }
 
   const handleDisconnect = async () => {
+    setSuccess(null)
     setActionLoading('disconnect')
     setError(null)
     try {
@@ -270,14 +276,34 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
       if (res.ok) {
         setStatus({ connected: false })
         setSuccess(null)
-        setKontroller([])
+        setCheckResult(null)
         setSigneringslank(null)
         setSubmitted(null)
+      } else {
+        setError('Kunde inte koppla bort')
       }
     } catch {
       setError('Kunde inte koppla bort')
     } finally {
       setActionLoading(null)
+    }
+  }
+
+  function showControls(data: unknown, draft: boolean) {
+    const controls = parseVatControls(data)
+    if (!controls) {
+      setError('Ofullständigt svar från Skatteverket. Kontrollera status innan du försöker igen.')
+      return
+    }
+    setCheckResult(controls)
+    if (controls.status === 'ERROR') {
+      setError('Valideringsfel hos Skatteverket. Kontrollera deklarationen innan du går vidare.')
+    } else if (controls.status === 'WARNING') {
+      setError('Varning från Skatteverket. Granska deklarationen innan du går vidare.')
+    } else {
+      setSuccess(draft
+        ? 'Utkast sparat i Eget utrymme hos Skatteverket'
+        : 'Skatteverket har inga tekniska invändningar mot deklarationen. Kontrollera siffrorna i förhandsgranskningen innan du skickar in.')
     }
   }
 
@@ -289,9 +315,11 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
       )
       return
     }
+    setSuccess(null)
+    setLockBlockers([])
     setActionLoading('validate')
     setError(null)
-    setKontroller([])
+    setCheckResult('unconfirmed')
     try {
       const res = await fetch('/api/extensions/ext/skatteverket/declaration/validate', {
         method: 'POST',
@@ -299,28 +327,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
         body: JSON.stringify({ periodType, year, period, fiscalPeriodId }),
       })
       const result = await res.json()
-      if (applyApiError(result)) {
-        // surfaced + status updated; nothing more to do
-      } else {
-        const controls: KontrollResult[] = result.data?.kontrollResultat?.resultat || []
-        setKontroller(controls)
-        if (controls.length === 0) {
-          // SKV's OK only confirms arithmetic — it does NOT confirm that the
-          // declaration is materially correct. We say so explicitly so the
-          // user doesn't read this as a green light for actual filing.
-          setSuccess(
-            'Skatteverket har inga tekniska invändningar mot deklarationen. ' +
-            'Kontrollera siffrorna i förhandsgranskningen innan du skickar in.',
-          )
-        } else {
-          const errors = controls.filter(k => k.status === 'ERROR')
-          if (errors.length > 0) {
-            setError(`${errors.length} valideringsfel hittades`)
-          } else {
-            setSuccess('Skatteverket har inga tekniska invändningar (med varningar)')
-          }
-        }
-      }
+      if (!applyApiError(res, result)) showControls(result?.data, false)
     } catch {
       setError('Kunde inte validera deklarationen')
     } finally {
@@ -338,6 +345,8 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
     }
     setSuccess(null)
     setLockBlockers([])
+    setCheckResult('unconfirmed')
+    setSigneringslank(null)
     setActionLoading('draft')
     setError(null)
     try {
@@ -347,18 +356,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
         body: JSON.stringify({ periodType, year, period, fiscalPeriodId }),
       })
       const result = await res.json()
-      if (applyApiError(result)) {
-        // surfaced + status updated; nothing more to do
-      } else {
-        const controls: KontrollResult[] = result.data?.kontrollResultat?.resultat || []
-        setKontroller(controls)
-        const errors = controls.filter(k => k.status === 'ERROR')
-        if (errors.length === 0) {
-          setSuccess('Utkast sparat i Eget utrymme hos Skatteverket')
-        } else {
-          setError(`Utkastet sparades men har ${errors.length} valideringsfel`)
-        }
-      }
+      if (!applyApiError(res, result)) showControls(result?.data, true)
     } catch {
       setError('Kunde inte spara utkast')
     } finally {
@@ -392,11 +390,13 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
         return
       }
       const result = await res.json()
-      if (applyApiError(result)) {
+      if (applyApiError(res, result)) {
         // surfaced + status updated; nothing more to do
-      } else if (result.data?.signeringsLank) {
+      } else if (typeof result?.data?.signeringsLank === 'string' && result.data.signeringsLank.trim()) {
         setSigneringslank(result.data.signeringsLank)
         setSuccess('Utkastet är låst. Öppna signeringslänken för att signera med BankID.')
+      } else {
+        setError('Signeringslänk saknas. Kontrollera utkastets status.')
       }
     } catch {
       setError('Kunde inte låsa utkastet')
@@ -406,6 +406,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   }
 
   const handleUnlock = async () => {
+    setSuccess(null)
     setActionLoading('unlock')
     setError(null)
     try {
@@ -416,8 +417,10 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
         { method: 'DELETE' }
       )
       const result = await res.json()
-      if (applyApiError(result)) {
+      if (applyApiError(res, result)) {
         // surfaced + status updated; nothing more to do
+      } else if (result?.success !== true) {
+        setError('Kunde inte bekräfta upplåsning av utkastet.')
       } else {
         setSigneringslank(null)
         setSuccess('Utkastet har låsts upp')
@@ -430,6 +433,8 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   }
 
   const handleCheckSubmitted = async () => {
+    setSuccess(null)
+    setSubmitted(null)
     setActionLoading('check')
     setError(null)
     try {
@@ -439,8 +444,10 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
         )}&redovisningsperiod=${getRedovisningsperiod()}`
       )
       const result = await res.json()
-      if (applyApiError(result)) {
+      if (applyApiError(res, result)) {
         // surfaced + status updated; nothing more to do
+      } else if (result?.data !== null && (!result?.data || typeof result.data !== 'object' || !Object.keys(result.data).length)) {
+        setError('Ofullständigt svar från Skatteverket. Försök igen.')
       } else if (result.data) {
         setSubmitted(result.data)
         setSuccess('Deklarationen har lämnats in')
@@ -455,6 +462,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   }
 
   const handleDeleteDraft = async () => {
+    setSuccess(null)
     setActionLoading('delete')
     setError(null)
     try {
@@ -464,13 +472,13 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
         )}&redovisningsperiod=${getRedovisningsperiod()}`,
         { method: 'DELETE' }
       )
-      if (res.status === 204 || res.ok) {
-        setKontroller([])
+      const result = res.status === 204 ? { success: true } : await res.json().catch(() => null)
+      if (res.ok && result?.success === true && !result.error) {
+        setCheckResult(null)
         setSigneringslank(null)
         setSuccess('Utkastet har raderats från Eget utrymme')
       } else {
-        const result = await res.json().catch(() => ({}))
-        if (!applyApiError(result)) {
+        if (!applyApiError(res, result)) {
           setError(`Kunde inte radera utkast (${res.status})`)
         }
       }
@@ -482,6 +490,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   }
 
   const handleFetchDraft = async () => {
+    setSuccess(null)
     setActionLoading('fetchDraft')
     setError(null)
     try {
@@ -491,8 +500,10 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
         )}&redovisningsperiod=${getRedovisningsperiod()}`
       )
       const result = await res.json()
-      if (applyApiError(result)) {
+      if (applyApiError(res, result)) {
         // surfaced + status updated; nothing more to do
+      } else if (result?.data !== null && (!result?.data || typeof result.data !== 'object' || !Object.keys(result.data).length)) {
+        setError('Ofullständigt svar från Skatteverket. Försök igen.')
       } else if (!result.data) {
         setSuccess('Inget sparat utkast hittades för perioden')
       } else {
@@ -509,6 +520,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   }
 
   const handleFetchDecided = async () => {
+    setSuccess(null)
     setActionLoading('fetchDecided')
     setError(null)
     try {
@@ -518,8 +530,10 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
         )}&redovisningsperiod=${getRedovisningsperiod()}`
       )
       const result = await res.json()
-      if (applyApiError(result)) {
+      if (applyApiError(res, result)) {
         // surfaced + status updated; nothing more to do
+      } else if (result?.data !== null && (!result?.data || typeof result.data !== 'object' || !Object.keys(result.data).length)) {
+        setError('Ofullständigt svar från Skatteverket. Försök igen.')
       } else if (!result.data) {
         setSuccess('Inget beslut hittades för perioden')
       } else {
@@ -537,6 +551,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   // Helper to get redovisare from settings
   const getRedovisare = async (): Promise<string> => {
     const res = await fetch('/api/settings')
+    if (!res.ok) throw new Error('Kunde inte hämta företagsuppgifter')
     const { data } = await res.json()
     if (!data?.org_number) throw new Error('Organisationsnummer saknas')
     return formatRedovisare(data.org_number, data.entity_type)
@@ -562,19 +577,26 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   }
 
   // Not connected
-  if (lookupError) return <SkvReadNotice issue={lookupError} label="Skatteverkets anslutning" retry={fetchStatus} />
+  if (lookupError) return (
+    <div ref={retryPanel}>
+      <SkvReadNotice issue={lookupError} label="Skatteverkets anslutning" retry={() => {
+        restoreFocus.current = true
+        void fetchStatus()
+      }} />
+    </div>
+  )
   if (!status?.connected) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
+          <CardTitle ref={statusHeading} tabIndex={-1} className="text-lg flex items-center gap-2">
             <FileCheck className="h-5 w-5" />
             Skicka till Skatteverket
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {error && (
-            <div className="flex items-start gap-2 text-sm text-destructive bg-destructive/5 rounded-lg p-3">
+            <div role="alert" className="flex items-start gap-2 text-sm text-destructive bg-destructive/5 rounded-lg p-3">
               <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
               <span>{error}</span>
             </div>
@@ -592,18 +614,17 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   }
 
   // Connected — show actions
-  const hasErrors = kontroller.some(k => k.status === 'ERROR')
-  const hasWarnings = kontroller.some(k => k.status === 'WARNING')
+  const hasErrors = checkResult === 'unconfirmed' || checkResult?.status === 'ERROR'
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-lg flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle ref={statusHeading} tabIndex={-1} className="text-lg flex items-center gap-2">
             <FileCheck className="h-5 w-5" />
             Skicka till Skatteverket
           </CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="text-success border-success/30 gap-1">
               <CheckCircle2 className="h-3 w-3" />
               Ansluten
@@ -631,7 +652,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
       <CardContent className="space-y-4">
         {/* Messages */}
         {error && (
-          <div className="flex items-start gap-2 text-sm text-destructive bg-destructive/5 rounded-lg p-3">
+          <div role="alert" className="flex items-start gap-2 text-sm text-destructive bg-destructive/5 rounded-lg p-3">
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
             <span>{error}</span>
           </div>
@@ -650,7 +671,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
               size="sm"
               variant="outline"
               onClick={() => handleLock(true)}
-              disabled={localBlocked || actionLoading !== null}
+              disabled={localBlocked || hasErrors || actionLoading !== null}
               className="gap-1.5"
             >
               Jag har granskat avvikelserna — lås ändå
@@ -658,7 +679,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
           </div>
         )}
         {success && !error && (
-          <div className="flex items-start gap-2 text-sm text-success bg-success/5 rounded-lg p-3">
+          <div role="status" className="flex items-start gap-2 text-sm text-success bg-success/5 rounded-lg p-3">
             <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
             <span>{success}</span>
           </div>
@@ -920,7 +941,7 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
             onClick={() => handleLock()}
             disabled={!hasData || localBlocked || hasErrors || actionLoading !== null}
             className="gap-1.5"
-            title={hasErrors ? 'Valideringsfel måste åtgärdas först' : ''}
+            title={hasErrors ? 'Kontrollera deklarationen på nytt före låsning' : ''}
           >
             {actionLoading === 'lock' ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
