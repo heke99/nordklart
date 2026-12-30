@@ -17,7 +17,7 @@ const stats = () => sql(`select coalesce(sum(total_exec_time) filter(where query
   coalesce(sum(total_exec_time) filter(where query like '%sie_comparative_result%'),0),sum(calls)
   from extensions.pg_stat_statements where query ilike 'with pgrst_source%'
   and (query like '%compute_prior_opening_balances%' or query like '%sie_comparative_result%')`).split('|').map(Number)
-function verify(bytes) {
+export function verify(bytes) {
   const lines = bytes.toString('latin1').split(/\r?\n/)
   assert(lines.includes('#FORMAT PC8'))
   assert.deepEqual(lines.filter(l => /^#(?:RAR|RES|IB|UB) /.test(l)).sort(), [

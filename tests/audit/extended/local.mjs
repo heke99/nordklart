@@ -71,9 +71,10 @@ export async function login(name = 'owner') {
     password: NKPW,
   })
   if (error) throw Error('Cannot sign in local fixture ' + error.status)
-  async function send(path, method = 'GET', body) {
+  async function send(path, method = 'GET', body, companyHint) {
     if (!path.startsWith('/') || new URL(path, origin).origin !== origin) throw Error('Local path required')
     const headers = { origin, cookie: [...jar].map(([k, v]) => k + '=' + v).join('; ') }
+    if (companyHint) headers.cookie += '; nordklart-company-id=' + uuid(companyHint)
     if (path === '/agency/clients/switch') headers['sec-fetch-site'] = 'same-origin'
     const form = body instanceof FormData
     if (body && !form) headers['content-type'] = 'application/json'

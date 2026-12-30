@@ -15,10 +15,17 @@ try {
   assert(current() === original)
   assert.equal((await select(target)).http, 200)
   assert(current() === target)
-  for (const [mode, path] of [['preferences', '/app'], ['access', '/agency/clients'], ['save', '/agency/clients/switch'], ['transport', '/agency/clients/switch']]) {
+  for (const [mode, path, hint] of [
+    ['preferences', '/app'],
+    ['preferences', '/app', original],
+    ['access', '/app', target],
+    ['access', '/agency/clients'],
+    ['save', '/agency/clients/switch'],
+    ['transport', '/agency/clients/switch'],
+  ]) {
     writeFileSync(marker, mode, { flag: 'wx' })
     try {
-      const result = path === '/agency/clients/switch' ? await select(original) : await session.send(path)
+      const result = path === '/agency/clients/switch' ? await select(original) : await session.send(path, 'GET', undefined, hint)
       assert.equal(result.http, 503)
       if (path === '/agency/clients/switch') assert.equal(result.json.code, 'switch_failed')
       else assert.match(result.bytes.toString(), /Bolagsvalet kunde inte bekräftas/)
@@ -29,8 +36,13 @@ try {
     const confirmation = await session.send('/api/company/selection')
     assert.equal(confirmation.http, 200)
     assert(confirmation.json.companyId === target)
-    console.log(mode, '503, original selection preserved, confirmed after recovery')
+    console.log(mode, path, hint ? 'with hint' : 'without hint', '503, original selection preserved, confirmed after recovery')
   }
+  const stale = await session.send('/app', 'GET', undefined, original)
+  assert.equal(stale.http, 200)
+  assert.match(stale.bytes.toString(), /Testkund 99/)
+  assert(current() === target)
+  console.log('stale hint ignored on dashboard')
   const clear = async () => {
     const { error } = await session.client.from('user_preferences').update({ active_company_id: null }).eq('user_id', session.id)
     assert(!error)
