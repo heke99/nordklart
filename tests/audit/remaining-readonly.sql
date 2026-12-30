@@ -51,3 +51,20 @@ SELECT count(*) FILTER(WHERE exact_message) AS exact_template,
  (SELECT count(*) FROM runs r JOIN public.year_end_historical_workpapers wp USING (company_id,fiscal_period_id) WHERE wp.updated_at > r.started_at) AS changed_after
 FROM runs;
 COMMIT;
+
+BEGIN READ ONLY;
+SET LOCAL statement_timeout='5s';
+SET LOCAL lock_timeout='500ms';
+WITH runs AS (
+ SELECT company_id, fiscal_period_id, error_code, started_at, current_step, technical_error
+ FROM public.year_end_runs WHERE error_code='YE_UNKNOWN'
+)
+SELECT count(*) FILTER(WHERE current_step='executing') AS executing,
+ count(*) FILTER(WHERE current_step='closing') AS closing,
+ count(*) FILTER(WHERE technical_error ILIKE '%digest(bytea, unknown)%') AS bytea_call,
+ count(*) FILTER(WHERE technical_error ILIKE '%digest(text, unknown)%') AS text_call,
+ count(*) FILTER(WHERE EXISTS(SELECT 1 FROM public.year_end_fx_rate_snapshots s WHERE s.company_id=r.company_id AND s.fiscal_period_id=r.fiscal_period_id AND s.created_at <= r.started_at)) AS prior_fx_rates,
+ count(*) FILTER(WHERE EXISTS(SELECT 1 FROM public.year_end_runs c WHERE c.company_id=r.company_id AND c.fiscal_period_id=r.fiscal_period_id AND c.status='closed' AND c.revaluation_entry_id IS NOT NULL)) AS closed_with_fx_posting,
+ (SELECT count(DISTINCT applied_at) FROM public.nordklart_schema_migrations WHERE version IN ('20260731163000_year_end_pgcrypto_search_path_repair.sql','20260731120000_year_end_execution_contract_repair.sql','20260730110000_canonical_historical_year_end_workpapers.sql')) AS distinct_migration_times
+FROM runs r;
+COMMIT;

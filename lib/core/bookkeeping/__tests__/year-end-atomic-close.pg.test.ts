@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { getPool } from '@/tests/pg/setup'
@@ -646,6 +647,46 @@ describe('post_currency_revaluation (database-verified FX snapshot, B05)', () =>
       { day:'2025-12-31', source_type:'year_end_closing', net:-100 },
       { day:'2026-01-01', source_type:'currency_revaluation_reversal', net:-100 },
     ])
+  })
+
+  it('Å2 reproduces the former schema lookup failure even with no foreign currency items', async () => {
+    const { userId, companyId, fiscalPeriodId } = await seedCompany()
+    const sql = readFileSync('supabase/migrations/20260720130000_year_end_fx_database_verification.sql', 'utf8')
+    const start = sql.indexOf('create or replace function public.post_currency_revaluation(')
+    const end = sql.indexOf('$$;', start)
+    expect(start).toBeGreaterThan(0)
+    expect(end).toBeGreaterThan(start)
+    // Only the historical definition gets a temporary name. It is never
+    // installed in public, and the fixture is rolled back on either outcome.
+    const historical = sql.slice(start, end + 3)
+      .replace('public.post_currency_revaluation(', 'pg_temp.year_end_fx_legacy(')
+    const client = await getPool().connect()
+    try {
+      await client.query('BEGIN')
+      const { rows } = await client.query(
+        `SELECT n.nspname AS installed FROM pg_extension e JOIN pg_namespace n ON e.extnamespace=n.oid
+         WHERE e.extname='pgcrypto'`,
+      )
+      expect(rows[0]?.installed).toMatch(/^(public|extensions)$/)
+      await client.query(historical)
+      await client.query('SAVEPOINT before_legacy')
+      const params = [companyId, fiscalPeriodId, userId]
+      const args = "($1::uuid, $2::uuid, $3::uuid, '2025-12-31'::date, 'fixture', '[]'::jsonb, '[]'::jsonb)"
+      const legacy = client.query('SELECT pg_temp.year_end_fx_legacy' + args, params)
+      if (rows[0].installed === 'extensions') {
+        await expect(legacy).rejects.toMatchObject({
+          code: '42883', message: expect.stringContaining('digest(bytea, unknown)'),
+        })
+      } else {
+        await expect(legacy).resolves.toMatchObject({ rowCount: 1 })
+      }
+      await client.query('ROLLBACK TO before_legacy')
+      const current = await client.query('SELECT public.post_currency_revaluation' + args + ' AS result', params)
+      expect(current.rows[0].result).toMatchObject({ entry_id: null, reused: false })
+    } finally {
+      await client.query('ROLLBACK')
+      client.release()
+    }
   })
 
   it('derives the canonical empty snapshot in PostgreSQL and reuses it regardless of a client key', async () => {
