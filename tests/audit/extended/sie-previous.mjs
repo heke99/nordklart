@@ -1,0 +1,61 @@
+// Disposable volume.mjs fixture only. Measure the complete authenticated download.
+// The previous 100k vouchers supply balances. Only current vouchers belong in #VER.
+import { pathToFileURL } from 'node:url'
+import assert from 'node:assert/strict'
+import { fixture, login, sql, uuid } from './local.mjs'
+const company = uuid(fixture.company)
+const period = uuid(fixture.period)
+const expected = sql(`select j.voucher_series,j.voucher_number,to_char(j.entry_date,'YYYYMMDD'),
+  l.account_number,round((l.debit_amount-l.credit_amount)*100)::bigint
+  from journal_entries j join journal_entry_lines l on l.journal_entry_id=j.id
+  join fiscal_periods f on f.id=j.fiscal_period_id
+  where j.company_id='${company}' and f.id='${period}' and j.status in ('posted','reversed')
+  and j.id is distinct from f.opening_balance_entry_id`).split('\n').sort()
+assert.equal(sql(`select count(*) from journal_entries where company_id='${company}'
+  and fiscal_period_id='${uuid(fixture.previous)}' and status='posted'`), '100000')
+const stats = () => sql(`select coalesce(sum(total_exec_time) filter(where query like '%compute_prior_opening_balances%'),0),
+  coalesce(sum(total_exec_time) filter(where query like '%sie_comparative_result%'),0),sum(calls)
+  from extensions.pg_stat_statements where query ilike 'with pgrst_source%'
+  and (query like '%compute_prior_opening_balances%' or query like '%sie_comparative_result%')`).split('|').map(Number)
+function verify(bytes) {
+  const lines = bytes.toString('latin1').split(/\r?\n/)
+  assert(lines.includes('#FORMAT PC8'))
+  assert.deepEqual(lines.filter(l => /^#(?:RAR|RES|IB|UB) /.test(l)).sort(), [
+    '#RAR 0 20260101 20261231', '#RAR -1 20250101 20251231',
+    '#RES -1 3001 -10000000.00', '#IB 0 1930 12500000.00', '#IB 0 2611 -2500000.00',
+    '#UB -1 1930 12500000.00', '#UB -1 2611 -2500000.00',
+    '#UB 0 1930 12515125.00', '#UB 0 2611 -2503025.00', '#RES 0 3001 -12100.00',
+  ].sort())
+  const actual = []
+  let voucher
+  const ids = new Set()
+  for (const l of lines) {
+    if (l.startsWith('#VER ')) {
+      voucher = l.match(/^#VER "([^"]+)" (\d+) (\d{8}) /).slice(1).join('|')
+      assert(!ids.has(voucher))
+      ids.add(voucher)
+    }
+    if (l.trim().startsWith('#TRANS ')) {
+      const [,number,amount] = l.trim().match(/^#TRANS (\d+) \{\} (-?\d+\.\d{2}) /)
+      actual.push([voucher,number,Number(amount.replace('.', ''))].join('|'))
+    }
+  }
+  assert.equal(ids.size,121)
+  assert.deepEqual(actual.sort(),expected)
+  return [ids.size,actual.length]
+}
+export async function exportPrevious(session, n) {
+  const start = stats()
+  const time = Date.now()
+  const r = await session.send('/api/reports/sie-export?period_id='+period)
+  const delta = stats().map((v,i)=>Math.round(v-start[i]))
+  assert.equal(r.http,200,r.code)
+  assert.equal(r.type,'application/octet-stream')
+  console.log([time,n,r.ms,...delta,r.bytes.length,...verify(r.bytes)].join('\t'))
+}
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const session = await login()
+  try {
+    for (let n=1;n<=Number(process.argv[2] || 1);n++) await exportPrevious(session,n)
+  } finally { await session.close() }
+}

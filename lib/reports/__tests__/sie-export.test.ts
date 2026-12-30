@@ -9,7 +9,12 @@ let results: Array<{ data?: unknown; error?: unknown; count?: number | null }>
 
 function makeBuilder() {
   const b: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'neq', 'in', 'order', 'range', 'lt', 'lte', 'gte', 'gt', 'limit']) {
+  let activeOnly = false
+  b.eq = vi.fn((column: string, value: unknown) => {
+    if (column === 'is_active' && value === true) activeOnly = true
+    return b
+  })
+  for (const m of ['select', 'neq', 'in', 'order', 'range', 'lt', 'lte', 'gte', 'gt', 'limit']) {
     b[m] = vi.fn().mockReturnValue(b)
   }
   b.single = vi.fn().mockImplementation(async () => results[resultIdx++] ?? { data: null, error: null })
@@ -21,7 +26,7 @@ function makeBuilder() {
     if (!Array.isArray(page.data)) return resolve(page)
     // Model PostgREST metadata for single-page fixtures. Multi-page
     // fixtures explicitly supply the total count and wide voucher count.
-    const data = page.data.map((row, i) => ({
+    const data = page.data.filter(row => !activeOnly || row.is_active !== false).map((row, i) => ({
       id: `row-${resultIdx}-${i}`,
       ...(row.lines ? { line_count: [{ count: row.lines.length }] } : {}),
       ...row,
@@ -271,6 +276,53 @@ describe('generateSIEExport', () => {
     expect(output).toContain('#DIM 6 "Projekt"')
     expect(output).toContain('#OBJEKT 1 "CC1" "Avdelning 1"')
     expect(output).toContain('#OBJEKT 6 "P001" "Projekt Alpha"')
+  })
+
+  it('declares used inactive accounts and objects including opening and prior-only accounts', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      { data: ['1510','1930','2081','3001','3999','5010'].map(account_number => ({
+        account_number, account_name: 'Konto ' + account_number, is_active: account_number === '1510',
+      })) },
+      { data: [{ id: 'voucher', description: 'Hyra', voucher_number: 1, entry_date: '2024-03-01', lines: [
+        { account_number: '5010', debit_amount: 10, credit_amount: 0, cost_center: 'CC', project: 'P' },
+        { account_number: '1930', debit_amount: 0, credit_amount: 10 },
+      ] }] },
+      { data: [{ code: 'CC', name: 'Avdelning', is_active: false }, { code: 'P', name: 'Unused', is_active: false }] },
+      { data: [{ code: 'CC', name: 'Unused', is_active: false }, { code: 'P', name: 'Projektnamn', is_active: false }] },
+      { data: [{ account_number: '1930', debit: 100, credit: 0 }, { account_number: '2081', debit: 0, credit: 100 }] },
+      { data: { row_count: 2, movements: { '3001': '-90', '3999': '0' } } },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output.match(/^#KONTO .+$/gm)).toEqual(['1510','1930','2081','3001','5010'].map(
+      number => `#KONTO ${number} "Konto ${number}"`,
+    ))
+    expect(output).toContain('#RES -1 3001 -90.00')
+    expect(output).toContain('#UB -1 2081 -100.00')
+    expect(output).toContain('#IB 0 2081 -100.00')
+    expect(output).toContain('#DIM 1 "Kostnadsställe"')
+    expect(output).toContain('#DIM 6 "Projekt"')
+    expect(output.match(/^#OBJEKT .+$/gm)).toEqual(['#OBJEKT 1 "CC" "Avdelning"', '#OBJEKT 6 "P" "Projektnamn"'])
+    expect(output).toContain('#TRANS 5010 {1 "CC" 6 "P"} 10.00')
+    expect(parseSIEFile(output).issues.filter(i => i.severity === 'error')).toEqual([])
+  })
+
+  it('does not declare inactive objects or accounts used only by an excluded closing', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null },
+      { data: [{ account_number: '8999', account_name: 'Årets resultat', is_active: false }] },
+      { data: [{ id: 'closed', source_type: 'year_end', lines: [
+        { account_number: '8999', debit_amount: 10, credit_amount: 0, cost_center: 'CC', project: 'P' },
+        { account_number: '2099', debit_amount: 0, credit_amount: 10 },
+      ] }] },
+      { data: [{ code: 'CC', name: 'Avdelning', is_active: false }] },
+      { data: [{ code: 'P', name: 'Projekt', is_active: false }] },
+      { data: [] },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', { ...baseOptions, exclude_year_end_closing: true })
+    expect(output).not.toMatch(/^#(?:KONTO|DIM|OBJEKT|VER) /m)
   })
 
   it('declares #DIM/#OBJEKT for non-standard dimensions from line.dimensions jsonb (I22)', async () => {
@@ -772,6 +824,31 @@ describe('generateSIEExport', () => {
     await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/jämförelsesaldo/)
   })
 
+  it('starts comparative results before the opening balance scan finishes', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      ...Array.from({ length: 4 }, () => ({ data: [] })),
+    ]
+    const opening = makeBuilder()
+    let finished = false
+    let overlapped = false
+    opening.range = async () => {
+      await Promise.resolve()
+      finished = true
+      return { data: [], count: 0, error: null }
+    }
+    supabase.rpc.mockImplementation((name: string) => {
+      if (name === 'compute_prior_opening_balances') return opening
+      expect(name).toBe('sie_comparative_result')
+      overlapped = !finished
+      return Promise.resolve({ data: { row_count: 1, movements: { 3001: '-1.00' } } })
+    })
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output).toContain('#RES -1 3001 -1.00')
+    expect(overlapped).toBe(true)
+  })
+
   it('exports 7000 comparative accounts once and 1001 opening balances without truncation', async () => {
     const balances = Array.from({ length: 1000 }, (_, i) => ({ account_number: String(1000+i), debit: 1, credit: 0 }))
     const movements = Object.fromEntries(Array.from({ length: 7000 }, (_, i) => [String(3000+i), '-0.01']))
@@ -779,8 +856,9 @@ describe('generateSIEExport', () => {
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
       { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
       ...Array.from({ length: 4 }, () => ({ data: [] })),
-      { data: balances, count: 1001 }, { data: [{ account_number: '2440', debit: 0, credit: 1000 }], count: 1001 },
+      { data: balances, count: 1001 },
       { data: { row_count: 7000, movements } },
+      { data: [{ account_number: '2440', debit: 0, credit: 1000 }], count: 1001 },
     ]
     const output = await generateSIEExport(supabase, 'company-1', baseOptions)
     expect(output.match(/#RES -1 /g)).toHaveLength(7000)

@@ -68,13 +68,14 @@ export async function generateSIEExport(
     )
   }
 
-  // Fetch all accounts
-  const accounts = await countedRows<BASAccount>(({ from, to }) =>
+  // Include inactive records in the lookup. Only references present in the
+  // exported years can tell us which retired accounts still need a #KONTO.
+  type SieAccount = Pick<BASAccount, 'id' | 'account_number' | 'account_name' | 'sru_code' | 'is_active'>
+  const accounts = await countedRows<SieAccount>(({ from, to }) =>
     supabase
       .from('chart_of_accounts')
-      .select('*', { count: 'exact' })
+      .select('id, account_number, account_name, sru_code, is_active', { count: 'exact' })
       .eq('company_id', companyId)
-      .eq('is_active', true)
       .order('account_number').order('id')
       .range(from, to)
   )
@@ -129,13 +130,13 @@ export async function generateSIEExport(
     }
   }
 
-  const dimensions = (table: 'cost_centers' | 'projects') =>
-    countedRows<{ id: string; code: string; name: string }>(({ from, to }) =>
-      supabase.from(table).select('id, code, name', { count: 'exact' })
-        .eq('company_id', companyId).eq('is_active', true)
+  const dimensions = async (table: 'cost_centers' | 'projects', used: Set<string>) => {
+    const rows = await countedRows<{ id: string; code: string; name: string; is_active: boolean }>(({ from, to }) =>
+      supabase.from(table).select('id, code, name, is_active', { count: 'exact' })
+        .eq('company_id', companyId)
         .order('code').order('id').range(from, to))
-  const costCenters = await dimensions('cost_centers')
-  const projects = await dimensions('projects')
+    return rows.filter(row => row.is_active !== false || used.has(row.code))
+  }
 
   const sruEntity: SruEntityType = options.entity_type === 'enskild_firma' ? 'enskild_firma' : 'aktiebolag'
 
@@ -167,8 +168,9 @@ export async function generateSIEExport(
 
   // === Dimension definitions ===
   // SIE standard: dimension 1 = kostnadsställe, dimension 6 = projekt
-  const hasCostCenters = costCenters && costCenters.length > 0
-  const hasProjects = projects && projects.length > 0
+  const usedCostCenters = new Set<string>()
+  const usedProjects = new Set<string>()
+  const usedAccounts = new Set<string>()
 
   // Non-standard dimensions preserved from imports (line.dimensions jsonb):
   // declare their #DIM and #OBJEKT records too so the round-trip
@@ -176,6 +178,9 @@ export async function generateSIEExport(
   const extraDimObjects = new Map<string, Set<string>>()
   for (const entry of entries) {
     for (const line of (entry.lines as JournalEntryLine[]) || []) {
+      usedAccounts.add(line.account_number)
+      if (line.cost_center) usedCostCenters.add(line.cost_center)
+      if (line.project) usedProjects.add(line.project)
       const dims = (line as JournalEntryLine & { dimensions?: Record<string, string> | null })
         .dimensions
       if (!dims) continue
@@ -188,10 +193,12 @@ export async function generateSIEExport(
     }
   }
 
-  if (hasCostCenters) {
+  const costCenters = await dimensions('cost_centers', usedCostCenters)
+  const projects = await dimensions('projects', usedProjects)
+  if (costCenters.length) {
     lines.push('#DIM 1 "Kostnadsställe"')
   }
-  if (hasProjects) {
+  if (projects.length) {
     lines.push('#DIM 6 "Projekt"')
   }
   for (const dim of [...extraDimObjects.keys()].sort((a, b) => Number(a) - Number(b))) {
@@ -213,8 +220,67 @@ export async function generateSIEExport(
     }
   }
 
+  // === Opening balances (IB) ===
+  // Routes through getOpeningBalances() so we get the same fallback as trial
+  // balance / balance sheet: when opening_balance_entry_id is NULL — which is
+  // expected after continuation SIE imports (sie-import.ts skips creating an
+  // IB entry once prior posted activity exists) — the compute_prior_opening_
+  // balances RPC derives IB from earlier journal lines instead of silently
+  // emitting zero #IB records and producing wrong #UB values.
+  const openingBalancesByAccount = new Map<string, number>()
+  // These independent historical reads can each scan an entire year. Wait
+  // for both before emitting any balances, retaining each completeness check.
+  const [{ balances: obBalances }, comparative] = await Promise.all([
+    getOpeningBalances(supabase, companyId, {
+      period_start: period.period_start,
+      opening_balance_entry_id: period.opening_balance_entry_id ?? null,
+      require_complete: true,
+    }),
+    prevPeriod ? supabase.rpc('sie_comparative_result', {
+      p_company_id: companyId,
+      p_fiscal_period_id: prevPeriod.id,
+    }) : null,
+  ])
+
+  for (const [accountNumber, { debit, credit }] of obBalances) {
+    const amount = roundOre((Number(debit) || 0) - (Number(credit) || 0))
+    if (amount === 0) continue
+    usedAccounts.add(accountNumber)
+    openingBalancesByAccount.set(accountNumber, amount)
+  }
+
+  const comparativeResults = new Map<string, number>()
+  if (prevPeriod) {
+    if (!comparative) throw new Error('SIE-exporten avbröts: jämförelsesaldo saknas.')
+    const { data: result, error } = comparative
+    if (error) {
+      throw new Error(
+        `SIE-exporten avbröts: föregående års verifikationer kunde inte läsas (${error.message}). ` +
+          '#RES -1 skulle annars saknas eller vara felaktiga.'
+      )
+    }
+    const amounts = result?.movements
+    if (!amounts || typeof amounts !== 'object' || Array.isArray(amounts) ||
+        result.row_count !== Object.keys(amounts).length) {
+      throw new Error('SIE-exporten avbröts: ofullständiga jämförelsesaldon för föregående år.')
+    }
+    for (const account of Object.keys(amounts).sort()) {
+      const value = amounts[account]
+      if (!/^[3-9]\d*$/.test(account) || typeof value !== 'string' ||
+          !/^-?\d+(?:\.\d+)?$/.test(value) || !Number.isFinite(Number(value))) {
+        throw new Error('SIE-exporten avbröts: ogiltigt jämförelsesaldo för föregående år.')
+      }
+      const movement = roundOre(Number(value))
+      if (movement !== 0) {
+        usedAccounts.add(account)
+        comparativeResults.set(account, movement)
+      }
+    }
+  }
+
   // === Chart of accounts ===
   for (const account of accounts) {
+    if (account.is_active === false && !usedAccounts.has(account.account_number)) continue
     lines.push(`#KONTO ${account.account_number} "${escapeQuotes(account.account_name)}"`)
 
     // #KTYP derived from BAS class: 1 = Tillgång, 2 = Skuld/Eget kapital,
@@ -234,25 +300,8 @@ export async function generateSIEExport(
     }
   }
 
-  // === Opening balances (IB) ===
-  // Routes through getOpeningBalances() so we get the same fallback as trial
-  // balance / balance sheet: when opening_balance_entry_id is NULL — which is
-  // expected after continuation SIE imports (sie-import.ts skips creating an
-  // IB entry once prior posted activity exists) — the compute_prior_opening_
-  // balances RPC derives IB from earlier journal lines instead of silently
-  // emitting zero #IB records and producing wrong #UB values.
-  const openingBalancesByAccount = new Map<string, number>()
-  const { balances: obBalances } = await getOpeningBalances(supabase, companyId, {
-    period_start: period.period_start,
-    opening_balance_entry_id: period.opening_balance_entry_id ?? null,
-    require_complete: true,
-  })
-
-  for (const [accountNumber, { debit, credit }] of obBalances) {
-    const amount = roundOre((Number(debit) || 0) - (Number(credit) || 0))
-    if (amount === 0) continue
+  for (const [accountNumber, amount] of openingBalancesByAccount) {
     lines.push(`#IB 0 ${accountNumber} ${formatAmount(amount)}`)
-    openingBalancesByAccount.set(accountNumber, amount)
   }
 
   // === Journal entries (VER + TRANS) ===
@@ -343,31 +392,8 @@ export async function generateSIEExport(
       }
     }
 
-    // One scalar RPC computes every comparative P&L balance in a single
-    // snapshot. A broad chart must not repeat the full aggregation per page.
-    const { data: result, error } = await supabase.rpc('sie_comparative_result', {
-      p_company_id: companyId,
-      p_fiscal_period_id: prevPeriod.id,
-    })
-    if (error) {
-      throw new Error(
-        `SIE-exporten avbröts: föregående års verifikationer kunde inte läsas (${error.message}). ` +
-          '#RES -1 skulle annars saknas eller vara felaktiga.'
-      )
-    }
-    const amounts = result?.movements
-    if (!amounts || typeof amounts !== 'object' || Array.isArray(amounts) ||
-        result.row_count !== Object.keys(amounts).length) {
-      throw new Error('SIE-exporten avbröts: ofullständiga jämförelsesaldon för föregående år.')
-    }
-    for (const account of Object.keys(amounts).sort()) {
-      const value = amounts[account]
-      if (!/^[3-9]\d*$/.test(account) || typeof value !== 'string' ||
-          !/^-?\d+(?:\.\d+)?$/.test(value) || !Number.isFinite(Number(value))) {
-        throw new Error('SIE-exporten avbröts: ogiltigt jämförelsesaldo för föregående år.')
-      }
-      const movement = roundOre(Number(value))
-      if (movement !== 0) lines.push(`#RES -1 ${account} ${formatAmount(movement)}`)
+    for (const [account, movement] of comparativeResults) {
+      lines.push(`#RES -1 ${account} ${formatAmount(movement)}`)
     }
   }
 

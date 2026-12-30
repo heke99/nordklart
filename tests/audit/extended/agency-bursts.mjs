@@ -85,7 +85,10 @@ try {
   const peak = process.argv.includes('--peak')
   const switching = process.argv.includes('--switch')
   assert(!(peak && switching), 'Choose one load profile')
-  const readers = switching ? 248 : 250
+  // 47 readers, two actual browser switches and a full SIE download.
+  const withExport = process.argv.includes('--sie')
+  assert(!withExport || switching, '--sie requires --switch')
+  const readers = withExport ? 47 : switching ? 248 : 250
   for (let i=0; i<readers; i+=5) {
     sessions.push(...await Promise.all(Array.from({length:Math.min(5, readers-i)}, (_, j) => login('labconsultant' + (i+j)))))
   }
@@ -99,7 +102,17 @@ try {
   if (switching) {
     const { runSwitchTest } = await import('./agency-switch.mjs')
     const both = process.env.AUDIT_BOTH_DIRECTIONS === '1'
-    await runSwitchTest(index => burst(index === 0 ? 'kundbyte' : 'återbyte', mixed, readers), 0, both)
+    const read = index => burst(index === 0 ? 'kundbyte' : 'återbyte', mixed, readers)
+    if (withExport) {
+      const { exportPrevious } = await import('./sie-previous.mjs')
+      const owner = await login()
+      try {
+        await runSwitchTest(async index => {
+          const results = await Promise.allSettled([exportPrevious(owner,index+1),read(index)])
+          for (const result of results) if (result.status === 'rejected') throw result.reason
+        }, 0, true)
+      } finally { await owner.close() }
+    } else await runSwitchTest(read, 0, both)
   } else {
     for (const n of peak ? [250] : [1,10,50,100,250]) await burst('byrå', [clientList], n)
     for (const n of peak ? [250] : [5,10,50,100,250]) await burst('blandad', mixed, n)
