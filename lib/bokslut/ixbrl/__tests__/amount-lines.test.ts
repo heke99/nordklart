@@ -227,7 +227,7 @@ it.each(['one_time_purchase', 'feature_entitlement'].flatMap(source =>
       { event_type: 'dividend_decision', amount: 100 },
       { event_type: 'dividend_decision', amount: 200 },
     ]
-    const query = { select: () => query, eq: () => query, order: () => ({ data: events }) }
+    const query = { select: () => query, eq: () => query, order: () => ({ data: events, count: events.length }) }
     const equity = await buildK2EquityRollforward({ from: () => query } as never, 'company', '2025', model)
     expect(equity.reconciled).toBe(true)
     const report = validData()
@@ -292,7 +292,7 @@ it.each([5000, -5000])('Å4 never identifies an unexplained share capital change
     preClosing: [],
   })
   const model = buildK2FormalReportModel(year(25000 + delta), year(25000))
-  const query = { select: () => query, eq: () => query, order: () => ({ data: [] }) }
+  const query = { select: () => query, eq: () => query, order: () => ({ data: [], count: 0 }) }
   const equity = await buildK2EquityRollforward({ from: () => query } as never, 'company', '2025', model)
   expect(equity.reconciled).toBe(false)
   const report = validData()

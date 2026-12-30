@@ -376,12 +376,16 @@ export async function buildArsredovisningData(
       && assessment.periodStart === period.period_start && assessment.periodEnd === period.period_end
       && assessFramework(assessment).status === 'eligible' && !period.previous_period_id
       && periodList.at(-1)?.id === period.id // periods are ordered newest first
+    const resultAccount = currentFull.rows.find(row => row.account_number === '2099')
     const equityRollforward = await buildK2EquityRollforward(
       supabase,
       companyId,
       fiscalPeriodId,
       formal_report,
-      { firstYear },
+      {
+        firstYear,
+        opening2099: resultAccount && roundOre(resultAccount.opening_credit - resultAccount.opening_debit),
+      },
     )
     egen_kapital_changes = equityRollforward.rows
     equityWarnings.push(...equityRollforward.warnings)

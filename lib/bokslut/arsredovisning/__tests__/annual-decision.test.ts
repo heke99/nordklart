@@ -699,7 +699,7 @@ it.each(['documented', 'missing', 'transfer'] as const)('Å3/Å4 checks a first-
     { event_type: 'shareholder_contribution', amount: 1500 },
     { event_type: 'shareholder_contribution_repayment', amount: 500 },
   ] : mode === 'transfer' ? [{ event_type: 'prior_year_result_transfer', amount: 1000 }] : []
-  const query = { select: () => query, eq: () => query, order: () => ({ data: events }) }
+  const query = { select: () => query, eq: () => query, order: () => ({ data: events, count: events.length }) }
   const equity = await buildK2EquityRollforward({ from: () => query } as never, 'c', 'p', report, { firstYear: true })
   const annualReport = {
     ...data, formal_report: report, ...expectedK2PdfStatements(report),

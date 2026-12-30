@@ -158,7 +158,7 @@ function makeSupabase(opts: {
     if (table === 'year_end_equity_events') {
       return {
         select() { return this }, eq() { return this },
-        order: async () => ({ data: [], error: null }),
+        order: async () => ({ data: [], count: 0, error: null }),
       }
     }
     if (table === 'employees') {

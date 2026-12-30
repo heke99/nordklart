@@ -23,8 +23,8 @@ function mockModel(): K2FormalReportModel {
   } as unknown as K2FormalReportModel
 }
 
-function supabaseWith(events: unknown[]) {
-  const order = vi.fn().mockResolvedValue({ data: events, error: null })
+function supabaseWith(events: unknown[], count: number | null = events.length) {
+  const order = vi.fn().mockResolvedValue({ data: events, count, error: null })
   const eqPeriod = vi.fn().mockReturnValue({ order })
   const eqCompany = vi.fn().mockReturnValue({ eq: eqPeriod })
   const select = vi.fn().mockReturnValue({ eq: eqCompany })
@@ -32,6 +32,12 @@ function supabaseWith(events: unknown[]) {
 }
 
 describe('K2 equity roll-forward', () => {
+  it.each([2, null])('rejects incomplete equity events even when the visible transfer reconciles (count %s)', async count => {
+    const subset = [{ event_type: 'prior_year_result_transfer', amount: 9386.58 }]
+    await expect(buildK2EquityRollforward(supabaseWith(subset, count), 'c', 'p', mockModel()))
+      .rejects.toThrow('Ofullständigt underlag för förändringar i eget kapital')
+  })
+
   it('shows opening, prior-result transfer, current result and closing columns', async () => {
     const result = await buildK2EquityRollforward(
       supabaseWith([{ event_type: 'prior_year_result_transfer', amount: 9386.58 }]),
@@ -64,6 +70,92 @@ describe('K2 equity roll-forward', () => {
     expect(result.rows.some((entry) => /utdelning/i.test(entry.label))).toBe(false)
     expect(result.rows.some((entry) => /manuell granskning/i.test(entry.label))).toBe(true)
     expect(result.reconciled).toBe(false)
+  })
+})
+
+describe('K2 presentation of a posted 2099/2098 transfer without an equity event', () => {
+  function voucher(profit: number) {
+    return {
+      id: 'transfer', status: 'posted', reversed_by_id: null, reverses_id: null, correction_of_id: null,
+      line_count: [{ count: 2 }],
+      lines: [
+        { account_number: '2098', debit_amount: String(Math.max(-profit, 0)), credit_amount: String(Math.max(profit, 0)) },
+        { account_number: '2099', debit_amount: String(Math.max(profit, 0)), credit_amount: String(Math.max(-profit, 0)) },
+      ],
+    }
+  }
+
+  async function report(opening2099: number, entries: unknown[], events: unknown[] = [], count = entries.length) {
+    const model = mockModel()
+    const previous = Math.sign(opening2099) * 10001
+    model.br.Aktiekapital = { current: 25000, previous: 25000 }
+    model.br.AretsResultatEgetKapital = { current: 2000, previous }
+    model.totals.egetKapital = { current: 27000 + previous, previous: 25000 + previous }
+    const filters = vi.fn().mockReturnThis()
+    const query = {
+      select: vi.fn().mockReturnThis(), eq: filters, in: vi.fn().mockReturnThis(),
+      limit: () => ({ data: entries, count, error: null }),
+    }
+    const from = vi.fn((table: string) => {
+      if (table === 'journal_entries') return query
+      expect(table).toBe('year_end_equity_events')
+      return {
+        select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
+        order: () => ({ data: events, count: events.length, error: null }),
+      }
+    })
+    const result = await buildK2EquityRollforward({ from } as never, 'c', 'p', model, { opening2099 })
+    return { result, filters, from }
+  }
+
+  it.each([10000.50, -10000.50])('checks signed IB %s to the öre and moves only the displayed columns', async amount => {
+    const { result, filters } = await report(amount, [voucher(amount)])
+    const previous = Math.sign(amount) * 10001
+    expect(result.reconciled).toBe(true)
+    expect(result.warnings).toEqual([])
+    expect(result.rows).toMatchObject([
+      { row_kind: 'opening', amount: 25000 + previous },
+      { label: 'Omföring av föregående års resultat', balanserat_resultat: previous, arets_resultat: -previous, amount: 0 },
+      { row_kind: 'result', amount: 2000 },
+      { row_kind: 'closing', amount: 27000 + previous },
+    ])
+    expect(filters).toHaveBeenCalledWith('company_id', 'c')
+    expect(filters).toHaveBeenCalledWith('fiscal_period_id', 'p')
+    expect(filters).toHaveBeenCalledWith('source_type', 'result_appropriation')
+  })
+
+  const booked = voucher(10000.50)
+  it.each([
+    { reason: 'missing', entries: [] },
+    { reason: 'duplicated', entries: [booked, { ...booked, id: 'second' }] },
+    { reason: 'truncated vouchers', entries: [booked], count: 2 },
+    { reason: 'truncated lines', entries: [{ ...booked, line_count: [{ count: 3 }] }] },
+    { reason: 'wrong direction', entries: [voucher(-10000.50)] },
+    { reason: 'one öre off', entries: [voucher(10000.51)] },
+    { reason: 'wrong counterpart', entries: [{ ...booked, lines: [{ ...booked.lines[0], account_number: '2898' }, booked.lines[1]] }] },
+    { reason: 'unposted', entries: [{ ...booked, status: 'draft' }] },
+    { reason: 'reversed', entries: [{ ...booked, status: 'reversed', reversed_by_id: 'v2' }] },
+    { reason: 'reversal', entries: [{ ...booked, reverses_id: 'v0' }] },
+    { reason: 'correction', entries: [{ ...booked, correction_of_id: 'v0' }] },
+  ])('leaves $reason for review', async ({ entries, count }) => {
+    const { result } = await report(10000.50, entries, [], count)
+    expect(result.reconciled).toBe(false)
+    expect(result.rows.some(row => row.label.startsWith('Omföring'))).toBe(false)
+    expect(result.warnings.join(' ')).toContain('ingen verifierad omföringshändelse')
+  })
+
+  it('does not infer a transfer when the rounded comparison disagrees with IB', async () => {
+    const { result } = await report(10000.49, [voucher(10000.49)])
+    expect(result.reconciled).toBe(false)
+  })
+
+  it('keeps an existing link and skips the voucher lookup', async () => {
+    const { result, from } = await report(10000.50, [booked], [
+      { event_type: 'prior_year_result_transfer', amount: 10000.50, journal_entry_id: booked.id },
+    ])
+    expect(result.reconciled).toBe(true)
+    expect(result.rows.filter(row => row.label.startsWith('Omföring'))).toHaveLength(1)
+    expect(from).not.toHaveBeenCalledWith('journal_entries')
   })
 })
 
