@@ -1,7 +1,21 @@
-import { buildK2FormalReportModel } from '../../formal-report/k2-model'
+import { buildK2FormalReportModel, formalIncomeStatementLines, formalBalanceSheetLines } from '../../formal-report/k2-model'
 import type { ArsredovisningData } from '../types'
 
-export function validData(): ArsredovisningData {
+export function validData({ unreclassifiedVat = false, tax = 0 } = {}): ArsredovisningData {
+  const vat = unreclassifiedVat ? 4144 : 0
+  const model = buildK2FormalReportModel({
+    preClosing: [
+      { account_number: '8910', account_name: 'Årets skatt', closing_credit: 0, closing_debit: tax },
+      { account_number: '3001', account_name: 'Försäljning', closing_credit: 21300, closing_debit: 0 },
+      { account_number: '6110', account_name: 'Material', closing_credit: 0, closing_debit: 1456 },
+    ],
+    full: [
+      { account_number: '2611', account_name: 'Moms', closing_credit: 0, closing_debit: vat },
+      { account_number: '1930', account_name: 'Bank', closing_credit: 0, closing_debit: 25150 },
+      { account_number: '2099', account_name: 'Resultat', closing_credit: 19844 - tax, closing_debit: 0 },
+      { account_number: '2091', account_name: 'Balanserad vinst', closing_credit: 5306 + tax + vat, closing_debit: 0 },
+    ],
+  }, null)
   return {
     company: { name: 'Trafexa Nordic AB', org_number: '556855-4884', city: 'Linköping' },
     fiscal_period: {
@@ -17,31 +31,21 @@ export function validData(): ArsredovisningData {
       regulatedMarket:false,specialRegulated:false,groupRole:'standalone',
       registeredAuditorAtYearEnd:false,articlesRequireAudit:false,
     },
-    formal_report: buildK2FormalReportModel({
-      preClosing: [
-        { account_number: '3001', account_name: 'Försäljning', closing_credit: 21300, closing_debit: 0 },
-        { account_number: '6110', account_name: 'Material', closing_credit: 0, closing_debit: 1456 },
-      ],
-      full: [
-        { account_number: '1930', account_name: 'Bank', closing_credit: 0, closing_debit: 25150 },
-        { account_number: '2099', account_name: 'Resultat', closing_credit: 19844, closing_debit: 0 },
-        { account_number: '2091', account_name: 'Balanserad vinst', closing_credit: 9450, closing_debit: 0 },
-        { account_number: '2611', account_name: 'Moms', closing_credit: 0, closing_debit: 4144 },
-      ],
-    }, null),
+    formal_report: model,
     forvaltningsberattelse: {
       description: 'Bolaget utvecklar och säljer energitjänster.',
       important_events: 'Inga väsentliga händelser.',
       events_after_balance_sheet: 'Bolaget ändrade företagsnamn under 2026.',
       kontrollbalans_required: false,
       flerarsoversikt: [
-        { year: '2025', net_revenue: 21300, result_after_financial: 19844, soliditet_pct: 116.5 },
+        { year: '2025', net_revenue: 21300, result_after_financial: 19844, soliditet_pct: unreclassifiedVat ? 116.5 : 100 },
       ],
       egen_kapital_changes: [
-        { label: 'Ingående balans', amount: 11604.69, row_kind: 'opening' },
-        { label: 'Utgående balans', amount: 29294.19, row_kind: 'closing' },
+        { label: 'Ingående balans', amount: 5306 + tax + vat, row_kind: 'opening' },
+        { label: 'Årets resultat', amount: 19844 - tax, row_kind: 'result' },
+        { label: 'Utgående balans', amount: 25150 + vat, row_kind: 'closing' },
       ],
-      resultatdisposition: '4 094,19 kr balanseras i ny räkning.',
+      resultatdisposition: 'Hela det fria egna kapitalet balanseras i ny räkning.',
       report_date: '2026-04-29',
       agm_date: '2026-05-20',
       agm_accounts_adopted: true,
@@ -50,13 +54,8 @@ export function validData(): ArsredovisningData {
       certificate_signer_role: 'Styrelseledamot',
       certificate_signed_at: '2026-05-20',
     },
-    resultatrakning: [],
-    balansrakning: {
-      assets: [],
-      total_assets: 25149.5,
-      equity_liabilities: [],
-      total_equity_liabilities: 25149.5,
-    },
+    resultatrakning: formalIncomeStatementLines(model),
+    balansrakning: formalBalanceSheetLines(model),
     noter: [],
     signatures: [
       {

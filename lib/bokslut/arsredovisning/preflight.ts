@@ -69,6 +69,11 @@ export function runAnnualReportPreflight(
   const add = (value: AnnualReportPreflightIssue) => issues.push(value)
 
   for (const problem of annualIntegrityProblems(data)) {
+    if (problem.code === 'K2_PDF_ROWS') {
+      add(issue(problem.code, 'blocking', 'presentation', problem.message,
+        [{ id: 'regenerate_report', label: 'Generera om rapporten' }]))
+      continue
+    }
     if (problem.code === 'ANNUAL_NOTE_REFERENCE') {
       add(issue(problem.code, 'blocking', 'annual_report', problem.message, []))
       continue

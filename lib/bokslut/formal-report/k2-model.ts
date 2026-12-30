@@ -612,6 +612,22 @@ export function applyPresentationReclassifications(
   return model
 }
 
+// Rebuild the expected PDF rows from amounts and the canonical sequence.
+// Reusing the stored display values here would miss sign and visibility drift.
+export function expectedK2PdfStatements(model: K2FormalReportModel) {
+  const rebuilt = {
+    ...model,
+    nodes: [
+      ...createNodes('income_statement', RR_SEQUENCE, model.rr, model.totals),
+      ...createNodes('balance_sheet', BR_SEQUENCE, model.br, model.totals),
+    ],
+  }
+  return {
+    resultatrakning: formalIncomeStatementLines(rebuilt),
+    balansrakning: formalBalanceSheetLines(rebuilt),
+  }
+}
+
 export function formalIncomeStatementLines(model: K2FormalReportModel): IncomeStatementLine[] {
   assertK2FormalReportModel(model)
   return model.nodes

@@ -1,7 +1,7 @@
 import { annotationProblems, assetPostFor, assetPosts } from './note-references'
 import { k2EquityRatio } from './k2-equity-ratio'
 import { assessFramework } from './framework-assessment'
-import { formalIncomeStatementLines, formalBalanceSheetLines } from '../formal-report/k2-model'
+import { expectedK2PdfStatements } from '../formal-report/k2-model'
 import { roundOre, sumOre } from '@/lib/money'
 import { computeK2Totals, K2_BR_MAPPINGS, K2_RR_MAPPINGS, type K2MappingResult } from '../ixbrl/k2-mapper'
 import type { IxbrlArsredovisningInput } from '../ixbrl/types'
@@ -99,7 +99,10 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
 
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
-  if (data.accounting_framework !== 'k2' || !model) return annotationProblems(data.noter)
+  if (data.accounting_framework !== 'k2') return annotationProblems(data.noter)
+  if (!model) return [...annotationProblems(data.noter), {
+    code: 'K2_PDF_ROWS', message: 'Rapportmodellen för K2 saknas. PDF-beloppen kan inte verifieras.',
+  }]
   const rows = data.forvaltningsberattelse.flerarsoversikt
   const problems = [
     ...columnProblems(model, 'current', data.fiscal_period.name, rows.at(-1)),
@@ -134,19 +137,39 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   if (new Set(rows.map(row => row.year)).size !== rows.length) {
     problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Flera rader i flerårsöversikten avser samma år.' })
   }
-  if (data.prior_period || model.totals.tillgangar.previous != null) {
+  const hasComparison = model.totals.tillgangar.previous != null
+  if (data.prior_period || hasComparison) {
     problems.push(...columnProblems(model, 'previous', data.prior_period?.name ?? 'Jämförelseår', rows.at(-2)))
-    // The PDF renders projected rows. Check them too, so a dropped figure
-    // cannot pass merely because its source model is complete.
-    const balance = formalBalanceSheetLines(model)
+  }
+  // Missing source amounts are already blocking and cannot be projected.
+  if (!problems.some(p => p.code === 'K2_MISSING_AMOUNTS' || p.code === 'K2_SUM_MISMATCH')) {
+    const expected = expectedK2PdfStatements(model)
+    const balance = expected.balansrakning
     const actual = data.balansrakning
-    const differs = (expected: ArsredovisningData['resultatrakning'], displayed: ArsredovisningData['resultatrakning']) =>
-      expected.length !== displayed.length || expected.some((line, index) =>
-        line.label !== displayed[index].label || line.prior_amount !== displayed[index].prior_amount)
-    if (actual.total_assets_prior !== balance.total_assets_prior ||
-        actual.total_equity_liabilities_prior !== balance.total_equity_liabilities_prior ||
-        differs(balance.assets, actual.assets) || differs(balance.equity_liabilities, actual.equity_liabilities) ||
-        differs(formalIncomeStatementLines(model), data.resultatrakning)) {
+    const pairs = [
+      [expected.resultatrakning, data.resultatrakning],
+      [balance.assets, actual.assets],
+      [balance.equity_liabilities, actual.equity_liabilities],
+    ] as const
+    for (const [source, pdf] of pairs) {
+      const wrong = source.find((line, index) => {
+        const row = pdf[index]
+        return !row || row.label !== line.label || row.amount !== line.amount
+          || row.taxonomyConcept !== line.taxonomyConcept || row.is_total !== line.is_total
+      })
+      if (wrong || source.length !== pdf.length) {
+        problems.push({ code: 'K2_PDF_ROWS', message:
+          `PDF-raden för ${wrong?.label ?? pdf[source.length]?.label} avviker från rapportmodellen.` })
+      }
+    }
+    if (actual.total_assets !== balance.total_assets || actual.total_equity_liabilities !== balance.total_equity_liabilities) {
+      problems.push({ code: 'K2_PDF_ROWS', message: 'Balansräkningens slutsummor i PDF avviker från rapportmodellen.' })
+    }
+    if (Boolean(data.prior_period) !== hasComparison ||
+        (actual.total_assets_prior ?? null) !== balance.total_assets_prior ||
+        (actual.total_equity_liabilities_prior ?? null) !== balance.total_equity_liabilities_prior ||
+        pairs.some(([source, pdf]) => source.some((line, index) =>
+          (pdf[index]?.prior_amount ?? null) !== line.prior_amount))) {
       problems.push({ code: 'K2_COMPARATIVE_ROWS', message: 'Jämförelsekolumnen i PDF avviker från det verifierade underlaget.' })
     }
   }

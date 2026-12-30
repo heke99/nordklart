@@ -108,6 +108,8 @@ it('returns actionable conflict on a second finalization', async () => {
   await rejected(await call(finalize, {}), 409, /ny version/i)
 })
 it('rejects a one öre excess with the available balance', async () => {
+  report = validData({ unreclassifiedVat: true })
+  report.fiscal_period.id = current
   const error = await rejected(
     await call(move, {
       account_number: '2611',

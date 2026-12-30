@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { ArsredovisningK3PDF } from '../arsredovisning-k3-pdf'
+import { validData } from './annual-fixture'
 import { ArsredovisningPDF } from '../arsredovisning-pdf'
 import type { ArsredovisningData } from '../types'
 
@@ -233,16 +234,7 @@ describe('ArsredovisningPDF (K2) — byte-equivalence guard', () => {
 
   const pdfTextTest = existsSync('/usr/bin/pdftotext') ? it : it.skip
   pdfTextTest('extracts canonical minus signs, page numbers and no UTKAST from a final K2 PDF', async () => {
-    const data = makeMinimalK3Data()
-    data.accounting_framework = 'k2'
-    delete data.kassaflodesanalys
-    delete data.equity_changes_statement
-    data.resultatrakning = [
-      { label: 'Nettoomsättning', amount: 21_300 },
-      { label: 'Övriga externa kostnader', amount: -1_456 },
-      { label: 'Skatt på årets resultat', amount: -2_154 },
-      { label: 'Årets resultat', amount: 17_690, is_total: true },
-    ]
+    const data = validData({ tax: 2154 })
     data.signatures = [
       {
         role: 'Styrelseledamot',

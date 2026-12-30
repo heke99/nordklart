@@ -29,7 +29,11 @@ describe('annual-report preflight', () => {
   })
 
   it('allows document data on a locked ledger and reports only the >100% solidity warning', () => {
-    const report = runAnnualReportPreflight(validData(), {
+    const data = validData()
+    data.forvaltningsberattelse.flerarsoversikt.unshift({
+      ...data.forvaltningsberattelse.flerarsoversikt[0], year: '2024', soliditet_pct: 116.5,
+    })
+    const report = runAnnualReportPreflight(data, {
       ledger_locked: true,
       period_closed: true,
       closing_entry_id: 'entry',
