@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-30 — omprov till och med 0201b81
+
+Skrivskyddade produktionsavläsningar, inga betalningar eller inlämningar. Separat lastmaskin och representativ databas saknas. Räkning per sida garanterar inte en gemensam ögonblicksbild vid ändringar. För R3 behövs driftsättningsloggar och för R5 jämförbar verksamhetslast. Å1 kräver fortfarande momsprov. Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera historisk avstämning av lön F100, AGI-kvittens L1, moms och fullföljt testköp Å1, individuellt NE-underlag B7 samt oberoende v2-kvitto D2.
+
 ## 2026-12-30 — omprov till och med 035ed1b
 
 Inga skarpa betalningar, inlämningar eller ändringar i drift. Syntetiska VIES-frågor gav externa svar. Verkliga kunduppgifter, bankvillkor, elektroniska underskrifter och Skatteverkets anslutning är inte verifierade. Å1 är fortsatt blockerad av obekräftad moms och uteblivet slutprov. Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera historisk avstämning av lön F100, AGI-kvittens L1, moms och fullföljt testköp Å1, individuellt NE-underlag B7 samt oberoende v2-kvitto D2.

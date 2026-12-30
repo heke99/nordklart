@@ -1,6 +1,6 @@
 # Underlag för återstående slutprov
 
-Ögonblicksbild efter kodversion `035ed1b` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md), [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
+Ögonblicksbild efter kodversion `0201b81` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [register och drift](slutprov-omgang-80.md), [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md), [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
 
 Använd isolerade testkonton och syntetiska företag för tjänsteprov. För historisk avstämning behövs befintliga, vid behov avidentifierade, originalunderlag. Dokumentera version, miljö, testperiod, förväntat och faktiskt utfall, avvikelse och granskare. Registrera aldrig ny betalning eller skicka in en handling för att kontrollera en gammal händelse.
 
@@ -33,7 +33,7 @@ Använd isolerade testkonton och syntetiska företag för tjänsteprov. För his
 
 | ID | Ansvar | Underlag och godkänt utfall |
 |---|---|---|
-| R3 | Databas | Jämför driftsättningsloggarna för 20260925131001 och 20260925142001 med SQL, metadata och liggare. De 108 matchande texterna förklarar inte den saknade posten. Ingen omskrivning på antagande. |
+| R3 | Databas | Kontrollera särskilt 28 september 2026 kl. 13.35 UTC. Jämför driftsättningsloggarna för 20260925131001 och 20260925142001 med SQL, metadata och liggare. De 108 matchande texterna förklarar inte den saknade posten. Ingen omskrivning på antagande. |
 | R4 | Databas | Kontrollera period- och inbjudningsreglernas avvikelser på nytt. Efter separat godkänd utrullning krävs formellt validerade regler och oförändrade giltiga data. |
 | F09 | Prestanda | Separera lastgenerator och server. Upprepa hälsa isolerat och under blandad last med en respektive 50 användare på jämförbar databas. Redovisa P95 mot 500 ms samt tid före Node. |
 | F17 | Prestanda | Mät inloggade vyer, export och stor kundbas från separat maskin. Kontrollera svarstider, avbrott och fullständiga ID-listor vid samtidig ändring. |

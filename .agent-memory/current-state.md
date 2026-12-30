@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 0201b81
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Skrivskyddade produktionsavläsningar, inga betalningar eller inlämningar. Separat lastmaskin och representativ databas saknas. Räkning per sida garanterar inte en gemensam ögonblicksbild vid ändringar. För R3 behövs driftsättningsloggar och för R5 jämförbar verksamhetslast. Å1 kräver fortfarande momsprov.
+
 ## 2026-12-30 — omprov till och med 035ed1b
 
 295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Syntetiska VIES-frågor gav externa svar. Verkliga kunduppgifter, bankvillkor, elektroniska underskrifter och Skatteverkets anslutning är inte verifierade. Å1 är fortsatt blockerad av obekräftad moms och uteblivet slutprov.

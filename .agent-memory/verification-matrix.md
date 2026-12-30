@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 0201b81
+
+111 enhetsprov i 16 filer och 70 integrationsprov med PostgreSQL och PostgREST godkända. Separat omprov med 350 rader per svar gav alla 1 001 kunder och 1 001 banktransaktioner i ZIP. HTTP-provet gav 50 av 50 svar efter avbrott och 50 av 50 efter återhämtning. Typkontroll, ESLint på ändrad kod och check:guards godkända. Se docs/audits/system/slutprov-omgang-80.md.
+
 ## 2026-12-30 — omprov till och med 035ed1b
 
 464 riktade enhetsprov i 43 filer och 69 lokala integrationsprov i PostgreSQL och PostgREST godkända. Typkontroll, ESLint på ändrade filer och check:guards godkända. Chromium omfattade företagsformulär, moms, skattekonto och lön. Tre VIES-svar med syntetiska nummer. Se docs/audits/system/slutprov-omgang-78.md.

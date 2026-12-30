@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 0201b81
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70 stämmer av sidantal och unika nycklar för register, arkiv och byråkö. F09 avbryter ett fastnat databasprov efter två sekunder. R3 har tidslinje för enskild referens och lokalt återspelade migreringar. R5 skiljer själva mätningens temporära block från övriga frågor.
+
 ## 2026-12-30 — omprov till och med 035ed1b
 
 295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

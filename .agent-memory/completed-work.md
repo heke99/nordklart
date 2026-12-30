@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 0201b81
+
+F17 och F70 stämmer av sidantal och unika nycklar för register, arkiv och byråkö. F09 avbryter ett fastnat databasprov efter två sekunder. R3 har tidslinje för enskild referens och lokalt återspelade migreringar. R5 skiljer själva mätningens temporära block från övriga frågor.
+
 ## 2026-12-30 — omprov till och med 035ed1b
 
 F140 stoppar felaktiga intyg i årsredovisningens PDF. F101 och F100 har gemensam bankdagskontroll för lönefiler. F05 kopplar VIES-svar till aktuellt nummer och kontrollerar föregående verifieringstidpunkt. F06 hanterar avstängd momsanslutning och ofullständigt skattekonto efter omförsök.

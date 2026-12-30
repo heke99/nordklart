@@ -12,7 +12,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 035ed1b den 30 december 2026
+## Verifiering till och med 0201b81 den 30 december 2026
+
+**295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [samtliga 22 slutprov](slutprov.md) och [register, byråkö, svarstider och databashistorik](slutprov-omgang-80.md).
+
+F17 och F70 stämmer av sidantal och unika nycklar för register, arkiv och byråkö. F09 avbryter ett fastnat databasprov efter två sekunder. R3 har tidslinje för enskild referens och lokalt återspelade migreringar. R5 skiljer själva mätningens temporära block från övriga frågor.
+
+111 enhetsprov i 16 filer och 70 integrationsprov med PostgreSQL och PostgREST godkända. Separat omprov med 350 rader per svar gav alla 1 001 kunder och 1 001 banktransaktioner i ZIP. HTTP-provet gav 50 av 50 svar efter avbrott och 50 av 50 efter återhämtning. Typkontroll, ESLint på ändrad kod och check:guards godkända. Se docs/audits/system/slutprov-omgang-80.md.
+
+Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera historisk avstämning av lön F100, AGI-kvittens L1, moms och fullföljt testköp Å1, individuellt NE-underlag B7 samt oberoende v2-kvitto D2.
+
+Skrivskyddade produktionsavläsningar, inga betalningar eller inlämningar. Separat lastmaskin och representativ databas saknas. Räkning per sida garanterar inte en gemensam ögonblicksbild vid ändringar. För R3 behövs driftsättningsloggar och för R5 jämförbar verksamhetslast. Å1 kräver fortfarande momsprov.
+
+## Tidigare verifiering till och med 035ed1b den 30 december 2026
 
 **295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

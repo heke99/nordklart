@@ -1,0 +1,108 @@
+{
+  "samples": [
+    {
+      "ts": "2026-12-30 01:18:44.438602+00",
+      "db_reset": "2026-05-22 15:13:20.515541+00",
+      "temp_files": 532175,
+      "temp_bytes": 2139040381278,
+      "block_size": 8192,
+      "statement_reset": "2026-06-16 11:55:23.427626+00",
+      "evictions": 5,
+      "writers": 15,
+      "blocks": "507783",
+      "proc_blocks": "463631",
+      "proc_calls": "315"
+    },
+    {
+      "ts": "2026-12-30 01:19:38.58592+00",
+      "db_reset": "2026-05-22 15:13:20.515541+00",
+      "temp_files": 532176,
+      "temp_bytes": 2139042283116,
+      "block_size": 8192,
+      "statement_reset": "2026-06-16 11:55:23.427626+00",
+      "evictions": 5,
+      "writers": 15,
+      "blocks": "508016",
+      "proc_blocks": "463631",
+      "proc_calls": "315"
+    },
+    {
+      "ts": "2026-12-30 01:20:01.565501+00",
+      "db_reset": "2026-05-22 15:13:20.515541+00",
+      "temp_files": 532180,
+      "temp_bytes": 2139053683003,
+      "block_size": 8192,
+      "statement_reset": "2026-06-16 11:55:23.427626+00",
+      "evictions": 5,
+      "writers": 15,
+      "blocks": "508249",
+      "proc_blocks": "463631",
+      "proc_calls": "315"
+    },
+    {
+      "ts": "2026-12-30 01:23:53.551073+00",
+      "db_reset": "2026-05-22 15:13:20.515541+00",
+      "temp_files": 532188,
+      "temp_bytes": 2139079659299,
+      "block_size": 8192,
+      "statement_reset": "2026-06-16 11:55:23.427626+00",
+      "evictions": 5,
+      "writers": 16,
+      "blocks": "509102",
+      "proc_blocks": "463631",
+      "proc_calls": "315"
+    }
+  ],
+  "afterThird": [
+    {
+      "category": "audit",
+      "writers": 1,
+      "blocks": "1163",
+      "calls": "5"
+    },
+    {
+      "category": "catalog",
+      "writers": 2,
+      "blocks": "463631",
+      "calls": "315"
+    },
+    {
+      "category": "other",
+      "writers": 7,
+      "blocks": "39988",
+      "calls": "497"
+    },
+    {
+      "category": "statistics",
+      "writers": 5,
+      "blocks": "3700",
+      "calls": "6"
+    }
+  ],
+  "afterFourth": [
+    {
+      "category": "audit",
+      "writers": 1,
+      "blocks": "1396",
+      "calls": "6"
+    },
+    {
+      "category": "catalog",
+      "writers": 2,
+      "blocks": "463631",
+      "calls": "315"
+    },
+    {
+      "category": "other",
+      "writers": 7,
+      "blocks": "39988",
+      "calls": "497"
+    },
+    {
+      "category": "statistics",
+      "writers": 6,
+      "blocks": "4320",
+      "calls": "7"
+    }
+  ]
+}
