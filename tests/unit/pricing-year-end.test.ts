@@ -8,11 +8,13 @@ vi.mock('@/components/marketing/MarketingInfoPage', () => ({
 }))
 vi.mock('@/lib/commercial/public-pricing', () => ({
   planLimitLabel: () => 'Ingår',
-  listPublicPricePlans: async () => ['limited_company', 'sole_trader', 'company_all', 'agency', 'without'].map(scope => ({
+  listPublicPricePlans: async () => ['limited_company', 'sole_trader', 'company_all', 'agency', 'without', 'annual'].map(scope => ({
     public_name: scope, company_form_scope: scope, plan_id: scope, plan_version_id: scope,
-    plan_code: scope, audience_type: scope === 'agency' ? 'agency' : 'company',
+    plan_code: scope, audience_type: ['agency', 'annual'].includes(scope) ? 'agency' : 'company',
     features_json: scope === 'without' ? [] : [{ code: 'year_end.projects', name: 'Bokslut' }],
-    monthly_price_ex_vat: 199.5, currency: scope === 'without' ? 'EUR' : 'SEK', billing_interval: 'month', cta_label: 'Välj plan', cta_href: '/register',
+    monthly_price_ex_vat: scope === 'annual' ? 100.02 : 199.5,
+    currency: ['without', 'annual'].includes(scope) ? 'EUR' : 'SEK',
+    billing_interval: scope === 'annual' ? 'year' : 'month', cta_label: 'Välj plan', cta_href: '/register',
   })),
 }))
 
@@ -21,7 +23,7 @@ it('Å3 conditions public price claims on catalogue features and company form', 
   expect(metadata.description).not.toMatch(/Alla planer innehåller/)
   expect(html).not.toMatch(/Alla abonnemang innehåller|bokslut ingår i alla planer/i)
   const cards = html.match(/<article\b.*?<\/article>/g) ?? []
-  expect(cards).toHaveLength(5)
+  expect(cards).toHaveLength(6)
   for (const card of cards) {
     if (card.includes('>without<')) {
       expect(card).not.toMatch(/K3|K1-utskrift|Bokslut/)
@@ -48,5 +50,8 @@ it('Å1 shows fractional prices and suppresses a monthly minimum across currenci
   expect(html).toContain('199,50 kr')
   expect(html).toContain('199,50 €')
   expect(html).not.toContain('Företag från')
-  expect(html).toContain('Byrå från')
+  const text = html.replace(/<[^>]+>/g, '')
+  expect(text).toContain('Byrå från 199,50 kr/mån exkl. moms')
+  expect(text).toContain('100,02 €/årPriser visas exklusive moms')
+  expect(html).toContain('plan_version_id=annual')
 })

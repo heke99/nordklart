@@ -141,4 +141,87 @@ describe('KÖP-6 / two distinct payments for one year', () => {
     expect(await original.balance()).toEqual({ intent: original.intent, paid: 311875, refunded: 100000, net: 211875 })
     expect(await access()).toEqual({ allowed: true, purchase_id })
   })
+
+  it.each([true, false])('keeps both payments settled after out-of-order and concurrent refunds, original first=%s', async originalFirst => {
+    const { reserve, access, companyId } = await customer()
+    const original = await reserve()
+    await original.expire()
+    const replacement = await reserve(9500)
+    const [linked, extra] = originalFirst ? [original, replacement] : [replacement, original]
+    const { purchase_id } = await linked.pay()
+    await extra.pay()
+    expect(await access()).toEqual({ allowed: true, purchase_id })
+    const extraRef = 're_' + randomUUID()
+    const linkedRef = 're_' + randomUUID()
+    const event = 'evt_' + randomUUID()
+    const settle = () => linked.refund(linked.gross, 4, linkedRef, 'succeeded', 'refund.updated', event)
+    // The total for the extra charge arrives before its individual refund.
+    await extra.refund(extra.gross, 3, null)
+    expect(await access()).toEqual({ allowed: true, purchase_id })
+    await Promise.all([settle(), settle(), extra.refund(extra.gross, 2, extraRef)])
+    await Promise.all([
+      linked.refund(linked.gross, 1, linkedRef, 'pending', 'refund.created'),
+      extra.refund(extra.gross, 1, extraRef, 'pending', 'refund.created'),
+    ])
+    await extra.pay()
+    await linked.pay()
+    await settle()
+    expect((await access()).allowed).toBe(false)
+    for (const payment of [linked, extra]) {
+      expect(await payment.balance()).toEqual({
+        intent: payment.intent, paid: payment.gross, refunded: payment.gross, net: 0,
+      })
+    }
+    const { rows } = await getPool().query(`
+      select purchase_id,checkout_id,status,amount_minor::int as amount
+      from stripe_one_time_refunds where company_id=$1 order by purchase_id nulls last`, [companyId])
+    expect(rows).toEqual([
+      { purchase_id, checkout_id: null, status: 'succeeded', amount: linked.gross },
+      { purchase_id: null, checkout_id: extra.id, status: 'succeeded', amount: extra.gross },
+    ])
+    expect((await getPool().query(`
+      select id,status from one_time_purchases where company_id=$1`, [companyId])).rows)
+      .toEqual([{ id: purchase_id, status: 'refunded' }])
+    const repurchase = await reserve(19500)
+    expect((await access()).allowed).toBe(false)
+    const current = await repurchase.pay()
+    expect(current.purchase_id).not.toBe(purchase_id)
+    expect(await access()).toEqual({ allowed: true, purchase_id: current.purchase_id })
+    // Late totals for both original charges must not attach to the new purchase.
+    await Promise.all([linked.refund(linked.gross, 5, null), extra.refund(extra.gross, 5, null)])
+    await linked.pay()
+    await extra.pay()
+    expect(await repurchase.balance()).toEqual({
+      intent: repurchase.intent, paid: 287500, refunded: 0, net: 287500,
+    })
+    expect(await access()).toEqual({ allowed: true, purchase_id: current.purchase_id })
+    await expect(reserve()).rejects.toMatchObject({ code: '23505' })
+  })
+
+  it('retains the review hold when an earlier refund update follows a failed refund and a refunded repurchase', async () => {
+    const { reserve, access } = await customer()
+    const original = await reserve()
+    const first = await original.pay()
+    const ref = 're_' + randomUUID()
+    await original.refund(original.gross, 1, ref)
+    const replacement = await reserve(9500)
+    const second = await replacement.pay()
+    expect(await original.refund(original.gross, 3, ref, 'failed', 'refund.failed'))
+      .toMatchObject({ purchase_id: first.purchase_id, revocation_reason: 'stripe_repurchase_review' })
+    expect(await access()).toEqual({ allowed: true, purchase_id: second.purchase_id })
+    await replacement.refund(replacement.gross, 4, 're_' + randomUUID())
+    expect((await access()).allowed).toBe(false)
+    await expect(reserve()).rejects.toMatchObject({ code: '23505' })
+    // A different delivery for the first refund predates its definitive failure.
+    const late = await original.refund(original.gross, 2, ref)
+    expect(late).toMatchObject({
+      stale_event: true, status: 'cancelled', revocation_reason: 'stripe_repurchase_review', refunded_minor: 0,
+    })
+    expect((await original.balance()).net).toBe(original.gross)
+    expect((await replacement.balance()).net).toBe(0)
+    expect((await access()).allowed).toBe(false)
+    await expect(reserve()).rejects.toMatchObject({ code: '23505' })
+    await original.refund(original.gross, 5, 're_' + randomUUID())
+    expect((await reserve()).id).toBeTruthy()
+  })
 })

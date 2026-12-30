@@ -567,6 +567,7 @@ export async function reconcileCheckout(input: {
   parentSubscriptionId?: string | null
   priceId: string
   currency: string
+  forAddonExpiry?: boolean
 }) {
   type Snapshot = StripeCheckoutSession & {
     client_reference_id: string
@@ -574,6 +575,9 @@ export async function reconcileCheckout(input: {
     mode: string
     payment_status: string
     currency: string
+    automatic_tax?: { enabled: boolean; status: string | null }
+    tax_id_collection?: { enabled: boolean }
+    billing_address_collection?: string
     line_items?: {has_more: boolean; data: {quantity:number; price?:{id:string}}[]}
   }
   let id = input.sessionId
@@ -614,6 +618,11 @@ export async function reconcileCheckout(input: {
       session.line_items.data[0].quantity !== 1 || session.line_items.data[0].price?.id !== input.priceId) return null
   if (session.status === 'expired') return {id,status:'expired' as const}
   if (session.status !== 'open' || !session.url) return null
+  // Only resume links with the tax settings required for a new checkout.
+  // An obsolete add-on link must still be identifiable for cancellation.
+  if (!(input.kind === 'addon' && input.forAddonExpiry) &&
+      (session.automatic_tax?.enabled !== true || session.automatic_tax.status === 'failed' ||
+       session.tax_id_collection?.enabled !== true || session.billing_address_collection !== 'required')) return null
   const expiresAt = input.kind === 'addon' && session.expires_at != null && Number.isSafeInteger(session.expires_at)
     ? session.expires_at * 1000 : undefined
   return {id,status:'open' as const,url:session.url, ...(expiresAt != null && { expiresAt })}

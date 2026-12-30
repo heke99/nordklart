@@ -17,6 +17,7 @@ type PurchasablePlan = {
   currency: string
   stripeReady: boolean
   trialDays?: number | null
+  priceIncludesVat?: boolean
   vat?: { gross: number; rate: number; inclusive: boolean } | null
 }
 
@@ -27,7 +28,7 @@ type FiscalPeriod = {
   periodEnd: string
   reportFramework?: 'k2' | 'k3' | 'unavailable' | null
 }
-type PlanPrice = Pick<PurchasablePlan, 'name' | 'price' | 'currency' | 'billingInterval' | 'vat'>
+type PlanPrice = Pick<PurchasablePlan, 'name' | 'price' | 'currency' | 'billingInterval' | 'priceIncludesVat' | 'vat'>
 type ChangeRequest = {
   id: string
   requestType: 'change_plan' | 'cancel_subscription'
@@ -77,6 +78,7 @@ function money(value: number, currency: string) {
 
 function formatPrice(plan: PlanPrice) {
   if (!Number.isFinite(plan.price) || !/^[a-z]{3}$/i.test(plan.currency)) return 'Pris saknas'
+  if (plan.priceIncludesVat && !plan.vat) return 'Pris inklusive moms behöver bekräftas'
   const amount = plan.vat?.inclusive ? plan.vat.gross : plan.price
   const interval = plan.billingInterval === 'month' ? ' / månad' : plan.billingInterval === 'year' ? ' / år' : ''
   return money(amount, plan.currency) + interval + (plan.vat?.inclusive ? ' inkl. moms' : ' exkl. moms')

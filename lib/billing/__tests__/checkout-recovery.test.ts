@@ -14,6 +14,8 @@ const meta = {
 const session = {
   id:'cs_local', customer:'cus_local',client_reference_id:'reserved',mode:'payment',
   status:'open',payment_status:'unpaid',currency:'sek',url:'https://stripe.test/checkout',
+  automatic_tax:{enabled:true,status:'requires_location_inputs'},tax_id_collection:{enabled:true},
+  billing_address_collection:'required',
   metadata:meta,line_items:{has_more:false,data:[{quantity:1,price:{id:'price_1'}}]},
 }
 const http = vi.fn()
@@ -41,6 +43,20 @@ describe('KÖP-5 read-only Checkout reconciliation',()=>{
     expect(http.mock.calls[2][0]).toContain('/sessions/cs_local?expand[]=line_items')
   })
 
+  it.each([
+    {automatic_tax:undefined},{automatic_tax:{enabled:false}},{automatic_tax:{enabled:true,status:'failed'}},
+    {tax_id_collection:undefined},{tax_id_collection:{enabled:false}},
+    {billing_address_collection:undefined},{billing_address_collection:'auto'},
+  ])('does not resume a link with incomplete tax settings %#', async override=>{
+    respond({...session,...override})
+    expect(await reconcileCheckout({...input,sessionId:session.id})).toBeNull()
+  })
+
+  it('can still reconcile an expired legacy link without tax settings',async()=>{
+    respond({...session,status:'expired',url:null,automatic_tax:undefined,tax_id_collection:undefined})
+    expect(await reconcileCheckout({...input,sessionId:session.id})).toEqual({id:session.id,status:'expired'})
+  })
+
   it.each([[],[session,{...session,id:'cs_duplicate'}]])('does not infer a link from an absent or ambiguous list %#', async (...items)=>{
     respond({has_more:false,data:items})
     expect(await reconcileCheckout(input)).toBeNull()
@@ -63,11 +79,13 @@ describe('KÖP-5 read-only Checkout reconciliation',()=>{
     expect(await reconcileCheckout({...input,sessionId:session.id})).toBeNull()
     expect(http).toHaveBeenCalledTimes(1)
   })
-  it.each(['open','legacy','expired','paid','async','price','company','parent','reservation','quantity','customer','expired-wrong-price'])(
+  it.each(['open','legacy','cancel-no-tax','resume-no-tax','expired','paid','async','price','company','parent','reservation','quantity','customer','expired-wrong-price'])(
     'Å1 validates the precise add-on reservation before permitting an expiry (%s)', async scenario => {
       const expected = { ...input, kind: 'addon' as const, periodId: null, sessionId: session.id, parentSubscriptionId: 'base' }
       respond({
-        ...session, mode: 'subscription', expires_at: 1800000001,
+        ...session, mode: 'subscription',
+        automatic_tax: scenario.endsWith('-no-tax') ? undefined : session.automatic_tax,
+        expires_at: 1800000001,
         status: scenario.startsWith('expired') ? 'expired' : ['paid', 'async'].includes(scenario) ? 'complete' : 'open',
         customer: scenario === 'customer' ? 'other' : input.customerId,
         payment_status: scenario === 'paid' ? 'paid' : 'unpaid',
@@ -82,9 +100,9 @@ describe('KÖP-5 read-only Checkout reconciliation',()=>{
           price: { id: scenario.includes('price') ? 'other' : input.priceId },
         }] },
       })
-      const result = await reconcileCheckout(expected)
+      const result = await reconcileCheckout({...expected,forAddonExpiry:scenario==='cancel-no-tax'})
       if (scenario === 'expired') expect(result).toEqual({ id: session.id, status: 'expired' })
-      else if (['open', 'legacy'].includes(scenario)) expect(result).toMatchObject({ status: 'open', url: session.url, expiresAt: 1800000001000 })
+      else if (['open', 'legacy', 'cancel-no-tax'].includes(scenario)) expect(result).toMatchObject({ status: 'open', url: session.url, expiresAt: 1800000001000 })
       else expect(result).toBeNull()
       expect(http).toHaveBeenCalledTimes(1)
     })

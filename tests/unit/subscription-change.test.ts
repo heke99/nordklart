@@ -438,7 +438,36 @@ it('Å1 does not guess VAT for exclusive sales or allow undefined inclusive amou
   Object.assign(version, { vat_rate: null, stripe_tax_behavior: 'inclusive' })
   const inclusive = await customerView()
   expect(inclusive).toContain('Inte redo för betalning')
+  expect(inclusive).toContain('Pris inklusive moms behöver bekräftas')
+  expect(inclusive).not.toContain('799,00 kr / månad exkl. moms')
   expect(inclusive).not.toContain('Välj plan')
+})
+
+it('Å1 retains the gross annual price in the catalogue currency even when checkout is unavailable', async () => {
+  await offerFixture('company_start', 100.02, 14)
+  Object.assign(tables.platform_plan_versions[1], {
+    stripe_price_id: null, stripe_tax_behavior: 'inclusive', billing_interval: 'year', currency: 'EUR',
+  })
+  const html = await customerView()
+  expect(html).toContain('125,03 € / år inkl. moms')
+  expect(html).not.toContain('100,02 € / år exkl. moms')
+  expect(html).toContain('Inte redo för betalning')
+  expect(html).not.toContain('Välj plan')
+})
+
+it('Å1 does not replace the inclusive amount of a pending change with a net price', async () => {
+  await submit()
+  Object.assign(tables.platform_plan_versions[1], { stripe_tax_behavior: 'inclusive', vat_rate: null })
+  const html = await customerView()
+  expect(html).toContain('Plus · Pris inklusive moms behöver bekräftas')
+  expect(html).not.toContain('Plus · 349,60 kr / månad exkl. moms')
+})
+
+it('Å1 preserves subscription controls when a legacy agreement has an invalid currency', async () => {
+  tables.platform_plan_versions[0].currency = ''
+  const html = await customerView()
+  expect(html).toContain('Basplan Start Pris saknas')
+  expect(html).toContain('Begär uppsägning')
 })
 
 it('Å1 links blocked offers to support and does not advertise an unavailable checkout for the signup selection', async () => {

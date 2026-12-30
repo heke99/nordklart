@@ -10,8 +10,8 @@ import { createMockRequest, parseJsonResponse, createQueuedMockSupabase } from '
 const { supabase: mockUserSupabase, enqueue: enqueueUser, reset: resetUser } = createQueuedMockSupabase()
 const { supabase: mockServiceSupabase, enqueue: enqueueService, reset: resetService } = createQueuedMockSupabase()
 
-const yearEndAccess = vi.hoisted(() => vi.fn().mockResolvedValue({ allowed: false }))
-vi.mock('@/lib/platform/entitlements', () => ({ checkFeatureAccess: yearEndAccess }))
+const featureAccess = vi.hoisted(() => vi.fn().mockResolvedValue({ allowed: false }))
+vi.mock('@/lib/platform/entitlements', () => ({ checkFeatureAccess: featureAccess }))
 const requireAuthMock = vi.fn()
 vi.mock('@/lib/auth/rate-limit-durable', () => ({
   checkDurableRateLimit: vi.fn().mockResolvedValue({ ok: true }),
@@ -596,6 +596,66 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
 const recordedPrices = readFileSync('docs/audits/system/underlag/stripe-test-75.tsv', 'utf8')
   .trim().split('\n').slice(1).map(row => row.split('\t'))
 
+describe.each(recordedPrices)('Å1 purchase stops for %s v%s', (code, _version, lookup, ore, interval, days, taxBehavior, taxCode) => {
+  const oneTime = code === 'year_end_one_time'
+  const agency = code.startsWith('agency_')
+  const selected = {
+    ...version, billing_interval: interval, price_excl_vat: Number(ore) / 100, vat_rate: 25,
+    trial_days: Number(days), stripe_price_id: 'price_' + lookup, stripe_tax_behavior: taxBehavior,
+  }
+  const request = { planVersionId: VERSION_ID, ...(oneTime && { fiscalPeriodId: PERIOD_ID }) }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    resetService()
+    resetUser()
+    enqueueUser({ data: { entity_type: 'enskild_firma' } })
+    requireAuthMock.mockResolvedValue({ user: { id: 'user-1' }, supabase: mockUserSupabase })
+    canManageBillingMock.mockResolvedValue(true)
+    featureAccess.mockReset().mockResolvedValue({ allowed: false })
+  })
+
+  it('rejects a missing price before preparing a customer or reservation', async () => {
+    const stripe = await import('@/lib/billing/stripe')
+    enqueueService({ data: { ...selected, stripe_price_id: null } })
+    const { response, insert } = await checkoutWithWrites(request)
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toMatch(/publicerat Stripe-pris.*Kontakta Nordklart/)
+    expect(insert).not.toHaveBeenCalled()
+    expect(stripe.stripePriceMatchesPlan).not.toHaveBeenCalled()
+    expect(stripe.createStripeCustomer).not.toHaveBeenCalled()
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['commercial_grant', 409], ['manual_entitlement', 409], ['database_error', 503], ['expired', 200],
+  ] as const)('checks current access on a stale offer (%s)', async (reason, status) => {
+    const stripe = await import('@/lib/billing/stripe')
+    featureAccess.mockResolvedValueOnce(status === 409 ? { allowed: true, sourceType: reason } : { allowed: false, reason })
+    for (const data of [
+      selected, { ...plan, code, is_public: true, audience_type: agency ? 'agency' : 'company' },
+      { ...product, code: oneTime ? 'year_end' : 'bookkeeping', product_type: oneTime ? 'one_time' : 'subscription', stripe_tax_code: taxCode },
+      oneTime ? { id: PERIOD_ID, period_start: '2025-01-01', period_end: '2025-12-31' } : agency ? { id: 'agency' } : null,
+      null, // no paid subscription or year-end purchase
+      { stripe_customer_id: 'cus_1' }, null, ...(!oneTime ? [null] : []), null, { id: 'saved' },
+    ]) enqueueService({ data })
+    const { response, insert } = await checkoutWithWrites(request)
+    expect(response.status).toBe(status)
+    expect(featureAccess).toHaveBeenCalledExactlyOnceWith(mockUserSupabase, 'company-1', oneTime ? 'year_end.projects' : 'bookkeeping.core')
+    if (status === 200) {
+      expect(insert).toHaveBeenCalledOnce()
+      expect(stripe.createStripeCheckoutSession).toHaveBeenCalledOnce()
+      return
+    }
+    const body = await response.json()
+    expect(body.url).toBeUndefined()
+    expect(body.error).toMatch(status === 409 ? /redan tillgång/ : /kunde inte kontrolleras/)
+    expect(insert).not.toHaveBeenCalled()
+    expect(stripe.createStripeCustomer).not.toHaveBeenCalled()
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+    expect(stripe.reconcileCheckout).not.toHaveBeenCalled()
+  })
+})
+
 it.each(recordedPrices)('Å1 passes the selected %s v%s to checkout with its own price, buyer and trial',
   async (code, _version, lookup, ore, interval, days, taxBehavior, taxCode, mode) => {
     vi.clearAllMocks()
@@ -658,6 +718,33 @@ describe('POST /api/billing/checkout — base plans', () => {
     canManageBillingMock.mockResolvedValue(true)
   })
 
+  it.each([true, false])('Å1 rechecks bookkeeping before returning a reserved link, access granted=%s', async granted => {
+    const stripe = await import('@/lib/billing/stripe')
+    featureAccess.mockResolvedValueOnce(granted
+      ? { allowed: true, sourceType: 'commercial_grant' }
+      : { allowed: false, reason: 'missing_entitlement' })
+    const reservation = {
+      id: 'reservation', company_id: 'company-1', status: 'open', updated_at: '2026-03-01T10:00:00Z',
+      checkout_kind: 'subscription', plan_version_id: VERSION_ID, fiscal_period_id: null, parent_subscription_id: null,
+      stripe_customer_id: 'cus_1', stripe_checkout_session_id: 'cs_1', created_by: 'user-1',
+      amount_excl_vat: baseVersion.price_excl_vat, currency: baseVersion.currency,
+    }
+    for (const data of [
+      { ...baseVersion, trial_days: 0 }, { ...plan, code: 'company_start', is_public: true, audience_type: 'company' },
+      baseProduct, null, null, { stripe_customer_id: 'cus_1' }, reservation, { id: reservation.id },
+    ]) enqueueService({ data })
+    const reconcile = vi.mocked(stripe.reconcileCheckout).mockReset()
+    if (!granted) reconcile.mockResolvedValueOnce({ id: 'cs_1', status: 'open', url: 'https://stripe.test/same' })
+    const { response, insert, update } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+    expect(response.status).toBe(granted ? 409 : 200)
+    expect((await response.json()).url).toBe(granted ? undefined : 'https://stripe.test/same')
+    expect(reconcile).toHaveBeenCalledTimes(granted ? 0 : 1)
+    expect(update).toHaveBeenCalledTimes(granted ? 0 : 1)
+    expect(insert).not.toHaveBeenCalled()
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+    expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
+  })
+
   it.each([
     { days: 0, prior: false, expected: 0 },
     { days: 7, prior: false, expected: 7 },
@@ -717,6 +804,7 @@ describe('POST /api/billing/checkout — base plans', () => {
       })
       const { response, insert } = await checkoutWithWrites({ planVersionId: VERSION_ID })
       expect(response.status).toBe(open ? 200 : 409)
+      expect(featureAccess).not.toHaveBeenCalled()
       if (open) {
         expect(insert).toHaveBeenCalledWith(expect.objectContaining({ parent_subscription_id: parent.id }))
         expect(stripe.createStripeCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
@@ -1030,7 +1118,7 @@ describe('POST /api/billing/checkout — base plans', () => {
   it.each(['included', 'lookup', 'persist'] as const)('handles %s without leaving a second payable link', async scenario => {
     const stripe = await import('@/lib/billing/stripe')
     for (const data of [version, plan, product, { id: PERIOD_ID, period_end: '2024-12-31' }]) enqueueService({ data, error: null })
-    if (scenario === 'included') yearEndAccess.mockResolvedValueOnce({allowed:true})
+    if (scenario === 'included') featureAccess.mockResolvedValueOnce({allowed:true})
     if (scenario === 'lookup') enqueueService({ data:null,error:{message:'unavailable'} })
     if (scenario === 'persist') {
       enqueueService({data:{status:'paid', permanent_access:false, access_expires_at:'2025-01-01'},error:null})

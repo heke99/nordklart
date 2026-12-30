@@ -35,6 +35,7 @@ function versionVat(version: VersionRow) {
 }
 
 function versionPrice(version: VersionRow) {
+  if (!/^[a-z]{3}$/i.test(version.currency) || !Number.isFinite(Number(version.price_excl_vat))) return 'Pris saknas'
   const vat = versionVat(version)
   if (version.stripe_tax_behavior === 'inclusive' && !vat) return 'Pris inklusive moms behöver bekräftas'
   const amount = vat?.inclusive ? vat.gross : version.price_excl_vat
@@ -251,7 +252,9 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         billingInterval: version.billing_interval,
         price: Number(version.price_excl_vat),
         currency: version.currency,
-        vat: price?.vat,
+        // The catalogue price is independent of payment-provider readiness.
+        vat: versionVat(version),
+        priceIncludesVat: version.stripe_tax_behavior === 'inclusive',
         trialDays,
         stripeReady: checkoutConfigured && Boolean(price)
           && (product.product_type === 'one_time') === (version.billing_interval === 'one_time')
@@ -378,6 +381,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
           effectiveAt: request.effective_at,
           target: version && plan ? {
             name: plan.name, price: Number(version.price_excl_vat), vat: versionVat(version),
+            priceIncludesVat: version.stripe_tax_behavior === 'inclusive',
             currency: version.currency, billingInterval: version.billing_interval,
           } : null,
         }

@@ -146,6 +146,15 @@ export async function POST(request: Request) {
       // billing page — point the user there instead of at the portal.
       return jsonError('Det finns redan ett basabonnemang. Begär planbyte eller uppsägning under Abonnemang och tillägg på faktureringssidan.', 409)
     }
+    // The billing page may predate a manual entitlement or Full Access grant.
+    // These can include bookkeeping without a paid subscription on file.
+    const access = await checkFeatureAccess(supabase, companyId, 'bookkeeping.core')
+    if (access.reason === 'database_error') {
+      return jsonError('Bokföringsåtkomsten kunde inte kontrolleras. Försök igen senare.', 503)
+    }
+    if (access.allowed) {
+      return jsonError('Företaget har redan tillgång till löpande bokföring. Kontrollera din åtkomst på faktureringssidan eller kontakta Nordklart om du behöver en annan plan.', 409)
+    }
   }
 
   let addonBase: (AddonBasePeriod & { id: string }) | null = null
@@ -188,7 +197,7 @@ export async function POST(request: Request) {
       const prior = await reconcileCheckout({
         checkoutId: row.id, sessionId: row.stripe_checkout_session_id,
         customerId: row.stripe_customer_id, companyId, planVersionId: version.id,
-        periodId: null, parentSubscriptionId: row.parent_subscription_id,
+        periodId: null, parentSubscriptionId: row.parent_subscription_id, forAddonExpiry: true,
         priceId: version.stripe_price_id, currency: version.currency, kind: 'addon',
       })
       if (!prior || (row.stripe_checkout_session_id && row.stripe_checkout_session_id !== prior.id)) return pending()
