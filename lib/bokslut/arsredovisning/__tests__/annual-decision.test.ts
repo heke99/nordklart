@@ -687,3 +687,48 @@ it('Å4 preserves company text when an older staff note has no structured averag
   expect(xhtml.split(body)).toHaveLength(2)
   expect(xhtml).toContain(':MedelantaletAnstallda"')
 })
+
+it.each(['documented', 'missing', 'transfer'] as const)('Å3/Å4 checks a first-year 2093 balance with %s events for both final documents', async mode => {
+  const { buildK2EquityRollforward } = await import('../equity-rollforward')
+  const bankWithContribution = { ...bank, closing_debit: 26100 }
+  const balances = [bankWithContribution, shares, { ...line('2093'), closing_credit: 1000 }]
+  const report = buildK2FormalReportModel(
+    { preClosing: [...balances, line('3001')], full: [...balances, line('2099')] }, null,
+  )
+  const events = mode === 'documented' ? [
+    { event_type: 'shareholder_contribution', amount: 1500 },
+    { event_type: 'shareholder_contribution_repayment', amount: 500 },
+  ] : mode === 'transfer' ? [{ event_type: 'prior_year_result_transfer', amount: 1000 }] : []
+  const query = { select: () => query, eq: () => query, order: () => ({ data: events }) }
+  const equity = await buildK2EquityRollforward({ from: () => query } as never, 'c', 'p', report, { firstYear: true })
+  const annualReport = {
+    ...data, formal_report: report, ...expectedK2PdfStatements(report),
+    forvaltningsberattelse: { ...data.forvaltningsberattelse, egen_kapital_changes: equity.rows },
+    warnings: equity.warnings,
+  }
+  const source = { from(table: string) {
+    const builder = db.from(table)
+    if (table === 'year_end_profit_dispositions') builder.maybeSingle = () => ({
+      data: { proposed_dividend: 50, current_year_result: 100, free_equity: 1100, carried_forward: 1050 },
+    })
+    return builder
+  } }
+  const ix = await buildIxbrlInput(source as never, 'c', 'p', { todayIso, annualReport })
+  const checks = runAnnualReportPreflight(annualReport, state)
+  const digital = runPreflightChecks(ix, todayIso)
+  if (mode === 'documented') {
+    expect(checks.blocking_issue_count).toBe(0)
+    expect(digital.errors).toEqual([])
+    expect(() => ArsredovisningPDF({ data: annualReport, isDraft: false })).not.toThrow()
+    const { xhtml } = generateK2IxbrlDocument(ix)
+    expect(xhtml).toContain('ForandringEgetKapitalTotaltErhallnaAktieagartillskott')
+    expect(xhtml).toContain('ForandringEgetKapitalTotaltAterbetalningAktieagartillskott')
+    expect(xhtml).not.toContain('Nyemission')
+  } else {
+    expect(checks.issues.filter(issue => issue.code === 'EQUITY_ROLLFORWARD_UNEXPLAINED')).toHaveLength(1)
+    expect(ix.forvaltningsberattelse.egetKapital.erhallnaAktieagartillskott).toBe(0)
+    expect.soft(digital.errors.map(issue => issue.code)).toContain('EQUITY_ROLLFORWARD_UNEXPLAINED')
+    expect.soft(() => ArsredovisningPDF({ data: annualReport, isDraft: false })).toThrow(/ej klassificerad/i)
+    expect.soft(() => generateK2IxbrlDocument(ix)).toThrow(/ej klassificerad/i)
+  }
+})

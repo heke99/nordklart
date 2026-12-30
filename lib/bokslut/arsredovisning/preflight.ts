@@ -71,6 +71,11 @@ export function runAnnualReportPreflight(
   const add = (value: AnnualReportPreflightIssue) => issues.push(value)
 
   for (const problem of annualIntegrityProblems(data)) {
+    if (problem.code === 'EQUITY_ROLLFORWARD_UNEXPLAINED') {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message,
+        [{ id: 'review_equity', label: 'Granska eget kapital' }]))
+      continue
+    }
     if (problem.code === 'K2_PDF_ROWS') {
       add(issue(problem.code, 'blocking', 'presentation', problem.message,
         [{ id: 'regenerate_report', label: 'Generera om rapporten' }]))
@@ -387,22 +392,6 @@ export function runAnnualReportPreflight(
             income_statement: formalResultAfterFinancial,
           },
         },
-      ),
-    )
-  }
-
-  if (
-    data.forvaltningsberattelse.egen_kapital_changes.some((row) =>
-      /manuell granskning|ej klassificerad/i.test(row.label),
-    )
-  ) {
-    add(
-      issue(
-        'EQUITY_ROLLFORWARD_UNEXPLAINED',
-        'blocking',
-        'annual_report',
-        'Förändringen av eget kapital innehåller en ej klassificerad rörelse.',
-        [{ id: 'review_equity', label: 'Granska eget kapital' }],
       ),
     )
   }

@@ -155,6 +155,12 @@ function makeSupabase(opts: {
         order: async () => ({ data: table === 'year_end_annotations' ? opts.annotations ?? [] : [], error: table === opts.unavailable ? new Error('offline') : null }),
       }
     }
+    if (table === 'year_end_equity_events') {
+      return {
+        select() { return this }, eq() { return this },
+        order: async () => ({ data: [], error: null }),
+      }
+    }
     if (table === 'employees') {
       return {
         select: () => ({

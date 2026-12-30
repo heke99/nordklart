@@ -66,3 +66,39 @@ describe('K2 equity roll-forward', () => {
     expect(result.reconciled).toBe(false)
   })
 })
+
+describe('Å3/Å4 first-year retained earnings', () => {
+  function firstYear(retained: number) {
+    const model = mockModel()
+    model.br.Aktiekapital = { current: 25000, previous: null }
+    model.br.AretsResultatEgetKapital = { current: -500, previous: null }
+    model.br.BalanseratResultat = { current: retained, previous: null }
+    model.totals.egetKapital = { current: 24500 + retained, previous: null }
+    return model
+  }
+
+  it.each([500, 1500])('preserves both contributions and a repayment of %i even at zero net', async repayment => {
+    const result = await buildK2EquityRollforward(supabaseWith([
+      { event_type: 'shareholder_contribution', amount: 1500 },
+      { event_type: 'shareholder_contribution_repayment', amount: repayment },
+      { event_type: 'dividend_proposal', amount: 100 },
+    ]), 'company', 'period', firstYear(1500 - repayment), { firstYear: true })
+    expect(result.rows).toMatchObject([
+      { label: 'Aktieägartillskott', balanserat_resultat: 1500 },
+      { label: 'Återbetalning av aktieägartillskott', balanserat_resultat: -repayment },
+      { label: 'Årets resultat', arets_resultat: -500 },
+      { label: 'Utgående balans', amount: 26000 - repayment },
+    ])
+  })
+
+  it.each([[], [{ event_type: 'prior_year_result_transfer', amount: 1000 }]].map(events => ({events})))(
+    'does not treat an unexplained balance or a transfer as a contribution ($events)', async ({ events }) => {
+      const result = await buildK2EquityRollforward(supabaseWith(events), 'company', 'period', firstYear(1000), { firstYear: true })
+      expect(result.rows.map(row => row.label)).not.toContain('Aktieägartillskott')
+      expect(result.rows.find(row => row.label.includes('manuell granskning'))).toMatchObject({
+        balanserat_resultat: 1000, amount: 1000, aktiekapital: 0,
+      })
+      expect(result.reconciled).toBe(false)
+    },
+  )
+})

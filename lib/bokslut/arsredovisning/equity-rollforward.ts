@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { roundOre } from '@/lib/money'
 import type { K2FormalReportModel } from '@/lib/bokslut/formal-report/k2-model'
 import type { EgenKapitalRow } from './types'
+import { roundAnnualReportAmount } from './format'
 
 export interface EquityRollforwardResult {
   rows: EgenKapitalRow[]
@@ -93,21 +94,7 @@ export async function buildK2EquityRollforward(
     }
   }
   const currentResultMovement: EquityComponents = { ...ZERO, aretsResultat: closing.aretsResultat }
-  if (!opening && firstYear) {
-    // Match the digital statement without assuming a zero opening balance
-    // or describing the closing share capital as an issue.
-    return {
-      rows: [
-        row('Årets resultat', currentResultMovement, 'result'),
-        row('Utgående balans', closing, 'closing'),
-      ],
-      warnings: [
-        'Första räkenskapsåret visas årets resultat och utgående eget kapital. Kontrollera övriga kapitalförändringar mot bokföringen.',
-      ],
-      reconciled: false,
-    }
-  }
-  if (!opening) {
+  if (!opening && !firstYear) {
     return {
       rows: [row('Utgående balans', closing, 'closing')],
       warnings: [
@@ -125,8 +112,10 @@ export async function buildK2EquityRollforward(
     .order('created_at', { ascending: true })
   if (error) throw new Error(`Failed to load equity events: ${error.message}`)
 
-  const rows: EgenKapitalRow[] = [row('Ingående balans', opening, 'opening')]
-  let running = { ...opening }
+  const rows: EgenKapitalRow[] = opening ? [row('Ingående balans', opening, 'opening')] : []
+  // In the first year only reconcile retained earnings. No comparative
+  // opening row exists and closing share capital is not evidence of an issue.
+  let running = { ...(opening ?? ZERO) }
   let hasPriorTransfer = false
 
   for (const event of data ?? []) {
@@ -137,6 +126,10 @@ export async function buildK2EquityRollforward(
     let movement: EquityComponents = { ...ZERO }
     let label: string
     if (eventType === 'prior_year_result_transfer') {
+      if (!opening) {
+        warnings.push('En omföring av föregående års resultat har registrerats trots att året angetts som första räkenskapsår. Kontrollera historiken.')
+        continue
+      }
       hasPriorTransfer = true
       movement = {
         ...ZERO,
@@ -169,7 +162,7 @@ export async function buildK2EquityRollforward(
     rows.push(row(label, movement, 'movement'))
   }
 
-  if (opening.aretsResultat !== 0 && !hasPriorTransfer) {
+  if (opening && opening.aretsResultat !== 0 && !hasPriorTransfer) {
     warnings.push(
       'Föregående års resultat finns i ingående eget kapital men ingen verifierad omföringshändelse är registrerad.',
     )
@@ -178,12 +171,20 @@ export async function buildK2EquityRollforward(
   running.aretsResultat = roundOre(running.aretsResultat + closing.aretsResultat)
   rows.push(row('Årets resultat', currentResultMovement, 'result'))
 
-  const residual: EquityComponents = {
+  if (!opening) {
+    warnings.push('Första räkenskapsåret visas dokumenterade rörelser i balanserat resultat, årets resultat och utgående eget kapital. Kontrollera övriga kapitalförändringar mot bokföringen.')
+  }
+  const residual: EquityComponents = opening ? {
     aktiekapital: roundOre(closing.aktiekapital - running.aktiekapital),
     bundnaFonder: roundOre(closing.bundnaFonder - running.bundnaFonder),
     overkursfond: roundOre(closing.overkursfond - running.overkursfond),
     balanserat: roundOre(closing.balanserat - running.balanserat),
     aretsResultat: roundOre(closing.aretsResultat - running.aretsResultat),
+  } : {
+    ...ZERO,
+    // The K2 balance sheet is stated in whole kronor. Sum the signed
+    // events in öre before comparing them to the reported amount.
+    balanserat: closing.balanserat - roundAnnualReportAmount(running.balanserat),
   }
   const residualTotal = sum(residual)
   const hasResidual = Object.values(residual).some((value) => Math.abs(value) >= 0.01)

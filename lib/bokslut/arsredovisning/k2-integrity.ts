@@ -144,6 +144,10 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
   const rows = data.forvaltningsberattelse.flerarsoversikt
   const problems: Problem[] = annotationProblems(data.noter)
+  if (data.forvaltningsberattelse.egen_kapital_changes?.some(row => /manuell granskning|ej klassificerad/i.test(row.label))) {
+    problems.push({ code: 'EQUITY_ROLLFORWARD_UNEXPLAINED',
+      message: 'Förändringen av eget kapital innehåller en ej klassificerad rörelse.' })
+  }
   const liquidation = liquidationProblem(data)
   if (liquidation) problems.push(liquidation)
   if (!disclosureText(data.forvaltningsberattelse.resultatdisposition)) {
