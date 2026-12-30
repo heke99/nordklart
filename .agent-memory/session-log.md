@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 710b1e94
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+R5 är lokalt verifierad som utredning i arbete 6.05. Tre mätfönster omfattade 37 138 anrop på översta nivån och inga nya temporära databasbyte. Inget underlag för index- eller minnesändring. Driftens historiska skrivningar är inte förklarade. F17 och F70 har tider för både bolagsval och startsida. Å1 saknar fortfarande sju prisreferenser. Å4 har utökad kontroll av PDF och iXBRL för två år och båda köpformerna.
+
 ## 2026-12-30 — omprov till och med e38d5894
 
 307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
