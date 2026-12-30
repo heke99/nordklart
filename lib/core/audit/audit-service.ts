@@ -18,6 +18,8 @@ export interface AuditLogFilters {
   pageSize?: number
   /** Internal cursor from the last database row of a running export. */
   before?: Pick<AuditLogEntry, 'created_at' | 'id'>
+  /** Verify the tail of a streaming export in the same query as its rows. */
+  verifyRemaining?: boolean
 }
 
 /**
@@ -32,9 +34,10 @@ export async function getAuditLog(
   const pageSize = filters.pageSize ?? 50
   const offset = (page - 1) * pageSize
 
+  const countRows = !filters.before || filters.verifyRemaining
   let query = supabase
     .from('audit_log')
-    .select('*', filters.before ? {} : { count: 'exact' })
+    .select('*', countRows ? { count: 'exact' } : {})
     .eq('company_id', companyId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
@@ -69,7 +72,7 @@ export async function getAuditLog(
     throw new Error(`Failed to fetch audit log: ${error.message}`)
   }
 
-  if (!Array.isArray(data) || (!filters.before && (count == null || !Number.isSafeInteger(count) || count < 0))) {
+  if (!Array.isArray(data) || (countRows && (count == null || !Number.isSafeInteger(count) || count < 0))) {
     throw new Error('Kan inte verifiera antalet poster i behandlingshistoriken.')
   }
   return {

@@ -46,7 +46,8 @@ interface ChainableMock {
 }
 
 function makeSupabase(opts: {
-  accountingFramework: 'k2' | 'k3'
+  accountingFramework: 'k2' | 'k3' | null
+  savedFramework?: 'k2' | 'k3'
   entityType?: string
   agmDate?: string | null
   unavailable?: string
@@ -115,8 +116,10 @@ function makeSupabase(opts: {
             eq: () => ({
               maybeSingle: () =>
                 Promise.resolve({
-                  data: opts.agmDate
+                  data: opts.agmDate || opts.savedFramework
                     ? {
+                        report_framework: opts.savedFramework,
+                        framework_version: opts.savedFramework ? 'previous' : null,
                         agm_date: opts.agmDate,
                         description: null,
                         important_events: null,
@@ -324,6 +327,20 @@ describe('buildArsredovisningData — K3', () => {
     const note = data.noter.find(n => n.title === 'Aktiekapital')
     expect(note?.body.replace(/\s/g, ' ')).toBe('Bokfört aktiekapital på balansdagen uppgår till 50 000 kr.')
     expect(data.warnings.some(w => w.includes('antal aktier och kvotvärde'))).toBe(true)
+  })
+
+  it.each(['k2','k3'] as const)('Å3 preserves the saved period choice %s when company settings change', async savedFramework => {
+    const supabase = makeSupabase({accountingFramework:savedFramework === 'k2' ? 'k3' : 'k2', savedFramework})
+    // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
+    const data = await buildArsredovisningData(supabase, 'co1', 'fp1')
+    expect(data).toMatchObject({accounting_framework:savedFramework, framework_version:'previous'})
+    expect(Boolean(data.kassaflodesanalys)).toBe(savedFramework === 'k3')
+  })
+
+  it('Å3 stops without a framework instead of assuming K2', async () => {
+    const supabase = makeSupabase({accountingFramework:null})
+    // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
+    await expect(buildArsredovisningData(supabase,'co1','fp1')).rejects.toMatchObject({code:'ANNUAL_FRAMEWORK_REQUIRED'})
   })
 
   it('records accounting_framework=k3 in the output', async () => {

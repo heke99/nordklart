@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { agiDates } from '@/lib/tax/agi-dates'
 import { seedCompany } from '@/tests/pg/fixtures'
 import { getPool, withUserContext } from '@/tests/pg/setup'
 
@@ -6,6 +7,61 @@ const row = { due_date: '2099-02-12', title: 'AGI', priority: 'important', statu
   tax_deadline_type: 'arbetsgivardeklaration', tax_period: '2099-01', reminder_offsets: [1, 0] }
 
 describe('AGI deadlines and receipt tracking', () => {
+  it('creates an open historical filing deadline and restores a missing one upon a late receipt', async () => {
+    const { userId, companyId } = await seedCompany()
+    await withUserContext(userId, async c => {
+      const read = async () => (await c.query(`
+        select tax_period, due_date::text, status, is_completed, completed_at
+        from deadlines where company_id=$1 and source='system' and tax_deadline_type='arbetsgivardeklaration'
+      `, [companyId])).rows
+      await c.query(`insert into deadlines (company_id,user_id,title,due_date,deadline_type,source,tax_deadline_type,tax_period)
+        values ($1,$2,'Manuell','2020-04-15','tax','user','arbetsgivardeklaration','2020-03')`, [companyId, userId])
+      const run = (await c.query(`insert into salary_runs(company_id,user_id,period_year,period_month,payment_date)
+        values ($1,$2,2020,2,'2020-03-25') returning id`, [companyId, userId])).rows[0].id
+      const agi = (await c.query(`insert into agi_declarations(company_id,user_id,salary_run_id,period_year,period_month,xml_content,individuppgifter)
+        values ($1,$2,$3,2020,3,'<test/>','[]') returning id`, [companyId, userId, run])).rows[0].id
+      // 12 April 2020 was Easter Sunday. The first banking day was Tuesday.
+      const opened = { tax_period: '2020-03', due_date: '2020-04-14', status: 'overdue', is_completed: false, completed_at: null }
+      expect(await read()).toEqual([opened])
+      await c.query("update agi_declarations set status='pending_signature' where id=$1", [agi])
+      expect(await read()).toEqual([opened])
+      // Simulate an older declaration whose calendar row is missing at signature time.
+      await c.query("delete from deadlines where company_id=$1 and source='system'", [companyId])
+      const submittedAt = new Date('2020-04-20T08:00:00Z')
+      const sign = () => c.query(`update agi_declarations set status='submitted', kvittensnummer='receipt',
+        submitted_at=$2 where id=$1`, [agi, submittedAt])
+      await sign()
+      await sign()
+      await c.query("select public.refresh_tax_deadlines($1,array[2020],'[]')", [companyId])
+      expect(await read()).toEqual([{ ...opened, status: 'confirmed', is_completed: true, completed_at: submittedAt }])
+      expect((await c.query("select is_completed from deadlines where company_id=$1 and source='user'", [companyId])).rows)
+        .toEqual([{ is_completed: false }])
+    })
+  }, 90000)
+
+  it.each([false, true])('matches the application filing calendar for missing deadlines, large employer %s', async large => {
+    const { userId, companyId } = await seedCompany()
+    const pool = getPool()
+    await pool.query('update company_settings set vat_base_over_40m=$2 where company_id=$1', [companyId, large])
+    await pool.query(`
+      with runs as (
+        insert into salary_runs(company_id,user_id,period_year,period_month,payment_date)
+        select $1,$2,y,m,make_date(y,m,23) from generate_series(2020,2026) y cross join generate_series(1,12) m
+        returning id, period_year, period_month
+      )
+      insert into agi_declarations(company_id,user_id,salary_run_id,period_year,period_month,xml_content,individuppgifter)
+      select $1,$2,id,period_year,period_month,'<test/>','[]' from runs
+    `, [companyId, userId])
+    const { rows } = await pool.query(`select tax_period, due_date::text from deadlines where company_id=$1
+      and source='system' and tax_deadline_type='arbetsgivardeklaration' order by tax_period`, [companyId])
+    expect(rows).toHaveLength(84)
+    for (const [i, record] of rows.entries()) {
+      const year = 2020 + Math.floor(i / 12)
+      const month = i % 12 + 1
+      expect(record).toEqual({ tax_period: `${year}-${String(month).padStart(2, '0')}`, due_date: agiDates(year, month, large).filingDeadline })
+    }
+  }, 90000)
+
   it('rolls back a failed refresh, preserves manual and completed rows and confirms only a signed AGI', async () => {
     const { userId, companyId } = await seedCompany()
     await withUserContext(userId, async c => {

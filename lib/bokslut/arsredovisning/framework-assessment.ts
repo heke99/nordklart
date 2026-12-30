@@ -98,7 +98,8 @@ function exceeds(
     else if (a > limits[key] && b > limits[key]) count++
   }
   if (count >= 2) return true
-  return incomplete ? null : false
+  // Figures alone cannot confirm which years the company or group has completed.
+  return incomplete || !age ? null : false
 }
 
 function classify(...grounds: (boolean | null | undefined)[]): Size {

@@ -91,6 +91,28 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     expect(response.status).toBe(['external','assessed'].includes(kind) ? 409 : 422)
   })
 
+  it.each(['first', 'unknown', 'new_first'] as const)('Å3 stops inconsistent year history before purchase (%s)', async kind => {
+    resetUser()
+    enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:'k2'}})
+    for (const data of [version, plan, product]) enqueueService({data})
+    const figures = {employees:0,balance:10000,turnover:10000}
+    const existing = {id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',previous_period_id:'prior'}
+    if (kind === 'new_first') enqueueService({data:{id:'prior'}})
+    enqueueService({data:existing})
+    enqueueService({data:{id:'existing'}})
+    const result = await POST(checkoutRequest({
+      planVersionId:VERSION_ID,
+      ...(kind === 'new_first'
+        ? {newFiscalPeriod:{start:'2025-01-01',end:'2025-12-31',confirmCreation:true}}
+        : {fiscalPeriodId:PERIOD_ID}),
+      frameworkAssessment: kind === 'unknown'
+        ? {...assessment,history:null,previous:figures,penultimate:figures}
+        : assessment,
+    }))
+    expect(result.status).toBe(422)
+    expect(mockServiceSupabase.rpc).not.toHaveBeenCalled()
+  })
+
   it('requires fiscalPeriodId for the year-end product', async () => {
     enqueueService({ data: version, error: null })
     enqueueService({ data: plan, error: null })

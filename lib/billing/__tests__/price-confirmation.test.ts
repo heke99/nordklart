@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { stripePriceMatchesPlan } from '../stripe'
+import { createStripePrice, stripePriceMatchesPlan } from '../stripe'
 
 vi.mock('server-only', () => ({}))
 
@@ -72,4 +72,28 @@ it('rejects missing local product or unconfigured tax without contacting Stripe'
 it('keeps transport failures separate from price mismatches', async () => {
   request.mockResolvedValueOnce(Response.json({ error: { message: 'Unavailable' } }, { status: 503 }))
   await expect(stripePriceMatchesPlan(plan)).rejects.toMatchObject({ status: 503 })
+})
+
+it.each([
+  ['799.00', '25.00', 99875],
+  ['100.02', '25', 12503],
+  ['100', '0', 10000],
+])('Å1 creates and checks an inclusive price for %s net and %s percent', async (amount, vatRate, expected) => {
+  const price = { ...snapshot, tax_behavior: 'inclusive', unit_amount: expected }
+  request.mockResolvedValueOnce(Response.json(price))
+  await createStripePrice({
+    amountExclVat: amount, vatRate, productId: plan.productId, currency: 'SEK',
+    billingInterval: 'month', taxBehavior: 'inclusive', metadata: {},
+  })
+  expect(new URLSearchParams(request.mock.calls[0][1].body).get('unit_amount')).toBe(String(expected))
+  request.mockResolvedValueOnce(Response.json(price))
+  expect(await stripePriceMatchesPlan({ ...plan, amount, vatRate, taxBehavior: 'inclusive' })).toBe(true)
+})
+
+it('Å1 rejects an inclusive net-only price and unknown VAT rates', async () => {
+  const inclusive = { ...plan, taxBehavior: 'inclusive' }
+  expect(await stripePriceMatchesPlan(inclusive)).toBe(false)
+  expect(request).not.toHaveBeenCalled()
+  request.mockResolvedValueOnce(Response.json({ ...snapshot, tax_behavior: 'inclusive' }))
+  expect(await stripePriceMatchesPlan({ ...inclusive, vatRate: 25 })).toBe(false)
 })

@@ -110,7 +110,8 @@ export const GET = withRouteContext(
       .order('voucher_number', { ascending: true })
   }
 
-  query = query.range(offset, offset + limit - 1)
+  // Draft vouchers can share their date, series and voucher number.
+  query = query.order('id').range(offset, offset + limit - 1)
 
   if (periodId) {
     query = query.eq('fiscal_period_id', periodId)

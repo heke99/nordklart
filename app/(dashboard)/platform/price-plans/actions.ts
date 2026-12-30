@@ -111,7 +111,7 @@ async function syncPlanVersionToStripe(planVersionId: string) {
   const { supabase } = await requirePlatformAdmin()
   const { data: version, error: versionError } = await supabase
     .from('platform_plan_versions')
-    .select('id, plan_id, status, price_excl_vat, currency, billing_interval, stripe_product_id, stripe_price_id, stripe_tax_behavior')
+    .select('id, plan_id, status, price_excl_vat, vat_rate, currency, billing_interval, stripe_product_id, stripe_price_id, stripe_tax_behavior')
     .eq('id', planVersionId)
     .maybeSingle()
   assertRpc(versionError, 'Planversionen kunde inte läsas.')
@@ -167,6 +167,7 @@ async function syncPlanVersionToStripe(planVersionId: string) {
   const stripePrice = await createStripePrice({
     productId: stripeProductId,
     amountExclVat: Number(version.price_excl_vat),
+    vatRate: version.vat_rate,
     currency: version.currency,
     billingInterval: version.billing_interval as 'month' | 'year' | 'one_time',
     taxBehavior,

@@ -53,22 +53,23 @@ export const GET = withRouteContext('reports.audit_trail', async (request, ctx) 
     const body = new ReadableStream<Uint8Array>({
       async pull(controller) {
         request.signal?.throwIfAborted()
-        // A late commit can sort below our cursor and displace an original
-        // row without changing the length of a full page. Leave at least
-        // one spare slot on the last read, even at a 500-row server cap.
-        // The first page and its exact count share one database snapshot.
+        // PostgREST can cap a page below the requested size. Continue from
+        // the actual last row. Count the tail in the same query when it can
+        // fit on one page, so a late insert cannot displace an original row.
         const remaining = expected - emitted
-        const limit = emitted > 0 && remaining === pageSize ? pageSize - 1 : pageSize
         if (emitted) {
           const last = rows[rows.length - 1]
+          const verifyRemaining = remaining <= pageSize
           const next = await getAuditLog(supabase, companyId, {
-            ...filters, pageSize: limit,
+            ...filters, pageSize, verifyRemaining,
             before: { created_at: last.created_at, id: last.id },
           })
+          if (verifyRemaining && next.count !== remaining) {
+            throw new Error('Antalet poster i behandlingshistoriken ändrades under exporten.')
+          }
           rows = next.data
         }
-        // Abort a truncated stream instead of completing a partial report.
-        if (rows.length !== Math.min(limit, remaining)) {
+        if (rows.length > Math.min(pageSize, remaining) || (!rows.length && remaining > 0)) {
           throw new Error('Antalet poster i behandlingshistoriken ändrades under exporten.')
         }
         const prefix = emitted ? '' : csv ? CSV_HEADERS : '{"data":['

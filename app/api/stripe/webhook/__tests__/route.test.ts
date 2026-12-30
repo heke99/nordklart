@@ -317,6 +317,15 @@ describe('payment corrections', () => {
     expect(cancelSubscriptionMock).toHaveBeenCalledTimes(2)
     expect(cancelSubscriptionMock.mock.calls[0]).toEqual(cancelSubscriptionMock.mock.calls[1])
   })
+  it.each([12500, 10000])('Å1 records net after discounts for checkout subtotal %i', async subtotal => {
+    await POST(webhookRequest({ id: 'evt_net', type: 'checkout.session.completed', data: { object: {
+      id: 'cs_net', amount_subtotal: subtotal, amount_total: 11250, total_details: { amount_tax: 2250 },
+      payment_status: 'paid',
+    } } }))
+    expect(rpcCalls[0].args).toMatchObject({
+      p_amount_subtotal_minor: 9000, p_amount_tax_minor: 2250, p_amount_total_minor: 11250,
+    })
+  })
   it('BET-5 records invoice value before customer credit', async () => {
     await POST(webhookRequest({id:'evt_in',type:'invoice.paid',data:{object:{
       id:'in_1',subtotal:10000,total:12500,total_taxes:[{amount:2500}],amount_due:7500,

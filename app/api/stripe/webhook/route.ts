@@ -277,7 +277,10 @@ export async function POST(request: Request) {
         p_stripe_customer_id: object.customer || null,
         p_stripe_subscription_id: subscriptionIdFromObject(object),
         p_payment_status: object.payment_status || null,
-        p_amount_subtotal_minor: object.amount_subtotal ?? null,
+        // Stripe's subtotal may include tax and precedes discounts. This RPC stores net.
+        p_amount_subtotal_minor: object.amount_total != null && object.total_details?.amount_tax != null
+          ? object.amount_total - object.total_details.amount_tax
+          : object.amount_subtotal ?? null,
         p_amount_tax_minor: object.total_details?.amount_tax ?? null,
         p_amount_total_minor: object.amount_total ?? null,
         p_currency: object.currency || null,

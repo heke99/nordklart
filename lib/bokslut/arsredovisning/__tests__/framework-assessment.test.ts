@@ -169,3 +169,9 @@ describe('Å3 — group formation and competing answers', () => {
     expect(run({ ...newBusiness, history: 'second', priorK2: true }).status).toBe('eligible')
   })
 })
+
+it('Å3 does not interpret two sets of figures as an answer to a missing history question', () => {
+  expect(run({history:null})).toMatchObject({status:'missing',auditRequired:null})
+  expect(run({...parent,groupHistory:null,auditGroupPrevious:lower,auditGroupPenultimate:lower}))
+    .toMatchObject({status:'missing',auditRequired:null})
+})

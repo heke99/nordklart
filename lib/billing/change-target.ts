@@ -7,7 +7,7 @@ export async function readChangeTarget(service: SupabaseClient, versionId: strin
     .from('platform_plan_versions')
     .select(`
       id, stripe_price_id, stripe_product_id, stripe_tax_behavior, status,
-      price_excl_vat, currency, billing_interval,
+      price_excl_vat, vat_rate, currency, billing_interval,
       plan:plan_id(status, product:product_id(status, product_type, stripe_tax_code))
     `)
     .eq('id', versionId)
@@ -25,6 +25,7 @@ export async function readChangeTarget(service: SupabaseClient, versionId: strin
     productId: target.stripe_product_id,
     versionId: target.id,
     amount: target.price_excl_vat,
+    vatRate: target.vat_rate,
     currency: target.currency,
     interval: target.billing_interval,
     taxCode: product.stripe_tax_code,

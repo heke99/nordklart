@@ -2841,6 +2841,11 @@
       "file": "20261230014200_unique_skattekonto_match.sql",
       "version": "20261230014200",
       "sha256": "3d6d86cc86e11c0a20c7165145889209a92aaad45fba864253ee54dd0dd35ab3"
+    },
+    {
+      "file": "20261230032500_agi_missing_deadline.sql",
+      "version": "20261230032500",
+      "sha256": "692f1bc7a09002c3203207295f7cdd8dc42fa70894a85ef298a4c3ff9fe883cc"
     }
   ]
 }

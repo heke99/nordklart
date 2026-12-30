@@ -74,7 +74,7 @@ describe('GET /api/supplier-invoices', () => {
 
   it('returns supplier invoices list', async () => {
     const invoices = [makeSupplierInvoice(), makeSupplierInvoice()]
-    enqueue({ data: invoices, error: null })
+    enqueue({ data: invoices, count: invoices.length, error: null })
 
     const request = createMockRequest('/api/supplier-invoices')
     const response = await GET(request)
@@ -85,7 +85,7 @@ describe('GET /api/supplier-invoices', () => {
   })
 
   it('applies status filter', async () => {
-    enqueue({ data: [], error: null })
+    enqueue({ data: [], count: 0, error: null })
 
     const request = createMockRequest('/api/supplier-invoices', {
       searchParams: { status: 'registered' },
@@ -98,7 +98,7 @@ describe('GET /api/supplier-invoices', () => {
   })
 
   it('handles to_pay virtual status', async () => {
-    enqueue({ data: [], error: null })
+    enqueue({ data: [], count: 0, error: null })
 
     const request = createMockRequest('/api/supplier-invoices', {
       searchParams: { status: 'to_pay' },

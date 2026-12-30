@@ -1,5 +1,5 @@
 import { withRouteContext } from '@/lib/api/with-route-context'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import { NextResponse } from 'next/server'
 import { validateBody } from '@/lib/api/validate'
 import { CreateAccountSchema } from '@/lib/api/schemas'
@@ -12,10 +12,10 @@ export const GET = withRouteContext('bookkeeping.accounts.get', async (request, 
   const activeOnly = searchParams.get('active') !== 'false'
 
   try {
-    const data = await fetchAllRows(({ from, to }) => {
+    const data = await countedRows(({ from, to }) => {
       let query = supabase
         .from('chart_of_accounts')
-        .select('*')
+        .select('*', { count: 'exact' })
         .eq('company_id', companyId)
         .order('sort_order').order('id')
 

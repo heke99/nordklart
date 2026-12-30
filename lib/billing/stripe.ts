@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { roundOre } from '@/lib/money'
 import { createHmac, timingSafeEqual } from 'crypto'
 
 type StripeErrorBody = {
@@ -253,19 +254,35 @@ export async function updateStripeProductTaxCode(input: {
   }, { idempotencyKey: input.idempotencyKey })
 }
 
+// Catalogue amounts are always net. Stripe expects gross for inclusive
+// prices. Use integer basis points to preserve half-öre ties.
+function catalogueUnitAmount(net: number | string, behavior: string, rate?: number | string) {
+  const minor = amountToMinorUnits(roundOre(Number(net)))
+  if (behavior === 'exclusive') return minor
+  if (behavior !== 'inclusive' || !/^\d+(?:\.\d{1,2})?$/.test(String(rate)) || Number(rate) > 100) {
+    return null
+  }
+  const basisPoints = BigInt(amountToMinorUnits(Number(rate)))
+  const tax = (BigInt(minor) * basisPoints + BigInt(5000)) / BigInt(10000)
+  return minor + Number(tax)
+}
+
 export async function createStripePrice(input: {
   productId: string
   amountExclVat: number | string
+  vatRate: number | string
   currency: string
   billingInterval: 'month' | 'year' | 'one_time'
   taxBehavior: 'exclusive' | 'inclusive'
   metadata: Record<string, string>
   idempotencyKey?: string
 }) {
+  const unitAmount = catalogueUnitAmount(input.amountExclVat, input.taxBehavior, input.vatRate)
+  if (unitAmount == null) throw new StripeRequestError('Ogiltig moms för Stripe-priset.', 422)
   return stripeRequest<StripePrice>('/v1/prices', {
     product: input.productId,
     currency: input.currency.toLowerCase(),
-    unit_amount: amountToMinorUnits(input.amountExclVat),
+    unit_amount: unitAmount,
     tax_behavior: input.taxBehavior,
     recurring: input.billingInterval === 'one_time' ? undefined : { interval: input.billingInterval },
     metadata: input.metadata,
@@ -283,12 +300,15 @@ export async function stripePriceMatchesPlan(input: {
   interval: string
   taxCode: string
   taxBehavior: string
+  vatRate?: number | string
 }): Promise<boolean> {
   if (!input.productId?.trim() || !input.priceId?.trim() || !input.taxCode?.trim() ||
       !['exclusive', 'inclusive'].includes(input.taxBehavior) ||
       !['month', 'year', 'one_time'].includes(input.interval) ||
       !/^[A-Za-z]{3}$/.test(input.currency) ||
       !/^\d+(?:\.\d{1,2})?$/.test(String(input.amount))) return false
+  const unitAmount = catalogueUnitAmount(input.amount, input.taxBehavior, input.vatRate)
+  if (unitAmount == null) return false
   getStripeTaxSettings()
   type Snapshot = Omit<StripePrice, 'product'> & {
     active: boolean
@@ -311,7 +331,7 @@ export async function stripePriceMatchesPlan(input: {
       price.product.tax_code !== input.taxCode || price.tax_behavior !== input.taxBehavior ||
       price.currency !== input.currency.toLowerCase() || price.billing_scheme !== 'per_unit' ||
       price.custom_unit_amount != null || price.transform_quantity != null ||
-      !Number.isSafeInteger(price.unit_amount) || price.unit_amount !== amountToMinorUnits(input.amount) ||
+      !Number.isSafeInteger(price.unit_amount) || price.unit_amount !== unitAmount ||
       (boundVersion != null && boundVersion !== input.versionId)) return false
   if (input.interval === 'one_time') return price.type === 'one_time' && price.recurring === null
   return price.type === 'recurring' && price.recurring?.interval === input.interval &&

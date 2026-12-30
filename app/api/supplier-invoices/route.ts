@@ -1,4 +1,4 @@
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import { checkSupplierReference } from '@/lib/supplier-invoices/edit-check'
 import { PAYABLE_STATUSES } from '@/lib/payments/selection'
 import { missingSupplierRate, supplierRate } from '@/lib/currency/supplier-rate'
@@ -32,8 +32,8 @@ export const GET = withRouteContext(
     const status = searchParams.get('status')
 
     try {
-      const data = await fetchAllRows(({ from, to }) => {
-        let query = supabase.from('supplier_invoices').select('*, supplier:suppliers(id, name)').eq('company_id', companyId)
+      const data = await countedRows(({ from, to }) => {
+        let query = supabase.from('supplier_invoices').select('*, supplier:suppliers(id, name)', { count: 'exact' }).eq('company_id', companyId)
         if (status === 'to_pay') {
           query = query.in('status', PAYABLE_STATUSES).eq('currency', 'SEK').gt('remaining_amount', 0).eq('is_credit_note', false)
         } else if (status && status !== 'all') {

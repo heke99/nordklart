@@ -129,7 +129,7 @@ describe('GET /api/reports/audit-trail', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .mockResolvedValueOnce({ data: bigPage as any, count: 600 })
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .mockResolvedValueOnce({ data: lastPage as any, count: 600 })
+      .mockResolvedValueOnce({ data: lastPage as any, count: 100 })
 
     const req = createMockRequest('/api/reports/audit-trail', {
       searchParams: { format: 'json' },

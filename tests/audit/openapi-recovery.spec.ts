@@ -1347,3 +1347,41 @@ it('Å1 verifies plan, product and price joins before a scheduled change', async
     }
   }
 })
+
+it('F17 F70 reads a full audit stream, account list and supplier invoice list in parallel', async () => {
+  const { GET: accounts } = await import('@/app/api/bookkeeping/accounts/route')
+  const { GET: invoices } = await import('@/app/api/supplier-invoices/route')
+  const { GET: history } = await import('@/app/api/reports/audit-trail/route')
+  const db = getPool()
+  await db.query(
+    `insert into chart_of_accounts(company_id,user_id,account_number,account_name,account_class,account_type,normal_balance,sort_order)
+     select $1,$2,(5000+i)::text,'F70',5,'expense','debit',5000 from generate_series(1,351) i
+     on conflict (company_id,account_number) do nothing`, [companyId,seed.userId])
+  await db.query(
+    `insert into supplier_invoices(company_id,user_id,supplier_id,arrival_number,supplier_invoice_number,invoice_date,due_date)
+     select $1,$2,$3,100000+i,'F70-'||i,'2026-03-01','2026-03-31' from generate_series(1,351) i`,
+    [companyId,seed.userId,detailIds.suppliers])
+  await db.query(
+    `insert into audit_log(company_id,user_id,action,table_name,record_id,created_at)
+     select $1,$2,'INSERT','f17_ties',gen_random_uuid(),'2026-03-01' from generate_series(1,700)`,
+    [companyId,seed.userId])
+  const params = { params: Promise.resolve({}) }
+  const responses = await Promise.all([
+    accounts(new Request(origin + '/api/bookkeeping/accounts?active=false'), params),
+    invoices(new Request(origin + '/api/supplier-invoices'), params),
+    history(new Request(origin + '/api/reports/audit-trail?table_name=f17_ties'), params),
+  ])
+  const sql = [
+    'select id from chart_of_accounts where company_id=$1 order by sort_order,id',
+    'select id from supplier_invoices where company_id=$1 order by due_date,id',
+    "select id from audit_log where company_id=$1 and table_name='f17_ties' order by created_at desc,id desc",
+  ]
+  for (const [i,response] of responses.entries()) {
+    expect(response.status).toBe(200)
+    const { rows } = await db.query(sql[i], [companyId])
+    expect(rows.length).toBeGreaterThan(350)
+    const body = await response.json()
+    expect(body.data.map((r:{ id:string }) => r.id)).toEqual(rows.map(row => row.id))
+    if (i===2) expect(body.count).toBe(700)
+  }
+})
