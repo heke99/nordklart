@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 2c509884
+
+Å3 och Å4. Likvidation per årsredovisning visas i PDF och iXBRL vid ja. Ett obesvarat besked eller ja spärrar ny slutversion. Vid likvidation erbjuder Nordklart bara utkast och upplyser om detta före köp. Migration 578 provad lokalt.
+
 ## 2026-12-30 — omprov till och med d845b03a
 
 Å3 och Å4. Engångsköp använder sparat regelverk och köpstatus vid samma manuella datum. Soliditet avrundas med heltalsberäkning. PDF och iXBRL har provats med jämförelseår, företagsuppgifter, kontrollbalansräkning och fritext med radbrytningar.

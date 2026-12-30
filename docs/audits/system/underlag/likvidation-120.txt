@@ -1,0 +1,15 @@
+Omgång 120 · Lokal verifiering 2c509884
+Årsredovisning och bokslut, lokal PostgreSQL med 578 migreringar
+Migration manifest OK: 578 files, 2 known reconciliation-required collision set(s).
+public.nordklart_schema_migrations: 578 file(s)
+ Test Files  10 passed (10)
+      Tests  55 passed (55)
+Chromium med simulerade API-svar
+F79 PASS 390 automatic, change, back, reload, direct, all three review actions
+Å4 PASS 390 legacy, no, yes, clear, save and reload, draft access
+Å4 PASS 390 unrelated save preserved concurrent answer
+Å3 PASS 390 K3 version choice and save with extended first year
+F79 PASS 1280 automatic, change, back, reload, direct, all three review actions
+Å4 PASS 1280 legacy, no, yes, clear, save and reload, draft access
+Å4 PASS 1280 unrelated save preserved concurrent answer
+Å3 PASS 1280 K3 version choice and save with extended first year

@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 2c509884
+
+Bygget av 2c509884 skapade 365 av 365 sidor och rutter. 8 837 av 8 837 enhetsprov i 679 filer godkändes. Typkontroll och projektkontroller passerade. ESLint gav inga fel och en befintlig varning om console.warn i version-service.ts. Samtliga 55 PostgreSQL-prov i tio filer godkändes. Chromium-proven av årsredovisningen passerade vid 390 och 1 280 pixlar med simulerade API-svar. Migration 578 provades i en lokal PostgreSQL-instans. Inga produktionsändringar, betalningar eller inlämningar.
+
 ## 2026-12-30 — omprov till och med d845b03a
 
 Bygget av d845b03a skapade 365 av 365 sidor och rutter. 8 813 av 8 813 enhetsprov i 678 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 16 av 16 lokala Chromium-fall för årsval och köp passerade. Kontrollerna av PDF och iXBRL omfattar syntetiska underlag. Inga nya migreringar, produktionsändringar, betalningar eller inlämningar.
