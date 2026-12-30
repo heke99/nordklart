@@ -64,22 +64,24 @@ async function checkoutWithWrites(body: Record<string, unknown>) {
   const from = mockServiceSupabase.from.getMockImplementation()!
   const insert = vi.fn()
   const update = vi.fn()
+  const select = vi.fn()
   let response!: Response
   await mockServiceSupabase.from.withImplementation((table: string) => {
     const chain = from(table)
     if (table !== 'billing_checkout_sessions') return chain
     return new Proxy(chain, {
       get(target, key) {
-        if (key !== 'insert' && key !== 'update') return Reflect.get(target, key)
+        if (key !== 'insert' && key !== 'update' && key !== 'select') return Reflect.get(target, key)
         return (value: unknown) => {
           if (key === 'insert') insert(value)
+          else if (key === 'select') select(value)
           else update(value)
           return target[key](value)
         }
       },
     })
   }, async () => { response = await POST(checkoutRequest(body)) })
-  return { response, insert, update }
+  return { response, insert, update, select }
 }
 
 describe('POST /api/billing/checkout — year-end one-time', () => {
@@ -97,6 +99,128 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     regulatedMarket: false, specialRegulated: false, groupRole: 'standalone',
     registeredAuditorAtYearEnd: false, voluntaryAuditorForYear: false, articlesRequireAudit: false,
   }
+  const reviewedPeriod = { period_id: PERIOD_ID, period_start: assessment.periodStart, period_end: assessment.periodEnd }
+  const figures = { employees: 1, balance: 123456, turnover: 234567 }
+  const established = { ...assessment, history: 'established', previous: figures, penultimate: figures }
+
+  it('Å3 rejects simultaneous external completion and K2 before creating a year', async () => {
+    resetUser()
+    enqueueUser({ data: { entity_type: 'aktiebolag', accounting_framework: 'k2' } })
+    for (const data of [version, plan, product]) enqueueService({ data })
+    const { response, insert } = await checkoutWithWrites({
+      planVersionId: VERSION_ID, externalCompletion: true, frameworkAssessment: assessment,
+      newFiscalPeriod: { start: assessment.periodStart, end: assessment.periodEnd, confirmCreation: true },
+    })
+    expect(response.status).toBe(422)
+    expect(mockServiceSupabase.rpc).not.toHaveBeenCalled()
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  it.each(['previous', 'new', 'external', 'sole', 'insert-error'])('Å3 stores only the local decision before payment (%s)', async mode => {
+    const stripe = await import('@/lib/billing/stripe')
+    const current = mode === 'new'
+    const period = current ? { ...reviewedPeriod, period_start: '2026-01-01', period_end: '2026-12-31' } : reviewedPeriod
+    const external = mode === 'external'
+    resetUser()
+    enqueueUser({ data: { entity_type: mode === 'sole' ? 'enskild_firma' : 'aktiebolag', accounting_framework: external ? 'k3' : 'k2' } })
+    for (const data of [version, plan, product]) enqueueService({ data })
+    if (current) enqueueService({ data: PERIOD_ID })
+    for (const data of [
+      { id: PERIOD_ID, ...period, arsredovisning_narratives: [] }, null, { stripe_customer_id: 'cus_1' }, null,
+    ]) enqueueService({ data })
+    enqueueService({ error: mode === 'insert-error' ? { message: 'unavailable' } : null })
+    enqueueService({ data: { id: 'reservation' } })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2027-01-02T12:00:00Z'))
+      const { response, insert } = await checkoutWithWrites({
+        planVersionId: VERSION_ID,
+        ...(current ? { newFiscalPeriod: { start: period.period_start, end: period.period_end, confirmCreation: true } }
+          : { fiscalPeriodId: PERIOD_ID }),
+        ...(mode === 'sole' ? {} : external ? { externalCompletion: true } : { frameworkAssessment: {
+          ...established, periodStart: period.period_start, periodEnd: period.period_end, voluntaryAuditorForYear: current,
+          foreignBranch: false, shareBasedPurchases: false, compoundInstruments: false, crypto: 'none',
+        } }),
+        year_end_review: { completion: 'external', audit_required: true },
+      })
+      expect(response.status).toBe(mode === 'insert-error' ? 500 : 200)
+      expect(insert).toHaveBeenCalledOnce()
+      const row = insert.mock.calls[0][0]
+      if (mode === 'sole') expect(row.metadata).not.toHaveProperty('year_end_review')
+      else expect(row.metadata.year_end_review).toStrictEqual(external
+        ? { ...period, completion: 'external', version: null, audit_required: null }
+        : { ...period, completion: 'k2', version: current ? 'new' : 'previous', audit_required: current })
+      expect(JSON.stringify(row)).not.toMatch(/balance|turnover|voluntaryAuditorForYear|frameworkAssessment/)
+      if (mode === 'insert-error') expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+      else {
+        expect(insert).toHaveBeenCalledBefore(vi.mocked(stripe.createStripeCheckoutSession))
+        const [request] = vi.mocked(stripe.createStripeCheckoutSession).mock.calls[0]
+        expect(request.metadata).toStrictEqual({
+          nordklart_checkout_id: row.id, nordklart_company_id: 'company-1', nordklart_plan_version_id: VERSION_ID,
+          nordklart_checkout_kind: 'one_time', nordklart_fiscal_period_id: PERIOD_ID,
+        })
+        expect(JSON.stringify(request)).not.toMatch(/balance|turnover|year_end_review|audit_required|frameworkAssessment/)
+      }
+    } finally { vi.useRealTimers() }
+  })
+
+  it('Å3 checks the confirmed dates even for an external completion on a prepared year', async () => {
+    const stripe = await import('@/lib/billing/stripe')
+    resetUser()
+    enqueueUser({ data: { entity_type: 'aktiebolag', accounting_framework: 'k3' } })
+    for (const data of [version, plan, product, PERIOD_ID,
+      { id: PERIOD_ID, period_start: '2025-02-01', period_end: assessment.periodEnd }]) enqueueService({ data })
+    const { response, insert } = await checkoutWithWrites({
+      planVersionId: VERSION_ID, externalCompletion: true,
+      newFiscalPeriod: { start: assessment.periodStart, end: assessment.periodEnd, confirmCreation: true },
+    })
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toMatch(/datumen/)
+    expect(insert).not.toHaveBeenCalled()
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+  })
+
+  it.each(['same', 'legacy', 'external', 'same-external', 'from-external', 'audit', 'version', 'dates', 'period', 'invalid', 'expired', 'payment'])(
+    'Å3 reconciles a previous year-end review without creating a second link (%s)', async mode => {
+      const stripe = await import('@/lib/billing/stripe')
+      resetUser()
+      enqueueUser({ data: { entity_type: 'aktiebolag', accounting_framework: 'k2' } })
+      const saved = mode === 'invalid' ? null : {
+        audit_required: mode === 'audit', version: mode === 'version' ? 'new' : 'previous',
+        completion: 'k2', ...reviewedPeriod,
+        ...(['same-external', 'from-external'].includes(mode) && { completion: 'external', version: null, audit_required: null }),
+        ...(mode === 'dates' && { period_start: '2025-02-01' }),
+        ...(mode === 'period' && { period_id: 'other' }),
+      }
+      const prior = {
+        id: 'reservation', status: 'open', updated_at: '2026-03-01T10:00:00Z', created_by: 'user-1',
+        checkout_kind: 'one_time', plan_version_id: VERSION_ID, fiscal_period_id: PERIOD_ID, parent_subscription_id: null,
+        stripe_customer_id: 'cus_1', stripe_checkout_session_id: 'cs_1', amount_excl_vat: 990, currency: 'SEK',
+        metadata: mode === 'legacy' ? {} : { year_end_review: saved },
+      }
+      for (const data of [version, plan, product, { id: PERIOD_ID, ...reviewedPeriod, arsredovisning_narratives: [] },
+        null, { stripe_customer_id: 'cus_1' }, prior, { id: prior.id }]) enqueueService({ data })
+      vi.mocked(stripe.reconcileCheckout).mockReset().mockResolvedValueOnce(mode === 'payment' ? null
+        : mode === 'expired' ? { id: 'cs_1', status: 'expired' }
+        : { id: 'cs_1', status: 'open', url: 'https://stripe.test/same' })
+      const { response, insert, update, select } = await checkoutWithWrites({
+        planVersionId: VERSION_ID, fiscalPeriodId: PERIOD_ID,
+        ...(['external', 'same-external', 'expired', 'payment'].includes(mode) ? { externalCompletion: true } : { frameworkAssessment: established }),
+      })
+      const reuse = mode === 'same' || mode === 'same-external' || mode === 'legacy'
+      expect(response.status).toBe(reuse ? 200 : 409)
+      const body = await response.json()
+      expect(body.url).toBe(reuse ? 'https://stripe.test/same' : undefined)
+      if (!reuse && mode !== 'expired' && mode !== 'payment') expect(body.error).toMatch(/Använd inte den tidigare betalningslänken/)
+      expect(select).toHaveBeenCalledWith(expect.stringContaining('metadata'))
+      expect(stripe.reconcileCheckout).toHaveBeenCalledOnce()
+      expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+      expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
+      expect(insert).not.toHaveBeenCalled()
+      if (mode === 'expired' || reuse) {
+        expect(update).toHaveBeenCalledWith({ status: mode === 'expired' ? 'expired' : 'open', stripe_checkout_session_id: 'cs_1' })
+      } else expect(update).not.toHaveBeenCalled()
+    })
   it.each(['missing', 'wrong_year', 'public', 'external', 'assessed'])('checks AB scope before checkout (%s)', async kind => {
     resetUser()
     enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:kind === 'external' ? 'k3' : 'k2'},error:null})

@@ -517,7 +517,9 @@ export async function buildArsredovisningData(
     },
     accounting_framework: accountingFramework,
     framework_assessment: narrative?.framework_assessment ?? null,
-    framework_version: narrative?.framework_version ?? null,
+    // A company default can seed the draft, but cannot turn unassigned
+    // historical answers into an approved decision for this reporting year.
+    framework_version: narrative?.report_framework ? narrative.framework_version ?? null : null,
     formal_report,
     forvaltningsberattelse: {
       description:

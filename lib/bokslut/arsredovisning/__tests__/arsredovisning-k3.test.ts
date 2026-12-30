@@ -654,3 +654,97 @@ it('Å4 skiljer ett avstämt K2-nyckeltal från en verifierad K3-kolumn och beh�
   expect(rpc).toHaveBeenCalledOnce()
   expect(rpc).toHaveBeenCalledWith('record_annual_report_preflight', expect.anything())
 })
+
+describe('Å3 saved annual decisions after a company default change', () => {
+  // Exercise the real read, merge, PostgREST projection and report builder.
+  // Simulate persistence and ledger data. No database or network is used.
+  async function scenario(year: string, initialFramework: 'k2' | 'k3') {
+    const { upsertNarrative } = await import('../narrative-service')
+    const settings = { accountingFramework: initialFramework }
+    const mock = makeSupabase(settings) as unknown as Parameters<typeof buildArsredovisningData>[0]
+    const period = {
+      id: 'fp1', name: year, period_start: year + '-01-01', period_end: year + '-12-31',
+      is_closed: true, ledger_locked: true, closing_entry_id: 'closed', previous_period_id: null,
+    }
+    const answers = {
+      entity: 'private_ab', history: 'first', groupRole: 'standalone', regulatedMarket: false,
+      specialRegulated: false, foreignBranch: false, shareBasedPurchases: false,
+      compoundInstruments: false, crypto: 'none', articlesRequireAudit: false,
+      registeredAuditorAtYearEnd: false, voluntaryAuditorForYear: false,
+      periodStart: period.period_start, periodEnd: period.period_end,
+    } as const
+    const version = year === '2025' ? 'previous' : 'new'
+    const row: Record<string, unknown> = {}
+    const writes: Record<string, unknown>[] = []
+    const local = createClient('http://127.0.0.1', 'synthetic', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: async (url, init) => {
+        const { pathname, searchParams } = new URL(String(url))
+        if (pathname.endsWith('/fiscal_periods')) return Response.json(period)
+        if (!pathname.endsWith('/arsredovisning_narratives')) throw new Error('Oväntad tabell')
+        const projection = searchParams.get('select')?.split(',')
+        expect(projection).toEqual(expect.arrayContaining(['report_framework', 'framework_assessment', 'framework_version']))
+        if (init?.method === 'POST') {
+          const values = JSON.parse(String(init.body))
+          writes.push(values)
+          expect(values).toMatchObject({ company_id: 'co1', fiscal_period_id: 'fp1' })
+          expect(searchParams.get('on_conflict')).toBe('company_id,fiscal_period_id')
+          Object.assign(row, values)
+          return Response.json(row)
+        }
+        expect(searchParams.get('company_id')).toBe('eq.co1')
+        expect(searchParams.get('fiscal_period_id')).toBe('eq.fp1')
+        return Response.json(Object.keys(row).length ? [row] : [])
+      } },
+    })
+    const db = { from: (table: string) => ['fiscal_periods', 'arsredovisning_narratives'].includes(table)
+      ? local.from(table) : mock.from(table) } as typeof mock
+    const save = (changes: Parameters<typeof upsertNarrative>[4]) => upsertNarrative(db, 'co1', 'user', 'fp1', changes)
+    const read = () => buildArsredovisningData(db, 'co1', 'fp1')
+    const blocked = async () => annualIntegrityProblems(await read()).some(p => p.code === 'FRAMEWORK_ASSESSMENT_REQUIRED')
+    await save({ report_framework: initialFramework, framework_version: version, framework_assessment: answers })
+    settings.accountingFramework = initialFramework === 'k2' ? 'k3' : 'k2'
+    return { save, read, blocked, row, answers, version, writes } as const
+  }
+
+  it.each([
+    ['2025', 'k2'], ['2026', 'k2'], ['2025', 'k3'], ['2026', 'k3'],
+  ] as const)('reads %s %s after changing the default and editing a disclosure', async (year, framework) => {
+    const { save, read, blocked, answers, version, writes } = await scenario(year, framework)
+    await save({ securities_pledged: 'Företagsinteckning' })
+    for (const key of ['report_framework', 'framework_assessment', 'framework_version']) {
+      expect(writes.at(-1)).not.toHaveProperty(key)
+    }
+    const data = await read()
+    expect(data).toMatchObject({
+      accounting_framework: framework, framework_version: version, framework_assessment: answers,
+      disclosures: { securities_pledged: 'Företagsinteckning' },
+    })
+    expect(Boolean(data.kassaflodesanalys)).toBe(framework === 'k3')
+    if (framework === 'k2') expect(await blocked()).toBe(false)
+  })
+
+  it('keeps an old assessment without a framework open when the company default becomes K2', async () => {
+    const { read, row, blocked, answers } = await scenario('2025', 'k3')
+    row.report_framework = null
+    expect((await read()).framework_assessment).toEqual(answers)
+    expect(await blocked()).toBe(true)
+  })
+
+  it('does not silently approve K2 on a framework-only change from K3', async () => {
+    const { save, blocked, answers, version } = await scenario('2026', 'k3')
+    await save({ report_framework: 'k2' })
+    expect(await blocked()).toBe(true)
+    await save({ report_framework: 'k2', framework_assessment: answers, framework_version: version })
+    expect(await blocked()).toBe(false)
+  })
+
+  it.each(['2025', '2026'])('leaves old unanswered auditor questions open in %s', async year => {
+    const { save, blocked, row, answers, version } = await scenario(year, 'k2')
+    delete (row.framework_assessment as Record<string, unknown>).voluntaryAuditorForYear
+    await save({ securities_pledged: 'Företagsinteckning' })
+    expect(await blocked()).toBe(true)
+    await save({ report_framework: 'k2', framework_assessment: answers, framework_version: version })
+    expect(await blocked()).toBe(false)
+  })
+})

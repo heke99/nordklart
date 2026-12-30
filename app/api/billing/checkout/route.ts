@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
 import { ADDON_SHORT_WINDOW_MESSAGE, addonPeriodEnd, addonWindowTooShort, allowsAddonPurchase, validTrialDays, type AddonBasePeriod } from '@/lib/billing/trial'
 import { assessFramework, FrameworkAssessmentSchema } from '@/lib/bokslut/arsredovisning/framework-assessment'
@@ -23,6 +24,16 @@ const CheckoutRequest = z.object({
   fiscalPeriodId: z.string().uuid().optional(),
   newFiscalPeriod: z.object({start: z.iso.date(), end: z.iso.date(), confirmCreation: z.literal(true)}).optional(),
 }).refine(value => !(value.fiscalPeriodId && value.newFiscalPeriod))
+  .refine(value => !(value.externalCompletion && value.frameworkAssessment))
+
+type YearEndConclusion =
+  | { completion: 'external'; version: null; audit_required: null }
+  | { completion: 'k2'; version: 'new' | 'previous'; audit_required: boolean }
+type YearEndReview = YearEndConclusion & {
+  period_id: string
+  period_start: string
+  period_end: string
+}
 
 function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status })
@@ -241,6 +252,7 @@ export async function POST(request: Request) {
   if (addonBase && !allowsAddonPurchase(addonBase)) return closeInvalidAddon()
 
   let fiscalPeriodId: string | null = null
+  let yearEndReview: YearEndReview | undefined
   if (checkoutKind === 'one_time' && product.code === 'year_end') {
     const requestedYear = parsed.data.newFiscalPeriod
     let selectedId = parsed.data.fiscalPeriodId
@@ -258,16 +270,20 @@ export async function POST(request: Request) {
     }
     const needsAssessment = company.entity_type === 'aktiebolag' && !parsed.data.externalCompletion
     const assessment = parsed.data.frameworkAssessment
+    let conclusion: YearEndConclusion | undefined
     if (needsAssessment) {
       const decision = assessment && assessFramework(assessment)
       if ((requestedYear && company.accounting_framework !== 'k2') || assessment?.entity !== 'private_ab' ||
-          decision?.status !== 'eligible' ||
+          decision?.status !== 'eligible' || !decision.version ||
           (requestedYear && (assessment.periodStart !== requestedYear.start || assessment.periodEnd !== requestedYear.end))) {
         return jsonError('Kontrollera K2 för valt räkenskapsår eller bekräfta extern färdigställning.', 422)
       }
       if (decision.auditRequired === null) {
         return jsonError('Komplettera revisionsprövningen för bolaget och eventuell koncern eller bekräfta extern färdigställning.', 422)
       }
+      conclusion = { completion: 'k2', version: decision.version, audit_required: decision.auditRequired }
+    } else if (parsed.data.externalCompletion) {
+      conclusion = { completion: 'external', version: null, audit_required: null }
     }
 
     if (requestedYear) {
@@ -316,6 +332,16 @@ export async function POST(request: Request) {
     }
     if (!period.period_end || period.period_end > stockholmToday()) {
       return jsonError('Bokslut kan köpas från räkenskapsårets sista dag.', 422)
+    }
+    if (conclusion) {
+      if (!period.period_start || !period.id || period.id !== selectedId?.toLowerCase() ||
+          (requestedYear && (requestedYear.start !== period.period_start || requestedYear.end !== period.period_end))) {
+        return jsonError('Räkenskapsåret kunde inte bekräftas. Kontrollera datumen innan du fortsätter.', 409)
+      }
+      yearEndReview = {
+        period_id: period.id, period_start: period.period_start, period_end: period.period_end,
+        ...conclusion,
+      }
     }
     const { data: existingPurchase, error: existingPurchaseError } = await service
       .from('one_time_purchases')
@@ -371,7 +397,7 @@ export async function POST(request: Request) {
   // two parallel checkouts for different plans would both bill the company.
   let openCheckoutQuery = service
     .from('billing_checkout_sessions')
-    .select('id,created_by,updated_at,status,checkout_kind,stripe_checkout_session_id,stripe_customer_id,plan_version_id,parent_subscription_id,fiscal_period_id,amount_excl_vat,currency')
+    .select('id,created_by,updated_at,status,checkout_kind,stripe_checkout_session_id,stripe_customer_id,plan_version_id,parent_subscription_id,fiscal_period_id,amount_excl_vat,currency,metadata')
     .eq('company_id', companyId)
     .in('status', ['created', 'open'])
     .limit(1)
@@ -400,6 +426,13 @@ export async function POST(request: Request) {
         priceId:version.stripe_price_id, currency:version.currency, kind:checkoutKind, parentSubscriptionId,
       })
       if (!prior) return pending()
+      // Older reservations have no decision. Recover the verified link as is,
+      // never retroactively attach today's answers or create a second charge.
+      const savedReview = existingCheckout.metadata?.year_end_review
+      if (prior.status === 'open' && fiscalPeriodId && savedReview !== undefined &&
+          !isDeepStrictEqual(savedReview, yearEndReview)) {
+        return jsonError('Underlaget för årsredovisningen har ändrats. Använd inte den tidigare betalningslänken. Vänta tills den löpt ut eller kontakta Nordklart innan du försöker igen.', 409)
+      }
       if (prior.status === 'open' && addonBase) {
         if (baseEnd != null && prior.expiresAt == null) return pending()
         if (prior.expiresAt != null) {
@@ -459,6 +492,7 @@ export async function POST(request: Request) {
     // A delayed payment must not be evaluated against today's catalogue.
     metadata: {
       plan_code: plan.code, initiated_by: user.id, stripe_mode: checkoutKind === 'one_time' ? 'payment' : 'subscription',
+      ...(yearEndReview && { year_end_review: yearEndReview }),
       checkout_quote: {
         stripe_price_id: version.stripe_price_id,
         price_excl_vat: version.price_excl_vat,

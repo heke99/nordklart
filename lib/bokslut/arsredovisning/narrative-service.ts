@@ -123,14 +123,27 @@ export async function upsertNarrative(
   // converted every missing property to null, so saving one disclosure could
   // silently clear AGM/signature data written in another editor.
   const existing = await getNarrative(supabase, companyId, fiscalPeriodId)
+  // Only an explicit review binds the answers and rule version to the
+  // selected framework. Keep older answers editable on a framework-only
+  // change, but require confirmation before they can support a final report.
+  // Omit all three fields on unrelated edits so the upsert cannot restore
+  // a decision that changed after the read.
+  const review: Pick<NarrativeOverrides, 'report_framework' | 'framework_assessment' | 'framework_version'> =
+    input.framework_assessment !== undefined
+    ? {
+        report_framework: input.report_framework ?? existing?.report_framework ?? null,
+        framework_assessment: input.framework_assessment,
+        framework_version: input.framework_version ?? null,
+      }
+    : input.report_framework && input.report_framework !== existing?.report_framework
+      ? { report_framework: input.report_framework, framework_version: null }
+      : {}
   const payload = {
     user_id: userId,
     company_id: companyId,
     fiscal_period_id: fiscalPeriodId,
     description: input.description !== undefined ? input.description : existing?.description ?? null,
-    framework_assessment: input.framework_assessment ?? existing?.framework_assessment ?? null,
-    report_framework: input.report_framework ?? existing?.report_framework ?? null,
-    framework_version: input.framework_version !== undefined ? input.framework_version : existing?.framework_version ?? null,
+    ...review,
     turnover_comment: input.turnover_comment !== undefined ? input.turnover_comment : existing?.turnover_comment ?? null,
     important_events:
       input.important_events !== undefined ? input.important_events : existing?.important_events ?? null,

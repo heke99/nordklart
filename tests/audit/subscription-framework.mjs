@@ -1,6 +1,7 @@
 // Bundle the real billing forms and intercept all browser requests locally.
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
+import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const bundle = await build({
@@ -63,6 +64,17 @@ try {
         await articles.selectOption('false')
         const registered = form.getByLabel(/Fanns en registrerad revisor/)
         await registered.selectOption('true')
+        const summary = form.getByRole('link', {name:'Hämta preliminär K2-bedömning'})
+        const download = async expected => {
+          assert.equal(await summary.count(), 1)
+          const [file] = await Promise.all([page.waitForEvent('download'), summary.click()])
+          const text = await readFile(await file.path(), 'utf8')
+          assert.match(text, /Testbolag/)
+          assert.match(text, /2025-01-01 – 2025-12-31/)
+          assert.match(text, buy ? /Engångsköp/ : /Abonnemang/)
+          assert.match(text, expected)
+          assert.doesNotMatch(text, /45000000|90000000|1600000/)
+        }
         const status = form.getByRole('status')
         await status.getByText(/hänvisa till revisionsberättelsen/).waitFor()
         await registered.selectOption('false')
@@ -80,6 +92,7 @@ try {
         await status.getByText(/hänvisa till revisionsberättelsen/).waitFor()
         await voluntary.selectOption('')
         await assertUnanswered()
+        await download(/Revisionsfrågan är inte avgjord/)
         for (const field of [registered, articles]) {
           await voluntary.selectOption('false')
           await field.selectOption('true')
@@ -92,6 +105,7 @@ try {
         await voluntary.selectOption('true')
         await status.getByText(/hänvisa till revisionsberättelsen/).waitFor()
         await status.getByText(/K2 kan användas enligt lämnade uppgifter/).waitFor()
+        await download(/Revision krävs/)
         // A net group at 45/90 MSEK exceeds both net thresholds. Switching
         // basis without entering gross amounts must not silently enable K2.
         await form.getByLabel('Koncernroll').selectOption('parent')
@@ -114,6 +128,7 @@ try {
         await enter()
         assert.match(await status.innerText(), /K2 kan inte användas/)
         if (buy) assert(await buy.isDisabled())
+        await download(/K2 kan inte användas/)
         for (const method of ['false', '', 'true']) {
           await basis.selectOption(method)
           assert.match(await status.innerText(), /Komplettera uppgifterna för K2/)
@@ -142,6 +157,7 @@ try {
       await page.getByLabel('Startdatum för K2').fill('2025-01-01')
       await page.getByLabel('Slutdatum för K2').fill('2026-12-31')
       await page.getByRole('alert').filter({hasText:'18 månader'}).waitFor()
+      assert.equal(await page.getByRole('link', {name:'Hämta preliminär K2-bedömning'}).count(), 0)
       await page.getByLabel('Startdatum för K2').fill('2026-01-01')
       await page.getByText(/Kontrollera K2 för 2026/).click()
       assert.equal(await page.getByLabel(/filial utomlands/).inputValue(), '')

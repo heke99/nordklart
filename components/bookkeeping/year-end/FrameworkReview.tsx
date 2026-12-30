@@ -6,8 +6,9 @@ type Answers = FrameworkAssessmentInput
 const histories = { first:'Första året', second:'Andra året', established:'Tredje året eller senare' }
 const binary = { true:'Ja', false:'Nej' }
 
-export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = false, hasTwoPrior = false }: {
+export function FrameworkReview({ purchase, value, onChange, framework = 'k2', hasPrior = false, hasTwoPrior = false }: {
   value: Answers
+  purchase?: { company: string, type: 'Abonnemang' | 'Engångsköp' }
   framework?: 'k2' | 'k3'
   hasPrior?: boolean
   hasTwoPrior?: boolean
@@ -15,6 +16,16 @@ export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = 
 }) {
   const parsed = FrameworkAssessmentSchema.safeParse(value)
   const assessment = parsed.success ? assessFramework(parsed.data) : null
+  const lines = assessment ? [
+    {eligible:'K2 kan användas enligt lämnade uppgifter',ineligible:'K2 kan inte användas',missing:'Komplettera uppgifterna för K2'}[assessment.status],
+    assessment.version === 'new' ? 'Ny K2-version' : assessment.version === 'previous' ? 'Tidigare K2-version' : 'K2-versionen är inte avgjord.',
+    assessment.versionReason,
+    ...assessment.reasons,
+    ...assessment.missing.filter(line => line !== assessment.versionReason),
+    assessment.auditRequired === null ? 'Revisionsfrågan är inte avgjord.' : assessment.auditRequired
+            ? 'Revision krävs. Revisorn ska hänvisa till revisionsberättelsen på årsredovisningen. Samordna färdigställande och inlämning med revisorn utanför Nordklart.'
+            : 'Inget revisionskrav identifierat enligt uppgifterna.',
+  ] : []
   const select = (field: keyof Answers, title:string, choices: Record<string,string> = binary) => (
     <label className="grid gap-1" key={field}>{title}
       <select className="w-full min-w-0 rounded border bg-background p-2" value={String(value[field] ?? '')}
@@ -141,14 +152,21 @@ export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = 
         select('voluntaryAuditorForYear','Har bolagsstämman frivilligt utsett en revisor för detta räkenskapsår?')}
       <div role="status" className="space-y-1 rounded bg-muted p-3">
         {assessment ? <>
-          <strong>{{eligible:'K2 kan användas enligt lämnade uppgifter',ineligible:'K2 kan inte användas',missing:'Komplettera uppgifterna för K2'}[assessment.status]}</strong>
-          <p>{assessment.versionReason}</p>
-          {[...assessment.reasons,...assessment.missing].map((line,i)=><p key={i}>{line}</p>)}
-          <p>{assessment.auditRequired === null ? 'Revisionsfrågan är inte avgjord.' : assessment.auditRequired
-            ? 'Revision krävs. Revisorn ska hänvisa till revisionsberättelsen på årsredovisningen. Samordna färdigställande och inlämning med revisorn utanför Nordklart.'
-            : 'Inget revisionskrav identifierat enligt uppgifterna.'}</p>
+          <strong>{lines[0]}</strong>
+          {lines.slice(1).map((line,i)=><p key={i}>{line}</p>)}
         </> : 'Kontrollera att alla påbörjade talserier är kompletta och att värdena ligger inom gränserna.'}
       </div>
+      {purchase && assessment && (
+        <a className="block underline" download={`Nordklart-K2-${value.periodStart}-${value.periodEnd}.txt`}
+          href={`data:text/plain;charset=utf-8,${encodeURIComponent([
+            'Nordklart – preliminär K2-bedömning före köp',
+            purchase.type, purchase.company.replace(/[\r\n]+/g, ' '),
+            `${value.periodStart} – ${value.periodEnd}`, '', ...lines, '',
+            'Gör den slutliga prövningen i årsredovisningen. K3 är endast ett utkast i Nordklart och måste färdigställas externt.',
+          ].join('\n'))}`}>
+          Hämta preliminär K2-bedömning
+        </a>
+      )}
     </div>
   </details>
 }
