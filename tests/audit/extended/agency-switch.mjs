@@ -38,21 +38,48 @@ async function check(browser, width, actor, client, ready, round) {
       const returnMs = Math.round(performance.now() - returning)
       if (!index) await ready()
       const start = performance.now()
+      const actions = []
+      let navigationStart, headersAt, appResponse
       let navigations = 0
       const record = request => {
-        if (request.isNavigationRequest() && new URL(request.url()).pathname === '/app') navigations++
+        if (request.method() === 'POST' && new URL(request.url()).pathname === '/agency/clients') actions.push(request)
+        if (request.isNavigationRequest() && new URL(request.url()).pathname === '/app') {
+          navigationStart = performance.now()
+          navigations++
+        }
+      }
+      const responseTime = response => {
+        if (response.request().isNavigationRequest() && new URL(response.url()).pathname === '/app') {
+          headersAt = performance.now()
+          appResponse = response
+        }
       }
       page.on('request', record)
+      page.on('response', responseTime)
       if (mobile) await button.tap()
       else await button.click()
       await page.waitForURL(u => u.pathname === '/app', { waitUntil: 'domcontentloaded', timeout: 90000 })
+      const domAt = performance.now()
       if (mobile) await page.getByRole('button', { name: 'Öppna meny' }).tap()
       await page.locator('aside:visible button:visible').filter({ has: page.getByText(name, { exact: true }) }).first().waitFor()
       const elapsed = Math.round(performance.now() - start)
       assert.equal(active(), name)
       page.off('request', record)
+      page.off('response', responseTime)
+      assert.equal(actions.length, 1)
+      assert(start <= navigationStart && navigationStart <= headersAt && headersAt <= domAt)
+      const actionBytes = (await actions[0].sizes()).responseBodySize
+      const companyId = sql(`select active_company_id from public.user_preferences p join auth.users u on u.id=p.user_id where u.email='${email}'`)
+      // Chromium filters Secure cookies on the laboratory HTTP origin.
+      // Check the issued cookie on the destination response itself.
+      const cookies = await appResponse.headerValues('set-cookie')
+      assert(cookies.some(value => value.startsWith(`nordklart-company-id=${companyId};`) &&
+        /; HttpOnly/i.test(value)), 'Missing current company cookie on /app')
       assert.equal(navigations, 1)
-      console.log(JSON.stringify({ round, width, name, elapsed, returnMs: index ? returnMs : null, navigations }))
+      console.log(JSON.stringify({ round, width, name, elapsed, returnMs: index ? returnMs : null, navigations,
+        actionBytes, beforeNavigationMs: Math.round(navigationStart - start),
+        headersMs: Math.round(headersAt - navigationStart), domMs: Math.round(domAt - headersAt),
+        visibleMs: Math.round(start + elapsed - domAt) }))
     }
   } finally {
     await page.close()

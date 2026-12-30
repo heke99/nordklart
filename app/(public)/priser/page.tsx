@@ -124,8 +124,8 @@ export default async function PriserPage() {
           Jämför funktionerna i varje plan och hur många användare, löneanställda eller kundbolag som ingår.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3 text-sm text-muted-foreground">
-          {companyFrom !== null ? <span>Företag från <strong className="text-foreground">{companyFrom}</strong>/mån</span> : null}
-          {agencyFrom !== null ? <span>Byrå från <strong className="text-foreground">{agencyFrom}</strong>/mån</span> : null}
+          {companyFrom !== null ? <span>Företag från <strong className="text-foreground">{companyFrom}</strong>/mån exkl. moms</span> : null}
+          {agencyFrom !== null ? <span>Byrå från <strong className="text-foreground">{agencyFrom}</strong>/mån exkl. moms</span> : null}
         </div>
       </section>
 

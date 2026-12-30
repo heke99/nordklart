@@ -1,3 +1,4 @@
+import { isStripeCheckoutConfigured, stripeCataloguePrice } from '@/lib/billing/stripe'
 import { validTrialDays } from '@/lib/billing/trial'
 import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic'
 
 type PlanRow = { id: string; product_id: string; code: string; name: string; description: string | null; status: string; is_public: boolean | null; audience_type: string | null }
 type ProductRow = { stripe_tax_code: string | null; id: string; code: string; product_type: 'subscription' | 'addon' | 'one_time'; status: string }
-type VersionRow = { trial_days: number; id: string; plan_id: string; price_excl_vat: number | string; currency: string; billing_interval: string; stripe_price_id: string | null; stripe_product_id: string | null; status: string; effective_from: string; grace_days: number }
+type VersionRow = { vat_rate: number | string; stripe_tax_behavior: string; trial_days: number; id: string; plan_id: string; price_excl_vat: number | string; currency: string; billing_interval: string; stripe_price_id: string | null; stripe_product_id: string | null; status: string; effective_from: string; grace_days: number }
 type SubscriptionRow = { id: string; plan_version_id: string | null; status: string; current_period_end: string | null; grace_ends_at: string | null; external_provider: string | null; cancel_at_period_end: boolean }
 type ItemRow = { id: string; plan_version_id: string; status: string; current_period_end: string | null; grace_ends_at: string | null; quantity: number | string }
 type GrantRow = { id: string; grant_type: string; status: string; starts_at: string; expires_at: string | null }
@@ -36,6 +37,8 @@ const statusLabel = (status?: string | null) => {
     fulfilled: 'Slutförd',
     pending: 'Väntar',
     past_due: 'Betalning saknas',
+    paused: 'Pausad',
+    trialing: 'Provperiod',
     cancelled: 'Avslutad',
     failed: 'Misslyckad',
     submitted: 'Inskickad',
@@ -118,7 +121,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     // happens separately below.
     supabase.from('platform_price_plans').select('id,product_id,code,name,description,status,is_public,audience_type').order('sort_order', { ascending: true }),
     supabase.from('platform_products').select('id,code,product_type,status,stripe_tax_code').eq('status', 'active').order('sort_order', { ascending: true }),
-    supabase.from('platform_plan_versions').select('id,plan_id,price_excl_vat,currency,billing_interval,stripe_price_id,stripe_product_id,trial_days,status,effective_from,grace_days').in('status', ['active', 'scheduled', 'retired']).order('effective_from', { ascending: false }),
+    supabase.from('platform_plan_versions').select('id,plan_id,price_excl_vat,vat_rate,currency,billing_interval,stripe_price_id,stripe_product_id,stripe_tax_behavior,trial_days,status,effective_from,grace_days').in('status', ['active', 'scheduled', 'retired']).order('effective_from', { ascending: false }),
     supabase.from('stripe_invoice_records').select('id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,hosted_invoice_url,invoice_pdf_url,invoice_date').eq('company_id', companyId).order('invoice_date', { ascending: false }).limit(20),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.bookkeepingCore),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.yearEndProjects),
@@ -176,6 +179,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const buyerAudience = agencyRow ? 'agency' : 'company'
   const companyName = (companyRow as { name?: string } | null)?.name ?? null
 
+  const checkoutConfigured = isStripeCheckoutConfigured()
   const purchasablePlans = versions
     .map((version) => {
       const plan = planById.get(version.plan_id)
@@ -190,6 +194,16 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         if (plan.is_public !== true) return null
         if (plan.audience_type !== buyerAudience && plan.audience_type !== 'both') return null
       }
+      const subscription = product.product_type === 'subscription'
+      const price = stripeCataloguePrice({
+        priceId: version.stripe_price_id, productId: version.stripe_product_id,
+        amount: version.price_excl_vat, currency: version.currency, interval: version.billing_interval,
+        taxBehavior: version.stripe_tax_behavior, vatRate: version.vat_rate, taxCode: product.stripe_tax_code,
+      })
+      // Checkout checks the entire company history, including ended subscriptions.
+      const trialDays = subscription && !subscriptionsRes.error && validTrialDays(version.trial_days)
+        ? subscriptions.length ? 0 : version.trial_days
+        : null
       return {
         id: version.id,
         name: plan.name,
@@ -200,8 +214,11 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         billingInterval: version.billing_interval,
         price: Number(version.price_excl_vat),
         currency: version.currency,
-        stripeReady: Boolean(version.stripe_price_id?.trim() && version.stripe_product_id?.trim() && product.stripe_tax_code?.trim())
-          && (product.product_type !== 'subscription' || validTrialDays(version.trial_days)),
+        vat: price?.vat,
+        trialDays,
+        stripeReady: checkoutConfigured && Boolean(price)
+          && (product.product_type === 'one_time') === (version.billing_interval === 'one_time')
+          && (!subscription || trialDays !== null),
       }
     })
     .filter((plan): plan is NonNullable<typeof plan> => Boolean(plan))
@@ -274,7 +291,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {query.checkout === 'success' ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">Tack. Betalningen tas emot och tjänsten aktiveras när betalningen har bekräftats.</div> : null}
+      {query.checkout === 'success' ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">Tack. Tjänsten aktiveras när beställningen har bekräftats. Om du har en provperiod ser du villkoren i din beställning.</div> : null}
       {query.checkout === 'cancelled' ? <div className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">Du lämnade betalningen. Välj samma tjänst och eventuellt räkenskapsår igen för att kontrollera om betalningen kan återupptas.</div> : null}
 
       <section className="rounded-[1.75rem] border bg-card p-6 shadow-sm md:p-8">

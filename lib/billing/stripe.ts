@@ -131,6 +131,16 @@ export function isStripeConfigured() {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim())
 }
 
+export function isStripeCheckoutConfigured() {
+  if (!isStripeConfigured()) return false
+  try {
+    getStripeTaxSettings()
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * Nordklart never silently charges prices without a defined tax strategy.
  * Stripe Tax is the only supported live payment mode because it derives tax
@@ -291,24 +301,38 @@ export async function createStripePrice(input: {
 
 // The dashboard can bind an existing price. Verify its actual terms before
 // reserving a checkout, even when both local Stripe references are populated.
-export async function stripePriceMatchesPlan(input: {
-  priceId: string
+type StripePlanPrice = {
+  priceId: string | null
   productId: string | null
-  versionId: string
   amount: number | string
   currency: string
   interval: string
-  taxCode: string
+  taxCode: string | null
   taxBehavior: string
   vatRate?: number | string
-}): Promise<boolean> {
+}
+
+// Use the same price and rounding for the offer and the server-side comparison.
+// For exclusive prices the gross amount is only an example at the catalogue rate.
+export function stripeCataloguePrice(input: StripePlanPrice) {
   if (!input.productId?.trim() || !input.priceId?.trim() || !input.taxCode?.trim() ||
       !['exclusive', 'inclusive'].includes(input.taxBehavior) ||
       !['month', 'year', 'one_time'].includes(input.interval) ||
       !/^[A-Za-z]{3}$/.test(input.currency) ||
-      !/^\d+(?:\.\d{1,2})?$/.test(String(input.amount))) return false
+      !/^\d+(?:\.\d{1,2})?$/.test(String(input.amount))) return null
   const unitAmount = catalogueUnitAmount(input.amount, input.taxBehavior, input.vatRate)
-  if (unitAmount == null) return false
+  if (unitAmount == null) return null
+  const gross = input.taxBehavior === 'inclusive' ? unitAmount : catalogueUnitAmount(input.amount, 'inclusive', input.vatRate)
+  return {
+    unitAmount,
+    vat: gross === null ? null : { gross: gross / 100, rate: Number(input.vatRate), inclusive: input.taxBehavior === 'inclusive' },
+  }
+}
+
+export async function stripePriceMatchesPlan(input: StripePlanPrice & { priceId: string; versionId: string }): Promise<boolean> {
+  const catalogue = stripeCataloguePrice(input)
+  if (!catalogue) return false
+  const { unitAmount } = catalogue
   getStripeTaxSettings()
   type Snapshot = Omit<StripePrice, 'product'> & {
     active: boolean

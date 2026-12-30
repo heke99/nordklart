@@ -351,3 +351,113 @@ it('Å1 disables the offer when only the Stripe product reference is missing', a
   tables.platform_plan_versions[1].stripe_product_id = 'prod_plus'
   expect(await customerView()).toContain('Välj plan')
 })
+
+// Prices mirror the seven documented Stripe test prices (stripe-test-75.tsv).
+// The 25% rate below is a synthetic catalogue example, not a Stripe Tax result.
+async function offerFixture(code: string, net: number, days: number, history?: string) {
+  const { checkFeatureAccess } = await import('@/lib/platform/entitlements')
+  for (let i = 0; i < 2; i++) vi.mocked(checkFeatureAccess).mockResolvedValueOnce({ allowed: false, reason: 'missing_entitlement' })
+  const oneTime = code === 'year_end_one_time'
+  const agency = code.startsWith('agency_')
+  tables.company_subscriptions = history ? [{ ...tables.company_subscriptions[0], status: history }] : []
+  tables.agencies = agency ? [{ id: 'agency', company_id: 'company' }] : []
+  tables.platform_products = [{
+    id: 'base', code: oneTime ? 'year_end' : 'base', product_type: oneTime ? 'one_time' : 'subscription',
+    status: 'active', stripe_tax_code: 'txcd_10103001',
+  }]
+  Object.assign(tables.platform_price_plans[1], {
+    product_id: 'base', code, name: code, status: 'active', audience_type: agency ? 'agency' : 'company', is_public: true,
+  })
+  Object.assign(tables.platform_plan_versions[1], {
+    trial_days: days, price_excl_vat: net, vat_rate: 25, billing_interval: oneTime ? 'one_time' : 'month',
+  })
+}
+
+it.each([
+  ['company_start', 799, '998,75'], ['company_plus', 999, '1 248,75'], ['company_pro', 1399, '1 748,75'],
+  ['agency_start', 799, '998,75'], ['agency_plus', 1999, '2 498,75'], ['agency_pro', 3999, '4 998,75'],
+  ['year_end_one_time', 2495, '3 118,75'],
+] as const)('Å1 shows terms for %s without asserting that tax is collected', async (code, net, gross) => {
+  const once = code === 'year_end_one_time'
+  await offerFixture(code, net, once ? 0 : 14)
+  const html = await customerView()
+  expect(html).toContain(code)
+  expect(html).toContain(net.toLocaleString('sv-SE').replace(/\s/g, ' ') + ',00 kr' + (once ? '' : ' / månad') + ' exkl. moms')
+  expect(html).toContain('Vid 25 % moms blir priset ' + gross + ' kr')
+  if (once) expect(html).not.toContain('kostnadsfri provperiod')
+  else expect(html).toContain('14 dagars kostnadsfri provperiod')
+})
+
+it.each([[14, 'cancelled'], [0, undefined]] as const)('Å1 no trial for %i days and history %s', async (days, status) => {
+  await offerFixture('company_start', 799, days, status)
+  const html = await customerView()
+  expect(html).toContain('Ingen provperiod')
+  expect(html).not.toContain('kostnadsfri provperiod')
+})
+
+it.each(['secret', 'tax', 'mode', 'behavior', 'product', 'trial'] as const)('Å1 offers support when blocked by %s', async block => {
+  await offerFixture('company_start', 799, 14)
+  if (block === 'secret') vi.stubEnv('STRIPE_SECRET_KEY', '')
+  if (block === 'tax') vi.stubEnv('STRIPE_TAX_ENABLED', 'false')
+  if (block === 'mode') vi.stubEnv('STRIPE_TAX_MODE', 'manual')
+  const version = tables.platform_plan_versions[1]
+  if (block === 'behavior') version.stripe_tax_behavior = 'unspecified'
+  if (block === 'product') version.stripe_product_id = null
+  if (block === 'trial') version.trial_days = -1
+  const html = await customerView()
+  expect(html).toContain('Inte redo för betalning')
+  expect(html).toContain('Kontakta Nordklart')
+  expect(html).not.toContain('kostnadsfri provperiod')
+  expect(html).not.toContain('Välj plan')
+})
+
+it('Å1 uses the inclusive price and the same half-öre rounding as price creation', async () => {
+  await offerFixture('company_start', 100.02, 1)
+  tables.platform_plan_versions[1].stripe_tax_behavior = 'inclusive'
+  const html = await customerView()
+  expect(html).toContain('125,03 kr / månad inkl. moms')
+  expect(html).toContain('100,02 kr exkl. moms vid 25 % moms')
+  expect(html).toContain('1 dags kostnadsfri provperiod')
+})
+
+it.each(['past_due', 'paused'])('Å1 prevents a second base offer when a subscription is %s', async status => {
+  await offerFixture('company_start', 799, 14, status)
+  const html = await customerView()
+  expect(html).not.toContain('Välj plan')
+  expect(html).toContain('Kontakta Nordklart')
+})
+
+it('Å1 does not guess VAT for exclusive sales or allow undefined inclusive amounts', async () => {
+  await offerFixture('company_start', 799, 14)
+  const version = tables.platform_plan_versions[1]
+  version.vat_rate = null
+  const exclusive = await customerView()
+  expect(exclusive).toContain('Välj plan')
+  expect(exclusive).not.toContain('% moms blir priset')
+  await offerFixture('company_start', 799, 14)
+  Object.assign(version, { vat_rate: null, stripe_tax_behavior: 'inclusive' })
+  const inclusive = await customerView()
+  expect(inclusive).toContain('Inte redo för betalning')
+  expect(inclusive).not.toContain('Välj plan')
+})
+
+it('Å1 links blocked offers to support and does not advertise an unavailable checkout for the signup selection', async () => {
+  await offerFixture('company_start', 799, 14)
+  tables.signup_drafts = [{ claimed_by_user_id: user.id, selected_plan_version_id: target }]
+  tables.platform_plan_versions[1].stripe_price_id = null
+  const html = renderToStaticMarkup(await BillingPage({ searchParams: Promise.resolve({}) }))
+  expect(html).toContain('href="mailto:hej@nordklart.se"')
+  expect(html).toContain('kan inte beställas')
+  expect(html).not.toContain('Du kan granska villkoren i kassan')
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>.*Inte redo för betalning/)
+})
+
+it('Å1 grants alone cannot satisfy the checkout requirement for an active subscription on add-ons', async () => {
+  await offerFixture('bankgiro', 299, 0)
+  tables.platform_products[0].product_type = 'addon'
+  tables.commercial_access_grants = [{ company_id: 'company', status: 'active', grant_type: 'complimentary_full_access' }]
+  const html = await customerView()
+  expect(html).toContain('Kräver aktivt basabonnemang')
+  expect(html).not.toContain('Lägg till tjänst')
+  expect(html).not.toContain('Ingen provperiod')
+})

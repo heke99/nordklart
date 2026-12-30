@@ -118,12 +118,16 @@ export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = 
       </>}
       {select('articlesRequireAudit','Kräver bolagsordningen revision? Svara nej endast om den medger att revisor saknas.')}
       {select('registeredAuditorAtYearEnd','Fanns en registrerad revisor vid årets slut?')}
+      {value.registeredAuditorAtYearEnd === false && value.articlesRequireAudit === false &&
+        select('voluntaryAuditorForYear','Har bolagsstämman frivilligt utsett en revisor för detta räkenskapsår?')}
       <div role="status" className="space-y-1 rounded bg-muted p-3">
         {assessment ? <>
           <strong>{{eligible:'K2 kan användas enligt lämnade uppgifter',ineligible:'K2 kan inte användas',missing:'Komplettera uppgifterna för K2'}[assessment.status]}</strong>
           <p>{assessment.versionReason}</p>
           {[...assessment.reasons,...assessment.missing].map((line,i)=><p key={i}>{line}</p>)}
-          <p>{assessment.auditRequired === null ? 'Revisionsfrågan är inte avgjord.' : assessment.auditRequired ? 'Revision krävs.' : 'Inget revisionskrav identifierat enligt uppgifterna.'}</p>
+          <p>{assessment.auditRequired === null ? 'Revisionsfrågan är inte avgjord.' : assessment.auditRequired
+            ? 'Revision krävs. Revisorn ska hänvisa till revisionsberättelsen på årsredovisningen. Samordna färdigställande och inlämning med revisorn utanför Nordklart.'
+            : 'Inget revisionskrav identifierat enligt uppgifterna.'}</p>
         </> : 'Kontrollera att alla påbörjade talserier är kompletta och att värdena ligger inom gränserna.'}
       </div>
     </div>

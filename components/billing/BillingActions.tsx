@@ -16,6 +16,8 @@ type PurchasablePlan = {
   price: number
   currency: string
   stripeReady: boolean
+  trialDays?: number | null
+  vat?: { gross: number; rate: number; inclusive: boolean } | null
 }
 
 type FiscalPeriod = {
@@ -25,7 +27,7 @@ type FiscalPeriod = {
   periodEnd: string
   reportFramework?: 'k2' | 'k3' | 'unavailable' | null
 }
-type PlanPrice = Pick<PurchasablePlan, 'name' | 'price' | 'currency' | 'billingInterval'>
+type PlanPrice = Pick<PurchasablePlan, 'name' | 'price' | 'currency' | 'billingInterval' | 'vat'>
 type ChangeRequest = {
   id: string
   requestType: 'change_plan' | 'cancel_subscription'
@@ -47,7 +49,7 @@ type Props = {
   plans: PurchasablePlan[]
   fiscalPeriods: FiscalPeriod[]
   hasActiveBaseSubscription: boolean
-  /** Active subscription OR complimentary Full Access; satisfies add-on prerequisites. */
+  /** Includes access from grants. Add-ons require an actual active subscription. */
   hasBaseCommercialAccess: boolean
   hasComplimentaryFullAccess?: boolean
   hasStripeCustomer: boolean
@@ -67,11 +69,36 @@ type Props = {
   yearEndReservedPeriodIds?: string[]
 }
 
+function money(value: number, currency: string) {
+  return new Intl.NumberFormat('sv-SE', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value)
+}
+
 function formatPrice(plan: PlanPrice) {
-  const amount = new Intl.NumberFormat('sv-SE', { style: 'currency', currency: plan.currency || 'SEK', maximumFractionDigits: 2 }).format(plan.price)
-  if (plan.billingInterval === 'month') return `${amount} / månad exkl. moms`
-  if (plan.billingInterval === 'year') return `${amount} / år exkl. moms`
-  return `${amount} exkl. moms`
+  if (!Number.isFinite(plan.price) || !/^[a-z]{3}$/i.test(plan.currency)) return 'Pris saknas'
+  const amount = plan.vat?.inclusive ? plan.vat.gross : plan.price
+  const interval = plan.billingInterval === 'month' ? ' / månad' : plan.billingInterval === 'year' ? ' / år' : ''
+  return money(amount, plan.currency) + interval + (plan.vat?.inclusive ? ' inkl. moms' : ' exkl. moms')
+}
+
+function SupportLink() {
+  return <a className="underline" href="mailto:hej@nordklart.se">Kontakta Nordklart</a>
+}
+
+function OfferTerms({ plan }: { plan: PurchasablePlan }) {
+  if (!plan.stripeReady) return (
+    <p className="mt-2 text-sm">Köpet kan inte startas just nu. <SupportLink /> för hjälp.</p>
+  )
+  const { vat, trialDays } = plan
+  return (
+    <div className="mt-2 space-y-1 text-sm">
+      {vat && <p>{vat.inclusive
+        ? `${money(plan.price, plan.currency)} exkl. moms vid ${vat.rate.toLocaleString('sv-SE')} % moms.`
+        : `Vid ${vat.rate.toLocaleString('sv-SE')} % moms blir priset ${money(vat.gross, plan.currency)} inkl. moms.`}</p>}
+      {plan.productType === 'subscription' && trialDays != null && <p>{trialDays === 0
+        ? 'Ingen provperiod. Abonnemanget börjar gälla när beställningen har bekräftats.'
+        : `${trialDays} ${trialDays === 1 ? 'dags' : 'dagars'} kostnadsfri provperiod. Därefter gäller ordinarie pris.`}</p>}
+    </div>
+  )
 }
 
 function previousYears(periods: FiscalPeriod[], start: string) {
@@ -147,9 +174,12 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   const k2Ready = isAB && reportFramework === 'k2' && review?.entity === 'private_ab' && decision.status === 'eligible' && decision.auditRequired !== null
 
   const subscriptionScope = companyEntity === 'enskild_firma' ? soleTraderScope() : annualReportScope
-  const recommendedPlan = useMemo(() => plans.find((plan) => plan.id === preselectedPlanVersionId) ?? null, [plans, preselectedPlanVersionId])
+  const needsSubscriptionHelp = Boolean(activeSubscriptionId && !hasActiveBaseSubscription)
+  const recommendedPlan = useMemo(() => plans.find((plan) => plan.id === preselectedPlanVersionId
+    && !(needsSubscriptionHelp && plan.productType === 'subscription')) ?? null,
+  [plans, preselectedPlanVersionId, needsSubscriptionHelp])
   const [targetPlanVersionId, setTargetPlanVersionId] = useState(
-    hasActiveBaseSubscription && recommendedPlan?.productType === 'subscription' ? recommendedPlan.id : '',
+    hasActiveBaseSubscription && recommendedPlan?.productType === 'subscription' && recommendedPlan.stripeReady ? recommendedPlan.id : '',
   )
   const [changeNote, setChangeNote] = useState('')
   const [submittedFor, setSubmittedFor] = useState<string | null>(null)
@@ -208,20 +238,25 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   return (
     <section id="plans" className="scroll-mt-24 rounded-[1.75rem] border bg-card p-6 shadow-sm md:p-8">
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div><p className="text-sm font-medium text-primary">Abonnemang och tillägg</p><h2 className="mt-1 text-2xl font-semibold">Välj rätt tjänster</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Vid ett nytt köp visas pris och villkor i kassan. Om en provperiod ingår framgår det där.</p></div>
+        <div><p className="text-sm font-medium text-primary">Abonnemang och tillägg</p><h2 className="mt-1 text-2xl font-semibold">Välj rätt tjänster</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Slutlig moms, eventuella rabatter och belopp att betala visas i kassan innan du beställer.</p></div>
         {hasStripeCustomer ? <Button variant="secondary" onClick={openPortal} disabled={pending}>{pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}Fakturor och betalmetod</Button> : null}
       </div>
       {error ? <div role="alert" className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
       {notice ? <div className="mt-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">{notice}</div> : null}
+      {needsSubscriptionHelp && <p className="mt-4 text-sm">
+        Företaget har redan ett abonnemang som är pausat eller saknar betalning. <SupportLink /> innan du väljer en ny plan.
+      </p>}
       {preselectedPlanVersionId && recommendedPlan ? (
         <div className="mt-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
-          {requestedFeatureName ? <>
+          {!recommendedPlan.stripeReady ? <>
+            <strong>{recommendedPlan.name}</strong> kan inte beställas just nu. <SupportLink /> för hjälp.
+          </> : requestedFeatureName ? <>
             För att få <strong>{requestedFeatureName}</strong> rekommenderas <strong>{recommendedPlan.name}</strong>. {hasActiveBaseSubscription && recommendedPlan.productType === 'subscription' ? 'Planen är förvald i planbytesfältet.' : 'Rätt tjänst är markerad nedan.'}
           </> : <>
             Du valde <strong>{recommendedPlan.name}</strong> vid registreringen. Planen är markerad nedan. Du kan granska villkoren i kassan innan du beställer.
           </>}
         </div>
-      ) : requestedFeatureName ? (
+      ) : requestedFeatureName && !needsSubscriptionHelp ? (
         <div className="mt-5 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning-foreground">
           Din nuvarande åtkomst saknar <strong>{requestedFeatureName}</strong>, men ingen publicerad köpbar tjänst med funktionen kunde hittas. Kontakta Nordklart eller företagets administratör.
         </div>
@@ -264,8 +299,9 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
                   {' '}Stäm av datum och eventuell debitering med Nordklart innan du gör en ny begäran.
                 </p>
               )}
+              {!alternativeBasePlans.length && <p className="mt-2 text-sm">Inga andra planer är tillgängliga just nu. <SupportLink /> för hjälp med planbyte.</p>}
               <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto_auto]">
-                <select aria-label="Välj ny plan" value={targetPlanVersionId} onChange={(event) => setTargetPlanVersionId(event.target.value)} className="h-10 rounded-lg border bg-card px-3 text-sm">
+                <select aria-label="Välj ny plan" disabled={pending || !alternativeBasePlans.length} value={targetPlanVersionId} onChange={(event) => setTargetPlanVersionId(event.target.value)} className="h-10 rounded-lg border bg-card px-3 text-sm">
                   <option value="">Välj ny plan</option>
                   {alternativeBasePlans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · {formatPrice(plan)}</option>)}
                 </select>
@@ -284,17 +320,18 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">{plans.map((plan) => {
         const isBase = plan.productType === 'subscription'; const isAddon = plan.productType === 'addon'; const isYearEnd = plan.productType === 'one_time' && plan.productCode === 'year_end'
-        if (isBase && hasBaseCommercialAccess) return null
+        if (isBase && (hasBaseCommercialAccess || needsSubscriptionHelp)) return null
         if (isYearEnd && (hasComplimentaryFullAccess || yearEndIncluded)) return null
         if (isYearEnd && yearEndUnavailable) return <p key={plan.id}>Bokslutsåtkomsten kunde inte kontrolleras. Ladda om sidan.</p>
         if (isAddon && hasComplimentaryFullAccess && !plan.planCode.includes('bankgiro')) return null
         const isPreselected = plan.id === preselectedPlanVersionId
         const selectedPeriodPurchased = isYearEnd && Boolean(yearEndPeriodId) && yearEndPurchasedPeriodIds.includes(yearEndPeriodId)
         const reserved = isYearEnd && !selectedPeriodPurchased && yearEndReservedPeriodIds.includes(yearEndPeriodId)
-        const disabled = reserved || pending || !plan.stripeReady || (isAddon && !hasBaseCommercialAccess) || (isYearEnd && (!yearEndPeriodId || futureYear || selectedPeriodPurchased || (isAB && (reportFramework === 'unavailable' || (!external && !k2Ready))) || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
-        const label = reserved ? 'Kontrollera befintligt köp' : !plan.stripeReady ? 'Inte redo för betalning' : isAddon && !hasBaseCommercialAccess ? 'Kräver basabonnemang eller Full Access' : isYearEnd ? (selectedPeriodPurchased ? 'Redan köpt för räkenskapsåret' : 'Köp bokslut') : isAddon ? 'Lägg till tjänst' : 'Välj plan'
+        const disabled = reserved || pending || !plan.stripeReady || (isAddon && !hasActiveBaseSubscription) || (isYearEnd && (!yearEndPeriodId || futureYear || selectedPeriodPurchased || (isAB && (reportFramework === 'unavailable' || (!external && !k2Ready))) || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
+        const label = reserved ? 'Kontrollera befintligt köp' : !plan.stripeReady ? 'Inte redo för betalning' : isAddon && !hasActiveBaseSubscription ? 'Kräver aktivt basabonnemang' : isYearEnd ? (selectedPeriodPurchased ? 'Redan köpt för räkenskapsåret' : 'Köp bokslut') : isAddon ? 'Lägg till tjänst' : 'Välj plan'
         const anchorId = isYearEnd ? 'year-end' : plan.planCode.includes('bankgiro') ? 'bankgiro' : undefined
         return <article id={anchorId} key={plan.id} className={`scroll-mt-24 rounded-2xl border bg-background/70 p-5${isPreselected ? ' border-primary shadow-sm ring-1 ring-primary/30' : ''}`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{isYearEnd ? 'Engångsköp' : isAddon ? 'Tillägg' : isPreselected ? 'Ditt planval' : 'Abonnemang'}</p><h3 className="mt-2 text-xl font-semibold">{plan.name}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{isYearEnd ? yearEndDescription(companyEntity) : plan.description || 'Produktinformation saknas.'}</p><div className="mt-5 text-lg font-semibold tabular-nums">{formatPrice(plan)}</div>
+          <OfferTerms plan={plan} />
           {isBase && <p className="mt-3 text-sm leading-6">Om bokslut ingår i planen gäller följande. {subscriptionScope}</p>}
           {isYearEnd ? <fieldset disabled={pending} className="min-w-0">
           {companyName ? <p className="mt-3 text-sm"><span className="text-muted-foreground">Företag:</span> <strong>{companyName}</strong></p> : null}
@@ -310,7 +347,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
             {reportFramework === 'k3' && <p>K3 gäller för det valda året. Köpet omfattar bokslut och ett utkast till årsredovisning.</p>}
             {reportFramework === 'k2' && <>
               <FrameworkReview {...previousYears(fiscalPeriods, start)} value={assessment} onChange={next=>{setReview(next); setExternal(false)}} />
-              {decision.auditRequired === true && <p>Revision krävs. Revisorn ska lämna en separat revisionsberättelse.</p>}
+              {decision.auditRequired === true && <p>Revision krävs. Färdigställ årsredovisningen med revisorn utanför Nordklart. Revisorns hänvisning och revisionsberättelse behöver hanteras separat.</p>}
               <p>Kontrollen här är preliminär. Spara uppgifterna i årsredovisningen efter köpet.</p>
             </>}
             {reportFramework !== 'unavailable' && !k2Ready && <label className="flex items-start gap-2"><input type="checkbox" checked={external} onChange={e=>setExternal(e.target.checked)} />

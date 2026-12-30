@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative/route'
 import { validData } from './annual-fixture'
+import { runAnnualReportPreflight } from '../preflight'
 import { annualIntegrityProblems } from '../k2-integrity'
 import { assessmentForPeriod, assessFramework } from '../framework-assessment'
 
@@ -117,6 +118,46 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
     const response = await post({ report_framework: 'k2', framework_assessment: { ...first, history } }, year, false, count)
     expect(response.status).toBe(status)
     if (status !== 200) expect(save).not.toHaveBeenCalled()
+  })
+
+  // ABL 9:1 counts the same criteria exceeded in both previous years.
+  // Art. 1 a permits a voluntary appointment. Sections 5 and 28 still apply.
+  const limit = { employees: 3, balance: 1_500_000, turnover: 3_000_000 }
+  const both = { ...limit, balance: 1_500_000.01, turnover: 3_000_000.01 }
+  const changed = { ...limit, employees: 3.01, turnover: 3_000_000.01 }
+  const parent = {
+    groupRole: 'parent', groupHistory: 'established', groupRegulatedMarket: false, groupSpecialRegulated: false,
+    groupConsolidated: true, groupPrevious: limit, groupPenultimate: limit, preparesGroupAccounts: false,
+    auditGroupPrevious: both,
+  }
+  it.each([
+    ['exact limits', { history: 'established', previous: limit, penultimate: limit }, false],
+    ['two different pairs', { history: 'established', previous: both, penultimate: changed }, false],
+    ['two repeated excesses', { history: 'established', previous: both, penultimate: both }, true],
+    ['partial previous year', { history: 'established', previous: both, penultimate: { turnover: 3_000_001 } }, null],
+    ['group after eliminations', { ...parent, auditGroupPenultimate: both }, true],
+    ['group with different pairs', { ...parent, auditGroupPenultimate: changed }, false],
+    ['articles', { articlesRequireAudit: true }, true],
+    ['registered at year end', { registeredAuditorAtYearEnd: true }, true],
+    ['voluntarily appointed auditor', { voluntaryAuditorForYear: true }, true],
+  ] as const)('Å3 checks the audit report independently of K2 permission (%s)', async (_, changes, expected) => {
+    const answers = { ...first, ...changes }
+    const response = await post({ report_framework: 'k2', framework_assessment: answers })
+    expect(response.status).toBe(200)
+    const { data } = await response.json()
+    expect(data.framework_assessment).toMatchObject(changes)
+    expect(assessFramework(data.framework_assessment).auditRequired).toBe(expected)
+    const report = validData()
+    report.framework_assessment = data.framework_assessment
+    const result = runAnnualReportPreflight(report, { period_closed: true, ledger_locked: true, closing_entry_id: 'closed' })
+    const issue = result.issues.find(item => item.code === 'AUDIT_REPORT_EXTERNAL')
+    expect(Boolean(issue)).toBe(expected === true)
+    if (expected) {
+      expect(issue).toMatchObject({ severity: 'warning', requires_reopen: false })
+      expect(issue?.message).toMatch(/hänvisning.*revisionsberättelse/)
+    }
+    if (expected == null) expect(result.issues.some(item => item.code === 'FRAMEWORK_ASSESSMENT_REQUIRED')).toBe(true)
+    if (answers.history === 'first') expect(result.preflight_status).toBe('passed')
   })
 
   it('rejects first year with a linked earlier period', async () => {

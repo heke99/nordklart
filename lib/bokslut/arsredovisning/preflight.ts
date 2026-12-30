@@ -1,5 +1,6 @@
 import { isCalendarDate, signatureDay } from './annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
+import { assessFramework } from './framework-assessment'
 import { k3ComparativeProblem } from './comparatives'
 import { annualIntegrityProblems } from './k2-integrity'
 import type { ArsredovisningData } from './types'
@@ -228,6 +229,14 @@ export function runAnnualReportPreflight(
         ],
       ),
     )
+  }
+
+  // The annual report may be prepared separately. The auditor supplies
+  // both the auditor's reference on the report and the signed audit report.
+  if (data.framework_assessment && assessFramework(data.framework_assessment).auditRequired) {
+    add(issue('AUDIT_REPORT_EXTERNAL', 'warning', 'annual_report',
+      'Revisorns hänvisning och revisionsberättelse ingår inte i Nordklarts handlingar. ' +
+      'Samordna färdigställande och inlämning med revisorn utanför Nordklart (ABL 9 kap. 5 och 28 §§).', []))
   }
 
   const comparisonProblem = k3ComparativeProblem(data)

@@ -246,7 +246,7 @@ function RegisterContent() {
           <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
             Vald plan: <span className="font-medium text-foreground">{selectedPlan.name}</span>
             <span className="ml-1">({selectedPlan.priceLabel} exkl. moms)</span>
-            <span className="ml-1">Planvalet sparas till betalningssteget — inget dras förrän du bekräftar betalningen.</span>
+            <span className="ml-1">Planvalet sparas. Registreringen kostar inget. Du ser slutlig moms och eventuell provperiod i kassan innan du beställer.</span>
           </div>
         ) : planVersionId ? (
           <p className="text-sm text-muted-foreground">Ingen prisplan har bekräftats för detta val. Du kan välja plan senare.</p>

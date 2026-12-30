@@ -1,7 +1,7 @@
 'use server'
 
 import { createClient, createServiceClient } from '@/lib/supabase/server'
-import { setActiveCompany } from '@/lib/company/context'
+import { CompanyAccessDenied, setActiveCompany } from '@/lib/company/context'
 import { revalidatePath } from 'next/cache'
 import { normalizeOrgNumber } from '@/lib/company-lookup/normalize-org-number'
 import { monthsBetween, validatePeriodDuration } from '@/lib/bookkeeping/validate-period-duration'
@@ -16,14 +16,14 @@ export async function switchCompany(companyId: string): Promise<{ error?: string
   }
 
   try {
-    await setActiveCompany(supabase, user.id, companyId)
-    // No revalidatePath — the client performs a hard navigation
-    // (window.location.assign) after this action returns, which wipes
-    // every React/router/fetch cache wholesale. revalidatePath would be a
-    // no-op and would just race with the hard reload.
+    // All switch callers hard-navigate. Destination middleware sets the verified
+    // cookie. Writing it here would also re-render the page we are leaving.
+    await setActiveCompany(supabase, user.id, companyId, 'on-navigation')
     return {}
-  } catch {
-    return { error: 'Du har inte tillgång till detta företag.' }
+  } catch (error) {
+    return { error: error instanceof CompanyAccessDenied
+      ? 'Du har inte tillgång till detta företag.'
+      : 'Det gick inte att byta företag. Försök igen.' }
   }
 }
 

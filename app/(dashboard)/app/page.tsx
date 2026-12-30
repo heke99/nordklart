@@ -2,6 +2,7 @@ import { dashboardCompany, dashboardSession, dashboardSettings } from '@/lib/sup
 import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
 import DashboardContent from '@/components/dashboard/DashboardContent'
+import { roundOre, sumOre } from '@/lib/money'
 import { sumReceivablesSek } from '@/lib/invoices/outstanding'
 import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
 import { getWorklistCounts, listSuggestedMatches } from '@/lib/worklist'
@@ -33,19 +34,10 @@ export default async function DashboardPage() {
   const startOfMonthStr = stockholmStartOfMonth(now)
   const nextWeek = stockholmToday(new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000))
 
-  // Active fiscal period (R15): YTD follows the company's räkenskapsår —
-  // which may be broken (brutet) — not the calendar year.
-  const { data: activePeriod, error: activePeriodError } = await supabase
-    .from('fiscal_periods')
-    .select('id, period_start, period_end')
-    .eq('company_id', companyId)
-    .lte('period_start', today)
-    .order('period_start', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  // Fetch all data in parallel
+  // Only the result reports depend on the fiscal period. Start the rest
+  // immediately and allow the reports to finish while slower reads wait.
   const [
+    { ytd, mtd, fiscalYearStart, resultError },
     settings,
     { count: customerCount },
     { count: invoiceCount },
@@ -62,6 +54,7 @@ export default async function DashboardPage() {
     worklist,
     suggestedMatches,
   ] = await Promise.all([
+    dashboardResults(supabase, companyId, today, startOfMonthStr),
     dashboardSettings(supabase, companyId),
     supabase.from('customers').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
     supabase.from('invoices').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
@@ -129,62 +122,7 @@ export default async function DashboardPage() {
   // Load errors are surfaced as errors, never silently rendered as 0 kr (R20).
   const dataErrors: { result?: string; invoices?: string; bank?: string } = {}
 
-  // Result KPI (R16/R17): the SAME canonical report engine as the formal
-  // reports — generateResultatrapport on the active fiscal period (movement
-  // for the selected window, class 3–8 incl. financial items, year-end
-  // closing excluded, paginated trial balance underneath).
-  const sumClasses = (
-    report: Awaited<ReturnType<typeof generateResultatrapport>>,
-    classes: number[],
-  ) =>
-    Math.round(
-      report.groups
-        .filter((g) => classes.includes(g.class))
-        .reduce((sum, g) => sum + g.subtotal_current, 0) * 100,
-    ) / 100
-
-  let ytdTotals: { income: number; expenses: number; net: number } | null = null
-  let mtdTotals: { income: number; expenses: number; net: number } | null = null
-  let fiscalYearStart: string | null = null
-
-  if (activePeriodError) {
-    dataErrors.result = 'Räkenskapsåret kunde inte läsas'
-  } else if (activePeriod) {
-    fiscalYearStart = activePeriod.period_start as string
-    try {
-      const clampedToday = today <= activePeriod.period_end ? today : (activePeriod.period_end as string)
-      const monthFrom =
-        startOfMonthStr >= activePeriod.period_start ? startOfMonthStr : (activePeriod.period_start as string)
-      const readOpening = readOpeningForResultKpis
-      const [ytdReport, mtdReport] = await Promise.all([
-        generateResultatrapport(supabase, companyId, activePeriod.id, { readOpening, toDate: clampedToday }),
-        generateResultatrapport(supabase, companyId, activePeriod.id, {
-          readOpening,
-          fromDate: monthFrom,
-          toDate: clampedToday,
-        }),
-      ])
-      // KPI definition: "resultat" = the full net result incl. class 8
-      // (financial items, dispositions, tax) — the same net as the formal
-      // resultatrapport. income = class 3, expenses = classes 4–8 (positive).
-      ytdTotals = {
-        income: sumClasses(ytdReport, [3]),
-        expenses: Math.round(-sumClasses(ytdReport, [4, 5, 6, 7, 8]) * 100) / 100,
-        net: ytdReport.net_result_current,
-      }
-      mtdTotals = {
-        income: sumClasses(mtdReport, [3]),
-        expenses: Math.round(-sumClasses(mtdReport, [4, 5, 6, 7, 8]) * 100) / 100,
-        net: mtdReport.net_result_current,
-      }
-    } catch {
-      dataErrors.result = 'Resultatet kunde inte laddas'
-    }
-  } else {
-    // No fiscal period yet — a legitimate empty state, not an error.
-    ytdTotals = { income: 0, expenses: 0, net: 0 }
-    mtdTotals = { income: 0, expenses: 0, net: 0 }
-  }
+  if (resultError) dataErrors.result = resultError
 
   // Unpaid AR (R18): remaining_amount per open invoice, converted to SEK.
   const unpaidInvoices = unpaidInvoicesResult.data
@@ -273,8 +211,8 @@ export default async function DashboardPage() {
       companyId={companyId}
       agentBuilt={agentBuilt}
       summary={{
-        ytd: ytdTotals ?? { income: 0, expenses: 0, net: 0 },
-        mtd: mtdTotals ?? { income: 0, expenses: 0, net: 0 },
+        ytd,
+        mtd,
         fiscalYearStart,
         dataErrors,
         unpaidInvoicesCount: (unpaidInvoices || []).length,
@@ -294,4 +232,62 @@ export default async function DashboardPage() {
       isEmptyWorkspace={workspaceState.isEmptyWorkspace}
     />
   )
+}
+
+type ResultReport = Awaited<ReturnType<typeof generateResultatrapport>>
+
+// Include financial items, dispositions and taxes. The report engine
+// excludes closing entries and 8999, just as on the formal report.
+function resultTotals(report: ResultReport) {
+  const sumClasses = (classes: number[]) =>
+    sumOre(
+      report.groups
+        .filter(group => classes.includes(group.class))
+        .map(group => group.subtotal_current),
+    )
+  return {
+    income: sumClasses([3]),
+    expenses: roundOre(-sumClasses([4, 5, 6, 7, 8])),
+    net: report.net_result_current,
+  }
+}
+
+async function dashboardResults(
+  supabase: Parameters<typeof generateResultatrapport>[0],
+  companyId: string,
+  today: string,
+  startOfMonth: string,
+) {
+  // Active fiscal period (R15): YTD follows the company's räkenskapsår —
+  // which may be broken (brutet) — not the calendar year.
+  const { data: activePeriod, error: activePeriodError } = await supabase
+    .from('fiscal_periods')
+    .select('id, period_start, period_end')
+    .eq('company_id', companyId)
+    .lte('period_start', today)
+    .order('period_start', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  const zero = { income: 0, expenses: 0, net: 0 }
+  if (activePeriodError) {
+    return { ytd: zero, mtd: zero, fiscalYearStart: null, resultError: 'Räkenskapsåret kunde inte läsas' }
+  }
+  if (!activePeriod) return { ytd: zero, mtd: zero, fiscalYearStart: null }
+
+  const fiscalYearStart = activePeriod.period_start as string
+  const toDate = today <= activePeriod.period_end ? today : activePeriod.period_end as string
+  const options = { readOpening: readOpeningForResultKpis, toDate }
+  try {
+    const year = generateResultatrapport(supabase, companyId, activePeriod.id, options)
+    // In the first month of a fiscal year both windows start on the same
+    // date. Reuse the same result, including for a mid-month incorporation.
+    const month = startOfMonth <= fiscalYearStart
+      ? year
+      : generateResultatrapport(supabase, companyId, activePeriod.id, { ...options, fromDate: startOfMonth })
+    const [yearReport, monthReport] = await Promise.all([year, month])
+    return { ytd: resultTotals(yearReport), mtd: resultTotals(monthReport), fiscalYearStart }
+  } catch {
+    return { ytd: zero, mtd: zero, fiscalYearStart, resultError: 'Resultatet kunde inte laddas' }
+  }
 }

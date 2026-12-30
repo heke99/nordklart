@@ -41,6 +41,9 @@ export const FrameworkAssessmentSchema = z.object({
   normallyOutside1B: flag,
   articlesRequireAudit: flag, // false only when the articles allow opting out
   registeredAuditorAtYearEnd: flag,
+  // ABL 9:1 a, 5 and 28. A voluntary appointment can also entail a
+  // report for this year, independently of year-end registration.
+  voluntaryAuditorForYear: flag,
   auditGroupPrevious: figures, // after the specific eliminations in ABL 9:1
   auditGroupPenultimate: figures,
 }).superRefine((input, ctx) => {
@@ -164,7 +167,7 @@ function classifyGroup(i: FrameworkAssessmentInput, companySize: Size): Size {
 function audit(i: FrameworkAssessmentInput, companyExceeds: boolean | null): boolean | null {
   if (i.entity === 'public_ab') return true
   if (i.entity !== 'private_ab') return null
-  if (i.articlesRequireAudit || i.registeredAuditorAtYearEnd || companyExceeds) return true
+  if (i.articlesRequireAudit || i.registeredAuditorAtYearEnd || i.voluntaryAuditorForYear || companyExceeds) return true
   // A company preparing its own consolidated accounts must be assessed as
   // a parent for ABL 9:1, even if it is also a subsidiary of another company.
   if (i.preparesGroupAccounts && i.groupRole !== 'parent') return null
