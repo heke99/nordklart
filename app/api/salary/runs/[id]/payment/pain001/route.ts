@@ -1,3 +1,4 @@
+import { salaryPaymentProblem } from '@/lib/salary/payment/payment-day'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { effectivePay } from '@/lib/salary/effective-pay'
 import { salaryAccount } from '@/lib/salary/payment/employee-bank'
@@ -44,6 +45,16 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     if (!['approved', 'paid', 'booked'].includes(run.status)) {
       return NextResponse.json({ error: 'Betalfil kan bara genereras efter godkännande' }, { status: 400 })
+    }
+
+    const paymentProblem = salaryPaymentProblem(run.payment_date)
+    if (paymentProblem) {
+      return errorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId,
+        status: 409,
+        messageSv: paymentProblem,
+        messageEn: 'Check the payroll date. It must be a valid Swedish banking day and cannot be in the past.',
+      })
     }
 
     // Load company + settings

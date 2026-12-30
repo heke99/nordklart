@@ -1,5 +1,6 @@
 'use client'
 
+import { suggestedPayDate } from '@/lib/salary/payment/payment-day'
 import { useSalaryDefaults } from '@/lib/hooks/use-salary-defaults'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -18,10 +19,8 @@ export default function NewSalaryRunPage() {
   const { toast } = useToast()
   const [saving, setSaving] = useState(false)
 
-  const now = new Date()
-  const defaultYear = now.getFullYear()
-  const defaultMonth = now.getMonth() + 1
-  const defaultPayDate = `${defaultYear}-${String(defaultMonth).padStart(2, '0')}-25`
+  const defaultPayDate = suggestedPayDate()
+  const [defaultYear, defaultMonth] = defaultPayDate.split('-').map(Number)
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -88,6 +87,7 @@ export default function NewSalaryRunPage() {
             <div className="space-y-2">
               <Label htmlFor="payment_date">Utbetalningsdag</Label>
               <Input id="payment_date" name="payment_date" type="date" defaultValue={defaultPayDate} required />
+              <p className="text-xs text-muted-foreground">Förslaget är den 25:e eller föregående bankdag. Kontrollera faktisk utbetalningsdag och bankens bryttid.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="voucher_series">Verifikationsserie</Label>

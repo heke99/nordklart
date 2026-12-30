@@ -1,3 +1,4 @@
+import { salaryPaymentProblem } from '@/lib/salary/payment/payment-day'
 import { bankgiroLbAvailable } from '@/lib/salary/payment/lb-availability'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { effectivePay } from '@/lib/salary/effective-pay'
@@ -53,6 +54,16 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
         status: 409,
         messageSv: 'Bankgirot LB är inte tillgängligt för denna lönekörning. Sista fildag är 3 december 2026 och sista betaldag är 4 december 2026. Kontrollera med banken om ni kan använda pain.001.',
         messageEn: 'Bankgirot LB is unavailable for this payroll run. The last file date is 3 December 2026 and the last payment date is 4 December 2026. Check with your bank whether it supports pain.001.',
+      })
+    }
+
+    const paymentProblem = salaryPaymentProblem(run.payment_date)
+    if (paymentProblem) {
+      return errorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId,
+        status: 409,
+        messageSv: paymentProblem,
+        messageEn: 'Check the payroll date. It must be a valid Swedish banking day and cannot be in the past.',
       })
     }
 

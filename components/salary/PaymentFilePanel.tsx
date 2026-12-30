@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { salaryPaymentProblem } from '@/lib/salary/payment/payment-day'
 import { bankgiroLbAvailable } from '@/lib/salary/payment/lb-availability'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -47,6 +48,7 @@ export function PaymentFilePanel({
   const { toast } = useToast()
   const formatId = useId()
   const [selection, setFormat] = useState<PaymentFormat>(defaultFormat)
+  const paymentProblem = salaryPaymentProblem(paymentDate)
   const lbAvailable = bankgiroLbAvailable(paymentDate)
   // Never substitute a different bank format without an explicit choice.
   const format = selection === 'bg_lb' && !lbAvailable ? '' : selection
@@ -60,6 +62,11 @@ export function PaymentFilePanel({
 
   async function handleDownload() {
     if (!format) return
+    const problem = salaryPaymentProblem(paymentDate)
+    if (problem) {
+      toast({ title: 'Kontrollera utbetalningsdagen', description: problem, variant: 'destructive' })
+      return
+    }
     if (format === 'bg_lb' && !bankgiroLbAvailable(paymentDate)) {
       toast({ title: 'LB-filen är inte tillgänglig', description: LB_DATES, variant: 'destructive' })
       return
@@ -135,8 +142,14 @@ export function PaymentFilePanel({
               </p>
             </div>
 
+            <p className="text-sm">Planerad utbetalningsdag i filen: {paymentDate}</p>
+            {paymentProblem ? <p role="alert">{paymentProblem}</p> : (
+              <p className="text-sm text-muted-foreground">
+                Kontrollera bankens bryttid för löner och hur många bankdagar i förväg filen ska vara signerad.
+              </p>
+            )}
             <div className="flex justify-end">
-              <Button onClick={handleDownload} disabled={!format || downloading}>
+              <Button onClick={handleDownload} disabled={!format || !!paymentProblem || downloading}>
                 {downloading ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (

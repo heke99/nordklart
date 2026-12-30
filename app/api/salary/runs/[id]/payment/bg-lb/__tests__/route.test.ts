@@ -60,6 +60,23 @@ describe('salary payment file cutover', () => {
     expect(tables).toEqual(['salary_runs'])
   })
 
+  it.each(['bg-lb', 'pain001'] as const)('rejects passed dates and non-banking days before reading recipients for %s', async format => {
+    for (const [instant, date] of [
+      ['2026-04-01T10:00:00Z', '2026-04-03'], // Good Friday
+      ['2026-04-01T10:00:00Z', '2026-04-25'], // Saturday
+      ['2026-06-01T10:00:00Z', '2026-06-19'], // Midsummer Eve
+      ['2026-06-24T22:00:00Z', '2026-06-24'], // Stockholm midnight
+      ['2025-12-01T10:00:00Z', '2025-12-24'],
+      ['2025-12-01T10:00:00Z', '2025-12-31'],
+    ]) {
+      const { response, tables } = await download(instant, date, format)
+      expect(response.status, date).toBe(409)
+      expect(response.headers.has('content-disposition')).toBe(false)
+      expect((await response.json()).error.message).toMatch(/bankdag|passerat/)
+      expect(tables).toEqual(['salary_runs'])
+    }
+  })
+
   it('keeps the separate pain.001 export available after LB has closed', async () => {
     const { response } = await download('2026-12-10T09:00:00Z', '2026-12-23', 'pain001')
     expect(response.status).toBe(200)
