@@ -6,6 +6,26 @@
 -- what our migrations expect so the replay loop succeeds. It is idempotent
 -- and safe to run against a freshly-initialised container.
 
+-- The CI image provides auth.uid() and auth.role(), but auth.jwt() may
+-- only arrive with the Auth service. Share this test shim with plain PG.
+-- Leave any installed implementation and its grants untouched.
+DO $bootstrap$
+BEGIN
+  IF to_regprocedure('auth.jwt()') IS NULL THEN
+    CREATE FUNCTION auth.jwt()
+    RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $jwt$
+      SELECT COALESCE(
+        NULLIF(current_setting('request.jwt.claims', true), '')::jsonb,
+        '{}'::jsonb
+      )
+    $jwt$;
+    GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
+  END IF;
+END;
+$bootstrap$;
+
 CREATE SCHEMA IF NOT EXISTS storage;
 
 CREATE TABLE IF NOT EXISTS storage.buckets (
