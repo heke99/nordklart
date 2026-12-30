@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med b7e4ad20 den 30 december 2026
+## Verifiering till och med d845b03a den 30 december 2026
+
+**309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [åtta öppna fynd och externa kontroller](slutprov.md) och [Årsval och årsredovisning](slutprov-omgang-119.md).
+
+Å3 och Å4. Engångsköp använder sparat regelverk och köpstatus vid samma manuella datum. Soliditet avrundas med heltalsberäkning. PDF och iXBRL har provats med jämförelseår, företagsuppgifter, kontrollbalansräkning och fritext med radbrytningar.
+
+Bygget av d845b03a skapade 365 av 365 sidor och rutter. 8 813 av 8 813 enhetsprov i 678 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 16 av 16 lokala Chromium-fall för årsval och köp passerade. Kontrollerna av PDF och iXBRL omfattar syntetiska underlag. Inga nya migreringar, produktionsändringar, betalningar eller inlämningar.
+
+Se docs/audits/system/slutprov.md för åtta öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag, R3 mot historiska loggar och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.
+
+## Tidigare verifiering till och med b7e4ad20 den 30 december 2026
 
 **309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

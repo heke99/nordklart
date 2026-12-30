@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med d845b03a
+
+Bygget av d845b03a skapade 365 av 365 sidor och rutter. 8 813 av 8 813 enhetsprov i 678 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 16 av 16 lokala Chromium-fall för årsval och köp passerade. Kontrollerna av PDF och iXBRL omfattar syntetiska underlag. Inga nya migreringar, produktionsändringar, betalningar eller inlämningar.
+
 ## 2026-12-30 — omprov till och med b7e4ad20
 
 Bygget av b7e4ad20 skapade 365 av 365 sidor och rutter. 8 798 av 8 798 enhetsprov i 678 filer, typkontroll, ESLint på ändrade filer och projektkontroller passerade. 282 av 282 listprov, 12 av 12 kundbyten och sex av sex simulerade avbrott gav rätt resultat. Inget byte klarade tre sekunder. Fyra av fyra SIE-filer med 1 502 konton stämde. Bank- och AI-tjänster var inte konfigurerade lokalt. Inga nya migreringar, produktionsändringar, betalningar eller inlämningar.

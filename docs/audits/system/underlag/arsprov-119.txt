@@ -1,0 +1,11 @@
+Omgång 119, sammanställning av riktade prov. Urvalen överlappar.
+Å3   237/237 enhetsprov kring köp och regelverk
+Å3   16/16 Chromium, tests/audit/subscription-framework.mjs
+     390 och 1280 px, 8 fall vardera, lokal simulerad kassa
+     4 fall per bredd gäller manuell träff på 2025-07-01 till 2026-12-31
+     K2 med sparat K3, K3 med sparat K2, betalt år och reserverat år
+Å4   142/142 prov i sju sviter för flerårsöversikt och belopp
+Å4   423/423 prov i 26 filer för årsuppgifter och iXBRL
+Å4   17/17 prov i paired-pdf.test.ts och arsredovisning-k3-pdf.test.ts
+     pdftotext läste genererade filer. Fiktiva bolag och kontrollerade utfall.
+     Inget myndighetsbesked eller bevis på en faktisk underskrift.
