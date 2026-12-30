@@ -1,12 +1,12 @@
 // Local agency fixture. Two consultants open different clients, then return
 // to the original company. Check both rendered names and committed preferences.
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { origin, sql } from './local.mjs'
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
 const names = ['Testbolag A', ...Array.from({ length: 99 }, (_, i) => 'Testkund ' + (i + 1))]
-async function check(width, actor, client) {
+async function check(browser, width, actor, client, ready) {
   const mobile = width === 390
   const email = 'labconsultant' + actor + '@audit.example.org'
   const active = () => sql(`select c.name from public.user_preferences p join auth.users u on u.id=p.user_id
@@ -33,6 +33,8 @@ async function check(width, actor, client) {
       assert.deepEqual(labels, names.map(n => 'Öppna ' + n).sort())
       const button = page.getByRole('button', { name: 'Öppna ' + name, exact: true })
       await button.scrollIntoViewIfNeeded()
+      if (name === client) await ready()
+      const start = performance.now()
       let navigations = 0
       const record = request => {
         if (request.isNavigationRequest() && new URL(request.url()).pathname === '/app') navigations++
@@ -46,15 +48,44 @@ async function check(width, actor, client) {
       await page.locator('aside:visible button:visible').filter({ has: page.getByText(name, { exact: true }) }).first().waitFor()
       page.off('request', record)
       assert.equal(navigations, 1)
-      console.log(width, name, 'OK')
+      console.log(width, name, 'OK', Math.round(performance.now()-start), 'ms')
     }
   } finally {
     await page.close()
   }
 }
-try {
-  const results = await Promise.allSettled([check(390, 248, 'Testkund 99'), check(1440, 247, 'Testkund 1')])
-  for (const result of results) if (result.status === 'rejected') throw result.reason
-} finally {
-  await browser.close()
+// Wait for both browsers before starting optional simultaneous list reads.
+// The browsers use accounts 248 and 249, separate from the 248 list readers.
+export async function runSwitchTest(load = async () => {}) {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
+  const gate = Promise.withResolvers()
+  let waiting = 0
+  let traffic
+  function ready() {
+    if (++waiting === 2) {
+      gate.resolve()
+      traffic = load()
+      traffic.catch(() => {}) // awaited below after both checks
+    }
+    return gate.promise
+  }
+  async function actor(...args) {
+    try {
+      await check(browser, ...args, ready)
+    } catch (error) {
+      // Release a waiting peer if a browser never reaches the barrier.
+      gate.resolve()
+      throw error
+    }
+  }
+  try {
+    const results = await Promise.allSettled([actor(390, 248, 'Testkund 99'), actor(1440, 249, 'Testkund 1')])
+    await traffic
+    for (const result of results) if (result.status === 'rejected') throw result.reason
+    assert.equal(waiting, 2)
+  } finally {
+    await browser.close()
+  }
 }
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await runSwitchTest()

@@ -56,7 +56,7 @@ async function burst(profile, actions, n) {
     try {
       const response = await session.send(action.url)
       const ok = response.http === 200 && action.check(response)
-      return { label: action.label, ms: response.ms, ok, outcome: ok ? 'ok' : String(response.http) }
+      return { label: action.label, ms: response.ms, ok, outcome: ok ? 'ok' : response.redirect ? response.http + ' ' + response.redirect : String(response.http) }
     } catch (error) {
       return { label: action.label, ms: Math.round(performance.now() - start), ok: false,
         outcome: error.name === 'TimeoutError' ? 'timeout' : 'error' }
@@ -78,18 +78,25 @@ async function burst(profile, actions, n) {
   await sleep(4000)
 }
 try {
-  for (let i=0; i<250; i+=5) {
-    sessions.push(...await Promise.all(Array.from({length:5}, (_, j) => login('labconsultant' + (i+j)))))
+  const switching = process.argv.includes('--switch')
+  const readers = switching ? 248 : 250
+  for (let i=0; i<readers; i+=5) {
+    sessions.push(...await Promise.all(Array.from({length:Math.min(5, readers-i)}, (_, j) => login('labconsultant' + (i+j)))))
   }
-  assert.equal(new Set(sessions.map(s => s.id)).size, 250)
+  assert.equal(new Set(sessions.map(s => s.id)).size, readers)
   for (const action of mixed) {
     const response = await sessions[0].send(action.url)
     assert.equal(response.http, 200, action.label)
     assert(action.check(response), action.label)
   }
   await sleep(4000)
-  for (const n of [1,10,50,100,250]) await burst('byrå', [clientList], n)
-  for (const n of [5,10,50,100,250]) await burst('blandad', mixed, n)
+  if (switching) {
+    const { runSwitchTest } = await import('./agency-switch.mjs')
+    await runSwitchTest(() => burst('kundbyte', mixed, readers))
+  } else {
+    for (const n of [1,10,50,100,250]) await burst('byrå', [clientList], n)
+    for (const n of [5,10,50,100,250]) await burst('blandad', mixed, n)
+  }
 } finally {
   for (let i=0; i<sessions.length; i+=5) await Promise.all(sessions.slice(i,i+5).map(s => s.close()))
 }
