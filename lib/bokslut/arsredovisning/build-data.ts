@@ -8,7 +8,6 @@ import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { generateKassaflodesanalys } from '@/lib/reports/kassaflodesanalys'
 import { listAssets } from '@/lib/bokslut/assets/asset-service'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
-import { LATENT_TAX_DEFAULT_RATE } from '@/lib/bokslut/tax-provision/latent-tax-calculator'
 import { getNarrative, type NarrativeRow } from './narrative-service'
 import { listSignatureRequests } from './signature-service'
 import {
@@ -20,7 +19,7 @@ import {
 } from './k3-noter-builder'
 import { buildAnlaggningstillgangarNote, overlapsPeriod } from './anlaggningstillgangar-note'
 import { agmDeadline, disclosureText, eventNote, staffingNote } from './disclosure-checks'
-import { roundOre } from '@/lib/money'
+import { roundOre, sumOre } from '@/lib/money'
 import { YEAR_END_CLOSING_SOURCE_TYPES } from '@/lib/reports/period-account-nets'
 import {
   applyVerifiedComparativeSnapshot,
@@ -299,6 +298,7 @@ export async function buildArsredovisningData(
   }
 
   let formal_report: K2FormalReportModel | undefined
+  let k3Overview: Omit<FlerarsoversiktRow, 'year'> | undefined
   let resultatrakning: IncomeStatementLine[]
   let balansrakning: ArsredovisningData['balansrakning']
 
@@ -369,8 +369,23 @@ export async function buildArsredovisningData(
     balansrakning = formalBalanceSheetLines(formal_report)
 
   } else {
-    resultatrakning = flattenIncomeStatement(incomeStatement)
+    const statement = buildK3IncomeStatement(incomeStatement)
+    resultatrakning = statement.lines
     balansrakning = flattenBalanceSheet(balanceSheet)
+
+    // Use the exact same balance as the K3 draft, including the synthetic
+    // period result before closing. Do not mix in results from earlier open years.
+    const accounts = balanceSheet.equity_liability_sections.flatMap(section => section.rows)
+    const equity = sumOre(accounts
+      .filter(row => row.account_number.startsWith('20') ||
+        (row.account_number === '' && row.account_name === 'Beräknat resultat'))
+      .map(row => row.amount))
+    const reserves = sumOre(accounts.filter(row => row.account_number.startsWith('21')).map(row => row.amount))
+    k3Overview = {
+      net_revenue: Math.round(statement.netSales),
+      result_after_financial: Math.round(statement.resultAfterFinancial),
+      soliditet_pct: k2EquityRatio(balanceSheet.total_assets, equity, reserves),
+    }
 
     // K3 comparison figures also require a verified K3 snapshot. The current
     // snapshot schema stores the canonical K2 formal model, so no live prior
@@ -389,6 +404,7 @@ export async function buildArsredovisningData(
     accountingFramework,
     verifiedComparative,
     formal_report,
+    k3Overview,
   )
 
   const warnings: string[] = [...noterWarnings, ...equityWarnings]
@@ -697,6 +713,7 @@ export async function buildFlerarsoversikt(
   accountingFramework: AccountingFramework,
   verifiedComparative: VerifiedComparativeSnapshot | null,
   currentModel?: K2FormalReportModel,
+  k3Overview?: Omit<FlerarsoversiktRow, 'year'>,
 ): Promise<FlerarsoversiktRow[]> {
   // Current year is computed from the current locked ledger. Historical rows
   // are accepted only from a verified annual-report snapshot.
@@ -750,44 +767,8 @@ export async function buildFlerarsoversikt(
       })
       continue
     }
-    try {
-      const [incomeStatement, trialBalance] = await Promise.all([
-        generateIncomeStatement(supabase, companyId, period.id),
-        generateTrialBalance(supabase, companyId, period.id),
-      ])
-      const totalAssets = trialBalance.rows
-        .filter((row) => row.account_class === 1)
-        .reduce((sum, row) => sum + (row.closing_debit - row.closing_credit), 0)
-      const baseEquity = trialBalance.rows
-        .filter((row) => row.account_number.startsWith('20'))
-        .reduce((sum, row) => sum + (row.closing_credit - row.closing_debit), 0)
-      let equity = baseEquity
-      if (accountingFramework === 'k3') {
-        const untaxedReserves = trialBalance.rows
-          .filter((row) => row.account_number.startsWith('21'))
-          .reduce((sum, row) => sum + (row.closing_credit - row.closing_debit), 0)
-        equity += untaxedReserves * (1 - LATENT_TAX_DEFAULT_RATE)
-      }
-      rows.push({
-        year: period.name,
-        net_revenue: Math.round(incomeStatement.total_revenue),
-        result_after_financial: Math.round(
-          incomeStatement.total_revenue
-            - incomeStatement.total_expenses
-            + incomeStatement.total_financial,
-        ),
-        soliditet_pct:
-          totalAssets > 0 ? Math.round((equity / totalAssets) * 1000) / 10 : null,
-      })
-    } catch {
-      rows.push({
-        year: period.name,
-        net_revenue: 0,
-        result_after_financial: 0,
-        soliditet_pct: null,
-        data_missing: true,
-      })
-    }
+    if (!k3Overview) throw new Error('K3-underlag för flerårsöversikten saknas.')
+    rows.push({ year: period.name, ...k3Overview })
   }
   return rows
 }
@@ -1355,7 +1336,7 @@ async function buildK3EquityChangesStatement(
   return buildEquityChangesNote({ opening, changes })
 }
 
-function flattenIncomeStatement(is: {
+function buildK3IncomeStatement(is: {
   revenue_sections: IncomeStatementSection[]
   total_revenue: number
   expense_sections: IncomeStatementSection[]
@@ -1363,7 +1344,7 @@ function flattenIncomeStatement(is: {
   financial_sections: IncomeStatementSection[]
   total_financial: number
   net_result: number
-}): IncomeStatementLine[] {
+}): { lines: IncomeStatementLine[]; netSales: number; resultAfterFinancial: number } {
   const lines: IncomeStatementLine[] = []
   for (const s of is.revenue_sections) {
     for (const r of s.rows) {
@@ -1382,67 +1363,26 @@ function flattenIncomeStatement(is: {
     is_total: true,
   })
 
-  // Split financial sections so the RR follows the K2 / ÅRL 3:2 structure:
-  // financial items (80–87) → "Resultat efter finansiella poster" →
-  // bokslutsdispositioner (88) → "Resultat före skatt" → skatt (89) →
-  // "Årets resultat". Without the dispositioner + skatt rows the document
-  // is non-compliant for any AB that posted bolagsskatt or
-  // periodiseringsfond, and the RR doesn't reconcile to BS 2099.
-  const finItems = is.financial_sections.filter(
-    (s) => !/bokslutsdisposition|skatter och årets resultat/i.test(s.title),
-  )
-  const dispositionsSections = is.financial_sections.filter((s) =>
-    /bokslutsdisposition/i.test(s.title),
-  )
-  const skattSections = is.financial_sections.filter((s) =>
-    /skatter och årets resultat/i.test(s.title),
-  )
-  for (const s of finItems) {
-    for (const r of s.rows) {
-      lines.push({ label: `${r.account_number} ${r.account_name}`, amount: r.amount })
+  // BAS 30–37 excludes capitalised work (38) and other operating
+  // income (39). Financial income and expenses exclude appropriations (88)
+  // and tax (89), both of which are included in total_financial.
+  const netSales = sumOre(is.revenue_sections.flatMap(section => section.rows)
+    .filter(row => /^3[0-7]/.test(row.account_number)).map(row => row.amount))
+  const financialRows = is.financial_sections.flatMap(section => section.rows)
+  const append = (prefix: RegExp) => {
+    const rows = financialRows.filter(row => prefix.test(row.account_number))
+    for (const row of rows) {
+      lines.push({ label: `${row.account_number} ${row.account_name}`, amount: row.amount })
     }
+    return sumOre(rows.map(row => row.amount))
   }
-  const finSubtotal = finItems.reduce((sum, s) => sum + s.subtotal, 0)
-  const resAfterFinancial = is.total_revenue - is.total_expenses + finSubtotal
-  lines.push({
-    label: 'Resultat efter finansiella poster',
-    amount: roundOre(resAfterFinancial),
-    is_total: true,
-  })
-
-  if (dispositionsSections.length > 0) {
-    for (const s of dispositionsSections) {
-      for (const r of s.rows) {
-        lines.push({ label: `${r.account_number} ${r.account_name}`, amount: r.amount })
-      }
-    }
-    const dispositionsSubtotal = dispositionsSections.reduce((sum, s) => sum + s.subtotal, 0)
-    lines.push({
-      label: 'Resultat före skatt',
-      amount: roundOre((resAfterFinancial + dispositionsSubtotal)),
-      is_total: true,
-    })
-  } else {
-    // No dispositioner posted — keep the simpler "Resultat före skatt" row
-    // immediately after the finansnetto totals so the RR still has the
-    // pre-tax subtotal expected by ÅRL.
-    lines.push({
-      label: 'Resultat före skatt',
-      amount: roundOre(resAfterFinancial),
-      is_total: true,
-    })
-  }
-
-  if (skattSections.length > 0) {
-    for (const s of skattSections) {
-      for (const r of s.rows) {
-        lines.push({ label: `${r.account_number} ${r.account_name}`, amount: r.amount })
-      }
-    }
-  }
-
+  const resultAfterFinancial = sumOre([is.total_revenue, -is.total_expenses, append(/^8[0-7]/)])
+  lines.push({ label: 'Resultat efter finansiella poster', amount: resultAfterFinancial, is_total: true })
+  const beforeTax = sumOre([resultAfterFinancial, append(/^88/)])
+  lines.push({ label: 'Resultat före skatt', amount: beforeTax, is_total: true })
+  append(/^89/)
   lines.push({ label: 'Årets resultat', amount: is.net_result, is_total: true })
-  return lines
+  return { lines, netSales, resultAfterFinancial }
 }
 
 function flattenBalanceSheet(bs: {

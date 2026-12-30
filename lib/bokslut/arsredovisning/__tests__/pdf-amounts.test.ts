@@ -106,3 +106,18 @@ it('Å3/Å4 rejects a first-year claim despite a linked, verified comparative', 
   expect(runAnnualReportPreflight(data, state).issues.map(i => i.code)).toContain('K2_COMPARATIVE_HISTORY')
   expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/första räkenskapsår/)
 })
+
+it('Å4 rejects a two-row overview for a company with two known prior years', () => {
+  const data = comparative()
+  const prior = { employees: 1, balance: 17000, turnover: 20000 }
+  Object.assign(data.framework_assessment!, { history: 'established', previous: prior, penultimate: prior })
+  const report = () => runAnnualReportPreflight(data, state)
+  expect(report().issues).toContainEqual(expect.objectContaining({ code: 'MULTI_YEAR_DATA_MISSING', severity: 'blocking' }))
+  expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/flerårsöversikten/i)
+  const older = { ...data.forvaltningsberattelse.flerarsoversikt[0], year: '2023', data_missing: true }
+  data.forvaltningsberattelse.flerarsoversikt.unshift(older)
+  expect(report().issues.filter(issue => issue.code === 'MULTI_YEAR_DATA_MISSING')).toHaveLength(1)
+  expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/flerårsöversikten/i)
+  older.data_missing = false
+  expect(report().blocking_issue_count).toBe(0)
+})

@@ -74,6 +74,11 @@ export function runAnnualReportPreflight(
         [{ id: 'regenerate_report', label: 'Generera om rapporten' }]))
       continue
     }
+    if (problem.code === 'MULTI_YEAR_DATA_MISSING') {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message,
+        [{ id: 'complete_multi_year_overview', label: 'Komplettera flerårsöversikten' }]))
+      continue
+    }
     if (problem.code === 'ANNUAL_NOTE_REFERENCE') {
       add(issue(problem.code, 'blocking', 'annual_report', problem.message, []))
       continue
@@ -224,16 +229,16 @@ export function runAnnualReportPreflight(
     )
   }
 
-  if (data.forvaltningsberattelse.flerarsoversikt.some((row) => row.data_missing)) {
-    add(
-      issue(
-        'MULTI_YEAR_DATA_MISSING',
-        'blocking',
-        'annual_report',
-        'Flerårsöversikten innehåller år utan verifierat underlag.',
-        [{ id: 'complete_multi_year_overview', label: 'Komplettera flerårsöversikten' }],
-      ),
-    )
+  if (data.accounting_framework === 'k3' && data.prior_period) {
+    // A verified K2 snapshot cannot provide account-level K3 comparatives.
+    const bs = data.balansrakning
+    const lines = [...data.resultatrakning, ...bs.assets, ...bs.equity_liabilities]
+    if (!Number.isFinite(bs.total_assets_prior) || !Number.isFinite(bs.total_equity_liabilities_prior)
+        || lines.some(line => !Number.isFinite(line.prior_amount))) {
+      add(issue('K3_COMPARATIVES_MISSING', 'blocking', 'annual_report',
+        `K3-utkastet saknar fullständiga jämförelsetal för ${data.prior_period.name}. Komplettera och kontrollera dessa mot föregående årsredovisning vid extern färdigställning.`,
+        [{ id: 'download_k3_draft', label: 'Ladda ned K3-utkast' }]))
+    }
   }
 
   if (data.unconfirmed_defaults.length > 0) {

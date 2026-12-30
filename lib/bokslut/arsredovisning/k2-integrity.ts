@@ -99,16 +99,23 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
 
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
-  if (data.accounting_framework !== 'k2') return annotationProblems(data.noter)
-  if (!model) return [...annotationProblems(data.noter), {
+  const rows = data.forvaltningsberattelse.flerarsoversikt
+  const problems: Problem[] = annotationProblems(data.noter)
+  // 'established' explicitly confirms at least two completed financial years.
+  // An incomplete import must not reduce the required history to a single year.
+  if (rows.some(row => row.data_missing) ||
+      (data.accounting_framework === 'k2' && data.framework_assessment?.history === 'established' && rows.length < 3)) {
+    problems.push({ code: 'MULTI_YEAR_DATA_MISSING', message:
+      'Flerårsöversikten saknar verifierat underlag för ett eller flera räkenskapsår.' })
+  }
+  if (data.accounting_framework !== 'k2') return problems
+  if (!model) return [...problems, {
     code: 'K2_PDF_ROWS', message: 'Rapportmodellen för K2 saknas. PDF-beloppen kan inte verifieras.',
   }]
-  const rows = data.forvaltningsberattelse.flerarsoversikt
-  const problems = [
+  problems.push(
     ...columnProblems(model, 'current', data.fiscal_period.name, rows.at(-1)),
     ...assetProblems(model, data.noter),
-    ...annotationProblems(data.noter),
-  ]
+  )
   // This template always presents net sales (full income statement).
   // BFNAR 2016:10 p. 5.5. Compare adjacent verified years in öre.
   const overview = data.forvaltningsberattelse.flerarsoversikt.slice(-4)

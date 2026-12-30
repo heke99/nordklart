@@ -3,6 +3,7 @@
  * belong to the active company, duplicate/pending purchases blocked, open
  * checkout sessions block a parallel start.
  */
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createMockRequest, parseJsonResponse, createQueuedMockSupabase } from '@/tests/helpers'
 
@@ -279,13 +280,57 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
         }),
       }),
     )
-    // Cancel URL must carry the local checkout id so the return trip can
-    // release the open-session guard.
+    // The local reservation remains identifiable on return. A browser
+    // cancellation alone is not proof that the session has expired.
     const args = vi.mocked(createStripeCheckoutSession).mock.calls[0][0] as { cancelUrl: string }
     expect(args.cancelUrl).toContain('checkout=cancelled')
     expect(args.cancelUrl).toContain('checkout_id=')
   })
 })
+
+const recordedPrices = readFileSync('docs/audits/system/underlag/stripe-test-75.tsv', 'utf8')
+  .trim().split('\n').slice(1).map(row => row.split('\t'))
+
+it.each(recordedPrices)('Å1 passes the selected %s v%s to checkout with its own price, buyer and trial',
+  async (code, _version, lookup, ore, interval, days, taxBehavior, taxCode, mode) => {
+    vi.clearAllMocks()
+    resetService()
+    resetUser()
+    enqueueUser({ data: { entity_type: 'enskild_firma' }, error: null })
+    requireAuthMock.mockResolvedValue({ user: { id: 'user-1' }, supabase: mockUserSupabase })
+    canManageBillingMock.mockResolvedValue(true)
+    const stripe = await import('@/lib/billing/stripe')
+    const agency = code.startsWith('agency_')
+    const oneTime = code === 'year_end_one_time'
+    const priceId = 'price_' + lookup
+    const amount = Number(ore) / 100
+    const kind = oneTime ? 'one_time' : 'subscription'
+    const buyer = agency ? 'agency' : 'company'
+    for (const data of [
+      { ...version, billing_interval: interval, price_excl_vat: amount, vat_rate: 25, trial_days: Number(days),
+        stripe_price_id: priceId, stripe_tax_behavior: taxBehavior },
+      { ...plan, code, is_public: true, audience_type: buyer },
+      { ...product, code: oneTime ? 'year_end' : 'bookkeeping', product_type: kind, stripe_tax_code: taxCode },
+      oneTime ? { id: PERIOD_ID, period_start: '2025-01-01', period_end: '2025-12-31' } : agency ? { id: 'agency' } : null,
+      null, // no purchase for this year or current base subscription
+      { stripe_customer_id: 'cus_1' }, null, // billing profile, no open checkout
+      ...(!oneTime ? [null] : []), // no previous trial
+      null, { id: 'saved' }, // reservation and response
+    ]) enqueueService({ data, error: null })
+    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID, ...(oneTime && { fiscalPeriodId: PERIOD_ID }) }))
+    expect(response.status).toBe(200)
+    expect(stripe.stripePriceMatchesPlan).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      priceId, versionId: VERSION_ID, amount, interval, currency: 'SEK', taxCode, taxBehavior, vatRate: 25,
+    }))
+    expect(stripe.createStripeCheckoutSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      priceId, mode, trialPeriodDays: Number(days), customerId: 'cus_1',
+      metadata: {
+        nordklart_company_id: 'company-1', nordklart_checkout_id: expect.any(String),
+        nordklart_plan_version_id: VERSION_ID, nordklart_checkout_kind: kind,
+        ...(oneTime && { nordklart_fiscal_period_id: PERIOD_ID }),
+      },
+    }))
+  })
 
 describe('POST /api/billing/checkout — base plans', () => {
   const baseVersion = { ...version, billing_interval: 'month', price_excl_vat: 199 }

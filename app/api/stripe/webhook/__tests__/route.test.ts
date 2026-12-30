@@ -304,9 +304,72 @@ describe('payment corrections', () => {
     }}}))
     expect(response.status).toBe(200)
   })
+  it('KÖP-6 never reopens a failed checkout or counts unpaid totals when completion arrives late', async () => {
+    rpcResult = { applied: false, reason: 'purchase_not_found' }
+    const object = {
+      id: 'cs_pending', customer: 'cus_1', payment_intent: 'pi_pending', mode: 'payment',
+      payment_status: 'unpaid', amount_total: 311875, total_details: { amount_tax: 62375 }, currency: 'sek',
+      metadata: { nordklart_checkout_id: 'checkout', nordklart_checkout_kind: 'one_time' },
+    }
+    for (const [type, created] of [
+      ['checkout.session.async_payment_failed', 1800000060],
+      ['checkout.session.completed', 1800000000],
+    ] as const) {
+      const response = await POST(webhookRequest({ id: 'evt_' + created, type, created, data: { object } }))
+      expect(response.status).toBe(200)
+    }
+    // Finalization sets unpaid sessions to open before the lifecycle RPC can
+    // recognize an older event. Only send the timestamped lifecycle updates.
+    expect(rpcCalls.map(call => call.fn)).toEqual([
+      'stripe_recover_checkout_reference', 'stripe_apply_one_time_purchase_event',
+      'stripe_recover_checkout_reference', 'stripe_apply_one_time_purchase_event',
+    ])
+    for (const call of [rpcCalls[1], rpcCalls[3]]) {
+      expect(call.args).toMatchObject({
+        p_checkout_session_id: 'cs_pending', p_payment_intent_id: 'pi_pending',
+        p_payment_status: 'unpaid', p_gross_paid_minor: null,
+      })
+    }
+    expect(rpcCalls[3].args.p_event_created_at).toBe(new Date(1800000000000).toISOString())
+  })
+
+  it('Å1 records the gross order amount only when delayed checkout payment succeeds', async () => {
+    const object = { id: 'cs_delayed', mode: 'payment', payment_intent: 'pi_delayed', currency: 'sek',
+      amount_total: 311875, amount_subtotal: 249500, total_details: { amount_tax: 62375 } }
+    for (const [type, payment_status] of [
+      ['checkout.session.completed', 'unpaid'],
+      ['checkout.session.async_payment_succeeded', 'paid'],
+    ]) {
+      const response = await POST(webhookRequest({ id: 'evt_' + payment_status, type, data: { object: { ...object, payment_status } } }))
+      expect(response.status).toBe(200)
+    }
+    expect(rpcCalls.map(call => call.fn)).toEqual([
+      'stripe_apply_one_time_purchase_event', 'stripe_finalize_checkout_v2', 'stripe_apply_one_time_purchase_event',
+    ])
+    expect(rpcCalls[0].args.p_gross_paid_minor).toBeNull()
+    expect(rpcCalls[1].args).toMatchObject({
+      p_amount_subtotal_minor: 249500, p_amount_tax_minor: 62375, p_amount_total_minor: 311875,
+    })
+    expect(rpcCalls[2].args).toMatchObject({ p_payment_intent_id: 'pi_delayed', p_gross_paid_minor: 311875 })
+  })
   it('BET-3 leaves the active subscription alone until paid', async () => {
     expect((await POST(checkout('unpaid'))).status).toBe(200)
     expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+  })
+  it('Å1 still finalizes a zero-due trial with no payment required', async () => {
+    const response = await POST(webhookRequest({
+      id: 'evt_trial', type: 'checkout.session.completed', data: { object: {
+        id: 'cs_trial', subscription: 'sub_trial', mode: 'subscription', payment_status: 'no_payment_required',
+        amount_subtotal: 0, amount_total: 0, total_details: { amount_tax: 0 },
+        metadata: { nordklart_company_id: '33333333-3333-4333-8333-333333333333', nordklart_checkout_kind: 'subscription' },
+      } },
+    }))
+    expect(response.status).toBe(200)
+    expect(rpcCalls[0]).toMatchObject({ fn: 'stripe_finalize_checkout_v2', args: {
+      p_stripe_subscription_id: 'sub_trial', p_payment_status: 'no_payment_required',
+      p_amount_subtotal_minor: 0, p_amount_tax_minor: 0, p_amount_total_minor: 0,
+    } })
+    expect(rpcCalls[1].args.p_gross_paid_minor).toBe(0)
   })
   it('BET-4 keeps a failed cancellation retryable', async () => {
     cancelSubscriptionMock.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({})

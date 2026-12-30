@@ -866,6 +866,40 @@ describe('KÖP-3/6 missing fiscal year, interruption, settlement and duplicate c
 })
 
 describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
+  it('KÖP-6 keeps the failed attempt at zero when an earlier unpaid completion arrives during a retry', async () => {
+    const seed = await seedCompany()
+    const original = await openCheckout(seed)
+    const unpaid = {
+      checkoutSessionId: original.sessionId, paymentIntentId: 'pi_' + randomUUID(),
+      paymentStatus: 'unpaid', grossMinor: null,
+    }
+    const failure = {
+      ...unpaid, type: 'checkout.session.async_payment_failed',
+      eventId: 'evt_' + randomUUID(), createdAt: '2026-07-01T10:01:00Z',
+    }
+    await applyEvent(failure)
+    const retry = await openCheckout(seed)
+    // The webhook sends only timestamped lifecycle events for unpaid sessions.
+    // Calling stripe_finalize_checkout_v2 here would reopen the failed session
+    // and conflict with the new reservation for the same fiscal period.
+    await applyEvent({ ...unpaid, type: 'checkout.session.completed', createdAt: '2026-07-01T10:00:00Z' })
+    const { rows } = await getPool().query(`
+      select stripe_checkout_session_id as session_id, status, gross_paid_minor::int as gross, last_stripe_event_id
+      from billing_checkout_sessions where company_id=$1 and fiscal_period_id=$2 order by status`,
+    [seed.companyId, seed.fiscalPeriodId])
+    expect(rows).toEqual([
+      { session_id: original.sessionId, status: 'failed', gross: 0, last_stripe_event_id: failure.eventId },
+      { session_id: retry.sessionId, status: 'open', gross: 0, last_stripe_event_id: null },
+    ])
+    expect(await purchaseFor(seed.companyId, seed.fiscalPeriodId)).toHaveLength(0)
+    await finalizeCheckout({ sessionId: retry.sessionId })
+    expect(await applyEvent({
+      type: 'checkout.session.completed', checkoutSessionId: retry.sessionId, grossMinor: 123750,
+      paymentStatus: 'paid', createdAt: '2026-07-01T10:02:00Z',
+    })).toMatchObject({ applied: true, gross_paid_minor: 123750 })
+    expect(await purchaseFor(seed.companyId, seed.fiscalPeriodId)).toHaveLength(1)
+  })
+
   it.each(['original', 'replacement'] as const)('KÖP-6 keeps both balances separate when the %s payment arrives first', async first => {
     const seed = await seedCompany()
     const { userId, companyId, fiscalPeriodId } = seed

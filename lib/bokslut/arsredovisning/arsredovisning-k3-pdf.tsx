@@ -302,7 +302,7 @@ export function ArsredovisningK3PDF({
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>
-                {line.prior_amount != null ? fmt(line.prior_amount) : '—'}
+                {line.prior_amount != null ? fmt(line.prior_amount) : 'Saknas'}
               </Text>
             ) : null}
           </View>
@@ -328,7 +328,7 @@ export function ArsredovisningK3PDF({
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>
-                {line.prior_amount != null ? fmt(line.prior_amount) : '—'}
+                {line.prior_amount != null ? fmt(line.prior_amount) : 'Saknas'}
               </Text>
             ) : null}
           </View>
@@ -340,7 +340,7 @@ export function ArsredovisningK3PDF({
             <Text style={styles.colAmount}>
               {data.balansrakning.total_assets_prior != null
                 ? fmt(data.balansrakning.total_assets_prior)
-                : '—'}
+                : 'Saknas'}
             </Text>
           ) : null}
         </View>
@@ -354,7 +354,7 @@ export function ArsredovisningK3PDF({
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>
-                {line.prior_amount != null ? fmt(line.prior_amount) : '—'}
+                {line.prior_amount != null ? fmt(line.prior_amount) : 'Saknas'}
               </Text>
             ) : null}
           </View>
@@ -366,7 +366,7 @@ export function ArsredovisningK3PDF({
             <Text style={styles.colAmount}>
               {data.balansrakning.total_equity_liabilities_prior != null
                 ? fmt(data.balansrakning.total_equity_liabilities_prior)
-                : '—'}
+                : 'Saknas'}
             </Text>
           ) : null}
         </View>

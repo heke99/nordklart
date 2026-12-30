@@ -40,6 +40,7 @@ import { generateBalanceSheet } from '@/lib/reports/balance-sheet'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { generateKassaflodesanalys } from '@/lib/reports/kassaflodesanalys'
 import { listAssets } from '@/lib/bokslut/assets/asset-service'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 
 interface ChainableMock {
   from: ReturnType<typeof vi.fn>
@@ -517,4 +518,39 @@ it('Å4 links manual K3 account notes in statement order and preserves unrelated
   expect(text).toContain('1930 Bank (Not 3)')
   expect(text).toContain('Not 3 - 1930 Separat bankupplysning.')
   expect(text).toContain('Verifikation med samma nummer.')
+})
+
+it('Å4 uses the K3 statement balances for net sales, profit after financial items and equity ratio', async () => {
+  vi.mocked(fetchAllRows).mockResolvedValueOnce([
+    { id: 'fp1', name: '2025', period_start: '2025-01-01', period_end: '2025-12-31' },
+  ])
+  const section = (account_number: string, title: string, amount: number) => ({
+    title, rows: [{ account_number, account_name: title, amount }], subtotal: amount,
+  })
+  mockedIncomeStatement.mockResolvedValue({
+    revenue_sections: [
+      section('3001', 'Försäljning', 500000), section('3730', 'Rabatter', -10000),
+      section('3800', 'Aktiverat arbete', 30000), section('3990', 'Övriga rörelseintäkter', 60000),
+    ],
+    total_revenue: 580000,
+    expense_sections: [section('4010', 'Inköp', 200000)], total_expenses: 200000,
+    financial_sections: [
+      section('8310', 'Ränteintäkter', 4000), section('8811', 'Bokslutsdispositioner', -30000),
+      section('8910', 'Skatter och årets resultat', -54000),
+    ],
+    total_financial: -80000, net_result: 300000, period: { start:'2025-01-01', end:'2025-12-31' },
+  })
+  const db = makeSupabase({ accountingFramework: 'k3' })
+  const data = await buildArsredovisningData(db as unknown as Parameters<typeof buildArsredovisningData>[0], 'co1', 'fp1')
+  expect(data.forvaltningsberattelse.flerarsoversikt).toMatchObject([
+    { year: '2025', net_revenue: 490000, result_after_financial: 384000, soliditet_pct: 100 },
+  ])
+  expect(mockedIncomeStatement).toHaveBeenCalledTimes(1)
+  const pdf = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  // pdftotext can interleave the diagonal UTKAST watermark with the year.
+  expect(text).toContain('490 000 384 000 100.0')
+  expect(text).toContain('Resultat efter finansiella poster 384 000')
+  expect(text).toContain('Resultat före skatt 354 000')
+  expect(text).toContain('Årets resultat 300 000')
 })

@@ -90,11 +90,17 @@ function isIndividualRefund(type: string) {
   return type.startsWith('refund.') || type === 'charge.refund.updated'
 }
 
+function isSettledCheckout(event: StripeEvent, object: StripeObject) {
+  return (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') &&
+    (object.payment_status === 'paid' || object.payment_status === 'no_payment_required')
+}
+
 async function applyOneTimeLifecycle(
   service: ReturnType<typeof createServiceClient>,
   event: StripeEvent,
   object: StripeObject,
 ) {
+  const isCheckoutEvent = event.type.startsWith('checkout.session.')
   const { data } = await service.rpc('stripe_apply_one_time_purchase_event', {
     p_stripe_event_id: event.id,
     p_event_type: event.type,
@@ -104,7 +110,9 @@ async function applyOneTimeLifecycle(
     p_charge_id: event.type === 'charge.refunded' ? object.id || null : chargeIdFromObject(object),
     p_refund_id: isIndividualRefund(event.type) ? object.id || null : null,
     p_payment_status: object.payment_status || object.status || null,
-    p_gross_paid_minor: isIndividualRefund(event.type) || event.type.startsWith('charge.dispute.')
+    // Checkout amount_total also exists before payment and on failed attempts.
+    p_gross_paid_minor: isIndividualRefund(event.type) || event.type.startsWith('charge.dispute.') ||
+      (isCheckoutEvent && !isSettledCheckout(event, object))
       ? null
       : object.amount_total ?? object.amount_paid ?? object.amount ?? null,
     // For refund.* this is the individual refund amount. PostgreSQL stores it
@@ -118,12 +126,10 @@ async function applyOneTimeLifecycle(
   }).throwOnError()
 
   const result = data as { applied?: boolean; reason?: string } | null
-  const isCheckoutEvent = event.type.startsWith('checkout.session.')
   // A second payment for a period with an existing purchase cannot be
   // attached to the first payment. Retain the failed event for review.
-  if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') &&
+  if (isSettledCheckout(event, object) &&
       (object.metadata?.nordklart_checkout_kind === 'one_time' || object.mode === 'payment') &&
-      (object.payment_status === 'paid' || object.payment_status === 'no_payment_required') &&
       result?.applied === false && result.reason === 'purchase_not_found') {
     throw new Error('STRIPE_PAID_CHECKOUT_WITHOUT_PURCHASE')
   }
@@ -265,10 +271,7 @@ export async function POST(request: Request) {
     ].includes(event.type)) {
       await service.rpc('stripe_recover_checkout_reference', { p_stripe_event_id: event.id }).throwOnError()
     }
-    if (
-      event.type === 'checkout.session.completed' ||
-      event.type === 'checkout.session.async_payment_succeeded'
-    ) {
+    if (isSettledCheckout(event, object)) {
       const newSubscriptionId = subscriptionIdFromObject(object)
       const isBaseCheckout = object.metadata?.nordklart_checkout_kind === 'subscription' && companyId && newSubscriptionId
       await service.rpc('stripe_finalize_checkout_v2', {
@@ -286,7 +289,7 @@ export async function POST(request: Request) {
         p_currency: object.currency || null,
         p_stripe_invoice_id: typeof object.invoice === 'string' ? object.invoice : null,
       }).throwOnError()
-      if (isBaseCheckout && (object.payment_status === 'paid' || object.payment_status === 'no_payment_required')) {
+      if (isBaseCheckout) {
         // Only cancel subscriptions captured when this specific checkout replaced them.
         // On failure the stored event is retryable with the same cancellation targets.
         const { data: checkout, error } = await service.from('billing_checkout_sessions')
@@ -303,7 +306,10 @@ export async function POST(request: Request) {
         }
       }
       await applyOneTimeLifecycle(service, event, object)
-    } else if (event.type === 'checkout.session.async_payment_failed') {
+    } else if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_failed' ||
+               event.type === 'checkout.session.async_payment_succeeded') {
+      // Finalizing an unpaid checkout sets it back to open, even after a
+      // newer failure. Only the lifecycle RPC checks the event timestamp.
       await applyOneTimeLifecycle(service, event, object)
     } else if (event.type === 'checkout.session.expired') {
       await service.rpc('stripe_mark_checkout_expired', {

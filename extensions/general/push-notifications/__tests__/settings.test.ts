@@ -58,3 +58,23 @@ it('rejects unknown keys and string booleans without writes', async () => {
   }
   expect(chain.upsert).not.toHaveBeenCalled()
 })
+
+it.each([
+  ['periodLockedEnabled','period_locked_enabled'],
+  ['periodYearClosedEnabled','period_year_closed_enabled'],
+  ['invoiceSentEnabled','invoice_sent_enabled'],
+  ['receiptExtractedEnabled','receipt_extracted_enabled'],
+  ['receiptMatchedEnabled','receipt_matched_enabled'],
+  ['missingUnderlagEnabled','missing_underlag_enabled'],
+])('F05 round-trips both values of %s through its own selected column',async(key,column)=>{
+  const {send,chain}=fixture()
+  for (const value of [false,true]) {
+    const saved=await send('PUT',{[key]:value})
+    expect(saved.status).toBe(200)
+    expect(chain.upsert).toHaveBeenLastCalledWith({user_id:'user',[column]:value},{onConflict:'user_id'})
+    const restored=await send('GET')
+    expect(restored.status).toBe(200)
+    expect((await restored.json()).data[key]).toBe(value)
+    expect(chain.select.mock.lastCall?.[0].split(',')).toContain(column)
+  }
+})
