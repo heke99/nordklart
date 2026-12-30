@@ -12,6 +12,7 @@ type Setup = {
   companyError?: { message: string } | null
   access?: Record<string, unknown> | null
   accessError?: { message: string } | null
+  featureRows?: unknown[]
   bookkeepingFeature?: boolean
   yearEndFeature?: boolean
   ixbrlFeature?: boolean
@@ -81,7 +82,7 @@ function mockDb(setup: Setup = {}) {
           : featureCode === 'year_end.projects'
             ? setup.yearEndFeature === true
             : setup.ixbrlFeature === true
-        return Promise.resolve({ data: [{ allowed }], error: setup.featureError ?? null })
+        return Promise.resolve({ data: setup.featureRows ?? [{ allowed }], error: setup.featureError ?? null })
       }
       throw new Error(`Unexpected RPC ${name}`)
     }),
@@ -94,6 +95,13 @@ beforeEach(() => {
 })
 
 describe('resolveSieImportAccess', () => {
+  it.each([[], [{}], [{ allowed: false }, { allowed: true }]].map(featureRows => ({ featureRows })))(
+    'reports an incomplete or ambiguous feature lookup as unavailable ($featureRows)', async ({ featureRows }) => {
+      const result = await resolveSieImportAccess(mockDb({ featureRows }) as never, 'user-1', 'company-1')
+      expect(result).toMatchObject({ allowed: false, reason: 'database_error' })
+    },
+  )
+
   it('accepts ordinary bookkeeping access', async () => {
     const result = await resolveSieImportAccess(
       mockDb({ bookkeepingFeature: true }) as never,

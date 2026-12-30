@@ -1,3 +1,4 @@
+import { userLookupFetch } from './user-lookup-fetch'
 import { isAuthUnavailable } from '@/lib/auth/unavailable'
 import { createServerClient } from '@supabase/ssr'
 import { isAuthApiError } from '@supabase/supabase-js'
@@ -52,6 +53,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: { fetch: userLookupFetch },
       cookieOptions: supabaseCookieOptions(serverCookiesSecure()),
       cookies: {
         getAll() {

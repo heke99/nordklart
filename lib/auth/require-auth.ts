@@ -1,3 +1,4 @@
+import { userLookupFetch } from '@/lib/supabase/user-lookup-fetch'
 import { isAuthUnavailable } from '@/lib/auth/unavailable'
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
@@ -15,7 +16,7 @@ type AuthResult =
  * When MFA is required (hosted deployment), verifies AAL2 assurance level.
  */
 export async function requireAuth(): Promise<AuthResult> {
-  const supabase = await createClient()
+  const supabase = await createClient({ fetch: userLookupFetch })
   const { data: { user }, error } = await supabase.auth.getUser()
 
   if (!user && isAuthUnavailable(error)) {

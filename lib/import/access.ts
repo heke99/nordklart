@@ -1,4 +1,5 @@
 import 'server-only'
+import { readFeatureDecision } from '@/lib/platform/feature-decision'
 import { activeYearEndPurchase, type PeriodPurchase } from '@/lib/billing/year-end-purchase'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -28,8 +29,6 @@ type AccessRow = {
   can_write: boolean
   can_manage_platform: boolean
 }
-
-type FeatureAccessRow = { allowed: boolean }
 
 /**
  * Canonical access resolver for SIE import surfaces.
@@ -112,14 +111,8 @@ export async function resolveSieImportAccess(
   }
 
   const [bookkeeping, yearEnd, purchases] = await Promise.all([
-    db.rpc('company_feature_access', {
-      p_company_id: companyId,
-      p_feature_code: 'bookkeeping.core',
-    }),
-    db.rpc('company_feature_access', {
-      p_company_id: companyId,
-      p_feature_code: 'year_end.projects',
-    }),
+    readFeatureDecision(db, companyId, 'bookkeeping.core'),
+    readFeatureDecision(db, companyId, 'year_end.projects'),
     db
       .from('one_time_purchases')
       .select('id,fiscal_period_id,permanent_access,access_starts_at,access_expires_at,paid_at,access_revoked_at,status')
@@ -141,12 +134,7 @@ export async function resolveSieImportAccess(
     }
   }
 
-  const featureAllowed = (result: typeof bookkeeping): boolean => {
-    const row = (Array.isArray(result.data) ? result.data[0] : null) as FeatureAccessRow | null
-    return row?.allowed === true
-  }
-
-  if (featureAllowed(bookkeeping)) {
+  if (bookkeeping.row?.allowed) {
     return {
       allowed: true,
       canWrite: access.can_write,
@@ -157,7 +145,7 @@ export async function resolveSieImportAccess(
     }
   }
 
-  if (featureAllowed(yearEnd)) {
+  if (yearEnd.row?.allowed) {
     return {
       allowed: true,
       canWrite: access.can_write,

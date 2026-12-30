@@ -1,3 +1,4 @@
+import { userLookupFetch } from './user-lookup-fetch'
 import { isAuthUnavailable } from '@/lib/auth/unavailable'
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
@@ -5,28 +6,10 @@ import { listAccessibleCompanies } from '@/lib/access/company'
 import { resolveActiveCompany } from '@/lib/company/context'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-// A busy server can reuse a keep-alive socket just as its peer closes it.
-// Retry only the idempotent user read, never a refresh, mutation or HTTP error.
-export const dashboardFetch: typeof fetch = async (input, init) => {
-  try {
-    return await fetch(input, init)
-  } catch (error) {
-    const code = error instanceof Error ? (error.cause as { code?: string } | undefined)?.code : null
-    if ((code !== 'UND_ERR_SOCKET' && code !== 'ECONNRESET') ||
-        typeof input !== 'string' || (init?.method ?? 'GET') !== 'GET' ||
-        init?.body || init?.signal?.aborted || !input.split('?')[0].endsWith('/auth/v1/user')) {
-      throw error
-    }
-    // A signal opts out of Next's request memoization for this retry.
-    const timeout = AbortSignal.timeout(5000)
-    return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout })
-  }
-}
-
 // React cache is scoped to the current server render, never shared across
 // consultants. A fresh request still checks the session against Supabase.
 export const dashboardSession = cache(async () => {
-  const supabase = await createClient({ fetch: dashboardFetch })
+  const supabase = await createClient({ fetch: userLookupFetch })
   const { data: { user }, error } = await supabase.auth.getUser()
   const unavailable = !user && isAuthUnavailable(error)
   return { supabase, user, unavailable }

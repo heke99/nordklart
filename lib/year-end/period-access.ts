@@ -1,4 +1,5 @@
 import 'server-only'
+import { readFeatureDecision } from '@/lib/platform/feature-decision'
 import { activeYearEndPurchase, type PeriodPurchase } from '@/lib/billing/year-end-purchase'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -34,10 +35,6 @@ type AccessRow = {
   can_read: boolean
   can_write: boolean
   can_manage_platform: boolean
-}
-
-type FeatureAccessRow = {
-  allowed: boolean
 }
 
 export type OneTimePurchaseRow = PeriodPurchase
@@ -143,10 +140,7 @@ export async function resolveFiscalPeriodAccess(
   }
 
   const [projectFeature, purchasesResult] = await Promise.all([
-    db.rpc('company_feature_access', {
-      p_company_id: companyId,
-      p_feature_code: 'year_end.projects',
-    }),
+    readFeatureDecision(db, companyId, 'year_end.projects'),
     db
       .from('one_time_purchases')
       .select('id,fiscal_period_id,permanent_access,access_starts_at,access_expires_at,paid_at,access_revoked_at,status')
@@ -171,10 +165,7 @@ export async function resolveFiscalPeriodAccess(
     }
   }
 
-  const projectRow = (Array.isArray(projectFeature.data) ? projectFeature.data[0] : null) as FeatureAccessRow | null
-  const hasFeature = projectRow?.allowed === true
-
-  if (hasFeature) {
+  if (projectFeature.row?.allowed) {
     return {
       allowed: true,
       entityType: company.entity_type,

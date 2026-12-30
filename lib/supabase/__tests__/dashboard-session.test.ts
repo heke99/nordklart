@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { dashboardFetch, dashboardSession } from '../dashboard-session'
+import { userLookupFetch } from '../user-lookup-fetch'
+import { dashboardSession } from '../dashboard-session'
 
 const getUser = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase/server', () => ({ createClient: () => ({ auth: { getUser } }) }))
@@ -12,7 +13,7 @@ it('retries a closed user-read socket once, preserving request headers and setti
   const mock = vi.fn().mockRejectedValueOnce(closed).mockResolvedValueOnce(new Response('{}'))
   vi.stubGlobal('fetch', mock)
   const headers = { Accept: 'application/json' }
-  expect((await dashboardFetch(url, { method: 'GET', headers })).status).toBe(200)
+  expect((await userLookupFetch(url, { method: 'GET', headers })).status).toBe(200)
   expect(mock).toHaveBeenCalledTimes(2)
   expect(mock).toHaveBeenLastCalledWith(url, { method: 'GET', headers, signal: expect.any(AbortSignal) })
 })
@@ -23,15 +24,34 @@ it.each([
 ])('does not retry %s %s', async (input, method) => {
   const mock = vi.fn().mockRejectedValue(closed)
   vi.stubGlobal('fetch', mock)
-  await expect(dashboardFetch(input, { method })).rejects.toBe(closed)
+  await expect(userLookupFetch(input, { method })).rejects.toBe(closed)
   expect(mock).toHaveBeenCalledTimes(1)
+})
+
+it('propagates a second socket closure after a single retry', async () => {
+  const mock = vi.fn().mockRejectedValue(closed)
+  vi.stubGlobal('fetch', mock)
+  await expect(userLookupFetch(url)).rejects.toBe(closed)
+  expect(mock).toHaveBeenCalledTimes(2)
+})
+
+it('preserves caller cancellation on an ECONNRESET retry', async () => {
+  const caller = new AbortController()
+  const reset = new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } })
+  const mock = vi.fn().mockRejectedValueOnce(reset).mockResolvedValueOnce(new Response('{}'))
+  vi.stubGlobal('fetch', mock)
+  await userLookupFetch(url, { signal: caller.signal })
+  const retrySignal = mock.mock.calls[1][1].signal
+  expect(retrySignal.aborted).toBe(false)
+  caller.abort()
+  expect(retrySignal.aborted).toBe(true)
 })
 
 it('preserves provider responses and aborts', async () => {
   const mock = vi.fn().mockResolvedValueOnce(new Response('', { status: 503 })).mockRejectedValue(closed)
   vi.stubGlobal('fetch', mock)
-  expect((await dashboardFetch(url)).status).toBe(503)
-  await expect(dashboardFetch(url, { signal: AbortSignal.abort() })).rejects.toBe(closed)
+  expect((await userLookupFetch(url)).status).toBe(503)
+  await expect(userLookupFetch(url, { signal: AbortSignal.abort() })).rejects.toBe(closed)
   expect(mock).toHaveBeenCalledTimes(2)
 })
 

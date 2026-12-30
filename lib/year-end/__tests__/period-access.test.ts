@@ -9,6 +9,7 @@ type Config = {
   companyError?: { message: string } | null
   access?: Record<string, unknown> | null
   accessError?: { message: string } | null
+  featureRows?: unknown[]
   featureAllowed?: boolean
   purchases?: Array<Record<string, unknown>>
   purchasesError?: { message: string } | null
@@ -23,7 +24,7 @@ function dbFor(config: Config) {
         return { data: config.access ? [config.access] : [], error: config.accessError ?? null }
       }
       if (name === 'company_feature_access') {
-        return { data: [{ allowed: config.featureAllowed ?? false }], error: null }
+        return { data: config.featureRows ?? [{ allowed: config.featureAllowed ?? false }], error: null }
       }
       throw new Error(`unexpected rpc ${name}`)
     }),
@@ -74,6 +75,14 @@ const directAccess = {
 
 describe('resolveFiscalPeriodAccess', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it.each([[], [{}], [{ allowed: false }, { allowed: true }]].map(featureRows => ({ featureRows })))(
+    'reports an incomplete or ambiguous feature lookup as unavailable ($featureRows)', async ({ featureRows }) => {
+      const { db } = dbFor({ access: directAccess, featureRows })
+      const result = await resolveFiscalPeriodAccess(db as never, 'user-1', 'company-1')
+      expect(result).toMatchObject({ allowed: false, reason: 'database_error' })
+    },
+  )
 
   it('allows a subscribed company without depending on bookkeeping.core', async () => {
     const { db } = dbFor({ access: directAccess, featureAllowed: true })
