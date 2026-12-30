@@ -1326,7 +1326,7 @@ it('F06 reconciles every tax account transaction and candidate on short pages', 
 it('Å1 verifies plan, product and price joins before a scheduled change', async () => {
   const { readChangeTarget } = await import('@/lib/billing/change-target')
   const { rows } = await getPool().query(
-    `select p.code, v.id, v.price_excl_vat, v.currency, v.billing_interval, v.stripe_price_id,
+    `select p.code, v.id, v.price_excl_vat, v.vat_rate, v.currency, v.billing_interval, v.stripe_price_id,
             v.stripe_product_id, v.stripe_tax_behavior, product.stripe_tax_code
        from platform_plan_versions v
        join platform_price_plans p on p.id=v.plan_id
@@ -1341,7 +1341,7 @@ it('Å1 verifies plan, product and price joins before a scheduled change', async
       const target = await readChangeTarget(service, row.id)
       expect(target).toEqual({
         versionId: row.id, priceId: row.stripe_price_id, productId: row.stripe_product_id,
-        amount: Number(row.price_excl_vat), currency: row.currency, interval: row.billing_interval,
+        amount: Number(row.price_excl_vat), vatRate: Number(row.vat_rate), currency: row.currency, interval: row.billing_interval,
         taxBehavior: row.stripe_tax_behavior, taxCode: row.stripe_tax_code,
       })
     }

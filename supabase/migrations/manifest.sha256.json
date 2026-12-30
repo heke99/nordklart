@@ -2846,6 +2846,11 @@
       "file": "20261230032500_agi_missing_deadline.sql",
       "version": "20261230032500",
       "sha256": "692f1bc7a09002c3203207295f7cdd8dc42fa70894a85ef298a4c3ff9fe883cc"
+    },
+    {
+      "file": "20261230033000_price_draft_tax.sql",
+      "version": "20261230033000",
+      "sha256": "d50b9c8f22643dbb536869e0382c80f71317a585eb600fed660efc9897583582"
     }
   ]
 }
