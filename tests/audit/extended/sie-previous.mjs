@@ -17,14 +17,16 @@ const stats = () => sql(`select coalesce(sum(total_exec_time) filter(where query
   coalesce(sum(total_exec_time) filter(where query like '%sie_comparative_result%'),0),sum(calls)
   from extensions.pg_stat_statements where query ilike 'with pgrst_source%'
   and (query like '%compute_prior_opening_balances%' or query like '%sie_comparative_result%')`).split('|').map(Number)
-export function verify(bytes) {
+export function verify(bytes, postedDuringExport = false) {
   const lines = bytes.toString('latin1').split(/\r?\n/)
   assert(lines.includes('#FORMAT PC8'))
   assert.deepEqual(lines.filter(l => /^#(?:RAR|RES|IB|UB) /.test(l)).sort(), [
     '#RAR 0 20260101 20261231', '#RAR -1 20250101 20251231',
     '#RES -1 3001 -10000000.00', '#IB 0 1930 12500000.00', '#IB 0 2611 -2500000.00',
     '#UB -1 1930 12500000.00', '#UB -1 2611 -2500000.00',
-    '#UB 0 1930 12515125.00', '#UB 0 2611 -2503025.00', '#RES 0 3001 -12100.00',
+    postedDuringExport ? '#UB 0 1930 12515126.23' : '#UB 0 1930 12515125.00',
+    '#UB 0 2611 -2503025.00',
+    postedDuringExport ? '#RES 0 3001 -12101.23' : '#RES 0 3001 -12100.00',
   ].sort())
   const actual = []
   let voucher
@@ -40,8 +42,9 @@ export function verify(bytes) {
       actual.push([voucher,number,Number(amount.replace('.', ''))].join('|'))
     }
   }
-  assert.equal(ids.size,121)
-  assert.deepEqual(actual.sort(),expected)
+  assert.equal(ids.size, postedDuringExport ? 122 : 121)
+  const extra = postedDuringExport ? ['Z|1|20260601|1930|123', 'Z|1|20260601|3001|-123'] : []
+  assert.deepEqual(actual.sort(), [...expected, ...extra].sort())
   return [ids.size,actual.length]
 }
 export async function exportPrevious(session, n) {
