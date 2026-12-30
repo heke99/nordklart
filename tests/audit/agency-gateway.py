@@ -34,10 +34,20 @@ def read_trace(event):
 
 def summarize(directory, tags, output):
     rows = []
+    failures = []
     for tag in tags:
         events = [json.loads(line) for line in (directory / (tag+'.log')).read_text().splitlines()
                   if line.startswith('{"round":0,')]
-        assert sorted((e['width'], e['returnMs'] is None) for e in events) == [
+        failed = [json.loads(line) for line in (directory / (tag+'.log')).read_text().splitlines()
+                  if line.startswith('{"failedSwitch":true,')]
+        for failure in failed:
+            # Only a final return failure leaves both outbound measurements intact.
+            # Do not silently drop skipped or ambiguous selections.
+            assert failure['name'] == 'Testbolag A' and failure['posts'] == 1
+            assert failure['navigations'] == 0 and not failure['saved'] and failure['retryEnabled']
+            failures.append([tag, failure['width'], 'retur', failure['switchStatus'], 1, 0, 0, 1])
+        pairs = [(e['width'], e['returnMs'] is None) for e in events]
+        assert sorted(pairs + [(e['width'], False) for e in failed]) == [
             (390, False), (390, True), (1440, False), (1440, True)]
         rows.extend([[tag, *read_trace(event)] for event in events])
     with output.open('w') as stream:
@@ -47,6 +57,11 @@ def summarize(directory, tags, output):
                          'varav_före_sändning_ms varav_sänt_till_klart_ms övrigt_node_ms '
                          'startsida_node_ms totalt_ms').split())
         writer.writerows(rows)
+    with output.with_suffix('.failures.tsv').open('w') as stream:
+        writer = csv.writer(stream, delimiter='\t', lineterminator='\n')
+        writer.writerow('serie bredd riktning http post navigeringar sparat nytt_försök_möjligt'.split())
+        writer.writerows(failures)
+    print('Failed returns:', len(failures))
     for direction in ('första', 'retur'):
         subset = [row for row in rows if row[2] == direction]
         print(direction, len(subset), 'within 3s:', sum(row[-1] <= 3000 for row in subset),
