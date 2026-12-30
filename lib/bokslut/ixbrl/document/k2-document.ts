@@ -317,6 +317,10 @@ export function generateK2IxbrlDocument(
       ),
     ]
 
+    if (fb.handelserEfterBalansdagen) {
+      parts.push(el('h4', {}, 'Händelser efter balansdagen'), paragraphs(fb.handelserEfterBalansdagen))
+    }
+
     // Flerårsöversikt — column per year; whole SEK everywhere keeps repeated
     // facts trivially consistent across scales (TA §2.7.3).
     if (fb.flerarsoversikt.length > 0) {

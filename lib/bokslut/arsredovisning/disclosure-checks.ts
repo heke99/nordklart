@@ -1,3 +1,4 @@
+import type { ArsredovisningData } from './types'
 import { computeMedelantalAnstallda } from '@/lib/salary/medelantal'
 
 export { agmDeadline } from './annual-deadlines'
@@ -33,4 +34,14 @@ export function eventNote(text?: string | null) {
     title: 'Väsentliga händelser efter balansdagen',
     body: disclosureText(text) ?? '[Händelser efter balansdagen har inte verifierats.]',
   }
+}
+
+// Older snapshots can contain the narrative without its generated note.
+// Keep that text visible, but never classify it as a current-year event.
+export function unnotedSubsequentEvent(data: ArsredovisningData) {
+  const text = data.forvaltningsberattelse.events_after_balance_sheet
+  if (!text) return null
+  const { title } = eventNote(text)
+  return data.noter.some(note => !note.annotation && note.title === title && note.body.trim() === text.trim())
+    ? null : text
 }

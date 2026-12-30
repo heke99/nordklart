@@ -1,3 +1,4 @@
+import { unnotedSubsequentEvent } from '../arsredovisning/disclosure-checks'
 import { validSignatureDay } from '../arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { annualIntegrityProblems } from '../arsredovisning/k2-integrity'
@@ -367,12 +368,10 @@ export async function buildIxbrlInput(
         pdfData.forvaltningsberattelse.turnover_comment
           ? `Förändring av nettoomsättning — ${pdfData.forvaltningsberattelse.turnover_comment}`
           : '',
-        pdfData.forvaltningsberattelse.events_after_balance_sheet
-          ? `Händelser efter balansdagen: ${pdfData.forvaltningsberattelse.events_after_balance_sheet}`
-          : '',
       ]
         .filter(Boolean)
         .join('\n\n'),
+      handelserEfterBalansdagen: unnotedSubsequentEvent(pdfData),
       flerarsoversikt,
       flerarsPerioder,
       egetKapital,

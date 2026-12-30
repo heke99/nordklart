@@ -110,6 +110,7 @@ export interface IxbrlArsredovisningInput {
   forvaltningsberattelse: {
     allmantOmVerksamheten: string
     vasentligaHandelser: string
+    handelserEfterBalansdagen?: string | null
     flerarsoversikt: FlerarsRow[]
     /** Period ranges aligned 1:1 with flerarsoversikt rows (newest first).
      *  Index 0/1 reuse period0/period1; 2/3 get their own contexts. */

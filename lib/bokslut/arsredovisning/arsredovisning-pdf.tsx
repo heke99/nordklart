@@ -1,3 +1,4 @@
+import { unnotedSubsequentEvent } from './disclosure-checks'
 import { labelWithNotes } from './note-references'
 import { annualPdfDates, signatureCaption } from './annual-deadlines'
 import { annualIntegrityProblems } from './k2-integrity'
@@ -281,8 +282,12 @@ export function ArsredovisningPDF({
           <Text style={styles.paragraph}>Förändring av nettoomsättning — {data.forvaltningsberattelse.turnover_comment}</Text>
         )}
 
-        <Text style={styles.sectionTitle}>Händelser efter balansdagen</Text>
-        <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.events_after_balance_sheet)}</Text>
+        {unnotedSubsequentEvent(data) && (
+          <>
+            <Text style={styles.sectionTitle}>Händelser efter balansdagen</Text>
+            <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.events_after_balance_sheet)}</Text>
+          </>
+        )}
 
         {data.forvaltningsberattelse.kontrollbalans_required ? (
           <>
