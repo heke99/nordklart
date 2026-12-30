@@ -41,3 +41,22 @@ it.each([[401, false], [403, false], [429, true], [503, true]] as const)(
     expect(await dashboardSession()).toMatchObject({ user: null, unavailable })
   },
 )
+
+it('accepts a missing settings row without changing the registered legal form', async () => {
+  const { dashboardSettings } = await import('../dashboard-session')
+  const { companyEntityTypeFromRow, EntityTypeMissingError } = await import('@/lib/company/entity-type')
+  const query = {
+    from: vi.fn().mockReturnThis(),
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: 'unavailable' } }),
+  }
+  const client = query as unknown as Parameters<typeof dashboardSettings>[0]
+  expect(await dashboardSettings(client, 'A')).toBeNull()
+  expect(query.eq).toHaveBeenCalledWith('company_id', 'A')
+  expect(companyEntityTypeFromRow('A', 'aktiebolag')).toBe('aktiebolag')
+  expect(companyEntityTypeFromRow('B', 'enskild_firma')).toBe('enskild_firma')
+  expect(() => companyEntityTypeFromRow('C', null)).toThrow(EntityTypeMissingError)
+  await expect(dashboardSettings(client, 'B')).rejects.toThrow('Företagsinställningarna')
+})

@@ -1,4 +1,5 @@
-import { dashboardSession } from '@/lib/supabase/dashboard-session'
+import { companyEntityTypeFromRow } from '@/lib/company/entity-type'
+import { dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
 import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
@@ -26,7 +27,7 @@ import { hasActiveOneTimePurchase, type OneTimePurchaseRow } from '@/lib/year-en
 import { featureForDashboardPath, purchaseHrefForFeature } from '@/lib/navigation/feature-access-routing'
 import { resolveWorkspaceType } from '@/lib/workspace/resolve'
 import { isAiConfigured } from '@/lib/agent/availability'
-import type { EntityType, CompanyRole, Team } from '@/types'
+import type { CompanyRole, Team } from '@/types'
 
 /**
  * Routes inside the dashboard group that must remain reachable when the
@@ -213,7 +214,7 @@ export default async function DashboardLayout({
   }
 
   const [
-    { data: settings },
+    settings,
     uncategorizedCount,
     pendingOpsCount,
     { data: agentProfileIdentity },
@@ -222,11 +223,7 @@ export default async function DashboardLayout({
     { data: platformRole },
     { data: agencyMembership },
   ] = await Promise.all([
-    supabase
-      .from('company_settings')
-      .select('company_name, onboarding_complete, entity_type, is_sandbox')
-      .eq('company_id', companyId)
-      .single(),
+    dashboardSettings(supabase, companyId),
     // Shared worklist predicates (lib/worklist) — the badge must show the
     // same number as every other "att göra" surface. Notably this excludes
     // is_ignored rows, which the old inline query here did not.
@@ -316,7 +313,7 @@ export default async function DashboardLayout({
   const displayName = settings?.company_name || companyRow.name
   const companyWithName = { ...companyRow, name: displayName }
 
-  const entityType = (settings?.entity_type as EntityType) || 'enskild_firma'
+  const entityType = companyEntityTypeFromRow(companyId, companyRow.entity_type)
 
   // Backfill a verified agent_profile for sandbox sessions that pre-date the
   // seed change. Without this an old anonymous session shows the "Bygg din
@@ -403,7 +400,7 @@ export default async function DashboardLayout({
           )}
           {isSandbox && <SandboxBanner />}
           <DashboardNav
-            companyName={settings?.company_name || 'Min verksamhet'}
+            companyName={displayName}
             entityType={entityType}
             uncategorizedTransactionCount={uncategorizedCount}
             pendingOperationsCount={pendingOpsCount}

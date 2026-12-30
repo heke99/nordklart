@@ -1,4 +1,5 @@
-import { createClient } from '@/lib/supabase/server'
+import { dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
+import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
 import DashboardContent from '@/components/dashboard/DashboardContent'
 import { getActiveCompanyId } from '@/lib/company/context'
@@ -16,10 +17,8 @@ export const dynamic = 'force-dynamic'
 // optional onboarding is shown as inline next steps and never blocks accounting.
 
 export default async function DashboardPage() {
-  const supabase = await createClient()
-
-  const { data: { user } } = await supabase.auth.getUser()
-
+  const { supabase, user, unavailable } = await dashboardSession()
+  if (unavailable) return <SessionUnavailable />
   if (!user) {
     redirect('/login')
   }
@@ -48,7 +47,7 @@ export default async function DashboardPage() {
 
   // Fetch all data in parallel
   const [
-    { data: settings },
+    settings,
     { count: customerCount },
     { count: invoiceCount },
     { count: receiptCount },
@@ -64,7 +63,7 @@ export default async function DashboardPage() {
     worklist,
     suggestedMatches,
   ] = await Promise.all([
-    supabase.from('company_settings').select('*').eq('company_id', companyId).single(),
+    dashboardSettings(supabase, companyId),
     supabase.from('customers').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
     supabase.from('invoices').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
     supabase.from('receipts').select('*', { count: 'exact', head: true }).eq('company_id', companyId),

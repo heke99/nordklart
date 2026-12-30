@@ -30,3 +30,18 @@ export const dashboardSession = cache(async () => {
   )
   return { supabase, user, unavailable }
 })
+
+// Newly linked companies may have no settings row. The company_id unique
+// index guarantees zero or one record. Do not mask an actual read failure.
+export const dashboardSettings = cache(async (
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  companyId: string,
+) => {
+  const { data, error } = await supabase
+    .from('company_settings')
+    .select('company_name,is_sandbox,ore_rounding')
+    .eq('company_id', companyId)
+    .maybeSingle()
+  if (error) throw new Error('Företagsinställningarna kunde inte läsas.')
+  return data
+})
