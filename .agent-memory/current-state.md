@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med ac5e1a4d
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller produktionsändringar i denna omgång. Extern Stripe-avstämning och bolagsspecifika underlag återstår. En stängning utan bokförd omföring kräver separat kontroll. Lastgenerator och server delade maskin.
+
 ## 2026-12-30 — omprov till och med 6a1dd735
 
 310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar eller inlämningar. Produktionsdatabasen uppdaterades med uttryckligt godkännande. En betalningskonflikt på ett basavtal kräver manuell avstämning i Stripe. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Stripe-testkontot saknar skatteregistrering. Kassaregistret var tomt vid läsning i omgång 121. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Kontrollera likvidationsstatus med företaget och låt likvidatorn hantera eventuell likvidation. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. R3 avstämd i produktion med 580 av 580 kontrollsummor och 108 av 108 registerrader. Lastgenerator och server delade maskin.

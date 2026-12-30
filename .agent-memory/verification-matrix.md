@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med ac5e1a4d
+
+Bygget av 2a4432da skapade 365 av 365 sidor och rutter. 8 993 av 8 993 enhetsprov i 684 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. På den senare koden passerade 146 riktade årsredovisningsprov och 74 webhookprov. GitHub verifierade ac5e1a4d med 1 097 av 1 097 PostgreSQL-prov i 170 filer. Lastproven kördes lokalt på en delad maskin. Inga nya migreringar. Inga skarpa betalningar eller inlämningar.
+
 ## 2026-12-30 — omprov till och med 6a1dd735
 
 Bygget av 6a1dd735 skapade 365 av 365 sidor och rutter. 8 945 av 8 945 enhetsprov i 681 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 1 091 av 1 091 separata PostgreSQL-prov godkända. Lastproven kördes lokalt på en delad maskin. Produktionsdatabasen har 580 verifierade migreringsposter. Inga skarpa betalningar eller inlämningar.

@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med ac5e1a4d
+
+Å4, KÖP-6, F17 och F70 i PR 31. Historisk avstämning kontrolleras på öret. K2 kan återanvända en verifierad bokförd omföring. Bekräftad full återbetalning av extraköp kvitteras. Sen kontoändring stoppar SIE-export. Alla 282 listläsningar klarades. Inget av tolv företagsbyten nådde tre sekunder.
+
 ## 2026-12-30 — omprov till och med 6a1dd735
 
 R3, Å3, Å4, F09, F17 och F70. Årsredovisningens uppgifter om eget kapital första året och saknade kontonamn vid SIE-export och återimport. Förhämtningar vid byte mätta i två webbläsare. Lokalt lastprov med en och tre serverprocesser.
