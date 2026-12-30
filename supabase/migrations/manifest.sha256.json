@@ -2831,6 +2831,11 @@
       "file": "20261229201900_annual_submission_reservation.sql",
       "version": "20261229201900",
       "sha256": "909f936e616b83e2c5fc87ca0cf436b8de5a757040bd16d089dac3c3308ad5c9"
+    },
+    {
+      "file": "20261230004500_year_end_workpaper_difference_message.sql",
+      "version": "20261230004500",
+      "sha256": "1d6544cb47a8c63b23edf9ab1f5ae628e690a805ecd4e25afd99e00e29ee087a"
     }
   ]
 }

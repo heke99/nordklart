@@ -82,8 +82,8 @@
       "last": "20260807150000_restore_sie_imported_workpaper_blocker_precedence.sql"
     },
     "year_end_control_status": {
-      "definitions": 3,
-      "last": "20260924100000_security_definer_authenticated_surface.sql"
+      "definitions": 4,
+      "last": "20261230004500_year_end_workpaper_difference_message.sql"
     },
     "__year_end_assert_actor": {
       "definitions": 2,

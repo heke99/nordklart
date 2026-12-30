@@ -482,6 +482,33 @@ export async function previewYearEndClosing(
   }
 }
 
+// The close RPC puts the failed checks in DETAIL, not MESSAGE. Keep the
+// identifiers in the durable failure row, without copying arbitrary details.
+const knownBlockers = new Set([
+  'period_not_found', 'period_not_ended', 'period_already_closed', 'closing_entry_exists',
+  'draft_entries', 'unexplained_voucher_gap', 'sequence_integrity', 'trial_balance_imbalance',
+  'pending_operations', 'unfinished_sie_imports', 'unbooked_bank_transactions', 'continuity_failed',
+  'next_period_has_ob', 'asset_building_split_missing', 'asset_k3_components_missing',
+  'asset_depreciation_missing', 'company_details_incomplete', 'bank_sync_in_progress',
+  'bank_import_incomplete', 'bank_unmatched_transactions', 'bank_unmatched_gl_lines',
+  'bank_matching_conflicts', 'bank_reconciliation_difference', 'manual_cash_reconciliation_missing',
+  'manual_cash_reconciliation_stale', 'manual_cash_reconciliation_difference', 'unbooked_supplier_invoices',
+  'accrual_installments_pending', 'subledger_exchange_rate_missing', 'accounts_receivable_mismatch',
+  'accounts_payable_mismatch', 'fx_revaluation', 'customer_receivables_reconciliation',
+  'supplier_payables_reconciliation', 'equity_reconciliation', 'tax_reconciliation',
+  'vat_reconciliation', 'profit_disposition', 'sie_company_identity', 'year_end_company_snapshot',
+])
+
+function failureDiagnostic(error: YearEndExecutionError): string {
+  if (error.code !== 'YE_NOT_READY') return error.message
+  const { blocker, blockers } = error.details ?? {}
+  const candidates = Array.isArray(blockers) ? blockers : [blocker]
+  const codes = new Set(candidates.filter(code =>
+    typeof code === 'string' && (knownBlockers.has(code) || /^bank_reconciliation_[0-9]{4}$/.test(code))
+  ))
+  return codes.size ? `${error.code} [${[...codes].join(',')}]` : error.message
+}
+
 /**
  * Execute year-end closing for a fiscal period — ATOMIC (B01, B02, B09).
  *
@@ -541,7 +568,7 @@ export async function executeYearEndClosing(
       p_idempotency_key: idempotencyKey,
       p_current_step: 'executing',
       p_error_code: error.code,
-      p_technical_error: error.message,
+      p_technical_error: failureDiagnostic(error),
       p_user_message: error.userMessage,
       p_correlation_id: correlationId,
       p_recovery_required: recoveryRequired,

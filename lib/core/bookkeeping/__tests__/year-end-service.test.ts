@@ -41,6 +41,7 @@ vi.mock('@/lib/bookkeeping/engine', () => ({
 }))
 
 vi.mock('@/lib/bookkeeping/currency-revaluation', () => ({
+  computeRevaluationSnapshotKey: vi.fn(() => 'fixture'),
   previewCurrencyRevaluation: vi.fn().mockResolvedValue({
     items: [],
     lines: [],
@@ -59,7 +60,7 @@ vi.mock('../period-service', () => ({
   findNextPeriod: vi.fn().mockResolvedValue(null),
 }))
 
-import { validateYearEndReadiness, previewYearEndClosing } from '../year-end-service'
+import { executeYearEndClosing, validateYearEndReadiness, previewYearEndClosing } from '../year-end-service'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
 import { findNextPeriod } from '../period-service'
@@ -536,5 +537,28 @@ describe('previewYearEndClosing', () => {
 
     expect(preview.closingAccount).toBe('2010')
     expect(preview.closingAccountName).toBe('Eget kapital')
+  })
+})
+
+describe('Å2 – record a failed readiness check', () => {
+  it.each([
+    [{ blocker: 'fx_revaluation' }, 'YE_NOT_READY [fx_revaluation]'],
+    [{ blockers: ['draft_entries', 'draft_entries', 'tax_reconciliation', 'free text', 'private_field'] },
+      'YE_NOT_READY [draft_entries,tax_reconciliation]'],
+    [{ blockers: 'not an array' }, 'YE_NOT_READY'],
+  ])('persists only known control codes from %j', async (details, message) => {
+    const client = makeClient()
+    results = [
+      { data: makeFiscalPeriod() },
+      { error: { code: '55000', message: 'YE_NOT_READY', details: JSON.stringify({
+        code: 'YE_NOT_READY', ...details, technical_error: 'not a control code',
+      }) } },
+      { data: null, error: null },
+    ]
+    await expect(executeYearEndClosing(client as never, 'company', 'user', 'period', { previewId: 'preview' }))
+      .rejects.toMatchObject({ code: 'YE_NOT_READY' })
+    expect(client.rpc).toHaveBeenLastCalledWith('record_year_end_failure', expect.objectContaining({
+      p_technical_error: message, p_error_code: 'YE_NOT_READY', p_company_id: 'company', p_fiscal_period_id: 'period',
+    }))
   })
 })

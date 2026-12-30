@@ -406,5 +406,27 @@ describe('historical support ledgers', () => {
     const blockerCodes = blockers.map((row) => row.code)
     expect(blockerCodes).not.toContain('accounts_receivable_mismatch')
     expect(blockerCodes).not.toContain('customer_receivables_reconciliation')
+
+    // Å2: a second posting after acceptance changes the ledger but does
+    // not undo the historical sign-off. The current difference must win.
+    await postReceivable(seeded.userId, seeded.companyId, seeded.fiscalPeriodId)
+    const changed = await getPool().query(
+      `SELECT status, is_blocking, message, difference::text AS difference
+       FROM public.year_end_control_status($1::uuid, $2::uuid)
+       WHERE control_code = 'customer_receivables_reconciliation'`,
+      [seeded.companyId, seeded.fiscalPeriodId],
+    )
+    expect(changed.rows[0]).toMatchObject({
+      status: 'actual_difference', is_blocking: true, difference: '-11250.00',
+    })
+    expect(changed.rows[0].message).toContain('avviker från huvudboken')
+    expect(changed.rows[0].message).not.toContain('är bekräftat')
+    const blocked = await getPool().query(
+      `SELECT message FROM public.year_end_db_blockers($1::uuid, $2::uuid)
+       WHERE code = 'customer_receivables_reconciliation'`,
+      [seeded.companyId, seeded.fiscalPeriodId],
+    )
+    expect(blocked.rows[0]?.message).toBe(changed.rows[0].message)
+
   })
 })
