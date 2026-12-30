@@ -536,12 +536,16 @@ export async function executeYearEndClosing(
   const idempotencyKey = `ye_${createHash('sha256')
     .update([companyId, fiscalPeriodId, options.previewId, userId, clientKey].join(':'))
     .digest('hex')}`
+  const receipt = YearEndRpcResultSchema.refine(
+    result => result.preview_id.toLowerCase() === options.previewId.toLowerCase(),
+    'Unexpected year-end preview',
+  )
   let periodResolved = false
 
   const readCommittedResult = async (): Promise<YearEndRpcResult | null> => {
     const { data, error } = await supabase
       .from('year_end_runs')
-      .select('result_payload')
+      .select('id, result_payload')
       .eq('company_id', companyId)
       .eq('fiscal_period_id', fiscalPeriodId)
       .eq('idempotency_key', idempotencyKey)
@@ -550,8 +554,8 @@ export async function executeYearEndClosing(
       .limit(1)
       .maybeSingle()
     if (error || !data?.result_payload) return null
-    const parsed = YearEndRpcResultSchema.safeParse(data.result_payload)
-    return parsed.success ? parsed.data : null
+    const parsed = receipt.safeParse(data.result_payload)
+    return parsed.success && parsed.data.run_id === data.id ? parsed.data : null
   }
 
   const recordFailure = async (error: YearEndExecutionError): Promise<void> => {
@@ -561,7 +565,7 @@ export async function executeYearEndClosing(
       || error.code === 'YE_DUPLICATE_CLOSING_ENTRY'
       || (error.code === 'YE_NEXT_PERIOD_HAS_CONFLICTING_OB'
         && existingOpeningBalanceCount > 1)
-    const { data: recordedId, error: recordError } = await supabase.rpc('record_year_end_failure', {
+    const { data: recordedId, error: recordError } = await Promise.resolve(supabase.rpc('record_year_end_failure', {
       p_company_id: companyId,
       p_fiscal_period_id: fiscalPeriodId,
       p_actor_user_id: userId,
@@ -573,7 +577,9 @@ export async function executeYearEndClosing(
       p_correlation_id: correlationId,
       p_recovery_required: recoveryRequired,
       p_retryable: error.retryable,
-    })
+    })).catch((error: unknown) => ({
+      data: null, error: error instanceof Error ? error : new Error(String(error)),
+    }))
     if (recordError || !recordedId) {
       throw new YearEndExecutionError({
         code: 'YE_FAILURE_RECORDING_FAILED',
@@ -636,7 +642,7 @@ export async function executeYearEndClosing(
             items: [],
           }
 
-    const { data: rpcResult, error: rpcError } = await supabase.rpc('execute_year_end_closing', {
+    const { data: rpcResult, error: rpcError } = await Promise.resolve(supabase.rpc('execute_year_end_closing', {
       p_company_id: companyId,
       p_fiscal_period_id: fiscalPeriodId,
       p_user_id: userId,
@@ -644,7 +650,9 @@ export async function executeYearEndClosing(
       p_revaluation: revaluationPayload,
       p_preview_id: options.previewId,
       p_correlation_id: correlationId,
-    })
+    })).catch((error: unknown) => ({
+      data: null, error: error instanceof Error ? error : new Error(String(error)),
+    }))
 
     let result: YearEndRpcResult
     if (rpcError) {
@@ -660,7 +668,7 @@ export async function executeYearEndClosing(
         throw mapped
       }
     } else {
-      const parsed = YearEndRpcResultSchema.safeParse(rpcResult)
+      const parsed = receipt.safeParse(rpcResult)
       if (parsed.success) {
         result = parsed.data
       } else {
@@ -678,102 +686,89 @@ export async function executeYearEndClosing(
       }
     }
 
-    const [closingEntryRes, obEntryRes, nextPeriodRes, revalEntryRes] = await Promise.all([
-      supabase
-        .from('journal_entries')
-        .select('*')
-        .eq('id', result.closing_entry_id)
-        .eq('company_id', companyId)
-        .single(),
-      supabase
-        .from('journal_entries')
-        .select('*')
-        .eq('id', result.opening_balance_entry_id)
-        .eq('company_id', companyId)
-        .single(),
-      supabase
-        .from('fiscal_periods')
-        .select('*')
-        .eq('id', result.next_period_id)
-        .eq('company_id', companyId)
-        .single(),
-      result.revaluation_entry_id
-        ? supabase
-            .from('journal_entries')
-            .select('*')
-            .eq('id', result.revaluation_entry_id)
-            .eq('company_id', companyId)
-            .single()
-        : Promise.resolve({ data: null, error: null }),
-    ])
-
-    if (
-      closingEntryRes.error
-      || !closingEntryRes.data
-      || obEntryRes.error
-      || !obEntryRes.data
-      || nextPeriodRes.error
-      || !nextPeriodRes.data
-      || revalEntryRes.error
-    ) {
-      return {
-        status: 'executed',
-        resultViewComplete: false,
-        runId: result.run_id,
-        executionId: result.run_id,
-        previewId: result.preview_id,
-        closingEntryId: result.closing_entry_id,
-        nextPeriodId: result.next_period_id,
-        openingBalancesCreated: result.opening_balance_created,
-        warning: {
-          code: 'YEAR_END_RESULT_REFRESH_FAILED',
-          message: 'Bokslutet är genomfört men resultatvyn kunde inte laddas fullständigt.',
-        },
-      }
+    // Once confirmed, a failed refresh must never record a failed close.
+    const incomplete: YearEndCommittedWarning = {
+      status: 'executed',
+      resultViewComplete: false,
+      runId: result.run_id,
+      executionId: result.run_id,
+      previewId: result.preview_id,
+      closingEntryId: result.closing_entry_id,
+      nextPeriodId: result.next_period_id,
+      openingBalancesCreated: result.opening_balance_created,
+      warning: {
+        code: 'YEAR_END_RESULT_REFRESH_FAILED',
+        message: 'Bokslutet är genomfört men resultatvyn kunde inte laddas fullständigt.',
+      },
     }
-
-    let continuity
     try {
-      continuity = await validateBalanceContinuity(
+      const [closingEntryRes, obEntryRes, nextPeriodRes, revalEntryRes] = await Promise.all([
+        supabase
+          .from('journal_entries')
+          .select('*')
+          .eq('id', result.closing_entry_id)
+          .eq('company_id', companyId)
+          .single(),
+        supabase
+          .from('journal_entries')
+          .select('*')
+          .eq('id', result.opening_balance_entry_id)
+          .eq('company_id', companyId)
+          .single(),
+        supabase
+          .from('fiscal_periods')
+          .select('*')
+          .eq('id', result.next_period_id)
+          .eq('company_id', companyId)
+          .single(),
+        result.revaluation_entry_id
+          ? supabase
+              .from('journal_entries')
+              .select('*')
+              .eq('id', result.revaluation_entry_id)
+              .eq('company_id', companyId)
+              .single()
+          : Promise.resolve({ data: null, error: null }),
+      ])
+
+      if (
+        closingEntryRes.error
+        || !closingEntryRes.data
+        || obEntryRes.error
+        || !obEntryRes.data
+        || nextPeriodRes.error
+        || !nextPeriodRes.data
+        || revalEntryRes.error
+        || (result.revaluation_entry_id && !revalEntryRes.data)
+      ) return incomplete
+
+      const continuity = await validateBalanceContinuity(
         supabase,
         companyId,
         result.next_period_id,
       )
-    } catch {
+
       return {
-        status: 'executed',
-        resultViewComplete: false,
         runId: result.run_id,
-        executionId: result.run_id,
         previewId: result.preview_id,
-        closingEntryId: result.closing_entry_id,
+        ledgerHash: result.ledger_hash,
+        readinessHash: result.readiness_hash,
+        adjustmentHash: result.adjustment_hash,
+        rulesetVersion: result.ruleset_version,
+        closingEntry: closingEntryRes.data as JournalEntry,
+        nextPeriod: nextPeriodRes.data as FiscalPeriod,
+        openingBalanceEntry: obEntryRes.data as JournalEntry,
+        revaluationEntry: (revalEntryRes.data as JournalEntry | null) ?? null,
+        resultViewComplete: true,
+        nextPeriodCreated: result.next_period_created,
         nextPeriodId: result.next_period_id,
         openingBalancesCreated: result.opening_balance_created,
-        warning: {
-          code: 'YEAR_END_RESULT_REFRESH_FAILED',
-          message: 'Bokslutet är genomfört men resultatvyn kunde inte laddas fullständigt.',
-        },
+        closingEntryId: result.closing_entry_id,
+        executionId: result.run_id,
+        continuity,
       }
-    }
-
-    return {
-      runId: result.run_id,
-      previewId: result.preview_id,
-      ledgerHash: result.ledger_hash,
-      readinessHash: result.readiness_hash,
-      adjustmentHash: result.adjustment_hash,
-      rulesetVersion: result.ruleset_version,
-      closingEntry: closingEntryRes.data as JournalEntry,
-      nextPeriod: nextPeriodRes.data as FiscalPeriod,
-      openingBalanceEntry: obEntryRes.data as JournalEntry,
-      revaluationEntry: (revalEntryRes.data as JournalEntry | null) ?? null,
-      resultViewComplete: true,
-      nextPeriodCreated: result.next_period_created,
-      nextPeriodId: result.next_period_id,
-      openingBalancesCreated: result.opening_balance_created,
-      closingEntryId: result.closing_entry_id,
-      executionId: result.run_id,
-      continuity,
+    } catch {
+      return incomplete
     }
   } catch (error) {
     const mapped = mapYearEndDatabaseError(error, correlationId)

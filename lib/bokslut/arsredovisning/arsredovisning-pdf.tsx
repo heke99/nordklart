@@ -336,13 +336,13 @@ export function ArsredovisningPDF({
         <PageChrome data={data} isDraft={isDraft} pageLabel="Resultaträkning" />
         <Text style={styles.sectionTitle}>Resultaträkning (kr)</Text>
         {comparison ? <Text style={styles.sourceText}>{comparison}</Text> : null}
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{clean(data.fiscal_period.name)}</Text>
           {data.prior_period ? <Text style={styles.colAmount}>{clean(data.prior_period.name)}</Text> : null}
         </View>
         {data.resultatrakning.map((line, index) => (
-          <View key={`${line.label}-${index}`} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+          <View key={`${line.label}-${index}`} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
@@ -356,13 +356,13 @@ export function ArsredovisningPDF({
         <PageChrome data={data} isDraft={isDraft} pageLabel="Balansräkning" />
         <Text style={styles.sectionTitle}>Tillgångar (kr)</Text>
         {comparison ? <Text style={styles.sourceText}>{comparison}</Text> : null}
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{clean(data.fiscal_period.period_end)}</Text>
           {data.prior_period ? <Text style={styles.colAmount}>{clean(data.prior_period.name)}</Text> : null}
         </View>
         {data.balansrakning.assets.map((line, index) => (
-          <View key={`${line.label}-${index}`} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+          <View key={`${line.label}-${index}`} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
@@ -382,7 +382,7 @@ export function ArsredovisningPDF({
 
         <Text style={styles.sectionTitle}>Eget kapital och skulder (kr)</Text>
         {data.balansrakning.equity_liabilities.map((line, index) => (
-          <View key={`${line.label}-${index}`} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+          <View key={`${line.label}-${index}`} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (

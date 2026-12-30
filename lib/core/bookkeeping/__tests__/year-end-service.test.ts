@@ -27,6 +27,10 @@ function makeClient() {
   }
 }
 
+vi.mock('@/lib/reports/continuity-check', () => ({
+  validateBalanceContinuity: vi.fn().mockResolvedValue({ valid: true }),
+}))
+
 vi.mock('@/lib/reports/trial-balance', () => ({
   generateTrialBalance: vi.fn(),
 }))
@@ -577,20 +581,93 @@ describe('Å2 – interrupted close', () => {
     expect(client.rpc).not.toHaveBeenCalled()
   })
 
+  const committed = {
+    run_id: '11111111-1111-4111-8111-111111111111',
+    closing_entry_id: '22222222-2222-4222-8222-222222222222',
+    opening_balance_entry_id: '33333333-3333-4333-8333-333333333333',
+    next_period_id: '44444444-4444-4444-8444-444444444444',
+    opening_balance_created: true, next_period_created: true, preview_id: options.previewId,
+    revaluation_entry_id: null, revaluation_reversal_entry_id: null,
+    ledger_hash: 'ledger', readiness_hash: 'readiness', adjustment_hash: 'adjustment',
+    ruleset_version: 'test', idempotent: false,
+  }
+
+  it.each(['preview', 'run'])('rejects a saved receipt for a different %s', async mismatch => {
+    const client = makeClient()
+    const other = '88888888-8888-4888-8888-888888888888'
+    const wrong = { ...committed, preview_id: other }
+    results = [
+      { data: makeFiscalPeriod() }, { data: wrong },
+      { data: { id: committed.run_id, result_payload: mismatch === 'preview' ? wrong : { ...committed, run_id: other } } },
+      { data: 'failure' },
+    ]
+    await expect(run(client)).rejects.toMatchObject({ code: 'YE_RESULT_INVALID' })
+  })
+
+  it('accepts a complete matching close without any revaluation', async () => {
+    const client = makeClient()
+    results = [
+      { data: makeFiscalPeriod() }, { data: committed },
+      { data: { id: committed.closing_entry_id } }, { data: { id: committed.opening_balance_entry_id } },
+      { data: makeFiscalPeriod() },
+    ]
+    await expect(run(client)).resolves.toMatchObject({
+      resultViewComplete: true, runId: committed.run_id, revaluationEntry: null,
+    })
+    expect(client.rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks the saved run when the close request rejects after commit', async () => {
+    const client = makeClient()
+    client.rpc.mockRejectedValueOnce(new TypeError('fetch failed'))
+    results = [{ data: makeFiscalPeriod() }, { data: { id: committed.run_id, result_payload: committed } }]
+    await expect(run(client)).resolves.toMatchObject({
+      resultViewComplete: false, status: 'executed', runId: committed.run_id,
+    })
+    expect(client.rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the confirmed close when a journal read rejects', async () => {
+    const client = makeClient()
+    const failed = makeBuilder()
+    failed.single = vi.fn().mockRejectedValue(new TypeError('fetch failed'))
+    client.from.mockReturnValueOnce(makeBuilder()).mockReturnValueOnce(failed)
+    results = [{ data: makeFiscalPeriod() }, { data: committed }]
+    await expect(run(client)).resolves.toMatchObject({
+      status: 'executed', resultViewComplete: false, runId: committed.run_id,
+      warning: { code: 'YEAR_END_RESULT_REFRESH_FAILED' },
+    })
+    expect(client.rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not present a missing revaluation voucher as a complete result', async () => {
+    const client = makeClient()
+    results = [
+      { data: makeFiscalPeriod() },
+      { data: { ...committed, revaluation_entry_id: '66666666-6666-4666-8666-666666666666' } },
+      { data: { id: committed.closing_entry_id } }, { data: { id: committed.opening_balance_entry_id } },
+      { data: makeFiscalPeriod() }, { data: null, error: null },
+    ]
+    await expect(run(client)).resolves.toMatchObject({
+      status: 'executed', resultViewComplete: false, warning: { code: 'YEAR_END_RESULT_REFRESH_FAILED' },
+    })
+    expect(client.rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('distinguishes a rejected failure log write from the original close error', async () => {
+    const client = makeClient()
+    results = [{ data: makeFiscalPeriod() }]
+    client.rpc.mockResolvedValueOnce({ error: { code: '55000', message: 'YE_NOT_READY', details: '{"code":"YE_NOT_READY"}' } })
+      .mockRejectedValueOnce(new TypeError('terminated'))
+    await expect(run(client)).rejects.toMatchObject({
+      code: 'YE_FAILURE_RECORDING_FAILED', details: { originalCode: 'YE_NOT_READY' },
+    })
+  })
+
   it('checks the saved run after losing the close response before recording failure', async () => {
     const client = makeClient()
-    const committed = {
-      run_id: '11111111-1111-4111-8111-111111111111',
-      closing_entry_id: '22222222-2222-4222-8222-222222222222',
-      opening_balance_entry_id: '33333333-3333-4333-8333-333333333333',
-      next_period_id: '44444444-4444-4444-8444-444444444444',
-      opening_balance_created: true, next_period_created: true, preview_id: options.previewId,
-      revaluation_entry_id: null, revaluation_reversal_entry_id: null,
-      ledger_hash: 'ledger', readiness_hash: 'readiness', adjustment_hash: 'adjustment',
-      ruleset_version: 'test', idempotent: false,
-    }
     results = [
-      { data: makeFiscalPeriod() }, { error: offline }, { data: { result_payload: committed } },
+      { data: makeFiscalPeriod() }, { error: offline }, { data: { id: committed.run_id, result_payload: committed } },
       { error: offline }, { error: offline }, { error: offline },
     ]
     await expect(run(client)).resolves.toMatchObject({

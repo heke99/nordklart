@@ -286,7 +286,7 @@ export function ArsredovisningK3PDF({
       <Page size="A4" style={styles.page}>
         <PageChrome data={data} isDraft={isDraft} pageLabel="Resultaträkning" />
         <Text style={styles.sectionTitle}>Resultaträkning (kr)</Text>
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{data.fiscal_period.name}</Text>
           {data.prior_period ? (
@@ -294,7 +294,7 @@ export function ArsredovisningK3PDF({
           ) : null}
         </View>
         {data.resultatrakning.map((line, i) => (
-          <View key={i} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+          <View key={i} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={styles.colLabel}>{labelWithNotes(data, line.label)}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
@@ -310,7 +310,7 @@ export function ArsredovisningK3PDF({
       <Page size="A4" style={styles.page}>
         <PageChrome data={data} isDraft={isDraft} pageLabel="Balansräkning" />
         <Text style={styles.sectionTitle}>Tillgångar (kr)</Text>
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{data.fiscal_period.period_end}</Text>
           {data.prior_period ? (
@@ -318,7 +318,7 @@ export function ArsredovisningK3PDF({
           ) : null}
         </View>
         {data.balansrakning.assets.map((line, i) => (
-          <View key={i} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+          <View key={i} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>
               {labelWithNotes(data, line.label)}
             </Text>
@@ -344,7 +344,7 @@ export function ArsredovisningK3PDF({
 
         <Text style={styles.sectionTitle}>Eget kapital och skulder (kr)</Text>
         {data.balansrakning.equity_liabilities.map((line, i) => (
-          <View key={i} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+          <View key={i} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>
               {labelWithNotes(data, line.label)}
             </Text>

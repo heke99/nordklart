@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { GET as pdf } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf/route'
+import { buildK2EquityRollforward } from '../../arsredovisning/equity-rollforward'
 import { validData } from '../../arsredovisning/__tests__/annual-fixture'
 import { attachAnnualAnnotations } from '../../arsredovisning/note-references'
 import { applyVerifiedComparativeSnapshot } from '../../formal-report/k2-model'
@@ -183,3 +184,67 @@ it.each(['one_time_purchase', 'feature_entitlement'])('Å4 keeps company disclos
     expect.soft(xhtml.replaceAll('&amp;', '&').split(body)).toHaveLength(2)
   }
 })
+
+it.each(['one_time_purchase', 'feature_entitlement'].flatMap(source =>
+  [-1700, 1700].map(previous => ({ source, previous }))),
+)('Å4 reconciles signed equity transfers and offsetting movements via $source, prior result $previous',
+  async ({ source, previous }) => {
+    const row = (account_number: string, net: number) => ({
+      account_number, account_name: account_number, closing_debit: Math.max(net, 0), closing_credit: Math.max(-net, 0),
+    })
+    const year = (result: number, retained: number) => ({
+      preClosing: [row('3001', -5000), row('6110', 5000 - result)],
+      full: [row('1930', 25000 + retained + result), row('2081', -25000), row('2091', -retained), row('2099', -result)],
+    })
+    const current = -800
+    const retained = 5000 + previous - 300
+    const model = buildK2FormalReportModel(year(current, retained), year(previous, 5000))
+    const events = [
+      { event_type: 'prior_year_result_transfer', amount: Math.abs(previous) },
+      { event_type: 'shareholder_contribution', amount: 1500 },
+      { event_type: 'shareholder_contribution_repayment', amount: 1500 },
+      { event_type: 'dividend_decision', amount: 100 },
+      { event_type: 'dividend_decision', amount: 200 },
+    ]
+    const query = { select: () => query, eq: () => query, order: () => ({ data: events }) }
+    const equity = await buildK2EquityRollforward({ from: () => query } as never, 'company', '2025', model)
+    expect(equity.reconciled).toBe(true)
+    const report = validData()
+    report.formal_report = model
+    report.fiscal_period = periods[0]
+    report.prior_period = { ...periods[1], source_type: 'manually_verified' }
+    report.framework_assessment!.history = 'second'
+    report.resultatrakning = formalIncomeStatementLines(model)
+    report.balansrakning = formalBalanceSheetLines(model)
+    report.forvaltningsberattelse.egen_kapital_changes = equity.rows
+    report.forvaltningsberattelse.flerarsoversikt = [
+      { year: '2024', net_revenue: 5000, result_after_financial: previous, soliditet_pct: 100 },
+      { year: '2025', net_revenue: 5000, result_after_financial: current, soliditet_pct: 100 },
+    ]
+    proposal = { current_year_result: current, free_equity: retained + current, carried_forward: retained + current }
+    loadReport.mockResolvedValueOnce(report)
+    rpc.mockResolvedValueOnce({ data: [{ allowed: true, access_source: source }] })
+    const response = await GET(new Request('http://localhost/annual/ixbrl'), { params: Promise.resolve({ id: '2025' }) })
+    expect(response.status).toBe(200)
+    const xhtml = await response.text()
+    const facts = [...xhtml.matchAll(/(-?)<ix:nonFraction ([^>]+)>([^<]+)<\/ix:nonFraction>/g)]
+    function fact(name: string, amount: number, displayed = amount, context = 'period0') {
+      const rows = facts.filter(m => m[2].includes(':' + name + '"') && m[2].includes('contextRef="' + context + '"'))
+      expect.soft(rows.length, name).toBeGreaterThan(0)
+      for (const [, minus, attrs, value] of rows) {
+        const abs = Number(value.replaceAll(' ', ''))
+        expect.soft(attrs.includes('sign="-"') ? -abs : abs, name).toBe(amount)
+        expect.soft(minus ? -abs : abs, name).toBe(displayed)
+      }
+    }
+    fact('AretsResultatEgetKapital', previous, previous, 'balans1')
+    fact('AretsResultatEgetKapital', current, current, 'balans0')
+    fact('ForandringEgetKapitalBalanseratResultatBalanserasNyRakning', previous)
+    fact('ForandringEgetKapitalAretsResultatBalanserasNyRakning', -previous)
+    for (const column of ['BalanseratResultat', 'Totalt']) {
+      fact('ForandringEgetKapital' + column + 'ErhallnaAktieagartillskott', 1500)
+      fact('ForandringEgetKapital' + column + 'AterbetalningAktieagartillskott', 1500, -1500)
+      fact('ForandringEgetKapital' + column + 'Utdelning', 300, -300)
+    }
+    expect(xhtml).not.toContain('Övrig förändring')
+  })

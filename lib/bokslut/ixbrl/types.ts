@@ -40,6 +40,8 @@ export interface EgetKapitalForandring {
   /** Movement rows (whole SEK). */
   balanserasINyRakning: number
   utdelning: number
+  erhallnaAktieagartillskott: number
+  aterbetalningAktieagartillskott: number
   forandringAktiekapital: number
   /** Balanserat-column residual that is not utdelning/balansering. */
   ovrigForandringBalanserat: number

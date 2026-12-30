@@ -231,19 +231,24 @@ export async function buildIxbrlInput(
   const transferRow = equityMovements.find((row) =>
     /omföring av föregående års resultat/i.test(row.label),
   )
-  const dividendRow = equityMovements.find((row) => /beslutad utdelning/i.test(row.label))
   const resultRow = equityMovements.find((row) => row.row_kind === 'result')
-  const classifiedRows = equityMovements.filter(
-    (row) => row !== transferRow && row !== dividendRow && row !== resultRow,
-  )
   const balanserasINyRakning = transferRow?.balanserat_resultat ?? 0
-  const utdelning = Math.max(0, -(dividendRow?.balanserat_resultat ?? 0))
+  // Each concept occurs once per period. Aggregate repeated decisions by
+  // type, but do not net contributions against repayments.
+  let utdelning = 0
+  let erhallnaAktieagartillskott = 0
+  let aterbetalningAktieagartillskott = 0
+  let ovrigForandringBalanserat = 0
+  for (const row of equityMovements) {
+    if (row === transferRow || row === resultRow) continue
+    const amount = row.balanserat_resultat ?? 0
+    if (/^beslutad utdelning$/i.test(row.label) && amount < 0) utdelning -= amount
+    else if (/^aktieägartillskott$/i.test(row.label) && amount > 0) erhallnaAktieagartillskott += amount
+    else if (/^återbetalning av aktieägartillskott$/i.test(row.label) && amount < 0) aterbetalningAktieagartillskott -= amount
+    else ovrigForandringBalanserat += amount
+  }
   const forandringAktiekapital = equityMovements.reduce(
     (sum, row) => sum + (row.aktiekapital ?? 0),
-    0,
-  )
-  const ovrigForandringBalanserat = classifiedRows.reduce(
-    (sum, row) => sum + (row.balanserat_resultat ?? 0),
     0,
   )
   const egetKapital: EgetKapitalForandring = {
@@ -254,6 +259,8 @@ export async function buildIxbrlInput(
     ovrigaPoster,
     balanserasINyRakning,
     utdelning,
+    erhallnaAktieagartillskott,
+    aterbetalningAktieagartillskott,
     forandringAktiekapital,
     ovrigForandringBalanserat,
     aretsResultatRorelse: resultRow?.arets_resultat ?? aretsRes.ub,

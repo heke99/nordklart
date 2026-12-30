@@ -192,13 +192,30 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
     }
   }
   const i = parsed.data
+  const missing: string[] = []
+  // ÅRL 1:3 and ABL 9:1 have different monetary eliminations, but use
+  // the same average headcount for the same group and comparison year.
+  // On the parsed copy only, set disputed counts aside in both tests.
+  // Independent grounds (e.g. two financial criteria) still apply.
+  if (i.groupRole === 'parent' && i.groupHistory === 'established') {
+    for (const [sizeYear, auditYear, label] of [
+      ['groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår'],
+      ['groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan'],
+    ] as const) {
+      const sizeCount = i[sizeYear]?.employees
+      const auditCount = i[auditYear]?.employees
+      if (sizeCount == null || auditCount == null || sizeCount === auditCount) continue
+      missing.push(`Koncernens medelantal anställda för ${label} skiljer sig åt. Kontrollera antalet i både storleksprövningen och revisionsprövningen.`)
+      i[sizeYear] = { ...i[sizeYear], employees: undefined }
+      i[auditYear] = { ...i[auditYear], employees: undefined }
+    }
+  }
   const { version, versionReason } = selectVersion(i)
   const size = classify(i.regulatedMarket, exceeds(i.history, i.previous, i.penultimate, large))
   const groupSize = classifyGroup(i, size)
   const companyExceeds = exceeds(i.history, i.previous, i.penultimate, lower)
   const auditRequired = audit(i, companyExceeds)
   const reasons: string[] = []
-  const missing: string[] = []
   const check = (v: boolean | null | undefined, question: string, reason: string) => {
     if (v == null) missing.push(question)
     else if (v) reasons.push(reason)

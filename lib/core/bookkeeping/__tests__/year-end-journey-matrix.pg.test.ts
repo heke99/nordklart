@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { YearEndRpcResultSchema } from '@/lib/year-end/execution-error'
 import { describe, expect, it } from 'vitest'
 import { getPool, openUserTx, withUserContext } from '@/tests/pg/setup'
 import {
@@ -201,6 +202,20 @@ describe('year-end journey — the happy path an owner walks', () => {
     expect(replay.closing_entry_id).toBe(first.closing_entry_id)
     expect(replay.opening_balance_entry_id).toBe(first.opening_balance_entry_id)
     expect(replay.idempotent).toBe(true)
+
+    // The recovery read must identify the same close as both RPC responses.
+    const saved = await getPool().query(
+      `SELECT id, result_payload FROM public.year_end_runs
+       WHERE company_id=$1 AND fiscal_period_id=$2 AND idempotency_key=$3 AND status='closed'`,
+      [seed.companyId, seed.fiscalPeriodId, key],
+    )
+    expect(saved.rows).toHaveLength(1)
+    const receipt = YearEndRpcResultSchema.parse(saved.rows[0].result_payload)
+    expect(receipt).toMatchObject({ run_id: saved.rows[0].id, preview_id: previewId })
+    expect(YearEndRpcResultSchema.parse(first)).toEqual(receipt)
+    expect(YearEndRpcResultSchema.parse(replay)).toMatchObject({
+      run_id: receipt.run_id, preview_id: previewId, idempotent: true,
+    })
 
     // Exactly one closing entry regardless of how many times it was asked for.
     const { rows } = await getPool().query<{ count: string }>(

@@ -80,7 +80,8 @@ describe('ÅRL 1:3 and ABL 9:1', () => {
     expect(run({ articlesRequireAudit: true, ...unanswered }).auditRequired).toBe(true)
     expect(run({ registeredAuditorAtYearEnd: true, ...unanswered }).auditRequired).toBe(true)
     expect(run({ ...medium, ...unanswered }).auditRequired).toBe(true)
-    expect(run({ ...parent, auditGroupPrevious: higher, auditGroupPenultimate: higher, ...unanswered }).auditRequired).toBe(true)
+    expect(run({ ...parent, groupPrevious: higher, groupPenultimate: higher,
+      auditGroupPrevious: higher, auditGroupPenultimate: higher, ...unanswered }).auditRequired).toBe(true)
     expect(run({ voluntaryAuditorForYear: false }).auditRequired).toBe(false)
     expect(run({ voluntaryAuditorForYear: true }).auditRequired).toBe(true)
   })
@@ -92,8 +93,9 @@ describe('ÅRL 1:3 and ABL 9:1', () => {
     expect(run({ articlesRequireAudit: null })).toMatchObject({ auditRequired: null, status: 'eligible' })
     expect(run({ previous: above, penultimate: changed }).auditRequired).toBe(false)
     expect(run({ previous: above, penultimate: above }).auditRequired).toBe(true)
-    expect(run({ ...parent, auditGroupPrevious: above, auditGroupPenultimate: above }).auditRequired).toBe(true)
-    expect(run({ ...parent, auditGroupPrevious: above, auditGroupPenultimate: changed }).auditRequired).toBe(false)
+    const group = { ...parent, groupPrevious: above, auditGroupPrevious: above }
+    expect(run({ ...group, groupPenultimate: above, auditGroupPenultimate: above }).auditRequired).toBe(true)
+    expect(run({ ...group, groupPenultimate: changed, auditGroupPenultimate: changed }).auditRequired).toBe(false)
   })
 })
 
@@ -135,6 +137,41 @@ describe('Å3 — group formation and competing answers', () => {
     ...parent, groupHistory: 'first', groupPrevious: null, groupPenultimate: null,
   } as const
   const above = { ...higher, balance: 40_000_001, turnover: 80_000_001 }
+
+  it.each([
+    ['2025-07-01', '2026-06-30', 'previous', 'groupPrevious', 'föregående räkenskapsår'],
+    ['2025-07-01', '2026-12-31', 'previous', 'groupPenultimate', 'året dessförinnan'],
+    ['2026-02-01', '2027-01-31', 'new', 'groupPrevious', 'föregående räkenskapsår'],
+  ] as const)('Å3 separates monetary eliminations from conflicting headcounts %s – %s', (periodStart, periodEnd, version, year, description) => {
+    const four = { employees: 4, balance: 1_600_000, turnover: 2_500_000 }
+    const three = { ...four, employees: 3 }
+    const auditYear = year === 'groupPrevious' ? 'auditGroupPrevious' : 'auditGroupPenultimate'
+    const inputs = {
+      ...parent, periodStart, periodEnd, groupPrevious: four, groupPenultimate: four,
+      auditGroupPrevious: four, auditGroupPenultimate: four,
+    }
+    for (const groupConsolidated of [true, false]) {
+      const conflict = { ...inputs, groupConsolidated, [auditYear]: three }
+      const decision = run(conflict)
+      expect(decision).toMatchObject({ version, status: 'missing', auditRequired: null })
+      expect(decision.missing.join(' ')).toContain(description)
+      expect(decision.missing.join(' ')).toContain('medelantal anställda')
+      expect(conflict[auditYear].employees).toBe(3)
+      expect(run({ ...conflict, registeredAuditorAtYearEnd: true }).auditRequired).toBe(true)
+      expect(run({ ...conflict, [year]: three })).toMatchObject({ version, status: 'eligible', auditRequired: false })
+      expect(run({ ...inputs, groupConsolidated })).toMatchObject({ version, status: 'eligible', auditRequired: true })
+    }
+  })
+
+  it('Å3 resolves separate monetary audit grounds even when conflicting employee counts could change group size', () => {
+    const group = { employees: 50, balance: 40_000_001, turnover: 4_000_000 }
+    const audit = { ...group, employees: 51 }
+    const data = { ...parent, groupPrevious: group, groupPenultimate: group, auditGroupPrevious: audit, auditGroupPenultimate: audit }
+    expect(run(data)).toMatchObject({ status: 'missing', groupSize: null, auditRequired: true })
+    expect(run({ ...data, groupPrevious: audit, groupPenultimate: audit })).toMatchObject({
+      status: 'ineligible', groupSize: 'large', auditRequired: true,
+    })
+  })
 
   it('BFNAR 2006:11 p. 15 treats a newly formed group of a large parent as large in year one', () => {
     expect(run({ ...newGroup, previous: above, penultimate: above })).toMatchObject({

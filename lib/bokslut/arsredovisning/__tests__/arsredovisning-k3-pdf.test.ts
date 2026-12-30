@@ -303,6 +303,37 @@ it('Å4 renders K3 note numbers beside the corresponding BAS accounts in the PDF
   expect(text).toContain('Not 2 - Aktiekapital')
 })
 
+it('Å4 keeps both period labels and opposite signs across page breaks in a long K3 draft', async () => {
+  const data = makeMinimalK3Data()
+  data.prior_period = { id: 'prev', name: '2024' }
+  const pairs = Array.from({ length: 92 }, (_, i) => ({
+    label: `${4000 + i} Inköp av varor för försäljning till kunder och inköp av material för montage och service av sålda varor hos kund`,
+    amount: i % 2 ? -100.50 : 100.50,
+    prior_amount: i % 2 ? 200.50 : -200.50,
+  }))
+  data.resultatrakning = [...pairs, { label: 'Årets resultat', is_total: true, amount: 0, prior_amount: 0 }]
+  data.balansrakning.assets = pairs.map((line, i) => ({ ...line, label: `${1500 + i} Fordran` }))
+  data.balansrakning.equity_liabilities = []
+  data.balansrakning.total_assets = data.balansrakning.total_assets_prior = 0
+  data.balansrakning.total_equity_liabilities = data.balansrakning.total_equity_liabilities_prior = 0
+  const input = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true }))
+  const pages = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input, encoding: 'utf8' })
+    .split('\f').map(page => page.replace(/(\p{L})-\r?\n/gu, '$1').replace(/\s+/g, ' '))
+  for (const [section, heading, rows, total] of [
+    ['Resultaträkning', 'Post 2025 2024', pairs, 'Årets resultat 0 0'],
+    ['Balansräkning', 'Post 2025-12-31 2024', data.balansrakning.assets, 'Summa tillgångar 0 0'],
+  ] as const) {
+    const parts = pages.filter(page => page.includes(section + ' · Sida'))
+    expect(parts.length).toBeGreaterThan(1)
+    for (const page of parts) expect(page).toContain(heading)
+    for (const [i, row] of rows.entries()) {
+      const line = row.label + (i % 2 ? ' -101 201' : ' 101 -201')
+      expect(parts.filter(page => page.includes(line)), line).toHaveLength(1)
+    }
+    expect(parts.at(-1)).toContain(total)
+  }
+}, 30000)
+
 it('Å4 identifies missing K3 comparison figures even when a prior K2 source was verified', async () => {
   const data = makeMinimalK3Data()
   data.prior_period = { id: 'prev', name: '2024', source_type: 'manually_verified' }

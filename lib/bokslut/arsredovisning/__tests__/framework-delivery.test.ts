@@ -136,7 +136,8 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
     ['two repeated excesses', { history: 'established', previous: both, penultimate: both }, true],
     ['partial previous year', { history: 'established', previous: both, penultimate: { turnover: 3_000_001 } }, null],
     ['group after eliminations', { ...parent, auditGroupPenultimate: both }, true],
-    ['group with different pairs', { ...parent, auditGroupPenultimate: changed }, false],
+    ['group with different pairs', { ...parent, groupPenultimate: changed, auditGroupPenultimate: changed }, false],
+    ['group with contradictory headcounts', { ...parent, auditGroupPenultimate: changed }, null],
     ['articles', { articlesRequireAudit: true }, true],
     ['registered at year end', { registeredAuditorAtYearEnd: true }, true],
     ['voluntarily appointed auditor', { voluntaryAuditorForYear: true }, true],
@@ -157,7 +158,32 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
       expect(issue?.message).toMatch(/hänvisning.*revisionsberättelse/)
     }
     if (expected == null) expect(result.issues.some(item => item.code === 'FRAMEWORK_ASSESSMENT_REQUIRED')).toBe(true)
-    if (answers.history === 'first') expect(result.preflight_status).toBe('passed')
+    if (expected == null) expect(result.preflight_status).toBe('failed')
+    else if (answers.history === 'first') expect(result.preflight_status).toBe('passed')
+  })
+
+  it.each([
+    ['2025-07-01', '2026-06-30', 'first', 'previous'],
+    ['2025-07-01', '2026-12-31', 'first', 'new'],
+    ['2025-07-01', '2026-12-31', 'second', 'previous'],
+    ['2026-02-01', '2027-01-31', 'first', 'new'],
+  ] as const)('Å3 keeps audit separate for %s to %s, %s', async (periodStart, periodEnd, history, version) => {
+    const period = { period_start: periodStart, period_end: periodEnd }
+    for (const voluntaryAuditorForYear of [undefined, false, true]) {
+      const input = { ...first, periodStart, periodEnd, history, foreignBranch: false, voluntaryAuditorForYear }
+      const response = await post({ report_framework: 'k2', framework_assessment: input }, period, false, history === 'second' ? 1 : 0)
+      expect(response.status).toBe(200)
+      const { data } = await response.json()
+      expect(data.framework_version).toBe(version)
+      expect(assessFramework(data.framework_assessment)).toMatchObject({
+        status: 'eligible', version, auditRequired: voluntaryAuditorForYear ?? null,
+      })
+      const report = validData()
+      Object.assign(report.fiscal_period, period)
+      Object.assign(report, { framework_assessment: data.framework_assessment, framework_version: version })
+      const issues = annualIntegrityProblems(report)
+      expect(issues.some(issue => issue.code === 'FRAMEWORK_ASSESSMENT_REQUIRED')).toBe(voluntaryAuditorForYear === undefined)
+    }
   })
 
   it.each([undefined, null])('Å3 saves the draft but blocks finalization with a missing voluntary auditor answer (%s)', async voluntaryAuditorForYear => {

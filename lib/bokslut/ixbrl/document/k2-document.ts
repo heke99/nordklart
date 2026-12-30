@@ -442,33 +442,33 @@ export function generateK2IxbrlDocument(
               writer.money(
                 'ForandringEgetKapitalAretsResultatBalanserasNyRakning',
                 'period0',
-                ek.balanserasINyRakning,
-                { displayMinus: true },
+                // Both concepts describe an increase (decrease). The transfer
+                // has opposite signed facts, including when moving a loss.
+                -ek.balanserasINyRakning,
               ),
             ) +
             td(''),
         ),
       )
     }
-    if (ek.utdelning !== 0) {
+    for (const [label, concept, amount, displayMinus] of [
+      ['Utdelning', 'Utdelning', ek.utdelning, true],
+      ['Aktieägartillskott', 'ErhallnaAktieagartillskott', ek.erhallnaAktieagartillskott, false],
+      ['Återbetalning av aktieägartillskott', 'AterbetalningAktieagartillskott', ek.aterbetalningAktieagartillskott, true],
+    ] as const) {
+      if (!amount) continue
+      // The taxonomy describes dividends and repayments as decreases.
+      // Their positive facts are displayed as deductions in both columns.
       ekRows.push(
         el(
           'tr',
           {},
-          el('th', {}, 'Utdelning') +
+          el('th', {}, label) +
             td('') +
             (hasOvriga ? td('') : '') +
-            td(
-              writer.money('ForandringEgetKapitalBalanseratResultatUtdelning', 'period0', ek.utdelning, {
-                displayMinus: true,
-              }),
-            ) +
+            td(writer.money('ForandringEgetKapitalBalanseratResultat' + concept, 'period0', amount, { displayMinus })) +
             td('') +
-            td(
-              writer.money('ForandringEgetKapitalTotaltUtdelning', 'period0', ek.utdelning, {
-                displayMinus: true,
-              }),
-            ),
+            td(writer.money('ForandringEgetKapitalTotalt' + concept, 'period0', amount, { displayMinus })),
         ),
       )
     }

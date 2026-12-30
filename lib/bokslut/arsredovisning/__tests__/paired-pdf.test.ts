@@ -173,7 +173,13 @@ it('Å4 reconciles every PDF row and iXBRL fact over two years from SIE4 and sub
       return res
     }
     const input = Buffer.from(await (await read(pdf)).arrayBuffer())
-    const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input, encoding: 'utf8' })
+    const raw = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input, encoding: 'utf8' })
+    const balancePages = raw.split('\f').filter(page => page.includes('Balansräkning · Sida'))
+    expect(balancePages.length).toBeGreaterThan(1)
+    for (const page of balancePages) {
+      expect(page.replace(/\s+/g, ' ')).toContain('Post 2025-12-31 2024')
+    }
+    const text = raw
       // React-PDF may hyphenate a Swedish word at the column edge.
       .replace(/(\p{L})-\r?\n(?!(?:och|eller)\b)(?=\p{Ll})/gu, '$1')
       .replace(/\s+/g, ' ')
