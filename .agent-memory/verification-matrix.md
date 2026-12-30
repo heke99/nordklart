@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 1c028969
+
+Slutbygget 11b8a488 skapade 364 av 364 sidor och rutter. 8 434 av 8 434 enhetsprov i 668 filer passerade. Typkontroll, ESLint och projektkontroller passerade. Inga SQL-ändringar. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610. Sex prislänkar, fem skärmbredder, teamlänken och fyra avbrutna databasuppslag omprovades. Vid fyra kundbyten minskade antalet läsningar av kundöversikten från åtta till fyra. Under samtidig last gav 742 av 744 läsningar rätt innehåll på slutversionen. Två gav HTTP 503. Ett av elva påbörjade kundbyten nådde inte startsidan inom 90 sekunder. Se slutprov-omgang-105.md.
+
 ## 2026-12-30 — omprov till och med e66a1055
 
 Slutbygget e66a1055 skapade 363 av 363 sidor. 8 385 av 8 385 enhetsprov i 667 filer passerade. Typkontroll och projektkontroller passerade. ESLint gav tre tidigare konsolvarningar och inga fel. Inga SQL-ändringar i denna omgång. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610. Sex prislänkar, fem skärmbredder, teamlänken, fyra avbrutna databasuppslag och fyra API-vyer med simulerat tjänsteavbrott provades lokalt. Sista serien gav 248 av 248 godkända läsningar men de första kundbytena tog 20,22 och 21,11 sekunder. Se slutprov-omgang-104.md.
