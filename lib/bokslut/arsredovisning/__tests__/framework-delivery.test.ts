@@ -67,6 +67,51 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
   })
 
   it.each([
+    ['2025-06-30', '2026-11-30', 'first', 'previous'],
+    ['2025-07-01', '2026-11-30', 'first', 'previous'],
+    ['2025-07-01', '2026-12-31', 'first', 'new'],
+    ['2025-07-01', '2026-12-31', 'second', 'previous'],
+    ['2025-07-01', '2026-12-31', null, null],
+    ['2025-08-01', '2027-01-31', 'first', 'new'],
+  ] as const)('Å3 checks the same commencement dates for K2 and K3 (%s to %s, %s)',
+    async (periodStart, periodEnd, history, expected) => {
+      for (const framework of ['k2', 'k3'] as const) {
+        const dates = { periodStart, periodEnd, history }
+        const answers = framework === 'k3' ? dates : { ...first, ...dates }
+        const response = await post({
+          report_framework: framework, framework_assessment: answers,
+          framework_version: expected === 'previous' ? 'new' : 'previous',
+        }, { period_start: periodStart, period_end: periodEnd }, false, history === 'second' ? 1 : 0)
+        expect(response.status).toBe(200)
+        const { data } = await response.json()
+        expect(data).toMatchObject({ report_framework: framework, framework_version: expected, framework_assessment: answers })
+        if (framework === 'k2') {
+          const report = validData()
+          Object.assign(report.fiscal_period, { period_start: periodStart, period_end: periodEnd })
+          Object.assign(report, { framework_assessment: data.framework_assessment, framework_version: data.framework_version })
+          const blocked = () => annualIntegrityProblems(report).some(problem => problem.code === 'FRAMEWORK_ASSESSMENT_REQUIRED')
+          // A foreign branch disqualifies this company under new K2. An
+          // unresolved version cannot pass the annual assessment either.
+          expect(blocked()).toBe(expected !== 'previous')
+          report.framework_version = expected === 'previous' ? 'new' : 'previous'
+          expect(blocked()).toBe(true)
+        }
+      }
+    })
+
+  it('Å3 rejects 30 June 2025 to 31 December 2026 before choosing either version', async () => {
+    for (const report_framework of ['k2', 'k3']) {
+      const response = await post({
+        report_framework,
+        framework_assessment: { periodStart: '2025-06-30', periodEnd: '2026-12-31', history: 'first' },
+      }, { period_start: '2025-06-30', period_end: '2026-12-31' })
+      expect(response.status).toBe(400)
+      expect((await response.json()).errors[0].message).toContain('BFL 3 kap. 3 §')
+    }
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it.each([
     ['first', 1, 422], ['second', 1, 200], ['second', 2, 422], ['second', -1, 503], ['second', -2, 503],
   ] as const)('checks %s against %i earlier years even without a direct link', async (history, count, status) => {
     const response = await post({ report_framework: 'k2', framework_assessment: { ...first, history } }, year, false, count)
@@ -101,6 +146,7 @@ it('preserves matching answers and starts a fresh review when either date change
   expect(assessmentForPeriod(year, first, true)).toEqual({ ...first, history: undefined })
   const second = { ...first, history: 'second' } as const
   expect(assessmentForPeriod(year, second, true)).toBe(second)
+  expect(assessmentForPeriod(year, second, true, true)).toEqual({ ...second, history: undefined })
   for (const period of [{ ...year, period_start: '2025-02-01' }, { ...year, period_end: '2025-11-30' }]) {
     expect(assessmentForPeriod(period, first)).toEqual({ periodStart: period.period_start, periodEnd: period.period_end })
   }

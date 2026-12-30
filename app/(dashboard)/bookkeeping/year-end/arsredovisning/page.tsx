@@ -97,6 +97,11 @@ function matchesSignature(request: SignatureRequest, receipt: SignatureRequest |
     fb.agm_accounts_adopted === true, fb.certificate_signed_at ?? '', [day]))
 }
 
+function knownHistory(report: ArsredovisningData) {
+  const count = report.forvaltningsberattelse.flerarsoversikt.length
+  return { hasPrior: Boolean(report.prior_period) || count > 1, hasTwoPrior: count > 2 }
+}
+
 export default function ArsredovisningPage() {
   const params = useSearchParams()
   return <AnnualPeriod key={JSON.stringify([params.get('company_id'),params.get('period')])} />
@@ -230,7 +235,8 @@ function AnnualPeriod() {
         // unless they edit. Track both "current draft" and "last saved" so
         // we can disable Spara when there's nothing pending.
         setDescription(d.forvaltningsberattelse.description)
-        const answers = assessmentForPeriod(d.fiscal_period, d.framework_assessment, Boolean(d.prior_period))
+        const { hasPrior, hasTwoPrior } = knownHistory(d)
+        const answers = assessmentForPeriod(d.fiscal_period, d.framework_assessment, hasPrior, hasTwoPrior)
         setAssessment(answers)
         setSavedAssessment(d.framework_assessment ?? answers)
         setChosenFramework(d.accounting_framework)
@@ -944,6 +950,7 @@ function AnnualPeriod() {
   // PDF route reads persisted narrative from the new arsredovisning_narratives
   // table. The save button below writes overrides; the URL stays clean.
   const pdfUrl = `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/pdf${companySuffix}`
+  const { hasPrior, hasTwoPrior } = knownHistory(data)
 
   return (
     <div className="space-y-8">
@@ -1010,10 +1017,13 @@ function AnnualPeriod() {
             savedAssessment.periodEnd !== data.fiscal_period.period_end) && (
             <p role="alert">Den sparade regelprövningen avser andra datum. Gör en ny prövning för det aktuella räkenskapsåret.</p>
           )}
-          {data.prior_period && savedAssessment?.history === 'first' && (
-            <p role="alert">Det finns ett tidigare räkenskapsår. Kontrollera bolagets historik i regelprövningen.</p>
+          {((hasPrior && savedAssessment?.history === 'first') || (hasTwoPrior && savedAssessment?.history === 'second')) && (
+            <p role="alert">Det finns fler tidigare räkenskapsår än angivet. Kontrollera bolagets historik i regelprövningen.</p>
           )}
-          {assessment && chosenFramework === 'k2' && <FrameworkReview value={assessment} hasPrior={Boolean(data.prior_period)} onChange={setAssessment} />}
+          {assessment && chosenFramework && (
+            <FrameworkReview framework={chosenFramework} value={assessment} onChange={setAssessment}
+              hasPrior={hasPrior} hasTwoPrior={hasTwoPrior} />
+          )}
           {chosenFramework === 'k3' && <p>K3 behöver färdigställas externt. Kontrollera ingångsbalans, jämförelsetal och övergångsupplysningar enligt kapitel 35 vid första tillämpning.</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">

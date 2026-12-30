@@ -6,7 +6,13 @@ type Answers = FrameworkAssessmentInput
 const histories = { first:'Första året', second:'Andra året', established:'Tredje året eller senare' }
 const binary = { true:'Ja', false:'Nej' }
 
-export function FrameworkReview({ value, onChange, hasPrior = false, hasTwoPrior = false }: { value: Answers; hasPrior?: boolean; hasTwoPrior?: boolean; onChange: (input: Answers)=>void }) {
+export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = false, hasTwoPrior = false }: {
+  value: Answers
+  framework?: 'k2' | 'k3'
+  hasPrior?: boolean
+  hasTwoPrior?: boolean
+  onChange: (input: Answers) => void
+}) {
   const parsed = FrameworkAssessmentSchema.safeParse(value)
   const assessment = parsed.success ? assessFramework(parsed.data) : null
   const select = (field: keyof Answers, title:string, choices: Record<string,string> = binary) => (
@@ -59,6 +65,18 @@ export function FrameworkReview({ value, onChange, hasPrior = false, hasTwoPrior
       </label>)}
     </fieldset>
   )
+  const history = select('history', 'Vilket räkenskapsår är detta?', histories)
+  // The K3 commencement rule also distinguishes a first extended period
+  // from a later change of year. K2 eligibility questions do not apply here.
+  if (framework === 'k3') {
+    return <div className="grid gap-2 text-sm">
+      {history}
+      <p role="status">
+        {assessment?.version && <strong>{assessment.version === 'new' ? 'Ny K3-version. ' : 'Tidigare K3-version. '}</strong>}
+        {assessment?.versionReason ?? 'Kontrollera lämnade svar och räkenskapsårets datum.'}
+      </p>
+    </div>
+  }
   const parent = value.groupRole === 'parent'
   const newRules = value.periodStart >= '2026-01-01' || (value.history==='first' && value.periodStart > '2025-06-30' && value.periodEnd >= '2026-12-31')
   return <details className="rounded-lg border p-3 text-sm">
@@ -66,7 +84,7 @@ export function FrameworkReview({ value, onChange, hasPrior = false, hasTwoPrior
     <div className="mt-3 grid min-w-0 gap-3">
       <p>Utgå från företagets verkliga räkenskapsår, även om äldre år saknas i Nordklart.</p>
       {select('entity','Typ av aktiebolag',{private_ab:'Privat aktiebolag',public_ab:'Publikt aktiebolag'})}
-      {select('history','Vilket räkenskapsår är detta?',histories)}
+      {history}
       {select('regulatedMarket','Handlas företagets värdepapper på en reglerad eller motsvarande marknad?')}
       {select('specialRegulated','Gäller särskilda redovisningsregler, exempelvis för bank eller försäkring?')}
       {select('groupRole','Koncernroll',{standalone:'Fristående bolag',parent:'Moderföretag',subsidiary:'Dotterföretag'})}

@@ -144,6 +144,42 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     expect(mockServiceSupabase.rpc).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['2025-06-30', '2026-11-30', 'first', 409],
+    ['2025-06-30', '2026-12-31', 'first', 422],
+    ['2025-07-01', '2026-11-30', 'first', 409],
+    ['2025-07-01', '2026-12-31', 'first', 422],
+    ['2025-07-01', '2026-12-31', 'second', 409],
+    ['2025-07-01', '2026-12-31', null, 422],
+    ['2025-08-01', '2027-01-31', 'first', 422],
+  ] as const)('Å3 checks the foreign branch at checkout (%s to %s, %s)', async (periodStart, periodEnd, history, status) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2027-02-01T12:00:00Z'))
+      resetUser()
+      enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:'k2'}})
+      for (const data of [version, plan, product]) enqueueService({data})
+      enqueueService({data:{id:PERIOD_ID,period_start:periodStart,period_end:periodEnd,arsredovisning_narratives:[]}})
+      enqueueService({data:null,count:history === 'second' ? 1 : 0})
+      // An existing purchase stops the test immediately after the K2 check.
+      enqueueService({data:{id:'existing'}})
+      const result = await POST(checkoutRequest({
+        planVersionId:VERSION_ID, fiscalPeriodId:PERIOD_ID, frameworkAssessment:{
+          ...assessment, periodStart, periodEnd, history, foreignBranch:true,
+          crypto:'none', shareBasedPurchases:false, compoundInstruments:false,
+        },
+      }))
+      expect(result.status).toBe(status)
+      const message = (await result.json()).error
+      if (status === 409) expect(message).toMatch(/pågående eller aktivt/)
+      else if (periodStart === '2025-06-30') expect(mockServiceSupabase.from).not.toHaveBeenCalled()
+      else expect(message).toMatch(/Kontrollera K2/)
+      expect(mockServiceSupabase.rpc).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it.each(['audit-missing', 'auditor', 'group-missing', 'group-at-limit', 'group-over-limit'])(
     'Å3 separates K2 and audit assessment before purchase (%s)', async scenario => {
       resetUser()

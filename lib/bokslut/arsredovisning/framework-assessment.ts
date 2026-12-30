@@ -69,9 +69,13 @@ export function assessmentForPeriod(
   period: { period_start: string; period_end: string },
   saved?: FrameworkAssessmentInput | null,
   hasPrior = false,
+  hasTwoPrior = false,
 ): FrameworkAssessmentInput {
   if (saved?.periodStart === period.period_start && saved.periodEnd === period.period_end) {
-    return hasPrior && saved.history === 'first' ? { ...saved, history: undefined } : saved
+    if (((hasPrior || hasTwoPrior) && saved.history === 'first') || (hasTwoPrior && saved.history === 'second')) {
+      return { ...saved, history: undefined }
+    }
+    return saved
   }
   return { periodStart: period.period_start, periodEnd: period.period_end }
 }

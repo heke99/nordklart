@@ -81,8 +81,9 @@ try {
   for (const width of [390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } })
     page.setDefaultTimeout(10000)
-    const errors = [],
-      saves = []
+    const errors = [], saves = [], narrativeSaves = []
+    const extended = { ...periods[1], period_start: '2025-07-01', period_end: '2026-12-31' }
+    let testTransition = false
     page.on('pageerror', (err) => {
       errors.push(err.message)
       console.error(err.message)
@@ -99,7 +100,11 @@ try {
         return route.fulfill({ contentType: 'text/javascript', body: bundle.outputFiles[0].text })
       if (!url.pathname.startsWith('/api/bookkeeping/fiscal-periods')) return route.abort()
       assert.equal(url.searchParams.get('company_id'), 'client')
-      if (url.pathname.endsWith('/fiscal-periods')) return route.fulfill({ json: { data: periods } })
+      if (url.pathname.endsWith('/fiscal-periods')) return route.fulfill({ json: { data: testTransition ? [extended] : periods } })
+      if (testTransition && url.pathname.endsWith('/narrative')) {
+        narrativeSaves.push(req.postDataJSON())
+        return route.fulfill({ json: { data: narrativeSaves.at(-1) } })
+      }
       if (url.pathname.endsWith('/comparatives')) {
         saves.push(req.postDataJSON())
         return route.fulfill({
@@ -118,7 +123,8 @@ try {
           issues: [{ code: 'COMPARATIVE', message: 'Uppgifter saknas', actions }],
         },
       }
-      return route.fulfill({ json: { data: report(period), lifecycle } })
+      const data = testTransition ? { ...report(extended), accounting_framework: 'k3' } : report(period)
+      return route.fulfill({ json: { data, lifecycle } })
     })
     const selector = page.getByRole('combobox', { name: 'Räkenskapsår', exact: true })
     async function check(year) {
@@ -173,6 +179,29 @@ try {
     )
     assert.deepEqual(errors, [])
     console.log('F79 PASS', width, 'automatic, change, back, reload, direct, all three review actions')
+    // A company starting directly in K3 has no previously saved K2 answers.
+    testTransition = true
+    await page.goto(base + '&period=fy2025')
+    await check(2025)
+    const review = page.locator('#annual-report-narrative')
+    assert.equal(await review.getByLabel('Regelverk för detta räkenskapsår').inputValue(), 'k3')
+    const age = review.getByLabel('Vilket räkenskapsår är detta?')
+    assert.equal(await age.count(), 1)
+    await review.getByText('Ange om detta är verksamhetens första räkenskapsår.').waitFor()
+    await age.selectOption('second')
+    await review.getByText(/Tidigare K3-version/).waitFor()
+    await age.selectOption('first')
+    await review.getByText(/Ny K3-version/).waitFor()
+    assert.equal(await review.getByLabel(/filial utomlands/).count(), 0)
+    const saved = page.waitForResponse(response => response.url().includes('/narrative'))
+    await review.getByRole('button', { name: 'Spara texten' }).click()
+    await saved
+    assert.equal(narrativeSaves.at(-1)?.report_framework, 'k3')
+    assert.deepEqual(narrativeSaves.at(-1).framework_assessment, {
+      periodStart: extended.period_start, periodEnd: extended.period_end, history: 'first',
+    })
+    assert.deepEqual(errors, [])
+    console.log('Å3 PASS', width, 'K3 version choice and save with extended first year')
     await page.close()
   }
 } finally {
