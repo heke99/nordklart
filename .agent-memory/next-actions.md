@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-30 — omprov till och med 6eda49a
+
+Se docs/audits/system/slutprov.md för 20 återstående ID. Prioritera lönehistorik och bankfiler F100, signerat AGI-prov L1, moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.
+
 ## 2026-12-30 — omprov till och med bac9c72
 
 Se docs/audits/system/slutprov.md för 20 återstående ID. Prioritera lönehistorik och bankfiler F100, signerat AGI-prov L1, moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.

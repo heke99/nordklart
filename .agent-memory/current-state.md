@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 6eda49a
+
+297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, myndighetsinlämningar eller ändringar i drift. Kontoläsning i Stripe avbröts innan den gav svar. För KÖP-6 återstår prov med två testbetalningar och återbetalning. D2 behöver oberoende myndighetskvittenser. B7 behöver avstämning med verkligt underlag.
+
 ## 2026-12-30 — omprov till och med bac9c72
 
 297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Endast lokala migrationer 569 och 570. Bekräfta historisk omsättningsklass och orörda äldre AGI-frister samt verklig underskrift och arkivering av K1 separat. Befintliga prisversioner är oförändrade. Sju huvudpriser saknar senast kända kopplingar i drift och momsprovet i Stripe gav not_collecting.

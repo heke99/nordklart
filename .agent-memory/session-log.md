@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 6eda49a
+
+297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å3 kontrollerar årsval i båda köpsätten. D2 kräver att Bolagsverkets kontrollsvar och kvittens hör till rätt företag och handling. B7 stämmer av R28 mot årets upphovsmannaintäkt och två jämförelseår. R32 och R46 har fler gränsprov.
+
 ## 2026-12-30 — omprov till och med bac9c72
 
 297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

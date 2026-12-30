@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 6eda49a
+
+Riktad körning under arbetet gav 1 026 godkända prov. Chromium godkände NE vid 390 och 1 280 px. På a48b9cc byggdes 363 av 363 sidor. Den simulerade miljön kunde inte hämta publika priser. Hela enhetssviten gav 8 119 av 8 120. MCP-beskrivningarna uppskattades till 36 053 token mot gränsen 36 000. Efter förkortning i 6eda49a passerade 335 av 335 prov i 34 filer för MCP och NE, inklusive storlekskontrollen. Gränsen ändrades inte. Hela sviten och bygget upprepades inte efter textändringen. Typkontroll och projektets skyddskontroller godkända. ESLint gav 17 varningar om oanvända namn och inga fel. Ingen ny databasändring.
+
 ## 2026-12-30 — omprov till och med bac9c72
 
 Enhetssviten på 235d49a gav 8 086 av 8 086 i 655 filer. Bygget på samma kod genererade 363 av 363 sidor. Den syntetiska miljön saknade flera externa inställningar och hämtningen av publika priser misslyckades. Därefter tillkom migration 570 och prov i bac9c72. PostgreSQL med 569 migrationer gav 1 021 av 1 021 och med 570 migrationer 1 022 av 1 022 i 161 filer. Båda lokala databaserna har nu 570 migrationer. Tio riktade prov gick igenom efter uppgradering av den första kopian. PostgreSQL och PostgREST gav 75 av 75 efter att jämförelsen för planbyte även tog med momssatsen. Fem riktade prov med korta sidor passerade. K1 och regelval provades i Chromium vid 390 och 1 280 px. ESLint för ändrade filer, typkontroll och projektets skyddskontroller godkända. Överlappande körningar summeras inte.

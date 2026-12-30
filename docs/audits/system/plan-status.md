@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med bac9c72 den 30 december 2026
+## Verifiering till och med 6eda49a den 30 december 2026
+
+**297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [samtliga 20 slutprov](slutprov.md) och [årsval, kvittens och NE](slutprov-omgang-95.md).
+
+Å3 kontrollerar årsval i båda köpsätten. D2 kräver att Bolagsverkets kontrollsvar och kvittens hör till rätt företag och handling. B7 stämmer av R28 mot årets upphovsmannaintäkt och två jämförelseår. R32 och R46 har fler gränsprov.
+
+Riktad körning under arbetet gav 1 026 godkända prov. Chromium godkände NE vid 390 och 1 280 px. På a48b9cc byggdes 363 av 363 sidor. Den simulerade miljön kunde inte hämta publika priser. Hela enhetssviten gav 8 119 av 8 120. MCP-beskrivningarna uppskattades till 36 053 token mot gränsen 36 000. Efter förkortning i 6eda49a passerade 335 av 335 prov i 34 filer för MCP och NE, inklusive storlekskontrollen. Gränsen ändrades inte. Hela sviten och bygget upprepades inte efter textändringen. Typkontroll och projektets skyddskontroller godkända. ESLint gav 17 varningar om oanvända namn och inga fel. Ingen ny databasändring.
+
+Se docs/audits/system/slutprov.md för 20 återstående ID. Prioritera lönehistorik och bankfiler F100, signerat AGI-prov L1, moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.
+
+Inga skarpa betalningar, myndighetsinlämningar eller ändringar i drift. Kontoläsning i Stripe avbröts innan den gav svar. För KÖP-6 återstår prov med två testbetalningar och återbetalning. D2 behöver oberoende myndighetskvittenser. B7 behöver avstämning med verkligt underlag.
+
+## Tidigare verifiering till och med bac9c72 den 30 december 2026
 
 **297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 
