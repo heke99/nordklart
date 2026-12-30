@@ -1,3 +1,4 @@
+import { roundAnnualReportAmount } from './format'
 import { prepareGeneratedNotes, attachAnnualAnnotations, type AnnualAnnotation } from './note-references'
 import { columnProblems } from './k2-integrity'
 import { k2EquityRatio } from './k2-equity-ratio'
@@ -382,8 +383,8 @@ export async function buildArsredovisningData(
       .map(row => row.amount))
     const reserves = sumOre(accounts.filter(row => row.account_number.startsWith('21')).map(row => row.amount))
     k3Overview = {
-      net_revenue: Math.round(statement.netSales),
-      result_after_financial: Math.round(statement.resultAfterFinancial),
+      net_revenue: roundAnnualReportAmount(statement.netSales),
+      result_after_financial: roundAnnualReportAmount(statement.resultAfterFinancial),
       soliditet_pct: k2EquityRatio(balanceSheet.total_assets, equity, reserves),
     }
 
@@ -759,8 +760,8 @@ export async function buildFlerarsoversikt(
       const totals = currentModel.totals
       rows.push({
         year: period.name,
-        net_revenue: Math.round(currentModel.rr.Nettoomsattning.current),
-        result_after_financial: Math.round(totals.resultatEfterFinansiellaPoster.current),
+        net_revenue: roundAnnualReportAmount(currentModel.rr.Nettoomsattning.current),
+        result_after_financial: roundAnnualReportAmount(totals.resultatEfterFinansiellaPoster.current),
         soliditet_pct: k2EquityRatio(totals.tillgangar.current, totals.egetKapital.current,
           totals.obeskattadeReserver.current),
         data_missing: false,

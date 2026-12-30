@@ -18,7 +18,7 @@ import { roundOre } from '@/lib/money'
 import { roundAnnualReportAmount } from '../arsredovisning/format'
 import type { ConceptAmount, ConceptAmounts } from './types'
 
-export const K2_MAPPING_VERSION = 'k2-bas-2026-v1' as const
+export const K2_MAPPING_VERSION = 'k2-bas-2026-v2' as const
 
 export interface TrialBalanceRowLike {
   account_number: string

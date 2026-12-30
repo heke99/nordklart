@@ -2,7 +2,7 @@ import { isCalendarDate, signatureDay } from './annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { annualIntegrityProblems } from './k2-integrity'
 import type { ArsredovisningData } from './types'
-import { containsForbiddenAnnualReportCharacters } from './format'
+import { containsForbiddenAnnualReportCharacters, roundAnnualReportAmount } from './format'
 
 export type AnnualReportIssueScope = 'ledger' | 'annual_report' | 'presentation' | 'archive'
 export type AnnualReportIssueSeverity = 'blocking' | 'warning'
@@ -175,8 +175,8 @@ export function runAnnualReportPreflight(
     )
   }
 
-  const roundedAssets = Math.round(data.balansrakning.total_assets)
-  const roundedEquityLiabilities = Math.round(data.balansrakning.total_equity_liabilities)
+  const roundedAssets = roundAnnualReportAmount(data.balansrakning.total_assets)
+  const roundedEquityLiabilities = roundAnnualReportAmount(data.balansrakning.total_equity_liabilities)
   if (roundedAssets !== roundedEquityLiabilities) {
     add(
       issue(
@@ -367,7 +367,7 @@ export function runAnnualReportPreflight(
   if (
     latestOverview &&
     formalResultAfterFinancial != null &&
-    Math.round(latestOverview.result_after_financial) !== Math.round(formalResultAfterFinancial)
+    roundAnnualReportAmount(latestOverview.result_after_financial) !== roundAnnualReportAmount(formalResultAfterFinancial)
   ) {
     add(
       issue(

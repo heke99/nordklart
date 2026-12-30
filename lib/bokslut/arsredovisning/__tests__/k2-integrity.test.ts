@@ -116,3 +116,17 @@ it('Å4 never shifts an öre residual onto whole-krona share capital or sales', 
   expect(model.totals.aretsResultat.previous).toBe(47799)
   expect(model.warnings).toEqual([])
 })
+
+it('Å4 distinguishes the new mapping and reads historical negative half-kronor without overwriting the source', () => {
+  const prior = { ...overview, net_revenue: -99.5, result_after_financial: -120.5 }
+  const snapshot = { overview_snapshot: [prior] } as unknown as VerifiedComparativeSnapshot
+  expect(overviewRowFromSnapshot(snapshot, overview.year)).toMatchObject({
+    net_revenue: -100, result_after_financial: -121,
+  })
+  expect(prior.result_after_financial).toBe(-120.5)
+  const current = report()
+  expect(current.mappingVersion).toBe('k2-bas-2026-v2')
+  const historical = { ...report(), mappingVersion: 'k2-bas-2026-v1' as const }
+  expect(applyVerifiedComparativeSnapshot(current, historical).mappingVersion).toBe(current.mappingVersion)
+  expect(historical.mappingVersion).toBe('k2-bas-2026-v1')
+})

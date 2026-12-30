@@ -37,7 +37,7 @@ export interface K2FormalReportNode {
 
 export interface K2FormalReportModel {
   modelVersion: 'k2-risbs-2024-09-12-v1'
-  mappingVersion: typeof K2_MAPPING_VERSION
+  mappingVersion: 'k2-bas-2026-v1' | typeof K2_MAPPING_VERSION
   framework: 'k2'
   taxonomyEntryPointId: string
   taxonomyRegistryId: string

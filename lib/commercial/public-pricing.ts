@@ -1,7 +1,10 @@
 import 'server-only'
+import { createLogger } from '@/lib/logger'
 import { planMoney, planIntervalSuffix } from './price-display'
 
 import { createServiceClient } from '@/lib/supabase/server'
+
+const log = createLogger('pricing')
 
 /**
  * public_price_plans_v is security_invoker and granted to service_role only
@@ -40,7 +43,7 @@ function normalizePlan(row: Record<string, unknown>): PublicPricePlan | null {
   if ((typeof raw !== 'number' && typeof raw !== 'string') || !String(raw).trim() ||
       !Number.isFinite(amount) || amount < 0 || !/^[A-Z]{3}$/.test(currency) ||
       !['month', 'year', 'one_time'].includes(interval)) {
-    console.error('[pricing] invalid public plan price')
+    log.error('invalid public plan price')
     return null
   }
   return {
@@ -85,7 +88,7 @@ async function readPublicCatalogue(): Promise<PublicPricePlan[]> {
     .order('public_sort_order', { ascending: true })
 
   if (error) {
-    console.error('[pricing] public plans unavailable', { code: error.code, message: error.message })
+    log.error('public plans unavailable', { code: error.code, message: error.message })
     return []
   }
 
@@ -106,7 +109,7 @@ export async function getPublicPricePlan(planVersionId: string): Promise<PublicP
     .maybeSingle()
 
   if (error) {
-    console.error('[pricing] public plan unavailable', { code: error.code, message: error.message })
+    log.error('public plan unavailable', { code: error.code, message: error.message })
     return { ok: false }
   }
   if (!data) return { ok: true, plan: null }

@@ -1,3 +1,4 @@
+import { roundAnnualReportAmount } from './format'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { K2FormalReportModel } from '@/lib/bokslut/formal-report/k2-model'
 import type { FlerarsoversiktRow } from './types'
@@ -57,8 +58,8 @@ export function overviewRowFromSnapshot(
   if (!Number.isFinite(netRevenue) || !Number.isFinite(resultAfterFinancial)) return null
   return {
     year: fallbackYear,
-    net_revenue: Math.round(netRevenue),
-    result_after_financial: Math.round(resultAfterFinancial),
+    net_revenue: roundAnnualReportAmount(netRevenue),
+    result_after_financial: roundAnnualReportAmount(resultAfterFinancial),
     soliditet_pct: soliditet !== null && Number.isFinite(soliditet) ? soliditet : null,
   }
 }

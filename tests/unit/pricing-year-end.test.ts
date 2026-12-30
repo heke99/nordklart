@@ -12,7 +12,7 @@ vi.mock('@/lib/commercial/public-pricing', () => ({
     public_name: scope, company_form_scope: scope, plan_id: scope, plan_version_id: scope,
     plan_code: scope, audience_type: scope === 'agency' ? 'agency' : 'company',
     features_json: scope === 'without' ? [] : [{ code: 'year_end.projects', name: 'Bokslut' }],
-    monthly_price_ex_vat: 100, currency: 'SEK', billing_interval: 'month', cta_label: 'Välj plan', cta_href: '/register',
+    monthly_price_ex_vat: 199.5, currency: scope === 'without' ? 'EUR' : 'SEK', billing_interval: 'month', cta_label: 'Välj plan', cta_href: '/register',
   })),
 }))
 
@@ -41,4 +41,12 @@ it('Å3 conditions public price claims on catalogue features and company form', 
 
 it('Å3 states the same limits on the public one-time purchase page', () => {
   expect(renderToStaticMarkup(BokslutPage())).toContain('K3 är endast ett utkast')
+})
+
+it('Å1 shows fractional prices and suppresses a monthly minimum across currencies', async () => {
+  const html = renderToStaticMarkup(await PriserPage()).replace(/\s/g, ' ')
+  expect(html).toContain('199,50 kr')
+  expect(html).toContain('199,50 €')
+  expect(html).not.toContain('Företag från')
+  expect(html).toContain('Byrå från')
 })
