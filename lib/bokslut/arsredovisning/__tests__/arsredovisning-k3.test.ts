@@ -712,7 +712,7 @@ describe('Å3 saved annual decisions after a company default change', () => {
     const blocked = async () => annualIntegrityProblems(await read()).some(p => p.code === 'FRAMEWORK_ASSESSMENT_REQUIRED')
     await save({ report_framework: initialFramework, framework_version: version, framework_assessment: answers })
     settings.accountingFramework = initialFramework === 'k2' ? 'k3' : 'k2'
-    return { save, read, blocked, row, answers, version, writes } as const
+    return { save, read, blocked, row, answers, version, writes, period, db } as const
   }
 
   it.each([
@@ -730,6 +730,64 @@ describe('Å3 saved annual decisions after a company default change', () => {
     })
     expect(Boolean(data.kassaflodesanalys)).toBe(framework === 'k3')
     if (framework === 'k2') expect(await blocked()).toBe(false)
+  })
+
+  it.each([['2025', 0], ['2026', 100]] as const)('Å3/Å4 builds a first year in %s without inventing comparisons', async (year, result) => {
+    const { read, save, period, db } = await scenario(year, 'k2')
+    await save({ in_liquidation: false, resultatdisposition: 'Hela resultatet balanseras.' })
+    vi.mocked(fetchAllRows).mockResolvedValueOnce([period])
+    const balance = (account_number: string, net: number) => ({
+      account_number, account_name: account_number, account_class: Number(account_number[0]),
+      opening_debit: 0, opening_credit: 0, period_debit: Math.max(0, net), period_credit: Math.max(0, -net),
+      closing_debit: Math.max(0, net), closing_credit: Math.max(0, -net),
+    })
+    mockedTrialBalance.mockImplementation(async (_db, _company, _period, opts) => ({
+      rows: [balance('1930', 25000 + result), balance('2081', -25000), balance(opts?.excludeYearEndClosing ? '3001' : '2099', -result)],
+      totalDebit: 25000 + result, totalCredit: 25000 + result, isBalanced: true,
+    }))
+    const annualReport = await read()
+    expect(annualIntegrityProblems(annualReport)).toEqual([])
+    expect(annualReport.prior_period).toBeNull()
+    const model = annualReport.formal_report!
+    for (const section of [model.rr, model.br, model.totals]) {
+      expect(Object.values(section).every(value => value.previous === null)).toBe(true)
+    }
+    const { buildIxbrlInput } = await import('../../ixbrl/build-input')
+    const { digitalIntegrityProblems } = await import('../k2-integrity')
+    const source = createClient('http://127.0.0.1', 'synthetic', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: async (url, init) => {
+        const table = new URL(String(url)).pathname.split('/').at(-1)
+        if (table === 'fiscal_periods') return Response.json(new Headers(init?.headers).get('accept')?.includes('object') ? period : [period])
+        if (table === 'employees') return Response.json([])
+        if (table === 'year_end_runs') return Response.json([{preview_id: 'approved'}])
+        if (table === 'year_end_profit_dispositions') return Response.json([{
+          proposed_dividend: 0, free_equity: result, current_year_result: result, carried_forward: result,
+        }])
+        throw new Error('Oväntad tabell')
+      } },
+    })
+    const digitalDb = { from: (table: string) => table === 'arsredovisning_signature_requests'
+      ? db.from(table) : source.from(table) } as typeof db
+    const ix = await buildIxbrlInput(digitalDb, 'co1', period.id, { annualReport })
+    expect(digitalIntegrityProblems(ix)).toEqual([])
+    expect(ix.medelantalAnstallda.previous).toBeNull()
+    expect(ix.previousPeriod).toBeNull()
+    expect(ix.isFirstFiscalYear).toBe(true)
+    expect.soft(annualReport.warnings.join(' ')).not.toContain('Importera föregående')
+    expect(annualReport.forvaltningsberattelse.egen_kapital_changes).toMatchObject([
+      { row_kind: 'result', amount: ix.forvaltningsberattelse.egetKapital.aretsResultatRorelse },
+      { row_kind: 'closing', amount: 25000 + result },
+    ])
+  })
+
+  it('Å3 still requests prior equity when the first year is unconfirmed', async () => {
+    const { read, row, period } = await scenario('2025', 'k2')
+    vi.mocked(fetchAllRows).mockResolvedValueOnce([period])
+    row.framework_assessment = null
+    const annualReport = await read()
+    expect(annualReport.warnings.join(' ')).toContain('Importera föregående')
+    expect(annualReport.forvaltningsberattelse.egen_kapital_changes).toMatchObject([{ row_kind: 'closing' }])
   })
 
   it('keeps an old assessment without a framework open when the company default becomes K2', async () => {

@@ -1,6 +1,7 @@
 import { roundAnnualReportAmount } from './format'
 import { prepareGeneratedNotes, attachAnnualAnnotations, type AnnualAnnotation } from './note-references'
 import { columnProblems } from './k2-integrity'
+import { assessFramework } from './framework-assessment'
 import { k2EquityRatio } from './k2-equity-ratio'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
@@ -94,7 +95,7 @@ export async function buildArsredovisningData(
       .select('entity_type, accounting_framework')
       .eq('id', companyId)
       .maybeSingle(),
-    fetchAllRows(({ from, to }) =>
+    fetchAllRows<PeriodRow>(({ from, to }) =>
       supabase
         .from('fiscal_periods')
         .select('id, name, period_start, period_end')
@@ -369,11 +370,18 @@ export async function buildArsredovisningData(
         reason: String(row.reason),
       })),
     )
+    // A missing link alone does not establish that the business is new.
+    const assessment = narrative?.framework_assessment
+    const firstYear = assessment?.history === 'first' && narrative?.report_framework === 'k2'
+      && assessment.periodStart === period.period_start && assessment.periodEnd === period.period_end
+      && assessFramework(assessment).status === 'eligible' && !period.previous_period_id
+      && periodList.at(-1)?.id === period.id // periods are ordered newest first
     const equityRollforward = await buildK2EquityRollforward(
       supabase,
       companyId,
       fiscalPeriodId,
       formal_report,
+      { firstYear },
     )
     egen_kapital_changes = equityRollforward.rows
     equityWarnings.push(...equityRollforward.warnings)
@@ -412,7 +420,7 @@ export async function buildArsredovisningData(
     supabase,
     companyId,
     fiscalPeriodId,
-    (periodList ?? []) as Array<{ id: string; name: string; period_start: string; period_end: string }>,
+    periodList,
     accountingFramework,
     verifiedComparative,
     formal_report,

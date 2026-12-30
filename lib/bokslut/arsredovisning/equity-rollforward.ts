@@ -80,6 +80,7 @@ export async function buildK2EquityRollforward(
   companyId: string,
   fiscalPeriodId: string,
   model: K2FormalReportModel,
+  { firstYear = false }: { firstYear?: boolean } = {},
 ): Promise<EquityRollforwardResult> {
   const warnings: string[] = []
   const opening = components(model, 'previous')
@@ -88,6 +89,21 @@ export async function buildK2EquityRollforward(
     return {
       rows: [],
       warnings: ['Eget kapital kunde inte läsas från den kanoniska balansräkningen.'],
+      reconciled: false,
+    }
+  }
+  const currentResultMovement: EquityComponents = { ...ZERO, aretsResultat: closing.aretsResultat }
+  if (!opening && firstYear) {
+    // Match the digital statement without assuming a zero opening balance
+    // or describing the closing share capital as an issue.
+    return {
+      rows: [
+        row('Årets resultat', currentResultMovement, 'result'),
+        row('Utgående balans', closing, 'closing'),
+      ],
+      warnings: [
+        'Första räkenskapsåret visas årets resultat och utgående eget kapital. Kontrollera övriga kapitalförändringar mot bokföringen.',
+      ],
       reconciled: false,
     }
   }
@@ -159,10 +175,6 @@ export async function buildK2EquityRollforward(
     )
   }
 
-  const currentResultMovement: EquityComponents = {
-    ...ZERO,
-    aretsResultat: closing.aretsResultat,
-  }
   running.aretsResultat = roundOre(running.aretsResultat + closing.aretsResultat)
   rows.push(row('Årets resultat', currentResultMovement, 'result'))
 
