@@ -16,6 +16,20 @@ describe('Skatteverket dashboard reads', () => {
     expect(await readSkv('status')).toEqual({ data: null, error })
   })
 
+  it.each([{ expiresAt: '' }, { environment: 'unknown' }, { disabled: 'false' }])(
+    'rejects malformed connection details %o and accepts a fresh status',
+    async fault => {
+      const connected = {
+        connected: true, expired: false, canRefresh: true, scope: 'test',
+        expiresAt: '2030-01-01T10:00:00.000Z', environment: 'test', disabled: false,
+      }
+      vi.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({ ...connected, ...fault }))
+        .mockResolvedValueOnce(Response.json(connected))
+      expect(await readSkv('status')).toEqual({ data: null, error: 'unavailable' })
+      expect(await readSkv('status')).toEqual({ data: connected, error: null })
+    }
+  )
+
   it('distinguishes a missing connection from a timeout and permits a fresh GET', async () => {
     const fetch = vi.spyOn(global, 'fetch').mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
       .mockResolvedValueOnce(Response.json({ connected: false, environment: 'test' }))

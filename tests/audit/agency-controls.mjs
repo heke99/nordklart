@@ -17,7 +17,7 @@ const mocks={
   '@/lib/supabase/server':'export const createClient=async()=>window.db, createServiceClient=()=>window.db',
   '@/lib/auth/platform':'export const requirePlatformRole=async()=>{}',
   '@/lib/company/actions':'export const switchCompany=async()=>({error:"offline"})',
-  '@/lib/access/company':'export const listAccessibleCompanies=async()=>window.owned',
+  '@/lib/access/company':'export const listAccessibleCompanies=async()=>{window.directoryReads++;return window.owned}',
   '@/lib/agency/commercial':'export const AGENCY_ADMIN_ROLES=["agency_owner","agency_admin"]',
   '@/lib/email/invite-templates':'export const AGENCY_INVITE_ROLE_LABELS={accountant:"Redovisningskonsult"}',
 }
@@ -31,6 +31,7 @@ import {CompanyAgencyLinksSection} from './components/settings/CompanyAgencyLink
 import {CompanyMembersSection} from './components/settings/CompanyMembersSection'
 import Tic from './components/extensions/general/TicWorkspace'
 const root=createRoot(document.querySelector('main'))
+window.directoryReads=0
 window.owned=[{companyId:'C',name:'Prov AB',canManageCompany:true,accessSource:'direct'}]
 window.tables={
   agency_members:['A','B'].map((agency_id,i)=>({agency_id,agencies:{name:'Byrå '+agency_id},id:'self'+agency_id,status:'active',role:i?'accountant':'agency_owner',user_id:'me'})),
@@ -133,6 +134,20 @@ async function F118(page){
   await show(page,'team')
   assert.equal(await sections.count(),1)
   assert.equal(await button(page,'Bjud in medarbetare').count(),0)
+}
+
+async function F17(page){
+  await page.evaluate(()=>{for(const member of tables.agency_members)member.role='accountant'})
+  await show(page,'clients')
+  assert.equal(await button(page,'Öppna Prov AB').count(),1)
+  assert.equal(await page.evaluate(()=>directoryReads),0,'active clients should use the overview without a second directory')
+  await page.evaluate(()=>{tables.agency_clients[0].status='ended'})
+  await show(page,'clients')
+  assert.equal(await page.evaluate(()=>directoryReads),1,'history still needs the accessible names')
+  assert.match(await page.locator('li').innerText(),/Prov AB/)
+  await page.evaluate(()=>{tables.agency_clients[0].status='active';tables.agency_members[1].role='agency_admin'})
+  await show(page,'clients')
+  assert.equal(await page.evaluate(()=>directoryReads),2,'invitations must load the directory for any administrator membership')
 }
 
 async function F119(page){
@@ -252,7 +267,7 @@ if(process.argv.includes('--orca')){
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try{
   for(const width of [390,1280]){
-    for(const test of [F118,F119,F145,F147,F123,F159]){
+    for(const test of [F17,F118,F119,F145,F147,F123,F159]){
       if(process.argv.length>2 && !process.argv.includes(test.name))continue
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:true})
       page.setDefaultTimeout(7500)

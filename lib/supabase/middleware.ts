@@ -115,6 +115,18 @@ export async function updateSession(request: NextRequest) {
 
   // Protected routes - require authentication
   if (!user) {
+    // A provider outage does not establish that the session expired.
+    // Stop this request but leave the selected company intact on retry.
+    if (authError && (
+      authError.name === 'AuthRetryableFetchError' ||
+      authError.status === 429 || (authError.status ?? 0) >= 500 ||
+      (!authError.status && authError.message === 'fetch failed')
+    )) {
+      return new NextResponse('Inloggningstjänsten svarar inte just nu. Försök igen om en stund.', {
+        status: 503,
+        headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+      })
+    }
     const requestedPath = `${request.nextUrl.pathname}${request.nextUrl.search}`
     const url = request.nextUrl.clone()
     url.pathname = '/login'

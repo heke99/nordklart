@@ -23,8 +23,11 @@ export function activeYearEndPurchase(row: YearEndPurchase, now = Date.now()) {
     (row.permanent_access === true || row.access_expires_at === null || Date.parse(row.access_expires_at) > now)
 }
 
+export const annualReportScope =
+  'För aktiebolag prövas rätten att använda K2 för varje räkenskapsår. K3 är endast ett utkast och måste färdigställas och lämnas in utanför Nordklart.'
+
 export function yearEndDescription(entity?: string | null) {
-  if (entity === 'aktiebolag') return 'Ladda upp SIE och förbered bokslut och INK2. För årsredovisningen finns K2 efter regelprövning. K3 är endast ett utkast.'
+  if (entity === 'aktiebolag') return 'Ladda upp SIE och förbered bokslut och INK2. ' + annualReportScope
   if (entity === 'enskild_firma') return 'Ladda upp SIE och förbered bokslut och utkast till NE-bilaga för enskild firma.'
   return 'Ladda upp SIE och förbered bokslut. Kontrollera vilka handlingar som stöds för din företagsform före köp.'
 }

@@ -56,9 +56,11 @@ export async function readSkv<K extends keyof Reads>(path: K): Promise<
     if (res.status === 503 && body?.code === 'EXTENSION_DISABLED') return { data: null, error: 'disabled' }
     if (!res.ok || !body || body.error) return { data: null, error: 'unavailable' }
     const valid = path === 'status'
-      ? typeof body.connected === 'boolean' && (!body.connected ||
+      ? (body.environment === undefined || body.environment === 'prod' || body.environment === 'test') &&
+        (body.disabled === undefined || typeof body.disabled === 'boolean') &&
+        typeof body.connected === 'boolean' && (!body.connected ||
         (typeof body.scope === 'string' && typeof body.expiresAt === 'string' &&
-         typeof body.expired === 'boolean' && typeof body.canRefresh === 'boolean'))
+         Number.isFinite(Date.parse(body.expiresAt)) && typeof body.expired === 'boolean' && typeof body.canRefresh === 'boolean'))
       : path === 'skattekonto/saldo'
         ? body.data === null || validBalance(body.data)
         : validEntries(body.data?.booked, 'booked') && validEntries(body.data?.upcoming, 'upcoming')

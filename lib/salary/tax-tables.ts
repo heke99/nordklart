@@ -356,21 +356,27 @@ export async function fetchKommunTaxRates(year: number): Promise<Array<{
     }
 
     const data = await response.json() as {
-      resultCount?: number
+      resultCount: number
+      offset: number
       results: Array<{
+        'år': string
         'kommun': string
         'summa, exkl. kyrkoavgift': string
       }>
     }
 
-    if (data.resultCount !== undefined) {
-      if (!Number.isSafeInteger(data.resultCount) || data.resultCount < 0 ||
-          data.resultCount > MAX_ROWS || (expected !== undefined && expected !== data.resultCount)) {
-        throw new Error('Invalid municipality result count')
-      }
-      expected = data.resultCount
+    // A replayed page can have the right length while omitting municipalities.
+    // Validate the provider's page and income year before caching any rates.
+    if (data.offset !== offset || !Array.isArray(data.results) || data.results.length > PAGE_SIZE) {
+      throw new Error('Invalid municipality page')
     }
+    if (!Number.isSafeInteger(data.resultCount) || data.resultCount < 0 ||
+        data.resultCount > MAX_ROWS || (expected !== undefined && expected !== data.resultCount)) {
+      throw new Error('Invalid municipality result count')
+    }
+    expected = data.resultCount
     for (const r of data.results) {
+      if (String(r.år) !== String(year)) throw new Error('Incorrect municipality income year')
       const kommun = normalizeKommunName(r.kommun)
       const raw = String(r['summa, exkl. kyrkoavgift']).trim()
       const rate = Number(raw.replace(',', '.'))
@@ -378,11 +384,13 @@ export async function fetchKommunTaxRates(year: number): Promise<Array<{
       if (!kommun || !/^\d+(?:[.,]\d+)?$/.test(raw) || table < 29 || table > 42) {
         throw new Error('Invalid municipality tax data')
       }
-      if (!byKommun.has(kommun)) byKommun.set(kommun, rate)
+      const existing = byKommun.get(kommun)
+      if (existing === undefined) byKommun.set(kommun, rate)
+      else if (Math.ceil(existing - 0.5) !== table) throw new Error('Conflicting municipality tax tables')
     }
 
     offset += data.results.length
-    if (expected !== undefined && (offset > expected || (data.results.length < PAGE_SIZE && offset < expected))) {
+    if (offset > expected || (data.results.length < PAGE_SIZE && offset < expected)) {
       throw new Error('Incomplete municipality list')
     }
     if (offset === expected || data.results.length < PAGE_SIZE) break

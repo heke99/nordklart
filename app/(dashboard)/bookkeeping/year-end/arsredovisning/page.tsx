@@ -87,6 +87,16 @@ type FiscalPeriodReopenRequest = {
   reopened_at?: string | null
 }
 
+function matchesSignature(request: SignatureRequest, receipt: SignatureRequest | undefined, report: ArsredovisningData) {
+  if (!receipt || receipt.id !== request.id || receipt.status !== 'signed' ||
+      receipt.company_id !== request.company_id || receipt.fiscal_period_id !== report.fiscal_period.id ||
+      receipt.role !== request.role || typeof receipt.signed_at !== 'string') return false
+  const day = validSignatureDay(receipt.signed_at, report.fiscal_period.period_end)
+  const fb = report.forvaltningsberattelse
+  return Boolean(day && !annualDateError(report.fiscal_period.period_end, fb.report_date ?? '', fb.agm_date ?? '',
+    fb.agm_accounts_adopted === true, fb.certificate_signed_at ?? '', [day]))
+}
+
 export default function ArsredovisningPage() {
   const params = useSearchParams()
   return <AnnualPeriod key={JSON.stringify([params.get('company_id'),params.get('period')])} />
@@ -197,8 +207,8 @@ function AnnualPeriod() {
     let cancelled = false
     Promise.all([
       fetch(`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning${companySuffix}`).then((r) => r.json()),
-      fetch(`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/signatures${companySuffix}`).then((r) =>
-        r.json(),
+      fetch(`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/signatures${companySuffix}`).then(async (r) =>
+        r.ok ? r.json() : null,
       ),
       fetch(`/api/bookkeeping/fiscal-periods/${periodId}/reopen${companySuffix}`).then((r) => r.json()),
     ])
@@ -206,6 +216,10 @@ function AnnualPeriod() {
         if (cancelled) return
         if (arBody?.error || !arBody?.data) {
           setError(getYearEndApiErrorMessage(arBody, 'Kunde inte hämta årsredovisning'))
+          return
+        }
+        if (sigBody?.error || !Array.isArray(sigBody?.data)) {
+          setError('Kunde inte läsa årets undertecknare. Läs in sidan igen.')
           return
         }
         const d = arBody.data as ArsredovisningData
@@ -268,7 +282,7 @@ function AnnualPeriod() {
         setSavedParentOrgNr(d.disclosures.parent_company_org_number ?? '')
         setParentCity(d.disclosures.parent_company_city ?? '')
         setSavedParentCity(d.disclosures.parent_company_city ?? '')
-        setSignatures((sigBody.data ?? []) as SignatureRequest[])
+        setSignatures(sigBody.data as SignatureRequest[])
         setReopenRequests((reopenBody?.data ?? []) as FiscalPeriodReopenRequest[])
       })
       .catch(() => {
@@ -442,7 +456,8 @@ function AnnualPeriod() {
   ])
 
   const handleMarkSigned = useCallback(
-    async (signatureId: string) => {
+    async (signature: SignatureRequest) => {
+      const signatureId = signature.id
       if (!periodId) return
       if (!data) return
       const signedAt = window.prompt('Ange den verkliga underskriftsdagen (ÅÅÅÅ-MM-DD)', stockholmToday())?.trim()
@@ -471,9 +486,13 @@ function AnnualPeriod() {
           })
           return
         }
-        setSignatures((prev) =>
-          prev.map((s) => (s.id === signatureId ? (body.data as SignatureRequest) : s)),
-        )
+        const receipt = body?.data as SignatureRequest | undefined
+        if (body?.error || !receipt || !matchesSignature(signature, receipt, data) ||
+            receipt.signer_name !== signature.signer_name || receipt.bankid_signature_data ||
+            signatureDay(receipt.signed_at) !== signedAt) {
+          throw new Error('Underskriftsdagen kunde inte bekräftas för denna version. Läs in sidan igen.')
+        }
+        setSignatures((prev) => prev.map((s) => s.id === signatureId ? receipt : s))
         toast({ title: 'Underskrift registrerad' })
         await refreshAnnualReportState()
       } catch (err) {
@@ -1360,7 +1379,7 @@ function AnnualPeriod() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => void handleMarkSigned(sig.id)}
+                      onClick={() => void handleMarkSigned(sig)}
                       disabled={lifecycle?.annual_report_locked || hasUnsavedNarrative}
                     >
                       Markera som signerad
@@ -1386,19 +1405,20 @@ function AnnualPeriod() {
                 signature_request_id: bankIdSignFor.id,
                 fiscal_period_id: periodId,
               }}
-              onSigned={async () => {
+              onSigned={async (consentId) => {
                 setBankIdSignFor(null)
                 try {
                   const res = await fetch(
                     `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/signatures${companySuffix}`,
                   )
                   if (!res.ok) throw new Error()
-                  const { data: requests } = await res.json() as { data: SignatureRequest[] }
-                  if (!Array.isArray(requests)) throw new Error()
+                  const { data: requests, error } = await res.json() as { data: SignatureRequest[]; error?: unknown }
+                  if (error || !Array.isArray(requests)) throw new Error()
+                  const signed = requests.find(s => s.id === bankIdSignFor.id)
+                  if (!consentId || signed?.bankid_signature_data?.consent_id !== consentId ||
+                      !matchesSignature(bankIdSignFor, signed, data)) throw new Error()
                   setSignatures(requests)
                   await refreshAnnualReportState()
-                  const signed = requests.find(s => s.id === bankIdSignFor.id && s.status === 'signed')
-                  if (!signed || !validSignatureDay(signed.signed_at, data.fiscal_period.period_end)) throw new Error()
                   toast({ title: 'Godkänd med BankID' })
                 } catch {
                   toast({ title: 'Kunde inte bekräfta underskriften för denna version. Läs in sidan igen.', variant: 'destructive' })

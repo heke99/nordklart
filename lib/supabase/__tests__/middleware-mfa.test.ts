@@ -175,10 +175,26 @@ describe('middleware session lifetime', () => {
     expect(res.cookies.get('nordklart-last-activity')?.value).toMatch(/^\d+$/)
   })
 
-  it('does not revoke sessions on a transient auth error', async () => {
-    getUser.mockResolvedValue({ data: { user: null }, error: new Error('fetch failed') })
-    await updateSession(req('/dashboard'))
+  it.each([
+    new Error('fetch failed'),
+    { name: 'AuthRetryableFetchError', status: 0 },
+    { status: 429 },
+    { status: 503 },
+  ])('reports a temporary interruption without losing the company selection (%o)', async error => {
+    getUser.mockResolvedValue({ data: { user: null }, error })
+    const response = await updateSession(withCookie('/agency/clients', 'nordklart-company-id=selected'))
+    expect(response.status).toBe(503)
+    expect(response.headers.has('location')).toBe(false)
+    expect(response.headers.get('cache-control')).toContain('no-store')
+    expect(response.cookies.has('nordklart-company-id')).toBe(false)
     expect(signOut).not.toHaveBeenCalled()
+  })
+
+  it('still offers login when there is no session', async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: { name: 'AuthSessionMissingError', status: 400 } })
+    const response = await updateSession(withCookie('/agency/clients', 'nordklart-company-id=selected'))
+    expect(response.headers.get('location')).toContain('/login?next=%2Fagency%2Fclients')
+    expect(response.cookies.get('nordklart-company-id')?.value).toBe('')
   })
 })
 

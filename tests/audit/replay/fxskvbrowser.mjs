@@ -42,8 +42,17 @@ import { SkatteverketConnectPanel as Panel } from './components/settings/Skattev
 import Tax from './app/(dashboard)/skattekonto/page'
 import {useState} from 'react'
 window.state='offline'
+const schedule=window.setTimeout.bind(window)
+window.setTimeout=(fn,ms,...args)=>schedule(fn,ms===35000?75:ms,...args)
 window.fetch=async (url,options)=>{
  if(window.state==='offline') return Response.json({code:'EXTENSION_DISABLED'},{status:503})
+ if(url.includes('kommuner') && window.state==='bad') return Response.json({data:{year:2026,kommuner:[{kommun:'Kalmar',tableNumber:99,totalRate:32.7}]}})
+ if(url.includes('kommuner') && window.state==='slow') {
+   return new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>{
+     window.didTimeout=true
+     reject(options.signal.reason)
+   }))
+ }
  if(url.includes('kommuner')) return Response.json({data:{year:2026,kommuner:[{kommun:'Kalmar',tableNumber:33,totalRate:32.7}]}})
  if(url.includes('/status')) return Response.json({connected:false})
  if(url.includes('/saldo')) return Response.json({data:null})
@@ -74,6 +83,14 @@ for(const width of [390,1440]){
  await page.locator('#settings').getByText('inte aktiverad',{exact:false}).first().waitFor()
  await page.locator('#tax').getByText('inte aktiverad',{exact:false}).first().waitFor()
  assert.equal((await page.locator('#tax').innerText()).includes('Inga genomförda'),false)
+ for(const problem of ['bad','slow']){
+   await page.evaluate(state=>window.state=state,problem)
+   await page.locator('#salary').getByText('Försök igen').click()
+   await page.locator('#salary').getByText('Kommunlistan kunde inte hämtas.',{exact:false}).waitFor()
+   assert.equal(await box.inputValue(),'Kal')
+   assert.equal(await page.locator('#salary [role=option]').count(),0)
+ }
+ assert.equal(await page.evaluate(()=>window.didTimeout),true)
  await page.evaluate(()=>window.state='ok')
  for(const panel of ['#settings','#tax','#salary']) await page.locator(panel).getByText('Försök igen').first().click()
  await page.locator('#settings').getByText('connect_with_bankid',{exact:false}).first().waitFor()

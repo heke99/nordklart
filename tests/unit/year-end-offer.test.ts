@@ -108,3 +108,32 @@ it('keeps pending purchases out of both active access and duplicate checkout at 
   ],now)
   expect(snapshot).toEqual({now, purchased:['period','permanent'], reserved:['pending','unknown']})
 })
+
+const subscription = {
+  id: 'target', name: 'Företag Plus', description: 'Bokföring och bokslut', productCode: 'company', planCode: 'company_plus',
+  price: 999, currency: 'SEK', stripeReady: true, productType: 'subscription' as const, billingInterval: 'month',
+}
+
+it.each([false, true])('Å3 explains K3 limits before subscription or plan change (active=%s)', active => {
+  const ui = offer({ plans: [subscription], companyEntity: 'aktiebolag', companyFramework: 'k3',
+    hasActiveBaseSubscription: active, hasBaseCommercialAccess: active, activePlanVersionId: active ? 'old' : null,
+    activeSubscriptionId: active ? 'current' : null, preselectedPlanVersionId: subscription.id })
+  const action = active ? 'Begär planbyte' : 'Välj plan'
+  expect(ui).toContain(action)
+  expect(ui).toContain('K3 är endast ett utkast')
+  expect(ui).toContain('lämnas in utanför Nordklart')
+  expect(ui.indexOf('K3 är endast ett utkast')).toBeLessThan(ui.indexOf(action))
+  expect(ui).not.toContain('Köp bokslut')
+})
+
+it('Å3 offers an annual check before subscription without promising a completed K3 or a regular sole trader statement', () => {
+  const ab = offer({ plans: [subscription], companyEntity: 'aktiebolag', companyFramework: 'k2' })
+  expect(ab).toContain('Pröva K2 före planvalet')
+  expect(ab).toContain('varje räkenskapsår')
+  expect(ab).toContain('K3 är endast ett utkast')
+  const ef = offer({ plans: [subscription], companyEntity: 'enskild_firma' })
+  expect(ef).toContain('Ordinarie årsbokslut färdigställs externt')
+  expect(ef).not.toMatch(/Pröva K2|K3 är endast/)
+  const addon = offer({ plans: [{ ...subscription, productType: 'addon' }], companyEntity: 'aktiebolag' })
+  expect(addon).not.toContain('Pröva K2')
+})

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { annualReportScope } from '@/lib/billing/year-end-purchase'
 import {
   ArrowRight,
   Banknote,
@@ -252,12 +253,13 @@ export function NordklartPublicDashboard() {
               <p className="text-lg leading-8 text-muted-foreground">
                 Du behöver inte byta hela bokföringssystemet. Importera SIE, välj räkenskapsår och gå igenom bokslutskontroller, periodiseringar, justeringar och rapportpaket i Nordklart.
               </p>
+              <p className="text-sm leading-6 text-muted-foreground">{annualReportScope}</p>
               <Link href="/register?intent=year_end" className={marketingPrimaryCta}>
                 Starta bokslut <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              {['SIE-import från befintlig bokföring', 'Bokslutskontroller per räkenskapsår', 'Periodiseringar och avskrivningar', 'Resultat, balans och exportpaket', 'Underlag för årsredovisning', 'Kan köpas som separat bokslutsflöde'].map((item) => (
+              {['SIE-import från befintlig bokföring', 'Bokslutskontroller per räkenskapsår', 'Periodiseringar och avskrivningar', 'Resultat, balans och exportpaket', 'Årsredovisningsunderlag för aktiebolag', 'Kan köpas som separat bokslutsflöde'].map((item) => (
                 <div key={item} className="rounded-3xl border border-border bg-background/70 p-5">
                   <CheckCircle2 className="mb-4 h-5 w-5 text-success" aria-hidden="true" />
                   <p className="font-semibold leading-6">{item}</p>

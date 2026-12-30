@@ -2,12 +2,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CheckCircle2 } from 'lucide-react'
 import { listPublicPricePlans, planLimitLabel, type PublicPricePlan } from '@/lib/commercial/public-pricing'
+import { annualReportScope, soleTraderScope } from '@/lib/billing/year-end-purchase'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 
 export const metadata: Metadata = {
   title: 'Priser för Nordklart',
-  description: 'Tydliga abonnemang för företag, enskilda firmor och redovisningsbyråer. Alla planer innehåller automatisk bokföring och bokslut.',
+  description: 'Jämför pris, bokföring och stöd för bokslut i Nordklarts abonnemang för företag och redovisningsbyråer.',
 }
 
 const money = (value: number, currency = 'SEK') => new Intl.NumberFormat('sv-SE', {
@@ -53,6 +54,7 @@ function intervalSuffix(billingInterval: string) {
 }
 
 function PlanCard({ plan }: { plan: PublicPricePlan }) {
+  const includesYearEnd = plan.features_json.some(feature => feature.code === 'year_end.projects')
   const isAgency = plan.audience_type === 'agency'
   const ctaHref = planCtaHref(plan)
   return (
@@ -95,6 +97,12 @@ function PlanCard({ plan }: { plan: PublicPricePlan }) {
         ))}
       </ul>
 
+      {includesYearEnd && (
+        <div className="mt-4 space-y-2 text-sm leading-6 text-muted-foreground">
+          {plan.company_form_scope !== 'sole_trader' && <p>{annualReportScope}</p>}
+          {plan.company_form_scope !== 'limited_company' && <p>{soleTraderScope()}</p>}
+        </div>
+      )}
       <div className="mt-auto pt-6">
         <Button asChild className="w-full">
           <Link href={ctaHref}>{plan.cta_label}</Link>
@@ -122,7 +130,7 @@ export default async function PriserPage() {
         <Badge variant="secondary">Priser</Badge>
         <h1 className="mt-5 text-4xl font-semibold tracking-tight sm:text-5xl">Automatisk bokföring och bokslut för företag och byråer.</h1>
         <p className="mt-5 text-lg leading-8 text-muted-foreground">
-          Alla abonnemang innehåller automatisk bokföring och bokslut. Skillnaden är kapacitet: användare, löneanställda, kundbolag, byråfunktioner och automation.
+          Jämför funktionerna i varje plan och hur många användare, löneanställda eller kundbolag som ingår.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3 text-sm text-muted-foreground">
           {companyFrom !== null ? <span>Företag från <strong className="text-foreground">{money(companyFrom)}</strong>/mån</span> : null}
@@ -136,7 +144,7 @@ export default async function PriserPage() {
             <p className="text-sm font-medium uppercase tracking-wide text-primary">För företag</p>
             <h2 className="text-2xl font-semibold">Aktiebolag och enskild firma</h2>
           </div>
-          <p className="max-w-2xl text-sm text-muted-foreground">Välj nivå efter antal användare och löneanställda. Bokföring och bokslut ingår i alla planer.</p>
+          <p className="max-w-2xl text-sm text-muted-foreground">Kontrollera att planen omfattar de bokslutsfunktioner du behöver.</p>
         </div>
         {companyPlans.length > 0 ? (
           <div className="grid gap-5 lg:grid-cols-3">

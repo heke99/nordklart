@@ -24,6 +24,14 @@ interface MunicipalityComboboxProps {
 }
 
 const MAX_RESULTS = 50
+// Allow the server time for three 10-second provider pages plus delivery.
+const LOOKUP_TIMEOUT_MS = 35_000
+
+function validRate(row: KommunRate) {
+  return typeof row?.kommun === 'string' && row.kommun.trim().length > 0 &&
+    Number.isFinite(row.totalRate) && row.tableNumber >= 29 && row.tableNumber <= 42 &&
+    row.tableNumber === Math.ceil(row.totalRate - 0.5)
+}
 
 /**
  * Searchable folkbokföringskommun picker. Loads the kommun → skattetabell map
@@ -61,20 +69,31 @@ export default function MunicipalityCombobox({
   // Load the municipality list once per year
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), LOOKUP_TIMEOUT_MS)
     async function load() {
       try {
-        const res = await fetch(`/api/salary/tax-tables/kommuner?year=${year}`)
+        const res = await fetch(`/api/salary/tax-tables/kommuner?year=${year}`, {
+          signal: controller.signal,
+          cache: 'no-store',
+        })
         if (!res.ok) throw new Error(`status ${res.status}`)
         const { data } = await res.json()
-        if (data?.year !== year || !Array.isArray(data.kommuner)) throw new Error('Invalid municipality response')
+        if (data?.year !== year || !Array.isArray(data.kommuner) || !data.kommuner.every(validRate)) {
+          throw new Error('Invalid municipality response')
+        }
         if (!cancelled) setLookup({ year, rows: data.kommuner })
       } catch {
         if (!cancelled) setLookup({ year, rows: null })
+      } finally {
+        clearTimeout(timeout)
       }
     }
     load()
     return () => {
       cancelled = true
+      clearTimeout(timeout)
+      controller.abort()
     }
   }, [year, retry])
 
