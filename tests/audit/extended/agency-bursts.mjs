@@ -78,7 +78,9 @@ async function burst(profile, actions, n) {
   await sleep(4000)
 }
 try {
+  const peak = process.argv.includes('--peak')
   const switching = process.argv.includes('--switch')
+  assert(!(peak && switching), 'Choose one load profile')
   const readers = switching ? 248 : 250
   for (let i=0; i<readers; i+=5) {
     sessions.push(...await Promise.all(Array.from({length:Math.min(5, readers-i)}, (_, j) => login('labconsultant' + (i+j)))))
@@ -94,8 +96,8 @@ try {
     const { runSwitchTest } = await import('./agency-switch.mjs')
     await runSwitchTest(() => burst('kundbyte', mixed, readers))
   } else {
-    for (const n of [1,10,50,100,250]) await burst('byrå', [clientList], n)
-    for (const n of [5,10,50,100,250]) await burst('blandad', mixed, n)
+    for (const n of peak ? [250] : [1,10,50,100,250]) await burst('byrå', [clientList], n)
+    for (const n of peak ? [250] : [5,10,50,100,250]) await burst('blandad', mixed, n)
   }
 } finally {
   for (let i=0; i<sessions.length; i+=5) await Promise.all(sessions.slice(i,i+5).map(s => s.close()))

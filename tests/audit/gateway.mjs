@@ -1,7 +1,9 @@
 // Fixed loopback ports. No fallback to a remote Supabase or external mail.
 import { createServer, request } from 'node:http'
 import { serveArchive } from './extended/storage.mjs'
-createServer((req, res) => {
+// Optional comparison under load. Keep the Node default for normal runs.
+const options = process.env.AUDIT_LONG_KEEPALIVE === '1' ? { keepAliveTimeout: 120000 } : {}
+createServer(options, (req, res) => {
   if (
     process.env.AUDIT_DOCUMENTS === '1' &&
     /^\/storage\/v1\/(bucket|object)(\/(authenticated|sign))?\/documents(\/|$)/.test(req.url)
