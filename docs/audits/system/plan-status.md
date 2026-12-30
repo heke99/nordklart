@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 7f43570 den 30 december 2026
+## Verifiering till och med 1c5f654 den 30 december 2026
+
+**304 lokalt verifierade, 12 delvis verifierade och en blockerad. 13 återstår, varav en P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [13 öppna fynd och externa kontroller](slutprov.md) och [årshistorik, NE, kvittenser och last](slutprov-omgang-97.md).
+
+Å3 kontrollerar även tidigare år utan länk. B7 och D2 klarade ursprungsfallen lokalt. KÖP-6 gav en behörighet vid dubbelköp med omvänd händelseordning. F09 isolerade upprepade tidsgränsfel vid blandad last. Språktexter levereras nu i cachebar klientkod.
+
+På 2a72de5 passerade 8 151 av 8 151 enhetsprov i 657 filer. Bygget genererade 363 av 363 sidor. Publika priser gick inte att hämta i den syntetiska byggmiljön. På 1c5f654 efter en ändrad typ för barnkomponenten och motsvarande testanrop passerade tre riktade språkprov, typkontroll, ESLint och projektets skyddskontroller. På lokal PostgreSQL med 570 migrationer passerade 29 betalningsprov och ett separat återförsök efter negativt årsbesked. Sju statussteg passerade även i Chromium. F09 gav 0 fel av 600 svar efter ändring mot 75 före i blandad 50-profil. Hälsans p95 på 707–1 183 ms överskred målet 500 ms. Överlappande prov summeras inte.
+
+Se docs/audits/system/slutprov.md för 13 återstående ID och separata driftvillkor. Prioritera moms och full testleverans Å1 samt dubbelbetalning i testläge KÖP-6. Behåll spärrar för ej godkänd slutexport och följ upp blandad last på skilda maskiner.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. B7 och D2 behöver oberoende NE-kontroll och v2-kvittenser före skarp användning. Å1 kräver moms- och avtalsunderlag. F09 mättes på delad maskin.
+
+## Tidigare verifiering till och med 7f43570 den 30 december 2026
 
 **302 lokalt verifierade, 14 delvis verifierade och en blockerad. 15 återstår, varav tre P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

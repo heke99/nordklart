@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 1c5f654
+
+304 lokalt verifierade, 12 delvis verifierade och en blockerad. 13 återstår, varav en P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. B7 och D2 behöver oberoende NE-kontroll och v2-kvittenser före skarp användning. Å1 kräver moms- och avtalsunderlag. F09 mättes på delad maskin.
+
 ## 2026-12-30 — omprov till och med 7f43570
 
 302 lokalt verifierade, 14 delvis verifierade och en blockerad. 15 återstår, varav tre P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Lokal verifiering av F100, L1, F101, KÖP-8 och R4 lämnar externa prov kvar före respektive skarpt flöde. Dessa gäller historisk avstämning, bankens och Skatteverkets svar, faktiska avtal och fakturor samt formell validering i drift.

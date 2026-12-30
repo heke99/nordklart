@@ -1,16 +1,14 @@
 # Underlag för återstående slutprov
 
-Ögonblicksbild efter omprov till och med `7f43570` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [lön, planbyte och årsredovisning](slutprov-omgang-96.md), [årsval, kvittens och NE](slutprov-omgang-95.md), [frister, K1 och moms](slutprov-omgang-94.md), [lön, NE och priser](slutprov-omgang-90.md), [skattekonto, SIE och intyg](slutprov-omgang-84.md), [register och drift](slutprov-omgang-80.md), [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md), [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
+Ögonblicksbild efter omprov till och med `1c5f654` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [årshistorik, NE, kvittenser och last](slutprov-omgang-97.md), [lön, planbyte och årsredovisning](slutprov-omgang-96.md), [årsval, kvittens och NE](slutprov-omgang-95.md), [frister, K1 och moms](slutprov-omgang-94.md), [lön, NE och priser](slutprov-omgang-90.md), [skattekonto, SIE och intyg](slutprov-omgang-84.md), [register och drift](slutprov-omgang-80.md), [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md), [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
 
 Använd isolerade testkonton och syntetiska företag för tjänsteprov. För historisk avstämning behövs befintliga, vid behov avidentifierade, originalunderlag. Dokumentera version, miljö, testperiod, förväntat och faktiskt utfall, avvikelse och granskare. Registrera aldrig ny betalning eller skicka in en handling för att kontrollera en gammal händelse.
 
-## Tre öppna P0
+## Ett öppet P0
 
 | ID | Ansvar | Underlag och godkänt utfall |
 |---|---|---|
 | Å1 | Produkt och ekonomi | Trafexa Nordic AB i testläge gav not_collecting. Koppling till sju utkast är provad lokalt. Stäm av momsregistrering och produktkoder. Jämför sju prisversioner mot avtal, valuta, intervall och moms. Testa ett engångsköp samt Start, Plus och Pro för företag respektive byrå. Varje beställning ska ge exakt avtalad åtkomst och belopp. Verifiera fortsatt köpstopp utan pris. Klargör även avtalen för åtta aktiva tillägg. Publicering beslutas separat. |
-| B7 | Redovisningskunnig för EF | Stäm av fondhistorik, fördelningsunderlag, kvalificerat överskott i R28, R46 och individuella avdragsvillkor mot en oberoende beräkning för rätt år. Jämför arbetskopia, NE-rutor, INK1 och SRU, inklusive förlust och öresgränser. Behåll utkastläge. |
-| D2 | Årsredovisning och integration | Använd oberoende v2-testkvittenser från Bolagsverket för registrerad respektive avslutad utan registrering. Kontrollera även försenat och upprepat besked. Rätt version, ärende, status och tid ska vara identiska i databas och vy. Kontrollera historiska samtidiga ärenden innan migration 566. Se [kvittenserna](ars-kvittenser.md). |
 
 ## Avtal, rapporter och tjänster
 
@@ -35,6 +33,11 @@ Använd isolerade testkonton och syntetiska företag för tjänsteprov. För his
 | R5 | Databas | Mät ändring per tidsintervall i temporära block och byte under jämförbar verksamhetslast. Särredovisa katalogfrågor, övervakning och återställningstider för statistik. Historiska 2,12 TB kräver eget belägg. |
 
 ## Uppföljning efter lokalt godkänt omprov
+
+Även B7 och D2 har P0-krav inför skarp användning. För D2 behöver dessutom historiska ärenden stämmas av mot originalkvittenser.
+
+- **B7** · Redovisningskunnig för EF. Stäm av fondhistorik, fördelningsunderlag, kvalificerat överskott i R28, R46 och individuella avdragsvillkor mot en oberoende beräkning för rätt år. Jämför arbetskopia, NE-rutor, INK1 och SRU, inklusive förlust och öresgränser. Behåll utkastläge.
+- **D2** · Årsredovisning och integration. Använd oberoende v2-testkvittenser från Bolagsverket för registrerad respektive avslutad utan registrering. Kontrollera även försenat och upprepat besked. Rätt version, ärende, status och tid ska vara identiska i databas och vy. Kontrollera historiska samtidiga ärenden innan migration 566. Se [kvittenserna](ars-kvittenser.md).
 
 Dessa kontroller kvarstår före respektive skarpt flöde, inklusive lönefallen F100 och L1 med prioritet P0.
 

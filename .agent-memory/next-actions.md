@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-30 — omprov till och med 1c5f654
+
+Se docs/audits/system/slutprov.md för 13 återstående ID och separata driftvillkor. Prioritera moms och full testleverans Å1 samt dubbelbetalning i testläge KÖP-6. Behåll spärrar för ej godkänd slutexport och följ upp blandad last på skilda maskiner.
+
 ## 2026-12-30 — omprov till och med 7f43570
 
 Se docs/audits/system/slutprov.md för 15 återstående ID och separata driftvillkor. Prioritera moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2. F100 och L1 behöver fortfarande externa P0-kontroller före skarp lön.

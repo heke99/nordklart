@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 1c5f654
+
+På 2a72de5 passerade 8 151 av 8 151 enhetsprov i 657 filer. Bygget genererade 363 av 363 sidor. Publika priser gick inte att hämta i den syntetiska byggmiljön. På 1c5f654 efter en ändrad typ för barnkomponenten och motsvarande testanrop passerade tre riktade språkprov, typkontroll, ESLint och projektets skyddskontroller. På lokal PostgreSQL med 570 migrationer passerade 29 betalningsprov och ett separat återförsök efter negativt årsbesked. Sju statussteg passerade även i Chromium. F09 gav 0 fel av 600 svar efter ändring mot 75 före i blandad 50-profil. Hälsans p95 på 707–1 183 ms överskred målet 500 ms. Överlappande prov summeras inte.
+
 ## 2026-12-30 — omprov till och med 7f43570
 
 På 02a9b57 passerade 8 124 av 8 124 enhetsprov i 656 filer. Därefter tillkom två kontrollfall inom löneprovet, en typkorrigering i rapportprovet och Playwright som utvecklingsberoende. Första isolerade bygget saknade Playwright. Efter rättning passerade 32 rapportprov, sex lönefall med Chromium i isolerad katalog, typkontroll och npm ci --dry-run. ESLint och projektets skyddskontroller godkända. Bygget på 7f43570 genererade 363 av 363 sidor. Den syntetiska miljön kunde inte hämta publika priser. Två riktade R4-prov godkända på lokal PostgreSQL med 570 migrationer. Överlappande prov summeras inte.
