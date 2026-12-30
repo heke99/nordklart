@@ -23,6 +23,7 @@ import {
 } from './lib/declaration-prep'
 import { createExtensionContext } from '@/lib/extensions/context-factory'
 import { transitionTaxSubmission } from '@/lib/skatteverket/submission-pipeline'
+import { parseVatControls } from '@/lib/skatteverket/vat-controls'
 import type { SkvSubmitResult } from '@/lib/pending-operations/skatteverket-commit'
 import {
   agiPostUnderlag,
@@ -448,14 +449,8 @@ export const skatteverketExtension: Extension = {
         }
 
         try {
-          const { redovisare, redovisningsperiod, momsuppgift } =
-            await parseDeclarationRequest(request, ctx)
-
-          console.log('[skatteverket] Validating:', {
-            redovisare,
-            redovisningsperiod,
-            momsuppgift: JSON.stringify(momsuppgift),
-          })
+          const prep = await parseDeclarationRequest(request, ctx)
+          const { redovisare, redovisningsperiod, momsuppgift } = prep
 
           const response = await skvRequest(
             ctx.supabase,
@@ -474,21 +469,9 @@ export const skatteverketExtension: Extension = {
             )
           }
 
-          const data = await response.json()
-
-          // Unified pipeline: validated against SKV's kontroller.
-          await transitionTaxSubmission(ctx.supabase, {
-            companyId: ctx.companyId,
-            userId: ctx.userId,
-            submissionType: 'vat_return',
-            periodKey: redovisningsperiod,
-            status: 'prepared',
-            eventType: 'moms.validated',
-            amount: momsuppgift.summaMoms ?? null,
-            payload: { kontrollresultat: data?.kontrollresultat ?? null },
-          })
-
-          return NextResponse.json({ data })
+          const checked = await recordVatControls(ctx, prep, response, 'validate')
+          if (!checked) return NextResponse.json({ error: INCOMPLETE_VAT_CHECK }, { status: 502 })
+          return NextResponse.json({ data: checked.data })
         } catch (err) {
           return handleSkvError(err)
         }
@@ -507,8 +490,8 @@ export const skatteverketExtension: Extension = {
         }
 
         try {
-          const { redovisare, redovisningsperiod, momsuppgift, draftFingerprint } =
-            await parseDeclarationRequest(request, ctx)
+          const prep = await parseDeclarationRequest(request, ctx)
+          const { redovisare, redovisningsperiod, momsuppgift } = prep
 
           const response = await skvRequest(
             ctx.supabase,
@@ -527,34 +510,9 @@ export const skatteverketExtension: Extension = {
             )
           }
 
-          const data = await response.json()
-
-          // Track submission status
-          await ctx.settings.set(
-            `submission_${redovisningsperiod}`,
-            JSON.stringify({
-              status: 'draft_saved',
-              draftFingerprint,
-              redovisare,
-              redovisningsperiod,
-              kontrollresultat: data.kontrollresultat,
-              updatedAt: new Date().toISOString(),
-            })
-          )
-
-          // Unified pipeline: utkast uppladdat till eget utrymme.
-          await transitionTaxSubmission(ctx.supabase, {
-            companyId: ctx.companyId,
-            userId: ctx.userId,
-            submissionType: 'vat_return',
-            periodKey: redovisningsperiod,
-            status: 'sent_to_skatteverket',
-            eventType: 'moms.draft_saved',
-            amount: momsuppgift.summaMoms ?? null,
-            payload: { kontrollresultat: data?.kontrollresultat ?? null },
-          })
-
-          return NextResponse.json({ data })
+          const checked = await recordVatControls(ctx, prep, response, 'draft')
+          if (!checked) return NextResponse.json({ error: INCOMPLETE_VAT_CHECK }, { status: 502 })
+          return NextResponse.json({ data: checked.data })
         } catch (err) {
           return handleSkvError(err)
         }
@@ -726,7 +684,8 @@ export const skatteverketExtension: Extension = {
             )
           }
 
-          const data = await response.json()
+          const data = await readVatLock(response)
+          if (!data) return NextResponse.json({ error: INCOMPLETE_VAT_LOCK }, { status: 502 })
 
           await ctx.settings.set(
             `submission_${redovisningsperiod}`,
@@ -2273,6 +2232,63 @@ for (let i = 0; i < (skatteverketExtension.apiRoutes?.length ?? 0); i++) {
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
+const INCOMPLETE_VAT_CHECK = 'Skatteverket gav ett ofullständigt kontrollresultat. Kontrollera status innan du försöker igen.'
+const FAILED_VAT_CHECK = 'Skatteverkets kontroll hittade fel. Granska deklarationen och spara ett nytt utkast före låsning.'
+
+const INCOMPLETE_VAT_LOCK = 'Skatteverket bekräftade inte låsningen med en giltig signeringslänk. Kontrollera utkastets status hos Skatteverket.'
+
+// A lock need not repeat the controls, but a conflicting result cannot
+// support a transition to waiting_for_signature.
+async function readVatLock(response: Response) {
+  const data = await response.json().catch(() => null) as SkatteverketUtkastResponse | null
+  if (typeof data?.signeringsLank !== 'string' || !data.signeringsLank.trim() || data.locked === false) return null
+  if (data.kontrollResultat !== undefined) {
+    const controls = parseVatControls(data)
+    if (!controls || controls.status === 'ERROR') return null
+  }
+  return { ...data, signeringsLank: data.signeringsLank.trim() }
+}
+
+// Only validate and draft POSTs require kontrollResultat. Successful DELETEs
+// may have no body. Keep the existing lowercase key in our stored records.
+async function recordVatControls(
+  ctx: ExtensionContext,
+  prep: VatDeclarationPrep,
+  response: Response,
+  stage: 'validate' | 'draft',
+) {
+  const { redovisningsperiod, redovisare, draftFingerprint, momsuppgift } = prep
+  const data = await response.json().catch(() => null)
+  const controls = parseVatControls(data)
+  const key = `submission_${redovisningsperiod}`
+  const draft = stage === 'draft'
+  if (!controls) {
+    // POST /utkast may already have replaced the old draft at Skatteverket.
+    // Its previous proof of successful checks must no longer enable locking.
+    if (draft) await ctx.settings.clear(key)
+    return null
+  }
+  if (draft) {
+    await ctx.settings.set(key, JSON.stringify({
+      status: 'draft_saved', draftFingerprint, redovisare, redovisningsperiod,
+      kontrollresultat: controls, updatedAt: new Date().toISOString(),
+    }))
+  }
+  const failed = controls.status === 'ERROR'
+  await transitionTaxSubmission(ctx.supabase, {
+    companyId: ctx.companyId, userId: ctx.userId,
+    submissionType: 'vat_return', periodKey: redovisningsperiod,
+    status: failed ? 'failed' : draft ? 'sent_to_skatteverket' : 'prepared',
+    eventType: failed
+      ? (draft ? 'moms.draft_validation_failed' : 'moms.validation_failed')
+      : (draft ? 'moms.draft_saved' : 'moms.validated'),
+    amount: momsuppgift.summaMoms ?? null,
+    errorMessage: failed ? FAILED_VAT_CHECK : null,
+    payload: { kontrollresultat: controls },
+  })
+  return { data, controls }
+}
+
 /**
  * Parse and validate declaration request body, then compute the momsuppgift.
  *
@@ -2484,7 +2500,15 @@ async function commitSubmitVatDeclaration(
         recoverable: false, error: sanitizeSkvUpstreamError(utkast.status),
       }
     }
-    const utkastData = (await utkast.json()) as SkatteverketUtkastResponse
+    const checked = await recordVatControls(ctx, {
+      redovisare, redovisningsperiod, draftFingerprint, momsuppgift,
+    }, utkast, 'draft')
+    if (!checked || checked.controls.status === 'ERROR') {
+      return {
+        ok: false, code: 'SKATTEVERKET_SUBMIT_REJECTED', http_status: checked ? 422 : 502,
+        recoverable: false, error: checked ? FAILED_VAT_CHECK : INCOMPLETE_VAT_CHECK,
+      }
+    }
 
     // 2. PUT /las — lock for signing; returns the BankID signeringslänk.
     const las = await skvRequest(
@@ -2502,11 +2526,11 @@ async function commitSubmitVatDeclaration(
         recoverable: false, error: sanitizeSkvUpstreamError(las.status),
       }
     }
-    const lasData = (await las.json()) as SkatteverketUtkastResponse
-    if (!lasData.signeringsLank) {
+    const lasData = await readVatLock(las)
+    if (!lasData) {
       return {
         ok: false, code: 'SKATTEVERKET_SUBMIT_REJECTED', http_status: 502, recoverable: false,
-        error: 'Skatteverket låste deklarationen men returnerade ingen signeringslänk.',
+        error: INCOMPLETE_VAT_LOCK,
       }
     }
 
@@ -2516,15 +2540,21 @@ async function commitSubmitVatDeclaration(
       JSON.stringify({
         status: 'draft_locked', redovisare, redovisningsperiod,
         signeringsLank: lasData.signeringsLank, updatedAt: new Date().toISOString(),
+        kontrollresultat: checked.controls,
       }),
     )
+    await transitionTaxSubmission(supabase, {
+      companyId, userId, submissionType: 'vat_return', periodKey: redovisningsperiod,
+      status: 'waiting_for_signature', eventType: 'moms.draft_locked',
+      payload: { signeringsLank: lasData.signeringsLank },
+    })
 
     return {
       ok: true,
       signing_url: lasData.signeringsLank,
       redovisningsperiod,
       redovisare,
-      kontrollresultat: utkastData.kontrollResultat ?? null,
+      kontrollresultat: checked.controls,
     }
   } catch (err) {
     return mapServiceError(ctx, 'declaration/submit', err)

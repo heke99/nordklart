@@ -1,3 +1,4 @@
+import { parseVatControls } from '@/lib/skatteverket/vat-controls'
 import { REVIEW_EU_MESSAGE } from '@/lib/vat/triangulation'
 import { reconciledAgi } from '@/lib/salary/agi/payment'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -145,6 +146,13 @@ export async function checkVatDeclarationLockBlockers(
       saved.redovisningsperiod !== redovisningsperiod || saved.redovisare !== input.redovisare ||
       input.redovisare !== await resolveRedovisare(supabase, companyId)) {
     throw new VatPeriodConflict('Hämta rapporten på nytt, kontrollera beloppen och spara ett aktuellt utkast före låsning.')
+  }
+
+  // The local override only concerns ledger checks. It must not bypass
+  // a rejected draft or a legacy draft with no recorded SKV check.
+  const controls = parseVatControls({ kontrollResultat: saved.kontrollresultat })
+  if (!controls || controls.status === 'ERROR') {
+    throw new VatPeriodConflict('Skatteverkets kontrollresultat saknas eller innehåller fel. Kontrollera deklarationen och spara ett nytt utkast före låsning.')
   }
 
   const blockers: Array<{ code: string; message: string }> = []

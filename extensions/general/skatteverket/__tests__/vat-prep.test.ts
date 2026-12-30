@@ -26,13 +26,21 @@ describe('Momsutkast, årsperiod och avstämning', () => {
     await expect(vatStatusPeriod(client(dates), 'company', yearly)).resolves.toBe(redovisningsperiod)
     const empty = await buildMomsuppgift(client(settings, dates, [], []), 'company', yearly)
     await expect(checkVatDeclarationLockBlockers(client(dates, [], [], settings), 'company', {
-      ...yearly, redovisningsperiod, redovisare: empty.redovisare, saved: JSON.stringify({ ...empty, status: 'draft_saved' }),
+      ...yearly, redovisningsperiod, redovisare: empty.redovisare, saved: JSON.stringify({ ...empty, status: 'draft_saved', kontrollresultat: { status: 'OK' } }),
     })).resolves.toEqual([])
   })
+  it.each([undefined, {}, {status:'ERROR'}, {status:'OK',resultat:[{kod:'49',status:'ERROR',beskrivning:'Fel'}]}])(
+    'stoppar låsning vid saknat eller underkänt kontrollresultat %j', async kontrollresultat => {
+      const prep = await buildMomsuppgift(client(settings, [], []), 'company', monthly)
+      await expect(checkVatDeclarationLockBlockers(client([], [], settings), 'company', {
+        ...monthly, redovisningsperiod: prep.redovisningsperiod, redovisare: prep.redovisare,
+        saved: JSON.stringify({ ...prep, status: 'draft_saved', kontrollresultat }),
+      })).rejects.toThrow('kontrollresultat')
+    })
   it('kräver aktuellt underlag och skiljer månad från kvartal med samma slutmånad', async () => {
     const march = { ...monthly, period: 3 }
     const result = await buildMomsuppgift(client(settings, [], []), 'company', march)
-    const draft = { ...previous, redovisningsperiod: '202603', saved: JSON.stringify({ ...result, status: 'draft_saved' }) }
+    const draft = { ...previous, redovisningsperiod: '202603', saved: JSON.stringify({ ...result, status: 'draft_saved', kontrollresultat: { status: 'OK' } }) }
     await expect(checkVatDeclarationLockBlockers(client(lines, []), 'company', { ...draft, ...march }))
       .rejects.toThrow('aktuellt utkast')
     await expect(checkVatDeclarationLockBlockers(client([], []), 'company', {
