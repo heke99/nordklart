@@ -28,6 +28,47 @@ function sha256(value) {
   return crypto.createHash('sha256').update(value).digest('hex')
 }
 
+// Supabase recorded the reconciliation and deployment through #580 as a
+// single statement. The individual filenames and checksums are recorded by
+// Nordklart, including both files in each historical version collision.
+const RECEIPT = {
+  version: '20261230210334',
+  name: 'nordklart_reconcile_registry_and_apply_495_to_580',
+  sql: 'b166cace0df7dc13d8eae629ca929d6a9659d03a0326f96c80213332555d8932',
+  files: 580,
+  prefix: '6e58ffcf5c89762d3f5adf3f6fcdc82064e03adf251021def73ba0943df5d188',
+}
+
+export async function verifyReconciliationReceipt(client, migrations) {
+  // Keep the SQL itself on the server. No other history row may coexist
+  // with this receipt in this mode.
+  const { rows } = await client.query(`
+    select version::text, name, cardinality(statements) as statement_count,
+           encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') as statement_sha256
+      from supabase_migrations.schema_migrations limit 2`)
+  const row = rows[0]
+  if (rows.length !== 1 || row.version !== RECEIPT.version || row.name !== RECEIPT.name ||
+      row.statement_count !== 1 || row.statement_sha256 !== RECEIPT.sql) {
+    throw new Error('Unrecognized Supabase reconciliation receipt or additional history rows.')
+  }
+  const prefix = migrations.slice(0, RECEIPT.files).map(m => `${m.file}:${m.sha256}`).sort().join(',')
+  if (sha256(prefix) !== RECEIPT.prefix) {
+    throw new Error('The local migration chain through #580 differs from the reconciliation receipt.')
+  }
+  // A full join also exposes extra or duplicate registry rows. Require an
+  // exact match for every later migration too, not just the original 580.
+  const { rows: [totals] } = await client.query(`
+    select count(*)::int as compared,
+           count(*) filter (where db.checksum = expected.sha256)::int as matched
+      from public.nordklart_schema_migrations db
+      full join jsonb_to_recordset($1::jsonb) as expected(file text, sha256 text)
+        on db.version = expected.file`, [JSON.stringify(migrations)])
+  if (totals.compared !== migrations.length || totals.matched !== migrations.length) {
+    throw new Error(`Runner registry mismatch: ${totals.matched}/${migrations.length} matching checksums, ${totals.compared} rows compared.`)
+  }
+  console.log(`Verified Supabase reconciliation receipt ${row.version} and ${totals.matched} Nordklart file checksums.`)
+}
+
 /**
  * Every consumer of the migration chain globs `supabase/migrations/*.sql`: the
  * runner, this manifest, and the pg-real bootstrap. A .sql file in a
@@ -184,6 +225,7 @@ async function compareDatabase(migrations) {
   })
   await client.connect()
   try {
+    await client.query('begin isolation level repeatable read read only')
     const localByFile = new Map(migrations.map((m) => [m.file, m]))
     const localVersions = new Set(migrations.map((m) => m.version))
     // Supabase-CLI history is optional: Nordklart production is migrated by
@@ -193,6 +235,10 @@ async function compareDatabase(migrations) {
     if (supabaseTable.rows[0]?.name) {
       const rows = await client.query('select version::text from supabase_migrations.schema_migrations order by version')
       const dbVersions = new Set(rows.rows.map((row) => String(row.version)))
+      if (dbVersions.has(RECEIPT.version)) {
+        await verifyReconciliationReceipt(client, migrations)
+        return
+      }
       const unknown = [...dbVersions].filter((version) => !localVersions.has(version))
       const absent = [...localVersions].filter((version) => !dbVersions.has(version))
       console.log(`supabase_migrations.schema_migrations: ${dbVersions.size} version(s)`) 
@@ -249,7 +295,11 @@ async function compareDatabase(migrations) {
       console.warn('public.nordklart_schema_migrations does not exist in this environment.')
     }
   } finally {
-    await client.end()
+    try {
+      await client.query('rollback')
+    } finally {
+      await client.end()
+    }
   }
 }
 
@@ -272,7 +322,9 @@ async function main() {
   if (process.argv.includes('--db')) await compareDatabase(migrations)
 }
 
-main().catch((error) => {
-  console.error(`migration-integrity: ${error.message}`)
-  process.exit(1)
-})
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(`migration-integrity: ${error.message}`)
+    process.exit(1)
+  })
+}
