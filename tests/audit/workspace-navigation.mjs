@@ -24,10 +24,19 @@ try {
   symlinkSync(resolve('node_modules'), join(dest, 'node_modules'), 'dir')
   const files = [
     'app/(dashboard)/layout.tsx',
+    'app/(dashboard)/agency/layout.tsx',
     'components/agency/AgencyUnavailable.tsx',
+    'components/dashboard/SessionUnavailable.tsx',
     'lib/agency/memberships.ts',
+    'lib/access/company.ts',
+    'lib/auth/unavailable.ts',
+    'lib/company/context.ts',
+    'lib/company/entity-type.ts',
+    'lib/company/switch-channel.ts',
     'lib/logger.ts',
     'lib/supabase/counted-rows.ts',
+    'lib/supabase/dashboard-session.ts',
+    'lib/supabase/user-lookup-fetch.ts',
     'app/(dashboard)/agency/team/page.tsx',
     'contexts/CompanyContext.tsx',
     ...['CompanySwitcher', 'WorkspaceSwitcher', 'DashboardNav'].map(
@@ -97,9 +106,6 @@ try {
   for (const [path, body] of Object.entries({
     'ops/maintenance': "getMaintenanceMode=()=>'off',getMaintenanceMessage=()=>''",
     'extensions/sectors': 'getExtensionNavItems=()=>[]',
-    'company/context': 'getActiveCompanyId=async db=>db.active,getUserCompanies=async db=>db.companies',
-    'access/company':
-      "legacyRoleFromEffectiveRole=r=>r,resolveCompanyAccess=async db=>({canRead:true,canWrite:db.role!=='viewer',effectiveRole:db.role})",
     'branding/service': "getBranding=()=>({appName:'Nordklart'})",
     'sandbox/ensure-agent': 'ensureSandboxAgentProfile=()=>{}',
     worklist: 'countPendingOperations=()=>0,countUnbookedTransactions=()=>0',
@@ -120,18 +126,31 @@ try {
    import {readFileSync,writeFileSync} from 'node:fs'
    export async function createClient(){
    const state=JSON.parse(readFileSync('prefs.json','utf8')), role=state.role,active=state.active_company_id
-   const companies=['A','B'].map(companyId=>({name:'Bolag '+companyId,companyId,effectiveRole:role}))
+   const companies=active?['A','B'].map(id=>({id,name:'Bolag '+id,entity_type:'aktiebolag'})):[]
+   const accessible=companies.map(c=>({
+     company_id:c.id, company_name:c.name, entity_type:c.entity_type, access_source:'direct',
+     effective_role:{owner:'company_owner',admin:'company_admin',viewer:'read_only'}[role],
+     can_read:true, can_write:role!=='viewer',
+   }))
    const tables={
    profiles:[{id:'me',full_name:'Kim'},{id:'other',full_name:'Sanna'}],
    user_preferences:[state],
-   companies:companies.map(c=>({id:c.companyId,name:c.name})),
+   companies,
    agency_members:state.agency?[{id:'a',agency_id:'firm',status:'active',role:'agency_owner',user_id:'me',agencies:{name:'Byrå Alfa'}},{id:'b',agency_id:'firm',status:'active',role:'accountant',user_id:'other'}]:[],
    platform_roles:state.platform?[{user_id:'me',role:'platform_admin',revoked_at:null}]:[]
    }
-   return {role,active,companies,auth:{getUser:async()=>({data:{user:{id:'me'}}})},
+   return {auth:{getUser:async()=>({data:{user:{id:'me'}}})},
+   rpc(name,args) {
+     if(name==='resolve_company_access')return {data:accessible.filter(row=>row.company_id===args.p_company_id)}
+     if(name==='list_accessible_companies')return {
+       range:(from,to)=>({data:accessible.slice(from,to+1),count:accessible.length,error:null})
+     }
+     throw Error('Unexpected RPC: '+name)
+   },
    from(table){
    let rows=tables[table]??[]
-   const q={select:()=>q,order:()=>q,limit:()=>q,range:()=>q,
+   const q={select:()=>q,order:()=>q,limit:n=>{rows=rows.slice(0,n);return q},
+   range:(from,to)=>({data:rows.slice(from,to+1),count:rows.length,error:null}),
    eq(k,v){rows=rows.filter(r=>r[k]===v);return q},is(k,v){return q.eq(k,v)},
    in(k,vs){rows=rows.filter(r=>vs.includes(r[k]));return q},
    single:async()=>({data:rows[0]}),maybeSingle:async()=>({data:rows[0]}),then(done){done({data:rows})},

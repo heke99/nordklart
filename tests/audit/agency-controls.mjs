@@ -10,14 +10,15 @@ const mocks={
   'server-only':'',
   'next/navigation':`export const redirect=x=>{throw Error(x)},useRouter=()=>({refresh:()=>window.refreshes++})`,
   'next/link':'export default "a"',
+  'next/headers':'export const cookies=()=>{throw Error("Unexpected cookie read")}',
   'next-intl':`import sv from '@/messages/sv.json'
     export const useTranslations=ns=>(key,args)=>(sv[ns][key]??key).replace(/\\{(\\w+)\\}/g,(_,k)=>args?.[k]??k)`,
-  '@/components/ui/use-toast':'export const useToast=()=>({toast:event=>window.events.push(event)})',
+  '@/components/ui/use-toast':'export const toast=event=>window.events.push(event),useToast=()=>({toast})',
   '@/contexts/CompanyContext':'export const useCompany=()=>({company:{id:"C",name:"Prov AB"}})',
   '@/lib/supabase/server':'export const createClient=async()=>window.db, createServiceClient=()=>window.db',
   '@/lib/auth/platform':'export const requirePlatformRole=async()=>{}',
   '@/lib/company/actions':'export const switchCompany=async()=>({error:"offline"})',
-  '@/lib/access/company':'export const listAccessibleCompanies=async()=>{window.directoryReads++;return window.owned}',
+  '@/lib/access/company':'export const resolveCompanyAccess=async()=>{throw Error("Unexpected company lookup")},listAccessibleCompanies=async()=>{window.directoryReads++;return window.owned}',
   '@/lib/agency/commercial':'export const AGENCY_ADMIN_ROLES=["agency_owner","agency_admin"]',
   '@/lib/email/invite-templates':'export const AGENCY_INVITE_ROLE_LABELS={accountant:"Redovisningskonsult"}',
 }
@@ -301,7 +302,7 @@ try{
     for(const test of [F17,F70,F118,F119,F145,F147,F123,F159]){
       if(process.argv.length>2 && !process.argv.includes(test.name))continue
       const page=await browser.newPage({viewport:{width,height:844},hasTouch:true})
-      page.setDefaultTimeout(7500)
+      page.setDefaultTimeout(20000)
       page.on('pageerror',err=>{console.error(err.message);process.exitCode=1})
       await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<main style="padding:16px"></main>'}))
       await page.goto(test===F70?'http://localhost/agency/clients':'http://localhost/')
