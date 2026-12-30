@@ -25,3 +25,14 @@ export function completeCompanyChoices(html, expected) {
     new Set(rows.map(row => row.company?.id)).size === expected.size &&
     rows.every(({company}) => company && expected.has(company.id) && expected.get(company.id) === company.name)
 }
+
+// A streamed page may already have sent HTTP 200 when a later read fails.
+// Preserve only a diagnostic category, never customer data from the response.
+export function agencyResponseIssue(html, expected) {
+  if (html.includes('Inloggningstjänsten svarar inte just nu')) return 'session-unavailable'
+  if (html.includes('Kundlistan kan vara ofullständig')) return 'unconfirmed-links'
+  if (!html.includes('Kundbolag och status')) return 'missing-client-page'
+  if (!completeAgencyTable(html, [...expected.values()])) return 'incomplete-table'
+  if (!completeCompanyChoices(html, expected)) return 'incomplete-switcher'
+  return null
+}
