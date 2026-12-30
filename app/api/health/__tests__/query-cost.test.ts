@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 const { select, limit } = vi.hoisted(() => {
   const limit = vi.fn(async () => ({ error: null }))
-  return { limit, select: vi.fn(() => ({ limit })) }
+  return { limit, select: vi.fn(() => ({ abortSignal: () => ({ limit }) })) }
 })
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ from: () => ({ select }) }),
