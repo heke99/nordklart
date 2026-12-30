@@ -28,6 +28,7 @@ const engine = await build({
 })
 const api = {}
 new Function('module','require',engine.outputFiles[0].text)(api,createRequire(import.meta.url))
+let profit = 100000
 const db = {
   from(table) {
     return {
@@ -42,8 +43,8 @@ const db = {
     assert.equal(args.p_fiscal_period_id,'p')
     assert.equal(args.p_company_id,'c')
     return {data:[
-      {account_number:'1930',debit:100000,credit:0},
-      {account_number:'3001',debit:0,credit:100000},
+      {account_number:'1930',debit:profit,credit:0},
+      {account_number:'3001',debit:0,credit:profit},
     ]}
   },
 }
@@ -72,6 +73,37 @@ try {
       return route.fulfill({json:{data}})
     })
     await page.goto('http://ef.invalid/')
+    // B7, SKV 306 edition 18, NE p. 2. Compare the downloaded rows, not
+    // just the JSON rendered by the preview. Profit comes from the ledger.
+    const workingCopy = page.getByRole('button',{name:'Hämta NE-arbetskopia (.txt)'})
+    async function checkRows(expected) {
+      const [download] = await Promise.all([page.waitForEvent('download'),workingCopy.click()])
+      const rows = (await readFile(await download.path(),'utf8')).split(/\r?\n/)
+      for (const [row,amount] of Object.entries(expected)) {
+        assert.deepEqual(rows.filter(line=>line.startsWith(row+'\t')), [row+'\t'+amount])
+      }
+    }
+    await page.getByText('Bokfört resultat R11').waitFor()
+    assert.equal(await workingCopy.count(),0)
+    await page.locator('#ef-category').selectOption('full')
+    await page.locator('#ef-pfondDesiredAmount').fill('50000')
+    await checkRows({R11:100000,R34:30000,R42:70000,R43:17500,R47:52500})
+    profit = 10000
+    await page.locator('#ef-pfondDesiredAmount').fill('')
+    await page.locator('#ef-kapitalunderlag').fill('1000000')
+    await page.locator('#ef-expansionsfondDesiredChange').fill('50000')
+    await page.locator('#ef-expansionsfondKapitalunderlag').fill('1000000')
+    await checkRows({R11:10000,R30:0,R35:10000,R36:10000,R43:0,R47:0})
+    await page.locator('#ef-positiveAllocationDesired').fill('85500')
+    await checkRows({R11:10000,R30:10000,R35:0,R36:0,R43:0,R47:0})
+    await page.locator('#ef-positiveAllocationDesired').fill('')
+    await page.locator('#ef-kapitalunderlag').fill('-1000000')
+    await page.locator('#ef-expansionsfondExistingBalance').fill('5000')
+    await page.locator('#ef-expansionsfondDesiredChange').fill('-5000')
+    await checkRows({R11:10000,R30:0,R31:29600,R33:39600,R37:5000,R42:44600,R43:11150,R47:33450})
+    profit = 100000
+    await page.evaluate(()=>localStorage.removeItem('ef-declaration-overrides:p'))
+    await page.reload()
     await page.getByText('Bokfört resultat R11').waitFor()
     await page.locator('#ef-category').selectOption('full')
     await page.locator('#ef-kapitalunderlag').fill('1000000')

@@ -1,3 +1,4 @@
+import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
 import { FrameworkAssessmentSchema, assessFramework } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -184,6 +185,15 @@ export const POST = withRouteContext(
             code: 'K2_COMPARATIVE_HISTORY',
             reason: 'Bolaget har ett tidigare räkenskapsår. Kontrollera svaret om första året i regelprövningen.',
           },
+        })
+      }
+      if (assessment) {
+        const problem = await frameworkHistoryProblem(supabase, companyId, assessment)
+        if (problem?.status === 503) return errorResponseFromCode('DATABASE_QUERY_FAILED', log, {
+          requestId, status: 503, messageSv: problem.reason,
+        })
+        if (problem) return errorResponseFromCode('VALIDATION_FAILED', log, {
+          requestId, details: { code: 'K2_COMPARATIVE_HISTORY', reason: problem.reason },
         })
       }
       const data = await upsertNarrative(supabase, companyId, user.id, id, {

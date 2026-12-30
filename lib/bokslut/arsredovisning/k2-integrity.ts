@@ -143,6 +143,9 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   if (answers?.history === 'first' && (data.prior_period || hasComparison || rows.length > 1)) {
     problems.push({ code: 'K2_COMPARATIVE_HISTORY', message:
       'Uppgiften om första räkenskapsår motsägs av tidigare år i rapporten. Kontrollera företagets historik.' })
+  } else if (answers?.history === 'second' && rows.length > 2) {
+    problems.push({ code: 'K2_COMPARATIVE_HISTORY', message:
+      'Uppgiften om andra räkenskapsår motsägs av minst två tidigare år i flerårsöversikten.' })
   } else if ((answers?.history === 'second' || answers?.history === 'established') && !data.prior_period) {
     problems.push({ code: 'K2_COMPARATIVE_HISTORY', message:
       'Koppla föregående räkenskapsår och verifiera jämförelsetalen innan årsredovisningen färdigställs.' })

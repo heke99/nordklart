@@ -79,6 +79,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     for (const data of [version, plan, product, {id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31'}]) {
       enqueueService({data,error:null})
     }
+    if (kind === 'assessed') enqueueService({data:null,count:0})
     // A valid confirmation must proceed to the existing-purchase check.
     enqueueService({data:{id:'existing'},error:null})
     const frameworkAssessment = kind === 'external' || kind === 'missing' ? undefined : {
@@ -97,7 +98,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     for (const data of [version, plan, product]) enqueueService({data})
     const figures = {employees:0,balance:10000,turnover:10000}
     const existing = {id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',previous_period_id:'prior'}
-    if (kind === 'new_first') enqueueService({data:{id:'prior'}})
+    if (kind === 'new_first') enqueueService({data:null,count:1})
     enqueueService({data:existing})
     enqueueService({data:{id:'existing'}})
     const result = await POST(checkoutRequest({
@@ -108,6 +109,23 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
       frameworkAssessment: kind === 'unknown'
         ? {...assessment,history:null,previous:figures,penultimate:figures}
         : assessment,
+    }))
+    expect(result.status).toBe(422)
+    expect(mockServiceSupabase.rpc).not.toHaveBeenCalled()
+  })
+
+  it.each(['existing', 'new'])('Å3 checks two earlier years before a purchase for a supposed second year (%s)', async kind => {
+    resetUser()
+    enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:'k2'}})
+    for (const data of [version, plan, product]) enqueueService({data})
+    if (kind === 'existing') enqueueService({data:{id:PERIOD_ID,period_start:'2025-01-01',period_end:'2025-12-31',previous_period_id:'prior'}})
+    enqueueService({data:null,count:2})
+    const result = await POST(checkoutRequest({
+      planVersionId:VERSION_ID,
+      ...(kind === 'new'
+        ? {newFiscalPeriod:{start:'2025-01-01',end:'2025-12-31',confirmCreation:true}}
+        : {fiscalPeriodId:PERIOD_ID}),
+      frameworkAssessment: {...assessment,history:'second'},
     }))
     expect(result.status).toBe(422)
     expect(mockServiceSupabase.rpc).not.toHaveBeenCalled()

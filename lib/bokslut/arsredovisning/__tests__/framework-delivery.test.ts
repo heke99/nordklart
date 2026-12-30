@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative/route'
+import { validData } from './annual-fixture'
+import { annualIntegrityProblems } from '../k2-integrity'
 import { assessmentForPeriod, assessFramework } from '../framework-assessment'
 
 const { save, rpc } = vi.hoisted(() => ({ save: vi.fn(), rpc: vi.fn() }))
@@ -20,12 +22,13 @@ const first = {
 } as const
 const year = { period_start: first.periodStart, period_end: first.periodEnd }
 const handler = POST as unknown as (...args: unknown[]) => Promise<Response>
-function post(payload: object, period: object = year, projectError = false) {
+function post(payload: object, period: object = year, projectError = false, earlier = 0) {
   const supabase = {
     from(table: string) {
       const q = {
         select: () => q,
         eq: () => q,
+        lt: () => earlier === -1 ? { error: new Error('Unavailable') } : { count: earlier === -2 ? null : earlier },
         maybeSingle: () => table === 'fiscal_periods'
           ? { data: period }
           : projectError ? { error: new Error('Project unavailable') } : { data: { annual_report_locked: false } },
@@ -63,6 +66,14 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
     expect(assessFramework(data.framework_assessment).status).toBe(status)
   })
 
+  it.each([
+    ['first', 1, 422], ['second', 1, 200], ['second', 2, 422], ['second', -1, 503], ['second', -2, 503],
+  ] as const)('checks %s against %i earlier years even without a direct link', async (history, count, status) => {
+    const response = await post({ report_framework: 'k2', framework_assessment: { ...first, history } }, year, false, count)
+    expect(response.status).toBe(status)
+    if (status !== 200) expect(save).not.toHaveBeenCalled()
+  })
+
   it('rejects first year with a linked earlier period', async () => {
     const response = await post({ report_framework: 'k2', framework_assessment: first }, { ...year, previous_period_id: 'prior' })
     expect(response.status).toBe(422)
@@ -93,4 +104,16 @@ it('preserves matching answers and starts a fresh review when either date change
   for (const period of [{ ...year, period_start: '2025-02-01' }, { ...year, period_end: '2025-11-30' }]) {
     expect(assessmentForPeriod(period, first)).toEqual({ periodStart: period.period_start, periodEnd: period.period_end })
   }
+})
+
+it('checks an old second-year answer against the full overview before finalizing', () => {
+  const data = validData()
+  data.framework_assessment!.history = 'second'
+  data.prior_period = { id: 'prior', name: '2024', source_type: null, source_label: null, verified_at: null, verified_by: null }
+  const years = data.forvaltningsberattelse.flerarsoversikt
+  years.unshift({ ...years[0], year: '2024' })
+  const historyIssue = () => annualIntegrityProblems(data).some(p => p.code === 'K2_COMPARATIVE_HISTORY')
+  expect(historyIssue()).toBe(false)
+  years.unshift({ ...years[0], year: '2023' })
+  expect(historyIssue()).toBe(true)
 })

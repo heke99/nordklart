@@ -1,3 +1,4 @@
+import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
 import { validTrialDays } from '@/lib/billing/trial'
 import { assessFramework, FrameworkAssessmentSchema } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -195,12 +196,9 @@ export async function POST(request: Request) {
       if (requestedYear.start > requestedYear.end || requestedYear.end > stockholmToday()) {
         return jsonError('Kontrollera årens datum. Slutdatum får inte ligga i framtiden.', 422)
       }
-      if (needsAssessment && assessment?.history === 'first') {
-        // Do not create a new year when its K2 answers already contradict the ledger.
-        const { data: earlier, error } = await service.from('fiscal_periods')
-          .select('id').eq('company_id', companyId).lt('period_end', requestedYear.start).limit(1).maybeSingle()
-        if (error) return jsonError('Tidigare räkenskapsår kunde inte kontrolleras. Försök igen senare.', 503)
-        if (earlier) return jsonError('Bolaget har ett tidigare räkenskapsår. Kontrollera svaret om första året i K2-prövningen.', 422)
+      if (needsAssessment && assessment) {
+        const problem = await frameworkHistoryProblem(service, companyId, assessment)
+        if (problem) return jsonError(problem.reason, problem.status)
       }
       const {data: preparedId, error: prepareError} = await service.rpc('prepare_purchase_year', {
         p_company_id:companyId, p_user_id:user.id, p_start:requestedYear.start, p_end:requestedYear.end,
@@ -225,6 +223,10 @@ export async function POST(request: Request) {
     }
     if (needsAssessment && assessment?.history === 'first' && period.previous_period_id) {
       return jsonError('Bolaget har ett tidigare räkenskapsår. Kontrollera svaret om första året i K2-prövningen.', 422)
+    }
+    if (!requestedYear && needsAssessment && assessment) {
+      const problem = await frameworkHistoryProblem(service, companyId, assessment)
+      if (problem) return jsonError(problem.reason, problem.status)
     }
     if (!period.period_end || period.period_end > stockholmToday()) {
       return jsonError('Bokslut kan köpas från räkenskapsårets sista dag.', 422)

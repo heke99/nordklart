@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { GET as report } from '@/app/api/reports/ne-bilaga/route'
+import { SKV_NE_FIELDS } from '@/lib/reports/sru/skv-field-codes'
 import { GET } from '@/app/api/bookkeeping/fiscal-periods/[id]/ef-declaration/route'
 import { buildEfPreview } from '../enskild-firma/ef-declaration-preview'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
@@ -8,13 +10,14 @@ vi.mock('@/lib/api/with-route-context', () => ({withRouteContext: (_key: string,
 vi.mock('@/lib/year-end/access', () => ({requireYearEndAccess: async () => ({allowed:true})}))
 vi.mock('@/lib/tax-declaration/adjustments', () => ({upsertTaxDeclarationProject: vi.fn()}))
 vi.mock('@/lib/reports/period-account-nets', () => ({
-  fetchPeriodAccountNets: async () => new Map([
-    ['3001',-110000],['5010',10000],['1930',100000],['2013',4000],['2018',-4000],['8910',8000],
+  fetchPeriodAccountNets: async ({profit}:{profit:number}) => new Map([
+    ['3001',-profit-10000],['5010',10000],['1930',profit],['2013',4000],['2018',-4000],['8910',8000],
   ]),
 }))
 
-function database(year = 2025) {
+function database(year = 2025, profit = 100000) {
   return {
+    profit,
     from(table: string) {
       return {
         select(){return this},eq(){return this},order(){return this},
@@ -29,10 +32,10 @@ function database(year = 2025) {
 async function declaration(year=2025) {
   return generateNEDeclaration(database(year),'c','p')
 }
-async function http(query:string) {
+async function http(query:string, year=2025, profit=100000) {
   const handler = GET as unknown as (...args:unknown[])=>Promise<Response>
   return handler(new Request('https://example.invalid/ef-declaration?'+query),
-    {companyId:'c',user:{id:'u'},log:{child:()=>console},supabase:database()},{params:Promise.resolve({id:'p'})})
+    {companyId:'c',user:{id:'u'},log:{child:()=>console},supabase:database(year,profit)},{params:Promise.resolve({id:'p'})})
 }
 
 describe('B6/B7 NE preview',()=>{
@@ -491,5 +494,75 @@ describe('B7 independent NE limits and reconciliation', () => {
     expect(part.scenario).toMatchObject({R33:1,R34:0,R43:0,R47:1})
     expect(buildEfPreview(d,{...input,pfondReversal:10005}).scenario).toMatchObject({R33:4,R34:1,R43:0,R47:3})
     expect(buildEfPreview(d,{...input,pfondReversal:10006}).scenario).toBeNull()
+  })
+})
+
+describe('B7 original NE discrepancies, tests/audit/ars-bok.probe', () => {
+  // Independent answers from SKV 306 edition 18, NE p. 2 and the example on
+  // p. 9 (2025). IL 30:6–7, 33:3–5 and 34:4. Use actual R11, no R29 shortcut.
+  const positive = {kapitalunderlag:1000000,expansionsfond_desired_change:50000}
+  const both = {...positive,category:'full',expansionsfond_kapitalunderlag:1000000}
+  const negative = {kapitalunderlag:-1000000,expansionsfond_existing_balance:5000,expansionsfond_desired_change:-5000}
+  const inc = 'kapitalunderlag=1000000&expansionsfondDesiredChange=50000'
+  const chosen = inc+'&category=full&expansionsfondKapitalunderlag=1000000'
+  const dec = 'kapitalunderlag=-1000000&expansionsfondExistingBalance=5000&expansionsfondDesiredChange=-5000'
+
+  it.each([
+    {name:'original default', profit:100000, query:'', args:{},
+      rows:{R30:0,R34:0,R42:100000,R43:null,R47:null},items:[]},
+    {name:'30% before 25%', profit:100000, query:'category=full&pfondDesiredAmount=50000',
+      args:{category:'full',pfond_desired_amount:50000},
+      rows:{R30:0,R34:30000,R42:70000,R43:17500,R47:52500},items:[['R34',30000],['R43',17500]]},
+    {name:'original increase without closing capital', profit:10000,query:inc,args:positive,
+      rows:{R30:0,R34:0,R35:10000,R36:0,R43:null,R47:null},items:[]},
+    {name:'increase limited by R35', profit:10000,query:chosen,args:both,
+      rows:{R30:0,R35:10000,R36:10000,R42:0,R43:0,R47:0},items:[['R36',10000],['R43',0]]},
+    {name:'R30 exhausts R29', profit:10000,query:chosen+'&positiveAllocationDesired=85500',
+      args:{...both,positive_allocation_desired:85500},
+      rows:{R30:10000,R35:0,R36:0,R42:0,R43:0,R47:0},items:[['R30',10000],['R43',0]]},
+    {name:'original decrease without closing capital', profit:10000,query:dec,args:negative,
+      rows:{R30:0,R31:29600,R33:39600,R37:0,R43:null,R47:null},items:[['R31',29600]]},
+    {name:'negative 2.96% and R37', profit:10000,query:dec+'&category=full&expansionsfondKapitalunderlag=0',
+      args:{...negative,category:'full',expansionsfond_kapitalunderlag:0},
+      rows:{R30:0,R31:29600,R33:39600,R37:5000,R42:44600,R43:11150,R47:33450},
+      items:[['R31',29600],['R37',5000],['R43',11150]]},
+    {name:'oldest fund goes to R32', profit:10000,
+      query:'category=full&pfondOpening2019=5000&pfondOpening2020=0&pfondOpening2021=0&pfondOpening2022=0&pfondOpening2023=0&pfondOpening2024=0',
+      args:{category:'full',pfond_history:{2019:5000,2020:0,2021:0,2022:0,2023:0,2024:0}},
+      rows:{R29:10000,R32:5000,R33:15000,R43:3750,R47:11250},items:[['R32',5000],['R43',3750]]},
+  ])('$name on both HTTP and MCP',async({profit,query,args,rows,items})=>{
+    const {tools} = await import('@/extensions/general/mcp-server/server')
+    const tool = tools.find(t=>t.name==='nordklart_preview_ef_declaration')!
+    const agent = await tool.execute({fiscal_period_id:'p',...args},'c','u',database(2025,profit),undefined as never)
+    const response = await http(query,2025,profit)
+    expect(response.status).toBe(200)
+    const {data} = await response.json()
+    const expected = {draft:true,bookedSurplus:profit,scenario:{R29:profit,...rows},
+      items:items.map(([ne_ruta,amount])=>({ne_ruta,amount}))}
+    for (const result of [data,agent]) {
+      expect(result).toMatchObject(expected)
+      if (query.startsWith(inc)) expect(result).toMatchObject({allocationBalance:{earned:79600}})
+    }
+  },60000)
+
+  it.each([[2025,79600,20400],[2026,85500,14500]])('separates the %i rates and remaining R35',async(year,earned,left)=>{
+    const {tools}=await import('@/extensions/general/mcp-server/server')
+    const tool=tools.find(t=>t.name==='nordklart_preview_ef_declaration')!
+    const agent=await tool.execute({fiscal_period_id:'p',...both,positive_allocation_desired:100000},'c','u',database(year),undefined as never)
+    const {data}=await (await http(chosen+'&positiveAllocationDesired=100000',year)).json()
+    for (const result of [data,agent]) {
+      expect(result).toMatchObject({scenario:{R30:earned,R35:left,R36:left,R42:0,R47:0},draft:true})
+    }
+  },60000)
+
+  it('matches the 2025 SRU row identifiers and leaves final NE export blocked',async()=>{
+    for (const [row,code] of Object.entries({R30:'7708',R31:'7607',R32:'7608',R34:'7709',R36:'7710',R37:'7609',R43:'7714'})) {
+      expect(SKV_NE_FIELDS.find(field=>field.label.startsWith(row+'.'))?.code).toBe(code)
+    }
+    const handler = report as unknown as (...args:unknown[])=>Promise<Response>
+    const response=await handler(new Request('https://example.invalid/?format=sru&period_id=p&'+chosen),
+      {companyId:'c',user:{id:'u'},log:{child:()=>console},supabase:database()})
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({error:'NE_DECLARATION_NOT_READY'})
   })
 })
