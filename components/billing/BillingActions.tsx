@@ -93,6 +93,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   const [changeNote, setChangeNote] = useState('')
   const [submittedFor, setSubmittedFor] = useState<string | null>(null)
   const openRequest = useMemo(() => changeRequests.find((request) => ['requested', 'approved', 'processing', 'scheduled'].includes(request.status)) ?? null, [changeRequests])
+  const lastFailure = changeRequests[0]?.status === 'failed' ? changeRequests[0] : null
   const alternativeBasePlans = useMemo(() => plans.filter((plan) => plan.productType === 'subscription' && plan.id !== activePlanVersionId && plan.stripeReady), [plans, activePlanVersionId])
 
   const openCheckout = (planVersionId: string, fiscalPeriodId?: string) => {
@@ -146,7 +147,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   return (
     <section id="plans" className="scroll-mt-24 rounded-[1.75rem] border bg-card p-6 shadow-sm md:p-8">
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div><p className="text-sm font-medium text-primary">Abonnemang och tillägg</p><h2 className="mt-1 text-2xl font-semibold">Välj rätt tjänster</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Betalning, abonnemangsändringar och åtkomst hanteras i kontrollerade flöden. Nordklart aktiverar funktioner först efter verifierad betalning och rätt kontrollsteg.</p></div>
+        <div><p className="text-sm font-medium text-primary">Abonnemang och tillägg</p><h2 className="mt-1 text-2xl font-semibold">Välj rätt tjänster</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Vid ett nytt köp visas pris och villkor i kassan. Om en provperiod ingår framgår det där.</p></div>
         {hasStripeCustomer ? <Button variant="secondary" onClick={openPortal} disabled={pending}>{pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}Fakturor och betalmetod</Button> : null}
       </div>
       {error ? <div role="alert" className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
@@ -154,9 +155,9 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
       {preselectedPlanVersionId && recommendedPlan ? (
         <div className="mt-5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
           {requestedFeatureName ? <>
-            För att få <strong>{requestedFeatureName}</strong> rekommenderas <strong>{recommendedPlan.name}</strong>. {hasActiveBaseSubscription && recommendedPlan.productType === 'subscription' ? 'Planen är förvald i planbytesfältet.' : 'Rätt tjänst är markerad nedan.'} Inget aktiveras innan du själv bekräftar köpet eller planbytet.
+            För att få <strong>{requestedFeatureName}</strong> rekommenderas <strong>{recommendedPlan.name}</strong>. {hasActiveBaseSubscription && recommendedPlan.productType === 'subscription' ? 'Planen är förvald i planbytesfältet.' : 'Rätt tjänst är markerad nedan.'}
           </> : <>
-            Du valde <strong>{recommendedPlan.name}</strong> vid registreringen — planen är markerad nedan och aktiveras när betalningen är bekräftad.
+            Du valde <strong>{recommendedPlan.name}</strong> vid registreringen. Planen är markerad nedan. Du kan granska villkoren i kassan innan du beställer.
           </>}
         </div>
       ) : requestedFeatureName ? (
@@ -169,9 +170,13 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
         <div className="mt-6 rounded-2xl border bg-background/70 p-5">
           <h3 className="font-semibold">Planbyte eller uppsägning</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Ändringen granskas och schemaläggs till nästa faktureringsperiod.
+            Nordklart granskar din begäran. Ett godkänt planbyte gäller från nästa faktureringsperiod.
             Vid planbyte behåller du nuvarande pris perioden ut. Det nya priset faktureras i förskott från nästa period.
-            Bankgiro och andra tillägg kontrolleras tillsammans med basplanen.
+            Om du provar tjänsten gäller provperioden till samma datum som tidigare.
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Vid uppsägning kontrollerar vi även tilläggen. Om perioden hinner löpa ut före handläggningen
+            behöver vi stämma av datum och eventuell debitering med dig.
           </p>
           {changeRequestsUnavailable ? (
             <p role="alert">Pågående ändringar kunde inte hämtas. Ladda om sidan.</p>
@@ -187,6 +192,12 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
             <p className="mt-3 text-sm">Ladda om sidan för aktuell status.</p>
           ) : (
             <>
+              {lastFailure && (
+                <p role="alert" className="mt-3 text-sm text-destructive">
+                  Din begäran om {lastFailure.requestType === 'change_plan' ? 'planbyte' : 'uppsägning'} från {stockholmToday(new Date(lastFailure.requestedAt))} kunde inte bekräftas.
+                  {' '}Stäm av datum och eventuell debitering med Nordklart innan du gör en ny begäran.
+                </p>
+              )}
               <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto_auto]">
                 <select aria-label="Välj ny plan" value={targetPlanVersionId} onChange={(event) => setTargetPlanVersionId(event.target.value)} className="h-10 rounded-lg border bg-card px-3 text-sm">
                   <option value="">Välj ny plan</option>

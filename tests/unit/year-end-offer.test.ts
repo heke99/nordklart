@@ -43,8 +43,24 @@ it('KÖP-8 aligns the timing of a plan change with published terms', () => {
   for (const text of [ui,terms]) {
     expect(text).toContain('nästa faktureringsperiod')
     expect(text).toMatch(/granskas?\b|granskar\b/)
+    expect(text).toContain('behåller du nuvarande pris perioden ut')
+    expect(text).toContain('Det nya priset faktureras i förskott från nästa period.')
+    expect(text).toContain('provperioden')
+    expect(text).toContain('stämma av datum och eventuell debitering')
     expect(text).not.toContain('aktiveras direkt')
   }
+})
+
+it('KÖP-8 a recommended plan is a request, not an activation after a new payment', () => {
+  const text = offer({
+    hasActiveBaseSubscription: true, hasBaseCommercialAccess: true, activePlanVersionId: 'old',
+    plans: [{ id: 'target', name: 'Plus', description: null, productCode: 'company', planCode: 'company_plus',
+      price: 999, currency: 'SEK', stripeReady: true, productType: 'subscription', billingInterval: 'month' }],
+    preselectedPlanVersionId: 'target', requestedFeatureName: 'Lön',
+  })
+  expect(text).toContain('Planen är förvald i planbytesfältet.')
+  expect(text).not.toContain('bekräftar köpet eller planbytet')
+  expect(text).not.toContain('först efter verifierad betalning')
 })
 
 const paid: PurchaseRow = {

@@ -26,9 +26,12 @@ export default function PrisvillkorPage() {
         },
         {
           title: "Uppgradering, nedgradering och uppsägning",
-          body: "Du kan begära planbyte eller uppsägning när som helst. Nordklart granskar begäran och schemalägger ändringen till nästa faktureringsperiod.",
+          body: "Du kan begära planbyte eller uppsägning när som helst. Nordklart granskar begäran. Ett godkänt planbyte gäller från nästa faktureringsperiod. Du ser datumet i faktureringsinställningarna när bytet har schemalagts.",
           points: [
-            "Uppsägning begärs i faktureringsinställningarna — ingen bindningstid utöver innevarande period",
+            "Vid planbyte behåller du nuvarande pris perioden ut. Det nya priset faktureras i förskott från nästa period.",
+            "Ett planbyte under provperioden ändrar inte när provperioden slutar.",
+            "Om perioden hinner löpa ut före handläggningen behöver vi stämma av datum och eventuell debitering med dig.",
+            "Begär uppsägning i faktureringsinställningarna. Du har ingen bindningstid utöver innevarande period.",
             "Vid uppsägning behåller du läsåtkomst till din bokföring enligt arkiveringsvillkoren",
             "Bokföringsdata kan alltid exporteras (SIE med flera format) före och efter uppsägning",
           ],

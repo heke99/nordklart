@@ -90,7 +90,6 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     plansRes,
     productsRes,
     versionsRes,
-    changeRequestsRes,
     invoicesRes,
     baseFeatureAccess,
     yearEndAccess,
@@ -117,7 +116,6 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     supabase.from('platform_price_plans').select('id,product_id,code,name,description,status,is_public,audience_type').order('sort_order', { ascending: true }),
     supabase.from('platform_products').select('id,code,product_type,status,stripe_tax_code').eq('status', 'active').order('sort_order', { ascending: true }),
     supabase.from('platform_plan_versions').select('id,plan_id,price_excl_vat,currency,billing_interval,stripe_price_id,stripe_product_id,trial_days,status,effective_from,grace_days').in('status', ['active', 'scheduled', 'retired']).order('effective_from', { ascending: false }),
-    supabase.from('company_subscription_change_requests').select('id,subscription_id,request_type,status,requested_at,target_plan_version_id,effective_at').eq('company_id', companyId).in('status', ['requested', 'approved', 'processing', 'scheduled']).order('requested_at', { ascending: false }),
     supabase.from('stripe_invoice_records').select('id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,hosted_invoice_url,invoice_pdf_url,invoice_date').eq('company_id', companyId).order('invoice_date', { ascending: false }).limit(20),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.bookkeepingCore),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.yearEndProjects),
@@ -135,7 +133,6 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const plans = (plansRes.data ?? []) as PlanRow[]
   const products = (productsRes.data ?? []) as ProductRow[]
   const versions = (versionsRes.data ?? []) as VersionRow[]
-  const changeRequests = (changeRequestsRes.data ?? []) as ChangeRequestRow[]
   const invoices = (invoicesRes.data ?? []) as StripeInvoiceRow[]
 
   const planById = new Map(plans.map((plan) => [plan.id, plan]))
@@ -160,10 +157,19 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   // Base plans are audience-scoped: a byrå's own subscription company buys
   // agency plans, everyone else buys company plans. Add-ons and one-time
   // products are audience-neutral SKUs.
-  const [{ data: agencyRow }, { data: companyRow }] = await Promise.all([
+  const [{ data: agencyRow }, { data: companyRow }, changeRequestsRes] = await Promise.all([
     supabase.from('agencies').select('id').eq('company_id', companyId).maybeSingle(),
     supabase.from('companies').select('name,entity_type,accounting_framework').eq('id', companyId).maybeSingle(),
+    // Keep the latest outcome even if scheduling failed. An older failure
+    // must not resurface after a later request was successfully applied.
+    activeSubscription && canManageBilling
+      ? supabase.from('company_subscription_change_requests')
+        .select('id,subscription_id,request_type,status,requested_at,target_plan_version_id,effective_at')
+        .eq('company_id', companyId).eq('subscription_id', activeSubscription.id)
+        .order('requested_at', { ascending: false }).limit(1)
+      : { data: [], error: null },
   ])
+  const changeRequests = (changeRequestsRes.data ?? []) as ChangeRequestRow[]
   const buyerAudience = agencyRow ? 'agency' : 'company'
   const companyName = (companyRow as { name?: string } | null)?.name ?? null
 
@@ -271,9 +277,9 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       <section className="rounded-[1.75rem] border bg-card p-6 shadow-sm md:p-8">
         <p className="text-sm font-medium text-primary">Plan och tjänster</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Hantera Nordklart för ditt företag</h1>
-        <p className="mt-3 max-w-3xl text-muted-foreground">Se aktiv plan, tillägg, bokslutsköp och Bankgiro-status på ett ställe. Tillgång hanteras säkert och uppdateras när betalning eller beslut är bekräftat.</p>
+        <p className="mt-3 max-w-3xl text-muted-foreground">Se aktiv plan, tillägg, bokslutsköp och Bankgiro-status på ett ställe. Du ser planerade ändringar och datum under Abonnemang och tillägg.</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border bg-background/70 p-5"><p className="text-sm text-muted-foreground">Basplan</p><p className="mt-1 text-lg font-semibold">{currentPlan?.name ?? (hasComplimentaryFullAccess ? 'Full Access · kostnadsfri' : 'Ingen aktiv basplan')}</p><p className="mt-2 text-sm text-muted-foreground">{currentVersion ? `${money(currentVersion.price_excl_vat, currentVersion.currency)} exkl. moms · ${currentVersion.billing_interval === 'year' ? 'årsvis' : 'månadsvis'} · nuvarande period slutar ${date(activeSubscription?.current_period_end ?? null)}` : hasComplimentaryFullAccess ? 'Alla ordinarie Nordklart-funktioner är aktiva utan abonnemangsplan. Bankgiro kräver separat åtkomst.' : 'Välj en plan för löpande Nordklart-tjänster.'}</p>{activeSubscription?.status === 'past_due' && activeSubscription.grace_ends_at ? <p className="mt-2 text-xs font-medium text-warning-foreground">Betalning saknas. Tillgång gäller till {date(activeSubscription.grace_ends_at)}.</p> : null}{activeSubscription?.cancel_at_period_end ? <p className="mt-2 text-xs font-medium text-warning-foreground">Uppsägning är planerad. Tillgång upphör {date(activeSubscription.current_period_end)}.</p> : null}{upcomingVersion ? <p className="mt-2 text-xs text-muted-foreground">Nytt listpris {money(upcomingVersion.price_excl_vat, upcomingVersion.currency)} exkl. moms från {date(upcomingVersion.effective_from)}. Ändringar av ditt avtalspris meddelas separat.</p> : null}</div>
+          <div className="rounded-2xl border bg-background/70 p-5"><p className="text-sm text-muted-foreground">Basplan</p><p className="mt-1 text-lg font-semibold">{currentPlan?.name ?? (hasComplimentaryFullAccess ? 'Full Access · kostnadsfri' : 'Ingen aktiv basplan')}</p><p className="mt-2 text-sm text-muted-foreground">{currentVersion ? `${money(currentVersion.price_excl_vat, currentVersion.currency)} exkl. moms · ${currentVersion.billing_interval === 'year' ? 'årsvis' : 'månadsvis'} · nuvarande period slutar ${date(activeSubscription?.current_period_end ?? null)}` : hasComplimentaryFullAccess ? 'Alla ordinarie Nordklart-funktioner är aktiva utan abonnemangsplan. Bankgiro kräver separat åtkomst.' : 'Välj en plan för löpande Nordklart-tjänster.'}</p>{activeSubscription?.status === 'past_due' && activeSubscription.grace_ends_at ? <p className="mt-2 text-xs font-medium text-warning-foreground">Betalning saknas. Tillgång gäller till {date(activeSubscription.grace_ends_at)}.</p> : null}{activeSubscription?.cancel_at_period_end ? <p className="mt-2 text-xs font-medium text-warning-foreground">Uppsägning är planerad. Abonnemanget avslutas {date(activeSubscription.current_period_end)}.</p> : null}{upcomingVersion ? <p className="mt-2 text-xs text-muted-foreground">Nytt listpris {money(upcomingVersion.price_excl_vat, upcomingVersion.currency)} exkl. moms från {date(upcomingVersion.effective_from)}. Ändringar av ditt avtalspris meddelas separat.</p> : null}</div>
           <div className="rounded-2xl border bg-background/70 p-5"><p className="text-sm text-muted-foreground">Aktiva tillägg</p><p className="mt-1 text-lg font-semibold">{activeItems.length}</p><p className="mt-2 text-sm text-muted-foreground">{activeItems.length ? activeItems.map((item) => planById.get(versionById.get(item.plan_version_id)?.plan_id ?? '')?.name ?? 'Tillägg').join(', ') : 'Exempelvis Bankgiro hanteras separat från bokföringsplanen.'}</p></div>
           <div className="rounded-2xl border bg-background/70 p-5"><p className="text-sm text-muted-foreground">Särskild åtkomst</p><p className="mt-1 text-lg font-semibold">{activeGrants.length ? 'Aktiv' : 'Ordinarie plan'}</p><p className="mt-2 text-sm text-muted-foreground">{activeGrants.length ? activeGrants.map((grant) => grantLabel(grant.grant_type)).join(', ') : 'Bankgiro hanteras som separat tillägg.'}</p></div>
         </div>

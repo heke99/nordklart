@@ -42,7 +42,14 @@ const db = {
     let rows = tables[table] ?? []
     const result = () => ({ data: rows, count: rows.length, error: null })
     return {
-      select() { return this }, not() { return this }, order() { return this }, limit() { return this },
+      select() { return this }, not() { return this },
+      order(key: string, options: { ascending: boolean }) {
+        if (key === 'requested_at' && !options.ascending) {
+          rows = [...rows].sort((a, b) => Date.parse(String(b[key])) - Date.parse(String(a[key])))
+        }
+        return this
+      },
+      limit(n: number) { rows = rows.slice(0, n); return this },
       lte() { return this }, or() { return this }, update() { return this },
       insert: async () => ({ error: null }),
       eq(key: string, value: unknown) { rows = rows.filter(r => r[key] === value); return this },
@@ -229,6 +236,19 @@ it('does not silently defer a late review to a different period', async () => {
   vi.setSystemTime(new Date(boundary))
   await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/Faktureringsperioden har ändrats/)
   expect(newSchedule).not.toHaveBeenCalled()
+  const view = await customerView()
+  expect(view).toContain('Din begäran om planbyte från 2026-06-15 kunde inte bekräftas.')
+  expect(view).not.toContain('Schemalagt till')
+})
+
+it('shows only the latest outcome for the current subscription', async () => {
+  await submit()
+  const request = tables.company_subscription_change_requests[0]
+  request.status = 'failed'
+  tables.company_subscription_change_requests.push({
+    ...request, id: 'newer', requested_at: '2026-06-16T12:00:00Z', status: 'applied',
+  })
+  expect(await customerView()).not.toContain('kunde inte bekräftas')
 })
 
 function addItem(id: string, periodEnd = end) {
@@ -254,6 +274,10 @@ it.each([false, true])('stops a cancellation reviewed after renewal, with add-on
   expect(cancellations).toEqual([])
   expect(tables.company_subscriptions[0].cancel_at_period_end).toBeUndefined()
   expect(tables.company_subscription_change_requests[0]).toMatchObject({ status: 'failed', effective_at: null })
+  const view = await customerView()
+  expect(view).toContain('Din begäran om uppsägning från 2026-06-15 kunde inte bekräftas.')
+  expect(view).toContain('Stäm av datum och eventuell debitering med Nordklart')
+  expect(view).not.toContain('Schemalagt till')
 })
 
 it('checks all add-on dates before scheduling even the first cancellation', async () => {
@@ -287,6 +311,9 @@ it('schedules the base and matching add-ons once at the requested boundary', asy
   expect(cancellations).toEqual(['first', 'second', 'sub'])
   expect(tables.company_subscriptions[0]).toMatchObject({ cancel_at_period_end: true, cancelled_at: boundary })
   expect(tables.company_subscription_change_requests[0]).toMatchObject({ status: 'scheduled', effective_at: boundary })
+  const view = await customerView()
+  expect(view).toContain('Abonnemanget avslutas 2026-07-01')
+  expect(view).not.toContain('Tillgång upphör')
 })
 
 it('displays a request only for the current subscription', async () => {
