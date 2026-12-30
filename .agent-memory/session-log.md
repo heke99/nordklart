@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 6314f0af
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1, KÖP-6 och R3. Migration 580 hindrar en äldre kassalänk från att ersätta ett senare abonnemang. Den måste vara installerad före appen i testmiljön. Migration 579 skyddar bekräftad betalningsstatus och särredovisar tidpunkten för lyckad återbetalning. Nya kontroller för kassa, planbyte, uppsägning, tillägg och omleverans av Stripe-händelser. Sju testpriser jämförda och åtta tillägg provade lokalt.
+
 ## 2026-12-30 — omprov till och med 2c509884
 
 309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

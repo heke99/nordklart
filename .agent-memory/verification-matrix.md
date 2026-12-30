@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 6314f0af
+
+Bygget av 6314f0af skapade 365 av 365 sidor och rutter. 8 894 av 8 894 enhetsprov i 679 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 99 PostgreSQL-prov i åtta filer godkändes med migration 580 inklusive kompletterande testfall. De åtta lokala tilläggsproven kördes i en transaktion som rullades tillbaka. Bygget varnade för saknade nycklar för bank- och AI-tillägg. Extern funktion hos dessa tjänster ingick inte i byggprovet. Supabase och Stripe lästes utan ändringar. Inga betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-30 — omprov till och med 2c509884
 
 Bygget av 2c509884 skapade 365 av 365 sidor och rutter. 8 837 av 8 837 enhetsprov i 679 filer godkändes. Typkontroll och projektkontroller passerade. ESLint gav inga fel och en befintlig varning om console.warn i version-service.ts. Samtliga 55 PostgreSQL-prov i tio filer godkändes. Chromium-proven av årsredovisningen passerade vid 390 och 1 280 pixlar med simulerade API-svar. Migration 578 provades i en lokal PostgreSQL-instans. Inga produktionsändringar, betalningar eller inlämningar.

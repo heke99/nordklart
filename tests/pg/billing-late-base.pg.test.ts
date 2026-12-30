@@ -23,6 +23,10 @@ async function buyer() {
       (id,company_id,plan_version_id,checkout_kind,stripe_checkout_session_id,stripe_customer_id,status,amount_excl_vat,metadata)
       values ($1,$2,$3,'subscription',$4,$5,'open',199,$6)`, [id, companyId, version, session, customerId, metadata])
 
+    if (legacy) await db.query('update billing_checkout_sessions set reserved_base_ids=null where id=$1', [id])
+    const fail = () => withServiceRole(client => client.query(`
+      select stripe_apply_one_time_purchase_event($1,'checkout.session.async_payment_failed',now(),$2,null,null,null,'unpaid')`,
+    ['evt_' + randomUUID(), session]))
     const pay = async () => {
       const event = 'evt_' + randomUUID()
       const type = trial ? 'checkout.session.completed' : 'checkout.session.async_payment_succeeded'
@@ -46,7 +50,7 @@ async function buyer() {
     const expire = () => withServiceRole(client => client.query('select stripe_mark_checkout_expired($1,$2)',
       ['evt_' + randomUUID(), session]))
     const state = async () => (await db.query(`select * from billing_checkout_sessions where id=$1`, [id])).rows[0]
-    return { id, pay, expire, sync, state, subscription }
+    return { id, pay, expire, sync, state, subscription, fail }
   }
   const subscriptions = async () => (await db.query(`
     select external_subscription_id as id, status from company_subscriptions where company_id=$1 order by created_at`,
@@ -74,13 +78,39 @@ describe('Å1 / base plan settlement', () => {
         .toEqual([{ source_id: old.id }])
     }
     await check()
+    await old.fail()
     await old.pay()
+    await check()
     expect((await old.sync('active')).applied).toBe(false)
     expect(await subscriptions()).toEqual([{ id: current.subscription, status: 'active' }])
     await current.sync('canceled')
     await old.pay()
     await check()
     expect(await subscriptions()).toEqual([{ id: current.subscription, status: 'cancelled' }])
+    const next = await reserve()
+    await next.pay()
+    await old.pay()
+    await check()
+    expect(await subscriptions()).toEqual([
+      { id: current.subscription, status: 'cancelled' }, { id: next.subscription, status: 'active' },
+    ])
+  })
+
+  it.each(['active', 'paused', 'past_due', 'trialing'])('keeps a later %s base while the original link is still open', async status => {
+    const { reserve, subscriptions, companyId } = await buyer()
+    const old = await reserve()
+    const later = 'sub_' + randomUUID()
+    await getPool().query(`insert into company_subscriptions
+      (company_id,plan_id,plan_version_id,status,external_provider,external_subscription_id)
+      select $1, pv.plan_id, pv.id, $2, 'stripe', $3 from platform_plan_versions pv
+      join platform_price_plans pp on pp.id=pv.plan_id
+      where pp.code='company_plus' and pv.status='active' order by pv.version_number desc limit 1`,
+    [companyId, status, later])
+    expect((await old.state()).status).toBe('open')
+    await old.pay()
+    await old.pay()
+    expect(await subscriptions()).toEqual([{ id: later, status }])
+    expect(await old.state()).toMatchObject({ base_replacement_review: true, superseded_stripe_ids: [] })
   })
 
   it('only replaces the pre-existing base and rejects its late reactivation', async () => {

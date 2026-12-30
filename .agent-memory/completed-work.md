@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 6314f0af
+
+Å1, KÖP-6 och R3. Migration 580 hindrar en äldre kassalänk från att ersätta ett senare abonnemang. Den måste vara installerad före appen i testmiljön. Migration 579 skyddar bekräftad betalningsstatus och särredovisar tidpunkten för lyckad återbetalning. Nya kontroller för kassa, planbyte, uppsägning, tillägg och omleverans av Stripe-händelser. Sju testpriser jämförda och åtta tillägg provade lokalt.
+
 ## 2026-12-30 — omprov till och med 2c509884
 
 Å3 och Å4. Likvidation per årsredovisning visas i PDF och iXBRL vid ja. Ett obesvarat besked eller ja spärrar ny slutversion. Vid likvidation erbjuder Nordklart bara utkast och upplyser om detta före köp. Migration 578 provad lokalt.

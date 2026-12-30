@@ -1,0 +1,9 @@
+plan	amount_minor	vat_rate	currency	period	trial	behavior
+addon_ai_automation	19900	25.00	SEK	month	0	exclusive
+addon_api_webhooks	29900	25.00	SEK	month	0	exclusive
+addon_bankgiro_operations	9900	25.00	SEK	month	0	exclusive
+addon_extra_agency_10_clients	49900	25.00	SEK	month	0	exclusive
+addon_extra_agency_staff	19900	25.00	SEK	month	0	exclusive
+addon_extra_company_user	7900	25.00	SEK	month	0	exclusive
+addon_extra_external_advisor	4900	25.00	SEK	month	0	exclusive
+addon_extra_payroll_5_employees	14900	25.00	SEK	month	0	exclusive

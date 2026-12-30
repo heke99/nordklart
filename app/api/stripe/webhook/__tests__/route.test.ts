@@ -40,7 +40,10 @@ const mockService = {
     chain.eq = () => chain
     chain.in = async () => ({ data: table === 'company_subscriptions' ? liveBaseSubscriptions : [], error: null })
     chain.maybeSingle = async () => ({ data: table === 'stripe_webhook_events' ? existingEventRow
-      : table === 'billing_checkout_sessions' ? {base_replacement_review: baseReplacementReview, superseded_stripe_ids:liveBaseSubscriptions.map(row=>row.external_subscription_id)}
+      : table === 'billing_checkout_sessions' ? {
+        base_replacement_review: baseReplacementReview,
+        superseded_stripe_ids: liveBaseSubscriptions.map(row => row.external_subscription_id),
+      }
       : table === 'stripe_invoice_records' && recordedSubscription ? { stripe_subscription_id: recordedSubscription } : null, error: null })
     chain.insert = (row: Record<string, unknown>) => {
       eventWrites.push({ table, kind: 'insert', ...row })
@@ -686,7 +689,6 @@ describe('payment corrections', () => {
     })
     existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
     recordedSubscription = 'sub_1'
-    baseReplacementReview = false
     expect((await POST(webhookRequest(invoice))).status).toBe(200)
     expect(eventWrites.at(-1)?.status).toBe('processed')
     existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 2 }

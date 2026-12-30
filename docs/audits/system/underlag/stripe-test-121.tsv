@@ -1,0 +1,8 @@
+plan	lookup_key	db_ore	stripe_ore	interval	trial_days_db	active_product	tax_code_test	tax_behavior	mode	initial_ore	status	payment_status	tax_status
+agency_plus	nordklart_test_agency_plus_v1	199900	199900	month	14	true	txcd_10103001	exclusive	subscription	0	open	unpaid	requires_location_inputs
+agency_pro	nordklart_test_agency_pro_v1	399900	399900	month	14	true	txcd_10103001	exclusive	subscription	0	open	unpaid	requires_location_inputs
+agency_start	nordklart_test_agency_start_v1	79900	79900	month	14	true	txcd_10103001	exclusive	subscription	0	open	unpaid	requires_location_inputs
+company_plus	nordklart_test_company_plus_v2	99900	99900	month	14	true	txcd_10103001	exclusive	subscription	0	open	unpaid	requires_location_inputs
+company_pro	nordklart_test_company_pro_v2	139900	139900	month	14	true	txcd_10103001	exclusive	subscription	0	open	unpaid	requires_location_inputs
+company_start	nordklart_test_company_start_v2	79900	79900	month	14	true	txcd_10103001	exclusive	subscription	0	open	unpaid	requires_location_inputs
+year_end_one_time	nordklart_test_year_end_one_time_v1	249500	249500	one_time	0	true	txcd_10103001	exclusive	payment	249500	open	unpaid	requires_location_inputs
