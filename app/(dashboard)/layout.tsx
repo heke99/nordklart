@@ -154,10 +154,12 @@ export default async function DashboardLayout({
     { data: companyRow },
     activeAccess,
     accessibleCompanies,
+    directoryMembership,
   ] = await Promise.all([
     supabase.from('companies').select('*').eq('id', companyId).single(),
     access ?? resolveCompanyAccess(supabase, companyId),
     dashboardCompanies(supabase),
+    pathname === '/agency/clients' ? readAgency() : null,
   ])
 
   if (!companyRow || !activeAccess) {
@@ -213,6 +215,21 @@ export default async function DashboardLayout({
     )
   }
 
+  if (directoryMembership?.error) return <AgencyUnavailable />
+
+  // Feature-aware navigation: enabled feature codes drive which sidebar items
+  // render locked (with an upgrade CTA). Year-end additionally honours
+  // fiscal-period-bound one-time purchases, which the feature view cannot see.
+  const loadMenuAccess = () => Promise.all([
+    listCompanyFeatureAccess(supabase, companyId),
+    supabase
+      .from('one_time_purchases')
+      .select('id, fiscal_period_id, permanent_access, access_starts_at, access_expires_at, paid_at, access_revoked_at, status')
+      .eq('company_id', companyId)
+      .eq('purchase_type', 'year_end')
+      .in('status', ['paid', 'active', 'fulfilled']),
+  ])
+
   const [
     settings,
     uncategorizedCount,
@@ -220,7 +237,8 @@ export default async function DashboardLayout({
     { data: agentProfileIdentity },
     { data: userProfile },
     { data: platformRole },
-    { data: agencyMembership, error: membershipError },
+    { data: agencyMembership },
+    menuAccess,
   ] = await Promise.all([
     dashboardSettings(supabase, companyId),
     // Shared worklist predicates (lib/worklist) — the badge must show the
@@ -240,24 +258,16 @@ export default async function DashboardLayout({
     // in, distinct from the active company shown at the top.
     supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
     supabase.from('platform_roles').select('role').eq('user_id', user.id).in('role', PLATFORM_ROLES).is('revoked_at', null).limit(1).maybeSingle(),
-    readAgency(),
+    directoryMembership ?? readAgency(),
+    // CompanyProvider reuses this shell when a client-side navigation
+    // switches back to the company menu. Keep its locks and badges ready,
+    // but avoid a second round trip after the directory settings load.
+    directoryMembership?.data ? loadMenuAccess() : null,
   ])
 
-  if (membershipError && pathname === '/agency/clients') return <AgencyUnavailable />
   const isSandbox = settings?.is_sandbox === true
 
-  // Feature-aware navigation: enabled feature codes drive which sidebar items
-  // render locked (with an upgrade CTA). Year-end additionally honours
-  // fiscal-period-bound one-time purchases, which the feature view cannot see.
-  const [featureAccessList, { data: yearEndPurchaseRows }] = await Promise.all([
-    listCompanyFeatureAccess(supabase, companyId),
-    supabase
-      .from('one_time_purchases')
-      .select('id, fiscal_period_id, permanent_access, access_starts_at, access_expires_at, paid_at, access_revoked_at, status')
-      .eq('company_id', companyId)
-      .eq('purchase_type', 'year_end')
-      .in('status', ['paid', 'active', 'fulfilled']),
-  ])
+  const [featureAccessList, { data: yearEndPurchaseRows }] = menuAccess ?? await loadMenuAccess()
   const enabledFeatures = featureAccessList.length > 0
     ? featureAccessList.filter((f) => f.enabled).map((f) => f.feature_code)
     : null

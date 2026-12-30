@@ -99,7 +99,10 @@ async function check(browser, width, actor, client, gates, round) {
       } catch (error) {
         // Keep failed clicks in the evidence even when a peer completed its switch.
         // Never log headers, response bodies or account identifiers.
-        console.log(JSON.stringify({ failedSwitch: true, round, width, name, switchStatus,
+        const stages = process.env.AUDIT_SWITCH_TIMING === '1' ? {
+          selection: switchResponse ? await localStages(switchResponse, click).catch(() => null) : null,
+        } : undefined
+        console.log(JSON.stringify({ failedSwitch: true, round, width, name, switchStatus, stages,
           posts: actions.length, navigations, saved: active() === name,
           retryEnabled: await button.isEnabled({ timeout: 1500 }).catch(() => null) }))
         throw error

@@ -1,0 +1,127 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import DashboardLayout from '@/app/(dashboard)/layout'
+
+const mocks = vi.hoisted(() => ({
+  pathname: '/agency/clients', from: vi.fn(), company: vi.fn(), directory: vi.fn(), resolve: vi.fn(),
+  settings: vi.fn(), pending: vi.fn(), transactions: vi.fn(), catalog: vi.fn(), check: vi.fn(),
+  nav: vi.fn((_props: unknown, _workspace: string) => 'menu'), members: vi.fn(),
+}))
+vi.mock('next/headers', () => ({ headers: async () => ({ get: () => mocks.pathname }) }))
+vi.mock('next/navigation', () => ({
+  redirect: (href: string) => { throw new Error('redirect:' + href) },
+  usePathname: () => mocks.pathname,
+}))
+vi.mock('@/lib/supabase/dashboard-session', () => ({
+  dashboardSession: async () => ({ supabase: { from: mocks.from }, user: { id: 'consultant' } }),
+  dashboardCompany: mocks.company, dashboardCompanies: mocks.directory, dashboardSettings: mocks.settings,
+}))
+vi.mock('@/lib/agency/memberships', () => ({ agencyMemberships: mocks.members }))
+vi.mock('@/lib/access/company', () => ({
+  resolveCompanyAccess: mocks.resolve, legacyRoleFromEffectiveRole: () => 'viewer',
+}))
+vi.mock('@/lib/platform/entitlements', () => ({
+  checkFeatureAccess: mocks.check, listCompanyFeatureAccess: mocks.catalog,
+}))
+vi.mock('@/lib/worklist', () => ({
+  countPendingOperations: mocks.pending, countUnbookedTransactions: mocks.transactions,
+}))
+vi.mock('@/components/dashboard/DashboardNav', async () => {
+  const { useCompany } = await import('@/contexts/CompanyContext')
+  return { default: function Navigation(props: unknown) {
+    return mocks.nav(props, useCompany().workspaceType)
+  } }
+})
+vi.mock('@/components/dashboard/CompanyTabSync', () => ({ default: () => null }))
+vi.mock('@/components/agent/AgentTrigger', () => ({ default: () => null }))
+vi.mock('@/components/agent/AgentSheetProvider', () => ({ AgentSheetProvider: ({ children }: { children: unknown }) => children }))
+vi.mock('@/components/dashboard/MainContainer', () => ({ MainContainer: () => null }))
+vi.mock('@/components/common/CommandPalette', () => ({ default: () => null }))
+vi.mock('@/components/settings/SettingsHotkey', () => ({ SettingsHotkey: () => null }))
+vi.mock('@/components/RecaptIdentify', () => ({ RecaptIdentify: () => null }))
+
+const access = { effectiveRole: 'reviewer', canRead: true, canWrite: false }
+const company = { companyId: 'company', access: null, workspacePrefs: { active_workspace_type: 'agency' } }
+const purchase = { status: 'paid', paid_at: '2025-01-01', access_revoked_at: null, permanent_access: true, access_starts_at: null }
+const layout = () => DashboardLayout({ children: 'content', settingsModal: null })
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.pathname = '/agency/clients'
+  mocks.company.mockResolvedValue(company)
+  mocks.resolve.mockResolvedValue(access)
+  mocks.members.mockResolvedValue([{ agency_id: 'agency' }])
+  mocks.directory.mockResolvedValue([])
+  mocks.settings.mockResolvedValue({ is_sandbox: false })
+  mocks.pending.mockResolvedValue(7)
+  mocks.transactions.mockResolvedValue(11)
+  mocks.catalog.mockResolvedValue([{ feature_code: 'bookkeeping.core', enabled: true }])
+  mocks.check.mockResolvedValue({ allowed: false, reason: 'missing_entitlement' })
+  mocks.from.mockImplementation((table: string) => {
+    const q = {
+      select: () => q, eq: () => q, in: () => q, limit: () => q, is: () => q, order: () => q,
+      single: () => ({ data: { id: 'company', entity_type: 'aktiebolag', name: 'Kund' } }),
+      maybeSingle: () => ({ data: table === 'agency_members' ? { agency_id: 'agency' } : null }),
+      data: table === 'one_time_purchases' ? [purchase] : [],
+    }
+    return q
+  })
+})
+
+it('F17 starts independent menu reads while directory settings are pending and keeps company navigation data', async () => {
+  const started = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<null>()
+  mocks.settings.mockImplementationOnce(() => { started.resolve(); return gate.promise })
+  const rendering = layout()
+  await started.promise
+  const startedTogether = mocks.catalog.mock.calls.length === 1 &&
+    mocks.from.mock.calls.some(([table]) => table === 'one_time_purchases')
+  gate.resolve(null)
+  renderToStaticMarkup(await rendering)
+  expect(mocks.resolve).toHaveBeenCalledWith(expect.anything(), 'company')
+  expect(mocks.members).toHaveBeenCalledWith(expect.anything(), 'consultant')
+  expect(mocks.directory).toHaveBeenCalledTimes(1)
+  expect(mocks.catalog).toHaveBeenCalledTimes(1)
+  expect(mocks.nav.mock.calls[0]?.[0]).toMatchObject({
+    pendingOperationsCount: 7, uncategorizedTransactionCount: 11,
+    enabledFeatures: ['bookkeeping.core'], hasYearEndAccess: true,
+  })
+  expect(startedTogether).toBe(true)
+})
+
+it('F17 preserves commercial checks on a shared destination reached from the agency menu', async () => {
+  mocks.pathname = '/reports'
+  await expect(layout()).rejects.toThrow('redirect:/settings/billing?feature=reports.core')
+  expect(mocks.check).toHaveBeenCalledWith(expect.anything(), 'company', 'reports.core')
+})
+
+it('F17 keeps the transaction badge and purchase state when the same layout becomes a company menu', async () => {
+  const shell = await layout()
+  renderToStaticMarkup(shell)
+  expect(mocks.nav.mock.calls.at(-1)?.[1]).toBe('agency')
+  mocks.pathname = '/transactions'
+  renderToStaticMarkup(shell)
+  expect(mocks.nav.mock.calls.at(-1)).toEqual([
+    expect.objectContaining({ uncategorizedTransactionCount: 11,
+      enabledFeatures: ['bookkeeping.core'], hasYearEndAccess: true }),
+    'company',
+  ])
+  expect(mocks.members).toHaveBeenCalledOnce()
+  expect(mocks.catalog).toHaveBeenCalledOnce()
+})
+
+it('F17 keeps a membership outage distinct from an empty directory', async () => {
+  mocks.members.mockResolvedValue(null)
+  expect(renderToStaticMarkup(await layout())).toContain('byråtillhörighet')
+  expect(mocks.nav).not.toHaveBeenCalled()
+  expect(mocks.catalog).not.toHaveBeenCalled()
+  expect(mocks.from).not.toHaveBeenCalledWith('one_time_purchases')
+})
+
+it('F17 does not load products or counters for a failed company access check', async () => {
+  mocks.resolve.mockResolvedValue(null)
+  await layout()
+  expect(mocks.resolve).toHaveBeenCalledOnce()
+  expect(mocks.catalog).not.toHaveBeenCalled()
+  expect(mocks.from).not.toHaveBeenCalledWith('one_time_purchases')
+  expect(mocks.transactions).not.toHaveBeenCalled()
+})

@@ -81,6 +81,7 @@ it.each(['auth', 'company', 'save', 'cookie'])('F70 logs only the failed step an
   expect(warn).toHaveBeenCalledTimes(1)
   expect(warn.mock.calls[0][1]).toMatchObject({
     requestId: result.headers.get('X-Request-Id'), stage, phase: 'finished', status: 503,
+    failureCategory: 'unknown',
     authMs: expect.any(Number), responseMs: expect.any(Number), durationMs: expect.any(Number),
     preferenceSaved: stage === 'cookie' ? true : stage === 'save' ? null : false,
   })
@@ -98,9 +99,62 @@ it('F70 preserves the auth response without logging headers, body or supplied re
   }))
   expect(response).toBe(unavailable)
   expect(response.headers.get('X-Request-Id')).toBeTruthy()
-  expect(warn.mock.calls[0][1]).toMatchObject({ stage: 'auth', phase: 'finished', status: 503, saveMs: null })
+  expect(warn.mock.calls[0][1]).toMatchObject({ stage: 'auth', phase: 'finished', status: 503, saveMs: null, failureCategory: 'auth_response' })
   expect(JSON.stringify(warn.mock.calls)).not.toContain('private')
   expect(save).not.toHaveBeenCalled()
+})
+
+it.each([
+  [{ code: 'PGRST000' }, 'postgrest_connection'],
+  [{ code: 'PGRST002' }, 'postgrest_connection'],
+  [{ code: 'PGRST003' }, 'postgrest_pool_timeout'],
+  [{ code: 'PGRST202' }, 'postgrest_schema'],
+  [{ code: 'PGRST116' }, 'postgrest_row_count'],
+  [{ code: '57014' }, 'sql_cancelled'],
+  [{ code: '53300' }, 'sql_connection_limit'],
+  [{ code: '08006' }, 'sql_connection'],
+  [{ code: '55P03' }, 'sql_lock'],
+  [{ code: '40001' }, 'sql_serialization'],
+  [{ code: '40P01' }, 'sql_deadlock'],
+  [{ code: '23505' }, 'sql_unique'],
+  [{ code: '23503' }, 'sql_constraint'],
+  [{ code: '42501' }, 'sql_permission'],
+  [{ name: 'TimeoutError' }, 'timeout'],
+  [{ code: 'ETIMEDOUT' }, 'timeout'],
+  [{ name: 'AbortError' }, 'aborted'],
+  [{ cause: { code: 'UND_ERR_CONNECT_TIMEOUT', message: 'private' } }, 'timeout'],
+  [{ cause: { code: 'ECONNRESET', message: 'private' } }, 'transport'],
+  // postgrest-js reports fetch failures with an empty code.
+  [{ code: '', message: 'TypeError: fetch failed' }, 'transport'],
+  [{ code: '', message: 'TimeoutError: private' }, 'timeout'],
+  [{ code: '', message: 'AbortError: private' }, 'aborted'],
+  [{ code: '', message: 'private 57014 timeout' }, 'unknown'],
+  [{ code: 'PGRST003 private' }, 'unknown'],
+  [{ code: 'constructor' }, 'unknown'],
+  [{ code: ['53300'] }, 'unknown'],
+  [{ code: 'private', name: 'private', cause: 'private' }, 'unknown'],
+] as const)('F70 records only the fixed 503 category %s → %s', async (fields, failureCategory) => {
+  const sensitive = 'private@example.test ' + companyId + ' consultant'
+  save.mockImplementationOnce(async (_db, _user, _company, mark) => {
+    mark('save')
+    throw { message: sensitive, details: sensitive, hint: sensitive, stack: sensitive, ...fields }
+  })
+  const response = await submit()
+  expect(response.status).toBe(503)
+  expect(await response.json()).toEqual({ code: 'switch_failed' })
+  expect(save).toHaveBeenCalledOnce()
+  expect(warn).toHaveBeenCalledOnce()
+  expect(warn.mock.calls[0][1]).toMatchObject({ stage: 'save', status: 503, preferenceSaved: null, failureCategory })
+  expect(JSON.stringify(warn.mock.calls)).not.toMatch(/private|consultant|PGRST|"57014"|"53300"|TimeoutError|fetch failed/)
+})
+
+it('F70 preserves the 503 if the error code cannot be read', async () => {
+  save.mockRejectedValueOnce({ get code() { throw Error('private') } })
+  const response = await submit()
+  expect(response.status).toBe(503)
+  expect(await response.json()).toEqual({ code: 'switch_failed' })
+  expect(warn.mock.calls[0][1].failureCategory).toBe('unknown')
+  expect(save).toHaveBeenCalledOnce()
 })
 
 it('F70 reports a stalled lookup before completion and correlates the remaining stages', async () => {
@@ -138,6 +192,7 @@ it('F70 reports a stalled lookup before completion and correlates the remaining 
     authMs: 600, companyMs: 2400, saveMs: 350, cookieMs: 50, responseMs: 0, preferenceSaved: true,
   })
   expect(warn).toHaveBeenCalledTimes(2)
+  expect(warn.mock.calls.every(([, event]) => !('failureCategory' in event))).toBe(true)
   expect(save).toHaveBeenCalledTimes(1)
   expect(vi.getTimerCount()).toBe(0)
 })
@@ -205,6 +260,7 @@ it('F70 isolates overlapping requests that finish out of order', async () => {
   const authId = denied.headers.get('X-Request-Id')
   const writeId = failed.headers.get('X-Request-Id')
   expect(authId).not.toBe(writeId)
+  expect(warn.mock.calls[0][1]).not.toHaveProperty('failureCategory')
   expect(warn.mock.calls.map(call => call[1])).toMatchObject([
     { requestId: authId, stage: 'auth', status: 401, saveMs: null, preferenceSaved: false },
     { requestId: writeId, stage: 'save', status: 503, saveMs: expect.any(Number), preferenceSaved: null },
