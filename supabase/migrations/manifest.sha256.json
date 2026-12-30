@@ -2881,6 +2881,11 @@
       "file": "20261230111600_specialize_company_list.sql",
       "version": "20261230111600",
       "sha256": "2e96e189c5f943a5be78d99c38ac88c46dc35e3b4e700940595d86f6ae06a48d"
+    },
+    {
+      "file": "20261230113500_duplicate_checkout_refunds.sql",
+      "version": "20261230113500",
+      "sha256": "331b41107745ef3b9e23f1435fa448964a0c15fc68511a01e42a606a6e0729dd"
     }
   ]
 }

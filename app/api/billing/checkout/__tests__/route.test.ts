@@ -282,6 +282,21 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
   })
 
+  it('KÖP-6 asks for reconciliation of a second paid order instead of cancelling an open link', async () => {
+    const stripe = await import('@/lib/billing/stripe')
+    for (const data of [
+      version, plan, product, { id: PERIOD_ID, period_end: '2024-12-31' }, null, { stripe_customer_id: 'cus_1' }, null,
+    ]) enqueueService({ data, error: null })
+    enqueueService({ error: { code: '23505', details: 'STRIPE_UNRECONCILED_YEAR_END_PAYMENT' } })
+    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID, fiscalPeriodId: PERIOD_ID }))
+    const { status, body } = await parseJsonResponse<{ error: string }>(response)
+    expect(status).toBe(409)
+    expect(body.error).toContain('behöver stämmas av')
+    expect(body.error).toContain('Kontakta Nordklart')
+    expect(body.error).not.toContain('avbryt')
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+  })
+
   it('blocks a duplicate purchase for the same fiscal period', async () => {
     enqueueService({ data: version, error: null })
     enqueueService({ data: plan, error: null })

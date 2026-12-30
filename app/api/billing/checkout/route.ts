@@ -28,6 +28,10 @@ function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status })
 }
 
+function paymentReviewRequired() {
+  return jsonError('En tidigare betalning för räkenskapsåret behöver stämmas av. Kontakta Nordklart innan du köper på nytt.', 409)
+}
+
 function billingAppOrigin(request: Request) {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_URL?.trim()
   if (configured) {
@@ -257,9 +261,7 @@ export async function POST(request: Request) {
       .limit(1)
       .maybeSingle()
     if (existingPurchaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
-    if (existingPurchase?.revocation_reason === 'stripe_repurchase_review') {
-      return jsonError('En tidigare betalning för räkenskapsåret behöver stämmas av. Kontakta Nordklart innan du köper på nytt.', 409)
-    }
+    if (existingPurchase?.revocation_reason === 'stripe_repurchase_review') return paymentReviewRequired()
     if (existingPurchase && (existingPurchase.status === 'pending_payment' || !expiredYearEndPurchase(existingPurchase))) return jsonError('Det finns redan ett pågående eller aktivt bokslutsköp för räkenskapsåret.', 409)
     fiscalPeriodId = period.id
   }
@@ -383,6 +385,7 @@ export async function POST(request: Request) {
     },
   })
   if (checkoutInsertError?.code === '23505') {
+    if (checkoutInsertError.details === 'STRIPE_UNRECONCILED_YEAR_END_PAYMENT') return paymentReviewRequired()
     return jsonError('Det finns redan en pågående betalning för den här tjänsten. Avsluta eller avbryt den i Stripe innan du försöker igen.', 409)
   }
   if (checkoutInsertError) return jsonError('Betalningen kunde inte förberedas.', 500)
