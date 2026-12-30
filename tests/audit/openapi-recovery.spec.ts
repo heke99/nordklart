@@ -1385,3 +1385,42 @@ it('F17 F70 reads a full audit stream, account list and supplier invoice list in
     if (i===2) expect(body.count).toBe(700)
   }
 })
+
+it.each(['web', 'v1'])('F05 %s PATCH preserves the latest VAT result in PostgREST', async channel => {
+  const { PATCH } = await import('@/app/api/customers/[id]/route')
+  const { validateVatNumber } = await import('@/lib/vat/vies-client')
+  const db = getPool()
+  const number = 'DE000000001'
+  const other = 'DE000000002'
+  const path = prefix + 'customers/{id}'
+  const { rows: [{ id }] } = await db.query(
+    `INSERT INTO customers(user_id,company_id,name,customer_type,vat_number,vat_number_validated_at)
+     VALUES ($1,$2,'F05 PATCH','eu_business',$3,now()) RETURNING id`, [seed.userId,companyId,number])
+  const read = async () => (await db.query(
+    `SELECT name,vat_number,vat_number_validated FROM customers WHERE company_id=$1 AND id=$2`,
+    [companyId,id])).rows[0]
+  const patch = async (vat_number: string, name: string, status = 200) => {
+    const body = { vat_number, name }
+    if (channel === 'v1') return request(path, 'patch', id, body, status)
+    const result = await PATCH(new Request(origin, { method:'PATCH', body:JSON.stringify(body) }),
+      {params:Promise.resolve({id})})
+    expect(result.status).toBe(status)
+    return (await result.json()).data
+  }
+  const offline = (vat_number: string) => vi.mocked(validateVatNumber)
+    .mockResolvedValueOnce({valid:false,error:'offline',vat_number})
+  offline(number)
+  expect(await patch(number,'Oförändrat')).toMatchObject({vat_number_validated:true})
+  vi.mocked(validateVatNumber).mockImplementationOnce(async () => {
+    await db.query(`UPDATE customers SET vat_number_validated_at=vat_number_validated_at+interval '1 second'
+       WHERE company_id=$1 AND id=$2`, [companyId,id])
+    return {valid:false,vat_number:number}
+  })
+  await patch(number,'För sent',409)
+  expect(await read()).toEqual({name:'Oförändrat',vat_number:number,vat_number_validated:true})
+  offline(other)
+  expect(await patch(other,'Nytt')).toMatchObject({vat_number_validated:false})
+  expect(await read()).toEqual({name:'Nytt',vat_number:other,vat_number_validated:false})
+  expect(await patch(number,'Återställt')).toMatchObject({vat_number_validated:true})
+  expect(await request(path,'get',id)).toMatchObject({name:'Återställt',vat_number:number,vat_number_validated:true})
+})

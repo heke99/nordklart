@@ -8,7 +8,7 @@ WITH counters AS (
   FROM extensions.pg_stat_statements(false)
   WHERE dbid = (SELECT oid FROM pg_database WHERE datname=current_database()) AND temp_blks_written>0
 )
-SELECT statement_timestamp() ts, db.stats_reset db_reset, db.temp_files, db.temp_bytes,
+SELECT statement_timestamp() ts, db.stats_reset db_reset, db.xact_commit, db.xact_rollback, db.temp_files, db.temp_bytes,
   current_setting('block_size')::int block_size, s.stats_reset statement_reset, s.dealloc evictions, counters.*
 FROM pg_stat_database db CROSS JOIN extensions.pg_stat_statements_info s CROSS JOIN counters
 WHERE datname=current_database();

@@ -325,6 +325,57 @@ describe('historical support ledgers', () => {
     expect(blockerCodes).toContain('customer_receivables_reconciliation')
   })
 
+  it('Å2 exposes a temporary tax difference only inside the closing transaction', async () => {
+    const { companyId, userId, fiscalPeriodId } = await seed()
+    const pool = getPool()
+    const ids = [companyId, userId, fiscalPeriodId]
+    const posting = `SELECT public.__ye_post_entry($1,$2,$3,'2025-12-31',
+      'Skattejustering', 'year_end_tax_adjustment', 'A', $4::jsonb) AS entry`
+    const lines = (amount: number) => JSON.stringify([
+      { account_number: '8910', debit_amount: amount, credit_amount: 0 },
+      { account_number: '2510', debit_amount: 0, credit_amount: amount },
+    ])
+    await pool.query(posting, [...ids, lines(1000)])
+    const importId = randomUUID()
+    await pool.query(
+      `INSERT INTO public.sie_imports
+         (company_id,user_id,fiscal_period_id,id,filename,file_hash,sie_type,
+          fiscal_year_start,fiscal_year_end,status,org_number,imported_at)
+       VALUES ($1,$2,$3,$4,'tax.se',$5,4,'2025-01-01','2025-12-31','completed','5568554884',now())`,
+      [...ids, importId, randomUUID()],
+    )
+    await pool.query('SELECT public.refresh_year_end_historical_workpapers($1,$2,$3)',
+      [companyId, fiscalPeriodId, importId])
+    const accepted = await pool.query(
+      `SELECT public.accept_year_end_historical_workpapers($1,$3,$2,ARRAY[w.id],'Avstämd skatt',NULL)
+       FROM public.year_end_historical_workpapers w
+       WHERE company_id=$1 AND fiscal_period_id=$3 AND category='tax'`, ids,
+    )
+    expect(accepted.rowCount).toBe(1)
+    const control = `SELECT status, is_blocking, difference::text AS difference
+        FROM public.year_end_control_status($1,$2) WHERE control_code='tax_reconciliation'`
+    const key = [companyId, fiscalPeriodId]
+    const baseline = (await pool.query(control, key)).rows
+    expect(baseline).toEqual([{ status: 'sie_balance_accepted', is_blocking: false, difference: '0.00' }])
+    const client = await pool.connect()
+    let entry: string
+    try {
+      await client.query('BEGIN')
+      entry = (await client.query(posting, [...ids, lines(50)])).rows[0].entry
+      expect((await client.query(control, key)).rows).toEqual([
+        { status: 'actual_difference', is_blocking: true, difference: '-50.00' },
+      ])
+      const blockers = await client.query(
+        `SELECT message FROM public.year_end_db_blockers($1,$2) WHERE code='tax_reconciliation'`, key)
+      expect(blockers.rows[0].message).toContain('avviker från huvudboken')
+    } finally {
+      try { await client.query('ROLLBACK') } finally { client.release() }
+    }
+    expect((await pool.query(control, key)).rows).toEqual(baseline)
+    expect((await pool.query('SELECT id FROM public.journal_entries WHERE company_id=$1 AND id=$2',
+      [companyId, entry])).rowCount).toBe(0)
+  })
+
   it('accepts an imported SIE balance without creating a journal entry', async () => {
     const seeded = await seed()
     await postReceivable(seeded.userId, seeded.companyId, seeded.fiscalPeriodId)
