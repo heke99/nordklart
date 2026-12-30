@@ -49,3 +49,35 @@ it('waits for the correct destination and releases the list on failure', async (
     vi.unstubAllGlobals()
   }
 })
+
+it.each(['headers', 'body'])('releases the directory if the switch stalls at %s', async stage => {
+  const controller = new AbortController()
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal)
+  const pending = vi.fn()
+  const fetch = vi.fn()
+    .mockImplementationOnce((_url: string, init: RequestInit) => {
+      const stalled = () => new Promise((_resolve, reject) => {
+        if (!init.signal) return reject(new Error('missing timeout'))
+        init.signal.throwIfAborted()
+        init.signal.addEventListener('abort', () => reject(init.signal?.reason), { once: true })
+      })
+      return stage === 'headers' ? stalled() : Promise.resolve({ ok: true, json: stalled })
+    })
+    .mockResolvedValueOnce(Response.json({ companyId: 'target' }))
+  vi.stubGlobal('fetch', fetch)
+  try {
+    const open = createWorkspaceSwitch(selectWorkspaceCompany, pending)
+    const attempt = open('target')
+    await Promise.resolve()
+    controller.abort(new DOMException('timeout', 'TimeoutError'))
+    const result = await attempt
+    expect(timeout).toHaveBeenCalledWith(45_000)
+    expect(result?.error).toMatch(/bekräfta/)
+    expect(pending).toHaveBeenLastCalledWith(null)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(await open('target')).toEqual({})
+  } finally {
+    timeout.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
