@@ -124,7 +124,9 @@ async function applyOneTimeLifecycle(
     p_dispute_status: event.type.startsWith('charge.dispute.') ? object.status || null : null,
   }).throwOnError()
 
-  const result = data as { applied?: boolean; reason?: string } | null
+  const result = data as {
+    applied?: boolean; reason?: string; gross_paid_minor?: number; refunded_minor?: number
+  } | null
   // A second payment for a period with an existing purchase cannot be
   // attached to the first payment. Retain the failed event for review.
   if (isSettledCheckout(event, object) &&
@@ -133,6 +135,19 @@ async function applyOneTimeLifecycle(
     throw new Error('STRIPE_PAID_CHECKOUT_WITHOUT_PURCHASE')
   }
   if (!isCheckoutEvent && result?.applied === false && result.reason === 'purchase_not_found') {
+    // The RPC only returns both amounts here after it has recorded a credit
+    // against a completed one-time checkout without its own entitlement.
+    // A refund arriving before payment has no such confirmation. Partial,
+    // failed and disputed payments still require reconciliation.
+    const gross = result.gross_paid_minor
+    if (typeof gross === 'number' && Number.isSafeInteger(gross) && gross > 0 && result.refunded_minor === gross) {
+      const chargeRefunded = event.type === 'charge.refunded' &&
+        object.amount === gross && object.amount_refunded === gross
+      const refundSucceeded = ['refund.created', 'refund.updated', 'charge.refund.updated'].includes(event.type) &&
+        object.status === 'succeeded' && typeof object.amount === 'number' &&
+        Number.isSafeInteger(object.amount) && object.amount > 0 && object.amount <= gross
+      if (chargeRefunded || refundSucceeded) return result
+    }
     const charge = event.type === 'charge.refunded' ? object.id : chargeIdFromObject(object)
     const invoice = object.invoice || (charge ? await retrieveStripeChargeInvoice(charge) : null)
     if (invoice) {

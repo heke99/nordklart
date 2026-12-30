@@ -649,6 +649,29 @@ describe('payment corrections', () => {
     },
   )
 
+  it.each([
+    ['refund.created', 'succeeded', 0, 0],
+    ['refund.updated', 'succeeded', 12500, 12499],
+    ['refund.updated', 'succeeded', 12500, 12501],
+    ['refund.updated', 'succeeded', 12500.5, 12500.5],
+    ['refund.updated', 'succeeded', '12500', '12500'],
+    ['refund.created', 'pending', 12500, 12500],
+    ['refund.failed', 'failed', 12500, 12500],
+    ['charge.dispute.closed', 'lost', 12500, 12500],
+    ['charge.refunded', 'succeeded', 12500, 12500],
+  ] as const)('KÖP-6 requires a confirmed credit and a matching full balance, case %#',
+    async (type, status, gross_paid_minor, refunded_minor) => {
+      recordedSubscription = null
+      rpcResult = { applied: false, reason: 'purchase_not_found', gross_paid_minor, refunded_minor }
+      const response = await POST(webhookRequest({
+        id: 'evt_review', type, data: { object: {
+          id: 'event_object', payment_intent: 'pi_test', amount: 12500, amount_refunded: 12499, status,
+        } },
+      }))
+      expect(response.status).toBe(500)
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_PURCHASE_NOT_READY' })
+    })
+
   it.each(['refund.created', 'refund.updated', 'charge.refund.updated'])(
     'retries an individual %s before the purchase is available and skips the processed duplicate', async (type) => {
       const refund = {

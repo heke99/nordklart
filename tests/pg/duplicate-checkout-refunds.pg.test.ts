@@ -1,7 +1,11 @@
-import { randomUUID } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { createHmac, randomUUID } from 'node:crypto'
+import { createClient } from '@supabase/supabase-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { POST } from '@/app/api/stripe/webhook/route'
 import { seedCompany } from './fixtures'
 import { getPool, withServiceRole } from './setup'
+
+vi.mock('@/lib/supabase/server', () => ({ createServiceClient: () => localService() }))
 
 // Reproduce a paid callback after expiry of the first payment link. The
 // replacement has a discount so cross-crediting either payment is visible.
@@ -67,10 +71,224 @@ async function customer() {
     const lateUnpaid = () => withServiceRole(client => client.query(`
       select stripe_apply_one_time_purchase_event($1,'checkout.session.completed','2026-07-01 10:00Z',
         $2,$3,null,null,'unpaid',null,null,'sek',null)`, ['evt_' + randomUUID(), sessionId, intent]))
-    return { id, intent, gross, expire, pay, refund, balance, lateUnpaid }
+    return { id, intent, gross, expire, pay, refund, balance, lateUnpaid, object, charge }
   }
   return { reserve, access, companyId }
 }
+
+// Only the PostgREST transport is substituted. The real client serialises
+// named arguments, and each call commits independently as service_role.
+// In particular, a failed HTTP response cannot roll back an earlier RPC.
+let loseFinalizationResponse = false
+function localService() {
+  return createClient('http://127.0.0.1:1', 'synthetic', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: async (input, init) => {
+      const { pathname, searchParams } = new URL(String(input))
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+      const rpc = pathname.match(/^\/rest\/v1\/rpc\/(stripe_(?:recover_checkout_reference|mark_checkout_expired|finalize_checkout_v2|apply_one_time_purchase_event))$/)?.[1]
+      const keys = Object.keys(body)
+      if (keys.some(key => !/^[a-z_]+$/.test(key))) throw new Error('Unexpected field')
+      const values = Object.values(body)
+      const event = searchParams.get('stripe_event_id')?.match(/^eq\.(evt_[\w-]+)$/)?.[1]
+      const result = await withServiceRole(async db => {
+        await db.query('set local role service_role')
+        if (rpc && init?.method === 'POST') {
+          const args = keys.map((key, i) => `${key} => $${i + 1}`)
+          return (await db.query(`select public.${rpc}(${args.join(',')}) as result`, values)).rows[0].result
+        }
+        if (pathname !== '/rest/v1/stripe_webhook_events') throw new Error('Unexpected table')
+        if (init?.method === 'GET' && event) {
+          return (await db.query('select id,status,attempt_count,updated_at from stripe_webhook_events where stripe_event_id=$1', [event])).rows
+        }
+        if (init?.method === 'POST') {
+          const params = keys.map((_, i) => `$${i + 1}`)
+          await db.query(`insert into stripe_webhook_events (${keys}) values (${params})`, values)
+          return null
+        }
+        if (init?.method === 'PATCH') {
+          const set = keys.map((key, i) => `${key}=$${i + 1}`)
+          const update = `update stripe_webhook_events set ${set} where `
+          if (event) {
+            await db.query(update + `stripe_event_id=$${values.length + 1}`, [...values, event])
+            return null
+          }
+          const id = searchParams.get('id')?.match(/^eq\.(.+)$/)?.[1]
+          const cutoff = searchParams.get('or')?.match(/^\(status\.eq\.failed,and\(status\.eq\.received,updated_at\.lt\.(.+)\)\)$/)?.[1]
+          if (id && cutoff) {
+            return (await db.query(update + `id=$${values.length + 1} and
+              (status='failed' or (status='received' and updated_at<$${values.length + 2})) returning id`,
+            [...values, id, cutoff])).rows
+          }
+        }
+        throw new Error('Unexpected webhook query')
+      }).catch((error: unknown) => {
+        if (error instanceof Error && 'code' in error && error.code === '23505') {
+          return Response.json({ code: error.code, message: error.message }, { status: 409 })
+        }
+        throw error
+      })
+      if (result instanceof Response) return result
+      if (rpc === 'stripe_finalize_checkout_v2' && loseFinalizationResponse) {
+        loseFinalizationResponse = false
+        throw new Error('Lost response after commit')
+      }
+      return Response.json(result)
+    } },
+  })
+}
+
+function delivery(type: string, object: object, second: number) {
+  const id = 'evt_' + randomUUID()
+  const body = JSON.stringify({ id, type, object: 'event', created: 1782900000 + second, livemode: false, data: { object } })
+  const send = () => {
+    const now = Math.floor(Date.now() / 1000)
+    const signature = createHmac('sha256', 'whsec_local_test').update(`${now}.${body}`).digest('hex')
+    return POST(new Request('http://localhost/api/stripe/webhook', {
+      method: 'POST', body, headers: { 'stripe-signature': `t=${now},v1=${signature}`, 'content-type': 'application/json' },
+    }))
+  }
+  const record = async () => (await getPool().query(
+    'select status,attempt_count,processing_error from stripe_webhook_events where stripe_event_id=$1', [id],
+  )).rows[0]
+  return { send, record }
+}
+
+describe('KÖP-6 / signed webhook through PostgreSQL', () => {
+  beforeEach(() => {
+    loseFinalizationResponse = false
+    vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_local_test')
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_local')
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (init?.method !== 'GET' || !/^https:\/\/api\.stripe\.com\/v1\/charges\/ch_[\w-]+$/.test(input)) {
+        throw new Error('Unexpected provider request')
+      }
+      return Response.json({ invoice: null })
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('claims a simultaneous delivery once and acknowledges a later replay', async () => {
+    const { reserve, access, companyId } = await customer()
+    const original = await reserve()
+    const paid = delivery('checkout.session.completed', original.object, 1)
+    const responses = await Promise.all([paid.send(), paid.send()])
+    // Both can be 200 when the second delivery observes a processed event.
+    // A competing insert or an in-flight event instead produces 409.
+    expect([[200, 200], [200, 409]]).toContainEqual(responses.map(r => r.status).sort())
+    expect(await (await paid.send()).json()).toEqual({ received: true, duplicate: true })
+    expect(await paid.record()).toEqual({ status: 'processed', attempt_count: 1, processing_error: null })
+    expect((await access()).allowed).toBe(true)
+    const receipts = await getPool().query(`select source_id from billing_events
+      where company_id=$1 and event_type='stripe.checkout.completed'`, [companyId])
+    expect(receipts.rows).toEqual([{ source_id: original.id }])
+  })
+
+  it('retries a committed checkout and an early refund without reviving access on late success', async () => {
+    const { reserve, access, companyId } = await customer()
+    const original = await reserve()
+    const refund = delivery('refund.created', {
+      object: 'refund', id: 're_' + randomUUID(), payment_intent: original.intent, charge: original.charge,
+      currency: 'sek', amount: original.gross, status: 'succeeded',
+    }, 3)
+    expect((await refund.send()).status).toBe(500)
+    expect(await refund.record()).toMatchObject({ status: 'failed', processing_error: 'STRIPE_PURCHASE_NOT_READY' })
+    const paid = delivery('checkout.session.async_payment_succeeded', original.object, 2)
+    loseFinalizationResponse = true
+    expect((await paid.send()).status).toBe(500)
+    expect(await paid.record()).toMatchObject({ status: 'failed', attempt_count: 1 })
+    expect((await paid.send()).status).toBe(200)
+    expect(await paid.record()).toEqual({ status: 'processed', attempt_count: 2, processing_error: null })
+    expect((await access()).allowed).toBe(true)
+    expect((await refund.send()).status).toBe(200)
+    expect(await refund.record()).toEqual({ status: 'processed', attempt_count: 2, processing_error: null })
+    expect(await (await paid.send()).json()).toEqual({ received: true, duplicate: true })
+    expect((await delivery('checkout.session.completed', original.object, 1).send()).status).toBe(200)
+    expect((await access()).allowed).toBe(false)
+    expect(await original.balance()).toEqual({ intent: original.intent, paid: 311875, refunded: 311875, net: 0 })
+    expect((await getPool().query('select id from one_time_purchases where company_id=$1', [companyId])).rows).toHaveLength(1)
+  })
+
+  it.each([true, false])('keeps the first confirmed purchase and reconciles each payment, original first=%s', async originalFirst => {
+    const { reserve, access, companyId } = await customer()
+    const original = await reserve()
+    expect((await delivery('checkout.session.expired', { ...original.object, payment_intent: null, payment_status: 'unpaid' }, 0).send()).status).toBe(200)
+    const replacement = await reserve(9500)
+    const [linked, extra] = originalFirst ? [original, replacement] : [replacement, original]
+    const paid = delivery('checkout.session.async_payment_succeeded', linked.object, 2)
+    expect((await paid.send()).status).toBe(200)
+    const active = await access()
+    expect(active.allowed).toBe(true)
+    const late = delivery('checkout.session.completed', extra.object, 1)
+    expect((await late.send()).status).toBe(500)
+    expect((await late.send()).status).toBe(500)
+    expect(await late.record()).toEqual({ status: 'failed', attempt_count: 2, processing_error: 'STRIPE_PAID_CHECKOUT_WITHOUT_PURCHASE' })
+    expect((await delivery('checkout.session.completed', { ...linked.object, payment_status: 'unpaid' }, 2).send()).status).toBe(200)
+    expect(await access()).toEqual(active)
+    expect(await original.balance()).toEqual({ intent: original.intent, paid: 311875, refunded: 0, net: 311875 })
+    expect(await replacement.balance()).toEqual({ intent: replacement.intent, paid: 300000, refunded: 0, net: 300000 })
+    const rows = await getPool().query('select id,stripe_payment_intent_id,payment_status from one_time_purchases where company_id=$1', [companyId])
+    expect(rows.rows).toEqual([{ id: active.purchase_id, stripe_payment_intent_id: linked.intent, payment_status: 'paid' }])
+
+    const credit = (payment: typeof original) => delivery('charge.refund.updated', {
+      object: 'refund', id: 're_' + randomUUID(), payment_intent: payment.intent, charge: payment.charge,
+      amount: payment.gross, currency: 'sek', status: 'succeeded',
+    }, 3)
+    const extraRefund = originalFirst ? credit(extra) : delivery('charge.refunded', {
+      object: 'charge', id: extra.charge, payment_intent: extra.intent, amount: extra.gross,
+      currency: 'sek', amount_refunded: extra.gross, refunded: true, status: 'succeeded',
+    }, 3)
+    const settleExtra = async () => {
+      expect((await extraRefund.send()).status).toBe(200)
+      expect(await extraRefund.record()).toEqual({ status: 'processed', processing_error: null, attempt_count: 1 })
+      expect((await extra.balance()).net).toBe(0)
+    }
+    if (!originalFirst) {
+      await settleExtra()
+      expect(await access()).toEqual(active)
+      expect((await linked.balance()).net).toBe(linked.gross)
+    }
+    expect((await credit(linked).send()).status).toBe(200)
+    expect((await access()).allowed).toBe(false)
+    if (originalFirst) {
+      await expect(reserve()).rejects.toMatchObject({ code: '23505', detail: 'STRIPE_UNRECONCILED_YEAR_END_PAYMENT' })
+      await settleExtra()
+    }
+    await settleExtra()
+    expect((await late.send()).status).toBe(500)
+    expect((await original.balance()).net).toBe(0)
+    expect((await replacement.balance()).net).toBe(0)
+    expect((await access()).allowed).toBe(false)
+    expect((await reserve()).id).toBeTruthy()
+  })
+
+  it('only acknowledges successful extra credits after the entire payment is accounted for', async () => {
+    const { reserve, access } = await customer()
+    const original = await reserve()
+    expect((await delivery('checkout.session.expired', { ...original.object, payment_intent: null, payment_status: 'unpaid' }, 0).send()).status).toBe(200)
+    const replacement = await reserve(9500)
+    expect((await delivery('checkout.session.completed', replacement.object, 2).send()).status).toBe(200)
+    const active = await access()
+    expect((await delivery('checkout.session.completed', original.object, 1).send()).status).toBe(500)
+    const first = { object: 'refund', id: 're_' + randomUUID(), payment_intent: original.intent, charge: original.charge,
+      amount: 100000, currency: 'sek', status: 'succeeded' }
+    const partial = delivery('refund.created', first, 3)
+    expect((await partial.send()).status).toBe(500)
+    expect((await original.balance()).net).toBe(211875)
+    const final = { ...first, id: 're_' + randomUUID(), amount: 211875 }
+    expect((await delivery('refund.updated', final, 4).send()).status).toBe(200)
+    expect((await original.balance()).net).toBe(0)
+    expect((await partial.send()).status).toBe(200)
+    expect(await partial.record()).toEqual({ status: 'processed', processing_error: null, attempt_count: 2 })
+    expect((await delivery('refund.failed', { ...final, status: 'failed' }, 5).send()).status).toBe(500)
+    expect((await original.balance()).net).toBe(211875)
+    expect(await access()).toEqual(active)
+    expect((await replacement.balance()).net).toBe(300000)
+  })
+})
 
 describe('KÖP-6 / two distinct payments for one year', () => {
   it('does not replace a confirmed payment with unpaid completion from the same second', async () => {
