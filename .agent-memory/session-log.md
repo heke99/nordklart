@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 37bb351
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 och KÖP-8 har två lokala databasprov av sju prisutkast, med återlästa Stripe-testreferenser och med syntetiska referenser. Båda rullades tillbaka. Kassa och betalningsvy kontrollerar nu provtid på versionen, pris och produktens momskod. Å4 har skärpt avstämning av årets K2-rader mot PDF och rättad nolla i iXBRL. B8 kontrollerar nollställning per konto, läser om K1 vid utskrift och märker direktutskrift som utkast.
+
 ## 2026-12-30 — omprov till och med 70171b7
 
 295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

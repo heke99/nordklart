@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 37bb351
+
+Å1 och KÖP-8 har två lokala databasprov av sju prisutkast, med återlästa Stripe-testreferenser och med syntetiska referenser. Båda rullades tillbaka. Kassa och betalningsvy kontrollerar nu provtid på versionen, pris och produktens momskod. Å4 har skärpt avstämning av årets K2-rader mot PDF och rättad nolla i iXBRL. B8 kontrollerar nollställning per konto, läser om K1 vid utskrift och märker direktutskrift som utkast.
+
 ## 2026-12-30 — omprov till och med 70171b7
 
 Bokslut Å2 ger nu rätt besked om differens efter bekräftat SIE-saldo och sparar kända kontrollkoder vid stopp. Det äldre valutafelet gick att återskapa även utan valutaposter. Den nuvarande funktionen klarade samma prov. D2 skiljer på uppladdning, avisering och bekräftad status. F100, F101, L1 och R2 omfattar rätt svensk bankfilsdag, beloppskontroll, rättelser och val av AGI-kvitto. KÖP-6 och KÖP-8 hanterar enskild återbetalning och begär omleverans av identifierbar faktura när företagskoppling saknas. Läsprov för Å1, R3 och R4 gav nya belägg. Å1 har nu sju separata testpriser och rättad automatisk moms på sessionsnivå. Å3 och B7 har nya kontroller av K2, koncern, R30 och R1/R2. Alla tretton kvarstår för slutprov.

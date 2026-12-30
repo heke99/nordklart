@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 37bb351
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Ingen publicering i drift, betalning eller inlämning. Å1 är fortsatt blockerad av obekräftad moms och uteblivet slutprov. Den lokala priskopplingen är provad. KÖP-8 behöver avstämning mot avtal och faktura, Å4 oberoende rapportkontroll och B8 undertecknat arkivexemplar.
+
 ## 2026-12-30 — omprov till och med 70171b7
 
 295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Migration 567 finns lokalt. Historisk version vid bokslutsstoppet är okänd. Nordklarts Supabase saknar fortsatt sju prisreferenser och liggarpost 20260925142001. Två databasregler har noll observerade avvikelser men saknar formell validering. Ingen separat testgren hittades. Stripe-testkontot gav noll i moms med not_collecting. Sju testkassor öppnades utan betalning.

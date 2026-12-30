@@ -12,7 +12,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 70171b7 den 30 december 2026
+## Verifiering till och med 37bb351 den 30 december 2026
+
+**295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [samtliga 22 slutprov](slutprov.md) och [prisversioner, PDF, iXBRL och K1](slutprov-omgang-76.md).
+
+Å1 och KÖP-8 har två lokala databasprov av sju prisutkast, med återlästa Stripe-testreferenser och med syntetiska referenser. Båda rullades tillbaka. Kassa och betalningsvy kontrollerar nu provtid på versionen, pris och produktens momskod. Å4 har skärpt avstämning av årets K2-rader mot PDF och rättad nolla i iXBRL. B8 kontrollerar nollställning per konto, läser om K1 vid utskrift och märker direktutskrift som utkast.
+
+345 av 345 riktade enhetsprov i 29 filer. Typkontroll, ESLint på ändrad kod och check:guards godkända. K1 i Chromium vid 390 och 1 280 px, inklusive PDF-utskrift. Två omgångar med sju prisversioner i lokal PostgreSQL med 567 migrationer. Skrivskyddad jämförelse av provdagar i Supabase. Se docs/audits/system/slutprov-omgang-76.md.
+
+Se docs/audits/system/slutprov.md för 22 återstående ID. Stäm av testmoms och faktiska avtalsvillkor före köp. Behåll spärrar för ej verifierade flöden. Prioritera även lönehistorik F100, AGI-kvittens L1, individuellt NE-underlag B7 och oberoende v2-kvitto D2.
+
+Ingen publicering i drift, betalning eller inlämning. Å1 är fortsatt blockerad av obekräftad moms och uteblivet slutprov. Den lokala priskopplingen är provad. KÖP-8 behöver avstämning mot avtal och faktura, Å4 oberoende rapportkontroll och B8 undertecknat arkivexemplar.
+
+## Tidigare verifiering till och med 70171b7 den 30 december 2026
 
 **295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 
