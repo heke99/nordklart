@@ -130,3 +130,13 @@ it('Å4 distinguishes the new mapping and reads historical negative half-kronor 
   expect(applyVerifiedComparativeSnapshot(current, historical).mappingVersion).toBe(current.mappingVersion)
   expect(historical.mappingVersion).toBe('k2-bas-2026-v1')
 })
+
+it('Å4 rejects blank or visually duplicate period labels in saved comparisons', () => {
+  const read = (name: string, names: string[]) => overviewRowFromSnapshot({
+    overview_snapshot: names.map(year => ({ ...overview, year })),
+  } as unknown as VerifiedComparativeSnapshot, name)
+  expect.soft(read(' ', [' '])).toBeNull()
+  expect.soft(read('2024-25', ['2024-25', '2024–25'])).toBeNull()
+  expect(read('2024-25', ['2024'])).toBeNull()
+  expect(read('2024-25', ['2024-25'])).toMatchObject({ year: '2024-25' })
+})

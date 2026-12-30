@@ -1,4 +1,4 @@
-import { roundAnnualReportAmount } from './format'
+import { annualPeriodLabel, roundAnnualReportAmount } from './format'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { K2FormalReportModel } from '@/lib/bokslut/formal-report/k2-model'
 import { roundOre, sumOre } from '@/lib/money'
@@ -45,11 +45,14 @@ export function overviewRowFromSnapshot(
 ): FlerarsoversiktRow | null {
   const raw = snapshot.overview_snapshot
   const rows = Array.isArray(raw) ? raw : []
+  const label = annualPeriodLabel(fallbackYear)
+  if (!label) return null
   const matches = rows.filter((candidate) => {
     if (!candidate || typeof candidate !== 'object') return false
-    return String((candidate as { year?: unknown }).year ?? '') === fallbackYear
+    const year = (candidate as { year?: unknown }).year
+    return typeof year === 'string' && annualPeriodLabel(year) === label
   })
-  if (matches.length !== 1) return null
+  if (matches.length !== 1 || matches[0].year !== fallbackYear) return null
   const row = matches[0] as Partial<FlerarsoversiktRow>
   if (row.data_missing || (row.soliditet_pct != null && !Number.isFinite(row.soliditet_pct))) return null
   if (typeof row.net_revenue !== 'number' || typeof row.result_after_financial !== 'number') return null

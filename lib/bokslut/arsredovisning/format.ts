@@ -20,6 +20,11 @@ export function normalizeAnnualReportText(value: string | null | undefined): str
   return stripAnnualReportControlCharacters(value ?? '').normalize('NFC')
 }
 
+/** Names must stay distinguishable after PDF normalization and HTML whitespace folding. */
+export function annualPeriodLabel(value: string | null | undefined): string {
+  return normalizeAnnualReportText(value).trim().replace(/\s+/g, ' ')
+}
+
 export function roundAnnualReportAmount(amount: number, decimals = 0): number {
   const factor = 10 ** decimals
   // Annual reports use conventional half-away-from-zero rounding. Native

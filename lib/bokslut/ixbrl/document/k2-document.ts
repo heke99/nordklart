@@ -1,4 +1,4 @@
-import { roundAnnualReportAmount } from '../../arsredovisning/format'
+import { normalizeAnnualReportText, roundAnnualReportAmount } from '../../arsredovisning/format'
 import { noteNumbers } from '../../arsredovisning/note-references'
 import { runPreflightChecks } from '../validate/rules'
 /**
@@ -329,7 +329,7 @@ export function generateK2IxbrlDocument(
         'tr',
         {},
         el('th', {}, 'Flerårsöversikt (kr)') +
-          fb.flerarsoversikt.map((row) => el('th', { class: 'num' }, escapeText(row.year))).join(''),
+          fb.flerarsoversikt.map((row) => el('th', { class: 'num' }, escapeText(normalizeAnnualReportText(row.year)))).join(''),
       )
       const factCtx = (index: number, kind: 'period' | 'balans'): string | null => {
         const id = `${kind}${index}`
@@ -859,7 +859,8 @@ export function generateK2IxbrlDocument(
     ]
     // Offsetting items can net to zero. Retain the individual facts and
     // references whenever either year has a visible line, just as in PDF.
-    if (dispositions.some(Boolean) || hasAmount(totals.bokslutsdispositioner)) {
+    if (dispositions.some(Boolean) || hasAmount(totals.bokslutsdispositioner) ||
+        input.referencedSubtotals?.includes('Bokslutsdispositioner')) {
       rows.push(
         sectionRow('Bokslutsdispositioner'),
         ...dispositions,
@@ -925,7 +926,8 @@ export function generateK2IxbrlDocument(
     const appendGroup = (
       rows: string[], heading: string, lines: string[], label: string, concept: string, amount: ConceptAmount,
     ) => {
-      if (lines.some(Boolean) || hasAmount(amount) || (concept === 'LangfristigaSkulder' && noteNumbers(input.noter, concept).length > 0)) {
+      if (lines.some(Boolean) || hasAmount(amount) || input.referencedSubtotals?.includes(concept) ||
+          (concept === 'LangfristigaSkulder' && noteNumbers(input.noter, concept).length > 0)) {
         rows.push(heading, ...lines, subtotal(label, concept, amount))
       }
     }
@@ -1079,19 +1081,21 @@ export function generateK2IxbrlDocument(
         el(
           'h3',
           { id: `not-${note.number}` },
-          `Not ${note.number} ${escapeText(note.title)}`,
+          `Not ${note.number} ${escapeText(normalizeAnnualReportText(note.title))}`,
         ),
       )
       const isPrinciples = !note.annotation && /redovisnings.*principer/i.test(note.title)
+      const noteBody = paragraphs(normalizeAnnualReportText(note.body))
       const isMedelantal = note === staffNote
       if (isPrinciples) {
         parts.push(
-          writer.textHtml('RedovisningsVarderingsprinciper', 'period0', paragraphs(note.body)),
+          writer.textHtml('RedovisningsVarderingsprinciper', 'period0', noteBody),
         )
       } else if (isMedelantal) {
         // Render the FTE figure as tagged facts (TA §2.14) for both years.
         const medel = input.medelantalAnstallda
-        if (note.staff_average !== undefined) parts.push(paragraphs(note.body))
+        // Older notes can have company-specific text without a structured average.
+        parts.push(noteBody)
         parts.push(
           el(
             'table',
@@ -1127,7 +1131,7 @@ export function generateK2IxbrlDocument(
           ),
         )
       } else {
-        parts.push(paragraphs(note.body))
+        parts.push(noteBody)
       }
     }
     pages.push(el('div', { class: 'ar-page', id: 'ar-page-5' }, parts.join('\n')))

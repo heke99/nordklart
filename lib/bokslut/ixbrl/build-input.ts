@@ -1,4 +1,5 @@
-import { roundAnnualReportAmount } from '../arsredovisning/format'
+import { noteNumbers } from '../arsredovisning/note-references'
+import { annualPeriodLabel, roundAnnualReportAmount } from '../arsredovisning/format'
 import { unnotedSubsequentEvent } from '../arsredovisning/disclosure-checks'
 import { validSignatureDay } from '../arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -149,9 +150,14 @@ export async function buildIxbrlInput(
   type Period = { id: string; name: string; period_start: string; period_end: string }
   const periodByName = new Map<string, Period | null>()
   for (const p of (allPeriods ?? []) as Period[]) {
-    periodByName.set(p.name, periodByName.has(p.name) ? null : p)
+    const label = annualPeriodLabel(p.name)
+    if (label) periodByName.set(label, periodByName.has(label) ? null : p)
   }
-  const previous = pdfData.prior_period && periodByName.get(pdfData.prior_period.name)
+  const findPeriod = (name: string) => {
+    const match = periodByName.get(annualPeriodLabel(name))
+    return match?.name === name ? match : null
+  }
+  const previous = pdfData.prior_period && findPeriod(pdfData.prior_period.name)
   const priorMismatch = priorId !== (period.previous_period_id ?? null) ||
     (priorId !== null && (!previous || previous.id !== priorId ||
       previous.period_start !== previousPeriod?.start || previous.period_end !== previousPeriod?.end))
@@ -160,7 +166,7 @@ export async function buildIxbrlInput(
   const flerarsPerioder: Array<{ start: string; end: string }> = []
   for (const row of [...pdfData.forvaltningsberattelse.flerarsoversikt].reverse()) {
     if (row.data_missing) continue
-    const match = periodByName.get(row.year)
+    const match = findPeriod(row.year)
     if (!match) continue // can't tag a year without a known period range
     flerarsoversikt.push({
       year: row.year,
@@ -390,6 +396,10 @@ export async function buildIxbrlInput(
       egetKapital,
       resultatdisposition,
     },
+    referencedSubtotals: [
+      ...pdfData.resultatrakning, ...pdfData.balansrakning.assets, ...pdfData.balansrakning.equity_liabilities,
+    ].flatMap(line => line.is_total && line.taxonomyConcept && noteNumbers(pdfData.noter, line.taxonomyConcept).length
+      ? [line.taxonomyConcept] : []),
     noter: pdfData.noter.map(note => ({ ...note })),
     medelantalAnstallda,
     underskrifter: {

@@ -1,4 +1,4 @@
-import { roundAnnualReportAmount } from './format'
+import { annualPeriodLabel, roundAnnualReportAmount } from './format'
 import { annotationProblems, assetPostFor, assetPosts } from './note-references'
 import { k2EquityRatio } from './k2-equity-ratio'
 import { assessFramework } from './framework-assessment'
@@ -107,6 +107,14 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
   return problems
 }
 
+function periodLabelProblems(rows: { year: string }[]): Problem[] {
+  const labels = rows.map(row => annualPeriodLabel(row.year))
+  if (labels.includes('') || new Set(labels).size !== labels.length) {
+    return [{ code: 'K2_OVERVIEW_PERIOD', message: 'Varje år i flerårsöversikten behöver ett eget, tydligt periodnamn.' }]
+  }
+  return []
+}
+
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
   const rows = data.forvaltningsberattelse.flerarsoversikt
@@ -151,9 +159,7 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
     problems.push({ code:'FRAMEWORK_ASSESSMENT_REQUIRED',
       message:'Slutför kontrollen av K2, regelversion och revisionskrav för räkenskapsåret innan handlingen färdigställs.' })
   }
-  if (new Set(rows.map(row => row.year)).size !== rows.length) {
-    problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Flera rader i flerårsöversikten avser samma år.' })
-  }
+  problems.push(...periodLabelProblems(rows))
   const hasComparison = model.totals.tillgangar.previous != null
   // A company's first year in Nordklart may be years after incorporation.
   // Never infer an exemption from the absence of an imported period.
@@ -207,7 +213,7 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
 
 export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Problem[] {
   const rows = input.forvaltningsberattelse.flerarsoversikt
-  const problems: Problem[] = [...(input.sourceProblems ?? [])]
+  const problems: Problem[] = [...(input.sourceProblems ?? []), ...periodLabelProblems(rows)]
   // A zero total still represents a comparison year. Without period1 and
   // balans1 the writer would omit even nonzero items that cancel each other.
   const prior = input.previousPeriod

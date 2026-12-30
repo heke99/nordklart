@@ -545,7 +545,7 @@ it('Å4 keeps a free note named Anläggningstillgångar separate from the asset 
 
 const previous = { id: 'prior', name: '2024', period_start: '2024-01-01', period_end: '2024-12-31' }
 
-async function netZeroComparison(mode: 'ok' | 'missing' | 'switched' | 'wrong-end' | 'ambiguous' = 'ok') {
+async function netZeroComparison(mode: 'ok' | 'missing' | 'switched' | 'wrong-end' | 'ambiguous' | 'renamed' | 'padded' = 'ok') {
   const prior = {
     preClosing: [line('8820'), { ...line('8830'), closing_debit: 100, closing_credit: 0 }],
     full: [{ ...bank, closing_debit: 25000 }, shares],
@@ -577,7 +577,10 @@ async function netZeroComparison(mode: 'ok' | 'missing' | 'switched' | 'wrong-en
       if (table === 'fiscal_periods') {
         query.single = () => ({ data: { ...period, previous_period_id: mode === 'missing' ? null : linked.id } })
         query.maybeSingle = () => ({ data: linked })
-        const years = mode === 'ambiguous' ? [period, { ...previous, id: 'other' }, previous] : [period, previous]
+        const years = mode === 'renamed' ? [period, { ...previous, name: 'Ändrat namn' }]
+          : mode === 'padded' ? [period, { ...previous, name: ' 2024 ', id: 'other' }, previous]
+          : mode === 'ambiguous' ? [period, { ...previous, id: 'other' }, previous]
+          : [period, previous]
         query.order = () => ({ data: years })
       }
       return query
@@ -600,7 +603,7 @@ it('Å4 retains prior zero-net contributions in both final documents', async () 
   expect(rows[1]).toMatch(/-<ix:nonFraction [^>]*contextRef="period1"[^>]*>100</)
 })
 
-it.each(['missing', 'switched', 'wrong-end', 'ambiguous'] as const)('Å4 rejects a zero-net comparison with a %s period link', async mode => {
+it.each(['missing', 'switched', 'wrong-end', 'ambiguous', 'renamed', 'padded'] as const)('Å4 rejects a zero-net comparison with a %s period link', async mode => {
   const { ix } = await netZeroComparison(mode)
   expect(runPreflightChecks(ix, todayIso).errors.map(issue => issue.code)).toContain('K2_COMPARATIVE_PERIOD')
   expect(() => generateK2IxbrlDocument(ix)).toThrow(/jämförelseperiod/i)
@@ -621,4 +624,41 @@ it('Å4 distinguishes a zero-net balance sheet from one with no posted balances'
   }
   expect(flags([])).toContain('1064')
   expect(flags([shares, { ...bank, account_number: '2091', closing_debit: 25000 }])).not.toContain('1064')
+})
+
+it.each(['Summa bokslutsdispositioner', 'Summa avsättningar'])('Å4 keeps a verified zero subtotal note in both final documents for %s', async title => {
+  const noter = attachAnnualAnnotations(data.noter, [
+    { target_type: 'annual_report_section', target_id: title, annotation_text: 'Inga förändringar under året.' },
+  ], data, new Set())
+  const annualReport = { ...data, noter }
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  expect(() => ArsredovisningPDF({ data: annualReport, isDraft: false })).not.toThrow()
+  const { xhtml } = generateK2IxbrlDocument(ix)
+  expect(xhtml).toContain(title + ' (<a href="#not-2">Not 2</a>)')
+})
+
+it.each([['', '2025'], ['2024', '  '], ['2024-25', '2024–25'], ['2025', ' 2025 ']])(
+  'Å4 rejects blank or visually duplicate period labels %j and %j', async (priorName, currentName) => {
+    const { ix, annualReport } = await netZeroComparison()
+    annualReport.prior_period!.name = priorName
+    annualReport.fiscal_period = { ...annualReport.fiscal_period, name: currentName }
+    annualReport.forvaltningsberattelse.flerarsoversikt = annualReport.forvaltningsberattelse.flerarsoversikt.map(
+      (row, index) => ({ ...row, year: index ? currentName : priorName }),
+    )
+    ix.forvaltningsberattelse.flerarsoversikt.forEach((row, i) => { row.year = i ? priorName : currentName })
+    expect.soft(() => ArsredovisningPDF({ data: annualReport, isDraft: false })).toThrow(/periodnamn/)
+    expect.soft(() => generateK2IxbrlDocument(ix)).toThrow(/periodnamn/)
+  },
+)
+
+it('Å4 preserves company text when an older staff note has no structured average', async () => {
+  const body = 'Verksamheten har drivits av delägarna utan anställd personal.'
+  const annualReport = { ...data, noter: [...data.noter, { number: 2, title: 'Medelantal anställda', body }] }
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  const pdf = await renderToBuffer(ArsredovisningPDF({ data: annualReport, isDraft: false }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain(body)
+  const { xhtml } = generateK2IxbrlDocument(ix)
+  expect(xhtml.split(body)).toHaveLength(2)
+  expect(xhtml).toContain(':MedelantaletAnstallda"')
 })

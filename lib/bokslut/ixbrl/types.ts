@@ -119,6 +119,8 @@ export interface IxbrlArsredovisningInput {
     resultatdisposition: Resultatdisposition
   }
 
+  /** Subtotals with a note reference in the actual PDF statement projection. */
+  referencedSubtotals?: string[]
   noter: IxbrlNote[]
   /** Medelantal anställda (FTE) for current + previous year. */
   medelantalAnstallda: { current: number; previous: number | null }

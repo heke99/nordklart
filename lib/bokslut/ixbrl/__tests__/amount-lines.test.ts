@@ -1,4 +1,9 @@
 import { expect, it, vi } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import { GET as pdf } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf/route'
+import { validData } from '../../arsredovisning/__tests__/annual-fixture'
+import { attachAnnualAnnotations } from '../../arsredovisning/note-references'
+import { applyVerifiedComparativeSnapshot } from '../../formal-report/k2-model'
 import { GET } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/route'
 import { K2_BR_MAPPINGS, K2_RR_MAPPINGS } from '../k2-mapper'
 import {
@@ -133,3 +138,43 @@ it.each(
     }
   },
 )
+
+it.each(['one_time_purchase', 'feature_entitlement'])('Å4 keeps company disclosures on zero subtotals in PDF and iXBRL via %s', async source => {
+  const report = validData()
+  const model = applyVerifiedComparativeSnapshot(report.formal_report!, report.formal_report!)
+  report.formal_report = model
+  report.fiscal_period = periods[0]
+  report.prior_period = { ...periods[1], source_type: 'manually_verified' }
+  report.framework_assessment!.history = 'second'
+  report.forvaltningsberattelse.flerarsoversikt.unshift({
+    ...report.forvaltningsberattelse.flerarsoversikt[0], year: '2024',
+  })
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  const titles = ['Summa bokslutsdispositioner', 'Summa avsättningar']
+  report.noter = attachAnnualAnnotations([], titles.map((target_id, i) => ({
+    target_type: 'annual_report_section', target_id, annotation_text: 'Avtal ' + (i + 1) + ' med Ek & Bok AB 2024–2025.',
+  })), report, new Set())
+  expect(report.noter.map(n => n.annotation?.concept)).toEqual(['Bokslutsdispositioner', 'Avsattningar'])
+  const read = async (handler: typeof GET) => {
+    rpc.mockResolvedValueOnce({ data: [{ allowed: true, access_source: source }] })
+    loadReport.mockResolvedValueOnce(report)
+    const result = await handler(new Request('http://localhost/annual'), { params: Promise.resolve({ id: '2025' }) })
+    expect(result.status).toBe(200)
+    expect(result.headers.get('X-Annual-Report-Status')).toBe('draft')
+    return result
+  }
+  const bytes = Buffer.from(await (await read(pdf)).arrayBuffer())
+  const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: bytes, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  const xhtml = await (await read(GET)).text()
+  for (const [index, title] of titles.entries()) {
+    const n = index + 1
+    expect(text).toContain(title + ' (Not ' + n + ') 0 0')
+    const row = xhtml.match(/<tr[^>]*>[\s\S]*?<\/tr>/g)?.find(r => r.includes('href="#not-' + n + '"'))
+    expect.soft(row, title).toContain(title)
+    expect.soft(row?.match(/>0<\/ix:nonFraction>/g) ?? [], title).toHaveLength(2)
+    const body = 'Avtal ' + n + ' med Ek & Bok AB 2024-2025.'
+    expect(text.split(body)).toHaveLength(2)
+    expect.soft(xhtml.replaceAll('&amp;', '&').split(body)).toHaveLength(2)
+  }
+})
