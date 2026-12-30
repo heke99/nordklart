@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 2023782e
+
+Bygget av 2023782e skapade 365 av 365 sidor och rutter. 8 923 av 8 923 enhetsprov i 680 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. Lastproven kördes lokalt på en delad maskin. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-30 — omprov till och med 6314f0af
 
 Bygget av 6314f0af skapade 365 av 365 sidor och rutter. 8 894 av 8 894 enhetsprov i 679 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 99 PostgreSQL-prov i åtta filer godkändes med migration 580 inklusive kompletterande testfall. De åtta lokala tilläggsproven kördes i en transaktion som rullades tillbaka. Bygget varnade för saknade nycklar för bank- och AI-tillägg. Extern funktion hos dessa tjänster ingick inte i byggprovet. Supabase och Stripe lästes utan ändringar. Inga betalningar, inlämningar eller produktionsändringar.

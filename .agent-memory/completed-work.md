@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 2023782e
+
+Å3, Å4, F09, F17 och F70. K2-kontroll av jämförelsetal för första året, nya prov av SIE vid ändring, avbrutna företagsbyten och sex förenklade uppslag på startsidan. Ny lokal lastmätning vid en, tio och 50 samtidiga användare.
+
 ## 2026-12-30 — omprov till och med 6314f0af
 
 Å1, KÖP-6 och R3. Migration 580 hindrar en äldre kassalänk från att ersätta ett senare abonnemang. Den måste vara installerad före appen i testmiljön. Migration 579 skyddar bekräftad betalningsstatus och särredovisar tidpunkten för lyckad återbetalning. Nya kontroller för kassa, planbyte, uppsägning, tillägg och omleverans av Stripe-händelser. Sju testpriser jämförda och åtta tillägg provade lokalt.

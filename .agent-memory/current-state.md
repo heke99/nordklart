@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 2023782e
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. En betalningskonflikt på ett basavtal kräver manuell avstämning i Stripe. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Stripe-testkontot saknar skatteregistrering. Kassaregistret var tomt vid läsning i omgång 121. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Kontrollera likvidationsstatus med företaget och låt likvidatorn hantera eventuell likvidation. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.
+
 ## 2026-12-30 — omprov till och med 6314f0af
 
 309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. En betalningskonflikt på ett basavtal kräver manuell avstämning i Stripe. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Stripe-testkontot saknar skatteregistrering. Kassaregistret var tomt vid läsning. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Kontrollera likvidationsstatus med företaget och låt likvidatorn hantera eventuell likvidation. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.

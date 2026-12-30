@@ -1,0 +1,9 @@
+preferences /app without hint 503, original selection preserved, confirmed after recovery
+preferences /app with hint 503, original selection preserved, confirmed after recovery
+access /app with hint 503, original selection preserved, confirmed after recovery
+access /agency/clients without hint 503, original selection preserved, confirmed after recovery
+save /agency/clients/switch without hint 503, original selection preserved, confirmed after recovery
+transport /agency/clients/switch without hint 503, original selection preserved, confirmed after recovery
+stale hint ignored on dashboard
+verified default saved for an empty selection
+concurrent explicit selection preserved
