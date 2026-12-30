@@ -8,7 +8,7 @@ const base: FrameworkAssessmentInput = {
   entity: 'private_ab', history: 'established', regulatedMarket: false, specialRegulated: false,
   groupRole: 'standalone', previous: lower, penultimate: lower, foreignBranch: false,
   shareBasedPurchases: false, compoundInstruments: false, crypto: 'none',
-  articlesRequireAudit: false, registeredAuditorAtYearEnd: false,
+  articlesRequireAudit: false, registeredAuditorAtYearEnd: false, voluntaryAuditorForYear: false,
 }
 const run = (input: Partial<FrameworkAssessmentInput>) => assessFramework({ ...base, ...input })
 const newBusiness = { history: 'first', previous: null, penultimate: null } as const
@@ -71,6 +71,18 @@ describe('ÅRL 1:3 and ABL 9:1', () => {
     expect(run({ ...parent, groupSpecialRegulated: true }).status).toBe('ineligible')
     expect(run({ ...parent, preparesGroupAccounts: true }).status).toBe('ineligible')
     expect(run({ ...parent, groupConsolidated: null }).status).toBe('missing')
+  })
+  it.each([null, undefined])('Å3 requires a voluntary auditor answer (%s) unless revision is already required', voluntaryAuditorForYear => {
+    const unanswered = { voluntaryAuditorForYear }
+    expect(run(unanswered)).toMatchObject({ auditRequired: null, status: 'eligible' })
+    expect(run({ ...newBusiness, ...unanswered }).auditRequired).toBeNull()
+    expect(run({ entity: 'public_ab', ...unanswered }).auditRequired).toBe(true)
+    expect(run({ articlesRequireAudit: true, ...unanswered }).auditRequired).toBe(true)
+    expect(run({ registeredAuditorAtYearEnd: true, ...unanswered }).auditRequired).toBe(true)
+    expect(run({ ...medium, ...unanswered }).auditRequired).toBe(true)
+    expect(run({ ...parent, auditGroupPrevious: higher, auditGroupPenultimate: higher, ...unanswered }).auditRequired).toBe(true)
+    expect(run({ voluntaryAuditorForYear: false }).auditRequired).toBe(false)
+    expect(run({ voluntaryAuditorForYear: true }).auditRequired).toBe(true)
   })
   it('assesses audit independently of K2 permission', () => {
     const above = { ...lower, employees: 3.1, turnover: 3_000_001 }

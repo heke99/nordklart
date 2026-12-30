@@ -95,7 +95,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
   const assessment = {
     periodStart: '2025-01-01', periodEnd: '2025-12-31', entity: 'private_ab', history: 'first',
     regulatedMarket: false, specialRegulated: false, groupRole: 'standalone',
-    registeredAuditorAtYearEnd: false, articlesRequireAudit: false,
+    registeredAuditorAtYearEnd: false, voluntaryAuditorForYear: false, articlesRequireAudit: false,
   }
   it.each(['missing', 'wrong_year', 'public', 'external', 'assessed'])('checks AB scope before checkout (%s)', async kind => {
     resetUser()
@@ -180,7 +180,10 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     }
   })
 
-  it.each(['audit-missing', 'auditor', 'group-missing', 'group-at-limit', 'group-over-limit'])(
+  it.each([
+    'audit-missing', 'auditor', 'voluntary-missing', 'voluntary-null-missing', 'voluntary',
+    'group-missing', 'group-at-limit', 'group-over-limit',
+  ])(
     'Å3 separates K2 and audit assessment before purchase (%s)', async scenario => {
       resetUser()
       enqueueUser({data:{entity_type:'aktiebolag', accounting_framework:'k2'}})
@@ -194,6 +197,8 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
         planVersionId:VERSION_ID, fiscalPeriodId:PERIOD_ID, frameworkAssessment:{
           ...assessment, history:'established', previous:lower, penultimate:lower,
           registeredAuditorAtYearEnd: scenario === 'audit-missing' ? null : scenario === 'auditor',
+          voluntaryAuditorForYear: scenario === 'voluntary-missing' || scenario === 'auditor' ? undefined
+            : scenario === 'voluntary-null-missing' ? null : scenario === 'voluntary',
           ...(scenario.startsWith('group-') && {
             groupRole:'parent', groupHistory:'established', groupRegulatedMarket:false,
             groupSpecialRegulated:false, groupConsolidated:true, preparesGroupAccounts:false,

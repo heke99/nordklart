@@ -29,7 +29,7 @@ export function validData({ unreclassifiedVat = false, tax = 0 } = {}): Arsredov
     framework_assessment: {
       periodStart:'2025-01-01',periodEnd:'2025-12-31',entity:'private_ab',history:'first',
       regulatedMarket:false,specialRegulated:false,groupRole:'standalone',
-      registeredAuditorAtYearEnd:false,articlesRequireAudit:false,
+      registeredAuditorAtYearEnd:false,voluntaryAuditorForYear:false,articlesRequireAudit:false,
     },
     formal_report: model,
     forvaltningsberattelse: {

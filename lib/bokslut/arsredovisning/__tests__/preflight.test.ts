@@ -118,7 +118,7 @@ it('requires the private AB assessment to cover the same fiscal period and rule 
   data.framework_assessment = {
     periodStart:'2025-01-01',periodEnd:'2025-12-31',entity:'private_ab',history:'first',
     regulatedMarket:false,specialRegulated:false,groupRole:'standalone',
-    registeredAuditorAtYearEnd:false,articlesRequireAudit:false,
+    registeredAuditorAtYearEnd:false,voluntaryAuditorForYear:false,articlesRequireAudit:false,
   }
   data.framework_version = 'previous'
   expect(check()).not.toContain('FRAMEWORK_ASSESSMENT_REQUIRED')

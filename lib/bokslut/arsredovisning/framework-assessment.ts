@@ -175,8 +175,10 @@ function audit(i: FrameworkAssessmentInput, companyExceeds: boolean | null): boo
     ? exceeds(i.groupHistory, i.auditGroupPrevious, i.auditGroupPenultimate, lower)
     : false
   if (groupExceeds) return true
+  // Older reviews lack this question. Only an explicit no rules out an appointment.
   if (!i.groupRole || groupExceeds == null || companyExceeds == null || i.articlesRequireAudit == null ||
-      i.registeredAuditorAtYearEnd == null || i.specialRegulated !== false || i.regulatedMarket !== false) return null
+      i.registeredAuditorAtYearEnd == null || i.voluntaryAuditorForYear == null ||
+      i.specialRegulated !== false || i.regulatedMarket !== false) return null
   return false
 }
 

@@ -29,6 +29,9 @@ export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = 
             delete next.normallyOutside1B
             if (choice!=='second') delete next.previous
           }
+          if ((field === 'articlesRequireAudit' || field === 'registeredAuditorAtYearEnd') && choice !== 'false') {
+            delete next.voluntaryAuditorForYear
+          }
           if (field==='priorK2' && choice!=='true') delete next.normallyOutside1B
           if (field==='groupRole' && choice!=='parent') {
             delete next.groupHistory

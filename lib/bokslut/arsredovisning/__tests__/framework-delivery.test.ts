@@ -19,7 +19,7 @@ const first = {
   entity: 'private_ab', regulatedMarket: false, specialRegulated: false,
   groupRole: 'standalone', foreignBranch: true, shareBasedPurchases: false,
   compoundInstruments: false, crypto: 'none', articlesRequireAudit: false,
-  registeredAuditorAtYearEnd: false,
+  registeredAuditorAtYearEnd: false, voluntaryAuditorForYear: false,
 } as const
 const year = { period_start: first.periodStart, period_end: first.periodEnd }
 const handler = POST as unknown as (...args: unknown[]) => Promise<Response>
@@ -158,6 +158,20 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
     }
     if (expected == null) expect(result.issues.some(item => item.code === 'FRAMEWORK_ASSESSMENT_REQUIRED')).toBe(true)
     if (answers.history === 'first') expect(result.preflight_status).toBe('passed')
+  })
+
+  it.each([undefined, null])('Å3 saves the draft but blocks finalization with a missing voluntary auditor answer (%s)', async voluntaryAuditorForYear => {
+    const answers = { ...first, voluntaryAuditorForYear }
+    const response = await post({ report_framework: 'k2', framework_assessment: answers })
+    expect(response.status).toBe(200)
+    const { data } = await response.json()
+    expect(data.framework_assessment.voluntaryAuditorForYear).toBe(voluntaryAuditorForYear)
+    const report = validData()
+    report.framework_assessment = data.framework_assessment
+    const check = () => annualIntegrityProblems(report).some(item => item.code === 'FRAMEWORK_ASSESSMENT_REQUIRED')
+    expect(check()).toBe(true)
+    report.framework_assessment = { ...answers, voluntaryAuditorForYear: false }
+    expect(check()).toBe(false)
   })
 
   it('rejects first year with a linked earlier period', async () => {

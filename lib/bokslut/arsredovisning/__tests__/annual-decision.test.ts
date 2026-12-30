@@ -71,7 +71,7 @@ const data = {
   framework_assessment: {
     periodStart: period.period_start, periodEnd: period.period_end, entity: 'private_ab', history: 'first',
     regulatedMarket: false, specialRegulated: false, groupRole: 'standalone',
-    registeredAuditorAtYearEnd: false, articlesRequireAudit: false,
+    registeredAuditorAtYearEnd: false, voluntaryAuditorForYear: false, articlesRequireAudit: false,
   },
   formal_report: model,
   forvaltningsberattelse: fb,
