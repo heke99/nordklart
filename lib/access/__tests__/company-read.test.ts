@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { listAccessibleCompanies, resolveCompanyAccess } from '../company'
 
 const companyId = 'c636c7a6-6020-457c-a18c-c08449be5c35'
