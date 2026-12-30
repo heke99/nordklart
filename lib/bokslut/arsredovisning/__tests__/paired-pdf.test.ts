@@ -121,6 +121,32 @@ async function pairedYear(source: string, year: string, opening: Ledger, factor:
   return { ub, pair, movement }
 }
 
+// Poppler versions differ on spaces inside a wrapped label extracted
+// with -raw. Keep every letter, reference and both amounts in order.
+function pdfRowEnd(text: string, offset: number, label: string, suffix: string): number {
+  const words = label.split(' ')
+  for (let i = text.indexOf(words[0], offset); i >= 0; i = text.indexOf(words[0], i + 1)) {
+    if (i && text[i - 1] !== ' ') continue
+    let pos = i
+    for (const word of words) {
+      if (text[pos] === ' ') pos++
+      if (!text.startsWith(word, pos)) { pos = -1; break }
+      pos += word.length
+    }
+    if (pos >= 0 && text.startsWith(suffix + ' ', pos)) return pos + suffix.length
+  }
+  return -1
+}
+
+it('accepts collapsed label spaces without merging columns, changing a word or losing a note', () => {
+  const label = 'Långfristiga fordringar hos intresseföretag och gemensamt styrda företag'
+  const extracted = 'Långfristigafordringarhosintresseföretagochgemensamtstyrda företag 1 248 2 496 '
+  expect(pdfRowEnd(extracted, 0, label, ' 1 248 2 496')).toBe(extracted.length - 1)
+  expect(pdfRowEnd(extracted, 0, label.replace('hos', 'till'), ' 1 248 2 496')).toBe(-1)
+  expect(pdfRowEnd(extracted, 0, label, ' 1 2482 496')).toBe(-1)
+  expect(pdfRowEnd(extracted, 0, label, ' (Not 1) 1 248 2 496')).toBe(-1)
+})
+
 it('Å4 reconciles every PDF row and iXBRL fact over two years from SIE4 and subscription ledgers', async () => {
   const outputs: string[] = []
   for (const source of ['one_time_purchase', 'feature_entitlement']) {
@@ -224,9 +250,9 @@ it('Å4 reconciles every PDF row and iXBRL fact over two years from SIE4 and sub
       expect(visible, node.label).toEqual(expected)
       const pair = expected.map(v => v.toLocaleString('sv-SE').replace(/\s/g, ' ').replace('−', '-')).join(' ')
       const line = node.label + ref + ' ' + pair
-      const found = text.indexOf(line, offset)
+      const found = pdfRowEnd(text, offset, node.label, ref + ' ' + pair)
       expect(found, line + ' vs ' + text.slice(offset, offset + 200)).toBeGreaterThanOrEqual(offset)
-      offset = found + line.length
+      offset = found
       expect(text[offset], node.label).toBe(' ')
     }
     outputs.push(text)
