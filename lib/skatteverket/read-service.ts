@@ -1,4 +1,4 @@
-import type { SkatteverketSaldoResponse, SkattekontoTransactionWithSuggestion, StoredSkattekontoTransaction } from '@/extensions/general/skatteverket/types'
+import type { SkatteverketSaldoResponse, SkattekontoTransactionWithSuggestion, StoredSkattekontoTransaction } from '@/types/skatteverket'
 
 interface Reads {
   status: ({

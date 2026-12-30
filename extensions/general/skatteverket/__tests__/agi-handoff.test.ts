@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agiFingerprint, AgiConflict, buildAgiUnderlag, checkAgiSubmission } from '@/extensions/general/skatteverket/lib/declaration-prep'
+import { agiFingerprint, AgiConflict, buildAgiUnderlag, checkAgiSubmission } from '../lib/declaration-prep'
 
 const xml = '<gem:HU><gem:AgRegistreradId faltkod="201">165561234567</gem:AgRegistreradId>' +
   '<gem:RedovisningsPeriod faltkod="006">202601</gem:RedovisningsPeriod>' +

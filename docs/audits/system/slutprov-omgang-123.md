@@ -49,3 +49,7 @@ I GitHubs prov av `dfd69fd8` återstod en avvikelse när Poppler utelämnade mel
 ## Samlad verifiering
 
 Bygget av 6a1dd735 skapade 365 av 365 sidor och rutter. 8 945 av 8 945 enhetsprov i 681 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 1 091 av 1 091 separata PostgreSQL-prov godkända. Lastproven kördes lokalt på en delad maskin. Produktionsdatabasen har 580 verifierade migreringsposter. Inga skarpa betalningar eller inlämningar.
+
+## Oberoende mellan kärnan och tillägg
+
+I [GitHub-körningen för ecab678b](https://github.com/heke99/nordklart/actions/runs/52841887190) passerade alla 8 961 enhetsprov inklusive PDF och migreringskvitto. Den efterföljande importkontrollen identifierade två beroenden från kärnan till Skatteverkets tillägg. Saldotypen finns nu i kärnans `types/skatteverket.ts` och återexporteras av tillägget. AGI-provet ligger i tilläggets testkatalog. Importkontrollen är oförändrad. Alla 119 riktade prov passerade efter flytten.

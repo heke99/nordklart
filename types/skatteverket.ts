@@ -52,3 +52,23 @@ export interface SkattekontoMatchSuggestion {
 export interface SkattekontoTransactionWithSuggestion extends StoredSkattekontoTransaction {
   match_suggestion?: SkattekontoMatchSuggestion | null
 }
+
+/** Response from GET /skattekonton/{omfragad}/saldo */
+export interface SkatteverketSaldoResponse {
+  /** Next reconciliation date (YYYY-MM-DD) */
+  nastaAvstamningsdatum: string
+  /** Last update timestamp (ISO 8601) */
+  senastUppdaterad: string
+  /** Free-text info messages (max 200 chars each) */
+  informationstext: string[]
+  /** Current balance at Skatteverket (negative = debt) */
+  saldoSkatteverket: number
+  /** Balance moved to Kronofogden (negative = enforcement debt) */
+  saldoKronofogden: number
+  /** Preliminary interest accrued at Skatteverket */
+  rantaSkatteverket: number
+  /** Preliminary interest accrued at Kronofogden */
+  rantaKronofogden: number
+  /** OCR reference for paying the balance */
+  ocrNummer: string
+}
