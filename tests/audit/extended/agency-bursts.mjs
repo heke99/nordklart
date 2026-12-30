@@ -98,7 +98,8 @@ try {
   await sleep(4000)
   if (switching) {
     const { runSwitchTest } = await import('./agency-switch.mjs')
-    await runSwitchTest(() => burst('kundbyte', mixed, readers))
+    const both = process.env.AUDIT_BOTH_DIRECTIONS === '1'
+    await runSwitchTest(index => burst(index === 0 ? 'kundbyte' : 'återbyte', mixed, readers), 0, both)
   } else {
     for (const n of peak ? [250] : [1,10,50,100,250]) await burst('byrå', [clientList], n)
     for (const n of peak ? [250] : [5,10,50,100,250]) await burst('blandad', mixed, n)

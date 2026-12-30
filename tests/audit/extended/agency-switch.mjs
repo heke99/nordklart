@@ -12,9 +12,11 @@ async function localStages(response, click) {
   const received = Number(await response.headerValue('x-audit-received'))
   const headers = Number(await response.headerValue('x-audit-headers'))
   assert(received && headers >= received, 'Preload local-http-timing.cjs on the loopback Next server')
+  const gateway = await response.headerValue('x-audit-gateway')
   const timing = response.request().timing()
   assert(timing.startTime > 0 && timing.responseStart >= 0)
   return {
+    ...(gateway && { gateway: JSON.parse(gateway) }),
     dispatched: Math.round(timing.startTime - click),
     received: received - click,
     headers: headers - click,
@@ -23,7 +25,7 @@ async function localStages(response, click) {
 }
 
 const names = ['Testbolag A', ...Array.from({ length: 99 }, (_, i) => 'Testkund ' + (i + 1))]
-async function check(browser, width, actor, client, ready, round) {
+async function check(browser, width, actor, client, gates, round) {
   const mobile = width === 390
   const email = 'labconsultant' + actor + '@audit.example.org'
   const active = () => sql(`select c.name from public.user_preferences p join auth.users u on u.id=p.user_id
@@ -60,7 +62,7 @@ async function check(browser, width, actor, client, ready, round) {
       const button = page.getByRole('button', { name: 'Öppna ' + name, exact: true })
       await button.scrollIntoViewIfNeeded()
       const returnMs = Math.round(performance.now() - returning)
-      if (!index) await ready()
+      if (gates[index]) await gates[index].ready()
       const start = performance.now()
       const click = Date.now()
       const actions = []
@@ -145,7 +147,8 @@ async function check(browser, width, actor, client, ready, round) {
 }
 // Wait for both browsers before starting optional simultaneous list reads.
 // The browsers use accounts 248 and 249, separate from the 248 list readers.
-export async function runSwitchTest(load = async () => {}, round = 0) {
+export async function runSwitchTest(load = async () => {}, round = 0, bothDirections = false) {
+  assert(!bothDirections || !round, 'Two load bursts require the single-client round')
   // Reject off-host connections without turning off Chromium's HTTP cache.
   assert.equal(new URL(origin).hostname, '127.0.0.1')
   assert.equal(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname, '127.0.0.1')
@@ -153,23 +156,33 @@ export async function runSwitchTest(load = async () => {}, round = 0) {
     executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
     proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' },
   })
-  const gate = Promise.withResolvers()
-  let waiting = 0
   let traffic
-  function ready() {
-    if (++waiting === 2) {
-      gate.resolve()
-      traffic = load()
-      traffic.catch(() => {}) // awaited below after both checks
+  // Each leg starts only when both target buttons are ready. Finish the
+  // previous burst (including its counter snapshot) before reusing readers.
+  const gates = Array.from({ length: bothDirections ? 2 : 1 }, (_, index) => {
+    const gate = Promise.withResolvers()
+    let waiting = 0
+    return {
+      get waiting() { return waiting },
+      release: gate.resolve,
+      async ready() {
+        if (index) await traffic
+        if (++waiting === 2) {
+          gate.resolve()
+          traffic = load(index)
+          traffic.catch(() => {}) // awaited on return or after both checks
+        }
+        const failure = await gate.promise
+        if (failure) throw failure
+      },
     }
-    return gate.promise
-  }
+  })
   async function actor(...args) {
     try {
-      await check(browser, ...args, ready, round)
+      await check(browser, ...args, gates, round)
     } catch (error) {
       // Release a waiting peer if a browser never reaches the barrier.
-      gate.resolve()
+      for (const gate of gates) gate.release(bothDirections ? error : undefined)
       throw error
     }
   }
@@ -177,7 +190,7 @@ export async function runSwitchTest(load = async () => {}, round = 0) {
     const results = await Promise.allSettled([actor(390, 248, 'Testkund 99'), actor(1440, 249, 'Testkund 1')])
     await traffic
     for (const result of results) if (result.status === 'rejected') throw result.reason
-    assert.equal(waiting, 2)
+    for (const gate of gates) assert.equal(gate.waiting, 2)
   } finally {
     await browser.close()
   }
