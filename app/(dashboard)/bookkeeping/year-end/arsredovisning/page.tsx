@@ -6,7 +6,7 @@ import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlin
 import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
-import type { FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
+import { assessmentForPeriod, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -216,9 +216,9 @@ function AnnualPeriod() {
         // unless they edit. Track both "current draft" and "last saved" so
         // we can disable Spara when there's nothing pending.
         setDescription(d.forvaltningsberattelse.description)
-        const answers = d.framework_assessment ?? {periodStart:d.fiscal_period.period_start,periodEnd:d.fiscal_period.period_end}
+        const answers = assessmentForPeriod(d.fiscal_period, d.framework_assessment, Boolean(d.prior_period))
         setAssessment(answers)
-        setSavedAssessment(answers)
+        setSavedAssessment(d.framework_assessment ?? answers)
         setChosenFramework(d.accounting_framework)
         setTurnoverComment(d.forvaltningsberattelse.turnover_comment ?? '')
         setSavedTurnoverComment(d.forvaltningsberattelse.turnover_comment ?? '')
@@ -987,7 +987,14 @@ function AnnualPeriod() {
               <option value="k3">K3 – endast utkast</option>
             </select>
           </label>
-          {assessment && chosenFramework === 'k2' && <FrameworkReview value={assessment} onChange={setAssessment} />}
+          {savedAssessment && (savedAssessment.periodStart !== data.fiscal_period.period_start ||
+            savedAssessment.periodEnd !== data.fiscal_period.period_end) && (
+            <p role="alert">Den sparade regelprövningen avser andra datum. Gör en ny prövning för det aktuella räkenskapsåret.</p>
+          )}
+          {data.prior_period && savedAssessment?.history === 'first' && (
+            <p role="alert">Det finns ett tidigare räkenskapsår. Kontrollera bolagets historik i regelprövningen.</p>
+          )}
+          {assessment && chosenFramework === 'k2' && <FrameworkReview value={assessment} hasPrior={Boolean(data.prior_period)} onChange={setAssessment} />}
           {chosenFramework === 'k3' && <p>K3 behöver färdigställas externt. Kontrollera ingångsbalans, jämförelsetal och övergångsupplysningar enligt kapitel 35 vid första tillämpning.</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">

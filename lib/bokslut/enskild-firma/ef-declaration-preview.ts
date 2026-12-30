@@ -44,7 +44,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   }
   const R12 = rutor.R11
   const net = input.adjustmentsBeforeAllocation
-  if (net !== undefined && (input.depositType || input.depositSurplus !== undefined || adjustmentKeys.some(key =>
+  if (net !== undefined && (input.depositType || input.depositSurplus !== undefined || input.authorIncome !== undefined || adjustmentKeys.some(key =>
     input[key] !== undefined || input[`${key}Basis`] !== undefined))) {
     inputWarnings.push('Använd antingen nettojustering eller separata belopp i R13–R28. Töm det andra alternativet för att undvika dubbelräkning.')
     return {...base,scenario:null}
@@ -68,6 +68,11 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     if (missing.length) inputWarnings.push(`Underlag saknas för ${missing.join(', ')}. Beloppsgränserna mot underlagen har inte kontrollerats.`)
     // IL 21 kap. 30–31 §§ and 32 kap. 4 §. R28 alone cannot identify
     // account type, qualifying receipts or the adjusted surplus.
+    const pastIncome = [input.priorAuthorIncome, input.earlierAuthorIncome]
+      .filter((amount): amount is number => amount !== undefined)
+    if ((input.authorIncome !== undefined || pastIncome.length > 0) && input.depositType !== 'author') {
+      errors.push('Upphovsmannaintäkt i R28 kräver att du väljer upphovsmannakonto. Töm intäktsfälten för andra kontotyper.')
+    }
     if (input.r28) {
       if (!input.depositType) {
         // Every supported single account is capped by the separately
@@ -86,6 +91,24 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
         // Compare with the independently adjusted surplus, never R29 (already net of R28).
         const surplus = input.depositSurplus
         const author = input.depositType === 'author'
+        // IL 32 kap. 1–4 §§. Qualifying receipts impose a separate limit
+        // even when the pre-deduction surplus is not yet known.
+        if (author) {
+          if (input.authorIncome === undefined) {
+            inputWarnings.push('Upphovsmannaintäkt saknas. Intäktsgränsen för R28 har inte kontrollerats.')
+          } else if (input.r28 > input.authorIncome) {
+            errors.push(`R28 överstiger angiven upphovsmannaintäkt på ${input.authorIncome} kr.`)
+          }
+          const current = input.authorIncome
+          // IL 32:3. Either comparator suffices. Unknown is distinct from zero.
+          if (current !== undefined && !pastIncome.some(previous => current * 2 >= previous * 3)) {
+            if (pastIncome.length === 2) {
+              errors.push('R28 kräver att upphovsmannaintäkten ökat med minst 50 procent jämfört med något av de två föregående beskattningsåren.')
+            } else {
+              inputWarnings.push('Jämförelseunderlag saknas för att styrka en ökning med minst 50 procent i R28.')
+            }
+          }
+        }
         if (surplus === undefined) {
           inputWarnings.push('Särskilt beräknat överskott saknas. Överskottsgränsen för R28 har inte kontrollerats.')
         } else {
@@ -98,7 +121,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
           }
         }
         inputWarnings.push(author
-          ? 'Kontrollera upphovsmannaintäkten och överskottsunderlaget enligt 32 kap. 4 § IL. Avdraget får vara högst två tredjedelar av överskottet och minst 30 000 kr ska återstå.'
+          ? 'Kontrollera jämförbara intäkter, överskottsunderlag, skattskyldighet och insättningsdag enligt 32 kap. 1–6 §§ IL. Avdraget får vara högst två tredjedelar av överskottet och minst 30 000 kr ska återstå.'
           : 'Kontrollera skogsintäkterna och att avdraget inte skapar underskott enligt 21 kap. IL.')
       }
     }
@@ -264,7 +287,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   }
   if (R46) {
     if (input.lossCapitalBasis === undefined) inputWarnings.push('Underlag saknas för R46. Utnyttjat underskott i kapital har inte stämts av.')
-    inputWarnings.push('Kontrollera år och avdragsrätt för R46, bland annat vid försäljning av näringsfastighet eller näringsbostadsrätt. Pröva slutligt underskott separat.')
+    inputWarnings.push('Kontrollera R46 mot vinsten vid försäljning av näringsfastighet och därefter näringsbostadsrätt. För andelshus anges utnyttjat underskott före kvotering till 70 procent. Slutligt underskott vid avslut prövas separat tidigast följande beskattningsår.')
   }
   if (!input.category) {
     inputWarnings.push('Ange tillämplig avgiftskategori innan R43 och överskott eller underskott kan beräknas.')

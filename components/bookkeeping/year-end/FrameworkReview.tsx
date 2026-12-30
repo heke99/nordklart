@@ -6,7 +6,7 @@ type Answers = FrameworkAssessmentInput
 const histories = { first:'Första året', second:'Andra året', established:'Tredje året eller senare' }
 const binary = { true:'Ja', false:'Nej' }
 
-export function FrameworkReview({ value, onChange }: { value: Answers; onChange: (input: Answers)=>void }) {
+export function FrameworkReview({ value, onChange, hasPrior = false }: { value: Answers; hasPrior?: boolean; onChange: (input: Answers)=>void }) {
   const parsed = FrameworkAssessmentSchema.safeParse(value)
   const assessment = parsed.success ? assessFramework(parsed.data) : null
   const select = (field: keyof Answers, title:string, choices: Record<string,string> = binary) => (
@@ -42,7 +42,7 @@ export function FrameworkReview({ value, onChange }: { value: Answers; onChange:
           onChange(next)
         }}>
         <option value="">Ej angivet</option>
-        {Object.entries(choices).map(([v,text])=><option key={v} value={v}>{text}</option>)}
+        {Object.entries(choices).map(([v,text])=><option key={v} value={v} disabled={hasPrior && field === 'history' && v === 'first'}>{text}</option>)}
       </select>
     </label>
   )

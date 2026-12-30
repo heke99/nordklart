@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { POST } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative/route'
+import { assessmentForPeriod, assessFramework } from '../framework-assessment'
+
+const { save, rpc } = vi.hoisted(() => ({ save: vi.fn(), rpc: vi.fn() }))
+vi.mock('server-only', () => ({}))
+vi.mock('@/lib/platform/entitlements', () => ({}))
+vi.mock('@/lib/api/with-route-context', () => ({
+  withRouteContext: (_name: string, handler: unknown) => handler,
+}))
+vi.mock('@/lib/supabase/server', () => ({ createServiceClient: () => ({ rpc }) }))
+vi.mock('../narrative-service', () => ({ upsertNarrative: save }))
+
+const first = {
+  periodStart: '2025-01-01', periodEnd: '2025-12-31', history: 'first',
+  entity: 'private_ab', regulatedMarket: false, specialRegulated: false,
+  groupRole: 'standalone', foreignBranch: true, shareBasedPurchases: false,
+  compoundInstruments: false, crypto: 'none', articlesRequireAudit: false,
+  registeredAuditorAtYearEnd: false,
+} as const
+const year = { period_start: first.periodStart, period_end: first.periodEnd }
+const handler = POST as unknown as (...args: unknown[]) => Promise<Response>
+function post(payload: object, period: object = year, projectError = false) {
+  const supabase = {
+    from(table: string) {
+      const q = {
+        select: () => q,
+        eq: () => q,
+        maybeSingle: () => table === 'fiscal_periods'
+          ? { data: period }
+          : projectError ? { error: new Error('Project unavailable') } : { data: { annual_report_locked: false } },
+      }
+      return q
+    },
+  }
+  return handler(new Request('http://local.invalid/', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+  }), { user: { id: 'user' }, companyId: 'company', supabase, log: { error: vi.fn(), warn: vi.fn() } },
+  { params: Promise.resolve({ id: 'period' }) })
+}
+
+describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %s', source => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    rpc.mockResolvedValue({ data: [{ allowed: true, access_source: source }] })
+    save.mockImplementation(async (...args) => args[4])
+  })
+
+  it.each([
+    ['2025-01-01', '2025-12-31', 'previous', 'eligible'],
+    ['2025-07-01', '2026-12-31', 'new', 'ineligible'],
+    ['2026-01-01', '2026-12-31', 'new', 'ineligible'],
+  ])('applies the period version to a foreign branch draft starting %s', async (periodStart, periodEnd, version, status) => {
+    const answers = { ...first, periodStart, periodEnd }
+    const response = await post({ report_framework: 'k2', framework_assessment: answers, framework_version: 'previous' },
+      { period_start: periodStart, period_end: periodEnd })
+    expect(response.status).toBe(200)
+    expect(rpc).toHaveBeenCalledWith('resolve_year_end_period_capability_for_user', {
+      p_company_id: 'company', p_user_id: 'user', p_fiscal_period_id: 'period', p_require_write: true,
+    })
+    const { data } = await response.json()
+    expect(data).toMatchObject({ report_framework: 'k2', framework_version: version, framework_assessment: answers })
+    expect(assessFramework(data.framework_assessment).status).toBe(status)
+  })
+
+  it('rejects first year with a linked earlier period', async () => {
+    const response = await post({ report_framework: 'k2', framework_assessment: first }, { ...year, previous_period_id: 'prior' })
+    expect(response.status).toBe(422)
+    expect((await response.json()).error.details.code).toBe('K2_COMPARATIVE_HISTORY')
+    expect(save).not.toHaveBeenCalled()
+  })
+  it('rejects an assessment for other dates', async () => {
+    expect((await post({ report_framework: 'k2', framework_assessment: first }, { ...year, period_start: '2025-02-01' })).status).toBe(422)
+    expect(save).not.toHaveBeenCalled()
+  })
+  it('requires a period framework with the annual answers but allows independent narrative changes', async () => {
+    expect((await post({ framework_assessment: first })).status).toBe(422)
+    expect(save).not.toHaveBeenCalled()
+    expect((await post({ description: 'Verksamhet' })).status).toBe(200)
+  })
+  it('does not save new answers if the document lock could not be checked', async () => {
+    const response = await post({ report_framework: 'k2', framework_assessment: first }, year, true)
+    expect(response.status).toBeGreaterThanOrEqual(500)
+    expect(save).not.toHaveBeenCalled()
+  })
+})
+
+it('preserves matching answers and starts a fresh review when either date changes', () => {
+  expect(assessmentForPeriod(year, first)).toBe(first)
+  expect(assessmentForPeriod(year, first, true)).toEqual({ ...first, history: undefined })
+  const second = { ...first, history: 'second' } as const
+  expect(assessmentForPeriod(year, second, true)).toBe(second)
+  for (const period of [{ ...year, period_start: '2025-02-01' }, { ...year, period_end: '2025-11-30' }]) {
+    expect(assessmentForPeriod(period, first)).toEqual({ periodStart: period.period_start, periodEnd: period.period_end })
+  }
+})

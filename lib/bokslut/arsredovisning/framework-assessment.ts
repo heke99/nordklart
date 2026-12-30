@@ -63,6 +63,19 @@ export const FrameworkAssessmentSchema = z.object({
 })
 
 export type FrameworkAssessmentInput = z.infer<typeof FrameworkAssessmentSchema>
+
+/** A corrected fiscal period needs a new review, even when its ID is unchanged. */
+export function assessmentForPeriod(
+  period: { period_start: string; period_end: string },
+  saved?: FrameworkAssessmentInput | null,
+  hasPrior = false,
+): FrameworkAssessmentInput {
+  if (saved?.periodStart === period.period_start && saved.periodEnd === period.period_end) {
+    return hasPrior && saved.history === 'first' ? { ...saved, history: undefined } : saved
+  }
+  return { periodStart: period.period_start, periodEnd: period.period_end }
+}
+
 type Size = 'small' | 'large' | null
 export interface FrameworkAssessment {
   /** K2 eligibility only. Product support, K3 transition and audit are separate. */

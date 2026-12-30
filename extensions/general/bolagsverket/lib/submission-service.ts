@@ -22,7 +22,7 @@ import { loadCurrentAnnualReportArtifact } from '@/lib/bokslut/arsredovisning/ve
 import { buildIxbrlInput } from '@/lib/bokslut/ixbrl/build-input'
 import { generateK2IxbrlDocument, embedKontrollsumma, archivedGenerationDate } from '@/lib/bokslut/ixbrl/document/k2-document'
 import { runPreflightChecks } from '@/lib/bokslut/ixbrl/validate/rules'
-import { BolagsverketClient } from './client'
+import { BolagsverketApiError, type BolagsverketClient } from './client'
 import type { ExtensionLogger } from '@/lib/extensions/types'
 import type {
   ArsredovisningSubmission,
@@ -311,6 +311,14 @@ export async function submitArsredovisning(
   try {
     // 6. Kontrollera (layer 3) — always run; surface utfall to the user.
     const kontrollSvar = await client.kontrollera(token.token, fileBase64, 'arsredovisning_komplett')
+    // Only explicit warnings can be overridden. A missing result or an
+    // unrelated organization's response never clears this document.
+    if (kontrollSvar?.orgnr !== orgnr || (kontrollSvar.utfall !== null && (
+      !Array.isArray(kontrollSvar.utfall) || kontrollSvar.utfall.some(item =>
+        typeof item?.typ !== 'string' || !['warn', 'warning', 'error'].includes(item.typ.toLowerCase()))
+    ))) {
+      throw new BolagsverketApiError('Kontrollsvaret är ofullständigt eller gäller ett annat företag.', 502, '')
+    }
     utfall = kontrollSvar.utfall ?? []
     const checked = await supabase
       .from('arsredovisning_submissions')
@@ -397,6 +405,20 @@ export async function submitArsredovisning(
       fileBase64,
       typ: 'arsredovisning_komplett',
     })
+
+    // A successful HTTP exchange alone cannot bind a receipt to this
+    // archive. On mismatch keep the reservation for manual reconciliation.
+    // Never log the receipt, which includes both personal identity numbers.
+    const info = svar.handlingsinfo
+    const checksum = info.sha256checksumma
+    const matchesPayload = checksum.toLowerCase() === payloadHash ||
+      checksum === Buffer.from(payloadHash, 'hex').toString('base64')
+    if (svar.orgnr !== orgnr || svar.avsandare !== params.avsandarePnr ||
+        svar.undertecknare !== params.undertecknare.pnr || info.typ !== 'arsredovisning_komplett' ||
+        !info.idnummer || info.idnummer !== info.idnummer.trim() ||
+        info.dokumentlangd !== Buffer.byteLength(xhtml, 'utf8') || !matchesPayload) {
+      throw new Error('Kvittensen stämmer inte med den skickade handlingen.')
+    }
 
     const { data: stored, error: uploadUpdateError } = await supabase
       .from('arsredovisning_submissions')

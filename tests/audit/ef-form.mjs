@@ -31,7 +31,7 @@ new Function('module','require',engine.outputFiles[0].text)(api,createRequire(im
 const db = {
   from(table) {
     return {
-      select(){return this},eq(){return this},order(){return this},range(){return {data:[]}},
+      select(){return this},eq(){return this},order(){return this},range(){return {data:[],count:0,error:null}},
       single(){return {data:table==='fiscal_periods'
         ?{id:'p',name:'2025',period_start:'2025-01-01',period_end:'2025-12-31',is_closed:true}
         :{company_name:'Prov',entity_type:'enskild_firma',vat_registered:true}}},
@@ -116,6 +116,15 @@ try {
     await page.getByText('R28 överstiger gränsen på 29000 kr').waitFor()
     assert.equal(await button.count(),0)
     await page.locator('#ef-depositSurplus').fill('60000')
+    await page.locator('#ef-authorIncome').fill('29999')
+    await page.getByText('R28 överstiger angiven upphovsmannaintäkt på 29999 kr').waitFor()
+    assert.equal(await button.count(),0)
+    await page.locator('#ef-authorIncome').fill('30000')
+    await page.locator('#ef-priorAuthorIncome').fill('20001')
+    await page.locator('#ef-earlierAuthorIncome').fill('20001')
+    await page.getByText('R28 kräver att upphovsmannaintäkten ökat').waitFor()
+    assert.equal(await button.count(),0)
+    await page.locator('#ef-earlierAuthorIncome').fill('20000')
     await page.locator('#ef-lossCapitalBasis').fill('1000')
     await page.getByText('R46 avviker från utnyttjat underskott').waitFor()
     assert.equal(await button.count(),0)
@@ -124,10 +133,10 @@ try {
     await button.waitFor()
     const [checked] = await Promise.all([page.waitForEvent('download'),button.click()])
     const withBasis = await readFile(await checked.path(),'utf8')
-    for (const text of ['FÅR INTE LÄMNAS IN','R28\t30000','R29\t70000','(R28)\t60000','före eventuell kvotering)\t0']) {
+    for (const text of ['FÅR INTE LÄMNAS IN','R28\t30000','R29\t70000','två beskattningsår tillbaka (R28)\t20000','fotografiska verk (R28)\t30000','(R28)\t60000','före eventuell kvotering)\t0']) {
       assert.ok(withBasis.includes(text),text)
     }
-    for (const key of ['r28','depositSurplus','lossCapitalBasis']) await page.locator('#ef-'+key).fill('')
+    for (const key of ['r28','depositSurplus','authorIncome','priorAuthorIncome','earlierAuthorIncome','lossCapitalBasis']) await page.locator('#ef-'+key).fill('')
     await page.locator('#ef-depositType').selectOption('')
 
     await page.locator('#ef-r20').fill('-2000')

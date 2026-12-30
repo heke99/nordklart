@@ -412,3 +412,84 @@ describe('B7 independent R28 and R46 controls', () => {
     }
   })
 })
+
+describe('B7 independent NE limits and reconciliation', () => {
+  it('checks qualifying author income independently of deposit and adjusted surplus (IL 32:4)', async () => {
+    const d = await declaration()
+    const base = { category:'full' as const, depositType:'author' as const, r28Basis:35000, r28:30000 }
+    for (const authorIncome of [0, 29999]) {
+      for (const depositSurplus of [undefined, 60000]) {
+        const result = buildEfPreview(d, {...base,authorIncome,depositSurplus})
+        expect(result.scenario).toBeNull()
+        expect(result.inputWarnings.join(' ')).toContain('R28 överstiger angiven upphovsmannaintäkt')
+      }
+    }
+    const input = {...base, authorIncome:30000, depositSurplus:60000}
+    expect(buildEfPreview(d,input).scenario).toMatchObject({R28:30000,R29:70000,R43:17500,R47:52500})
+    expect(buildEfPreview(d,{...input,depositSurplus:59999}).scenario).toBeNull()
+    expect(buildEfPreview(d,{...input,r28Basis:29999}).scenario).toBeNull()
+    expect(buildEfPreview(d,base).inputWarnings.join(' ')).toContain('Intäktsgränsen för R28')
+    expect(buildEfPreview(d,{...input,depositType:'forest'}).scenario).toBeNull()
+    expect(buildEfPreview(d,{...input,depositType:undefined}).scenario).toBeNull()
+    expect(buildEfPreview(d,{authorIncome:0,adjustmentsBeforeAllocation:0}).scenario).toBeNull()
+    expect((await http('authorIncome=-1')).status).toBe(400)
+    expect((await http('authorIncome=0&authorIncome=30000')).status).toBe(400)
+  })
+
+  it('compares author income with either prior year at the exact 50 percent boundary', async () => {
+    const d = await declaration()
+    const base = { category:'full' as const, depositType:'author' as const, r28Basis:30000,
+      r28:30000, depositSurplus:60000, authorIncome:30000 }
+    for (const [priorAuthorIncome, earlierAuthorIncome] of [[20000,60000],[60000,20000],[0,60000]]) {
+      expect(buildEfPreview(d,{...base,priorAuthorIncome,earlierAuthorIncome}).scenario?.R28).toBe(30000)
+    }
+    const fail = {...base,priorAuthorIncome:20001,earlierAuthorIncome:20001}
+    expect(buildEfPreview(d,fail).scenario).toBeNull()
+    expect(buildEfPreview(d,{...fail,earlierAuthorIncome:undefined}).inputWarnings.join(' ')).toContain('Jämförelseunderlag saknas')
+    expect((await http('priorAuthorIncome=-1')).status).toBe(400)
+  })
+
+  it('applies the same R28 income limit to HTTP and the MCP tool', async () => {
+    const {tools} = await import('@/extensions/general/mcp-server/server')
+    const tool = tools.find(t=>t.name==='nordklart_preview_ef_declaration')!
+    expect(tool.inputSchema).toMatchObject({properties:{author_income:{type:'integer',minimum:0}}})
+    for (const amount of [29999,30000]) {
+      const result = await http('category=full&depositType=author&depositSurplus=60000&r28Basis=35000&r28=30000&authorIncome='+amount)
+      const {data} = await result.json()
+      const args = {fiscal_period_id:'p',category:'full',deposit_type:'author',deposit_surplus:60000,
+        r28_basis:35000,r28:30000,author_income:amount}
+      const agent = await tool.execute(args,'c','u',database(),undefined as never)
+      expect(data.scenario?.R47 ?? null).toBe(amount===30000 ? 52500 : null)
+      expect(agent).toMatchObject({draft:true,scenario:data.scenario,inputWarnings:data.inputWarnings})
+    }
+  },60000)
+
+  it('reconciles R46 before the 70% quota on an andelshus loss (SKV 306 p. 2, IL 42:33)', async () => {
+    // 20 000 loss minus R44 1 000. Gains consume 8 000 + 5 000 in that order
+    // (IL 45:32, 46:17). The remaining 6 000 is used in full, even though
+    // only 4 200 is deductible in capital for the qualifying andelshus.
+    const d = await declaration()
+    const input = {category:'full' as const,r24:120000,r24Basis:120000,sicknessBenefit:1000,
+      lossUsedCapital:19000,lossCapitalBasis:19000}
+    const full = buildEfPreview(d,input)
+    expect(full.scenario).toMatchObject({R42:-20000,R44:1000,R46:19000,R47:0,R48:0})
+    expect(full.inputWarnings.join(' ')).toContain('före kvotering till 70 procent')
+    expect(buildEfPreview(d,{...input,lossUsedCapital:17200}).scenario).toMatchObject({R47:null,R48:null})
+    expect(buildEfPreview(d,{...input,lossUsedCapital:13000,lossCapitalBasis:13000}).scenario?.R48).toBe(6000)
+  })
+
+  it('moves the six-year window forward and applies R32 oldest first at the loss boundary (IL 30:7)', async () => {
+    const d = await declaration(2026)
+    const input = {category:'full' as const,fundEvent:'ordinary' as const,
+      pfondHistory:{2020:10001,2021:0,2022:3,2023:0,2024:0,2025:1},pfondOpeningTotal:10005,
+      r24:110001,r24Basis:110001,pfondDesiredAmount:100}
+    expect(buildEfPreview(d,{...input,pfondReversal:10000}).scenario).toBeNull()
+    expect(buildEfPreview(d,input).scenario).toMatchObject({R29:-10001,R32:10001,R33:0,R34:0,R47:0,R48:0})
+    const part = buildEfPreview(d,{...input,pfondReversal:10002})
+    expect(part.items.filter(i=>i.ne_ruta==='R32').map(i=>[i.computation.cohort_year,i.amount]))
+      .toEqual([[2020,10001],[2022,1]])
+    expect(part.scenario).toMatchObject({R33:1,R34:0,R43:0,R47:1})
+    expect(buildEfPreview(d,{...input,pfondReversal:10005}).scenario).toMatchObject({R33:4,R34:1,R43:0,R47:3})
+    expect(buildEfPreview(d,{...input,pfondReversal:10006}).scenario).toBeNull()
+  })
+})

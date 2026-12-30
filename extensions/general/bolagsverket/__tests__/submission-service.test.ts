@@ -90,6 +90,22 @@ function makeRecordingSupabase(results: Array<{ data?: unknown; error?: unknown 
   return { supabase: { from: (table: string) => makeBuilder(table) } as never, updates, inserts }
 }
 
+function makeReceipt() {
+  const submitted = Buffer.from('<?xml version="1.0"?><html></html>', 'utf8')
+  return {
+    orgnr: '5560001111',
+    avsandare: '198001019876',
+    undertecknare: '198001019876',
+    handlingsinfo: {
+      typ: 'arsredovisning_komplett',
+      dokumentlangd: submitted.length,
+      idnummer: '49679',
+      sha256checksumma: createHash('sha256').update(submitted).digest('hex'),
+    },
+    url: 'https://ext.bolagsverket.se/eu/49679',
+  }
+}
+
 function makeClientMock(overrides: Record<string, unknown> = {}) {
   return {
     environment: 'test',
@@ -101,18 +117,7 @@ function makeClientMock(overrides: Record<string, unknown> = {}) {
     createChecksumToken: vi.fn(async () => ({ token: 'tok-2', avtalstext: '', avtalstextAndrad: '' })),
     createChecksum: vi.fn(async () => ({ kontrollsumma: 'ksum', algoritm: 'SHA-256' })),
     kontrollera: vi.fn(async () => ({ orgnr: '5560001111', utfall: [] })),
-    lamnaIn: vi.fn(async () => ({
-      orgnr: '5560001111',
-      avsandare: 'avs',
-      undertecknare: 'und',
-      handlingsinfo: {
-        typ: 'arsredovisning_komplett',
-        dokumentlangd: 1,
-        idnummer: '49679',
-        sha256checksumma: 'sha256',
-      },
-      url: 'https://ext.bolagsverket.se/eu/49679',
-    })),
+    lamnaIn: vi.fn(async () => makeReceipt()),
     ...overrides,
   } as never
 }
@@ -507,6 +512,69 @@ describe('submitArsredovisning', () => {
     { data: { org_number: '5560001111' } }, { data: [] }, { data: { id: 'acc-1' } },
     { data: { id: 'sub-1' } }, { data: { id: 'sub-1' } },
   ]
+
+  it.each([
+    { orgnr: '5560002222', utfall: [] },
+    { orgnr: '5560001111' },
+    { orgnr: '5560001111', utfall: [{ typ: 'unknown' }] },
+  ])('does not send with an unrelated or invalid control response %j', async response => {
+    const { supabase, updates } = makeRecordingSupabase([...preparation, { data: { id: 'sub-1' } },
+      { data: { id: 'sub-1' } }])
+    const lamnaIn = vi.fn(async () => makeReceipt())
+    await expect(submitArsredovisning({
+      supabase, client: makeClientMock({ kontrollera: async () => response, lamnaIn }), appUrl: '', log: makeLog(),
+    }, { ...submitParams, ignoreWarnings: true })).rejects.toThrow()
+    expect(lamnaIn).not.toHaveBeenCalled()
+    expect(uploadDocument).not.toHaveBeenCalled()
+    expect(updates.at(-1)?.payload.status).toBe('error')
+  })
+
+  it.each([
+    ['company', { orgnr: '5560002222' }],
+    ['sender', { avsandare: '197507010011' }],
+    ['signatory', { undertecknare: '197507010011' }],
+    ['document type', { handlingsinfo: { ...makeReceipt().handlingsinfo, typ: 'revisionsberattelse' } }],
+    ['document number', { handlingsinfo: { ...makeReceipt().handlingsinfo, idnummer: ' ' } }],
+    ['document length', { handlingsinfo: { ...makeReceipt().handlingsinfo, dokumentlangd: 1 } }],
+    ['archived bytes', { handlingsinfo: { ...makeReceipt().handlingsinfo, sha256checksumma: '0'.repeat(64) } }],
+  ] as const)('D2/F140 retains the signed archive pending reconciliation on mismatched %s', async (_, mismatch) => {
+    vi.mocked(loadCurrentAnnualReportArtifact).mockResolvedValueOnce({
+      status: 'signed', bytes: new TextEncoder().encode('<?xml version="1.0"?><html></html>').buffer,
+      version_id: 'v1', document_id: 'archive-1',
+    } as never)
+    const { supabase, updates } = makeRecordingSupabase([...preparation, { data: { id: 'project' } },
+      { data: { id: 'sub-1' } }, { data: { id: 'sub-1' } }])
+    const emitted = vi.fn()
+    eventBus.on('arsredovisning.uploaded', emitted)
+    const lamnaIn = vi.fn(async () => ({ ...makeReceipt(), ...mismatch }))
+    await expect(submitArsredovisning({
+      supabase, client: makeClientMock({ environment: 'prod', lamnaIn }), appUrl: '', log: makeLog(),
+    }, submitParams)).rejects.toMatchObject({ code: 'BOLAGSVERKET_RECEIPT_UNCONFIRMED' })
+    expect(lamnaIn).toHaveBeenCalledOnce()
+    expect(updates.at(-1)?.payload).toMatchObject({ archived_document_id: 'archive-1' })
+    expect(updates.some(u => u.payload.status === 'uploaded' || u.payload.status === 'error')).toBe(false)
+    expect(emitted).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { utfall: null, ignoreWarnings: false, outcome: 'uploaded' },
+    { utfall: [{ typ: 'WARN' }], ignoreWarnings: false, outcome: 'kontrollera_stopped' },
+    { utfall: [{ typ: 'WARN' }], ignoreWarnings: true, outcome: 'uploaded' },
+    { utfall: [{ typ: 'ERROR' }], ignoreWarnings: true, outcome: 'kontrollera_stopped' },
+  ])('D2 handles explicit control results and a matching base64 receipt %j', async scenario => {
+    const { supabase } = makeRecordingSupabase([...preparation, { data: { id: 'sub-1' } },
+      { data: { id: 'sub-1' } }])
+    const receipt = makeReceipt()
+    receipt.avsandare = '197507010011'
+    receipt.handlingsinfo.sha256checksumma = Buffer.from(receipt.handlingsinfo.sha256checksumma, 'hex').toString('base64')
+    const kontrollera = vi.fn(async () => ({ orgnr: receipt.orgnr, utfall: scenario.utfall }))
+    const lamnaIn = vi.fn(async () => receipt)
+    const result = await submitArsredovisning({
+      supabase, client: makeClientMock({ kontrollera, lamnaIn }), appUrl: '', log: makeLog(),
+    }, { ...submitParams, avsandarePnr: receipt.avsandare, ignoreWarnings: scenario.ignoreWarnings })
+    expect(result.outcome).toBe(scenario.outcome)
+    expect(lamnaIn).toHaveBeenCalledTimes(scenario.outcome === 'uploaded' ? 1 : 0)
+  })
 
   it('refuses a change of signer or role before requesting a token', async () => {
     for (const change of [{ roll: 'Styrelseledamot' }, { efternamn: 'Persson' }]) {

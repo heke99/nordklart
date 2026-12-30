@@ -27,6 +27,9 @@ const choiceKeys = Object.keys(choices) as Array<keyof typeof choices>
 const fields = {
   ...adjustmentLabels,
   depositSurplus: 'Särskilt beräknat överskott före avdrag för vald kontotyp (R28)',
+  authorIncome: 'Avdragsgrundande upphovsmannaintäkt för året, exklusive kontouttag och fotografiska verk (R28)',
+  priorAuthorIncome: 'Jämförbar upphovsmannaintäkt föregående beskattningsår (R28)',
+  earlierAuthorIncome: 'Jämförbar upphovsmannaintäkt två beskattningsår tillbaka (R28)',
   adjustmentsBeforeAllocation: 'Alternativ till R13–R28 · Nettojustering inklusive tidigare underskott',
   kapitalunderlag: 'Justerat kapitalunderlag vid föregående års slut inklusive sparat fördelningsbelopp enligt SKV 2196',
   positiveAllocationDesired: 'Önskad positiv räntefördelning (R30)',

@@ -138,10 +138,10 @@ export const POST = withRouteContext(
       // signer, AGM and disclosure edits do not create journal entries and
       // therefore remain editable after the fiscal period is closed. Only a
       // locked final annual-report version blocks document edits.
-      const [{ data: period }, { data: project }] = await Promise.all([
+      const [{ data: period, error: periodError }, { data: project, error: projectError }] = await Promise.all([
         supabase
           .from('fiscal_periods')
-          .select('id, ledger_locked, period_start, period_end')
+          .select('id, ledger_locked, period_start, period_end, previous_period_id')
           .eq('id', id)
           .eq('company_id', companyId)
           .maybeSingle(),
@@ -152,6 +152,8 @@ export const POST = withRouteContext(
           .eq('fiscal_period_id', id)
           .maybeSingle(),
       ])
+      if (periodError) throw periodError
+      if (projectError) throw projectError
       if (!period) {
         return errorResponseFromCode('PERIOD_NOT_FOUND', log, { requestId })
       }
@@ -168,6 +170,21 @@ export const POST = withRouteContext(
       const assessment = validation.data.framework_assessment
       if (assessment && (assessment.periodStart !== period.period_start || assessment.periodEnd !== period.period_end)) {
         return errorResponseFromCode('VALIDATION_FAILED', log, { requestId, details: { reason: 'Prövningen avser fel år.' } })
+      }
+      if (assessment && !validation.data.report_framework) {
+        return errorResponseFromCode('VALIDATION_FAILED', log, {
+          requestId,
+          details: { reason: 'Välj ett regelverk för räkenskapsåret innan prövningen sparas.' },
+        })
+      }
+      if (assessment?.history === 'first' && period.previous_period_id) {
+        return errorResponseFromCode('VALIDATION_FAILED', log, {
+          requestId,
+          details: {
+            code: 'K2_COMPARATIVE_HISTORY',
+            reason: 'Bolaget har ett tidigare räkenskapsår. Kontrollera svaret om första året i regelprövningen.',
+          },
+        })
       }
       const data = await upsertNarrative(supabase, companyId, user.id, id, {
         ...validation.data,
