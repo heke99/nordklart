@@ -319,6 +319,27 @@ describe('payment corrections', () => {
     total_details: { amount_discount: 7990, amount_tax: 17978, amount_shipping: 0 },
   }
 
+  it.each(['checkout.session.completed', 'checkout.session.async_payment_succeeded'])(
+    'Å1 still finalizes a paid add-on reported after its link expired (%s)', async type => {
+      const object = {
+        ...session, expires_at: 1799999900,
+        subscription: 'sub_addon', metadata: { ...metadata, nordklart_checkout_kind: 'addon',
+          nordklart_parent_subscription_id: '77777777-7777-4777-8777-777777777777' },
+      }
+      const response = await POST(webhookRequest({
+        id: 'evt_paid_addon', type, created: 1800000000, data: { object },
+      }))
+      expect(response.status).toBe(200)
+      expect(rpcCalls.map(call => call.fn)).toEqual([
+        'stripe_recover_checkout_reference', 'stripe_finalize_checkout_v2', 'stripe_apply_one_time_purchase_event',
+      ])
+      expect(rpcCalls[1].args).toMatchObject({
+        p_stripe_checkout_session_id: session.id, p_payment_status: 'paid', p_stripe_subscription_id: 'sub_addon',
+      })
+      expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'processed' })
+    })
+
   it.each(['failed', 'requires_location_inputs'])('Å1 holds a paid checkout when automatic tax reports %s', async status => {
     const response = await POST(webhookRequest({
       id: 'evt_failed_tax', type: 'checkout.session.completed', data: { object: {

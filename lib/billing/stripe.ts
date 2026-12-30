@@ -37,6 +37,8 @@ export type StripePrice = {
 }
 
 export type StripeCheckoutSession = {
+  payment_status?: string
+  expires_at?: number
   id: string
   url: string | null
   customer: string | null
@@ -365,6 +367,17 @@ export async function stripePriceMatchesPlan(input: StripePlanPrice & { priceId:
     price.recurring.interval_count === 1 && price.recurring.usage_type === 'licensed'
 }
 
+// Stripe accepts 30 minutes to 24 hours from creation. Leave a minute for
+// transport and clock skew near the minimum. No API can shorten an already
+// issued link by updating expires_at, so stale links need explicit expiry.
+function addonCheckoutExpiry(endMs: number | undefined) {
+  if (endMs == null) return undefined
+  const now = Math.floor(Date.now() / 1000)
+  const end = Math.floor(endMs / 1000)
+  if (end > now + 24 * 60 * 60) return undefined
+  return Math.max(now + 31 * 60, end)
+}
+
 export async function createStripeCheckoutSession(input: {
   customerId: string
   priceId: string
@@ -375,11 +388,14 @@ export async function createStripeCheckoutSession(input: {
   metadata: Record<string, string>
   quantity?: number
   trialPeriodDays?: number
+  addonPeriodEnd?: number
   idempotencyKey?: string
 }) {
   const tax = getStripeTaxSettings()
   return stripeRequest<StripeCheckoutSession>('/v1/checkout/sessions', {
     mode: input.mode,
+    expires_at: input.mode === 'subscription' && input.metadata.nordklart_checkout_kind === 'addon'
+      ? addonCheckoutExpiry(input.addonPeriodEnd) : undefined,
     customer: input.customerId,
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
@@ -545,6 +561,7 @@ export async function reconcileCheckout(input: {
   planVersionId: string
   kind: 'subscription' | 'addon' | 'one_time'
   periodId: string | null
+  parentSubscriptionId?: string | null
   priceId: string
   currency: string
 }) {
@@ -584,11 +601,15 @@ export async function reconcileCheckout(input: {
       meta.nordklart_plan_version_id !== input.planVersionId ||
       (meta.nordklart_fiscal_period_id ?? null) !== input.periodId) return null
 
-  if (session.status === 'expired' && session.payment_status === 'unpaid') return {id,status:'expired' as const}
   // A completed session or an asynchronous payment belongs to the webhook.
-  if (session.status !== 'open' || session.payment_status !== 'unpaid' || !session.url ||
-      session.currency?.toLowerCase() !== input.currency.toLowerCase() ||
+  if (session.payment_status !== 'unpaid') return null
+  if (input.kind === 'addon' && meta.nordklart_parent_subscription_id != null &&
+      meta.nordklart_parent_subscription_id !== input.parentSubscriptionId) return null
+  if (session.status === 'expired' && input.kind !== 'addon') return {id,status:'expired' as const}
+  if (session.currency?.toLowerCase() !== input.currency.toLowerCase() ||
       session.line_items?.has_more !== false || session.line_items.data.length !== 1 ||
       session.line_items.data[0].quantity !== 1 || session.line_items.data[0].price?.id !== input.priceId) return null
+  if (session.status === 'expired') return {id,status:'expired' as const}
+  if (session.status !== 'open' || !session.url) return null
   return {id,status:'open' as const,url:session.url}
 }

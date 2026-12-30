@@ -63,6 +63,31 @@ describe('KÖP-5 read-only Checkout reconciliation',()=>{
     expect(await reconcileCheckout({...input,sessionId:session.id})).toBeNull()
     expect(http).toHaveBeenCalledTimes(1)
   })
+  it.each(['open','legacy','expired','paid','async','price','company','parent','reservation','quantity','customer','expired-wrong-price'])(
+    'Å1 validates the precise add-on reservation before permitting an expiry (%s)', async scenario => {
+      const expected = { ...input, kind: 'addon' as const, periodId: null, sessionId: session.id, parentSubscriptionId: 'base' }
+      respond({
+        ...session, mode: 'subscription',
+        status: scenario.startsWith('expired') ? 'expired' : ['paid', 'async'].includes(scenario) ? 'complete' : 'open',
+        customer: scenario === 'customer' ? 'other' : input.customerId,
+        payment_status: scenario === 'paid' ? 'paid' : 'unpaid',
+        metadata: {
+          ...meta, nordklart_fiscal_period_id: undefined, nordklart_checkout_kind: 'addon',
+          nordklart_company_id: scenario === 'company' ? 'other' : input.companyId,
+          nordklart_checkout_id: scenario === 'reservation' ? 'other' : input.checkoutId,
+          nordklart_parent_subscription_id: scenario === 'legacy' ? undefined : scenario === 'parent' ? 'other' : 'base',
+        },
+        line_items: { has_more: false, data: [{
+          quantity: scenario === 'quantity' ? 2 : 1,
+          price: { id: scenario.includes('price') ? 'other' : input.priceId },
+        }] },
+      })
+      const result = await reconcileCheckout(expected)
+      if (scenario === 'expired') expect(result).toEqual({ id: session.id, status: 'expired' })
+      else if (['open', 'legacy'].includes(scenario)) expect(result).toMatchObject({ status: 'open', url: session.url })
+      else expect(result).toBeNull()
+      expect(http).toHaveBeenCalledTimes(1)
+    })
   it('recognizes confirmed unpaid expiry and a subscription with no fiscal period',async()=>{
     respond({...session,status:'expired',url:null})
     expect(await reconcileCheckout({...input,sessionId:session.id})).toEqual({id:'cs_local',status:'expired'})

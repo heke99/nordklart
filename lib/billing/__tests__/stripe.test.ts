@@ -67,6 +67,31 @@ describe('Stripe Checkout form', () => {
     vi.unstubAllGlobals()
   })
 
+  it.each([
+    [3600, 3600], [120, 1860], [1800, 1860], [86400, 86400], [86401, null], [null, null],
+  ] as const)('Å1 caps Checkout lifetime in seconds for a remaining base period of %s', async (left, expected) => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fixture')
+    vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
+    vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
+    const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ id: 'cs_test' }))
+    vi.stubGlobal('fetch', request)
+    const now = 1800000000
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(now * 1000)
+      await createStripeCheckoutSession({
+        customerId: 'cus_test', priceId: 'price_test', mode: 'subscription',
+        successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
+        clientReferenceId: 'reference', metadata: { nordklart_checkout_kind: 'addon' },
+        addonPeriodEnd: left == null ? undefined : (now + left) * 1000,
+      })
+      const form = new URLSearchParams(String(request.mock.calls[0][1].body))
+      expect(form.get('expires_at')).toBe(expected == null ? null : String(now + expected))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it.each(['subscription', 'payment'] as const)('sets automatic tax only at session level for %s', async mode => {
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fixture')
     vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
