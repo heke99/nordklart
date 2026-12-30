@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 162f7d7f
+
+Å1 och KÖP-6. Befintlig bokföringsåtkomst kontrolleras på nytt vid köp. Öppna länkar med ofullständiga momsvillkor lämnas inte tillbaka. Avtalspris och moms visas även när kassan spärrats. Sena återbetalningsbesked prövades mot nytt köp.
+
 ## 2026-12-30 — omprov till och med b9a18f50
 
 F70 och F17. Osäkra läsningar stoppas innan ett standardbolag kan ersätta ett sparat val. En samtidig ändring skyddas med villkor vid skrivningen. Kundlistan läser menyuppgifter parallellt med inställningar. Klassificerade fel vid sparande kan jämföras med lokala gatewaytider.

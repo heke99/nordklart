@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 162f7d7f
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 och KÖP-6. Befintlig bokföringsåtkomst kontrolleras på nytt vid köp. Öppna länkar med ofullständiga momsvillkor lämnas inte tillbaka. Avtalspris och moms visas även när kassan spärrats. Sena återbetalningsbesked prövades mot nytt köp.
+
 ## 2026-12-30 — omprov till och med b9a18f50
 
 308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
