@@ -41,6 +41,7 @@ const periods = ['2025', '2024'].map((year, i) => ({
   period_end: year + '-12-31',
   previous_period_id: i === 0 ? '2024' : null,
 }))
+let proposal: { current_year_result: number; free_equity: number; carried_forward: number }
 const db = {
   from(table: string) {
     const q = {
@@ -50,7 +51,7 @@ const db = {
       order: () => ({ data: periods }),
       single: () => ({ data: periods[0] }),
       maybeSingle: () => ({
-        data: table === 'fiscal_periods' ? periods[1] : { preview_id: 'ok', proposed_dividend: 0 },
+        data: table === 'fiscal_periods' ? periods[1] : { preview_id: 'ok', proposed_dividend: 0, ...proposal },
       }),
       data: [],
     }
@@ -99,6 +100,8 @@ it.each(
   'Å4 reconciles statement amounts via $source, empty current year $emptyCurrent',
   async ({ source, emptyCurrent }) => {
     const report = makeReport(emptyCurrent)
+    const equity = report.formal_report!.totals.frittEgetKapital.current
+    proposal = { current_year_result: report.formal_report!.totals.aretsResultat.current, free_equity: equity, carried_forward: equity }
     loadReport.mockResolvedValueOnce(report)
     const model = report.formal_report
     rpc.mockResolvedValueOnce({ data: [{ allowed: true, access_source: source }] })
@@ -158,6 +161,8 @@ it.each(['one_time_purchase', 'feature_entitlement'])('Å4 keeps company disclos
   expect(report.noter.map(n => n.annotation?.concept)).toEqual(['Bokslutsdispositioner', 'Avsattningar'])
   const read = async (handler: typeof GET) => {
     rpc.mockResolvedValueOnce({ data: [{ allowed: true, access_source: source }] })
+    const equity = report.formal_report!.totals.frittEgetKapital.current
+    proposal = { current_year_result: report.formal_report!.totals.aretsResultat.current, free_equity: equity, carried_forward: equity }
     loadReport.mockResolvedValueOnce(report)
     const result = await handler(new Request('http://localhost/annual'), { params: Promise.resolve({ id: '2025' }) })
     expect(result.status).toBe(200)

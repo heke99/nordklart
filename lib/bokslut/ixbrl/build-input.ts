@@ -1,3 +1,4 @@
+import { dispositionProblem } from '../arsredovisning/disposition'
 import { missingOverviewRow } from '../arsredovisning/overview'
 import { noteNumbers } from '../arsredovisning/note-references'
 import { annualPeriodLabel, roundAnnualReportAmount } from '../arsredovisning/format'
@@ -71,7 +72,7 @@ export async function buildIxbrlInput(
     listSignatureRequests(supabase, companyId, fiscalPeriodId),
     supabase
       .from('year_end_profit_dispositions')
-      .select('id, proposed_dividend, carried_forward, status')
+      .select('id, current_year_result, free_equity, proposed_dividend, carried_forward, status')
       .eq('company_id', companyId)
       .eq('fiscal_period_id', fiscalPeriodId)
       .in('status', ['approved', 'locked'])
@@ -271,7 +272,14 @@ export async function buildIxbrlInput(
   const dispOverkursfond = br['Overkursfond']?.current ?? 0
   const dispArets = br['AretsResultatEgetKapital']?.current ?? 0
   const dispSumma = mapping.totals.frittEgetKapital.current
-  if (proposedDividend > dispSumma) {
+  const problem = dispositionProblem(profitDisposition.data, mapping)
+  if (problem && !sourceProblems.some(item => item.message === problem)) {
+    sourceProblems.push({ code: 'ACC-DISP', message: problem })
+  }
+  if (pdfData.approved_disposition && pdfData.approved_disposition.proposed_dividend !== profitDisposition.data.proposed_dividend) {
+    sourceProblems.push({ code: 'ACC-DISP', message: 'Utdelningsförslaget har ändrats sedan PDF-underlaget skapades.' })
+  }
+  if (proposedDividend > 0 && proposedDividend > dispSumma) {
     warnings.push(
       `Föreslagen utdelning (${proposedDividend} kr) överstiger fritt eget kapital (${dispSumma} kr).`,
     )

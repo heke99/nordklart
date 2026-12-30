@@ -203,14 +203,16 @@ const RULES: Rule[] = [
   // ---- resultatdisposition ------------------------------------------------
   (input) => {
     const rd = input.forvaltningsberattelse.resultatdisposition
-    return Math.abs(rd.utdelning + rd.balanserasINyRakning - rd.summa) > 1
+    return rd.utdelning + rd.balanserasINyRakning !== rd.summa ||
+      rd.balanseratResultat + rd.overkursfond + rd.aretsResultat !== rd.summa ||
+      rd.summa !== input.totals.frittEgetKapital.current
       ? issue('ACC-DISP', 'error', `Resultatdispositionen går inte ihop: utdelning (${rd.utdelning}) + balanseras (${rd.balanserasINyRakning}) ≠ summa (${rd.summa}).`)
       : null
   },
   (input) => {
     const rd = input.forvaltningsberattelse.resultatdisposition
-    return rd.summa < 0 && rd.utdelning > 0
-      ? issue('ACC-UTD', 'error', 'Utdelning kan inte föreslås när fritt eget kapital är negativt.')
+    return rd.utdelning < 0 || (rd.utdelning > 0 && rd.utdelning > rd.summa)
+      ? issue('ACC-UTD', 'error', 'Utdelningen får inte vara negativ eller överstiga tillgängligt fritt eget kapital.')
       : null
   },
 ]

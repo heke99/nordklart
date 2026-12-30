@@ -172,6 +172,7 @@ export interface ArsredovisningData {
    *  Non-empty blocks the FINAL document — standard texts asserting facts
    *  require active user confirmation. */
   unconfirmed_defaults: string[]
+  approved_disposition?: import('./disposition').DispositionAmounts | null
   /** Pre-download blockers / warnings the UI surfaces so the user knows the
    *  PDF is not yet Bolagsverket-fileable as-is. Examples: aktiekapital
    *  uppgifter saknas, AGM-datum saknas, K3 entity. Never an error — the

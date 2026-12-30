@@ -92,7 +92,7 @@ const db = {
     const rows: Record<string, unknown> = {
       fiscal_periods: period,
       year_end_runs: { preview_id: 'ok' },
-      year_end_profit_dispositions: { proposed_dividend: 50 },
+      year_end_profit_dispositions: { proposed_dividend: 50, current_year_result: 100, free_equity: 100, carried_forward: 50 },
       employees: [],
     }
     const builder: Record<string, unknown> = {

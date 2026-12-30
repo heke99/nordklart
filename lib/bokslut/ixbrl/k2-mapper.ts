@@ -390,6 +390,8 @@ const RECLASSIFIED_ACCOUNTS: Record<string, string> = {
 export interface K2MappingResult {
   /** Current-year sales in SEK before presentation rounding, when different. */
   sourceNetRevenue?: number
+  /** Before rounding and residual allocation, for matching an approved proposal. */
+  dispositionBasis?: { result: number; equity: number }
   /** Exact source differences can disappear in the whole-krona display. */
   sourceDifferences?: Partial<Record<'current' | 'previous', { result: number; balance: number }>>
   rr: ConceptAmounts
@@ -591,6 +593,10 @@ export function mapTrialBalancesToK2(
   return { rr, br, totals, warnings, unmappedAccounts,
     ...(exactRr.Nettoomsattning.current !== rr.Nettoomsattning.current
       ? { sourceNetRevenue: exactRr.Nettoomsattning.current } : {}),
+    ...(exactTotals.frittEgetKapital.current !== totals.frittEgetKapital.current ||
+      exactBr.AretsResultatEgetKapital.current !== br.AretsResultatEgetKapital.current
+      ? { dispositionBasis: { result: exactBr.AretsResultatEgetKapital.current, equity: exactTotals.frittEgetKapital.current } }
+      : {}),
     ...(Object.keys(sourceDifferences).length ? { sourceDifferences } : {}),
   }
 }

@@ -20,6 +20,7 @@ import {
   buildUppskjutenSkattNot,
 } from './k3-noter-builder'
 import { buildAnlaggningstillgangarNote, overlapsPeriod } from './anlaggningstillgangar-note'
+import type { DispositionAmounts } from './disposition'
 import { agmDeadline, disclosureText, eventNote, staffingNote } from './disclosure-checks'
 import { roundOre, sumOre } from '@/lib/money'
 import { YEAR_END_CLOSING_SOURCE_TYPES } from '@/lib/reports/period-account-nets'
@@ -123,11 +124,16 @@ export async function buildArsredovisningData(
     companyId,
     fiscalPeriodId,
   )
-  const structuredDisposition = await loadStructuredProfitDisposition(
+  const freeAccounts = balanceSheet.equity_liability_sections.flatMap(section => section.rows)
+    .filter(row => /^209[0-9]$/.test(row.account_number))
+  const premium = sumOre(freeAccounts.filter(row => row.account_number === '2097').map(row => row.amount))
+  const disposition = await loadStructuredProfitDisposition(
     supabase,
     companyId,
     fiscalPeriodId,
+    premium,
   )
+  const structuredDisposition = disposition?.text ?? null
   const companyRow = companyResult.data as
     | { entity_type?: string | null; accounting_framework?: AccountingFramework | null }
     | null
@@ -481,9 +487,7 @@ export async function buildArsredovisningData(
     unconfirmedDefaults.push('events_after_balance_sheet')
   }
   if (
-    overrides.resultatdisposition === undefined
-    && persistedRd === undefined
-    && structuredDisposition === null
+    !disclosureText(overrides.resultatdisposition ?? persistedRd ?? structuredDisposition)
   ) {
     unconfirmedDefaults.push('resultatdisposition')
   }
@@ -567,6 +571,7 @@ export async function buildArsredovisningData(
     })),
     prior_period: priorPeriodMeta,
     unconfirmed_defaults: unconfirmedDefaults,
+    approved_disposition: disposition?.row ?? null,
     disclosures: {
       long_term_debt_over_five_years: narrative?.long_term_debt_over_five_years ?? null,
       securities_pledged: narrative?.securities_pledged ?? null,
@@ -618,7 +623,8 @@ async function loadStructuredProfitDisposition(
   supabase: SupabaseClient,
   companyId: string,
   fiscalPeriodId: string,
-): Promise<string | null> {
+  premium: number,
+): Promise<{text: string, row: DispositionAmounts} | null> {
   try {
     const { data, error } = await supabase
       .from('year_end_profit_dispositions')
@@ -630,7 +636,9 @@ async function loadStructuredProfitDisposition(
       .in('status', ['approved', 'locked'])
       .maybeSingle()
     if (error || !data) return null
-    if (data.narrative_override) return String(data.narrative_override)
+    const { current_year_result, free_equity, proposed_dividend, carried_forward } = data
+    const row = { current_year_result, free_equity, proposed_dividend, carried_forward }
+    if (data.narrative_override) return { text: String(data.narrative_override), row }
 
     type ProposalRow = { amount_per_share: number | null; prudence_assessment: string | null }
     let proposal: ProposalRow | null = null
@@ -644,7 +652,8 @@ async function loadStructuredProfitDisposition(
         .maybeSingle()
       proposal = (row as ProposalRow | null) ?? null
     }
-    return formatProfitDispositionText({
+    const text = formatProfitDispositionText({
+      overkursfond: premium,
       currentYearResult: Number(data.current_year_result) || 0,
       availableFunds: Number(data.free_equity) || 0,
       dividend: Number(data.proposed_dividend) || 0,
@@ -652,6 +661,7 @@ async function loadStructuredProfitDisposition(
       amountPerShare: proposal?.amount_per_share != null ? Number(proposal.amount_per_share) : null,
       boardStatement: proposal?.prudence_assessment ?? null,
     })
+    return { text, row }
   } catch {
     return null
   }
@@ -665,6 +675,7 @@ async function loadStructuredProfitDisposition(
  */
 export function formatProfitDispositionText(p: {
   currentYearResult: number
+  overkursfond?: number
   availableFunds: number
   dividend: number
   carriedForward: number
@@ -673,9 +684,11 @@ export function formatProfitDispositionText(p: {
 }): string {
   const format = (value: number) =>
     new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
-  const retained = roundOre(p.availableFunds - p.currentYearResult)
+  const premium = p.overkursfond ?? 0
+  const retained = roundOre(p.availableFunds - p.currentYearResult - premium)
   const parts = [
     `Till årsstämmans förfogande står följande medel (kr): balanserat resultat ${format(retained)}, ` +
+      (premium ? `fri överkursfond ${format(premium)}, ` : '') +
       `årets resultat ${format(p.currentYearResult)}, totalt ${format(p.availableFunds)}.`,
   ]
   if (p.dividend > 0) {

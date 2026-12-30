@@ -29,12 +29,13 @@ const periods = ['2025', '2024'].map((year, i) => ({
   id: year, name: year, period_start: year + '-01-01', period_end: year + '-12-31',
   previous_period_id: i ? null : '2024',
 }))
+let proposal: { current_year_result: number; free_equity: number; carried_forward: number }
 const db = {
   from(table: string) {
     const q = {
       select: () => q, eq: () => q, in: () => q,
       order: () => ({ data: periods }), single: () => ({ data: periods[0] }),
-      maybeSingle: () => ({ data: table === 'fiscal_periods' ? periods[1] : { preview_id: 'p', proposed_dividend: 0 } }),
+      maybeSingle: () => ({ data: table === 'fiscal_periods' ? periods[1] : { preview_id: 'p', proposed_dividend: 0, ...proposal } }),
       data: [],
     }
     return q
@@ -160,6 +161,8 @@ it('Å4 reconciles every PDF row and iXBRL fact over two years from SIE4 and sub
     report.noter = attachAnnualAnnotations([], [{ target_type: 'account', target_id: '1900', annotation_text: note }], report, new Set(['1900']))
     const read = async (handler: typeof pdf) => {
       rpc.mockResolvedValueOnce({ data: [{ allowed: true, access_source: source }] })
+      const equity = report.formal_report!.totals.frittEgetKapital.current
+      proposal = { current_year_result: report.formal_report!.totals.aretsResultat.current, free_equity: equity, carried_forward: equity }
       loadReport.mockResolvedValueOnce(report)
       const res = await handler(new Request('http://localhost/annual'), { params: Promise.resolve({ id: '2025' }) })
       expect(rpc).toHaveBeenLastCalledWith('resolve_year_end_period_capability_for_user', {

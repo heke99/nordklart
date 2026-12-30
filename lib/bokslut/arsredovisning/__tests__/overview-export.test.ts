@@ -23,7 +23,7 @@ const source = {
     const query = {
       select: () => query, eq: () => query, in: () => query,
       single: () => ({ data: { ...periods[0], previous_period_id: periods[1].id } }),
-      maybeSingle: () => ({ data: table === 'fiscal_periods' ? periods[1] : { preview_id: 'p', proposed_dividend: 0 } }),
+      maybeSingle: () => ({ data: table === 'fiscal_periods' ? periods[1] : { preview_id: 'p', proposed_dividend: 0, current_year_result: 19844, free_equity: 25150, carried_forward: 25150 } }),
       order: () => ({ data: periods }), data: [],
     }
     return query

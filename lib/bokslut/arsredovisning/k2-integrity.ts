@@ -1,3 +1,5 @@
+import { dispositionProblem } from './disposition'
+import { disclosureText } from './disclosure-checks'
 import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { missingOverviewRow, hasDigitalOverviewValues } from './overview'
 import { annualPeriodLabel, roundAnnualReportAmount } from './format'
@@ -121,6 +123,13 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
   const rows = data.forvaltningsberattelse.flerarsoversikt
   const problems: Problem[] = annotationProblems(data.noter)
+  if (!disclosureText(data.forvaltningsberattelse.resultatdisposition)) {
+    problems.push({ code: 'ACC-DISP', message: 'Styrelsens förslag till resultatdisposition saknas.' })
+  }
+  if (data.approved_disposition && model) {
+    const message = dispositionProblem(data.approved_disposition, model)
+    if (message) problems.push({ code: 'ACC-DISP', message })
+  }
   // 'established' explicitly confirms at least two completed financial years.
   // An incomplete import must not reduce the required history to a single year.
   if (rows.some(missingOverviewRow) ||

@@ -46,6 +46,7 @@ export interface K2FormalReportModel {
   br: K2MappingResult['br']
   totals: K2MappingResult['totals']
   sourceNetRevenue?: number
+  dispositionBasis?: K2MappingResult['dispositionBasis']
   sourceDifferences?: K2MappingResult['sourceDifferences']
   warnings: string[]
   unmappedAccounts: K2MappingResult['unmappedAccounts']
@@ -443,6 +444,7 @@ export function buildK2FormalReportModel(
     br: mapping.br,
     totals: mapping.totals,
     ...(mapping.sourceNetRevenue !== undefined && { sourceNetRevenue: mapping.sourceNetRevenue }),
+    ...(mapping.dispositionBasis && { dispositionBasis: mapping.dispositionBasis }),
     ...(mapping.sourceDifferences && { sourceDifferences: mapping.sourceDifferences }),
     warnings: mapping.warnings,
     unmappedAccounts: mapping.unmappedAccounts,
