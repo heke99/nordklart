@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 0b660a1
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Skrivskyddad summering 02.14 UTC saknade historiska AGI- och inlämningsrader. Sju huvuderbjudanden och åtta aktiva tillägg saknade Stripe-kopplingar. Tre ytterligare versioner tillhör arkiverade planer. Senast verifierade momsprovet gav not_collecting.
+
 ## 2026-12-30 — omprov till och med 2e68b10
 
 295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Skrivskyddad summering 01.46 UTC gav noll kopplade skattekontorader. Upprepa dubblettkontrollen före installation av 568. Exakta sidantal ger ingen gemensam ögonblicksbild. Testpriserna hos Stripe saknar fortfarande verifierad moms och full leverans.

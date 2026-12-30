@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 0b660a1
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F100 och L1 stämmer av förmåner per AGI-ruta och mottagare. B7 och B8 kontrollerar avdrag, tecken, ören och samtliga bokslutsrader. D2 skiljer en separat revisionsberättelse från årsredovisningen. Å1 och KÖP-8 jämför Stripe-priset med vald plan före köp och byte.
+
 ## 2026-12-30 — omprov till och med 2e68b10
 
 295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

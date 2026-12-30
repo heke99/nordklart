@@ -23,7 +23,8 @@ with sync_playwright() as pw:
             assert page.locator("details[open]:visible article").is_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.get_by_role("button", name="Senaste omgången").click()
-        assert "Skattekonto" in page.locator("dialog pre").inner_text()
+        assert page.locator("dialog pre").inner_text().strip()
+        assert page.locator("#document-name").inner_text().startswith("slutprov-omgang-")
         page.keyboard.press("Escape")
         assert not page.locator("dialog").is_visible()
         assert page.locator("#query").input_value() == "F06"

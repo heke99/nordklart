@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-30 — omprov till och med 0b660a1
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Skrivskyddad summering 02.14 UTC saknade historiska AGI- och inlämningsrader. Sju huvuderbjudanden och åtta aktiva tillägg saknade Stripe-kopplingar. Tre ytterligare versioner tillhör arkiverade planer. Senast verifierade momsprovet gav not_collecting. Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera lönehistorik och bankfiler F100, signerat AGI-prov L1, moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.
+
 ## 2026-12-30 — omprov till och med 2e68b10
 
 Inga skarpa betalningar, inlämningar eller ändringar i drift. Skrivskyddad summering 01.46 UTC gav noll kopplade skattekontorader. Upprepa dubblettkontrollen före installation av 568. Exakta sidantal ger ingen gemensam ögonblicksbild. Testpriserna hos Stripe saknar fortfarande verifierad moms och full leverans. Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera historisk löneavstämning F100, AGI-kvittens L1, moms och leverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.

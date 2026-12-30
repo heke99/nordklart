@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 2e68b10 den 30 december 2026
+## Verifiering till och med 0b660a1 den 30 december 2026
+
+**295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [samtliga 22 slutprov](slutprov.md) och [AGI, NE, K1, digitala handlingar och betalning](slutprov-omgang-90.md).
+
+F100 och L1 stämmer av förmåner per AGI-ruta och mottagare. B7 och B8 kontrollerar avdrag, tecken, ören och samtliga bokslutsrader. D2 skiljer en separat revisionsberättelse från årsredovisningen. Å1 och KÖP-8 jämför Stripe-priset med vald plan före köp och byte.
+
+Kodversion `5672b83` klarade 8 064 enhetstester i 654 filer och 74 lokala integrationsprov med PostgreSQL och PostgREST. Bygget genererade 363 av 363 statiska sidor. Prisuppslaget saknade svar med syntetisk konfiguration. Efter ändringen av betalningsvyn i `0b660a1` godkändes 154 riktade prov i sju filer. Typkontroll, ESLint på berörda filer och projektkontroller passerade. Ingen ny databasändring i denna omgång.
+
+Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera lönehistorik och bankfiler F100, signerat AGI-prov L1, moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Skrivskyddad summering 02.14 UTC saknade historiska AGI- och inlämningsrader. Sju huvuderbjudanden och åtta aktiva tillägg saknade Stripe-kopplingar. Tre ytterligare versioner tillhör arkiverade planer. Senast verifierade momsprovet gav not_collecting.
+
+## Tidigare verifiering till och med 2e68b10 den 30 december 2026
 
 **295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 
