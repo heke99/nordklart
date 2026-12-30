@@ -596,3 +596,61 @@ it('Å4 uses the actual K2 schedule amounts, methods and exact months in the ass
   expect.soft(rows.find(row => row.category === 'vehicle')).toMatchObject({ ibAck: 30000, aretsAvskrivning: 21000, ubRedovisat: 49000 })
   expect.soft(rows.find(row => row.category === 'equipment')).toMatchObject({ aretsAvskrivning: 24000, ubRedovisat: 12000 })
 })
+
+it('Å4 skiljer ett avstämt K2-nyckeltal från en verifierad K3-kolumn och behåller utkastspärren', async () => {
+  const { validData } = await import('./annual-fixture')
+  const { finalizeAnnualReport } = await import('../version-service')
+  const prior = validData()
+  const years = [
+    { id: 'fp0', name: '2024', period_start: '2024-01-01', period_end: '2024-12-31' },
+    { id: 'fp1', name: '2025', period_start: '2025-01-01', period_end: '2025-12-31', previous_period_id: 'fp0' },
+  ]
+  const priorOverview = { ...prior.forvaltningsberattelse.flerarsoversikt[0], year: '2024' }
+  const snapshots = [{
+    id: 'snapshot', source_fiscal_period_id: 'fp0', source_type: 'final_report_snapshot',
+    source_label: 'K2 2024', formal_report_snapshot: prior.formal_report, overview_snapshot: [priorOverview],
+    verified_by: 'user', verified_at: '2025-04-15',
+  }]
+  const mock = makeSupabase({ accountingFramework: 'k3' }) as unknown as Parameters<typeof buildArsredovisningData>[0]
+  const local = createClient('http://127.0.0.1', 'synthetic', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async input => {
+        const { pathname, searchParams } = new URL(String(input))
+        if (pathname.endsWith('/annual_report_projects')) {
+          return Response.json({ annual_report_locked: false, document_revision: 1 })
+        }
+        if (pathname.endsWith('/annual_report_comparative_snapshots')) return Response.json(snapshots)
+        if (pathname.endsWith('/fiscal_periods')) {
+          return searchParams.get('id') === 'eq.fp0' ? Response.json([years[0]]) :
+            Response.json({ ...years[1], is_closed: true, ledger_locked: true, closing_entry_id: 'closing' })
+        }
+        throw new Error('Oväntad tabell')
+      },
+    },
+  })
+  const rpc = vi.fn(async () => ({ error: null }))
+  const db = {
+    from: (table: string) => ['fiscal_periods', 'annual_report_comparative_snapshots', 'annual_report_projects'].includes(table)
+      ? local.from(table) : mock.from(table),
+    rpc,
+  }
+  vi.mocked(fetchAllRows).mockResolvedValueOnce(years)
+  const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
+  expect(data.forvaltningsberattelse.flerarsoversikt[0]).toEqual(priorOverview)
+  expect(data.prior_period).toMatchObject({ name: '2024', source_type: null, verified_at: null, verified_by: null })
+  expect(data.resultatrakning.every(row => row.prior_amount == null)).toBe(true)
+  expect(data.warnings).toContainEqual(expect.stringContaining('K3-utkastet saknar fullständiga jämförelsetal för 2024'))
+  expect(mockedIncomeStatement).toHaveBeenCalledOnce()
+  expect(mockedBalanceSheet).toHaveBeenCalledOnce()
+  vi.mocked(fetchAllRows).mockResolvedValueOnce(years)
+  await expect(finalizeAnnualReport(db as never, 'user', 'co1', 'fp1')).rejects.toMatchObject({
+    name: 'AnnualReportFinalizationError',
+    report: { preflight_status: 'failed', issues: expect.arrayContaining([
+      expect.objectContaining({ code: 'K3_COMPARATIVES_MISSING', severity: 'blocking' }),
+      expect.objectContaining({ code: 'K3_DIGITAL_SUBMISSION_NOT_SUPPORTED', severity: 'blocking' }),
+    ]) },
+  })
+  expect(rpc).toHaveBeenCalledOnce()
+  expect(rpc).toHaveBeenCalledWith('record_annual_report_preflight', expect.anything())
+})

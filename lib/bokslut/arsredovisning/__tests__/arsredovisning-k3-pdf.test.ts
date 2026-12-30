@@ -321,3 +321,33 @@ it('Å4 identifies missing K3 comparison figures even when a prior K2 source was
   data.balansrakning.total_equity_liabilities_prior = 0
   expect(check()).toHaveLength(0)
 })
+
+it('Å4 kräver K3-jämförelse även när ett äldre år inte är länkat', async () => {
+  const data = makeMinimalK3Data()
+  const check = () => runAnnualReportPreflight(data, { ledger_locked: true, period_closed: true, closing_entry_id: 'entry' })
+    .issues.filter(issue => issue.code === 'K3_COMPARATIVES_MISSING')
+  expect(check()).toHaveLength(0)
+  const rows = data.forvaltningsberattelse.flerarsoversikt
+  rows.unshift({ ...rows[0], year: '2024' })
+  const blockers = check()
+  expect(blockers).toContainEqual(expect.objectContaining({ severity: 'blocking' }))
+  const pdf = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true, draftBlockers: blockers.map(item => item.message) }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain('UTKAST')
+  expect(text).toContain('K3-utkastet saknar fullständiga jämförelsetal')
+  rows.shift()
+  data.framework_assessment = { ...validData().framework_assessment!, history: 'second' }
+  expect(check()).toHaveLength(1)
+})
+
+it('Å4 accepterar inte en obalanserad K3-jämförelse med numeriska belopp', () => {
+  const data = makeMinimalK3Data()
+  data.prior_period = { id: 'prev', name: '2024', source_type: 'manually_verified' }
+  for (const row of [...data.resultatrakning, ...data.balansrakning.assets, ...data.balansrakning.equity_liabilities]) {
+    row.prior_amount = row.amount
+  }
+  data.balansrakning.total_assets_prior = 600_000
+  data.balansrakning.total_equity_liabilities_prior = 599_999
+  const issues = runAnnualReportPreflight(data, { ledger_locked: true, period_closed: true, closing_entry_id: 'entry' }).issues
+  expect(issues).toContainEqual(expect.objectContaining({ code: 'K3_COMPARATIVES_MISMATCH', severity: 'blocking' }))
+})

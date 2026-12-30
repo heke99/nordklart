@@ -104,3 +104,29 @@ it.each([
   fb.turnover_comment = 'En ny kund började beställa den 3 mars.'
   expect(annualIntegrityProblems(data)).toEqual([])
 })
+
+it.each([
+  ['resultat', { result_after_financial: 2_001 }],
+  ['soliditet', { soliditet_pct: 79.9 }],
+  ['saknad rapport', {}],
+] as const)('Å4 stämmer även K3-utkastets äldre nyckeltal mot källrapporten – %s', async (problem, overrides) => {
+  const prior = source(2, overrides)
+  if (problem === 'saknad rapport') prior.formal_report_snapshot = null
+  const periods = years.filter(period => ['2024', '2025'].includes(period.id))
+  const rows = await buildFlerarsoversikt({} as SupabaseClient, 'company', '2025', periods, 'k3', prior, undefined, expected[3])
+  expect(rows[0]).toMatchObject({ year: '2024', data_missing: true })
+  expect(rows[1]).toEqual(expected[3])
+})
+
+it('Å4 bevarar avstämda nyckeltal vid byte av regelverk och brutet år', async () => {
+  const prev = '2023/24'
+  const next = '2024/25'
+  const periods = [
+    { id: '2024', name: prev, period_start: '2023-07-01', period_end: '2024-06-30' },
+    { id: '2025', name: next, period_start: '2024-07-01', period_end: '2025-06-30' },
+  ]
+  const current = { ...expected[3], year: next }
+  const rows = await buildFlerarsoversikt({} as SupabaseClient, 'company', '2025', periods, 'k3',
+    source(2, { year: prev }), undefined, current)
+  expect(rows).toEqual([{ ...expected[2], year: prev }, current])
+})

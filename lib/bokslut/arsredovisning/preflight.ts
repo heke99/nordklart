@@ -1,5 +1,6 @@
 import { isCalendarDate, signatureDay } from './annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
+import { k3ComparativeProblem } from './comparatives'
 import { annualIntegrityProblems } from './k2-integrity'
 import type { ArsredovisningData } from './types'
 import { containsForbiddenAnnualReportCharacters, roundAnnualReportAmount } from './format'
@@ -214,7 +215,7 @@ export function runAnnualReportPreflight(
     )
   }
 
-  if (data.prior_period && !data.prior_period.source_type) {
+  if (data.accounting_framework === 'k2' && data.prior_period && !data.prior_period.source_type) {
     add(
       issue(
         'COMPARATIVES_NOT_VERIFIED',
@@ -229,16 +230,10 @@ export function runAnnualReportPreflight(
     )
   }
 
-  if (data.accounting_framework === 'k3' && data.prior_period) {
-    // A verified K2 snapshot cannot provide account-level K3 comparatives.
-    const bs = data.balansrakning
-    const lines = [...data.resultatrakning, ...bs.assets, ...bs.equity_liabilities]
-    if (!Number.isFinite(bs.total_assets_prior) || !Number.isFinite(bs.total_equity_liabilities_prior)
-        || lines.some(line => !Number.isFinite(line.prior_amount))) {
-      add(issue('K3_COMPARATIVES_MISSING', 'blocking', 'annual_report',
-        `K3-utkastet saknar fullständiga jämförelsetal för ${data.prior_period.name}. Komplettera och kontrollera dessa mot föregående årsredovisning vid extern färdigställning.`,
-        [{ id: 'download_k3_draft', label: 'Ladda ned K3-utkast' }]))
-    }
+  const comparisonProblem = k3ComparativeProblem(data)
+  if (comparisonProblem) {
+    add(issue(comparisonProblem.code, 'blocking', 'annual_report', comparisonProblem.message,
+      [{ id: 'download_k3_draft', label: 'Ladda ned K3-utkast' }]))
   }
 
   if (data.unconfirmed_defaults.length > 0) {

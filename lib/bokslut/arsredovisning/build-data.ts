@@ -32,6 +32,7 @@ import {
   type K2FormalReportModel,
 } from '@/lib/bokslut/formal-report/k2-model'
 import {
+  k3ComparativeProblem,
   loadVerifiedComparativeSnapshot,
   overviewRowFromSnapshot,
   type VerifiedComparativeSnapshot,
@@ -193,21 +194,24 @@ export async function buildArsredovisningData(
         companyId,
         priorPeriodRow.id as string,
       )
+      // Only a K2 comparison column can claim verification from this
+      // source. K3 may reuse checked key figures in its overview only.
+      const columnSource = accountingFramework === 'k2' ? verifiedComparative : null
       let verifiedByName: string | null = null
-      if (verifiedComparative?.verified_by) {
+      if (columnSource?.verified_by) {
         const { data: verifierProfile } = await supabase
           .from('profiles')
           .select('full_name')
-          .eq('id', verifiedComparative.verified_by)
+          .eq('id', columnSource.verified_by)
           .maybeSingle()
         verifiedByName = verifierProfile?.full_name?.trim() || null
       }
       priorPeriodMeta = {
         id: priorPeriodRow.id as string,
         name: priorPeriodRow.name as string,
-        source_type: verifiedComparative?.source_type ?? null,
-        source_label: verifiedComparative?.source_label ?? null,
-        verified_at: verifiedComparative?.verified_at ?? null,
+        source_type: columnSource?.source_type ?? null,
+        source_label: columnSource?.source_label ?? null,
+        verified_at: columnSource?.verified_at ?? null,
         verified_by: verifiedByName,
       }
     } else {
@@ -410,7 +414,7 @@ export async function buildArsredovisningData(
   )
 
   const warnings: string[] = [...noterWarnings, ...equityWarnings]
-  if (priorPeriodMeta && !verifiedComparative) {
+  if (accountingFramework === 'k2' && priorPeriodMeta && !verifiedComparative) {
     warnings.push(
       `Jämförelsetal ${priorPeriodMeta.name} saknar verifierad källa. Importera föregående fastställda årsredovisning eller registrera manuellt verifierade jämförelsetal.`,
     )
@@ -498,7 +502,7 @@ export async function buildArsredovisningData(
     )
   }
 
-  return {
+  const report: ArsredovisningData = {
     company: {
       name: companyName,
       org_number: orgNumber,
@@ -570,6 +574,9 @@ export async function buildArsredovisningData(
       parent_company_city: narrative?.parent_company_city ?? null,
     },
   }
+  const comparisonProblem = k3ComparativeProblem(report)
+  if (comparisonProblem) warnings.push(comparisonProblem.message)
+  return report
 }
 
 interface LockedCompanySnapshot {
@@ -732,9 +739,9 @@ export async function buildFlerarsoversikt(
         ? verifiedComparative
         : await loadVerifiedComparativeSnapshot(supabase, companyId, period.id)
       let verifiedRow = snapshot ? overviewRowFromSnapshot(snapshot, period.name) : null
-      if (verifiedRow && accountingFramework === 'k2') {
-        // Older reports may predate validation at import. Check each overview
-        // against the current column in its own year's approved statement.
+      if (verifiedRow) {
+        // The stored model belongs to the source year. Check its figures
+        // even when the new report is a K3 draft after a framework switch.
         const model = snapshot?.formal_report_snapshot
         try {
           if (!model || columnProblems(model, 'current', period.name, verifiedRow).length) verifiedRow = null
