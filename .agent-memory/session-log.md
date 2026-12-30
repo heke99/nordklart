@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med c827ade9
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å2 är lokalt verifierad. Skattekontrollen ensam gav differens när förberedd justering räknades in. Den andra feltypen gäller funktionsuppslag vid valutaomvärdering. För R3 stoppar migreringsverktyget automatisk körning vid luckor. Alla 493 registrerade kontrollsummor matchar.
+
 ## 2026-12-30 — omprov till och med ad3ecded
 
 308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

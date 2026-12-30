@@ -1,0 +1,7 @@
+stamp	name	functions	body_matches	repaired_path
+20260720130000	post_currency_revaluation	1	1	1
+20260720130000	register_year_end_fx_rate_snapshots	1	1	1
+20260730213000	__ye_post_entry	1	1	0
+20260730213000	process_due_year_end_reversals	1	1	0
+20260731120000	execute_year_end_closing	1	1	0
+20260731120000	record_year_end_failure	1	1	0

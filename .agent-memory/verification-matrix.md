@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med c827ade9
+
+Lokalt verifierades migreringsverktyget mot en tom databas, en testliggare med lucka, 493 poster från basen och en komplett liggare med 577 poster. I luckprovet bevarades 108 av 108 rader. Registerprovet kördes med återställning. 36 av 36 riktade PostgreSQL-prov, typkontroll, ESLint på ändrade skript och projektkontroller passerade. Applikationskoden är oförändrad sedan ad3ecded där 8 777 enhetsprov och bygget med 365 sidor och rutter passerade. Ingen produktionsändring eller ny migrering.
+
 ## 2026-12-30 — omprov till och med ad3ecded
 
 Bygget av ad3ecded skapade 365 av 365 sidor och rutter. 8 777 av 8 777 enhetstester i 678 filer samt typkontroll, ESLint på ändrade filer och projektkontroller passerade. 60 av 60 riktade PostgreSQL-prov och omprov av 13 med stärkt kvittenskontroll godkända. Alla åtta lokala Chromium-fall för regelval och de båda köpvägarna passerade. Inga nya migreringar eller ändringar i drift. Bank- och AI-tjänster saknade lokal konfiguration och verifierades inte.
