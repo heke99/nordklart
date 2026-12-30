@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 45c7ebc0
+
+19 av 19 prov av bokslutsstängning och 474 av 474 rapportprov i 27 filer passerade. Migreringskontrollen i lokal PostgreSQL verifierade 581 filer. ESLint på berörda filer och projektkontroller passerade. Båda SIE-omproven gav fullständiga filer efter ett kontrollerat stopp.
+
 ## 2026-12-30 — omprov till och med ac5e1a4d
 
 Bygget av 2a4432da skapade 365 av 365 sidor och rutter. 8 993 av 8 993 enhetsprov i 684 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. På den senare koden passerade 146 riktade årsredovisningsprov och 74 webhookprov. GitHub verifierade ac5e1a4d med 1 097 av 1 097 PostgreSQL-prov i 170 filer. Lastproven kördes lokalt på en delad maskin. Inga nya migreringar. Inga skarpa betalningar eller inlämningar.

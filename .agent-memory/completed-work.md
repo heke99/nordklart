@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med 45c7ebc0
+
+Å4 och F17 i PR 31. Stängning stoppas när ingående resultat ligger kvar på 2099 i provade AB-perioder. K2 jämför tillgängliga ören före avrundning. En sen bokföring stoppade SIE-exporten och ett nytt försök gav alla 365 rader.
+
 ## 2026-12-30 — omprov till och med ac5e1a4d
 
 Å4, KÖP-6, F17 och F70 i PR 31. Historisk avstämning kontrolleras på öret. K2 kan återanvända en verifierad bokförd omföring. Bekräftad full återbetalning av extraköp kvitteras. Sen kontoändring stoppar SIE-export. Alla 282 listläsningar klarades. Inget av tolv företagsbyten nådde tre sekunder.
