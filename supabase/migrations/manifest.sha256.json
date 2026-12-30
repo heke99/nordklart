@@ -2871,6 +2871,16 @@
       "file": "20261230104500_disposal_corrections.sql",
       "version": "20261230104500",
       "sha256": "0f4183fe3219ac7458bd1490f9c36228e68dda7e78daf99dcdcff12cd1478685"
+    },
+    {
+      "file": "20261230111500_company_list_path.sql",
+      "version": "20261230111500",
+      "sha256": "ccbb926ca02bab0b6329df332402107a06292e8a96d998248faa48e72c17816c"
+    },
+    {
+      "file": "20261230111600_specialize_company_list.sql",
+      "version": "20261230111600",
+      "sha256": "2e96e189c5f943a5be78d99c38ac88c46dc35e3b4e700940595d86f6ae06a48d"
     }
   ]
 }
