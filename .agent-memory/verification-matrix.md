@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 035ed1b
+
+464 riktade enhetsprov i 43 filer och 69 lokala integrationsprov i PostgreSQL och PostgREST godkända. Typkontroll, ESLint på ändrade filer och check:guards godkända. Chromium omfattade företagsformulär, moms, skattekonto och lön. Tre VIES-svar med syntetiska nummer. Se docs/audits/system/slutprov-omgang-78.md.
+
 ## 2026-12-30 — omprov till och med 37bb351
 
 345 av 345 riktade enhetsprov i 29 filer. Typkontroll, ESLint på ändrad kod och check:guards godkända. K1 i Chromium vid 390 och 1 280 px, inklusive PDF-utskrift. Två omgångar med sju prisversioner i lokal PostgreSQL med 567 migrationer. Skrivskyddad jämförelse av provdagar i Supabase. Se docs/audits/system/slutprov-omgang-76.md.

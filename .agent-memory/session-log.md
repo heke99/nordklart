@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 035ed1b
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F140 stoppar felaktiga intyg i årsredovisningens PDF. F101 och F100 har gemensam bankdagskontroll för lönefiler. F05 kopplar VIES-svar till aktuellt nummer och kontrollerar föregående verifieringstidpunkt. F06 hanterar avstängd momsanslutning och ofullständigt skattekonto efter omförsök.
+
 ## 2026-12-30 — omprov till och med 37bb351
 
 295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

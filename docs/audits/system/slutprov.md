@@ -1,6 +1,6 @@
 # Underlag för återstående slutprov
 
-Ögonblicksbild efter kodversion `37bb351` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
+Ögonblicksbild efter kodversion `035ed1b` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md), [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
 
 Använd isolerade testkonton och syntetiska företag för tjänsteprov. För historisk avstämning behövs befintliga, vid behov avidentifierade, originalunderlag. Dokumentera version, miljö, testperiod, förväntat och faktiskt utfall, avvikelse och granskare. Registrera aldrig ny betalning eller skicka in en handling för att kontrollera en gammal händelse.
 
@@ -24,7 +24,7 @@ Använd isolerade testkonton och syntetiska företag för tjänsteprov. För his
 | Å4 | Redovisning | Jämför bolagsspecifika noter, jämförelsetal, förändrad omsättning och fritext mot underlag. Följ varje relevant beloppsrad i PDF och iXBRL. Kontrollera även grupper med noll i netto och validera för rätt taxonomi. |
 | F140 | Firmatecknare och redovisning | Kontrollera elektronisk underskrift på oförändrat original, företrädare, individuell dag, stämma, intyg och arkiverad kopia. Ett ändrat original kräver ny kontroll. |
 | B8 | Redovisning | Kontrollera komplett daterat, undertecknat och arkiverat K1 mot rätt låst verifikat. Äldre år och ordinarie årsbokslut behöver färdigställas separat. Kontrollera återläsning efter arkivering. |
-| F05 | Ekonomi och integration | Följ kvarvarande dynamiska frågor från inmatning till återläsning. Jämför bolagsuppgifter med register och verifiera VIES samt leverans av valda aviseringar. Se [tabellförteckningen](schema-floden.md). |
+| F05 | Ekonomi och integration | Följ kvarvarande dynamiska frågor från inmatning till återläsning. Jämför bolagsuppgifter med register och bekräfta positiv VIES-kontroll av relevant registrering samt leverans av valda aviseringar. Se [tabellförteckningen](schema-floden.md). |
 | F06 | Integration | Bekräfta separata testanslutningar, behörigheter, momsstatus och skattekontohändelser. Pröva avbrott och omförsök mot testtjänst. Stäm av senaste utkast innan omsparning. |
 | F101 | Bank | Kontrollera ersättningstjänst, bankkalender och bryttid mot bankens provsvar. Filens planerade dag och verkligt genomförandedatum måste särskiljas. |
 | R2 | Lön | AGI utan kvitto ska ha öppen frist. Stäm av rätt period och kvittens efter underskrift i testmiljö, även när beskedet kommer två gånger. |

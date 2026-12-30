@@ -12,7 +12,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 37bb351 den 30 december 2026
+## Verifiering till och med 035ed1b den 30 december 2026
+
+**295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [samtliga 22 slutprov](slutprov.md) och [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md).
+
+F140 stoppar felaktiga intyg i årsredovisningens PDF. F101 och F100 har gemensam bankdagskontroll för lönefiler. F05 kopplar VIES-svar till aktuellt nummer och kontrollerar föregående verifieringstidpunkt. F06 hanterar avstängd momsanslutning och ofullständigt skattekonto efter omförsök.
+
+464 riktade enhetsprov i 43 filer och 69 lokala integrationsprov i PostgreSQL och PostgREST godkända. Typkontroll, ESLint på ändrade filer och check:guards godkända. Chromium omfattade företagsformulär, moms, skattekonto och lön. Tre VIES-svar med syntetiska nummer. Se docs/audits/system/slutprov-omgang-78.md.
+
+Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera historisk avstämning av lön F100, AGI-kvittens L1, moms och fullföljt testköp Å1, individuellt NE-underlag B7 samt oberoende v2-kvitto D2.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Syntetiska VIES-frågor gav externa svar. Verkliga kunduppgifter, bankvillkor, elektroniska underskrifter och Skatteverkets anslutning är inte verifierade. Å1 är fortsatt blockerad av obekräftad moms och uteblivet slutprov.
+
+## Tidigare verifiering till och med 37bb351 den 30 december 2026
 
 **295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 
