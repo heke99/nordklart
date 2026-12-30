@@ -71,6 +71,22 @@ it('keeps settings read errors separate from unbalanced statements', async () =>
   expect((await read()).status).toBe(500)
 })
 
+it('does not silently move exempt sales from R2 to R1 on a settings read error', async () => {
+  const offline = new Error('company settings unavailable')
+  db.single.mockReset()
+    .mockResolvedValueOnce({ data: period })
+    .mockResolvedValueOnce({ data: null, error: offline })
+    .mockResolvedValueOnce({ data: { entity_type: 'enskild_firma' } })
+  await expect(generateNEDeclaration(db as never, 'company', 'p')).rejects.toBe(offline)
+  expect(db.single).toHaveBeenCalledTimes(2)
+
+  db.single.mockReset()
+    .mockResolvedValueOnce({ data: period })
+    .mockResolvedValueOnce({ data: { ...settings, vat_registered: false } })
+  const retry = await generateNEDeclaration(db as never, 'company', 'p')
+  expect(retry.rutor).toMatchObject({ R1: 0, R2: 80, R11: 80 })
+})
+
 it('retains a one-öre loss when two account totals nearly cancel', async () => {
   const net = 1000.01 - 1000
   nets.clear()

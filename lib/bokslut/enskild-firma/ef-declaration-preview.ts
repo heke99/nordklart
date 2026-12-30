@@ -33,7 +33,15 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   }
 
   inputWarnings.push('Räkneexempel i hela kronor. Tomma beloppsfält räknas som noll. Stäm av tidigare NE, fondhistorik och beslutade avgifter. Kontrollera att sjukpenning i R44 inte redan ingår i R29.')
-  if (input.kapitalunderlag === undefined) inputWarnings.push('Ange justerat ingående kapitalunderlag för att kontrollera räntefördelningen.')
+  if (input.kapitalunderlag === undefined) {
+    // IL 33 kap. 7 §. The mandatory offset can consume saved amounts before
+    // any voluntary deduction. An explicitly confirmed zero is a valid basis.
+    if (input.savedAllocation && input.positiveAllocationDesired) {
+      inputWarnings.push('Ange justerat ingående kapitalunderlag innan sparat fördelningsbelopp används i R30. Beloppet kan först behöva kvittas mot negativ räntefördelning.')
+      return { ...base, scenario: null }
+    }
+    inputWarnings.push('Ange justerat ingående kapitalunderlag för att kontrollera räntefördelningen.')
+  }
   const R12 = rutor.R11
   const net = input.adjustmentsBeforeAllocation
   if (net !== undefined && (input.depositType || input.depositSurplus !== undefined || adjustmentKeys.some(key =>

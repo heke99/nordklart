@@ -235,6 +235,18 @@ describe('B7 saved positive interest allocation, IL 33:5–8',()=>{
     expect(next.inputWarnings.join(' ')).not.toContain('punkt 10')
   })
 
+  it('does not spend saved allocation before checking the mandatory offset against opening capital', async () => {
+    const query = 'category=full&savedAllocation=10000&positiveAllocationDesired=10000'
+    const { data } = await (await http(query)).json()
+    expect(data.scenario).toBeNull()
+    expect(data.inputWarnings.join(' ')).toContain('sparat fördelningsbelopp')
+    const d = await declaration()
+    const input = efAgentInput({category:'full', saved_allocation:10000, positive_allocation_desired:10000})
+    expect(buildEfPreview(d,input).scenario).toBeNull()
+    expect(buildEfPreview(d,{...input,kapitalunderlag:0}).scenario).toMatchObject({R30:10000,R31:0,R47:67500})
+    expect(buildEfPreview(d,{...input,kapitalunderlag:-1000000}).scenario).toMatchObject({R30:0,R31:19600,R47:89700})
+  })
+
   it('returns the same draft balance over HTTP and MCP without creating a fictitious R30',async()=>{
     const {data}=await (await http('category=full&kapitalunderlag=74500&savedAllocation=0')).json()
     expect(data).toMatchObject({draft:true,allocationBalance:{closing:5930},scenario:{R30:0,R47:75000}})

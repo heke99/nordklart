@@ -65,7 +65,9 @@ export async function generateNEDeclaration(
     .eq('company_id', companyId)
     .single()
 
-  if (precision === 'statement' && settingsError) throw settingsError
+  // The entity fallback cannot resolve VAT registration or voluntary rental.
+  // Never assign R1/R2 using defaults after a failed settings read.
+  if (settingsError) throw settingsError
 
   // Resolve entity_type: prefer company_settings, fall back to companies table (NOT NULL, always reliable)
   let entityType = settings?.entity_type
