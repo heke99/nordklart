@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med f2484bfd
+
+Bygget av f2484bfd skapade 364 av 364 sidor och rutter. Typkontroll, ESLint och projektkontroller passerade. Vid omprov godkändes 8 620 av 8 620 enhetstester i 674 filer. Nio miljöberoende prov rättades och passerade med och utan lokal Supabase-konfiguration. Chromium klarade 8 av 8 fall. Fem riktade PostgreSQL-prov passerade. Ingen migrering ändrades. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610. Bygget varnade för saknad lokal konfiguration av bank- och AI-tjänster. Externa tjänster verifierades inte i denna körning.
+
 ## 2026-12-30 — omprov till och med 710b1e94
 
 Applikationskod och migreringar är oförändrade sedan e38d5894. I omgång 109 passerade 19 riktade dokumentprov och 141 regel- och rapportprov med delvis överlappande urval, två prov av statistikjämförelsen, typkontroll, ESLint och projektkontroller. 744 av 744 läsningar och tolv av tolv kundbyten lyckades. Medianen för de sex första bytena var 16,87 sekunder. Inget klarade tre sekunder. Föregående fullständiga enhetssvit gav 8 592 av 8 592 och bygget 364 av 364 i omgång 108.

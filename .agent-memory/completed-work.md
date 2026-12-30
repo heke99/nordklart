@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med f2484bfd
+
+Å3 har utökat omprov i båda köpsätten. K2-bedömningen går att hämta före köp. Engångskassan sparar årets beslut på reservationen utan ekonomiska svar. En äldre version utan årsval eller byte av regelverk i årsredovisningen kräver ny bekräftelse.
+
 ## 2026-12-30 — omprov till och med 710b1e94
 
 R5 är lokalt verifierad som utredning i arbete 6.05. Tre mätfönster omfattade 37 138 anrop på översta nivån och inga nya temporära databasbyte. Inget underlag för index- eller minnesändring. Driftens historiska skrivningar är inte förklarade. F17 och F70 har tider för både bolagsval och startsida. Å1 saknar fortfarande sju prisreferenser. Å4 har utökad kontroll av PDF och iXBRL för två år och båda köpformerna.
