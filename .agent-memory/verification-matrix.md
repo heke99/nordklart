@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med e66a1055
+
+Slutbygget e66a1055 skapade 363 av 363 sidor. 8 385 av 8 385 enhetsprov i 667 filer passerade. Typkontroll och projektkontroller passerade. ESLint gav tre tidigare konsolvarningar och inga fel. Inga SQL-ändringar i denna omgång. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610. Sex prislänkar, fem skärmbredder, teamlänken, fyra avbrutna databasuppslag och fyra API-vyer med simulerat tjänsteavbrott provades lokalt. Sista serien gav 248 av 248 godkända läsningar men de första kundbytena tog 20,22 och 21,11 sekunder. Se slutprov-omgang-104.md.
+
 ## 2026-12-30 — omprov till och med 9d166c7c
 
 Slutbygget 9d166c7c skapade 363 av 363 sidor. 8 323 av 8 323 enhetsprov i 665 filer passerade. 1 066 av 1 066 PostgreSQL-prov i 166 filer passerade med 577 migreringar vid 75f06610. Inga efterföljande SQL-ändringar. Typkontroll och projektkontroller passerade på 1b30f1ed. Lint och kategoriprovet för det efterföljande mätverktyget passerade också. Sex prislänkar, fem skärmbredder och två simulerade sessionsavbrott kontrollerades igen i slutbygget. Lastproven på 27ee7c55 gav 748 av 750 kompletta kundvyer och 750 av 750 blandade svar. Extraprovet gav 250 av 250 i vardera gruppen. Kundbyten under samtidig last tog 35 och 36 sekunder. Se slutprov-omgang-103.md.

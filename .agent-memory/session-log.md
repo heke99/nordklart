@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med e66a1055
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70 har lokala omprov av sidomeny, kundbyten och startsidans rapporter. Å1 visar provtid och moms enligt beställningen och förklarar köpstopp. Å3 tar hänsyn till frivillig revision och kräver en avgjord bedömning när ett svar saknas.
+
 ## 2026-12-30 — omprov till och med 9d166c7c
 
 307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
