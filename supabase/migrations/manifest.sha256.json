@@ -2861,6 +2861,16 @@
       "file": "20261230090000_checkout_amounts.sql",
       "version": "20261230090000",
       "sha256": "37e475c05e61952b8d77f8853cc25497c123fea2eb29fc8f89166862f7263bdc"
+    },
+    {
+      "file": "20261230103000_company_list_set.sql",
+      "version": "20261230103000",
+      "sha256": "e0f7d4510bd49a945e4ba9a16a1c3ff60d126ba10620acd58f02e7bdbba2c256"
+    },
+    {
+      "file": "20261230104500_disposal_corrections.sql",
+      "version": "20261230104500",
+      "sha256": "0f4183fe3219ac7458bd1490f9c36228e68dda7e78daf99dcdcff12cd1478685"
     }
   ]
 }

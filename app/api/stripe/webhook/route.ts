@@ -30,8 +30,10 @@ type StripeObject = {
   subtotal?: number | null
   total?: number | null
   total_excluding_tax?: number | null
+  tax?: number | null
   total_taxes?: Array<{ amount: number }> | null
   total_tax_amounts?: Array<{ amount: number }> | null
+  automatic_tax?: { enabled?: boolean; status?: string | null } | null
   amount_subtotal?: number | null
   amount_total?: number | null
   total_details?: { amount_tax?: number | null } | null
@@ -210,7 +212,11 @@ export async function POST(request: Request) {
 
   const service = createServiceClient()
   const object = event.data?.object || {}
-  if (!object.id) return NextResponse.json({ error: 'Stripe event object is missing an id.' }, { status: 400 })
+  // An upcoming invoice is a preview and may have no persistent invoice id.
+  const invoicePreview = event.type === 'invoice.upcoming'
+  if (!event.data?.object || (!object.id && !invoicePreview)) {
+    return NextResponse.json({ error: 'Stripe event object is missing an id.' }, { status: 400 })
+  }
   // Subscription metadata is copied to the invoice's subscription details.
   // The invoice itself need not carry the Nordklart checkout metadata.
   const companyId = companyIdFromMetadata(object.metadata) ?? (event.type.startsWith('invoice.')
@@ -272,6 +278,12 @@ export async function POST(request: Request) {
       await service.rpc('stripe_recover_checkout_reference', { p_stripe_event_id: event.id }).throwOnError()
     }
     if (isSettledCheckout(event, object)) {
+      // A reported zero tax can be correct. An explicit calculation failure
+      // needs reconciliation before granting access or replacing a plan.
+      if (object.automatic_tax?.enabled && (object.automatic_tax.status === 'failed' ||
+          object.automatic_tax.status === 'requires_location_inputs')) {
+        throw new Error('STRIPE_CHECKOUT_TAX_UNRESOLVED')
+      }
       const newSubscriptionId = subscriptionIdFromObject(object)
       const isBaseCheckout = object.metadata?.nordklart_checkout_kind === 'subscription' && companyId && newSubscriptionId
       await service.rpc('stripe_finalize_checkout_v2', {
@@ -326,11 +338,14 @@ export async function POST(request: Request) {
     ) {
       const lifecycle = await applyOneTimeLifecycle(service, event, object)
       ignored = lifecycle?.reason === 'subscription_invoice'
-    } else if (event.type.startsWith('invoice.')) {
+    } else if (event.type.startsWith('invoice.') && !invoicePreview) {
       const subscriptionId = subscriptionIdFromObject(object)
       const taxes = object.total_taxes ?? object.total_tax_amounts
-      const tax = taxes?.reduce((sum, item) => sum + item.amount, 0) ?? object.total_details?.amount_tax
       const total = object.total ?? object.amount_total
+      // Older invoice snapshots carry a scalar tax. Derive a missing tax
+      // only from the two post-discount totals, never from amount_due.
+      const tax = taxes?.reduce((sum, item) => sum + item.amount, 0) ?? object.total_details?.amount_tax ??
+        object.tax ?? (total != null && object.total_excluding_tax != null ? total - object.total_excluding_tax : null)
       await service.rpc('stripe_record_invoice_event_v2', {
         p_stripe_event_id: event.id,
         p_stripe_invoice_id: object.id,
