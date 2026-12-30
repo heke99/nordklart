@@ -28,3 +28,15 @@ Lokalt omprov i arbetskopian från `f640292`. [Ursprungslistan](underlag/schemaa
 ## Avgränsning
 
 VIES och händelsehantering simulerades. Faktisk leverans, registeruppgifter och samtliga dynamiska alternativ återstår att bekräfta. Se [tidigare bevis för F05, R3 och R4](bevis-1.md). Nyinstallation, uppgradering och återställning upprepades inte här. Godkännande av hela [1.01](plan-fynd.md) kräver separat bedömning av dessa prov och drifthistoriken.
+
+## Avstämning av de två listorna den 30 december 2026
+
+`python3 tests/audit/schema-coverage.py` jämför tabell och fält i båda riktningarna. Alla 33 kombinationer i [ursprungslistan](underlag/schemaavvikelser.tsv) finns i [den utökade listan](underlag/tryck-schema.tsv). Följande tre finns bara i den utökade listan med 36 kombinationer.
+
+| Tabell och kolumn | Lokalt beslut | Migration |
+|---|---|---|
+| company_settings.bank_name | Banknamn sparas i bolagets inställningar | 20261229110000_customer_invoice_contract.sql |
+| invoices.ore_rounding | Fakturans eget avrundningsval är valfritt för äldre poster | 20261229110000_customer_invoice_contract.sql |
+| company_settings.preliminary_tax_monthly | Noll kronor skiljs från saknat månadsbelopp | 20261229192200_preliminary_tax_monthly.sql |
+
+Jämförelsen gäller fältlistornas täckning. Den avgör inte vilka dynamiska alternativ eller externa uppgifter som gäller i drift.

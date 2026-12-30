@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 2e68b10
+
+Omprovet av kodversion `2e68b10` omfattade 7 998 av 7 998 godkända enhetsprov i 653 filer. PostgreSQL gav 1 017 av 1 017 godkända i 160 filer efter migration 568. Alla 73 integrationsprov godkändes med lokal PostgREST, liksom fyra särskilda prov med högst 350 rader per svar. Samtliga tolv webbläsarskript godkändes efter omprov av berörda vyer. Bygget med syntetisk konfiguration gav 363 av 363 statiska sidor. Prisuppslaget saknade svar i den miljön. Typkontroll och projektkontroller passerade. ESLint rapporterade tre befintliga varningar för fetchData i andra rapportvyer.
+
 ## 2026-12-30 — omprov till och med 0201b81
 
 111 enhetsprov i 16 filer och 70 integrationsprov med PostgreSQL och PostgREST godkända. Separat omprov med 350 rader per svar gav alla 1 001 kunder och 1 001 banktransaktioner i ZIP. HTTP-provet gav 50 av 50 svar efter avbrott och 50 av 50 efter återhämtning. Typkontroll, ESLint på ändrad kod och check:guards godkända. Se docs/audits/system/slutprov-omgang-80.md.

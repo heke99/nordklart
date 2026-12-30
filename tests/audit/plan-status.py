@@ -105,9 +105,28 @@ def export(folder):
             for record in rows:
                 writer.writerow([cell.replace("`", "") for cell in record])
 
-    def display(text):
-        return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
+    # Embed each cited report once, including sources for the outstanding
+    # checks. Keep source text inert even when it contains markup or scripts.
+    sources = {}
 
+    def reference(match):
+        label, name, section = match.groups()
+        path = (docs / name).resolve()
+        assert path.is_relative_to(docs) and path.is_file(), name
+        if name not in sources:
+            ident = f"source-{len(sources)}"
+            content = html.escape(path.read_text(encoding="utf-8-sig"))
+            sources[name] = (ident, f'<template id="{ident}">{content}</template>')
+        ident = sources[name][0]
+        anchor = html.escape(section or "")
+        return (f'<button type="button" class="reference" data-source="{ident}" '
+                f'data-section="{anchor}" data-name="{html.escape(name)}">{label}</button>')
+
+    def display(text):
+        value = re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
+        return re.sub(r"\[([^\]]+)\]\(([\w./-]+\.(?:md|tsv))(?:#([\w-]+))?\)", reference, value)
+
+    overview = display("[Alla återstående slutprov](slutprov.md) · [Senaste omgången](slutprov-omgang-84.md)")
     blocks = []
     for key, priority, work, title, state, fix, test, todo in records:
         blocks.append(f"""
@@ -125,6 +144,8 @@ def export(folder):
     summary = " · ".join(f"{s} ({totals[s]})" for s in states if totals[s])
     template = template.replace("<!--totals-->", f"<strong>{summary}</strong>.")
     report = template.replace("<!--status-->", options).replace("<!--rows-->", "".join(blocks))
+    report = report.replace("<!--overview-->", overview)
+    report = report.replace("<!--sources-->", "".join(item[1] for item in sources.values()))
     (folder / "Nordklart-omprov.html").write_text(report, encoding="utf-8")
 
 

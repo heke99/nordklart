@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-30 — omprov till och med 2e68b10
+
+Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera historisk löneavstämning F100, AGI-kvittens L1, moms och leverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.
+
 ## 2026-12-30 — omprov till och med 0201b81
 
 Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera historisk avstämning av lön F100, AGI-kvittens L1, moms och fullföljt testköp Å1, individuellt NE-underlag B7 samt oberoende v2-kvitto D2.

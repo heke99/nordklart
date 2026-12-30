@@ -9,10 +9,25 @@ Kör `python3 tests/audit/plan-status.py` för att kontrollera att alla ID finns
 De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis-ekonomi.md), [köp, bokslut och årsredovisning](bevis-ar.md) och [lön, webb och drift](bevis-lon-webb.md). De har företräde framför de tidigare gruppanteckningarna nedan. Lokalt verifierad gäller precis den prövade situationen. Delvis anger ett kvarstående steg i fyndet. Blockerad kräver ett externt underlag. För avskrivning behövs ett dokumenterat motbevis.
 
 - Kör `python3 tests/audit/plan-status.py --export ../` från projektroten för att kontrollera unika ID, arbetsnummer och obligatoriska fält samt skapa ett sökbart HTML-register och semikolonseparerade CSV-filer. `Nordklart-kvar.csv` innehåller bara delvis verifierade och blockerade fynd i prioritetsordning. Kontrollen avser täckning. Den avgör inte om rättningen är ekonomiskt riktig.
+- Kör `python3 tests/audit/plan-browser.py` efter export för att kontrollera filtrering och att underlagen öppnas utan nätanslutning i Chromium.
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 0201b81 den 30 december 2026
+## Verifiering till och med 2e68b10 den 30 december 2026
+
+**295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [samtliga 22 slutprov](slutprov.md) och [skattekonto, SIE, årsredovisning och abonnemang](slutprov-omgang-84.md).
+
+F06 stämmer av skattekontot även efter korta svar och använder svensk midnatt. Migration 568 skyddar mot dubbelkoppling. F17 räknar även konteringsrader i SIE, F70 läser hela bolagslistan och F111 delar kontovalet och F127/F142 tar bort dubbla momsrapporter efter rättelse. Å3, Å4 och F140 förtydligar K3, stoppar motstridig historik och skiljer intyget från utkast. KÖP-8 stoppar fel period vid sen uppsägning. Alla 317 fynd har spårbara filhänvisningar i båda beviskolumnerna.
+
+Omprovet av kodversion `2e68b10` omfattade 7 998 av 7 998 godkända enhetsprov i 653 filer. PostgreSQL gav 1 017 av 1 017 godkända i 160 filer efter migration 568. Alla 73 integrationsprov godkändes med lokal PostgREST, liksom fyra särskilda prov med högst 350 rader per svar. Samtliga tolv webbläsarskript godkändes efter omprov av berörda vyer. Bygget med syntetisk konfiguration gav 363 av 363 statiska sidor. Prisuppslaget saknade svar i den miljön. Typkontroll och projektkontroller passerade. ESLint rapporterade tre befintliga varningar för fetchData i andra rapportvyer.
+
+Se docs/audits/system/slutprov.md för 22 återstående ID. Prioritera historisk löneavstämning F100, AGI-kvittens L1, moms och leverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Skrivskyddad summering 01.46 UTC gav noll kopplade skattekontorader. Upprepa dubblettkontrollen före installation av 568. Exakta sidantal ger ingen gemensam ögonblicksbild. Testpriserna hos Stripe saknar fortfarande verifierad moms och full leverans.
+
+## Tidigare verifiering till och med 0201b81 den 30 december 2026
 
 **295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

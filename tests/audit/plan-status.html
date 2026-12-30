@@ -29,11 +29,19 @@ h3{margin:12px 0 2px;font-size:16px}
 small{color:#336470}
 code{font-size:.92em;color:#205776}
 @media(max-width:700px){summary{grid-template-columns:1fr}summary span{text-align:left}article{padding:0 15px 10px}}
+.reference{padding:0;border:0;background:transparent;color:#075846;text-decoration:underline;text-underline-offset:3px;text-align:left}
+dialog{border:0;border-radius:12px;width:min(900px,96vw);max-height:90dvh;padding:0;color:inherit}
+dialog::backdrop{background:#142c39a6}
+dialog header{position:sticky;top:0;background:#f1f5f4;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;overflow-wrap:anywhere;letter-spacing:normal}
+dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:18px}
+dialog pre span{display:block;scroll-margin-top:106px}
+dialog pre .heading{font-weight:bold;font-size:1.13em;color:#075846}
 </style>
 <header>NORDKLART &nbsp; / &nbsp; SYSTEMGRANSKNING</header>
 <h1>Omprov per fynd</h1>
 <p>317 fynd i 50 arbeten. <!--totals--> Öppna en rad för att se åtgärden, vad som provats och vad som återstår.</p>
 <p><strong>Lokalt verifierad</strong> gäller det beskrivna provet. <strong>Delvis</strong> innebär att någon del saknar slutbevis. <strong>Blockerad</strong> kräver extern information eller åtkomst. Ett godkänt lokalt prov innebär inget godkännande för drift.</p>
+<p><!--overview--></p>
 <form onsubmit="return false">
   <label>Sök fynd eller arbete<input id="query" type="search" placeholder="ID, rubrik, testfil …"></label>
   <label>Prioritet<select id="priority"><option value="">Alla prioriteter</option><option>P0</option><option>P1</option><option>P2</option><option>Utred</option></select></label>
@@ -42,7 +50,39 @@ code{font-size:.92em;color:#205776}
 </form>
 <output aria-live="polite">317 fynd</output>
 <main><!--rows--></main>
+<dialog aria-labelledby="document-name">
+  <header><span id="document-name"></span><button type="button" autofocus>Stäng</button></header>
+  <pre></pre>
+</dialog>
+<!--sources-->
 <script>
+const reader = document.querySelector('dialog')
+reader.querySelector('button').addEventListener('click', () => reader.close())
+document.addEventListener('click', event => {
+  const button = event.target.closest('.reference')
+  if (!button) return
+  const {name, source, section} = button.dataset
+  const text = document.getElementById(source).content.textContent
+  reader.querySelector('#document-name').textContent = name
+  const body = reader.querySelector('pre')
+  body.replaceChildren()
+  let target
+  for (const line of text.split('\n')) {
+    const row = document.createElement('span')
+    const heading = line.match(/^#+ (.*)/)
+    row.textContent = heading ? heading[1] : line || ' '
+    if (heading) {
+      row.className = 'heading'
+      const slug = heading[1].toLowerCase().replace(/[^a-z0-9åäö -]/g,'').replaceAll(' ', '-')
+      if (section && section === slug) target = row
+    }
+    body.append(row)
+  }
+  reader.showModal()
+  reader.scrollTop = 0
+  target?.scrollIntoView()
+})
+
 const form = document.querySelector('form')
 const query = document.querySelector('#query')
 const priority = document.querySelector('#priority')

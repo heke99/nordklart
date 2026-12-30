@@ -1,6 +1,6 @@
 # Underlag för återstående slutprov
 
-Ögonblicksbild efter kodversion `0201b81` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [register och drift](slutprov-omgang-80.md), [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md), [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
+Ögonblicksbild efter kodversion `2e68b10` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [skattekonto, SIE och intyg](slutprov-omgang-84.md), [register och drift](slutprov-omgang-80.md), [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md), [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
 
 Använd isolerade testkonton och syntetiska företag för tjänsteprov. För historisk avstämning behövs befintliga, vid behov avidentifierade, originalunderlag. Dokumentera version, miljö, testperiod, förväntat och faktiskt utfall, avvikelse och granskare. Registrera aldrig ny betalning eller skicka in en handling för att kontrollera en gammal händelse.
 
@@ -19,13 +19,13 @@ Använd isolerade testkonton och syntetiska företag för tjänsteprov. För his
 | ID | Ansvar | Underlag och godkänt utfall |
 |---|---|---|
 | KÖP-6 | Betalning | Två testbetalningar följda av återbetalning och sena händelser i omvänd ordning ska ge rätt order, saldo och behörighet utan dubbel leverans. |
-| KÖP-8 | Avtal | Jämför kundavtal, prisvy, nästa faktura och provtid vid planbyte, sen handläggning och uppsägning. Kontrollera flera enheter. |
+| KÖP-8 | Avtal | Jämför kundavtal, prisvy, nästa faktura och provtid vid planbyte, sen handläggning och uppsägning. Kontrollera flera enheter och avbrott mellan två tillägg. |
 | Å3 | Redovisning | Dokumentera regelverk och revisionsplikt per företag och räkenskapsår före köp. Pröva gränsfall för övergången 2025–2026 i båda köpsätten. K3 är ett utkast. |
 | Å4 | Redovisning | Jämför bolagsspecifika noter, jämförelsetal, förändrad omsättning och fritext mot underlag. Följ varje relevant beloppsrad i PDF och iXBRL. Kontrollera även grupper med noll i netto och validera för rätt taxonomi. |
 | F140 | Firmatecknare och redovisning | Kontrollera elektronisk underskrift på oförändrat original, företrädare, individuell dag, stämma, intyg och arkiverad kopia. Ett ändrat original kräver ny kontroll. |
 | B8 | Redovisning | Kontrollera komplett daterat, undertecknat och arkiverat K1 mot rätt låst verifikat. Äldre år och ordinarie årsbokslut behöver färdigställas separat. Kontrollera återläsning efter arkivering. |
 | F05 | Ekonomi och integration | Följ kvarvarande dynamiska frågor från inmatning till återläsning. Jämför bolagsuppgifter med register och bekräfta positiv VIES-kontroll av relevant registrering samt leverans av valda aviseringar. Se [tabellförteckningen](schema-floden.md). |
-| F06 | Integration | Bekräfta separata testanslutningar, behörigheter, momsstatus och skattekontohändelser. Pröva avbrott och omförsök mot testtjänst. Stäm av senaste utkast innan omsparning. |
+| F06 | Integration | Upprepa dubblettkontroll inför 568. Bekräfta separata testanslutningar, behörigheter, momsstatus och skattekontohändelser. Pröva avbrott och omförsök mot testtjänst. Stäm av senaste utkast innan omsparning. |
 | F101 | Bank | Kontrollera ersättningstjänst, bankkalender och bryttid mot bankens provsvar. Filens planerade dag och verkligt genomförandedatum måste särskiljas. |
 | R2 | Lön | AGI utan kvitto ska ha öppen frist. Stäm av rätt period och kvittens efter underskrift i testmiljö, även när beskedet kommer två gånger. |
 
