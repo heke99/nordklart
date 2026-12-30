@@ -90,6 +90,8 @@ async function check(browser, width, actor, client, ready, round) {
     console.log(JSON.stringify({ width, teamPrefetch, totalPrefetch: [...prefetch.values()].reduce((a, b) => a + b, 0) }))
     if (process.argv.includes('--menu') && !mobile) {
       assert.equal(teamPrefetch, 0, 'Unexpected automatic team request')
+      // The team link belongs to the agency menu. /app shows the client menu.
+      await page.goto(origin + '/agency/clients', { waitUntil: 'domcontentloaded' })
       await page.locator('aside:visible a[href="/agency/team"]').click()
       await page.getByRole('heading', { name: 'Byråteam', exact: true }).waitFor()
       assert.equal(new URL(page.url()).pathname, '/agency/team')
