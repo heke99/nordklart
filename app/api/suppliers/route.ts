@@ -1,3 +1,4 @@
+import { registerList } from '@/lib/api/register-list'
 import { NextResponse } from 'next/server'
 import { eventBus } from '@/lib/events'
 import { ensureInitialized } from '@/lib/init'
@@ -11,16 +12,13 @@ ensureInitialized()
 
 export const GET = withRouteContext(
   'supplier.list',
-  async (_request, ctx) => {
+  async (request, ctx) => {
     const { supabase, companyId, log, requestId } = ctx
 
-    const { data, error } = await supabase
-      .from('suppliers')
-      .select('*')
-      .eq('company_id', companyId)
-      .order('name', { ascending: true })
-
-    if (error) {
+    let data
+    try {
+      data = await registerList<unknown>(supabase, companyId, 'suppliers', new URL(request.url).searchParams)
+    } catch (error) {
       log.error('supplier list failed', error)
       return errorResponse(error, log, { requestId })
     }
@@ -63,7 +61,7 @@ export const POST = withRouteContext(
         iban: body.iban,
         bic: body.bic,
         default_expense_account: body.default_expense_account,
-        default_payment_terms: body.default_payment_terms || 30,
+        default_payment_terms: body.default_payment_terms ?? 30,
         default_currency: body.default_currency || 'SEK',
         notes: body.notes,
       })

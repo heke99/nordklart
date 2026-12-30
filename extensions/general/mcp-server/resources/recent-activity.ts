@@ -17,7 +17,7 @@ export const recentActivityResource: McpResource = {
         .limit(limit),
       supabase
         .from('invoices')
-        .select('id, invoice_number, customer_id, invoice_date, due_date, total_amount, currency, status, created_at')
+        .select('id, invoice_number, customer_id, invoice_date, due_date, total_amount:total, currency, status, created_at')
         .eq('company_id', companyId)
         .order('created_at', { ascending: false })
         .limit(limit),

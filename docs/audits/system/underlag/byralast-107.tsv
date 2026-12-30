@@ -1,0 +1,16 @@
+version	profil	samtidiga	vy	antal	godkända	utfall	p50_ms	p95_ms	max_ms	transaktioner	återställda	temp_byte
+8de36b6e	kundbyte new107a	248	Kundfakturor	50	50	ok=50	13676	14303	14327	4385	0	0
+8de36b6e	kundbyte new107a	248	Leverantörsfakturor	50	50	ok=50	13657	14290	14339	-	-	-
+8de36b6e	kundbyte new107a	248	Kontoplan	50	50	ok=50	13676	14279	14317	-	-	-
+8de36b6e	kundbyte new107a	248	Verifikationer	49	49	ok=49	13693	14320	14337	-	-	-
+8de36b6e	kundbyte new107a	248	Kundbolag	49	49	ok=49	20014	20456	20590	-	-	-
+8de36b6e	kundbyte new107b	248	Kundfakturor	50	50	ok=50	7787	10514	10525	4405	0	0
+8de36b6e	kundbyte new107b	248	Leverantörsfakturor	50	50	ok=50	7791	10505	10552	-	-	-
+8de36b6e	kundbyte new107b	248	Kontoplan	50	50	ok=50	8548	10538	10543	-	-	-
+8de36b6e	kundbyte new107b	248	Verifikationer	49	49	ok=49	10158	10536	10575	-	-	-
+8de36b6e	kundbyte new107b	248	Kundbolag	49	49	ok=49	17276	17532	17565	-	-	-
+8de36b6e	kundbyte new107c	248	Kundfakturor	50	50	ok=50	10629	11031	11073	4640	0	0
+8de36b6e	kundbyte new107c	248	Leverantörsfakturor	50	50	ok=50	10637	11061	11070	-	-	-
+8de36b6e	kundbyte new107c	248	Kontoplan	50	50	ok=50	10648	11034	11066	-	-	-
+8de36b6e	kundbyte new107c	248	Verifikationer	49	49	ok=49	10654	11069	11083	-	-	-
+8de36b6e	kundbyte new107c	248	Kundbolag	49	49	ok=49	15927	16100	16149	-	-	-

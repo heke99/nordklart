@@ -27,6 +27,7 @@ export const POST = withRouteContext(
       if (error instanceof AnnualReportFinalizationError) {
         return errorResponseFromCode('VALIDATION_FAILED', log, {
           requestId,
+          messageSv: `${error.message} Kontrollera punkterna i förhandsgranskningen.`,
           details: {
             reason: error.message,
             preflight: error.report,

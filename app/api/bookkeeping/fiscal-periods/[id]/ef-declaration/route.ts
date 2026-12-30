@@ -1,3 +1,5 @@
+import { buildEfPreview } from '@/lib/bokslut/enskild-firma/ef-declaration-preview'
+import { efQueryInput } from '@/lib/bokslut/enskild-firma/ef-input'
 import { NextResponse } from 'next/server'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
@@ -15,7 +17,7 @@ import { upsertTaxDeclarationProject } from '@/lib/tax-declaration/adjustments'
  */
 export const GET = withRouteContext(
   'tax_declaration.ef_preview',
-  async (_request, ctx, { params }: { params: Promise<{ id: string }> }) => {
+  async (request, ctx, { params }: { params: Promise<{ id: string }> }) => {
     const { id } = await params
     const { user, supabase, companyId, log, requestId } = ctx
     const opLog = log.child({ periodId: id })
@@ -27,6 +29,10 @@ export const GET = withRouteContext(
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
 
+      const input = efQueryInput(new URL(request.url).searchParams)
+      if (!input) {
+        return NextResponse.json({error:'Ogiltiga NE-uppgifter. Kontrollera kategori och ange belopp i hela kronor.'}, {status:400})
+      }
       const declaration = await generateNEDeclaration(supabase, companyId, id)
       const readiness = declaration.taxAnalysis
       if (readiness) {
@@ -42,7 +48,9 @@ export const GET = withRouteContext(
           readiness.issues.filter((item) => item.severity === 'warning'),
         )
       }
-      return NextResponse.json({ data: declaration })
+      return NextResponse.json({ data: { ...declaration, ...buildEfPreview(declaration, input) } }, {
+        headers: { 'Cache-Control': 'private, no-store' },
+      })
     } catch (err) {
       const message = err instanceof Error ? err.message : ''
       if (/not found/i.test(message)) return errorResponseFromCode('PERIOD_NOT_FOUND', opLog, { requestId })

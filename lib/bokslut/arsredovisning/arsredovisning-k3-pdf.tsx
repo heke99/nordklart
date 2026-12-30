@@ -1,3 +1,9 @@
+import { liquidationProblem } from './k2-integrity'
+import { managementEvents } from './management-events'
+import { overviewCells } from './overview'
+import { labelWithNotes } from './note-references'
+import { annualPdfDates, signatureCaption } from './annual-deadlines'
+import { cashFlowRows } from '@/lib/reports/cash-flow-rows'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import type { ArsredovisningData } from './types'
 import { formatAnnualReportAmount, normalizeAnnualReportText } from './format'
@@ -209,12 +215,12 @@ export function ArsredovisningK3PDF({
   isDraft?: boolean
   draftBlockers?: string[]
 }) {
-  const latestSignatureDate = data.signatures
-    .map((signature) => signature.signed_at?.slice(0, 10) ?? null)
-    .filter((value): value is string => Boolean(value))
-    .sort()
-    .at(-1) ?? null
-
+  if (!isDraft) {
+    const problem = liquidationProblem(data)
+    if (problem) throw new Error(problem.message)
+  }
+  const events = managementEvents(data.forvaltningsberattelse)
+  const dates = annualPdfDates(data, isDraft)
   return (
     <Document>
       {/* Cover */}
@@ -226,11 +232,25 @@ export function ArsredovisningK3PDF({
             för räkenskapsåret {data.fiscal_period.period_start} - {data.fiscal_period.period_end}
           </Text>
           <Text style={styles.k3Banner}>Upprättad enligt K3 (BFNAR 2012:1)</Text>
-          <Text style={styles.paragraph}>{data.company.name}</Text>
-          <Text style={styles.paragraph}>Organisationsnummer: {data.company.org_number}</Text>
+          <Text style={styles.paragraph}>{clean(data.company.name)}</Text>
+          <Text style={styles.paragraph}>Organisationsnummer: {clean(data.company.org_number)}</Text>
+          {data.company.prior_legal_name ? (
+            <Text style={styles.paragraph}>Tidigare företagsnamn: {clean(data.company.prior_legal_name)}</Text>
+          ) : null}
           {data.company.city && (
-            <Text style={styles.paragraph}>Säte: {data.company.city}</Text>
+            <Text style={styles.paragraph}>Säte: {clean(data.company.city)}</Text>
           )}
+          {data.company.in_liquidation === true ? (
+            <Text style={styles.paragraph}>Bolaget är i likvidation.</Text>
+          ) : null}
+          {isDraft && draftBlockers.length > 0 ? (
+            <View style={{ marginTop: 40 }}>
+              <Text style={styles.sectionTitle}>Kvarvarande blockerare</Text>
+              {draftBlockers.map((blocker, index) => (
+                <Text key={index} style={styles.paragraph}>• {normalizeAnnualReportText(blocker)}</Text>
+              ))}
+            </View>
+          ) : null}
         </View>
       </Page>
 
@@ -240,16 +260,19 @@ export function ArsredovisningK3PDF({
         <Text style={styles.sectionTitle}>Förvaltningsberättelse</Text>
 
         <Text style={styles.sectionTitle}>Verksamhet</Text>
-        <Text style={styles.paragraph}>{data.forvaltningsberattelse.description}</Text>
+        <Text style={styles.paragraph}>{normalizeAnnualReportText(data.forvaltningsberattelse.description)}</Text>
 
         <Text style={styles.sectionTitle}>Väsentliga händelser under räkenskapsåret</Text>
-        <Text style={styles.paragraph}>{data.forvaltningsberattelse.important_events}</Text>
+        <Text style={styles.paragraph}>{events.events}</Text>
+        {!!events.turnover && (
+          <Text style={styles.paragraph}>{events.turnover}</Text>
+        )}
 
-        {data.forvaltningsberattelse.kontrollbalans_required && (
+        {!!events.capital && (
           <>
             <Text style={styles.sectionTitle}>Kontrollbalansräkning</Text>
             <Text style={styles.paragraph}>
-              Kontrollbalansräkning har upprättats under räkenskapsåret enligt ABL 25 kap.
+              {events.capital}
             </Text>
           </>
         )}
@@ -264,11 +287,7 @@ export function ArsredovisningK3PDF({
         {data.forvaltningsberattelse.flerarsoversikt.map((row) => (
           <View key={row.year} style={styles.tableRow}>
             <Text style={styles.colLabel}>{row.year}</Text>
-            <Text style={styles.colAmount}>{row.data_missing ? 'Saknas' : fmt(row.net_revenue)}</Text>
-            <Text style={styles.colAmount}>{row.data_missing ? 'Saknas' : fmt(row.result_after_financial)}</Text>
-            <Text style={styles.colAmount}>
-              {row.data_missing ? 'Saknas' : row.soliditet_pct === null ? '—' : row.soliditet_pct.toFixed(1)}
-            </Text>
+            {overviewCells(row).map((value, i) => <Text key={i} style={styles.colAmount}>{value}</Text>)}
           </View>
         ))}
 
@@ -280,7 +299,7 @@ export function ArsredovisningK3PDF({
       <Page size="A4" style={styles.page}>
         <PageChrome data={data} isDraft={isDraft} pageLabel="Resultaträkning" />
         <Text style={styles.sectionTitle}>Resultaträkning (kr)</Text>
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{data.fiscal_period.name}</Text>
           {data.prior_period ? (
@@ -288,12 +307,12 @@ export function ArsredovisningK3PDF({
           ) : null}
         </View>
         {data.resultatrakning.map((line, i) => (
-          <View key={i} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
-            <Text style={styles.colLabel}>{line.label}</Text>
+          <View key={i} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+            <Text style={styles.colLabel}>{labelWithNotes(data, line.label)}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>
-                {line.prior_amount != null ? fmt(line.prior_amount) : '—'}
+                {line.prior_amount != null ? fmt(line.prior_amount) : 'Saknas'}
               </Text>
             ) : null}
           </View>
@@ -304,7 +323,7 @@ export function ArsredovisningK3PDF({
       <Page size="A4" style={styles.page}>
         <PageChrome data={data} isDraft={isDraft} pageLabel="Balansräkning" />
         <Text style={styles.sectionTitle}>Tillgångar (kr)</Text>
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{data.fiscal_period.period_end}</Text>
           {data.prior_period ? (
@@ -312,14 +331,14 @@ export function ArsredovisningK3PDF({
           ) : null}
         </View>
         {data.balansrakning.assets.map((line, i) => (
-          <View key={i} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+          <View key={i} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>
-              {line.label}
+              {labelWithNotes(data, line.label)}
             </Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>
-                {line.prior_amount != null ? fmt(line.prior_amount) : '—'}
+                {line.prior_amount != null ? fmt(line.prior_amount) : 'Saknas'}
               </Text>
             ) : null}
           </View>
@@ -331,21 +350,21 @@ export function ArsredovisningK3PDF({
             <Text style={styles.colAmount}>
               {data.balansrakning.total_assets_prior != null
                 ? fmt(data.balansrakning.total_assets_prior)
-                : '—'}
+                : 'Saknas'}
             </Text>
           ) : null}
         </View>
 
         <Text style={styles.sectionTitle}>Eget kapital och skulder (kr)</Text>
         {data.balansrakning.equity_liabilities.map((line, i) => (
-          <View key={i} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+          <View key={i} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>
-              {line.label}
+              {labelWithNotes(data, line.label)}
             </Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>
-                {line.prior_amount != null ? fmt(line.prior_amount) : '—'}
+                {line.prior_amount != null ? fmt(line.prior_amount) : 'Saknas'}
               </Text>
             ) : null}
           </View>
@@ -357,7 +376,7 @@ export function ArsredovisningK3PDF({
             <Text style={styles.colAmount}>
               {data.balansrakning.total_equity_liabilities_prior != null
                 ? fmt(data.balansrakning.total_equity_liabilities_prior)
-                : '—'}
+                : 'Saknas'}
             </Text>
           ) : null}
         </View>
@@ -411,16 +430,22 @@ export function ArsredovisningK3PDF({
               {fmt(data.kassaflodesanalys.lopande.delta_kortfristiga_skulder)}
             </Text>
           </View>
-          <View style={styles.tableRow}>
-            <Text style={styles.colLabel}>Betald inkomstskatt</Text>
-            <Text style={styles.colAmount}>
-              {fmt(data.kassaflodesanalys.lopande.skatt_betald)}
-            </Text>
-          </View>
+          {cashFlowRows(data.kassaflodesanalys).operating.map(({ label, amount }) => (
+            <View key={label} style={styles.tableRow}>
+              <Text style={styles.colLabel}>{label}</Text>
+              <Text style={styles.colAmount}>{fmt(amount)}</Text>
+            </View>
+          ))}
           <View style={styles.tableRowSubtotal}>
             <Text style={styles.colLabel}>Kassaflöde från den löpande verksamheten</Text>
             <Text style={styles.colAmount}>{fmt(data.kassaflodesanalys.lopande.total)}</Text>
           </View>
+          {cashFlowRows(data.kassaflodesanalys).included.map(({ label, amount }) => (
+            <View key={label} style={styles.tableRow}>
+              <Text style={styles.colLabel}>{label}</Text>
+              <Text style={styles.colAmount}>{fmt(amount)}</Text>
+            </View>
+          ))}
 
           <Text style={styles.sectionTitle}>Investeringsverksamheten</Text>
           <View style={styles.tableRow}>
@@ -443,12 +468,12 @@ export function ArsredovisningK3PDF({
           </View>
 
           <Text style={styles.sectionTitle}>Finansieringsverksamheten</Text>
-          <View style={styles.tableRow}>
-            <Text style={styles.colLabel}>Förändring av lån</Text>
-            <Text style={styles.colAmount}>
-              {fmt(data.kassaflodesanalys.finansierings.delta_lan)}
-            </Text>
-          </View>
+          {cashFlowRows(data.kassaflodesanalys).loans.map(({ label, amount }) => (
+            <View key={label} style={styles.tableRow}>
+              <Text style={styles.colLabel}>{label}</Text>
+              <Text style={styles.colAmount}>{fmt(amount)}</Text>
+            </View>
+          ))}
           <View style={styles.tableRow}>
             <Text style={styles.colLabel}>Utbetald utdelning</Text>
             <Text style={styles.colAmount}>
@@ -560,7 +585,7 @@ export function ArsredovisningK3PDF({
         <Text style={styles.sectionTitle}>Underskrifter</Text>
         <Text style={styles.paragraph}>
           {data.company.city ? `${data.company.city}, ` : ''}
-          {latestSignatureDate ?? 'underskriftsdatum saknas'}
+          {dates.report ?? 'årsredovisningens datum saknas'}
         </Text>
         {data.signatures.length > 0 ? (
           data.signatures.map((sig, i) => (
@@ -570,9 +595,7 @@ export function ArsredovisningK3PDF({
               </View>
               <Text style={{ width: 180 }}>
                 {clean(sig.role)}
-                {sig.signed_at
-                  ? ` - signerad ${sig.signed_at.slice(0, 10)}`
-                  : ' - ej signerad'}
+                {signatureCaption(sig.status === 'signed' ? sig.signed_at : null, data.fiscal_period.period_end)}
               </Text>
             </View>
           ))
@@ -593,21 +616,21 @@ export function ArsredovisningK3PDF({
         <PageChrome data={data} isDraft={isDraft} pageLabel="Fastställelseintyg" />
         <Text style={styles.sectionTitle}>Fastställelseintyg</Text>
         <Text style={styles.paragraph}>
-          <FaststallelseText data={data} />
+          <FaststallelseText data={data} dates={dates} />
         </Text>
         <Text style={styles.sectionTitle}>Stämmans beslut om resultatdisposition</Text>
         <Text style={styles.paragraph}>
-          {clean(data.forvaltningsberattelse.agm_result_disposition_decision) || 'Årsstämmans beslut har inte registrerats.'}
+          {dates.meeting ? clean(data.forvaltningsberattelse.agm_result_disposition_decision) : 'Beslutet behöver kontrolleras.'}
         </Text>
         <View style={styles.signatureLine}>
           <View style={styles.signatureSlot}>
             <Text>{clean(data.forvaltningsberattelse.certificate_signer_name) || ' '}</Text>
           </View>
-          <Text style={{ width: 240 }}>{clean(data.forvaltningsberattelse.certificate_signer_role) || 'Styrelseledamot (närvarande vid stämman)'}</Text>
+          <Text style={{ width: 240 }}>{clean(data.forvaltningsberattelse.certificate_signer_role) || 'Roll saknas'}</Text>
         </View>
         <Text style={[styles.paragraph, { marginTop: 30, fontSize: 9, color: '#666' }]}>
           {data.company.city ? `${data.company.city}, ` : ''}
-          datum: {data.forvaltningsberattelse.certificate_signed_at?.slice(0, 10) ?? '____________________'}
+          datum: {dates.certificate ?? '____________________'}
         </Text>
       </Page>
     </Document>

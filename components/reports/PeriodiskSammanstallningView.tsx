@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -57,6 +57,7 @@ export function PeriodiskSammanstallningView() {
   const [year, setYear] = useState(currentYear)
   const [period, setPeriod] = useState(currentQuarter)
   const [data, setData] = useState<PeriodiskSammanstallningReport | null>(null)
+  const pending = useRef<AbortController | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -78,32 +79,41 @@ export function PeriodiskSammanstallningView() {
         { value: 4, label: 'Kvartal 4 (okt-dec)' },
       ]
 
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setPeriod(periodType === 'monthly' ? currentMonth : currentQuarter)
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodType, currentMonth, currentQuarter])
+  useEffect(() => () => pending.current?.abort(), [])
+
+  // CSV must only be available for the period whose report was reviewed.
+  function resetReport() {
+    pending.current?.abort()
+    pending.current = null
+    setData(null)
+    setError(null)
+    setLoading(false)
+  }
 
   const fetchReport = async () => {
+    resetReport()
+    const controller = new AbortController()
+    pending.current = controller
     setLoading(true)
-    setError(null)
     try {
       const res = await fetch(
         `/api/reports/periodisk-sammanstallning?periodType=${periodType}&year=${year}&period=${period}`,
+        { signal: controller.signal },
       )
       const result = await res.json()
-      if (result.error) {
-        setError(typeof result.error === 'string' ? result.error : result.error.message_sv ?? 'Något gick fel.')
+      if (controller.signal.aborted) return
+      if (!res.ok || result.error || !result.data) {
+        setError(typeof result.error === 'string' ? result.error : result.error?.message_sv ?? 'Kunde inte hämta periodisk sammanställning.')
       } else {
         setData(result.data)
       }
     } catch {
-      setError('Kunde inte hämta periodisk sammanställning.')
+      if (!controller.signal.aborted) setError('Kunde inte hämta periodisk sammanställning.')
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted) {
+        pending.current = null
+        setLoading(false)
+      }
     }
   }
 
@@ -128,10 +138,15 @@ export function PeriodiskSammanstallningView() {
         <CardContent>
           <div className="flex flex-wrap items-end gap-4">
             <div>
-              <Label>Periodicitet</Label>
-              <select
+              <Label htmlFor="ps-type">Periodicitet</Label>
+              <select id="ps-type"
                 value={periodType}
-                onChange={e => setPeriodType(e.target.value as PsPeriodType)}
+                onChange={e => {
+                  resetReport()
+                  const next = e.target.value as PsPeriodType
+                  setPeriodType(next)
+                  setPeriod(next === 'monthly' ? currentMonth : currentQuarter)
+                }}
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 <option value="monthly">Månadsvis</option>
@@ -139,20 +154,26 @@ export function PeriodiskSammanstallningView() {
               </select>
             </div>
             <div>
-              <Label>År</Label>
-              <select
+              <Label htmlFor="ps-year">År</Label>
+              <select id="ps-year"
                 value={year}
-                onChange={e => setYear(parseInt(e.target.value))}
+                onChange={e => {
+                  resetReport()
+                  setYear(Number(e.target.value))
+                }}
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
               </select>
             </div>
             <div>
-              <Label>Period</Label>
-              <select
+              <Label htmlFor="ps-period">Period</Label>
+              <select id="ps-period"
                 value={period}
-                onChange={e => setPeriod(parseInt(e.target.value))}
+                onChange={e => {
+                  resetReport()
+                  setPeriod(Number(e.target.value))
+                }}
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
                 {periodOptions.map(opt => (
@@ -169,7 +190,7 @@ export function PeriodiskSammanstallningView() {
 
       {error && (
         <Card>
-          <CardContent className="p-6 flex items-start gap-3 text-destructive">
+          <CardContent role="alert" className="p-6 flex items-start gap-3 text-destructive">
             <AlertCircle className="h-5 w-5 mt-0.5 shrink-0" />
             <div>{error}</div>
           </CardContent>

@@ -13,7 +13,7 @@ import { Loader2, Building2, AlertCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useToast } from '@/components/ui/use-toast'
 import { getBranding } from '@/lib/branding/service'
-import { clearPendingInvite, rememberPendingInvite } from '@/lib/invitations/pending-invite'
+import { clearPendingInvite, rememberPendingInvite, destinationAfterJoin } from '@/lib/invitations/pending-invite'
 
 const branding = getBranding()
 
@@ -94,9 +94,6 @@ export default function InvitePage() {
   const [isSigningUp, setIsSigningUp] = useState(false)
 
   const invitePath = `/invite/${encodeURIComponent(token)}`
-
-  const destinationAfterJoin = (type: 'company' | 'agency', companyId: string | null | undefined) =>
-    type === 'agency' && !companyId ? '/agency' : '/'
 
   const handleAccept = () => {
     // No account yet: create one right here, for the invited e-mail only.
@@ -296,7 +293,7 @@ export default function InvitePage() {
               // logged-in user to /register, which middleware bounces to /.
               <div className="space-y-6">
                 <Card className="p-6">
-                  <div className="flex items-start gap-4">
+                  <div className="flex min-w-0 items-start gap-4 [overflow-wrap:anywhere]">
                     <div className="p-2.5 rounded-lg bg-muted/50">
                       <Building2 className="h-5 w-5 text-muted-foreground" />
                     </div>
@@ -335,7 +332,7 @@ export default function InvitePage() {
               // Signed in as a different user — ask them to sign out first.
               <div className="space-y-6">
                 <Card className="p-6">
-                  <div className="flex items-start gap-4">
+                  <div className="flex min-w-0 items-start gap-4 [overflow-wrap:anywhere]">
                     <div className="p-2.5 rounded-lg bg-muted/50">
                       <Building2 className="h-5 w-5 text-muted-foreground" />
                     </div>
@@ -363,7 +360,7 @@ export default function InvitePage() {
               // Not signed in — email has an existing account, bounce to login.
               <div className="space-y-6">
                 <Card className="p-6">
-                  <div className="flex items-start gap-4">
+                  <div className="flex min-w-0 items-start gap-4 [overflow-wrap:anywhere]">
                     <div className="p-2.5 rounded-lg bg-muted/50">
                       <Building2 className="h-5 w-5 text-muted-foreground" />
                     </div>
@@ -391,7 +388,7 @@ export default function InvitePage() {
               // Not signed in, no existing account — register.
               <div className="space-y-6">
                 <Card className="p-6">
-                  <div className="flex items-start gap-4">
+                  <div className="flex min-w-0 items-start gap-4 [overflow-wrap:anywhere]">
                     <div className="p-2.5 rounded-lg bg-muted/50">
                       <Building2 className="h-5 w-5 text-muted-foreground" />
                     </div>

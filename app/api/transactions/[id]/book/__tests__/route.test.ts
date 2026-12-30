@@ -114,7 +114,7 @@ describe('POST /api/transactions/[id]/book', () => {
   })
 
   it('returns 400 when journal entry creation fails (engine error)', async () => {
-    const tx = makeTransaction({ id: 'tx-1', journal_entry_id: null })
+    const tx = makeTransaction({ id: 'tx-1', amount: -500, journal_entry_id: null })
     enqueue({ data: tx, error: null })
 
     mockCreateJournalEntry.mockRejectedValue(new Error('Entry is not balanced'))
@@ -179,7 +179,7 @@ describe('POST /api/transactions/[id]/book', () => {
   })
 
   it('returns 500 when transaction update fails', async () => {
-    const tx = makeTransaction({ id: 'tx-1', journal_entry_id: null })
+    const tx = makeTransaction({ id: 'tx-1', amount: -500, journal_entry_id: null })
     const je = makeJournalEntry({ id: 'je-new' })
 
     enqueue({ data: tx, error: null })
@@ -196,5 +196,19 @@ describe('POST /api/transactions/[id]/book', () => {
 
     expect(status).toBe(500)
     expect(body.error).toBe('Failed to update transaction')
+  })
+
+  it.each([
+    [{ amount: -499.99 }, 400],
+    [{ amount: 500 }, 400],
+    [{ amount: -500, currency: 'EUR', amount_sek: null, exchange_rate: null }, 400],
+    [{ amount: -500, cash_account_id: 'ca', cash_accounts: { ledger_account: '1932' } }, 400],
+    [{ amount: -500, transaction_voucher_links: [{ journal_entry_id: 'je' }] }, 409],
+  ] as const)('rejects invalid bank leg or allocated transaction %j', async (overrides, status) => {
+    enqueue({ data: { ...makeTransaction(), ...overrides }, error: null })
+    const request = createMockRequest('/api/transactions/tx-1/book', { method: 'POST', body: validBody })
+    const response = await POST(request, createMockRouteParams({ id: 'tx-1' }))
+    expect(response.status).toBe(status)
+    expect(mockCreateJournalEntry).not.toHaveBeenCalled()
   })
 })

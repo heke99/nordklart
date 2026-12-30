@@ -6,14 +6,12 @@
  * Same generator as the dashboard.
  */
 
-import { z } from 'zod'
 import { ok } from '@/lib/api/v1/response'
+import { reportQueries, reportResponses } from '@/lib/api/v1/report-contracts'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { loadPeriodFromQuery, safeGenerate } from '@/lib/api/v1/report-period'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
-
-const IncomeStatementResponse = z.unknown()
 
 registerEndpoint({
   operation: 'reports.income-statement',
@@ -41,7 +39,8 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: IncomeStatementResponse },
+  request: { query: reportQueries['income-statement'] },
+  response: { success: reportResponses['income-statement'] },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(

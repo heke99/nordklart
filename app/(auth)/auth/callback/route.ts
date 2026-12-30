@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
+import { ACTIVITY_COOKIE, serverCookiesSecure, sessionIdleTimeoutMs, supabaseCookieOptions } from '@/lib/auth/session-policy'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
   authCallbackErrorParam,
@@ -27,6 +28,20 @@ function applyPendingCookies(response: NextResponse, cookies: PendingCookie[]) {
     response.cookies.set({ name, value, ...options })
   }
   return response
+}
+
+// NextRequest normalises loopback IPs to localhost. A relative Location
+// keeps the browser on the host that actually received the auth cookies.
+function signupPasswordResponse(cookies: PendingCookie[]) {
+  const response = new NextResponse(null, {
+    status: 307,
+    headers: { Location: '/account/set-password?mode=signup', 'Cache-Control': 'private, no-store' },
+  })
+  response.cookies.set(ACTIVITY_COOKIE, String(Date.now()), {
+    httpOnly: true, secure: serverCookiesSecure(), sameSite: 'lax', path: '/',
+    maxAge: Math.floor(sessionIdleTimeoutMs() / 1000),
+  })
+  return applyPendingCookies(response, cookies)
 }
 
 function callbackFailureResponse(origin: string, errorParam: string, cookies: PendingCookie[]) {
@@ -72,15 +87,17 @@ export async function GET(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: supabaseCookieOptions(serverCookiesSecure()),
       cookies: {
         getAll() {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          pendingCookies.length = 0
           cookiesToSet.forEach((cookie) => {
             request.cookies.set(cookie.name, cookie.value)
-            pendingCookies.push(cookie)
+            const prior = pendingCookies.findIndex(item => item.name === cookie.name)
+            if (prior === -1) pendingCookies.push(cookie)
+            else pendingCookies[prior] = cookie
           })
         },
       },
@@ -176,10 +193,7 @@ export async function GET(request: NextRequest) {
       if (!verified) throw new Error('signup draft could not be verified')
 
       await transitionSignupMetadata(user, signupDraftId)
-      return applyPendingCookies(
-        NextResponse.redirect(new URL('/account/set-password?mode=signup', origin)),
-        pendingCookies,
-      )
+      return signupPasswordResponse(pendingCookies)
     } catch (error) {
       log.error('signup email verification transition failed', error, { userId: user.id })
       await recordAuthCallbackAudit({
@@ -198,10 +212,7 @@ export async function GET(request: NextRequest) {
 
 
   if (flow === 'signup') {
-    return applyPendingCookies(
-      NextResponse.redirect(new URL('/account/set-password?mode=signup', origin)),
-      pendingCookies,
-    )
+    return signupPasswordResponse(pendingCookies)
   }
 
   // A pending company or agency invitation (cookie set by the invite landing

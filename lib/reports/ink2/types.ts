@@ -104,6 +104,8 @@ export interface INK2Rutor {
   '7011': string  // Räkenskapsår fr.o.m. (YYYYMMDD)
   '7012': string  // Räkenskapsår t.o.m. (YYYYMMDD)
   '7104': number  // 1.1 Överskott av näringsverksamhet
+  '7132'?: number // 1.4 SLP, positive basis
+  '7133'?: number // 1.5 SLP, negative basis as magnitude
   '7114': number  // 1.2 Underskott av näringsverksamhet
 }
 
@@ -231,6 +233,7 @@ export interface INK2Declaration {
     isClosed: boolean
   }
   ink2: INK2Rutor
+  pension?: ReturnType<typeof import('./pension').pensionDeclaration>
   ink2r: INK2RRutor
   ink2s: INK2SRutor
   breakdown: Record<INK2RSRUCode, {

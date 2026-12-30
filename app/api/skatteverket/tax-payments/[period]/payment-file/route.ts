@@ -1,7 +1,9 @@
+import { bankgiroLbAvailable } from '@/lib/salary/payment/lb-availability'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
-import { roundOre } from '@/lib/money'
+import { agiDates } from '@/lib/tax/agi-dates'
+import { reconciledAgi } from '@/lib/salary/agi/payment'
 import { generateBankgiroPaymentBgLb } from '@/lib/salary/payment/bg-lb-generator'
 import { generateSkattekontoOcr, SKATTEKONTO_BANKGIRO } from '@/lib/skatteverket/skattekonto-ocr'
 import { validateBankgiroNumber } from '@/lib/bankgiro/luhn'
@@ -22,7 +24,7 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
   'bookkeeping.tax_payments.payment_file',
   async (request, { supabase, companyId }, { params }) => {
   const { period } = await params
-  const periodMatch = /^(\d{4})-(\d{2})$/.exec(period)
+  const periodMatch = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period)
   if (!periodMatch) {
     return NextResponse.json(
       { error: 'Ogiltig period. Använd YYYY-MM (t.ex. 2026-04).' },
@@ -32,14 +34,17 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
   const periodYear = parseInt(periodMatch[1], 10)
   const periodMonth = parseInt(periodMatch[2], 10)
 
-  const { data: agi } = await supabase
+  const { data: agi, error: agiError } = await supabase
     .from('agi_declarations')
-    .select('id, total_tax, total_avgifter')
+    .select('id, employee_count, is_correction, total_tax, total_avgifter, salary_run_id, xml_content, updated_at, tax_paid_at, salary_runs(payment_date,status)')
     .eq('company_id', companyId)
     .eq('period_year', periodYear)
     .eq('period_month', periodMonth)
-    .single()
+    .maybeSingle()
 
+  if (agiError) {
+    return NextResponse.json({ error: 'Kunde inte läsa arbetsgivardeklarationen.' }, { status: 500 })
+  }
   if (!agi) {
     return NextResponse.json(
       { error: `Ingen AGI för perioden ${period}. Generera AGI först.` },
@@ -47,7 +52,14 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
     )
   }
 
-  const totalAmount = roundOre(agi.total_tax + agi.total_avgifter)
+  const run = !Array.isArray(agi.salary_runs) ? agi.salary_runs : agi.salary_runs.length === 1 ? agi.salary_runs[0] : null
+  if (agi.tax_paid_at || run?.payment_date?.slice(0, 7) !== period || run.status !== 'booked') {
+    return NextResponse.json({ error: 'Kontrollera betalningsstatus, utbetalningsmånad och bokföring först.' }, { status: 409 })
+  }
+  if (!await reconciledAgi(supabase, companyId, period, agi)) {
+    return NextResponse.json({ error: 'Löneunderlag och AGI kunde inte stämmas av. Kontrollera skatten och avgifterna.' }, { status: 409 })
+  }
+  const totalAmount = agi.total_tax + agi.total_avgifter
   if (totalAmount <= 0) {
     return NextResponse.json(
       { error: `Inget belopp att betala för perioden ${period}.` },
@@ -70,7 +82,7 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
 
   const { data: settings } = await supabase
     .from('company_settings')
-    .select('bankgiro')
+    .select('bankgiro, vat_base_over_40m')
     .eq('company_id', companyId)
     .single()
 
@@ -88,17 +100,33 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
     )
   }
 
+  const { paymentDate } = agiDates(periodYear, periodMonth, settings.vat_base_over_40m === true)
+  if (!bankgiroLbAvailable(paymentDate)) {
+    return NextResponse.json({ error: 'Bankgirots LB-tjänst är stängd för denna betalning. Betala via din bank.' }, { status: 409 })
+  }
+
   let ocr: string
   try {
-    ocr = generateSkattekontoOcr(company.org_number)
+    const blocks = [...String(agi.xml_content).matchAll(/<gem:(HU|IU|Franvarouppgift)>([\s\S]*?)<\/gem:\1>/g)]
+    const employers = [...String(agi.xml_content).matchAll(/<gem:AgRegistreradId faltkod="201">(\d+)<\/gem:AgRegistreradId>/g)]
+    const identity = employers[0]?.[1]
+    const registered = company.org_number.replace(/[-\s]/g, '')
+    if (!identity || identity.length !== 12 || employers.length !== blocks.length
+        || blocks.some(([, , body]) => body.split('<gem:AgRegistreradId').length !== 2
+          || !body.includes(`<gem:AgRegistreradId faltkod="201">${identity}</gem:AgRegistreradId>`))
+        || employers.some(m => m[1] !== identity)
+        || (registered !== identity && registered !== identity.slice(2))) {
+      return NextResponse.json({ error: 'Arbetsgivaren i AGI stämmer inte med skattekontots innehavare.' }, { status: 409 })
+    }
+    ocr = generateSkattekontoOcr(identity)
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Kunde inte generera OCR-nummer'
     return NextResponse.json({ error: msg }, { status: 400 })
   }
 
-  // Payment date = AGI deadline, which is the 12th of the following month
-  // (17th in Jan/Aug for ≤40 MSEK turnover, but we play safe with 12th here).
-  const paymentDate = computeTaxPaymentDate(periodYear, periodMonth)
+  if (paymentDate < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })) {
+    return NextResponse.json({ error: 'Planerad betalningsdag har passerat. Kontrollera skattekontot och bankens bryttider.' }, { status: 409 })
+  }
 
   let result
   try {
@@ -117,7 +145,7 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
     return NextResponse.json({ error: msg }, { status: 400 })
   }
 
-  await supabase
+  const { error: stampError } = await supabase
     .from('agi_declarations')
     .update({
       tax_payment_file_generated_at: new Date().toISOString(),
@@ -125,6 +153,10 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
     })
     .eq('id', agi.id)
     .eq('company_id', companyId)
+    .eq('updated_at', agi.updated_at)
+    .is('tax_paid_at', null)
+    .select('id').single()
+  if (stampError) return NextResponse.json({ error: 'Kontrollera betalningen och försök igen.' }, { status: 409 })
 
   const buffer = Buffer.from(result.content, 'latin1')
 
@@ -137,15 +169,3 @@ export const GET = withRouteContext<{ params: Promise<{ period: string }> }>(
 },
   { requireWrite: true },
 )
-
-/**
- * Tax payment deadline = the 12th of the month *following* the AGI period.
- * (Skatteverket also accepts the 17th in Jan/Aug for turnover ≤40 MSEK, but
- * the conservative date is the 12th — money must be on the Skattekonto by
- * then to avoid kostnadsränta.)
- */
-function computeTaxPaymentDate(periodYear: number, periodMonth: number): string {
-  const deadlineMonth = periodMonth === 12 ? 1 : periodMonth + 1
-  const deadlineYear = periodMonth === 12 ? periodYear + 1 : periodYear
-  return `${deadlineYear}-${String(deadlineMonth).padStart(2, '0')}-12`
-}

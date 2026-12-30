@@ -400,7 +400,7 @@ export default function ImportReviewStep({
           <p>3. Alla verifikationer importeras med nya verifikationsnummer</p>
           <p>4. Kontomappningarna sparas för framtida importer</p>
           <p className="pt-2 font-medium">
-            Importen kan inte ångras automatiskt, men du kan ta bort skapade verifikationer manuellt.
+            Du kan ångra en slutförd import i en öppen period. Systemet skapar motverifikationer och bevarar originalen.
           </p>
         </CardContent>
       </Card>

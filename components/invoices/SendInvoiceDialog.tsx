@@ -83,8 +83,8 @@ export default function SendInvoiceDialog({
           .from('fiscal_periods')
           .select('name')
           .eq('company_id', company.id)
-          .lte('start_date', invoice.invoice_date)
-          .gte('end_date', invoice.invoice_date)
+          .lte('period_start', invoice.invoice_date)
+          .gte('period_end', invoice.invoice_date)
           .maybeSingle()
 
         if (cancelled) return

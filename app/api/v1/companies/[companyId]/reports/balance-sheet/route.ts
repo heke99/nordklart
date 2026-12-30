@@ -6,18 +6,12 @@
  * generator (`lib/reports/balance-sheet.ts`).
  */
 
-import { z } from 'zod'
 import { ok } from '@/lib/api/v1/response'
+import { reportQueries, reportResponses } from '@/lib/api/v1/report-contracts'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { loadPeriodFromQuery, safeGenerate } from '@/lib/api/v1/report-period'
 import { generateBalanceSheet } from '@/lib/reports/balance-sheet'
-
-// Use z.unknown for the rich nested shape — the lib types are stable and
-// callers consume via `data.sections[…]`. Strict Zod schemas here would
-// require importing every BAS-section type, which adds maintenance with no
-// runtime benefit (the server is the source of truth, not the agent).
-const BalanceSheetResponse = z.unknown()
 
 registerEndpoint({
   operation: 'reports.balance-sheet',
@@ -49,7 +43,8 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: BalanceSheetResponse },
+  request: { query: reportQueries['balance-sheet'] },
+  response: { success: reportResponses['balance-sheet'] },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(

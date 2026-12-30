@@ -1,0 +1,1488 @@
+Prov	Resultat	Handling eller kontroll	Väntat	Utfall	Metod	Sökväg	HTTP	ms
+EXPENSEUI-001	PASS	Räkenskapsår i nytt testbolag	201	201	POST	/api/bookkeeping/fiscal-periods	201	44
+EXPENSEUI-002	PASS	Aktivera konto 2893	200	200	POST	/api/bookkeeping/accounts	200	68
+EXPENSEUI-003	PASS	Aktivera konto 6210	200	200	POST	/api/bookkeeping/accounts	200	54
+EXPENSEUI-004	PASS	Aktivera konto 6071	200	200	POST	/api/bookkeeping/accounts	200	53
+EXPENSEUI-005	PASS	1440 px Nytt utlägg URL anger privat betalning	true	true				—
+EXPENSEUI-006	FAIL	1440 px Nytt utlägg privat betalning förvald	true	false				—
+EXPENSEUI-007	PASS	1440 px Avbryt sparar ingenting i SQL	[0,0,0,0]	[0,0,0,0]				—
+EXPENSEUI-008	PASS	1440 px Skapa utlägg URL anger privat betalning	true	true				—
+EXPENSEUI-009	FAIL	1440 px Skapa utlägg privat betalning förvald	true	false				—
+EXPENSEUI-010	PASS	1440 px Privat döljer förfallodag och bankmatchning	[0,0]	[0,0]				—
+EXPENSEUI-011	PASS	1440 px Företagsköp visar förfallodag och bankmatchning	[1,1]	[1,1]				—
+EXPENSEUI-012	PASS	1440 px Bokning utanför år spärrad	true	true				—
+EXPENSEUI-013	PASS	1440 px Leverantörskrav lämnar SQL orörd	[0,0,0,0]	[0,0,0,0]				—
+EXPENSEUI-014	PASS	1440 px Avbryt i leverantörsdialog	[0,0,0,0]	[0,0,0,0]				—
+EXPENSEUI-015	PASS	1440 px Ny leverantör utan standardkonto	200	200	POST	/api/suppliers	200	139
+EXPENSEUI-016	PASS	1440 px Ny leverantör i SQL	1	1				—
+EXPENSEUI-017	PASS	1440 px Fakturanummer krävs före bokning	0	0				—
+EXPENSEUI-018	PASS	1440 px Fyra synliga rader	4	4				—
+EXPENSEUI-019	PASS	1440 px Borttagen rad och belopp borta	[3,""]	[3,""]				—
+EXPENSEUI-020	PASS	1440 px Kontoförslag ryms i skärmbredden	true	true				—
+EXPENSEUI-021	PASS	1440 px Momssats 25 procent	25	25				—
+EXPENSEUI-022	PASS	1440 px Momssats 12 procent	12	12				—
+EXPENSEUI-023	PASS	1440 px Momssats 6 procent	6	6				—
+EXPENSEUI-024	PASS	1440 px Momssats 0 procent	0	0				—
+EXPENSEUI-025	PASS	1440 px Summering 400 netto, 43 moms, 443 totalt	true	true				—
+EXPENSEUI-026	FAIL	1440 px Otillåten kombination med omvänd moms spärras i formuläret	true	false				—
+EXPENSEUI-027	PASS	1440 px API stoppar privat och omvänd moms	400	400	POST	/api/supplier-invoices	400	109
+EXPENSEUI-028	PASS	1440 px Ingen faktura vid felaktig momskombination	0	0				—
+EXPENSEUI-029	PASS	1440 px Saknat momskonto stoppar före bokning	[400,true]	[400,true]	POST	/api/supplier-invoices	400	252
+EXPENSEUI-030	PASS	1440 px Ingen föräldralös betalning eller bokning efter saknat konto	[0,0,0]	[0,0,0]				—
+EXPENSEUI-031	PASS	Lägg till 2641 i testbolaget	200	200	POST	/api/bookkeeping/accounts	200	59
+EXPENSEUI-032	PASS	1440 px Registrera utlägg efter rättad moms	[200,"paid",true,4,400,43,443,443,0]	[200,"paid",true,4,400,43,443,443,0]	POST	/api/supplier-invoices	200	480
+EXPENSEUI-033	PASS	1440 px SQL egen bokning och betalning tillkom en gång	[1,1,1,1]	[1,1,1,1]				—
+EXPENSEUI-034	PASS	1440 px Återläsning av huvud, status och belopp	[200,"paid",true,4,400,43,443,443,0]	[200,"paid",true,4,400,43,443,443,0]	GET	/api/supplier-invoices/[id]	200	177
+EXPENSEUI-035	PASS	1440 px SQL utlägg betalt, inga leverantörsskulder	[1,400,43,443,0]	[1,400,43,443,0]				—
+EXPENSEUI-036	PASS	1440 px SQL betalning daterad som kvittot	[1,443]	[1,443]				—
+EXPENSEUI-037	FAIL	1440 px SQL betaldatum i fakturahuvudet motsvarar betalningsraden	1	0				—
+EXPENSEUI-038	FAIL	1440 px SQL förfallodatum följer kvittodatum vid privat betalning	0	29				—
+EXPENSEUI-039	PASS	1440 px SQL radmoms i ordning	25,12,6,0	25,12,6,0				—
+EXPENSEUI-040	PASS	1440 px SQL 6110 kostnad, 2641 ingående moms, 2893 skuld till ägare, 2440 leverantör, 1930 bank	[400,43,-443,0,0]	[400,43,-443,0,0]				—
+EXPENSEUI-041	PASS	1440 px SQL en aktiv verifikation på utläggets dag	1	1				—
+EXPENSEUI-042	PASS	1440 px Detaljlänk till rätt utlägg	true	true				—
+EXPENSEUI-043	PASS	1440 px Återläsning betald, noter och leveransdatum	true	true				—
+EXPENSEUI-044	FAIL	1440 px Visar rätt bokföringsmetod, AB med faktureringsmetoden	true	false				—
+EXPENSEUI-045	PASS	1440 px Ingen vanlig radering eller ny betalning av betalt kvitto	0	0				—
+EXPENSEUI-046	PASS	1440 px Ingen direktändring av betald faktura	400	400	PUT	/api/supplier-invoices/[id]	400	56
+EXPENSEUI-047	PASS	1440 px Ingen direkt borttagning av betald faktura	400	400	DELETE	/api/supplier-invoices/[id]	400	53
+EXPENSEUI-048	PASS	1440 px Registrera utlägg URL anger privat betalning	true	true				—
+EXPENSEUI-049	FAIL	1440 px Registrera utlägg privat betalning förvald	true	false				—
+EXPENSEUI-050	PASS	1440 px Dubblett stoppas med befintligt nummer	409	409	POST	/api/supplier-invoices	409	150
+EXPENSEUI-051	PASS	1440 px Dubblett skapar inga bokningar	[1,1,1,1]	[1,1,1,1]				—
+EXPENSEUI-052	PASS	1440 px Byt nummer behåller beloppet	100	100				—
+EXPENSEUI-053	PASS	1440 px Upprepad dubblett	409	409	POST	/api/supplier-invoices	409	168
+EXPENSEUI-054	PASS	1440 px Dublettdialog öppnar originalet	true	true				—
+EXPENSEUI-055	PASS	1440 px Avbryt granskning utan bokning	[1,1,1,1]	[1,1,1,1]				—
+EXPENSEUI-056	FAIL	1440 px Utlägg med orört förval bokas mot ägaren	[200,"paid",true,1,100,25,125,125,0]	[200,"registered",false,1,100,25,125,0,125]	POST	/api/supplier-invoices	200	516
+EXPENSEUI-057	FAIL	1440 px SQL orört utlägg, kredit 2893 och 2440	[125,0]	[0,125]				—
+EXPENSEUI-058	FAIL	1440 px Betalfilter förvalt från utlägg	true	false				—
+EXPENSEUI-059	FAIL	1440 px Obetald faktura borta vid länk till betalda	0	1				—
+EXPENSEUI-060	PASS	1440 px Manuellt valt betalfilter visar bara betalda	[1,0]	[1,0]				—
+EXPENSEUI-061	PASS	1440 px Privat utlägg länkar till rätt verifikation	true	true				—
+EXPENSEUI-062	PASS	1440 px Avbryt inkorg utan koppling	0	0				—
+EXPENSEUI-063	PASS	1440 px Bifoga PDF via verifikationsvyn	[200,true]	[200,true]	POST	/api/documents	200	168
+EXPENSEUI-064	PASS	1440 px SQL ett aktuellt kvitto på rätt verifikation	1	1				—
+EXPENSEUI-065	PASS	1440 px Exakt PDF från lokalt testlager	[200,true]	[200,true]	GET	/api/documents/[id]	200	56
+EXPENSEUI-066	PASS	1440 px Kvitto synligt efter omladdning	true	true				—
+EXPENSEUI-067	PASS	1440 px Avbryt datumrättelse lämnar verifikation bokförd	1	1				—
+EXPENSEUI-068	PASS	1440 px Obalanserad ändring spärrad	true	true				—
+EXPENSEUI-069	PASS	1440 px Rätta kostnadskonto i privat utlägg	200	200	POST	/api/bookkeeping/journal-entries/[id]/correct	200	437
+EXPENSEUI-070	PASS	1440 px Rättelse, saldon på 6110, 6210, 2641 och 2893 i hela kedjan	[0,400,43,-443]	[0,400,43,-443]				—
+EXPENSEUI-071	PASS	1440 px SQL ursprunget vänt och rättelsen aktiv	[1,1]	[1,1]				—
+EXPENSEUI-072	FAIL	1440 px Utlägg visar länk till aktuell rättelse eller uppgift om rättat konto	true	false				—
+EXPENSEUI-073	PASS	1440 px Utlägg har kvar ursprunglig verifikationslänk	true	true				—
+EXPENSEUI-074	PASS	1440 px Oförändrat totalbelopp efter rättelse	[200,"paid",true,4,400,43,443,443,0]	[200,"paid",true,4,400,43,443,443,0]	GET	/api/supplier-invoices/[id]	200	166
+EXPENSEUI-075	FAIL	1440 px Antal deltagare kan anges för representation	true	false				—
+EXPENSEUI-076	PASS	1440 px Servern varnar för representation utan deltagarantal	[200,true]	[200,true]	POST	/api/supplier-invoices	200	683
+EXPENSEUI-077	FAIL	1440 px Varning om momsgräns når användaren	true	false				—
+EXPENSEUI-078	FAIL	1440 px Ingående moms på måltid 1000 kr för två vid 12 procent och gräns 300 kr per person	72	120				—
+EXPENSEUI-079	PASS	390 px Nytt utlägg URL anger privat betalning	true	true				—
+EXPENSEUI-080	FAIL	390 px Nytt utlägg privat betalning förvald	true	false				—
+EXPENSEUI-081	PASS	390 px Avbryt sparar ingenting i SQL	[1,3,2,5]	[1,3,2,5]				—
+EXPENSEUI-082	PASS	390 px Skapa utlägg URL anger privat betalning	true	true				—
+EXPENSEUI-083	FAIL	390 px Skapa utlägg privat betalning förvald	true	false				—
+EXPENSEUI-084	PASS	390 px Privat döljer förfallodag och bankmatchning	[0,0]	[0,0]				—
+EXPENSEUI-085	PASS	390 px Företagsköp visar förfallodag och bankmatchning	[1,1]	[1,1]				—
+EXPENSEUI-086	PASS	390 px Bokning utanför år spärrad	true	true				—
+EXPENSEUI-087	PASS	390 px Leverantörskrav lämnar SQL orörd	[1,3,2,5]	[1,3,2,5]				—
+EXPENSEUI-088	PASS	390 px Avbryt i leverantörsdialog	[1,3,2,5]	[1,3,2,5]				—
+EXPENSEUI-089	PASS	390 px Ny leverantör utan standardkonto	200	200	POST	/api/suppliers	200	228
+EXPENSEUI-090	PASS	390 px Ny leverantör i SQL	2	2				—
+EXPENSEUI-091	PASS	390 px Fakturanummer krävs före bokning	3	3				—
+EXPENSEUI-092	PASS	390 px Fyra synliga rader	4	4				—
+EXPENSEUI-093	PASS	390 px Borttagen rad och belopp borta	[3,""]	[3,""]				—
+EXPENSEUI-094	FAIL	390 px Kontoförslag ryms i skärmbredden	true	false				—
+EXPENSEUI-095	PASS	390 px Momssats 25 procent	25	25				—
+EXPENSEUI-096	PASS	390 px Momssats 12 procent	12	12				—
+EXPENSEUI-097	PASS	390 px Momssats 6 procent	6	6				—
+EXPENSEUI-098	PASS	390 px Momssats 0 procent	0	0				—
+EXPENSEUI-099	PASS	390 px Summering 400 netto, 43 moms, 443 totalt	true	true				—
+EXPENSEUI-100	FAIL	390 px Otillåten kombination med omvänd moms spärras i formuläret	true	false				—
+EXPENSEUI-101	PASS	390 px API stoppar privat och omvänd moms	400	400	POST	/api/supplier-invoices	400	116
+EXPENSEUI-102	PASS	390 px Ingen faktura vid felaktig momskombination	3	3				—
+EXPENSEUI-103	PASS	390 px Registrera utlägg efter rättad moms	[200,"paid",true,4,400,43,443,443,0]	[200,"paid",true,4,400,43,443,443,0]	POST	/api/supplier-invoices	200	1006
+EXPENSEUI-104	PASS	390 px SQL egen bokning och betalning tillkom en gång	[2,4,3,6]	[2,4,3,6]				—
+EXPENSEUI-105	PASS	390 px Återläsning av huvud, status och belopp	[200,"paid",true,4,400,43,443,443,0]	[200,"paid",true,4,400,43,443,443,0]	GET	/api/supplier-invoices/[id]	200	163
+EXPENSEUI-106	PASS	390 px SQL utlägg betalt, inga leverantörsskulder	[1,400,43,443,0]	[1,400,43,443,0]				—
+EXPENSEUI-107	PASS	390 px SQL betalning daterad som kvittot	[1,443]	[1,443]				—
+EXPENSEUI-108	FAIL	390 px SQL betaldatum i fakturahuvudet motsvarar betalningsraden	1	0				—
+EXPENSEUI-109	FAIL	390 px SQL förfallodatum följer kvittodatum vid privat betalning	0	29				—
+EXPENSEUI-110	PASS	390 px SQL radmoms i ordning	25,12,6,0	25,12,6,0				—
+EXPENSEUI-111	PASS	390 px SQL 6110 kostnad, 2641 ingående moms, 2893 skuld till ägare, 2440 leverantör, 1930 bank	[400,43,-443,0,0]	[400,43,-443,0,0]				—
+EXPENSEUI-112	PASS	390 px SQL en aktiv verifikation på utläggets dag	1	1				—
+EXPENSEUI-113	PASS	390 px Detaljlänk till rätt utlägg	true	true				—
+EXPENSEUI-114	PASS	390 px Återläsning betald, noter och leveransdatum	true	true				—
+EXPENSEUI-115	FAIL	390 px Visar rätt bokföringsmetod, AB med faktureringsmetoden	true	false				—
+EXPENSEUI-116	PASS	390 px Ingen vanlig radering eller ny betalning av betalt kvitto	0	0				—
+EXPENSEUI-117	PASS	390 px Ingen direktändring av betald faktura	400	400	PUT	/api/supplier-invoices/[id]	400	178
+EXPENSEUI-118	PASS	390 px Ingen direkt borttagning av betald faktura	400	400	DELETE	/api/supplier-invoices/[id]	400	137
+EXPENSEUI-119	PASS	390 px Registrera utlägg URL anger privat betalning	true	true				—
+EXPENSEUI-120	FAIL	390 px Registrera utlägg privat betalning förvald	true	false				—
+EXPENSEUI-121	PASS	390 px Dubblett stoppas med befintligt nummer	409	409	POST	/api/supplier-invoices	409	188
+EXPENSEUI-122	PASS	390 px Dubblett skapar inga bokningar	[2,4,3,6]	[2,4,3,6]				—
+EXPENSEUI-123	PASS	390 px Byt nummer behåller beloppet	100	100				—
+EXPENSEUI-124	PASS	390 px Upprepad dubblett	409	409	POST	/api/supplier-invoices	409	149
+EXPENSEUI-125	PASS	390 px Dublettdialog öppnar originalet	true	true				—
+EXPENSEUI-126	PASS	390 px Avbryt granskning utan bokning	[2,4,3,6]	[2,4,3,6]				—
+EXPENSEUI-127	FAIL	390 px Utlägg med orört förval bokas mot ägaren	[200,"paid",true,1,100,25,125,125,0]	[200,"registered",false,1,100,25,125,0,125]	POST	/api/supplier-invoices	200	519
+EXPENSEUI-128	FAIL	390 px SQL orört utlägg, kredit 2893 och 2440	[125,0]	[0,125]				—
+EXPENSEUI-129	FAIL	390 px Betalfilter förvalt från utlägg	true	false				—
+EXPENSEUI-130	FAIL	390 px Obetald faktura borta vid länk till betalda	0	1				—
+EXPENSEUI-131	PASS	390 px Manuellt valt betalfilter visar bara betalda	[1,0]	[1,0]				—
+EXPENSEUI-132	PASS	390 px Privat utlägg länkar till rätt verifikation	true	true				—
+EXPENSEUI-133	PASS	390 px Avbryt inkorg utan koppling	0	0				—
+EXPENSEUI-134	PASS	390 px Bifoga PDF via verifikationsvyn	[200,true]	[200,true]	POST	/api/documents	200	423
+EXPENSEUI-135	PASS	390 px SQL ett aktuellt kvitto på rätt verifikation	1	1				—
+EXPENSEUI-136	PASS	390 px Exakt PDF från lokalt testlager	[200,true]	[200,true]	GET	/api/documents/[id]	200	118
+EXPENSEUI-137	PASS	390 px Kvitto synligt efter omladdning	true	true				—
+EXPENSEUI-138	PASS	390 px Avbryt datumrättelse lämnar verifikation bokförd	1	1				—
+EXPENSEUI-139	PASS	390 px Obalanserad ändring spärrad	true	true				—
+EXPENSEUI-140	PASS	390 px Rätta kostnadskonto i privat utlägg	200	200	POST	/api/bookkeeping/journal-entries/[id]/correct	200	375
+EXPENSEUI-141	PASS	390 px Rättelse, saldon på 6110, 6210, 2641 och 2893 i hela kedjan	[0,400,43,-443]	[0,400,43,-443]				—
+EXPENSEUI-142	PASS	390 px SQL ursprunget vänt och rättelsen aktiv	[1,1]	[1,1]				—
+EXPENSEUI-143	FAIL	390 px Utlägg visar länk till aktuell rättelse eller uppgift om rättat konto	true	false				—
+EXPENSEUI-144	PASS	390 px Utlägg har kvar ursprunglig verifikationslänk	true	true				—
+EXPENSEUI-145	PASS	390 px Oförändrat totalbelopp efter rättelse	[200,"paid",true,4,400,43,443,443,0]	[200,"paid",true,4,400,43,443,443,0]	GET	/api/supplier-invoices/[id]	200	193
+EXPENSEUI-146	FAIL	390 px Antal deltagare kan anges för representation	true	false				—
+EXPENSEUI-147	PASS	390 px Servern varnar för representation utan deltagarantal	[200,true]	[200,true]	POST	/api/supplier-invoices	200	1285
+EXPENSEUI-148	FAIL	390 px Varning om momsgräns når användaren	true	false				—
+EXPENSEUI-149	FAIL	390 px Ingående moms på måltid 1000 kr för två vid 12 procent och gräns 300 kr per person	72	120				—
+MEALROWS-001	PASS	Räkenskapsår i nytt bolag	201	201	POST	/api/bookkeeping/fiscal-periods	201	45
+MEALROWS-002	PASS	Nytt konto 6071	200	200	POST	/api/bookkeeping/accounts	200	61
+MEALROWS-003	PASS	Nytt konto 2893	200	200	POST	/api/bookkeeping/accounts	200	56
+MEALROWS-004	PASS	Nytt konto 2641	200	200	POST	/api/bookkeeping/accounts	200	55
+MEALROWS-005	PASS	Leverantör för måltider	200	200	POST	/api/suppliers	200	60
+MEALROWS-006	PASS	1000 kr API kostnad, moms, totalt och betalt	[200,1048,72,1120,1120]	[200,1048,72,1120,1120]	POST	/api/supplier-invoices	200	671
+MEALROWS-007	PASS	1000 kr API varnar om begränsning	true	true				—
+MEALROWS-008	PASS	1000 kr SQL antal rader, kostnad och ingående moms	[1,1048,72]	[1,1048,72]				—
+MEALROWS-009	PASS	1000 kr SQL bokfört på 6071, 2641, 2893 samt balans	[1048,72,1120,0]	[1048,72,1120,0]				—
+MEALROWS-010	FAIL	500 + 500 kr API kostnad, moms, totalt och betalt	[200,1048,72,1120,1120]	[200,1000,120,1120,1120]	POST	/api/supplier-invoices	200	472
+MEALROWS-011	FAIL	500 + 500 kr API varnar om begränsning	true	false				—
+MEALROWS-012	FAIL	500 + 500 kr SQL antal rader, kostnad och ingående moms	[2,1048,72]	[2,1000,120]				—
+MEALROWS-013	FAIL	500 + 500 kr SQL bokfört på 6071, 2641, 2893 samt balans	[1048,72,1120,0]	[1000,120,1120,0]				—
+MEALROWS-014	FAIL	300 + 300 + 400 kr API kostnad, moms, totalt och betalt	[200,1048,72,1120,1120]	[200,1000,120,1120,1120]	POST	/api/supplier-invoices	200	528
+MEALROWS-015	FAIL	300 + 300 + 400 kr API varnar om begränsning	true	false				—
+MEALROWS-016	FAIL	300 + 300 + 400 kr SQL antal rader, kostnad och ingående moms	[3,1048,72]	[3,1000,120]				—
+MEALROWS-017	FAIL	300 + 300 + 400 kr SQL bokfört på 6071, 2641, 2893 samt balans	[1048,72,1120,0]	[1000,120,1120,0]				—
+MEALROWS-018	FAIL	700 + 300 kr API kostnad, moms, totalt och betalt	[200,1048,72,1120,1120]	[200,1012,108,1120,1120]	POST	/api/supplier-invoices	200	462
+MEALROWS-019	PASS	700 + 300 kr API varnar om begränsning	true	true				—
+MEALROWS-020	FAIL	700 + 300 kr SQL antal rader, kostnad och ingående moms	[2,1048,72]	[2,1012,108]				—
+MEALROWS-021	FAIL	700 + 300 kr SQL bokfört på 6071, 2641, 2893 samt balans	[1048,72,1120,0]	[1012,108,1120,0]				—
+MEALROWS-022	PASS	450 kr API kostnad, moms, totalt och betalt	[200,450,54,504,504]	[200,450,54,504,504]	POST	/api/supplier-invoices	200	594
+MEALROWS-023	PASS	450 kr API varnar om begränsning	false	false				—
+MEALROWS-024	PASS	450 kr SQL antal rader, kostnad och ingående moms	[1,450,54]	[1,450,54]				—
+MEALROWS-025	PASS	450 kr SQL bokfört på 6071, 2641, 2893 samt balans	[450,54,504,0]	[450,54,504,0]				—
+MEALROWS-026	PASS	225 + 225 kr API kostnad, moms, totalt och betalt	[200,450,54,504,504]	[200,450,54,504,504]	POST	/api/supplier-invoices	200	478
+MEALROWS-027	PASS	225 + 225 kr API varnar om begränsning	false	false				—
+MEALROWS-028	PASS	225 + 225 kr SQL antal rader, kostnad och ingående moms	[2,450,54]	[2,450,54]				—
+MEALROWS-029	PASS	225 + 225 kr SQL bokfört på 6071, 2641, 2893 samt balans	[450,54,504,0]	[450,54,504,0]				—
+MEALROWS-030	PASS	150 + 150 + 150 kr API kostnad, moms, totalt och betalt	[200,450,54,504,504]	[200,450,54,504,504]	POST	/api/supplier-invoices	200	450
+MEALROWS-031	PASS	150 + 150 + 150 kr API varnar om begränsning	false	false				—
+MEALROWS-032	PASS	150 + 150 + 150 kr SQL antal rader, kostnad och ingående moms	[3,450,54]	[3,450,54]				—
+MEALROWS-033	PASS	150 + 150 + 150 kr SQL bokfört på 6071, 2641, 2893 samt balans	[450,54,504,0]	[450,54,504,0]				—
+MEALROWS-034	PASS	600 kr API kostnad, moms, totalt och betalt	[200,600,72,672,672]	[200,600,72,672,672]	POST	/api/supplier-invoices	200	451
+MEALROWS-035	PASS	600 kr API varnar om begränsning	false	false				—
+MEALROWS-036	PASS	600 kr SQL antal rader, kostnad och ingående moms	[1,600,72]	[1,600,72]				—
+MEALROWS-037	PASS	600 kr SQL bokfört på 6071, 2641, 2893 samt balans	[600,72,672,0]	[600,72,672,0]				—
+MEALROWS-038	PASS	300 + 300 kr API kostnad, moms, totalt och betalt	[200,600,72,672,672]	[200,600,72,672,672]	POST	/api/supplier-invoices	200	621
+MEALROWS-039	PASS	300 + 300 kr API varnar om begränsning	false	false				—
+MEALROWS-040	PASS	300 + 300 kr SQL antal rader, kostnad och ingående moms	[2,600,72]	[2,600,72]				—
+MEALROWS-041	PASS	300 + 300 kr SQL bokfört på 6071, 2641, 2893 samt balans	[600,72,672,0]	[600,72,672,0]				—
+MEALROWS-042	PASS	200 + 200 + 200 kr API kostnad, moms, totalt och betalt	[200,600,72,672,672]	[200,600,72,672,672]	POST	/api/supplier-invoices	200	434
+MEALROWS-043	PASS	200 + 200 + 200 kr API varnar om begränsning	false	false				—
+MEALROWS-044	PASS	200 + 200 + 200 kr SQL antal rader, kostnad och ingående moms	[3,600,72]	[3,600,72]				—
+MEALROWS-045	PASS	200 + 200 + 200 kr SQL bokfört på 6071, 2641, 2893 samt balans	[600,72,672,0]	[600,72,672,0]				—
+TAXVIEW-001	PASS	Plattformsadministratör · Visa teknisk status öppnar lokalt svar	200	200	GET	/api/skatteverket/sysorg/status	200	1067
+TAXVIEW-002	PASS	Lokal momsvalidering före anslutning · felaktig månad	[400,1]	[400,1]	POST	/api/skatteverket/sysorg/moms/validate	400	95
+TAXVIEW-003	PASS	Lokal momsvalidering före anslutning · utelämnad summa	[400,1]	[400,1]	POST	/api/skatteverket/sysorg/moms/validate	400	64
+TAXVIEW-004	PASS	1440 · Koppla Skatteverket öppnar skatteinställningar	true	true				—
+TAXVIEW-005	PASS	1440 · Äldre inställningsväg · modul avstängd	503	503	GET	/api/extensions/ext/[...path]	503	2929
+TAXVIEW-006	PASS	1440 · Äldre webbadress landar i skatteinställningar	true	true				—
+TAXVIEW-007	FAIL	1440 · Avstängd modul förklaras i anslutningspanelen	true	false				—
+TAXVIEW-008	FAIL	1440 · Anslut med BankID är inaktiverad när tjänsten är avstängd	true	false				—
+TAXVIEW-009	PASS	1440 · Momsnummer dolt när momsregistrering är av	true	true				—
+TAXVIEW-010	PASS	1440 · Momsregistrering öppnar avdragsprocent och nummer	true	true				—
+TAXVIEW-011	PASS	1440 · Momsregistrerad utan nummer avvisas	400	400	PUT	/api/settings	400	378
+TAXVIEW-012	PASS	1440 · Krav på momsnummer förklaras vid sparförsök	true	true				—
+TAXVIEW-013	FAIL	1440 · Spara moms, kontakt och preliminärskatt	200	500	PUT	/api/settings	500	168
+TAXVIEW-014	PASS	1440 · Misslyckad ändring visar meddelande och behåller värde	true	true				—
+TAXVIEW-015	FAIL	1440 · Återläsning av kontakt i formulär och SQL efter Spara	[true,1]	[false,0]				—
+TAXVIEW-016	PASS	1440 · Avstängd modul avvisar saldo och rader	[503,503]	[503,503]				—
+TAXVIEW-017	FAIL	1440 · Misslyckad hämtning av saldo och rader skiljs från tomt konto	true	false				—
+TAXVIEW-018	PASS	1440 · Import och synkronisering ryms i sidhuvudet, pixlar utanför bild	[0,0]	[0,0]				—
+TAXVIEW-019	PASS	1440 · Flik Förfallna byter synlig lista	true	true				—
+TAXVIEW-020	PASS	1440 · Flik Kommande byter synlig lista	true	true				—
+TAXVIEW-021	PASS	1440 · Flik Genomförda byter synlig lista	true	true				—
+TAXVIEW-022	PASS	1440 · Tom import spärras	true	true				—
+TAXVIEW-023	PASS	1440 · Avbryt lämnar registret tomt	0	0				—
+TAXVIEW-024	PASS	1440 · Import vid avstängd modul stoppas	503	503	POST	/api/extensions/ext/[...path]	503	187
+TAXVIEW-025	PASS	1440 · Felbesked, bevarat innehåll och noll importerade efter avvisad import	[true,true,0]	[true,true,0]				—
+TAXVIEW-026	PASS	1440 · Simulerad 401 vid synk visar anslutningshjälp	true	true				—
+TAXVIEW-027	PASS	1440 · Simulerad 401 · båda reservåtgärderna ryms, pixlar utanför bild	[0,0]	[0,0]				—
+TAXVIEW-028	PASS	1440 · Simulerad 401 · hjälp leder till skatteinställningar	true	true				—
+TAXVIEW-029	PASS	390 · Koppla Skatteverket öppnar skatteinställningar	true	true				—
+TAXVIEW-030	PASS	390 · Äldre inställningsväg · modul avstängd	503	503	GET	/api/extensions/ext/[...path]	503	1415
+TAXVIEW-031	PASS	390 · Äldre webbadress landar i skatteinställningar	true	true				—
+TAXVIEW-032	FAIL	390 · Avstängd modul förklaras i anslutningspanelen	true	false				—
+TAXVIEW-033	FAIL	390 · Anslut med BankID är inaktiverad när tjänsten är avstängd	true	false				—
+TAXVIEW-034	PASS	390 · Momsnummer dolt när momsregistrering är av	true	true				—
+TAXVIEW-035	PASS	390 · Momsregistrering öppnar avdragsprocent och nummer	true	true				—
+TAXVIEW-036	PASS	390 · Momsregistrerad utan nummer avvisas	400	400	PUT	/api/settings	400	192
+TAXVIEW-037	PASS	390 · Krav på momsnummer förklaras vid sparförsök	true	true				—
+TAXVIEW-038	FAIL	390 · Spara moms, kontakt och preliminärskatt	200	500	PUT	/api/settings	500	162
+TAXVIEW-039	PASS	390 · Misslyckad ändring visar meddelande och behåller värde	true	true				—
+TAXVIEW-040	FAIL	390 · Återläsning av kontakt i formulär och SQL efter Spara	[true,1]	[false,0]				—
+TAXVIEW-041	PASS	390 · Avstängd modul avvisar saldo och rader	[503,503]	[503,503]				—
+TAXVIEW-042	FAIL	390 · Misslyckad hämtning av saldo och rader skiljs från tomt konto	true	false				—
+TAXVIEW-043	FAIL	390 · Import och synkronisering ryms i sidhuvudet, pixlar utanför bild	[0,0]	[0,171]				—
+TAXVIEW-044	PASS	390 · Flik Förfallna byter synlig lista	true	true				—
+TAXVIEW-045	PASS	390 · Flik Kommande byter synlig lista	true	true				—
+TAXVIEW-046	PASS	390 · Flik Genomförda byter synlig lista	true	true				—
+TAXVIEW-047	PASS	390 · Tom import spärras	true	true				—
+TAXVIEW-048	PASS	390 · Avbryt lämnar registret tomt	0	0				—
+TAXVIEW-049	PASS	390 · Import vid avstängd modul stoppas	503	503	POST	/api/extensions/ext/[...path]	503	76
+TAXVIEW-050	PASS	390 · Felbesked, bevarat innehåll och noll importerade efter avvisad import	[true,true,0]	[true,true,0]				—
+TAXVIEW-051	PASS	390 · Simulerad 401 vid synk visar anslutningshjälp	true	true				—
+TAXVIEW-052	FAIL	390 · Simulerad 401 · båda reservåtgärderna ryms, pixlar utanför bild	[0,0]	[2,0]				—
+TAXVIEW-053	PASS	390 · Simulerad 401 · hjälp leder till skatteinställningar	true	true				—
+TAXIMPORT-001	PASS	Nytt provår för utkast	201	201	POST	/api/bookkeeping/fiscal-periods	201	97
+TAXIMPORT-002	PASS	Komplettera med skattekonto för utkast	200	200	POST	/api/bookkeeping/accounts	200	145
+TAXIMPORT-003	PASS	1440 · SQL innan lokal import	[0,0,0]	[0,0,0]				—
+TAXIMPORT-004	PASS	1440 · Rad utan belopp avvisas	400	400	POST	/api/extensions/ext/[...path]	400	258
+TAXIMPORT-005	PASS	1440 · Inga skrivningar eller förlorad text vid feltolkning	[0,true,true]	[0,true,true]				—
+TAXIMPORT-006	PASS	1440 · Rätta text · två rader med tusentalsmellanrum och ören	[200,2,0]	[200,2,0]	POST	/api/extensions/ext/[...path]	200	311
+TAXIMPORT-007	PASS	1440 · SQL två importerade rader, netto och antal kopplade utkast	[2,13130.3,0]	[2,13130.3,0]				—
+TAXIMPORT-008	PASS	1440 · Genomförda visar båda importerade rader efter omladdning	2	2				—
+TAXIMPORT-009	PASS	1440 · Matcha utan befintligt verifikat	200	200	GET	/api/extensions/ext/[...path]	200	189
+TAXIMPORT-010	PASS	1440 · Tomt matchningsresultat förklarar konto och alternativ	true	true				—
+TAXIMPORT-011	PASS	1440 · Avbryt lämnar båda raderna omatchade	2	2				—
+TAXIMPORT-012	PASS	1440 · Bokför skapar ett utkast	200	200	POST	/api/extensions/ext/[...path]	200	759
+TAXIMPORT-013	PASS	1440 · Bokför öppnar länkat lokalt utkast enligt SQL	1	1				—
+TAXIMPORT-014	PASS	1440 · SQL utkast debit 1630, kredit 1930, differens	[14380.55,14380.55,0]	[14380.55,14380.55,0]				—
+TAXIMPORT-015	FAIL	1440 · Skattekontot undviker att kalla ett obokfört utkast Bokförd	true	false				—
+TAXIMPORT-016	PASS	1440 · Visa verifikat pekar på samma utkast	true	true				—
+TAXIMPORT-017	FAIL	1440 · Ogiltigt kalenderdatum ger ett klientfel	400	500	POST	/api/extensions/ext/[...path]	500	126
+TAXIMPORT-018	PASS	1440 · Ogiltigt datum lämnar antalet rader oförändrat	2	2				—
+TAXIMPORT-019	PASS	1440 · Rättat datum plus otolkbar rad ger en importerad och en anmärkning	[200,1,1]	[200,1,1]	POST	/api/extensions/ext/[...path]	200	190
+TAXIMPORT-020	PASS	1440 · Endast giltig rättelse finns i SQL	1	1				—
+TAXIMPORT-021	FAIL	390 · Mobil · SQL och bokföringsstatus för länkat utkast	[1,false]	[1,true]				—
+TAXIMPORT-022	FAIL	390 · Dubblettimport visar att inga nya rader tillkom	[200,0,0]	[200,2,0]	POST	/api/extensions/ext/[...path]	200	185
+TAXIMPORT-023	PASS	390 · Dubblettimport ändrar varken antal, belopp eller verifikationslänk i SQL	[3,13090.29,1]	[3,13090.29,1]				—
+TAXIMPORT-024	PASS	390 · Enkelmellanslag före negativt tusental · korrekt import eller tydlig avvisning	true	true	POST	/api/extensions/ext/[...path]	200	201
+TAXIMPORT-025	FAIL	390 · Enkelmellanslag före negativt tusental behåller tecken och hela beloppet i SQL	'-14380.55	380.55				—
+TAXIMPORT-026	FAIL	390 · Beloppsdelen hamnar inte i beskrivningen efter omladdning	true	false				—
+TAXIMPORT-027	PASS	SQL utan postade verifikationer och inlämningar	[0,0]	[0,0]				—
+TAXSAVE-001	FAIL	SQL har kolumn för månatlig preliminärskatt	true	false				—
+TAXSAVE-002	PASS	Spara enbart kontakt	[200,true]	[200,true]	PUT	/api/settings	200	371
+TAXSAVE-003	PASS	SQL rätt kontakt i kontrollprovet	true	true				—
+TAXSAVE-004	FAIL	Spara kontakt och preliminärskatt 1234	[200,false,true]	[500,true,false]	PUT	/api/settings	500	467
+TAXSAVE-005	FAIL	SQL ny kontakt med preliminärskatt 1234	true	false				—
+TAXSAVE-006	FAIL	Spara kontakt och preliminärskatt null	[200,false,true]	[500,true,false]	PUT	/api/settings	500	276
+TAXSAVE-007	FAIL	SQL ny kontakt med preliminärskatt null	true	false				—
+TAXSAVE-008	FAIL	Spara kontakt och preliminärskatt 0	[200,false,true]	[500,true,false]	PUT	/api/settings	500	321
+TAXSAVE-009	FAIL	SQL ny kontakt med preliminärskatt 0	true	false				—
+TAXSAVE-010	PASS	Återhämtning med enbart namn	200	200	PUT	/api/settings	200	658
+TAXSAVE-011	PASS	SQL kontakt efter omtag	true	true				—
+TERMSUI-001	PASS	1440 SQL före villkorsdialogen	[0,0,0]	[0,0,0]				—
+TERMSUI-002	PASS	1440 Ordinarie inloggning utan väntande registreringsutkast	204	204	POST	/api/auth/signup-draft/claim	204	243
+TERMSUI-003	PASS	1440 Villkor först och planerat mål kvar	[true,true]	[true,true]				—
+TERMSUI-004	PASS	1440 Bredd på villkorssidan	0	0				—
+TERMSUI-005	PASS	1440 Godkännande kräver aktivt val	[false,true]	[false,true]				—
+TERMSUI-006	PASS	1440 Kryssrutan har uppläst namn	1	1				—
+TERMSUI-007	PASS	1440 Båda handlingarna kan öppnas	2	2				—
+TERMSUI-008	PASS	1440 Dokumentet har rubrik och text 1	[true,true]	[true,true]				—
+TERMSUI-009	PASS	1440 Dokumentet har rubrik och text 2	[true,true]	[true,true]				—
+TERMSUI-010	PASS	1440 Rätt dokument och oförändrad ursprungsvy	[["/allmanna-villkor","/integritetspolicy"],true]	[["/allmanna-villkor","/integritetspolicy"],true]				—
+TERMSUI-011	PASS	1440 Markera aktiverar	true	true				—
+TERMSUI-012	PASS	1440 Avmarkera spärrar	true	true				—
+TERMSUI-013	PASS	1440 Ingen registrering efter läsning	[0,0,0]	[0,0,0]				—
+TERMSUI-014	PASS	1440 Kontoinställningar nås före godkännande	true	true				—
+TERMSUI-015	PASS	1440 Tillbaka till väntande handlingar	true	true				—
+TERMSUI-016	PASS	1440 Logga ut från villkorsvyn	200	200	POST	/api/auth/logout	200	70
+TERMSUI-017	PASS	1440 Logga ut visar inloggningsformuläret	true	true				—
+TERMSUI-018	PASS	1440 Ingen registrering vid utloggning	[0,0,0]	[0,0,0]				—
+TERMSUI-019	PASS	1440 Ordinarie inloggning utan väntande registreringsutkast	204	204	POST	/api/auth/signup-draft/claim	204	202
+TERMSUI-020	PASS	1440 Omloggning kräver nytt aktivt val	false	false				—
+TERMSUI-021	PASS	1440 Avbrott ger synligt fel och tillåter nytt försök	[true,true,true]	[true,true,true]				—
+TERMSUI-022	PASS	1440 Avbrott lämnar SQL orörd	[0,0,0]	[0,0,0]				—
+TERMSUI-023	PASS	1440 Godkänn i den isolerade testkopian	200	200	POST	/api/legal/accept	200	68
+TERMSUI-024	PASS	1440 SQL exakt två godkännanden av aktiva versioner	[2,2,2]	[2,2,2]				—
+TERMSUI-025	PASS	1440 Planerat mål och sökfilter kvar	[true,"draft"]	[true,"draft"]				—
+TERMSUI-026	PASS	1440 Omladdning går vidare utan dubbla bevis	[true,[2,2,2]]	[true,[2,2,2]]				—
+TERMSUI-027	PASS	1440 Visar översiktslänk i stället för ny demostart	0	0				—
+TERMSUI-028	PASS	1440 Gå till översikten visar ordinarie app	true	true				—
+TERMSUI-029	PASS	1440 Inga fel i webbläsaren	0	0				—
+TERMSUI-030	PASS	390 SQL före villkorsdialogen	[0,0,0]	[0,0,0]				—
+TERMSUI-031	PASS	390 Ordinarie inloggning utan väntande registreringsutkast	204	204	POST	/api/auth/signup-draft/claim	204	503
+TERMSUI-032	PASS	390 Villkor först och planerat mål kvar	[true,true]	[true,true]				—
+TERMSUI-033	PASS	390 Bredd på villkorssidan	0	0				—
+TERMSUI-034	PASS	390 Godkännande kräver aktivt val	[false,true]	[false,true]				—
+TERMSUI-035	PASS	390 Kryssrutan har uppläst namn	1	1				—
+TERMSUI-036	PASS	390 Båda handlingarna kan öppnas	2	2				—
+TERMSUI-037	PASS	390 Dokumentet har rubrik och text 1	[true,true]	[true,true]				—
+TERMSUI-038	PASS	390 Dokumentet har rubrik och text 2	[true,true]	[true,true]				—
+TERMSUI-039	PASS	390 Rätt dokument och oförändrad ursprungsvy	[["/allmanna-villkor","/integritetspolicy"],true]	[["/allmanna-villkor","/integritetspolicy"],true]				—
+TERMSUI-040	PASS	390 Markera aktiverar	true	true				—
+TERMSUI-041	PASS	390 Avmarkera spärrar	true	true				—
+TERMSUI-042	PASS	390 Ingen registrering efter läsning	[0,0,0]	[0,0,0]				—
+TERMSUI-043	PASS	390 Kontoinställningar nås före godkännande	true	true				—
+TERMSUI-044	PASS	390 Tillbaka till väntande handlingar	true	true				—
+TERMSUI-045	PASS	390 Logga ut från villkorsvyn	200	200	POST	/api/auth/logout	200	137
+TERMSUI-046	PASS	390 Logga ut visar inloggningsformuläret	true	true				—
+TERMSUI-047	PASS	390 Ingen registrering vid utloggning	[0,0,0]	[0,0,0]				—
+TERMSUI-048	PASS	390 Ordinarie inloggning utan väntande registreringsutkast	204	204	POST	/api/auth/signup-draft/claim	204	243
+TERMSUI-049	PASS	390 Omloggning kräver nytt aktivt val	false	false				—
+TERMSUI-050	PASS	390 Avbrott ger synligt fel och tillåter nytt försök	[true,true,true]	[true,true,true]				—
+TERMSUI-051	PASS	390 Avbrott lämnar SQL orörd	[0,0,0]	[0,0,0]				—
+TERMSUI-052	PASS	390 Godkänn i den isolerade testkopian	200	200	POST	/api/legal/accept	200	121
+TERMSUI-053	PASS	390 SQL exakt två godkännanden av aktiva versioner	[2,2,2]	[2,2,2]				—
+TERMSUI-054	PASS	390 Planerat mål och sökfilter kvar	[true,"draft"]	[true,"draft"]				—
+TERMSUI-055	PASS	390 Omladdning går vidare utan dubbla bevis	[true,[2,2,2]]	[true,[2,2,2]]				—
+TERMSUI-056	PASS	390 Visar översiktslänk i stället för ny demostart	0	0				—
+TERMSUI-057	PASS	390 Gå till översikten visar ordinarie app	true	true				—
+TERMSUI-058	PASS	390 Inga fel i webbläsaren	0	0				—
+RECOVERYUI-001	PASS	1440 SQL inga företag före lokalt prov	[0,0,0]	[0,0,0]				—
+RECOVERYUI-002	PASS	1440 Väntande installation visar tydlig text och inget nytt försök	[true,true,0]	[true,true,0]				—
+RECOVERYUI-003	FAIL	1440 Pågående installation ska inte kallas misslyckad	false	true				—
+RECOVERYUI-004	PASS	1440 Länkarna till inloggning och startsida finns	[1,1]	[1,1]				—
+RECOVERYUI-005	PASS	1440 Ingen överbredd vid pågående installation	0	0				—
+RECOVERYUI-006	PASS	1440 Felkodens referens och aktiv knapp	[true,true]	[true,true]				—
+RECOVERYUI-007	PASS	1440 Avbrutet försök kan köras om utan ändrad databas	[true,true,"failed",[0,0,0]]	[true,true,"failed",[0,0,0]]				—
+RECOVERYUI-008	PASS	1440 Försök igen via ordinarie knapp	200	200	POST	/api/auth/signup-draft/retry	200	94
+RECOVERYUI-009	PASS	1440 Bolag, medlem och startad arbetsyta efter nytt försök	["provisioned",[1,1,1]]	["provisioned",[1,1,1]]				—
+RECOVERYUI-010	PASS	1440 Problemvyn har ersatts av introduktion	true	true				—
+RECOVERYUI-011	PASS	1440 Ordinarie försök ger läsbar förklaring vid fel	true	true				—
+RECOVERYUI-012	PASS	1440 Omladdning skapar inga dubletter	[1,1,1]	[1,1,1]				—
+RECOVERYUI-013	PASS	1440 Upprepad fortsättning efter lyckad återställning	200	200	POST	/api/auth/signup-draft/retry	200	56
+RECOVERYUI-014	PASS	1440 Samma bolag efter omtag	[1,1,1]	[1,1,1]				—
+RECOVERYUI-015	PASS	1440 Webbläsaren utan fel	0	0				—
+RECOVERYUI-016	PASS	390 SQL inga företag före lokalt prov	[0,0,0]	[0,0,0]				—
+RECOVERYUI-017	PASS	390 Väntande installation visar tydlig text och inget nytt försök	[true,true,0]	[true,true,0]				—
+RECOVERYUI-018	FAIL	390 Pågående installation ska inte kallas misslyckad	false	true				—
+RECOVERYUI-019	PASS	390 Länkarna till inloggning och startsida finns	[1,1]	[1,1]				—
+RECOVERYUI-020	PASS	390 Ingen överbredd vid pågående installation	0	0				—
+RECOVERYUI-021	PASS	390 Felkodens referens och aktiv knapp	[true,true]	[true,true]				—
+RECOVERYUI-022	PASS	390 Avbrutet försök kan köras om utan ändrad databas	[true,true,"failed",[0,0,0]]	[true,true,"failed",[0,0,0]]				—
+RECOVERYUI-023	PASS	390 Försök igen via ordinarie knapp	200	200	POST	/api/auth/signup-draft/retry	200	188
+RECOVERYUI-024	PASS	390 Bolag, medlem och startad arbetsyta efter nytt försök	["provisioned",[1,1,1]]	["provisioned",[1,1,1]]				—
+RECOVERYUI-025	PASS	390 Problemvyn har ersatts av introduktion	true	true				—
+RECOVERYUI-026	PASS	390 Ordinarie försök ger läsbar förklaring vid fel	true	true				—
+RECOVERYUI-027	PASS	390 Omladdning skapar inga dubletter	[1,1,1]	[1,1,1]				—
+RECOVERYUI-028	PASS	390 Upprepad fortsättning efter lyckad återställning	200	200	POST	/api/auth/signup-draft/retry	200	74
+RECOVERYUI-029	PASS	390 Samma bolag efter omtag	[1,1,1]	[1,1,1]				—
+RECOVERYUI-030	PASS	390 Webbläsaren utan fel	0	0				—
+JOINUI-001	PASS	1440 SQL lokal väntande inbjudan till ny medarbetare	["pending",0,0]	["pending",0,0]				—
+JOINUI-002	PASS	1440 Öppna lokal inbjudan	200	200	GET	/api/team/accept	200	1056
+JOINUI-003	PASS	1440 Bredd på inbjudan	0	0				—
+JOINUI-004	PASS	1440 Företagets inbjudan väljer rätt e-post	true	true				—
+JOINUI-005	PASS	1440 Bredd efter öppnat formulär	0	0				—
+JOINUI-006	PASS	1440 Första valet kräver godkännande	true	true				—
+JOINUI-007	PASS	1440 Aktivt val öppnar anslutning	true	true				—
+JOINUI-008	PASS	1440 Ångrat val blockerar anslutning	true	true				—
+JOINUI-009	PASS	1440 SQL ingen ändring före sändning	["pending",0,0]	["pending",0,0]				—
+JOINUI-010	PASS	1440 Registrera ny medarbetare i provbolaget	201	201	POST	/api/auth/invite-signup	201	253
+JOINUI-011	PASS	1440 SQL ett konto och aktivt medlemskap	["accepted",1,1]	["accepted",1,1]				—
+JOINUI-012	PASS	1440 SQL bolagsval knutet till mottagaren	1	1				—
+JOINUI-013	PASS	1440 SQL två aktuella dokument från inbjudan	2	2				—
+JOINUI-014	FAIL	1440 Ankomst i arbetsytan efter registrering	true	false				—
+JOINUI-015	FAIL	1440 Ankomst i stället på publik startsida	false	true				—
+JOINUI-016	PASS	1440 Öppna ordinarie app utan extra inloggning	true	true				—
+JOINUI-017	PASS	1440 SQL omladdning har kvar rätt medlemskap och aktivt bolag	[1,1]	[1,1]				—
+JOINUI-018	PASS	1440 Inga fel i webbläsaren	0	0				—
+JOINUI-019	PASS	390 SQL lokal väntande inbjudan till ny medarbetare	["pending",0,0]	["pending",0,0]				—
+JOINUI-020	PASS	390 Öppna lokal inbjudan	200	200	GET	/api/team/accept	200	540
+JOINUI-021	PASS	390 Bredd på inbjudan	0	0				—
+JOINUI-022	PASS	390 Företagets inbjudan väljer rätt e-post	true	true				—
+JOINUI-023	PASS	390 Bredd efter öppnat formulär	0	0				—
+JOINUI-024	PASS	390 Första valet kräver godkännande	true	true				—
+JOINUI-025	PASS	390 Aktivt val öppnar anslutning	true	true				—
+JOINUI-026	PASS	390 Ångrat val blockerar anslutning	true	true				—
+JOINUI-027	PASS	390 SQL ingen ändring före sändning	["pending",0,0]	["pending",0,0]				—
+JOINUI-028	PASS	390 Registrera ny medarbetare i provbolaget	201	201	POST	/api/auth/invite-signup	201	267
+JOINUI-029	PASS	390 SQL ett konto och aktivt medlemskap	["accepted",1,1]	["accepted",1,1]				—
+JOINUI-030	PASS	390 SQL bolagsval knutet till mottagaren	1	1				—
+JOINUI-031	PASS	390 SQL två aktuella dokument från inbjudan	2	2				—
+JOINUI-032	FAIL	390 Ankomst i arbetsytan efter registrering	true	false				—
+JOINUI-033	FAIL	390 Ankomst i stället på publik startsida	false	true				—
+JOINUI-034	PASS	390 Öppna ordinarie app utan extra inloggning	true	true				—
+JOINUI-035	PASS	390 SQL omladdning har kvar rätt medlemskap och aktivt bolag	[1,1]	[1,1]				—
+JOINUI-036	PASS	390 Inga fel i webbläsaren	0	0				—
+WORKSPACEUI-001	PASS	1440 Välj bookkeeping_direct	[200,"bookkeeping_direct"]	[200,"bookkeeping_direct"]	POST	/api/onboarding/select-path	200	1179
+WORKSPACEUI-002	PASS	1440 SQL pågående valt spår bookkeeping_direct	1	1				—
+WORKSPACEUI-003	PASS	1440 Bredd på bookkeeping_direct	0	0				—
+WORKSPACEUI-004	PASS	1440 Välj annat senare bevarar pågående bookkeeping_direct	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-005	PASS	1440 Klick på Öppna översikten	200	200	POST	/api/onboarding/complete-core	200	592
+WORKSPACEUI-006	PASS	1440 Destination för Öppna översikten	[true,true]	[true,true]				—
+WORKSPACEUI-007	PASS	1440 SQL slutförd bara en gång bookkeeping_direct	[1,0]	[1,0]				—
+WORKSPACEUI-008	PASS	1440 Välj bank_automation	[200,"bank_automation"]	[200,"bank_automation"]	POST	/api/onboarding/select-path	200	1299
+WORKSPACEUI-009	PASS	1440 SQL pågående valt spår bank_automation	1	1				—
+WORKSPACEUI-010	PASS	1440 Bredd på bank_automation	0	0				—
+WORKSPACEUI-011	PASS	1440 Välj annat senare bevarar pågående bank_automation	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-012	PASS	1440 Klick på Fortsätt till bankautomation	200	200	POST	/api/onboarding/complete-core	200	503
+WORKSPACEUI-013	FAIL	1440 Destination för Fortsätt till bankautomation	[true,false]	[false,true]				—
+WORKSPACEUI-014	PASS	1440 SQL slutförd bara en gång bank_automation	[1,0]	[1,0]				—
+WORKSPACEUI-015	PASS	1440 Välj year_end_one_time	[200,"year_end_one_time"]	[200,"year_end_one_time"]	POST	/api/onboarding/select-path	200	1311
+WORKSPACEUI-016	PASS	1440 SQL pågående valt spår year_end_one_time	1	1				—
+WORKSPACEUI-017	PASS	1440 Bredd på year_end_one_time	0	0				—
+WORKSPACEUI-018	PASS	1440 Välj annat senare bevarar pågående year_end_one_time	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-019	PASS	1440 Klick på Öppna bokslut	200	200	POST	/api/onboarding/complete-core	200	1072
+WORKSPACEUI-020	FAIL	1440 Destination för Öppna bokslut	[true,false]	[false,true]				—
+WORKSPACEUI-021	PASS	1440 SQL slutförd bara en gång year_end_one_time	[1,0]	[1,0]				—
+WORKSPACEUI-022	PASS	1440 Välj bankgiro_autogiro	[200,"bankgiro_autogiro"]	[200,"bankgiro_autogiro"]	POST	/api/onboarding/select-path	200	1537
+WORKSPACEUI-023	PASS	1440 SQL pågående valt spår bankgiro_autogiro	1	1				—
+WORKSPACEUI-024	PASS	1440 Bredd på bankgiro_autogiro	0	0				—
+WORKSPACEUI-025	PASS	1440 Välj annat senare bevarar pågående bankgiro_autogiro	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-026	PASS	1440 Klick på Öppna Bankgiro	200	200	POST	/api/onboarding/complete-core	200	836
+WORKSPACEUI-027	FAIL	1440 Destination för Öppna Bankgiro	[true,false]	[false,true]				—
+WORKSPACEUI-028	PASS	1440 SQL slutförd bara en gång bankgiro_autogiro	[1,0]	[1,0]				—
+WORKSPACEUI-029	PASS	1440 Välj agency_setup	[200,"agency_setup"]	[200,"agency_setup"]	POST	/api/onboarding/select-path	200	923
+WORKSPACEUI-030	PASS	1440 SQL pågående valt spår agency_setup	1	1				—
+WORKSPACEUI-031	PASS	1440 Bredd på agency_setup	0	0				—
+WORKSPACEUI-032	PASS	1440 Välj annat senare bevarar pågående agency_setup	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-033	PASS	1440 Klick på Öppna byråöversikten	200	200	POST	/api/onboarding/complete-core	200	969
+WORKSPACEUI-034	FAIL	1440 Destination för Öppna byråöversikten	[true,false]	[false,true]				—
+WORKSPACEUI-035	PASS	1440 SQL slutförd bara en gång agency_setup	[1,0]	[1,0]				—
+WORKSPACEUI-036	PASS	1440 Webbläsare utan fel	0	0				—
+WORKSPACEUI-037	PASS	390 Välj bookkeeping_direct	[200,"bookkeeping_direct"]	[200,"bookkeeping_direct"]	POST	/api/onboarding/select-path	200	1337
+WORKSPACEUI-038	PASS	390 SQL pågående valt spår bookkeeping_direct	1	1				—
+WORKSPACEUI-039	PASS	390 Bredd på bookkeeping_direct	0	0				—
+WORKSPACEUI-040	PASS	390 Välj annat senare bevarar pågående bookkeeping_direct	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-041	PASS	390 Klick på Öppna översikten	200	200	POST	/api/onboarding/complete-core	200	1196
+WORKSPACEUI-042	PASS	390 Destination för Öppna översikten	[true,true]	[true,true]				—
+WORKSPACEUI-043	PASS	390 SQL slutförd bara en gång bookkeeping_direct	[1,0]	[1,0]				—
+WORKSPACEUI-044	PASS	390 Välj bank_automation	[200,"bank_automation"]	[200,"bank_automation"]	POST	/api/onboarding/select-path	200	1234
+WORKSPACEUI-045	PASS	390 SQL pågående valt spår bank_automation	1	1				—
+WORKSPACEUI-046	PASS	390 Bredd på bank_automation	0	0				—
+WORKSPACEUI-047	PASS	390 Välj annat senare bevarar pågående bank_automation	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-048	PASS	390 Klick på Fortsätt till bankautomation	200	200	POST	/api/onboarding/complete-core	200	456
+WORKSPACEUI-049	FAIL	390 Destination för Fortsätt till bankautomation	[true,false]	[false,true]				—
+WORKSPACEUI-050	PASS	390 SQL slutförd bara en gång bank_automation	[1,0]	[1,0]				—
+WORKSPACEUI-051	PASS	390 Välj year_end_one_time	[200,"year_end_one_time"]	[200,"year_end_one_time"]	POST	/api/onboarding/select-path	200	332
+WORKSPACEUI-052	PASS	390 SQL pågående valt spår year_end_one_time	1	1				—
+WORKSPACEUI-053	PASS	390 Bredd på year_end_one_time	0	0				—
+WORKSPACEUI-054	PASS	390 Välj annat senare bevarar pågående year_end_one_time	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-055	PASS	390 Klick på Öppna bokslut	200	200	POST	/api/onboarding/complete-core	200	293
+WORKSPACEUI-056	FAIL	390 Destination för Öppna bokslut	[true,false]	[false,true]				—
+WORKSPACEUI-057	PASS	390 SQL slutförd bara en gång year_end_one_time	[1,0]	[1,0]				—
+WORKSPACEUI-058	PASS	390 Välj bankgiro_autogiro	[200,"bankgiro_autogiro"]	[200,"bankgiro_autogiro"]	POST	/api/onboarding/select-path	200	640
+WORKSPACEUI-059	PASS	390 SQL pågående valt spår bankgiro_autogiro	1	1				—
+WORKSPACEUI-060	PASS	390 Bredd på bankgiro_autogiro	0	0				—
+WORKSPACEUI-061	PASS	390 Välj annat senare bevarar pågående bankgiro_autogiro	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-062	PASS	390 Klick på Öppna Bankgiro	200	200	POST	/api/onboarding/complete-core	200	557
+WORKSPACEUI-063	FAIL	390 Destination för Öppna Bankgiro	[true,false]	[false,true]				—
+WORKSPACEUI-064	PASS	390 SQL slutförd bara en gång bankgiro_autogiro	[1,0]	[1,0]				—
+WORKSPACEUI-065	PASS	390 Välj agency_setup	[200,"agency_setup"]	[200,"agency_setup"]	POST	/api/onboarding/select-path	200	581
+WORKSPACEUI-066	PASS	390 SQL pågående valt spår agency_setup	1	1				—
+WORKSPACEUI-067	PASS	390 Bredd på agency_setup	0	0				—
+WORKSPACEUI-068	PASS	390 Välj annat senare bevarar pågående agency_setup	[true,0,1]	[true,0,1]				—
+WORKSPACEUI-069	PASS	390 Klick på Öppna byråöversikten	200	200	POST	/api/onboarding/complete-core	200	968
+WORKSPACEUI-070	FAIL	390 Destination för Öppna byråöversikten	[true,false]	[false,true]				—
+WORKSPACEUI-071	PASS	390 SQL slutförd bara en gång agency_setup	[1,0]	[1,0]				—
+WORKSPACEUI-072	PASS	390 Webbläsare utan fel	0	0				—
+DEMOUI-001	PASS	1440 Startsidan har läsbar beskrivning och uppger tidsgräns	[true,0]	[true,0]				—
+DEMOUI-002	PASS	1440 Logga in lämnar demot utan att skapa data	[true,[0,0,0,0,0,0,0,0],0]	[true,[0,0,0,0,0,0,0,0],0]				—
+DEMOUI-003	FAIL	1440 Skapa ett lokalt exempelbolag	200	500	POST	/api/sandbox/seed	500	623
+DEMOUI-004	PASS	1440 SQL kontroll av skapad användare, bolag och sandlådemarkering	[1,1,1]	[1,1,1]				—
+DEMOUI-005	FAIL	1440 SQL antal nya kunder, kundfakturor och leverantörsfakturor	[3,4,2]	[0,0,0]				—
+DEMOUI-006	FAIL	1440 SQL transaktioner, verifikat, inkorgsposter och förslag	[true,true,true,true]	[false,false,false,false]				—
+DEMOUI-007	FAIL	1440 Efter start visas den nya arbetsytan	true	false				—
+DEMOUI-008	PASS	1440 Efter start visas den publika startsidan	false	false				—
+DEMOUI-009	PASS	1440 Felbesked om skapandet stannade	true	true				—
+DEMOUI-010	PASS	1440 Återhämtning visar startknappen	true	true				—
+DEMOUI-011	FAIL	1440 Ingen halvfärdig testarbetsyta vid fel	[0,0,0,0,0,0,0,0]	[1,0,0,0,0,0,0,0]				—
+DEMOUI-012	PASS	1440 Webbläsare utan fel	0	0				—
+DEMOUI-013	PASS	390 Startsidan har läsbar beskrivning och uppger tidsgräns	[true,0]	[true,0]				—
+DEMOUI-014	PASS	390 Logga in lämnar demot utan att skapa data	[true,[1,0,0,0,0,0,0,0],1]	[true,[1,0,0,0,0,0,0,0],1]				—
+DEMOUI-015	FAIL	390 Skapa ett lokalt exempelbolag	200	500	POST	/api/sandbox/seed	500	624
+DEMOUI-016	PASS	390 SQL kontroll av skapad användare, bolag och sandlådemarkering	[1,1,1]	[1,1,1]				—
+DEMOUI-017	FAIL	390 SQL antal nya kunder, kundfakturor och leverantörsfakturor	[3,4,2]	[0,0,0]				—
+DEMOUI-018	FAIL	390 SQL transaktioner, verifikat, inkorgsposter och förslag	[true,true,true,true]	[false,false,false,false]				—
+DEMOUI-019	FAIL	390 Efter start visas den nya arbetsytan	true	false				—
+DEMOUI-020	PASS	390 Efter start visas den publika startsidan	false	false				—
+DEMOUI-021	PASS	390 Felbesked om skapandet stannade	true	true				—
+DEMOUI-022	PASS	390 Återhämtning visar startknappen	true	true				—
+DEMOUI-023	FAIL	390 Ingen halvfärdig testarbetsyta vid fel	[1,0,0,0,0,0,0,0]	[2,0,0,0,0,0,0,0]				—
+DEMOUI-024	PASS	390 Webbläsare utan fel	0	0				—
+GUIDEUI-001	PASS	Aktiv testägare	true	true	GET	/api/company/current	200	31
+GUIDEUI-002	PASS	Förhandsgranska profil när leverantör saknas	[503,"NOT_IMPLEMENTED",true]	[503,"NOT_IMPLEMENTED",true]	POST	/api/agent/composer	503	15
+GUIDEUI-003	PASS	Ny chatt ger begripligt besked utan leverantör	[503,"NOT_IMPLEMENTED",true]	[503,"NOT_IMPLEMENTED",true]	POST	/api/agent/invoke	503	11
+GUIDEUI-004	PASS	SQL inga nya dialoger eller profiler vid avstängda tjänster	[0,0,0,0]	[0,0,0,0]				—
+GUIDEUI-005	FAIL	Dashboard erbjuder inte en otillgänglig assistent utan förklaring	false	true				—
+GUIDEUI-006	PASS	Öppna assistentguiden	true	true				—
+GUIDEUI-007	PASS	Avbruten start visar omförsök	true	true				—
+GUIDEUI-008	PASS	Avbrott före start skriver ingen profil	0	0				—
+GUIDEUI-009	PASS	Starta om guiden efter simulerat nätavbrott	200	200	POST	/api/agent/onboarding/stream	200	409
+GUIDEUI-010	PASS	Skapa om obekräftad profil med lokala reservval	[200,"success","fallback","fallback","success"]	[200,"success","fallback","fallback","success"]	POST	/api/agent/onboarding/stream	200	194
+GUIDEUI-011	PASS	Profil som skickas i strömmen hör till rätt företag	true	true				—
+GUIDEUI-012	PASS	SQL en obekräftad profil med sammanfattning	1	1				—
+GUIDEUI-013	FAIL	SQL reservprofil tillskrivs ingen körd AI-modell	0	1				—
+GUIDEUI-014	PASS	Första steget låser tillbakaknappen	true	true				—
+GUIDEUI-015	PASS	Åtta avataralternativ	8	8				—
+GUIDEUI-016	PASS	Valmarkering följer alla åtta klick	8	8				—
+GUIDEUI-017	FAIL	Vald avatar markeras även för hjälpmedel	1	0				—
+GUIDEUI-018	PASS	Förhandsvisning följer ifyllt namn	true	true				—
+GUIDEUI-019	FAIL	Guiden lovar ingen intervju när AI är avstängd	0	1				—
+GUIDEUI-020	PASS	Guiden visar samma antal kunskaper som API	10	10				—
+GUIDEUI-021	PASS	Ta bort exakt en kunskap	9	9				—
+GUIDEUI-022	PASS	Redigerad sammanfattning visas efter fokusbyte	true	true				—
+GUIDEUI-023	PASS	Ändra Form och bekräfta med Enter	true	true				—
+GUIDEUI-024	PASS	Ändra Säte och bekräfta med Enter	true	true				—
+GUIDEUI-025	PASS	Ändra Räkenskapsår och bekräfta med Enter	true	true				—
+GUIDEUI-026	PASS	Ändra Moms och bekräfta med Enter	true	true				—
+GUIDEUI-027	PASS	Ändra F-skatt och bekräfta med Enter	true	true				—
+GUIDEUI-028	PASS	Ändra Anställda och bekräfta med Enter	true	true				—
+GUIDEUI-029	FAIL	Samtliga sex ändringsfält har namn för hjälpmedel	6	0				—
+GUIDEUI-030	PASS	Mobil Tillbaka bevarar namn och valt alternativ	[true,7]	[true,7]				—
+GUIDEUI-031	PASS	Mobil Nästa bevarar stad och anteckning	[true,true]	[true,true]				—
+GUIDEUI-032	PASS	Redigerade uppgifter ryms på 390 px	true	true				—
+GUIDEUI-033	PASS	SQL innan bekräftelse har inga manuella ändringar	1	1				—
+GUIDEUI-034	FAIL	Användaren varnas eller stoppas över minnesgränsen	true	false				—
+GUIDEUI-035	PASS	Spara redigerad profil från mobil	[200,true,true]	[200,true,true]	PATCH	/api/agent/profile	200	205
+GUIDEUI-036	PASS	För lång anteckning nekas av API	400	400	POST	/api/agent/memory	400	236
+GUIDEUI-037	PASS	Bekräftelse efter nekat minne	[200,true]	[200,true]	POST	/api/agent/profile/verify	200	380
+GUIDEUI-038	PASS	SQL inget ogiltigt minne har sparats	0	0				—
+GUIDEUI-039	FAIL	SQL verifiering inväntar rättelse av misslyckad anteckning	0	1				—
+GUIDEUI-040	FAIL	Meddela användaren före övergång om anteckningen inte sparades	true	false				—
+GUIDEUI-041	FAIL	Den utlovade intervjun öppnas eller får en förklaring	true	false				—
+GUIDEUI-042	PASS	Inga meddelanden eller chattar startades	[0,0]	[0,0]				—
+GUIDEUI-043	PASS	Hämta sparad profil	[200,true,true,6]	[200,true,true,6]	GET	/api/agent/profile	200	125
+GUIDEUI-044	PASS	SQL rätt profilnamn, avatar och säte sparades	1	1				—
+GUIDEUI-045	FAIL	Vid återbesök laddas sparat namn	true	false				—
+GUIDEUI-046	FAIL	Vid återbesök laddas sparad avatar	7	0				—
+GUIDEUI-047	PASS	Vid återbesök laddas sparad sammanfattning	true	true				—
+GUIDEUI-048	FAIL	Vid återbesök laddas alla sex manuella korrigeringar	6	0				—
+GUIDEUI-049	FAIL	Vid återbesök visas sparade kunskaper	9	0				—
+GUIDEUI-050	PASS	Välj en annan avatar vid återbesök	200	200	PATCH	/api/agent/profile	200	240
+GUIDEUI-051	PASS	Ny giltig anteckning före lokalt avbrott	200	200	POST	/api/agent/memory	200	355
+GUIDEUI-052	PASS	Avbruten verifiering ger användaren nytt försök	true	true				—
+GUIDEUI-053	FAIL	Nytt avatarval lämnar tidigare sparat namn intakt	[0,1]	[1,1]				—
+GUIDEUI-054	PASS	SQL en anteckning skrevs innan verifieringssvaret kom	1	1				—
+GUIDEUI-055	PASS	Gör om bekräftelse från samma steg efter avbrottet	200	200	POST	/api/agent/profile/verify	200	371
+GUIDEUI-056	FAIL	Samma anteckning sparas en gång vid omförsök	1	2				—
+GUIDEUI-057	PASS	Utan leverantör återgår startsida till översikten	true	true				—
+GUIDEUI-058	PASS	Utan leverantör återgår ny konversation till översikten	true	true				—
+GUIDEUI-059	PASS	Utan leverantör återgår intervju till översikten	true	true				—
+GUIDEUI-060	PASS	Utan leverantör återgår sparad konversation till översikten	true	true				—
+GUIDEUI-061	PASS	Försök fortsätta egen chatt får samma besked	[503,"NOT_IMPLEMENTED",true]	[503,"NOT_IMPLEMENTED",true]	POST	/api/agent/invoke	503	99
+GUIDEUI-062	PASS	SQL ingen ny konversation eller nytt meddelande	[1,0]	[1,0]				—
+GUIDEUI-063	PASS	Sandlådans översikt förklarar begränsningen	true	true				—
+GUIDEUI-064	PASS	SQL separat sandlådeprofil finns	1	1				—
+GUIDEUI-065	PASS	Ny från smal sidomeny visar förhandsvisning	true	true				—
+GUIDEUI-066	PASS	Ny från smal sidomeny saknar aktivt chattfält	0	0				—
+GUIDEUI-067	PASS	Ny från smal sidomeny går att stänga	true	true				—
+GUIDEUI-068	PASS	Visa alla samtal i listan	[1,1,1]	[1,1,1]				—
+GUIDEUI-069	PASS	Öppen sidomeny bevaras vid omladdning	true	true				—
+GUIDEUI-070	PASS	Dölj konversationerna	true	true				—
+GUIDEUI-071	PASS	Hopfälld sidomeny bevaras	true	true				—
+GUIDEUI-072	PASS	Ny från utfälld sidomeny visar förhandsvisning	true	true				—
+GUIDEUI-073	PASS	Ny från utfälld sidomeny saknar aktivt chattfält	0	0				—
+GUIDEUI-074	PASS	Ny från utfälld sidomeny går att stänga	true	true				—
+GUIDEUI-075	PASS	Sökfältet har tillgängligt namn	true	true				—
+GUIDEUI-076	PASS	Sökning på titel oavsett skiftläge	[1,0,0]	[1,0,0]				—
+GUIDEUI-077	PASS	Sökning på förhandsvisning	[0,1,0]	[0,1,0]				—
+GUIDEUI-078	PASS	Synlig återkoppling vid noll träffar	true	true				—
+GUIDEUI-079	PASS	Rensa sökningen återställer listan	[1,1,1]	[1,1,1]				—
+GUIDEUI-080	PASS	Fäst konversation på dator	[200,true]	[200,true]	PATCH	/api/agent/conversations/[id]	200	194
+GUIDEUI-081	PASS	SQL och lista visar fäst samtal	[1,true]	[1,true]				—
+GUIDEUI-082	PASS	Fäst samtal bevaras efter omladdning	true	true				—
+GUIDEUI-083	PASS	Öppna sparad konversation på dator	[true,true]	[true,true]				—
+GUIDEUI-084	PASS	Byt samtal genom sidolistan	true	true				—
+GUIDEUI-085	PASS	Arkivera öppet samtal på dator	[200,true]	[200,true]	PATCH	/api/agent/conversations/[id]	200	209
+GUIDEUI-086	PASS	Arkivering av öppet samtal går tillbaka till listan	[true,1,true]	[true,1,true]				—
+GUIDEUI-087	PASS	Mobil listar återstående två samtal	[1,0,1]	[1,0,1]				—
+GUIDEUI-088	PASS	Mobilens samtalslista ryms på 390 px	true	true				—
+GUIDEUI-089	PASS	Mobil Ny visar förhandsvisning	true	true				—
+GUIDEUI-090	PASS	Mobil Ny saknar aktivt chattfält	0	0				—
+GUIDEUI-091	PASS	Mobil Ny går att stänga	true	true				—
+GUIDEUI-092	PASS	Avfäst på mobilen	[200,false]	[200,false]	PATCH	/api/agent/conversations/[id]	200	188
+GUIDEUI-093	PASS	SQL avfäst och ingen post i fästad grupp	[1,true]	[1,true]				—
+GUIDEUI-094	PASS	Mobil öppnar samtal och döljer listan	[true,true,true]	[true,true,true]				—
+GUIDEUI-095	PASS	Tillbaka till samtalen från mobil	[true,true]	[true,true]				—
+GUIDEUI-096	FAIL	Lokalt nätavbrott vid fästning återställer markeringen	[1,0]	[1,1]				—
+GUIDEUI-097	PASS	Omladdning visar korrekt avfäst samtal	true	true				—
+GUIDEUI-098	FAIL	Lokalt nätavbrott vid arkivering behåller raden	[1,1]	[1,0]				—
+GUIDEUI-099	PASS	Raden finns kvar efter omladdning	true	true				—
+GUIDEUI-100	PASS	Arkivera från mobilen efter avbrottet	[200,true]	[200,true]	PATCH	/api/agent/conversations/[id]	200	183
+GUIDEUI-101	PASS	SQL ett aktivt och två arkiverade samtal	[1,2]	[1,2]				—
+GUIDEUI-102	PASS	Mobil sandlåda visar förhandsvisning för ny konversation	true	true				—
+GUIDEUI-103	FAIL	Mobil tillbaka till listan från ny konversation	1	0				—
+GUIDEUI-104	PASS	Ingen aktiv textruta för ny konversation	0	0				—
+GUIDEUI-105	PASS	Mobil sandlåda visar förhandsvisning för intervju	true	true				—
+GUIDEUI-106	FAIL	Mobil tillbaka till listan från intervju	1	0				—
+GUIDEUI-107	PASS	Ingen aktiv textruta för intervju	0	0				—
+GUIDEUI-108	PASS	Inga nya meddelanden eller konversationer i sandlådan	[0,3]	[0,3]				—
+GUIDEUI-109	PASS	Inga webbläsaranrop till AI	0	0				—
+DATEBUTTONS-001	PASS	Aktivt provföretag	true	true	GET	/api/company/current	200	33
+DATEBUTTONS-002	PASS	Räkenskapsår i lokal databas	["2026-01-01","2026-12-31"]	["2026-01-01","2026-12-31"]				—
+DATEBUTTONS-003	PASS	SQL netto · Hela året · income-statement	[200,"2026-01-01","2026-12-31",-16938.08]	[200,"2026-01-01","2026-12-31",-16938.08]	GET	/api/reports/income-statement	200	4082
+DATEBUTTONS-004	PASS	SQL netto · Hela året · resultatrapport	[200,"2026-01-01","2026-12-31",-16938.08]	[200,"2026-01-01","2026-12-31",-16938.08]	GET	/api/reports/resultatrapport	200	2092
+DATEBUTTONS-005	FAIL	SQL netto · Denna månad · income-statement	[200,"2026-12-01","2026-12-31",0]	[200,"2026-12-01","2026-12-31",-16938.08]	GET	/api/reports/income-statement	200	2663
+DATEBUTTONS-006	PASS	SQL netto · Denna månad · resultatrapport	[200,"2026-12-01","2026-12-31",0]	[200,"2026-12-01","2026-12-31",0]	GET	/api/reports/resultatrapport	200	3058
+DATEBUTTONS-007	FAIL	SQL netto · Anpassat · income-statement	[200,"2026-04-04","2026-04-06",300]	[200,"2026-04-04","2026-04-06",9700]	GET	/api/reports/income-statement	200	3301
+DATEBUTTONS-008	PASS	SQL netto · Anpassat · resultatrapport	[200,"2026-04-04","2026-04-06",300]	[200,"2026-04-04","2026-04-06",300]	GET	/api/reports/resultatrapport	200	3117
+DATEBUTTONS-009	PASS	1440 income-statement · Hela året	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	GET	/api/reports/income-statement	200	7905
+DATEBUTTONS-010	PASS	1440 income-statement · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/income-statement	200	5235
+DATEBUTTONS-011	PASS	1440 income-statement · Denna månad	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	GET	/api/reports/income-statement	200	7490
+DATEBUTTONS-012	FAIL	1440 income-statement · Denna månad · synligt netto jämfört med SQL	0	'-16938.08				—
+DATEBUTTONS-013	PASS	1440 income-statement · Förra månaden	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	GET	/api/reports/income-statement	200	4407
+DATEBUTTONS-014	PASS	1440 income-statement · Detta kvartal	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	GET	/api/reports/income-statement	200	3179
+DATEBUTTONS-015	PASS	1440 income-statement · Anpassat utgår från kvartalsvalet	["2026-10-01","2026-12-31"]	["2026-10-01","2026-12-31"]				—
+DATEBUTTONS-016	FAIL	1440 income-statement · Aktivt förval går att uppfatta med skärmläsare	true	false				—
+DATEBUTTONS-017	FAIL	1440 income-statement · Båda datumfälten har namn för skärmläsare	2	0				—
+DATEBUTTONS-018	PASS	1440 income-statement · Välj start	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	GET	/api/reports/income-statement	200	3398
+DATEBUTTONS-019	PASS	1440 income-statement · Välj slut	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	GET	/api/reports/income-statement	200	6398
+DATEBUTTONS-020	PASS	1440 income-statement · Omvänd ordning	[400,true,"2026-10-09","2026-10-02"]	[400,true,"2026-10-09","2026-10-02"]	GET	/api/reports/income-statement	400	400
+DATEBUTTONS-021	PASS	1440 income-statement · Fältordningen förklaras vid fel	true	true				—
+DATEBUTTONS-022	PASS	1440 income-statement · Samma start och slut	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	GET	/api/reports/income-statement	200	3808
+DATEBUTTONS-023	PASS	1440 income-statement · Rapporten kommer tillbaka efter rättning	true	true				—
+DATEBUTTONS-024	FAIL	1440 income-statement · Snabb rättning · sista val styr även om äldre svar kommer sist	["2026-10-09","2026-10-23",false,true]	["2026-10-09","2026-10-23",true,false]				—
+DATEBUTTONS-025	FAIL	1440 income-statement · Omstart med Anpassat markerat · datum i fält och rapport	[true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[true,"","","2026-01-01","2026-12-31"]				—
+DATEBUTTONS-026	PASS	1440 income-statement · 23.59 · Hittills i år	[200,true,"2026-01-01","2026-03-31","2026-01-01","2026-03-31"]	[200,true,"2026-01-01","2026-03-31","2026-01-01","2026-03-31"]	GET	/api/reports/income-statement	200	6058
+DATEBUTTONS-027	PASS	1440 income-statement · 00.01 · Denna månad	[200,true,"2026-04-01","2026-04-30","2026-04-01","2026-04-30"]	[200,true,"2026-04-01","2026-04-30","2026-04-01","2026-04-30"]	GET	/api/reports/income-statement	200	6606
+DATEBUTTONS-028	PASS	1440 income-statement · 00.01 · Förra månaden	[200,true,"2026-03-01","2026-03-31","2026-03-01","2026-03-31"]	[200,true,"2026-03-01","2026-03-31","2026-03-01","2026-03-31"]	GET	/api/reports/income-statement	200	10679
+DATEBUTTONS-029	PASS	1440 income-statement · 00.01 · Detta kvartal	[200,true,"2026-04-01","2026-06-30","2026-04-01","2026-06-30"]	[200,true,"2026-04-01","2026-06-30","2026-04-01","2026-06-30"]	GET	/api/reports/income-statement	200	8047
+DATEBUTTONS-030	PASS	1440 income-statement · 00.01 · Hittills i år	[200,true,"2026-01-01","2026-04-01","2026-01-01","2026-04-01"]	[200,true,"2026-01-01","2026-04-01","2026-01-01","2026-04-01"]	GET	/api/reports/income-statement	200	11342
+DATEBUTTONS-031	PASS	1440 balance-sheet · Hela året	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	GET	/api/reports/balance-sheet	200	3332
+DATEBUTTONS-032	PASS	1440 balance-sheet · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/balance-sheet	200	2952
+DATEBUTTONS-033	PASS	1440 balance-sheet · Denna månad	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	GET	/api/reports/balance-sheet	200	3159
+DATEBUTTONS-034	PASS	1440 balance-sheet · Förra månaden	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	GET	/api/reports/balance-sheet	200	1796
+DATEBUTTONS-035	PASS	1440 balance-sheet · Detta kvartal	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	GET	/api/reports/balance-sheet	200	6563
+DATEBUTTONS-036	PASS	1440 balance-sheet · Anpassat utgår från kvartalsvalet	["2026-10-01","2026-12-31"]	["2026-10-01","2026-12-31"]				—
+DATEBUTTONS-037	FAIL	1440 balance-sheet · Aktivt förval går att uppfatta med skärmläsare	true	false				—
+DATEBUTTONS-038	FAIL	1440 balance-sheet · Båda datumfälten har namn för skärmläsare	2	0				—
+DATEBUTTONS-039	PASS	1440 balance-sheet · Välj start	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	GET	/api/reports/balance-sheet	200	3546
+DATEBUTTONS-040	PASS	1440 balance-sheet · Välj slut	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	GET	/api/reports/balance-sheet	200	1820
+DATEBUTTONS-041	PASS	1440 balance-sheet · Omvänd ordning	[400,true,"2026-10-09","2026-10-02"]	[400,true,"2026-10-09","2026-10-02"]	GET	/api/reports/balance-sheet	400	81
+DATEBUTTONS-042	PASS	1440 balance-sheet · Fältordningen förklaras vid fel	true	true				—
+DATEBUTTONS-043	PASS	1440 balance-sheet · Samma start och slut	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	GET	/api/reports/balance-sheet	200	1264
+DATEBUTTONS-044	PASS	1440 balance-sheet · Rapporten kommer tillbaka efter rättning	true	true				—
+DATEBUTTONS-045	FAIL	1440 balance-sheet · Snabb rättning · sista val styr även om äldre svar kommer sist	["2026-10-09","2026-10-23",false,true]	["2026-10-09","2026-10-23",true,false]				—
+DATEBUTTONS-046	FAIL	1440 balance-sheet · Omstart med Anpassat markerat · datum i fält och rapport	[true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[true,"","","2026-01-01","2026-12-31"]				—
+DATEBUTTONS-047	PASS	1440 balansrapport · Start · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/balansrapport	200	2089
+DATEBUTTONS-048	PASS	1440 balansrapport · Hela året	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	GET	/api/reports/balansrapport	200	1782
+DATEBUTTONS-049	PASS	1440 balansrapport · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/balansrapport	200	1479
+DATEBUTTONS-050	PASS	1440 balansrapport · Denna månad	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	GET	/api/reports/balansrapport	200	1612
+DATEBUTTONS-051	PASS	1440 balansrapport · Förra månaden	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	GET	/api/reports/balansrapport	200	1695
+DATEBUTTONS-052	PASS	1440 balansrapport · Detta kvartal	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	GET	/api/reports/balansrapport	200	1384
+DATEBUTTONS-053	PASS	1440 balansrapport · Anpassat utgår från kvartalsvalet	["2026-10-01","2026-12-31"]	["2026-10-01","2026-12-31"]				—
+DATEBUTTONS-054	FAIL	1440 balansrapport · Aktivt förval går att uppfatta med skärmläsare	true	false				—
+DATEBUTTONS-055	FAIL	1440 balansrapport · Båda datumfälten har namn för skärmläsare	2	0				—
+DATEBUTTONS-056	PASS	1440 balansrapport · Välj start	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	GET	/api/reports/balansrapport	200	1527
+DATEBUTTONS-057	PASS	1440 balansrapport · Välj slut	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	GET	/api/reports/balansrapport	200	2055
+DATEBUTTONS-058	PASS	1440 balansrapport · Omvänd ordning	[400,true,"2026-10-09","2026-10-02"]	[400,true,"2026-10-09","2026-10-02"]	GET	/api/reports/balansrapport	400	75
+DATEBUTTONS-059	PASS	1440 balansrapport · Fältordningen förklaras vid fel	true	true				—
+DATEBUTTONS-060	PASS	1440 balansrapport · Samma start och slut	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	GET	/api/reports/balansrapport	200	1724
+DATEBUTTONS-061	PASS	1440 balansrapport · Rapporten kommer tillbaka efter rättning	true	true				—
+DATEBUTTONS-062	FAIL	1440 balansrapport · Snabb rättning · sista val styr även om äldre svar kommer sist	["2026-10-09","2026-10-23",false,true]	["2026-10-09","2026-10-23",true,false]				—
+DATEBUTTONS-063	FAIL	1440 balansrapport · Omstart med Anpassat markerat · datum i fält och rapport	[true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[true,"","","2026-01-01","2026-12-31"]				—
+DATEBUTTONS-064	PASS	1440 resultatrapport · Hela året	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	GET	/api/reports/resultatrapport	200	1899
+DATEBUTTONS-065	PASS	1440 resultatrapport · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/resultatrapport	200	2008
+DATEBUTTONS-066	PASS	1440 resultatrapport · Denna månad	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	GET	/api/reports/resultatrapport	200	1389
+DATEBUTTONS-067	PASS	1440 resultatrapport · Denna månad · tom period syns när SQL saknar rader	[true,0]	[true,0]				—
+DATEBUTTONS-068	PASS	1440 resultatrapport · Förra månaden	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	GET	/api/reports/resultatrapport	200	1824
+DATEBUTTONS-069	PASS	1440 resultatrapport · Detta kvartal	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	GET	/api/reports/resultatrapport	200	1593
+DATEBUTTONS-070	PASS	1440 resultatrapport · Anpassat utgår från kvartalsvalet	["2026-10-01","2026-12-31"]	["2026-10-01","2026-12-31"]				—
+DATEBUTTONS-071	FAIL	1440 resultatrapport · Aktivt förval går att uppfatta med skärmläsare	true	false				—
+DATEBUTTONS-072	FAIL	1440 resultatrapport · Båda datumfälten har namn för skärmläsare	2	0				—
+DATEBUTTONS-073	PASS	1440 resultatrapport · Välj start	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	GET	/api/reports/resultatrapport	200	1933
+DATEBUTTONS-074	PASS	1440 resultatrapport · Välj slut	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	GET	/api/reports/resultatrapport	200	1311
+DATEBUTTONS-075	PASS	1440 resultatrapport · Omvänd ordning	[400,true,"2026-10-09","2026-10-02"]	[400,true,"2026-10-09","2026-10-02"]	GET	/api/reports/resultatrapport	400	59
+DATEBUTTONS-076	PASS	1440 resultatrapport · Fältordningen förklaras vid fel	true	true				—
+DATEBUTTONS-077	PASS	1440 resultatrapport · Samma start och slut	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	GET	/api/reports/resultatrapport	200	2009
+DATEBUTTONS-078	PASS	1440 resultatrapport · Rapporten kommer tillbaka efter rättning	true	true				—
+DATEBUTTONS-079	FAIL	1440 resultatrapport · Snabb rättning · sista val styr även om äldre svar kommer sist	["2026-10-09","2026-10-23",false,true]	["2026-10-09","2026-10-23",true,false]				—
+DATEBUTTONS-080	FAIL	1440 resultatrapport · Omstart med Anpassat markerat · datum i fält och rapport	[true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[true,"","","2026-01-01","2026-12-31"]				—
+DATEBUTTONS-081	PASS	390 income-statement · Start · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/income-statement	200	3338
+DATEBUTTONS-082	PASS	390 income-statement · Hela året	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	GET	/api/reports/income-statement	200	1920
+DATEBUTTONS-083	PASS	390 income-statement · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/income-statement	200	1577
+DATEBUTTONS-084	PASS	390 income-statement · Denna månad	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	GET	/api/reports/income-statement	200	1646
+DATEBUTTONS-085	FAIL	390 income-statement · Denna månad · synligt netto jämfört med SQL	0	'-16938.08				—
+DATEBUTTONS-086	PASS	390 income-statement · Förra månaden	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	GET	/api/reports/income-statement	200	1618
+DATEBUTTONS-087	PASS	390 income-statement · Detta kvartal	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	GET	/api/reports/income-statement	200	1882
+DATEBUTTONS-088	PASS	390 income-statement · Anpassat utgår från kvartalsvalet	["2026-10-01","2026-12-31"]	["2026-10-01","2026-12-31"]				—
+DATEBUTTONS-089	FAIL	390 income-statement · Aktivt förval går att uppfatta med skärmläsare	true	false				—
+DATEBUTTONS-090	FAIL	390 income-statement · Båda datumfälten har namn för skärmläsare	2	0				—
+DATEBUTTONS-091	PASS	390 income-statement · Välj start	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	GET	/api/reports/income-statement	200	1484
+DATEBUTTONS-092	PASS	390 income-statement · Välj slut	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	GET	/api/reports/income-statement	200	1533
+DATEBUTTONS-093	PASS	390 income-statement · Omvänd ordning	[400,true,"2026-10-09","2026-10-02"]	[400,true,"2026-10-09","2026-10-02"]	GET	/api/reports/income-statement	400	91
+DATEBUTTONS-094	PASS	390 income-statement · Fältordningen förklaras vid fel	true	true				—
+DATEBUTTONS-095	PASS	390 income-statement · Samma start och slut	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	GET	/api/reports/income-statement	200	1377
+DATEBUTTONS-096	PASS	390 income-statement · Rapporten kommer tillbaka efter rättning	true	true				—
+DATEBUTTONS-097	FAIL	390 income-statement · Snabb rättning · sista val styr även om äldre svar kommer sist	["2026-10-09","2026-10-23",false,true]	["2026-10-09","2026-10-23",true,false]				—
+DATEBUTTONS-098	FAIL	390 income-statement · Omstart med Anpassat markerat · datum i fält och rapport	[true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[true,"","","2026-01-01","2026-12-31"]				—
+DATEBUTTONS-099	PASS	390 income-statement · 23.59 · Hittills i år	[200,true,"2026-01-01","2026-03-31","2026-01-01","2026-03-31"]	[200,true,"2026-01-01","2026-03-31","2026-01-01","2026-03-31"]	GET	/api/reports/income-statement	200	1483
+DATEBUTTONS-100	PASS	390 income-statement · 00.01 · Denna månad	[200,true,"2026-04-01","2026-04-30","2026-04-01","2026-04-30"]	[200,true,"2026-04-01","2026-04-30","2026-04-01","2026-04-30"]	GET	/api/reports/income-statement	200	1961
+DATEBUTTONS-101	PASS	390 income-statement · 00.01 · Förra månaden	[200,true,"2026-03-01","2026-03-31","2026-03-01","2026-03-31"]	[200,true,"2026-03-01","2026-03-31","2026-03-01","2026-03-31"]	GET	/api/reports/income-statement	200	1387
+DATEBUTTONS-102	PASS	390 income-statement · 00.01 · Detta kvartal	[200,true,"2026-04-01","2026-06-30","2026-04-01","2026-06-30"]	[200,true,"2026-04-01","2026-06-30","2026-04-01","2026-06-30"]	GET	/api/reports/income-statement	200	1632
+DATEBUTTONS-103	PASS	390 income-statement · 00.01 · Hittills i år	[200,true,"2026-01-01","2026-04-01","2026-01-01","2026-04-01"]	[200,true,"2026-01-01","2026-04-01","2026-01-01","2026-04-01"]	GET	/api/reports/income-statement	200	1499
+DATEBUTTONS-104	PASS	390 balance-sheet · Hela året	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	GET	/api/reports/balance-sheet	200	1228
+DATEBUTTONS-105	PASS	390 balance-sheet · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/balance-sheet	200	1421
+DATEBUTTONS-106	PASS	390 balance-sheet · Denna månad	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	GET	/api/reports/balance-sheet	200	1357
+DATEBUTTONS-107	PASS	390 balance-sheet · Förra månaden	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	GET	/api/reports/balance-sheet	200	1321
+DATEBUTTONS-108	PASS	390 balance-sheet · Detta kvartal	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	GET	/api/reports/balance-sheet	200	1535
+DATEBUTTONS-109	PASS	390 balance-sheet · Anpassat utgår från kvartalsvalet	["2026-10-01","2026-12-31"]	["2026-10-01","2026-12-31"]				—
+DATEBUTTONS-110	FAIL	390 balance-sheet · Aktivt förval går att uppfatta med skärmläsare	true	false				—
+DATEBUTTONS-111	FAIL	390 balance-sheet · Båda datumfälten har namn för skärmläsare	2	0				—
+DATEBUTTONS-112	PASS	390 balance-sheet · Välj start	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	GET	/api/reports/balance-sheet	200	1430
+DATEBUTTONS-113	PASS	390 balance-sheet · Välj slut	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	GET	/api/reports/balance-sheet	200	1362
+DATEBUTTONS-114	PASS	390 balance-sheet · Omvänd ordning	[400,true,"2026-10-09","2026-10-02"]	[400,true,"2026-10-09","2026-10-02"]	GET	/api/reports/balance-sheet	400	65
+DATEBUTTONS-115	PASS	390 balance-sheet · Fältordningen förklaras vid fel	true	true				—
+DATEBUTTONS-116	PASS	390 balance-sheet · Samma start och slut	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	GET	/api/reports/balance-sheet	200	1417
+DATEBUTTONS-117	PASS	390 balance-sheet · Rapporten kommer tillbaka efter rättning	true	true				—
+DATEBUTTONS-118	FAIL	390 balance-sheet · Snabb rättning · sista val styr även om äldre svar kommer sist	["2026-10-09","2026-10-23",false,true]	["2026-10-09","2026-10-23",true,false]				—
+DATEBUTTONS-119	FAIL	390 balance-sheet · Omstart med Anpassat markerat · datum i fält och rapport	[true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[true,"","","2026-01-01","2026-12-31"]				—
+DATEBUTTONS-120	PASS	390 balansrapport · Start · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/balansrapport	200	1966
+DATEBUTTONS-121	PASS	390 balansrapport · Hela året	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	GET	/api/reports/balansrapport	200	2435
+DATEBUTTONS-122	PASS	390 balansrapport · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/balansrapport	200	2138
+DATEBUTTONS-123	PASS	390 balansrapport · Denna månad	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	GET	/api/reports/balansrapport	200	1750
+DATEBUTTONS-124	PASS	390 balansrapport · Förra månaden	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	GET	/api/reports/balansrapport	200	2498
+DATEBUTTONS-125	PASS	390 balansrapport · Detta kvartal	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	GET	/api/reports/balansrapport	200	1597
+DATEBUTTONS-126	PASS	390 balansrapport · Anpassat utgår från kvartalsvalet	["2026-10-01","2026-12-31"]	["2026-10-01","2026-12-31"]				—
+DATEBUTTONS-127	FAIL	390 balansrapport · Aktivt förval går att uppfatta med skärmläsare	true	false				—
+DATEBUTTONS-128	FAIL	390 balansrapport · Båda datumfälten har namn för skärmläsare	2	0				—
+DATEBUTTONS-129	PASS	390 balansrapport · Välj start	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	GET	/api/reports/balansrapport	200	2412
+DATEBUTTONS-130	PASS	390 balansrapport · Välj slut	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	GET	/api/reports/balansrapport	200	2407
+DATEBUTTONS-131	PASS	390 balansrapport · Omvänd ordning	[400,true,"2026-10-09","2026-10-02"]	[400,true,"2026-10-09","2026-10-02"]	GET	/api/reports/balansrapport	400	113
+DATEBUTTONS-132	PASS	390 balansrapport · Fältordningen förklaras vid fel	true	true				—
+DATEBUTTONS-133	PASS	390 balansrapport · Samma start och slut	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	GET	/api/reports/balansrapport	200	2033
+DATEBUTTONS-134	PASS	390 balansrapport · Rapporten kommer tillbaka efter rättning	true	true				—
+DATEBUTTONS-135	FAIL	390 balansrapport · Snabb rättning · sista val styr även om äldre svar kommer sist	["2026-10-09","2026-10-23",false,true]	["2026-10-09","2026-10-23",true,false]				—
+DATEBUTTONS-136	FAIL	390 balansrapport · Omstart med Anpassat markerat · datum i fält och rapport	[true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[true,"","","2026-01-01","2026-12-31"]				—
+DATEBUTTONS-137	PASS	390 resultatrapport · Start · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/resultatrapport	200	1620
+DATEBUTTONS-138	PASS	390 resultatrapport · Hela året	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	[200,true,"2026-01-01","2026-12-31","2026-01-01","2026-12-31"]	GET	/api/reports/resultatrapport	200	1372
+DATEBUTTONS-139	PASS	390 resultatrapport · Hittills i år	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	[200,true,"2026-01-01","2026-12-27","2026-01-01","2026-12-27"]	GET	/api/reports/resultatrapport	200	1380
+DATEBUTTONS-140	PASS	390 resultatrapport · Denna månad	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	[200,true,"2026-12-01","2026-12-31","2026-12-01","2026-12-31"]	GET	/api/reports/resultatrapport	200	1355
+DATEBUTTONS-141	PASS	390 resultatrapport · Denna månad · tom period syns när SQL saknar rader	[true,0]	[true,0]				—
+DATEBUTTONS-142	PASS	390 resultatrapport · Förra månaden	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	[200,true,"2026-11-01","2026-11-30","2026-11-01","2026-11-30"]	GET	/api/reports/resultatrapport	200	1286
+DATEBUTTONS-143	PASS	390 resultatrapport · Detta kvartal	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	[200,true,"2026-10-01","2026-12-31","2026-10-01","2026-12-31"]	GET	/api/reports/resultatrapport	200	1317
+DATEBUTTONS-144	PASS	390 resultatrapport · Anpassat utgår från kvartalsvalet	["2026-10-01","2026-12-31"]	["2026-10-01","2026-12-31"]				—
+DATEBUTTONS-145	FAIL	390 resultatrapport · Aktivt förval går att uppfatta med skärmläsare	true	false				—
+DATEBUTTONS-146	FAIL	390 resultatrapport · Båda datumfälten har namn för skärmläsare	2	0				—
+DATEBUTTONS-147	PASS	390 resultatrapport · Välj start	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	[200,true,"2026-10-09","2026-12-31","2026-10-09","2026-12-31"]	GET	/api/reports/resultatrapport	200	1278
+DATEBUTTONS-148	PASS	390 resultatrapport · Välj slut	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[200,true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	GET	/api/reports/resultatrapport	200	1255
+DATEBUTTONS-149	PASS	390 resultatrapport · Omvänd ordning	[400,true,"2026-10-09","2026-10-02"]	[400,true,"2026-10-09","2026-10-02"]	GET	/api/reports/resultatrapport	400	60
+DATEBUTTONS-150	PASS	390 resultatrapport · Fältordningen förklaras vid fel	true	true				—
+DATEBUTTONS-151	PASS	390 resultatrapport · Samma start och slut	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	[200,true,"2026-10-09","2026-10-09","2026-10-09","2026-10-09"]	GET	/api/reports/resultatrapport	200	1294
+DATEBUTTONS-152	PASS	390 resultatrapport · Rapporten kommer tillbaka efter rättning	true	true				—
+DATEBUTTONS-153	FAIL	390 resultatrapport · Snabb rättning · sista val styr även om äldre svar kommer sist	["2026-10-09","2026-10-23",false,true]	["2026-10-09","2026-10-23",true,false]				—
+DATEBUTTONS-154	FAIL	390 resultatrapport · Omstart med Anpassat markerat · datum i fält och rapport	[true,"2026-10-09","2026-10-23","2026-10-09","2026-10-23"]	[true,"","","2026-01-01","2026-12-31"]				—
+DATEBUTTONS-155	FAIL	390 resultatrapport · sena helårssiffror efter giltigt byte till april	[200,200,-26438.08,-16938.08,true,-26438.08,-26438.08]	[200,200,-26438.08,-16938.08,true,-26438.08,-16938.08]				—
+DATEBUTTONS-156	FAIL	Anpassat · XLSX Sammanfattning jämfört med SQL	[200,300]	[200,9700]	GET	/api/reports/income-statement/xlsx	200	1767
+DATEBUTTONS-157	FAIL	Anpassat · PDF period och netto jämfört med SQL	[200,true,300]	[200,true,9700]	GET	/api/reports/income-statement/pdf	200	2081
+VOUCHERBUTTONS-001	PASS	viewer 1440 px Antal unika Testpost på första sidan och antal kända i SQL	[20,20,20]	[20,20,20]				—
+VOUCHERBUTTONS-002	PASS	owner 1440 px Antal unika Testpost på första sidan och antal kända i SQL	[20,20,20]	[20,20,20]				—
+VOUCHERBUTTONS-003	PASS	owner 1440 px Testpost 1 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,7500,7500,true]	[true,true,true,7500,7500,true]				—
+VOUCHERBUTTONS-004	PASS	viewer 1440 px Testpost 1 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,7500,7500,true]	[true,true,true,7500,7500,true]				—
+VOUCHERBUTTONS-005	PASS	viewer 1440 px Testpost 1 klick till rätt verifikation, datum och beskrivning	[true,true,true,true]	[true,true,true,true]				—
+VOUCHERBUTTONS-006	PASS	owner 1440 px Testpost 1 klick till rätt verifikation, datum och beskrivning	[true,true,true,true]	[true,true,true,true]				—
+VOUCHERBUTTONS-007	PASS	viewer 1440 px Testpost 2 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-008	PASS	owner 1440 px Testpost 2 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-009	PASS	viewer 1440 px Testpost 3 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-010	PASS	owner 1440 px Testpost 3 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-011	PASS	viewer 1440 px Testpost 4 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,5000,5000,true]	[true,true,true,5000,5000,true]				—
+VOUCHERBUTTONS-012	PASS	owner 1440 px Testpost 4 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,5000,5000,true]	[true,true,true,5000,5000,true]				—
+VOUCHERBUTTONS-013	PASS	viewer 1440 px Testpost 5 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-014	PASS	owner 1440 px Testpost 5 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-015	PASS	owner 1440 px Testpost 6 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-016	PASS	viewer 1440 px Testpost 6 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-017	PASS	owner 1440 px Testpost 7 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-018	PASS	viewer 1440 px Testpost 7 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-019	PASS	owner 1440 px Testpost 8 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,6250000,6250000,true]	[true,true,true,6250000,6250000,true]				—
+VOUCHERBUTTONS-020	PASS	viewer 1440 px Testpost 8 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,6250000,6250000,true]	[true,true,true,6250000,6250000,true]				—
+VOUCHERBUTTONS-021	PASS	owner 1440 px Testpost 9 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,5000000,5000000,true]	[true,true,true,5000000,5000000,true]				—
+VOUCHERBUTTONS-022	PASS	viewer 1440 px Testpost 9 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,5000000,5000000,true]	[true,true,true,5000000,5000000,true]				—
+VOUCHERBUTTONS-023	PASS	owner 1440 px Testpost 10 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-024	PASS	viewer 1440 px Testpost 10 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-025	PASS	owner 1440 px Testpost 11 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-026	PASS	viewer 1440 px Testpost 11 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-027	PASS	owner 1440 px Testpost 12 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-028	PASS	viewer 1440 px Testpost 12 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-029	PASS	owner 1440 px Testpost 13 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-030	PASS	viewer 1440 px Testpost 13 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-031	PASS	owner 1440 px Testpost 14 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-032	PASS	viewer 1440 px Testpost 14 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-033	PASS	owner 1440 px Testpost 15 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-034	PASS	viewer 1440 px Testpost 15 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-035	PASS	owner 1440 px Testpost 16 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-036	PASS	viewer 1440 px Testpost 16 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-037	PASS	owner 1440 px Testpost 17 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,2000000,2000000,true]	[true,true,true,2000000,2000000,true]				—
+VOUCHERBUTTONS-038	PASS	viewer 1440 px Testpost 17 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,2000000,2000000,true]	[true,true,true,2000000,2000000,true]				—
+VOUCHERBUTTONS-039	PASS	owner 1440 px Testpost 18 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,628400,628400,true]	[true,true,true,628400,628400,true]				—
+VOUCHERBUTTONS-040	PASS	viewer 1440 px Testpost 18 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,628400,628400,true]	[true,true,true,628400,628400,true]				—
+VOUCHERBUTTONS-041	PASS	owner 1440 px Testpost 19 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,315408,315408,true]	[true,true,true,315408,315408,true]				—
+VOUCHERBUTTONS-042	PASS	viewer 1440 px Testpost 19 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,315408,315408,true]	[true,true,true,315408,315408,true]				—
+VOUCHERBUTTONS-043	PASS	owner 1440 px Testpost 20 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-044	PASS	viewer 1440 px Testpost 20 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-045	PASS	owner 1440 px Sista raden stänger efter andra klicket	0	0				—
+VOUCHERBUTTONS-046	PASS	viewer 1440 px Sista raden stänger efter andra klicket	0	0				—
+VOUCHERBUTTONS-047	PASS	owner 1440 px Nästa 20 verifikat är distinkta SQL-poster	[40,20]	[40,20]				—
+VOUCHERBUTTONS-048	PASS	viewer 1440 px Nästa 20 verifikat är distinkta SQL-poster	[40,20]	[40,20]				—
+VOUCHERBUTTONS-049	FAIL	viewer 1440 px Föregående återställer exakt samma ordning	true	false				—
+VOUCHERBUTTONS-050	PASS	owner 1440 px Föregående återställer exakt samma ordning	true	true				—
+VOUCHERBUTTONS-051	PASS	owner 1440 px Reskontra antal Visa verifikat och exakt SQL-urval	[3,true]	[3,true]				—
+VOUCHERBUTTONS-052	PASS	owner 1440 px Reskontra rad 1 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-053	PASS	owner 1440 px Reskontra rad 1 dölj och visa igen med oförändrat innehåll	true	true				—
+VOUCHERBUTTONS-054	PASS	owner 1440 px Reskontra rad 2 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-055	PASS	viewer 1440 px Reskontra antal Visa verifikat och exakt SQL-urval	[3,true]	[3,true]				—
+VOUCHERBUTTONS-056	PASS	owner 1440 px Reskontra rad 3 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-057	PASS	owner 1440 px Reskontra SQL-rader totalt i samtliga paneler	6	6				—
+VOUCHERBUTTONS-058	PASS	owner 1440 px Reskontra antal rader utan registreringsverifikation enligt SQL	6	6				—
+VOUCHERBUTTONS-059	PASS	viewer 1440 px Reskontra rad 1 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-060	PASS	viewer 1440 px Reskontra rad 1 dölj och visa igen med oförändrat innehåll	true	true				—
+VOUCHERBUTTONS-061	PASS	viewer 1440 px Reskontra rad 2 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-062	PASS	viewer 1440 px Reskontra rad 3 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-063	PASS	viewer 1440 px Reskontra SQL-rader totalt i samtliga paneler	6	6				—
+VOUCHERBUTTONS-064	PASS	viewer 1440 px Reskontra antal rader utan registreringsverifikation enligt SQL	6	6				—
+VOUCHERBUTTONS-065	PASS	owner 1440 px Förenklad antal Visa verifikat och exakt SQL-urval	[16,true]	[16,true]				—
+VOUCHERBUTTONS-066	PASS	owner 1440 px Förenklad 1220 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,3,true]	[true,true,3,true]				—
+VOUCHERBUTTONS-067	PASS	viewer 1440 px Förenklad antal Visa verifikat och exakt SQL-urval	[16,true]	[16,true]				—
+VOUCHERBUTTONS-068	PASS	viewer 1440 px Förenklad 1220 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,3,true]	[true,true,3,true]				—
+VOUCHERBUTTONS-069	PASS	owner 1440 px Förenklad 1220 klick till rätt verifikation, datum och beskrivning	[true,true,true,true]	[true,true,true,true]				—
+VOUCHERBUTTONS-070	PASS	owner 1440 px Förenklad 1220 dölj och visa igen med oförändrat innehåll	true	true				—
+VOUCHERBUTTONS-071	PASS	owner 1440 px Förenklad 1510 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,7,true]	[true,true,7,true]				—
+VOUCHERBUTTONS-072	PASS	viewer 1440 px Förenklad 1220 klick till rätt verifikation, datum och beskrivning	[true,true,true,true]	[true,true,true,true]				—
+VOUCHERBUTTONS-073	PASS	viewer 1440 px Förenklad 1220 dölj och visa igen med oförändrat innehåll	true	true				—
+VOUCHERBUTTONS-074	PASS	owner 1440 px Förenklad 1930 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,134,true]	[true,true,134,true]				—
+VOUCHERBUTTONS-075	PASS	viewer 1440 px Förenklad 1510 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,7,true]	[true,true,7,true]				—
+VOUCHERBUTTONS-076	PASS	owner 1440 px Förenklad 2440 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,3,true]	[true,true,3,true]				—
+VOUCHERBUTTONS-077	PASS	viewer 1440 px Förenklad 1930 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,134,true]	[true,true,134,true]				—
+VOUCHERBUTTONS-078	PASS	owner 1440 px Förenklad 2611 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,128,true]	[true,true,128,true]				—
+VOUCHERBUTTONS-079	PASS	viewer 1440 px Förenklad 2440 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,3,true]	[true,true,3,true]				—
+VOUCHERBUTTONS-080	PASS	owner 1440 px Förenklad 2641 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-081	PASS	owner 1440 px Förenklad 2710 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-082	PASS	owner 1440 px Förenklad 2731 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-083	PASS	viewer 1440 px Förenklad 2611 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,128,true]	[true,true,128,true]				—
+VOUCHERBUTTONS-084	PASS	owner 1440 px Förenklad 2920 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-085	PASS	viewer 1440 px Förenklad 2641 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-086	PASS	viewer 1440 px Förenklad 2710 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-087	PASS	owner 1440 px Förenklad 2940 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-088	PASS	viewer 1440 px Förenklad 2731 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-089	PASS	owner 1440 px Förenklad 3001 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,127,true]	[true,true,127,true]				—
+VOUCHERBUTTONS-090	PASS	viewer 1440 px Förenklad 2920 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-091	PASS	viewer 1440 px Förenklad 2940 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-092	PASS	owner 1440 px Förenklad 6110 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-093	PASS	owner 1440 px Förenklad 7210 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-094	PASS	owner 1440 px Förenklad 7290 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-095	PASS	owner 1440 px Förenklad 7510 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-096	PASS	viewer 1440 px Förenklad 3001 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,127,true]	[true,true,127,true]				—
+VOUCHERBUTTONS-097	PASS	owner 1440 px Förenklad 7519 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-098	PASS	owner 1440 px Förenklad SQL-rader totalt i samtliga paneler	412	412				—
+VOUCHERBUTTONS-099	PASS	viewer 1440 px Förenklad 6110 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-100	PASS	viewer 1440 px Förenklad 7210 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-101	PASS	viewer 1440 px Förenklad 7290 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-102	PASS	viewer 1440 px Förenklad 7510 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-103	PASS	viewer 1440 px Förenklad 7519 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-104	PASS	viewer 1440 px Förenklad SQL-rader totalt i samtliga paneler	412	412				—
+VOUCHERBUTTONS-105	PASS	owner 390 px Antal unika Testpost på första sidan och antal kända i SQL	[20,20,20]	[20,20,20]				—
+VOUCHERBUTTONS-106	PASS	owner 390 px Testpost 1 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,7500,7500,true]	[true,true,true,7500,7500,true]				—
+VOUCHERBUTTONS-107	PASS	owner 390 px Testpost 2 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-108	PASS	owner 390 px Testpost 3 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-109	PASS	owner 390 px Testpost 4 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,5000,5000,true]	[true,true,true,5000,5000,true]				—
+VOUCHERBUTTONS-110	PASS	owner 390 px Testpost 5 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-111	PASS	owner 390 px Testpost 6 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-112	PASS	owner 390 px Testpost 7 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-113	PASS	owner 390 px Testpost 8 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,6250000,6250000,true]	[true,true,true,6250000,6250000,true]				—
+VOUCHERBUTTONS-114	PASS	owner 390 px Testpost 9 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,5000000,5000000,true]	[true,true,true,5000000,5000000,true]				—
+VOUCHERBUTTONS-115	PASS	owner 390 px Testpost 10 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-116	PASS	owner 390 px Testpost 11 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-117	PASS	owner 390 px Testpost 12 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-118	PASS	owner 390 px Testpost 13 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-119	PASS	owner 390 px Testpost 14 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-120	PASS	owner 390 px Testpost 15 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-121	PASS	owner 390 px Testpost 16 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-122	PASS	owner 390 px Testpost 17 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,2000000,2000000,true]	[true,true,true,2000000,2000000,true]				—
+VOUCHERBUTTONS-123	PASS	owner 390 px Testpost 18 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,628400,628400,true]	[true,true,true,628400,628400,true]				—
+VOUCHERBUTTONS-124	PASS	viewer 390 px Antal unika Testpost på första sidan och antal kända i SQL	[20,20,20]	[20,20,20]				—
+VOUCHERBUTTONS-125	PASS	owner 390 px Testpost 19 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,315408,315408,true]	[true,true,true,315408,315408,true]				—
+VOUCHERBUTTONS-126	PASS	viewer 390 px Testpost 1 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,7500,7500,true]	[true,true,true,7500,7500,true]				—
+VOUCHERBUTTONS-127	PASS	owner 390 px Testpost 20 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-128	PASS	viewer 390 px Testpost 2 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-129	PASS	owner 390 px Sista raden stänger efter andra klicket	0	0				—
+VOUCHERBUTTONS-130	PASS	viewer 390 px Testpost 3 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-131	PASS	owner 390 px Nästa 20 verifikat är distinkta SQL-poster	[40,20]	[40,20]				—
+VOUCHERBUTTONS-132	PASS	viewer 390 px Testpost 4 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,5000,5000,true]	[true,true,true,5000,5000,true]				—
+VOUCHERBUTTONS-133	PASS	viewer 390 px Testpost 5 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-134	PASS	viewer 390 px Testpost 6 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-135	PASS	viewer 390 px Testpost 7 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-136	PASS	owner 390 px Föregående återställer exakt samma ordning	true	true				—
+VOUCHERBUTTONS-137	PASS	viewer 390 px Testpost 8 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,6250000,6250000,true]	[true,true,true,6250000,6250000,true]				—
+VOUCHERBUTTONS-138	PASS	viewer 390 px Testpost 9 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,5000000,5000000,true]	[true,true,true,5000000,5000000,true]				—
+VOUCHERBUTTONS-139	PASS	viewer 390 px Testpost 10 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-140	PASS	viewer 390 px Testpost 11 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-141	PASS	viewer 390 px Testpost 12 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-142	PASS	viewer 390 px Testpost 13 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-143	PASS	viewer 390 px Testpost 14 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-144	PASS	viewer 390 px Testpost 15 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-145	PASS	viewer 390 px Testpost 16 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-146	PASS	viewer 390 px Testpost 17 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,2000000,2000000,true]	[true,true,true,2000000,2000000,true]				—
+VOUCHERBUTTONS-147	PASS	viewer 390 px Testpost 18 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,628400,628400,true]	[true,true,true,628400,628400,true]				—
+VOUCHERBUTTONS-148	PASS	viewer 390 px Testpost 19 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,315408,315408,true]	[true,true,true,315408,315408,true]				—
+VOUCHERBUTTONS-149	PASS	viewer 390 px Testpost 20 verifikat, datum, beskrivning, konton, debet, kredit och detaljlänk	[true,true,true,12500,12500,true]	[true,true,true,12500,12500,true]				—
+VOUCHERBUTTONS-150	PASS	viewer 390 px Sista raden stänger efter andra klicket	0	0				—
+VOUCHERBUTTONS-151	PASS	viewer 390 px Nästa 20 verifikat är distinkta SQL-poster	[40,20]	[40,20]				—
+VOUCHERBUTTONS-152	PASS	viewer 390 px Föregående återställer exakt samma ordning	true	true				—
+VOUCHERBUTTONS-153	PASS	owner 390 px Reskontra antal Visa verifikat och exakt SQL-urval	[3,true]	[3,true]				—
+VOUCHERBUTTONS-154	PASS	owner 390 px Reskontra rad 1 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-155	PASS	owner 390 px Reskontra rad 1 dölj och visa igen med oförändrat innehåll	true	true				—
+VOUCHERBUTTONS-156	PASS	owner 390 px Reskontra rad 2 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-157	PASS	owner 390 px Reskontra rad 3 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-158	PASS	owner 390 px Reskontra SQL-rader totalt i samtliga paneler	6	6				—
+VOUCHERBUTTONS-159	PASS	owner 390 px Reskontra antal rader utan registreringsverifikation enligt SQL	6	6				—
+VOUCHERBUTTONS-160	PASS	viewer 390 px Reskontra antal Visa verifikat och exakt SQL-urval	[3,true]	[3,true]				—
+VOUCHERBUTTONS-161	PASS	viewer 390 px Reskontra rad 1 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-162	PASS	viewer 390 px Reskontra rad 1 dölj och visa igen med oförändrat innehåll	true	true				—
+VOUCHERBUTTONS-163	PASS	viewer 390 px Reskontra rad 2 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-164	PASS	viewer 390 px Reskontra rad 3 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,2,true]	[true,true,2,true]				—
+VOUCHERBUTTONS-165	PASS	viewer 390 px Reskontra SQL-rader totalt i samtliga paneler	6	6				—
+VOUCHERBUTTONS-166	PASS	viewer 390 px Reskontra antal rader utan registreringsverifikation enligt SQL	6	6				—
+VOUCHERBUTTONS-167	PASS	owner 390 px Förenklad antal Visa verifikat och exakt SQL-urval	[16,true]	[16,true]				—
+VOUCHERBUTTONS-168	PASS	owner 390 px Förenklad 1220 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,3,true]	[true,true,3,true]				—
+VOUCHERBUTTONS-169	PASS	owner 390 px Förenklad 1220 dölj och visa igen med oförändrat innehåll	true	true				—
+VOUCHERBUTTONS-170	PASS	owner 390 px Förenklad 1510 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,7,true]	[true,true,7,true]				—
+VOUCHERBUTTONS-171	PASS	owner 390 px Förenklad 1930 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,134,true]	[true,true,134,true]				—
+VOUCHERBUTTONS-172	PASS	viewer 390 px Förenklad antal Visa verifikat och exakt SQL-urval	[16,true]	[16,true]				—
+VOUCHERBUTTONS-173	PASS	viewer 390 px Förenklad 1220 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,3,true]	[true,true,3,true]				—
+VOUCHERBUTTONS-174	PASS	owner 390 px Förenklad 2440 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,3,true]	[true,true,3,true]				—
+VOUCHERBUTTONS-175	PASS	viewer 390 px Förenklad 1220 dölj och visa igen med oförändrat innehåll	true	true				—
+VOUCHERBUTTONS-176	PASS	viewer 390 px Förenklad 1510 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,7,true]	[true,true,7,true]				—
+VOUCHERBUTTONS-177	PASS	owner 390 px Förenklad 2611 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,128,true]	[true,true,128,true]				—
+VOUCHERBUTTONS-178	PASS	owner 390 px Förenklad 2641 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-179	PASS	viewer 390 px Förenklad 1930 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,134,true]	[true,true,134,true]				—
+VOUCHERBUTTONS-180	PASS	viewer 390 px Förenklad 2440 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,3,true]	[true,true,3,true]				—
+VOUCHERBUTTONS-181	PASS	owner 390 px Förenklad 2710 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-182	PASS	owner 390 px Förenklad 2731 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-183	PASS	viewer 390 px Förenklad 2611 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,128,true]	[true,true,128,true]				—
+VOUCHERBUTTONS-184	PASS	owner 390 px Förenklad 2920 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-185	PASS	viewer 390 px Förenklad 2641 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-186	PASS	owner 390 px Förenklad 2940 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-187	PASS	viewer 390 px Förenklad 2710 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-188	PASS	viewer 390 px Förenklad 2731 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-189	PASS	viewer 390 px Förenklad 2920 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-190	PASS	owner 390 px Förenklad 3001 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,127,true]	[true,true,127,true]				—
+VOUCHERBUTTONS-191	PASS	viewer 390 px Förenklad 2940 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-192	PASS	owner 390 px Förenklad 6110 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-193	PASS	owner 390 px Förenklad 7210 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-194	PASS	viewer 390 px Förenklad 3001 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,127,true]	[true,true,127,true]				—
+VOUCHERBUTTONS-195	PASS	owner 390 px Förenklad 7290 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-196	PASS	viewer 390 px Förenklad 6110 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-197	PASS	owner 390 px Förenklad 7510 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-198	PASS	owner 390 px Förenklad 7519 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-199	PASS	owner 390 px Förenklad SQL-rader totalt i samtliga paneler	412	412				—
+VOUCHERBUTTONS-200	PASS	viewer 390 px Förenklad 7210 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-201	PASS	viewer 390 px Förenklad 7290 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-202	PASS	viewer 390 px Förenklad 7510 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-203	PASS	viewer 390 px Förenklad 7519 Visa verifikat, totalsumma, radantal och samtliga länkar, datum, texter och belopp	[true,true,1,true]	[true,true,1,true]				—
+VOUCHERBUTTONS-204	PASS	viewer 390 px Förenklad SQL-rader totalt i samtliga paneler	412	412				—
+VOUCHERBUTTONS-205	PASS	Samma bokförda rader efter samtliga läsningar	true	true				—
+NAVMATRIX-001	PASS	SQL tre provroller före och efter hela omgången	[3,true]	[3,true]				—
+NAVMATRIX-002	PASS	390 owner /agency Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-003	PASS	390 owner /agency Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-004	PASS	1440 owner /agency Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-005	PASS	1440 owner /agency Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-006	PASS	390 owner /agency/clients Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-007	PASS	390 owner /agency/clients Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-008	PASS	1440 owner /agency/clients Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-009	PASS	1440 owner /agency/clients Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-010	PASS	390 owner /app Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-011	PASS	390 owner /app Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-012	PASS	1440 owner /app Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-013	PASS	1440 owner /app Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-014	PASS	390 viewer /app Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-015	PASS	390 viewer /app Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-016	PASS	1440 viewer /app Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-017	PASS	1440 viewer /app Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-018	PASS	390 owner /articles Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-019	PASS	390 owner /articles Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-020	PASS	1440 owner /articles Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-021	PASS	1440 owner /articles Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-022	PASS	390 viewer /articles Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-023	PASS	390 viewer /articles Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-024	PASS	1440 viewer /articles Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-025	PASS	1440 viewer /articles Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-026	PASS	390 owner /articles/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-027	PASS	390 owner /articles/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-028	PASS	1440 owner /articles/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-029	PASS	1440 owner /articles/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-030	PASS	390 owner /assets Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-031	PASS	390 owner /assets Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-032	PASS	1440 owner /assets Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-033	PASS	1440 owner /assets Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-034	PASS	390 owner /assets/[id]/dispose Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-035	PASS	390 owner /assets/[id]/dispose Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-036	PASS	1440 owner /assets/[id]/dispose Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-037	PASS	1440 owner /assets/[id]/dispose Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-038	PASS	390 owner /automation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-039	PASS	390 owner /automation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-040	PASS	1440 owner /automation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-041	PASS	1440 owner /automation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-042	PASS	390 owner /bank-automation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-043	PASS	390 owner /bank-automation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-044	PASS	1440 owner /bank-automation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-045	PASS	1440 owner /bank-automation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-046	PASS	390 owner /bookkeeping Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-047	PASS	390 owner /bookkeeping Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-048	PASS	1440 owner /bookkeeping Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-049	PASS	1440 owner /bookkeeping Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-050	PASS	390 viewer /bookkeeping Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-051	PASS	390 viewer /bookkeeping Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-052	PASS	1440 viewer /bookkeeping Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-053	PASS	1440 viewer /bookkeeping Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-054	PASS	390 owner /bookkeeping/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-055	PASS	390 owner /bookkeeping/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-056	PASS	1440 owner /bookkeeping/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-057	PASS	1440 owner /bookkeeping/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-058	PASS	390 owner /bookkeeping/periodiseringar Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-059	PASS	390 owner /bookkeeping/periodiseringar Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-060	PASS	1440 owner /bookkeeping/periodiseringar Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-061	PASS	1440 owner /bookkeeping/periodiseringar Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-062	PASS	390 owner /bookkeeping/year-end Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-063	PASS	390 owner /bookkeeping/year-end Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-064	PASS	1440 owner /bookkeeping/year-end Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-065	PASS	1440 owner /bookkeeping/year-end Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-066	PASS	390 owner /bookkeeping/year-end/arsredovisning Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-067	PASS	390 owner /bookkeeping/year-end/arsredovisning Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-068	PASS	1440 owner /bookkeeping/year-end/arsredovisning Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-069	PASS	1440 owner /bookkeeping/year-end/arsredovisning Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-070	PASS	390 owner /bookkeeping/year-end/historical-support Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-071	PASS	390 owner /bookkeeping/year-end/historical-support Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-072	PASS	1440 owner /bookkeeping/year-end/historical-support Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-073	PASS	1440 owner /bookkeeping/year-end/historical-support Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-074	PASS	390 owner /bookkeeping/year-end/periodisering Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-075	PASS	390 owner /bookkeeping/year-end/periodisering Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-076	PASS	1440 owner /bookkeeping/year-end/periodisering Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-077	PASS	1440 owner /bookkeeping/year-end/periodisering Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-078	PASS	390 owner /bookkeeping/year-end/reconciliation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-079	PASS	390 owner /bookkeeping/year-end/reconciliation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-080	PASS	1440 owner /bookkeeping/year-end/reconciliation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-081	PASS	1440 owner /bookkeeping/year-end/reconciliation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-082	PASS	390 owner /customers Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-083	PASS	390 owner /customers Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-084	PASS	1440 owner /customers Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-085	PASS	1440 owner /customers Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-086	PASS	390 viewer /customers Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-087	PASS	390 viewer /customers Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-088	PASS	1440 viewer /customers Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-089	PASS	1440 viewer /customers Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-090	PASS	390 owner /customers/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-091	PASS	390 owner /customers/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-092	PASS	1440 owner /customers/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-093	PASS	1440 owner /customers/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-094	PASS	390 owner /deadlines Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-095	PASS	390 owner /deadlines Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-096	PASS	1440 owner /deadlines Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-097	PASS	1440 owner /deadlines Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-098	PASS	390 owner /e/[sector]/[slug] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-099	PASS	390 owner /e/[sector]/[slug] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-100	PASS	1440 owner /e/[sector]/[slug] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-101	PASS	1440 owner /e/[sector]/[slug] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-102	PASS	390 owner /expenses Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-103	PASS	390 owner /expenses Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-104	PASS	1440 owner /expenses Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-105	PASS	1440 owner /expenses Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-106	PASS	390 owner /extensions Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-107	PASS	390 owner /extensions Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-108	PASS	1440 owner /extensions Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-109	PASS	1440 owner /extensions Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-110	PASS	390 owner /extensions/[sector] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-111	PASS	390 owner /extensions/[sector] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-112	PASS	1440 owner /extensions/[sector] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-113	PASS	1440 owner /extensions/[sector] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-114	PASS	390 owner /extensions/[sector]/[extension] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-115	PASS	390 owner /extensions/[sector]/[extension] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-116	PASS	1440 owner /extensions/[sector]/[extension] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-117	PASS	1440 owner /extensions/[sector]/[extension] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-118	PASS	390 owner /help Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-119	PASS	390 owner /help Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-120	PASS	1440 owner /help Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-121	PASS	1440 owner /help Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-122	PASS	390 owner /import Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-123	PASS	390 owner /import Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-124	PASS	1440 owner /import Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-125	PASS	1440 owner /import Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-126	PASS	390 owner /invoices Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-127	PASS	390 owner /invoices Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-128	PASS	1440 owner /invoices Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-129	PASS	1440 owner /invoices Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-130	PASS	390 viewer /invoices Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-131	PASS	390 viewer /invoices Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-132	PASS	1440 viewer /invoices Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-133	PASS	1440 viewer /invoices Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-134	PASS	390 owner /invoices/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-135	PASS	390 owner /invoices/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-136	PASS	1440 owner /invoices/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-137	PASS	1440 owner /invoices/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-138	PASS	390 owner /invoices/[id]/credit Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-139	PASS	390 owner /invoices/[id]/credit Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-140	PASS	1440 owner /invoices/[id]/credit Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-141	PASS	1440 owner /invoices/[id]/credit Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-142	PASS	390 owner /invoices/[id]/edit Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-143	PASS	390 owner /invoices/[id]/edit Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-144	PASS	1440 owner /invoices/[id]/edit Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-145	PASS	1440 owner /invoices/[id]/edit Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-146	PASS	390 owner /invoices/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-147	PASS	390 owner /invoices/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-148	PASS	1440 owner /invoices/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-149	PASS	1440 owner /invoices/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-150	PASS	390 owner /invoices/recurring Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-151	PASS	390 owner /invoices/recurring Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-152	PASS	1440 owner /invoices/recurring Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-153	PASS	1440 owner /invoices/recurring Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-154	PASS	390 owner /invoices/recurring/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-155	PASS	390 owner /invoices/recurring/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-156	PASS	1440 owner /invoices/recurring/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-157	PASS	1440 owner /invoices/recurring/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-158	PASS	390 owner /invoices/recurring/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-159	PASS	390 owner /invoices/recurring/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-160	PASS	1440 owner /invoices/recurring/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-161	PASS	1440 owner /invoices/recurring/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-162	PASS	390 owner /kpi Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-163	PASS	390 owner /kpi Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-164	PASS	1440 owner /kpi Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-165	PASS	1440 owner /kpi Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-166	PASS	390 owner /pending Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-167	PASS	390 owner /pending Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-168	PASS	1440 owner /pending Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-169	PASS	1440 owner /pending Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-170	PASS	390 admin /platform Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-171	PASS	390 admin /platform Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-172	PASS	1440 admin /platform Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-173	PASS	1440 admin /platform Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-174	PASS	390 admin /platform/access Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-175	PASS	390 admin /platform/access Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-176	PASS	1440 admin /platform/access Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-177	PASS	1440 admin /platform/access Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-178	PASS	390 admin /platform/api-webhooks Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-179	PASS	390 admin /platform/api-webhooks Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-180	PASS	1440 admin /platform/api-webhooks Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-181	PASS	1440 admin /platform/api-webhooks Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-182	PASS	390 admin /platform/bank-automation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-183	PASS	390 admin /platform/bank-automation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-184	PASS	1440 admin /platform/bank-automation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-185	PASS	1440 admin /platform/bank-automation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-186	PASS	390 admin /platform/bankgiro Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-187	PASS	390 admin /platform/bankgiro Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-188	PASS	1440 admin /platform/bankgiro Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-189	PASS	1440 admin /platform/bankgiro Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-190	PASS	390 admin /platform/companies Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-191	PASS	390 admin /platform/companies Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-192	PASS	1440 admin /platform/companies Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-193	PASS	1440 admin /platform/companies Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-194	PASS	390 admin /platform/companies/[companyId] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-195	PASS	390 admin /platform/companies/[companyId] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-196	PASS	1440 admin /platform/companies/[companyId] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-197	PASS	1440 admin /platform/companies/[companyId] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-198	PASS	390 admin /platform/company-operations Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-199	PASS	390 admin /platform/company-operations Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-200	PASS	1440 admin /platform/company-operations Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-201	PASS	1440 admin /platform/company-operations Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-202	PASS	390 admin /platform/integrations Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-203	PASS	390 admin /platform/integrations Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-204	PASS	1440 admin /platform/integrations Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-205	PASS	1440 admin /platform/integrations Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-206	PASS	390 admin /platform/onboarding Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-207	PASS	390 admin /platform/onboarding Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-208	PASS	1440 admin /platform/onboarding Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-209	PASS	1440 admin /platform/onboarding Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-210	PASS	390 admin /platform/price-plans Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-211	PASS	390 admin /platform/price-plans Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-212	PASS	1440 admin /platform/price-plans Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-213	PASS	1440 admin /platform/price-plans Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-214	PASS	390 admin /platform/skatteverket Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-215	PASS	390 admin /platform/skatteverket Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-216	PASS	1440 admin /platform/skatteverket Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-217	PASS	1440 admin /platform/skatteverket Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-218	PASS	390 admin /platform/year-end Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-219	PASS	390 admin /platform/year-end Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-220	PASS	1440 admin /platform/year-end Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-221	PASS	1440 admin /platform/year-end Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-222	PASS	390 owner /receipts Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-223	PASS	390 owner /receipts Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-224	PASS	1440 owner /receipts Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-225	PASS	1440 owner /receipts Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-226	PASS	390 owner /reports Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-227	PASS	390 owner /reports Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-228	PASS	1440 owner /reports Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-229	PASS	1440 owner /reports Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-230	PASS	390 viewer /reports Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-231	PASS	390 viewer /reports Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-232	PASS	1440 viewer /reports Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-233	PASS	1440 viewer /reports Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-234	PASS	390 owner /reports/balance-sheet Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-235	PASS	390 owner /reports/balance-sheet Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-236	PASS	1440 owner /reports/balance-sheet Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-237	PASS	1440 owner /reports/balance-sheet Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-238	PASS	390 owner /reports/balansrapport Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-239	PASS	390 owner /reports/balansrapport Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-240	PASS	1440 owner /reports/balansrapport Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-241	PASS	1440 owner /reports/balansrapport Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-242	PASS	390 owner /reports/bank-reconciliation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-243	PASS	390 owner /reports/bank-reconciliation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-244	PASS	1440 owner /reports/bank-reconciliation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-245	PASS	1440 owner /reports/bank-reconciliation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-246	PASS	390 owner /reports/grundbok Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-247	PASS	390 owner /reports/grundbok Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-248	PASS	1440 owner /reports/grundbok Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-249	PASS	1440 owner /reports/grundbok Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-250	PASS	390 owner /reports/huvudbok Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-251	PASS	390 owner /reports/huvudbok Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-252	PASS	1440 owner /reports/huvudbok Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-253	PASS	1440 owner /reports/huvudbok Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-254	PASS	390 owner /reports/income-statement Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-255	PASS	390 owner /reports/income-statement Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-256	PASS	1440 owner /reports/income-statement Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-257	PASS	1440 owner /reports/income-statement Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-258	PASS	390 owner /reports/ink2-declaration Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-259	PASS	390 owner /reports/ink2-declaration Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-260	PASS	1440 owner /reports/ink2-declaration Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-261	PASS	1440 owner /reports/ink2-declaration Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-262	PASS	390 owner /reports/kassaflodesanalys Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-263	PASS	390 owner /reports/kassaflodesanalys Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-264	PASS	1440 owner /reports/kassaflodesanalys Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-265	PASS	1440 owner /reports/kassaflodesanalys Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-266	PASS	390 owner /reports/kundreskontra Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-267	PASS	390 owner /reports/kundreskontra Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-268	PASS	1440 owner /reports/kundreskontra Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-269	PASS	1440 owner /reports/kundreskontra Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-270	PASS	390 owner /reports/ne-declaration Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-271	PASS	390 owner /reports/ne-declaration Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-272	PASS	1440 owner /reports/ne-declaration Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-273	PASS	1440 owner /reports/ne-declaration Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-274	PASS	390 owner /reports/periodisk-sammanstallning Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-275	PASS	390 owner /reports/periodisk-sammanstallning Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-276	PASS	1440 owner /reports/periodisk-sammanstallning Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-277	PASS	1440 owner /reports/periodisk-sammanstallning Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-278	PASS	390 owner /reports/resultatrapport Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-279	PASS	390 owner /reports/resultatrapport Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-280	PASS	1440 owner /reports/resultatrapport Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-281	PASS	1440 owner /reports/resultatrapport Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-282	PASS	390 owner /reports/supplier-ledger Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-283	PASS	390 owner /reports/supplier-ledger Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-284	PASS	1440 owner /reports/supplier-ledger Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-285	PASS	1440 owner /reports/supplier-ledger Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-286	PASS	390 owner /reports/trial-balance Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-287	PASS	390 owner /reports/trial-balance Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-288	PASS	1440 owner /reports/trial-balance Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-289	PASS	1440 owner /reports/trial-balance Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-290	PASS	390 owner /reports/vat-declaration Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-291	PASS	390 owner /reports/vat-declaration Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-292	PASS	1440 owner /reports/vat-declaration Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-293	PASS	1440 owner /reports/vat-declaration Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-294	PASS	390 owner /salary Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-295	PASS	390 owner /salary Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-296	PASS	1440 owner /salary Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-297	PASS	1440 owner /salary Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-298	PASS	390 viewer /salary Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-299	PASS	390 viewer /salary Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-300	PASS	1440 viewer /salary Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-301	PASS	1440 viewer /salary Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-302	PASS	390 owner /salary/employees Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-303	PASS	390 owner /salary/employees Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-304	PASS	1440 owner /salary/employees Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-305	PASS	1440 owner /salary/employees Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-306	PASS	390 owner /salary/employees/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-307	PASS	390 owner /salary/employees/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-308	PASS	1440 owner /salary/employees/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-309	PASS	1440 owner /salary/employees/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-310	PASS	390 owner /salary/employees/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-311	PASS	390 owner /salary/employees/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-312	PASS	1440 owner /salary/employees/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-313	PASS	1440 owner /salary/employees/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-314	PASS	390 owner /salary/runs/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-315	PASS	390 owner /salary/runs/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-316	PASS	1440 owner /salary/runs/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-317	PASS	1440 owner /salary/runs/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-318	PASS	390 owner /salary/runs/[id]/employees/[employeeId] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-319	PASS	390 owner /salary/runs/[id]/employees/[employeeId] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-320	PASS	1440 owner /salary/runs/[id]/employees/[employeeId] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-321	PASS	1440 owner /salary/runs/[id]/employees/[employeeId] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-322	PASS	390 owner /salary/runs/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-323	PASS	390 owner /salary/runs/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-324	PASS	1440 owner /salary/runs/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-325	PASS	1440 owner /salary/runs/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-326	PASS	390 owner /settings/account Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-327	PASS	390 owner /settings/account Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-328	PASS	1440 owner /settings/account Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-329	PASS	1440 owner /settings/account Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-330	PASS	390 viewer /settings/account Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-331	PASS	390 viewer /settings/account Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-332	PASS	1440 viewer /settings/account Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-333	PASS	1440 viewer /settings/account Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-334	PASS	390 owner /settings/api Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-335	FAIL	390 owner /settings/api Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,1]				—
+NAVMATRIX-336	PASS	1440 owner /settings/api Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-337	FAIL	1440 owner /settings/api Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,1]				—
+NAVMATRIX-338	PASS	390 owner /settings/assistant Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-339	PASS	390 owner /settings/assistant Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-340	PASS	1440 owner /settings/assistant Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-341	PASS	1440 owner /settings/assistant Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-342	PASS	390 owner /settings/automation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-343	PASS	390 owner /settings/automation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-344	PASS	1440 owner /settings/automation Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-345	PASS	1440 owner /settings/automation Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-346	PASS	390 owner /settings/bankid Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-347	PASS	390 owner /settings/bankid Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-348	PASS	1440 owner /settings/bankid Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-349	PASS	1440 owner /settings/bankid Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-350	PASS	390 owner /settings/banking Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-351	PASS	390 owner /settings/banking Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-352	PASS	1440 owner /settings/banking Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-353	PASS	1440 owner /settings/banking Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-354	PASS	390 owner /settings/billing Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-355	PASS	390 owner /settings/billing Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-356	PASS	1440 owner /settings/billing Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-357	PASS	1440 owner /settings/billing Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-358	PASS	390 owner /settings/bookkeeping Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-359	PASS	390 owner /settings/bookkeeping Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-360	PASS	1440 owner /settings/bookkeeping Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-361	PASS	1440 owner /settings/bookkeeping Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-362	PASS	390 owner /settings/company Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-363	PASS	390 owner /settings/company Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-364	PASS	1440 owner /settings/company Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-365	PASS	1440 owner /settings/company Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-366	PASS	390 owner /settings/integrations Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-367	PASS	390 owner /settings/integrations Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-368	PASS	1440 owner /settings/integrations Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-369	PASS	1440 owner /settings/integrations Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-370	PASS	390 owner /settings/invoicing Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-371	PASS	390 owner /settings/invoicing Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-372	PASS	1440 owner /settings/invoicing Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-373	PASS	1440 owner /settings/invoicing Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-374	PASS	390 owner /settings/salary Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-375	PASS	390 owner /settings/salary Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-376	PASS	1440 owner /settings/salary Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-377	PASS	1440 owner /settings/salary Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-378	PASS	390 owner /settings/tax Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-379	PASS	390 owner /settings/tax Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-380	PASS	1440 owner /settings/tax Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-381	PASS	1440 owner /settings/tax Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-382	PASS	390 owner /settings/team Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-383	PASS	390 owner /settings/team Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-384	PASS	1440 owner /settings/team Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-385	PASS	1440 owner /settings/team Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-386	PASS	390 owner /settings/templates Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-387	PASS	390 owner /settings/templates Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-388	PASS	1440 owner /settings/templates Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-389	PASS	1440 owner /settings/templates Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-390	PASS	390 owner /settings/webhooks Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-391	PASS	390 owner /settings/webhooks Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-392	PASS	1440 owner /settings/webhooks Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-393	PASS	1440 owner /settings/webhooks Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-394	PASS	390 owner /skattekonto Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-395	PASS	390 owner /skattekonto Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-396	PASS	1440 owner /skattekonto Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-397	PASS	1440 owner /skattekonto Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-398	PASS	390 owner /skatteverket Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-399	PASS	390 owner /skatteverket Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-400	PASS	1440 owner /skatteverket Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-401	PASS	1440 owner /skatteverket Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-402	PASS	390 owner /supplier-invoices Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-403	PASS	390 owner /supplier-invoices Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-404	PASS	1440 owner /supplier-invoices Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-405	PASS	1440 owner /supplier-invoices Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-406	PASS	390 owner /supplier-invoices/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-407	PASS	390 owner /supplier-invoices/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-408	PASS	1440 owner /supplier-invoices/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-409	PASS	1440 owner /supplier-invoices/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-410	PASS	390 owner /supplier-invoices/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-411	PASS	390 owner /supplier-invoices/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-412	PASS	1440 owner /supplier-invoices/new Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-413	PASS	1440 owner /supplier-invoices/new Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-414	PASS	390 owner /suppliers Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-415	PASS	390 owner /suppliers Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-416	PASS	1440 owner /suppliers Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-417	PASS	1440 owner /suppliers Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-418	PASS	390 owner /suppliers/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-419	PASS	390 owner /suppliers/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-420	PASS	1440 owner /suppliers/[id] Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-421	PASS	1440 owner /suppliers/[id] Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-422	PASS	390 owner /transactions Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-423	PASS	390 owner /transactions Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-424	PASS	1440 owner /transactions Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-425	PASS	1440 owner /transactions Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-426	PASS	390 viewer /transactions Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-427	PASS	390 viewer /transactions Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-428	PASS	1440 viewer /transactions Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-429	PASS	1440 viewer /transactions Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-430	PASS	390 owner /year-end Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-431	PASS	390 owner /year-end Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+NAVMATRIX-432	PASS	1440 owner /year-end Rätt vy och aktivt bolag	[true,true,true,true,true,true]	[true,true,true,true,true,true]				—
+NAVMATRIX-433	PASS	1440 owner /year-end Befintligt val, stängning, oförändrad sida och inga bytesanrop	[true,true,true,true,0,0]	[true,true,true,true,0,0]				—
+MODEBUTTONS-001	PASS	admin 390 Fri yta vid sidan av meny	true	true				—
+MODEBUTTONS-002	FAIL	admin 390 Tryck utanför menyn stänger den	true	false				—
+MODEBUTTONS-003	FAIL	admin 390 Escape stänger huvudmenyn	true	false				—
+MODEBUTTONS-004	FAIL	admin 390 Fokus efter stängning återgår till öppningsknapp	true	false				—
+MODEBUTTONS-005	PASS	admin 390 Bolag är valt och inaktivt medan andra läget kan väljas	["page",true,true]	["page",true,true]				—
+MODEBUTTONS-006	PASS	admin 390 Rätt adress platform	/platform	/platform				—
+MODEBUTTONS-007	PASS	admin 390 SQL arbetsyta, bolag och byråläge platform	platform|1|0	platform|1|0				—
+MODEBUTTONS-008	FAIL	admin 390 Mobilmenyn lämnar plats åt målsidan platform	true	false				—
+MODEBUTTONS-009	PASS	admin 390 Visar aktivt läge platform	["page",true]	["page",true]				—
+MODEBUTTONS-010	PASS	admin 390 Omladdning minns val platform	page	page				—
+MODEBUTTONS-011	PASS	admin 390 Rätt adress company	/app	/app				—
+MODEBUTTONS-012	PASS	admin 390 SQL arbetsyta, bolag och byråläge company	company|1|0	company|1|0				—
+MODEBUTTONS-013	FAIL	admin 390 Mobilmenyn lämnar plats åt målsidan company	true	false				—
+MODEBUTTONS-014	PASS	admin 390 Visar aktivt läge company	["page",true]	["page",true]				—
+MODEBUTTONS-015	PASS	admin 390 Omladdning minns val company	page	page				—
+MODEBUTTONS-016	PASS	admin 390 Logga ut via sidomeny	200	200	POST	/api/auth/logout	200	61
+MODEBUTTONS-017	PASS	admin 390 Utloggad på inloggningssidan	true	true				—
+MODEBUTTONS-018	PASS	admin 390 Inga sidfel	0	0				—
+MODEBUTTONS-019	PASS	admin 390 SQL samma val och bolag efter besöket	company|1|0	company|1|0				—
+MODEBUTTONS-020	PASS	admin 1440 Bolag är valt och inaktivt medan andra läget kan väljas	["page",true,true]	["page",true,true]				—
+MODEBUTTONS-021	PASS	admin 1440 Rätt adress platform	/platform	/platform				—
+MODEBUTTONS-022	PASS	admin 1440 SQL arbetsyta, bolag och byråläge platform	platform|1|0	platform|1|0				—
+MODEBUTTONS-023	PASS	admin 1440 Visar aktivt läge platform	["page",true]	["page",true]				—
+MODEBUTTONS-024	PASS	admin 1440 Omladdning minns val platform	page	page				—
+MODEBUTTONS-025	PASS	admin 1440 Rätt adress company	/app	/app				—
+MODEBUTTONS-026	PASS	admin 1440 SQL arbetsyta, bolag och byråläge company	company|1|0	company|1|0				—
+MODEBUTTONS-027	PASS	admin 1440 Visar aktivt läge company	["page",true]	["page",true]				—
+MODEBUTTONS-028	PASS	admin 1440 Omladdning minns val company	page	page				—
+MODEBUTTONS-029	PASS	admin 1440 Logga ut via sidomeny	200	200	POST	/api/auth/logout	200	50
+MODEBUTTONS-030	PASS	admin 1440 Utloggad på inloggningssidan	true	true				—
+MODEBUTTONS-031	PASS	admin 1440 Inga sidfel	0	0				—
+MODEBUTTONS-032	PASS	admin 1440 SQL samma val och bolag efter besöket	company|1|0	company|1|0				—
+MODEBUTTONS-033	PASS	viewer 390 Fri yta vid sidan av meny	true	true				—
+MODEBUTTONS-034	FAIL	viewer 390 Tryck utanför menyn stänger den	true	false				—
+MODEBUTTONS-035	FAIL	viewer 390 Escape stänger huvudmenyn	true	false				—
+MODEBUTTONS-036	FAIL	viewer 390 Fokus efter stängning återgår till öppningsknapp	true	false				—
+MODEBUTTONS-037	PASS	viewer 390 En arbetsyta ger inga lägesknappar	0	0				—
+MODEBUTTONS-038	PASS	viewer 390 Logga ut via sidomeny	200	200	POST	/api/auth/logout	200	58
+MODEBUTTONS-039	PASS	viewer 390 Utloggad på inloggningssidan	true	true				—
+MODEBUTTONS-040	PASS	viewer 390 Inga sidfel	0	0				—
+MODEBUTTONS-041	PASS	viewer 390 SQL samma val och bolag efter besöket	company|1|0	company|1|0				—
+MODEBUTTONS-042	PASS	viewer 1440 En arbetsyta ger inga lägesknappar	0	0				—
+MODEBUTTONS-043	PASS	viewer 1440 Logga ut via sidomeny	200	200	POST	/api/auth/logout	200	86
+MODEBUTTONS-044	PASS	viewer 1440 Utloggad på inloggningssidan	true	true				—
+MODEBUTTONS-045	PASS	viewer 1440 Inga sidfel	0	0				—
+MODEBUTTONS-046	PASS	viewer 1440 SQL samma val och bolag efter besöket	company|1|0	company|1|0				—
+MODEBUTTONS-047	PASS	owner 390 Fri yta vid sidan av meny	true	true				—
+MODEBUTTONS-048	FAIL	owner 390 Tryck utanför menyn stänger den	true	false				—
+MODEBUTTONS-049	FAIL	owner 390 Escape stänger huvudmenyn	true	false				—
+MODEBUTTONS-050	FAIL	owner 390 Fokus efter stängning återgår till öppningsknapp	true	false				—
+MODEBUTTONS-051	PASS	owner 390 Bolag är valt och inaktivt medan andra läget kan väljas	["page",true,true]	["page",true,true]				—
+MODEBUTTONS-052	PASS	owner 390 Rätt adress agency	/agency	/agency				—
+MODEBUTTONS-053	PASS	owner 390 SQL arbetsyta, bolag och byråläge agency	agency|1|1	agency|1|1				—
+MODEBUTTONS-054	FAIL	owner 390 Mobilmenyn lämnar plats åt målsidan agency	true	false				—
+MODEBUTTONS-055	PASS	owner 390 Visar aktivt läge agency	["page",true]	["page",true]				—
+MODEBUTTONS-056	PASS	owner 390 Omladdning minns val agency	page	page				—
+MODEBUTTONS-057	PASS	owner 390 Rätt adress company	/app	/app				—
+MODEBUTTONS-058	PASS	owner 390 SQL arbetsyta, bolag och byråläge company	company|1|0	company|1|0				—
+MODEBUTTONS-059	FAIL	owner 390 Mobilmenyn lämnar plats åt målsidan company	true	false				—
+MODEBUTTONS-060	PASS	owner 390 Visar aktivt läge company	["page",true]	["page",true]				—
+MODEBUTTONS-061	PASS	owner 390 Omladdning minns val company	page	page				—
+MODEBUTTONS-062	PASS	owner 390 Logga ut via sidomeny	200	200	POST	/api/auth/logout	200	73
+MODEBUTTONS-063	PASS	owner 390 Utloggad på inloggningssidan	true	true				—
+MODEBUTTONS-064	PASS	owner 390 Inga sidfel	0	0				—
+MODEBUTTONS-065	PASS	owner 390 SQL samma val och bolag efter besöket	company|1|0	company|1|0				—
+MODEBUTTONS-066	PASS	owner 1440 Bolag är valt och inaktivt medan andra läget kan väljas	["page",true,true]	["page",true,true]				—
+MODEBUTTONS-067	PASS	owner 1440 Rätt adress agency	/agency	/agency				—
+MODEBUTTONS-068	PASS	owner 1440 SQL arbetsyta, bolag och byråläge agency	agency|1|1	agency|1|1				—
+MODEBUTTONS-069	PASS	owner 1440 Visar aktivt läge agency	["page",true]	["page",true]				—
+MODEBUTTONS-070	PASS	owner 1440 Omladdning minns val agency	page	page				—
+MODEBUTTONS-071	PASS	owner 1440 Rätt adress company	/app	/app				—
+MODEBUTTONS-072	PASS	owner 1440 SQL arbetsyta, bolag och byråläge company	company|1|0	company|1|0				—
+MODEBUTTONS-073	PASS	owner 1440 Visar aktivt läge company	["page",true]	["page",true]				—
+MODEBUTTONS-074	PASS	owner 1440 Omladdning minns val company	page	page				—
+MODEBUTTONS-075	PASS	owner 1440 Logga ut via sidomeny	200	200	POST	/api/auth/logout	200	49
+MODEBUTTONS-076	PASS	owner 1440 Utloggad på inloggningssidan	true	true				—
+MODEBUTTONS-077	PASS	owner 1440 Inga sidfel	0	0				—
+MODEBUTTONS-078	PASS	owner 1440 SQL samma val och bolag efter besöket	company|1|0	company|1|0				—

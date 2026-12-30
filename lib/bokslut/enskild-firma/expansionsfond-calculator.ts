@@ -1,13 +1,14 @@
 import type { EfDeclarationItem } from './types'
 
 /** Expansionsfondsskatt 20.6 % (samma som bolagsskatten). */
-export const EXPANSIONSFOND_TAX_RATE = 0.206
+const TAX_PER_MILLE = 206
+export const EXPANSIONSFOND_TAX_RATE = TAX_PER_MILLE / 1000
 /** Max avsättning = 125,94 % av kapitalunderlag (IL 34 kap). */
 export const EXPANSIONSFOND_MAX_OF_KAPITALUNDERLAG = 1.2594
 
 export interface ExpansionsfondInput {
-  /** Kapitalunderlag vid årets slut (samma underlag som för positiv
-   *  räntefördelning, IL 34 kap 6 §). */
+  /** Justerat kapitalunderlag vid årets slut, IL 34 kap. */
+  surplus: number // R35
   kapitalunderlag: number
   /** Tidigare kvarstående avsättning till expansionsfond — utgör utgångsläget
    *  för årets bedömning. */
@@ -41,28 +42,25 @@ export function calculateExpansionsfondChange(
   input: ExpansionsfondInput,
 ): EfDeclarationItem | null {
   const maxTotalBalance = Math.floor(
-    Math.max(0, input.kapitalunderlag) * EXPANSIONSFOND_MAX_OF_KAPITALUNDERLAG,
+    Math.max(0, input.kapitalunderlag) * 12594 / 10000,
   )
   const existingBalance = Math.max(0, Math.floor(input.existingBalance ?? 0))
   const desiredChange = Math.round(input.desiredChange ?? 0)
-  if (desiredChange === 0) return null
-
-  let actualChange = desiredChange
-  // Cap avsättning so the new total doesn't exceed the kapitalunderlag-based cap.
-  if (desiredChange > 0) {
-    const room = Math.max(0, maxTotalBalance - existingBalance)
-    actualChange = Math.min(desiredChange, room)
-  } else {
-    // Återföring can't go below zero.
-    actualChange = -Math.min(Math.abs(desiredChange), existingBalance)
-  }
+  // Existing excess must be released even if no increase was requested.
+  const ceiling = Math.min(maxTotalBalance - existingBalance, Math.max(0, input.surplus))
+  const actualChange = Math.max(-existingBalance, Math.min(desiredChange, ceiling))
+  if (actualChange === 0) return null
   const newBalance = existingBalance + actualChange
-  const taxOnChange = Math.round(actualChange * EXPANSIONSFOND_TAX_RATE)
+  // Round the magnitude once. A reversal must credit the same amount
+  // even when the tax ends in 50 öre (Math.round(-51.5) gives -51).
+  const taxOnChange = Math.sign(actualChange) * Math.round(Math.abs(actualChange) * TAX_PER_MILLE / 1000)
 
   const warnings: string[] = []
-  if (desiredChange > 0 && actualChange < desiredChange) {
+  if (existingBalance > maxTotalBalance && actualChange < desiredChange) {
+    warnings.push('Fondens saldo överstiger kapitaltaket och behöver minskas.')
+  } else if (desiredChange > 0 && actualChange < desiredChange) {
     warnings.push(
-      `Begärt belopp (${desiredChange} kr) översteg taket på 125,94 % av kapitalunderlaget. Avsättningen begränsades till ${actualChange} kr.`,
+      `Begärt belopp (${desiredChange} kr) översteg resultatet vid R35 eller utrymmet inom 125,94 % av kapitalunderlaget. Avsättningen begränsades till ${actualChange} kr.`,
     )
   }
   if (desiredChange < 0 && Math.abs(actualChange) < Math.abs(desiredChange)) {
@@ -92,7 +90,7 @@ export function calculateExpansionsfondChange(
         ? `Avsättning ${actualChange} kr. Skatt 20,6 % (${Math.abs(taxOnChange)} kr) betalas i år.`
         : `Återföring ${Math.abs(actualChange)} kr. Tidigare betald skatt (${Math.abs(taxOnChange)} kr) tillgodoräknas.`,
     amount: Math.abs(actualChange),
-    ne_ruta: actualChange > 0 ? 'R34' : 'R33',
+    ne_ruta: actualChange > 0 ? 'R36' : 'R37',
     computation: computation as unknown as Record<string, unknown>,
     warnings,
   }

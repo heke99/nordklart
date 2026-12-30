@@ -4,6 +4,8 @@
  * unit-testable and reusable (dashboard + API).
  */
 
+import { stockholmToday } from '@/lib/dates/stockholm'
+
 export interface AgencyClientOverviewRow {
   agency_id: string
   company_id: string
@@ -13,7 +15,7 @@ export interface AgencyClientOverviewRow {
   bank_status: string | null
   review_items_count: number | null
   vat_status: string | null
-  year_end_status: string | null
+  year_end_status?: string | null
   invoice_status: string | null
   supplier_invoice_status: string | null
   bankgiro_status?: string | null
@@ -34,6 +36,7 @@ export interface WorkQueueItem {
 }
 
 export interface AgencyWorkQueueEntry {
+  agencyId: string
   companyId: string
   companyName: string
   primaryAccountantName: string | null
@@ -52,7 +55,7 @@ export function buildAgencyWorkQueue(
   rows: AgencyClientOverviewRow[],
   today: Date = new Date(),
 ): AgencyWorkQueueEntry[] {
-  const todayMs = today.getTime()
+  const todayMs = Date.parse(stockholmToday(today) + 'T00:00:00Z')
   const entries: AgencyWorkQueueEntry[] = []
 
   for (const row of rows) {
@@ -71,7 +74,9 @@ export function buildAgencyWorkQueue(
       } else if (diffDays <= DEADLINE_IMMINENT_DAYS) {
         items.push({
           code: 'deadline_imminent',
-          label_sv: `Deadline om ${diffDays} dag${diffDays === 1 ? '' : 'ar'} (${row.next_deadline_at.slice(0, 10)})`,
+          label_sv: diffDays === 0
+            ? `Deadline idag (${row.next_deadline_at.slice(0, 10)})`
+            : `Deadline om ${diffDays} dag${diffDays === 1 ? '' : 'ar'} (${row.next_deadline_at.slice(0, 10)})`,
           weight: 60,
         })
       }
@@ -111,6 +116,7 @@ export function buildAgencyWorkQueue(
     if (items.length === 0) continue
 
     entries.push({
+      agencyId: row.agency_id,
       companyId: row.company_id,
       companyName: row.company_name,
       primaryAccountantName: row.primary_accountant_name ?? null,

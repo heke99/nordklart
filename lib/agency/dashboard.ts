@@ -48,7 +48,10 @@ export function formatAgencyStatus(status: string | null | undefined) {
     provider_setup: 'Provider setup',
     active: 'Aktiv',
     rejected: 'Avslagen',
-    suspended: 'Pausad',
+    suspended: 'Spärrad',
+    paused: 'Pausad',
+    pending: 'Väntar på godkännande',
+    ended: 'Avslutad',
   }
   return labels[value] ?? value.replaceAll('_', ' ')
 }

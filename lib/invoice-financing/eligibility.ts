@@ -1,3 +1,4 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import type { Customer, Invoice } from '@/types'
 
 /**
@@ -72,7 +73,8 @@ export function checkFinancingEligibility(input: EligibilityInput): EligibilityI
   // ahead, and not severely overdue (> 30 days past due is a credit risk
   // most providers refuse).
   const due = new Date(`${invoice.due_date}T00:00:00Z`)
-  const diffDays = Math.floor((due.getTime() - today.getTime()) / 86_400_000)
+  const localDay = Date.parse(`${stockholmToday(today)}T00:00:00Z`)
+  const diffDays = (due.getTime() - localDay) / 86_400_000
   if (diffDays > maxDueDays) {
     issues.push({
       code: 'DUE_TOO_FAR',

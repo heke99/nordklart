@@ -18,9 +18,15 @@ import Link from 'next/link'
 import type { YearEndResult, ContinuityDiscrepancy } from '@/types'
 import { formatCurrency } from '@/lib/utils'
 import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
+import { yearEndHref } from '@/lib/year-end/period-selection'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 
+import { SoleTraderStatement } from './SoleTraderStatement'
+
 interface ResultStepProps {
+  entityType?: string
+  periodStart?: string
+  periodEnd?: string
   result: YearEndResult
   companyId?: string | null
 }
@@ -29,15 +35,21 @@ const ORE_TOLERANCE = 0.005
 const ACKNOWLEDGEMENT_TEXT =
   'Jag har granskat bokslutet och IB/UB-kontinuiteten ovan, och bekräftar att alla balanskonton stämmer mot föregående periods utgående balans.'
 
-export function ResultStep({ result, companyId }: ResultStepProps) {
+export function ResultStep(props: ResultStepProps) {
+  const { result, companyId } = props
+  return <RunResult key={[companyId, result.closingEntry.company_id, result.closingEntry.fiscal_period_id, result.runId].join(':')} {...props} />
+}
+
+function RunResult({ result, companyId, entityType, periodStart, periodEnd }: ResultStepProps) {
   const [acknowledged, setAcknowledged] = useState(Boolean(result.acknowledgedAt))
   const [savingAcknowledgement, setSavingAcknowledgement] = useState(false)
   const [acknowledgementError, setAcknowledgementError] = useState<string | null>(null)
 
   const continuity = result.continuity
+  const reviewed = acknowledged && continuity?.valid === true && !continuity.reason
   const discrepancies = continuity?.discrepancies ?? []
   const acknowledge = useCallback(async () => {
-    if (acknowledged || savingAcknowledgement) return
+    if (acknowledged || savingAcknowledgement || !continuity?.valid) return
     setSavingAcknowledgement(true)
     setAcknowledgementError(null)
     try {
@@ -52,10 +64,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
           body: JSON.stringify({
             statement_version: 'ib-ub-review-v1',
             statement_text: ACKNOWLEDGEMENT_TEXT,
-            continuity_snapshot: continuity ?? {
-              checked_accounts: 0,
-              discrepancies: [],
-            },
+            continuity_snapshot: continuity,
           }),
         },
       )
@@ -86,7 +95,7 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
             <CheckCircle2 className="h-7 w-7 text-success" />
           </div>
-          <h2 className="font-display text-2xl">Bokslutet är klart</h2>
+          <h2 className="font-display text-2xl">Räkenskapsåret är stängt</h2>
           <p className="text-muted-foreground">
             {result.nextPeriodCreated === false
               ? 'Perioden är stängd och ett befintligt nästa räkenskapsår återanvändes.'
@@ -95,6 +104,11 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
         </CardContent>
       </Card>
 
+      <p>Bekräftelsen gäller avstämningen av saldon. Bokslutshandlingen behöver upprättas, dateras och skrivas under separat.</p>
+      {entityType === 'enskild_firma' && periodEnd && (
+        <SoleTraderStatement periodId={result.closingEntry.fiscal_period_id} periodStart={periodStart ?? ''} periodEnd={periodEnd}
+          companyId={companyId ?? result.closingEntry.company_id} acknowledged={reviewed} />
+      )}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Resultat</CardTitle>
@@ -123,7 +137,10 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
         </CardContent>
       </Card>
 
-      {continuity && (
+      {(!continuity || continuity.reason) && (
+        <p role="alert">{continuity?.reason ?? 'IB och UB kunde inte kontrolleras. Läs in bokslutet igen.'}</p>
+      )}
+      {continuity && !continuity.reason && (
         <ContinuityPanel
           discrepancies={discrepancies}
           checkedAccounts={continuity.checked_accounts}
@@ -135,12 +152,12 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
           <label className="flex items-start gap-3 cursor-pointer">
             <Checkbox
               checked={acknowledged}
-              disabled={savingAcknowledgement}
+              disabled={savingAcknowledgement || !continuity?.valid}
               onCheckedChange={(v) => {
                 if (v === true) void acknowledge()
               }}
               className="mt-0.5"
-              aria-label="Bekräfta bokslut"
+              aria-label="Bekräfta avstämningen av ingående och utgående balans"
             />
             <span className="text-sm leading-relaxed">
               {ACKNOWLEDGEMENT_TEXT}
@@ -156,39 +173,26 @@ export function ResultStep({ result, companyId }: ResultStepProps) {
           )}
 
           <div className="flex flex-col sm:flex-row gap-3 sm:justify-end">
-            <Button variant="outline" asChild disabled={!acknowledged}>
-              <Link
-                href={withCompany('/bookkeeping', companyId)}
-                aria-disabled={!acknowledged}
-                tabIndex={acknowledged ? undefined : -1}
-                className={!acknowledged ? 'pointer-events-none opacity-50' : ''}
-              >
-                Till bokföringen
-              </Link>
+            <Button variant="outline" asChild>
+              <Link href={withCompany('/bookkeeping', companyId)}>Till bokföringen</Link>
             </Button>
-            <Button variant="outline" asChild disabled={!acknowledged}>
-              <Link
-                href={withCompany('/reports', companyId)}
-                aria-disabled={!acknowledged}
-                tabIndex={acknowledged ? undefined : -1}
-                className={!acknowledged ? 'pointer-events-none opacity-50' : ''}
-              >
-                Generera rapporter
-              </Link>
-            </Button>
-            <Button asChild disabled={!acknowledged}>
-              <Link
-                href={withCompany(
+            {reviewed ? (
+              <Button variant="outline" asChild>
+                <Link href={yearEndHref(result.closingEntry.fiscal_period_id, companyId ?? result.closingEntry.company_id, true)}>
+                  Generera rapporter
+                </Link>
+              </Button>
+            ) : <Button variant="outline" disabled>Generera rapporter</Button>}
+            {entityType === 'aktiebolag' && (reviewed ? (
+              <Button asChild>
+                <Link href={withCompany(
                   `/bookkeeping/year-end/arsredovisning?period=${result.closingEntry.fiscal_period_id}`,
-                  companyId,
-                )}
-                aria-disabled={!acknowledged}
-                tabIndex={acknowledged ? undefined : -1}
-                className={!acknowledged ? 'pointer-events-none opacity-50' : ''}
-              >
-                Skapa årsredovisning
-              </Link>
-            </Button>
+                  companyId ?? result.closingEntry.company_id,
+                )}>
+                  Skapa årsredovisning
+                </Link>
+              </Button>
+            ) : <Button disabled>Skapa årsredovisning</Button>)}
           </div>
         </CardContent>
       </Card>

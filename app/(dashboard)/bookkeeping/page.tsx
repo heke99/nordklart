@@ -13,6 +13,7 @@ import { FiscalYearSelector } from '@/components/common/FiscalYearSelector'
 import { useToast } from '@/components/ui/use-toast'
 import { Lock, Loader2, Copy } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
+import { editableLine } from '@/lib/bookkeeping/edit-journal-line'
 import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
 import type { JournalEntry, JournalEntryLine } from '@/types'
 
@@ -76,16 +77,7 @@ export default function BookkeepingPage() {
         const sourceLines = ((data.lines || []) as JournalEntryLine[])
           .slice()
           .sort((a, b) => a.sort_order - b.sort_order)
-        const lines: FormLine[] = sourceLines.map((l) => {
-          const debit = Number(l.debit_amount) || 0
-          const credit = Number(l.credit_amount) || 0
-          return {
-            account_number: l.account_number,
-            debit_amount: debit > 0 ? debit.toFixed(2) : '',
-            credit_amount: credit > 0 ? credit.toFixed(2) : '',
-            line_description: l.line_description || '',
-          }
-        })
+        const lines = sourceLines.map(editableLine)
         setCopyPrefill({
           sourceId: copyFromId,
           sourceVoucherLabel: formatVoucher(data),

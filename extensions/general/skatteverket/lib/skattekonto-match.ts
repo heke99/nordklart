@@ -1,3 +1,4 @@
+import { countedRows } from '@/lib/supabase/counted-rows'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { StoredSkattekontoTransaction } from '../types'
 
@@ -190,6 +191,68 @@ function periodKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`
 }
 
+type MatchLine = {
+  debit_amount: number
+  credit_amount: number
+  journal_entries: {
+    id: string
+    voucher_number: number | null
+    voucher_series: string | null
+    entry_date: string
+    description: string
+    status: 'draft' | 'posted'
+  }
+}
+
+// A later page may contain the best match or a second equally good one.
+// Always check the full set before filtering linked entries and ranking.
+async function readMatchLines(
+  supabase: SupabaseClient,
+  companyId: string,
+  from: string,
+  to: string,
+  match?: { side: 'debit' | 'credit'; amount: number },
+): Promise<MatchLine[]> {
+  const data = await countedRows(({ from: first, to: last }) => {
+    let query = supabase.from('journal_entry_lines')
+      .select(`
+        id, debit_amount, credit_amount,
+        journal_entries!inner (
+          id, voucher_number, voucher_series, entry_date, description, status, company_id
+        )
+      `, { count: 'exact' })
+      .eq('account_number', SKATTEKONTO_ACCOUNT)
+      .eq('journal_entries.company_id', companyId)
+      .gte('journal_entries.entry_date', from)
+      .lte('journal_entries.entry_date', to)
+      .in('journal_entries.status', ['draft', 'posted'])
+    if (match) {
+      query = query.eq('debit_amount', match.side === 'debit' ? match.amount : 0)
+        .eq('credit_amount', match.side === 'credit' ? match.amount : 0)
+    }
+    return query.order('id').range(first, last)
+  })
+  return data as unknown as MatchLine[]
+}
+
+async function linkedEntries(supabase: SupabaseClient, companyId: string, entryIds: string[]) {
+  const candidateEntryIds = Array.from(new Set(entryIds))
+  // Bound the URL length as the date span grows. A failed or partial
+  // lookup must never make an already linked entry appear available.
+  const linkedSet = new Set<string>()
+  for (let i = 0; i < candidateEntryIds.length; i += 100) {
+    const ids = candidateEntryIds.slice(i, i + 100)
+    const linked = await countedRows<{ id: string; journal_entry_id: string }>(({ from, to }) =>
+      supabase.from('skattekonto_transactions')
+        .select('id, journal_entry_id', { count: 'exact' })
+        .eq('company_id', companyId)
+        .in('journal_entry_id', ids)
+        .order('id').range(from, to))
+    for (const link of linked) linkedSet.add(link.journal_entry_id)
+  }
+  return linkedSet
+}
+
 /**
  * Bulk-enrich a list of unmatched SKV rows with a `match_suggestion` field
  * pointing to a "high confidence" candidate verifikat.
@@ -220,61 +283,8 @@ export async function findMatchSuggestionsBulk(
   const from = addDays(dates[0], -DATE_WINDOW_DAYS)
   const to = addDays(dates[dates.length - 1], DATE_WINDOW_DAYS)
 
-  const { data, error } = await supabase
-    .from('journal_entry_lines')
-    .select(
-      `
-        debit_amount,
-        credit_amount,
-        journal_entries!inner (
-          id,
-          voucher_number,
-          voucher_series,
-          entry_date,
-          description,
-          status,
-          company_id
-        )
-      `,
-    )
-    .eq('account_number', SKATTEKONTO_ACCOUNT)
-    .eq('journal_entries.company_id', companyId)
-    .gte('journal_entries.entry_date', from)
-    .lte('journal_entries.entry_date', to)
-    .neq('journal_entries.status', 'reversed')
-
-  if (error || !data) return new Map()
-
-  type Row = {
-    debit_amount: number
-    credit_amount: number
-    journal_entries: {
-      id: string
-      voucher_number: number | null
-      voucher_series: string | null
-      entry_date: string
-      description: string
-      status: 'draft' | 'posted' | 'reversed'
-      company_id: string
-    }
-  }
-  const lines = data as unknown as Row[]
-
-  // Filter out entries already linked to another SKV row.
-  const candidateEntryIds = Array.from(new Set(lines.map(l => l.journal_entries.id)))
-  const { data: linked } = candidateEntryIds.length
-    ? await supabase
-        .from('skattekonto_transactions')
-        .select('journal_entry_id')
-        .eq('company_id', companyId)
-        .in('journal_entry_id', candidateEntryIds)
-    : { data: [] }
-
-  const linkedSet = new Set(
-    (linked ?? [])
-      .map((l: { journal_entry_id: string | null }) => l.journal_entry_id)
-      .filter((id): id is string => !!id),
-  )
+  const lines = await readMatchLines(supabase, companyId, from, to)
+  const linkedSet = await linkedEntries(supabase, companyId, lines.map(line => line.journal_entries.id))
 
   // AGI period extraction across the batch.
   const periods: Array<{ year: number; month: number }> = []
@@ -403,76 +413,9 @@ export async function findMatchCandidates(
   const from = addDays(tx.transaktionsdatum, -DATE_WINDOW_DAYS)
   const to = addDays(tx.transaktionsdatum, DATE_WINDOW_DAYS)
 
-  // Query 1630-lines with the right amount + side, joined to entries in
-  // the date window. `!inner` filters out rows whose joined entry doesn't
-  // match (Supabase pg-rest convention).
-  let q = supabase
-    .from('journal_entry_lines')
-    .select(
-      `
-        debit_amount,
-        credit_amount,
-        journal_entries!inner (
-          id,
-          voucher_number,
-          voucher_series,
-          entry_date,
-          description,
-          status,
-          company_id
-        )
-      `,
-    )
-    .eq('account_number', SKATTEKONTO_ACCOUNT)
-    .eq('journal_entries.company_id', companyId)
-    .gte('journal_entries.entry_date', from)
-    .lte('journal_entries.entry_date', to)
-    .neq('journal_entries.status', 'reversed')
-
-  if (side === 'debit') {
-    q = q.eq('debit_amount', amount).eq('credit_amount', 0)
-  } else {
-    q = q.eq('credit_amount', amount).eq('debit_amount', 0)
-  }
-
-  const { data: rows, error: rowsError } = await q.limit(50)
-  if (rowsError) {
-    throw new Error(`Kunde inte söka kandidater: ${rowsError.message}`)
-  }
-
-  type Row = {
-    debit_amount: number
-    credit_amount: number
-    journal_entries: {
-      id: string
-      voucher_number: number | null
-      voucher_series: string | null
-      entry_date: string
-      description: string
-      status: 'draft' | 'posted' | 'reversed'
-      company_id: string
-    }
-  }
-  const typedRows = (rows ?? []) as unknown as Row[]
-
-  if (typedRows.length === 0) {
-    return { tx, candidates: [] }
-  }
-
-  // Filter out entries already linked to another skattekonto_transactions
-  // row — those represent payments we've already nordklart for.
-  const candidateEntryIds = Array.from(new Set(typedRows.map(r => r.journal_entries.id)))
-  const { data: linked } = await supabase
-    .from('skattekonto_transactions')
-    .select('journal_entry_id')
-    .eq('company_id', companyId)
-    .in('journal_entry_id', candidateEntryIds)
-
-  const linkedSet = new Set(
-    (linked ?? [])
-      .map((l: { journal_entry_id: string | null }) => l.journal_entry_id)
-      .filter((id): id is string => !!id),
-  )
+  const lines = await readMatchLines(supabase, companyId, from, to, { side, amount })
+  if (!lines.length) return { tx, candidates: [] }
+  const linkedSet = await linkedEntries(supabase, companyId, lines.map(line => line.journal_entries.id))
 
   // Resolve AGI-linked entries for this single row's period (if any).
   const period = tx.transaktionstext ? parseAgiPeriod(tx.transaktionstext) : null
@@ -485,7 +428,7 @@ export async function findMatchCandidates(
 
   const seen = new Set<string>()
   const candidates: SkattekontoMatchCandidate[] = []
-  for (const row of typedRows) {
+  for (const row of lines) {
     const e = row.journal_entries
     if (linkedSet.has(e.id)) continue
     if (seen.has(e.id)) continue
@@ -513,9 +456,17 @@ export async function findMatchCandidates(
     const db = Math.abs(new Date(b.entry_date + 'T00:00:00Z').getTime() - target)
     if (da !== db) return da - db
     return (b.voucher_number ?? 0) - (a.voucher_number ?? 0)
+      || a.journal_entry_id.localeCompare(b.journal_entry_id)
   })
 
   return { tx, candidates: candidates.slice(0, 25) }
+}
+
+function entryAlreadyLinked() {
+  return new SkattekontoMatchError(
+    'Verifikatet är redan kopplat till en annan skattekonto-transaktion.',
+    'ENTRY_ALREADY_LINKED',
+  )
 }
 
 /**
@@ -551,6 +502,11 @@ export async function matchSkattekontoToEntry(
     )
   }
 
+  const amount = Math.round(Math.abs(Number(tx.belopp_skatteverket)) * 100) / 100
+  const side = expectedSide(Number(tx.belopp_skatteverket))
+
+  // Filter the embedded lines before PostgREST applies its row limit.
+  // A wide voucher may have the matching 1630 posting on its final line.
   const { data: entry, error: entryError } = await supabase
     .from('journal_entries')
     .select(
@@ -566,6 +522,10 @@ export async function matchSkattekontoToEntry(
     )
     .eq('id', journalEntryId)
     .eq('company_id', companyId)
+    .eq('lines.account_number', SKATTEKONTO_ACCOUNT)
+    .eq('lines.debit_amount', side === 'debit' ? amount : 0)
+    .eq('lines.credit_amount', side === 'credit' ? amount : 0)
+    .limit(1, { referencedTable: 'lines' })
     .single()
 
   if (entryError || !entry) {
@@ -574,15 +534,13 @@ export async function matchSkattekontoToEntry(
       'ENTRY_NOT_FOUND',
     )
   }
-  if (entry.status === 'reversed') {
+  if (entry.status !== 'posted' && entry.status !== 'draft') {
     throw new SkattekontoMatchError(
       'Verifikatet är makulerat och kan inte matchas.',
       'INVALID_CANDIDATE',
     )
   }
 
-  const amount = Math.round(Math.abs(Number(tx.belopp_skatteverket)) * 100) / 100
-  const side = expectedSide(Number(tx.belopp_skatteverket))
   type Line = { account_number: string; debit_amount: number; credit_amount: number }
   const hasMatchingLine = (entry.lines as Line[] | null)?.some(l => {
     if (l.account_number !== SKATTEKONTO_ACCOUNT) return false
@@ -600,28 +558,31 @@ export async function matchSkattekontoToEntry(
     )
   }
 
-  const { data: alreadyLinked } = await supabase
-    .from('skattekonto_transactions')
-    .select('id')
-    .eq('company_id', companyId)
-    .eq('journal_entry_id', journalEntryId)
-    .maybeSingle()
+  const linked = await linkedEntries(supabase, companyId, [journalEntryId])
+  if (linked.has(journalEntryId)) throw entryAlreadyLinked()
 
-  if (alreadyLinked) {
-    throw new SkattekontoMatchError(
-      'Verifikatet är redan kopplat till en annan skattekonto-transaktion.',
-      'ENTRY_ALREADY_LINKED',
-    )
-  }
-
-  const { error: updateError } = await supabase
+  const { data: updated, error: updateError } = await supabase
     .from('skattekonto_transactions')
     .update({ journal_entry_id: journalEntryId })
     .eq('id', transactionId)
     .eq('company_id', companyId)
-    .is('journal_entry_id', null) // guard against concurrent updates
+    .is('journal_entry_id', null)
+    .select('id, journal_entry_id')
+    .maybeSingle()
 
+  // A different transaction may have claimed this voucher after the
+  // lookup. The unique constraint makes that race a normal conflict.
+  if (updateError?.code === '23505') throw entryAlreadyLinked()
   if (updateError) {
     throw new Error(`Kunde inte koppla transaktionen: ${updateError.message}`)
+  }
+  if (!updated) {
+    throw new SkattekontoMatchError(
+      'Transaktionen ändrades innan kopplingen kunde sparas. Läs in skattekontot igen.',
+      'ALREADY_BOOKED',
+    )
+  }
+  if (updated.id !== transactionId || updated.journal_entry_id !== journalEntryId) {
+    throw new Error('Kopplingen kunde inte bekräftas. Läs in skattekontot igen.')
   }
 }

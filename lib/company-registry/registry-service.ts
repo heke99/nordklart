@@ -99,6 +99,7 @@ export async function upsertCompanyRegistrySnapshot(
       .maybeSingle()
     : { data: null, error: null }
 
+  if (existingId.error) return null
   const existing = existingId.data as { id: string } | null
   const result = existing?.id
     ? await supabase
@@ -139,7 +140,7 @@ export async function getLatestBolagsverketSnapshot(
 
   if (error) {
     console.error('[company-registry] snapshot read failed', { companyId, message: error.message })
-    return null
+    throw error
   }
   return data as CompanyRegistrySnapshot | null
 }

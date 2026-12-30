@@ -1,0 +1,172 @@
+'use client'
+
+import { assessFramework, FrameworkAssessmentSchema, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
+
+type Answers = FrameworkAssessmentInput
+const histories = { first:'Första året', second:'Andra året', established:'Tredje året eller senare' }
+const binary = { true:'Ja', false:'Nej' }
+
+export function FrameworkReview({ purchase, value, onChange, framework = 'k2', hasPrior = false, hasTwoPrior = false }: {
+  value: Answers
+  purchase?: { company: string, type: 'Abonnemang' | 'Engångsköp' }
+  framework?: 'k2' | 'k3'
+  hasPrior?: boolean
+  hasTwoPrior?: boolean
+  onChange: (input: Answers) => void
+}) {
+  const parsed = FrameworkAssessmentSchema.safeParse(value)
+  const assessment = parsed.success ? assessFramework(parsed.data) : null
+  const lines = assessment ? [
+    {eligible:'K2 kan användas enligt lämnade uppgifter',ineligible:'K2 kan inte användas',missing:'Komplettera uppgifterna för K2'}[assessment.status],
+    assessment.version === 'new' ? 'Ny K2-version' : assessment.version === 'previous' ? 'Tidigare K2-version' : 'K2-versionen är inte avgjord.',
+    assessment.versionReason,
+    ...assessment.reasons,
+    ...assessment.missing.filter(line => line !== assessment.versionReason),
+    assessment.auditRequired === null ? 'Revisionsfrågan är inte avgjord.' : assessment.auditRequired
+            ? 'Revision krävs. Revisorn ska hänvisa till revisionsberättelsen på årsredovisningen. Samordna färdigställande och inlämning med revisorn utanför Nordklart.'
+            : 'Inget revisionskrav identifierat enligt uppgifterna.',
+  ] : []
+  const select = (field: keyof Answers, title:string, choices: Record<string,string> = binary) => (
+    <label className="grid gap-1" key={field}>{title}
+      <select className="w-full min-w-0 rounded border bg-background p-2" value={String(value[field] ?? '')}
+        onChange={event=>{
+          const choice = event.target.value
+          const next = {...value,[field]:choice === '' ? undefined : choices === binary ? choice === 'true' : choice}
+          if (field==='history' && choice!=='established') {
+            delete next.penultimate
+            delete next.materialDeferredTax
+            delete next.buildingRevenuePercent
+            delete next.priorK2
+            delete next.normallyOutside1B
+            if (choice!=='second') delete next.previous
+          }
+          if ((field === 'articlesRequireAudit' || field === 'registeredAuditorAtYearEnd') && choice !== 'false') {
+            delete next.voluntaryAuditorForYear
+          }
+          if (field==='priorK2' && choice!=='true') delete next.normallyOutside1B
+          if (field==='groupRole' && choice!=='parent') {
+            delete next.groupHistory
+            delete next.groupRegulatedMarket
+            delete next.groupSpecialRegulated
+            delete next.groupConsolidated
+            delete next.preparesGroupAccounts
+          }
+          // ÅRL 1:3 uses different turnover and balance thresholds before
+          // and after eliminations. Preserve headcounts and the separate
+          // ABL audit figures, never reinterpret old amounts on a new basis.
+          if (field === 'groupConsolidated' && next.groupConsolidated !== value.groupConsolidated) {
+            for (const year of ['groupPrevious', 'groupPenultimate'] as const) {
+              if (value[year]) next[year] = { employees: value[year].employees }
+            }
+          }
+          if (next.groupHistory !== 'established') {
+            delete next.groupPenultimate
+            delete next.auditGroupPenultimate
+            if (next.groupHistory !== 'second') {
+              delete next.groupPrevious
+              delete next.auditGroupPrevious
+            }
+          }
+          onChange(next)
+        }}>
+        <option value="">Ej angivet</option>
+        {Object.entries(choices).map(([v,text]) => (
+          <option key={v} value={v} disabled={field === 'history' &&
+            (((hasPrior || hasTwoPrior) && v === 'first') || (hasTwoPrior && v === 'second'))}>{text}</option>
+        ))}
+      </select>
+    </label>
+  )
+  const figures = (key: 'previous'|'penultimate'|'groupPrevious'|'groupPenultimate'|'auditGroupPrevious'|'auditGroupPenultimate', title:string) => (
+    <fieldset className="grid gap-2 sm:grid-cols-3">
+      <legend className="font-medium">{title}</legend>
+      {(['employees','balance','turnover'] as const).map(field=><label key={field}>
+        {{employees:'Medelantal anställda',balance:'Balansomslutning i kr',turnover:'Nettoomsättning för tolv månader i kr'}[field]}
+        <input type="number" min={0} step="any" className="block w-full min-w-0 rounded border bg-background p-2"
+          value={value[key]?.[field] ?? ''} onChange={e=>onChange({...value,[key]:{...value[key],[field]:e.target.value === '' ? undefined : e.target.valueAsNumber}})}/>
+      </label>)}
+    </fieldset>
+  )
+  const history = select('history', 'Vilket räkenskapsår är detta?', histories)
+  // The K3 commencement rule also distinguishes a first extended period
+  // from a later change of year. K2 eligibility questions do not apply here.
+  if (framework === 'k3') {
+    return <div className="grid gap-2 text-sm">
+      {history}
+      <p role="status">
+        {assessment?.version && <strong>{assessment.version === 'new' ? 'Ny K3-version. ' : 'Tidigare K3-version. '}</strong>}
+        {assessment?.versionReason ?? 'Kontrollera lämnade svar och räkenskapsårets datum.'}
+      </p>
+    </div>
+  }
+  const parent = value.groupRole === 'parent'
+  const newRules = value.periodStart >= '2026-01-01' || (value.history==='first' && value.periodStart > '2025-06-30' && value.periodEnd >= '2026-12-31')
+  return <details className="rounded-lg border p-3 text-sm">
+    <summary className="cursor-pointer font-semibold">Kontrollera K2 för {value.periodStart} – {value.periodEnd}</summary>
+    <div className="mt-3 grid min-w-0 gap-3">
+      <p>Utgå från företagets verkliga räkenskapsår, även om äldre år saknas i Nordklart.</p>
+      {select('entity','Typ av aktiebolag',{private_ab:'Privat aktiebolag',public_ab:'Publikt aktiebolag'})}
+      {history}
+      {select('regulatedMarket','Handlas företagets värdepapper på en reglerad eller motsvarande marknad?')}
+      {select('specialRegulated','Gäller särskilda redovisningsregler, exempelvis för bank eller försäkring?')}
+      {select('groupRole','Koncernroll',{standalone:'Fristående bolag',parent:'Moderföretag, även i en underkoncern',subsidiary:'Dotterföretag som inte är moderföretag'})}
+      {value.history && value.history !== 'first' && figures('previous','Föregående räkenskapsår')}
+      {value.history === 'established' && figures('penultimate','Året dessförinnan')}
+      {parent && <>
+        {select('groupHistory','Koncernens räkenskapsår',histories)}
+        {select('groupRegulatedMarket','Finns ett koncernföretag på reglerad marknad?')}
+        {select('groupSpecialRegulated','Finns särskilt reglerade koncernföretag?')}
+        {select('preparesGroupAccounts','Upprättar bolaget koncernredovisning?')}
+        {select('groupConsolidated','Har koncerninterna poster eliminerats i koncernens jämförelsetal?')}
+        {value.groupHistory && value.groupHistory !== 'first' && (
+          <div className="space-y-1">
+            <p>Enligt 1 kap. 3 § årsredovisningslagen är gränserna för balansomslutning och nettoomsättning
+              40 respektive 80 miljoner kronor efter eliminering och 48 respektive 96 miljoner kronor utan eliminering.</p>
+            <p>Om du byter metod behöver du fylla i koncernens belopp igen. Revisionsprövningen enligt 9 kap. 1 §
+              aktiebolagslagen använder alltid separata belopp efter eliminering.</p>
+          </div>
+        )}
+        {value.groupHistory && value.groupHistory !== 'first' && figures('groupPrevious','Koncernen föregående år')}
+        {value.groupHistory === 'established' && figures('groupPenultimate','Koncernen året dessförinnan')}
+        {value.groupHistory && value.groupHistory !== 'first' && figures('auditGroupPrevious','Revisionsprövning efter eliminering föregående år')}
+        {value.groupHistory === 'established' && figures('auditGroupPenultimate','Revisionsprövning efter eliminering året dessförinnan')}
+      </>}
+      {newRules && <>
+        {select('foreignBranch','Har bolaget haft en filial utomlands under året?')}
+        {select('shareBasedPurchases','Har bolaget förvärvat varor eller tjänster mot aktierelaterad ersättning?')}
+        {select('compoundInstruments','Har bolaget under året haft egna emitterade skuldebrev som kan regleras med egetkapitalinstrument eller liknande sammansatta finansiella instrument enligt K2 punkt 1.1A h?')}
+        {select('crypto','Kryptotillgångar under året',{none:'Inga',occasional_payment:'Enstaka betalningar utan kvarvarande innehav',other:'Övriga innehav eller transaktioner'})}
+      </>}
+      {newRules && value.history === 'established' && <>
+        {select('materialDeferredTax','Finns en väsentlig uppskjuten skatteskuld enligt K2 punkt 1.1B i den senast färdigställda årsredovisningen?')}
+        <label>Andel av nettoomsättningen från byggnader i procent enligt senast färdigställd årsredovisning
+          <input type="number" min={0} max={100} step="any" className="block w-full rounded border p-2" value={value.buildingRevenuePercent ?? ''}
+            onChange={e=>onChange({...value,buildingRevenuePercent:e.target.value===''?undefined:e.target.valueAsNumber})}/>
+        </label>
+        {select('priorK2','Tillämpade bolaget K2 föregående år?')}
+        {value.priorK2 && select('normallyOutside1B','Ligger bolaget normalt utanför begränsningarna i K2 punkt 1.1B?')}
+      </>}
+      {select('articlesRequireAudit','Kräver bolagsordningen revision? Svara nej endast om den medger att revisor saknas.')}
+      {select('registeredAuditorAtYearEnd','Fanns en registrerad revisor vid årets slut?')}
+      {value.registeredAuditorAtYearEnd === false && value.articlesRequireAudit === false &&
+        select('voluntaryAuditorForYear','Har bolagsstämman frivilligt utsett en revisor för detta räkenskapsår?')}
+      <div role="status" className="space-y-1 rounded bg-muted p-3">
+        {assessment ? <>
+          <strong>{lines[0]}</strong>
+          {lines.slice(1).map((line,i)=><p key={i}>{line}</p>)}
+        </> : 'Kontrollera att alla påbörjade talserier är kompletta och att värdena ligger inom gränserna.'}
+      </div>
+      {purchase && assessment && (
+        <a className="block underline" download={`Nordklart-K2-${value.periodStart}-${value.periodEnd}.txt`}
+          href={`data:text/plain;charset=utf-8,${encodeURIComponent([
+            'Nordklart – preliminär K2-bedömning före köp',
+            purchase.type, purchase.company.replace(/[\r\n]+/g, ' '),
+            `${value.periodStart} – ${value.periodEnd}`, '', ...lines, '',
+            'Gör den slutliga prövningen i årsredovisningen. K3 är endast ett utkast i Nordklart och måste färdigställas externt.',
+          ].join('\n'))}`}>
+          Hämta preliminär K2-bedömning
+        </a>
+      )}
+    </div>
+  </details>
+}

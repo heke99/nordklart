@@ -1,4 +1,6 @@
 import 'server-only'
+import { readFeatureDecision } from '@/lib/platform/feature-decision'
+import { activeYearEndPurchase, type PeriodPurchase } from '@/lib/billing/year-end-purchase'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -12,6 +14,7 @@ export type FiscalPeriodAccessDecision = {
   canWrite: boolean
   canCreateFiscalYear: boolean
   companyExists: boolean
+  entityType?: string
   accessSource?: FiscalPeriodAccessSource
   effectiveRole?: string | null
   allowedPeriodIds: string[] | null
@@ -34,34 +37,8 @@ type AccessRow = {
   can_manage_platform: boolean
 }
 
-type FeatureAccessRow = {
-  allowed: boolean
-}
-
-export type OneTimePurchaseRow = {
-  id: string
-  fiscal_period_id: string | null
-  permanent_access: boolean | null
-  access_starts_at: string | null
-  access_expires_at: string | null
-  status: string
-}
-
-/**
- * The single definition of "this one-off purchase currently grants access".
- *
- * Exported so the dashboard layout resolves a purchase exactly the way the API
- * does. A `status IN (paid, active, fulfilled)` count alone ignores
- * `access_starts_at` / `access_expires_at` / `permanent_access`, which made the
- * sidebar and the routes disagree about the same purchase.
- */
-export function isPurchaseActive(row: OneTimePurchaseRow, now: number): boolean {
-  if (!['paid', 'active', 'fulfilled'].includes(row.status)) return false
-  if (row.access_starts_at && new Date(row.access_starts_at).getTime() > now) return false
-  if (row.permanent_access) return true
-  if (!row.access_expires_at) return true
-  return new Date(row.access_expires_at).getTime() >= now
-}
+export type OneTimePurchaseRow = PeriodPurchase
+export const isPurchaseActive = activeYearEndPurchase
 
 /**
  * True when ANY of these one-off purchases currently grants access.
@@ -90,7 +67,7 @@ export async function resolveFiscalPeriodAccess(
 ): Promise<FiscalPeriodAccessDecision> {
   const { data: company, error: companyError } = await db
     .from('companies')
-    .select('id')
+    .select('id,entity_type')
     .eq('id', companyId)
     .is('archived_at', null)
     .maybeSingle()
@@ -152,6 +129,7 @@ export async function resolveFiscalPeriodAccess(
   if (access.can_manage_platform && access.effective_role === 'platform_admin') {
     return {
       allowed: true,
+      entityType: company.entity_type,
       canWrite: true,
       canCreateFiscalYear: true,
       companyExists: true,
@@ -162,13 +140,10 @@ export async function resolveFiscalPeriodAccess(
   }
 
   const [projectFeature, purchasesResult] = await Promise.all([
-    db.rpc('company_feature_access', {
-      p_company_id: companyId,
-      p_feature_code: 'year_end.projects',
-    }),
+    readFeatureDecision(db, companyId, 'year_end.projects'),
     db
       .from('one_time_purchases')
-      .select('id,fiscal_period_id,permanent_access,access_starts_at,access_expires_at,status')
+      .select('id,fiscal_period_id,permanent_access,access_starts_at,access_expires_at,paid_at,access_revoked_at,status')
       .eq('company_id', companyId)
       .eq('purchase_type', 'year_end')
       .order('created_at', { ascending: false }),
@@ -190,12 +165,10 @@ export async function resolveFiscalPeriodAccess(
     }
   }
 
-  const projectRow = (Array.isArray(projectFeature.data) ? projectFeature.data[0] : null) as FeatureAccessRow | null
-  const hasFeature = projectRow?.allowed === true
-
-  if (hasFeature) {
+  if (projectFeature.row?.allowed) {
     return {
       allowed: true,
+      entityType: company.entity_type,
       canWrite: access.can_write,
       canCreateFiscalYear: access.can_write,
       companyExists: true,
@@ -217,6 +190,7 @@ export async function resolveFiscalPeriodAccess(
   if (activePurchases.length > 0) {
     return {
       allowed: true,
+      entityType: company.entity_type,
       canWrite: access.can_write,
       canCreateFiscalYear: access.can_write && Boolean(unassigned),
       companyExists: true,

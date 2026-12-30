@@ -1,71 +1,7 @@
+import { applyVerifiedComparativeSnapshot, formalIncomeStatementLines, formalBalanceSheetLines } from '../../formal-report/k2-model'
+import { validData } from './annual-fixture'
 import { describe, expect, it } from 'vitest'
 import { runAnnualReportPreflight } from '../preflight'
-import type { ArsredovisningData } from '../types'
-
-function validData(): ArsredovisningData {
-  return {
-    company: { name: 'Trafexa Nordic AB', org_number: '556855-4884', city: 'Linköping' },
-    fiscal_period: {
-      id: 'period',
-      name: '2025',
-      period_start: '2025-01-01',
-      period_end: '2025-12-31',
-    },
-    accounting_framework: 'k2',
-    formal_report: {
-      totals: {
-        resultatEfterFinansiellaPoster: { current: 19843.5, previous: 0 },
-      },
-    } as ArsredovisningData['formal_report'],
-    forvaltningsberattelse: {
-      description: 'Bolaget utvecklar och säljer energitjänster.',
-      important_events: 'Inga väsentliga händelser.',
-      events_after_balance_sheet: 'Bolaget ändrade företagsnamn under 2026.',
-      kontrollbalans_required: false,
-      flerarsoversikt: [
-        { year: '2025', net_revenue: 21300, result_after_financial: 19844, soliditet_pct: 116.5 },
-      ],
-      egen_kapital_changes: [
-        { label: 'Ingående balans', amount: 11604.69, row_kind: 'opening' },
-        { label: 'Utgående balans', amount: 29294.19, row_kind: 'closing' },
-      ],
-      resultatdisposition: '4 094,19 kr balanseras i ny räkning.',
-      agm_date: '2026-05-20',
-      agm_accounts_adopted: true,
-      agm_result_disposition_decision: 'Resultatet disponeras enligt styrelsens förslag.',
-      certificate_signer_name: 'Anna Andersson',
-      certificate_signer_role: 'Styrelseledamot',
-      certificate_signed_at: '2026-05-20',
-    },
-    resultatrakning: [],
-    balansrakning: {
-      assets: [],
-      total_assets: 25149.5,
-      equity_liabilities: [],
-      total_equity_liabilities: 25149.5,
-    },
-    noter: [],
-    signatures: [
-      {
-        role: 'Styrelseledamot',
-        name: 'Anna Andersson',
-        signed_at: '2026-04-30T10:00:00Z',
-        status: 'signed',
-      },
-    ],
-    prior_period: null,
-    unconfirmed_defaults: [],
-    warnings: [],
-    disclosures: {
-      long_term_debt_over_five_years: null,
-      securities_pledged: null,
-      contingent_liabilities: null,
-      parent_company_name: null,
-      parent_company_org_number: null,
-      parent_company_city: null,
-    },
-  }
-}
 
 const lockedState = {
   ledger_locked: true,
@@ -94,7 +30,18 @@ describe('annual-report preflight', () => {
   })
 
   it('allows document data on a locked ledger and reports only the >100% solidity warning', () => {
-    const report = runAnnualReportPreflight(validData(), {
+    const data = validData()
+    const prior = validData({ unreclassifiedVat: true })
+    const model = applyVerifiedComparativeSnapshot(data.formal_report!, prior.formal_report!)
+    data.framework_assessment!.history = 'second'
+    data.prior_period = { id: 'previous', name: '2024', source_type: 'manually_verified' }
+    data.formal_report = model
+    data.resultatrakning = formalIncomeStatementLines(model)
+    data.balansrakning = formalBalanceSheetLines(model)
+    data.forvaltningsberattelse.flerarsoversikt.unshift({
+      ...prior.forvaltningsberattelse.flerarsoversikt[0], year: '2024',
+    })
+    const report = runAnnualReportPreflight(data, {
       ledger_locked: true,
       period_closed: true,
       closing_entry_id: 'entry',
@@ -139,5 +86,77 @@ describe('annual-report preflight', () => {
     expect(report.issues.map((entry) => entry.code)).toEqual(
       expect.arrayContaining(['AGM_RESULT_DECISION_MISSING', 'SIGNATURES_INCOMPLETE']),
     )
+  })
+})
+
+it.each([[130, false], [70, false], [130.01, true], [69.99, true], [150, true]] as const)(
+  'checks the K2 turnover comment for an earlier year at %s',
+  (amount, required) => {
+    const data = validData()
+    const fb = data.forvaltningsberattelse
+    fb.flerarsoversikt = [100, amount, amount, amount].map((net_revenue, i) => ({
+      year: String(2022 + i), net_revenue, result_after_financial: 10, soliditet_pct: 50,
+    }))
+    const missing = () => runAnnualReportPreflight(data, {
+      ledger_locked: true, period_closed: true, closing_entry_id: 'entry',
+    }).issues.some(issue => issue.code === 'TURNOVER_COMMENT_REQUIRED')
+    expect(missing()).toBe(required)
+    fb.turnover_comment = 'Den största kunden bytte leverantör under 2023.'
+    expect(missing()).toBe(false)
+  },
+)
+
+it('requires the private AB assessment to cover the same fiscal period and rule edition', () => {
+  const data = validData()
+  const check = () => runAnnualReportPreflight(data, {
+    ledger_locked: true, period_closed: true, closing_entry_id: 'entry',
+  }).issues.map(issue=>issue.code)
+  delete data.framework_assessment
+  expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+  data.framework_assessment = null
+  expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+  data.framework_assessment = {
+    periodStart:'2025-01-01',periodEnd:'2025-12-31',entity:'private_ab',history:'first',
+    regulatedMarket:false,specialRegulated:false,groupRole:'standalone',
+    registeredAuditorAtYearEnd:false,voluntaryAuditorForYear:false,articlesRequireAudit:false,
+  }
+  data.framework_version = 'previous'
+  expect(check()).not.toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+  data.framework_version = 'new'
+  expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+  data.framework_version = 'previous'
+  data.framework_assessment.periodStart = '2025-02-01'
+  expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+})
+
+it('Å3/Å4 blocks a first year with an earlier year in the overview even without a linked period', () => {
+  const data = validData()
+  data.forvaltningsberattelse.flerarsoversikt.unshift({
+    ...data.forvaltningsberattelse.flerarsoversikt[0], year: '2024',
+  })
+  expect(runAnnualReportPreflight(data, lockedState).issues.map(i => i.code)).toContain('K2_COMPARATIVE_HISTORY')
+})
+
+describe('Å4 liquidation disclosure before finalization', () => {
+  it.each([
+    [undefined, 'LIQUIDATION_STATUS_REQUIRED'],
+    [null, 'LIQUIDATION_STATUS_REQUIRED'],
+    [true, 'LIQUIDATION_MANUAL_REVIEW'],
+  ] as const)('blocks status %s without guessing from the company name', (status, code) => {
+    const data = validData()
+    if (status === undefined) delete data.company.in_liquidation
+    else data.company.in_liquidation = status
+    const report = runAnnualReportPreflight(data, lockedState)
+    expect(report.preflight_status).toBe('failed')
+    expect(report.issues).toContainEqual(expect.objectContaining({
+      code, severity: 'blocking', scope: 'annual_report',
+      actions: [expect.objectContaining({ id: 'edit_narrative' })],
+    }))
+  })
+
+  it('accepts a confirmed negative response', () => {
+    const data = validData()
+    data.company.in_liquidation = false
+    expect(runAnnualReportPreflight(data, lockedState).preflight_status).toBe('passed')
   })
 })

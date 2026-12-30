@@ -110,7 +110,7 @@ export const POST = withRouteContext(
 
     const { data: transaction, error: fetchError } = await supabase
       .from('transactions')
-      .select('*')
+      .select('*, transaction_voucher_links(journal_entry_id)')
       .eq('id', id)
       .eq('company_id', companyId)
       .single()
@@ -120,6 +120,10 @@ export const POST = withRouteContext(
     }
 
     const txLog = log.child({ transactionId: id })
+
+    if (transaction.transaction_voucher_links?.length) {
+      return NextResponse.json({ error: 'Bankraden ingår redan i en bokning' }, { status: 409 })
+    }
 
     // Already-categorized fast path: just update flags, leave the JE alone.
     if (transaction.journal_entry_id) {
@@ -248,17 +252,10 @@ export const POST = withRouteContext(
         .eq('id', transaction.cash_account_id)
         .eq('company_id', companyId)
         .maybeSingle()
-      if (cashAccountError) {
-        // Don't fail the booking — fall back to 1930 — but surface the lookup
-        // failure so a silent mis-booking to the wrong bank leg stays auditable.
-        txLog.warn('settlement-account lookup failed; defaulting to 1930', {
-          cashAccountId: transaction.cash_account_id,
-          error: cashAccountError.message,
-        })
+      if (cashAccountError || !txCashAccount?.ledger_account) {
+        return NextResponse.json({ error: 'Bankkontot kunde inte verifieras' }, { status: 409 })
       }
-      if (txCashAccount?.ledger_account) {
-        settlementAccount = txCashAccount.ledger_account as string
-      }
+      settlementAccount = txCashAccount.ledger_account as string
     }
     mappingResult = applySettlementAccount(mappingResult, settlementAccount)
 
@@ -585,31 +582,6 @@ export const POST = withRouteContext(
       }
     }
 
-    if (is_business && transaction.merchant_name) {
-      try {
-        await saveUserMappingRule(
-          supabase,
-          companyId,
-          transaction.merchant_name,
-          mappingResult.debit_account,
-          mappingResult.credit_account,
-          !is_business,
-          body.user_description,
-          body.template_id,
-        )
-      } catch (err) {
-        txLog.warn('failed to save mapping rule (non-critical)', err as Error)
-      }
-    }
-
-    try {
-      await upsertCounterpartyTemplate(
-        supabase, user.id, transaction as Transaction, mappingResult, 'user_approved',
-      )
-    } catch (err) {
-      txLog.warn('failed to upsert counterparty template (non-critical)', err as Error)
-    }
-
     if (journalEntryId && transaction.receipt_id) {
       try {
         const { data: receipt } = await supabase
@@ -695,7 +667,7 @@ export const POST = withRouteContext(
       }
     }
 
-    const { data: updateResult, error: updateError } = await supabase
+    const categoryUpdate = supabase
       .from('transactions')
       .update({
         is_business,
@@ -704,8 +676,13 @@ export const POST = withRouteContext(
       })
       .eq('id', id)
       .eq('company_id', companyId)
-      .is('journal_entry_id', null)
-      .select('id')
+      // The database can already have linked the voucher during commit.
+      .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
+    // Only one request may learn from the original category and emit an event.
+    if (transaction.category != null) categoryUpdate.eq('category', transaction.category)
+    else categoryUpdate.is('category', null)
+    if (transaction.is_business == null) categoryUpdate.is('is_business', null)
+    const { data: updateResult, error: updateError } = await categoryUpdate.select('id,journal_entry_id')
 
     if (updateError) {
       txLog.error('failed to update transaction', updateError)
@@ -718,24 +695,53 @@ export const POST = withRouteContext(
       // it — that is success, not a race.
       const { data: current } = await supabase
         .from('transactions')
-        .select('journal_entry_id')
+        .select('journal_entry_id,category,is_business')
         .eq('id', id)
         .eq('company_id', companyId)
         .maybeSingle()
-      if (current?.journal_entry_id !== journalEntryId) {
-        // Genuinely lost the race: the transaction is booked by another
-        // voucher. Ours is posted and immutable, so it is cancelled by storno
-        // (BFL 5 kap 5 §) — never by a status write, which the immutability
-        // trigger refuses anyway. The pair keeps the voucher series unbroken.
-        try {
-          await reverseEntry(supabase, companyId, user.id, journalEntryId)
-        } catch (revErr) {
-          txLog.error('TX_CATEGORIZE_RACE: storno of the losing voucher failed — manual reconciliation required', revErr as Error, {
-            journalEntryId,
-          })
+      if (!current?.journal_entry_id || current.journal_entry_id === journalEntryId) {
+        if (current?.journal_entry_id === journalEntryId && current.category === finalCategory && current.is_business === is_business) {
+          return NextResponse.json({ success: true, journal_entry_created: false, journal_entry_id: journalEntryId, journal_entry_error: null, category: finalCategory })
         }
         return errorResponseFromCode('TX_CATEGORIZE_RACE', txLog, { requestId })
       }
+      // Genuinely lost the race: the transaction is booked by another
+      // voucher. Ours is posted and immutable, so it is cancelled by storno
+      // (BFL 5 kap 5 §) — never by a status write, which the immutability
+      // trigger refuses anyway. The pair keeps the voucher series unbroken.
+      try {
+        await reverseEntry(supabase, companyId, user.id, journalEntryId)
+      } catch (revErr) {
+        txLog.error('TX_CATEGORIZE_RACE: storno of the losing voucher failed — manual reconciliation required', revErr as Error, {
+          journalEntryId,
+        })
+      }
+      return errorResponseFromCode('TX_CATEGORIZE_RACE', txLog, { requestId })
+    }
+
+    if (is_business && transaction.merchant_name) {
+      try {
+        await saveUserMappingRule(
+          supabase,
+          companyId,
+          transaction.merchant_name,
+          mappingResult.debit_account,
+          mappingResult.credit_account,
+          !is_business,
+          body.user_description,
+          body.template_id,
+        )
+      } catch (err) {
+        txLog.warn('failed to save mapping rule (non-critical)', err as Error)
+      }
+    }
+
+    try {
+      await upsertCounterpartyTemplate(
+        supabase, companyId, { ...transaction, category: finalCategory } as Transaction, mappingResult, 'user_approved', user.id,
+      )
+    } catch (err) {
+      txLog.warn('failed to upsert counterparty template (non-critical)', err as Error)
     }
 
     // Flag any inbox underlag already matched to this transaction as booked.

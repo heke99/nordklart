@@ -1,3 +1,4 @@
+import { roundOre, sumOre } from '@/lib/money'
 import { NextResponse } from 'next/server'
 import { MarkInvoicePaidSchema } from '@/lib/api/schemas'
 import { ensureInitialized } from '@/lib/init'
@@ -48,6 +49,7 @@ export const POST = withRouteContext(
     }
 
     // Optional body. Backwards-compat: callers may POST with no body.
+    let explicitAmount: number | undefined
     let exchangeRateDifference: number | undefined
     let bodyPaymentDate: string | undefined
     let customLines: { account_number: string; debit_amount: number; credit_amount: number; line_description?: string }[] | undefined
@@ -57,10 +59,10 @@ export const POST = withRouteContext(
       const text = await request.text()
       if (text) rawBody = JSON.parse(text)
     } catch {
-      // Empty / invalid body — fall through to defaults.
+      return NextResponse.json({ error: 'Ogiltig förfrågan' }, { status: 400 })
     }
 
-    if (rawBody) {
+    if (rawBody !== undefined) {
       const parsed = MarkInvoicePaidSchema.safeParse(rawBody)
       if (!parsed.success) {
         opLog.warn('mark-paid validation failed', {
@@ -72,6 +74,7 @@ export const POST = withRouteContext(
         )
       }
       exchangeRateDifference = parsed.data.exchange_rate_difference
+      explicitAmount = parsed.data.amount
       bodyPaymentDate = parsed.data.payment_date
       customLines = parsed.data.lines
       force = parsed.data.force === true
@@ -87,11 +90,11 @@ export const POST = withRouteContext(
     // /api/supplier-invoices/[id]/mark-paid.
     const remainingAmount =
       (invoice as Invoice & { remaining_amount?: number }).remaining_amount ?? invoice.total
-    const paymentAmount = customLines
-      ? customLines.reduce((s, l) => s + l.debit_amount, 0)
-      : remainingAmount
-    const paidRounded = Math.round(paymentAmount * 100) / 100
-    const remainingRounded = Math.round(remainingAmount * 100) / 100
+    const paymentAmount = explicitAmount ?? (customLines
+      ? sumOre(customLines.map(l => l.debit_amount))
+      : remainingAmount)
+    const paidRounded = roundOre(paymentAmount)
+    const remainingRounded = roundOre(remainingAmount)
     if (!force && paidRounded >= remainingRounded) {
       const customerName = (invoice as Invoice & { customer?: { name?: string } }).customer?.name
       if (!customerName) {

@@ -99,15 +99,16 @@ export async function startOperation(
 
 /**
  * Mark an operation as succeeded. Stamps `completed_at` and persists `result`.
- * Best-effort: a failure to record the success doesn't roll back the work
+ * When companyId is supplied, require confirmation of the scoped write.
+ * A failure to record the success does not roll back the work
  * (the work already committed to the DB via whatever engine call ran).
  */
 export async function completeOperation(
   supabase: SupabaseClient,
-  args: { id: string; result: unknown; finalProgress?: OperationProgress },
+  args: { id: string; companyId?: string; result: unknown; finalProgress?: OperationProgress },
   log: Logger,
 ): Promise<void> {
-  const { data, error } = await supabase
+  const update = supabase
     .from('operations')
     .update({
       status: 'succeeded',
@@ -116,8 +117,13 @@ export async function completeOperation(
       ...(args.finalProgress ? { progress: args.finalProgress } : {}),
     })
     .eq('id', args.id)
+  if (args.companyId) update.eq('company_id', args.companyId)
+  const { data, error } = await update
     .select('company_id, user_id, operation_type')
     .maybeSingle()
+  if (args.companyId && (error || !data)) {
+    throw new Error('Operationens slutstatus kunde inte sparas.')
+  }
   if (error) {
     log.warn('completeOperation update failed', { operationId: args.id, errorCode: error.code })
     return
@@ -152,12 +158,13 @@ export async function failOperation(
   supabase: SupabaseClient,
   args: {
     id: string
+    companyId?: string
     error: { code: string; message: string; details?: unknown }
     finalProgress?: OperationProgress
   },
   log: Logger,
 ): Promise<void> {
-  const { data, error } = await supabase
+  const update = supabase
     .from('operations')
     .update({
       status: 'failed',
@@ -166,8 +173,13 @@ export async function failOperation(
       ...(args.finalProgress ? { progress: args.finalProgress } : {}),
     })
     .eq('id', args.id)
+  if (args.companyId) update.eq('company_id', args.companyId)
+  const { data, error } = await update
     .select('company_id, user_id, operation_type')
     .maybeSingle()
+  if (args.companyId && (error || !data)) {
+    throw new Error('Operationens slutstatus kunde inte sparas.')
+  }
   if (error) {
     log.warn('failOperation update failed', { operationId: args.id, errorCode: error.code })
     return

@@ -13,6 +13,7 @@
  * units SEK / procent / antal-anstallda.
  */
 
+import { roundAnnualReportAmount } from '../../arsredovisning/format'
 import type { TaxonomyEntryPoint } from '../taxonomy/entry-points'
 import {
   mustGetConcept,
@@ -106,7 +107,7 @@ export class FactWriter {
     }
     this.resolveContext(contextRef, concept, name)
     this.usedUnits.add('SEK')
-    const rounded = Math.round(value)
+    const rounded = roundAnnualReportAmount(value)
     const attrs: Attrs = {
       contextRef,
       name: this.qname(concept, name),
@@ -125,7 +126,9 @@ export class FactWriter {
     // natural sign shows "-X", but a DEVIATING cost (negative fact value,
     // sign="-" — i.e. net income on a cost line) displays positive per the
     // RR convention; conversely a deviating income row displays "-X".
-    if ((opts.displayMinus ?? false) !== rounded < 0) markup = `-${markup}`
+    // A prior-year amount may keep an otherwise empty cost row visible.
+    // Zero has no sign, even when the row convention reverses debit amounts.
+    if (rounded !== 0 && (opts.displayMinus ?? false) !== (rounded < 0)) markup = `-${markup}`
     return markup
   }
 
@@ -137,6 +140,7 @@ export class FactWriter {
     }
     this.resolveContext(contextRef, concept, name)
     this.usedUnits.add('procent')
+    const rounded = roundAnnualReportAmount(valuePct, 1)
     const attrs: Attrs = {
       contextRef,
       name: this.qname(concept, name),
@@ -144,10 +148,10 @@ export class FactWriter {
       decimals: '3',
       scale: '-2',
       format: 'ixt:numspacecomma',
-      sign: valuePct < 0 ? '-' : null,
+      sign: rounded < 0 ? '-' : null,
     }
-    const markup = el('ix:nonFraction', attrs, formatPercentAbs(valuePct))
-    return valuePct < 0 ? `-${markup}` : markup
+    const markup = el('ix:nonFraction', attrs, formatPercentAbs(rounded))
+    return rounded < 0 ? `-${markup}` : markup
   }
 
   /** Antal-fact (medelantal anställda) per TA §2.14, one decimal. */

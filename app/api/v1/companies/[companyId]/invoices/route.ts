@@ -26,7 +26,7 @@ import { parseExpand } from '@/lib/api/v1/expand'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
-import { CreateInvoiceSchema } from '@/lib/api/schemas'
+import { V1CreateInvoiceSchema as CreateInvoiceSchema } from '@/lib/api/schemas'
 import { getAvailableVatRates, getVatRules } from '@/lib/invoices/vat-rules'
 import { convertToSEK, fetchExchangeRate } from '@/lib/currency/riksbanken'
 import { eventBus } from '@/lib/events'
@@ -43,6 +43,9 @@ const InvoiceStatus = z.enum([
   'disputed',
   'collection_ready',
   'written_off',
+  'financing_pending',
+  'assigned',
+  'pledged',
 ])
 
 const InvoiceDocumentType = z.enum(['invoice', 'proforma', 'delivery_note'])
@@ -65,9 +68,7 @@ const InvoiceSummary = z.object({
   created_at: z.string(),
 })
 
-const InvoicesListResponse = z.object({
-  invoices: z.array(InvoiceSummary),
-})
+const InvoicesListResponse = z.array(InvoiceSummary)
 
 const ALLOWED_EXPAND = ['customer', 'items'] as const
 
@@ -338,6 +339,7 @@ registerEndpoint({
   doNotUseFor:
     'Updating an existing invoice (PATCH instead, drafts only). Issuing a credit note (use POST /:id:credit in PR-B-2b). Posting a previously-created draft to the journal (use POST /:id:send in PR-B-2b).',
   pitfalls: [
+    'Create ROT/RUT invoices in the invoice editor, one invoice per buyer. This endpoint rejects ROT/RUT deductions.',
     'Idempotency-Key is mandatory; calls without it return 400.',
     'For mixed-rate invoices, set vat_rate per item explicitly. Items where vat_rate is omitted use the customer\'s default rate from getVatRules().',
     'Non-SEK currencies require an active Riksbanken exchange-rate fetch. Failure is non-fatal — the invoice is created with null SEK fields and the agent can recompute later.',
@@ -377,7 +379,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateInvoiceSchema },
-  response: { success: InvoiceCreated },
+  response: { status: 201, success: InvoiceCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
@@ -425,6 +427,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       .select('id, customer_type, vat_number, vat_number_validated')
       .eq('company_id', ctx.companyId!)
       .eq('id', input.customer_id)
+      .is('archived_at', null)
       .maybeSingle()
 
     if (customerErr) {
@@ -499,13 +502,12 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       // not "today". fetchExchangeRate falls back through the last 7 days
       // when the date is a weekend/holiday.
       const rateData = await fetchExchangeRate(input.currency, new Date(input.invoice_date))
-      if (rateData) {
-        exchangeRate = rateData.rate
-        exchangeRateDate = rateData.date
-        subtotalSek = convertToSEK(subtotal, exchangeRate)
-        vatAmountSek = convertToSEK(vatAmount, exchangeRate)
-        totalSek = convertToSEK(total, exchangeRate)
-      }
+      if (!rateData) return v1ErrorResponseFromCode('TX_EXCHANGE_RATE_UNAVAILABLE', ctx.log, { requestId: ctx.requestId })
+      exchangeRate = rateData.rate
+      exchangeRateDate = rateData.date
+      subtotalSek = convertToSEK(subtotal, exchangeRate)
+      vatAmountSek = convertToSEK(vatAmount, exchangeRate)
+      totalSek = convertToSEK(total, exchangeRate)
     }
 
     // Build computed item rows for the would-be insert.

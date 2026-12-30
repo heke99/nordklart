@@ -1,3 +1,5 @@
+import { invalidSalaryAccount, salaryAccount } from './employee-bank'
+
 /**
  * pain.001 (ISO 20022) payment file generator for salary batch payments.
  *
@@ -100,6 +102,8 @@ export function generatePain001(
   // ─── Per-employee credit transfers ───
   for (let i = 0; i < employees.length; i++) {
     const emp = employees[i]
+    const bank = salaryAccount(emp.clearingNumber, emp.bankAccountNumber)
+    if (!bank) throw new Error(invalidSalaryAccount)
     const txId = `${options.messageId}-TX${String(i + 1).padStart(4, '0')}`
 
     lines.push('      <CdtTrfTxInf>')
@@ -116,7 +120,7 @@ export function generatePain001(
     lines.push('        <CdtrAcct>')
     lines.push('          <Id>')
     // Swedish domestic: clearing + account number (not IBAN for domestic)
-    lines.push(`            <Othr><Id>${escapeXml(emp.clearingNumber)}${escapeXml(emp.bankAccountNumber)}</Id></Othr>`)
+    lines.push(`            <Othr><Id>${bank.clearing}${bank.account}</Id></Othr>`)
     lines.push('          </Id>')
     lines.push('        </CdtrAcct>')
     lines.push('        <RmtInf>')

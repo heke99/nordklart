@@ -1,5 +1,12 @@
 'use client'
 
+import { PresentationRecovery } from '@/components/bookkeeping/year-end/PresentationRecovery'
+import { AnnualReceipt, type AnnualReceiptDetails } from '@/components/bookkeeping/year-end/AnnualReceipt'
+import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlines'
+import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
+import { assessmentForPeriod, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -27,13 +34,15 @@ import { FiscalYearSelector } from '@/components/common/FiscalYearSelector'
 import type { ArsredovisningData } from '@/lib/bokslut/arsredovisning/types'
 import type { SignatureRequest } from '@/lib/bokslut/arsredovisning/signature-service'
 import { ConsentSigningDialog } from '@/components/bankid/ConsentSigningDialog'
+import { confirmedReopenRequest, reopenDecision } from '@/lib/year-end/reopen-receipt'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
+import { ComparativeReview } from '@/components/bookkeeping/year-end/ComparativeReview'
 import PriorPeriodCorrectionCard from '@/components/bookkeeping/year-end/PriorPeriodCorrectionCard'
 
 type PresentationReclassification = {
   id: string
   account_number: string
-  source_concept: string
+  source_concept?: string
   target_concept: string
   original_presentation?: string
   target_presentation: string
@@ -43,6 +52,9 @@ type PresentationReclassification = {
 }
 
 type AnnualReportLifecycle = {
+  submission_status?: string | null
+  submission_receipt?: AnnualReceiptDetails | null
+  versions?: Array<{ version_number: number; status: string }>
   ledger_locked: boolean
   annual_report_locked: boolean
   status: string
@@ -76,7 +88,27 @@ type FiscalPeriodReopenRequest = {
   reopened_at?: string | null
 }
 
+function matchesSignature(request: SignatureRequest, receipt: SignatureRequest | undefined, report: ArsredovisningData) {
+  if (!receipt || receipt.id !== request.id || receipt.status !== 'signed' ||
+      receipt.company_id !== request.company_id || receipt.fiscal_period_id !== report.fiscal_period.id ||
+      receipt.role !== request.role || typeof receipt.signed_at !== 'string') return false
+  const day = validSignatureDay(receipt.signed_at, report.fiscal_period.period_end)
+  const fb = report.forvaltningsberattelse
+  return Boolean(day && !annualDateError(report.fiscal_period.period_end, fb.report_date ?? '', fb.agm_date ?? '',
+    fb.agm_accounts_adopted === true, fb.certificate_signed_at ?? '', [day]))
+}
+
+function knownHistory(report: ArsredovisningData) {
+  const count = report.forvaltningsberattelse.flerarsoversikt.length
+  return { hasPrior: Boolean(report.prior_period) || count > 1, hasTwoPrior: count > 2 }
+}
+
 export default function ArsredovisningPage() {
+  const params = useSearchParams()
+  return <AnnualPeriod key={JSON.stringify([params.get('company_id'),params.get('period')])} />
+}
+
+function AnnualPeriod() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const periodId = searchParams.get('period')
@@ -112,11 +144,17 @@ export default function ArsredovisningPage() {
   // the PDF always reflects the latest saved version and a refresh / new
   // user picks up the same content.
   const [description, setDescription] = useState('')
+  const [assessment, setAssessment] = useState<FrameworkAssessmentInput>()
+  const [savedAssessment, setSavedAssessment] = useState<FrameworkAssessmentInput>()
+  const [chosenFramework, setChosenFramework] = useState<'k2'|'k3'>()
+  const [turnoverComment, setTurnoverComment] = useState('')
+  const [savedTurnoverComment, setSavedTurnoverComment] = useState('')
   const [importantEvents, setImportantEvents] = useState('')
   const [eventsAfterBalanceSheet, setEventsAfterBalanceSheet] = useState('')
   const [reportLegalName, setReportLegalName] = useState('')
   const [reportRegisteredOffice, setReportRegisteredOffice] = useState('')
   const [priorLegalName, setPriorLegalName] = useState('')
+  const [liquidationEdit, setLiquidationEdit] = useState<boolean | null>()
   const [resultatdisposition, setResultatdisposition] = useState('')
   const [savedDescription, setSavedDescription] = useState('')
   const [savedImportantEvents, setSavedImportantEvents] = useState('')
@@ -125,6 +163,8 @@ export default function ArsredovisningPage() {
   const [savedReportRegisteredOffice, setSavedReportRegisteredOffice] = useState('')
   const [savedPriorLegalName, setSavedPriorLegalName] = useState('')
   const [savedResultatdisposition, setSavedResultatdisposition] = useState('')
+  const [reportDate, setReportDate] = useState('')
+  const [savedReportDate, setSavedReportDate] = useState('')
   const [agmDate, setAgmDate] = useState('')
   const [savedAgmDate, setSavedAgmDate] = useState('')
   const [agmAccountsAdopted, setAgmAccountsAdopted] = useState(false)
@@ -158,14 +198,17 @@ export default function ArsredovisningPage() {
   const [signerName, setSignerName] = useState('')
   const [signerRole, setSignerRole] = useState('Styrelseledamot')
 
-  const refreshAnnualReportState = useCallback(async () => {
+  const refreshAnnualReportState = useCallback(async (afterSave = false) => {
     if (!periodId) return
     const response = await fetch(
       `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning${companySuffix}`,
     )
     if (!response.ok) return
     const body = await response.json()
-    if (body?.data) setData(body.data as ArsredovisningData)
+    if (body?.data) {
+      setData(body.data as ArsredovisningData)
+      if (afterSave) setLiquidationEdit(undefined)
+    }
     setLifecycle((body?.lifecycle ?? null) as AnnualReportLifecycle | null)
   }, [periodId, companySuffix])
 
@@ -174,15 +217,19 @@ export default function ArsredovisningPage() {
     let cancelled = false
     Promise.all([
       fetch(`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning${companySuffix}`).then((r) => r.json()),
-      fetch(`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/signatures${companySuffix}`).then((r) =>
-        r.json(),
+      fetch(`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/signatures${companySuffix}`).then(async (r) =>
+        r.ok ? r.json() : null,
       ),
       fetch(`/api/bookkeeping/fiscal-periods/${periodId}/reopen${companySuffix}`).then((r) => r.json()),
     ])
       .then(([arBody, sigBody, reopenBody]) => {
         if (cancelled) return
-        if (arBody?.error) {
-          setError(arBody.error.message ?? 'Kunde inte hämta årsredovisning')
+        if (arBody?.error || !arBody?.data) {
+          setError(getYearEndApiErrorMessage(arBody, 'Kunde inte hämta årsredovisning'))
+          return
+        }
+        if (sigBody?.error || !Array.isArray(sigBody?.data)) {
+          setError('Kunde inte läsa årets undertecknare. Läs in sidan igen.')
           return
         }
         const d = arBody.data as ArsredovisningData
@@ -193,12 +240,22 @@ export default function ArsredovisningPage() {
         // unless they edit. Track both "current draft" and "last saved" so
         // we can disable Spara when there's nothing pending.
         setDescription(d.forvaltningsberattelse.description)
+        const { hasPrior, hasTwoPrior } = knownHistory(d)
+        const answers = assessmentForPeriod(d.fiscal_period, d.framework_assessment, hasPrior, hasTwoPrior)
+        setAssessment(answers)
+        setSavedAssessment(d.framework_assessment ?? answers)
+        setChosenFramework(d.accounting_framework)
+        setTurnoverComment(d.forvaltningsberattelse.turnover_comment ?? '')
+        setSavedTurnoverComment(d.forvaltningsberattelse.turnover_comment ?? '')
         setImportantEvents(d.forvaltningsberattelse.important_events)
         setEventsAfterBalanceSheet(d.forvaltningsberattelse.events_after_balance_sheet ?? '')
         setReportLegalName(d.company.name)
         setReportRegisteredOffice(d.company.city ?? '')
         setPriorLegalName(d.company.prior_legal_name ?? '')
+        setLiquidationEdit(undefined)
         setResultatdisposition(d.forvaltningsberattelse.resultatdisposition)
+        setReportDate(d.forvaltningsberattelse.report_date ?? '')
+        setSavedReportDate(d.forvaltningsberattelse.report_date ?? '')
         setAgmDate(d.forvaltningsberattelse.agm_date ?? '')
         setSavedDescription(d.forvaltningsberattelse.description)
         setSavedImportantEvents(d.forvaltningsberattelse.important_events)
@@ -237,7 +294,7 @@ export default function ArsredovisningPage() {
         setSavedParentOrgNr(d.disclosures.parent_company_org_number ?? '')
         setParentCity(d.disclosures.parent_company_city ?? '')
         setSavedParentCity(d.disclosures.parent_company_city ?? '')
-        setSignatures((sigBody.data ?? []) as SignatureRequest[])
+        setSignatures(sigBody.data as SignatureRequest[])
         setReopenRequests((reopenBody?.data ?? []) as FiscalPeriodReopenRequest[])
       })
       .catch(() => {
@@ -251,14 +308,26 @@ export default function ArsredovisningPage() {
     }
   }, [periodId, companySuffix])
 
+  // A legacy report has no answer. Only a saved, explicitly negative
+  // answer allows the ordinary finalization flow, regardless of purchase type.
+  const savedLiquidation = data?.company.in_liquidation ?? null
+  // An untouched field follows the latest server response, including changes
+  // by another editor. Explicit null clears the answer.
+  const inLiquidation = liquidationEdit === undefined ? savedLiquidation : liquidationEdit
+  const liquidationBlocksFinal = inLiquidation !== false || savedLiquidation !== false
   const hasUnsavedNarrative =
+    inLiquidation !== savedLiquidation ||
     description !== savedDescription ||
+    assessment !== savedAssessment ||
+    (chosenFramework !== undefined && chosenFramework !== data?.accounting_framework) ||
+    turnoverComment !== savedTurnoverComment ||
     importantEvents !== savedImportantEvents ||
     eventsAfterBalanceSheet !== savedEventsAfterBalanceSheet ||
     reportLegalName !== savedReportLegalName ||
     reportRegisteredOffice !== savedReportRegisteredOffice ||
     priorLegalName !== savedPriorLegalName ||
     resultatdisposition !== savedResultatdisposition ||
+    reportDate !== savedReportDate ||
     agmDate !== savedAgmDate ||
     agmAccountsAdopted !== savedAgmAccountsAdopted ||
     agmDecision !== savedAgmDecision ||
@@ -274,6 +343,13 @@ export default function ArsredovisningPage() {
 
   const handleSaveNarrative = useCallback(async () => {
     if (!periodId) return
+    if (!data) return
+    const dateError = annualDateError(data.fiscal_period.period_end, reportDate, agmDate, agmAccountsAdopted,
+      certificateSignedAt, signatures.flatMap(s => signatureDay(s.signed_at) ?? []))
+    if (dateError) {
+      toast({ title: 'Kontrollera datum', description: dateError, variant: 'destructive' })
+      return
+    }
     // Parse the long-term debt input; empty string and zero both clear the
     // override (the note then falls back to the "Inga." default). Reject
     // non-numeric input with a toast so the API doesn't return a 400.
@@ -284,7 +360,7 @@ export default function ArsredovisningPage() {
         toast({
           title: 'Ogiltigt belopp',
           description:
-            'Långfristiga skulder förfallande efter mer än fem år måste vara ett positivt tal (eller lämnas tomt).',
+            'Långfristiga skulder förfallande efter mer än fem år måste vara noll eller ett positivt tal.',
           variant: 'destructive',
         })
         return
@@ -301,11 +377,16 @@ export default function ArsredovisningPage() {
           body: JSON.stringify({
             description,
             important_events: importantEvents,
+            framework_assessment: assessment,
+            report_framework: chosenFramework,
+            turnover_comment: turnoverComment.trim() || null,
             events_after_balance_sheet: eventsAfterBalanceSheet,
             report_legal_name: reportLegalName.trim() || null,
             report_registered_office: reportRegisteredOffice.trim() || null,
             prior_legal_name: priorLegalName.trim() || null,
+            ...(inLiquidation !== savedLiquidation && { in_liquidation: inLiquidation }),
             resultatdisposition,
+            report_date: reportDate || null,
             agm_date: agmDate || null,
             agm_accounts_adopted: agmAccountsAdopted,
             agm_result_disposition_decision: agmDecision.trim() || null,
@@ -332,11 +413,14 @@ export default function ArsredovisningPage() {
       }
       setSavedDescription(description)
       setSavedImportantEvents(importantEvents)
+      setSavedAssessment(assessment)
+      setSavedTurnoverComment(turnoverComment)
       setSavedEventsAfterBalanceSheet(eventsAfterBalanceSheet)
       setSavedReportLegalName(reportLegalName)
       setSavedReportRegisteredOffice(reportRegisteredOffice)
       setSavedPriorLegalName(priorLegalName)
       setSavedResultatdisposition(resultatdisposition)
+      setSavedReportDate(reportDate)
       setSavedAgmDate(agmDate)
       setSavedAgmAccountsAdopted(agmAccountsAdopted)
       setSavedAgmDecision(agmDecision)
@@ -350,7 +434,7 @@ export default function ArsredovisningPage() {
       setSavedParentOrgNr(parentOrgNr)
       setSavedParentCity(parentCity)
       setSavedAt(Date.now())
-      await refreshAnnualReportState()
+      await refreshAnnualReportState(true)
     } catch (err) {
       toast({
         title: 'Kunde inte spara texten',
@@ -363,13 +447,21 @@ export default function ArsredovisningPage() {
   }, [
     periodId,
     companySuffix,
+    data,
+    signatures,
     description,
     importantEvents,
+    turnoverComment,
+    assessment,
+    chosenFramework,
     eventsAfterBalanceSheet,
     reportLegalName,
     reportRegisteredOffice,
     priorLegalName,
+    inLiquidation,
+    savedLiquidation,
     resultatdisposition,
+    reportDate,
     agmDate,
     agmAccountsAdopted,
     agmDecision,
@@ -387,24 +479,16 @@ export default function ArsredovisningPage() {
   ])
 
   const handleMarkSigned = useCallback(
-    async (signatureId: string) => {
+    async (signature: SignatureRequest) => {
+      const signatureId = signature.id
       if (!periodId) return
-      const now = new Date()
-      const localToday = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, '0'),
-        String(now.getDate()).padStart(2, '0'),
-      ].join('-')
-      const signedAt = window.prompt(
-        'Ange den verkliga underskriftsdagen (ÅÅÅÅ-MM-DD):',
-        localToday,
-      )?.trim()
-      if (!signedAt || !/^\d{4}-\d{2}-\d{2}$/.test(signedAt)) {
-        toast({
-          title: 'Underskriftsdag krävs',
-          description: 'Ange datum i formatet ÅÅÅÅ-MM-DD. Datumet sätts aldrig automatiskt.',
-          variant: 'destructive',
-        })
+      if (!data) return
+      const signedAt = window.prompt('Ange den verkliga underskriftsdagen (ÅÅÅÅ-MM-DD)', stockholmToday())?.trim()
+      if (signedAt === undefined) return
+      const dateError = annualDateError(data.fiscal_period.period_end, reportDate, agmDate, agmAccountsAdopted,
+        certificateSignedAt, [signedAt])
+      if (!signedAt || dateError) {
+        toast({title: 'Kontrollera underskriftsdagen', description: dateError || 'Ange ÅÅÅÅ-MM-DD.', variant: 'destructive'})
         return
       }
       try {
@@ -425,9 +509,13 @@ export default function ArsredovisningPage() {
           })
           return
         }
-        setSignatures((prev) =>
-          prev.map((s) => (s.id === signatureId ? (body.data as SignatureRequest) : s)),
-        )
+        const receipt = body?.data as SignatureRequest | undefined
+        if (body?.error || !receipt || !matchesSignature(signature, receipt, data) ||
+            receipt.signer_name !== signature.signer_name || receipt.bankid_signature_data ||
+            signatureDay(receipt.signed_at) !== signedAt) {
+          throw new Error('Underskriftsdagen kunde inte bekräftas för denna version. Läs in sidan igen.')
+        }
+        setSignatures((prev) => prev.map((s) => s.id === signatureId ? receipt : s))
         toast({ title: 'Underskrift registrerad' })
         await refreshAnnualReportState()
       } catch (err) {
@@ -438,7 +526,7 @@ export default function ArsredovisningPage() {
         })
       }
     },
-    [periodId, companySuffix, refreshAnnualReportState, toast],
+    [periodId, companySuffix, refreshAnnualReportState, toast, reportDate, agmDate, agmAccountsAdopted, certificateSignedAt, data],
   )
 
   const handleAddSigner = useCallback(async () => {
@@ -475,7 +563,7 @@ export default function ArsredovisningPage() {
   }, [periodId, companySuffix, signerName, signerRole, refreshAnnualReportState, toast])
 
   const handleFinalize = useCallback(async () => {
-    if (!periodId || hasUnsavedNarrative) return
+    if (!periodId || hasUnsavedNarrative || savingNarrative || liquidationBlocksFinal) return
     setFinalizing(true)
     try {
       const res = await fetch(
@@ -504,12 +592,16 @@ export default function ArsredovisningPage() {
     } finally {
       setFinalizing(false)
     }
-  }, [periodId, companySuffix, hasUnsavedNarrative, lifecycle, toast])
+  }, [periodId, companySuffix, hasUnsavedNarrative, savingNarrative, liquidationBlocksFinal, lifecycle, toast])
 
   const handleCreateNewVersion = useCallback(async () => {
     if (!periodId) return
-    const reason = window.prompt('Ange varför en ny årsredovisningsversion behövs:')?.trim()
-    if (!reason || reason.length < 10) return
+    const reason = window.prompt('Tidigare underskrifter arkiveras. I det nya utkastet behöver datum, stämmobeslut, intyg och alla underskrifter anges på nytt. Ange skäl med minst 10 tecken.')?.trim()
+    if (reason === undefined) return
+    if (reason.length < 10) {
+      toast({title: 'Ange ett skäl med minst 10 tecken', variant: 'destructive'})
+      return
+    }
     setCreatingVersion(true)
     try {
       const res = await fetch(
@@ -573,16 +665,16 @@ export default function ArsredovisningPage() {
         },
       )
       const body = await response.json()
-      if (!response.ok && response.status !== 409) {
+      const request = body?.data as FiscalPeriodReopenRequest | undefined
+      if (!request || !confirmedReopenRequest(response.status, request)) {
         toast({
-          title: 'Återöppningsbegäran kunde inte sparas',
+          title: 'Återöppningsbegäran kunde inte bekräftas',
           description: getYearEndApiErrorMessage(body, 'Åtgärden misslyckades.', response.status),
           variant: 'destructive',
         })
         return
       }
-      const request = body?.data as FiscalPeriodReopenRequest | undefined
-      if (request) setReopenRequests((current) => [request, ...current])
+      setReopenRequests((current) => [request, ...current.filter(row => row.id !== request.id)])
       setReopenReason('')
       setReopenChanges('')
       setReopenApprover('')
@@ -594,10 +686,10 @@ export default function ArsredovisningPage() {
             : request?.error_message ?? 'Begäran är sparad och kan godkännas av behörig person.',
         variant: request?.status === 'blocked' ? 'destructive' : 'default',
       })
-    } catch (requestError) {
+    } catch {
       toast({
-        title: 'Återöppningsbegäran kunde inte sparas',
-        description: requestError instanceof Error ? requestError.message : 'Okänt fel',
+        title: 'Återöppningsbegäran kunde inte bekräftas',
+        description: 'Uppdatera sidan och kontrollera om begäran sparades innan du försöker igen.',
         variant: 'destructive',
       })
     } finally {
@@ -629,20 +721,27 @@ export default function ArsredovisningPage() {
         },
       )
       const body = await response.json()
-      if (!response.ok) {
+      const decision = reopenDecision(response.status, requestId, body?.data)
+      if (decision !== 'reopened') {
+        const description = getYearEndApiErrorMessage(body, 'Uppdatera sidan och kontrollera beslutet.', response.status)
+        if (decision) {
+          setReopenRequests(current => current.map(row => row.id === requestId
+            ? { ...row, status: decision, error_message: description }
+            : row))
+        }
         toast({
           title: 'Räkenskapsåret kunde inte återöppnas',
-          description: getYearEndApiErrorMessage(body, body?.data?.error_message ?? 'Åtgärden misslyckades.', response.status),
+          description,
           variant: 'destructive',
         })
         return
       }
       toast({ title: 'Räkenskapsåret har återöppnats för kontrollerad rättelse' })
       window.location.reload()
-    } catch (approvalError) {
+    } catch {
       toast({
-        title: 'Räkenskapsåret kunde inte återöppnas',
-        description: approvalError instanceof Error ? approvalError.message : 'Okänt fel',
+        title: 'Återöppningen kunde inte bekräftas',
+        description: 'Uppdatera sidan och kontrollera beslutet innan du försöker igen.',
         variant: 'destructive',
       })
     } finally {
@@ -773,15 +872,30 @@ export default function ArsredovisningPage() {
       return
     }
     if (['import_prior_annual_report', 'enter_verified_comparatives', 'complete_multi_year_overview'].includes(actionId)) {
-      toast({
-        title: 'Verifierade jämförelsetal krävs',
-        description: 'Registrera föregående fastställda årsredovisning via jämförelseimporten innan slutversion skapas.',
-      })
+      const panel = document.getElementById('annual-comparatives')
+      if (panel instanceof HTMLDetailsElement) {
+        panel.open = true
+        panel.scrollIntoView({block:'start'})
+        panel.querySelector('summary')?.focus()
+      } else {
+        toast({title:'Kontrollera årskopplingen',description:'En föregående period måste vara kopplad till det här året för att jämförelsetal ska kunna hämtas.'})
+      }
       return
     }
     void refreshAnnualReportState()
     toast({ title: 'Kontrollen har körts om' })
   }, [companyId, companySuffix, periodId, refreshAnnualReportState, router, toast])
+
+  const yearSelector = (
+    <FiscalYearSelector companyId={companyId} value={periodId} includeAllOption={false}
+      hideFuturePeriods label="Räkenskapsår" onChange={id => {
+        if (!id || id === periodId) return
+        if (hasUnsavedNarrative && !window.confirm('Osparade ändringar försvinner om du byter år. Fortsätta?')) return
+        const params = new URLSearchParams(searchParams.toString())
+        params.set('period', id)
+        router.push('/bookkeeping/year-end/arsredovisning?' + params.toString())
+      }} />
+  )
 
   if (!periodId) {
     return (
@@ -844,11 +958,15 @@ export default function ArsredovisningPage() {
     return (
       <div className="space-y-8">
         <PageHeader title="Årsredovisning" />
+        {yearSelector}
         <Card>
           <CardContent className="p-6 text-destructive">
             {error ?? 'Kunde inte hämta data'}
           </CardContent>
         </Card>
+        <PresentationRecovery
+          endpoint={`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/reclassifications${companySuffix}`}
+        />
       </div>
     )
   }
@@ -856,6 +974,7 @@ export default function ArsredovisningPage() {
   // PDF route reads persisted narrative from the new arsredovisning_narratives
   // table. The save button below writes overrides; the URL stays clean.
   const pdfUrl = `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/pdf${companySuffix}`
+  const { hasPrior, hasTwoPrior } = knownHistory(data)
 
   return (
     <div className="space-y-8">
@@ -879,14 +998,17 @@ export default function ArsredovisningPage() {
         }
       />
 
+      {yearSelector}
+      <AnnualReceipt status={lifecycle?.submission_status} receipt={lifecycle?.submission_receipt} />
+      {data.accounting_framework === 'k2' && (
+        <ComparativeReview report={data} companySuffix={companySuffix} onSaved={refreshAnnualReportState} />
+      )}
       {data.accounting_framework === 'k3' && (
         <Card>
           <CardContent className="p-4 text-sm">
             <p className="font-medium">Årsredovisning enligt K3 (BFNAR 2012:1)</p>
             <p className="text-muted-foreground mt-1">
-              Dokumentet innehåller kassaflödesanalys, förändring av eget kapital och
-              utökade noter (uppskjuten skatt, redovisningsprinciper, materiella
-              anläggningstillgångar) — krav som följer K3 men inte K2.
+              K3 stöds här som utkast. Färdigställande och digital inlämning av K3 är inte tillgängliga.
             </p>
           </CardContent>
         </Card>
@@ -908,6 +1030,50 @@ export default function ArsredovisningPage() {
             </div>
           )}
           <fieldset disabled={lifecycle?.annual_report_locked} className="space-y-4 disabled:opacity-70">
+          <div className="grid gap-1 text-sm">
+            <Label htmlFor="ar-in-liquidation">Är bolaget i likvidation?</Label>
+            <select
+              id="ar-in-liquidation"
+              className="rounded border bg-background p-2"
+              value={String(inLiquidation ?? '')}
+              disabled={savingNarrative || lifecycle?.annual_report_locked}
+              onChange={event => {
+                const answer = event.target.value === '' ? null : event.target.value === 'true'
+                setLiquidationEdit(answer === savedLiquidation ? undefined : answer)
+              }}
+              aria-describedby="ar-liquidation-help"
+            >
+              <option value="">Ej angivet</option>
+              <option value="false">Nej</option>
+              <option value="true">Ja</option>
+            </select>
+            <p id="ar-liquidation-help" aria-live="polite">
+              {inLiquidation === true
+                ? 'Vid likvidation gäller särskilda redovisningsregler. Nordklart ger endast utkast. Färdigställ årsredovisningen med likvidatorn utanför Nordklart.'
+                : inLiquidation === null
+                  ? 'För en slutversion behöver du ange om bolaget är i likvidation och spara svaret.'
+                  : 'Svaret gäller årsredovisningen för det valda räkenskapsåret.'}
+            </p>
+          </div>
+          <label className="grid gap-1 text-sm">Regelverk för detta räkenskapsår
+            <select className="rounded border bg-background p-2" value={chosenFramework ?? data.accounting_framework}
+              onChange={event => setChosenFramework(event.target.value === 'k3' ? 'k3' : 'k2')}>
+              <option value="k2">K2 för mindre aktiebolag</option>
+              <option value="k3">K3 – endast utkast</option>
+            </select>
+          </label>
+          {savedAssessment && (savedAssessment.periodStart !== data.fiscal_period.period_start ||
+            savedAssessment.periodEnd !== data.fiscal_period.period_end) && (
+            <p role="alert">Den sparade regelprövningen avser andra datum. Gör en ny prövning för det aktuella räkenskapsåret.</p>
+          )}
+          {((hasPrior && savedAssessment?.history === 'first') || (hasTwoPrior && savedAssessment?.history === 'second')) && (
+            <p role="alert">Det finns fler tidigare räkenskapsår än angivet. Kontrollera bolagets historik i regelprövningen.</p>
+          )}
+          {assessment && chosenFramework && (
+            <FrameworkReview framework={chosenFramework} value={assessment} onChange={setAssessment}
+              hasPrior={hasPrior} hasTwoPrior={hasTwoPrior} />
+          )}
+          {chosenFramework === 'k3' && <p>K3 behöver färdigställas externt. Kontrollera ingångsbalans, jämförelsetal och övergångsupplysningar enligt kapitel 35 vid första tillämpning.</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ar-legal-name">Juridiskt företagsnamn i årsredovisningen</Label>
@@ -922,7 +1088,7 @@ export default function ArsredovisningPage() {
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ar-registered-office">Säte</Label>
+              <Label htmlFor="ar-registered-office">Registrerat säte (kommun)</Label>
               <Input
                 id="ar-registered-office"
                 value={reportRegisteredOffice}
@@ -948,6 +1114,12 @@ export default function ArsredovisningPage() {
               onChange={(e) => setImportantEvents(e.target.value)}
               rows={4}
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ar-turnover">Förändring av nettoomsättning</Label>
+            <p className="text-sm text-muted-foreground">Förklara förändringar över 30 procent mellan åren i flerårsöversikten.</p>
+            <Textarea id="ar-turnover" rows={3} maxLength={4000} value={turnoverComment}
+              onChange={(e) => setTurnoverComment(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ar-after-balance">Händelser efter balansdagen</Label>
@@ -978,10 +1150,16 @@ export default function ArsredovisningPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ar-agm-date">Datum för årsstämma</Label>
+            <Label htmlFor="ar-report-date">Årsredovisningens datum</Label>
+            <Input id="ar-report-date" type="date" max={stockholmToday()} value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="max-w-[220px]" />
+            <p className="text-xs text-muted-foreground">Ange dagen då innehållet bestämdes. Den får inte ligga efter den första underskriften.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ar-agm-date">Faktiskt datum för årsstämma</Label>
             <Input
               id="ar-agm-date"
               type="date"
+              max={stockholmToday()}
               value={agmDate}
               onChange={(e) => setAgmDate(e.target.value)}
               className="max-w-[220px]"
@@ -991,6 +1169,9 @@ export default function ArsredovisningPage() {
               fastställelseintyget i PDF:en (krävs för inlämning till Bolagsverket).
             </p>
           </div>
+
+          <AnnualDeadlines periodEnd={data.fiscal_period.period_end} meeting={agmDate}
+            adopted={agmAccountsAdopted} assessment={assessment} />
 
           <div className="space-y-3 rounded-md border border-border p-4">
             <label className="flex items-center gap-2 text-sm">
@@ -1033,6 +1214,7 @@ export default function ArsredovisningPage() {
                 <Input
                   id="ar-cert-date"
                   type="date"
+                  max={stockholmToday()}
                   value={certificateSignedAt}
                   onChange={(e) => setCertificateSignedAt(e.target.value)}
                 />
@@ -1064,7 +1246,7 @@ export default function ArsredovisningPage() {
                 className="max-w-[220px] tabular-nums"
               />
               <p className="text-xs text-muted-foreground">
-                ÅRL 5:13 §. Lämna tomt om inga skulder förfaller senare än fem år.
+                ÅRL 5:13 §. Ange 0 om inga skulder förfaller senare än fem år.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -1076,7 +1258,7 @@ export default function ArsredovisningPage() {
                 rows={2}
                 placeholder="t.ex. Företagsinteckning 500 000 kr som säkerhet för bankkredit."
               />
-              <p className="text-xs text-muted-foreground">ÅRL 5:14 §.</p>
+              <p className="text-xs text-muted-foreground">ÅRL 5:14 §. Skriv ”Inga” om inga säkerheter har ställts.</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ar-contingent">Eventualförpliktelser</Label>
@@ -1087,7 +1269,7 @@ export default function ArsredovisningPage() {
                 rows={2}
                 placeholder="t.ex. Borgensåtagande för dotterbolags krediter 200 000 kr."
               />
-              <p className="text-xs text-muted-foreground">ÅRL 5:15 §.</p>
+              <p className="text-xs text-muted-foreground">ÅRL 5:15 §. Skriv ”Inga” om förpliktelser saknas.</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ar-parent-name">
@@ -1202,21 +1384,34 @@ export default function ArsredovisningPage() {
       <Card id="annual-report-signatures">
         <CardHeader>
           <CardTitle className="text-base">Underskrifter</CardTitle>
+          {inLiquidation === true ? (
+            <p className="text-sm">Samordna underskrifterna med likvidatorn utanför Nordklart.</p>
+          ) : (
           <p className="text-sm text-muted-foreground">
-            Lägg till varje styrelseledamot + VD som ska skriva under. Godkänn
-            med BankID, eller markera som signerad om underskriften gjorts på
-            papper. Observera: BankID-godkännandet här är ett BankID-verifierat
-            godkännande — det dokumenterar styrelsens fastställelse i Nordklart
-            med verifierad identitet och tidpunkt, men är ingen kvalificerad
-            elektronisk underskrift. Digital inlämning till Bolagsverket kräver
-            deras egen signeringstjänst.
+            Lägg till alla styrelseledamöter och eventuell VD. Registrera verklig underskriftsdag för
+            pappersoriginal. Ett elektroniskt original kräver avancerade elektroniska underskrifter enligt
+            ÅRL 2 kap. 7 §. BankID-godkännandet här dokumenterar identitet och tidpunkt. Det styrker
+            inte i sig att originalet har undertecknats med en avancerad elektronisk underskrift.
           </p>
+          )}
+          {!lifecycle?.annual_report_locked && lifecycle?.versions?.length ? (
+            <p className="text-sm font-medium">
+              Du arbetar i ett nytt utkast. Version {lifecycle.versions[0].version_number} finns i historiken.
+              Underskrifter för tidigare versioner gäller inte för utkastet.
+            </p>
+          ) : null}
+          {hasUnsavedNarrative && <p className="text-sm">Spara ändringarna innan du registrerar underskrifter.</p>}
         </CardHeader>
         <CardContent className="space-y-4">
           {signatures.length === 0 && (
             <p className="text-sm text-muted-foreground italic">
               Inga undertecknare tillagda än.
             </p>
+          )}
+          {!lifecycle?.annual_report_locked && signatures.some(sig => sig.status !== 'pending') && (
+            <Button variant="outline" disabled={creatingVersion || hasUnsavedNarrative} onClick={handleCreateNewVersion}>
+              Skapa nytt utkast för att rätta underskrifter
+            </Button>
           )}
           {signatures.map((sig) => (
             <div
@@ -1229,7 +1424,9 @@ export default function ArsredovisningPage() {
               </div>
               <div className="flex items-center gap-2">
                 {sig.status === 'signed' ? (
-                  <Badge variant="success">Signerad</Badge>
+                  validSignatureDay(sig.signed_at, data.fiscal_period.period_end)
+                    ? <Badge variant="success">Signerad {signatureDay(sig.signed_at)}</Badge>
+                    : <Badge variant="destructive">Ogiltig underskriftsdag</Badge>
                 ) : sig.status === 'declined' ? (
                   <Badge variant="destructive">Avböjd</Badge>
                 ) : (
@@ -1238,15 +1435,15 @@ export default function ArsredovisningPage() {
                     <Button
                       size="sm"
                       onClick={() => setBankIdSignFor(sig)}
-                      disabled={lifecycle?.annual_report_locked}
+                      disabled={lifecycle?.annual_report_locked || hasUnsavedNarrative || inLiquidation === true}
                     >
                       Godkänn med BankID
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => void handleMarkSigned(sig.id)}
-                      disabled={lifecycle?.annual_report_locked}
+                      onClick={() => void handleMarkSigned(sig)}
+                      disabled={lifecycle?.annual_report_locked || hasUnsavedNarrative || inLiquidation === true}
                     >
                       Markera som signerad
                     </Button>
@@ -1262,30 +1459,37 @@ export default function ArsredovisningPage() {
               consentType="arsredovisning_signature"
               title={`Godkännande av årsredovisning — ${bankIdSignFor.signer_name}`}
               consentText={
-                `Jag, ${bankIdSignFor.signer_name} (${bankIdSignFor.role}), intygar att ` +
-                `årsredovisningen har upprättats och fastställts, och godkänner den med ` +
-                `BankID-verifierad identitet i Nordklart.`
+                `Jag, ${bankIdSignFor.signer_name} (${bankIdSignFor.role}), godkänner årsredovisningen ` +
+                `för ${data.fiscal_period.period_start} till ${data.fiscal_period.period_end} med ` +
+                `BankID-verifierad identitet i Nordklart. Begäran ${bankIdSignFor.id}.`
               }
               context={{
                 kind: 'arsredovisning_signature',
                 signature_request_id: bankIdSignFor.id,
                 fiscal_period_id: periodId,
               }}
-              onSigned={() => {
+              onSigned={async (consentId) => {
                 setBankIdSignFor(null)
-                setSignatures((prev) =>
-                  prev.map((s) =>
-                    s.id === bankIdSignFor.id
-                      ? { ...s, status: 'signed', signed_at: new Date().toISOString() }
-                      : s,
-                  ),
-                )
-                toast({ title: 'Godkänd med BankID' })
-                void refreshAnnualReportState()
+                try {
+                  const res = await fetch(
+                    `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/signatures${companySuffix}`,
+                  )
+                  if (!res.ok) throw new Error()
+                  const { data: requests, error } = await res.json() as { data: SignatureRequest[]; error?: unknown }
+                  if (error || !Array.isArray(requests)) throw new Error()
+                  const signed = requests.find(s => s.id === bankIdSignFor.id)
+                  if (!consentId || signed?.bankid_signature_data?.consent_id !== consentId ||
+                      !matchesSignature(bankIdSignFor, signed, data)) throw new Error()
+                  setSignatures(requests)
+                  await refreshAnnualReportState()
+                  toast({ title: 'Godkänd med BankID' })
+                } catch {
+                  toast({ title: 'Kunde inte bekräfta underskriften för denna version. Läs in sidan igen.', variant: 'destructive' })
+                }
               }}
             />
           )}
-          <div className="flex flex-wrap gap-2 items-end pt-2">
+          {inLiquidation !== true && <div className="flex flex-wrap gap-2 items-end pt-2">
             <div className="space-y-1">
               <Label htmlFor="signer-role" className="text-xs">
                 Roll
@@ -1322,7 +1526,7 @@ export default function ArsredovisningPage() {
             >
               <Plus className="mr-1 h-4 w-4" /> Lägg till
             </Button>
-          </div>
+          </div>}
         </CardContent>
       </Card>
 
@@ -1344,7 +1548,7 @@ export default function ArsredovisningPage() {
                     Konto {entry.account_number}: {entry.amount.toLocaleString('sv-SE')} kr
                   </p>
                   <p className="text-muted-foreground">
-                    {entry.source_concept} → {entry.target_presentation}
+                    {entry.original_presentation ?? entry.source_concept ?? entry.account_number} → {entry.target_presentation}
                   </p>
                   <p className="mt-1">{entry.reason}</p>
                 </div>
@@ -1543,6 +1747,11 @@ export default function ArsredovisningPage() {
             stängd och samtliga dokument-, underskrifts-, jämförelse- och iXBRL-kontroller
             är godkända.
           </p>
+          {!lifecycle?.annual_report_locked && liquidationBlocksFinal && (
+            <p>{inLiquidation === true
+              ? 'Vid likvidation kan du enbart hämta utkast. Kontakta likvidatorn för att färdigställa årsredovisningen.'
+              : <a className="underline" href="#ar-in-liquidation">Ange och spara svaret på frågan om likvidation före färdigställandet.</a>}</p>
+          )}
           <div className="flex flex-wrap gap-3">
             <Button variant="outline" asChild>
               <Link href={pdfUrl} target="_blank" rel="noopener noreferrer">
@@ -1558,7 +1767,9 @@ export default function ArsredovisningPage() {
                 <FileDown className="mr-2 h-4 w-4" /> Ladda ner iXBRL-utkast
               </Link>
             </Button>
-            {lifecycle?.annual_report_locked ? (
+            {lifecycle?.submission_status === 'uploaded' || lifecycle?.submission_status === 'unavailable' ? null : lifecycle?.status === 'filed' || lifecycle?.status === 'registered' ? (
+              <p>En inlämnad eller registrerad årsredovisning kräver särskild rättelse.</p>
+            ) : lifecycle?.annual_report_locked ? (
               <Button onClick={handleCreateNewVersion} disabled={creatingVersion}>
                 {creatingVersion ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1572,6 +1783,8 @@ export default function ArsredovisningPage() {
                 onClick={handleFinalize}
                 disabled={
                   finalizing ||
+                  savingNarrative ||
+                  liquidationBlocksFinal ||
                   hasUnsavedNarrative ||
                   (lifecycle?.preflight.blocking_issue_count ?? 1) > 0
                 }

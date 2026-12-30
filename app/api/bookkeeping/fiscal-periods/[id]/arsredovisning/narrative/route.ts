@@ -1,3 +1,5 @@
+import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
+import { FrameworkAssessmentSchema, assessFramework } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -34,15 +36,20 @@ const PostSchema = z.object({
   // control bytes (NUL, ESC, etc.) at the schema layer — otherwise a
   // tampered payload could corrupt PDF output or hide content from auditors.
   description: sanitizedText(4000).nullable().optional(),
+  framework_assessment: FrameworkAssessmentSchema.optional(),
+  report_framework: z.enum(['k2','k3']).optional(),
+  turnover_comment: sanitizedText(4000).nullable().optional(),
   important_events: sanitizedText(4000).nullable().optional(),
   events_after_balance_sheet: sanitizedText(4000).nullable().optional(),
   report_legal_name: sanitizedText(200).nullable().optional(),
   report_registered_office: sanitizedText(100).nullable().optional(),
   prior_legal_name: sanitizedText(200).nullable().optional(),
+  in_liquidation: z.boolean().nullable().optional(),
   resultatdisposition: sanitizedText(2000).nullable().optional(),
   // ISO YYYY-MM-DD per the DATE column; null clears it. Validate as a
   // real calendar date (not just regex) so '2024-13-99' returns 400 from
   // the API instead of bubbling up as a Postgres 500.
+  report_date: isoDate.nullable().optional(),
   agm_date: isoDate.nullable().optional(),
   agm_accounts_adopted: z.boolean().nullable().optional(),
   agm_result_disposition_decision: sanitizedText(2000).nullable().optional(),
@@ -133,10 +140,10 @@ export const POST = withRouteContext(
       // signer, AGM and disclosure edits do not create journal entries and
       // therefore remain editable after the fiscal period is closed. Only a
       // locked final annual-report version blocks document edits.
-      const [{ data: period }, { data: project }] = await Promise.all([
+      const [{ data: period, error: periodError }, { data: project, error: projectError }] = await Promise.all([
         supabase
           .from('fiscal_periods')
-          .select('id, ledger_locked')
+          .select('id, ledger_locked, period_start, period_end, previous_period_id')
           .eq('id', id)
           .eq('company_id', companyId)
           .maybeSingle(),
@@ -147,6 +154,8 @@ export const POST = withRouteContext(
           .eq('fiscal_period_id', id)
           .maybeSingle(),
       ])
+      if (periodError) throw periodError
+      if (projectError) throw projectError
       if (!period) {
         return errorResponseFromCode('PERIOD_NOT_FOUND', log, { requestId })
       }
@@ -160,9 +169,45 @@ export const POST = withRouteContext(
           },
         })
       }
-      const data = await upsertNarrative(supabase, companyId, user.id, id, validation.data)
+      const assessment = validation.data.framework_assessment
+      if (assessment && (assessment.periodStart !== period.period_start || assessment.periodEnd !== period.period_end)) {
+        return errorResponseFromCode('VALIDATION_FAILED', log, { requestId, details: { reason: 'Prövningen avser fel år.' } })
+      }
+      if (assessment && !validation.data.report_framework) {
+        return errorResponseFromCode('VALIDATION_FAILED', log, {
+          requestId,
+          details: { reason: 'Välj ett regelverk för räkenskapsåret innan prövningen sparas.' },
+        })
+      }
+      if (assessment?.history === 'first' && period.previous_period_id) {
+        return errorResponseFromCode('VALIDATION_FAILED', log, {
+          requestId,
+          details: {
+            code: 'K2_COMPARATIVE_HISTORY',
+            reason: 'Bolaget har ett tidigare räkenskapsår. Kontrollera svaret om första året i regelprövningen.',
+          },
+        })
+      }
+      if (assessment) {
+        const problem = await frameworkHistoryProblem(supabase, companyId, assessment)
+        if (problem?.status === 503) return errorResponseFromCode('DATABASE_QUERY_FAILED', log, {
+          requestId, status: 503, messageSv: problem.reason,
+        })
+        if (problem) return errorResponseFromCode('VALIDATION_FAILED', log, {
+          requestId, details: { code: 'K2_COMPARATIVE_HISTORY', reason: problem.reason },
+        })
+      }
+      const data = await upsertNarrative(supabase, companyId, user.id, id, {
+        ...validation.data,
+        ...(assessment ? { framework_version: assessFramework(assessment).version } : {}),
+      })
       return NextResponse.json({ data })
     } catch (err) {
+      if (err instanceof Error && err.message.includes('ANNUAL_REPORT_DATE_ORDER')) {
+        return errorResponseFromCode('VALIDATION_ERROR', log, {
+          requestId, messageSv: 'Kontrollera verkliga datum för årsredovisning, underskrifter, årsstämma och intyg samt bekräftelse av fastställelsen.',
+        })
+      }
       return errorResponse(err, log, { requestId })
     }
   },

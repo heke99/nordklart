@@ -33,6 +33,7 @@
  *   })
  */
 
+import { requireKeyInSpec } from './registry'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -261,6 +262,7 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
   handler: V1Handler<P>,
   options: ApiV1Options = {},
 ): (request: Request, params: P) => Promise<Response> {
+  if (options.requireIdempotencyKey) requireKeyInSpec(operation)
   return async function wrapped(request: Request, params: P): Promise<Response> {
     const requestId = generateRequestId()
     const start = Date.now()
@@ -359,7 +361,7 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
       }
 
       // 5. Resolve URL companyId and verify access.
-      const resolvedParams = (await params.params) as Record<string, string | string[] | undefined>
+      const resolvedParams = ((await params?.params) ?? {}) as Record<string, string | string[] | undefined>
       const rawCompanyId = resolvedParams.companyId
       const companyId = typeof rawCompanyId === 'string' ? rawCompanyId : undefined
 
@@ -434,12 +436,14 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
         })
       }
 
+      // A preview must neither return a committed result nor consume its key.
+      const dryRun = isDryRun(request, url)
       // 7. If idempotency-key supplied, check for cached response. Routes
       //    without a :companyId segment (e.g. global webhook-delivery retry)
       //    cache under a NULL company scope — still isolated per user+key.
       let bodyForHash: unknown = null
       let workingRequest = request
-      if (idempotencyKey && isMutation) {
+      if (!dryRun && idempotencyKey && isMutation) {
         const { body, cloned } = await readBodyForHash(request)
         bodyForHash = body
         workingRequest = cloned
@@ -448,7 +452,14 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
           const hit = await checkIdempotencyKey(supabase, auth.userId, companyId ?? null, idempotencyKey, reqHash)
           if (hit) {
             userLog.info('idempotent replay', { idempotencyKey })
-            const replay = NextResponse.json(hit.body, { status: hit.status === 'success' ? 200 : 400 })
+            // The shared cache only categorizes success/error. Preserve the
+            // precise wire status for v1 and keep reading older untagged rows.
+            const { __v1_http_status: saved, ...payload } = hit.body
+            const status = typeof saved === 'number' && Number.isInteger(saved) && saved >= 200 && saved < 500
+              ? saved : hit.status === 'success' ? 200 : 400
+            const replay = status === 204
+              ? new NextResponse(null, { status })
+              : NextResponse.json(payload, { status })
             replay.headers.set('Idempotent-Replayed', 'true')
             return stampHeaders(replay, requestId)
           }
@@ -463,9 +474,6 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
           throw err
         }
       }
-
-      // 8. Dry-run resolution.
-      const dryRun = isDryRun(workingRequest, url)
 
       const ctx: ApiV1Context = {
         requestId,
@@ -485,7 +493,7 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
       const response = await handler(workingRequest, ctx, params)
 
       // 10. Persist idempotency cache (best-effort).
-      if (idempotencyKey && isMutation && response.status < 500) {
+      if (!dryRun && idempotencyKey && isMutation && response.status < 500) {
         try {
           const body = await response.clone().json().catch(() => ({}))
           const reqHash = hashRequest({ method: request.method, path, body: bodyForHash })
@@ -497,7 +505,7 @@ export function withApiV1<P extends DynamicParams = { params: Promise<Record<str
             idempotencyKey,
             reqHash,
             status,
-            body as Record<string, unknown>,
+            { ...body, __v1_http_status: response.status },
             'api_route',
           )
         } catch (err) {

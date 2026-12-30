@@ -3,7 +3,7 @@ import { requireAuth } from '@/lib/auth/require-auth'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getActiveCompanyId } from '@/lib/company/context'
-import { getCompanyReadAccess } from '@/lib/access/route-guards'
+import { getCompanyWriteAccess } from '@/lib/access/route-guards'
 import { guardSandbox } from '@/lib/sandbox/guard'
 import { checkAgentRateLimit, agentRateLimitResponseBody } from '@/lib/rate-limits/agent'
 import { gatherComposerInputs, inputsToSourceSignals } from '@/lib/agent/composer/inputs'
@@ -12,7 +12,7 @@ import { writeNarrative } from '@/lib/agent/composer/narrative'
 import { fallbackAtomSelection, fallbackNarrative } from '@/lib/agent/composer/fallback'
 import { filterRedundantQuestions } from '@/lib/agent/composer/atom-selection'
 import { preWarmAtomCache } from '@/lib/agent/composer/prewarm'
-import { OPUS_MODEL } from '@/lib/agent/composer/client'
+import { HAIKU_MODEL, OPUS_MODEL } from '@/lib/agent/composer/client'
 import { isAiConfigured } from '@/lib/agent/availability'
 import { ensureTicSnapshot } from '@/lib/agent/composer/tic-fetch'
 import type { AtomSelection } from '@/lib/agent/composer/schemas'
@@ -96,9 +96,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'No active company' }, { status: 400 })
   }
 
-  const access = await getCompanyReadAccess(supabase, companyId)
+  const access = await getCompanyWriteAccess(supabase, companyId)
   if (!access) {
-    return NextResponse.json({ error: 'Not a member of this company' }, { status: 403 })
+    return NextResponse.json({ error: 'Du behöver skrivbehörighet för att skapa en assistentprofil.' }, { status: 403 })
   }
 
   // No live composer run for sandbox companies — they ship with a pre-built
@@ -163,10 +163,13 @@ export async function POST(request: Request) {
 
         // Step 2 — Opus atom selection with timeout + deterministic fallback.
         send({ step: 'select', status: 'in_progress' })
+        let selectionSource = 'local_fallback'
+        let narrativeSource = 'local_fallback'
         let selection: AtomSelection
         try {
           if (!isAiConfigured()) throw new Error('ai_not_configured')
           selection = await withTimeout(selectAtoms(inputs), SELECT_BUDGET_MS)
+          selectionSource = OPUS_MODEL
           send({ step: 'select', status: 'success', selection })
         } catch {
           selection = fallbackAtomSelection(inputs)
@@ -184,12 +187,13 @@ export async function POST(request: Request) {
           selection.modifier_atoms,
         )
 
-        // Step 3 — Sonnet narrative with timeout + plain fallback.
+        // Step 3 — Haiku narrative with timeout + plain fallback.
         send({ step: 'narrative', status: 'in_progress' })
         let narrative: string
         try {
           if (!isAiConfigured()) throw new Error('ai_not_configured')
           narrative = await withTimeout(writeNarrative(inputs, selection), NARRATIVE_BUDGET_MS)
+          narrativeSource = HAIKU_MODEL
           send({ step: 'narrative', status: 'success', narrative })
         } catch {
           narrative = fallbackNarrative(inputs)
@@ -198,7 +202,11 @@ export async function POST(request: Request) {
 
         // Step 4 — Persist the profile so Phase B has a row to edit.
         const composedAt = new Date().toISOString()
-        const sourceSignals = inputsToSourceSignals(inputs)
+        const sourceSignals = {
+          ...inputsToSourceSignals(inputs),
+          selection_source: selectionSource,
+          narrative_source: narrativeSource,
+        }
         const { error: upsertErr } = await supabase
           .from('agent_profiles')
           .upsert(
@@ -213,7 +221,7 @@ export async function POST(request: Request) {
               // side when the chat opens. Plan §7 Phase C.
               verification_questions: selection.verification_questions,
               composed_at: composedAt,
-              composer_model: OPUS_MODEL,
+              composer_model: selectionSource,
               composer_version: 1,
             },
             { onConflict: 'company_id' },
@@ -235,7 +243,7 @@ export async function POST(request: Request) {
             profile_summary: narrative,
             verification_questions: selection.verification_questions,
             uncertainty_notes: selection.uncertainty_notes,
-            composer_model: OPUS_MODEL,
+            composer_model: selectionSource,
             composed_at: composedAt,
           },
         })
@@ -248,7 +256,7 @@ export async function POST(request: Request) {
           ...selection.vertical_atoms,
           ...selection.modifier_atoms,
         ]
-        if (allIds.length > 0) {
+        if (isAiConfigured() && allIds.length > 0) {
           const { data: rows } = await supabase
             .from('agent_atom_registry')
             .select('id, body')

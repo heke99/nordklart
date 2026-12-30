@@ -26,16 +26,15 @@ registerEndpoint({
   operation: 'fiscal-periods.close',
   method: 'POST',
   path: '/api/v1/companies/:companyId/fiscal-periods/:id/close',
-  summary: 'Close a fiscal period (IRREVERSIBLE per BFL 5 kap 8 §).',
+  summary: 'Complete a previously posted and locked legacy period.',
   description:
-    'Sets is_closed=true + closed_at on the period. Pre-requisites: period must be locked (call /lock first) AND year-end closing must have been executed (call /year-end first). Sync. The DB blocks any subsequent JE inserts.',
+    'Requires an existing closing entry and lock. The current /year-end operation already closes and locks the period.',
   useWhen:
-    'Final step in the year-end flow: lock → year-end → close. Closing freezes the period for BFL 7 kap retention.',
+    'A legacy period has a closing entry and lock but is still open.',
   doNotUseFor:
-    'Locking a period (use /lock). Running the year-end closing entry (use /year-end). UNDOING a close (not supported — irreversible).',
+    'Normal year-end processing. Use /year-end/preview and /year-end on an open, unlocked period.',
   pitfalls: [
     'Idempotency-Key is mandatory.',
-    'IRREVERSIBLE. Once is_closed=true, the period is read-only forever (BFL 5 kap 8 § + 7 kap).',
     'Pre-conditions: locked + closing_entry_id present. Otherwise the call returns CONFLICT.',
   ],
   example: {

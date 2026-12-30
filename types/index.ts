@@ -171,7 +171,7 @@ export type CustomerType =
   | 'non_eu_business'   // Non-EU company
 
 // Invoice status
-export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'partially_paid' | 'overdue' | 'cancelled' | 'credited' | 'disputed' | 'collection_ready' | 'written_off'
+export type InvoiceStatus = 'financing_pending' | 'assigned' | 'pledged' | 'draft' | 'sent' | 'paid' | 'partially_paid' | 'overdue' | 'cancelled' | 'credited' | 'disputed' | 'collection_ready' | 'written_off'
 
 // Invoice document type
 export type InvoiceDocumentType = 'invoice' | 'proforma' | 'delivery_note'
@@ -302,6 +302,7 @@ export interface CompanySettings {
 
   // Tax registration
   pays_salaries: boolean
+  vat_base_over_40m?: boolean
   f_skatt: boolean
   vat_registered: boolean
   vat_number: string | null
@@ -348,6 +349,7 @@ export interface CompanySettings {
   next_delivery_note_number: number
   invoice_default_days: number
   invoice_default_notes: string | null
+  default_our_reference: string | null
 
   // Bookkeeping lock
   bookkeeping_locked_through: string | null
@@ -620,6 +622,7 @@ export interface BankFileImport {
 
 // Customer
 export interface Customer {
+  archived_at?: string | null
   id: string
   user_id: string
   company_id: string
@@ -770,6 +773,7 @@ export interface SupplierInvoice {
   currency: string
   exchange_rate: number | null
   exchange_rate_date: string | null
+  exchange_rate_source?: 'manual' | 'riksbanken' | null
 
   subtotal: number
   subtotal_sek: number | null
@@ -942,6 +946,7 @@ export interface InvoicePaymentAdjustment {
 
 // Invoice
 export interface Invoice {
+  ore_rounding?: boolean | null
   id: string
   user_id: string
   company_id: string
@@ -1241,7 +1246,7 @@ export interface CreateSupplierInput {
   bank_account?: string
   iban?: string
   bic?: string
-  default_expense_account?: string
+  default_expense_account?: string | null
   default_payment_terms?: number
   default_currency?: string
   notes?: string
@@ -1294,6 +1299,7 @@ export interface CreateInvoiceInput {
   deduction_personnummer?: string
   /** Fastighetsbeteckning. Required when any item carries deduction_type === 'rot'. */
   deduction_housing_designation?: string
+  deduction_prior_usage?: { rot?: number; rut?: number }
   /** Save as an unnumbered draft (no F-number, no invoice.created) until the
    *  user finalizes via "Granska & skapa". Lets the draft be hard-deleted. */
   save_as_draft?: boolean
@@ -1972,7 +1978,7 @@ export type PendingOperationType =
   | 'link_transaction_journal_entry'
   | 'submit_vat_declaration'
   | 'submit_agi'
-export type PendingOperationStatus = 'pending' | 'committing' | 'committed' | 'rejected'
+export type PendingOperationStatus = 'pending' | 'committing' | 'committed' | 'rejected' | 'failed' | 'superseded'
 
 export type PendingOperationActorType =
   | 'user'
@@ -2198,6 +2204,7 @@ export interface NotificationSettings {
   invoice_sent_enabled: boolean
   receipt_extracted_enabled: boolean
   receipt_matched_enabled: boolean
+  missing_underlag_enabled: boolean
   created_at: string
   updated_at: string
 }
@@ -2223,7 +2230,7 @@ export interface NotificationLog {
   reference_id: string
   days_before: number
   sent_at: string
-  delivery_status: 'sent' | 'delivered' | 'failed'
+  delivery_status: 'pending' | 'sent' | 'delivered' | 'failed'
 }
 
 // ============================================================
@@ -2674,7 +2681,9 @@ export interface VatDeclarationReconciliation {
   gl_balances: Record<string, number>
   /** 26xx accounts with a non-zero period balance that map to NO ruta. */
   unmapped_accounts: Array<{ account: string; balance: number }>
-  /** True when every 26xx GL balance in the period ties to a declaration ruta. */
+  /** Imported accounts whose use for triangular trade needs confirmation. */
+  eu_accounts_to_review?: string[]
+  /** All material 26xx balances mapped and no unresolved EU account. */
   rutor_match_gl: boolean
 }
 
@@ -3140,6 +3149,7 @@ export interface ContinuityDiscrepancy {
 }
 
 export interface ContinuityCheckResult {
+  reason?: string
   valid: boolean
   period_name: string
   previous_period_name: string | null
@@ -3492,6 +3502,8 @@ export interface Employee {
 }
 
 export interface SalaryRun {
+  input_revision?: number
+  calculated_revision?: number | null
   id: string
   company_id: string
   user_id: string

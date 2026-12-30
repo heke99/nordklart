@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import { decryptPersonnummer } from '../personnummer'
 
 /**
@@ -31,18 +32,13 @@ import { decryptPersonnummer } from '../personnummer'
  *     Nordklart tracks hours, not percent.
  *   - FranvaroSpecifikationsnummer is persisted on salary_absence_days
  *     (column franvaro_specifikationsnummer; assigned by DB trigger on
- *     INSERT, never re-numbered). Skatteverket replaces a Frånvarouppgift
- *     on match of (BetalningsmottagarId, FranvaroDatum,
- *     FranvaroSpecifikationsnummer, RedovisningsPeriod, AgRegistreradId).
- *     Because the number is stable, corrections survive day deletions:
- *     remaining events keep their original numbers, and Skatteverket
- *     matches each event back to its prior submission.
+ *     INSERT, never re-numbered).
+ *     The number is stable across drafts. After filing, absence records
+ *     cannot be added or corrected via AGI.
  *   - Periods before 202501 emit no Frånvarouppgift (Skatteverket rejects).
  *
  * Per-employee sick days are NOT reported via AGI under any version — they
- * go to Försäkringskassan separately. The company-level FK499
- * TotalSjuklonekostnad in HU is correctly emitted from sick_day2_14 line
- * items × dailyRate × 0.80 (see agi/xml/route.ts).
+ * go to Försäkringskassan separately. FK499 ended after June 2024.
  */
 
 const INSTANS_NS = 'http://xmls.skatteverket.se/se/skatteverket/da/instans/schema/1.1'
@@ -112,13 +108,7 @@ export interface AGIEmployeeData {
   fSkattPayment?: number      // FK131 KontantErsattningEjUlagSA
   benefitCar?: number         // FK013 SkatteplBilformanUlagAG (amount, BELOPP7)
   benefitFuel?: number        // FK018 DrivmVidBilformanUlagAG (amount, BELOPP7)
-  /**
-   * FK015 KostformanUlagAG (amount, BELOPP10). Kostförmån has its own
-   * dedicated field in the AGI spec with a PBB-linked schablon value —
-   * Skatteverket cross-checks the reported amount against the schablon.
-   * Aggregating meals into FK012 (övriga förmåner) triggers automated
-   * discrepancy notices. Always emit FK015 separately when > 0.
-   */
+  /** Kostförmån belongs in the same amount as other taxable benefits (FK012/FK132). */
   benefitMeals?: number
   /**
    * Housing benefit indicator. FK041 (smahus) and FK043 (ej_smahus) are
@@ -132,7 +122,7 @@ export interface AGIEmployeeData {
    * FK012 SkatteplOvrigaFormanerUlagAG (amount, BELOPP10). Catch-all for
    * taxable benefits without their own dedicated FK code — bike, wellness,
    * "other", AND the full krona-amount for housing (since FK041/FK043
-   * carry only the flag). Meals go in benefitMeals (FK015), NOT here.
+   * carry only the flag). Meals passed separately are added once below.
    */
   benefitOther?: number
   /**
@@ -172,9 +162,7 @@ export interface AGITotals {
   totalAvgifterBasis: number      // retained for compat (sum of IU underlag)
   totalAvgifterAmount: number     // FK487 SummaArbAvgSlf (sum of calculated avgifter across categories)
   /**
-   * FK499 TotalSjuklonekostnad — company's total sjuklön cost for the period
-   * (sum of sjuklön paid days 2–14 across all employees). Required per 2025+ rules.
-   * Day 1 is karens (unpaid); day 15+ is Försäkringskassan, not employer.
+   * Historical FK499 through June 2024 (SFS 2024:400).
    */
   totalSjuklonekostnad?: number
   avgifterByCategory: {
@@ -357,7 +345,7 @@ export function generateAGIXml(
   company: AGICompanyData,
   employees: AGIEmployeeData[],
   totals: AGITotals,
-  _isCorrection: boolean = false
+  isCorrection: boolean = false
 ): string {
   assertRequiredCompanyData(company)
   assertRequiredPeriod(company.periodYear, company.periodMonth)
@@ -424,8 +412,8 @@ export function generateAGIXml(
     lines.push(`        <gem:SummaArbAvgSlf faltkod="487">${formatAmount(totals.totalAvgifterAmount)}</gem:SummaArbAvgSlf>`)
   }
 
-  // FK499 — Total sjuklönekostnad (legal requirement from 2025 when > 0)
-  if (totals.totalSjuklonekostnad && totals.totalSjuklonekostnad > 0) {
+  // FK499 — Total sjuklönekostnad (through 202406)
+  if (Number(period) <= 202406 && totals.totalSjuklonekostnad && totals.totalSjuklonekostnad > 0) {
     lines.push(`        <gem:TotalSjuklonekostnad faltkod="499">${formatAmount(totals.totalSjuklonekostnad)}</gem:TotalSjuklonekostnad>`)
   }
 
@@ -517,16 +505,6 @@ export function generateAGIXml(
       lines.push(`        <gem:${elem} faltkod="${code}">${formatAmount(emp.benefitFuel)}</gem:${elem}>`)
     }
 
-    // Kostförmån AMOUNT: FK015 (UlagAG) or FK139 (ej UlagSA). Has its own
-    // field because Skatteverket cross-checks the krona-belopp against the
-    // PBB-anchored schablon — folding it into FK012 triggers discrepancy
-    // notices. Always emit separately when > 0.
-    if (emp.benefitMeals && emp.benefitMeals > 0) {
-      const code = exclSA ? '139' : '015'
-      const elem = exclSA ? 'KostformanEjUlagSA' : 'KostformanUlagAG'
-      lines.push(`        <gem:${elem} faltkod="${code}">${formatAmount(emp.benefitMeals)}</gem:${elem}>`)
-    }
-
     // Housing benefit FLAGS (KRYSS, no amount on this element). The
     // krona-amount belongs in benefitOther (FK012/FK132).
     //   FK041 BostadsformanSmahusUlagAG    | FK137 BostadsformanSmahusEjUlagSA
@@ -543,10 +521,11 @@ export function generateAGIXml(
 
     // Övriga skattepliktiga förmåner AMOUNT: FK012 (UlagAG) or FK132 (ej UlagSA).
     // Includes meals, bike, wellness, "other", and the full housing krona-amount.
-    if (emp.benefitOther && emp.benefitOther > 0) {
+    const otherOre = Math.round(roundOre(emp.benefitOther ?? 0) * 100) + Math.round(roundOre(emp.benefitMeals ?? 0) * 100)
+    if (otherOre >= 100) {
       const code = exclSA ? '132' : '012'
       const elem = exclSA ? 'SkatteplOvrigaFormanerEjUlagSA' : 'SkatteplOvrigaFormanerUlagAG'
-      lines.push(`        <gem:${elem} faltkod="${code}">${formatAmount(emp.benefitOther)}</gem:${elem}>`)
+      lines.push(`        <gem:${elem} faltkod="${code}">${formatAmount(otherOre / 100)}</gem:${elem}>`)
     }
 
     // FK131 — Ersättning till mottagare med F-skattsedel (ej underlag SA)
@@ -562,18 +541,13 @@ export function generateAGIXml(
     // FK062 / FK063 — Växa-stöd. Mutually exclusive: FK062 for employees
     // hired before 2024-05-01 (legacy "första anställda"-reglerna), FK063
     // for those hired 2024-05-01 and later (utvidgat växa-stöd).
-    if (emp.vaxaStod === 'forsta_anstalld') {
+    if (Number(period) < 202601 && emp.vaxaStod === 'forsta_anstalld') {
       lines.push('        <gem:ForstaAnstalld faltkod="062">1</gem:ForstaAnstalld>')
-    } else if (emp.vaxaStod === 'vaxa_stod') {
+    } else if (Number(period) < 202601 && emp.vaxaStod === 'vaxa_stod') {
       lines.push('        <gem:VaxaStod faltkod="063">1</gem:VaxaStod>')
     }
 
-    // Sjuk/VAB/föräldra-dagar flows elsewhere:
-    //   - Per-employee sick days are reported to Försäkringskassan, not AGI.
-    //     The company-level total goes in HU as TotalSjuklonekostnad (FK499).
-    //   - VAB and parental leave are reported via the top-level
-    //     <Franvarouppgift> section (FK820-827) as per-event date records,
-    //     not as per-IU day counts. Not implemented in this generator yet.
+    // VAB and parental leave are separate per-event records below.
     void emp.sickDays
     void emp.vabDays
     void emp.parentalDays
@@ -586,7 +560,7 @@ export function generateAGIXml(
   // ── Frånvarouppgift (per-event VAB/parental records, FK820-827) ───────
   // Skatteverket only accepts Frånvarouppgift from period 202501 onward.
   const periodAsNumber = company.periodYear * 100 + company.periodMonth
-  if (periodAsNumber >= 202501) {
+  if (!isCorrection && periodAsNumber >= 202501) {
     for (const emp of employees) {
       if (!emp.absenceEvents || emp.absenceEvents.length === 0) continue
       // Tombstoned IU: skip absence records too. A removed individuppgift
@@ -668,8 +642,8 @@ export function buildIndividuppgifterSnapshot(
     return {
       personnummer: pnr,
       specificationNumber: emp.specificationNumber,
-      grossSalary: emp.grossSalary,
-      taxWithheld: emp.taxWithheld,
+      grossSalary: Math.trunc(emp.grossSalary),
+      taxWithheld: Math.trunc(emp.taxWithheld),
       avgifterBasis: emp.avgifterBasis,
       removed: emp.removed ?? false,
     }
@@ -690,7 +664,7 @@ function escapeXml(str: string): string {
 }
 
 function formatAmount(amount: number): string {
-  return Math.round(amount).toString()
+  return Math.trunc(amount).toString()
 }
 
 /**

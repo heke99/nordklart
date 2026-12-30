@@ -1,7 +1,6 @@
 'use client'
 
-import { useMemo, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useMemo, useState, useTransition } from 'react'
 import { Building2, Loader2, ShieldCheck, UsersRound } from 'lucide-react'
 import CompanySwitcher from '@/components/dashboard/CompanySwitcher'
 import { useCompany } from '@/contexts/CompanyContext'
@@ -88,13 +87,11 @@ function WorkspaceButton({
 
 /**
  * Separates the accounting company selector from the broader workspace mode.
- * Superadmins can move between platform and company context without a full UI
- * tear-down; the selected context is written to user_preferences first and the
- * route is then refreshed in a React transition.
+ * A workspace change tears down the old shell and any open mobile menus.
  */
 export default function WorkspaceSwitcher() {
-  const router = useRouter()
   const { toast } = useToast()
+  const [switchError, setSwitchError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const {
     company,
@@ -117,9 +114,12 @@ export default function WorkspaceSwitcher() {
 
   const switchTo = (nextType: WorkspaceContextType) => {
     if (nextType === workspaceType || isPending) return
+    setSwitchError(null)
     startTransition(async () => {
       const result = await switchWorkspaceContext(nextType, nextType === 'agency' ? agencyId : null)
+        .catch(() => ({ ok: false as const, error: 'Försök igen.' }))
       if (!result.ok) {
+        setSwitchError(result.error)
         toast({
           title: 'Kunde inte byta arbetsyta',
           description: result.error,
@@ -127,8 +127,7 @@ export default function WorkspaceSwitcher() {
         })
         return
       }
-      router.push(WORKSPACE_META[nextType].href)
-      router.refresh()
+      window.location.assign(WORKSPACE_META[nextType].href)
     })
   }
 
@@ -150,6 +149,7 @@ export default function WorkspaceSwitcher() {
         <CompanySwitcher />
       </div>
 
+      {switchError && <p role="alert" className="text-sm text-destructive">Kunde inte byta arbetsyta. {switchError}</p>}
       {availableWorkspaces.length > 1 ? (
         <div className="space-y-1.5 rounded-xl border bg-background/70 p-1.5">
           <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">

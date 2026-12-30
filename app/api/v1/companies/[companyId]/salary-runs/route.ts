@@ -1,3 +1,4 @@
+import { loadSalaryDefaults } from '@/lib/salary/defaults'
 /**
  * /api/v1/companies/{companyId}/salary-runs — list + create salary runs.
  *
@@ -22,7 +23,7 @@ import {
 } from '@/lib/api/v1/pagination'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
-import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
+import { v1EntitlementError, v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { CreateSalaryRunSchema } from '@/lib/api/schemas'
 import { eventBus } from '@/lib/events'
 import { checkFeatureAccess, featureAccessError, NORDKLART_FEATURES } from '@/lib/platform/entitlements'
@@ -50,7 +51,7 @@ const SalaryRunSummary = z.object({
   created_at: z.string(),
 })
 
-const SalaryRunsListResponse = z.object({ salary_runs: z.array(SalaryRunSummary) })
+const SalaryRunsListResponse = z.array(SalaryRunSummary)
 
 const SALARY_RUN_SUMMARY_COLUMNS =
   'id, period_year, period_month, payment_date, status, voucher_series, total_gross, total_tax, total_net, total_avgifter, total_employer_cost, agi_generated_at, agi_submitted_at, approved_at, paid_at, booked_at, created_at'
@@ -203,7 +204,7 @@ registerEndpoint({
     'Idempotency-Key is mandatory.',
     'Duplicate (period_year, period_month) for the same company returns 409 SALARY_RUN_DUPLICATE_PERIOD.',
     'period_month is 1–12. The DB CHECK enforces this — a 0 or 13 returns 400 VALIDATION_ERROR before reaching the DB.',
-    'voucher_series defaults to "A". If the company uses a dedicated salary voucher series, set it explicitly.',
+    'Omitting voucher_series uses the current company salary series.',
     'A newly-created run has no employees — :calculate without employees returns 400 SALARY_RUN_NO_EMPLOYEES.',
   ],
   example: {
@@ -231,7 +232,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateSalaryRunSchema },
-  response: { success: SalaryRunCreated },
+  response: { status: 201, success: SalaryRunCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
@@ -260,10 +261,15 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
     const body = parsed.data
+    if (body.voucher_series === undefined) {
+      const defaults = await loadSalaryDefaults(ctx.supabase, ctx.companyId!)
+      if (!defaults) return v1ErrorResponse(new Error('Löneinställningar kunde inte läsas'), ctx.log, { requestId: ctx.requestId })
+      body.voucher_series ??= defaults.voucher_series
+    }
 
     const salaryAccess = await checkFeatureAccess(ctx.supabase, ctx.companyId!, NORDKLART_FEATURES.salaryRuns)
     if (!salaryAccess.allowed) {
-      return featureAccessError(NORDKLART_FEATURES.salaryRuns, salaryAccess.reason)
+      return v1EntitlementError(featureAccessError(NORDKLART_FEATURES.salaryRuns, salaryAccess.reason), ctx.requestId)
     }
 
     const payrollLimit = await assertCurrentUsageWithinCommercialLimit(
@@ -272,7 +278,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       COMMERCIAL_LIMITS.payrollEmployees,
       'Din plan tillåter inte lönekörningar för nuvarande antal löneanställda',
     )
-    if (!payrollLimit.ok) return payrollLimit.response
+    if (!payrollLimit.ok) return v1EntitlementError(payrollLimit.response, ctx.requestId)
 
     if (ctx.dryRun) {
       return dryRunPreview(

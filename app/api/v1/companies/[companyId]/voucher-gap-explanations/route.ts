@@ -29,7 +29,7 @@ const CreateVoucherGapExplanation = z
     voucher_series: z.string().regex(/^[A-Z]$/, 'voucher_series must be a single uppercase letter'),
     gap_start: z.number().int().positive(),
     gap_end: z.number().int().positive(),
-    explanation: z.string().min(1).max(2000),
+    explanation: z.string().trim().min(1).max(500),
   })
   .strict()
   .refine((d) => d.gap_end >= d.gap_start, {
@@ -53,7 +53,7 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/voucher-gap-explanations',
   summary: 'Document a gap in the verifikationsserie (BFL 5 kap 6-7 §§).',
   description:
-    'Records an explanation for one or more missing voucher numbers in a series. Required when a number is unnordklart for during audit. Statutory basis: BFL 5 kap 6-7 §§ (verifikationsnummer i löpande följd utan luckor); BFNAR 2013:2 kap 8 § governs the systemdokumentation that surfaces the gap. Idempotent. Dry-runnable.',
+    'Records an explanation for one or more missing voucher numbers in a series. Required when a number is unaccounted for during audit. Statutory basis: BFL 5 kap 6-7 §§ (verifikationsnummer i löpande följd utan luckor); BFNAR 2013:2 kap 8 § governs the systemdokumentation that surfaces the gap. Idempotent. Dry-runnable.',
   useWhen:
     'You\'re responding to a voucher-gap audit finding and need to document the cause. Also used by migration flows that claim numbers without filling them.',
   doNotUseFor:
@@ -83,7 +83,7 @@ registerEndpoint({
   reversible: false,
   dryRunSupported: true,
   request: { body: CreateVoucherGapExplanation },
-  response: { success: VoucherGapExplanationCreated },
+  response: { status: 201, success: VoucherGapExplanationCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
@@ -127,6 +127,14 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
     }
 
     if (ctx.dryRun) {
+      const { data: gaps, error } = await ctx.supabase.rpc('detect_voucher_gaps', {
+        p_company_id: ctx.companyId, p_fiscal_period_id: body.fiscal_period_id, p_series: body.voucher_series,
+      })
+      if (error) return v1ErrorResponse(error, ctx.log, { requestId: ctx.requestId })
+      if (!gaps?.some((g: { gap_start: number; gap_end: number }) =>
+        g.gap_start === body.gap_start && g.gap_end === body.gap_end)) {
+        return v1ErrorResponseFromCode('VOUCHER_GAP_NOT_FOUND', ctx.log, { requestId: ctx.requestId })
+      }
       return dryRunPreview(
         {
           fiscal_period_id: body.fiscal_period_id,
@@ -154,6 +162,9 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       .single()
 
     if (error) {
+      if (error.message.includes('VOUCHER_GAP_NOT_FOUND')) {
+        return v1ErrorResponseFromCode('VOUCHER_GAP_NOT_FOUND', ctx.log, { requestId: ctx.requestId })
+      }
       ctx.log.error('voucher-gap-explanations insert failed', error)
       return v1ErrorResponse(error, ctx.log, { requestId: ctx.requestId })
     }

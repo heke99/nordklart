@@ -1,5 +1,8 @@
 'use client'
 
+import { readSkv, type SkvReadError } from '@/lib/skatteverket/read-service'
+import { SkvReadNotice } from '@/components/skattekonto/SkvReadNotice'
+
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,6 +30,7 @@ export function SkatteverketConnectPanel() {
   const { toast } = useToast()
   const [status, setStatus] = useState<Status | null>(null)
   const [loading, setLoading] = useState(true)
+  const [lookupError, setLookupError] = useState<SkvReadError | null>(null)
   const [disconnecting, setDisconnecting] = useState(false)
   // Captured once per mount so render stays pure (no Date.now() during
   // render). Status is fetched on mount, so the drift is negligible for the
@@ -44,19 +48,10 @@ export function SkatteverketConnectPanel() {
 
   async function loadStatus() {
     setLoading(true)
-    try {
-      const res = await fetch('/api/extensions/ext/skatteverket/status')
-      if (res.status === 503) {
-        setStatus({ connected: false })
-        return
-      }
-      const data = (await res.json()) as Status
-      setStatus(data)
-    } catch {
-      setStatus({ connected: false })
-    } finally {
-      setLoading(false)
-    }
+    const result = await readSkv('status')
+    setLookupError(result.error)
+    setStatus(result.data)
+    setLoading(false)
   }
 
   useEffect(() => {
@@ -104,6 +99,7 @@ export function SkatteverketConnectPanel() {
     )
   }
 
+  if (lookupError) return <SkvReadNotice issue={lookupError} label="Skatteverkets anslutning" retry={loadStatus} />
   if (!status?.connected) {
     return (
       <Card>

@@ -34,7 +34,13 @@ export async function requestBankgiroApplicationAction(formData: FormData) {
 
   const providerId = text(formData, 'provider_id') || null
   const status = text(formData, 'status') === 'submitted' ? 'submitted' : 'draft'
-  const monthlyVolume = numberOrNull(text(formData, 'expected_monthly_volume'))
+  const rawVolume = text(formData, 'expected_monthly_volume')
+  const monthlyVolume = numberOrNull(rawVolume)
+  if (rawVolume && (monthlyVolume == null || !/^\d+(?:[.,]\d{1,2})?$/.test(rawVolume.replaceAll(' ', '')))) {
+    redirect('/payments/bankgiro?error=invalid_volume')
+  }
+  const draftId = text(formData, 'draft_id')
+  if (!providerId) redirect('/payments/bankgiro?error=draft_changed')
   const useCase = text(formData, 'use_case')
   const ownerName = text(formData, 'beneficial_owner_name')
   const ownerRole = text(formData, 'beneficial_owner_role')
@@ -45,7 +51,7 @@ export async function requestBankgiroApplicationAction(formData: FormData) {
     ? [{ name: ownerName, role: ownerRole || 'verklig huvudman' }]
     : []
 
-  const { error } = await supabase.rpc('request_bankgiro_application', {
+  const fields = {
     p_company_id: companyId,
     p_provider_id: providerId,
     p_status: status,
@@ -59,10 +65,15 @@ export async function requestBankgiroApplicationAction(formData: FormData) {
     p_volume_answers: {
       expected_monthly_volume: monthlyVolume,
     },
-    p_requested_by: user.id,
-  })
+  }
+  const { error } = draftId
+    ? await supabase.rpc('resume_bankgiro_draft', {
+      ...fields, p_draft_id: draftId, p_updated_at: text(formData, 'updated_at'),
+    })
+    : await supabase.rpc('request_bankgiro_application', { ...fields, p_requested_by: user.id })
 
   if (error) {
+    if (error.code === 'P0002') redirect('/payments/bankgiro?error=draft_changed')
     const code = error.code === '23505'
       ? 'active_application_exists'
       : error.code === '42501'
@@ -72,5 +83,5 @@ export async function requestBankgiroApplicationAction(formData: FormData) {
   }
 
   revalidatePath('/payments/bankgiro')
-  redirect('/payments/bankgiro?notice=application_created')
+  redirect(status === 'draft' ? '/payments/bankgiro?notice=draft_saved' : '/payments/bankgiro?notice=application_created')
 }

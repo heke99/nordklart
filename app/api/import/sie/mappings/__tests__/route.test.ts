@@ -42,7 +42,7 @@ describe('SIE account mappings route — company scoping', () => {
     vi.clearAllMocks()
     reset()
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: mockUser } })
-    mockSaveMappings.mockResolvedValue(undefined)
+    mockSaveMappings.mockResolvedValue(1)
   })
 
   it('POST saves mappings under the COMPANY id, never the user id', async () => {
@@ -68,7 +68,7 @@ describe('SIE account mappings route — company scoping', () => {
     expect(status).toBe(200)
     // Regression: this used to pass user.id, storing the rows under the
     // wrong tenant key (invisible to every company-scoped reader).
-    expect(mockSaveMappings).toHaveBeenCalledWith(expect.anything(), 'company-1', mappings)
+    expect(mockSaveMappings).toHaveBeenCalledWith(expect.anything(), 'company-1', mappings, 'user-1')
   })
 
   it('PUT upserts on the company-scoped conflict target', async () => {
@@ -85,5 +85,14 @@ describe('SIE account mappings route — company scoping', () => {
     const { status } = await parseJsonResponse(response)
 
     expect(status).toBe(200)
+  })
+
+  it('rejects invalid target numbers before saving any mapping', async () => {
+    const invalid = { sourceAccount: '1930', targetAccount: '19' }
+    for (const [method, handler, body] of [['PUT', PUT, invalid], ['POST', POST, { mappings: [invalid] }]] as const) {
+      const request = createMockRequest('/api/import/sie/mappings', { method, body })
+      expect((await handler(request, { params: Promise.resolve({}) })).status).toBe(400)
+    }
+    expect(mockSaveMappings).not.toHaveBeenCalled()
   })
 })

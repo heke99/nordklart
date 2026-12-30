@@ -22,6 +22,8 @@ import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { ownsFiscalPeriod } from '@/lib/api/v1/owns-fiscal-period'
 import { CreateJournalEntrySchema } from '@/lib/api/schemas'
+import { checkPeriodLock } from '@/lib/api/v1/check-period-lock'
+import { previewDraft } from '../draft-preview'
 import { createDraftEntry } from '@/lib/bookkeeping/engine'
 import { isBookkeepingError } from '@/lib/bookkeeping/errors'
 import type { Logger } from '@/lib/logger'
@@ -108,24 +110,22 @@ async function createOne(
   dryRun: boolean,
   log: Logger,
 ): Promise<ResultItem> {
-  if (dryRun) {
-    return {
-      ok: true,
-      request_index: index,
-      data: {
-        preview: {
-          status: 'draft' as const,
-          voucher_series: input.voucher_series ?? 'A',
-          voucher_number: 0,
-          fiscal_period_id: input.fiscal_period_id,
-          entry_date: input.entry_date,
-          description: input.description,
-          lines: input.lines,
-        },
-      },
-    }
-  }
   try {
+    const lock = await checkPeriodLock(supabase, companyId, input.entry_date)
+    if (lock.locked) {
+      return {
+        ok: false,
+        request_index: index,
+        error: { code: 'PERIOD_LOCKED', message: 'The period is locked.', details: lock },
+      }
+    }
+    if (dryRun) {
+      return {
+        ok: true,
+        request_index: index,
+        data: { preview: await previewDraft(supabase, companyId, input) },
+      }
+    }
     const entry = await createDraftEntry(supabase, companyId, userId, input)
     return {
       ok: true,

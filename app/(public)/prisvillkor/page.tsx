@@ -13,7 +13,7 @@ export default function PrisvillkorPage() {
       showLegalEntity
       eyebrow="Juridik"
       title="Prisvillkor"
-      description="Dessa villkor beskriver hur priser, betalning och ändringar av abonnemang fungerar i Nordklart. Den version som accepteras vid teckning gäller alltid."
+      description="Dessa villkor beskriver hur priser, betalning och ändringar av abonnemang fungerar i Nordklart. Se de villkor som gäller för ditt avtal. Tvingande lag har företräde framför avtalsvillkoren."
       sections={[
         {
           title: "Abonnemang och betalning",
@@ -26,9 +26,12 @@ export default function PrisvillkorPage() {
         },
         {
           title: "Uppgradering, nedgradering och uppsägning",
-          body: "Planbyte kan göras när som helst. Uppgraderingar aktiveras direkt och prisjusteras proportionellt. Nedgraderingar och uppsägningar gäller från nästa betalperiod.",
+          body: "Du kan begära planbyte eller uppsägning när som helst. Nordklart granskar begäran. Ett godkänt planbyte gäller från nästa faktureringsperiod. Du ser datumet i faktureringsinställningarna när bytet har schemalagts.",
           points: [
-            "Uppsägning görs i inställningarna eller via kundportalen — ingen bindningstid utöver innevarande period",
+            "Vid planbyte behåller du nuvarande pris perioden ut. Det nya priset faktureras i förskott från nästa period.",
+            "Ett planbyte under provperioden ändrar inte när provperioden slutar.",
+            "Om perioden hinner löpa ut före handläggningen behöver vi stämma av datum och eventuell debitering med dig.",
+            "Begär uppsägning i faktureringsinställningarna. Du har ingen bindningstid utöver innevarande period.",
             "Vid uppsägning behåller du läsåtkomst till din bokföring enligt arkiveringsvillkoren",
             "Bokföringsdata kan alltid exporteras (SIE med flera format) före och efter uppsägning",
           ],

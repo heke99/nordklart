@@ -64,7 +64,6 @@ export const AGIKontrolleraIUSchema = z
     // Benefit amounts (UlagAG variants)
     skatteplBilformanUlagAG: AMOUNT.optional(),       // FK013
     drivmVidBilformanUlagAG: AMOUNT.optional(),       // FK018
-    kostformanUlagAG: AMOUNT.optional(),              // FK015
     skatteplOvrigaFormanerUlagAG: AMOUNT.optional(),  // FK012
 
     // Housing benefit KRYSS flags
@@ -75,7 +74,6 @@ export const AGIKontrolleraIUSchema = z
     kontantErsattningEjUlagSA: AMOUNT.optional(),         // FK131
     skatteplBilformanEjUlagSA: AMOUNT.optional(),         // FK133
     drivmVidBilformanEjUlagSA: AMOUNT.optional(),         // FK134
-    kostformanEjUlagSA: AMOUNT.optional(),                // FK139
     skatteplOvrigaFormanerEjUlagSA: AMOUNT.optional(),    // FK132
     bostadsformanSmahusEjUlagSA: z.boolean().optional(),  // FK137
     bostadsformanEjSmahusEjUlagSA: z.boolean().optional(),// FK138

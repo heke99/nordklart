@@ -1,3 +1,4 @@
+import { REVIEW_EU_ACCOUNTS, REVIEW_EU_MESSAGE } from '@/lib/vat/triangulation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { calculatePeriodDates, formatPeriodLabel } from './period-dates'
@@ -7,18 +8,17 @@ import { calculateVatDeclaration } from './vat-declaration'
  * Periodisk sammanställning (EC Sales List / SKV 5740).
  *
  * Pure projection from the general ledger: posted journal entry lines on the
- * three EU revenue accounts (3308 services, 3108 goods, 3107 triangulation)
+ * supported EU revenue accounts (3308 services, 3108 goods)
  * are joined back to the originating invoice and customer to produce one row
  * per (country, vat_number) with three amount buckets.
  *
  * Shares its source data with vat-declaration.ts so the PS totals and the
- * momsdeklaration Ruta 35/38/39 can never drift. See §1.2 of the plan.
+ * momsdeklaration Ruta 35/38/39 can be compared for matching periods.
  *
  * Notes:
  *   - Account 3305/3105 (non-EU export) are NOT in this report — they go to
  *     Ruta 36/40 only.
- *   - Trepartshandel (3107) is included so the report works if someone posts
- *     there manually; the invoicing UI doesn't post there today (v2).
+ *   - Ambiguous legacy triangulation accounts block automatic filing.
  *   - Avropslager codes X/Y/Z are deferred to v2 — the CSV serializer asserts
  *     only numeric amounts in v1.
  */
@@ -30,13 +30,14 @@ export interface PsRow {
   vatNumber: string            // normalized, no country prefix
   services: number             // typ 3 (account 3308), hela kronor
   goods: number                // typ 1 (account 3108)
-  triangulation: number        // typ 2 (account 3107)
+  triangulation: number        // typ 2
   customerId: string | null
   customerName: string | null
   hasBlockingIssue: boolean
 }
 
 export type PsWarningCode =
+  | 'EU_ACCOUNT_REVIEW'
   | 'MISSING_COUNTRY'
   | 'MISSING_VAT_NUMBER'
   | 'VIES_UNVALIDATED'
@@ -98,10 +99,9 @@ function toVatCountryCode(iso: string): string {
 const ACCOUNT_TO_BUCKET: Record<string, 'services' | 'goods' | 'triangulation'> = {
   '3308': 'services',
   '3108': 'goods',
-  '3107': 'triangulation',
 }
 
-const PS_ACCOUNTS = Object.keys(ACCOUNT_TO_BUCKET)
+const PS_ACCOUNTS = [...Object.keys(ACCOUNT_TO_BUCKET), ...REVIEW_EU_ACCOUNTS]
 
 interface RawLine {
   account_number: string
@@ -114,6 +114,10 @@ interface RawLine {
     source_type: string
     source_id: string | null
   } | null
+}
+
+function isInvoiceSource(line: RawLine) {
+  return ['invoice_created', 'credit_note'].includes(line.journal_entries?.source_type ?? '')
 }
 
 interface RawInvoice {
@@ -195,9 +199,9 @@ export async function generatePeriodiskSammanstallning(
       .in('account_number', PS_ACCOUNTS)
       .eq('journal_entries.company_id', companyId)
       .in('journal_entries.status', ['posted', 'reversed'])
-      // Cash sales on 3308/3108 are not a real flow (EU reverse-charge sales
-      // always go through AR); excluded to avoid phantom rows.
-      .in('journal_entries.source_type', ['invoice_created', 'credit_note'])
+      // Include manual postings for review. Only invoice sources can
+      // resolve a customer id, even when source ids happen to coincide.
+      .or('source_type.neq.opening_balance,status.eq.reversed', { referencedTable: 'journal_entries' })
       .gte('journal_entries.entry_date', start)
       .lte('journal_entries.entry_date', end)
       .order('id', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: RawLine[] | null; error: { message: string } | null }>,
@@ -206,13 +210,18 @@ export async function generatePeriodiskSammanstallning(
   const invoiceIds = Array.from(
     new Set(
       lines
+        .filter(l => !!ACCOUNT_TO_BUCKET[l.account_number] && isInvoiceSource(l))
         .map(l => l.journal_entries?.source_id)
         .filter((id): id is string => typeof id === 'string'),
     ),
   )
 
   const invoiceMap = new Map<string, RawInvoice>()
-  if (invoiceIds.length > 0) {
+  // The invoice list is part of the PostgREST URL. Response pagination
+  // alone cannot bound the request length for a full reporting period.
+  const batchSize = 100
+  for (let offset = 0; offset < invoiceIds.length; offset += batchSize) {
+    const batch = invoiceIds.slice(offset, offset + batchSize)
     const invoices = await fetchAllRows<RawInvoice>(({ from, to }) =>
       supabase
         .from('invoices')
@@ -228,7 +237,7 @@ export async function generatePeriodiskSammanstallning(
             vat_number_validated_at
           )
         `)
-        .in('id', invoiceIds)
+        .in('id', batch)
         .order('id', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: RawInvoice[] | null; error: { message: string } | null }>,
     )
     for (const inv of invoices) invoiceMap.set(inv.id, inv)
@@ -236,12 +245,16 @@ export async function generatePeriodiskSammanstallning(
 
   const accumulators = new Map<string, Accumulator>()
   const warnings: PsWarning[] = []
+  const ambiguous = new Set(lines.filter(line => REVIEW_EU_ACCOUNTS.includes(line.account_number)).map(line => line.account_number))
+  for (const account of ambiguous) {
+    warnings.push({ level: 'error', code: 'EU_ACCOUNT_REVIEW', message: `Konto ${account}. ${REVIEW_EU_MESSAGE}` })
+  }
   let goodsLineSeen = false
 
   for (const line of lines) {
     const je = line.journal_entries
     if (!je) continue
-    const sourceId = je.source_id
+    const sourceId = isInvoiceSource(line) ? je.source_id : null
     const invoice = sourceId ? invoiceMap.get(sourceId) : null
     const bucket = ACCOUNT_TO_BUCKET[line.account_number]
     if (!bucket) continue
@@ -257,7 +270,7 @@ export async function generatePeriodiskSammanstallning(
       warnings.push({
         level: 'error',
         code: 'CUSTOMER_NOT_FOUND',
-        message: 'Kund saknas på faktura. Kontakta support innan inlämning.',
+        message: 'Faktura eller kund saknas för en EU-post. Stäm av underlaget före inlämning.',
         invoiceId: invoice?.id,
         amount: net,
       })
@@ -491,7 +504,7 @@ export async function reconcilePsAgainstVatDeclaration(
     (report.period.type === 'monthly' && momsPeriod === 'monthly') ||
     (report.period.type === 'quarterly' && momsPeriod === 'quarterly')
 
-  if (!periodsCoincide) {
+  if (!periodsCoincide || report.warnings.some(w => w.level === 'error')) {
     return report
   }
 

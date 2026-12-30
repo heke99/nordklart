@@ -1,0 +1,7 @@
+serie	nummer	status	preferenceSaved	durationMs	inputMs	authMs	companyMs	saveMs	cookieMs	responseMs
+a	1	200	True	4119	4	445	1300	2366	5	0
+a	2	200	True	4302	0	2145	1585	571	0	0
+b	1	200	True	3858	1	1099	2222	535	0	0
+b	2	200	True	3909	0	1126	2201	581	0	0
+c	1	200	True	5351	1	1440	3009	900	0	0
+c	2	200	True	5476	1	1529	3034	912	0	0

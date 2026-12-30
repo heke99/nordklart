@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef, use } from 'react'
+import { useState, useEffect, useEffectEvent, useCallback, useRef, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
@@ -46,6 +46,11 @@ export default function ArticleDetailPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = use(params)
+  // Never reuse a previous item's form or pending confirmation on route changes.
+  return <ArticleDetail key={id} id={id} />
+}
+
+function ArticleDetail({ id }: { id: string }) {
   const router = useRouter()
   const { toast } = useToast()
   const { canWrite } = useCanWrite()
@@ -53,24 +58,21 @@ export default function ArticleDetailPage({
   const errorLocale = useLocale() as ErrorLocale
   const [article, setArticle] = useState<Article | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const deactivateButton = useRef<HTMLButtonElement>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
   const { dialogProps: confirmDialogProps, confirm: confirmAction } = useDestructiveConfirm()
 
-  useEffect(() => {
-    fetchArticle()
-  }, [id])
-
-  async function fetchArticle() {
-    setIsLoading(true)
+  async function fetchArticle(signal?: AbortSignal) {
     try {
-      const response = await fetch(`/api/articles/${id}`)
+      const response = await fetch(`/api/articles/${id}`, { signal })
       if (!response.ok) {
         throw new Error('Not found')
       }
       const { data } = await response.json()
-      setArticle(data)
+      if (!signal?.aborted) setArticle(data)
     } catch {
+      if (signal?.aborted) return
       toast({
         title: t('load_failed_title'),
         description: t('load_failed_description'),
@@ -78,9 +80,18 @@ export default function ArticleDetailPage({
       })
       router.push('/articles')
     } finally {
-      setIsLoading(false)
+      if (!signal?.aborted) setIsLoading(false)
     }
   }
+
+  const loadArticle = useEffectEvent(fetchArticle)
+  useEffect(() => {
+    const controller = new AbortController()
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void loadArticle(controller.signal)
+    })
+    return () => controller.abort()
+  }, [id])
 
   // Update runs through useSubmitWithAccountActivation so an
   // ACCOUNTS_NOT_IN_CHART response (revenue account not yet activated) opens
@@ -111,7 +122,8 @@ export default function ArticleDetailPage({
         description: data.name,
       })
       setIsEditOpen(false)
-      fetchArticle()
+      setIsLoading(true)
+      void fetchArticle()
     } catch (err) {
       // The user closing the activation dialog is not an error worth toasting.
       if (!(err instanceof Error && err.message === 'cancelled')) {
@@ -130,7 +142,7 @@ export default function ArticleDetailPage({
   async function handleDeactivate() {
     if (!article) return
     const ok = await confirmAction({
-      title: t('deactivate_confirm_title', { name: article.name }),
+      title: t('deactivate_confirm_title', { name: [article.article_number, article.name].filter(Boolean).join(' · ') }),
       description: t('deactivate_confirm_description'),
       confirmLabel: t('deactivate_confirm_label'),
       variant: 'destructive',
@@ -175,7 +187,7 @@ export default function ArticleDetailPage({
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 [overflow-wrap:anywhere]">
         <div>
           <Link
             href="/articles"
@@ -190,7 +202,7 @@ export default function ArticleDetailPage({
             </div>
             <div>
               <h1 className="font-display text-2xl md:text-3xl font-medium tracking-tight">{article.name}</h1>
-              <div className="flex items-center gap-2 mt-1">
+              <div className="flex flex-wrap items-center gap-2 mt-1">
                 <Badge variant="secondary">{t(ARTICLE_TYPE_KEY[article.type])}</Badge>
                 {article.article_number && (
                   <span className="text-sm text-muted-foreground tabular-nums">
@@ -205,7 +217,7 @@ export default function ArticleDetailPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -220,6 +232,7 @@ export default function ArticleDetailPage({
             <Button
               variant="outline"
               size="sm"
+              ref={deactivateButton}
               onClick={handleDeactivate}
               className="text-destructive hover:text-destructive"
               disabled={!canWrite}
@@ -319,7 +332,14 @@ export default function ArticleDetailPage({
         </Card>
       )}
 
-      <DestructiveConfirmDialog {...confirmDialogProps} />
+      <DestructiveConfirmDialog
+        {...confirmDialogProps}
+        onCloseAutoFocus={event => {
+          if (!deactivateButton.current) return
+          event.preventDefault()
+          deactivateButton.current.focus()
+        }}
+      />
 
       <ActivateAccountsDialog
         open={activationDialog.open}

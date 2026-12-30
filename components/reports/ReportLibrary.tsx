@@ -2,15 +2,12 @@
 
 import { useTranslations } from 'next-intl'
 import { ChevronRight } from 'lucide-react'
-import {
-  DataList,
-  DataListMeta,
-  DataListPrimary,
-  DataListRow,
-} from '@/components/ui/data-list'
-import { Badge } from '@/components/ui/badge'
+import { useEffect } from 'react'
+import { DataList } from '@/components/ui/data-list'
 import { getLibrarySections, type ReportDescriptor } from '@/lib/reports/catalog'
 import type { EntityType } from '@/types'
+
+let lastReport: string | null = null
 
 /**
  * The report library — the calm landing for /reports. Reports grouped by
@@ -27,6 +24,12 @@ export function ReportLibrary({
   onOpen: (slug: string) => void
 }) {
   const t = useTranslations('reports')
+  useEffect(() => {
+    if (!lastReport) return
+    document.getElementById(`library-${lastReport}`)?.focus()
+    lastReport = null
+  }, [])
+
   const sections = getLibrarySections(entityType, hasEmployees)
 
   return (
@@ -38,22 +41,26 @@ export function ReportLibrary({
           </h2>
           <DataList>
             {section.items.map((item) => (
-              <DataListRow
+              <button
                 key={item.slug}
-                onClick={() => onOpen(item.slug)}
-                trailing={
-                  <>
-                    <EntityBadge item={item} />
-                    {item.params === 'calendar' && (
-                      <Badge variant="secondary">{t('calendar_badge')}</Badge>
-                    )}
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                  </>
-                }
+                type="button"
+                id={`library-${item.slug}`}
+                onClick={() => {
+                  lastReport = item.slug
+                  onOpen(item.slug)
+                }}
+                className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-secondary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <DataListPrimary>{t(item.labelKey)}</DataListPrimary>
-                <DataListMeta>{t(item.descKey)}</DataListMeta>
-              </DataListRow>
+                <span className="min-w-0 flex-1 basis-44">
+                  <span className="block text-sm font-medium">{t(item.labelKey)}</span>
+                  <span className="block text-xs text-muted-foreground">{t(item.descKey)}</span>
+                </span>
+                <EntityBadge item={item} />
+                {item.params === 'calendar' && (
+                  <span className="text-xs text-muted-foreground">{t('calendar_badge')}</span>
+                )}
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </button>
             ))}
           </DataList>
         </div>
@@ -63,7 +70,7 @@ export function ReportLibrary({
 }
 
 function EntityBadge({ item }: { item: ReportDescriptor }) {
-  if (item.entityType === 'enskild_firma') return <Badge variant="outline">EF</Badge>
-  if (item.entityType === 'aktiebolag') return <Badge variant="outline">AB</Badge>
+  if (item.entityType === 'enskild_firma') return <span className="rounded border px-2 py-0.5 text-xs">EF</span>
+  if (item.entityType === 'aktiebolag') return <span className="rounded border px-2 py-0.5 text-xs">AB</span>
   return null
 }

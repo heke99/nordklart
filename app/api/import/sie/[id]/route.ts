@@ -63,19 +63,25 @@ export const DELETE = withRouteContext(
       return errorResponseFromCode('SIE_IMPORT_NOT_FOUND', log, { requestId })
     }
 
-    if (['completed', 'partial', 'replaced', 'undone'].includes(importRecord.status)) {
+    if (importRecord.status !== 'failed' || importRecord.transactions_count || importRecord.opening_balance_entry_id) {
       return errorResponseFromCode('SIE_DELETE_POSTED_FORBIDDEN', log, {
         requestId,
         details: { status: importRecord.status },
       })
     }
 
-    const { error } = await supabase
+    const { error, count } = await supabase
       .from('sie_imports')
-      .delete()
+      .delete({ count: 'exact' })
       .eq('id', id)
       .eq('company_id', companyId)
+      .eq('status', 'failed')
+      .eq('transactions_count', 0)
+      .is('opening_balance_entry_id', null)
 
+    if (error?.code === '23503' || (!error && count !== 1)) {
+      return errorResponseFromCode('SIE_IMPORT_HISTORY_CONFLICT', log, { requestId })
+    }
     if (error) {
       return errorResponseFromCode('DATABASE_QUERY_FAILED', log, {
         requestId,

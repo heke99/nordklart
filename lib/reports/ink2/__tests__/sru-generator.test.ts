@@ -314,7 +314,8 @@ describe('INK2 SRU Generator', () => {
   describe('getZipFilename', () => {
     it('returns correct filename format', () => {
       const declaration = makeDeclaration()
-      expect(getZipFilename(declaration)).toBe('INK2_SRU_5566778899_2025.zip')
+      expect(getZipFilename(declaration, true)).toContain('_UTKAST.zip')
+      expect(getZipFilename(declaration)).toBe('INK2_SRU_5566778899_2025-01-01_2025-12-31.zip')
     })
 
     it('handles missing org number', () => {
@@ -328,7 +329,7 @@ describe('INK2 SRU Generator', () => {
           email: null,
         },
       })
-      expect(getZipFilename(declaration)).toBe('INK2_SRU_unknown_2025.zip')
+      expect(getZipFilename(declaration)).toBe('INK2_SRU_unknown_2025-01-01_2025-12-31.zip')
     })
   })
 })

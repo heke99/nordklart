@@ -13,6 +13,8 @@
  * target for `/bookkeeping/[id]`.
  */
 export type ReportSourceLine = {
+  journal_entry_line_id?: string
+  supplier_invoice_id?: string
   journal_entry_id: string
   voucher_number: number
   voucher_series: string

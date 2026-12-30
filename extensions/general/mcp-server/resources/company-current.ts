@@ -115,11 +115,11 @@ export const companyCurrentResource: McpResource = {
         .maybeSingle(),
 
       supabase
-        .from('invoices')
-        .select('sent_at')
+        .from('event_log')
+        .select('created_at')
         .eq('company_id', companyId)
-        .not('sent_at', 'is', null)
-        .order('sent_at', { ascending: false })
+        .eq('event_type', 'invoice.sent')
+        .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle(),
 
@@ -209,7 +209,7 @@ export const companyCurrentResource: McpResource = {
       voucher_series: voucherSeries,
       recent: {
         last_categorization_at: lastCategorizationRes.data?.created_at ?? null,
-        last_invoice_sent_at: lastInvoiceSentRes.data?.sent_at ?? null,
+        last_invoice_sent_at: lastInvoiceSentRes.data?.created_at ?? null,
         last_bank_sync_at: lastBankSyncRes.data?.last_synced_at ?? null,
       },
       upcoming_deadlines: upcomingDeadlinesRes.data ?? [],

@@ -1,0 +1,282 @@
+Vy	Roll	Bredd	Index	Typ	Text eller namn	Utfall	ms
+/platform/price-plans	admin	1440	21	tab	Planer, tillägg och publicering	PASS	1307
+/platform/price-plans	admin	1440	22	tab	Limits, åtkomst och kunder	PASS	538
+/platform/price-plans	admin	1440	23	tab	Stripe och händelser	PASS	566
+/assets/[id]/dispose	owner	1440	26	listbox	Räkenskapsperiod	PASS	958
+/assets/[id]/dispose	owner	1440	29	listbox	Momsbehandling	PASS	808
+/bookkeeping	owner	1440	25	tab	Ny verifikation (A21)	PASS	286
+/bookkeeping	owner	1440	26	tab	Kontoplan	PASS	499
+/bookkeeping/[id]	owner	1440	24	menu	Rätta	PASS	1554
+/bookkeeping/periodiseringar	owner	1440	24	tab	Avslutade	PASS	347
+/bookkeeping/periodiseringar	owner	1440	25	tab	Alla	PASS	218
+/bookkeeping/year-end	owner	1440	24	listbox	Räkenskapsår 2024 (2024-01-01 – 2024-12-31)	PASS	1413
+/deadlines	owner	1440	23	listbox	Ej klara	PASS	273
+/deadlines	owner	1440	24	listbox	Alla typer	PASS	181
+/import	owner	1440	24	tab	Exportera	PASS	828
+/invoices	owner	1440	30	tab	Obetalda	PASS	234
+/invoices	owner	1440	31	tab	Betalda	PASS	187
+/invoices	owner	1440	32	tab	Utkast	PASS	246
+/invoices	owner	1440	33	tab	Proforma	PASS	109
+/invoices	owner	1440	34	tab	Följesedel	PASS	170
+/invoices	owner	1440	35	tab	Kredit	PASS	133
+/invoices	owner	1440	36	tab	Makulerade	PASS	50
+/invoices/[id]/edit	owner	1440	25	listbox	Testpost	PASS	2061
+/invoices/[id]/edit	owner	1440	29	listbox	invoice_editor.article_free_text	PASS	1109
+/invoices/[id]/edit	owner	1440	35	listbox	st	PASS	916
+/invoices/[id]/edit	owner	1440	38	listbox	25%	PASS	307
+/invoices/[id]/edit	owner	1440	40	menu	invoice_editor.row_actions_aria	PASS	352
+/invoices/[id]/edit	owner	1440	45	listbox	Faktura	PASS	445
+/invoices/[id]/edit	owner	1440	47	listbox	SEK	PASS	436
+/invoices/new	owner	1440	25	tab	Självfaktura	PASS	383
+/invoices/new	owner	1440	27	listbox	Välj kund	PASS	2012
+/invoices/new	owner	1440	33	listbox	st	PASS	358
+/invoices/new	owner	1440	36	listbox		PASS	259
+/invoices/new	owner	1440	45	listbox	SEK	PASS	242
+/invoices/recurring/new	owner	1440	25	listbox	Kund	PASS	2924
+/invoices/recurring/new	owner	1440	27	listbox	Valuta	PASS	521
+/invoices/recurring/new	owner	1440	29	listbox	Hur ofta	PASS	625
+/invoices/recurring/new	owner	1440	32	listbox	Fakturan avser	PASS	569
+/invoices/recurring/new	owner	1440	39	listbox	Artikel	PASS	1801
+/invoices/recurring/new	owner	1440	43	listbox	Enhet	PASS	399
+/invoices/recurring/new	owner	1440	46	listbox	Moms	PASS	631
+/kpi	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	430
+/pending	owner	1440	24	tab	Godkända (0)	PASS	201
+/pending	owner	1440	25	tab	Avvisade (0)	PASS	158
+/pending	owner	1440	26	menu	FILTER Alla	PASS	299
+/reports	owner	1440	23	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	711
+/reports/balance-sheet	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	281
+/reports/balance-sheet	owner	1440	31	menu	Exportera	PASS	378
+/reports/balansrapport	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	419
+/reports/balansrapport	owner	1440	31	menu	Exportera	PASS	450
+/reports/bank-reconciliation	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	275
+/reports/huvudbok	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	690
+/reports/income-statement	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	653
+/reports/income-statement	owner	1440	31	menu	Exportera	PASS	353
+/reports/ink2-declaration	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	388
+/reports/kassaflodesanalys	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	699
+/reports/kundreskontra	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	449
+/reports/ne-declaration	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	538
+/reports/periodisk-sammanstallning	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	829
+/reports/resultatrapport	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	1085
+/reports/supplier-ledger	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	433
+/reports/supplier-ledger	owner	1440	25	menu	Exportera	PASS	326
+/reports/trial-balance	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	360
+/reports/trial-balance	owner	1440	25	menu	Exportera	PASS	281
+/reports/trial-balance	owner	1440	28	disclosure	Visa verifikat	PASS	496
+/reports/trial-balance	owner	1440	29	disclosure	Visa verifikat	PASS	133
+/reports/trial-balance	owner	1440	30	disclosure	Visa verifikat	PASS	161
+/reports/trial-balance	owner	1440	31	disclosure	Visa verifikat	PASS	273
+/reports/trial-balance	owner	1440	32	disclosure	Visa verifikat	PASS	311
+/reports/trial-balance	owner	1440	33	disclosure	Visa verifikat	PASS	440
+/reports/trial-balance	owner	1440	34	disclosure	Visa verifikat	PASS	235
+/reports/trial-balance	owner	1440	35	disclosure	Visa verifikat	PASS	186
+/reports/trial-balance	owner	1440	36	disclosure	Visa verifikat	PASS	152
+/reports/trial-balance	owner	1440	37	disclosure	Visa verifikat	PASS	401
+/reports/trial-balance	owner	1440	38	disclosure	Visa verifikat	PASS	521
+/reports/trial-balance	owner	1440	39	disclosure	Visa verifikat	PASS	385
+/reports/trial-balance	owner	1440	40	disclosure	Visa verifikat	PASS	180
+/reports/trial-balance	owner	1440	41	disclosure	Visa verifikat	PASS	135
+/reports/trial-balance	owner	1440	42	disclosure	Visa verifikat	PASS	208
+/reports/trial-balance	owner	1440	43	disclosure	Visa verifikat	PASS	628
+/reports/vat-declaration	owner	1440	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	627
+/reports/vat-declaration	owner	1440	25	menu	Exportera	PASS	231
+/salary/employees/[id]	owner	1440	32	listbox	Typ	PASS	597
+/salary/employees/[id]	owner	1440	37	listbox	Löneform*	PASS	402
+/salary/employees/[id]	owner	1440	40	listbox	Skatteform	PASS	245
+/salary/employees/[id]	owner	1440	43	listbox	Semesterregel	PASS	534
+/salary/employees/new	owner	1440	32	listbox	Typ	PASS	389
+/salary/employees/new	owner	1440	37	listbox	Löneform*	PASS	409
+/salary/employees/new	owner	1440	40	listbox	Skatteform	PASS	246
+/salary/employees/new	owner	1440	45	listbox	Kolumn	PASS	364
+/salary/employees/new	owner	1440	47	listbox	Semesterregel	PASS	591
+/salary/runs/[id]	owner	1440	27	listbox	Bankgirot LB-fil	PASS	541
+/settings/assistant	owner	1440	38	tab	Kompetens	PASS	1126
+/settings/assistant	owner	1440	39	tab	FAQ	TIMEOUT	8761
+/settings/automation	owner	1440	37	listbox	Föreslå	PASS	1431
+/settings/automation	owner	1440	38	listbox	Auto (säker)	PASS	812
+/settings/automation	owner	1440	39	listbox	Föreslå	PASS	1065
+/settings/automation	owner	1440	40	listbox	Skapa granskningar	PASS	1266
+/settings/bookkeeping	owner	1440	37	listbox	Regelverk	PASS	802
+/settings/bookkeeping	owner	1440	41	listbox	Automatisk låsning efter	PASS	343
+/settings/bookkeeping	owner	1440	44	listbox	Manuella verifikat	PASS	443
+/settings/bookkeeping	owner	1440	45	listbox	Kundfakturor (skapande)	PASS	294
+/settings/bookkeeping	owner	1440	46	listbox	Kundfakturor (betalning)	PASS	566
+/settings/bookkeeping	owner	1440	47	listbox	Leverantörsfakturor (registrering)	PASS	679
+/settings/bookkeeping	owner	1440	48	listbox	Leverantörsfakturor (betalning)	PASS	998
+/settings/bookkeeping	owner	1440	49	listbox	Lön	PASS	580
+/settings/bookkeeping	owner	1440	50	listbox	Banktransaktioner	PASS	297
+/settings/bookkeeping	owner	1440	51	listbox	Påminnelseavgifter	PASS	238
+/settings/bookkeeping	owner	1440	52	listbox	Ingående balanser	PASS	399
+/settings/bookkeeping	owner	1440	53	listbox	Bokslut	PASS	189
+/settings/company	owner	1440	49	listbox	Läsbehörighet	PASS	747
+/settings/tax	owner	1440	46	listbox	Januari	PASS	480
+/settings/webhooks	owner	1440	39	listbox	Välj händelse	PASS	294
+/skattekonto	owner	1440	26	tab	Förfallna	PASS	231
+/skattekonto	owner	1440	27	tab	Kommande	PASS	104
+/supplier-invoices	owner	1440	26	tab	Registrerade	PASS	190
+/supplier-invoices	owner	1440	27	tab	Godkända	PASS	104
+/supplier-invoices	owner	1440	29	tab	Betalda	PASS	96
+/supplier-invoices/new	owner	1440	26	listbox	Välj leverantör	PASS	1240
+/supplier-invoices/new	owner	1440	33	listbox	SEK	PASS	187
+/supplier-invoices/new	owner	1440	41	menu	Välj momssats från lista	PASS	151
+/transactions	owner	1440	27	menu	Att bokföra (2)	PASS	232
+/transactions	owner	1440	30	menu	Fler åtgärder	PASS	210
+/transactions	owner	1440	33	menu	Fler åtgärder	PASS	264
+/bookkeeping	viewer	1440	22	tab	Ny verifikation (A21)	PASS	129
+/bookkeeping	viewer	1440	23	tab	Kontoplan	PASS	92
+/invoices	viewer	1440	26	tab	Obetalda	PASS	228
+/invoices	viewer	1440	27	tab	Betalda	PASS	140
+/invoices	viewer	1440	28	tab	Utkast	PASS	118
+/invoices	viewer	1440	29	tab	Proforma	PASS	452
+/invoices	viewer	1440	30	tab	Följesedel	PASS	262
+/invoices	viewer	1440	31	tab	Kredit	PASS	145
+/invoices	viewer	1440	32	tab	Makulerade	PASS	144
+/reports	viewer	1440	20	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	336
+/transactions	viewer	1440	23	menu	Att bokföra (2)	PASS	520
+/transactions	viewer	1440	26	menu	Fler åtgärder	PASS	529
+/transactions	viewer	1440	29	menu	Fler åtgärder	PASS	752
+/platform/price-plans	admin	390	21	tab	Planer, tillägg och publicering	PASS	736
+/platform/price-plans	admin	390	22	tab	Limits, åtkomst och kunder	PASS	288
+/platform/price-plans	admin	390	23	tab	Stripe och händelser	PASS	194
+/assets/[id]/dispose	owner	390	26	listbox	Räkenskapsperiod	PASS	110
+/assets/[id]/dispose	owner	390	29	listbox	Momsbehandling	PASS	209
+/bookkeeping	owner	390	25	tab	Ny verifikation	PASS	1371
+/bookkeeping	owner	390	26	tab	Kontoplan	PASS	1294
+/bookkeeping/[id]	owner	390	24	menu	Rätta	PASS	729
+/bookkeeping/periodiseringar	owner	390	24	tab	Avslutade	PASS	602
+/bookkeeping/periodiseringar	owner	390	25	tab	Alla	PASS	394
+/bookkeeping/year-end	owner	390	24	listbox	Räkenskapsår 2024 (2024-01-01 – 2024-12-31)	PASS	195
+/deadlines	owner	390	23	listbox	Ej klara	PASS	173
+/deadlines	owner	390	24	listbox	Alla typer	PASS	154
+/import	owner	390	24	tab	Exportera	PASS	660
+/invoices	owner	390	28	listbox	Alla	PASS	664
+/invoices/[id]/edit	owner	390	25	listbox	Testpost	PASS	1663
+/invoices/[id]/edit	owner	390	29	listbox	invoice_editor.article_free_text	PASS	1981
+/invoices/[id]/edit	owner	390	33	menu	invoice_editor.row_actions_aria	PASS	526
+/invoices/[id]/edit	owner	390	35	listbox	st	PASS	573
+/invoices/[id]/edit	owner	390	38	listbox	25%	PASS	455
+/invoices/[id]/edit	owner	390	45	listbox	Faktura	PASS	271
+/invoices/[id]/edit	owner	390	47	listbox	SEK	PASS	392
+/invoices/new	owner	390	25	tab	Självfaktura	PASS	193
+/invoices/new	owner	390	27	listbox	Välj kund	PASS	2109
+/invoices/new	owner	390	33	listbox	st	PASS	219
+/invoices/new	owner	390	36	listbox		PASS	383
+/invoices/new	owner	390	45	listbox	SEK	PASS	415
+/invoices/recurring/new	owner	390	25	listbox	Kund	PASS	3841
+/invoices/recurring/new	owner	390	27	listbox	Valuta	PASS	706
+/invoices/recurring/new	owner	390	29	listbox	Hur ofta	PASS	424
+/invoices/recurring/new	owner	390	32	listbox	Fakturan avser	PASS	634
+/invoices/recurring/new	owner	390	39	listbox	Artikel	PASS	2423
+/invoices/recurring/new	owner	390	43	listbox	Enhet	PASS	447
+/invoices/recurring/new	owner	390	46	listbox	Moms	PASS	244
+/kpi	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	1255
+/pending	owner	390	24	tab	Godkända (0)	PASS	70
+/pending	owner	390	25	tab	Avvisade (0)	PASS	66
+/pending	owner	390	26	menu	FILTER Alla	PASS	95
+/reports	owner	390	23	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	268
+/reports/balance-sheet	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	276
+/reports/balance-sheet	owner	390	31	menu	Exportera	PASS	269
+/reports/balansrapport	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	430
+/reports/balansrapport	owner	390	31	menu	Exportera	PASS	170
+/reports/bank-reconciliation	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	365
+/reports/grundbok	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	572
+/reports/grundbok	owner	390	25	menu	Exportera	PASS	394
+/reports/huvudbok	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	564
+/reports/huvudbok	owner	390	25	menu	Exportera	PASS	497
+/reports/income-statement	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	506
+/reports/ink2-declaration	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	381
+/reports/kassaflodesanalys	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	849
+/reports/kundreskontra	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	606
+/reports/kundreskontra	owner	390	25	menu	Exportera	PASS	1263
+/reports/ne-declaration	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	183
+/reports/periodisk-sammanstallning	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	195
+/reports/resultatrapport	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	292
+/reports/resultatrapport	owner	390	31	menu	Exportera	PASS	338
+/reports/supplier-ledger	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	153
+/reports/supplier-ledger	owner	390	25	menu	Exportera	PASS	109
+/reports/trial-balance	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	524
+/reports/trial-balance	owner	390	25	menu	Exportera	PASS	688
+/reports/trial-balance	owner	390	28	disclosure	Visa verifikat	PASS	332
+/reports/trial-balance	owner	390	29	disclosure	Visa verifikat	PASS	308
+/reports/trial-balance	owner	390	30	disclosure	Visa verifikat	PASS	408
+/reports/trial-balance	owner	390	31	disclosure	Visa verifikat	PASS	389
+/reports/trial-balance	owner	390	32	disclosure	Visa verifikat	PASS	252
+/reports/trial-balance	owner	390	33	disclosure	Visa verifikat	PASS	131
+/reports/trial-balance	owner	390	34	disclosure	Visa verifikat	PASS	64
+/reports/trial-balance	owner	390	35	disclosure	Visa verifikat	PASS	208
+/reports/trial-balance	owner	390	36	disclosure	Visa verifikat	PASS	95
+/reports/trial-balance	owner	390	37	disclosure	Visa verifikat	PASS	104
+/reports/trial-balance	owner	390	38	disclosure	Visa verifikat	PASS	293
+/reports/trial-balance	owner	390	39	disclosure	Visa verifikat	PASS	156
+/reports/trial-balance	owner	390	40	disclosure	Visa verifikat	PASS	266
+/reports/trial-balance	owner	390	41	disclosure	Visa verifikat	PASS	234
+/reports/trial-balance	owner	390	42	disclosure	Visa verifikat	PASS	305
+/reports/trial-balance	owner	390	43	disclosure	Visa verifikat	PASS	172
+/reports/vat-declaration	owner	390	24	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	358
+/reports/vat-declaration	owner	390	25	menu	Exportera	PASS	288
+/salary/employees/[id]	owner	390	32	listbox	Typ	PASS	207
+/salary/employees/[id]	owner	390	37	listbox	Löneform*	PASS	186
+/salary/employees/[id]	owner	390	40	listbox	Skatteform	PASS	182
+/salary/employees/[id]	owner	390	43	listbox	Semesterregel	PASS	288
+/salary/employees/new	owner	390	32	listbox	Typ	PASS	420
+/salary/employees/new	owner	390	37	listbox	Löneform*	PASS	396
+/salary/employees/new	owner	390	40	listbox	Skatteform	PASS	646
+/salary/employees/new	owner	390	45	listbox	Kolumn	PASS	373
+/salary/employees/new	owner	390	47	listbox	Semesterregel	PASS	447
+/salary/runs/[id]	owner	390	27	listbox	Bankgirot LB-fil	PASS	440
+/settings/account	owner	390	23	listbox	Inställningar	PASS	216
+/settings/api	owner	390	23	listbox	Inställningar	PASS	264
+/settings/assistant	owner	390	23	listbox	Inställningar	PASS	342
+/settings/assistant	owner	390	38	tab	Kompetens	PASS	674
+/settings/assistant	owner	390	39	tab	FAQ	TIMEOUT	8762
+/settings/automation	owner	390	23	listbox	Inställningar	PASS	217
+/settings/automation	owner	390	37	listbox	Föreslå	PASS	135
+/settings/automation	owner	390	38	listbox	Auto (säker)	PASS	212
+/settings/automation	owner	390	39	listbox	Föreslå	PASS	199
+/settings/automation	owner	390	40	listbox	Skapa granskningar	PASS	192
+/settings/bankid	owner	390	23	listbox	Inställningar	PASS	364
+/settings/banking	owner	390	23	listbox	Inställningar	PASS	444
+/settings/billing	owner	390	23	listbox	Inställningar	PASS	1326
+/settings/bookkeeping	owner	390	23	listbox	Inställningar	PASS	626
+/settings/bookkeeping	owner	390	37	listbox	Regelverk	PASS	354
+/settings/bookkeeping	owner	390	41	listbox	Automatisk låsning efter	PASS	403
+/settings/bookkeeping	owner	390	44	listbox	Manuella verifikat	PASS	326
+/settings/bookkeeping	owner	390	45	listbox	Kundfakturor (skapande)	PASS	620
+/settings/bookkeeping	owner	390	46	listbox	Kundfakturor (betalning)	PASS	394
+/settings/bookkeeping	owner	390	47	listbox	Leverantörsfakturor (registrering)	PASS	415
+/settings/bookkeeping	owner	390	48	listbox	Leverantörsfakturor (betalning)	PASS	478
+/settings/bookkeeping	owner	390	49	listbox	Lön	PASS	408
+/settings/bookkeeping	owner	390	50	listbox	Banktransaktioner	PASS	366
+/settings/bookkeeping	owner	390	51	listbox	Påminnelseavgifter	PASS	373
+/settings/bookkeeping	owner	390	52	listbox	Ingående balanser	PASS	338
+/settings/bookkeeping	owner	390	53	listbox	Bokslut	PASS	239
+/settings/company	owner	390	23	listbox	Inställningar	PASS	212
+/settings/company	owner	390	49	listbox	Läsbehörighet	PASS	440
+/settings/integrations	owner	390	23	listbox	Inställningar	PASS	370
+/settings/invoicing	owner	390	23	listbox	Inställningar	PASS	1114
+/settings/salary	owner	390	23	listbox	Inställningar	PASS	597
+/settings/tax	owner	390	23	listbox	Inställningar	PASS	149
+/settings/tax	owner	390	46	listbox	Januari	PASS	125
+/settings/team	owner	390	23	listbox	Inställningar	PASS	398
+/settings/templates	owner	390	23	listbox	Inställningar	PASS	316
+/settings/webhooks	owner	390	23	listbox	Inställningar	PASS	1366
+/settings/webhooks	owner	390	39	listbox	Välj händelse	PASS	1333
+/skattekonto	owner	390	26	tab	Förfallna	PASS	45
+/skattekonto	owner	390	27	tab	Kommande	PASS	62
+/supplier-invoices	owner	390	26	tab	Registrerade	PASS	201
+/supplier-invoices	owner	390	27	tab	Godkända	PASS	111
+/supplier-invoices	owner	390	29	tab	Betalda	PASS	102
+/supplier-invoices/new	owner	390	26	listbox	Välj leverantör	PASS	776
+/supplier-invoices/new	owner	390	33	listbox	SEK	PASS	153
+/supplier-invoices/new	owner	390	46	menu	Välj momssats från lista	PASS	200
+/transactions	owner	390	27	menu	Att bokföra (2)	PASS	597
+/transactions	owner	390	30	menu	Fler åtgärder	PASS	1077
+/transactions	owner	390	33	menu	Fler åtgärder	PASS	275
+/bookkeeping	viewer	390	22	tab	Ny verifikation (A21)	PASS	241
+/bookkeeping	viewer	390	23	tab	Kontoplan	PASS	117
+/invoices	viewer	390	24	listbox	Alla	PASS	263
+/reports	viewer	390	20	listbox	2026 (2026-01-01 — 2026-12-31)	PASS	718
+/settings/account	viewer	390	20	listbox	Inställningar	PASS	301
+/transactions	viewer	390	23	menu	Att bokföra (2)	PASS	386
+/transactions	viewer	390	26	menu	Fler åtgärder	PASS	267
+/transactions	viewer	390	29	menu	Fler åtgärder	PASS	195

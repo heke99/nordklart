@@ -80,7 +80,8 @@ export const GET = withRouteContext(
       .eq('is_active', true)
       .or(scope)
       .order('category')
-      .order('name'),
+      .order('name')
+      .order('id'),
     supabase
       .from('booking_template_usage')
       .select('template_id, last_used_at')
@@ -106,15 +107,12 @@ export const GET = withRouteContext(
 
   // Stable-sort: templates with last_used_at come first (most-recent first).
   // Templates without usage keep their category/name order from the query.
-  // ISO 8601 timestamps are fixed-width ASCII — plain relational comparison
-  // is correct and avoids any locale-dependent behaviour from localeCompare.
+  // Compare instants so offsets and fractional precision do not affect ordering.
   decorated.sort((a, b) => {
     const aUsed = a.last_used_at
     const bUsed = b.last_used_at
     if (aUsed && bUsed) {
-      if (bUsed > aUsed) return -1
-      if (bUsed < aUsed) return 1
-      return 0
+      return Date.parse(bUsed) - Date.parse(aUsed)
     }
     if (aUsed) return -1
     if (bUsed) return 1

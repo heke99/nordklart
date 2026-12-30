@@ -138,3 +138,10 @@ describe('checkFinancingEligibility', () => {
     }
   })
 })
+
+it('F139 counts calendar dates through a Swedish midnight', () => {
+  const input = baseInput({ invoice: { due_date: '2026-06-01' } })
+  expect(checkFinancingEligibility({ ...input, today: new Date('2026-07-01T21:59:59Z') })).toEqual([])
+  expect(checkFinancingEligibility({ ...input, today: new Date('2026-07-01T22:00:00Z') }))
+    .toContainEqual(expect.objectContaining({ code: 'SEVERELY_OVERDUE' }))
+})

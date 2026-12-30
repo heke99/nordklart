@@ -39,7 +39,7 @@ import { dryRunPreview } from '@/lib/api/v1/dry-run'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
-import { CreateInvoiceSchema } from '@/lib/api/schemas'
+import { V1CreateInvoiceSchema as CreateInvoiceSchema } from '@/lib/api/schemas'
 import { getAvailableVatRates, getVatRules } from '@/lib/invoices/vat-rules'
 import { convertToSEK, fetchExchangeRate } from '@/lib/currency/riksbanken'
 import { eventBus } from '@/lib/events'
@@ -86,6 +86,7 @@ registerEndpoint({
   doNotUseFor:
     'Sending the same invoice to multiple customers — POST /invoices once per customer. Long-running imports of > 50 invoices — split into pages. Transactional all-or-nothing imports — not yet supported (passing all_or_nothing: true returns 501 NOT_IMPLEMENTED; the flag is reserved for a future RPC).',
   pitfalls: [
+    'Create ROT/RUT invoices in the invoice editor, one invoice per buyer. This endpoint rejects ROT/RUT deductions.',
     'Idempotency-Key is mandatory and covers the WHOLE batch. A retried bulk-create returns the cached full response — it does not retry only the failed items.',
     'Passing all_or_nothing: true returns 501 NOT_IMPLEMENTED. Today only partial-success batches exist; omit the flag (or pass false).',
     'Each per-item invoice still goes through the same VAT-rule validation as POST /invoices. A mismatched per-item vat_rate produces a per-item failure, not a whole-batch failure.',
@@ -229,7 +230,7 @@ async function createOneInvoice(
   let totalSek: number | null = null
   if (input.currency !== 'SEK') {
     try {
-      const rate = await fetchExchangeRate(input.currency)
+      const rate = await fetchExchangeRate(input.currency, new Date(input.invoice_date))
       if (rate) {
         exchangeRate = rate.rate
         exchangeRateDate = rate.date
@@ -242,6 +243,10 @@ async function createOneInvoice(
         request_index: index,
         currency: input.currency,
       })
+    }
+    if (exchangeRate == null) return {
+      ok: false, request_index: index,
+      error: { code: 'TX_EXCHANGE_RATE_UNAVAILABLE', message: 'No verified exchange rate available for the invoice date.' },
     }
   }
 

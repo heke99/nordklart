@@ -108,12 +108,13 @@ describe('GET /api/transactions', () => {
     const chain = fromSpy.mock.results[0].value as { __calls: { method: string; args: unknown[] }[] }
     const isCall = chain.__calls.find((c) => c.method === 'is')
     expect(isCall).toEqual({ method: 'is', args: ['journal_entry_id', null] })
+    expect(chain.__calls).toContainEqual({ method: 'is', args: ['transaction_voucher_links', null] })
   })
 
   it('filters by reconciled=true', async () => {
     const fromSpy = vi.fn(() => {
       const chain: Record<string, unknown> = {}
-      const methods = ['select', 'eq', 'is', 'not', 'gte', 'lte', 'order', 'limit']
+      const methods = ['select', 'eq', 'is', 'not', 'or', 'gte', 'lte', 'order', 'limit']
       const calls: { method: string; args: unknown[] }[] = []
       for (const m of methods) {
         chain[m] = vi.fn((...args: unknown[]) => {
@@ -132,8 +133,9 @@ describe('GET /api/transactions', () => {
     await GET(request)
 
     const chain = fromSpy.mock.results[0].value as { __calls: { method: string; args: unknown[] }[] }
-    const notCall = chain.__calls.find((c) => c.method === 'not')
-    expect(notCall).toEqual({ method: 'not', args: ['journal_entry_id', 'is', null] })
+    expect(chain.__calls).toContainEqual({
+      method: 'or', args: ['journal_entry_id.not.is.null,transaction_voucher_links.not.is.null'],
+    })
     // unmatched and reconciled are mutually exclusive — when reconciled is set, no .is() filter
     const isCall = chain.__calls.find((c) => c.method === 'is')
     expect(isCall).toBeUndefined()

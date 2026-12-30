@@ -1,3 +1,4 @@
+import { k1ClosingResult, k1Figures, k1PeriodValid, readK1ClosingLines } from '@/lib/reports/ne-bilaga/k1'
 import { NextResponse } from 'next/server'
 import JSZip from 'jszip'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
@@ -16,7 +17,7 @@ import { recordTaxDeclarationExport, upsertTaxDeclarationProject } from '@/lib/t
  *
  * Query parameters:
  *   period_id: fiscal period id (required)
- *   format:    'json' (default) or 'sru' for SRU ZIP draft download
+ *   format:    'json' (default), 'k1' (simplified annual accounts) or 'sru' (SRU ZIP draft)
  *   allow_draft=1 permits NE export while R12–R48 are not complete.
  */
 export const GET = withRouteContext(
@@ -41,6 +42,57 @@ export const GET = withRouteContext(
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
 
+      if (format === 'k1') {
+        const { data: company, error: companyError } = await supabase
+          .from('companies')
+          .select('entity_type')
+          .eq('id', companyId)
+          .single()
+        if (companyError) throw companyError
+        if (company.entity_type !== 'enskild_firma')
+          return NextResponse.json({ error: 'K1-valet gäller endast enskild firma.' }, { status: 422 })
+        const readPeriod = () => supabase
+          .from('fiscal_periods')
+          .select('closing_entry_id, period_start, period_end, is_closed, ledger_locked')
+          .eq('id', periodId)
+          .eq('company_id', companyId)
+          .single()
+        const { data: period, error } = await readPeriod()
+        if (error) throw error
+        if (!period.is_closed || !period.ledger_locked || !k1PeriodValid(period.period_start, period.period_end))
+          return NextResponse.json({ error: 'Välj ett stängt och låst räkenskapsår med start 2026 eller senare.' }, { status: 422 })
+        if (!period.closing_entry_id)
+          return NextResponse.json({ error: 'Bokslutsverifikation saknas.' }, { status: 422 })
+        const lines = await readK1ClosingLines(supabase, companyId, periodId, period.closing_entry_id, period.period_end)
+        if (!lines.length || lines.some(line =>
+              line.account_number !== '2010' && !/^[3-8]\d{3}$/.test(line.account_number))) {
+          return NextResponse.json({ error: 'Kontrollera bokslutsverifikationen och resultatöverföringen till 2010.' }, { status: 422 })
+        }
+        const statement = await generateNEDeclaration(supabase, companyId, periodId, 'statement', period.closing_entry_id)
+        // The ledger and chart are separate reads. Detect a reopening or
+        // replacement close that happened while generating the statement.
+        const { data: latest, error: lockError } = await readPeriod()
+        if (lockError) throw lockError
+        if (!latest?.is_closed || !latest.ledger_locked || latest.closing_entry_id !== period.closing_entry_id ||
+            latest.period_start !== period.period_start || latest.period_end !== period.period_end ||
+            statement.fiscalYear.id !== periodId || statement.fiscalYear.start !== period.period_start ||
+            statement.fiscalYear.end !== period.period_end || !statement.fiscalYear.isClosed) {
+          return NextResponse.json({ error: 'Räkenskapsåret har ändrats. Läs in bokslutet igen.' }, { status: 409 })
+        }
+        try {
+          const result = k1ClosingResult(statement, lines)
+          return NextResponse.json(
+            { data: k1Figures(statement, result) },
+            { headers: { 'Cache-Control': 'private, no-store' } },
+          )
+        } catch (issue) {
+          return NextResponse.json(
+            { error: issue instanceof Error ? issue.message : 'Kontrollera bokslutet.' },
+            { status: 422 },
+          )
+        }
+      }
+
       const declaration = await generateNEDeclaration(supabase, companyId!, periodId)
       const readiness = declaration.taxAnalysis
       if (readiness) {
@@ -59,21 +111,28 @@ export const GET = withRouteContext(
 
       if (format === 'sru') {
         if (readiness?.blockerCount && searchParams.get('allow_draft') !== '1') {
-          return NextResponse.json({
-            error: 'NE_DECLARATION_NOT_READY',
-            message: 'NE-deklarationen saknar fortfarande komplett R12–R48-/EF-underlag. Exportera endast som utkast med allow_draft=1.',
-            blockers: readiness.issues.filter((item) => item.severity === 'blocker'),
-          }, { status: 409 })
+          return NextResponse.json(
+            {
+              error: 'NE_DECLARATION_NOT_READY',
+              message:
+                'NE-deklarationen saknar fortfarande komplett R12–R48-/EF-underlag. Exportera endast som utkast med allow_draft=1.',
+              blockers: readiness.issues.filter((item) => item.severity === 'blocker'),
+            },
+            { status: 409 },
+          )
         }
 
         const submission = generateNESRUSubmission(declaration)
         const validation = validateNESRUSubmission(submission)
         if (!validation.isValid) {
-          return NextResponse.json({
-            error: 'SRU_VALIDATION_FAILED',
-            message: 'NE SRU-paketet klarade inte lokal strukturvalidering.',
-            validation,
-          }, { status: 422 })
+          return NextResponse.json(
+            {
+              error: 'SRU_VALIDATION_FAILED',
+              message: 'NE SRU-paketet klarade inte lokal strukturvalidering.',
+              validation,
+            },
+            { status: 422 },
+          )
         }
 
         const zip = new JSZip()
@@ -87,7 +146,9 @@ export const GET = withRouteContext(
           filename,
           readinessScore: readiness?.readinessScore ?? 0,
           blockerCount: readiness?.blockerCount ?? 0,
-          warningCount: validation.warnings.length + (readiness?.issues.filter((item) => item.severity === 'warning').length ?? 0),
+          warningCount:
+            validation.warnings.length +
+            (readiness?.issues.filter((item) => item.severity === 'warning').length ?? 0),
           validation,
         })
 
@@ -103,6 +164,12 @@ export const GET = withRouteContext(
 
       return NextResponse.json({ data: declaration })
     } catch (err) {
+      if (format === 'k1' && err instanceof Error && 'code' in err && err.code === 'NE_STATEMENT_CHANGED') {
+        return NextResponse.json({ error: err.message }, { status: 409 })
+      }
+      if (format === 'k1' && err instanceof Error && 'code' in err && err.code === 'NE_STATEMENT_IMBALANCE') {
+        return NextResponse.json({ error: err.message }, { status: 422 })
+      }
       opLog.error('ne-bilaga declaration generation failed', err as Error)
       return errorResponseFromCode('TAX_DECL_GENERATION_FAILED', opLog, {
         requestId,
@@ -117,7 +184,7 @@ function encodeISO88591(str: string): Uint8Array {
   const bytes = new Uint8Array(str.length)
   for (let i = 0; i < str.length; i++) {
     const code = str.charCodeAt(i)
-    bytes[i] = code <= 0xFF ? code : 0x3F
+    bytes[i] = code <= 0xff ? code : 0x3f
   }
   return bytes
 }

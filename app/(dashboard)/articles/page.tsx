@@ -1,9 +1,9 @@
 'use client'
 
+import { loadRegister } from '@/lib/api/load-register'
 import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -96,7 +96,6 @@ function ArticlesPageInner() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const { toast } = useToast()
-  const supabase = createClient()
   const t = useTranslations('articles')
   const errorLocale = useLocale() as ErrorLocale
 
@@ -125,17 +124,13 @@ function ArticlesPageInner() {
     [searchParams, sortColumn, sortDir, router, pathname]
   )
 
-  async function fetchArticles() {
+  async function fetchArticles(signal: AbortSignal) {
     if (!company) return
     setIsLoading(true)
-    const { data, error } = await supabase
-      .from('articles')
-      .select('*')
-      .eq('company_id', company.id)
-      .eq('active', true)
-      .order('name', { ascending: true })
-
-    if (error) {
+    const data = await loadRegister<Article>('articles', company.id, signal)
+    if (signal.aborted) return
+    if (!data) {
+      setArticles([])
       toast({
         title: t('load_failed_title'),
         description: t('load_failed_description'),
@@ -150,12 +145,13 @@ function ArticlesPageInner() {
   useEffect(() => {
     // Defer to the next macrotask so the synchronous setState inside
     // fetchArticles does not run directly within the effect body.
+    const controller = new AbortController()
     const timer = setTimeout(() => {
-      fetchArticles()
+      fetchArticles(controller.signal)
     }, 0)
-    return () => clearTimeout(timer)
+    return () => { controller.abort(); clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [company?.id])
 
   // Create runs through useSubmitWithAccountActivation so an ACCOUNTS_NOT_IN_CHART
   // response (revenue account not yet activated) opens the standard

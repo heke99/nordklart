@@ -180,3 +180,31 @@ describe('resolve_company_access_for_user', () => {
     })
   })
 })
+
+describe('user_company_ids candidate selection for joined payroll queries', () => {
+  it('matches the original active company list across direct, overlapping and agency memberships', async () => {
+    const owner = await insertAuthUser()
+    const user = await insertAuthUser()
+    const create = () => insertCompany({createdBy:owner})
+    const [direct, shared, viaAgency, archived, inactive] = await Promise.all(Array.from({length:5}, create))
+    for (const companyId of [direct, shared, archived]) {
+      await insertCompanyMember({companyId,userId:user,role:'viewer'})
+    }
+    await getPool().query('UPDATE public.companies SET archived_at=now() WHERE id=$1',[archived])
+    for (const companyId of [shared, viaAgency, inactive]) {
+      const agencyId = await seedAgency({ownerId:owner,clientCompanyId:companyId})
+      await insertAgencyMember({agencyId,userId:user,role:'accountant',status:companyId===inactive?'suspended':'active'})
+    }
+    const ids = () => withUserContext(user, async c =>
+      (await c.query('SELECT public.user_company_ids() AS id ORDER BY id')).rows.map(row=>row.id))
+    const expected = [direct, shared, viaAgency].sort()
+    expect(await ids()).toEqual(expected)
+    await getPool().query("INSERT INTO public.platform_roles (user_id,role) VALUES ($1,'platform_admin')",[user])
+    const all = await ids()
+    expect(all).toContain(inactive)
+    expect(all).not.toContain(archived)
+    expect(new Set(all).size).toBe(all.length)
+    await getPool().query('UPDATE public.platform_roles SET revoked_at=now() WHERE user_id=$1',[user])
+    expect(await ids()).toEqual(expected)
+  })
+})

@@ -58,22 +58,6 @@ export function useSourceLines(fetcher: ReportSourceFetcher): UseSourceLinesResu
   return { lines, loading, error, load }
 }
 
-/**
- * Drilldown affordance for aggregated report rows.
- *
- * Renders two cells (the chevron-toggle is placed in the calling row; the
- * expansion itself is rendered as a sibling `<tr>` only when expanded).
- * The caller is responsible for placing `<ReportRowExpansion.Toggle>` inside
- * the aggregated row and `<ReportRowExpansion.Panel>` immediately below.
- *
- * Usage:
- *   const expansion = useReportRowExpansion(fetcher)
- *   <tr><td><expansion.Toggle /></td>...</tr>
- *   {expansion.expanded && <expansion.Panel colSpan={6} />}
- *
- * Or use the all-in-one component below where the caller owns the
- * surrounding `<tr>` and just plugs the expansion in.
- */
 export function ReportRowExpansion({
   fetcher,
   colSpan,
@@ -119,13 +103,9 @@ export function ReportRowExpansion({
   )
 }
 
-/**
- * Variant where the toggle and the expansion are placed by the caller. The
- * caller renders `<Toggle />` inside the aggregated `<tr>`, then below
- * conditionally renders `<Panel />` as a sibling `<tr>` so its `<td
- * colSpan={n}>` lines up with the rest of the table.
- */
-export function useReportRowExpansion(fetcher: ReportSourceFetcher, rowId: string) {
+// Returning the native button element keeps keyboard focus through expansion
+// and asynchronous loads. A component declared inside this hook remounts on each render.
+export function useReportRowExpansion(fetcher: ReportSourceFetcher, rowId: string, context: string) {
   const [expanded, setExpanded] = useState(false)
   const { lines, loading, error, load } = useSourceLines(fetcher)
 
@@ -135,15 +115,18 @@ export function useReportRowExpansion(fetcher: ReportSourceFetcher, rowId: strin
     if (next) load()
   }, [expanded, load])
 
-  const Toggle = () => (
+  const contextId = React.useId()
+  const toggleButton = (
     <button
       type="button"
       onClick={toggle}
       aria-expanded={expanded}
       aria-controls={`expansion-${rowId}`}
+      aria-describedby={contextId}
       aria-label={expanded ? 'Dölj verifikat' : 'Visa verifikat'}
       className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
     >
+      <span className="sr-only" id={contextId}>{context}</span>
       {expanded ? (
         <ChevronDown className="h-4 w-4" />
       ) : (
@@ -152,7 +135,7 @@ export function useReportRowExpansion(fetcher: ReportSourceFetcher, rowId: strin
     </button>
   )
 
-  const Panel = ({ colSpan }: { colSpan: number }) =>
+  const renderPanel = (colSpan: number) =>
     expanded ? (
       <ExpansionPanelRow
         colSpan={colSpan}
@@ -163,7 +146,7 @@ export function useReportRowExpansion(fetcher: ReportSourceFetcher, rowId: strin
       />
     ) : null
 
-  return { expanded, Toggle, Panel }
+  return { expanded, toggleButton, renderPanel }
 }
 
 /**
@@ -266,7 +249,7 @@ function ExpansionContent({
         </thead>
         <tbody>
           {lines.map((line) => (
-            <tr key={`${line.voucher_series}-${line.voucher_number}-${line.journal_entry_id}`} className="border-t border-border/40">
+            <tr key={line.journal_entry_line_id ?? line.supplier_invoice_id ?? `${line.voucher_series}-${line.voucher_number}-${line.journal_entry_id}`} className="border-t border-border/40">
               <td className="py-1.5">
                 {line.journal_entry_id ? (
                   <Link
@@ -286,10 +269,10 @@ function ExpansionContent({
                 {line.description}
               </td>
               <td className="py-1.5 text-right tabular-nums">
-                {line.debit > 0 ? formatAmount(line.debit) : ''}
+                {line.debit !== 0 ? formatAmount(line.debit) : ''}
               </td>
               <td className="py-1.5 text-right tabular-nums">
-                {line.credit > 0 ? formatAmount(line.credit) : ''}
+                {line.credit !== 0 ? formatAmount(line.credit) : ''}
               </td>
             </tr>
           ))}

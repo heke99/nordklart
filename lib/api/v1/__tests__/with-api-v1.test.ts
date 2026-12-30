@@ -293,6 +293,60 @@ describe('withApiV1 — company membership', () => {
 })
 
 describe('withApiV1 — idempotency', () => {
+  it('F43 allows preview, one real write and a replay after a lost response using one key', async () => {
+    mockValidate.mockResolvedValue({ userId: 'user-1', companyId: 'company-1', scopes: ['invoices:write'], mode: 'live' })
+    mockServiceClient.mockReturnValue(makeSupabaseStub({ company_id: 'company-1', role: 'owner' }))
+    let saved: unknown = null
+    let writes = 0
+    mockCheckIdempotency.mockImplementation(async () => saved)
+    mockStoreIdempotency.mockImplementation(async (_db, _user, _company, _key, _hash, status, body) => {
+      saved = { status, body }
+    })
+    const handler = withApiV1<CompanyRouteParams>('invoices.create', async (_req, ctx) =>
+      ok(ctx.dryRun ? { preview: true } : { id: ++writes }, { requestId: ctx.requestId, dryRun: ctx.dryRun }),
+    { requireScope: 'invoices:write', requireIdempotencyKey: true })
+    const invoke = (query = '') => handler(makeRequest('https://x.test/api/v1/companies/company-1/invoices' + query, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer nordklart_sk_x', 'Idempotency-Key': 'key-1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ customer_id: 'cust-1' }),
+    }), companyParams('company-1'))
+    expect((await (await invoke('?dry_run=true')).json()).data).toEqual({ preview: true })
+    expect(mockCheckIdempotency).not.toHaveBeenCalled()
+    expect(mockStoreIdempotency).not.toHaveBeenCalled()
+    expect((await (await invoke()).json()).data).toEqual({ id: 1 })
+    const retry = await invoke()
+    expect(retry.headers.get('Idempotent-Replayed')).toBe('true')
+    expect((await retry.json()).data).toEqual({ id: 1 })
+    expect((await (await invoke('?dry_run=true')).json()).data).toEqual({ preview: true })
+    expect(writes).toBe(1)
+    expect(mockStoreIdempotency).toHaveBeenCalledTimes(1)
+    mockCheckIdempotency.mockResolvedValue(null)
+    mockStoreIdempotency.mockResolvedValue(undefined)
+  })
+
+  it.each([201, 202, 204, 402, 409, 422])('F45 replays HTTP %i with identical body and no second write', async status => {
+    mockValidate.mockResolvedValue({ userId: 'user-1', companyId: 'company-1', scopes: ['invoices:write'], mode: 'live' })
+    mockServiceClient.mockReturnValue(makeSupabaseStub({ company_id: 'company-1', role: 'owner' }))
+    const write = vi.fn(async () => status === 204 ? new NextResponse(null, { status }) :
+      NextResponse.json(status >= 400 ? { error: { code: 'TEST', message: 'Test' } } : { data: { id: 'test' } }, { status }))
+    const handler = withApiV1<CompanyRouteParams>('invoices.create', write, { requireScope: 'invoices:write' })
+    const invoke = () => handler(makeRequest('https://x.test/api/v1/companies/company-1/invoices', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer nordklart_sk_x', 'Idempotency-Key': 'test', 'Content-Type': 'application/json' },
+      body: '{}',
+    }), companyParams('company-1'))
+    mockCheckIdempotency.mockResolvedValueOnce(null)
+    const first = await invoke()
+    expect(first.status).toBe(status)
+    const stored = mockStoreIdempotency.mock.calls.at(-1)!
+    mockCheckIdempotency.mockResolvedValueOnce({ status: stored[5], body: stored[6] })
+    const retry = await invoke()
+    expect(retry.status).toBe(status)
+    expect(retry.headers.get('Idempotent-Replayed')).toBe('true')
+    expect(await retry.text()).toBe(await first.text())
+    expect(write).toHaveBeenCalledOnce()
+  })
+
   it('replays a cached response when the idempotency key matches', async () => {
     mockValidate.mockResolvedValue({
       userId: 'user-1',
@@ -542,3 +596,32 @@ describe('truncateIp — privacy-preserving IP logging', () => {
 
 // Suppress unused-import warning — we re-export to keep the type chain visible.
 void mockStoreIdempotency
+
+it('accepts a static companies route without dynamic parameters', async () => {
+  mockValidate.mockResolvedValue({ userId: 'user-1', scopes: ['companies:read'], mode: 'live' })
+  const handler = withApiV1('companies.list', async (_req, ctx) =>
+    ok([], { requestId: ctx.requestId }))
+  const res = await handler(makeRequest('https://x.test/api/v1/companies', {
+    headers: { Authorization: 'Bearer nordklart_sk_x' },
+  }), { params: Promise.resolve(undefined as never) })
+  expect(res.status).toBe(200)
+})
+
+it('only checks and persists the actual write when preview and commit share a key', async () => {
+  mockValidate.mockResolvedValue({ userId: 'user-1', scopes: ['invoices:write'], mode: 'live' })
+  mockServiceClient.mockReturnValue(makeSupabaseStub({ company_id: 'company-1', role: 'owner' }))
+  mockCheckIdempotency.mockResolvedValue(null)
+  const handler = withApiV1<CompanyRouteParams>('invoices.create', async (_req, ctx) =>
+    ok({ preview: ctx.dryRun }, { requestId: ctx.requestId, dryRun: ctx.dryRun }),
+    { requireScope: 'invoices:write' })
+  for (const preview of [true, false]) {
+    const response = await handler(makeRequest('https://x.test/api/v1/companies/company-1/invoices', {
+      method: 'POST', headers: { Authorization: 'Bearer nordklart_sk_x',
+        'Idempotency-Key': 'same-key', 'X-Dry-Run': String(preview), 'Content-Type': 'application/json' },
+      body: '{}',
+    }), companyParams('company-1'))
+    expect(response.status).toBe(200)
+    expect(mockCheckIdempotency).toHaveBeenCalledTimes(preview ? 0 : 1)
+    expect(mockStoreIdempotency).toHaveBeenCalledTimes(preview ? 0 : 1)
+  }
+})

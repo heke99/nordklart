@@ -1,3 +1,7 @@
+import { isCalendarDate } from '../../arsredovisning/annual-deadlines'
+import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { digitalIntegrityProblems } from '../../arsredovisning/k2-integrity'
 /**
  * Pre-flight validation of an iXBRL årsredovisning — local mirror of the
  * Bolagsverket `kontrollera` service (GUIDE.md Appendix E codes).
@@ -37,16 +41,6 @@ const issue = (code: string, severity: 'error' | 'warn', message: string): Prefl
   message,
 })
 
-function monthsBetween(startIso: string, endIso: string): number {
-  const start = new Date(`${startIso}T00:00:00Z`)
-  const end = new Date(`${endIso}T00:00:00Z`)
-  return (
-    (end.getUTCFullYear() - start.getUTCFullYear()) * 12 +
-    (end.getUTCMonth() - start.getUTCMonth()) +
-    (end.getUTCDate() >= start.getUTCDate() ? 0 : -1)
-  )
-}
-
 const RULES: Rule[] = [
   // ---- completeness -------------------------------------------------------
   (input) =>
@@ -70,7 +64,7 @@ const RULES: Rule[] = [
       : issue('1060', 'warn', 'Resultaträkningen verkar sakna belopp — kontrollera att räkenskapsåret innehåller bokförda transaktioner.')
   },
   (input) => {
-    const hasBr = input.totals.tillgangar.current !== 0
+    const hasBr = input.totals.tillgangar.current !== 0 || Object.values(input.br).some(a => a.current !== 0)
     return hasBr
       ? null
       : issue('1064', 'warn', 'Balansräkningen verkar sakna belopp (Summa tillgångar är 0).')
@@ -86,28 +80,43 @@ const RULES: Rule[] = [
       ? issue('1201', 'error', 'Det saknas för- eller efternamn på den eller de som skrivit under årsredovisningen.')
       : null,
   (input) =>
-    input.underskrifter.signers.some((signer) => !signer.signedDate)
+    input.underskrifter.signers.some((signer) => !signer.signedDate || !isCalendarDate(signer.signedDate))
       ? issue('1214', 'error', 'Datum för underskrifter saknas — alla underskrifter måste ha ett datum.')
       : null,
   (input) =>
     !input.faststallelseintyg.signerFirstName.trim() ||
-    !input.faststallelseintyg.signerLastName.trim()
-      ? issue('1169', 'error', 'Namnförtydligandet saknas i fastställelseintyget (välj undertecknare).')
+    !input.faststallelseintyg.signerLastName.trim() ||
+    !input.faststallelseintyg.signerRole.trim()
+      ? issue('1169', 'error', 'Namnförtydligande eller roll saknas i fastställelseintyget (välj undertecknare).')
       : null,
   (input) =>
-    input.faststallelseintyg.arsstammaDatum
+    input.faststallelseintyg.arsstammaDatum && isCalendarDate(input.faststallelseintyg.arsstammaDatum)
       ? null
       : issue('1103', 'error', 'Datum för årsstämman saknas i fastställelseintyget.'),
 
+  (input, today) => {
+    const cert = input.faststallelseintyg
+    if (!cert.accountsAdopted || !cert.dispositionDecision?.trim()) {
+      return issue('ACC-AGM', 'error', 'Fastställelse och stämmans beslut om resultatdisposition krävs.')
+    }
+    if (!cert.certificateDate || !isCalendarDate(cert.certificateDate) || cert.certificateDate > today ||
+        (cert.arsstammaDatum && cert.certificateDate < cert.arsstammaDatum)) {
+      return issue('ACC-CERT', 'error', 'Intygets datum måste ligga mellan stämman och dagens datum.')
+    }
+    return null
+  },
   // ---- date ordering ------------------------------------------------------
   (input, today) =>
     input.period.end >= today
       ? issue('1015', 'error', `Räkenskapsårets sista dag (${input.period.end}) har inte passerats ännu.`)
       : null,
-  (input) =>
-    monthsBetween(input.period.start, input.period.end) >= 18
+  (input) => {
+    const problem = fiscalPeriodProblem(input.period.start, input.period.end)
+    if (problem === 'dates') return issue('ACC-PERIOD', 'error', 'Kontrollera räkenskapsårets datum och ordningsföljd.')
+    return problem === 'length'
       ? issue('1046', 'error', `Räkenskapsåret ${input.period.start} – ${input.period.end} är längre än 18 månader.`)
-      : null,
+      : null
+  },
   (input) =>
     input.faststallelseintyg.arsstammaDatum &&
     input.faststallelseintyg.arsstammaDatum <= input.period.end
@@ -138,6 +147,9 @@ const RULES: Rule[] = [
   },
   (input) => {
     const datering = input.underskrifter.dateringsdatum
+    if (!datering && input.period.start >= '2024-07-01' || datering && (!isCalendarDate(datering) || datering <= input.period.end)) {
+      return issue('ACC-DATE', 'error', 'Ange årsredovisningens datum efter balansdagen.')
+    }
     if (!datering) return null
     const earliest = input.underskrifter.signers.reduce<string | null>(
       (min, signer) =>
@@ -147,7 +159,7 @@ const RULES: Rule[] = [
       null,
     )
     return earliest && datering > earliest
-      ? issue('1232', 'warn', `Datum för årsredovisningen (${datering}) är senare än styrelsens tidigaste underskrift (${earliest}).`)
+      ? issue('1232', 'error', `Datum för årsredovisningen (${datering}) är senare än styrelsens tidigaste underskrift (${earliest}).`)
       : null
   },
   (input) =>
@@ -191,14 +203,16 @@ const RULES: Rule[] = [
   // ---- resultatdisposition ------------------------------------------------
   (input) => {
     const rd = input.forvaltningsberattelse.resultatdisposition
-    return Math.abs(rd.utdelning + rd.balanserasINyRakning - rd.summa) > 1
+    return rd.utdelning + rd.balanserasINyRakning !== rd.summa ||
+      rd.balanseratResultat + rd.overkursfond + rd.aretsResultat !== rd.summa ||
+      rd.summa !== input.totals.frittEgetKapital.current
       ? issue('ACC-DISP', 'error', `Resultatdispositionen går inte ihop: utdelning (${rd.utdelning}) + balanseras (${rd.balanserasINyRakning}) ≠ summa (${rd.summa}).`)
       : null
   },
   (input) => {
     const rd = input.forvaltningsberattelse.resultatdisposition
-    return rd.summa < 0 && rd.utdelning > 0
-      ? issue('ACC-UTD', 'error', 'Utdelning kan inte föreslås när fritt eget kapital är negativt.')
+    return rd.utdelning < 0 || (rd.utdelning > 0 && rd.utdelning > rd.summa)
+      ? issue('ACC-UTD', 'error', 'Utdelningen får inte vara negativ eller överstiga tillgängligt fritt eget kapital.')
       : null
   },
 ]
@@ -207,8 +221,9 @@ export function runPreflightChecks(
   input: IxbrlArsredovisningInput,
   todayIso?: string,
 ): PreflightResult {
-  const today = todayIso ?? new Date().toISOString().slice(0, 10)
-  const issues: PreflightIssue[] = []
+  const today = todayIso ?? stockholmToday()
+  const issues: PreflightIssue[] = digitalIntegrityProblems(input).map(problem =>
+    issue(problem.code, 'error', problem.message))
   for (const rule of RULES) {
     const result = rule(input, today)
     if (result) issues.push(result)

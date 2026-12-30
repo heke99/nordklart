@@ -406,7 +406,6 @@ export async function executeMigration(options: MigrationOptions): Promise<Migra
               country:
                 inv.customer.postalAddress?.countryCode ||
                 (customerType === 'swedish_business' ? 'SE' : null),
-              vat_number_validated: false,
               org_number: customerOrgNumber,
             }
             stub = { key, row: minimalCustomer, waitingInvoiceIndices: [] }

@@ -199,3 +199,18 @@ describe('POST /imports/sie', () => {
     expect(executeSIEImportMock).not.toHaveBeenCalled()
   })
 })
+
+it('fails the operation and preserves the locked-period code on an unsuccessful return', async () => {
+  const { failOperation, completeOperation } = await import('@/lib/api/v1/operations')
+  executeSIEImportMock.mockResolvedValueOnce({
+    success: false, importId: 'imp-1', journalEntriesCreated: 0,
+    errors: ['Importen kunde inte slutföras: SIE_NEXT_PERIOD_LOCKED: closed'],
+  })
+  const response = await callRoute()
+  expect(response.status).toBe(409)
+  expect((await response.json()).error.code).toBe('SIE_NEXT_PERIOD_LOCKED')
+  expect(completeOperation).not.toHaveBeenCalled()
+  expect(failOperation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+    companyId: COMPANY_ID, id: 'op-1', error: expect.objectContaining({ code: 'SIE_NEXT_PERIOD_LOCKED' }),
+  }), expect.anything())
+})

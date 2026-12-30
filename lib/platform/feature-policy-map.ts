@@ -180,12 +180,18 @@ export function isPeriodBoundYearEndOperation(operation: string): boolean {
     || normalized === 'report.balance_sheet'
     || normalized === 'report.income_statement'
     || normalized === 'report.general_ledger'
+    || normalized === 'reports.income_statement.xlsx'
+    || normalized === 'reports.income_statement.pdf'
+    || normalized === 'reports.balance_sheet.xlsx'
+    || normalized === 'reports.balance_sheet.pdf'
+    || normalized === 'reports.general_ledger.xlsx'
     || normalized.startsWith('tax_declaration.')
     // v1 API: year-end closing on a specific fiscal period. The wrapper's
     // company-wide feature check would wrongly deny one-time buyers (their
     // purchase is bound to one fiscal_period_id) — requireYearEndAccess in
     // the route handler resolves subscription OR period purchase correctly.
     || normalized === 'fiscal-periods.year-end'
+    || normalized === 'fiscal-periods.year-end-preview'
   )
 }
 

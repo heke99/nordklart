@@ -1,5 +1,6 @@
 'use client'
 
+import { PensionReview } from './PensionReview'
 import { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -16,19 +17,24 @@ import {
 } from '@/lib/reports/ink2/types'
 
 export function INK2DeclarationView({ periodId }: { periodId: string }) {
+  return <PeriodDeclaration key={periodId} periodId={periodId} />
+}
+
+function PeriodDeclaration({periodId}: {periodId: string}) {
   const [data, setData] = useState<INK2Declaration | null>(null)
   const [loading, setLoading] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const fetchDeclaration = async () => {
+    setData(null)
     setLoading(true)
     setError(null)
     try {
       const res = await fetch(`/api/reports/ink2?period_id=${periodId}`)
       const result = await res.json()
-      if (result.error) {
-        setError(result.error)
+      if (!res.ok || result.error || result.data?.fiscalYear?.id !== periodId) {
+        setError(typeof result.error === 'string' ? result.error : result.error?.message ?? 'Deklarationen för valt år kunde inte läsas.')
       } else {
         setData(result.data)
       }
@@ -94,7 +100,7 @@ export function INK2DeclarationView({ periodId }: { periodId: string }) {
               {loading ? 'Laddar...' : 'Hämta INK2'}
             </Button>
             {data && (
-              <Button variant="outline" onClick={downloadSRU} disabled={downloading}>
+              <Button variant="outline" onClick={downloadSRU} disabled={downloading || Boolean(data.taxAnalysis?.blockerCount)}>
                 <Download className="h-4 w-4 mr-2" />
                 {downloading ? 'Laddar ner...' : 'Ladda ner SRU-filer'}
               </Button>
@@ -245,6 +251,7 @@ export function INK2DeclarationView({ periodId }: { periodId: string }) {
             </CardContent>
           </Card>
 
+          <PensionReview key={data.fiscalYear.id} report={data} refresh={fetchDeclaration} />
           {/* INK2S summary */}
           <Card>
             <CardHeader>
@@ -327,17 +334,18 @@ function INK2DeclarationRow({
   return (
     <>
       <tr
-        className="border-b cursor-pointer hover:bg-muted/50"
-        onClick={() => accounts.length > 0 && setExpanded(!expanded)}
+        className={accounts.length > 0 ? "border-b cursor-pointer hover:bg-muted/50" : "border-b"}
+        onClick={accounts.length > 0 ? () => setExpanded(!expanded) : undefined}
       >
         <td className="py-2">
           <span className="font-mono text-xs bg-muted px-1 rounded mr-2">{code}</span>
-          {label}
-          {accounts.length > 0 && (
-            <span className="text-xs text-muted-foreground ml-2">
-              ({accounts.length} konton)
-            </span>
-          )}
+          {accounts.length > 0 ? (
+            <button type="button" aria-expanded={expanded} aria-label={`Konton för ${code} ${label}`}
+              className="rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+              {label}
+              <span className="text-xs text-muted-foreground ml-2">({accounts.length} konton)</span>
+            </button>
+          ) : label}
         </td>
         <td className="py-2 text-right tabular-nums">
           {formatCurrency(amount)}

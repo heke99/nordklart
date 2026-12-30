@@ -1,0 +1,84 @@
+ID	Vy	Kontroll	Förväntat	Utfall	Status	ms
+EKB-01	/reports/bank-reconciliation	Bankavstämning vid lång historik	Synligt datumfilter	Laddar fortfarande, 0 datumfält	BLOCKED	324678
+EKD-01	/bookkeeping	Öppna betalning	1930 debet 75 och 1510 kredit 75	1930 debet 75 och 1510 kredit 75	PASS	425
+EKD-02	/bookkeeping	Välj från inkorgen	Underlagsdialog	Underlagsdialog	PASS	1551
+EKD-03	/bookkeeping	Skapa ändringsverifikation	Förhandsvisning av original, storno och rättelse	Förhandsvisning av original, storno och rättelse	PASS	938
+EKD-04	/bookkeeping	Avbryt ändring	Ursprunglig visning utan bokning	Ursprunglig visning utan bokning	PASS	637
+EKD-05	/bookkeeping	Kopiera	Fristående kontering med oförändrade summor	Fristående kontering med oförändrade summor	PASS	3827
+EKD-06	/bookkeeping	Granska & skapa	Varna för saknat underlag utan bokföring	Varna för saknat underlag utan bokföring	PASS	3241
+EKD-07	/bookkeeping	Tillbaka	Kopian kvar	Kopian kvar	PASS	593
+EKD-08	/bookkeeping	Lägg till rad	En extra konteringsrad	En extra konteringsrad	PASS	431
+EKD-09	/bookkeeping	Använd mall	Mallväljare visas	Mallväljare visas	PASS	1156
+EKD-10	/bookkeeping	Mallgrupp Bank & finans	Visar Bankavgift	Visar Bankavgift	PASS	1775
+EKD-11	/bookkeeping	Mallgrupp EU-handel	Visar Inköp EU-varor	Visar Inköp EU-varor	PASS	297
+EKD-12	/bookkeeping	Mallgrupp Representation	Visar avdragsgill	Visar avdragsgill	PASS	381
+EKD-13	/bookkeeping	Mallgrupp Lön	Visar Löneutbetalning	Visar Löneutbetalning	PASS	438
+EKD-14	/bookkeeping	Mallgrupp Skattekonto	Visar Insättning skattekonto	Visar Insättning skattekonto	PASS	269
+EKD-15	/bookkeeping	Mallgrupp Moms	Visar Momsredovisning	Visar Momsredovisning	PASS	282
+EKD-16	/bookkeeping	Mallgrupp Bokslut	Visar Överavskrivning	Visar Överavskrivning	PASS	627
+EKD-17	/bookkeeping	Mallgrupp Alla	Visar Bankavgift	Visar Bankavgift	PASS	531
+EKD-18	/bookkeeping	Sök mall	Bara Bankavgift	Bara Bankavgift	PASS	454
+EKD-19	/bookkeeping	Stäng mallväljare med Escape	Kopian oförändrad	Kopian oförändrad	PASS	304
+EKD-20	/bookkeeping	Tillbaka till verifikationer	Lista	Lista	PASS	615
+EKD-21	/bookkeeping	Visa detaljer	Detaljsida med betalningen	Detaljsida med betalningen	PASS	3313
+EKK-01	/bookkeeping	Öppna Kontoplan	Mina konton och BAS-katalog	Mina konton och BAS-katalog	PASS	6614
+EKK-02	/bookkeeping	Klass 1	Konto 1930 synligt	Konto 1930 synligt	PASS	370
+EKK-03	/bookkeeping	Knappar på kontorad 1930	Alla kontroller har namn	3 utan tillgängligt namn	FAIL	60
+EKK-04	/bookkeeping	Sök kontonummer 1930	En bankrad	En bankrad	PASS	299
+EKK-05	/bookkeeping	Eget konto	Tomt formulär blockerar spara	Tomt formulär blockerar spara	PASS	911
+EKK-06	/bookkeeping	Avbryt nytt konto	Sökning kvar	Sökning kvar	PASS	893
+EKK-07	/bookkeeping	BAS-katalog	Samma konto med status Aktiverat	Samma konto med status Aktiverat	PASS	539
+EKK-08	/bookkeeping	Jämför SRU för 1930	SRU 7281	SRU 7212	FAIL	24
+EKK-09	/bookkeeping	Dölj K2-undantagna	Kan växlas och återställas	Kan växlas och återställas	PASS	3083
+EKK-10	/bookkeeping	Sök obefintligt konto	Inga kontorader	Inga kontorader	PASS	406
+EKK-11	/bookkeeping	Rensa katalogsökning	Åtta klasser	Åtta klasser	PASS	175
+EKR-01	/reports	Tabb till varje rapport	17 fokuserbara av 17	0 fokuserbara av 17	FAIL	2870
+EKR-02	/reports	Rapportval med länk eller knapp	17 namngivna kontroller	0 namngivna kontroller	FAIL	16
+EKR-03	/reports	Välj 2026 och öppna Resultatrapport	Resultat enligt SQL -16938.08 kr	Resultat enligt SQL -16938.08 kr	PASS	23463
+EKR-04	/reports/resultatrapport	Exportera Excel	Innehåller beräknat resultat	Innehåller beräknat resultat	PASS	14014
+EKR-05	/reports/resultatrapport	Anpassat	Två datumfält	Två datumfält	PASS	516
+EKR-06	/reports/resultatrapport	Hela året	Datumfälten döljs	Datumfälten döljs	PASS	472
+EKR-07	/reports/resultatrapport	Klicka konto 3001	Huvudbok för ett enda konto, 3001	Huvudbok för ett enda konto, 3001	PASS	20394
+EKR-08	/reports/huvudbok	Exportera Excel efter konto 3001	1 konto, endast 3001	16 konton, även 1930 ja	FAIL	12873
+EKR-09	/reports/huvudbok	Filtrera bokföringskonto utan rader	Tom träfflista	Tom träfflista	PASS	19514
+EKR-10	/reports/huvudbok	Byt konto efter tomt resultat	Filter går att justera	Båda kontofälten dolda	FAIL	140
+EKR-11	/reports/huvudbok	Till rapportbiblioteket	Resultatrapport synlig	Resultatrapport synlig	PASS	3406
+EKT-01	/transactions	Sök obefintlig transaktion	0 träffar	0 träffar	PASS	1257
+EKT-02	/transactions	Sök text i gemener	2 träffar	2 träffar	PASS	333
+EKT-03	/transactions	Rensa sökrutan	2 träffar	2 träffar	PASS	197
+EKT-04	/transactions	Välj flera	Två kryssrutor	Två kryssrutor	PASS	285
+EKT-05	/transactions	Välj första	En vald	En vald	PASS	468
+EKT-06	/transactions	Välj båda	Bokför i klump spärrad över två olika datum	Bokför i klump spärrad över två olika datum	PASS	522
+EKT-07	/transactions	Avmarkera	Inga valda	Inga valda	PASS	595
+EKT-08	/transactions	Avsluta flerval	Åter i listläge	Åter i listläge	PASS	372
+EKT-09	/transactions	Ny transaktion	Obligatoriska fält	Obligatoriska fält	PASS	2151
+EKT-10	/transactions	Ändra valuta i formuläret	EUR	EUR	PASS	956
+EKT-11	/transactions	Stäng formuläret med Escape	Två bankrader kvar	Två bankrader kvar	PASS	347
+EKT-12	/transactions	Fler åtgärder	Fyra menyval	Fyra menyval	PASS	668
+EKT-13	/transactions	Ändra titel	Titeln finns i redigeringsfält	Titeln finns i redigeringsfält	PASS	429
+EKT-14	/transactions	Stäng utan titeländring	Båda rubriker kvar	Båda rubriker kvar	PASS	248
+EKT-15	/transactions	Bokför på första transaktionen	Mallväljare med rätt belopp	Mallväljare med rätt belopp	PASS	556
+EKT-16	/transactions	Sök Kontorsmaterial	En passande mall	En passande mall	PASS	431
+EKT-17	/transactions	Förhandsgranska kontorsmaterial	6110 debet 60, 2641 debet 15, 1930 kredit 75	6110 debet 60, 2641 debet 15, 1930 kredit 75	PASS	822
+EKT-18	/transactions	Byt mall	Tillbaka i mallväljaren	Tillbaka i mallväljaren	PASS	709
+EKT-19	/transactions	Stäng bokföringsdialogen	Oförändrade bankrader	Oförändrade bankrader	PASS	283
+EKT-20	/transactions	Matcha mot leverantörsfaktura	Visar fakturaval och betalning	Visar fakturaval och betalning	PASS	529
+EKT-21	/transactions	Avbryt matchning	Båda bankrader fortfarande obokförda	Båda bankrader fortfarande obokförda	PASS	682
+EKT-22	/transactions	Importera	Importvyn	Importvyn	PASS	3964
+EKV-01	/bookkeeping	Välj räkenskapsår 2026	Sida 1 av 7	Sida 1 av 7	PASS	9283
+EKV-02	/bookkeeping	Nästa sida	20 rader, sida 2	20 rader, sida 2	PASS	2085
+EKV-03	/bookkeeping	Föregående sida	Åter på första sidan	Åter på första sidan	PASS	2315
+EKV-04	/bookkeeping	Datum, äldst först	Först 2026-01-01	Först 2026-01-01	PASS	3030
+EKV-05	/bookkeeping	Verifikat, A1 först	Först A1	Först A1	PASS	3694
+EKV-06	/bookkeeping	Verifikat, senaste först	Först C60	Först C60	PASS	2641
+EKV-07	/bookkeeping	Datum, nyast först	Först 2026-08-14	Först 2026-08-14	PASS	3908
+EKV-08	/bookkeeping	Filtrera serie A	20 totalt, 20 synliga	12 totalt, 12 synliga	FAIL	2335
+EKV-09	/bookkeeping	Filtrera serie C	60 totalt, 20 synliga	8 totalt, 8 synliga	FAIL	2913
+EKV-10	/bookkeeping	Filtrera serie B	60 totalt, 20 synliga	0 totalt, 0 synliga	FAIL	2437
+EKV-11	/bookkeeping	Korrigera tomt seriefilter B	Serie fortfarande valbar	Serieväljaren saknas	FAIL	380
+EKV-12	/bookkeeping	Filtrera serie D	0 totalt, 0 synliga	0 totalt, 0 synliga	PASS	3273
+EKV-13	/bookkeeping	Korrigera tomt seriefilter D	Serie fortfarande valbar	Serieväljaren saknas	FAIL	422
+EKV-14	/bookkeeping	Augusti med Filtrera	7 poster	7 poster	PASS	3915
+EKV-15	/bookkeeping	Endast 14 augusti med Enter	En betalning	En betalning	PASS	2777
+EKV-16	/bookkeeping	Rensa datumfilter	Båda datum tomma och full träffmängd	Båda datum tomma och full träffmängd	PASS	3212
+EKV-17	/bookkeeping	Visa saknade underlag	På och av	På och av	PASS	877

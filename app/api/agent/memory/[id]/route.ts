@@ -27,7 +27,7 @@ import { getCompanyWriteAccess } from '@/lib/access/route-guards'
 
 const PatchSchema = z
   .object({
-    content: z.string().min(2).max(2000).optional(),
+    content: z.string().trim().min(2).max(2000).optional(),
     is_pinned: z.boolean().optional(),
     is_active: z.boolean().optional(),
   })

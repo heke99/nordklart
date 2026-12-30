@@ -63,6 +63,8 @@ interface AbsenceDay {
 interface WorkedDay {
   id: string
   work_date: string
+  start_time?: string | null
+  end_time?: string | null
   hours: number
   notes: string | null
 }
@@ -93,6 +95,7 @@ export interface SalaryCalendarProps {
   employeeId: string
   /** Hourly employees get the worked-hours overlay + actions; monthly only see absence. */
   salaryType: SalaryType
+  employmentDegree?: number
   /** Pay period start (YYYY-MM-DD). The calendar opens on this month. */
   periodStart: string
   /** Pay period end (YYYY-MM-DD). */
@@ -112,6 +115,7 @@ export interface SalaryCalendarProps {
 export function SalaryCalendar({
   employeeId,
   salaryType,
+  employmentDegree = 100,
   periodStart,
   periodEnd,
   salaryRunEmployeeId,
@@ -530,6 +534,7 @@ export function SalaryCalendar({
       )}
       {bulkMode === 'absence' && (
         <BulkAbsenceDialog
+          defaultHours={Math.round(8 * employmentDegree) / 100}
           employeeId={employeeId}
           dates={Array.from(selected).sort()}
           salaryRunEmployeeId={salaryRunEmployeeId}
@@ -583,6 +588,8 @@ function BulkWorkedDialog({
   onSaved,
 }: BulkWorkedDialogProps) {
   const [hours, setHours] = useState<string>('8')
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
   const [notes, setNotes] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -615,12 +622,15 @@ function BulkWorkedDialog({
         onSaved([])
         return
       }
+      if (Boolean(startTime) !== Boolean(endTime)) throw new Error('Ange både starttid och sluttid.')
       const res = await fetch(`/api/salary/employees/${employeeId}/worked-hours/batch`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           dates,
           hours: hoursNum,
+          start_time: startTime || undefined,
+          end_time: endTime || undefined,
           notes: notes.trim() || undefined,
           salary_run_employee_id: salaryRunEmployeeId,
         }),
@@ -670,6 +680,24 @@ function BulkWorkedDialog({
             </p>
           </div>
 
+          {!isClear && (
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="grid min-w-0 gap-1 text-xs font-medium">
+                  Starttid
+                  <input className="min-w-0 rounded-md border p-2" type="time" value={startTime} onChange={e => setStartTime(e.target.value)} />
+                </label>
+                <label className="grid min-w-0 gap-1 text-xs font-medium">
+                  Sluttid
+                  <input className="min-w-0 rounded-md border p-2" type="time" value={endTime} onChange={e => setEndTime(e.target.value)} />
+                </label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Ange tider för OB. Utan tider räknas passet som dagtid och eventuella tidigare klockslag tas bort.
+              </p>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <label className="text-xs font-medium" htmlFor="bulk-w-notes">Anteckning (valfri)</label>
             <textarea
@@ -717,6 +745,7 @@ function BulkWorkedDialog({
 // ─── Bulk absence dialog ────────────────────────────────────────────
 
 interface BulkAbsenceDialogProps {
+  defaultHours: number
   employeeId: string
   dates: string[]
   salaryRunEmployeeId?: string
@@ -725,6 +754,7 @@ interface BulkAbsenceDialogProps {
 }
 
 function BulkAbsenceDialog({
+  defaultHours,
   employeeId,
   dates,
   salaryRunEmployeeId,
@@ -732,7 +762,7 @@ function BulkAbsenceDialog({
   onSaved,
 }: BulkAbsenceDialogProps) {
   const [absenceType, setAbsenceType] = useState<AbsenceType>('sick')
-  const [hours, setHours] = useState<string>('8')
+  const [hours, setHours] = useState(String(defaultHours))
   const [notes, setNotes] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -791,7 +821,7 @@ function BulkAbsenceDialog({
           <DialogTitle>Frånvaro</DialogTitle>
           <DialogDescription>
             {dates.length} {dates.length === 1 ? 'dag' : 'dagar'} markeras som frånvaro.
-            Sjuklöneberäkning, karensavdrag och AGI-rapportering härleds automatiskt.
+            Ange de schemalagda timmar som personen missar. Förslaget bygger på fem lika långa arbetsdagar. Registrera pass med olika längd var för sig.
           </DialogDescription>
         </DialogHeader>
 
@@ -813,9 +843,9 @@ function BulkAbsenceDialog({
             <input
               id="bulk-a-hours"
               type="number"
-              min={0.5}
+              min={0.01}
               max={24}
-              step={0.5}
+              step={0.01}
               value={hours}
               onChange={(e) => setHours(e.target.value)}
               className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm tabular-nums shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -950,7 +980,9 @@ function DayInspectorDialog({
                 <Clock className="h-4 w-4 text-emerald-700" />
                 <div>
                   <div className="font-medium">Arbetad tid</div>
-                  <div className="text-xs text-muted-foreground tabular-nums">{worked.hours} timmar</div>
+                  <div className="text-xs text-muted-foreground tabular-nums">{worked.hours} timmar
+                    {worked.start_time && worked.end_time && ` · ${worked.start_time.slice(0, 5)}–${worked.end_time.slice(0, 5)}`}
+                  </div>
                   {worked.notes && <div className="text-xs text-muted-foreground italic">{worked.notes}</div>}
                 </div>
               </div>

@@ -1,10 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useCompany } from '@/contexts/CompanyContext'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { stockholmToday as todayIso } from '@/lib/dates/stockholm'
+import { parseReportDateRange } from '@/lib/reports/date-range'
 import { cn } from '@/lib/utils'
 
 export type DateRangeValue = {
@@ -28,17 +30,6 @@ interface Props {
 const STORAGE_KEY_PREFIX = 'Nordklart:report-range-preset:'
 
 const PRESETS: Preset[] = ['full_year', 'ytd', 'this_month', 'last_month', 'this_quarter', 'custom']
-
-function todayIso(): string {
-  // Local calendar date — using toISOString() returns UTC, which falls a day
-  // behind for Swedish users between midnight and 01:00/02:00 local time and
-  // would silently truncate "today" from YTD / this-month / this-quarter.
-  const d = new Date()
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
 
 function clampToPeriod(date: string, periodStart: string, periodEnd: string): string {
   if (date < periodStart) return periodStart
@@ -69,7 +60,7 @@ function resolvePreset(
     return { fromDate: periodStart, toDate: to }
   }
 
-  const ref = new Date(reference)
+  const ref = new Date(reference + 'T12:00:00')
   // Same UTC pitfall as todayIso(): Date.toISOString() returns UTC, so a
   // local Date constructed via `new Date(y, m, d)` round-trips to the wrong
   // calendar day in any timezone west of UTC. Use the local components.
@@ -128,6 +119,10 @@ export function ReportDateRange({
   // Extracted so the memoized callback depends on the primitive id — the
   // compiler otherwise infers the whole `company` object as the dependency.
   const companyId = company?.id
+  const inputId = useId()
+  const invalidOrder = Boolean(value.fromDate && value.toDate && value.fromDate > value.toDate)
+  const errorId = inputId + '-error'
+  const customKey = `${STORAGE_KEY_PREFIX}${companyId}:${periodStart}:${periodEnd}`
   const [preset, setPreset] = useState<Preset>('ytd')
 
   // Restore last-used preset per company, then resolve it against the
@@ -140,14 +135,30 @@ export function ReportDateRange({
     const timer = setTimeout(() => {
       const stored = window.localStorage.getItem(STORAGE_KEY_PREFIX + companyId) as Preset | null
       const initial: Preset = stored && PRESETS.includes(stored) ? stored : 'ytd'
-      setPreset(initial)
-      if (initial !== 'custom') {
-        onChange(resolvePreset(initial, periodStart, periodEnd, todayIso()))
+      if (initial === 'custom') {
+        const saved = new URLSearchParams(window.localStorage.getItem(customKey) ?? '')
+        const parsed = parseReportDateRange(saved, { period_start: periodStart, period_end: periodEnd })
+        if (parsed.ok && (parsed.range.fromDate || parsed.range.toDate)) {
+          setPreset('custom')
+          onChange(parsed.range)
+          return
+        }
       }
+      const next = initial === 'custom' ? 'full_year' : initial
+      setPreset(next)
+      onChange(resolvePreset(next, periodStart, periodEnd, todayIso()))
     }, 0)
     return () => clearTimeout(timer)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, periodStart, periodEnd])
+
+  const applyCustom = useCallback((range: DateRangeValue) => {
+    const params = new URLSearchParams()
+    if (range.fromDate) params.set('from_date', range.fromDate)
+    if (range.toDate) params.set('to_date', range.toDate)
+    if (companyId) window.localStorage.setItem(customKey, params.toString())
+    onChange(range)
+  }, [companyId, customKey, onChange])
 
   const handlePreset = useCallback(
     (next: Preset) => {
@@ -158,23 +169,24 @@ export function ReportDateRange({
       if (next === 'custom') {
         // Seed the custom inputs with whatever is currently active so the
         // user can nudge them rather than start from scratch.
-        if (!value.fromDate && !value.toDate) {
-          onChange({ fromDate: periodStart, toDate: clampToPeriod(todayIso(), periodStart, periodEnd) })
-        }
+        applyCustom({
+          fromDate: value.fromDate ?? periodStart,
+          toDate: value.toDate ?? periodEnd,
+        })
         return
       }
       onChange(resolvePreset(next, periodStart, periodEnd, todayIso()))
     },
-    [companyId, onChange, periodEnd, periodStart, value.fromDate, value.toDate],
+    [applyCustom, companyId, onChange, periodEnd, periodStart, value.fromDate, value.toDate],
   )
 
   const handleFromChange = (raw: string) => {
     const next = raw ? clampToPeriod(raw, periodStart, periodEnd) : undefined
-    onChange({ fromDate: next, toDate: value.toDate })
+    applyCustom({ fromDate: next, toDate: value.toDate })
   }
   const handleToChange = (raw: string) => {
     const next = raw ? clampToPeriod(raw, periodStart, periodEnd) : undefined
-    onChange({ fromDate: value.fromDate, toDate: next })
+    applyCustom({ fromDate: value.fromDate, toDate: next })
   }
 
   const presetLabels: Record<Preset, string> = useMemo(
@@ -201,6 +213,7 @@ export function ReportDateRange({
             <button
               key={p}
               type="button"
+              aria-pressed={active}
               onClick={() => handlePreset(p)}
               className={cn(
                 'px-3 py-1.5 text-xs rounded-md border transition-colors duration-150',
@@ -217,9 +230,12 @@ export function ReportDateRange({
       {preset === 'custom' && (
         <div className="flex flex-wrap items-end gap-3 mt-1">
           <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">{t('date_range_from')}</Label>
+            <Label htmlFor={inputId + '-from'} className="text-xs text-muted-foreground">{t('date_range_from')}</Label>
             <Input
+              id={inputId + '-from'}
               type="date"
+              aria-invalid={invalidOrder || undefined}
+              aria-describedby={invalidOrder ? errorId : undefined}
               min={periodStart}
               max={periodEnd}
               value={value.fromDate ?? ''}
@@ -228,9 +244,12 @@ export function ReportDateRange({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">{t('date_range_to')}</Label>
+            <Label htmlFor={inputId + '-to'} className="text-xs text-muted-foreground">{t('date_range_to')}</Label>
             <Input
+              id={inputId + '-to'}
               type="date"
+              aria-invalid={invalidOrder || undefined}
+              aria-describedby={invalidOrder ? errorId : undefined}
               min={periodStart}
               max={periodEnd}
               value={value.toDate ?? ''}
@@ -238,6 +257,11 @@ export function ReportDateRange({
               className="w-[160px] tabular-nums"
             />
           </div>
+          {invalidOrder && (
+            <p role="alert" id={errorId} className="w-full text-sm text-destructive">
+              {t('date_range_invalid_order')}
+            </p>
+          )}
         </div>
       )}
     </div>

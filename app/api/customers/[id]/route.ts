@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { validateBody } from '@/lib/api/validate'
 import { UpdateCustomerSchema } from '@/lib/api/schemas'
-import { validateVatNumber } from '@/lib/vat/vies-client'
+import { updateCustomer } from '@/lib/customers/update-customer'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { hydrateCustomerRow, personalNumberColumns } from '@/lib/customers/personal-number'
@@ -61,6 +61,7 @@ export const PATCH = withRouteContext(
     const body = result.data
 
     const updateData: Record<string, unknown> = {}
+    if (body.archived_at === null) updateData.archived_at = null
     if (body.name !== undefined) updateData.name = body.name
     if (body.customer_type !== undefined) updateData.customer_type = body.customer_type
     if (body.email !== undefined) updateData.email = body.email
@@ -80,15 +81,14 @@ export const PATCH = withRouteContext(
       Object.assign(updateData, personalNumberColumns(body.personal_number))
     }
 
-    const { data, error } = await supabase
-      .from('customers')
-      .update(updateData)
-      .eq('id', id)
-      .eq('company_id', companyId)
-      .select()
-      .single()
-
+    const { data, error, conflict } = await updateCustomer(supabase, companyId!, id, updateData, '*', opLog)
+    if (conflict) return errorResponseFromCode('CONFLICT', opLog, {
+      requestId,
+      messageSv: 'Kundens momsuppgifter ändrades under kontrollen. Läs in kunden igen innan du sparar.',
+      messageEn: 'The customer VAT details changed during validation. Reload the customer before saving.',
+    })
     if (error) {
+      if (error.code === 'PGRST116') return errorResponseFromCode('CUSTOMER_NOT_FOUND', opLog, { requestId })
       if (error.code === '23505') {
         return errorResponseFromCode('CUSTOMER_DUPLICATE_ORG_NUMBER', opLog, {
           requestId,
@@ -102,38 +102,7 @@ export const PATCH = withRouteContext(
       })
     }
 
-    // Re-run VIES validation when the VAT number changes on an EU business
-    // customer (non-blocking).
-    const isEuBusiness = (body.customer_type || data.customer_type) === 'eu_business'
-    if (body.vat_number !== undefined && isEuBusiness) {
-      try {
-        if (body.vat_number) {
-          const vatResult = await validateVatNumber(body.vat_number)
-          const validatedAt = vatResult.valid ? new Date().toISOString() : null
-          await supabase
-            .from('customers')
-            .update({
-              vat_number_validated: vatResult.valid,
-              vat_number_validated_at: validatedAt,
-            })
-            .eq('id', id)
-            .eq('company_id', companyId)
-          data.vat_number_validated = vatResult.valid
-          data.vat_number_validated_at = validatedAt
-        } else {
-          await supabase
-            .from('customers')
-            .update({ vat_number_validated: false, vat_number_validated_at: null })
-            .eq('id', id)
-            .eq('company_id', companyId)
-          data.vat_number_validated = false
-          data.vat_number_validated_at = null
-        }
-      } catch (err) {
-        opLog.warn('auto-VIES validation failed on customer update', err as Error)
-      }
-    }
-
+    if (!data) return errorResponseFromCode('CUSTOMER_NOT_FOUND', opLog, { requestId })
     return NextResponse.json({ data })
   },
   { requireWrite: true },

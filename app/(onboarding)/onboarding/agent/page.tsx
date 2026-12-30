@@ -1,6 +1,9 @@
 import { createClient } from '@/lib/supabase/server'
+import Link from 'next/link'
+import { getCompanyWriteAccess } from '@/lib/access/route-guards'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
+import { isAiConfigured } from '@/lib/agent/availability'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { ensureTicSnapshot } from '@/lib/agent/composer/tic-fetch'
 import AgentOnboarding from '@/components/onboarding/agent/AgentOnboarding'
@@ -25,12 +28,24 @@ export default async function AgentOnboardingPage() {
   // build flow on this page would call TIC and the gated composer stream,
   // both of which 403. Send them back to the dashboard where the demo
   // assistant is already visible via the sheet preview.
-  const { data: settingsForSandbox } = await supabase
+  const { data: settingsForSandbox, error: sandboxError } = await supabase
     .from('company_settings')
     .select('is_sandbox')
     .eq('company_id', companyId)
     .maybeSingle()
   if (settingsForSandbox?.is_sandbox) redirect('/app')
+  const access = sandboxError ? null : await getCompanyWriteAccess(supabase, companyId)
+  if (!access) {
+    return (
+      <main className="mx-auto max-w-lg space-y-4 p-6">
+        <h1 className="text-xl font-semibold">Profilguiden är inte tillgänglig</h1>
+        <p>{sandboxError
+          ? 'Företagets inställningar kunde inte läsas. Försök igen senare.'
+          : 'Du behöver skrivbehörighet för att skapa eller bekräfta företagets assistentprofil.'}</p>
+        <Link href="/app" className="underline">Till översikten</Link>
+      </main>
+    )
+  }
 
   // Trigger the TIC live-fetch + cache before the field-resolving query
   // below. ensureTicSnapshot is fast on cache-hit (single SELECT) and
@@ -54,7 +69,7 @@ export default async function AgentOnboardingPage() {
   // company_settings is a separate fetch because it carries the onboarding-
   // form data (moms_period, fiscal_year_start_month, f_skatt, city, …) that
   // never makes it onto `companies` proper.
-  const [{ data: company }, { data: profile }, { data: existingProfile }, { data: settings }] =
+  const [{ data: company }, { data: profile }, { data: existingProfile, error: profileError }, { data: settings }] =
     await Promise.all([
       supabase
         .from('companies')
@@ -64,13 +79,13 @@ export default async function AgentOnboardingPage() {
       supabase.from('profiles').select('full_name').eq('id', user.id).single(),
       supabase
         .from('agent_profiles')
-        .select('company_id, profile_summary, verified_at')
+        .select('company_id, profile_summary, verified_at, display_name, avatar_id, field_overrides, horizontal_atoms, vertical_atoms, modifier_atoms, verification_questions, composer_model, composed_at')
         .eq('company_id', companyId)
         .maybeSingle(),
       supabase
         .from('company_settings')
         .select(
-          'city, address_line1, postal_code, f_skatt, vat_registered, moms_period, fiscal_year_start_month, employee_count, has_employees',
+          'city, address_line1, postal_code, f_skatt, vat_registered, moms_period, fiscal_year_start_month',
         )
         .eq('company_id', companyId)
         .maybeSingle(),
@@ -78,10 +93,16 @@ export default async function AgentOnboardingPage() {
 
   if (!company) redirect('/onboarding')
 
+  if (profileError) throw new Error('Assistentprofilen kunde inte läsas.')
   const firstName = profile?.full_name?.split(' ')[0] ?? null
   // Pre-render-friendly snapshot of company info — used to seed Phase B fields
   // before the stream completes so the layout doesn't jump.
   const initialFields = buildInitialFields(company, settings)
+  const overrides = existingProfile?.field_overrides as Record<string, { value?: unknown }> | null
+  for (const key of ['entity_type_label', 'city', 'fiscal_period', 'vat_period', 'f_skatt', 'employees'] as const) {
+    const value = overrides?.[key]?.value
+    if (typeof value === 'string') initialFields[key] = value
+  }
 
   // Atom titles — slug-derived labels look ugly ("Konsult It",
   // "Single Shareholder Ab Fmb"). Fetch the registry titles once and pass them
@@ -104,8 +125,8 @@ export default async function AgentOnboardingPage() {
         firstName={firstName}
         initialFields={initialFields}
         atomTitles={atomTitles}
-        alreadyVerified={Boolean(existingProfile?.verified_at)}
-        existingSummary={existingProfile?.profile_summary ?? null}
+        canInterview={isAiConfigured()}
+        existingProfile={existingProfile}
       />
     </main>
   )
@@ -133,8 +154,6 @@ interface CompanySettingsForPhaseB {
   vat_registered: boolean | null
   moms_period: string | null
   fiscal_year_start_month: number | null
-  employee_count: number | null
-  has_employees: boolean | null
 }
 
 function buildInitialFields(
@@ -198,11 +217,7 @@ function buildInitialFields(
     if (!fiscalPeriod && settings.fiscal_year_start_month != null) {
       fiscalPeriod = fiscalYearLabel(settings.fiscal_year_start_month)
     }
-    if (!employees && settings.employee_count != null) {
-      employees = String(settings.employee_count)
-    } else if (!employees && settings.has_employees != null) {
-      employees = settings.has_employees ? 'Ja' : 'Nej'
-    }
+
   }
 
   return {

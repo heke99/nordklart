@@ -1,3 +1,7 @@
+import { salaryPaymentProblem } from '@/lib/salary/payment/payment-day'
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
+import { effectivePay } from '@/lib/salary/effective-pay'
+import { salaryAccount } from '@/lib/salary/payment/employee-bank'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -43,6 +47,16 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
       return NextResponse.json({ error: 'Betalfil kan bara genereras efter godkännande' }, { status: 400 })
     }
 
+    const paymentProblem = salaryPaymentProblem(run.payment_date)
+    if (paymentProblem) {
+      return errorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId,
+        status: 409,
+        messageSv: paymentProblem,
+        messageEn: 'Check the payroll date. It must be a valid Swedish banking day and cannot be in the past.',
+      })
+    }
+
     // Load company + settings
     const { data: company } = await supabase
       .from('companies')
@@ -65,25 +79,39 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     }
 
     // Load employees
-    const { data: runEmployees } = await supabase
+    const { data: runEmployees, count, error: rosterError } = await supabase
       .from('salary_run_employees')
-      .select('*, employee:employees(first_name, last_name, clearing_number, bank_account_number)')
+      .select('*, employee:employees(first_name, last_name, clearing_number, bank_account_number)', { count: 'exact' })
       .eq('salary_run_id', id)
+      .eq('company_id', companyId)
 
-    if (!runEmployees || runEmployees.length === 0) {
+    if (rosterError || !runEmployees || runEmployees.length !== count) {
+      return errorResponseFromCode('SALARY_ROSTER_INCOMPLETE', ctx.log, { requestId: ctx.requestId })
+    }
+    if (runEmployees.length === 0) {
       return NextResponse.json({ error: 'Inga anställda i lönekörningen' }, { status: 400 })
     }
 
     // Validate all employees have bank accounts
-    const missingBank = runEmployees.filter(sre => {
-      const emp = sre.employee as { clearing_number: string | null; bank_account_number: string | null } | null
-      return !emp?.clearing_number || !emp?.bank_account_number
+    const payments = runEmployees.map(sre => ({ sre, pay: effectivePay(sre) }))
+    if (payments.some(({pay}) => !pay.valid)) {
+      return NextResponse.json({ error: 'Ogiltigt skatteavdrag eller negativ nettolön' }, { status: 400 })
+    }
+    const recipients = payments.filter(({pay}) => pay.net > 0)
+    if (!recipients.length) {
+      return NextResponse.json({ error: 'Inga positiva belopp att betala ut' }, { status: 400 })
+    }
+    const invalidRecipients = recipients.flatMap(({sre}) => {
+      const emp = sre.employee as { first_name: string; last_name: string; clearing_number: string | null; bank_account_number: string | null } | null
+      if (!emp) return ['Okänd anställd']
+      return salaryAccount(emp.clearing_number, emp.bank_account_number) ? [] : [`${emp.first_name} ${emp.last_name}`]
     })
 
-    if (missingBank.length > 0) {
-      return NextResponse.json({
-        error: `${missingBank.length} anställd(a) saknar bankkontouppgifter`,
-      }, { status: 400 })
+    if (invalidRecipients.length > 0) {
+      return NextResponse.json(
+        { error: `Bankuppgifter saknas eller är ogiltiga för ${invalidRecipients.join(', ')}` },
+        { status: 400 }
+      )
     }
 
     const companyData: Pain001CompanyData = {
@@ -93,20 +121,14 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
       bic: settings.bic,
     }
 
-    const employees: Pain001Employee[] = runEmployees
-      .map(sre => {
-        const effectiveNet =
-          sre.net_salary + (sre.tax_withheld - (sre.tax_withheld_override ?? sre.tax_withheld))
-        return { sre, effectiveNet }
-      })
-      .filter(({ effectiveNet }) => effectiveNet > 0)
-      .map(({ sre, effectiveNet }) => {
+    const employees: Pain001Employee[] = recipients
+      .map(({ sre, pay }) => {
         const emp = sre.employee as { first_name: string; last_name: string; clearing_number: string; bank_account_number: string }
         return {
           name: `${emp.first_name} ${emp.last_name}`,
           clearingNumber: emp.clearing_number,
           bankAccountNumber: emp.bank_account_number,
-          netSalary: effectiveNet,
+          netSalary: pay.net,
         }
       })
 

@@ -2,7 +2,7 @@
  * POST /api/v1/companies/{companyId}/journal-entries/{id}/correct
  *
  * 3-step correction flow per Bokföringslagen (BFL 5 kap 5 §): the original
- * stays posted, a storno reversal nullifies it, and a corrected entry is
+ * stays visible with status reversed, a storno reversal nullifies it, and a corrected entry is
  * posted with the new lines. All three remain in the verifikationsserie,
  * linked via reverses_id, reversed_by_id, and correction_of_id.
  *
@@ -22,7 +22,8 @@ import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { checkPeriodLock } from '@/lib/api/v1/check-period-lock'
 import { CorrectJournalEntrySchema } from '@/lib/api/schemas'
 import { validateBalance } from '@/lib/bookkeeping/engine'
-import { correctEntry } from '@/lib/core/bookkeeping/storno-service'
+import type { JournalEntry } from '@/types'
+import { correctEntry, prepareCorrection } from '@/lib/core/bookkeeping/storno-service'
 import { isBookkeepingError } from '@/lib/bookkeeping/errors'
 
 const JournalEntryCorrected = z.object({
@@ -44,12 +45,12 @@ registerEndpoint({
   useWhen:
     'You need to amend a posted verifikation. Use this rather than /reverse when the entry is being REPLACED with new lines — /reverse just nullifies.',
   doNotUseFor:
-    'Drafts (no voucher_number — cancel via dashboard). Already-corrected entries (the chain only supports one correction; correct the latest in the chain).',
+    'Drafts (no voucher_number — cancel via dashboard). Already-corrected entries (correct the latest posted entry in the chain).',
   pitfalls: [
     'Idempotency-Key is mandatory.',
     'The new lines must balance. JOURNAL_ENTRY_NOT_BALANCED if not.',
     'The original\'s entry_date and fiscal_period_id are inherited. If the original\'s period has been locked since posting, the call returns PERIOD_LOCKED.',
-    'Three voucher numbers are advanced in this call: the original (already burned), the reversal, and the corrected. The series stays unbroken.',
+    'Only the reversal and corrected entry receive new voucher numbers. The original keeps its number and changes status to reversed.',
   ],
   example: {
     request: {
@@ -122,7 +123,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     // CANNOT_CORRECT_NON_POSTED otherwise but we want the structured envelope).
     const { data: original, error: fetchErr } = await ctx.supabase
       .from('journal_entries')
-      .select('id, status, entry_date, voucher_series')
+      .select('*, lines:journal_entry_lines(*)')
       .eq('company_id', ctx.companyId!)
       .eq('id', entryId)
       .maybeSingle()
@@ -131,7 +132,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     if (!original) {
       return v1ErrorResponseFromCode('JOURNAL_ENTRY_NOT_FOUND', ctx.log, { requestId: ctx.requestId })
     }
-    const typed = original as { id: string; status: string; entry_date: string; voucher_series: string }
+    const typed = original as JournalEntry
     if (typed.status !== 'posted') {
       return v1ErrorResponseFromCode('CANNOT_CORRECT_NON_POSTED', ctx.log, {
         requestId: ctx.requestId,
@@ -157,27 +158,30 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       })
     }
 
-    if (ctx.dryRun) {
-      return dryRunPreview(
-        {
-          original_id: entryId,
-          would_create_reversal: true,
-          would_create_corrected: true,
-          voucher_series: typed.voucher_series,
-          inherited_entry_date: typed.entry_date,
-          new_lines_balance: { debit: balance.totalDebit, credit: balance.totalCredit },
-        },
-        { requestId: ctx.requestId, log: ctx.log },
-      )
-    }
-
+    const options = { preloadedOriginal: typed }
     try {
+      if (ctx.dryRun) {
+        await prepareCorrection(ctx.supabase, ctx.companyId!, entryId, lines, options)
+        return dryRunPreview(
+          {
+            original_id: entryId,
+            would_create_reversal: true,
+            would_create_corrected: true,
+            voucher_series: typed.voucher_series,
+            inherited_entry_date: typed.entry_date,
+            new_lines_balance: { debit: balance.totalDebit, credit: balance.totalCredit },
+          },
+          { requestId: ctx.requestId, log: ctx.log },
+        )
+      }
+
       const { reversal, corrected } = await correctEntry(
         ctx.supabase,
         ctx.companyId!,
         ctx.userId,
         entryId,
         lines,
+        options,
       )
       return ok(
         {

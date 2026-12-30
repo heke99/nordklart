@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Pencil, X, Loader2, ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -22,18 +22,20 @@ interface InitialFields {
 }
 
 interface ProfilePayload {
+  display_name?: string | null
+  avatar_id?: string | null
   company_id: string
   horizontal_atoms: string[]
   vertical_atoms: string[]
   modifier_atoms: string[]
-  is_multi_vertical: boolean
+  is_multi_vertical?: boolean
   profile_summary: string
   // Still carried from the composer + stored on the profile row, but no
   // longer surfaced as a form step here — the Phase C chat intake owns the
   // questions now (reads them server-side). Kept on the type so the payload
   // shape stays aligned with the stream event.
   verification_questions: string[]
-  uncertainty_notes: string[]
+  uncertainty_notes?: string[]
   composer_model: string
   composed_at: string
 }
@@ -47,6 +49,7 @@ interface Props {
   // ids fall through to deriveSlugTitle which is intentionally minimal.
   atomTitles: Record<string, string>
   profile: ProfilePayload | null
+  canInterview: boolean
   onVerified: () => void
 }
 
@@ -70,6 +73,7 @@ export default function ReviewCard({
   initialFields,
   atomTitles,
   profile,
+  canInterview,
   onVerified,
 }: Props) {
   // Field-edit state. The pencil affordances let the user override anything
@@ -83,8 +87,11 @@ export default function ReviewCard({
   const [vertical, setVertical] = useState<string[]>(profile?.vertical_atoms ?? [])
   const [modifier, setModifier] = useState<string[]>(profile?.modifier_atoms ?? [])
   // Agent identity — name shown on the FAB, avatar shown alongside.
-  const [displayName, setDisplayName] = useState('')
-  const [avatarId, setAvatarId] = useState<string>(AVATAR_OPTIONS[0].id)
+  const requestId = useRef<string | null>(null)
+  const initialName = profile?.display_name ?? ''
+  const initialAvatar = profile?.avatar_id ?? AVATAR_OPTIONS[0].id
+  const [displayName, setDisplayName] = useState(initialName)
+  const [avatarId, setAvatarId] = useState<string>(initialAvatar)
   const [seedMemory, setSeedMemory] = useState('')
   const [verifying, setVerifying] = useState(false)
   const [verifyError, setVerifyError] = useState<string | null>(null)
@@ -103,6 +110,11 @@ export default function ReviewCard({
   const agentName = displayName.trim() || 'din assistent'
 
   async function handleVerify() {
+    if (verifying) return
+    if (seedMemory.trim().length === 1 || seedMemory.trim().length > 2000) {
+      setVerifyError('Ange 2–2 000 tecken eller töm anteckningen.')
+      return
+    }
     setVerifying(true)
     setVerifyError(null)
     try {
@@ -119,10 +131,7 @@ export default function ReviewCard({
         !arrEq(modifier, profile?.modifier_atoms ?? [])
       const summaryChanged = summary !== (profile?.profile_summary ?? '')
       const trimmedName = displayName.trim()
-      // Identity is always persisted on first verify so the FAB picks it up
-      // immediately. If the user typed nothing, we leave display_name null
-      // (UI falls back to "min revisor").
-      const identityChanged = trimmedName.length > 0 || avatarId !== AVATAR_OPTIONS[0].id
+      const identityChanged = trimmedName !== initialName || avatarId !== initialAvatar
 
       if (Object.keys(changedFields).length > 0 || atomsChanged || summaryChanged || identityChanged) {
         const patchBody: Record<string, unknown> = { company_id: companyId }
@@ -135,10 +144,8 @@ export default function ReviewCard({
           }
         }
         if (summaryChanged) patchBody.profile_summary = summary
-        if (identityChanged) {
-          patchBody.display_name = trimmedName.length > 0 ? trimmedName : null
-          patchBody.avatar_id = avatarId
-        }
+        if (trimmedName !== initialName) patchBody.display_name = trimmedName || null
+        if (avatarId !== initialAvatar) patchBody.avatar_id = avatarId
         const res = await fetch('/api/agent/profile', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -151,11 +158,13 @@ export default function ReviewCard({
       }
 
       if (seedMemory.trim().length > 1) {
-        await fetch('/api/agent/memory', {
+        requestId.current ??= crypto.randomUUID()
+        const saved = await fetch('/api/agent/memory', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             company_id: companyId,
+            request_id: requestId.current,
             content: seedMemory.trim(),
             kind: 'fact',
             source: 'user_taught',
@@ -163,6 +172,9 @@ export default function ReviewCard({
             relevance_score: 1.0,
           }),
         })
+        if (!saved.ok) throw new Error('Anteckningen kunde inte sparas. Kontrollera texten och försök igen.')
+        setSeedMemory('')
+        requestId.current = null
       }
 
       const verifyRes = await fetch('/api/agent/profile/verify', {
@@ -187,7 +199,9 @@ export default function ReviewCard({
   const stepSubtitle =
     step === 1
       ? 'Ge din assistent ett namn och välj en avatar.'
-      : 'Bekräfta att uppgifterna stämmer, eller ändra det som blivit fel. Sen lär din assistent känna dig i en kort intervju.'
+      : canInterview
+        ? 'Bekräfta uppgifterna innan du fortsätter till en kort intervju.'
+        : 'Bekräfta uppgifterna för att spara profilen. Intervjun är inte tillgänglig just nu.'
 
   return (
     <div className="w-full">
@@ -249,6 +263,7 @@ export default function ReviewCard({
                       key={opt.id}
                       type="button"
                       onClick={() => setAvatarId(opt.id)}
+                      aria-pressed={avatarId === opt.id}
                       aria-label={`Välj avatar ${opt.label}`}
                       className={cn(
                         'aspect-square rounded-full overflow-hidden transition-all',
@@ -287,6 +302,7 @@ export default function ReviewCard({
                 </div>
                 {editingSummary ? (
                   <textarea
+                    aria-label="Profilbeskrivning"
                     value={summary}
                     onChange={(e) => setSummary(e.target.value)}
                     onBlur={() => setEditingSummary(false)}
@@ -413,22 +429,23 @@ export default function ReviewCard({
                   Bra att veta
                 </h2>
                 <p className="text-xs text-muted-foreground mb-3">
-                  Valfritt — du kan också berätta i chatten strax. T.ex. återkommande kunder, en hyresfaktura som kommer den 25:e, eller att kunderna mest finns i Tyskland.
+                  Valfritt, 2–2 000 tecken. T.ex. återkommande kunder, en hyresfaktura som kommer den 25:e, eller att kunderna mest finns i Tyskland.
                 </p>
                 <textarea
-                  id="seed-memory"
+                  id="seed-memory" disabled={verifying} aria-label="Anteckning om företaget" aria-describedby="seed-length"
                   value={seedMemory}
-                  onChange={(e) => setSeedMemory(e.target.value)}
+                  onChange={(e) => { requestId.current = null; setSeedMemory(e.target.value) }}
                   rows={3}
                   placeholder="Skriv något, eller lämna tomt"
                   className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm leading-6 resize-none focus:outline-none focus:ring-2 focus:ring-ring"
                 />
+                <p id="seed-length">{seedMemory.trim().length} / 2 000</p>
               </section>
             </>
           )}
 
           {verifyError && (
-            <p className="text-sm text-destructive">{verifyError}</p>
+            <p role="alert" className="text-sm text-destructive">{verifyError}</p>
           )}
 
           {/* Step nav. Step 1 → forward to review. Step 2 → back to meet, or
@@ -437,7 +454,7 @@ export default function ReviewCard({
             <Button
               variant="ghost"
               onClick={() => setStep(1)}
-              disabled={step === 1}
+              disabled={verifying || step === 1}
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Tillbaka
@@ -458,7 +475,7 @@ export default function ReviewCard({
                   </>
                 ) : (
                   <>
-                    Möt {agentName}
+                    {canInterview ? `Möt ${agentName}` : 'Spara profil'}
                     <ArrowRight className="h-4 w-4 ml-2" />
                   </>
                 )}
@@ -530,6 +547,7 @@ function FieldRow({
       <dd className="flex-1 min-w-0">
         {editing ? (
           <Input
+            aria-label={label}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onBlur={onCommit}

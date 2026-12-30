@@ -1,3 +1,4 @@
+import { roundOre as r } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 
@@ -48,7 +49,6 @@ export async function generateVacationLiability(
   companyId: string,
   year: number
 ): Promise<VacationLiabilityReport> {
-  const r = (x: number) => Math.round(x * 100) / 100
 
   // Load active employees who actually accrue vacation. Employees on
   // 'none' or 'semesterersattning' have no semesterlöneskuld liability —
@@ -60,7 +60,7 @@ export async function generateVacationLiability(
       .eq('company_id', companyId)
       .eq('is_active', true)
       .not('vacation_rule', 'in', '(none,semesterersattning)')
-      .order('last_name')
+      .order('last_name').order('id')
       .range(from, to)
   )
 
@@ -75,11 +75,11 @@ export async function generateVacationLiability(
         vacation_accrual_avgifter,
         avgifter_rate,
         vacation_days_taken,
-        salary_run:salary_runs!inner(period_year, status)
+        salary_run:salary_runs!inner(period_year, period_month, status)
       `)
       .eq('company_id', companyId)
-      .eq('salary_runs.period_year', year)
-      .eq('salary_runs.status', 'booked')
+      .eq('salary_run.period_year', year)
+      .eq('salary_run.status', 'booked')
       .order('id', { ascending: true }).range(from, to)
   )
 
@@ -94,17 +94,21 @@ export async function generateVacationLiability(
     totalAccrual: number
     totalAvgifter: number
     totalDaysTaken: number
+    lastMonth: number
     lastRate: number
   }>()
 
   for (const sre of verifiedBookedForYear) {
     const current = accrualsByEmployee.get(sre.employee_id) || {
-      totalAccrual: 0, totalAvgifter: 0, totalDaysTaken: 0, lastRate: 0.3142,
+      totalAccrual: 0, totalAvgifter: 0, totalDaysTaken: 0, lastMonth: 0, lastRate: 0.3142,
     }
     current.totalAccrual += sre.vacation_accrual
     current.totalAvgifter += sre.vacation_accrual_avgifter
     current.totalDaysTaken += sre.vacation_days_taken
-    current.lastRate = sre.avgifter_rate
+    if (sre.salary_run.period_month >= current.lastMonth) {
+      current.lastMonth = sre.salary_run.period_month
+      current.lastRate = sre.avgifter_rate
+    }
     accrualsByEmployee.set(sre.employee_id, current)
   }
 
@@ -125,7 +129,7 @@ export async function generateVacationLiability(
       vacationDaysSaved: emp.vacation_days_saved,
       accruedAmount,
       accruedAvgifter,
-      avgifterRate: accruals?.lastRate || 0.3142,
+      avgifterRate: accruals?.lastRate ?? 0.3142,
       totalLiability: r(accruedAmount + accruedAvgifter),
     }
   })

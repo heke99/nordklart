@@ -1,0 +1,333 @@
+{
+  "status": [
+    {
+      "ts": "2026-12-27 09:13:20.216621+00",
+      "ro": "on",
+      "pg": "17.6",
+      "ledger": null,
+      "cols": 4394,
+      "largest": 1756,
+      "cron": "cron.job",
+      "perf": "pg_stat_statements"
+    }
+  ],
+  "schema": [
+    {
+      "kind": "column",
+      "objects": 4390,
+      "kind_hash": "3839ffeacaaf43d6a72a78747b212cb8"
+    },
+    {
+      "kind": "constraint",
+      "objects": 1881,
+      "kind_hash": "c3a09a1a6e1b197ceb2911d4285b3e4c"
+    },
+    {
+      "kind": "function",
+      "objects": 323,
+      "kind_hash": "781ec34e1b52cd8ae72ab499e731d54a"
+    },
+    {
+      "kind": "index",
+      "objects": 1233,
+      "kind_hash": "e097e4a41dfee6b49012c632aa01daca"
+    },
+    {
+      "kind": "trigger",
+      "objects": 337,
+      "kind_hash": "609d7420a12664eeef01a0492612c861"
+    },
+    {
+      "kind": "view",
+      "objects": 27,
+      "kind_hash": "1750315f6c3380a0348b68b3ddb98583"
+    }
+  ],
+  "ledger": [
+    {
+      "deployed": 493,
+      "repo": 494,
+      "absent": 1,
+      "extra": 0,
+      "changed": 0,
+      "identical": 493,
+      "latest": "2026-10-01 14:14:09.471713+00"
+    }
+  ],
+  "missing": [
+    {
+      "version": "20260925142001_seed_agent_atom_bodies.sql"
+    }
+  ],
+  "seed": [
+    {
+      "expected": 20,
+      "present": 20,
+      "matched": 2,
+      "empty": 0
+    }
+  ],
+  "previous": [
+    {
+      "expected": 108,
+      "present": 108,
+      "matched": 107
+    }
+  ],
+  "combined": [
+    {
+      "expected": 108,
+      "present": 108,
+      "matched": 89,
+      "active_diff": 19,
+      "previous_match": 18
+    }
+  ],
+  "fields": [
+    {
+      "relation": "bank_file_imports",
+      "checked": 1,
+      "present": 0,
+      "missing": "imported_at"
+    },
+    {
+      "relation": "company_settings",
+      "checked": 14,
+      "present": 0,
+      "missing": "account_number, address, aktiekapital, antal_aktier, bank_name, clearing_number, contact_email, default_our_reference, employee_count, has_employees, invoice_default_notes, kvotvarde, preliminary_tax_monthly, status"
+    },
+    {
+      "relation": "customers",
+      "checked": 3,
+      "present": 0,
+      "missing": "address_line2, default_payment_terms, vat_number_validated"
+    },
+    {
+      "relation": "deadlines",
+      "checked": 3,
+      "present": 0,
+      "missing": "completed_by, period, type"
+    },
+    {
+      "relation": "fiscal_periods",
+      "checked": 4,
+      "present": 0,
+      "missing": "end_date, locked_through, start_date, status"
+    },
+    {
+      "relation": "invoices",
+      "checked": 3,
+      "present": 0,
+      "missing": "ore_rounding, sent_at, total_amount"
+    },
+    {
+      "relation": "journal_entry_lines",
+      "checked": 1,
+      "present": 0,
+      "missing": "description"
+    },
+    {
+      "relation": "notification_settings",
+      "checked": 2,
+      "present": 0,
+      "missing": "company_id, missing_underlag_enabled"
+    },
+    {
+      "relation": "supplier_invoices",
+      "checked": 1,
+      "present": 0,
+      "missing": "total_amount"
+    },
+    {
+      "relation": "voucher_gap_explanations",
+      "checked": 2,
+      "present": 0,
+      "missing": "created_by, gap_number"
+    },
+    {
+      "relation": "webhook_deliveries",
+      "checked": 1,
+      "present": 0,
+      "missing": "last_error"
+    },
+    {
+      "relation": "webhooks",
+      "checked": 1,
+      "present": 0,
+      "missing": "user_id"
+    }
+  ],
+  "tables_found": [
+    {
+      "expected": 12,
+      "found": 12
+    }
+  ],
+  "writes": [
+    {
+      "relation": "bank_file_imports",
+      "table_found": true,
+      "missing": "imported_at"
+    },
+    {
+      "relation": "customers",
+      "table_found": true,
+      "missing": "address_line2, default_payment_terms, vat_number_validated"
+    },
+    {
+      "relation": "deadlines",
+      "table_found": true,
+      "missing": "completed_by"
+    },
+    {
+      "relation": "notification_settings",
+      "table_found": true,
+      "missing": "company_id, missing_underlag_enabled"
+    },
+    {
+      "relation": "voucher_gap_explanations",
+      "table_found": true,
+      "missing": "created_by, gap_number"
+    }
+  ],
+  "volume": [
+    {
+      "companies": 2,
+      "customers": 0,
+      "articles": 0,
+      "suppliers": 0,
+      "invoices": 0,
+      "invoice_payments": 0,
+      "invoice_reminders": 0,
+      "supplier_invoices": 0,
+      "supplier_invoice_payments": 0,
+      "transactions": 0,
+      "receipts": 0,
+      "journal_entries": 53,
+      "fiscal_periods": 2,
+      "company_settings": 2,
+      "salary_runs": 0,
+      "assets": 0,
+      "sie_imports": 1
+    }
+  ],
+  "journal": [
+    {
+      "posted_and_reversed": 53,
+      "lines": "147",
+      "bad_balance": 0,
+      "bad_period_link": 0,
+      "outside_period": 0,
+      "duplicate_numbers": 0,
+      "orphan_lines": 0
+    }
+  ],
+  "integrity": [
+    {
+      "bad_reverse": 0,
+      "bad_reversed_by": 0,
+      "suspect_lines": 0,
+      "overlaps_count": 0
+    }
+  ],
+  "sie": [
+    {
+      "status": "completed",
+      "imports": 1,
+      "total": 50,
+      "posted": 50,
+      "skipped": 0,
+      "failed": 0,
+      "linked": "51",
+      "bad_opening": 0,
+      "bad_period": 0
+    }
+  ],
+  "sales": [],
+  "pay": [
+    {
+      "staff": 0,
+      "accounts_without_nonzero_digit": 0,
+      "runs": 0,
+      "files_marked": 0,
+      "declarations": 0,
+      "assets": 0,
+      "disposed": 0,
+      "before_purchase": 0,
+      "zero_proceeds": 0,
+      "completed_with_failures": 0
+    }
+  ],
+  "jobs": [
+    {
+      "jobs": 1,
+      "enabled": 1,
+      "runs": 30,
+      "failed": 0,
+      "latest": "2026-12-27 06:00:00.271361+00"
+    }
+  ],
+  "health": [
+    {
+      "invalid_indexes": 0,
+      "pending_validation": 2,
+      "disabled_triggers": 0,
+      "deadlocks": 0,
+      "temp_files": 524950,
+      "temp_bytes": 2116339730581,
+      "stats_reset": "2026-05-22 15:13:20.515541+00",
+      "statement_reset": "2026-06-16 11:55:23.427626+00"
+    }
+  ],
+  "constraints": [
+    {
+      "relation": "fiscal_periods",
+      "conname": "fiscal_period_end_last_of_month",
+      "def": "CHECK ((period_end = ((date_trunc('month'::text, (period_end)::timestamp with time zone) + '1 mon -1 days'::interval))::date)) NOT VALID"
+    },
+    {
+      "relation": "company_invitations",
+      "conname": "company_invitations_role_check",
+      "def": "CHECK ((role = ANY (ARRAY['admin'::text, 'member'::text, 'viewer'::text, 'accountant'::text, 'auditor'::text]))) NOT VALID"
+    }
+  ],
+  "rules": [
+    {
+      "bad_period_end": 0,
+      "invalid_roles": 0,
+      "linked_openings": 1
+    }
+  ],
+  "perf": [
+    {
+      "category": null,
+      "calls": "848854",
+      "mean_ms": "1.19",
+      "max_ms": "3142.46"
+    },
+    {
+      "category": "invoices",
+      "calls": "195",
+      "mean_ms": "54.86",
+      "max_ms": "83.91"
+    },
+    {
+      "category": "lines",
+      "calls": "53",
+      "mean_ms": "0.01",
+      "max_ms": "0.02"
+    },
+    {
+      "category": "journals",
+      "calls": "7",
+      "mean_ms": "28.51",
+      "max_ms": "143.90"
+    },
+    {
+      "category": "settings",
+      "calls": "1",
+      "mean_ms": "7.69",
+      "max_ms": "7.69"
+    }
+  ]
+}

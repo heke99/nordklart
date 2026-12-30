@@ -1,3 +1,4 @@
+import { applyStatusReport } from '@/lib/payments/status-report'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { ensureInitialized } from '@/lib/init'
@@ -39,7 +40,7 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     const { data: initiation, error: fetchErr } = await supabase
       .from('payment_initiations')
-      .select('id, message_id, status, payments')
+      .select('id, message_id, status, payments, payment_count, updated_at')
       .eq('id', id)
       .eq('company_id', companyId)
       .maybeSingle()
@@ -52,7 +53,7 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
     }
 
     const report = parsePain002(validation.data.content)
-    if (!report.originalMessageId) {
+    if (!report.originalMessageId || report.issues.length) {
       return errorResponseFromCode('PAIN002_PARSE_FAILED', log, {
         requestId,
         details: { issues: report.issues },
@@ -68,43 +69,41 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
       })
     }
 
-    // Merge per-transaction statuses into the payments metadata.
-    type PaymentMeta = {
-      end_to_end_id: string
-      [key: string]: unknown
+    const merged = applyStatusReport(initiation.payments ?? [], report)
+    if (!merged || merged.payments.length !== initiation.payment_count ||
+        initiation.status === 'cancelled' ||
+        (['settled', 'rejected'].includes(initiation.status) && merged.status !== initiation.status)) {
+      return errorResponseFromCode('PAIN002_PARSE_FAILED', log, {
+        requestId, status: 409, messageSv: 'Kvittensen kan inte tillämpas på betalfilens rader. Kontrollera referenser och aktuell status.',
+        details: { references: report.transactions.map(tx => tx.originalEndToEndId) },
+      })
     }
-    const payments = ((initiation.payments ?? []) as PaymentMeta[]).map((p) => {
-      const tx = report.transactions.find((t) => t.originalEndToEndId === p.end_to_end_id)
-      if (!tx) return p
-      return {
-        ...p,
-        status: tx.status,
-        reason_code: tx.reasonCode,
-        reason_text: tx.reasonText,
-      }
-    })
-
-    const newStatus = report.groupStatus === 'unknown' ? initiation.status : report.groupStatus
-
+    const { payments, status: newStatus } = merged
+    const rejected = payments.find(p => p.status === 'rejected')
     const { data: updated, error: updateErr } = await supabase
       .from('payment_initiations')
       .update({
         status: newStatus,
         payments,
         status_updated_at: new Date().toISOString(),
-        error_message: report.groupStatus === 'rejected'
-          ? report.transactions.find((t) => t.reasonText)?.reasonText ?? 'Betalfilen avvisades av banken'
+        error_message: rejected
+          ? String(rejected.reason_text ?? 'Banken avvisade en eller flera betalningar.')
           : null,
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
       .eq('company_id', companyId)
+      .eq('updated_at', initiation.updated_at)
       .select('id, status, payments, status_updated_at, error_message')
-      .single()
+      .maybeSingle()
 
     if (updateErr) {
       return errorResponse(updateErr, log, { requestId })
     }
+
+    if (!updated) return errorResponseFromCode('PAIN002_PARSE_FAILED', log, {
+      requestId, status: 409, messageSv: 'En annan kvittens har ändrat betalfilen. Läs in filen igen.',
+    })
 
     log.info('pain.002 status report applied', {
       initiationId: id,
@@ -116,7 +115,8 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
       data: {
         initiation: updated,
         report: {
-          group_status: report.groupStatus,
+          group_status: newStatus,
+          unmatched_references: merged.unknown,
           transactions: report.transactions,
           issues: report.issues,
         },

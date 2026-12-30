@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createDraftEntry, findFiscalPeriod } from '@/lib/bookkeeping/engine'
+import { prepareDraftEntry, findFiscalPeriod } from '@/lib/bookkeeping/engine'
+import { getCompanyEntityType } from '@/lib/company/entity-type'
+import { eventBus } from '@/lib/events'
 import { getPrimary as getPrimaryCashAccount } from '@/lib/cash-accounts/service'
 import type {
   CreateJournalEntryInput,
@@ -180,8 +182,7 @@ export async function guessCounterAccount(
  *   - missing/locked fiscal period for the transaktionsdatum
  *   - no rule match → user must categorize manually
  *
- * Returns the created JournalEntry. Caller is responsible for writing
- * `journal_entry_id` back onto the skattekonto_transactions row.
+ * Returns the draft after both its lines and transaction link are saved.
  */
 export async function bokforSkattekontoTransaction(
   supabase: SupabaseClient,
@@ -206,20 +207,13 @@ export async function bokforSkattekontoTransaction(
 
   if (tx.journal_entry_id) {
     throw new SkattekontoBookingError(
-      'Transaktionen är redan bokförd.',
+      'Transaktionen är redan kopplad till ett verifikat.',
       'ALREADY_BOOKED',
     )
   }
 
   // 2. Get entity_type for AB/EF-specific accounts
-  const { data: settings } = await supabase
-    .from('company_settings')
-    .select('entity_type')
-    .eq('company_id', companyId)
-    .single()
-
-  const entityType: EntityType =
-    (settings?.entity_type as EntityType) ?? 'aktiebolag'
+  const entityType = await getCompanyEntityType(supabase, companyId)
 
   // 3. Resolve counter-account via skattekonto_rules
   const guess = await guessCounterAccount(
@@ -294,14 +288,29 @@ export async function bokforSkattekontoTransaction(
     lines,
   }
 
-  const entry = await createDraftEntry(supabase, companyId, userId, input)
-
-  // Link the row back so the dashboard can show "Bokförd" status.
-  await supabase
-    .from('skattekonto_transactions')
-    .update({ journal_entry_id: entry.id })
-    .eq('id', tx.id)
-    .eq('company_id', companyId)
-
+  const { resolvedSeries } = await prepareDraftEntry(supabase, companyId, input)
+  const { data, error } = await supabase.rpc('create_skattekonto_draft', {
+    p_company_id: companyId,
+    p_user_id: userId,
+    p_transaction_id: tx.id,
+    p_period_id: fiscalPeriodId,
+    p_expected_date: tx.transaktionsdatum,
+    p_expected_text: tx.transaktionstext,
+    p_expected_amount: tx.belopp_skatteverket,
+    p_counter_account: guess.account,
+    p_counter_label: guess.label,
+    p_series: resolvedSeries,
+  })
+  if (error?.message === 'ALREADY_BOOKED') {
+    throw new SkattekontoBookingError('Transaktionen är redan kopplad till ett verifikat.', 'ALREADY_BOOKED')
+  }
+  if (error?.message === 'PERIOD_LOCKED') {
+    throw new SkattekontoBookingError('Räkenskapsperioden är låst.', 'PERIOD_LOCKED')
+  }
+  if (error || !data) {
+    throw new Error('Utkastet kunde inte bekräftas. Läs in skattekontot igen innan du försöker på nytt.')
+  }
+  const entry = data as JournalEntry
+  await eventBus.emit({ type: 'journal_entry.drafted', payload: { entry, userId, companyId } })
   return entry
 }

@@ -1,0 +1,107 @@
+// Snapshot 1b1bee5. Copy to tests/unit/djup-bok.test.ts in temporary checkout.
+import { test, expect, vi, beforeEach } from 'vitest'
+import JSZip from 'jszip'
+import { GET } from '@/app/api/reports/ink2/route'
+import { generateINK2Declaration } from '@/lib/reports/ink2/ink2-engine'
+import { calculateSarskildLoneskatt } from '@/lib/bokslut/tax-provision/sarskild-loneskatt-calculator'
+const s = vi.hoisted(()=>({accounts:{},adj:[],readError:false,org:'556677-8899',opening:[],prior:[],rate:0.0196,start:'2025-01-01',end:'2025-12-31',closed:true}))
+vi.mock('@/lib/api/with-route-context',()=>({withRouteContext:(_op,h)=>h}))
+vi.mock('@/lib/year-end/access',()=>({requireYearEndAccess:async()=>({allowed:true})}))
+vi.mock('@/lib/tax-declaration/adjustments',async(load)=>({
+ ...await load(),upsertTaxDeclarationProject:async()=>'id',recordTaxDeclarationExport:async()=>{},
+}))
+vi.mock('@/lib/reports/period-account-nets',()=>({fetchPeriodAccountNets:async()=>new Map(Object.entries(s.accounts))}))
+const db={from(table){
+ const result=table==='company_settings'?{entity_type:'aktiebolag',company_name:'Prov AB',org_number:s.org,city:'Provstad',postal_code:'11111'}:
+ table==='fiscal_periods'?{id:'p',period_start:s.start,period_end:s.end,is_closed:s.closed}:
+ table==='year_end_rulesets'?(s.rate===null?null:{schablonintakt_rate:s.rate}):null
+ return {
+  prior:false,data:table==='tax_declaration_adjustments'?s.adj:[],error:table==='tax_declaration_adjustments'&&s.readError?{message:'timeout'}:null,
+  select(){return this},eq(){return this},is(){return this},in(){return this},gte(){return this},lte(){return this},lt(){this.prior=true;return this},order(){return this},
+  async single(){return {data:result}},async maybeSingle(){return {data:result}},
+  async range(){return {data:table!=='journal_entry_lines'?[]:(this.prior?s.prior:s.opening).map(n=>({credit_amount:n,debit_amount:0}))}},
+ }
+}}
+const ctx={companyId:'c',user:{id:'u'},requestId:'r',supabase:db,log:{child:()=>console}}
+const report=()=>generateINK2Declaration(db,'c','p')
+const download=(extra='')=>GET(new Request('https://example.invalid/?format=sru&period_id=p'+extra),ctx)
+async function zip(extra=''){
+ const r=await download(extra)
+ expect(r.status).toBe(200)
+ const data=await JSZip.loadAsync(await r.arrayBuffer())
+ return {name:r.headers.get('Content-Disposition'),text:await data.file('BLANKETTER.SRU').async('string')}
+}
+beforeEach(()=>Object.assign(s,{accounts:{1930:100000,3001:-100000},adj:[],readError:false,org:'556677-8899',opening:[],prior:[],rate:0.0196,start:'2025-01-01',end:'2025-12-31',closed:true}))
+test('T1 7672 not transferred to main form',async()=>{
+ s.adj=[{field_code:'7763',amount:40000},{field_code:'7672',amount:20000}]
+ expect((await report()).taxAnalysis.status).toBe('ready_to_export')
+ const {text}=await zip()
+ expect(text).toContain('#UPPGIFT 7672 20000')
+ expect(text).toContain('#UPPGIFT 7104 80000')
+ expect(text).not.toContain('#UPPGIFT 7114')
+})
+test('T2 pending manual review removes automatic amount',async()=>{
+ s.accounts={1930:90000,3001:-100000,6072:10000}
+ expect((await zip()).text).toContain('#UPPGIFT 7104 100000')
+ s.adj=[{field_code:'7653',amount:10000,requires_review:true,approved_at:null}]
+ expect((await report()).taxAnalysis.status).toBe('needs_review')
+ const {text}=await zip()
+ expect(text).toContain('#UPPGIFT 7104 90000')
+ expect(text).not.toContain('#UPPGIFT 7653')
+})
+test('T3 adjustment read failure',async()=>{
+ s.adj=[{field_code:'7663',amount:25000}]
+ expect((await zip()).text).toContain('#UPPGIFT 7104 125000')
+ s.readError=true
+ expect((await report()).taxAnalysis.status).toBe('ready_to_export')
+ expect((await zip()).text).toContain('#UPPGIFT 7104 100000')
+})
+test('T4 prior rollover counted twice',async()=>{
+ s.prior=[100000,100000]
+ expect((await zip()).text).toContain('#UPPGIFT 7654 3920')
+})
+test('T5 first allocation blocked despite existing rate',async()=>{
+ s.accounts={1930:100000,3001:-100000,8811:25000,2125:-25000}
+ const r=await download()
+ expect(r.status).toBe(409)
+ expect((await r.json()).blockers.map(x=>x.code)).toContain('periodiseringsfond_schablon_missing')
+})
+test('T6 missing rate after fund reversal',async()=>{
+ s.accounts={1930:100000,8819:-100000}
+ s.opening=[100000]
+ expect((await zip()).text).toContain('#UPPGIFT 7654 1960')
+ s.rate=null
+ expect((await report()).taxAnalysis.status).toBe('ready_to_export')
+ expect((await zip()).text).not.toContain('#UPPGIFT 7654')
+})
+test('T7 identity absent',async()=>{
+ s.org=null
+ expect((await report()).taxAnalysis.status).toBe('ready_to_export')
+ expect((await zip()).text.match(/#IDENTITET 000000000000/g)).toHaveLength(3)
+})
+test('T8 pension and tax already provided',async()=>{
+ s.accounts={1930:200000,3001:-200000,7410:100000,2740:-100000,7533:24260,2514:-24260}
+ const p=await calculateSarskildLoneskatt(db,'c','p',{pensionCostsBooked:s.accounts[7410]})
+ expect(p.amount+s.accounts[7533]).toBe(48520)
+ expect((await report()).taxAnalysis.status).toBe('ready_to_export')
+ const {text}=await zip()
+ expect(text).toContain('#UPPGIFT 7514 124260')
+ expect(text).not.toMatch(/#UPPGIFT (7132|8022) /)
+})
+test('T9 negative amount in unsigned field',async()=>{
+ s.adj=[{field_code:'7763',amount:-10000}]
+ expect((await report()).taxAnalysis.status).toBe('ready_to_export')
+ const {text}=await zip()
+ expect(text).toContain('#UPPGIFT 7763 -10000')
+ expect(text).toContain('#UPPGIFT 7104 110000')
+})
+test('T10 two periods and a draft share filename',async()=>{
+ s.end='2025-06-30'
+ const a=await zip()
+ s.start='2025-07-01'; s.end='2026-06-30'; s.closed=false
+ expect((await download()).status).toBe(409)
+ const b=await zip('&allow_draft=1')
+ expect(a.text).toContain('INK2-2025P2')
+ expect(b.text).toContain('INK2-2026P2')
+ expect(a.name).toBe(b.name)
+})

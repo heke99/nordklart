@@ -304,7 +304,7 @@ export default function HelpPage() {
 
       // Search filter
       if (searchQuery) {
-        const query = searchQuery.toLowerCase()
+        const query = searchQuery.trim().toLowerCase()
         return (
           term.term.toLowerCase().includes(query) ||
           term.simpleTerm?.toLowerCase().includes(query) ||

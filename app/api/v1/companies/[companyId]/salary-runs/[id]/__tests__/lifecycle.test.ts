@@ -265,10 +265,12 @@ describe('POST /salary-runs/:id/calculate', () => {
 describe('POST /salary-runs/:id/approve', () => {
   it('approves a run with valid bank details + calculation_breakdown', async () => {
     const validEmployee = {
+      gross_salary: 21000, tax_withheld: 6300, net_salary: 14700,
       calculation_breakdown: { steps: [] },
       employee: {
         first_name: 'Anna',
         last_name: 'Andersson',
+        personnummer: '190001010008',
         clearing_number: '6000',
         bank_account_number: '12345678',
         email: 'anna@test',
@@ -300,6 +302,7 @@ describe('POST /salary-runs/:id/approve', () => {
 
   it('returns SALARY_RUN_APPROVE_VALIDATION_FAILED for missing bank details', async () => {
     const noBankEmployee = {
+      gross_salary: 21000, tax_withheld: 6300, net_salary: 14700,
       calculation_breakdown: { steps: [] },
       employee: {
         first_name: 'Bo',
@@ -433,8 +436,30 @@ describe('POST /salary-runs/:id/book', () => {
     avgifter_rate: 0.3142,
     vacation_accrual: 0,
     vacation_accrual_avgifter: 0,
-    line_items: [],
+    line_items: [], line_count: [{ count: 0 }],
   }
+
+  it.each([
+    [0, 0, ''],
+    [2, 0, ''],
+    [1, 1, ''],
+    [1, 1, '?dry_run=true'],
+  ] as const)('stops incomplete payroll before booking or preview (%s employees, %s items, %s)', async (count, items, query) => {
+    mockServiceClient.mockReturnValue(makeFlexibleSupabase({
+      company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
+      salary_runs: { data: paidRun, error: null },
+      salary_run_employees: { data: count ? [{ ...employeeRow, line_count: [{ count: items }] }] : [], count, error: null },
+      idempotency_keys: { data: null, error: null },
+    }))
+    mocks.checkPeriodLock.mockResolvedValue({ locked: false })
+    const response = await book(
+      makeRequest(`https://x.test/api/v1/companies/${COMPANY_ID}/salary-runs/${RUN_ID}/book${query}`, { method: 'POST' }),
+      detailParams(COMPANY_ID, RUN_ID),
+    )
+    expect(response.status).toBe(count ? 503 : 400)
+    expect((await response.json()).error.code).toBe(count ? 'SALARY_ROSTER_INCOMPLETE' : 'SALARY_RUN_NO_EMPLOYEES')
+    expect(mocks.createSalaryRunEntries).not.toHaveBeenCalled()
+  })
 
   it('books a paid run and surfaces the audit block', async () => {
     mockServiceClient.mockReturnValue(
@@ -452,7 +477,7 @@ describe('POST /salary-runs/:id/book', () => {
             error: null,
           }, // status flip
         ],
-        salary_run_employees: { data: [employeeRow], error: null },
+        salary_run_employees: { data: [employeeRow], count: 1, error: null },
         idempotency_keys: { data: null, error: null },
       }),
     )
@@ -518,7 +543,7 @@ describe('POST /salary-runs/:id/book', () => {
       makeFlexibleSupabase({
         company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
         salary_runs: { data: paidRun, error: null },
-        salary_run_employees: { data: [employeeRow], error: null },
+        salary_run_employees: { data: [employeeRow], count: 1, error: null },
         idempotency_keys: { data: null, error: null },
       }),
     )

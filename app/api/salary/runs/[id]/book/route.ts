@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { createSalaryRunEntries } from '@/lib/salary/salary-entries'
+import { bookingRoster } from '@/lib/salary/roster'
 import { toBookingEmployee } from '@/lib/salary/booking-employee'
 import { eventBus } from '@/lib/events'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -32,12 +33,9 @@ export const POST = withRouteContext(
       })
     }
 
-    const { data: employees, error: empError } = await supabase
-      .from('salary_run_employees')
-      .select('*, employee:employees(employment_type), line_items:salary_line_items(*)')
-      .eq('salary_run_id', id)
-
-    if (empError || !employees || employees.length === 0) {
+    const employees = await bookingRoster(supabase, companyId!, id)
+    if (!employees) return errorResponseFromCode('SALARY_ROSTER_INCOMPLETE', opLog, { requestId })
+    if (employees.length === 0) {
       return errorResponseFromCode('SALARY_RUN_NO_EMPLOYEES', opLog, { requestId })
     }
 
@@ -56,6 +54,7 @@ export const POST = withRouteContext(
           total_tax: run.total_tax,
           total_net: run.total_net,
           total_avgifter: run.total_avgifter,
+          calculation_params: run.calculation_params,
           total_vacation_accrual: run.total_vacation_accrual,
           employees: employees.map(toBookingEmployee),
         },

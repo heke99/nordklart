@@ -34,7 +34,7 @@ export const GET = withRouteContext(
     }
 
     try {
-      const gaps = await findRcBasisGaps(supabase, companyId, periodType, year, period)
+      const gaps = await findRcBasisGaps(supabase, companyId, periodType, year, period, searchParams.get('fiscal_period_id') ?? undefined)
       return NextResponse.json({ data: { gaps } })
     } catch (err) {
       log.error('rc-basis-gaps detection failed', err as Error, { periodType, year, period })

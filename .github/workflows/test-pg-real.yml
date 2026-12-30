@@ -121,6 +121,13 @@ jobs:
           set -o pipefail
           npm run test:pg 2>&1 | tee /tmp/pg-real.log
 
+      - name: Check SQL calendar dates in UTC and Stockholm
+        run: |
+          set -euo pipefail
+          for zone in UTC Europe/Stockholm; do
+            TZ="$zone" npm run test:pg -- tests/pg/get_unlinked_1930_lines.pg.test.ts lib/year-end/__tests__/fiscal-year-creation.pg.test.ts --maxWorkers=1
+          done
+
       - name: Failure summary
         # Compact, greppable restatement of what failed, emitted last so it
         # survives log truncation.

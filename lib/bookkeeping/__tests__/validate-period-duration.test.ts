@@ -84,16 +84,16 @@ describe('validatePeriodDuration', () => {
     expect(result).toContain('18 months')
   })
 
-  it('enforces 6-month minimum for first period (2 months)', () => {
-    expect(validatePeriodDuration('2026-03-25', '2026-05-31', { isFirstPeriod: true })).toBe(
-      'First fiscal period must be at least 6 months (BFL 3 kap.)'
-    )
+  it.each([
+    ['2026-03-25', '2026-05-31'],
+    ['2026-08-01', '2026-12-31'],
+    ['2026-12-24', '2026-12-31'],
+  ])('allows a short first year under BFL 3:3 (%s to %s)', (start, end) => {
+    expect(validatePeriodDuration(start, end, { isFirstPeriod: true })).toBeNull()
   })
 
-  it('enforces 6-month minimum for first period (5 months)', () => {
-    expect(validatePeriodDuration('2026-08-01', '2026-12-31', { isFirstPeriod: true })).toBe(
-      'First fiscal period must be at least 6 months (BFL 3 kap.)'
-    )
+  it('rejects invalid calendar dates even in the first year', () => {
+    expect(validatePeriodDuration('2026-02-29', '2026-12-31', { isFirstPeriod: true })).toBeTruthy()
   })
 
   it('allows exactly 6 months for first period', () => {

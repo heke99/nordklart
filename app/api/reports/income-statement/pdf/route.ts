@@ -1,3 +1,5 @@
+import { roundOre } from '@/lib/money'
+import { requireYearEndReportAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
@@ -37,6 +39,10 @@ export const GET = withRouteContext('reports.income_statement.pdf', async (reque
   if (!periodId) {
     return errorResponseFromCode('REPORT_PERIOD_REQUIRED', log, { requestId })
   }
+  const access = await requireYearEndReportAccess(supabase, companyId, ctx.user.id, periodId, {
+    operation: 'reports.income_statement.pdf', requestId,
+  })
+  if (!access.allowed) return yearEndAccessDeniedResponse('reports.core', access.reason)
 
   const [{ data: period }, { data: companyRow }] = await Promise.all([
     supabase
@@ -76,7 +82,7 @@ export const GET = withRouteContext('reports.income_statement.pdf', async (reque
     const report = await generateIncomeStatement(supabase, companyId, periodId, range)
     report.period = { start: effectiveStart, end: effectiveEnd }
 
-    const operatingResult = Math.round((report.total_revenue - report.total_expenses) * 100) / 100
+    const operatingResult = roundOre(report.total_revenue - report.total_expenses)
 
     // Split class 8 into its three K2/K3 blocks plus a catch-all for any
     // prefix the generator emits but we haven't explicitly mapped. If a future
@@ -95,23 +101,23 @@ export const GET = withRouteContext('reports.income_statement.pdf', async (reque
       (s) => !sectionPrefix(s, KNOWN_CLASS_8_PREFIXES),
     )
 
-    const totalFinansiellaPoster = Math.round(
-      finansiellaPosterSections.reduce((sum, s) => sum + s.subtotal, 0) * 100,
-    ) / 100
-    const totalBokslutsdispositioner = Math.round(
-      bokslutsdispositionerSections.reduce((sum, s) => sum + s.subtotal, 0) * 100,
-    ) / 100
-    const totalSkatt = Math.round(
-      skattSections.reduce((sum, s) => sum + s.subtotal, 0) * 100,
-    ) / 100
-    const totalOvrigaFinansiellaPoster = Math.round(
-      ovrigaFinansiellaPosterSections.reduce((sum, s) => sum + s.subtotal, 0) * 100,
-    ) / 100
+    const totalFinansiellaPoster = roundOre(
+      finansiellaPosterSections.reduce((sum, s) => sum + s.subtotal, 0),
+    )
+    const totalBokslutsdispositioner = roundOre(
+      bokslutsdispositionerSections.reduce((sum, s) => sum + s.subtotal, 0),
+    )
+    const totalSkatt = roundOre(
+      skattSections.reduce((sum, s) => sum + s.subtotal, 0),
+    )
+    const totalOvrigaFinansiellaPoster = roundOre(
+      ovrigaFinansiellaPosterSections.reduce((sum, s) => sum + s.subtotal, 0),
+    )
     // Catch-all is treated as part of "finansiella poster" for the subtotal —
     // 85-87 accounts in BAS are financial-adjacent (not tax, not bokslut).
-    const resultatEfterFinansiellaPoster = Math.round(
-      (operatingResult + totalFinansiellaPoster + totalOvrigaFinansiellaPoster) * 100,
-    ) / 100
+    const resultatEfterFinansiellaPoster = roundOre(
+      operatingResult + totalFinansiellaPoster + totalOvrigaFinansiellaPoster,
+    )
 
     const groups: FinancialStatementGroup[] = [
       {
@@ -213,4 +219,4 @@ export const GET = withRouteContext('reports.income_statement.pdf', async (reque
       { status: 500 }
     )
   }
-})
+}, { allowRequestedCompany: true })

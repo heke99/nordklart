@@ -1,3 +1,8 @@
+import { specificationsMatch } from './specifications'
+import { completeRoster } from '../roster'
+import { roundOre } from '@/lib/money'
+import { FUEL_NOT_SUPPORTED, INVALID_AGI_AMOUNTS, agiBenefitOre, validAgiAmounts, agiFeeBasis, agiPayment, feeCategory, paymentMatches, singlePaymentRun } from './payment'
+import { forPayrollCalculation } from '@/lib/salary/employee-identity'
 /**
  * Shared AGI XML generation + persistence orchestration.
  *
@@ -6,8 +11,7 @@
  * call this helper. It loads the salary run + employees + per-day absence
  * records, builds the Skatteverket AGI XML, upserts the agi_declarations
  * row (correction-aware), updates `salary_runs.agi_generated_at`, emits
- * `agi.generated`, and auto-completes the `arbetsgivardeklaration` deadline
- * for the period.
+ * `agi.generated`. Only a signed receipt completes the filing deadline.
  *
  * Returns a discriminated result so callers can wrap it in their own
  * response envelope (internal uses raw `Response`; v1 uses the JSON `ok`
@@ -83,7 +87,7 @@ const SalaryRunEmployeeRowSchema = z
 
 type SalaryRunEmployeeRow = z.infer<typeof SalaryRunEmployeeRowSchema>
 
-const ELIGIBLE_STATUSES = ['review', 'approved', 'paid', 'booked', 'corrected'] as const
+const ELIGIBLE_STATUSES = ['review', 'approved', 'paid', 'booked'] as const
 
 export interface GenerateAgiDeclarationArgs {
   supabase: SupabaseClient
@@ -115,15 +119,6 @@ export type GenerateAgiDeclarationResult =
       status?: number
     }
 
-function sumLineItemAmounts(
-  lineItems: Array<Record<string, unknown>>,
-  types: string[],
-): number {
-  return lineItems
-    .filter((li) => types.includes(li.item_type as string))
-    .reduce((sum, li) => sum + ((li.amount as number) || 0), 0)
-}
-
 export async function generateAgiDeclaration(
   args: GenerateAgiDeclarationArgs,
 ): Promise<GenerateAgiDeclarationResult> {
@@ -149,6 +144,14 @@ export async function generateAgiDeclaration(
     }
   }
 
+  // The reporting period follows availability of pay. Calendar absences
+  // still belong to the work period that affected that pay.
+  const paymentPeriod = run.payment_date?.slice(0, 7)
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(paymentPeriod ?? '')) {
+    return { ok: false, code: 'VALIDATION_ERROR', details: { reason: 'payment_date' } }
+  }
+  const [periodYear, periodMonth] = paymentPeriod.split('-').map(Number)
+
   // 2. Company + settings + profile (for contact info).
   const { data: company } = await supabase
     .from('companies')
@@ -173,13 +176,18 @@ export async function generateAgiDeclaration(
     .single()
 
   // 3. Roster + line items + per-day absence.
-  const { data: runEmployees } = await supabase
+  const { data: runEmployees, error: rosterError, count: rosterCount } = await supabase
     .from('salary_run_employees')
     .select(
-      '*, employee:employees(personnummer, specification_number, f_skatt_status, monthly_salary, vaxa_stod_eligible, employment_start, housing_benefit_type), line_items:salary_line_items(*)',
+      '*, employee:employees(personnummer, specification_number, f_skatt_status, monthly_salary, vaxa_stod_eligible, employment_start, housing_benefit_type), line_items:salary_line_items(*), line_count:salary_line_items(count)',
+      { count: 'exact' },
     )
+    .eq('company_id', companyId)
     .eq('salary_run_id', salaryRunId)
 
+  if (rosterError || !completeRoster(runEmployees, rosterCount)) {
+    return { ok: false, code: 'DATABASE_ERROR', details: { reason: 'incomplete_salary_roster' } }
+  }
   if (!runEmployees || runEmployees.length === 0) {
     return { ok: false, code: 'SALARY_RUN_NO_EMPLOYEES' }
   }
@@ -188,12 +196,38 @@ export async function generateAgiDeclaration(
   const companyData: AGICompanyData = {
     orgNumber: (settings?.org_number || company.org_number || '').trim(),
     companyName: company.name,
-    periodYear: run.period_year,
-    periodMonth: run.period_month,
+    periodYear,
+    periodMonth,
     contactName: (profile?.full_name || company.name || '').trim(),
     contactPhone: (settings?.phone || '').trim(),
     contactEmail: (settings?.email || profile?.email || userEmail || '').trim(),
   }
+
+  // A correction may supersede its own predecessor only. Never lose an
+  // unrelated run if two work periods are paid in the same month.
+  const { data: existingAgi, error: existingError } = await supabase
+    .from('agi_declarations')
+    .select('id, salary_run_id, status, updated_at, xml_content, is_correction, submitted_at, total_tax, total_avgifter, total_gross, total_avgifter_basis, employee_count, individuppgifter')
+    .eq('company_id', companyId)
+    .eq('period_year', periodYear)
+    .eq('period_month', periodMonth)
+    .maybeSingle()
+  if (existingError) return { ok: false, code: 'DATABASE_ERROR', details: existingError }
+  const replacesRun = existingAgi && existingAgi.salary_run_id !== run.id
+  if ((replacesRun && (!run.corrects_run_id || existingAgi.salary_run_id !== run.corrects_run_id))
+      || !await singlePaymentRun(supabase, companyId, paymentPeriod, run.id)) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: 'En annan lönekörning finns i samma utbetalningsmånad. Stäm av samtliga utbetalningar före AGI.',
+    } }
+  }
+  if (replacesRun && existingAgi.status === 'pending_signature') {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: 'Tidigare AGI väntar på underskrift. Kontrollera status före rättelse.',
+    } }
+  }
+  // Replacing an unfiled draft is still the first report of absence.
+  const isCorrection = Boolean(existingAgi?.is_correction || (replacesRun &&
+    (existingAgi.submitted_at || ['submitted', 'accepted'].includes(existingAgi.status))))
 
   // Load per-day absence (VAB + parental only — sick days go to FK separately).
   const periodStart = `${run.period_year}-${String(run.period_month).padStart(2, '0')}-01`
@@ -212,27 +246,29 @@ export async function generateAgiDeclaration(
       specifikationsnummer: number
     }>
   >()
-  if (employeeIds.length > 0) {
-    const { data: absenceRows } = await supabase
+  if (!isCorrection && paymentPeriod >= '2025-01' && employeeIds.length > 0) {
+    const { data: absenceRows, error: absenceError, count } = await supabase
       .from('salary_absence_days')
-      .select('employee_id, absence_date, absence_type, hours, franvaro_specifikationsnummer')
+      .select('employee_id, absence_date, absence_type, hours, franvaro_specifikationsnummer', {count:'exact'})
       .eq('company_id', companyId)
       .in('absence_type', ['vab', 'parental'])
       .gte('absence_date', periodStart)
       .lte('absence_date', periodEnd)
       .in('employee_id', employeeIds)
-    for (const row of (absenceRows ?? []) as Array<{
+    if (absenceError || !absenceRows || count !== absenceRows.length) {
+      return {ok:false, code:'DATABASE_ERROR', details:{reason:'incomplete_absence_records'}}
+    }
+    for (const row of absenceRows as Array<{
       employee_id: string
       absence_date: string
       absence_type: 'vab' | 'parental'
       hours: number
       franvaro_specifikationsnummer: number | null
     }>) {
-      // Row should always have a number for vab/parental (trigger assigns
-      // on insert + backfill migration covers existing data). Defensive
-      // fallback: skip rows missing the number rather than emit a bogus 0,
-      // which would collide with Skatteverket's unique key.
-      if (row.franvaro_specifikationsnummer == null) continue
+      if (row.franvaro_specifikationsnummer == null || !Number.isInteger(row.franvaro_specifikationsnummer) ||
+          row.franvaro_specifikationsnummer <= 0 || !Number.isFinite(row.hours) || row.hours <= 0 || row.hours > 24) {
+        return {ok:false, code:'VALIDATION_ERROR', details:{reason:'invalid_absence_record'}}
+      }
       const list = absenceByEmployee.get(row.employee_id) ?? []
       list.push({
         date: row.absence_date,
@@ -262,6 +298,20 @@ export async function generateAgiDeclaration(
     return parsed.data
   })
 
+  if (!parsedRows.every(validAgiAmounts)) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: INVALID_AGI_AMOUNTS,
+    } }
+  }
+  if (parsedRows.some(row => !row.removed_from_agi && row.line_items?.some(item => item.item_type === 'benefit_fuel'))) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: { message: FUEL_NOT_SUPPORTED } }
+  }
+  if (periodYear >= 2026 && parsedRows.some(row => !row.removed_from_agi && row.avgifter_category === 'vaxa_stod')) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: 'Beräkna om lönen. Från januari 2026 söks växa-stöd separat efter redovisning av arbetsgivaravgifter.',
+    } }
+  }
+
   // Cutoff for the Växa-stöd FK062/FK063 split: pre-2024-05-01 hires get the
   // legacy "första anställda"-flag (FK062); 2024-05-01 and later get the
   // utvidgat växa-stöd flag (FK063). Cutoff from Skatteverket spec (Prop.
@@ -270,28 +320,13 @@ export async function generateAgiDeclaration(
 
   const employeeData: AGIEmployeeData[] = parsedRows.map((sre) => {
       const emp = sre.employee
-      const lineItems = (sre.line_items ?? []) as Array<{ item_type: string; amount?: number | null; quantity?: number | null }>
-
-      const benefitCar = sumLineItemAmounts(lineItems, ['benefit_car'])
-      const benefitFuel = sumLineItemAmounts(lineItems, ['benefit_fuel'])
-      const benefitHousing = sumLineItemAmounts(lineItems, ['benefit_housing'])
-      // FK015 kostförmån has its own field — never fold into FK012.
-      // Skatteverket cross-checks the krona-amount against the PBB-schablon.
-      const benefitMeals = sumLineItemAmounts(lineItems, ['benefit_meals'])
-      // FK012 SkatteplOvrigaFormanerUlagAG is the catch-all for taxable
-      // benefits without their own FK code (bike, wellness, "other") PLUS
-      // the krona-amount for housing (since FK041/FK043 carry only the flag).
-      const benefitOther = sumLineItemAmounts(lineItems, [
-        'benefit_bike',
-        'benefit_wellness',
-        'benefit_other',
-      ]) + benefitHousing
+      const benefits = agiBenefitOre(sre)
 
       // Default housing type: if the employee got a housing benefit line
       // item but no housing_benefit_type is set, treat as 'ej_smahus' (the
       // more common case). NULL with no benefit line item → no flag emitted.
       let housingBenefit: 'smahus' | 'ej_smahus' | undefined
-      if (benefitHousing > 0) {
+      if (benefits.housing > 0) {
         housingBenefit = emp?.housing_benefit_type ?? 'ej_smahus'
       }
 
@@ -301,7 +336,7 @@ export async function generateAgiDeclaration(
       // växa-stöd is now claimed afterwards in Skatteverket's e-tjänst
       // "Ansök om växa-stöd" (full avgifter are declared). Emit the flag only
       // for earlier periods (corrections of 2025 declarations).
-      const vaxaFlagPeriod = run.period_year * 100 + run.period_month < 202601
+      const vaxaFlagPeriod = periodYear * 100 + periodMonth < 202601
       let vaxaStod: 'forsta_anstalld' | 'vaxa_stod' | undefined
       if (emp?.vaxa_stod_eligible && vaxaFlagPeriod) {
         vaxaStod =
@@ -327,10 +362,10 @@ export async function generateAgiDeclaration(
 
       const isFSkatt = emp?.f_skatt_status === 'f_skatt'
       // Honor advanced-mode per-employee overrides set during review.
-      const effectiveTax = sre.tax_withheld_override ?? sre.tax_withheld
-      const effectiveAvgifterBasis = sre.avgifter_basis_override ?? sre.avgifter_basis
+      const effectiveTax = Math.trunc(sre.tax_withheld_override ?? sre.tax_withheld)
+      const effectiveAvgifterBasis = agiFeeBasis(sre)
       return {
-        personnummer: emp?.personnummer ?? '',
+        personnummer: forPayrollCalculation(emp?.personnummer ?? ''),
         specificationNumber: emp?.specification_number ?? 0,
         removed: Boolean(sre.removed_from_agi),
         grossSalary: sre.gross_salary,
@@ -338,14 +373,12 @@ export async function generateAgiDeclaration(
         avgifterBasis: effectiveAvgifterBasis,
         fSkattPayment: isFSkatt ? sre.gross_salary : undefined,
         // F-skatt payees: cash goes to FK131 and benefits to the ej-UlagSA
-        // variants (FK132/FK133/FK134/FK137/FK138/FK139). Regular employees
-        // get FK011 + FK012/FK013/FK015/FK018/FK041/FK043.
+        // variants (FK132/FK133/FK134/FK137/FK138). Regular employees
+        // get FK011 + FK012/FK013/FK018/FK041/FK043.
         benefitsExcludedFromSAUnderlag: isFSkatt ? true : undefined,
-        benefitCar: benefitCar > 0 ? benefitCar : undefined,
-        benefitFuel: benefitFuel > 0 ? benefitFuel : undefined,
-        benefitMeals: benefitMeals > 0 ? benefitMeals : undefined,
+        benefitCar: benefits.car > 0 ? benefits.car / 100 : undefined,
         housingBenefit,
-        benefitOther: benefitOther > 0 ? benefitOther : undefined,
+        benefitOther: benefits.other > 0 ? benefits.other / 100 : undefined,
         benefitsAdjusted: Boolean(sre.benefits_adjusted),
         vaxaStod,
         sickDays: (sre.sick_days ?? 0) > 0 ? (sre.sick_days ?? 0) : undefined,
@@ -364,39 +397,22 @@ export async function generateAgiDeclaration(
   const activeEmployees = parsedRows.filter((sre) => !sre.removed_from_agi)
   const avgifterByCategory: AGITotals['avgifterByCategory'] = {}
   for (const sre of activeEmployees) {
-    const dbCategory = sre.avgifter_category ?? null
-    const category = dbCategory
-      ? dbCategory === 'reduced_65plus'
-        ? 'reduced65plus'
-        : dbCategory === 'vaxa_stod'
-          ? 'standard'
-          : dbCategory
-      : sre.avgifter_rate <= 0.1022
-        ? 'reduced65plus'
-        : sre.avgifter_rate <= 0.2082
-          ? 'youth'
-          : 'standard'
+    const category = feeCategory(sre)
     const cat = (avgifterByCategory as Record<string, { basis: number; amount: number }>)[
       category
     ] || { basis: 0, amount: 0 }
-    cat.basis += sre.avgifter_basis_override ?? sre.avgifter_basis
+    cat.basis += agiFeeBasis(sre)
     cat.amount += sre.avgifter_amount_override ?? sre.avgifter_amount
     ;(avgifterByCategory as Record<string, { basis: number; amount: number }>)[category] = cat
   }
-  const totalAvgifterAmount = Object.values(avgifterByCategory).reduce(
-    (sum, cat) => sum + (cat?.amount ?? 0),
-    0,
-  )
-
-  // FK499 sjuklönekostnad — sum of paid sjuklön (days 2-14) across all
-  // employees. Day 1 is karens (unpaid); day 15+ is Försäkringskassan.
+  // The legacy FK499 calculation applies only through June 2024.
   const calcParams = ((run.calculation_params as Record<string, unknown>) ?? {}) as {
     sjuklonRate?: number
     sjuklon_rate?: number
   }
   const sjuklonRate = calcParams.sjuklonRate ?? calcParams.sjuklon_rate ?? 0.8
   let totalSjuklonekostnad = 0
-  for (const sre of activeEmployees) {
+  for (const sre of paymentPeriod <= '2024-06' ? activeEmployees : []) {
     const monthly = sre.employee?.monthly_salary ?? 0
     if (!monthly) continue
     const dailyRate = monthly / 21
@@ -409,23 +425,13 @@ export async function generateAgiDeclaration(
     }
   }
 
-  // FK497 SummaSkatteavdr must equal the sum of FK001 on active IUs (not
-  // run.total_tax, which includes removed rows). Same for FK487.
-  // Coalesce override → computed so manual jämkning/FoU adjustments flow
-  // into the filed declaration.
-  const totalTax = activeEmployees.reduce(
-    (sum, sre) => sum + ((sre.tax_withheld_override ?? sre.tax_withheld) || 0),
-    0,
-  )
-
   const totals: AGITotals = {
-    totalTax: Math.round(totalTax * 100) / 100,
+    ...agiPayment(activeEmployees, run.calculation_params),
     totalAvgifterBasis: activeEmployees.reduce(
-      (s, e) => s + ((e.avgifter_basis_override ?? e.avgifter_basis) || 0),
+      (s, e) => s + agiFeeBasis(e),
       0,
     ),
-    totalAvgifterAmount: Math.round(totalAvgifterAmount * 100) / 100,
-    totalSjuklonekostnad: Math.round(totalSjuklonekostnad * 100) / 100,
+    totalSjuklonekostnad: roundOre(totalSjuklonekostnad),
     avgifterByCategory,
   }
 
@@ -437,36 +443,29 @@ export async function generateAgiDeclaration(
   // misclick. Surface via the logger so audit log + Sentry both see it.
   {
     const now = new Date()
-    const currentYM = now.getUTCFullYear() * 100 + (now.getUTCMonth() + 1)
-    const periodYM = run.period_year * 100 + run.period_month
+    const currentYM = now.getUTCFullYear() * 12 + (now.getUTCMonth() + 1)
+    const periodYM = periodYear * 12 + periodMonth
     if (periodYM > currentYM) {
       opLog.warn('AGI generated for future period', {
         companyId,
-        periodYear: run.period_year,
-        periodMonth: run.period_month,
+        periodYear,
+        periodMonth,
       })
     } else if (currentYM - periodYM > 13) {
       opLog.warn('AGI generated for period > 13 months past', {
         companyId,
-        periodYear: run.period_year,
-        periodMonth: run.period_month,
+        periodYear,
+        periodMonth,
       })
     }
   }
 
-  // 6. Existing AGI determines correction status. Use `.maybeSingle()`
-  // because the lookup must tolerate the no-row case without throwing —
-  // that's the FIRST-time generation path. `.single()` would surface a
-  // PGRST116 row-not-found error and abort what should be a clean insert.
-  const { data: existingAgi } = await supabase
-    .from('agi_declarations')
-    .select('id')
-    .eq('company_id', companyId)
-    .eq('period_year', run.period_year)
-    .eq('period_month', run.period_month)
-    .maybeSingle()
-
-  const isCorrection = !!existingAgi
+  const individuppgifter = buildIndividuppgifterSnapshot(employeeData)
+  if (!specificationsMatch(existingAgi, individuppgifter, isCorrection)) {
+    return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+      message: 'Kontrollera mottagare och specifikationsnummer (FK570) mot tidigare AGI. Borttag kräver en rättelse av samma individuppgift.',
+    } }
+  }
 
   // 7. Generate XML.
   let xml: string
@@ -494,127 +493,49 @@ export async function generateAgiDeclaration(
     }
     throw err
   }
-  const individuppgifter = buildIndividuppgifterSnapshot(employeeData)
 
-  // 8. UPSERT agi_declarations.
-  let agiDeclarationId: string
-  if (existingAgi) {
-    const { error: updErr } = await supabase
-      .from('agi_declarations')
-      .update({
-        xml_content: xml,
-        individuppgifter,
-        total_gross: run.total_gross,
-        total_tax: run.total_tax,
-        total_avgifter_basis: totals.totalAvgifterBasis,
-        // Use the per-category sum that drives the XML rather than the
-        // run-level denormalised total. Both should agree, but a
-        // round-then-sum vs sum-then-round can produce öre drift; the
-        // agi_declarations row should align with what was actually
-        // serialised into the XML (which Skatteverket sees).
-        total_avgifter: totals.totalAvgifterAmount,
-        employee_count: employeeData.length,
-        is_correction: true,
-        salary_run_id: run.id,
-      })
-      .eq('id', existingAgi.id)
-    if (updErr) {
-      return { ok: false, code: 'DATABASE_ERROR', details: updErr }
+  const payload = {
+    xml_content: xml, individuppgifter, salary_run_id: run.id,
+    total_gross: activeEmployees.reduce((sum, e) => sum + Math.trunc(e.gross_salary), 0),
+    total_tax: totals.totalTax, total_avgifter_basis: totals.totalAvgifterBasis,
+    total_avgifter: totals.totalAvgifterAmount, employee_count: employeeData.length,
+    is_correction: isCorrection, status: 'generated',
+  }
+  const locked = !replacesRun && ['submitted', 'accepted', 'pending_signature'].includes(existingAgi?.status)
+  if (locked && existingAgi) {
+    if (!existingAgi.xml_content || !paymentMatches(paymentPeriod, existingAgi, parsedRows, run.calculation_params)
+        || existingAgi.employee_count !== payload.employee_count
+        || existingAgi.total_gross !== roundOre(payload.total_gross)
+        || existingAgi.total_avgifter_basis !== roundOre(payload.total_avgifter_basis)) {
+      return { ok: false, code: 'VALIDATION_ERROR', status: 409, details: {
+        message: 'Sparad AGI stämmer inte med löneunderlaget. Kontrollera behovet av rättelse.',
+      } }
     }
-    agiDeclarationId = existingAgi.id as string
-  } else {
-    const { data: inserted, error: insErr } = await supabase
-      .from('agi_declarations')
-      .insert({
-        company_id: companyId,
-        user_id: userId,
-        salary_run_id: run.id,
-        period_year: run.period_year,
-        period_month: run.period_month,
-        xml_content: xml,
-        individuppgifter,
-        total_gross: run.total_gross,
-        total_tax: run.total_tax,
-        total_avgifter_basis: totals.totalAvgifterBasis,
-        // Use the per-category sum that drives the XML rather than the
-        // run-level denormalised total. Both should agree, but a
-        // round-then-sum vs sum-then-round can produce öre drift; the
-        // agi_declarations row should align with what was actually
-        // serialised into the XML (which Skatteverket sees).
-        total_avgifter: totals.totalAvgifterAmount,
-        employee_count: employeeData.length,
-      })
-      .select('id')
-      .single()
-
-    if (insErr) {
-      // Concurrent-call race: two :generate-agi requests for the same
-      // (company, period) reached the INSERT branch simultaneously. The
-      // earlier read of `existingAgi` returned null for both, but the
-      // first INSERT wins and the second hits the unique constraint.
-      // Postgres error 23505 is the unique-violation code; recover by
-      // re-fetching the now-existing row and treating this call as a
-      // correction (the second caller's XML supersedes the first).
-      if ((insErr as { code?: string }).code === '23505') {
-        const { data: nowExisting, error: refetchErr } = await supabase
-          .from('agi_declarations')
-          .select('id')
-          .eq('company_id', companyId)
-          .eq('period_year', run.period_year)
-          .eq('period_month', run.period_month)
-          .maybeSingle()
-        if (refetchErr || !nowExisting) {
-          return { ok: false, code: 'DATABASE_ERROR', details: refetchErr || insErr }
-        }
-        const { error: raceUpdErr } = await supabase
-          .from('agi_declarations')
-          .update({
-            xml_content: xml,
-            individuppgifter,
-            total_gross: run.total_gross,
-            total_tax: run.total_tax,
-            total_avgifter_basis: totals.totalAvgifterBasis,
-            // Use the per-category sum that drives the XML rather than the
-        // run-level denormalised total. Both should agree, but a
-        // round-then-sum vs sum-then-round can produce öre drift; the
-        // agi_declarations row should align with what was actually
-        // serialised into the XML (which Skatteverket sees).
-        total_avgifter: totals.totalAvgifterAmount,
-            employee_count: employeeData.length,
-            is_correction: true,
-            salary_run_id: run.id,
-          })
-          .eq('id', nowExisting.id)
-        if (raceUpdErr) {
-          return { ok: false, code: 'DATABASE_ERROR', details: raceUpdErr }
-        }
-        agiDeclarationId = nowExisting.id as string
-        opLog.warn('agi_declarations insert raced; recovered via update', {
-          companyId,
-          periodYear: run.period_year,
-          periodMonth: run.period_month,
-        })
-        // Note: the caller-facing `isCorrection` flag (set above based on
-        // the pre-INSERT existingAgi lookup) reports `false` even though
-        // the database state is now technically a correction. Edge case
-        // limited to the race window; the agi_declarations row is
-        // correctly marked is_correction=true and the next call will
-        // see it.
-      } else {
-        return { ok: false, code: 'DATABASE_ERROR', details: insErr }
-      }
-    } else if (!inserted) {
-      return { ok: false, code: 'DATABASE_ERROR', details: insErr }
-    } else {
-      agiDeclarationId = inserted.id as string
+    return {
+      ok: true, xml: existingAgi.xml_content, agiDeclarationId: existingAgi.id,
+      periodYear, periodMonth, employeeCount: employeeData.length, isCorrection, totals,
+      orgNumber: companyData.orgNumber,
     }
   }
 
-  // 9. Stamp generation timestamp on salary_runs.
-  await supabase
+  const write = existingAgi
+    ? supabase.from('agi_declarations').update(payload)
+      .eq('id', existingAgi.id).eq('company_id', companyId).eq('updated_at', existingAgi.updated_at)
+      .eq('status', existingAgi.status)
+    : supabase.from('agi_declarations').insert({
+        ...payload, company_id: companyId, user_id: userId, period_year: periodYear, period_month: periodMonth,
+      })
+  const { data: written, error: writeError } = await write.select('id').single()
+  if (writeError || !written) {
+    return { ok: false, code: 'DATABASE_ERROR', details: writeError }
+  }
+  const agiDeclarationId = written.id as string
+
+  const { error: stampError } = await supabase
     .from('salary_runs')
     .update({ agi_generated_at: new Date().toISOString() })
-    .eq('id', salaryRunId)
+    .eq('id', salaryRunId).eq('company_id', companyId).select('id').single()
+  if (stampError) return { ok: false, code: 'DATABASE_ERROR', details: stampError }
 
   // 10. Emit agi.generated (best-effort — never block the success path).
   try {
@@ -622,8 +543,8 @@ export async function generateAgiDeclaration(
       type: 'agi.generated',
       payload: {
         agiId: agiDeclarationId,
-        periodYear: run.period_year,
-        periodMonth: run.period_month,
+        periodYear,
+        periodMonth,
         userId,
         companyId,
       },
@@ -631,22 +552,6 @@ export async function generateAgiDeclaration(
   } catch (err) {
     opLog.warn('agi.generated emit failed', err as Error)
   }
-
-  // 11. Auto-complete the arbetsgivardeklaration deadline for this period
-  //     (Skatteförfarandelagen — AGI generation satisfies the filing
-  //     obligation). Optimistic-lock on status='pending'.
-  const period = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
-  await supabase
-    .from('deadlines')
-    .update({
-      status: 'completed',
-      completed_at: new Date().toISOString(),
-      completed_by: userId,
-    })
-    .eq('company_id', companyId)
-    .eq('type', 'arbetsgivardeklaration')
-    .eq('period', period)
-    .eq('status', 'pending')
 
   opLog.info('AGI declaration generated', {
     requestId,
@@ -660,8 +565,8 @@ export async function generateAgiDeclaration(
     ok: true,
     xml,
     agiDeclarationId,
-    periodYear: run.period_year,
-    periodMonth: run.period_month,
+    periodYear,
+    periodMonth,
     employeeCount: employeeData.length,
     isCorrection,
     totals,

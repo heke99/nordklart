@@ -1,11 +1,14 @@
+import { isSaneDateString } from '@/lib/utils'
 import { createLogger } from '@/lib/logger'
 import type { Currency, ExchangeRate } from '@/types'
 
 const log = createLogger('riksbanken')
 
 export interface ExchangeRateFetchOptions {
-  /** Never use approximate fallback rates for economic posting/year-end. */
+  /** Deprecated. Rates are never estimated, even if set to true. */
   allowFallback?: boolean
+  /** Distinguish upstream outages from a successful empty search. */
+  throwOnFailure?: boolean
 }
 
 /** Riksbanken series IDs for each currency */
@@ -27,102 +30,44 @@ export async function fetchExchangeRate(
   date?: Date,
   options: ExchangeRateFetchOptions = {},
 ): Promise<ExchangeRate | null> {
-  if (currency === 'SEK') {
-    return {
-      currency: 'SEK',
-      rate: 1,
-      date: new Date().toISOString().split('T')[0],
-    }
-  }
-
-  const targetDate = date || new Date()
-  const formattedDate = targetDate.toISOString().split('T')[0]
-
+  const targetDate = date ?? new Date()
+  if (!Number.isFinite(targetDate.getTime())) return null
+  const to = targetDate.toISOString().slice(0, 10)
+  if (currency === 'SEK') return { currency, rate: 1, date: to }
   const seriesId = SERIES_IDS[currency]
-  if (!seriesId) {
-    log.error(`Unknown currency: ${currency}`)
-    return null
-  }
+  if (!seriesId) return null
 
+  // Only extend the search backwards when an observation is missing (e.g.
+  // Saturday). A provider outage must never synthesize an exchange rate.
+  const earliest = new Date(targetDate)
+  earliest.setUTCDate(earliest.getUTCDate() - 7)
+  const signal = AbortSignal.timeout(10000)
   try {
-    // Riksbanken's public API endpoint
-    const url = `https://api.riksbank.se/swea/v1/Observations/${seriesId}/${formattedDate}/${formattedDate}`
-
-    const response = await fetch(url, {
-      headers: {
-        Accept: 'application/json',
-      },
-      next: { revalidate: 3600 }, // Cache for 1 hour
-    })
-
-    // 204 = no data for this date (e.g. rate not published yet today)
-    // Also handle non-ok responses by falling back to a recent date range
-    if (!response.ok || response.status === 204) {
-      // Fetch the last 7 days to find the most recent available rate
-      const to = formattedDate
-      const fromDate = new Date(targetDate)
-      fromDate.setDate(fromDate.getDate() - 7)
-      const from = fromDate.toISOString().split('T')[0]
-
-      const fallbackUrl = `https://api.riksbank.se/swea/v1/Observations/${seriesId}/${from}/${to}`
-      const fallbackResponse = await fetch(fallbackUrl, {
-        headers: {
-          Accept: 'application/json',
-        },
-        next: { revalidate: 3600 },
-      })
-
-      if (!fallbackResponse.ok || fallbackResponse.status === 204) {
-        throw new Error(`Failed to fetch exchange rate: ${fallbackResponse.status}`)
-      }
-
-      const fallbackData = await fallbackResponse.json()
-      if (fallbackData && fallbackData.length > 0) {
-        const latest = fallbackData[fallbackData.length - 1]
-        return {
-          currency,
-          rate: parseFloat(latest.value),
-          date: latest.date,
+    for (const from of [to, earliest.toISOString().slice(0, 10)]) {
+      const response = await fetch(
+        `https://api.riksbank.se/swea/v1/Observations/${seriesId}/${from}/${to}`,
+        { headers: { Accept: 'application/json' }, next: { revalidate: 3600 }, signal },
+      )
+      if (response.status === 204 || response.status === 404) continue
+      if (!response.ok) throw new Error(`Riksbanken HTTP ${response.status}`)
+      const data: unknown = await response.json()
+      if (!Array.isArray(data)) throw new Error('Invalid Riksbanken response')
+      let latest: ExchangeRate | null = null
+      for (const item of data) {
+        const rate = typeof item?.value === 'string' || typeof item?.value === 'number' ? Number(item.value) : NaN
+        if (!Number.isFinite(rate) || rate <= 0 || typeof item.date !== 'string'
+          || !isSaneDateString(item.date) || item.date < from || item.date > to) {
+          throw new Error('Invalid Riksbanken observation')
         }
+        if (!latest || item.date > latest.date) latest = { currency, rate, date: item.date }
       }
-
-      return null
+      if (latest) return latest
     }
-
-    const data = await response.json()
-    if (data && data.length > 0) {
-      return {
-        currency,
-        rate: parseFloat(data[0].value),
-        date: data[0].date,
-      }
-    }
-
     return null
   } catch (error) {
     log.error('Error fetching exchange rate:', error)
-    return options.allowFallback === false ? null : getFallbackRate(currency)
-  }
-}
-
-/**
- * Fallback exchange rates for when API is unavailable
- * These should be updated periodically
- */
-function getFallbackRate(currency: Currency): ExchangeRate {
-  const fallbackRates: Record<Currency, number> = {
-    SEK: 1,
-    EUR: 11.5, // ~11.5 SEK per EUR
-    USD: 10.5, // ~10.5 SEK per USD
-    GBP: 13.5, // ~13.5 SEK per GBP
-    NOK: 1.0, // ~1 SEK per NOK
-    DKK: 1.55, // ~1.55 SEK per DKK
-  }
-
-  return {
-    currency,
-    rate: fallbackRates[currency],
-    date: new Date().toISOString().split('T')[0],
+    if (options.throwOnFailure) throw error
+    return null
   }
 }
 
@@ -166,8 +111,7 @@ export function formatCurrencyAmount(
 
 /**
  * Fetch exchange rates for multiple currencies in parallel.
- * Returns a Map with all requested currencies. Individual failures
- * use fallback rates so the Map is always fully populated.
+ * Returns a Map with all requested currencies. Fails if any requested rate is unavailable.
  * SEK is always included with rate 1.
  */
 export async function fetchMultipleRates(
@@ -197,10 +141,9 @@ export async function fetchMultipleRates(
 
     if (outcome.status === 'fulfilled' && outcome.value) {
       results.set(currency, outcome.value)
-    } else if (options.allowFallback === false) {
-      throw new Error(`Ingen verifierad Riksbankskurs kunde hämtas för ${currency} på eller före balansdagen.`)
     } else {
-      results.set(currency, getFallbackRate(currency))
+      throw new Error(`Ingen verifierad Riksbankskurs kunde hämtas för ${currency} på eller före balansdagen.`)
+
     }
   }
 
@@ -303,6 +246,6 @@ export async function fetchLatestRate(
     }
   } catch (error) {
     log.error('Error fetching latest rate:', error)
-    return getFallbackRate(currency)
+    return null
   }
 }

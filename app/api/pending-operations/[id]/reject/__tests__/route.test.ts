@@ -32,6 +32,12 @@ describe('POST /api/pending-operations/:id/reject', () => {
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: mockUser } })
   })
 
+  it('does not report a concurrent commit as a rejection', async () => {
+    enqueueMany([{ data: { id: 'op-1', status: 'pending' } }, { data: null }])
+    const response = await POST(createMockRequest('/api/pending-operations/op-1/reject', { method: 'POST' }), routeParams)
+    expect(response.status).toBe(409)
+  })
+
   it('returns 401 when not authenticated', async () => {
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: null } })
 
@@ -66,7 +72,7 @@ describe('POST /api/pending-operations/:id/reject', () => {
   it('rejects successfully', async () => {
     enqueueMany([
       { data: { id: 'op-1', status: 'pending' } },   // fetch op
-      { data: null, error: null },                     // update status
+      { data: { id: 'op-1' }, error: null },         // update status
     ])
 
     const request = createMockRequest('/api/pending-operations/op-1/reject', { method: 'POST' })

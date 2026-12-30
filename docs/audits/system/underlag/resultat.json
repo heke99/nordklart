@@ -1,0 +1,725 @@
+{
+  "commit": "1b1bee5b8696c1cdfb3b826158c851b07a9653dc",
+  "summary": {
+    "pages": 151,
+    "apiFiles": 481,
+    "routeFiles": 496,
+    "methods": 636,
+    "actions": 26,
+    "controls": 3130,
+    "calls": 3381,
+    "cronRoutes": 17,
+    "scheduled": 16,
+    "migrations": 494,
+    "unit": 543,
+    "pg": 127
+  },
+  "api": {
+    "version": "3.1.0",
+    "actual": 123,
+    "listed": 123,
+    "undocumented": [],
+    "missing": []
+  },
+  "checked": 12335,
+  "unmatched": 69,
+  "candidates": 33,
+  "views": {
+    "FAIL": 16,
+    "BLOCKED": 59,
+    "PASS": 351
+  },
+  "render": {
+    "FAIL": 16,
+    "BLOCKED": 59,
+    "PASS": 341
+  },
+  "renderAttempted": 136,
+  "renderPassedAtLeastOnce": 105,
+  "axe": 120,
+  "axeWithHits": 92,
+  "accessRules": [
+    "color-contrast",
+    "label",
+    "select-name",
+    "button-name",
+    "nested-interactive",
+    "target-size",
+    "aria-valid-attr-value",
+    "aria-progressbar-name",
+    "link-name"
+  ],
+  "journeys": {
+    "FAIL": 6,
+    "BLOCKED": 1,
+    "PASS": 37
+  },
+  "search": {
+    "FAIL": 4,
+    "BLOCKED": 0,
+    "PASS": 1
+  },
+  "testFiles": 670,
+  "extended": {
+    "steps": 319,
+    "states": {
+      "PASS": 134,
+      "FAIL": 27,
+      "HTTP_OK": 138,
+      "HTTP_OTHER": 18,
+      "BLOCKED": 2
+    },
+    "pages": 151,
+    "render": 114,
+    "methods": 187,
+    "compared": 72
+  },
+  "continuation": {
+    "steps": {
+      "BLOCKED": 5,
+      "FAIL": 77,
+      "PASS": 709
+    },
+    "groups": {
+      "screen": {
+        "FAIL": 4,
+        "PASS": 19
+      },
+      "payroll": {
+        "BLOCKED": 3,
+        "FAIL": 27,
+        "PASS": 133
+      },
+      "transactions": {
+        "FAIL": 11,
+        "PASS": 86
+      },
+      "planning": {
+        "FAIL": 15,
+        "PASS": 140
+      },
+      "registry": {
+        "BLOCKED": 2,
+        "FAIL": 10,
+        "PASS": 60
+      },
+      "preview": {
+        "FAIL": 5,
+        "PASS": 22
+      },
+      "read": {
+        "FAIL": 5,
+        "PASS": 65
+      },
+      "details": {
+        "PASS": 64
+      },
+      "help": {
+        "PASS": 120
+      }
+    },
+    "responses": 453,
+    "methods": 348,
+    "compared": 244,
+    "newMethods": 161,
+    "testedMethods": 179,
+    "errors": 12,
+    "v1": 77,
+    "schema": {
+      "FAIL required": 31,
+      "N/A": 7,
+      "OPEN": 12
+    },
+    "inner": {
+      "FAIL additionalProperties": 1,
+      "FAIL required": 2,
+      "FAIL type": 24,
+      "N/A": 7,
+      "OPEN": 12,
+      "PASS": 4
+    },
+    "views": {
+      "BLOCKED": 2,
+      "EXTERNAL": 18,
+      "OPEN": 284,
+      "REDIRECT": 48
+    },
+    "controls": {
+      "CHANGED": 6,
+      "DISABLED": 230,
+      "READY": 1651,
+      "TIMEOUT": 220
+    },
+    "repeatViews": {
+      "OPEN": 29,
+      "REDIRECT": 2
+    },
+    "repeatControls": {
+      "DISABLED": 49,
+      "READY": 397
+    },
+    "rechecked": {
+      "READY": 63
+    },
+    "buttons": {
+      "CHANGED": 2,
+      "DISABLED": 230,
+      "READY": 1365,
+      "TIMEOUT": 204
+    }
+  },
+  "flows": {
+    "steps": {
+      "BLOCKED": 6,
+      "FAIL": 164,
+      "PASS": 653
+    },
+    "groups": {
+      "banking": {
+        "FAIL": 19,
+        "PASS": 114
+      },
+      "supplier": {
+        "FAIL": 9,
+        "PASS": 33
+      },
+      "transfers": {
+        "FAIL": 8,
+        "PASS": 26
+      },
+      "sales": {
+        "FAIL": 12,
+        "PASS": 70
+      },
+      "ledger": {
+        "FAIL": 17,
+        "PASS": 123
+      },
+      "imports": {
+        "BLOCKED": 1,
+        "FAIL": 14,
+        "PASS": 35
+      },
+      "importui": {
+        "FAIL": 38,
+        "PASS": 59
+      },
+      "assets": {
+        "BLOCKED": 2,
+        "FAIL": 16,
+        "PASS": 69
+      },
+      "stock": {
+        "BLOCKED": 1,
+        "FAIL": 1,
+        "PASS": 18
+      },
+      "stockretry": {
+        "BLOCKED": 2,
+        "FAIL": 4,
+        "PASS": 8
+      },
+      "stocktrace": {
+        "FAIL": 5,
+        "PASS": 8
+      },
+      "corrections": {
+        "FAIL": 11,
+        "PASS": 59
+      },
+      "archive": {
+        "FAIL": 5,
+        "PASS": 24
+      },
+      "estimates": {
+        "FAIL": 2,
+        "PASS": 1
+      },
+      "crosscheck": {
+        "FAIL": 3,
+        "PASS": 6
+      }
+    },
+    "responses": 410,
+    "methods": 398,
+    "compared": 310,
+    "newMethods": 50,
+    "testedMethods": 94,
+    "errors": 16,
+    "v1": 77,
+    "mixed": {
+      "responses": 415,
+      "passed": 415
+    }
+  },
+  "year": {
+    "steps": {
+      "BLOCKED": 3,
+      "FAIL": 149,
+      "PASS": 950
+    },
+    "groups": {
+      "prices": {
+        "FAIL": 16,
+        "PASS": 73
+      },
+      "onboarding": {
+        "FAIL": 32,
+        "PASS": 158
+      },
+      "documents": {
+        "FAIL": 5,
+        "PASS": 62
+      },
+      "journalapi": {
+        "BLOCKED": 1,
+        "FAIL": 2,
+        "PASS": 94
+      },
+      "bankfile": {
+        "PASS": 45
+      },
+      "matchapi": {
+        "PASS": 44
+      },
+      "wageapi": {
+        "FAIL": 4,
+        "PASS": 57
+      },
+      "pending": {
+        "FAIL": 17,
+        "PASS": 57
+      },
+      "periods": {
+        "BLOCKED": 2,
+        "FAIL": 33,
+        "PASS": 127
+      },
+      "annual": {
+        "FAIL": 19,
+        "PASS": 72
+      },
+      "closing": {
+        "FAIL": 12,
+        "PASS": 59
+      },
+      "siecycle": {
+        "FAIL": 9,
+        "PASS": 59
+      },
+      "redirects": {
+        "PASS": 43
+      }
+    },
+    "responses": 555,
+    "methods": 480,
+    "compared": 420,
+    "newMethods": 82,
+    "testedMethods": 143,
+    "errors": 33,
+    "v1": 100
+  },
+  "ui": {
+    "views": 352,
+    "pairs": 176,
+    "states": {
+      "EXTERNAL": 18,
+      "OPEN": 284,
+      "REDIRECT": 50
+    },
+    "controls": 16696,
+    "buttons": 1556,
+    "disabled": 233,
+    "unnamed": 184,
+    "unknown": 66,
+    "hiddenCenter": 7,
+    "small": 5612,
+    "overflow": 8,
+    "busy": 60,
+    "actions": {
+      "PASS": 279,
+      "TIMEOUT": 2
+    },
+    "mobile": 36,
+    "rechecked": 74,
+    "comparison": {
+      "PASS": 6
+    },
+    "steps": {
+      "BLOCKED": 2,
+      "FAIL": 42,
+      "PASS": 417
+    },
+    "files": 1721,
+    "inspected": 297,
+    "literal": 3521,
+    "dynamic": 70,
+    "language": 99,
+    "uniqueMissing": 91,
+    "visibleMissing": 24,
+    "mouse": 24
+  },
+  "extraRound": {
+    "steps": {
+      "BLOCKED": 3,
+      "FAIL": 158,
+      "PASS": 986
+    },
+    "groups": {
+      "rowmobile": {
+        "FAIL": 2,
+        "PASS": 103
+      },
+      "rowdesktop": {
+        "PASS": 105
+      },
+      "rowactions": {
+        "BLOCKED": 2,
+        "PASS": 77
+      },
+      "customerlife": {
+        "FAIL": 47,
+        "PASS": 63
+      },
+      "teamui": {
+        "FAIL": 26,
+        "PASS": 174
+      },
+      "accrualcycle": {
+        "FAIL": 13,
+        "PASS": 65
+      },
+      "yearapi": {
+        "BLOCKED": 1,
+        "FAIL": 10,
+        "PASS": 41
+      },
+      "yearopen": {
+        "FAIL": 5,
+        "PASS": 43
+      },
+      "assistprefs": {
+        "FAIL": 4,
+        "PASS": 65
+      },
+      "readback": {
+        "PASS": 56
+      },
+      "addon": {
+        "FAIL": 18,
+        "PASS": 46
+      },
+      "batchbook": {
+        "FAIL": 16,
+        "PASS": 57
+      },
+      "taxlocal": {
+        "FAIL": 17,
+        "PASS": 91
+      }
+    },
+    "responses": 392,
+    "methods": 521,
+    "compared": 521,
+    "newMethods": 41,
+    "testedMethods": 147,
+    "errors": 29,
+    "v1": 109
+  },
+  "delivery": {
+    "steps": {
+      "BLOCKED": 2,
+      "FAIL": 167,
+      "PASS": 705
+    },
+    "groups": {
+      "finlocal": {
+        "BLOCKED": 1,
+        "FAIL": 18,
+        "PASS": 92
+      },
+      "annualfix": {
+        "FAIL": 33,
+        "PASS": 108
+      },
+      "invitelocal": {
+        "FAIL": 10,
+        "PASS": 140
+      },
+      "inboxlocal": {
+        "FAIL": 20,
+        "PASS": 68
+      },
+      "outbox": {
+        "FAIL": 12,
+        "PASS": 42
+      },
+      "reminderlab": {
+        "FAIL": 23,
+        "PASS": 46
+      },
+      "jobcycle": {
+        "BLOCKED": 1,
+        "FAIL": 4,
+        "PASS": 30
+      },
+      "providerstates": {
+        "FAIL": 13,
+        "PASS": 24
+      },
+      "sliplocal": {
+        "FAIL": 11,
+        "PASS": 37
+      },
+      "registrylocal": {
+        "FAIL": 6,
+        "PASS": 55
+      },
+      "officelocal": {
+        "FAIL": 17,
+        "PASS": 63
+      }
+    },
+    "responses": 389,
+    "methods": 585,
+    "compared": 585,
+    "newMethods": 64,
+    "testedMethods": 113,
+    "errors": 25,
+    "v1": 115
+  },
+  "buttons": {
+    "steps": {
+      "FAIL": 165,
+      "PASS": 1322
+    },
+    "groups": {
+      "expenseui": {
+        "FAIL": 31,
+        "PASS": 118
+      },
+      "mealrows": {
+        "FAIL": 11,
+        "PASS": 34
+      },
+      "taxview": {
+        "FAIL": 12,
+        "PASS": 41
+      },
+      "taximport": {
+        "FAIL": 6,
+        "PASS": 21
+      },
+      "taxsave": {
+        "FAIL": 7,
+        "PASS": 4
+      },
+      "termsui": {
+        "PASS": 58
+      },
+      "recoveryui": {
+        "FAIL": 2,
+        "PASS": 28
+      },
+      "joinui": {
+        "FAIL": 4,
+        "PASS": 32
+      },
+      "workspaceui": {
+        "FAIL": 8,
+        "PASS": 64
+      },
+      "demoui": {
+        "FAIL": 10,
+        "PASS": 14
+      },
+      "guideui": {
+        "FAIL": 19,
+        "PASS": 90
+      },
+      "datebuttons": {
+        "FAIL": 39,
+        "PASS": 118
+      },
+      "voucherbuttons": {
+        "FAIL": 1,
+        "PASS": 204
+      },
+      "navmatrix": {
+        "FAIL": 2,
+        "PASS": 431
+      },
+      "modebuttons": {
+        "FAIL": 13,
+        "PASS": 65
+      }
+    },
+    "responses": 231,
+    "methods": 595,
+    "compared": 595,
+    "newMethods": 10,
+    "testedMethods": 39,
+    "errors": 15,
+    "v1": 115,
+    "links": {
+      "Annat urval": 683,
+      "Menyprov": 216,
+      "Radgrupp": 177,
+      "Riktat prov": 108,
+      "Utan koppling": 617
+    },
+    "menu": {
+      "FAIL": 2,
+      "PASS": 214,
+      "Utanför menyprovet": 1585
+    },
+    "rechecked": 28
+  },
+  "press": {
+    "steps": {
+      "BLOCKED": 46,
+      "FAIL": 221,
+      "PASS": 2114
+    },
+    "groups": {
+      "paypress": {
+        "FAIL": 25,
+        "PASS": 207
+      },
+      "payfollow": {
+        "FAIL": 14,
+        "PASS": 71
+      },
+      "prefpress": {
+        "FAIL": 22,
+        "PASS": 215
+      },
+      "salespress": {
+        "FAIL": 33,
+        "PASS": 151
+      },
+      "salesfollow": {
+        "FAIL": 23,
+        "PASS": 54
+      },
+      "bankpress": {
+        "FAIL": 8,
+        "PASS": 194
+      },
+      "bankfit": {
+        "FAIL": 11,
+        "PASS": 6
+      },
+      "cashfile": {
+        "PASS": 13
+      },
+      "filepress": {
+        "BLOCKED": 2,
+        "FAIL": 8,
+        "PASS": 115
+      },
+      "balancepress": {
+        "FAIL": 2,
+        "PASS": 9
+      },
+      "bookpress": {
+        "BLOCKED": 4,
+        "FAIL": 8,
+        "PASS": 72
+      },
+      "bookagain": {
+        "FAIL": 6,
+        "PASS": 10
+      },
+      "otherpress": {
+        "FAIL": 11,
+        "PASS": 96
+      },
+      "clientmobile": {
+        "FAIL": 2,
+        "PASS": 104
+      },
+      "clientdesktop": {
+        "PASS": 106
+      },
+      "sidepressviewer": {
+        "PASS": 12
+      },
+      "sidepressadmin": {
+        "PASS": 42
+      },
+      "sidepressowner": {
+        "FAIL": 1,
+        "PASS": 260
+      },
+      "registrycheck": {
+        "PASS": 7
+      },
+      "fieldpress": {
+        "BLOCKED": 33,
+        "FAIL": 6,
+        "PASS": 275
+      },
+      "fieldagain": {
+        "BLOCKED": 7,
+        "FAIL": 12,
+        "PASS": 36
+      },
+      "fielddetail": {
+        "FAIL": 7,
+        "PASS": 16
+      },
+      "assetdecimal": {
+        "FAIL": 22,
+        "PASS": 43
+      }
+    },
+    "responses": 131,
+    "methods": 598,
+    "compared": 598,
+    "newMethods": 3,
+    "testedMethods": 32,
+    "errors": 10,
+    "v1": 115,
+    "overlap": {
+      "matched": 1847,
+      "extra": 260
+    },
+    "modes": {
+      "Dialog": 267,
+      "Inaktiv": 216,
+      "Klick": 752,
+      "Simulerat": 13,
+      "Tidigare prov": 501,
+      "Visning": 52
+    },
+    "keyboard": {
+      "Fokus": 388,
+      "Hjälpfält": 54,
+      "Inaktiv": 2,
+      "Saknas": 12
+    },
+    "fields": {
+      "Flik": 78,
+      "Meny": 128,
+      "Simulerat": 14,
+      "Val": 52,
+      "Växla": 34
+    },
+    "fieldStatus": {
+      "FAIL": 4,
+      "PASS": 302
+    },
+    "periodPoll": {
+      "count": 320,
+      "peak": 6,
+      "parallel": 163,
+      "busy": 180
+    },
+    "last": {
+      "FAIL": 25,
+      "PASS": 1275
+    },
+    "repeated": 10
+  }
+}

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { ArrowRight, FileText, Landmark, Receipt, ReceiptText, Upload, Wand2 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
+import { useCompanyOptional } from '@/contexts/CompanyContext'
 import { useCanWrite } from '@/lib/hooks/use-can-write'
 
 const actions = [
@@ -16,6 +17,8 @@ const actions = [
 
 export default function QuickStartPanel({ companyId: _companyId }: { companyId: string }) {
   const { canWrite } = useCanWrite()
+  const company = useCompanyOptional()
+  const showAgent = company?.aiAvailable && !company.isSandbox
 
   // Viewers get a read-only welcome — every quick-start action mutates data
   // (create invoice, import, connect bank), so showing them would only lead
@@ -37,13 +40,13 @@ export default function QuickStartPanel({ companyId: _companyId }: { companyId: 
       <p className="text-sm font-medium text-primary">Översikt</p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">Din dashboard är klar</h1>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-        Du kan börja använda Nordklart direkt. Bankkoppling, SIE-import, Skatteverket och assistent är valfria steg som kan göras från dashboarden när det passar.
+        Du kan börja använda Nordklart direkt. Bankkoppling, SIE-import och Skatteverket är valfria steg som kan göras från dashboarden när det passar.
       </p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {actions.map((action) => {
+        {actions.filter(action => action.href !== '/onboarding/agent' || showAgent).map((action) => {
           const Icon = action.icon
           return (
-            <Link key={action.href} href={action.href} className="group">
+            <Link key={action.href} prefetch={false} href={action.href} className="group">
               <Card className="h-full transition hover:border-primary/50 hover:shadow-md">
                 <CardContent className="p-4">
                   <Icon className="h-5 w-5 text-primary" />

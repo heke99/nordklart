@@ -17,6 +17,8 @@
  * returning the error. Idempotent (mandatory Idempotency-Key). Dry-runnable.
  */
 
+import { reverseAccrualsAfterCredit } from '@/lib/bookkeeping/accruals/service'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { z } from 'zod'
 import { ok } from '@/lib/api/v1/response'
 import { dryRunPreview } from '@/lib/api/v1/dry-run'
@@ -54,7 +56,7 @@ const SI_FULL_COLUMNS = `
   id, supplier_id, supplier_invoice_number, invoice_date, status,
   currency, exchange_rate,
   subtotal, subtotal_sek, vat_amount, vat_amount_sek, total, total_sek,
-  vat_treatment, reverse_charge, remaining_amount,
+  vat_treatment, reverse_charge, reverse_charge_type, remaining_amount,
   is_credit_note, credited_invoice_id, arrival_number,
   supplier:suppliers(id, name, supplier_type),
   items:supplier_invoice_items(id, sort_order, description, quantity, unit, unit_price, line_total, account_number, vat_code, vat_rate, vat_amount, reverse_charge_rate)
@@ -65,6 +67,7 @@ const SupplierInvoiceCredited = z.object({
   original_id: z.string().uuid(),
   arrival_number: z.number().int(),
   supplier_invoice_number: z.string(),
+  warnings: z.array(z.object({ code: z.string(), message: z.string() })).optional(),
   registration_journal_entry_id: z.string().uuid().nullable(),
 })
 
@@ -74,7 +77,7 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/supplier-invoices/:id/credit',
   summary: 'Issue a credit note for a supplier invoice.',
   description:
-    'Creates a kreditfaktura that reverses the original supplier invoice. Under accrual the reversing JE is posted atomically (Debit 2440 / Credit expense + Credit 2641). The original status flips to `credited`. Strict-mode: any failure rolls back the credit-note row. Idempotent. Dry-runnable.',
+    'Creates a kreditfaktura that reverses the original supplier invoice. Under accrual the reversing JE is posted atomically (Debit 2440 / Credit expense + Credit 2641). The original status flips to `credited`. Check warnings for incomplete accrual reversals after posting. Do not retry a posted credit. Idempotent. Dry-runnable.',
   useWhen:
     'You need to nullify a registered, approved, partially_paid, or paid supplier invoice — for a returned shipment, an over-invoice, or a vendor dispute resolution. Use dry-run to confirm the totals first.',
   doNotUseFor:
@@ -148,6 +151,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       total_sek: number | null
       vat_treatment: string
       reverse_charge: boolean
+      reverse_charge_type: string | null
       remaining_amount: number
       paid_amount: number
       is_credit_note: boolean
@@ -178,11 +182,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         details: { field: 'id', message: 'Cannot credit a credit note. Reverse from the dashboard instead.' },
       })
     }
-    if (typed.status === 'credited') {
+    if (typed.status === 'credited' || typed.status === 'reversed') {
       return v1ErrorResponseFromCode('SI_CREDIT_ALREADY_CREDITED', ctx.log, { requestId: ctx.requestId })
     }
 
-    const today = new Date().toISOString().split('T')[0]
+    const today = stockholmToday()
 
     // Pre-flight period-lock on the credit-note invoice_date (today).
     const lockVerdict = await checkPeriodLock(ctx.supabase, ctx.companyId!, today)
@@ -201,6 +205,23 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       return Array.isArray(s) ? (s[0] ?? null) : s
     }
     const supplierRow = pickSupplier(typed.supplier)
+
+    // Accrual: post the reversing JE. Cash basis: skip (no original
+    // registration entry to reverse; refund is recognized when the bank
+    // transaction is booked).
+    const { data: settings, error: settingsError } = await ctx.supabase
+      .from('company_settings')
+      .select('accounting_method')
+      .eq('company_id', ctx.companyId!)
+      .maybeSingle()
+    if (settingsError) {
+      return v1ErrorResponseFromCode('SI_CREDIT_FAILED', ctx.log, {
+        requestId: ctx.requestId,
+        details: { step: 'accounting_method' },
+      })
+    }
+    const accountingMethod = ((settings as { accounting_method?: string } | null)?.accounting_method
+      ?? 'accrual') as AccountingMethod
 
     if (ctx.dryRun) {
       // The arrival_number isn't allocated in a dry-run (would burn the
@@ -236,7 +257,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
             items: previewItems,
           },
           original_will_become: 'credited',
-          would_create_reversal_journal_entry: true,
+          would_create_reversal_journal_entry: accountingMethod === 'accrual',
         },
         { requestId: ctx.requestId, log: ctx.log },
       )
@@ -269,6 +290,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         exchange_rate: typed.exchange_rate,
         vat_treatment: typed.vat_treatment,
         reverse_charge: typed.reverse_charge,
+        reverse_charge_type: typed.reverse_charge_type,
         subtotal: typed.subtotal,
         subtotal_sek: typed.subtotal_sek,
         vat_amount: typed.vat_amount,
@@ -325,17 +347,6 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         })
       }
     }
-
-    // Accrual: post the reversing JE. Cash basis: skip (no original
-    // registration entry to reverse; refund is recognized when the bank
-    // transaction is booked).
-    const { data: settings } = await ctx.supabase
-      .from('company_settings')
-      .select('accounting_method')
-      .eq('company_id', ctx.companyId!)
-      .maybeSingle()
-    const accountingMethod = ((settings as { accounting_method?: string } | null)?.accounting_method
-      ?? 'accrual') as AccountingMethod
 
     let journalEntryId: string | null = null
     if (accountingMethod === 'accrual') {
@@ -476,6 +487,10 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       })
     }
 
+    const warnings = journalEntryId
+      ? await reverseAccrualsAfterCredit(ctx.supabase, ctx.companyId!, ctx.userId, { supplierInvoiceId: typed.id }, today)
+      : []
+
     try {
       await eventBus.emit({
         type: 'supplier_invoice.credited',
@@ -497,6 +512,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         arrival_number: (creditNote as { arrival_number: number }).arrival_number,
         supplier_invoice_number: (creditNote as { supplier_invoice_number: string }).supplier_invoice_number,
         registration_journal_entry_id: journalEntryId,
+        ...(warnings.length ? { warnings } : {}),
       },
       { requestId: ctx.requestId },
     )

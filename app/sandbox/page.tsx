@@ -29,7 +29,13 @@ export default function SandboxPage() {
     setIsLoading(true)
 
     try {
-      const { error } = await supabase.auth.signInAnonymously()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user && !user.is_anonymous) {
+        setIsLoggedIn(true)
+        setIsLoading(false)
+        return
+      }
+      const { error } = user ? { error: null } : await supabase.auth.signInAnonymously()
       if (error) {
         toast({
           title: 'Kunde inte starta exempelbolaget',
@@ -42,9 +48,8 @@ export default function SandboxPage() {
 
       const res = await fetch('/api/sandbox/seed', { method: 'POST' })
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        // Clean up the orphaned anonymous session so the user can retry cleanly
-        await supabase.auth.signOut()
+        // Keep the anonymous identity so a retry can recover a lost
+        // response without creating another demo.
         toast({
           title: 'Kunde inte skapa exempeldata',
           description: 'Försök igen om en stund.',
@@ -55,7 +60,7 @@ export default function SandboxPage() {
       }
 
       // Full page load to ensure middleware picks up the new session cookies
-      window.location.href = '/'
+      window.location.href = '/app'
     } catch {
       toast({
         title: 'Något gick fel',

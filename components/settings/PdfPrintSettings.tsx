@@ -70,10 +70,10 @@ export function PdfPrintSettings({ settings, onUpdate }: PdfPrintSettingsProps) 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <Label>{t('ore_rounding_label')}</Label>
+            <Label htmlFor="pdf-ore-rounding">{t('ore_rounding_label')}</Label>
             <p className="text-xs text-muted-foreground">{t('ore_rounding_help')}</p>
           </div>
-          <Switch
+          <Switch id="pdf-ore-rounding"
             checked={settings.ore_rounding ?? true}
             onCheckedChange={(v) => saveToggle('ore_rounding', v)}
           />
@@ -81,10 +81,10 @@ export function PdfPrintSettings({ settings, onUpdate }: PdfPrintSettingsProps) 
 
         <div className="flex items-center justify-between">
           <div>
-            <Label>{t('show_ocr_label')}</Label>
+            <Label htmlFor="pdf-show-ocr">{t('show_ocr_label')}</Label>
             <p className="text-xs text-muted-foreground">{t('show_ocr_help')}</p>
           </div>
-          <Switch
+          <Switch id="pdf-show-ocr"
             checked={settings.invoice_show_ocr ?? true}
             onCheckedChange={(v) => saveToggle('invoice_show_ocr', v)}
           />
@@ -92,10 +92,10 @@ export function PdfPrintSettings({ settings, onUpdate }: PdfPrintSettingsProps) 
 
         <div className="flex items-center justify-between">
           <div>
-            <Label>{t('show_bankgiro_label')}</Label>
+            <Label htmlFor="pdf-show-bankgiro">{t('show_bankgiro_label')}</Label>
             <p className="text-xs text-muted-foreground">{t('show_bankgiro_help')}</p>
           </div>
-          <Switch
+          <Switch id="pdf-show-bankgiro"
             checked={settings.invoice_show_bankgiro ?? true}
             onCheckedChange={(v) => saveToggle('invoice_show_bankgiro', v)}
           />
@@ -103,10 +103,10 @@ export function PdfPrintSettings({ settings, onUpdate }: PdfPrintSettingsProps) 
 
         <div className="flex items-center justify-between">
           <div>
-            <Label>{t('show_plusgiro_label')}</Label>
+            <Label htmlFor="pdf-show-plusgiro">{t('show_plusgiro_label')}</Label>
             <p className="text-xs text-muted-foreground">{t('show_plusgiro_help')}</p>
           </div>
-          <Switch
+          <Switch id="pdf-show-plusgiro"
             checked={settings.invoice_show_plusgiro ?? true}
             onCheckedChange={(v) => saveToggle('invoice_show_plusgiro', v)}
           />
@@ -114,10 +114,10 @@ export function PdfPrintSettings({ settings, onUpdate }: PdfPrintSettingsProps) 
 
         <div className="flex items-center justify-between">
           <div>
-            <Label>{t('show_swish_label')}</Label>
+            <Label htmlFor="pdf-show-swish">{t('show_swish_label')}</Label>
             <p className="text-xs text-muted-foreground">{t('show_swish_help')}</p>
           </div>
-          <Switch
+          <Switch id="pdf-show-swish"
             checked={settings.invoice_show_swish ?? false}
             onCheckedChange={(v) => saveToggle('invoice_show_swish', v)}
           />
@@ -125,10 +125,10 @@ export function PdfPrintSettings({ settings, onUpdate }: PdfPrintSettingsProps) 
 
         <div className="flex items-center justify-between">
           <div>
-            <Label>{t('show_logo_label')}</Label>
+            <Label htmlFor="pdf-show-logo">{t('show_logo_label')}</Label>
             <p className="text-xs text-muted-foreground">{t('show_logo_help')}</p>
           </div>
-          <Switch
+          <Switch id="pdf-show-logo"
             checked={settings.invoice_show_logo ?? true}
             onCheckedChange={(v) => saveToggle('invoice_show_logo', v)}
           />
@@ -137,10 +137,10 @@ export function PdfPrintSettings({ settings, onUpdate }: PdfPrintSettingsProps) 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <Label>{t('show_company_name_label')}</Label>
+              <Label htmlFor="pdf-show-company-name">{t('show_company_name_label')}</Label>
               <p className="text-xs text-muted-foreground">{t('show_company_name_help')}</p>
             </div>
-            <Switch
+            <Switch id="pdf-show-company-name"
               checked={settings.invoice_show_company_name ?? true}
               onCheckedChange={(v) => saveToggle('invoice_show_company_name', v)}
             />

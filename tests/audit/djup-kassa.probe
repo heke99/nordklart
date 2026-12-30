@@ -1,0 +1,64 @@
+// Copy to lib/reports/__tests__/djup-kassa.test.ts in a disposable checkout.
+// The expected numbers describe current defects. Keep the cash and ledger controls on repair.
+import {it,expect,vi} from 'vitest'
+import {execFileSync} from 'node:child_process'
+import {renderToBuffer} from '@react-pdf/renderer'
+import {generateKassaflodesanalys} from '../kassaflodesanalys'
+import {KassaflodesanalysPDF} from '../kassaflodesanalys-pdf-template'
+import {generateTrialBalance} from '../trial-balance'
+vi.mock('../trial-balance',()=>({generateTrialBalance:vi.fn()}))
+
+type Entry = Record<string,number> // debit positive
+async function audit(opening:Entry, vouchers:Entry[], cash:number){
+  for(const entry of [opening,...vouchers])
+    expect(Object.values(entry).reduce((a,b)=>a+b,0)).toBe(0)
+  const rows=[...new Set([opening,...vouchers].flatMap(Object.keys))].map(account_number=>{
+    const start=opening[account_number]??0
+    const moves=vouchers.map(v=>v[account_number]??0)
+    const period_debit=moves.reduce((a,b)=>a+Math.max(0,b),0)
+    const period_credit=moves.reduce((a,b)=>a+Math.max(0,-b),0)
+    const end=start+period_debit-period_credit
+    return {account_number,account_name:'test',account_class:Number(account_number[0]),
+      opening_debit:Math.max(0,start),opening_credit:Math.max(0,-start),period_debit,period_credit,
+      closing_debit:Math.max(0,end),closing_credit:Math.max(0,-end)}
+  })
+  vi.mocked(generateTrialBalance).mockResolvedValue({rows,totalDebit:0,totalCredit:0,isBalanced:true})
+  const q={select:()=>q,eq:()=>q,single:async()=>({data:{period_start:'2026-01-01',period_end:'2026-12-31'},error:null})}
+  const r=await generateKassaflodesanalys({from:()=>q} as never,'co','year')
+  expect(r.reconciliation.is_reconciled).toBe(true)
+  expect(r.reconciliation.delta_actual).toBe(cash)
+  expect(r.total_cash_flow).toBe(cash)
+  const bytes=await renderToBuffer(KassaflodesanalysPDF({report:r,company:{company_name:'Prov AB'} as never,generatedAt:'2027-01-05'}))
+  const text=execFileSync('pdftotext',['-layout','-','-'],{input:bytes,encoding:'utf8'}).replace(/\s+/g,' ')
+  expect(text).toContain('Avstämning mot likvida medel')
+  return {r,text}
+}
+it('C1 profit on disposal is left in operations',async()=>{
+  const {r}=await audit({1220:40000,2081:-40000},[{1930:60000,1220:-40000,3973:-20000}],60000)
+  expect(r.lopande.total).toBe(20000)
+  expect(r.investerings.avyttring_anlaggningar).toBe(40000)
+})
+it('C2 exchange of two cash flows disappears',async()=>{
+  const {r}=await audit({1220:60000,1930:60000,2081:-120000},[{1930:60000,1220:-60000},{1210:60000,1930:-60000}],0)
+  expect(Math.abs(r.investerings.forvarv_anlaggningar)).toBe(0)
+  expect(Math.abs(r.investerings.avyttring_anlaggningar)).toBe(0)
+})
+it('C3 debt converted to share capital has no bank movement',async()=>{
+  const {r}=await audit({1930:75000,2081:-25000,2350:-50000},[{2350:50000,2081:-50000}],0)
+  expect(r.finansierings.delta_lan).toBe(-50000)
+  expect(r.finansierings.nyemission).toBe(50000)
+})
+it('C4 interest payments are not disclosed separately',async()=>{
+  const {r,text}=await audit({1930:100000,2081:-100000},[{1930:11000,8311:-11000},{8410:9000,1930:-9000}],2000)
+  expect(r.lopande.total).toBe(2000)
+  expect(text).not.toMatch(/ränt|11 ?000|9 ?000/i)
+})
+it('C5 deferred tax is presented as paid',async()=>{
+  const {r}=await audit({1930:50000,2081:-50000},[{8940:20600,2240:-20600}],0)
+  expect(r.lopande.skatt_betald).toBe(-20600)
+  expect(r.lopande.ovriga_ej_kassaflodesposter).toBe(20600)
+})
+it('control cash equipment purchase',async()=>{
+  const {r}=await audit({1930:100000,2081:-100000},[{1220:20000,1930:-20000}],-20000)
+  expect(r.investerings.forvarv_anlaggningar).toBe(-20000)
+})

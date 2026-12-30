@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Trash2, AlertTriangle, Loader2, RefreshCw } from 'lucide-react'
+import { RegisterRowDetails } from './RegisterRowDetails'
 import { cn } from '@/lib/utils'
 import type { CustomerType } from '@/types'
 import type { AnnotatedCustomerRow } from '@/lib/import/customers/types'
@@ -54,7 +55,7 @@ export default function CustomersEditStep({
   const newCount = rows.length - liveDuplicateCount
 
   const hasErrors = useMemo(
-    () => rows.some((r) => !r.is_valid),
+    () => rows.some((r) => !r.is_valid || !r.name.trim()),
     [rows],
   )
 
@@ -110,8 +111,8 @@ export default function CustomersEditStep({
               </div>
               {updateDuplicates && (
                 <p className="text-xs text-muted-foreground">
-                  Endast fält med värden i filen skrivs över. Tomma fält i filen lämnar
-                  befintliga värden orörda.
+                  Endast uppgifter från filen och dina ändringar skrivs över.
+                  Tomma fält i filen lämnar befintliga värden orörda.
                 </p>
               )}
             </div>
@@ -127,6 +128,7 @@ export default function CustomersEditStep({
                 <th className="px-3 py-2 text-left w-44">Kundtyp</th>
                 <th className="px-3 py-2 text-left w-36">Orgnr</th>
                 <th className="px-3 py-2 text-left">E-post</th>
+                <th className="px-3 py-2 text-left">Adress och uppgifter</th>
                 <th className="px-3 py-2 text-left w-32">Status</th>
                 <th className="px-3 py-2 w-10" />
               </tr>
@@ -137,11 +139,14 @@ export default function CustomersEditStep({
                   key={row.id}
                   className={cn(
                     'border-b last:border-0',
-                    !row.is_valid && 'bg-destructive/5',
+                    (!row.is_valid || !row.name.trim()) && 'bg-destructive/5',
                   )}
                 >
                   <td className="px-3 py-1.5">
                     <Input
+                      aria-label={`Namn på rad ${row.row_index}`}
+                      aria-invalid={!row.name.trim()}
+                      required
                       value={row.name}
                       onChange={(e) => updateRow(row.id, { name: e.target.value })}
                       className="h-8"
@@ -149,11 +154,16 @@ export default function CustomersEditStep({
                   </td>
                   <td className="px-3 py-1.5">
                     <Select
-                      value={row.customer_type}
-                      onValueChange={(v) => updateRow(row.id, { customer_type: v as CustomerType })}
+                      value={row.duplicate_match && row.defaulted_fields?.includes('customer_type') ? '' : row.customer_type}
+                      onValueChange={(v) => {
+                        if (v) updateRow(row.id, {
+                          customer_type: v as CustomerType,
+                          defaulted_fields: row.defaulted_fields?.filter(field => field !== 'customer_type'),
+                        })
+                      }}
                     >
-                      <SelectTrigger className="h-8">
-                        <SelectValue />
+                      <SelectTrigger aria-label={`Kundtyp på rad ${row.row_index}`} className="h-8">
+                        <SelectValue placeholder="Behåll kundtyp" />
                       </SelectTrigger>
                       <SelectContent>
                         {(Object.keys(TYPE_LABELS) as CustomerType[]).map((t) => (
@@ -170,12 +180,13 @@ export default function CustomersEditStep({
                   <td className="px-3 py-1.5 text-muted-foreground truncate max-w-xs">
                     {row.email || '—'}
                   </td>
+                  <RegisterRowDetails row={row} />
                   <td className="px-3 py-1.5">
                     <div className="flex items-center gap-1.5">
-                      {!row.is_valid && (
+                      {(!row.is_valid || !row.name.trim()) && (
                         <span
                           className="text-destructive shrink-0"
-                          title={row.validation_errors.join(', ')}
+                          title={!row.name.trim() ? 'Namn krävs' : row.validation_errors.join(', ')}
                         >
                           <AlertTriangle className="h-3.5 w-3.5" />
                         </span>
@@ -204,6 +215,7 @@ export default function CustomersEditStep({
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
+                      aria-label={`Ta bort kund på rad ${row.row_index}`}
                       onClick={() => deleteRow(row.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />

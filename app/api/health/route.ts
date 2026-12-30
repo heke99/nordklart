@@ -5,6 +5,8 @@ import { createLogger } from '@/lib/logger'
 const log = createLogger('health')
 
 const CACHE_TTL_MS = 5_000
+// Leave room for app and network overhead inside Docker's 5 s health timeout.
+const PROBE_TIMEOUT_MS = 2_000
 
 type HealthBody = {
   status: 'healthy' | 'unhealthy'
@@ -78,11 +80,15 @@ async function runHealthCheck(): Promise<CheckResult> {
     }
   }
 
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
   try {
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
     const { error } = await supabase
       .from('fiscal_periods')
-      .select('id', { count: 'exact', head: true })
+      // Probe reachability only. An exact count scans every fiscal period.
+      .select('id', { head: true })
+      .abortSignal(controller.signal)
       .limit(1)
 
     if (error) {
@@ -117,5 +123,7 @@ async function runHealthCheck(): Promise<CheckResult> {
       body: { status: 'unhealthy', timestamp: new Date().toISOString(), version: '1.0.0' },
       status: 503,
     }
+  } finally {
+    clearTimeout(timer)
   }
 }

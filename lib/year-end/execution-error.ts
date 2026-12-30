@@ -73,11 +73,11 @@ const USER_MESSAGES: Record<YearEndExecutionErrorCode, string> = {
   YE_UNBALANCED_ADJUSTMENT: 'En bokslutsjustering balanserar inte. Kontrollera dispositioner och övriga bokslutsposter.',
   YE_DUPLICATE_CLOSING_ENTRY: 'Det finns redan ett slutverifikat för räkenskapsåret. Ingen dubblett skapades.',
   YE_PERMISSION_DENIED: 'Du har inte behörighet att verkställa bokslutet för det här företaget.',
-  YE_DATABASE_UNAVAILABLE: 'Bokslutet kunde inte verkställas eftersom databasen inte kunde nås. Ingen ny körning startades.',
+  YE_DATABASE_UNAVAILABLE: 'Databasen kunde inte nås. Kontrollera bokslutets status innan du försöker igen.',
   YE_RESULT_INVALID: 'Bokslutet kan vara genomfört, men resultatet kunde inte verifieras. Kontrollera körningsstatusen med request-ID:t.',
   YE_RUN_NOT_COMMITTED: 'Bokslutskörningen är inte slutförd och kan ännu inte bekräftas.',
   YE_PERIOD_NOT_FOUND: 'Räkenskapsåret kunde inte hittas för det valda företaget.',
-  YE_FAILURE_RECORDING_FAILED: 'Bokslutet misslyckades och felstatusen kunde inte sparas. Kontrollera körningsstatusen med request-ID:t innan du försöker igen.',
+  YE_FAILURE_RECORDING_FAILED: 'Det gick inte att bekräfta att felstatusen sparades. Kontrollera körningsstatusen med request-ID:t innan du försöker igen.',
   YE_UNKNOWN: 'Bokslutet kunde inte verkställas. Ingen ofullständig stängning har godkänts.',
 }
 
@@ -163,7 +163,11 @@ export function mapYearEndDatabaseError(
   const structured = parseStructuredDetails(value.details)
     ?? parseStructuredDetails(value.hint)
   const parsedCode = YearEndExecutionErrorCodeSchema.safeParse(structured?.code)
-  const code = parsedCode.success ? parsedCode.data : codeFromSqlState(pgCode)
+  // PostgREST reports an interrupted HTTP response with an empty SQLSTATE.
+  // A close may already have committed, so check the saved result first.
+  const interrupted = !pgCode && typeof value.message === 'string'
+    && /^(?:(?:TypeError|FetchError): )?(?:fetch failed|terminated)$/.test(value.message)
+  const code = parsedCode.success ? parsedCode.data : interrupted ? 'YE_DATABASE_UNAVAILABLE' : codeFromSqlState(pgCode)
   const technicalMessage = typeof value.message === 'string'
     ? value.message
     : error instanceof Error

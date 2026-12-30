@@ -9,8 +9,8 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { cache } from 'react'
 import { createLogger } from '@/lib/logger'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import type { SuggestedMatch } from './types'
 
 const log = createLogger('worklist')
@@ -58,12 +58,13 @@ function logAndZero(
  * All booking flows (incl. the bulk-book RPCs) set is_business = true, so
  * is_business IS NULL is sufficient; is_ignored excludes the user's
  * explicitly-suppressed rows. Served by the partial index
- * idx_transactions_company_unbooked.
+ * idx_transactions_company_unbooked. The dashboard and its layout share
+ * both badge counts only within one React render for this client and company.
  */
-export async function countUnbookedTransactions(
+export const countUnbookedTransactions = cache(async (
   supabase: SupabaseClient,
   companyId: string,
-): Promise<number> {
+): Promise<number> => {
   const { count, error } = await supabase
     .from('transactions')
     .select('id', { count: 'exact', head: true })
@@ -72,7 +73,7 @@ export async function countUnbookedTransactions(
     .eq('is_ignored', false)
   if (error) return logAndZero('book_transaction', companyId, error)
   return count ?? 0
-}
+})
 
 /**
  * Unconsumed inbox documents. Mirrors /api/documents/inbox-available:
@@ -161,55 +162,34 @@ export async function countSupplierInvoicesAwaitingApproval(
  * source types that have neither a current-version document nor a
  * journal_entry_no_doc_required exemption.
  *
- * Computed as an exact per-entry set difference (the home page previously
- * subtracted set SIZES, which both let documents on non-document-requiring
- * entries shrink the count and silently truncated at the PostgREST row cap).
- * All three reads paginate via fetchAllRows; row volume is bounded by the
- * company's posted-entry history (id-only columns).
+ * Empty embeds with is.null are PostgREST anti-joins. Count the parent
+ * rows in one snapshot, independent of page size and attachment multiplicity.
  */
 export async function countVerifikatMissingDocument(
   supabase: SupabaseClient,
   companyId: string,
 ): Promise<number> {
   try {
-    const [entries, docs, exemptions] = await Promise.all([
-      fetchAllRows<{ id: string }>(({ from, to }) =>
-        supabase
-          .from('journal_entries')
-          .select('id')
-          .eq('company_id', companyId)
-          .eq('status', 'posted')
-          .in('source_type', [...NEEDS_DOC_SOURCE_TYPES])
-          .order('id')
-          .range(from, to),
-      ),
-      fetchAllRows<{ journal_entry_id: string }>(({ from, to }) =>
-        supabase
-          .from('document_attachments')
-          .select('journal_entry_id')
-          .eq('company_id', companyId)
-          .eq('is_current_version', true)
-          .not('journal_entry_id', 'is', null)
-          .order('id')
-          .range(from, to),
-      ),
-      fetchAllRows<{ journal_entry_id: string }>(({ from, to }) =>
-        supabase
-          .from('journal_entry_no_doc_required')
-          .select('journal_entry_id')
-          .eq('company_id', companyId)
-          .order('journal_entry_id')
-          .range(from, to),
-      ),
-    ])
+    const { count, error } = await supabase
+      .from('journal_entries')
+      .select('id,docs:document_attachments(),exempt:journal_entry_no_doc_required()', {
+        head: true,
+        count: 'exact',
+      })
+      .eq('company_id', companyId)
+      .eq('status', 'posted')
+      .in('source_type', [...NEEDS_DOC_SOURCE_TYPES])
+      .eq('docs.company_id', companyId)
+      .eq('docs.is_current_version', true)
+      .eq('exempt.company_id', companyId)
+      .is('docs', null)
+      .is('exempt', null)
+      .limit(1)
 
-    const withDoc = new Set(docs.map((d) => d.journal_entry_id))
-    const exempt = new Set(exemptions.map((e) => e.journal_entry_id))
-    let missing = 0
-    for (const entry of entries) {
-      if (!withDoc.has(entry.id) && !exempt.has(entry.id)) missing++
+    if (error || count == null) {
+      return logAndZero('verifikat_missing_document', companyId, error ?? { message: 'Missing exact count' })
     }
-    return missing
+    return count
   } catch (err) {
     return logAndZero(
       'verifikat_missing_document',
@@ -254,10 +234,10 @@ export async function countDeadlinesNeedingAction(
 }
 
 /** Agent-staged operations awaiting review. */
-export async function countPendingOperations(
+export const countPendingOperations = cache(async (
   supabase: SupabaseClient,
   companyId: string,
-): Promise<number> {
+): Promise<number> => {
   const { count, error } = await supabase
     .from('pending_operations')
     .select('id', { count: 'exact', head: true })
@@ -265,7 +245,7 @@ export async function countPendingOperations(
     .eq('status', 'pending')
   if (error) return logAndZero('pending_operations', companyId, error)
   return count ?? 0
-}
+})
 
 interface SuggestedMatchTxRow {
   id: string

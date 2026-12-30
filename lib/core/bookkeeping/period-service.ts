@@ -35,7 +35,7 @@ export async function lockPeriod(
   }
 
   // Check for uncategorized business transactions in this period
-  const { count: unbookedCount } = await supabase
+  const { count: unbookedCount, error: countError } = await supabase
     .from('transactions')
     .select('id', { count: 'exact', head: true })
     .eq('company_id', companyId)
@@ -44,6 +44,7 @@ export async function lockPeriod(
     .gte('date', period.period_start)
     .lte('date', period.period_end)
 
+  if (countError || unbookedCount == null) throw new Error('Kan inte kontrollera obokförda transaktioner.')
   if (unbookedCount && unbookedCount > 0) {
     throw new Error(
       `Kan inte låsa period: ${unbookedCount} affärstransaktion(er) saknar bokföring. Bokför alla transaktioner innan perioden låses.`
@@ -53,11 +54,14 @@ export async function lockPeriod(
   const { data: updated, error: updateError } = await supabase
     .from('fiscal_periods')
     .update({ locked_at: new Date().toISOString() })
+    .is('locked_at', null)
+    .eq('is_closed', false)
     .eq('id', fiscalPeriodId)
     .eq('company_id', companyId)
     .select()
     .single()
 
+  if (updateError?.code === 'PGRST116') throw new Error('Period is already locked')
   if (updateError || !updated) {
     throw new Error(`Failed to lock period: ${updateError?.message}`)
   }

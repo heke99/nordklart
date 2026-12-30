@@ -13,6 +13,7 @@
  * Dry-runnable: returns the resolved mapping (debit/credit + VAT lines)
  * without inserting the journal entry or mutating the transaction.
  */
+import { recordFailedReversal } from '@/lib/api/v1/record-failed-reversal'
 import { z } from 'zod'
 import { ok } from '@/lib/api/v1/response'
 import { dryRunPreview } from '@/lib/api/v1/dry-run'
@@ -131,7 +132,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
 
     const { data: transaction, error: fetchErr } = await ctx.supabase
       .from('transactions')
-      .select('*')
+      .select('*, transaction_voucher_links(journal_entry_id)')
       .eq('id', txId)
       .eq('company_id', ctx.companyId!)
       .single()
@@ -143,6 +144,10 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     }
 
     const txLog = ctx.log.child({ transactionId: txId })
+
+    if (transaction.transaction_voucher_links?.length) {
+      return v1ErrorResponseFromCode('TX_CATEGORIZE_RACE', txLog, { requestId: ctx.requestId })
+    }
 
     // Already-categorized fast path: just flip flags. Skip on dry-run so the
     // caller can preview the full mapping that would be applied to a fresh tx.
@@ -377,6 +382,76 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       }
     }
 
+    // CAS guard: another request must not have categorized this transaction
+    // between fetch and write.
+    const categoryUpdate = ctx.supabase
+      .from('transactions')
+      .update({
+        is_business,
+        category: finalCategory,
+        journal_entry_id: journalEntryId,
+      })
+      .eq('id', txId)
+      .eq('company_id', ctx.companyId!)
+      // The database can already have linked the voucher during commit.
+      .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
+    // Only one request may learn from the original category and emit an event.
+    if (transaction.category != null) categoryUpdate.eq('category', transaction.category)
+    else categoryUpdate.is('category', null)
+    if (transaction.is_business == null) categoryUpdate.is('is_business', null)
+    const { data: updateResult, error: updateErr } = await categoryUpdate.select('id,journal_entry_id')
+
+    if (updateErr) return v1ErrorResponse(updateErr, txLog, { requestId: ctx.requestId })
+
+    // createJournalEntry is idempotent per transaction: a concurrent
+    // identical request gets the SAME voucher and may already have linked it.
+    // That is success — reversing it would unbook the transaction.
+    if ((!updateResult || updateResult.length === 0) && journalEntryId) {
+      const { data: current } = await ctx.supabase
+        .from('transactions')
+        .select('journal_entry_id,category,is_business')
+        .eq('id', txId)
+        .eq('company_id', ctx.companyId!)
+        .maybeSingle()
+      const alreadyLinkedBySibling = current?.journal_entry_id === journalEntryId
+      if (alreadyLinkedBySibling && current?.category === finalCategory && current.is_business === is_business) {
+        return ok({ success: true, journal_entry_created: false, journal_entry_id: journalEntryId, journal_entry_error: null, category: finalCategory }, { requestId: ctx.requestId })
+      }
+      if (!current?.journal_entry_id || alreadyLinkedBySibling) {
+        return v1ErrorResponseFromCode('TX_CATEGORIZE_RACE', txLog, { requestId: ctx.requestId })
+      }
+
+      // Lost the race. The orphan JE was created with status='posted' by the
+      // engine, so the immutability trigger blocks a direct status flip to
+      // 'cancelled'. BFL 5 kap 5 § requires corrections via a reversing
+      // entry (storno) — issue one. The pair (orphan + storno) keeps the
+      // verifikationsnummer series unbroken; no voucher_gap_explanations row
+      // is needed because there's no gap.
+      try {
+        await reverseEntry(ctx.supabase, ctx.companyId!, ctx.userId, journalEntryId)
+      } catch (revErr) {
+        // Storno failure on the orphan is rare but creates an unreconcilable
+        // ledger state (posted JE with no reversal). BFL 5 kap 5 § requires
+        // every correction be traceable. Record the failure explicitly so a
+        // human can reconcile manually rather than losing the trail to logs.
+        txLog.error('TX_CATEGORIZE_RACE: failed to storno orphaned JE', revErr as Error, {
+          orphanJournalEntryId: journalEntryId,
+        })
+        try {
+          await recordFailedReversal(ctx.supabase, ctx.companyId!, ctx.userId, journalEntryId)
+        } catch (gapErr) {
+          txLog.error(
+            'TX_CATEGORIZE_RACE: failed to record reversal failure after storno failure',
+            gapErr as Error,
+            { orphanJournalEntryId: journalEntryId },
+          )
+        }
+      }
+      return v1ErrorResponseFromCode('TX_CATEGORIZE_RACE', txLog, {
+        requestId: ctx.requestId,
+      })
+    }
+
     // Best-effort: save mapping rule + upsert counterparty template. These
     // are user-experience polish (faster future categorization) and never
     // fail the request.
@@ -399,95 +474,14 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     try {
       await upsertCounterpartyTemplate(
         ctx.supabase,
-        ctx.userId,
-        transaction as Transaction,
+        ctx.companyId!,
+        { ...transaction, category: finalCategory } as Transaction,
         mappingResult,
         'user_approved',
+        ctx.userId,
       )
     } catch (err) {
       txLog.warn('counterparty template upsert failed (non-critical)', err as Error)
-    }
-
-    // CAS guard: another request must not have categorized this transaction
-    // between fetch and write.
-    const { data: updateResult, error: updateErr } = await ctx.supabase
-      .from('transactions')
-      .update({
-        is_business,
-        category: finalCategory,
-        journal_entry_id: journalEntryId,
-      })
-      .eq('id', txId)
-      .eq('company_id', ctx.companyId!)
-      .is('journal_entry_id', null)
-      .select('id')
-
-    if (updateErr) return v1ErrorResponse(updateErr, txLog, { requestId: ctx.requestId })
-
-    // createJournalEntry is idempotent per transaction: a concurrent
-    // identical request gets the SAME voucher and may already have linked it.
-    // That is success — reversing it would unbook the transaction.
-    let alreadyLinkedBySibling = false
-    if ((!updateResult || updateResult.length === 0) && journalEntryId) {
-      const { data: current } = await ctx.supabase
-        .from('transactions')
-        .select('journal_entry_id')
-        .eq('id', txId)
-        .eq('company_id', ctx.companyId!)
-        .maybeSingle()
-      alreadyLinkedBySibling = current?.journal_entry_id === journalEntryId
-    }
-
-    if ((!updateResult || updateResult.length === 0) && journalEntryId && !alreadyLinkedBySibling) {
-      // Lost the race. The orphan JE was created with status='posted' by the
-      // engine, so the immutability trigger blocks a direct status flip to
-      // 'cancelled'. BFL 5 kap 5 § requires corrections via a reversing
-      // entry (storno) — issue one. The pair (orphan + storno) keeps the
-      // verifikationsnummer series unbroken; no voucher_gap_explanations row
-      // is needed because there's no gap.
-      try {
-        await reverseEntry(ctx.supabase, ctx.companyId!, ctx.userId, journalEntryId)
-      } catch (revErr) {
-        // Storno failure on the orphan is rare but creates an unreconcilable
-        // ledger state (posted JE with no reversal). BFL 5 kap 5 § requires
-        // every correction be traceable. Document the gap explicitly so a
-        // human can reconcile manually rather than losing the trail to logs.
-        txLog.error('TX_CATEGORIZE_RACE: failed to storno orphaned JE', revErr as Error, {
-          orphanJournalEntryId: journalEntryId,
-        })
-        try {
-          const { data: orphan } = await ctx.supabase
-            .from('journal_entries')
-            .select('fiscal_period_id, voucher_series, voucher_number')
-            .eq('id', journalEntryId)
-            .single()
-          if (orphan && orphan.voucher_series) {
-            // Skip the gap row when the engine didn't tag a series on the
-            // orphan. Filing under a fallback series (previously 'A') would
-            // index the gap explanation under the wrong key, hiding it from
-            // series-specific audit queries (BFL 5 kap 6 §). A missing series
-            // is logged above already; a human will reconcile via that trail.
-            await ctx.supabase.from('voucher_gap_explanations').insert({
-              company_id: ctx.companyId!,
-              fiscal_period_id: orphan.fiscal_period_id,
-              voucher_series: orphan.voucher_series,
-              gap_number: orphan.voucher_number,
-              explanation:
-                'CAS-race orphan; automatisk storno misslyckades. Manuell reconciliation krävs.',
-              created_by: ctx.userId,
-            })
-          }
-        } catch (gapErr) {
-          txLog.error(
-            'TX_CATEGORIZE_RACE: failed to log voucher_gap_explanations after storno failure',
-            gapErr as Error,
-            { orphanJournalEntryId: journalEntryId },
-          )
-        }
-      }
-      return v1ErrorResponseFromCode('TX_CATEGORIZE_RACE', txLog, {
-        requestId: ctx.requestId,
-      })
     }
 
     try {

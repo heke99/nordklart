@@ -1,390 +1,318 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
+import { adjustmentLabels, basisLabels, depositTypes, fundEvents } from '@/lib/bokslut/enskild-firma/ef-adjustments'
+import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Skeleton } from '@/components/ui/skeleton'
-import { AlertTriangle, FileDown, Info } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
-import type { EgenavgiftCategory } from '@/lib/bokslut/enskild-firma/egenavgifter-calculator'
-import type { EfDeclarationItem } from '@/lib/bokslut/enskild-firma/types'
+import type { EfDeclarationPreview } from '@/lib/bokslut/enskild-firma/ef-declaration-preview'
+import type { EfDeclarationPreviewInput } from '@/lib/bokslut/enskild-firma/ef-input'
 
 interface EfDeclarationSectionProps {
   fiscalPeriodId: string
   companyId?: string | null
-  /** Bokfört resultat (income statement net_result) — shown as the surplus
-   *  base in the wizard header. Server recomputes from the trial balance. */
-  bookedSurplus: number
-  /** Closing year of the fiscal period (for periodiseringsfond cohort). */
+  periodStart: string
+  periodEnd: string
   fiscalYear: number
 }
 
-interface EfOverrideInputs {
-  category: EgenavgiftCategory
-  kapitalunderlag: string
-  priorSchablon: string
-  priorActual: string
-  pfondDesired: string
-  expansionsfondBalance: string
-  expansionsfondChange: string
+const choices = {
+  fundEvent: {label:'Tidig återföring av fonder', options:fundEvents},
+  depositType: {label:'Kontotyp vid insättning i R28', options:depositTypes},
+}
+const choiceKeys = Object.keys(choices) as Array<keyof typeof choices>
+const fields = {
+  ...adjustmentLabels,
+  depositSurplus: 'Särskilt beräknat överskott före avdrag för vald kontotyp (R28)',
+  authorIncome: 'Avdragsgrundande upphovsmannaintäkt för året, exklusive kontouttag och fotografiska verk (R28)',
+  priorAuthorIncome: 'Jämförbar upphovsmannaintäkt föregående beskattningsår (R28)',
+  earlierAuthorIncome: 'Jämförbar upphovsmannaintäkt två beskattningsår tillbaka (R28)',
+  adjustmentsBeforeAllocation: 'Alternativ till R13–R28 · Nettojustering inklusive tidigare underskott',
+  kapitalunderlag: 'Justerat kapitalunderlag vid föregående års slut inklusive sparat fördelningsbelopp enligt SKV 2196',
+  positiveAllocationDesired: 'Önskad positiv räntefördelning (R30)',
+  savedAllocation: 'Sparat positivt fördelningsbelopp vid årets ingång',
+  pfondOpeningTotal: 'Totalt ingående saldo för periodiseringsfonder enligt tidigare deklarationer',
+  pfondReversal: 'Återföring av periodiseringsfond inklusive obligatorisk del (R32)',
+  pfondDesiredAmount: 'Önskad periodiseringsfond (R34, högst 30 % av R33)',
+  expansionsfondKapitalunderlag: 'Justerat kapitalunderlag för expansionsfond vid årets slut',
+  expansionsfondExistingBalance: 'Tidigare expansionsfond, saldo',
+  expansionsfondDesiredChange: 'Ändring av expansionsfond (+ ökning, − minskning)',
+  pensionIncomeBasis: 'Avdragsgrundande inkomst av aktiv näringsverksamhet för valt år (antingen detta eller föregående år)',
+  pensionDeduction: 'Avdragsgillt eget pensionssparande (R38, löneskatt i R39 beräknas automatiskt)',
+  pensionTaxExempt: 'Del av R38 som är undantagen från löneskatt enligt 3 § tredje stycket (normalt 0 kr)',
+  priorYearSchablonavdrag: 'Föregående års medgivna schablonavdrag (R40)',
+  priorYearActualCharged: 'Påförda avgifter enligt slutskattebeskedet (R41)',
+  sicknessBenefit: 'Sjukpenning som hör till näringsverksamheten (R44)',
+  lossStartYear: 'Startår vid allmänt avdrag för nystartad verksamhet (R45)',
+  lossUsedGeneral: 'Underskott som utnyttjas som allmänt avdrag (R45)',
+  lossUsedCapital: 'Underskott som utnyttjas i kapital (R46)',
+  lossCapitalBasis: 'Totalt underskott som tagits i anspråk enligt underlagen för kapitalavdrag (R46, före eventuell kvotering)',
+  ...basisLabels,
+} satisfies Record<Exclude<keyof EfDeclarationPreviewInput, 'category' | 'pfondHistory' | keyof typeof choices>, string>
+
+type FundKey = `pfondOpening${number}`
+type Overrides = Partial<Record<keyof typeof fields | 'category' | keyof typeof choices | FundKey, string>>
+function fundKeys(year: number): FundKey[] {
+  return Array.from({length:6}, (_, i) => `pfondOpening${year-6+i}` as FundKey)
+}
+const oldKeys: Record<string, string> = {
+  priorYearSchablonavdrag:'priorSchablon', priorYearActualCharged:'priorActual',
+  pfondDesiredAmount:'pfondDesired', expansionsfondExistingBalance:'expansionsfondBalance',
+  expansionsfondDesiredChange:'expansionsfondChange',
 }
 
-interface EfPreviewResponse {
-  fiscalPeriod: {
-    id: string
-    name: string
-    period_start: string
-    period_end: string
+function restore(storageKey: string, year: number): Overrides {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
+    const values: Overrides = {}
+    for (const key of ['category', ...choiceKeys, ...Object.keys(fields), ...fundKeys(year)] as Array<keyof Overrides>) {
+      const value = saved[key] ?? saved[oldKeys[key]]
+      if (typeof value === 'string') values[key] = value
+    }
+    return values
+  } catch {
+    return {}
   }
-  bookedSurplus: number
-  items: EfDeclarationItem[]
-  postedEntryCount: number
-  inputWarnings: string[]
 }
 
-const DEFAULT_OVERRIDES: EfOverrideInputs = {
-  category: 'full',
-  kapitalunderlag: '',
-  priorSchablon: '',
-  priorActual: '',
-  pfondDesired: '',
-  expansionsfondBalance: '',
-  expansionsfondChange: '',
+function allocationRows(balance: NonNullable<EfDeclarationPreview['allocationBalance']>) {
+  return {
+    'Sparat vid årets ingång': balance.opening,
+    'Årets positiva fördelningsbelopp (+)': balance.earned,
+    'Kvittat mot negativt fördelningsbelopp (−)': balance.offset,
+    'Utnyttjat i R30 (−)': balance.used,
+    'Kvar att spara till nästa år': balance.closing,
+  }
 }
 
-/**
- * EF declaration step — fetches the four calculator outputs (egenavgifter,
- * räntefördelning, periodiseringsfond-EF, expansionsfond) from the server
- * so the same source-of-truth (computeEfDeclarationPreview) is used by
- * wizard, MCP tool and NE-bilaga.
- *
- * EF tax mechanisms are declaration-only — they NEVER produce journal
- * entries. The banner makes that BFL distinction visible.
- *
- * Override inputs persist to localStorage scoped by fiscal period id, so
- * re-entering the wizard recalls them without round-tripping a write.
- */
-export function EfDeclarationSection({
-  fiscalPeriodId,
-  companyId,
-  bookedSurplus,
-  fiscalYear,
-}: EfDeclarationSectionProps) {
+function downloadWorkingCopy(preview: EfDeclarationPreview, values: Overrides) {
+  const {period_start,period_end} = preview.fiscalPeriod
+  const lines = [
+    'NE · ARBETSKOPIA · FÅR INTE LÄMNAS IN',
+    `Räkenskapsår ${period_start} – ${period_end}`,
+    'Belopp i hela kronor.',
+    '', 'Räkenskapsschema och preliminärt räkneexempel',
+    ...Object.entries({...preview.balance, ...preview.rutor, ...preview.scenario})
+      .map(([key,value]) => `${key}\t${value ?? 'Saknar underlag'}`),
+    ...(preview.allocationBalance ? ['', 'Sparat fördelningsbelopp',
+      ...Object.entries(allocationRows(preview.allocationBalance)).map(([key,value]) => `${key}\t${value}`),
+    ] : []),
+    '', 'Inmatade val',
+    `Avgiftskategori\t${values.category ? ({full:'Aktiv',pensioner:'Enbart ålderspensionsavgift',passive:'Passiv'} as Record<string,string>)[values.category] : 'Ej angiven'}`,
+    ...choiceKeys.map(key => `${choices[key].label}\t${(choices[key].options as Record<string,string>)[values[key] ?? ''] ?? 'Ej angivet'}`),
+    ...Object.entries(fields).map(([key,label]) => `${label}\t${values[key as keyof Overrides] || 'Ej angivet'}`),
+    '', 'Periodiseringsfonder vid årets ingång',
+    ...fundKeys(Number(period_end.slice(0,4))).map(key => `${key.slice(-4)}\t${values[key] || 'Ej angivet'}`),
+    ...preview.items.filter(item => item.ne_ruta === 'R32').map(item => `${item.label}. ${item.description}`),
+    '', 'Återstår att kontrollera', ...preview.inputWarnings,
+    ...preview.items.flatMap(item => item.warnings),
+  ]
+  const url = URL.createObjectURL(new Blob(['\uFEFF', lines.join('\r\n')], {type:'text/plain;charset=utf-8'}))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `NE-arbetskopia-${period_start}-${period_end}.txt`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function EfDeclarationSection(props: EfDeclarationSectionProps) {
+  return <EfForm key={`${props.companyId}-${props.fiscalPeriodId}-${props.periodStart}-${props.periodEnd}`} {...props} />
+}
+
+function EfForm({fiscalPeriodId,companyId,fiscalYear,periodStart,periodEnd}: EfDeclarationSectionProps) {
   const storageKey = `ef-declaration-overrides:${fiscalPeriodId}`
+  const [showBasis,setShowBasis] = useState(false)
+  const [values,setValues] = useState<Overrides | null>(null)
+  const [preview,setPreview] = useState<EfDeclarationPreview | null>(null)
+  const [error,setError] = useState<string | null>(null)
+  const [storageFailed,setStorageFailed] = useState(false)
 
-  const [overrides, setOverrides] = useState<EfOverrideInputs>(DEFAULT_OVERRIDES)
-  const [preview, setPreview] = useState<EfPreviewResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  // Restore overrides from localStorage on mount.
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
+    const timer = setTimeout(() => setValues(restore(storageKey,fiscalYear)), 0)
+    return () => clearTimeout(timer)
+  }, [storageKey,fiscalYear])
+
+  useEffect(() => {
+    if (!values) return
+    const params = new URLSearchParams()
+    if (companyId) params.set('company_id',companyId)
+    for (const [key,value] of Object.entries(values)) if (value) params.set(key,value)
+    const controller = new AbortController()
+    async function read() {
       try {
-        const raw = window.localStorage.getItem(storageKey)
-        if (raw) {
-          const parsed = JSON.parse(raw) as Partial<EfOverrideInputs>
-          setOverrides({ ...DEFAULT_OVERRIDES, ...parsed })
+        const res = await fetch(`/api/bookkeeping/fiscal-periods/${fiscalPeriodId}/ef-declaration?${params}`, {
+          signal: controller.signal, cache:'no-store',
+        })
+        const body = await res.json()
+        if (controller.signal.aborted) return
+        if (!res.ok) {
+          setError(getYearEndApiErrorMessage(body,'Kontrollera NE-uppgifterna och ange hela kronor.',res.status))
+        } else if (body.data?.draft !== true || body.data.fiscalPeriod?.id !== fiscalPeriodId ||
+            !body.data.fiscalPeriod?.period_start || !body.data.fiscalPeriod?.period_end ||
+            !body.data.rutor || !body.data.balance || !Array.isArray(body.data?.items) || !Array.isArray(body.data?.inputWarnings)) {
+          setError('NE-underlaget är ofullständigt. Försök igen.')
+        } else {
+          const period = body.data.fiscalPeriod
+          if (period.period_start !== periodStart || period.period_end !== periodEnd) {
+            setError('Räkenskapsåret har ändrats. Läs in bokslutet igen.')
+            return
+          }
+          setPreview(body.data)
         }
       } catch {
-        // Ignore — start with defaults.
+        if (!controller.signal.aborted) setError('Kunde inte ladda NE-underlaget.')
       }
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [storageKey])
-
-  // Persist overrides on change.
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(overrides))
-    } catch {
-      // Quota exceeded or disabled — non-fatal.
     }
-  }, [storageKey, overrides])
+    const timer = setTimeout(read,350)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [companyId,fiscalPeriodId,periodStart,periodEnd,values])
 
-  const queryString = useMemo(() => {
-    const params = new URLSearchParams()
-    if (companyId) params.set('company_id', companyId)
-    params.set('category', overrides.category)
-    const kap = parseFloat(overrides.kapitalunderlag)
-    if (Number.isFinite(kap)) params.set('kapitalunderlag', String(kap))
-    const ps = parseFloat(overrides.priorSchablon)
-    if (Number.isFinite(ps)) params.set('priorYearSchablonavdrag', String(ps))
-    const pa = parseFloat(overrides.priorActual)
-    if (Number.isFinite(pa)) params.set('priorYearActualCharged', String(pa))
-    const pf = parseFloat(overrides.pfondDesired)
-    if (Number.isFinite(pf)) params.set('pfondDesiredAmount', String(pf))
-    const eb = parseFloat(overrides.expansionsfondBalance)
-    if (Number.isFinite(eb)) params.set('expansionsfondExistingBalance', String(eb))
-    const ec = parseFloat(overrides.expansionsfondChange)
-    if (Number.isFinite(ec) && ec !== 0) params.set('expansionsfondDesiredChange', String(ec))
-    return params.toString()
-  }, [overrides, companyId])
-
-  const loadPreview = useCallback(async () => {
-    setLoading(true)
+  function update(key: keyof Overrides, value: string) {
+    const next = {...values,[key]:value}
+    setValues(next)
+    setPreview(null)
     setError(null)
     try {
-      const res = await fetch(
-        `/api/bookkeeping/fiscal-periods/${fiscalPeriodId}/ef-declaration?${queryString}`,
-      )
-      const body = await res.json()
-      if (!res.ok) {
-        setError(getYearEndApiErrorMessage(
-          body,
-          'Kunde inte ladda EF-deklaration',
-          res.status,
-        ))
-        setPreview(null)
-        return
-      }
-      setPreview(body.data as EfPreviewResponse)
+      localStorage.setItem(storageKey,JSON.stringify(next))
+      setStorageFailed(false)
     } catch {
-      setError('Kunde inte ladda EF-deklaration')
-      setPreview(null)
-    } finally {
-      setLoading(false)
+      setStorageFailed(true)
     }
-  }, [fiscalPeriodId, queryString])
-
-  // Debounce refetch so each keystroke doesn't slam the API. 350 ms feels
-  // responsive without being noisy.
-  useEffect(() => {
-    const handle = setTimeout(() => {
-      void loadPreview()
-    }, 350)
-    return () => clearTimeout(handle)
-  }, [loadPreview])
-
-  const update = useCallback(
-    <K extends keyof EfOverrideInputs>(field: K, value: EfOverrideInputs[K]) => {
-      setOverrides((prev) => ({ ...prev, [field]: value }))
-    },
-    [],
-  )
-
-  const items = preview?.items ?? []
-  const inputWarnings = preview?.inputWarnings ?? []
-  const noPostedEntries = preview ? preview.postedEntryCount === 0 : false
+  }
 
   return (
     <div className="space-y-6">
-      {/* BFL distinction banner — EF values are declaration-only, never booked. */}
-      <Card className="border-border bg-secondary/40">
-        <CardContent className="p-4 flex items-start gap-3">
-          <Info className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">
-              Skattemässiga justeringar — NE-bilaga
-            </span>
-            <br />
-            För enskild firma bokförs varken skatt, egenavgifter, fonder eller räntefördelning.
-            Värdena nedan visar vad du fyller i på NE-bilagan när du deklarerar. Inga verifikat skapas.
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* "No journal entries posted" banner — surfaced when the period has
-          zero posted vouchers, so the user knows the surplus is 0 because
-          nothing's booked yet, not because the calculators failed. */}
-      {noPostedEntries && (
-        <Card className="border-border">
-          <CardContent className="p-4 flex items-start gap-3">
-            <AlertTriangle className="h-4 w-4 mt-0.5 text-warning-foreground shrink-0" />
-            <p className="text-sm">
-              <span className="font-medium">Inga verifikat bokförda i perioden.</span>{' '}
-              Värdena nedan baseras enbart på NE-bilagans räkenskapsschema (intäkter och
-              kostnader hittills). Bokför löpande verifikat först för att få ett realistiskt
-              överskott.
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Input form */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Indata</CardTitle>
+          <CardTitle className="text-base">NE-bilaga {fiscalYear} · Utkast</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Bokfört överskott:{' '}
-            <span className="tabular-nums font-medium text-foreground">
-              {formatCurrency(preview?.bookedSurplus ?? bookedSurplus)}
-            </span>
+            Prova dina val i hela kronor. Uppgifterna sparas lokalt i webbläsaren. Inga verifikationer skapas.
+            Privata uttag, insättningar och ägarens inkomstskatt ska hållas utanför verksamhetens resultat.
           </p>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <Label className="text-xs">Egenavgifter — kategori</Label>
-              <select
-                className="border border-border rounded-md h-9 text-sm px-2 w-full bg-background"
-                value={overrides.category}
-                onChange={(e) => update('category', e.target.value as EgenavgiftCategory)}
-              >
-                <option value="full">Aktiv, full sats (28,97 %)</option>
-                <option value="pensioner">Pensionär (10,21 %)</option>
-                <option value="passive">Passiv (SLP 24,26 %)</option>
-              </select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Kapitalunderlag (vid IB)</Label>
-              <Input
-                type="number"
-                step="1"
-                value={overrides.kapitalunderlag}
-                onChange={(e) => update('kapitalunderlag', e.target.value)}
-                placeholder="0"
-                className="tabular-nums h-9"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Föregående års schablonavdrag (R40)</Label>
-              <Input
-                type="number"
-                step="1"
-                value={overrides.priorSchablon}
-                onChange={(e) => update('priorSchablon', e.target.value)}
-                placeholder="0"
-                className="tabular-nums h-9"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Föregående års faktiska egenavgifter (R41)</Label>
-              <Input
-                type="number"
-                step="1"
-                value={overrides.priorActual}
-                onChange={(e) => update('priorActual', e.target.value)}
-                placeholder="0"
-                className="tabular-nums h-9"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Önskad periodiseringsfond (max 30 %)</Label>
-              <Input
-                type="number"
-                step="1"
-                value={overrides.pfondDesired}
-                onChange={(e) => update('pfondDesired', e.target.value)}
-                placeholder="0"
-                className="tabular-nums h-9"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Tidigare expansionsfond — saldo</Label>
-              <Input
-                type="number"
-                step="1"
-                value={overrides.expansionsfondBalance}
-                onChange={(e) => update('expansionsfondBalance', e.target.value)}
-                placeholder="0"
-                className="tabular-nums h-9"
-              />
-            </div>
-            <div className="space-y-1 col-span-2">
-              <Label className="text-xs">
-                Ändring av expansionsfond (+ avsättning, − återföring)
-              </Label>
-              <Input
-                type="number"
-                step="1"
-                value={overrides.expansionsfondChange}
-                onChange={(e) => update('expansionsfondChange', e.target.value)}
-                placeholder="0"
-                className="tabular-nums h-9"
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Top-level input warnings (e.g. missing kapitalunderlag) */}
-      {inputWarnings.map((w, i) => (
-        <Card key={i} className="border-border">
-          <CardContent className="p-4 flex items-start gap-3">
-            <AlertTriangle className="h-4 w-4 mt-0.5 text-warning-foreground shrink-0" />
-            <p className="text-sm">{w}</p>
-          </CardContent>
-        </Card>
-      ))}
-
-      {/* Loading / error / items */}
-      {error && (
-        <Card>
-          <CardContent className="p-4 text-sm text-destructive">{error}</CardContent>
-        </Card>
-      )}
-
-      {loading && !preview && (
-        <Card>
-          <CardContent className="p-6 space-y-3">
-            <Skeleton className="h-6 w-1/3" />
-            <Skeleton className="h-20 w-full" />
-          </CardContent>
-        </Card>
-      )}
-
-      {items.map((item) => (
-        <Card key={item.kind}>
-          <CardHeader>
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex-1">
-                <CardTitle className="text-base">{item.label}</CardTitle>
-                <p className="text-sm text-muted-foreground mt-1">{item.description}</p>
-                <Badge variant="outline" className="mt-2">
-                  {item.ne_ruta}
-                </Badge>
-              </div>
-              <p className="font-display text-2xl tabular-nums shrink-0">
-                {formatCurrency(item.amount)}
-              </p>
-            </div>
-          </CardHeader>
-          {item.warnings.length > 0 && (
-            <CardContent className="text-sm text-warning-foreground space-y-1">
-              {item.warnings.map((w, i) => (
-                <p key={i}>{w}</p>
-              ))}
-            </CardContent>
-          )}
-        </Card>
-      ))}
-
-      {/* NE-bilaga download */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Info className="h-4 w-4 text-muted-foreground" />
-            NE-bilaga räkenskapsschema (R1–R11)
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Räkenskapsschema-delen genereras automatiskt från bokföringen för räkenskapsåret {fiscalYear}.
-            Ladda ner SRU-filen och ladda upp den i Skatteverkets e-tjänst för Inkomstdeklaration 1.
-          </p>
+          <p className="text-sm">Slutlig export är spärrad tills NE-underlaget har granskats och kompletterats.</p>
+          {storageFailed && <p role="alert">Ändringarna kunde inte sparas i webbläsaren.</p>}
         </CardHeader>
         <CardContent>
-          <Button asChild variant="outline">
-            <Link
-              href={`/api/reports/ne-bilaga?period_id=${encodeURIComponent(fiscalPeriodId)}${
-                companyId ? `&company_id=${encodeURIComponent(companyId)}` : ''
-              }`}
-              prefetch={false}
-            >
-              <FileDown className="mr-2 h-4 w-4" />
-              Förhandsgranska NE-bilaga
-            </Link>
-          </Button>
+          <fieldset disabled={!values} className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="ef-category">Tillämpligt schablonavdrag (R43)</Label>
+              <select id="ef-category" className="border rounded-md h-9 text-sm px-2 w-full bg-background"
+                value={values?.category ?? ''} onChange={(e) => update('category',e.target.value)}>
+                <option value="">Välj efter kontroll av avgiftsvillkor</option>
+                <option value="full">Aktiv, full avgift (25 %)</option>
+                <option value="pensioner">Enbart ålderspensionsavgift (10 %)</option>
+                <option value="passive">Passiv, särskild löneskatt (20 %)</option>
+              </select>
+            </div>
+            {choiceKeys.map(key => (
+              <div key={key} className="space-y-1">
+                <Label htmlFor={`ef-${key}`}>{choices[key].label}</Label>
+                <select id={`ef-${key}`} className="border rounded-md h-9 text-sm px-2 w-full bg-background"
+                  value={values?.[key] ?? ''} onChange={(e) => update(key,e.target.value)}>
+                  <option value="">Ej bedömt</option>
+                  {Object.entries(choices[key].options).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </div>
+            ))}
+            <p className="sm:col-span-2 text-sm">Ange positiva belopp för R13–R28 utom R20 där du själv anger tecknet.
+              R17 och R21 summeras automatiskt. Om du använder nettojustering ska alla separata justeringar lämnas tomma.</p>
+            {(Object.keys(fields) as Array<keyof typeof fields>).filter(key => !(key in basisLabels)).map(key => (
+              <div key={key} className="space-y-1">
+                <Label htmlFor={`ef-${key}`} className="text-xs">{fields[key]}</Label>
+                <Input id={`ef-${key}`} type="number" step="1" value={values?.[key] ?? ''}
+                  onChange={e => update(key,e.target.value)} className="tabular-nums h-9"/>
+              </div>
+            ))}
+            <Button type="button" variant="outline" aria-expanded={showBasis}
+              aria-controls="ef-basis" onClick={() => setShowBasis(!showBasis)}>
+              {showBasis ? 'Dölj underlag för R13–R28' : 'Stäm av R13–R28 mot underlag'}
+            </Button>
+            <div className="sm:col-span-2" id="ef-basis" hidden={!showBasis}>
+              <p className="text-sm my-2">Ange belopp från separata underlag i hela kronor. Noll innebär att inget belopp finns att använda. Tomt fält innebär att gränsen inte har kontrollerats. Avdragsrätten behöver prövas separat.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(Object.keys(basisLabels) as Array<keyof typeof basisLabels>).map(key => (
+                  <div key={key} className="space-y-1">
+                    <Label htmlFor={`ef-${key}`} className="text-xs">{basisLabels[key]}</Label>
+                    <Input id={`ef-${key}`} type="number" step="1" min="0" value={values?.[key] ?? ''}
+                      onChange={e => update(key,e.target.value)} />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <fieldset className="sm:col-span-2 grid gap-3 sm:grid-cols-3">
+              <legend className="text-sm font-medium">Periodiseringsfonder vid årets ingång</legend>
+              <p className="sm:col-span-3 text-sm text-muted-foreground">
+                Ange kvarvarande belopp per avsättningsår. Fyll i alla sex år med noll för år utan fond.
+                Lämna R32 tom för automatisk återföring av det obligatoriska beloppet. Vid avslut utan övertagande krävs alla sex år samt expansionsfondens saldo.
+              </p>
+              {fundKeys(fiscalYear).map(key => (
+                <div key={key} className="space-y-1">
+                  <Label htmlFor={`ef-${key}`}>Avsatt {key.slice(-4)} (kr)</Label>
+                  <Input id={`ef-${key}`} type="number" step="1" min="0" value={values?.[key] ?? ''}
+                    onChange={e => update(key,e.target.value)} />
+                </div>
+              ))}
+            </fieldset>
+          </fieldset>
         </CardContent>
       </Card>
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+      {!preview && !error && <p role="status">Beräknar utkast…</p>}
+      {preview && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Bokfört resultat R11 · {formatCurrency(preview.bookedSurplus)}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <details>
+              <summary className="cursor-pointer">Visa räkenskapsschema R1–R11 och B1–B16</summary>
+              <Amounts rows={{...preview.rutor,...preview.balance}}/>
+            </details>
+            {values && preview.scenario?.R47 != null && preview.scenario.R48 != null && (
+              <div className="space-y-2">
+                <Button type="button" variant="outline" onClick={() => downloadWorkingCopy(preview,values)}>
+                  Hämta NE-arbetskopia (.txt)
+                </Button>
+                <p className="text-sm">Arbetskopian innehåller dina val, beräkningar och kvarstående frågor. Den kan inte lämnas in till Skatteverket.</p>
+              </div>
+            )}
+            <h4 className="font-medium">Återstår att kontrollera</h4>
+            <ul className="list-disc pl-5 text-sm space-y-1">
+              {preview.inputWarnings.map((w,i) => <li key={i}>{w}</li>)}
+            </ul>
+            {preview.scenario && <>
+              <h4 className="font-medium">Preliminärt räkneexempel</h4>
+              <Amounts rows={preview.scenario}/>
+              {preview.allocationBalance && <>
+                <h4 className="font-medium">Sparat fördelningsbelopp</h4>
+                <Amounts rows={allocationRows(preview.allocationBalance)}/>
+                <p className="text-sm">Stäm av det kvarvarande beloppet mot NE. Det förs inte automatiskt över till nästa år.</p>
+              </>}
+              {preview.items.map(item => (
+                <div key={`${item.kind}-${item.label}`} className="text-sm">
+                  <strong>{item.ne_ruta} · {item.label}</strong>
+                  <p>{item.description}</p>
+                  {item.warnings.map((w,i) => <p key={i}>{w}</p>)}
+                </div>
+              ))}
+            </>}
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
+}
+
+function Amounts({rows}: {rows:Record<string,number | null>}) {
+  return <dl className="divide-y text-sm">
+    {Object.entries(rows).map(([row,value]) => (
+      <div key={row} className="flex justify-between gap-2 py-1">
+        <dt>{row}</dt>
+        <dd className="tabular-nums">{value === null ? 'Saknar underlag' : formatCurrency(value)}</dd>
+      </div>
+    ))}
+  </dl>
 }

@@ -78,7 +78,9 @@ export function VoucherSeriesPerSourceTypeForm({ settings, onSettingsUpdated }: 
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          default_voucher_series_per_source_type: draft,
+          default_voucher_series_per_source_type: Object.fromEntries(
+            VISIBLE_SOURCE_TYPES.filter(({ key }) => draft[key] !== initialMap[key]).map(({key}) => [key, draft[key]]),
+          ),
         }),
       })
       const json = await res.json()
@@ -90,8 +92,9 @@ export function VoucherSeriesPerSourceTypeForm({ settings, onSettingsUpdated }: 
         })
         return
       }
+      setDraft(json.data.default_voucher_series_per_source_type)
       onSettingsUpdated({
-        default_voucher_series_per_source_type: draft as Record<JournalEntrySourceType, string>,
+        default_voucher_series_per_source_type: json.data.default_voucher_series_per_source_type,
       })
       toast({
         title: 'Verifikationsserier sparade',

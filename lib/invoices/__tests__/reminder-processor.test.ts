@@ -235,3 +235,9 @@ describe('bookSentReminderFee', () => {
     })).resolves.toBeNull()
   })
 })
+
+it('F130 never falls back to a lower reminder after a late first send', () => {
+  expect(determineReminderLevel(50, [])).toBe(3)
+  expect(determineReminderLevel(50, [3])).toBeNull()
+  expect(determineReminderLevel(33, [2])).toBeNull()
+})

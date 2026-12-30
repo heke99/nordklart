@@ -37,7 +37,7 @@ function emptyResult(): AccountSyncResult {
  * BAS reference when the number is in BAS_REFERENCE (incl. description and
  * k2_excluded), otherwise derived from the account number.
  */
-function buildInsertRow(
+export function buildSieAccountRow(
   accountNumber: string,
   accountName: string,
   basRef: BASReferenceAccount | undefined,
@@ -130,7 +130,9 @@ export async function syncMappedAccounts(
   if (updateAccountNames) {
     for (const m of mappings) {
       const name = m.sourceName?.trim()
-      if (name && m.targetAccount && m.sourceAccount === m.targetAccount) {
+      // A SIE export can know the account number but lack its historical
+      // name. Never treat its neutral fallback as a requested rename.
+      if (name && name !== `Konto ${m.sourceAccount}` && m.targetAccount && m.sourceAccount === m.targetAccount) {
         desiredNames.set(m.targetAccount, name)
       }
     }
@@ -176,7 +178,7 @@ export async function syncMappedAccounts(
         basRef?.account_name ??
         fallbackNames.get(num) ??
         `Konto ${num}`
-      return buildInsertRow(num, name, basRef, companyId, userId)
+      return buildSieAccountRow(num, name, basRef, companyId, userId)
     })
 
     const { error: insertError } = await supabase.from('chart_of_accounts').insert(inserts)

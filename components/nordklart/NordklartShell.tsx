@@ -10,15 +10,15 @@ type PageShellProps = {
 
 export function NordklartPageShell({ eyebrow, title, description, actions, children }: PageShellProps) {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8">
+    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-8">
       <div className="nordklart-glass overflow-hidden rounded-[2rem] p-6 md:p-8">
-        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-3xl space-y-3">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+          <div className="min-w-0 max-w-3xl space-y-3 [overflow-wrap:anywhere]">
             {eyebrow ? <div className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">{eyebrow}</div> : null}
             <h1 className="text-3xl md:text-5xl">{title}</h1>
             {description ? <p className="max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">{description}</p> : null}
           </div>
-          {actions ? <div className="flex shrink-0 flex-wrap gap-3">{actions}</div> : null}
+          {actions ? <div className="flex min-w-0 max-w-full flex-wrap gap-3 [&_a]:h-auto [&_a]:whitespace-normal">{actions}</div> : null}
         </div>
       </div>
       {children}
@@ -35,9 +35,9 @@ type StatCardProps = {
 
 export function NordklartStatCard({ label, value, description, tone = 'default' }: StatCardProps) {
   return (
-    <div className="nordklart-glass rounded-3xl p-5">
+    <div className="nordklart-glass min-w-0 rounded-3xl p-5 [overflow-wrap:anywhere]">
       <div className="text-sm text-muted-foreground">{label}</div>
-      <div className={cn('mt-3 text-3xl font-semibold tabular-nums', tone === 'success' && 'text-success', tone === 'warning' && 'text-warning', tone === 'primary' && 'text-primary')}>
+      <div className={cn('mt-3 text-3xl font-semibold tabular-nums', tone === 'success' && 'text-success', tone === 'warning' && 'text-warning-foreground dark:text-warning', tone === 'primary' && 'text-primary')}>
         {value}
       </div>
       {description ? <div className="mt-2 text-sm leading-6 text-muted-foreground">{description}</div> : null}

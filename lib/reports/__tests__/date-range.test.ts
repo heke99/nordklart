@@ -26,6 +26,10 @@ describe('parseReportDateRange', () => {
     }
   })
 
+  it.each(['2026-02-29', '2026-02-31', '2026-04-31', ''])('rejects nonexistent or empty dates (%s)', (date) => {
+    expect(parseReportDateRange(paramsOf({ from_date: date }), period).ok).toBe(false)
+  })
+
   it('rejects malformed from_date', () => {
     const result = parseReportDateRange(paramsOf({ from_date: '2026/03/01' }), period)
     expect(result.ok).toBe(false)

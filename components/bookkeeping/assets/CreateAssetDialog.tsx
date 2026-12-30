@@ -1,5 +1,9 @@
 'use client'
 
+import { roundOre } from '@/lib/money'
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { parseAssetAmount } from '@/lib/bokslut/assets/amounts'
+
 import { useMemo, useState } from 'react'
 import {
   Dialog,
@@ -99,8 +103,9 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
   const [name, setName] = useState('')
   const [category, setCategory] = useState<AssetCategory>('equipment')
   const [acquisitionDate, setAcquisitionDate] = useState(
-    new Date().toISOString().split('T')[0],
+    stockholmToday(),
   )
+  const [landValue, setLandValue] = useState('')
   const [acquisitionCost, setAcquisitionCost] = useState('')
   const [usefulLifeYears, setUsefulLifeYears] = useState('5')
   const [depreciationMethod, setDepreciationMethod] = useState<DepreciationMethod>('linear')
@@ -124,17 +129,19 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
 
   const totalComponentCost = useMemo(() => {
     return componentRows.reduce((sum, row) => {
-      const v = parseFloat(row.cost)
+      const v = (parseAssetAmount(row.cost) ?? NaN)
       return Number.isFinite(v) ? sum + v : sum
     }, 0)
   }, [componentRows])
 
-  const parsedAcquisitionCost = parseFloat(acquisitionCost)
+  const parsedAcquisitionCost = (parseAssetAmount(acquisitionCost) ?? NaN)
+  const land = category === 'building' ? parseAssetAmount(landValue) : 0
+  const base = land == null ? NaN : roundOre(parsedAcquisitionCost - land)
   const componentMismatch =
     useComponents
     && componentRows.length > 0
-    && Number.isFinite(parsedAcquisitionCost)
-    && Math.abs(totalComponentCost - parsedAcquisitionCost) > 1
+    && Number.isFinite(base)
+    && Math.abs(totalComponentCost - base) > 1
 
   const addComponentRow = () => {
     setComponentRows((rows) => [...rows, newComponentRow()])
@@ -154,20 +161,30 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
 
   const handleSubmit = async () => {
     setError(null)
-    const cost = parseFloat(acquisitionCost)
-    const years = parseInt(usefulLifeYears, 10)
-    if (!name.trim() || !Number.isFinite(cost) || cost <= 0 || !Number.isFinite(years) || years <= 0) {
+    const cost = parsedAcquisitionCost
+    const years = Number(usefulLifeYears)
+    if (!name.trim() || !Number.isFinite(cost) || cost <= 0 || !acquisitionDate || !Number.isInteger(years) || years <= 0) {
       setError('Fyll i namn, anskaffningsvärde och avskrivningstid.')
       return
     }
+    if (category === 'building') {
+      if (land === null || base <= 0) {
+        setError('Ange markvärdet, från 0 kr upp till ett belopp lägre än anskaffningsvärdet.')
+        return
+      }
+      if (years < 20 || (isK3 && !useComponents)) {
+        setError('Ange minst 20 år för byggnaden och fyll i komponenterna om företaget tillämpar K3.')
+        return
+      }
+    }
     let restvardeTargetNumber: number | null = null
     if (isRestvarde) {
-      const parsed = parseFloat(restvardeTarget)
+      const parsed = (parseAssetAmount(restvardeTarget) ?? NaN)
       if (!Number.isFinite(parsed) || parsed < 0) {
         setError('Ange ett restvärde (0 kr eller högre).')
         return
       }
-      if (parsed >= cost) {
+      if (parsed >= base) {
         setError('Restvärdet måste vara lägre än anskaffningsvärdet.')
         return
       }
@@ -185,10 +202,10 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
       }
       const parsed: K3Component[] = []
       for (const [index, row] of componentRows.entries()) {
-        const componentCost = parseFloat(row.cost)
+        const componentCost = (parseAssetAmount(row.cost) ?? NaN)
         const months = parseInt(row.useful_life_months, 10)
         const salvageRaw = row.salvage_value.trim()
-        const salvage = salvageRaw === '' ? undefined : parseFloat(salvageRaw)
+        const salvage = salvageRaw === '' ? undefined : (parseAssetAmount(salvageRaw) ?? NaN)
         const trimmedName = row.name.trim()
         if (!trimmedName) {
           setError(`Komponent ${index + 1}: ange ett namn.`)
@@ -218,9 +235,9 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
         })
       }
       const sum = parsed.reduce((s, c) => s + c.cost, 0)
-      if (Math.abs(sum - cost) > 1) {
+      if (Math.abs(sum - base) > 1) {
         setError(
-          `Komponenter summerar till ${formatCurrency(sum)} men anskaffningsvärdet är ${formatCurrency(cost)}.`,
+          `Komponenter summerar till ${formatCurrency(sum)} men avskrivningsunderlaget är ${formatCurrency(base)}.`,
         )
         return
       }
@@ -237,6 +254,7 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
           category,
           acquisition_date: acquisitionDate,
           acquisition_cost: cost,
+          ...(category === 'building' ? { land_value: land, building_value: base } : {}),
           useful_life_months: years * 12,
           depreciation_method: depreciationMethod,
           ...(restvardeTargetNumber !== null
@@ -254,6 +272,7 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
       // Reset form for next entry
       setName('')
       setAcquisitionCost('')
+      setLandValue('')
       setDepreciationMethod('linear')
       setRestvardeTarget('')
       setUseComponents(false)
@@ -312,9 +331,7 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
               <Label htmlFor="asset-cost">Anskaffningsvärde (kr)</Label>
               <Input
                 id="asset-cost"
-                type="number"
-                step="1"
-                min="0"
+                inputMode="decimal"
                 value={acquisitionCost}
                 onChange={(e) => setAcquisitionCost(e.target.value)}
                 placeholder="t.ex. 25000"
@@ -322,6 +339,16 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
               />
             </div>
           </div>
+          {category === 'building' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="asset-land">Markvärde (kr)</Label>
+              <Input id="asset-land" inputMode="decimal" value={landValue}
+                onChange={(e) => setLandValue(e.target.value)} placeholder="Ange 0 om mark saknas" />
+              <p className="text-xs text-muted-foreground">
+                Byggnadsvärde efter avdrag för marken {base > 0 ? formatCurrency(base) : '—'}
+              </p>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="asset-life">Avskrivningstid (år)</Label>
             <Input
@@ -363,9 +390,7 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
               <Label htmlFor="asset-restvarde">Restvärde (kr)</Label>
               <Input
                 id="asset-restvarde"
-                type="number"
-                min="0"
-                step="1"
+                inputMode="decimal"
                 value={restvardeTarget}
                 onChange={(e) => setRestvardeTarget(e.target.value)}
                 placeholder="t.ex. 5000"
@@ -432,9 +457,7 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
                         </Label>
                         <Input
                           id={`cmp-cost-${row.id}`}
-                          type="number"
-                          min="0"
-                          step="1"
+                          inputMode="decimal"
                           value={row.cost}
                           onChange={(e) =>
                             updateComponentRow(row.id, { cost: e.target.value })
@@ -470,9 +493,7 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
                         </Label>
                         <Input
                           id={`cmp-salvage-${row.id}`}
-                          type="number"
-                          min="0"
-                          step="1"
+                          inputMode="decimal"
                           value={row.salvage_value}
                           onChange={(e) =>
                             updateComponentRow(row.id, { salvage_value: e.target.value })
@@ -521,8 +542,8 @@ export function CreateAssetDialog({ open, onOpenChange, onCreated }: CreateAsset
 
                   {componentMismatch && (
                     <p className="text-xs text-destructive">
-                      Komponenter summerar inte till anskaffningsvärdet (
-                      {formatCurrency(parsedAcquisitionCost)}).
+                      Komponenter summerar inte till avskrivningsunderlaget (
+                      {formatCurrency(base)}).
                     </p>
                   )}
                 </div>

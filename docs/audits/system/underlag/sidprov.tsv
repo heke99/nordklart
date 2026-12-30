@@ -1,0 +1,152 @@
+Sökväg	Grundprov	OK	Fel	Blockerade	Nytt prov	HTTP	Mål	Fel i delanrop	Fil
+/account/set-password	BLOCKED	0	0	1					app/(auth)/account/set-password/page.tsx
+/confirm-email	PASS	9	0	0					app/(auth)/confirm-email/page.tsx
+/forgot-password	PASS	9	0	0					app/(auth)/forgot-password/page.tsx
+/login	PASS	9	0	0					app/(auth)/login/page.tsx
+/mfa/enroll	PASS	1	0	0					app/(auth)/mfa/enroll/page.tsx
+/mfa/verify	BLOCKED	0	0	1					app/(auth)/mfa/verify/page.tsx
+/register	PASS	9	0	0					app/(auth)/register/page.tsx
+/reset-password	PASS	9	0	0					app/(auth)/reset-password/page.tsx
+/settings/[[...section]]	EJ KÖRD	0	0	0	PASS	200	/settings		app/(dashboard)/@settingsModal/(.)settings/[[...section]]/page.tsx
+/agency/clients	FAIL PASS	1	1	0					app/(dashboard)/agency/clients/page.tsx
+/agency	PASS	1	0	0					app/(dashboard)/agency/page.tsx
+/app	PASS	3	0	0					app/(dashboard)/app/page.tsx
+/articles/[id]	PASS	1	0	0					app/(dashboard)/articles/[id]/page.tsx
+/articles	PASS	2	0	0					app/(dashboard)/articles/page.tsx
+/assets/[id]/dispose	EJ KÖRD	0	0	0	PASS	200	/assets/[id]/dispose		app/(dashboard)/assets/[id]/dispose/page.tsx
+/assets	PASS	1	0	0					app/(dashboard)/assets/page.tsx
+/automation	PASS	1	0	0					app/(dashboard)/automation/page.tsx
+/bank-automation	PASS	1	0	0					app/(dashboard)/bank-automation/page.tsx
+/bookkeeping/[id]	PASS	1	0	0					app/(dashboard)/bookkeeping/[id]/page.tsx
+/bookkeeping	PASS	3	0	0					app/(dashboard)/bookkeeping/page.tsx
+/bookkeeping/periodiseringar	PASS	1	0	0					app/(dashboard)/bookkeeping/periodiseringar/page.tsx
+/bookkeeping/year-end/arsredovisning	PASS	1	0	0					app/(dashboard)/bookkeeping/year-end/arsredovisning/page.tsx
+/bookkeeping/year-end/historical-support	PASS	1	0	0					app/(dashboard)/bookkeeping/year-end/historical-support/page.tsx
+/bookkeeping/year-end	PASS	1	0	0					app/(dashboard)/bookkeeping/year-end/page.tsx
+/bookkeeping/year-end/periodisering	PASS	1	0	0					app/(dashboard)/bookkeeping/year-end/periodisering/page.tsx
+/bookkeeping/year-end/reconciliation	PASS	1	0	0					app/(dashboard)/bookkeeping/year-end/reconciliation/page.tsx
+/chat/[id]	EJ KÖRD	0	0	0	FAIL	200	/app		app/(dashboard)/chat/[id]/page.tsx
+/chat/intake	FAIL	0	1	0					app/(dashboard)/chat/intake/page.tsx
+/chat/new	FAIL	0	1	0					app/(dashboard)/chat/new/page.tsx
+/chat	FAIL	0	1	0					app/(dashboard)/chat/page.tsx
+/customers/[id]	PASS	1	0	0					app/(dashboard)/customers/[id]/page.tsx
+/customers	PASS	3	0	0					app/(dashboard)/customers/page.tsx
+/deadlines	PASS	1	0	0					app/(dashboard)/deadlines/page.tsx
+/e/[sector]/[slug]	PASS	1	0	0					app/(dashboard)/e/[sector]/[slug]/page.tsx
+/expenses/[id]	EJ KÖRD	0	0	0	REDIRECT_OK	200	/supplier-invoices/[id]		app/(dashboard)/expenses/[id]/page.tsx
+/expenses/new	BLOCKED	0	0	1					app/(dashboard)/expenses/new/page.tsx
+/expenses	PASS	2	0	0					app/(dashboard)/expenses/page.tsx
+/extensions/[sector]/[extension]	PASS	1	0	0					app/(dashboard)/extensions/[sector]/[extension]/page.tsx
+/extensions/[sector]	PASS	1	0	0					app/(dashboard)/extensions/[sector]/page.tsx
+/extensions	PASS	1	0	0					app/(dashboard)/extensions/page.tsx
+/help	PASS	1	0	0					app/(dashboard)/help/page.tsx
+/import	PASS	2	0	0					app/(dashboard)/import/page.tsx
+/invoices/[id]/credit	EJ KÖRD	0	0	0	PASS	200	/invoices/[id]/credit		app/(dashboard)/invoices/[id]/credit/page.tsx
+/invoices/[id]/edit	EJ KÖRD	0	0	0	PASS	200	/invoices/[id]/edit	400 /rest/v1/company_settings	app/(dashboard)/invoices/[id]/edit/page.tsx
+/invoices/[id]	EJ KÖRD	0	0	0	PASS	200	/invoices/[id]		app/(dashboard)/invoices/[id]/page.tsx
+/invoices/new	PASS	2	0	0					app/(dashboard)/invoices/new/page.tsx
+/invoices	PASS	2	0	0					app/(dashboard)/invoices/page.tsx
+/invoices/recurring/[id]	EJ KÖRD	0	0	0	PASS	200	/invoices/recurring/[id]		app/(dashboard)/invoices/recurring/[id]/page.tsx
+/invoices/recurring/new	PASS	1	0	0					app/(dashboard)/invoices/recurring/new/page.tsx
+/invoices/recurring	PASS	1	0	0					app/(dashboard)/invoices/recurring/page.tsx
+/kpi	PASS	1	0	0					app/(dashboard)/kpi/page.tsx
+/payments/bankgiro	BLOCKED	0	0	1					app/(dashboard)/payments/bankgiro/page.tsx
+/pending	PASS	1	0	0					app/(dashboard)/pending/page.tsx
+/platform/access	PASS	1	0	0					app/(dashboard)/platform/access/page.tsx
+/platform/api-webhooks	PASS	1	0	0					app/(dashboard)/platform/api-webhooks/page.tsx
+/platform/bank-automation	PASS	1	0	0					app/(dashboard)/platform/bank-automation/page.tsx
+/platform/bankgiro	PASS	1	0	0					app/(dashboard)/platform/bankgiro/page.tsx
+/platform/companies/[companyId]	PASS	1	0	0					app/(dashboard)/platform/companies/[companyId]/page.tsx
+/platform/companies	PASS	1	0	0					app/(dashboard)/platform/companies/page.tsx
+/platform/company-operations	PASS	1	0	0					app/(dashboard)/platform/company-operations/page.tsx
+/platform/integrations	PASS	1	0	0					app/(dashboard)/platform/integrations/page.tsx
+/platform/onboarding	PASS	1	0	0					app/(dashboard)/platform/onboarding/page.tsx
+/platform	PASS	1	0	0					app/(dashboard)/platform/page.tsx
+/platform/price-plans	PASS	1	0	0					app/(dashboard)/platform/price-plans/page.tsx
+/platform/skatteverket	PASS	1	0	0					app/(dashboard)/platform/skatteverket/page.tsx
+/platform/year-end	PASS	1	0	0					app/(dashboard)/platform/year-end/page.tsx
+/receipts	PASS	2	0	0					app/(dashboard)/receipts/page.tsx
+/reports/[slug]	FAIL BLOCKED PASS	13	1	3					app/(dashboard)/reports/[slug]/page.tsx
+/reports/kassaflodesanalys	PASS	1	0	0					app/(dashboard)/reports/kassaflodesanalys/page.tsx
+/reports	PASS	3	0	0					app/(dashboard)/reports/page.tsx
+/salary/employees/[id]	EJ KÖRD	0	0	0	PASS	200	/salary/employees/[id]		app/(dashboard)/salary/employees/[id]/page.tsx
+/salary/employees/new	FAIL	0	1	0					app/(dashboard)/salary/employees/new/page.tsx
+/salary/employees	PASS	1	0	0					app/(dashboard)/salary/employees/page.tsx
+/salary	PASS	2	0	0					app/(dashboard)/salary/page.tsx
+/salary/runs/[id]/employees/[employeeId]	EJ KÖRD	0	0	0	PASS	200	/salary/runs/[id]/employees/[id]		app/(dashboard)/salary/runs/[id]/employees/[employeeId]/page.tsx
+/salary/runs/[id]	EJ KÖRD	0	0	0	PASS	200	/salary/runs/[id]	503 /api/extensions/ext/skatteverket/status, 503 /api/extensions/ext/skatteverket/agi/status	app/(dashboard)/salary/runs/[id]/page.tsx
+/salary/runs/new	PASS	1	0	0					app/(dashboard)/salary/runs/new/page.tsx
+/settings/account	PASS	2	0	0					app/(dashboard)/settings/account/page.tsx
+/settings/agent-memory	BLOCKED	0	0	1					app/(dashboard)/settings/agent-memory/page.tsx
+/settings/agent-skills	FAIL	0	1	0					app/(dashboard)/settings/agent-skills/page.tsx
+/settings/api	FAIL	0	2	0					app/(dashboard)/settings/api/page.tsx
+/settings/assistant	PASS	1	0	0					app/(dashboard)/settings/assistant/page.tsx
+/settings/automation	PASS	1	0	0					app/(dashboard)/settings/automation/page.tsx
+/settings/backup	BLOCKED	0	0	1					app/(dashboard)/settings/backup/page.tsx
+/settings/bankid	PASS	1	0	0					app/(dashboard)/settings/bankid/page.tsx
+/settings/banking	PASS	1	0	0					app/(dashboard)/settings/banking/page.tsx
+/settings/billing	PASS	1	0	0					app/(dashboard)/settings/billing/page.tsx
+/settings/bookkeeping	PASS	1	0	0					app/(dashboard)/settings/bookkeeping/page.tsx
+/settings/company-profile	FAIL	0	1	0					app/(dashboard)/settings/company-profile/page.tsx
+/settings/company	PASS	1	0	0					app/(dashboard)/settings/company/page.tsx
+/settings/integrations	PASS	1	0	0					app/(dashboard)/settings/integrations/page.tsx
+/settings/invoicing	PASS	1	0	0					app/(dashboard)/settings/invoicing/page.tsx
+/settings	BLOCKED	0	0	1					app/(dashboard)/settings/page.tsx
+/settings/salary	PASS	1	0	0					app/(dashboard)/settings/salary/page.tsx
+/settings/skatteverket	BLOCKED	0	0	1					app/(dashboard)/settings/skatteverket/page.tsx
+/settings/tax	FAIL	0	1	0					app/(dashboard)/settings/tax/page.tsx
+/settings/team	PASS	1	0	0					app/(dashboard)/settings/team/page.tsx
+/settings/templates	PASS	1	0	0					app/(dashboard)/settings/templates/page.tsx
+/settings/webhooks	PASS	1	0	0					app/(dashboard)/settings/webhooks/page.tsx
+/skattekonto	FAIL	0	1	0					app/(dashboard)/skattekonto/page.tsx
+/skatteverket	PASS	1	0	0					app/(dashboard)/skatteverket/page.tsx
+/supplier-invoices/[id]	PASS	1	0	0					app/(dashboard)/supplier-invoices/[id]/page.tsx
+/supplier-invoices/new	PASS	1	0	0					app/(dashboard)/supplier-invoices/new/page.tsx
+/supplier-invoices	PASS	1	0	0					app/(dashboard)/supplier-invoices/page.tsx
+/suppliers/[id]	PASS	1	0	0					app/(dashboard)/suppliers/[id]/page.tsx
+/suppliers	PASS	2	0	0					app/(dashboard)/suppliers/page.tsx
+/transactions	FAIL	0	2	0					app/(dashboard)/transactions/page.tsx
+/year-end	PASS	2	0	0					app/(dashboard)/year-end/page.tsx
+/onboarding/agency	BLOCKED	0	0	1					app/(onboarding)/onboarding/agency/page.tsx
+/onboarding/agent	BLOCKED	0	0	1					app/(onboarding)/onboarding/agent/page.tsx
+/onboarding/bankid	BLOCKED	0	0	1					app/(onboarding)/onboarding/bankid/page.tsx
+/onboarding	PASS	1	0	0					app/(onboarding)/onboarding/page.tsx
+/onboarding/problem	BLOCKED	0	0	1					app/(onboarding)/onboarding/problem/page.tsx
+/onboarding/workspace	BLOCKED	0	0	1					app/(onboarding)/onboarding/workspace/page.tsx
+/select-company	PASS	1	0	0					app/(onboarding)/select-company/page.tsx
+/allmanna-villkor	PASS	9	0	0					app/(public)/allmanna-villkor/page.tsx
+/angerratt	PASS	9	0	0					app/(public)/angerratt/page.tsx
+/bankgiro	PASS	9	0	0					app/(public)/bankgiro/page.tsx
+/boka-demo	PASS	9	0	0					app/(public)/boka-demo/page.tsx
+/bokforing	PASS	9	0	0					app/(public)/bokforing/page.tsx
+/bokslut	PASS	9	0	0					app/(public)/bokslut/page.tsx
+/bokslut/villkor	PASS	9	0	0					app/(public)/bokslut/villkor/page.tsx
+/byra	PASS	9	0	0					app/(public)/byra/page.tsx
+/cookies	PASS	9	0	0					app/(public)/cookies/page.tsx
+/dashboard	PASS	9	0	0					app/(public)/dashboard/page.tsx
+/dpa	FAIL PASS	8	1	0					app/(public)/dpa/page.tsx
+/integritetspolicy	PASS	9	0	0					app/(public)/integritetspolicy/page.tsx
+/invoice-action/[token]	EJ KÖRD	0	0	0	INVALID_OK	200	/invoice-action/[token]	404 /api/invoices/reminders/action	app/(public)/invoice-action/[token]/page.tsx
+/kontakt	PASS	9	0	0					app/(public)/kontakt/page.tsx
+/om-oss	PASS	9	0	0					app/(public)/om-oss/page.tsx
+/	PASS	9	0	0					app/(public)/page.tsx
+/personuppgifter	PASS	9	0	0					app/(public)/personuppgifter/page.tsx
+/personuppgiftsbitradesavtal	FAIL PASS	8	1	0					app/(public)/personuppgiftsbitradesavtal/page.tsx
+/priser	PASS	9	0	0					app/(public)/priser/page.tsx
+/prisvillkor	PASS	9	0	0					app/(public)/prisvillkor/page.tsx
+/privacy	PASS	9	0	0					app/(public)/privacy/page.tsx
+/systemdokumentation	PASS	9	0	0					app/(public)/systemdokumentation/page.tsx
+/access-pending	PASS	1	0	0					app/access-pending/page.tsx
+/companies/new	PASS	1	0	0					app/companies/new/page.tsx
+/docs/api/changelog	BLOCKED	0	0	6					app/docs/api/changelog/page.tsx
+/docs/api/connect-claude	BLOCKED	0	0	6					app/docs/api/connect-claude/page.tsx
+/docs/api/cookbook/[slug]	EJ KÖRD	0	0	0	REDIRECT	308	docs.nordklart.se/cookbook/quickstart		app/docs/api/cookbook/[slug]/page.tsx
+/docs/api/errors	BLOCKED	0	0	6					app/docs/api/errors/page.tsx
+/docs/api	BLOCKED	0	0	6					app/docs/api/page.tsx
+/docs/api/reference/[slug]	EJ KÖRD	0	0	0	REDIRECT	308	docs.nordklart.se/reference/companies		app/docs/api/reference/[slug]/page.tsx
+/docs/api/reference	BLOCKED	0	0	6					app/docs/api/reference/page.tsx
+/docs/api/versioning	BLOCKED	0	0	6					app/docs/api/versioning/page.tsx
+/docs/api/webhooks	BLOCKED	0	0	6					app/docs/api/webhooks/page.tsx
+/invite/[token]	EJ KÖRD	0	0	0	INVALID_OK	200	/invite/[token]	404 /api/team/accept	app/invite/[token]/page.tsx
+/sandbox	PASS	1	0	0					app/sandbox/page.tsx
+/villkor/godkann	BLOCKED	0	0	1					app/villkor/godkann/page.tsx

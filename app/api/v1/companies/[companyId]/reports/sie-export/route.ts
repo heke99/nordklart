@@ -1,13 +1,14 @@
 /**
  * GET /api/v1/companies/{companyId}/reports/sie-export
  *
- * Generates a SIE4 export (text/plain, .se file) for the given fiscal
+ * Generates a SIE4 export (application/octet-stream, .se file) for the given fiscal
  * period. Returns the SIE content with Content-Disposition: attachment so
  * agents can save it directly. Mirrors the dashboard generator.
  */
 
 import { z } from 'zod'
 import { NextResponse } from 'next/server'
+import { reportQueries } from '@/lib/api/v1/report-contracts'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponseFromCode, v1ErrorResponse } from '@/lib/api/v1/errors'
@@ -20,26 +21,27 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/reports/sie-export',
   summary: 'SIE4 export (.se file) for a fiscal period.',
   description:
-    'Returns the period\'s SIE4 export as text/plain UTF-8. Includes #FNAMN / #ORGNR header, #KONTO chart, #IB/#UB opening + closing balances, #RES result-account totals, and every #VER + #TRANS verifikation in the period. The byte stream matches what the dashboard\'s `/api/reports/sie-export` produces.',
+    'Returns the period\'s SIE4 export as PC8 (CP437) bytes. Includes #FNAMN / #ORGNR header, #KONTO chart, #IB/#UB opening + closing balances, #RES result-account totals, and every #VER + #TRANS verifikation in the period. The byte stream matches what the dashboard\'s `/api/reports/sie-export` produces.',
   useWhen:
     'Year-end accountant handoff, migration to another bookkeeping system, audit archival, BFL 7 kap räkenskapsinformation backup.',
   doNotUseFor:
     'JSON drilldown of period entries (use /reports/journal-register). Full archive including documents (use /reports/full-archive — not yet on v1).',
   pitfalls: [
     '`period_id` is required.',
-    'The response is text/plain with Content-Disposition: attachment — clients should treat as a binary download. Filename uses the pattern `export_{period_id}.se`.',
-    'Encoding is UTF-8 (modern systems accept it; some legacy Swedish bookkeeping software still expects CP437/Latin-1 — convert client-side if needed).',
-    'Only `posted` entries are exported; drafts and reversed entries\' originals are included but marked accordingly.',
+    'The response is application/octet-stream with Content-Disposition: attachment — clients should treat as a binary download. Filename uses the pattern `export_{period_id}.se`.',
+    'Preserve PC8 bytes when saving the file.',
+    'Includes posted and reversed entries. Drafts are excluded.',
   ],
   example: {
-    response: { _note: 'Returns text/plain SIE4 content as binary download.' },
+    response: { _note: 'Returns application/octet-stream SIE4 content as binary download.' },
   },
   scope: 'reports:read',
   risk: 'low',
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.unknown(), contentType: 'text/plain' },
+  request: { query: reportQueries['sie-export'] },
+  response: { success: z.unknown(), contentType: 'application/octet-stream' },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(

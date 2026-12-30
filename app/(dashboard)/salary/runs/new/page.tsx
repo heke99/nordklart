@@ -1,5 +1,7 @@
 'use client'
 
+import { suggestedPayDate } from '@/lib/salary/payment/payment-day'
+import { useSalaryDefaults } from '@/lib/hooks/use-salary-defaults'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -12,17 +14,17 @@ import { useToast } from '@/components/ui/use-toast'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
 
 export default function NewSalaryRunPage() {
+  const defaults = useSalaryDefaults()
   const router = useRouter()
   const { toast } = useToast()
   const [saving, setSaving] = useState(false)
 
-  const now = new Date()
-  const defaultYear = now.getFullYear()
-  const defaultMonth = now.getMonth() + 1
-  const defaultPayDate = `${defaultYear}-${String(defaultMonth).padStart(2, '0')}-25`
+  const defaultPayDate = suggestedPayDate()
+  const [defaultYear, defaultMonth] = defaultPayDate.split('-').map(Number)
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!defaults) return
     setSaving(true)
 
     const form = new FormData(e.currentTarget)
@@ -30,7 +32,7 @@ export default function NewSalaryRunPage() {
       period_year: parseInt(form.get('period_year') as string),
       period_month: parseInt(form.get('period_month') as string),
       payment_date: form.get('payment_date') as string,
-      voucher_series: form.get('voucher_series') as string || 'A',
+      voucher_series: form.get('voucher_series') as string || defaults.voucher_series,
     }
 
     const res = await fetch('/api/salary/runs', {
@@ -54,6 +56,8 @@ export default function NewSalaryRunPage() {
 
     setSaving(false)
   }
+
+  if (!defaults) return <p role="status">{defaults === null ? 'Kunde inte läsa löneinställningar. Ladda om sidan.' : 'Läser löneinställningar…'}</p>
 
   return (
     <div className="space-y-8 max-w-2xl mx-auto">
@@ -83,11 +87,12 @@ export default function NewSalaryRunPage() {
             <div className="space-y-2">
               <Label htmlFor="payment_date">Utbetalningsdag</Label>
               <Input id="payment_date" name="payment_date" type="date" defaultValue={defaultPayDate} required />
+              <p className="text-xs text-muted-foreground">Förslaget är den 25:e eller föregående bankdag. Kontrollera faktisk utbetalningsdag och bankens bryttid.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="voucher_series">Verifikationsserie</Label>
-              <Input id="voucher_series" name="voucher_series" defaultValue="A" maxLength={1} className="max-w-20" />
-              <p className="text-xs text-muted-foreground">En bokstav A–Z. Standard: A</p>
+              <Input id="voucher_series" name="voucher_series" defaultValue={defaults.voucher_series} maxLength={1} className="max-w-20" />
+              <p className="text-xs text-muted-foreground">En bokstav A–Z. Standard: {defaults.voucher_series}</p>
             </div>
           </CardContent>
         </Card>

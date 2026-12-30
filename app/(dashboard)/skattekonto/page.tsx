@@ -1,6 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { readSkv, voucherStatusLabel, type SkvReadError } from '@/lib/skatteverket/read-service'
+import { SkattekontoMatchDialog } from '@/components/skattekonto/SkattekontoMatchDialog'
+import { useCanWrite } from '@/lib/hooks/use-can-write'
+import { SkvReadNotice } from '@/components/skattekonto/SkvReadNotice'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -46,58 +51,39 @@ interface TransaktionerEnvelope {
   }
 }
 
-interface MatchCandidate {
-  journal_entry_id: string
-  voucher_number: number | null
-  voucher_series: string | null
-  entry_date: string
-  description: string
-  status: 'draft' | 'posted' | 'reversed'
-  matched_amount: number
-  matched_side: 'debit' | 'credit'
-}
-
 export default function SkattekontoPage() {
   const { toast } = useToast()
+  const { canWrite } = useCanWrite()
+  const [bucket, setBucket] = useState('booked')
   const [saldo, setSaldo] = useState<SaldoEnvelope | null>(null)
   const [tx, setTx] = useState<TransaktionerEnvelope['data'] | null>(null)
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [bookingId, setBookingId] = useState<string | null>(null)
   const [notConnected, setNotConnected] = useState(false)
+  const [saldoIssue, setSaldoIssue] = useState<SkvReadError | null>(null)
+  const [txIssue, setTxIssue] = useState<SkvReadError | null>(null)
   const [matchOpenFor, setMatchOpenFor] = useState<StoredSkattekontoTransaction | null>(
     null,
   )
-  const [matchCandidates, setMatchCandidates] = useState<MatchCandidate[] | null>(null)
-  const [matchLoading, setMatchLoading] = useState(false)
-  const [matchSubmitting, setMatchSubmitting] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
 
+  const latestRead = useRef(0)
   const reload = useCallback(async () => {
+    const readId = ++latestRead.current
     setLoading(true)
-    try {
-      const [saldoRes, txRes] = await Promise.all([
-        fetch('/api/extensions/ext/skatteverket/skattekonto/saldo'),
-        fetch('/api/extensions/ext/skatteverket/skattekonto/transaktioner'),
-      ])
-
-      // Saldo requires the Skattekonto API connection — but the local
-      // transaction ledger works without it (manually imported statements).
-      // 401 on saldo therefore does NOT abort the transactions load.
-      if (saldoRes.status === 401) {
-        setNotConnected(true)
-      } else {
-        const saldoJson = (await saldoRes.json()) as SaldoEnvelope
-        setSaldo(saldoJson)
-      }
-
-      if (txRes.ok) {
-        const txJson = (await txRes.json()) as TransaktionerEnvelope
-        setTx(txJson.data)
-      }
-    } finally {
-      setLoading(false)
-    }
+    // A disconnected live balance must not hide a manually imported ledger.
+    const [balance, entries] = await Promise.all([
+      readSkv('skattekonto/saldo'),
+      readSkv('skattekonto/transaktioner'),
+    ])
+    if (readId !== latestRead.current) return
+    setNotConnected(balance.error === 'unauthorized')
+    setSaldoIssue(balance.error)
+    setTxIssue(entries.error)
+    setSaldo(balance.data)
+    setTx(previous => entries.error === 'unavailable' ? previous : entries.data?.data ?? null)
+    setLoading(false)
   }, [])
 
   useEffect(() => {
@@ -119,13 +105,15 @@ export default function SkattekontoPage() {
       if (!res.ok) {
         if (res.status === 401) {
           setNotConnected(true)
+          setSaldoIssue('unauthorized')
+          setSaldo(null)
           return
         }
         throw new Error(json.error || 'Synk misslyckades')
       }
       toast({
         title: 'Skattekonto synkroniserat',
-        description: `${json.data.booked} bokförda, ${json.data.upcoming} kommande`,
+        description: `${json.data.booked} genomförda, ${json.data.upcoming} kommande`,
       })
       await reload()
     } catch (err) {
@@ -167,73 +155,19 @@ export default function SkattekontoPage() {
     }
   }
 
-  async function openMatch(row: StoredSkattekontoTransaction) {
-    setMatchOpenFor(row)
-    setMatchCandidates(null)
-    setMatchLoading(true)
+  async function copyOcr(ocr: string) {
     try {
-      const res = await fetch(
-        `/api/extensions/ext/skatteverket/skattekonto/transaktioner/${row.id}/match-candidates`,
-      )
-      const json = await res.json()
-      if (!res.ok) {
-        throw new Error(json.error || 'Kunde inte söka kandidater')
-      }
-      setMatchCandidates(json.data.candidates as MatchCandidate[])
-    } catch (err) {
-      toast({
-        title: 'Kunde inte hämta kandidater',
-        description: err instanceof Error ? err.message : undefined,
-        variant: 'destructive',
-      })
-      setMatchOpenFor(null)
-    } finally {
-      setMatchLoading(false)
+      await navigator.clipboard.writeText(ocr)
+      toast({ title: 'OCR kopierat' })
+    } catch {
+      toast({ title: 'Kunde inte kopiera OCR', description: 'Markera numret och kopiera det manuellt.', variant: 'destructive' })
     }
-  }
-
-  async function confirmMatch(journalEntryId: string) {
-    if (!matchOpenFor) return
-    setMatchSubmitting(journalEntryId)
-    try {
-      const res = await fetch(
-        `/api/extensions/ext/skatteverket/skattekonto/transaktioner/${matchOpenFor.id}/match`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ journal_entry_id: journalEntryId }),
-        },
-      )
-      const json = await res.json()
-      if (!res.ok) {
-        throw new Error(json.error || 'Matchning misslyckades')
-      }
-      toast({ title: 'Transaktion kopplad till verifikat' })
-      setMatchOpenFor(null)
-      setMatchCandidates(null)
-      await reload()
-    } catch (err) {
-      toast({
-        title: 'Kunde inte koppla transaktionen',
-        description: err instanceof Error ? err.message : undefined,
-        variant: 'destructive',
-      })
-    } finally {
-      setMatchSubmitting(null)
-    }
-  }
-
-  function copyOcr(ocr: string) {
-    navigator.clipboard
-      .writeText(ocr)
-      .then(() => toast({ title: 'OCR kopierat' }))
-      .catch(() => {})
   }
 
   const hasLocalRows =
     (tx?.booked?.length ?? 0) + (tx?.overdue?.length ?? 0) + (tx?.upcoming?.length ?? 0) > 0
 
-  if (notConnected && !hasLocalRows) {
+  if (notConnected && !hasLocalRows && !txIssue) {
     return (
       <div className="space-y-6">
         <PageHeading />
@@ -246,14 +180,14 @@ export default function SkattekontoPage() {
               ansluta med BankID i inställningarna — eller importera
               kontoutdraget manuellt från Skatteverkets Mina sidor.
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button asChild>
                 <Link href="/settings/tax">
                   <ExternalLink className="mr-2 h-4 w-4" />
                   Anslut Skatteverket
                 </Link>
               </Button>
-              <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Button variant="outline" disabled={!canWrite} onClick={() => setImportOpen(true)}>
                 Importera kontoutdrag
               </Button>
             </div>
@@ -272,12 +206,12 @@ export default function SkattekontoPage() {
     <div className="space-y-6">
       <PageHeading
         right={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
+          <div className="flex flex-wrap items-center gap-2">
+            {!txIssue && <Button variant="outline" disabled={!canWrite} onClick={() => setImportOpen(true)}>
               Importera kontoutdrag
-            </Button>
-            {!notConnected && (
-              <Button onClick={syncNow} disabled={syncing}>
+            </Button>}
+            {!notConnected && !saldoIssue && !txIssue && (
+              <Button onClick={syncNow} disabled={!canWrite || syncing || loading}>
                 <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
                 {syncing ? 'Synkroniserar…' : 'Synkronisera nu'}
               </Button>
@@ -286,7 +220,9 @@ export default function SkattekontoPage() {
         }
       />
 
-      {!notConnected && <BalanceHero saldo={saldo} loading={loading} onCopyOcr={copyOcr} />}
+      {saldoIssue && <SkvReadNotice issue={saldoIssue} retry={reload} loading={loading} label="Saldo på skattekontot" />}
+      {txIssue && txIssue !== saldoIssue && <SkvReadNotice issue={txIssue} retry={reload} loading={loading} label="Skattekontots transaktioner" />}
+      {!saldoIssue && !notConnected && <BalanceHero saldo={saldo} loading={loading} onCopyOcr={copyOcr} />}
 
       <ManualImportDialog
         open={importOpen}
@@ -299,8 +235,9 @@ export default function SkattekontoPage() {
           <CardTitle>Transaktioner</CardTitle>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="booked">
-            <TabsList>
+          {txIssue && hasLocalRows && <p role="status">Visar tidigare hämtade uppgifter. Hämta på nytt innan du matchar eller skapar utkast.</p>}
+          {txIssue && !hasLocalRows ? <p>Transaktionslistan är inte tillgänglig.</p> : loading ? <p>Hämtar transaktioner…</p> : <Tabs value={bucket} onValueChange={setBucket}>
+            <TabsList aria-label="Skattekontots transaktioner" className="h-auto w-full flex-wrap [&_button]:flex-1">
               <TabsTrigger value="booked">
                 Genomförda {tx?.booked ? `(${tx.booked.length})` : ''}
               </TabsTrigger>
@@ -315,8 +252,9 @@ export default function SkattekontoPage() {
               <TransactionTable
                 rows={tx?.booked ?? []}
                 onBokfor={bokfor}
-                onMatch={openMatch}
+                onMatch={setMatchOpenFor}
                 bookingId={bookingId}
+                readOnly={!!txIssue || !canWrite}
                 emptyText="Inga genomförda transaktioner än."
               />
             </TabsContent>
@@ -324,8 +262,9 @@ export default function SkattekontoPage() {
               <TransactionTable
                 rows={tx?.overdue ?? []}
                 onBokfor={bokfor}
-                onMatch={openMatch}
+                onMatch={setMatchOpenFor}
                 bookingId={bookingId}
+                readOnly={!!txIssue || !canWrite}
                 emptyText="Inga förfallna transaktioner."
                 showForfallodatum
               />
@@ -334,26 +273,23 @@ export default function SkattekontoPage() {
               <TransactionTable
                 rows={tx?.upcoming ?? []}
                 onBokfor={bokfor}
-                onMatch={openMatch}
+                onMatch={setMatchOpenFor}
                 bookingId={bookingId}
+                readOnly={!!txIssue || !canWrite}
                 emptyText="Inga kommande transaktioner."
                 showForfallodatum
               />
             </TabsContent>
-          </Tabs>
+          </Tabs>}
         </CardContent>
       </Card>
 
-      <MatchDialog
+      <SkattekontoMatchDialog
+        key={matchOpenFor?.id}
         row={matchOpenFor}
-        candidates={matchCandidates}
-        loading={matchLoading}
-        submittingId={matchSubmitting}
-        onClose={() => {
-          setMatchOpenFor(null)
-          setMatchCandidates(null)
-        }}
-        onConfirm={confirmMatch}
+        open={!!matchOpenFor}
+        onClose={() => setMatchOpenFor(null)}
+        onMatched={reload}
       />
     </div>
   )
@@ -361,7 +297,7 @@ export default function SkattekontoPage() {
 
 function PageHeading({ right }: { right?: React.ReactNode }) {
   return (
-    <div className="flex items-end justify-between gap-4">
+    <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
       <div>
         <h1 className="font-serif text-3xl">Skattekonto</h1>
         <p className="text-sm text-muted-foreground">
@@ -451,7 +387,7 @@ function BalanceHero({
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
               OCR
             </p>
-            <p className="flex items-center gap-2 font-medium tabular-nums">
+            <p className="flex flex-wrap items-center gap-2 font-medium tabular-nums">
               {data.ocrNummer}
               <button
                 onClick={() => onCopyOcr(data.ocrNummer)}
@@ -511,6 +447,7 @@ function TransactionTable({
   onBokfor,
   onMatch,
   bookingId,
+  readOnly,
   emptyText,
   showForfallodatum = false,
 }: {
@@ -518,6 +455,7 @@ function TransactionTable({
   onBokfor: (id: string) => void
   onMatch: (row: StoredSkattekontoTransaction) => void
   bookingId: string | null
+  readOnly: boolean
   emptyText: string
   showForfallodatum?: boolean
 }) {
@@ -540,7 +478,7 @@ function TransactionTable({
       <TableBody>
         {rows.map(row => {
           const negative = Number(row.belopp_skatteverket) < 0
-          const isBooked = !!row.journal_entry_id
+          const hasLink = !!row.journal_entry_id
           return (
             <TableRow key={row.id}>
               <TableCell className="tabular-nums">{row.transaktionsdatum}</TableCell>
@@ -549,7 +487,7 @@ function TransactionTable({
               )}
               <TableCell>
                 {row.transaktionstext}
-                {!isBooked && row.match_suggestion && (
+                {!hasLink && row.match_suggestion && (
                   <p className="mt-1 text-xs text-warning">
                     Möjlig dublett av{' '}
                     {row.match_suggestion.voucher_series && row.match_suggestion.voucher_number
@@ -568,11 +506,13 @@ function TransactionTable({
                 {formatCurrency(Number(row.belopp_skatteverket))}
               </TableCell>
               <TableCell>
-                {isBooked ? (
+                {hasLink ? (
                   <Badge variant="secondary" className="gap-1">
                     <FileCheck className="h-3 w-3" />
-                    Bokförd
+                    {voucherStatusLabel(row)}
                   </Badge>
+                ) : row.journal_link_removed_at ? (
+                  <Badge variant="outline">{voucherStatusLabel(row)}</Badge>
                 ) : row.match_suggestion ? (
                   <Badge variant="outline" className="border-warning text-warning">
                     Möjlig dublett
@@ -582,7 +522,7 @@ function TransactionTable({
                 )}
               </TableCell>
               <TableCell className="text-right">
-                {isBooked ? (
+                {hasLink ? (
                   <Button asChild variant="ghost" size="sm">
                     <Link href={`/bookkeeping/${row.journal_entry_id}`}>
                       Visa verifikat
@@ -593,6 +533,7 @@ function TransactionTable({
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={readOnly}
                       onClick={() => onMatch(row)}
                       title="Koppla till befintligt verifikat"
                     >
@@ -603,9 +544,9 @@ function TransactionTable({
                       variant="outline"
                       size="sm"
                       onClick={() => onBokfor(row.id)}
-                      disabled={bookingId === row.id}
+                      disabled={readOnly || bookingId === row.id}
                     >
-                      {bookingId === row.id ? 'Bokför…' : 'Bokför'}
+                      {bookingId === row.id ? 'Skapar…' : 'Skapa utkast'}
                     </Button>
                   </div>
                 )}
@@ -615,114 +556,6 @@ function TransactionTable({
         })}
       </TableBody>
     </Table>
-  )
-}
-
-function MatchDialog({
-  row,
-  candidates,
-  loading,
-  submittingId,
-  onClose,
-  onConfirm,
-}: {
-  row: StoredSkattekontoTransaction | null
-  candidates: MatchCandidate[] | null
-  loading: boolean
-  submittingId: string | null
-  onClose: () => void
-  onConfirm: (journalEntryId: string) => void
-}) {
-  const open = !!row
-  return (
-    <Dialog open={open} onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Matcha mot befintligt verifikat</DialogTitle>
-          <DialogDescription>
-            {row && (
-              <>
-                {row.transaktionsdatum} • {row.transaktionstext} •{' '}
-                <span className="tabular-nums">
-                  {formatCurrency(Number(row.belopp_skatteverket))}
-                </span>
-              </>
-            )}
-          </DialogDescription>
-        </DialogHeader>
-
-        {loading && (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            Söker kandidater…
-          </p>
-        )}
-
-        {!loading && candidates && candidates.length === 0 && (
-          <div className="space-y-2 py-4 text-sm">
-            <p>Hittade inga verifikat med en matchande rad på konto 1630.</p>
-            <p className="text-muted-foreground">
-              Kandidaten måste ha samma belopp och sida på 1630 inom ±14 dagar
-              från transaktionsdatumet, och får inte redan vara kopplad till en
-              annan skattekonto-transaktion. Använd <strong>Bokför</strong> för
-              att skapa ett nytt verifikat istället.
-            </p>
-          </div>
-        )}
-
-        {!loading && candidates && candidates.length > 0 && (
-          <div className="max-h-[420px] overflow-y-auto rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Datum</TableHead>
-                  <TableHead>Verifikat</TableHead>
-                  <TableHead>Beskrivning</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {candidates.map(c => (
-                  <TableRow key={c.journal_entry_id}>
-                    <TableCell className="tabular-nums">{c.entry_date}</TableCell>
-                    <TableCell className="tabular-nums">
-                      {formatVoucher(c)}
-                    </TableCell>
-                    <TableCell className="max-w-[260px] truncate">
-                      {c.description}
-                    </TableCell>
-                    <TableCell>
-                      {c.status === 'posted' ? (
-                        <Badge variant="secondary">Bokförd</Badge>
-                      ) : c.status === 'draft' ? (
-                        <Badge variant="outline">Utkast</Badge>
-                      ) : (
-                        <Badge variant="destructive">Makulerad</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        onClick={() => onConfirm(c.journal_entry_id)}
-                        disabled={submittingId === c.journal_entry_id}
-                      >
-                        {submittingId === c.journal_entry_id ? 'Kopplar…' : 'Koppla'}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Avbryt
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 }
 
@@ -758,7 +591,7 @@ function ManualImportDialog({
       }
       toast({
         title: 'Kontoutdrag importerat',
-        description: `${json.data.imported} transaktioner importerade${
+        description: `${json.data.imported} transaktioner importerade${json.data.duplicates ? `, ${json.data.duplicates} dubbletter hoppades över` : ''}${
           json.data.issues?.length ? ` — ${json.data.issues.length} rader kunde inte tolkas` : ''
         }.`,
       })

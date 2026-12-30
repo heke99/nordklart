@@ -1,0 +1,19 @@
+Postade och vända i A, rader, ojämna verifikationer, debet, kredit
+100229|300605|0|16358943.51|16358943.51
+Lager 2024 i A, tid i UTC. Status, serie, nummer, utkast skapat, bokfört, netto 1460 och 4960
+cancelled|A|0|21:51:30.961||950|-950
+posted|A|2|21:51:26.996|21:51:27.101|950|-950
+posted|A|3|21:51:28.538|21:51:28.647|20|-20
+posted|A|4|21:51:29.607|21:51:29.708|-970|970
+posted|A|5|21:51:30.933|21:51:31.062|950|-950
+posted|A|6|21:55:15.108|21:55:15.276|-50|50
+posted|A|7|21:56:45.549|21:56:45.689|50|-50
+posted|A|8|21:55:15.081|21:56:45.694|-50|50
+posted|A|9|21:56:45.526|21:56:45.693|50|-50
+posted|A|10|21:58:15.226|21:58:15.380|-30|30
+posted|A|11|21:58:16.238|21:58:16.365|30|-30
+posted|A|12|21:58:15.227|21:58:16.440|-30|30
+Registreringar utan leverantörsfaktura i A. Antal och netto 2440, 2641, 6110
+2|-400|80|320
+Bankprov i A med olika aktiva direkt- och grupplänkar. Antal bankrader, summa bank, netto 1930 över berörda verifikationer
+6|-307910.00|-615820.00

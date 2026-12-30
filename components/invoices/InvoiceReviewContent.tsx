@@ -1,5 +1,6 @@
 'use client'
 
+import { roundOre } from '@/lib/money'
 import { useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
@@ -8,6 +9,7 @@ import { getDisplayTotal } from '@/lib/invoices/rounding'
 import type { Customer, Currency } from '@/types'
 
 interface ReviewItem {
+  line_type?: 'text' | 'product'
   description: string
   quantity: number
   unit: string
@@ -24,6 +26,7 @@ interface InvoiceReviewContentProps {
   subtotal: number
   vatAmount: number
   total: number
+  deductionTotal?: number
   yourReference?: string
   ourReference?: string
   notes?: string
@@ -46,6 +49,7 @@ export function InvoiceReviewContent({
   subtotal,
   vatAmount,
   total,
+  deductionTotal = 0,
   yourReference,
   ourReference,
   notes,
@@ -54,6 +58,7 @@ export function InvoiceReviewContent({
   vatRegistered,
 }: InvoiceReviewContentProps) {
   const t = useTranslations('invoice_review')
+  const editor = useTranslations('invoice_editor')
   const rounding = getDisplayTotal({ total, currency }, { ore_rounding: oreRounding ?? true })
   const customerTypeLabel: Record<string, string> = {
     individual: t('customer_type_individual'),
@@ -65,9 +70,10 @@ export function InvoiceReviewContent({
   // Calculate per-rate VAT breakdown
   const vatByRate = new Map<number, number>()
   for (const item of items) {
+    if (item.line_type === 'text') continue
     const rate = item.vat_rate ?? 0
-    const lineTotal = item.quantity * item.unit_price
-    const lineVat = Math.round(lineTotal * rate / 100 * 100) / 100
+    const lineTotal = roundOre(item.quantity * item.unit_price)
+    const lineVat = roundOre(lineTotal * rate / 100)
     vatByRate.set(rate, (vatByRate.get(rate) || 0) + lineVat)
   }
 
@@ -157,7 +163,7 @@ export function InvoiceReviewContent({
           <span>{formatCurrency(subtotal, currency)}</span>
         </div>
         {Array.from(vatByRate.entries())
-          .filter(([, vat]) => vat > 0)
+          .filter(([, vat]) => vat !== 0)
           .sort(([a], [b]) => b - a)
           .map(([rate, vat]) => (
             <div key={rate} className="flex justify-between">
@@ -177,10 +183,16 @@ export function InvoiceReviewContent({
             <span>{formatCurrency(rounding.roundingDelta, currency)}</span>
           </div>
         )}
+        {deductionTotal > 0 && (
+          <div className="flex justify-between">
+            <span>{editor('deduction_summary_label')}</span>
+            <span>{formatCurrency(-deductionTotal, currency)}</span>
+          </div>
+        )}
         <Separator />
         <div className="flex justify-between font-bold text-xl sm:text-2xl">
-          <span>{t('total')}</span>
-          <span>{formatCurrency(rounding.displayed, currency)}</span>
+          <span>{deductionTotal > 0 ? editor('to_pay_label') : t('total')}</span>
+          <span>{formatCurrency(roundOre(rounding.displayed - deductionTotal), currency)}</span>
         </div>
       </div>
 

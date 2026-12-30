@@ -94,6 +94,7 @@ export async function GET(
       ? supabase
           .from('deadlines')
           .select('*')
+          .eq('deadline_type', 'tax')
           .eq('company_id', feed.company_id)
           .gte('due_date', startStr)
           .lte('due_date', endStr)
@@ -105,6 +106,7 @@ export async function GET(
       ? supabase
           .from('invoices')
           .select('*, customer:customers(*)')
+          .neq('status', 'draft')
           .eq('company_id', feed.company_id)
           .gte('due_date', startStr)
           .lte('due_date', endStr)

@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { resolvePeriodStatusForDate } from '@/lib/core/bookkeeping/period-service'
@@ -13,7 +14,7 @@ import { resolvePeriodStatusForDate } from '@/lib/core/bookkeeping/period-servic
 export const GET = withRouteContext('bookkeeping.fiscal_periods.period_status', async (request, ctx) => {
   const { supabase, companyId } = ctx
   const date = new URL(request.url).searchParams.get('date')
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (!date || !z.iso.date().safeParse(date).success) {
     return NextResponse.json({ error: 'Ogiltigt datum (förväntat ÅÅÅÅ-MM-DD)' }, { status: 400 })
   }
 

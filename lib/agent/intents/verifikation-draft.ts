@@ -1,3 +1,4 @@
+import { fiscalPeriodStatus, periodFlags } from '@/lib/bookkeeping/fiscal-period-status'
 import { defineAgentIntent } from './types'
 import { SONNET_MODEL, THINKING_BUDGET_STANDARD } from '@/lib/agent/composer/client'
 import { renderAgentGroundRules } from './shared-rules'
@@ -93,7 +94,7 @@ export const verifikationDraft = defineAgentIntent<
         }
         const { data: rows } = await supabase
           .from('journal_entry_lines')
-          .select('account_number, debit_amount, credit_amount, description')
+          .select('account_number, debit_amount, credit_amount, description:line_description')
           .eq('journal_entry_id', journal_entry_id)
           .order('id', { ascending: true })
         lines = (rows ?? []) as CapturedVerifikationDraft['current_lines']
@@ -101,16 +102,22 @@ export const verifikationDraft = defineAgentIntent<
         if (entryDate) {
           const { data: period } = await supabase
             .from('fiscal_periods')
-            .select('id, status, locked_through')
+            .select(`id, ${periodFlags}`)
             .eq('company_id', companyId)
             .lte('period_start', entryDate)
             .gte('period_end', entryDate)
             .maybeSingle()
           if (period) {
+            const { data: settings } = await supabase
+              .from('company_settings')
+              .select('bookkeeping_locked_through')
+              .eq('company_id', companyId)
+              .maybeSingle()
+            const lockDate = settings?.bookkeeping_locked_through ?? null
             periodStatus = {
               period_id: (period as { id: string }).id,
-              status: ((period as { status?: string | null }).status) ?? null,
-              lock_date: ((period as { locked_through?: string | null }).locked_through) ?? null,
+              status: lockDate && entryDate <= lockDate ? 'locked' : fiscalPeriodStatus(period),
+              lock_date: lockDate,
             }
           }
         }

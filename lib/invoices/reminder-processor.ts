@@ -54,21 +54,10 @@ export function determineReminderLevel(
 ): 1 | 2 | 3 | null {
   const config = getReminderDaysConfig()
 
-  // Check level 3 (45 days)
-  if (daysOverdue >= config[3] && !existingLevels.includes(3)) {
-    return 3
+  const highest = Math.max(0, ...existingLevels)
+  for (const level of [3, 2, 1] as const) {
+    if (level > highest && daysOverdue >= config[level]) return level
   }
-
-  // Check level 2 (30 days)
-  if (daysOverdue >= config[2] && !existingLevels.includes(2)) {
-    return 2
-  }
-
-  // Check level 1 (15 days)
-  if (daysOverdue >= config[1] && !existingLevels.includes(1)) {
-    return 1
-  }
-
   return null
 }
 
@@ -243,10 +232,13 @@ export async function processOverdueReminders(): Promise<ProcessRemindersResult>
     }
 
     // Get existing reminders for this invoice
-    const { data: existingReminders } = await supabase
+    const { data: existingReminders, error: previousError } = await supabase
       .from('invoice_reminders')
-      .select('reminder_level, response_type, send_status')
+      .select('reminder_level, response_type, send_status, reminder_fee, fee_journal_entry_id')
+      .eq('company_id', invoice.company_id)
       .eq('invoice_id', invoice.id)
+
+    if (previousError || existingReminders?.some(r => r.send_status === 'pending')) continue
 
     // Skip if customer already responded (marked paid OR disputed) — they've
     // told us they don't want another reminder. The business owner still needs
@@ -312,7 +304,8 @@ export async function processOverdueReminders(): Promise<ProcessRemindersResult>
     // produce a reminder for an already-paid invoice.
     const { data: currentInvoice } = await supabase
       .from('invoices')
-      .select('status')
+      .select('status, total, remaining_amount, due_date, reminder_fee_agreed, currency')
+      .eq('company_id', invoice.company_id)
       .eq('id', invoice.id)
       .single()
 
@@ -321,7 +314,8 @@ export async function processOverdueReminders(): Promise<ProcessRemindersResult>
       continue
     }
 
-    const overdueAmount = Math.max(0, roundOre(Number(invoice.remaining_amount ?? (invoice.total - (invoice.paid_amount ?? 0)))))
+    if (currentInvoice.due_date !== invoice.due_date || currentInvoice.remaining_amount == null) continue
+    const overdueAmount = roundOre(Number(currentInvoice.remaining_amount))
     if (overdueAmount <= 0) {
       log.info(`Skipping invoice ${invoice.invoice_number}: no remaining amount`)
       continue
@@ -340,7 +334,10 @@ export async function processOverdueReminders(): Promise<ProcessRemindersResult>
     // Determine the lagstadgad påminnelseavgift (Lag 1981:739, max 60 kr).
     // Clamp at 60 kr — the statute caps the fee even if company_settings
     // somehow holds a higher value (defense in depth against a stale DB row).
-    const reminderFee = company.reminder_fee_enabled
+    const alreadyCharged = existingReminders?.some(r =>
+      r.fee_journal_entry_id || (r.send_status === 'sent' && Number(r.reminder_fee) > 0))
+    const reminderFee = !alreadyCharged && currentInvoice.currency === 'SEK' &&
+      currentInvoice.reminder_fee_agreed && company.reminder_fee_enabled
       ? Math.min(60, roundOre(company.reminder_fee_amount ?? 60))
       : 0
 
@@ -367,6 +364,7 @@ export async function processOverdueReminders(): Promise<ProcessRemindersResult>
           interest_rate: interest.rate,
           interest_from_date: interest.fromDate,
           interest_days: interest.days,
+          principal_amount: overdueAmount,
           reminder_fee: reminderFee,
         })
         .select('id, action_token')
@@ -400,7 +398,7 @@ export async function processOverdueReminders(): Promise<ProcessRemindersResult>
 
     // Send the reminder email
     const sendResult = await sendReminder(
-      invoice as Invoice & { customer: Customer },
+      { ...invoice, ...currentInvoice } as Invoice & { customer: Customer },
       company as CompanySettings,
       reminderLevel,
       reminderRecord.action_token,
@@ -423,6 +421,7 @@ export async function processOverdueReminders(): Promise<ProcessRemindersResult>
         sent_at: sendResult.success ? new Date().toISOString() : null,
       })
       .eq('id', reminderRecord.id)
+      .eq('company_id', invoice.company_id)
 
     if (sendResult.success) {
       log.info(`Sent level ${reminderLevel} reminder for invoice ${invoice.invoice_number} to ${customer.email}`)

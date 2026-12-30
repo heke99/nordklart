@@ -1,8 +1,9 @@
+import { REVIEW_EU_MESSAGE } from '@/lib/vat/triangulation'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
 import {
-  calculateVatDeclaration,
+  calculateVatDeclaration, VatFiscalPeriodNotFound,
   formatPeriodLabel,
 } from '@/lib/reports/vat-declaration'
 import {
@@ -43,10 +44,14 @@ export const GET = withRouteContext('reports.vat_declaration.xlsx', async (reque
     return errorResponseFromCode('VAT_REPORT_INVALID_PERIOD_TYPE', log, { requestId })
   }
 
-  const year = parseInt(yearStr, 10)
-  const period = parseInt(periodStr, 10)
-  if (isNaN(year) || isNaN(period)) {
-    return errorResponseFromCode('VAT_REPORT_MISSING_PARAMS', log, { requestId })
+  const year = /^\d{4}$/.test(yearStr) ? Number(yearStr) : NaN
+  const period = /^\d{1,2}$/.test(periodStr) ? Number(periodStr) : NaN
+  if (isNaN(year) || year < 2000 || year > 2100) {
+    return errorResponseFromCode('VAT_REPORT_INVALID_YEAR', log, { requestId })
+  }
+  const lastPeriod = { monthly: 12, quarterly: 4, yearly: 1 }[periodType]
+  if (isNaN(period) || period < 1 || period > lastPeriod) {
+    return errorResponseFromCode('VAT_REPORT_INVALID_PERIOD', log, { requestId })
   }
 
   const [{ data: settings }, { data: companyRow }] = await Promise.all([
@@ -70,6 +75,10 @@ export const GET = withRouteContext('reports.vat_declaration.xlsx', async (reque
       { fiscalPeriodId },
     )
 
+    if (declaration.reconciliation?.eu_accounts_to_review?.length) {
+      return NextResponse.json({ error: REVIEW_EU_MESSAGE, accounts: declaration.reconciliation.eu_accounts_to_review }, { status: 409 })
+    }
+
     const rows: RutaRow[] = (Object.keys(declaration.rutor) as (keyof VatDeclarationRutor)[]).map(
       (key) => ({
         ruta: key.replace(/^ruta/, 'Ruta '),
@@ -80,7 +89,9 @@ export const GET = withRouteContext('reports.vat_declaration.xlsx', async (reque
 
     const buffer = await reportToWorkbook<RutaRow>([
       {
-        name: `Moms ${formatPeriodLabel(periodType, year, period)}`,
+        name: periodType === 'yearly'
+          ? `Moms ${declaration.period.start} – ${declaration.period.end}`
+          : `Moms ${formatPeriodLabel(periodType, year, period)}`,
         columns: [
           textColumn('Ruta'),
           textColumn('Beskrivning'),
@@ -103,6 +114,7 @@ export const GET = withRouteContext('reports.vat_declaration.xlsx', async (reque
       },
     })
   } catch (err) {
+    if (err instanceof VatFiscalPeriodNotFound) return NextResponse.json({ error: err.message }, { status: 404 })
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Kunde inte generera momsdeklaration' },
       { status: 500 }

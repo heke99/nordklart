@@ -36,6 +36,18 @@ import { validateApiKey, createServiceClientNoCookies } from '@/lib/auth/api-key
 import {
   createCreditNoteJournalEntry as mockedCreditEntry,
 } from '@/lib/bookkeeping/invoice-entries'
+vi.mock('@/lib/bookkeeping/accruals/service', () => ({
+  reverseAccrualsAfterCredit: vi.fn().mockResolvedValue([]),
+}))
+vi.mock('@/lib/api/v1/check-period-lock', () => ({
+  checkPeriodLock: vi.fn().mockResolvedValue({ locked: false }),
+}))
+vi.mock('@/lib/bookkeeping/supplier-invoice-entries', () => ({
+  createSupplierCreditNoteEntry: vi.fn().mockResolvedValue({ id: 'voucher' }),
+}))
+
+import { reverseAccrualsAfterCredit } from '@/lib/bookkeeping/accruals/service'
+import { POST as creditSupplier } from '../../../../supplier-invoices/[id]/credit/route'
 import { POST as creditInvoice } from '../route'
 
 const mockValidate = validateApiKey as ReturnType<typeof vi.fn>
@@ -123,7 +135,7 @@ beforeEach(() => {
     companyId: COMPANY_ID,
     apiKeyId: 'ak_1',
     apiKeyName: 'CI key',
-    scopes: ['invoices:write'],
+    scopes: ['invoices:write', 'suppliers:write'],
     mode: 'live',
   })
 })
@@ -159,6 +171,9 @@ describe('POST /api/v1/companies/:companyId/invoices/:id/credit', () => {
     expect(body.data.total).toBe(-12500)
     expect(body.data.journal_entry_id).toBe('mmmmmmmm-mmmm-4mmm-8mmm-mmmmmmmmmmmm')
     expect(mockCreditEntry).toHaveBeenCalledTimes(1)
+    expect(reverseAccrualsAfterCredit).toHaveBeenCalledWith(
+      expect.anything(), COMPANY_ID, USER_ID, { invoiceId: INVOICE_ID }, expect.any(String),
+    )
   })
 
   it('removes the credit note and fails when the reverse voucher cannot be posted', async () => {
@@ -358,4 +373,31 @@ describe('POST /api/v1/companies/:companyId/invoices/:id/credit', () => {
     const body = await res.json()
     expect(body.error.code).toBe('VALIDATION_ERROR')
   })
+})
+
+it('v1 supplier full credit reverses accruals even after partial payment and returns any warning', async () => {
+  const warning = { code: 'ACCRUAL_REVERSAL_INCOMPLETE', message: 'Kontrollera återföringar' }
+  vi.mocked(reverseAccrualsAfterCredit).mockResolvedValueOnce([warning])
+  mockServiceClient.mockReturnValue({
+    ...makeFlexibleSupabase({
+      company_members: { data: { company_id: COMPANY_ID, role: 'owner' } },
+      company_settings: { data: { accounting_method: 'accrual' } },
+      supplier_invoices: [
+        { data: { id: INVOICE_ID, status: 'partially_paid', currency: 'SEK', total: 500.01, remaining_amount: 250, supplier_invoice_number: '11' } },
+        { data: { id: CREATED_CREDIT_NOTE.id, arrival_number: 33, supplier_invoice_number: 'KREDIT-11' } },
+        { data: { id: CREATED_CREDIT_NOTE.id } },
+        { data: { id: INVOICE_ID, status: 'credited', remaining_amount: 0 } },
+      ],
+    }),
+    rpc: vi.fn().mockResolvedValue({ data: 33 }),
+  })
+  const res = await creditSupplier(
+    makeRequest(`https://x.test/api/v1/companies/${COMPANY_ID}/supplier-invoices/${INVOICE_ID}/credit`),
+    detailParams(COMPANY_ID, INVOICE_ID),
+  )
+  expect(res.status).toBe(200)
+  expect(reverseAccrualsAfterCredit).toHaveBeenCalledWith(
+    expect.anything(), COMPANY_ID, USER_ID, { supplierInvoiceId: INVOICE_ID }, expect.any(String),
+  )
+  expect((await res.json()).data.warnings).toEqual([warning])
 })

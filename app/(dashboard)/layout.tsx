@@ -1,4 +1,8 @@
-import { createClient } from '@/lib/supabase/server'
+import { agencyMemberships } from '@/lib/agency/memberships'
+import { AgencyUnavailable } from '@/components/agency/AgencyUnavailable'
+import { companyEntityTypeFromRow } from '@/lib/company/entity-type'
+import { dashboardCompanies, dashboardCompany, dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
+import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import DashboardNav from '@/components/dashboard/DashboardNav'
@@ -14,7 +18,6 @@ import { MaintenanceBanner } from '@/components/dashboard/MaintenanceBanner'
 import { getMaintenanceMode, getMaintenanceMessage } from '@/lib/ops/maintenance'
 import { getExtensionNavItems } from '@/lib/extensions/sectors'
 import { CompanyProvider } from '@/contexts/CompanyContext'
-import { getActiveCompanyId, getUserCompanies } from '@/lib/company/context'
 import { legacyRoleFromEffectiveRole, resolveCompanyAccess } from '@/lib/access/company'
 import { getBranding } from '@/lib/branding/service'
 import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
@@ -25,7 +28,7 @@ import { hasActiveOneTimePurchase, type OneTimePurchaseRow } from '@/lib/year-en
 import { featureForDashboardPath, purchaseHrefForFeature } from '@/lib/navigation/feature-access-routing'
 import { resolveWorkspaceType } from '@/lib/workspace/resolve'
 import { isAiConfigured } from '@/lib/agent/availability'
-import type { EntityType, CompanyRole, Team } from '@/types'
+import type { CompanyRole, Team } from '@/types'
 
 /**
  * Routes inside the dashboard group that must remain reachable when the
@@ -46,33 +49,36 @@ export default async function DashboardLayout({
   const headerStore = await headers()
   const pathname = headerStore.get('x-pathname') ?? ''
 
-  const supabase = await createClient()
-
-  const { data: { user } } = await supabase.auth.getUser()
-
+  const { supabase, user, unavailable } = await dashboardSession()
+  if (unavailable) return <SessionUnavailable />
   if (!user) {
     redirect('/login')
   }
 
-  // Resolve active company from user_preferences (authoritative). The
-  // `nordklart-company-id` cookie is intentionally no longer consulted here —
-  // `getActiveCompanyId` reads from user_preferences and validates access
-  // through resolve_company_access. Keeping both sides on the same source
-  // avoids cross-tab / cookie divergence.
-  const companyId = await getActiveCompanyId(supabase, user.id)
+  // The directory, agency layout and shell share a single request-scoped
+  // membership read. Other pages need only the first active agency.
+  const readAgency = async () => {
+    if (pathname === '/agency/clients') {
+      const memberships = await agencyMemberships(supabase, user.id)
+      return { data: memberships?.[0], error: memberships === null }
+    }
+    return supabase.from('agency_members').select('agency_id')
+      .eq('user_id', user.id).eq('status', 'active').order('agency_id').limit(1).maybeSingle()
+  }
+
+  // Team membership is user-scoped and independent of the selected company.
+  const [
+    { companyId, access, workspacePrefs },
+    { data: teamMembership },
+  ] = await Promise.all([
+    dashboardCompany(supabase, user.id),
+    supabase.from('team_members').select('team_id, role').eq('user_id', user.id).limit(1).maybeSingle(),
+  ])
 
   // Read the pathname forwarded by middleware so we can branch on it.
   const isNoCompanyAllowed = NO_COMPANY_ALLOWED_PATHS.some((p) =>
     pathname.startsWith(p)
   )
-
-  // Fetch team membership + team info
-  const { data: teamMembership } = await supabase
-    .from('team_members')
-    .select('team_id, role')
-    .eq('user_id', user.id)
-    .limit(1)
-    .maybeSingle()
 
   let team: Team | null = null
   if (teamMembership?.team_id) {
@@ -90,15 +96,9 @@ export default async function DashboardLayout({
   // routes (so the user can still reach /settings/account to delete their
   // account after archiving their last company).
   if (!companyId) {
+    const { data: agencyMembership, error: membershipError } = await readAgency()
+    if (membershipError && !isNoCompanyAllowed) return <AgencyUnavailable />
     if (!isNoCompanyAllowed) {
-      // Agency staff without any client yet work from the agency view.
-      const { data: agencyMembership } = await supabase
-        .from('agency_members')
-        .select('agency_id')
-        .eq('user_id', user.id)
-        .eq('status', 'active')
-        .limit(1)
-        .maybeSingle()
       if (!agencyMembership) redirect('/onboarding')
       if (!pathname.startsWith('/agency')) redirect('/agency')
     }
@@ -113,9 +113,9 @@ export default async function DashboardLayout({
           isTeamMember,
           team,
           isSandbox: false,
-          workspaceType: 'company',
-          agencyId: null,
-          canManageAgency: false,
+          workspaceType: agencyMembership ? 'agency' : 'company',
+          agencyId: agencyMembership?.agency_id ?? null,
+          canManageAgency: Boolean(agencyMembership),
           canManagePlatform: false,
         }}
       >
@@ -154,10 +154,12 @@ export default async function DashboardLayout({
     { data: companyRow },
     activeAccess,
     accessibleCompanies,
+    directoryMembership,
   ] = await Promise.all([
     supabase.from('companies').select('*').eq('id', companyId).single(),
-    resolveCompanyAccess(supabase, companyId),
-    getUserCompanies(supabase, user.id),
+    access ?? resolveCompanyAccess(supabase, companyId),
+    dashboardCompanies(supabase),
+    pathname === '/agency/clients' ? readAgency() : null,
   ])
 
   if (!companyRow || !activeAccess) {
@@ -213,21 +215,32 @@ export default async function DashboardLayout({
     )
   }
 
+  if (directoryMembership?.error) return <AgencyUnavailable />
+
+  // Feature-aware navigation: enabled feature codes drive which sidebar items
+  // render locked (with an upgrade CTA). Year-end additionally honours
+  // fiscal-period-bound one-time purchases, which the feature view cannot see.
+  const loadMenuAccess = () => Promise.all([
+    listCompanyFeatureAccess(supabase, companyId),
+    supabase
+      .from('one_time_purchases')
+      .select('id, fiscal_period_id, permanent_access, access_starts_at, access_expires_at, paid_at, access_revoked_at, status')
+      .eq('company_id', companyId)
+      .eq('purchase_type', 'year_end')
+      .in('status', ['paid', 'active', 'fulfilled']),
+  ])
+
   const [
-    { data: settings },
+    settings,
     uncategorizedCount,
     pendingOpsCount,
     { data: agentProfileIdentity },
     { data: userProfile },
-    { data: workspacePrefs },
     { data: platformRole },
     { data: agencyMembership },
+    menuAccess,
   ] = await Promise.all([
-    supabase
-      .from('company_settings')
-      .select('company_name, onboarding_complete, entity_type, is_sandbox')
-      .eq('company_id', companyId)
-      .single(),
+    dashboardSettings(supabase, companyId),
     // Shared worklist predicates (lib/worklist) — the badge must show the
     // same number as every other "att göra" surface. Notably this excludes
     // is_ignored rows, which the old inline query here did not.
@@ -244,25 +257,16 @@ export default async function DashboardLayout({
     // popover (full_name + initial) so it's clear which user is logged
     // in, distinct from the active company shown at the top.
     supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-    supabase.from('user_preferences').select('active_workspace_type, active_agency_id').eq('user_id', user.id).maybeSingle(),
     supabase.from('platform_roles').select('role').eq('user_id', user.id).in('role', PLATFORM_ROLES).is('revoked_at', null).limit(1).maybeSingle(),
-    supabase.from('agency_members').select('agency_id, role').eq('user_id', user.id).in('role', ['agency_owner', 'agency_admin', 'accountant', 'payroll', 'reviewer']).limit(1).maybeSingle(),
+    directoryMembership ?? readAgency(),
+    // Both the directory and the destination after a client switch need
+    // the company menu. Access is verified above, independently of settings.
+    directoryMembership?.data || pathname === '/app' ? loadMenuAccess() : null,
   ])
 
   const isSandbox = settings?.is_sandbox === true
 
-  // Feature-aware navigation: enabled feature codes drive which sidebar items
-  // render locked (with an upgrade CTA). Year-end additionally honours
-  // fiscal-period-bound one-time purchases, which the feature view cannot see.
-  const [featureAccessList, { data: yearEndPurchaseRows }] = await Promise.all([
-    listCompanyFeatureAccess(supabase, companyId),
-    supabase
-      .from('one_time_purchases')
-      .select('id, fiscal_period_id, permanent_access, access_starts_at, access_expires_at, status')
-      .eq('company_id', companyId)
-      .eq('purchase_type', 'year_end')
-      .in('status', ['paid', 'active', 'fulfilled']),
-  ])
+  const [featureAccessList, { data: yearEndPurchaseRows }] = menuAccess ?? await loadMenuAccess()
   const enabledFeatures = featureAccessList.length > 0
     ? featureAccessList.filter((f) => f.enabled).map((f) => f.feature_code)
     : null
@@ -317,7 +321,7 @@ export default async function DashboardLayout({
   const displayName = settings?.company_name || companyRow.name
   const companyWithName = { ...companyRow, name: displayName }
 
-  const entityType = (settings?.entity_type as EntityType) || 'enskild_firma'
+  const entityType = companyEntityTypeFromRow(companyId, companyRow.entity_type)
 
   // Backfill a verified agent_profile for sandbox sessions that pre-date the
   // seed change. Without this an old anonymous session shows the "Bygg din
@@ -369,6 +373,7 @@ export default async function DashboardLayout({
     isTeamMember,
     team,
     isSandbox,
+    aiAvailable: isAiConfigured(),
     workspaceType,
     agencyId: agencyMembership?.agency_id ?? workspacePrefs?.active_agency_id ?? null,
     canManageAgency,
@@ -403,7 +408,7 @@ export default async function DashboardLayout({
           )}
           {isSandbox && <SandboxBanner />}
           <DashboardNav
-            companyName={settings?.company_name || 'Min verksamhet'}
+            companyName={displayName}
             entityType={entityType}
             uncategorizedTransactionCount={uncategorizedCount}
             pendingOperationsCount={pendingOpsCount}

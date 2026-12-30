@@ -47,7 +47,7 @@ async function seedOneOffCompany() {
 async function createYear(companyId: string, userId: string, requestId: string) {
   return asService(async (client) => {
     const { rows } = await client.query(
-      `SELECT id, period_start, period_end
+      `SELECT id, period_start::text, period_end::text
        FROM public.create_fiscal_year_atomic_internal(
          $1::uuid,$2::uuid,'2026','2026-01-01'::date,'2026-12-31'::date,$3
        )`,
@@ -61,8 +61,8 @@ describe('create_fiscal_year_atomic_internal', () => {
   it('creates and binds an unassigned one-off purchase atomically', async () => {
     const { userId, companyId, purchaseId } = await seedOneOffCompany()
     const period = await createYear(companyId, userId, 'req-create')
-    expect(new Date(period.period_start).toISOString().slice(0, 10)).toBe('2026-01-01')
-    expect(new Date(period.period_end).toISOString().slice(0, 10)).toBe('2026-12-31')
+    expect(period.period_start).toBe('2026-01-01')
+    expect(period.period_end).toBe('2026-12-31')
 
     const { rows: purchases } = await getPool().query(
       `SELECT fiscal_period_id,status FROM public.one_time_purchases WHERE id=$1`,

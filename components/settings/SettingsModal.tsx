@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useCompany } from '@/contexts/CompanyContext'
@@ -20,8 +21,9 @@ import { SettingsShell } from './SettingsShell'
  * `children` slot behind the scrim). On hard load / refresh / deep-link the
  * interceptor doesn't fire and the real full-page settings render instead.
  */
-export function SettingsModal({ sectionId }: { sectionId?: string }) {
+export function SettingsModal({ sectionId, children }: { sectionId?: string; children?: React.ReactNode }) {
   const router = useRouter()
+  const opener = useRef<HTMLElement | null>(null)
   const { company } = useCompany()
   const t = useTranslations('settings_modal')
 
@@ -41,6 +43,18 @@ export function SettingsModal({ sectionId }: { sectionId?: string }) {
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
+        onOpenAutoFocus={() => {
+          // Intercepted routes have no Radix DialogTrigger to restore on close.
+          const active = document.activeElement
+          if (active instanceof HTMLElement && active !== document.body && !active.closest('[role="dialog"]')) {
+            opener.current = active
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!opener.current?.isConnected) return
+          event.preventDefault()
+          opener.current.focus({ preventScroll: true })
+        }}
         className="flex h-[100dvh] max-h-[100dvh] max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 md:h-auto md:max-h-[85dvh] md:max-w-4xl md:rounded-lg"
       >
         <div className="flex shrink-0 items-center border-b border-border px-6 py-4">
@@ -49,7 +63,9 @@ export function SettingsModal({ sectionId }: { sectionId?: string }) {
           </DialogTitle>
         </div>
         <DialogDescription className="sr-only">{t('description')}</DialogDescription>
-        <SettingsShell variant="modal" activeSection={resolved} />
+        {children ? (
+          <div className="min-h-0 overflow-y-auto p-4">{children}</div>
+        ) : <SettingsShell variant="modal" activeSection={resolved} />}
       </DialogContent>
     </Dialog>
   )

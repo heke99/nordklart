@@ -201,7 +201,7 @@ registerEndpoint({
   idempotent: true,
   reversible: true,
   dryRunSupported: false,
-  response: { success: z.object({}) },
+  response: { status: 204, success: z.object({}) },
 })
 
 export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: string }> }>(
@@ -221,11 +221,17 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       .update({ active: false, updated_at: new Date().toISOString() })
       .eq('company_id', ctx.companyId!)
       .eq('id', idParse.data)
+      .eq('active', true)
       .select('id')
       .maybeSingle()
 
     if (error) return v1ErrorResponse(error, ctx.log, { requestId: ctx.requestId })
     if (!data) {
+      // A repeated DELETE must preserve the original archive and update timestamps.
+      const existing = await ctx.supabase.from('articles').select('id')
+        .eq('company_id', ctx.companyId!).eq('id', idParse.data).eq('active', false).maybeSingle()
+      if (existing.error) return v1ErrorResponse(existing.error, ctx.log, { requestId: ctx.requestId })
+      if (existing.data) return noContent({ requestId: ctx.requestId })
       return v1ErrorResponseFromCode('NOT_FOUND', ctx.log, {
         requestId: ctx.requestId,
         details: { resource: 'article' },

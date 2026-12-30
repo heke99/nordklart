@@ -1,8 +1,8 @@
 'use client'
 
+import { loadRegister } from '@/lib/api/load-register'
 import { useState, useEffect } from 'react'
 import { useTranslations } from 'next-intl'
-import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -46,18 +46,14 @@ export default function SuppliersPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const { toast } = useToast()
-  const supabase = createClient()
 
-  async function fetchSuppliers() {
+  async function fetchSuppliers(signal: AbortSignal) {
     if (!company) return
     setIsLoading(true)
-    const { data, error } = await supabase
-      .from('suppliers')
-      .select('*')
-      .eq('company_id', company.id)
-      .order('name', { ascending: true })
-
-    if (error) {
+    const data = await loadRegister<Supplier>('suppliers', company.id, signal)
+    if (signal.aborted) return
+    if (!data) {
+      setSuppliers([])
       toast({
         title: t('load_failed_title'),
         description: t('load_failed_description'),
@@ -72,12 +68,13 @@ export default function SuppliersPage() {
   useEffect(() => {
     // Defer to the next macrotask so the synchronous setState inside
     // fetchSuppliers does not run directly within the effect body.
+    const controller = new AbortController()
     const timer = setTimeout(() => {
-      fetchSuppliers()
+      fetchSuppliers(controller.signal)
     }, 0)
-    return () => clearTimeout(timer)
+    return () => { controller.abort(); clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [company?.id])
 
   async function handleCreateSupplier(data: CreateSupplierInput) {
     setIsCreating(true)

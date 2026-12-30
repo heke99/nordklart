@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -27,40 +27,34 @@ interface AddAccountDialogProps {
   initialAccountName?: string
 }
 
-export function AddAccountDialog({
+export function AddAccountDialog(props: AddAccountDialogProps) {
+  // A cancelled or replaced account must not share any state with its successor.
+  if (!props.open) return null
+  return <AccountForm key={JSON.stringify([props.initialAccountNumber, props.initialAccountName])} {...props} />
+}
+
+function AccountForm({
   open,
   onOpenChange,
   onCreated,
   initialAccountNumber,
   initialAccountName,
 }: AddAccountDialogProps) {
-  const [accountNumber, setAccountNumber] = useState('')
-  const [accountName, setAccountName] = useState('')
+  const [accountNumber, setAccountNumber] = useState(() => (initialAccountNumber ?? '').replace(/\D/g, '').slice(0, 4))
+  const [accountName, setAccountName] = useState(initialAccountName ?? '')
   const [description, setDescription] = useState('')
   const [defaultVatCode, setDefaultVatCode] = useState('')
   const [sruCode, setSruCode] = useState('')
-  const [normalBalance, setNormalBalance] = useState<'debit' | 'credit'>('debit')
+  const [normalBalance, setNormalBalance] = useState<'debit' | 'credit'>(() =>
+    accountNumber.length === 4 ? classifyAccount(accountNumber).normal_balance : 'debit')
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
 
-  // Apply prefill values whenever the dialog opens. Resetting on close happens
-  // implicitly after a successful create; here we only need to seed inputs so
-  // the user doesn't retype what the combobox already captured.
+  const current = useRef(true)
   useEffect(() => {
-    if (!open) return
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      const num = (initialAccountNumber ?? '').replace(/\D/g, '').slice(0, 4)
-      setAccountNumber(num)
-      setAccountName(initialAccountName ?? '')
-      setError('')
-      if (num.length === 4) {
-        setNormalBalance(classifyAccount(num).normal_balance)
-      }
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [open, initialAccountNumber, initialAccountName])
+    current.current = true
+    return () => { current.current = false }
+  }, [])
 
   const isBASMatch = accountNumber.length === 4 && isStandardBASAccount(accountNumber)
   const derived = accountNumber.length === 4 ? classifyAccount(accountNumber) : null
@@ -101,12 +95,7 @@ export function AddAccountDialog({
 
       const { data: createdAccount } = await response.json() as { data: BASAccount }
 
-      // Reset form
-      setAccountNumber('')
-      setAccountName('')
-      setDescription('')
-      setDefaultVatCode('')
-      setSruCode('')
+      if (!current.current) return
       onCreated(createdAccount)
       onOpenChange(false)
     } catch (err) {

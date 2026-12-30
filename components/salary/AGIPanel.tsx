@@ -25,6 +25,7 @@ interface AGIPanelProps {
   /** YYYYMM */
   period: string
   /** Already-cached run-level signals for showing what step we're at. */
+  filingDeadline?: string
   agiGeneratedAt?: string | null
   agiSubmittedAt?: string | null
   /** When true, write actions are hidden. */
@@ -572,7 +573,8 @@ export function AGIPanel(props: AGIPanelProps) {
   const awaitingSigning = subState === 'awaiting_signing'
   const underlagSubmitted = subState === 'underlag_submitted'
   const underlagRejected = subState === 'underlag_rejected'
-  const isSigned = subState === 'signed' || !!agiSubmittedAt
+  // A period-level receipt can belong to a superseded payroll run.
+  const isSigned = !!agiSubmittedAt
   // Tokens issued before the agd scope was added to DEFAULT_SCOPES will
   // 403 with invalid_scope at submission time — surface that proactively
   // so the user reconnects before hitting the deadline rather than at it.
@@ -671,7 +673,9 @@ export function AGIPanel(props: AGIPanelProps) {
                 ? 'Granskningsunderlag klart — väntar på BankID-signatur i Mina Sidor.'
                 : underlagSubmitted
                   ? 'Underlag inläst hos Skatteverket. Skapa granskningsunderlag för att gå vidare till signering.'
-                  : 'Inte skickad till Skatteverket ännu. Deadline: 12:e i månaden efter utbetalning (17:e i januari/augusti för arbetsgivare vars sammanlagda lönesumma understiger 40 MSEK per år).'
+                  : props.filingDeadline
+                    ? `Ingen kvittens för denna lönekörning. Sista deklarationsdag är ${props.filingDeadline}.`
+                    : 'Ingen kvittens för denna lönekörning.'
             }
           />
         </div>

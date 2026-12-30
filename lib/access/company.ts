@@ -1,4 +1,5 @@
 import 'server-only'
+import { countedRows } from '@/lib/supabase/counted-rows'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createLogger } from '@/lib/logger'
@@ -138,27 +139,23 @@ async function listDirectAccessibleCompanies(
   const userId = await currentUserId(supabase)
   if (!userId) return []
 
-  const { data: membershipRows, error: membershipError } = await supabase
-    .from('company_members')
-    .select('company_id, role, status')
-    .eq('user_id', userId)
-    .in('status', ['active', 'active_limited'])
+  const memberships = await countedRows<DirectMembershipRow>(({ from, to }) =>
+    supabase.from('company_members')
+      .select('company_id, role, status', { count: 'exact' })
+      .eq('user_id', userId)
+      .in('status', ['active', 'active_limited'])
+      .order('joined_at').order('company_id').range(from, to), row => row.company_id)
 
-  if (membershipError || !membershipRows?.length) return []
-
-  const memberships = membershipRows as DirectMembershipRow[]
-  const companyIds = [...new Set(memberships.map((membership) => membership.company_id))]
-  const { data: companyRows, error: companyError } = await supabase
-    .from('companies')
-    .select('id, name, org_number, entity_type, archived_at')
-    .in('id', companyIds)
-    .is('archived_at', null)
-
-  if (companyError || !companyRows?.length) return []
-
-  const companiesById = new Map(
-    (companyRows as DirectCompanyRow[]).map((company) => [company.id, company]),
-  )
+  // Keep the ID filter within ordinary URL limits even for large accounts.
+  const companiesById = new Map<string, DirectCompanyRow>()
+  for (let i = 0; i < memberships.length; i += 100) {
+    const ids = memberships.slice(i, i + 100).map(row => row.company_id)
+    const companies = await countedRows<DirectCompanyRow>(({ from, to }) =>
+      supabase.from('companies')
+        .select('id, name, org_number, entity_type, archived_at', { count: 'exact' })
+        .in('id', ids).is('archived_at', null).order('id').range(from, to))
+    for (const company of companies) companiesById.set(company.id, company)
+  }
 
   return memberships.flatMap((membership) => {
     const company = companiesById.get(membership.company_id)
@@ -179,9 +176,11 @@ export async function resolveCompanyAccess(
   supabase: SupabaseClient,
   companyId: string,
 ): Promise<CompanyAccess | null> {
+  // Both access functions are STABLE reads. GET makes short-lived socket
+  // failures retryable by PostgREST before considering a legacy fallback.
   const { data, error } = await supabase.rpc('resolve_company_access', {
     p_company_id: companyId,
-  })
+  }, { get: true })
 
   if (!error) {
     const row = Array.isArray(data) ? data[0] : null
@@ -199,23 +198,28 @@ export async function resolveCompanyAccess(
 export async function listAccessibleCompanies(
   supabase: SupabaseClient,
 ): Promise<AccessibleCompany[]> {
-  const { data, error } = await supabase.rpc('list_accessible_companies')
-
-  if (!error) {
-    return (Array.isArray(data) ? data : []).map((row) => {
-      const value = row as Record<string, unknown>
-      return {
-        ...normalizeAccess(value),
-        name: String(value.company_name ?? 'Företag'),
-        orgNumber: typeof value.org_number === 'string' ? value.org_number : null,
-        entityType: value.entity_type === 'aktiebolag' ? 'aktiebolag' : 'enskild_firma',
-        archivedAt: typeof value.archived_at === 'string' ? value.archived_at : null,
-      }
-    })
+  // The RPC orders companies by creation date. Its first result is the
+  // default company when there is no saved preference.
+  const page = (from: number, to: number) =>
+    supabase.rpc('list_accessible_companies', {}, { get: true, count: 'exact' }).range(from, to)
+  const first = await page(0, 999)
+  if (first.error) {
+    logResolverFallback('list_accessible_companies', first.error)
+    return listDirectAccessibleCompanies(supabase)
   }
-
-  logResolverFallback('list_accessible_companies', error)
-  return listDirectAccessibleCompanies(supabase)
+  const rows = await countedRows<Record<string, unknown>>(
+    async ({ from, to }) => from === 0 ? first : await page(from, to),
+    row => row.company_id,
+  )
+  return rows.map(value => {
+    return {
+      ...normalizeAccess(value),
+      name: String(value.company_name ?? 'Företag'),
+      orgNumber: typeof value.org_number === 'string' ? value.org_number : null,
+      entityType: value.entity_type === 'aktiebolag' ? 'aktiebolag' : 'enskild_firma',
+      archivedAt: typeof value.archived_at === 'string' ? value.archived_at : null,
+    }
+  })
 }
 
 export function legacyRoleFromEffectiveRole(role: EffectiveCompanyRole): 'owner' | 'admin' | 'member' | 'viewer' {

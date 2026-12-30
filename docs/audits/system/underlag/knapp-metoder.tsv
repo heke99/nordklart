@@ -1,0 +1,637 @@
+Sökväg	Metod	Tidigare svar	Nya svar	Totalt svar	Jämförelser	HTTP 5xx	Provsamling	Fil
+/auth/callback	GET	1	0	1	1	0	signup	app/(auth)/auth/callback/route.ts
+/.well-known/oauth-authorization-server	GET	0	0	0	0	0		app/.well-known/oauth-authorization-server/route.ts
+/.well-known/oauth-protected-resource	GET	0	0	0	0	0		app/.well-known/oauth-protected-resource/route.ts
+/.well-known/skills/index.json	GET	1	0	1	1	0	details	app/.well-known/skills/index.json/route.ts
+/api/account/delete	POST	0	0	0	0	0		app/api/account/delete/route.ts
+/api/account/password	POST	0	0	0	0	0		app/api/account/password/route.ts
+/api/account/sessions	DELETE	0	0	0	0	0		app/api/account/sessions/route.ts
+/api/accounting-rules/evaluate	POST	10	0	10	10	0	transactions	app/api/accounting-rules/evaluate/route.ts
+/api/accounting-rules/overrides	POST	2	0	2	2	0	transactions	app/api/accounting-rules/overrides/route.ts
+/api/agency/clients	POST	8	0	8	8	0	invitelocal	app/api/agency/clients/route.ts
+/api/agency/staff/invite	POST	9	0	9	9	0	invitelocal	app/api/agency/staff/invite/route.ts
+/api/agency/staff/invite	GET	4	0	4	4	0	teamui, invitelocal	app/api/agency/staff/invite/route.ts
+/api/agency/staff/invite	DELETE	6	0	6	6	0	teamui, invitelocal	app/api/agency/staff/invite/route.ts
+/api/agent/composer	POST	0	1	1	1	1	guideui	app/api/agent/composer/route.ts
+/api/agent/conversations/[id]	GET	2	0	2	2	0	details, assistprefs	app/api/agent/conversations/[id]/route.ts
+/api/agent/conversations/[id]	PATCH	4	4	8	8	0	assistprefs, guideui	app/api/agent/conversations/[id]/route.ts
+/api/agent/conversations	GET	5	0	5	4	0	endpoints, assistprefs	app/api/agent/conversations/route.ts
+/api/agent/faq	GET	2	0	2	1	0	endpoints, assistprefs	app/api/agent/faq/route.ts
+/api/agent/faq	POST	3	0	3	3	0	assistprefs	app/api/agent/faq/route.ts
+/api/agent/invoke	POST	0	2	2	2	2	guideui	app/api/agent/invoke/route.ts
+/api/agent/memory/[id]	PATCH	3	0	3	3	0	assistprefs	app/api/agent/memory/[id]/route.ts
+/api/agent/memory	GET	4	0	4	3	0	endpoints, assistprefs	app/api/agent/memory/route.ts
+/api/agent/memory	POST	3	2	5	5	0	assistprefs, guideui	app/api/agent/memory/route.ts
+/api/agent/onboarding/stream	POST	0	2	2	2	0	guideui	app/api/agent/onboarding/stream/route.ts
+/api/agent/profile	GET	4	1	5	4	0	endpoints, assistprefs, guideui	app/api/agent/profile/route.ts
+/api/agent/profile	PATCH	5	2	7	7	0	assistprefs, guideui	app/api/agent/profile/route.ts
+/api/agent/profile/verify	POST	2	2	4	4	0	assistprefs, guideui	app/api/agent/profile/verify/route.ts
+/api/agent/skills	GET	2	0	2	1	0	endpoints, assistprefs	app/api/agent/skills/route.ts
+/api/articles/[id]	GET	2	0	2	1	0	endpoints, systems	app/api/articles/[id]/route.ts
+/api/articles/[id]	PATCH	1	0	1	1	0	systems	app/api/articles/[id]/route.ts
+/api/articles/[id]	DELETE	1	0	1	1	0	systems	app/api/articles/[id]/route.ts
+/api/articles	GET	3	0	3	2	0	grundprov, endpoints, followup	app/api/articles/route.ts
+/api/articles	POST	2	0	2	2	0	grundprov, systems	app/api/articles/route.ts
+/api/assets/[id]/dispose	POST	7	0	7	7	2	closing, assets	app/api/assets/[id]/dispose/route.ts
+/api/assets/[id]	GET	2	0	2	2	0	systems, assets	app/api/assets/[id]/route.ts
+/api/assets/[id]	PATCH	8	0	8	8	1	systems, assets	app/api/assets/[id]/route.ts
+/api/assets	GET	3	0	3	2	0	endpoints, recovery, assets	app/api/assets/route.ts
+/api/assets	POST	17	0	17	17	1	systems, closing, assets	app/api/assets/route.ts
+/api/audit-trail	GET	2	0	2	1	0	endpoints, readback	app/api/audit-trail/route.ts
+/api/auth/forgot-password	POST	0	0	0	0	0		app/api/auth/forgot-password/route.ts
+/api/auth/invite-signup	POST	0	2	2	2	0	joinui	app/api/auth/invite-signup/route.ts
+/api/auth/logout	POST	0	8	8	8	0	termsui, modebuttons	app/api/auth/logout/route.ts
+/api/auth/resend-confirmation	POST	0	0	0	0	0		app/api/auth/resend-confirmation/route.ts
+/api/auth/signup-draft/claim	POST	0	4	4	4	0	termsui	app/api/auth/signup-draft/claim/route.ts
+/api/auth/signup-draft/retry	POST	0	4	4	4	0	recoveryui	app/api/auth/signup-draft/retry/route.ts
+/api/auth/signup-draft	POST	1	0	1	1	0	signup	app/api/auth/signup-draft/route.ts
+/api/automation/settings	GET	7	0	7	6	0	endpoints, transactions, onboarding	app/api/automation/settings/route.ts
+/api/automation/settings	PUT	6	0	6	6	0	onboarding	app/api/automation/settings/route.ts
+/api/bankid/consents/[id]/cancel	POST	0	0	0	0	0		app/api/bankid/consents/[id]/cancel/route.ts
+/api/bankid/consents/[id]/poll	POST	0	0	0	0	0		app/api/bankid/consents/[id]/poll/route.ts
+/api/bankid/consents/[id]/revoke	POST	0	0	0	0	0		app/api/bankid/consents/[id]/revoke/route.ts
+/api/bankid/consents	GET	1	0	1	1	0	details	app/api/bankid/consents/route.ts
+/api/bankid/consents	POST	0	0	0	0	0		app/api/bankid/consents/route.ts
+/api/billing/checkout	POST	1	0	1	1	1	providerstates	app/api/billing/checkout/route.ts
+/api/billing/portal	POST	1	0	1	1	1	providerstates	app/api/billing/portal/route.ts
+/api/billing/subscription-changes	POST	5	0	5	5	0	providerstates	app/api/billing/subscription-changes/route.ts
+/api/bookkeeping/account-balances	GET	8	0	8	6	0	endpoints, followup, ledger, corrections	app/api/bookkeeping/account-balances/route.ts
+/api/bookkeeping/account-totals	GET	12	0	12	9	0	endpoints, followup, totals, ledger, corrections	app/api/bookkeeping/account-totals/route.ts
+/api/bookkeeping/accounts/[number]	DELETE	5	0	5	5	0	ledger	app/api/bookkeeping/accounts/[number]/route.ts
+/api/bookkeeping/accounts/[number]	PUT	5	0	5	5	1	ledger	app/api/bookkeeping/accounts/[number]/route.ts
+/api/bookkeeping/accounts/activate	POST	6	0	6	6	0	ledger, stock	app/api/bookkeeping/accounts/activate/route.ts
+/api/bookkeeping/accounts/bas-lookup	GET	2	0	2	1	0	endpoints, ledger	app/api/bookkeeping/accounts/bas-lookup/route.ts
+/api/bookkeeping/accounts/reference	GET	3	0	3	2	0	endpoints, ledger	app/api/bookkeeping/accounts/reference/route.ts
+/api/bookkeeping/accounts	GET	5	0	5	4	0	endpoints, ledger	app/api/bookkeeping/accounts/route.ts
+/api/bookkeeping/accounts	POST	18	8	26	26	0	ledger, corrections, accrualcycle, finlocal, annualfix, expenseui, mealrows, taximport	app/api/bookkeeping/accounts/route.ts
+/api/bookkeeping/accruals/[id]/dissolve	POST	2	0	2	2	0	accrualcycle	app/api/bookkeeping/accruals/[id]/dissolve/route.ts
+/api/bookkeeping/accruals/post-due/cron	GET	1	0	1	1	0	jobcycle	app/api/bookkeeping/accruals/post-due/cron/route.ts
+/api/bookkeeping/accruals/post-due/cron	POST	1	0	1	1	0	jobcycle	app/api/bookkeeping/accruals/post-due/cron/route.ts
+/api/bookkeeping/accruals/post-due	POST	7	0	7	7	0	accrualcycle	app/api/bookkeeping/accruals/post-due/route.ts
+/api/bookkeeping/accruals	GET	6	0	6	5	0	endpoints, accrualcycle	app/api/bookkeeping/accruals/route.ts
+/api/bookkeeping/fiscal-periods/[id]/accruals	GET	2	0	2	1	0	endpoints, closing	app/api/bookkeeping/fiscal-periods/[id]/accruals/route.ts
+/api/bookkeeping/fiscal-periods/[id]/accruals	POST	2	0	2	2	1	closing	app/api/bookkeeping/fiscal-periods/[id]/accruals/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	GET	3	0	3	2	0	endpoints, annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	POST	5	0	5	5	2	annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/finalize	POST	1	0	1	1	1	annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/finalize/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl	GET	4	0	4	2	4	endpoints, followup, annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/validate	GET	3	0	3	1	3	endpoints, followup, annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/validate/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	GET	3	0	3	2	0	endpoints, annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	POST	6	0	6	6	0	annual, closing	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf	GET	9	0	9	8	2	endpoints, annual, annualfix	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	GET	2	0	2	1	0	endpoints, annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	POST	3	0	3	3	1	annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	DELETE	3	0	3	3	0	annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning	GET	17	0	17	16	1	endpoints, annual, annualfix	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/signatures/[signatureId]	PATCH	8	0	8	8	0	annualfix	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/signatures/[signatureId]/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/signatures	GET	3	0	3	2	0	endpoints, annual, annualfix	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/signatures/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/signatures	POST	6	0	6	6	0	annualfix	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/signatures/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/versions	GET	3	0	3	2	0	endpoints, annual	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/versions/route.ts
+/api/bookkeeping/fiscal-periods/[id]/arsredovisning/versions	POST	3	0	3	3	0	annual, annualfix	app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/versions/route.ts
+/api/bookkeeping/fiscal-periods/[id]/bokslut-readiness	GET	3	0	3	1	0	endpoints, control, assets	app/api/bookkeeping/fiscal-periods/[id]/bokslut-readiness/route.ts
+/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	GET	5	0	5	4	0	endpoints, closing	app/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner/route.ts
+/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	POST	4	0	4	4	1	closing	app/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner/route.ts
+/api/bookkeeping/fiscal-periods/[id]/close	POST	3	0	3	3	0	periods	app/api/bookkeeping/fiscal-periods/[id]/close/route.ts
+/api/bookkeeping/fiscal-periods/[id]/currency-revaluation	GET	2	0	2	1	0	endpoints, accrualcycle	app/api/bookkeeping/fiscal-periods/[id]/currency-revaluation/route.ts
+/api/bookkeeping/fiscal-periods/[id]/currency-revaluation	POST	2	0	2	2	0	accrualcycle	app/api/bookkeeping/fiscal-periods/[id]/currency-revaluation/route.ts
+/api/bookkeeping/fiscal-periods/[id]/depreciation	GET	13	0	13	12	0	endpoints, closing, assets	app/api/bookkeeping/fiscal-periods/[id]/depreciation/route.ts
+/api/bookkeeping/fiscal-periods/[id]/depreciation	POST	4	0	4	4	2	closing, assets	app/api/bookkeeping/fiscal-periods/[id]/depreciation/route.ts
+/api/bookkeeping/fiscal-periods/[id]/dividend	GET	2	0	2	1	0	endpoints, closing	app/api/bookkeeping/fiscal-periods/[id]/dividend/route.ts
+/api/bookkeeping/fiscal-periods/[id]/dividend	POST	9	0	9	9	0	closing	app/api/bookkeeping/fiscal-periods/[id]/dividend/route.ts
+/api/bookkeeping/fiscal-periods/[id]/ef-declaration	GET	2	0	2	1	1	endpoints, sole	app/api/bookkeeping/fiscal-periods/[id]/ef-declaration/route.ts
+/api/bookkeeping/fiscal-periods/[id]/entry-count	GET	2	0	2	1	0	endpoints, periods	app/api/bookkeeping/fiscal-periods/[id]/entry-count/route.ts
+/api/bookkeeping/fiscal-periods/[id]/historical-support/evidence	POST	1	0	1	1	0	closing	app/api/bookkeeping/fiscal-periods/[id]/historical-support/evidence/route.ts
+/api/bookkeeping/fiscal-periods/[id]/historical-support	GET	5	0	5	4	0	endpoints, closing	app/api/bookkeeping/fiscal-periods/[id]/historical-support/route.ts
+/api/bookkeeping/fiscal-periods/[id]/historical-support	POST	9	0	9	9	2	closing, annualfix	app/api/bookkeeping/fiscal-periods/[id]/historical-support/route.ts
+/api/bookkeeping/fiscal-periods/[id]/inventory	GET	10	0	10	9	0	endpoints, assets, stock, stockretry, stocktrace	app/api/bookkeeping/fiscal-periods/[id]/inventory/route.ts
+/api/bookkeeping/fiscal-periods/[id]/inventory	POST	19	0	19	19	0	assets, stock, stockretry, stocktrace	app/api/bookkeeping/fiscal-periods/[id]/inventory/route.ts
+/api/bookkeeping/fiscal-periods/[id]/lock	POST	4	0	4	4	0	periods	app/api/bookkeeping/fiscal-periods/[id]/lock/route.ts
+/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation/[reconciliationId]/evidence	GET	2	0	2	2	0	periods	app/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation/[reconciliationId]/evidence/route.ts
+/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	GET	4	0	4	3	0	endpoints, periods	app/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation/route.ts
+/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	POST	7	0	7	7	0	periods, closing, yearapi, yearopen, annualfix	app/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation/route.ts
+/api/bookkeeping/fiscal-periods/[id]/opening-balances	GET	4	0	4	3	0	endpoints, periods	app/api/bookkeeping/fiscal-periods/[id]/opening-balances/route.ts
+/api/bookkeeping/fiscal-periods/[id]/prior-period-correction	GET	2	0	2	1	0	endpoints, closing	app/api/bookkeeping/fiscal-periods/[id]/prior-period-correction/route.ts
+/api/bookkeeping/fiscal-periods/[id]/prior-period-correction	POST	3	0	3	3	0	closing	app/api/bookkeeping/fiscal-periods/[id]/prior-period-correction/route.ts
+/api/bookkeeping/fiscal-periods/[id]/reopen/[requestId]/approve	POST	3	0	3	3	1	annualfix	app/api/bookkeeping/fiscal-periods/[id]/reopen/[requestId]/approve/route.ts
+/api/bookkeeping/fiscal-periods/[id]/reopen	GET	5	0	5	4	0	endpoints, readback, annualfix	app/api/bookkeeping/fiscal-periods/[id]/reopen/route.ts
+/api/bookkeeping/fiscal-periods/[id]/reopen	POST	4	0	4	4	3	periods, annualfix	app/api/bookkeeping/fiscal-periods/[id]/reopen/route.ts
+/api/bookkeeping/fiscal-periods/[id]	PATCH	12	0	12	12	0	periods	app/api/bookkeeping/fiscal-periods/[id]/route.ts
+/api/bookkeeping/fiscal-periods/[id]/tax-declaration	GET	6	0	6	5	0	endpoints, closing, annualfix	app/api/bookkeeping/fiscal-periods/[id]/tax-declaration/route.ts
+/api/bookkeeping/fiscal-periods/[id]/tax-declaration	POST	4	0	4	4	1	closing	app/api/bookkeeping/fiscal-periods/[id]/tax-declaration/route.ts
+/api/bookkeeping/fiscal-periods/[id]/year-end	GET	11	0	11	10	0	endpoints, periods, closing, yearapi, yearopen, annualfix	app/api/bookkeeping/fiscal-periods/[id]/year-end/route.ts
+/api/bookkeeping/fiscal-periods/[id]/year-end	POST	6	0	6	6	0	periods, closing, annualfix	app/api/bookkeeping/fiscal-periods/[id]/year-end/route.ts
+/api/bookkeeping/fiscal-periods/[id]/year-end/runs/[runId]/acknowledge	POST	1	0	1	1	0	periods	app/api/bookkeeping/fiscal-periods/[id]/year-end/runs/[runId]/acknowledge/route.ts
+/api/bookkeeping/fiscal-periods/[id]/year-end/runs	GET	3	0	3	2	0	endpoints, periods	app/api/bookkeeping/fiscal-periods/[id]/year-end/runs/route.ts
+/api/bookkeeping/fiscal-periods/period-status	GET	11	0	11	9	0	endpoints, followup, corrections, periods	app/api/bookkeeping/fiscal-periods/period-status/route.ts
+/api/bookkeeping/fiscal-periods	GET	3	0	3	2	0	endpoints, periods	app/api/bookkeeping/fiscal-periods/route.ts
+/api/bookkeeping/fiscal-periods	POST	26	3	29	29	0	periods, closing, siecycle, accrualcycle, yearapi, yearopen, readback, batchbook, taxlocal, finlocal, annualfix, outbox, reminderlab, sliplocal, expenseui, mealrows, taximport	app/api/bookkeeping/fiscal-periods/route.ts
+/api/bookkeeping/fix-cash-mismatch	GET	6	0	6	5	0	endpoints, readback, batchbook	app/api/bookkeeping/fix-cash-mismatch/route.ts
+/api/bookkeeping/fix-cash-mismatch	POST	4	0	4	4	0	batchbook	app/api/bookkeeping/fix-cash-mismatch/route.ts
+/api/bookkeeping/journal-entries/[id]/chain	GET	6	0	6	5	0	grundprov, endpoints, ledger, corrections	app/api/bookkeeping/journal-entries/[id]/chain/route.ts
+/api/bookkeeping/journal-entries/[id]/commit	POST	5	0	5	5	3	corrections, periods	app/api/bookkeeping/journal-entries/[id]/commit/route.ts
+/api/bookkeeping/journal-entries/[id]/correct	POST	5	2	7	7	0	grundprov, corrections, expenseui	app/api/bookkeeping/journal-entries/[id]/correct/route.ts
+/api/bookkeeping/journal-entries/[id]/no-document-required	POST	4	0	4	4	0	ledger	app/api/bookkeeping/journal-entries/[id]/no-document-required/route.ts
+/api/bookkeeping/journal-entries/[id]/no-document-required	DELETE	1	0	1	1	0	ledger	app/api/bookkeeping/journal-entries/[id]/no-document-required/route.ts
+/api/bookkeeping/journal-entries/[id]/notes	PATCH	4	0	4	4	0	ledger	app/api/bookkeeping/journal-entries/[id]/notes/route.ts
+/api/bookkeeping/journal-entries/[id]/recordate	POST	5	0	5	5	0	ledger, corrections	app/api/bookkeeping/journal-entries/[id]/recordate/route.ts
+/api/bookkeeping/journal-entries/[id]/references	GET	2	0	2	1	0	endpoints, ledger	app/api/bookkeeping/journal-entries/[id]/references/route.ts
+/api/bookkeeping/journal-entries/[id]/reverse	POST	3	0	3	3	0	corrections	app/api/bookkeeping/journal-entries/[id]/reverse/route.ts
+/api/bookkeeping/journal-entries/[id]	GET	4	0	4	3	0	endpoints, ledger	app/api/bookkeeping/journal-entries/[id]/route.ts
+/api/bookkeeping/journal-entries/[id]	DELETE	6	0	6	6	0	ledger, corrections	app/api/bookkeeping/journal-entries/[id]/route.ts
+/api/bookkeeping/journal-entries	GET	12	0	12	11	0	grundprov, endpoints, followup, ledger	app/api/bookkeeping/journal-entries/route.ts
+/api/bookkeeping/journal-entries	POST	78	0	78	78	2	grundprov, systems, control, closing, banking, ledger, assets, corrections, documents, matchapi, periods, closing, yearapi, yearopen, readback, batchbook, finlocal, annualfix	app/api/bookkeeping/journal-entries/route.ts
+/api/bookkeeping/mapping-rules/evaluate	POST	6	0	6	6	0	transactions	app/api/bookkeeping/mapping-rules/evaluate/route.ts
+/api/bookkeeping/mapping-rules	GET	2	0	2	1	0	endpoints, transactions	app/api/bookkeeping/mapping-rules/route.ts
+/api/bookkeeping/mapping-rules	POST	3	0	3	3	0	transactions	app/api/bookkeeping/mapping-rules/route.ts
+/api/bookkeeping/no-doc-required/batch	POST	1	0	1	1	0	ledger	app/api/bookkeeping/no-doc-required/batch/route.ts
+/api/bookkeeping/no-doc-required/bulk-missing	POST	2	0	2	2	0	ledger	app/api/bookkeeping/no-doc-required/bulk-missing/route.ts
+/api/bookkeeping/no-doc-required	GET	2	0	2	1	0	endpoints, ledger	app/api/bookkeeping/no-doc-required/route.ts
+/api/bookkeeping/voucher-gaps	GET	8	0	8	7	0	endpoints, journalapi, periods	app/api/bookkeeping/voucher-gaps/route.ts
+/api/bookkeeping/voucher-gaps	POST	3	0	3	3	0	journalapi, periods	app/api/bookkeeping/voucher-gaps/route.ts
+/api/bookkeeping/voucher-sequences/next	GET	3	0	3	2	0	endpoints, ledger	app/api/bookkeeping/voucher-sequences/next/route.ts
+/api/bookkeeping/year-end/process/cron	GET	1	0	1	1	0	jobcycle	app/api/bookkeeping/year-end/process/cron/route.ts
+/api/bookkeeping/year-end/process/cron	POST	1	0	1	1	0	jobcycle	app/api/bookkeeping/year-end/process/cron/route.ts
+/api/calendar/feed/[token]	GET	5	0	5	5	0	planning	app/api/calendar/feed/[token]/route.ts
+/api/calendar/feed	GET	4	0	4	4	0	planning	app/api/calendar/feed/route.ts
+/api/calendar/feed	POST	2	0	2	2	0	planning	app/api/calendar/feed/route.ts
+/api/calendar/feed	PUT	5	0	5	5	0	planning	app/api/calendar/feed/route.ts
+/api/calendar/feed	DELETE	1	0	1	1	0	planning	app/api/calendar/feed/route.ts
+/api/cash-accounts	GET	2	0	2	1	0	endpoints, readback	app/api/cash-accounts/route.ts
+/api/commerce/activate-scheduled-prices/cron	GET	1	0	1	1	0	jobcycle	app/api/commerce/activate-scheduled-prices/cron/route.ts
+/api/company-registry/bolagsverket/diagnostics	GET	0	0	0	0	0		app/api/company-registry/bolagsverket/diagnostics/route.ts
+/api/company-registry/bolagsverket/documents/[documentId]	GET	0	0	0	0	0		app/api/company-registry/bolagsverket/documents/[documentId]/route.ts
+/api/company-registry/bolagsverket/documents	POST	1	0	1	1	0	registrylocal	app/api/company-registry/bolagsverket/documents/route.ts
+/api/company-registry/bolagsverket/health	GET	0	0	0	0	0		app/api/company-registry/bolagsverket/health/route.ts
+/api/company-registry/bolagsverket/snapshot	GET	3	0	3	3	0	onboarding, registrylocal	app/api/company-registry/bolagsverket/snapshot/route.ts
+/api/company-registry/bolagsverket/sync	POST	5	0	5	5	5	registrylocal	app/api/company-registry/bolagsverket/sync/route.ts
+/api/company-registry/lookup	POST	5	0	5	5	0	providerstates, registrylocal	app/api/company-registry/lookup/route.ts
+/api/company/[id]/delete	POST	0	0	0	0	0		app/api/company/[id]/delete/route.ts
+/api/company/access-requests/[id]/approve	POST	6	0	6	6	0	teamui	app/api/company/access-requests/[id]/approve/route.ts
+/api/company/access-requests/[id]/reject	POST	1	0	1	1	0	teamui	app/api/company/access-requests/[id]/reject/route.ts
+/api/company/access-requests	GET	3	0	3	2	0	endpoints, teamui, readback	app/api/company/access-requests/route.ts
+/api/company/agency-links/[id]	PATCH	6	0	6	6	0	teamui, invitelocal	app/api/company/agency-links/[id]/route.ts
+/api/company/agency-links	GET	4	0	4	3	0	endpoints, teamui, readback, invitelocal	app/api/company/agency-links/route.ts
+/api/company/check-org-number	GET	2	0	2	1	0	endpoints, readback	app/api/company/check-org-number/route.ts
+/api/company/current	GET	11	2	13	12	0	endpoints, sole, recovery, onboarding, pending, teamui, taxlocal, invitelocal, inboxlocal, registrylocal, guideui, datebuttons	app/api/company/current/route.ts
+/api/company/current	PATCH	1	0	1	1	0	sole	app/api/company/current/route.ts
+/api/company/members/[id]	DELETE	3	0	3	3	0	teamui	app/api/company/members/[id]/route.ts
+/api/company/members/invite/[id]	DELETE	7	0	7	7	0	teamui, invitelocal	app/api/company/members/invite/[id]/route.ts
+/api/company/members/invite	POST	9	0	9	9	0	invitelocal	app/api/company/members/invite/route.ts
+/api/company/members	GET	8	0	8	7	0	endpoints, teamui, readback, invitelocal	app/api/company/members/route.ts
+/api/company	GET	2	0	2	1	0	endpoints, readback	app/api/company/route.ts
+/api/currency/rate	GET	7	0	7	7	1	providerstates	app/api/currency/rate/route.ts
+/api/customers/[id]	GET	6	0	6	5	0	endpoints, customerlife	app/api/customers/[id]/route.ts
+/api/customers/[id]	PATCH	21	0	21	21	6	customerlife, outbox, reminderlab	app/api/customers/[id]/route.ts
+/api/customers/[id]	DELETE	4	0	4	4	0	customerlife	app/api/customers/[id]/route.ts
+/api/customers	GET	5	0	5	4	0	grundprov, endpoints, followup, customerlife	app/api/customers/route.ts
+/api/customers	POST	4	0	4	4	4	grundprov, followup, customerlife, accrualcycle	app/api/customers/route.ts
+/api/deadlines/[id]/complete	POST	6	0	6	6	0	planning, taxlocal	app/api/deadlines/[id]/complete/route.ts
+/api/deadlines/[id]	GET	4	0	4	4	0	planning	app/api/deadlines/[id]/route.ts
+/api/deadlines/[id]	PUT	3	0	3	3	0	planning	app/api/deadlines/[id]/route.ts
+/api/deadlines/[id]	DELETE	2	0	2	2	0	planning	app/api/deadlines/[id]/route.ts
+/api/deadlines/[id]/status	PATCH	8	0	8	8	0	planning	app/api/deadlines/[id]/status/route.ts
+/api/deadlines/[id]/status	GET	8	0	8	8	0	planning	app/api/deadlines/[id]/status/route.ts
+/api/deadlines	GET	10	0	10	9	0	endpoints, planning, taxlocal	app/api/deadlines/route.ts
+/api/deadlines	POST	6	0	6	6	2	planning, taxlocal	app/api/deadlines/route.ts
+/api/deadlines/status/cron	GET	2	0	2	2	0	jobcycle	app/api/deadlines/status/cron/route.ts
+/api/documents/[id]/extraction-status	GET	1	0	1	1	0	details	app/api/documents/[id]/extraction-status/route.ts
+/api/documents/[id]/inline	GET	3	0	3	3	0	documents	app/api/documents/[id]/inline/route.ts
+/api/documents/[id]/integrity	GET	3	0	3	3	0	documents	app/api/documents/[id]/integrity/route.ts
+/api/documents/[id]/link	POST	2	0	2	2	1	documents	app/api/documents/[id]/link/route.ts
+/api/documents/[id]	GET	2	2	4	4	0	documents, expenseui	app/api/documents/[id]/route.ts
+/api/documents/[id]	DELETE	3	0	3	3	0	documents	app/api/documents/[id]/route.ts
+/api/documents/[id]/verify	POST	3	0	3	3	0	documents	app/api/documents/[id]/verify/route.ts
+/api/documents/[id]/versions	POST	2	0	2	2	1	documents	app/api/documents/[id]/versions/route.ts
+/api/documents/[id]/versions	GET	3	0	3	3	0	details, documents	app/api/documents/[id]/versions/route.ts
+/api/documents/counts	GET	3	0	3	1	0	endpoints, followup, documents	app/api/documents/counts/route.ts
+/api/documents/inbox-available	GET	2	0	2	1	0	endpoints, readback	app/api/documents/inbox-available/route.ts
+/api/documents	POST	4	2	6	6	0	documents, expenseui	app/api/documents/route.ts
+/api/documents	GET	3	0	3	2	0	endpoints, documents	app/api/documents/route.ts
+/api/documents/verify/cron	GET	1	0	1	1	0	jobcycle	app/api/documents/verify/cron/route.ts
+/api/events/cleanup/cron	GET	2	0	2	2	0	jobcycle	app/api/events/cleanup/cron/route.ts
+/api/events	GET	2	0	2	1	0	endpoints, readback	app/api/events/route.ts
+/api/export/articles	GET	2	0	2	1	0	grundprov, endpoints	app/api/export/articles/route.ts
+/api/export/customers	GET	3	0	3	2	0	grundprov, endpoints, customerlife	app/api/export/customers/route.ts
+/api/export/suppliers	GET	2	0	2	1	0	grundprov, endpoints	app/api/export/suppliers/route.ts
+/api/extensions/[sector]/[slug]/data	GET	13	0	13	13	0	addon	app/api/extensions/[sector]/[slug]/data/route.ts
+/api/extensions/[sector]/[slug]/data	POST	5	0	5	5	4	addon	app/api/extensions/[sector]/[slug]/data/route.ts
+/api/extensions/[sector]/[slug]/data	DELETE	5	0	5	5	0	addon	app/api/extensions/[sector]/[slug]/data/route.ts
+/api/extensions/[sector]/[slug]/settings	GET	4	0	4	4	0	addon	app/api/extensions/[sector]/[slug]/settings/route.ts
+/api/extensions/[sector]/[slug]/settings	PATCH	2	0	2	2	2	addon	app/api/extensions/[sector]/[slug]/settings/route.ts
+/api/extensions/cloud-backup/auto-sync/cron	GET	1	0	1	1	0	jobcycle	app/api/extensions/cloud-backup/auto-sync/cron/route.ts
+/api/extensions/enable-banking/callback	GET	0	0	0	0	0		app/api/extensions/enable-banking/callback/route.ts
+/api/extensions/enable-banking/sync/cron	GET	1	0	1	1	0	jobcycle	app/api/extensions/enable-banking/sync/cron/route.ts
+/api/extensions/ext/[...path]	GET	16	3	19	19	3	inboxlocal, taxview, taximport	app/api/extensions/ext/[...path]/route.ts
+/api/extensions/ext/[...path]	POST	10	9	19	19	3	inboxlocal, taxview, taximport	app/api/extensions/ext/[...path]/route.ts
+/api/extensions/ext/[...path]	PUT	5	0	5	5	0	inboxlocal	app/api/extensions/ext/[...path]/route.ts
+/api/extensions/ext/[...path]	DELETE	4	0	4	4	0	inboxlocal	app/api/extensions/ext/[...path]/route.ts
+/api/extensions/ext/[...path]	PATCH	8	0	8	8	0	inboxlocal	app/api/extensions/ext/[...path]/route.ts
+/api/extensions/push-notifications/cron	GET	1	0	1	1	0	jobcycle	app/api/extensions/push-notifications/cron/route.ts
+/api/extensions/skatteverket/agi/kvittenser/cron	GET	1	0	1	1	0	jobcycle	app/api/extensions/skatteverket/agi/kvittenser/cron/route.ts
+/api/extensions/skatteverket/skattekonto/drift	GET	1	0	1	1	0	providerstates	app/api/extensions/skatteverket/skattekonto/drift/route.ts
+/api/extensions/skatteverket/skattekonto/sync/cron	GET	1	0	1	1	0	jobcycle	app/api/extensions/skatteverket/skattekonto/sync/cron/route.ts
+/api/health/deep	GET	0	0	0	0	0		app/api/health/deep/route.ts
+/api/health	GET	1	0	1	1	0	details	app/api/health/route.ts
+/api/idempotency/cleanup/cron	GET	2	0	2	2	0	jobcycle	app/api/idempotency/cleanup/cron/route.ts
+/api/import/articles/execute	POST	5	0	5	5	0	imports	app/api/import/articles/execute/route.ts
+/api/import/articles/parse	POST	5	0	5	5	0	imports	app/api/import/articles/parse/route.ts
+/api/import/bank-file/execute	POST	2	0	2	1	0	files	app/api/import/bank-file/execute/route.ts
+/api/import/bank-file/parse	POST	2	0	2	2	0	files	app/api/import/bank-file/parse/route.ts
+/api/import/customers/execute	POST	2	0	2	2	1	imports	app/api/import/customers/execute/route.ts
+/api/import/customers/parse	POST	3	0	3	3	0	imports	app/api/import/customers/parse/route.ts
+/api/import/opening-balance/execute	POST	5	0	5	5	0	periods	app/api/import/opening-balance/execute/route.ts
+/api/import/opening-balance/parse	POST	12	0	12	12	0	imports, importui, periods	app/api/import/opening-balance/parse/route.ts
+/api/import/sie/[id]/replace	POST	1	0	1	1	0	siecycle	app/api/import/sie/[id]/replace/route.ts
+/api/import/sie/[id]	GET	6	0	6	6	0	details, siecycle	app/api/import/sie/[id]/route.ts
+/api/import/sie/[id]	DELETE	4	0	4	4	1	siecycle	app/api/import/sie/[id]/route.ts
+/api/import/sie/[id]/undo	DELETE	4	0	4	4	0	siecycle	app/api/import/sie/[id]/undo/route.ts
+/api/import/sie/create-accounts	POST	3	0	3	3	1	siecycle	app/api/import/sie/create-accounts/route.ts
+/api/import/sie/execute	POST	6	0	6	6	0	files, control, siecycle	app/api/import/sie/execute/route.ts
+/api/import/sie/mappings	GET	2	0	2	1	0	endpoints, imports	app/api/import/sie/mappings/route.ts
+/api/import/sie/mappings	POST	1	0	1	1	0	imports	app/api/import/sie/mappings/route.ts
+/api/import/sie/mappings	PUT	2	0	2	2	1	imports	app/api/import/sie/mappings/route.ts
+/api/import/sie/mappings	DELETE	1	0	1	1	0	imports	app/api/import/sie/mappings/route.ts
+/api/import/sie/parse	POST	10	0	10	10	0	files, control, siecycle	app/api/import/sie/parse/route.ts
+/api/import/sie	GET	4	0	4	3	0	endpoints, siecycle	app/api/import/sie/route.ts
+/api/import/suppliers/execute	POST	6	0	6	6	0	imports, importui	app/api/import/suppliers/execute/route.ts
+/api/import/suppliers/parse	POST	13	0	13	13	0	imports, importui	app/api/import/suppliers/parse/route.ts
+/api/integrations/status	GET	2	0	2	1	0	endpoints, readback	app/api/integrations/status/route.ts
+/api/invoice-financing/[id]/accept	POST	4	0	4	4	0	finlocal	app/api/invoice-financing/[id]/accept/route.ts
+/api/invoice-financing/[id]/cancel	POST	5	0	5	5	0	finlocal	app/api/invoice-financing/[id]/cancel/route.ts
+/api/invoice-financing/provider-webhook	POST	0	0	0	0	0		app/api/invoice-financing/provider-webhook/route.ts
+/api/invoices/[id]/convert	POST	3	0	3	3	0	sales	app/api/invoices/[id]/convert/route.ts
+/api/invoices/[id]/finalize	POST	4	0	4	4	0	sales, outbox	app/api/invoices/[id]/finalize/route.ts
+/api/invoices/[id]/financing	GET	7	0	7	7	0	details, finlocal	app/api/invoices/[id]/financing/route.ts
+/api/invoices/[id]/financing	POST	9	0	9	9	0	finlocal	app/api/invoices/[id]/financing/route.ts
+/api/invoices/[id]/link-to-voucher	POST	5	0	5	5	0	journalapi	app/api/invoices/[id]/link-to-voucher/route.ts
+/api/invoices/[id]/mark-paid	POST	10	0	10	10	0	sales, sales-lines, finlocal, reminderlab	app/api/invoices/[id]/mark-paid/route.ts
+/api/invoices/[id]/mark-sent	POST	12	0	12	12	0	sales, sales-lines, accrualcycle, reminderlab	app/api/invoices/[id]/mark-sent/route.ts
+/api/invoices/[id]/pdf	GET	4	0	4	4	0	sales, sales-lines, sales	app/api/invoices/[id]/pdf/route.ts
+/api/invoices/[id]/resolution	POST	1	0	1	1	0	sales	app/api/invoices/[id]/resolution/route.ts
+/api/invoices/[id]	DELETE	5	0	5	5	0	sales	app/api/invoices/[id]/route.ts
+/api/invoices/[id]	PATCH	6	0	6	6	3	sales, accrualcycle	app/api/invoices/[id]/route.ts
+/api/invoices/[id]/send-einvoice	POST	1	0	1	1	0	outbox	app/api/invoices/[id]/send-einvoice/route.ts
+/api/invoices/[id]/send	POST	8	0	8	8	1	outbox	app/api/invoices/[id]/send/route.ts
+/api/invoices/[id]/voucher-candidates	GET	5	0	5	5	0	details, journalapi	app/api/invoices/[id]/voucher-candidates/route.ts
+/api/invoices/next-number	GET	2	0	2	1	0	endpoints, readback	app/api/invoices/next-number/route.ts
+/api/invoices/preview-pdf	POST	6	0	6	6	0	sales	app/api/invoices/preview-pdf/route.ts
+/api/invoices/recurring/[id]	GET	5	0	5	5	0	systems, sales	app/api/invoices/recurring/[id]/route.ts
+/api/invoices/recurring/[id]	PATCH	8	0	8	8	0	systems, sales	app/api/invoices/recurring/[id]/route.ts
+/api/invoices/recurring/[id]	DELETE	2	0	2	2	0	sales	app/api/invoices/recurring/[id]/route.ts
+/api/invoices/recurring/cron	GET	1	0	1	1	0	reminderlab	app/api/invoices/recurring/cron/route.ts
+/api/invoices/recurring/cron	POST	1	0	1	1	0	reminderlab	app/api/invoices/recurring/cron/route.ts
+/api/invoices/recurring	GET	2	0	2	1	0	endpoints, sales	app/api/invoices/recurring/route.ts
+/api/invoices/recurring	POST	6	0	6	6	0	systems, sales, reminderlab	app/api/invoices/recurring/route.ts
+/api/invoices/reminders/action	POST	2	0	2	2	2	reminderlab	app/api/invoices/reminders/action/route.ts
+/api/invoices/reminders/action	GET	4	0	4	4	0	reminderlab	app/api/invoices/reminders/action/route.ts
+/api/invoices/reminders/cron	GET	2	0	2	2	0	reminderlab	app/api/invoices/reminders/cron/route.ts
+/api/invoices/reminders/cron	POST	2	0	2	2	0	reminderlab	app/api/invoices/reminders/cron/route.ts
+/api/invoices	GET	2	0	2	1	0	endpoints, recovery	app/api/invoices/route.ts
+/api/invoices	POST	9	0	9	9	5	grundprov, followup, sales, customerlife, accrualcycle	app/api/invoices/route.ts
+/api/invoices/self-billed	POST	2	0	2	2	0	sales	app/api/invoices/self-billed/route.ts
+/api/kpi/preferences	GET	6	0	6	5	0	endpoints, onboarding	app/api/kpi/preferences/route.ts
+/api/kpi/preferences	PUT	3	0	3	3	2	onboarding	app/api/kpi/preferences/route.ts
+/api/legal/accept	POST	7	2	9	8	0	control, onboarding, pending, teamui, termsui	app/api/legal/accept/route.ts
+/api/log	POST	1	0	1	1	0	providerstates	app/api/log/route.ts
+/api/mcp-oauth/authorize	GET	0	0	0	0	0		app/api/mcp-oauth/authorize/route.ts
+/api/mcp-oauth/authorize	POST	0	0	0	0	0		app/api/mcp-oauth/authorize/route.ts
+/api/mcp-oauth/register	POST	0	0	0	0	0		app/api/mcp-oauth/register/route.ts
+/api/mcp-oauth/token	POST	0	0	0	0	0		app/api/mcp-oauth/token/route.ts
+/api/onboarding/complete-core	POST	5	10	15	15	0	onboarding, workspaceui	app/api/onboarding/complete-core/route.ts
+/api/onboarding/select-path	POST	6	10	16	16	0	onboarding, workspaceui	app/api/onboarding/select-path/route.ts
+/api/payment-initiations/[id]/status-report	POST	6	0	6	6	0	transfers	app/api/payment-initiations/[id]/status-report/route.ts
+/api/payment-initiations	GET	2	0	2	1	0	endpoints, transfers	app/api/payment-initiations/route.ts
+/api/pending-operations/[id]/commit	POST	4	0	4	4	1	pending	app/api/pending-operations/[id]/commit/route.ts
+/api/pending-operations/[id]/reject	POST	3	0	3	3	0	pending	app/api/pending-operations/[id]/reject/route.ts
+/api/pending-operations/[id]	PATCH	5	0	5	5	2	pending	app/api/pending-operations/[id]/route.ts
+/api/pending-operations/bulk-commit	POST	3	0	3	3	0	pending	app/api/pending-operations/bulk-commit/route.ts
+/api/pending-operations	GET	6	0	6	5	0	endpoints, pending	app/api/pending-operations/route.ts
+/api/peppol/inbound	POST	0	0	0	0	0		app/api/peppol/inbound/route.ts
+/api/platform/companies/[companyId]/founder-verification	POST	0	0	0	0	0		app/api/platform/companies/[companyId]/founder-verification/route.ts
+/api/platform/companies/[companyId]/troubleshooting	GET	1	0	1	1	0	officelocal	app/api/platform/companies/[companyId]/troubleshooting/route.ts
+/api/public/company-lookup	POST	5	0	5	5	0	providerstates, registrylocal	app/api/public/company-lookup/route.ts
+/api/public/price-plan	GET	8	0	8	8	0	prices	app/api/public/price-plan/route.ts
+/api/reconciliation/bank/link	POST	1	0	1	1	0	banking	app/api/reconciliation/bank/link/route.ts
+/api/reconciliation/bank/mark-opening-balance	POST	4	0	4	4	0	batchbook	app/api/reconciliation/bank/mark-opening-balance/route.ts
+/api/reconciliation/bank/run	POST	1	0	1	1	0	banking	app/api/reconciliation/bank/run/route.ts
+/api/reconciliation/bank/status	GET	12	0	12	11	0	followup, banking, batchbook	app/api/reconciliation/bank/status/route.ts
+/api/reconciliation/bank/unlink	POST	2	0	2	2	0	banking	app/api/reconciliation/bank/unlink/route.ts
+/api/reconciliation/bank/unmatched-entries	GET	7	0	7	6	0	endpoints, systems, banking, batchbook	app/api/reconciliation/bank/unmatched-entries/route.ts
+/api/reports/ar-ledger/customer/[customerId]/invoices	GET	2	0	2	1	0	endpoints, readback	app/api/reports/ar-ledger/customer/[customerId]/invoices/route.ts
+/api/reports/ar-ledger	GET	4	0	4	3	0	endpoints, readback, batchbook, finlocal	app/api/reports/ar-ledger/route.ts
+/api/reports/ar-ledger/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/ar-ledger/xlsx/route.ts
+/api/reports/audit-trail	GET	3	0	3	1	0	endpoints, followup, readback	app/api/reports/audit-trail/route.ts
+/api/reports/avgifter-basis	GET	2	0	2	1	0	endpoints, readback	app/api/reports/avgifter-basis/route.ts
+/api/reports/balance-sheet/pdf	GET	4	0	4	1	0	endpoints, followup, control	app/api/reports/balance-sheet/pdf/route.ts
+/api/reports/balance-sheet	GET	8	18	26	25	0	endpoints, control, periods, closing, datebuttons	app/api/reports/balance-sheet/route.ts
+/api/reports/balance-sheet/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/balance-sheet/xlsx/route.ts
+/api/reports/balansrapport/pdf	GET	2	0	2	1	0	endpoints, readback	app/api/reports/balansrapport/pdf/route.ts
+/api/reports/balansrapport	GET	10	20	30	29	0	grundprov, endpoints, datebuttons	app/api/reports/balansrapport/route.ts
+/api/reports/balansrapport/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/balansrapport/xlsx/route.ts
+/api/reports/continuity-check	GET	6	0	6	5	0	endpoints, control, periods	app/api/reports/continuity-check/route.ts
+/api/reports/full-archive	GET	8	0	8	8	2	archive, estimates	app/api/reports/full-archive/route.ts
+/api/reports/general-ledger	GET	9	0	9	8	0	endpoints, corrections, periods, closing	app/api/reports/general-ledger/route.ts
+/api/reports/general-ledger/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/general-ledger/xlsx/route.ts
+/api/reports/income-statement/pdf	GET	2	1	3	2	0	endpoints, readback, datebuttons	app/api/reports/income-statement/pdf/route.ts
+/api/reports/income-statement	GET	2	32	34	33	0	endpoints, readback, datebuttons	app/api/reports/income-statement/route.ts
+/api/reports/income-statement/xlsx	GET	2	1	3	2	0	endpoints, readback, datebuttons	app/api/reports/income-statement/xlsx/route.ts
+/api/reports/ink2	GET	5	0	5	4	0	endpoints, closing, annualfix	app/api/reports/ink2/route.ts
+/api/reports/journal-register	GET	2	0	2	1	0	endpoints, readback	app/api/reports/journal-register/route.ts
+/api/reports/journal-register/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/journal-register/xlsx/route.ts
+/api/reports/kassaflodesanalys/pdf	GET	2	0	2	1	0	endpoints, readback	app/api/reports/kassaflodesanalys/pdf/route.ts
+/api/reports/kassaflodesanalys	GET	2	0	2	1	0	endpoints, readback	app/api/reports/kassaflodesanalys/route.ts
+/api/reports/kpi	GET	2	0	2	1	0	endpoints, readback	app/api/reports/kpi/route.ts
+/api/reports/kpi/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/kpi/xlsx/route.ts
+/api/reports/monthly-breakdown	GET	2	0	2	1	0	endpoints, readback	app/api/reports/monthly-breakdown/route.ts
+/api/reports/monthly-breakdown/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/monthly-breakdown/xlsx/route.ts
+/api/reports/ne-bilaga	GET	4	0	4	3	1	endpoints, sole	app/api/reports/ne-bilaga/route.ts
+/api/reports/periodisk-sammanstallning/csv	GET	3	0	3	1	0	endpoints, followup, sole	app/api/reports/periodisk-sammanstallning/csv/route.ts
+/api/reports/periodisk-sammanstallning	GET	3	0	3	1	0	endpoints, followup, readback	app/api/reports/periodisk-sammanstallning/route.ts
+/api/reports/resultatrapport/pdf	GET	2	0	2	1	0	endpoints, readback	app/api/reports/resultatrapport/pdf/route.ts
+/api/reports/resultatrapport	GET	26	22	48	47	0	grundprov, endpoints, control, recovery, periods, closing, accrualcycle, batchbook, annualfix, datebuttons	app/api/reports/resultatrapport/route.ts
+/api/reports/resultatrapport/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/resultatrapport/xlsx/route.ts
+/api/reports/salary-journal	GET	2	0	2	1	0	endpoints, readback	app/api/reports/salary-journal/route.ts
+/api/reports/salary-journal/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/salary-journal/xlsx/route.ts
+/api/reports/sie-export	GET	10	0	10	10	0	totals, control, periods, siecycle	app/api/reports/sie-export/route.ts
+/api/reports/supplier-ledger	GET	2	0	2	1	0	endpoints, readback	app/api/reports/supplier-ledger/route.ts
+/api/reports/supplier-ledger/supplier/[supplierId]/invoices	GET	2	0	2	1	0	endpoints, readback	app/api/reports/supplier-ledger/supplier/[supplierId]/invoices/route.ts
+/api/reports/supplier-ledger/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/supplier-ledger/xlsx/route.ts
+/api/reports/trial-balance/account/[accountNumber]/sources	GET	2	0	2	1	0	endpoints, readback	app/api/reports/trial-balance/account/[accountNumber]/sources/route.ts
+/api/reports/trial-balance	GET	8	0	8	7	0	endpoints, control, periods	app/api/reports/trial-balance/route.ts
+/api/reports/trial-balance/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/trial-balance/xlsx/route.ts
+/api/reports/vacation-liability	GET	2	0	2	1	0	endpoints, readback	app/api/reports/vacation-liability/route.ts
+/api/reports/vat-declaration/rc-basis-gaps/fix	POST	8	0	8	8	2	annualfix	app/api/reports/vat-declaration/rc-basis-gaps/fix/route.ts
+/api/reports/vat-declaration/rc-basis-gaps	GET	10	0	10	9	0	endpoints, readback, annualfix	app/api/reports/vat-declaration/rc-basis-gaps/route.ts
+/api/reports/vat-declaration	GET	15	0	15	14	0	endpoints, readback, annualfix	app/api/reports/vat-declaration/route.ts
+/api/reports/vat-declaration/ruta/[ruta]/sources	GET	5	0	5	4	0	endpoints, readback, annualfix	app/api/reports/vat-declaration/ruta/[ruta]/sources/route.ts
+/api/reports/vat-declaration/xlsx	GET	2	0	2	1	0	endpoints, readback	app/api/reports/vat-declaration/xlsx/route.ts
+/api/salary/employees/[id]/absence	GET	2	0	2	2	0	payroll	app/api/salary/employees/[id]/absence/route.ts
+/api/salary/employees/[id]/absence	POST	13	0	13	13	2	screen, payroll	app/api/salary/employees/[id]/absence/route.ts
+/api/salary/employees/[id]/absence	DELETE	5	0	5	5	0	screen, payroll	app/api/salary/employees/[id]/absence/route.ts
+/api/salary/employees/[id]/benefits/[benefitId]	PATCH	4	0	4	4	0	payroll	app/api/salary/employees/[id]/benefits/[benefitId]/route.ts
+/api/salary/employees/[id]/benefits/[benefitId]	DELETE	1	0	1	1	0	payroll	app/api/salary/employees/[id]/benefits/[benefitId]/route.ts
+/api/salary/employees/[id]/benefits	GET	1	0	1	1	0	payroll	app/api/salary/employees/[id]/benefits/route.ts
+/api/salary/employees/[id]/benefits	POST	2	0	2	2	0	payroll	app/api/salary/employees/[id]/benefits/route.ts
+/api/salary/employees/[id]	GET	3	0	3	3	1	payroll, wageapi	app/api/salary/employees/[id]/route.ts
+/api/salary/employees/[id]	PATCH	5	0	5	5	0	payroll, sliplocal	app/api/salary/employees/[id]/route.ts
+/api/salary/employees/[id]	DELETE	3	0	3	3	0	screen, payroll, wageapi	app/api/salary/employees/[id]/route.ts
+/api/salary/employees/[id]/worked-hours/batch	POST	2	0	2	2	0	payroll	app/api/salary/employees/[id]/worked-hours/batch/route.ts
+/api/salary/employees/[id]/worked-hours	GET	3	0	3	3	0	payroll	app/api/salary/employees/[id]/worked-hours/route.ts
+/api/salary/employees/[id]/worked-hours	POST	7	0	7	7	0	payroll	app/api/salary/employees/[id]/worked-hours/route.ts
+/api/salary/employees/[id]/worked-hours	DELETE	2	0	2	2	0	payroll	app/api/salary/employees/[id]/worked-hours/route.ts
+/api/salary/employees	GET	4	0	4	3	0	endpoints, payroll	app/api/salary/employees/route.ts
+/api/salary/employees	POST	11	0	11	11	0	payroll, screen, payroll, wageapi, taxlocal, sliplocal	app/api/salary/employees/route.ts
+/api/salary/ku/[year]	GET	3	0	3	2	0	endpoints, payroll	app/api/salary/ku/[year]/route.ts
+/api/salary/payroll-config/[year]	GET	3	0	3	2	0	endpoints, payroll	app/api/salary/payroll-config/[year]/route.ts
+/api/salary/runs/[id]/agi/submit	POST	0	0	0	0	0		app/api/salary/runs/[id]/agi/submit/route.ts
+/api/salary/runs/[id]/agi/xml	GET	5	0	5	5	1	payroll, retest, wageapi, taxlocal	app/api/salary/runs/[id]/agi/xml/route.ts
+/api/salary/runs/[id]/approve	POST	4	0	4	4	0	payroll, taxlocal, sliplocal	app/api/salary/runs/[id]/approve/route.ts
+/api/salary/runs/[id]/book	POST	3	0	3	3	0	payroll, taxlocal	app/api/salary/runs/[id]/book/route.ts
+/api/salary/runs/[id]/calculate	POST	28	0	28	28	0	payroll, screen, payroll, taxlocal, sliplocal	app/api/salary/runs/[id]/calculate/route.ts
+/api/salary/runs/[id]/correct	POST	2	0	2	2	0	wageapi	app/api/salary/runs/[id]/correct/route.ts
+/api/salary/runs/[id]/employees/[employeeId]	GET	1	0	1	1	0	payroll	app/api/salary/runs/[id]/employees/[employeeId]/route.ts
+/api/salary/runs/[id]/employees/[employeeId]	PATCH	6	0	6	6	0	payroll, taxlocal	app/api/salary/runs/[id]/employees/[employeeId]/route.ts
+/api/salary/runs/[id]/employees/[employeeId]	DELETE	2	0	2	2	0	payroll	app/api/salary/runs/[id]/employees/[employeeId]/route.ts
+/api/salary/runs/[id]/employees	POST	14	0	14	14	0	payroll, screen, payroll, wageapi, taxlocal, sliplocal	app/api/salary/runs/[id]/employees/route.ts
+/api/salary/runs/[id]/lines/[lineId]	PATCH	1	0	1	1	0	payroll	app/api/salary/runs/[id]/lines/[lineId]/route.ts
+/api/salary/runs/[id]/lines/[lineId]	DELETE	2	0	2	2	0	payroll	app/api/salary/runs/[id]/lines/[lineId]/route.ts
+/api/salary/runs/[id]/lines	POST	3	0	3	3	0	payroll	app/api/salary/runs/[id]/lines/route.ts
+/api/salary/runs/[id]/paid	POST	3	0	3	3	0	payroll, taxlocal	app/api/salary/runs/[id]/paid/route.ts
+/api/salary/runs/[id]/payment/bg-lb	GET	1	0	1	1	0	payroll	app/api/salary/runs/[id]/payment/bg-lb/route.ts
+/api/salary/runs/[id]/payment/pain001	GET	1	0	1	1	0	payroll	app/api/salary/runs/[id]/payment/pain001/route.ts
+/api/salary/runs/[id]/payslips/[employeeId]/pdf	GET	10	0	10	10	1	payroll, payroll, sliplocal	app/api/salary/runs/[id]/payslips/[employeeId]/pdf/route.ts
+/api/salary/runs/[id]/payslips/send	POST	1	0	1	1	1	sliplocal	app/api/salary/runs/[id]/payslips/send/route.ts
+/api/salary/runs/[id]/preview	GET	9	0	9	9	0	screen, payroll	app/api/salary/runs/[id]/preview/route.ts
+/api/salary/runs/[id]/revert	POST	4	0	4	4	0	screen, payroll	app/api/salary/runs/[id]/revert/route.ts
+/api/salary/runs/[id]/review	POST	7	0	7	7	0	payroll, screen, payroll, taxlocal, sliplocal	app/api/salary/runs/[id]/review/route.ts
+/api/salary/runs/[id]	GET	2	0	2	2	0	payroll	app/api/salary/runs/[id]/route.ts
+/api/salary/runs/[id]	PATCH	2	0	2	2	1	payroll	app/api/salary/runs/[id]/route.ts
+/api/salary/runs/[id]	DELETE	3	0	3	3	0	screen, payroll	app/api/salary/runs/[id]/route.ts
+/api/salary/runs	GET	4	0	4	3	0	endpoints, recovery, payroll	app/api/salary/runs/route.ts
+/api/salary/runs	POST	7	0	7	7	0	payroll, screen, payroll, taxlocal, sliplocal	app/api/salary/runs/route.ts
+/api/salary/tax-tables/kommuner	GET	1	0	1	1	1	providerstates	app/api/salary/tax-tables/kommuner/route.ts
+/api/salary/tax-tables/lookup	GET	1	0	1	1	0	payroll	app/api/salary/tax-tables/lookup/route.ts
+/api/salary/tax-tables/status	GET	2	0	2	1	0	endpoints, readback	app/api/salary/tax-tables/status/route.ts
+/api/sandbox/cleanup/cron	GET	2	0	2	2	0	jobcycle	app/api/sandbox/cleanup/cron/route.ts
+/api/sandbox/seed	POST	0	2	2	2	2	demoui	app/api/sandbox/seed/route.ts
+/api/settings/api-keys/[id]	DELETE	13	0	13	13	0	registry, preview, read, documents, journalapi, bankfile, matchapi, wageapi, customerlife, yearapi, yearopen, finlocal, outbox	app/api/settings/api-keys/[id]/route.ts
+/api/settings/api-keys	GET	13	0	13	13	0	registry, preview, read, documents, journalapi, bankfile, matchapi, wageapi, customerlife, yearapi, yearopen, finlocal, outbox	app/api/settings/api-keys/route.ts
+/api/settings/api-keys	POST	13	0	13	13	0	registry, preview, read, documents, journalapi, bankfile, matchapi, wageapi, customerlife, yearapi, yearopen, finlocal, outbox	app/api/settings/api-keys/route.ts
+/api/settings/booking-templates/[id]	PUT	2	0	2	2	0	planning	app/api/settings/booking-templates/[id]/route.ts
+/api/settings/booking-templates/[id]/touch	POST	3	0	3	3	0	planning	app/api/settings/booking-templates/[id]/touch/route.ts
+/api/settings/booking-templates/export	GET	3	0	3	2	0	endpoints, planning	app/api/settings/booking-templates/export/route.ts
+/api/settings/booking-templates/import	POST	2	0	2	2	0	planning	app/api/settings/booking-templates/import/route.ts
+/api/settings/booking-templates	GET	9	0	9	8	0	endpoints, planning	app/api/settings/booking-templates/route.ts
+/api/settings/booking-templates	POST	3	0	3	3	0	planning	app/api/settings/booking-templates/route.ts
+/api/settings/booking-templates	DELETE	4	0	4	4	0	planning	app/api/settings/booking-templates/route.ts
+/api/settings/counterparty-templates	GET	4	0	4	3	0	endpoints, planning	app/api/settings/counterparty-templates/route.ts
+/api/settings/counterparty-templates	DELETE	2	0	2	2	0	planning	app/api/settings/counterparty-templates/route.ts
+/api/settings/logo	POST	1	0	1	1	0	planning	app/api/settings/logo/route.ts
+/api/settings/logo	DELETE	1	0	1	1	0	onboarding	app/api/settings/logo/route.ts
+/api/settings/oauth-clients/[id]	DELETE	0	0	0	0	0		app/api/settings/oauth-clients/[id]/route.ts
+/api/settings/oauth-clients	GET	1	0	1	1	0	details	app/api/settings/oauth-clients/route.ts
+/api/settings/oauth-clients	POST	0	0	0	0	0		app/api/settings/oauth-clients/route.ts
+/api/settings	GET	5	0	5	4	0	endpoints, planning, onboarding	app/api/settings/route.ts
+/api/settings	PUT	10	9	19	19	7	planning, onboarding, taxlocal, registrylocal, taxview, taxsave	app/api/settings/route.ts
+/api/skatteverket/sysorg/moms/validate	POST	0	2	2	2	0	taxview	app/api/skatteverket/sysorg/moms/validate/route.ts
+/api/skatteverket/sysorg/status	GET	0	1	1	1	0	taxview	app/api/skatteverket/sysorg/status/route.ts
+/api/skatteverket/sysorg/token-test	POST	0	0	0	0	0		app/api/skatteverket/sysorg/token-test/route.ts
+/api/skatteverket/tax-payments/[period]/mark-paid	POST	4	0	4	4	0	taxlocal	app/api/skatteverket/tax-payments/[period]/mark-paid/route.ts
+/api/skatteverket/tax-payments/[period]/payment-file	GET	7	0	7	7	0	taxlocal	app/api/skatteverket/tax-payments/[period]/payment-file/route.ts
+/api/skatteverket/tax-payments/[period]	GET	7	0	7	7	0	taxlocal	app/api/skatteverket/tax-payments/[period]/route.ts
+/api/stripe/webhook	POST	0	0	0	0	0		app/api/stripe/webhook/route.ts
+/api/supplier-invoices/[id]/approve	POST	2	0	2	2	0	grundprov, supplier	app/api/supplier-invoices/[id]/approve/route.ts
+/api/supplier-invoices/[id]/credit	POST	5	0	5	5	0	supplier, accrualcycle	app/api/supplier-invoices/[id]/credit/route.ts
+/api/supplier-invoices/[id]/link-to-voucher	POST	5	0	5	5	0	journalapi	app/api/supplier-invoices/[id]/link-to-voucher/route.ts
+/api/supplier-invoices/[id]/mark-paid/preview	GET	4	0	4	4	0	details	app/api/supplier-invoices/[id]/mark-paid/preview/route.ts
+/api/supplier-invoices/[id]/mark-paid	POST	2	0	2	2	0	grundprov	app/api/supplier-invoices/[id]/mark-paid/route.ts
+/api/supplier-invoices/[id]	GET	3	4	7	7	0	details, supplier, expenseui	app/api/supplier-invoices/[id]/route.ts
+/api/supplier-invoices/[id]	PUT	4	2	6	6	0	supplier, expenseui	app/api/supplier-invoices/[id]/route.ts
+/api/supplier-invoices/[id]	DELETE	2	2	4	4	0	supplier, expenseui	app/api/supplier-invoices/[id]/route.ts
+/api/supplier-invoices/[id]/uncredit	POST	3	0	3	3	0	supplier	app/api/supplier-invoices/[id]/uncredit/route.ts
+/api/supplier-invoices/[id]/voucher-candidates	GET	5	0	5	5	0	details, journalapi	app/api/supplier-invoices/[id]/voucher-candidates/route.ts
+/api/supplier-invoices/booking-proposal	GET	1	0	1	1	0	details	app/api/supplier-invoices/booking-proposal/route.ts
+/api/supplier-invoices/payment-file	POST	8	0	8	8	1	transfers	app/api/supplier-invoices/payment-file/route.ts
+/api/supplier-invoices	GET	2	0	2	1	0	endpoints, readback	app/api/supplier-invoices/route.ts
+/api/supplier-invoices	POST	9	23	32	32	0	grundprov, supplier, accrualcycle, expenseui, mealrows	app/api/supplier-invoices/route.ts
+/api/suppliers/[id]	GET	4	0	4	3	0	endpoints, systems, retest, importui	app/api/suppliers/[id]/route.ts
+/api/suppliers/[id]	PUT	1	0	1	1	0	retest	app/api/suppliers/[id]/route.ts
+/api/suppliers/[id]	DELETE	3	0	3	3	0	systems, retest, importui	app/api/suppliers/[id]/route.ts
+/api/suppliers	GET	3	0	3	2	0	grundprov, endpoints, followup	app/api/suppliers/route.ts
+/api/suppliers	POST	4	3	7	7	0	grundprov, systems, retest, accrualcycle, expenseui, mealrows	app/api/suppliers/route.ts
+/api/support/contact	POST	1	0	1	1	0	providerstates	app/api/support/contact/route.ts
+/api/tax-deadlines/cron	GET	2	0	2	2	0	jobcycle	app/api/tax-deadlines/cron/route.ts
+/api/tax-deadlines/generate	POST	2	0	2	2	2	taxlocal	app/api/tax-deadlines/generate/route.ts
+/api/team/accept	GET	3	2	5	5	0	teamui, joinui	app/api/team/accept/route.ts
+/api/team/accept	POST	3	0	3	3	0	teamui	app/api/team/accept/route.ts
+/api/team/invite/[id]	DELETE	1	0	1	1	0	invitelocal	app/api/team/invite/[id]/route.ts
+/api/team/invite	POST	1	0	1	1	0	invitelocal	app/api/team/invite/route.ts
+/api/team/members/[id]	DELETE	1	0	1	1	0	invitelocal	app/api/team/members/[id]/route.ts
+/api/team/members	GET	5	0	5	4	0	endpoints, teamui, readback, invitelocal	app/api/team/members/route.ts
+/api/transactions/[id]/attach-document	POST	4	0	4	4	0	transactions	app/api/transactions/[id]/attach-document/route.ts
+/api/transactions/[id]/attach-document	DELETE	2	0	2	2	0	transactions	app/api/transactions/[id]/attach-document/route.ts
+/api/transactions/[id]/automation	GET	3	0	3	3	0	transactions	app/api/transactions/[id]/automation/route.ts
+/api/transactions/[id]/book	POST	4	0	4	4	0	banking	app/api/transactions/[id]/book/route.ts
+/api/transactions/[id]/categorize	POST	3	0	3	3	0	banking	app/api/transactions/[id]/categorize/route.ts
+/api/transactions/[id]/duplicate-payment-check	GET	3	0	3	3	0	transactions, banking	app/api/transactions/[id]/duplicate-payment-check/route.ts
+/api/transactions/[id]/ignore	POST	3	0	3	3	0	transactions, batchbook	app/api/transactions/[id]/ignore/route.ts
+/api/transactions/[id]/ignore	DELETE	2	0	2	2	0	transactions	app/api/transactions/[id]/ignore/route.ts
+/api/transactions/[id]/link-journal-entry	POST	2	0	2	2	0	banking	app/api/transactions/[id]/link-journal-entry/route.ts
+/api/transactions/[id]/match-batch	POST	6	0	6	6	0	banking	app/api/transactions/[id]/match-batch/route.ts
+/api/transactions/[id]/match-invoice/preview	GET	4	0	4	4	0	transactions, banking	app/api/transactions/[id]/match-invoice/preview/route.ts
+/api/transactions/[id]/match-invoice	POST	5	0	5	5	0	banking, batchbook	app/api/transactions/[id]/match-invoice/route.ts
+/api/transactions/[id]/match-supplier-invoice/preview	GET	3	0	3	3	0	transactions, banking	app/api/transactions/[id]/match-supplier-invoice/preview/route.ts
+/api/transactions/[id]/match-supplier-invoice	POST	2	0	2	2	0	banking	app/api/transactions/[id]/match-supplier-invoice/route.ts
+/api/transactions/[id]/refresh-exchange-rate	POST	2	0	2	2	0	transactions	app/api/transactions/[id]/refresh-exchange-rate/route.ts
+/api/transactions/[id]	DELETE	4	0	4	4	0	transactions	app/api/transactions/[id]/route.ts
+/api/transactions/[id]	PATCH	5	0	5	5	0	transactions	app/api/transactions/[id]/route.ts
+/api/transactions/[id]/uncategorize	POST	1	0	1	1	0	banking	app/api/transactions/[id]/uncategorize/route.ts
+/api/transactions/batch-match-invoices	POST	5	0	5	5	0	batchbook	app/api/transactions/batch-match-invoices/route.ts
+/api/transactions/bulk-book	POST	4	0	4	4	0	banking	app/api/transactions/bulk-book/route.ts
+/api/transactions/create-from-document	POST	3	0	3	3	0	transactions	app/api/transactions/create-from-document/route.ts
+/api/transactions	GET	33	0	33	32	0	endpoints, transactions, banking	app/api/transactions/route.ts
+/api/transactions	POST	30	0	30	30	0	transactions, banking, archive, batchbook	app/api/transactions/route.ts
+/api/transactions/suggest-categories	POST	2	0	2	2	0	transactions	app/api/transactions/suggest-categories/route.ts
+/api/user/locale	POST	3	0	3	3	0	onboarding	app/api/user/locale/route.ts
+/api/v1/companies/[companyId]/accounts	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/accounts/route.ts
+/api/v1/companies/[companyId]/articles/[id]	GET	2	0	2	2	0	registry, read	app/api/v1/companies/[companyId]/articles/[id]/route.ts
+/api/v1/companies/[companyId]/articles/[id]	PATCH	1	0	1	1	0	registry	app/api/v1/companies/[companyId]/articles/[id]/route.ts
+/api/v1/companies/[companyId]/articles/[id]	DELETE	1	0	1	1	0	registry	app/api/v1/companies/[companyId]/articles/[id]/route.ts
+/api/v1/companies/[companyId]/articles	GET	15	0	15	15	0	registry, read	app/api/v1/companies/[companyId]/articles/route.ts
+/api/v1/companies/[companyId]/articles	POST	4	0	4	4	0	registry	app/api/v1/companies/[companyId]/articles/route.ts
+/api/v1/companies/[companyId]/audit-logs	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/audit-logs/route.ts
+/api/v1/companies/[companyId]/bank-connections	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/bank-connections/route.ts
+/api/v1/companies/[companyId]/bankgiro-applications	GET	3	0	3	3	0	read, finlocal	app/api/v1/companies/[companyId]/bankgiro-applications/route.ts
+/api/v1/companies/[companyId]/bankgiro-applications	POST	9	0	9	9	0	finlocal	app/api/v1/companies/[companyId]/bankgiro-applications/route.ts
+/api/v1/companies/[companyId]/compliance/check	GET	3	0	3	3	0	read, yearapi, yearopen	app/api/v1/companies/[companyId]/compliance/check/route.ts
+/api/v1/companies/[companyId]/customers/[id]	GET	3	0	3	3	3	read, customerlife	app/api/v1/companies/[companyId]/customers/[id]/route.ts
+/api/v1/companies/[companyId]/customers/[id]	PATCH	6	0	6	6	3	customerlife	app/api/v1/companies/[companyId]/customers/[id]/route.ts
+/api/v1/companies/[companyId]/customers/[id]	DELETE	4	0	4	4	1	customerlife	app/api/v1/companies/[companyId]/customers/[id]/route.ts
+/api/v1/companies/[companyId]/customers/bulk-create	POST	1	0	1	1	0	registry	app/api/v1/companies/[companyId]/customers/bulk-create/route.ts
+/api/v1/companies/[companyId]/customers	GET	6	0	6	6	6	registry, read, customerlife	app/api/v1/companies/[companyId]/customers/route.ts
+/api/v1/companies/[companyId]/customers	POST	5	0	5	5	2	registry, customerlife	app/api/v1/companies/[companyId]/customers/route.ts
+/api/v1/companies/[companyId]/documents/[id]/download	GET	1	0	1	1	0	documents	app/api/v1/companies/[companyId]/documents/[id]/download/route.ts
+/api/v1/companies/[companyId]/documents/[id]/link	POST	1	0	1	1	0	documents	app/api/v1/companies/[companyId]/documents/[id]/link/route.ts
+/api/v1/companies/[companyId]/documents	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/documents/route.ts
+/api/v1/companies/[companyId]/documents	POST	1	0	1	1	0	documents	app/api/v1/companies/[companyId]/documents/route.ts
+/api/v1/companies/[companyId]/employees/[id]	GET	2	0	2	2	0	read, wageapi	app/api/v1/companies/[companyId]/employees/[id]/route.ts
+/api/v1/companies/[companyId]/employees/[id]	PATCH	1	0	1	1	0	wageapi	app/api/v1/companies/[companyId]/employees/[id]/route.ts
+/api/v1/companies/[companyId]/employees/[id]	DELETE	2	0	2	2	0	wageapi	app/api/v1/companies/[companyId]/employees/[id]/route.ts
+/api/v1/companies/[companyId]/employees	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/employees/route.ts
+/api/v1/companies/[companyId]/employees	POST	2	0	2	2	0	wageapi	app/api/v1/companies/[companyId]/employees/route.ts
+/api/v1/companies/[companyId]/events	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/events/route.ts
+/api/v1/companies/[companyId]/fiscal-periods/[id]/close	POST	7	0	7	7	0	yearapi, yearopen	app/api/v1/companies/[companyId]/fiscal-periods/[id]/close/route.ts
+/api/v1/companies/[companyId]/fiscal-periods/[id]/currency-revaluation	POST	2	0	2	2	0	yearapi, yearopen	app/api/v1/companies/[companyId]/fiscal-periods/[id]/currency-revaluation/route.ts
+/api/v1/companies/[companyId]/fiscal-periods/[id]/lock	POST	2	0	2	2	0	yearapi	app/api/v1/companies/[companyId]/fiscal-periods/[id]/lock/route.ts
+/api/v1/companies/[companyId]/fiscal-periods/[id]/opening-balances	POST	1	0	1	1	0	yearopen	app/api/v1/companies/[companyId]/fiscal-periods/[id]/opening-balances/route.ts
+/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end	POST	6	0	6	6	0	yearapi, yearopen	app/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end/route.ts
+/api/v1/companies/[companyId]/fiscal-periods	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/fiscal-periods/route.ts
+/api/v1/companies/[companyId]/imports/bank	POST	4	0	4	4	0	bankfile	app/api/v1/companies/[companyId]/imports/bank/route.ts
+/api/v1/companies/[companyId]/imports/sie	POST	6	0	6	6	0	yearapi, yearopen	app/api/v1/companies/[companyId]/imports/sie/route.ts
+/api/v1/companies/[companyId]/invoice-financing/applications/[id]/accept	POST	7	0	7	7	0	finlocal	app/api/v1/companies/[companyId]/invoice-financing/applications/[id]/accept/route.ts
+/api/v1/companies/[companyId]/invoice-financing/applications/[id]/cancel	POST	3	0	3	3	0	finlocal	app/api/v1/companies/[companyId]/invoice-financing/applications/[id]/cancel/route.ts
+/api/v1/companies/[companyId]/invoice-financing/applications/[id]	GET	6	0	6	6	0	finlocal	app/api/v1/companies/[companyId]/invoice-financing/applications/[id]/route.ts
+/api/v1/companies/[companyId]/invoice-financing/applications	GET	2	0	2	2	0	read, finlocal	app/api/v1/companies/[companyId]/invoice-financing/applications/route.ts
+/api/v1/companies/[companyId]/invoice-financing/applications	POST	7	0	7	7	0	finlocal	app/api/v1/companies/[companyId]/invoice-financing/applications/route.ts
+/api/v1/companies/[companyId]/invoices/[id]/credit	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/invoices/[id]/credit/route.ts
+/api/v1/companies/[companyId]/invoices/[id]/mark-paid	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/invoices/[id]/mark-paid/route.ts
+/api/v1/companies/[companyId]/invoices/[id]/mark-sent	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/invoices/[id]/mark-sent/route.ts
+/api/v1/companies/[companyId]/invoices/[id]/pdf	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/invoices/[id]/pdf/route.ts
+/api/v1/companies/[companyId]/invoices/[id]	GET	1	0	1	1	1	read	app/api/v1/companies/[companyId]/invoices/[id]/route.ts
+/api/v1/companies/[companyId]/invoices/[id]	PATCH	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/invoices/[id]/route.ts
+/api/v1/companies/[companyId]/invoices/[id]/send	POST	6	0	6	6	6	outbox	app/api/v1/companies/[companyId]/invoices/[id]/send/route.ts
+/api/v1/companies/[companyId]/invoices/bulk-create	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/invoices/bulk-create/route.ts
+/api/v1/companies/[companyId]/invoices	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/invoices/route.ts
+/api/v1/companies/[companyId]/invoices	POST	1	0	1	1	1	preview	app/api/v1/companies/[companyId]/invoices/route.ts
+/api/v1/companies/[companyId]/journal-entries/[id]/commit	POST	18	0	18	18	0	journalapi	app/api/v1/companies/[companyId]/journal-entries/[id]/commit/route.ts
+/api/v1/companies/[companyId]/journal-entries/[id]/correct	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/journal-entries/[id]/correct/route.ts
+/api/v1/companies/[companyId]/journal-entries/[id]/reverse	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/journal-entries/[id]/reverse/route.ts
+/api/v1/companies/[companyId]/journal-entries/[id]	GET	7	0	7	7	0	read, journalapi	app/api/v1/companies/[companyId]/journal-entries/[id]/route.ts
+/api/v1/companies/[companyId]/journal-entries/batch-create	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/journal-entries/batch-create/route.ts
+/api/v1/companies/[companyId]/journal-entries	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/journal-entries/route.ts
+/api/v1/companies/[companyId]/journal-entries	POST	17	0	17	17	0	preview, journalapi	app/api/v1/companies/[companyId]/journal-entries/route.ts
+/api/v1/companies/[companyId]/reconciliation/bank/run	POST	1	0	1	1	0	bankfile	app/api/v1/companies/[companyId]/reconciliation/bank/run/route.ts
+/api/v1/companies/[companyId]/reconciliation/bank/status	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reconciliation/bank/status/route.ts
+/api/v1/companies/[companyId]/reports/ar-ledger	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/ar-ledger/route.ts
+/api/v1/companies/[companyId]/reports/avgifter-basis	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/avgifter-basis/route.ts
+/api/v1/companies/[companyId]/reports/balance-sheet	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/balance-sheet/route.ts
+/api/v1/companies/[companyId]/reports/continuity-check	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/continuity-check/route.ts
+/api/v1/companies/[companyId]/reports/general-ledger	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/general-ledger/route.ts
+/api/v1/companies/[companyId]/reports/income-statement	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/income-statement/route.ts
+/api/v1/companies/[companyId]/reports/journal-register	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/journal-register/route.ts
+/api/v1/companies/[companyId]/reports/monthly-breakdown	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/monthly-breakdown/route.ts
+/api/v1/companies/[companyId]/reports/salary-journal	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/salary-journal/route.ts
+/api/v1/companies/[companyId]/reports/sie-export	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/sie-export/route.ts
+/api/v1/companies/[companyId]/reports/supplier-ledger	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/supplier-ledger/route.ts
+/api/v1/companies/[companyId]/reports/trial-balance	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/trial-balance/route.ts
+/api/v1/companies/[companyId]/reports/vacation-liability	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/vacation-liability/route.ts
+/api/v1/companies/[companyId]/reports/vat-declaration	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/reports/vat-declaration/route.ts
+/api/v1/companies/[companyId]	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/route.ts
+/api/v1/companies/[companyId]/salary-runs/[id]/approve	POST	4	0	4	4	0	wageapi	app/api/v1/companies/[companyId]/salary-runs/[id]/approve/route.ts
+/api/v1/companies/[companyId]/salary-runs/[id]/book	POST	4	0	4	4	0	wageapi	app/api/v1/companies/[companyId]/salary-runs/[id]/book/route.ts
+/api/v1/companies/[companyId]/salary-runs/[id]/calculate	POST	5	0	5	5	0	wageapi	app/api/v1/companies/[companyId]/salary-runs/[id]/calculate/route.ts
+/api/v1/companies/[companyId]/salary-runs/[id]/generate-agi	POST	2	0	2	2	1	wageapi	app/api/v1/companies/[companyId]/salary-runs/[id]/generate-agi/route.ts
+/api/v1/companies/[companyId]/salary-runs/[id]/mark-paid	POST	3	0	3	3	0	wageapi	app/api/v1/companies/[companyId]/salary-runs/[id]/mark-paid/route.ts
+/api/v1/companies/[companyId]/salary-runs/[id]	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/salary-runs/[id]/route.ts
+/api/v1/companies/[companyId]/salary-runs/[id]	PATCH	2	0	2	2	0	wageapi	app/api/v1/companies/[companyId]/salary-runs/[id]/route.ts
+/api/v1/companies/[companyId]/salary-runs/[id]	DELETE	2	0	2	2	0	wageapi	app/api/v1/companies/[companyId]/salary-runs/[id]/route.ts
+/api/v1/companies/[companyId]/salary-runs	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/salary-runs/route.ts
+/api/v1/companies/[companyId]/salary-runs	POST	5	0	5	5	0	preview, wageapi	app/api/v1/companies/[companyId]/salary-runs/route.ts
+/api/v1/companies/[companyId]/supplier-invoices/[id]/approve	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/supplier-invoices/[id]/approve/route.ts
+/api/v1/companies/[companyId]/supplier-invoices/[id]/credit	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/supplier-invoices/[id]/credit/route.ts
+/api/v1/companies/[companyId]/supplier-invoices/[id]/mark-paid	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/supplier-invoices/[id]/mark-paid/route.ts
+/api/v1/companies/[companyId]/supplier-invoices/[id]	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/supplier-invoices/[id]/route.ts
+/api/v1/companies/[companyId]/supplier-invoices/[id]	PATCH	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/supplier-invoices/[id]/route.ts
+/api/v1/companies/[companyId]/supplier-invoices	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/supplier-invoices/route.ts
+/api/v1/companies/[companyId]/supplier-invoices	POST	1	0	1	1	0	preview	app/api/v1/companies/[companyId]/supplier-invoices/route.ts
+/api/v1/companies/[companyId]/suppliers/[id]	GET	2	0	2	2	0	registry, read	app/api/v1/companies/[companyId]/suppliers/[id]/route.ts
+/api/v1/companies/[companyId]/suppliers/[id]	PATCH	1	0	1	1	0	registry	app/api/v1/companies/[companyId]/suppliers/[id]/route.ts
+/api/v1/companies/[companyId]/suppliers/[id]	DELETE	3	0	3	3	0	registry	app/api/v1/companies/[companyId]/suppliers/[id]/route.ts
+/api/v1/companies/[companyId]/suppliers/bulk-create	POST	1	0	1	1	0	registry	app/api/v1/companies/[companyId]/suppliers/bulk-create/route.ts
+/api/v1/companies/[companyId]/suppliers	GET	15	0	15	15	0	registry, read	app/api/v1/companies/[companyId]/suppliers/route.ts
+/api/v1/companies/[companyId]/suppliers	POST	4	0	4	4	0	registry	app/api/v1/companies/[companyId]/suppliers/route.ts
+/api/v1/companies/[companyId]/tax-submissions	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/tax-submissions/route.ts
+/api/v1/companies/[companyId]/tax-submissions	POST	0	0	0	0	0		app/api/v1/companies/[companyId]/tax-submissions/route.ts
+/api/v1/companies/[companyId]/transactions/[id]/categorize	POST	2	0	2	2	0	bankfile	app/api/v1/companies/[companyId]/transactions/[id]/categorize/route.ts
+/api/v1/companies/[companyId]/transactions/[id]/match-invoice	POST	7	0	7	7	0	matchapi	app/api/v1/companies/[companyId]/transactions/[id]/match-invoice/route.ts
+/api/v1/companies/[companyId]/transactions/[id]/match-supplier-invoice	POST	7	0	7	7	0	matchapi	app/api/v1/companies/[companyId]/transactions/[id]/match-supplier-invoice/route.ts
+/api/v1/companies/[companyId]/transactions/[id]	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/transactions/[id]/route.ts
+/api/v1/companies/[companyId]/transactions/[id]/uncategorize	POST	2	0	2	2	0	bankfile	app/api/v1/companies/[companyId]/transactions/[id]/uncategorize/route.ts
+/api/v1/companies/[companyId]/transactions/batch-categorize	POST	2	0	2	2	0	bankfile	app/api/v1/companies/[companyId]/transactions/batch-categorize/route.ts
+/api/v1/companies/[companyId]/transactions/ingest	POST	4	0	4	4	0	preview, matchapi	app/api/v1/companies/[companyId]/transactions/ingest/route.ts
+/api/v1/companies/[companyId]/transactions	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/transactions/route.ts
+/api/v1/companies/[companyId]/voucher-gap-explanations	POST	1	0	1	1	0	journalapi	app/api/v1/companies/[companyId]/voucher-gap-explanations/route.ts
+/api/v1/companies/[companyId]/webhook-events	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/webhook-events/route.ts
+/api/v1/companies/[companyId]/webhooks/[id]/deliveries	GET	0	0	0	0	0		app/api/v1/companies/[companyId]/webhooks/[id]/deliveries/route.ts
+/api/v1/companies/[companyId]/webhooks/[id]/rotate-secret	POST	0	0	0	0	0		app/api/v1/companies/[companyId]/webhooks/[id]/rotate-secret/route.ts
+/api/v1/companies/[companyId]/webhooks/[id]	GET	0	0	0	0	0		app/api/v1/companies/[companyId]/webhooks/[id]/route.ts
+/api/v1/companies/[companyId]/webhooks/[id]	PATCH	0	0	0	0	0		app/api/v1/companies/[companyId]/webhooks/[id]/route.ts
+/api/v1/companies/[companyId]/webhooks/[id]	DELETE	0	0	0	0	0		app/api/v1/companies/[companyId]/webhooks/[id]/route.ts
+/api/v1/companies/[companyId]/webhooks/[id]/test	POST	0	0	0	0	0		app/api/v1/companies/[companyId]/webhooks/[id]/test/route.ts
+/api/v1/companies/[companyId]/webhooks	GET	1	0	1	1	0	read	app/api/v1/companies/[companyId]/webhooks/route.ts
+/api/v1/companies/[companyId]/webhooks	POST	0	0	0	0	0		app/api/v1/companies/[companyId]/webhooks/route.ts
+/api/v1/companies/[companyId]/year-end/projects	GET	3	0	3	3	0	read, yearapi, yearopen	app/api/v1/companies/[companyId]/year-end/projects/route.ts
+/api/v1/companies/[companyId]/year-end/projects	POST	4	0	4	4	0	yearapi, yearopen	app/api/v1/companies/[companyId]/year-end/projects/route.ts
+/api/v1/companies	GET	1	0	1	1	1	read	app/api/v1/companies/route.ts
+/api/v1/health	GET	1	0	1	1	0	read	app/api/v1/health/route.ts
+/api/v1/openapi.json	GET	1	0	1	1	0	read	app/api/v1/openapi.json/route.ts
+/api/v1/operations/[id]	GET	12	0	12	12	0	bankfile, yearapi, yearopen	app/api/v1/operations/[id]/route.ts
+/api/v1/webhook-deliveries/[id]/retry	POST	0	0	0	0	0		app/api/v1/webhook-deliveries/[id]/retry/route.ts
+/api/vat/validate	POST	2	0	2	2	0	providerstates	app/api/vat/validate/route.ts
+/api/webhooks/dispatch/cron	GET	1	0	1	1	0	jobcycle	app/api/webhooks/dispatch/cron/route.ts
+/api/webhooks/manage/[id]	DELETE	0	0	0	0	0		app/api/webhooks/manage/[id]/route.ts
+/api/webhooks/manage/deliveries/[id]/redeliver	POST	0	0	0	0	0		app/api/webhooks/manage/deliveries/[id]/redeliver/route.ts
+/api/webhooks/manage	GET	1	0	1	1	0	details	app/api/webhooks/manage/route.ts
+/api/webhooks/manage	POST	0	0	0	0	0		app/api/webhooks/manage/route.ts
+/api/worklist/counts	GET	2	0	2	1	0	endpoints, readback	app/api/worklist/counts/route.ts
+/docs/api.md	GET	1	0	1	1	0	details	app/docs/api.md/route.ts
+/docs/api/changelog.md	GET	1	0	1	1	0	redirects	app/docs/api/changelog.md/route.ts
+/docs/api/connect-claude.md	GET	1	0	1	1	0	redirects	app/docs/api/connect-claude.md/route.ts
+/docs/api/cookbook/[slug].md	GET	9	0	9	9	0	redirects	app/docs/api/cookbook/[slug].md/route.ts
+/docs/api/errors.md	GET	1	0	1	1	0	redirects	app/docs/api/errors.md/route.ts
+/docs/api/reference.md	GET	1	0	1	1	0	redirects	app/docs/api/reference.md/route.ts
+/docs/api/reference/[slug].md	GET	27	0	27	27	0	redirects	app/docs/api/reference/[slug].md/route.ts
+/docs/api/versioning.md	GET	1	0	1	1	0	redirects	app/docs/api/versioning.md/route.ts
+/docs/api/webhooks.md	GET	1	0	1	1	0	redirects	app/docs/api/webhooks.md/route.ts
+/llms-full.txt	GET	1	0	1	1	0	redirects	app/llms-full.txt/route.ts
+/llms.txt	GET	1	0	1	1	0	details	app/llms.txt/route.ts

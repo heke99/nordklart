@@ -1,0 +1,113 @@
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nordklart · Samlat fyndregister</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142e36;background:#f4f6f5;font:16px/1.53 system-ui,sans-serif}
+header{background:#0d353a;color:white;padding:2.1rem 0 1.65rem}
+main,.wrap{width:min(1120px,93%);margin:auto}h1{font-size:clamp(2rem,4vw,3rem);margin:.5rem 0;letter-spacing:-.04em;line-height:1.13}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:.81rem;letter-spacing:.08em}
+header p{max-width:79ch;color:#dbefea;margin:1rem 0}
+.pill{color:#ffd4b1;border:1px solid #e8ba98;border-radius:20px;padding:4px 12px;font-weight:650}
+button,input,select{background:white;color:inherit;font:inherit;border:1px solid #b5c8c8;padding:9px 13px;border-radius:7px;min-width:0}
+button,summary,select{cursor:pointer}button:hover,summary:hover{background:#edf5f2;color:#12383a}
+button[aria-pressed=true]{color:white;background:#12675e;border-color:#12675e}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #cf771c;outline-offset:3px}
+#counts{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:1.5rem 0 1rem}
+#counts button{display:flex;flex-direction:column;align-items:flex-start;line-height:1.3;text-align:left}
+#counts b{font-size:1.8rem;letter-spacing:-.04em}
+#counts span{font-size:.87rem}
+#filters{display:grid;grid-template-columns:2fr 1fr 1fr auto;align-items:end;gap:10px}
+label{font-weight:620;font-size:.89rem}input,select{display:block;width:100%;margin-top:4px;font-size:1rem;font-weight:400;height:46px}
+nav,#status{display:flex;gap:9px;flex-wrap:wrap;align-items:center}nav{margin:1rem 0}
+#status{justify-content:space-between;font-size:.92rem;color:#39585b;margin:1.4rem 0 .6rem}#status button{padding:5px 9px}
+details{border:1px solid #d6e0de;border-radius:9px;margin-bottom:.6rem;background:white;overflow:hidden}
+summary{display:grid;grid-template-columns:4rem 5.2rem auto 1rem;align-items:center;padding:1rem;gap:9px;list-style:none}
+summary::-webkit-details-marker{display:none}summary:after{content:'+';color:#13645a;font-size:1.4rem}
+details[open] summary:after{content:'−'}details[open]{border-color:#167269}details[open] summary{background:#eef6f4}
+small{display:block;color:#476567;font-size:.84rem;margin-top:3px}
+.tag{background:#e5e9f4;text-align:center;border-radius:5px;font-weight:700;font-size:.84rem;padding:4px 6px}
+.P0{background:#fee1db;color:#962c15}.P1{background:#fff1ce;color:#76410b}.P2{background:#e2eef7;color:#235480}
+.id{font-variant-numeric:tabular-nums;font-weight:670;color:#3b5f62}
+article{padding:0 1.2rem 1rem;max-width:95ch;overflow-wrap:anywhere}
+article p{white-space:pre-wrap}article button{padding:4px 9px;margin:2px}
+.note{font-size:.91rem;color:#425d60;margin:0 0 1rem}
+#fields summary{grid-template-columns:1fr 1rem;font-weight:650}
+#fields article{max-width:none}#fields section{padding:1rem 0;border-top:1px solid #cad7d6}
+#fields section p{margin:5px 0}
+footer{padding:1rem 0 3rem;color:#38595b;font-size:.88rem}
+@media(max-width:780px){#filters{grid-template-columns:1fr 1fr}#filters label:first-child{grid-column:1/-1}#filters button{grid-column:1/-1}
+#counts{gap:4px}#counts button{padding:8px 4px;align-items:center}#counts b{font-size:1.28rem}#counts span{font-size:.79rem}
+summary{grid-template-columns:3.6rem 1fr 1rem;gap:5px;padding:.7rem}summary .title{grid-area:2/1/3/4}summary:after{grid-column:3;grid-row:1}
+.top{font-size:.72rem}article{padding:0 .8rem 1rem}header{padding:1.4rem 0 .8rem}body{font-size:15px}#fields summary{grid-template-columns:1fr auto 1rem}}
+@media print{body,header{background:white;color:black}header p{color:black}#filters,nav,#status button,#counts,.pill{display:none}details{break-inside:avoid}summary{padding:4px}}
+</style>
+<header><div class="wrap"><div class="top"><b>NORDKLART &nbsp; / &nbsp; 1b1bee5 &nbsp; / &nbsp; 29 DEC 2026</b><span class="pill">Avvakta med godkännande</span></div>
+<h1>Samlat fyndregister</h1>
+<p>Öppna en rad för att läsa underlag och omprov. Varje P0 har ett villkor för godkännande. Flera observationer kan ha samma grundorsak. De nya proven gjordes lokalt med syntetiska data.</p>
+</div></header>
+<main><div id="counts"></div>
+<div class="note">P0 stoppar berört flöde. P1 kräver rättning eller riskbeslut. P2 gäller förbättringar. Utred betyder att orsak eller effekt återstår att fastställa.</div>
+<div id="filters"><label>Sök i ID, fynd och underlag<input id="search" type="search" placeholder="Exempelvis T3, utdelning eller 1930"></label>
+<label>Område<select id="area"><option value="">Alla områden</option></select></label>
+<label>Omgång<select id="phase"><option value="">Alla omgångar</option></select></label>
+<button id="reset">Rensa filter</button></div>
+<nav><button id="recent">Nya provfynd</button><button id="stops">Nya P0</button><button id="db">36 saknade fält</button></nav>
+<details id="fields"><summary>Databas och kod · 36 fält och 29 skrivställen</summary><article id="list"></article></details>
+<div id="status"><output aria-live="polite"></output><button id="expand">Öppna alla visade</button></div>
+<div id="rows"></div>
+<footer>F01–F219 kommer från grundgranskningen. F26 har följts upp i Å7 och klassats som P2. R avser drift och testmiljö. KÖP, B, D och Å avser årsgranskningen. BET, T, X och C avser fördjupningen. E, M, L och V avser systemomprovet. Relaterade ID visar samband och är inga bevis för gemensam grundorsak. Källfilerna finns i docs/audits/system i ZIP-paketet. Kontrollera aktuella regelverk och blankettversioner före användning.</footer></main>
+<script>
+const data=/*DATA*/
+const $=s=>document.querySelector(s), items=data.rows, sel=$('#area'),phase=$('#phase'),q=$('#search')
+const add=(el,tag,txt,c)=>{const a=document.createElement(tag);if(c)a.className=c;a.textContent=txt;el.append(a);return a}
+const button=(el,text,fn)=>{const b=add(el,'button',text);b.onclick=fn;return b}
+let prio=''
+for (const el of [sel,phase]) for(const k of [...new Set(items.map(r=>r[el.id]))].sort((a,b)=>a.localeCompare(b,'sv'))) add(el,'option',k)
+for(const key of ['','P0','P1','P2','Utred']){
+ const b=button($('#counts'),'',()=>{prio=key;show()});b.dataset.prio=key
+ add(b,'b',items.filter(r=>!key||r.prio===key).length);add(b,'span',key||'Alla')
+}
+const norm=v=>v.toLocaleLowerCase('sv-SE').replace(/[\s\u00a0]+/g,' ')
+function reset(p='',stage=''){prio=p;sel.value='';phase.value=stage;q.value='';show()}
+function jump(id){
+ reset();const target=document.getElementById(id);target.open=true
+ target.querySelector('summary').focus();target.scrollIntoView({block:'start'})
+}
+function show(){
+ const needle=norm(q.value.trim()),exact=items.some(r=>norm(r.id)===needle)
+ const list=items.filter(r=>(!prio||r.prio===prio)&&(!sel.value||sel.value===r.area)&&(!phase.value||phase.value===r.phase)&&
+   (exact?norm(r.id)===needle:norm(Object.values(r).join(' ')).includes(needle)))
+ $('#rows').replaceChildren()
+ for(const b of document.querySelectorAll('#counts button'))b.setAttribute('aria-pressed',String(prio===b.dataset.prio))
+ $('output').textContent=list.length+' av '+items.length+' poster'
+ $('#expand').textContent='Öppna alla visade'
+ if(!list.length)add($('#rows'),'p','Inga träffar. Ändra sökningen eller rensa filtren.')
+ for(const r of list){
+  const block=add($('#rows'),'details','');block.id=r.id
+  const head=add(block,'summary','')
+  add(head,'span',r.prio,'tag '+r.prio);add(head,'span',r.id,'id')
+  const title=add(head,'div','','title')
+  add(title,'b',r.title);add(title,'small',r.area+' · '+r.phase)
+  const a=add(block,'article','')
+  add(a,'p',r.proof+' · '+r.file,'note')
+  if(r.fix){add(a,'b',r.group);add(a,'p',r.fix);add(a,'b','Godkänn när');add(a,'p',r.check)}
+  add(a,'b','Underlag och omprov');add(a,'p',r.text)
+  if(r.related){add(a,'small','Relaterade poster · öppnar med rensade filter');for(const id of r.related.split(' '))button(a,id,()=>jump(id))}
+ }
+}
+for(const f of data.fields.slice(1)){
+ const s=add($('#list'),'section','')
+ add(s,'b',f[1]+'.'+f[2]);add(s,'small',f[0]+' · '+f[3]+' i drift · '+f[7])
+ add(s,'p',f[5]);add(s,'p',f[8])
+ for(const w of data.writes.slice(1).filter(w=>w[0]===f[1]&&w[1]===f[2])) add(s,'small',w[2]+' · '+w[3]+':'+w[4])
+}
+$('#db').onclick=()=>{$('#fields').open=true;$('#fields').scrollIntoView()}
+const latest=items.filter(r=>r.phase==='Systemomprov')
+$('#recent').textContent=latest.length+' nya provfynd'
+$('#stops').textContent=latest.filter(r=>r.prio==='P0').length+' nya P0'
+$('#recent').onclick=()=>reset('','Systemomprov')
+$('#stops').onclick=()=>reset('P0','Systemomprov')
+$('#reset').onclick=()=>{$('#fields').open=false;reset()}
+$('#expand').onclick=e=>{const open=e.target.textContent.startsWith('Öppna');for(const row of document.querySelectorAll('#rows details'))row.open=open;e.target.textContent=open?'Stäng alla visade':'Öppna alla visade'}
+sel.onchange=phase.onchange=q.oninput=show
+show()
+</script></html>

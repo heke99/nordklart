@@ -1,4 +1,5 @@
 import { parseDateParts, validatePeriodDuration } from '@/lib/bookkeeping/validate-period-duration'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import type { CompanySettings } from '@/types'
 
 export interface ComputedFiscalPeriod {
@@ -28,7 +29,13 @@ export function computeFiscalPeriod(
   let endStr: string
   let periodName: string
 
+  if (isFirstYear && (!firstYearStart || !firstYearEnd)) {
+    return { error: 'Missing first period dates', startStr: '', endStr: '', periodName: '' }
+  }
   if (isFirstYear && firstYearStart && firstYearEnd) {
+    if (s.entity_type === 'enskild_firma' && !firstYearEnd.endsWith('-12-31')) {
+      return { error: 'Invalid calendar year', startStr: '', endStr: '', periodName: '' }
+    }
     startStr = firstYearStart
     endStr = firstYearEnd
     const startYear = parseDateParts(firstYearStart).year
@@ -39,7 +46,8 @@ export function computeFiscalPeriod(
   } else {
     let startMonth = (s.fiscal_year_start_month as number) || 1
     if (s.entity_type === 'enskild_firma') startMonth = 1
-    const currentYear = new Date().getFullYear()
+    const now = parseDateParts(stockholmToday())
+    const currentYear = startMonth > now.month ? now.year - 1 : now.year
     startStr = `${currentYear}-${String(startMonth).padStart(2, '0')}-01`
 
     let endYear: number

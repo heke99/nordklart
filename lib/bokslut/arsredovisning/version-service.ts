@@ -22,6 +22,10 @@ import {
   uploadDocument,
 } from '@/lib/core/documents/document-service'
 
+function reportConflict(code: string) {
+  return Object.assign(new Error(code), { code })
+}
+
 export class AnnualReportFinalizationError extends Error {
   constructor(
     message: string,
@@ -121,7 +125,7 @@ export async function finalizeAnnualReport(
     throw new Error(`Failed to load annual report project revision: ${projectStateError?.message ?? 'not found'}`)
   }
   if (projectState.annual_report_locked) {
-    throw new Error('ANNUAL_REPORT_LOCKED_CREATE_NEW_VERSION_REQUIRED')
+    throw reportConflict('ANNUAL_REPORT_LOCKED_CREATE_NEW_VERSION_REQUIRED')
   }
   const expectedDocumentRevision = Number(projectState.document_revision)
 
@@ -175,7 +179,7 @@ export async function finalizeAnnualReport(
     )
   }
 
-  const ixbrlInput = await buildIxbrlInput(supabase, companyId, fiscalPeriodId)
+  const ixbrlInput = await buildIxbrlInput(supabase, companyId, fiscalPeriodId, { annualReport })
   const ixbrlPreflight = runPreflightChecks(ixbrlInput)
   if (!ixbrlPreflight.ok) {
     const report: AnnualReportPreflightReport = {
@@ -323,6 +327,14 @@ export async function finalizeAnnualReport(
         p_combined_sha256: aggregateHash,
       } as never,
     )
+    if (versionError?.message === 'ANNUAL_REPORT_CREATE_NEW_VERSION_REQUIRED') {
+      throw reportConflict('ANNUAL_REPORT_LOCKED_CREATE_NEW_VERSION_REQUIRED')
+    }
+    if (versionError?.message === 'ANNUAL_REPORT_DOCUMENT_CHANGED_DURING_FINALIZATION'
+        || versionError?.message === 'ANNUAL_REPORT_LIQUIDATION_CHECK_REQUIRED'
+        || versionError?.message === 'ANNUAL_REPORT_ALREADY_FILED') {
+      throw reportConflict(versionError.message)
+    }
     if (versionError || !version) {
       throw new Error(`Failed to register final annual report version: ${versionError?.message ?? 'no result'}`)
     }
@@ -365,20 +377,24 @@ export async function loadCurrentAnnualReportArtifact(
     .eq('fiscal_period_id', fiscalPeriodId)
     .maybeSingle()
   if (projectError) throw new Error(`Failed to load annual report project: ${projectError.message}`)
-  if (!project?.current_version_id || !['final', 'signed', 'filed', 'registered'].includes(project.status)) {
+  const finalStatuses = ['final', 'signed', 'filed', 'registered']
+  if (!project?.current_version_id || !finalStatuses.includes(project.status)) {
     return null
   }
 
   const { data: version, error: versionError } = await supabase
     .from('annual_report_versions')
-    .select('id, version_number, status, pdf_document_id, ixbrl_document_id')
+    .select('id, version_number, status, pdf_document_id, ixbrl_document_id, pdf_sha256, ixbrl_sha256')
     .eq('id', project.current_version_id)
     .eq('company_id', companyId)
     .eq('fiscal_period_id', fiscalPeriodId)
     .maybeSingle()
   if (versionError) throw new Error(`Failed to load annual report version: ${versionError.message}`)
   const documentId = kind === 'pdf' ? version?.pdf_document_id : version?.ixbrl_document_id
-  if (!version || typeof documentId !== 'string') return null
+  const expectedHash = kind === 'pdf' ? version?.pdf_sha256 : version?.ixbrl_sha256
+  if (!version || !finalStatuses.includes(version.status) || typeof documentId !== 'string' || !expectedHash) {
+    throw reportConflict('ANNUAL_REPORT_ARCHIVE_UNAVAILABLE')
+  }
 
   const { data: document, error: documentError } = await supabase
     .from('document_attachments')
@@ -386,19 +402,22 @@ export async function loadCurrentAnnualReportArtifact(
     .eq('id', documentId)
     .eq('company_id', companyId)
     .maybeSingle()
-  if (documentError || !document) {
-    throw new Error(`Archived annual report document is missing: ${documentError?.message ?? documentId}`)
-  }
+  if (documentError) throw documentError
+  if (!document) throw reportConflict('ANNUAL_REPORT_ARCHIVE_UNAVAILABLE')
   const { data: storedFile, error: downloadError } = await supabase.storage
     .from('documents')
     .download(document.storage_path)
-  if (downloadError || !storedFile) {
-    throw new Error(`Failed to download archived annual report: ${downloadError?.message ?? documentId}`)
+  if (downloadError) {
+    const status = (downloadError as { statusCode?: unknown }).statusCode
+    if (String(status) === '404') throw reportConflict('ANNUAL_REPORT_ARCHIVE_UNAVAILABLE')
+    throw downloadError
   }
+  if (!storedFile) throw reportConflict('ANNUAL_REPORT_ARCHIVE_UNAVAILABLE')
   const bytes = await storedFile.arrayBuffer()
   const computedHash = await computeSHA256(bytes)
-  if (computedHash !== document.sha256_hash) {
-    throw new Error('ANNUAL_REPORT_ARCHIVE_HASH_MISMATCH')
+  // The attachment alone cannot establish that the bytes belong to this version.
+  if (computedHash !== document.sha256_hash || computedHash !== expectedHash) {
+    throw reportConflict('ANNUAL_REPORT_ARCHIVE_UNAVAILABLE')
   }
   return {
     version_id: version.id,

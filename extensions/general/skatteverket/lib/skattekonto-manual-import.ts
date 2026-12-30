@@ -30,7 +30,7 @@ const DATE_RE = /^(\d{4}-\d{2}-\d{2})/
 
 /** Parse a Swedish-formatted amount: "1 234,56", "-14 380", "1234.56". */
 export function parseSwedishAmount(raw: string): number | null {
-  const cleaned = raw
+  const cleaned = raw.replace(/^−/, '-')
     .replace(/[\s\u00a0\u202f]/g, '') // ordinary + non-breaking + narrow spaces
     .replace(/kr$/i, '')
     .replace(',', '.')
@@ -58,22 +58,22 @@ export function parseSkattekontoStatement(text: string): SkattekontoParseResult 
       continue
     }
 
+    const date = new Date(dateMatch[1] + 'T00:00:00Z')
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== dateMatch[1]) {
+      issues.push({ line: i + 1, message: 'Ogiltigt datum: ' + dateMatch[1] })
+      continue
+    }
     const rest = line.slice(dateMatch[0].length).replace(/^[;\t]/, '').trim()
 
     // Amount = last token that parses as a Swedish amount. Everything
     // between date and amount is the transaction text.
     const parts = rest.split(/[;\t]| {2,}/).map((p) => p.trim()).filter(Boolean)
     if (parts.length < 2) {
-      // Maybe "text amount" single-space separated — try last whitespace token.
-      const lastSpace = rest.lastIndexOf(' ')
-      if (lastSpace > 0) {
-        const amount = parseSwedishAmount(rest.slice(lastSpace + 1))
+      const match = rest.match(/^(.+?)\s+([-−]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+|[-−]?\d+)([.,]\d{1,2})?(?:\s*kr)?$/i)
+      if (match) {
+        const amount = parseSwedishAmount(match[2] + (match[3] ?? ''))
         if (amount !== null) {
-          rows.push({
-            transaktionsdatum: dateMatch[1],
-            transaktionstext: rest.slice(0, lastSpace).trim(),
-            belopp: amount,
-          })
+          rows.push({ transaktionsdatum: dateMatch[1], transaktionstext: match[1].trim(), belopp: amount })
           continue
         }
       }

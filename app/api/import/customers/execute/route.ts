@@ -70,12 +70,21 @@ export const POST = withRouteContext(
 
       const byOrg = new Map<string, ExistingCustomer>()
       const byEmail = new Map<string, ExistingCustomer>()
-      for (const c of existing) {
+      function indexCustomer(c: ExistingCustomer, previous?: ExistingCustomer) {
+        // Later rows must match the new keys and must not overwrite this
+        // customer when another row reuses the old email or organisation number.
+        if (previous) {
+          const oldOrg = normalizeOrgNumber(previous.org_number)
+          const oldEmail = normalizeEmail(previous.email)
+          if (oldOrg && byOrg.get(oldOrg)?.id === previous.id) byOrg.delete(oldOrg)
+          if (oldEmail && byEmail.get(oldEmail)?.id === previous.id) byEmail.delete(oldEmail)
+        }
         const org = normalizeOrgNumber(c.org_number)
-        if (org) byOrg.set(org, c)
         const email = normalizeEmail(c.email)
+        if (org) byOrg.set(org, c)
         if (email) byEmail.set(email, c)
       }
+      for (const c of existing) indexCustomer(c)
 
       const created: Customer[] = []
       const updated: Customer[] = []
@@ -99,7 +108,8 @@ export const POST = withRouteContext(
           // Merge mode: only overwrite fields where the file has a non-empty value.
           const merged: Record<string, unknown> = {}
           if (row.name) merged.name = row.name
-          if (row.customer_type) merged.customer_type = row.customer_type
+          const defaults = row.defaulted_fields ?? []
+          if (!defaults.includes('customer_type')) merged.customer_type = row.customer_type
           if (row.org_number) merged.org_number = row.org_number
           if (row.email) merged.email = row.email
           if (row.phone) merged.phone = row.phone
@@ -107,9 +117,9 @@ export const POST = withRouteContext(
           if (row.address_line2) merged.address_line2 = row.address_line2
           if (row.postal_code) merged.postal_code = row.postal_code
           if (row.city) merged.city = row.city
-          if (row.country) merged.country = row.country
+          if (row.country && !defaults.includes('country')) merged.country = row.country
           if (row.vat_number) merged.vat_number = row.vat_number
-          if (row.default_payment_terms) merged.default_payment_terms = row.default_payment_terms
+          if (!defaults.includes('default_payment_terms')) merged.default_payment_terms = row.default_payment_terms
           if (row.notes) merged.notes = row.notes
 
           if (Object.keys(merged).length === 0) {
@@ -129,7 +139,10 @@ export const POST = withRouteContext(
             errors.push({ row_index: row.row_index, name: row.name, reason: error.message })
             continue
           }
-          if (data) updated.push(data as Customer)
+          if (data) {
+            updated.push(data as Customer)
+            indexCustomer(data as ExistingCustomer, match)
+          }
           continue
         }
 
@@ -150,7 +163,7 @@ export const POST = withRouteContext(
             country: row.country || 'Sweden',
             org_number: row.org_number,
             vat_number: row.vat_number,
-            default_payment_terms: row.default_payment_terms || 30,
+            default_payment_terms: row.default_payment_terms ?? 30,
             notes: row.notes,
           })
           .select()
@@ -167,12 +180,7 @@ export const POST = withRouteContext(
         }
         if (data) {
           created.push(data as Customer)
-          // Track newly inserted org/email so subsequent rows in the same batch
-          // dedup against them too.
-          const newOrg = normalizeOrgNumber(data.org_number)
-          if (newOrg) byOrg.set(newOrg, data as ExistingCustomer)
-          const newEmail = normalizeEmail(data.email)
-          if (newEmail) byEmail.set(newEmail, data as ExistingCustomer)
+          indexCustomer(data as ExistingCustomer)
         }
       }
 

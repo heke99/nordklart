@@ -1,0 +1,6 @@
+preferences 503, original selection preserved, confirmed after recovery
+access 503, original selection preserved, confirmed after recovery
+save 503, original selection preserved, confirmed after recovery
+transport 503, original selection preserved, confirmed after recovery
+verified default saved for an empty selection
+concurrent explicit selection preserved

@@ -1,3 +1,4 @@
+import BillingSettingsPage from '@/app/(dashboard)/settings/billing/page'
 import { SettingsModal } from '@/components/settings/SettingsModal'
 
 // Intercepting route: catches in-app soft navigations to /settings and
@@ -8,9 +9,14 @@ import { SettingsModal } from '@/components/settings/SettingsModal'
 // the bare /settings path (section === undefined → default in SettingsModal).
 export default async function InterceptedSettingsModal({
   params,
+  searchParams,
 }: {
+  searchParams: Parameters<typeof BillingSettingsPage>[0]['searchParams']
   params: Promise<{ section?: string[] }>
 }) {
   const { section } = await params
+  if (section?.[0] === 'billing') {
+    return <SettingsModal><BillingSettingsPage searchParams={searchParams} /></SettingsModal>
+  }
   return <SettingsModal sectionId={section?.[0]} />
 }

@@ -116,6 +116,7 @@ export async function POST(request: Request) {
     .select('id, status')
     .eq('agency_id', agencyAccess.agencyId)
     .eq('company_id', parsed.data.company_id)
+    .neq('status', 'ended')
     .maybeSingle()
 
   if (existingError) {
@@ -144,6 +145,7 @@ export async function POST(request: Request) {
 
   if (error) {
     log.error('agency client link insert failed', { code: error.code })
+    if (error.code === '23505') return NextResponse.json({ error: 'Det finns redan en pågående kundrelation.' }, { status: 409 })
     if (error.code === '42501') {
       return NextResponse.json({ error: 'Behörighet saknas för att koppla kundbolaget.' }, { status: 403 })
     }

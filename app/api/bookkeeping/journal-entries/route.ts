@@ -1,10 +1,12 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
 import { createDraftEntry, createJournalEntry } from '@/lib/bookkeeping/engine'
 import { bookkeepingErrorResponse } from '@/lib/bookkeeping/errors'
 import { ensureInitialized } from '@/lib/init'
 import { validateBody } from '@/lib/api/validate'
 import { CreateJournalEntrySchema } from '@/lib/api/schemas'
-import { withRouteContext } from '@/lib/api/with-route-context'
+import { withRouteContext, type RouteContext } from '@/lib/api/with-route-context'
+import { listUnavailableResponse, readListPage } from '../list-read'
 
 ensureInitialized()
 
@@ -12,7 +14,18 @@ ensureInitialized()
 // prefix map, which is the same gate these handlers applied by hand.
 export const GET = withRouteContext(
   'journal_entry.list',
-  async (request, { supabase, companyId }) => {
+  async (request, ctx) => {
+    try {
+      return await listEntries(request, ctx)
+    } catch (error) {
+      const unavailable = listUnavailableResponse(error, ctx)
+      if (unavailable) return unavailable
+      throw error
+    }
+  },
+)
+
+async function listEntries(request: Request, { supabase, companyId, log, requestId }: RouteContext) {
   const { searchParams } = new URL(request.url)
   const periodId = searchParams.get('period_id')
   const status = searchParams.get('status')
@@ -39,6 +52,23 @@ export const GET = withRouteContext(
   const dateAscending = sortDate === 'asc' || sortBy === 'date_asc'
   const sortDateParam = sortBy === 'date_asc' || sortDate === 'asc' ? 'asc' : 'desc'
 
+  if (searchParams.has('missingUnderlag')) {
+    const { data: rows, error } = await readListPage(supabase.rpc('list_journal_entries_with_documents', {
+      p_company_id: companyId, p_period_id: periodId, p_include_related: includeRelated && !isVoucherSort,
+      p_status: status, p_date_from: dateFrom, p_date_to: dateTo, p_series: seriesFilter,
+      p_sort_date: isVoucherSort ? sortBy : sortDateParam,
+      p_limit: limit, p_offset: offset, p_missing_only: searchParams.get('missingUnderlag') === 'true',
+    }))
+    if (error || !Array.isArray(rows)) {
+      if (error) log.error('Journal entries with attachments failed', error)
+      return errorResponseFromCode('INTERNAL_ERROR', log, { requestId })
+    }
+    return NextResponse.json({
+      data: rows.map((row: { entry: unknown }) => row.entry),
+      count: Number(rows[0]?.total_count ?? 0),
+    })
+  }
+
   // Voucher-sort path: include_related RPC doesn't support voucher ordering,
   // so fall through to the direct query below. This means voucher sort is
   // *strict by fiscal_period_id* — cross-period follow-up entries that the
@@ -49,7 +79,7 @@ export const GET = withRouteContext(
   // is that the visible row count may differ between sort modes for the same
   // period; the strict count is the BFL-compliant view of that year.
   if (periodId && includeRelated && !isVoucherSort) {
-    const { data, error } = await supabase.rpc('list_fiscal_period_entries_with_related', {
+    const { data, error } = await readListPage(supabase.rpc('list_fiscal_period_entries_with_related', {
       p_company_id: companyId,
       p_period_id: periodId,
       p_include_related: true,
@@ -59,26 +89,16 @@ export const GET = withRouteContext(
       p_sort_date: sortDateParam,
       p_limit: limit,
       p_offset: offset,
-    })
+      p_series: seriesFilter,
+    }))
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
     const rows = data ?? []
-    let entries = rows.map((r: { entry: unknown }) => r.entry) as Array<{ voucher_series?: string }>
-    let count = rows.length > 0 ? Number((rows[0] as { total_count: number | string }).total_count) : 0
-
-    // The list_fiscal_period_entries_with_related RPC doesn't accept a series
-    // filter, so post-filter here. Recompute count from the filtered set so
-    // the paginator stays consistent; consequence: when a series filter is
-    // applied, the cross-period follow-up surfacing is still on but the
-    // visible total drops to the matching subset.
-    if (seriesFilter) {
-      entries = entries.filter((e) => (e?.voucher_series ?? 'A') === seriesFilter)
-      count = entries.length
-    }
-
+    const entries = rows.map((r: { entry: unknown }) => r.entry)
+    const count = rows.length > 0 ? Number(rows[0].total_count) : 0
     return NextResponse.json({ data: entries, count })
   }
 
@@ -102,7 +122,8 @@ export const GET = withRouteContext(
       .order('voucher_number', { ascending: true })
   }
 
-  query = query.range(offset, offset + limit - 1)
+  // Draft vouchers can share their date, series and voucher number.
+  query = query.order('id').range(offset, offset + limit - 1)
 
   if (periodId) {
     query = query.eq('fiscal_period_id', periodId)
@@ -126,15 +147,14 @@ export const GET = withRouteContext(
     query = query.eq('voucher_series', seriesFilter)
   }
 
-  const { data, error, count } = await query
+  const { data, error, count } = await readListPage(query)
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
   return NextResponse.json({ data, count })
-  },
-)
+}
 
 // requireWrite mirrors the requireWritePermission() call this handler used to
 // make; the wrapper rejects viewers before the handler body runs.

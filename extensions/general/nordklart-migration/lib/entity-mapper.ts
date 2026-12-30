@@ -231,8 +231,7 @@ export function mapCustomer(dto: CustomerDto, userId: string, companyId: string)
     ...addr,
     org_number: getOrgNumber(dto.party),
     vat_number: dto.vatNumber || null,
-    vat_number_validated: false,
-    default_payment_terms: dto.defaultPaymentTermsDays || 30,
+    default_payment_terms: dto.defaultPaymentTermsDays ?? 30,
     notes: dto.note || null,
   }
 }
@@ -255,7 +254,7 @@ export function mapSupplier(dto: SupplierDto, userId: string, companyId: string)
     iban: null,
     bic: null,
     default_expense_account: null,
-    default_payment_terms: dto.defaultPaymentTermsDays || 30,
+    default_payment_terms: dto.defaultPaymentTermsDays ?? 30,
     default_currency: 'SEK',
     notes: dto.note || null,
   }

@@ -6,9 +6,11 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: () => Promise.resolve(mockSupabase),
 }))
 
-const mockGetBestInvoiceMatch = vi.fn()
+const load = vi.fn()
+const score = vi.fn()
 vi.mock('@/lib/invoices/invoice-matching', () => ({
-  getBestInvoiceMatch: (...args: unknown[]) => mockGetBestInvoiceMatch(...args),
+  batchInvoiceCandidates: (...args: unknown[]) => load(...args),
+  scoreInvoiceMatches: (...args: unknown[]) => score(...args),
 }))
 
 vi.mock('@/lib/company/context', () => ({
@@ -28,6 +30,8 @@ describe('POST /api/transactions/batch-match-invoices', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     reset()
+    load.mockResolvedValue([{ id: 'inv-1' }])
+    score.mockReturnValue([])
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: mockUser } })
   })
 
@@ -44,9 +48,9 @@ describe('POST /api/transactions/batch-match-invoices', () => {
   it('calls the invoice matcher with companyId (not user.id) and records the match', async () => {
     const tx = makeTransaction({ id: 'tx-1', amount: 12500 })
     enqueue({ data: [tx], error: null }) // fetch uncategorized income transactions
-    enqueue({ data: null, error: null }) // update transaction with potential_invoice_id
+    enqueue({ data: { potential_invoice_id: 'inv-1' }, error: null }) // update transaction with potential_invoice_id
 
-    mockGetBestInvoiceMatch.mockResolvedValue({ invoice: { id: 'inv-1' }, confidence: 0.9 })
+    score.mockReturnValue([{ invoice: { id: 'inv-1' }, confidence: 0.9 }])
 
     const response = await POST(createMockRequest('http://localhost/api/transactions/batch-match-invoices', { method: 'POST' }), emptyRouteParams())
     const { status, body } = await parseJsonResponse<{ processed: number; matched: number }>(response)
@@ -56,25 +60,27 @@ describe('POST /api/transactions/batch-match-invoices', () => {
 
     // Regression guard: the matcher's 2nd arg is companyId. The bug passed user.id
     // here, which never equals any invoices.company_id, so it silently matched zero.
-    expect(mockGetBestInvoiceMatch).toHaveBeenCalledWith(
-      expect.anything(),
-      'company-1',
-      expect.objectContaining({ id: 'tx-1' }),
-      0.5
-    )
-    expect(mockGetBestInvoiceMatch).not.toHaveBeenCalledWith(
-      expect.anything(),
-      'user-1',
-      expect.anything(),
-      expect.anything()
-    )
+    expect(load).toHaveBeenCalledWith(expect.anything(), 'company-1')
+    expect(score).toHaveBeenCalledWith(expect.objectContaining({ id: 'tx-1' }), [{ id: 'inv-1' }])
+  })
+
+  it('finds an older exact hit beyond 1000 rows and skips an already reserved invoice', async () => {
+    const page = Array.from({ length: 1000 }, (_, i) => makeTransaction({ id: String(i), amount: 10 }))
+    enqueue({ data: page, error: null })
+    enqueue({ data: [makeTransaction({ id: 'old', amount: 625 }), makeTransaction({ potential_invoice_id: 'used' })], error: null })
+    enqueue({ data: { potential_invoice_id: 'inv-1' }, error: null })
+    load.mockResolvedValue([{ id: 'inv-1' }, { id: 'used' }])
+    score.mockImplementation(tx => tx.amount === 625 ? [{ invoice: { id: 'inv-1' }, confidence: 0.99 }] : [])
+    const response = await POST(createMockRequest('http://localhost/api/transactions/batch-match-invoices', { method: 'POST' }), emptyRouteParams())
+    expect(await response.json()).toEqual({ processed: 1001, matched: 1 })
+    expect(score).toHaveBeenCalledWith(expect.objectContaining({ id: 'old' }), [{ id: 'inv-1' }])
   })
 
   it('returns matched: 0 when no invoice meets the confidence threshold', async () => {
     const tx = makeTransaction({ id: 'tx-1', amount: 12500 })
     enqueue({ data: [tx], error: null })
 
-    mockGetBestInvoiceMatch.mockResolvedValue(null)
+
 
     const response = await POST(createMockRequest('http://localhost/api/transactions/batch-match-invoices', { method: 'POST' }), emptyRouteParams())
     const { status, body } = await parseJsonResponse<{ processed: number; matched: number }>(response)

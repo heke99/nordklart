@@ -15,6 +15,12 @@ export type DateRangeResult =
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
+export function validReportDate(value: string) {
+  if (!ISO_DATE.test(value)) return false
+  const date = new Date(value + 'T00:00:00Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
 export function parseReportDateRange(
   searchParams: URLSearchParams,
   period: { period_start: string; period_end: string }
@@ -22,10 +28,10 @@ export function parseReportDateRange(
   const rawFrom = searchParams.get('from_date')
   const rawTo = searchParams.get('to_date')
 
-  if (rawFrom && !ISO_DATE.test(rawFrom)) {
+  if (rawFrom !== null && !validReportDate(rawFrom)) {
     return { ok: false, error: 'from_date måste vara på formen YYYY-MM-DD.' }
   }
-  if (rawTo && !ISO_DATE.test(rawTo)) {
+  if (rawTo !== null && !validReportDate(rawTo)) {
     return { ok: false, error: 'to_date måste vara på formen YYYY-MM-DD.' }
   }
 

@@ -35,8 +35,19 @@ export async function validateBalanceContinuity(
     throw new Error('Fiscal period not found')
   }
 
-  // First period — nothing to compare against
+  // A missing link is not enough to establish that this is the first year.
   if (!period.previous_period_id) {
+    const { data: earlier, error } = await supabase.from('fiscal_periods')
+      .select('name').eq('company_id', companyId).lt('period_end', period.period_start)
+      .order('period_end', {ascending:false}).limit(1).maybeSingle()
+    if (error) throw new Error('Kunde inte kontrollera tidigare räkenskapsår.')
+    if (earlier) {
+      return {
+        valid: false, period_name: period.name, previous_period_name: earlier.name,
+        discrepancies: [], checked_accounts: 0,
+        reason: 'Kopplingen till föregående år saknas. Ingående balans har inte kunnat jämföras.',
+      }
+    }
     return {
       valid: true,
       period_name: period.name,
@@ -114,6 +125,14 @@ export async function validateBalanceContinuity(
         difference,
       })
     }
+  }
+
+  const openingNet = roundOre([...currentIB.values()].reduce((sum, net) => sum + net, 0))
+  if (!discrepancies.length && openingNet !== 0) {
+    discrepancies.push({
+      account_number: '', account_name: 'Ingående balans saknar motpost. Kontrollera föregående bokslut.',
+      previous_ub_net: 0, current_ib_net: openingNet, difference: -openingNet,
+    })
   }
 
   discrepancies.sort((a, b) => a.account_number.localeCompare(b.account_number))

@@ -62,6 +62,16 @@ export async function generateBalanceSheet(
     'credit' // Equity/liabilities have credit normal balance
   )
 
+  const prior = balanceRows.find(row => row.account_number === '')
+  if (prior) {
+    const amount = roundOre(prior.closing_credit - prior.closing_debit)
+    equityLiabilitySections.push({
+      title: 'Tidigare år utan bokslut',
+      rows: [{ account_number: '', account_name: prior.account_name, amount }],
+      subtotal: amount,
+    })
+  }
+
   // Calculate period result from income/expense accounts (class 3-8)
   // Before year-end closing, this result lives on class 3-8 accounts and must
   // be included in equity for the balance sheet to balance.

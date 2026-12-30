@@ -1,0 +1,25 @@
+area	label	key_kind	relative_xid	records
+close	__ye_post_entry		-10	1
+close	process_due_year_end_reversals		-10	1
+close	readiness	period	0	1
+close	create_year_end_preview		12	1
+close	execute_year_end_closing		12	1
+close	record_year_end_failure		12	1
+close	stage_year_end_adjustments		12	1
+close	digest	keyed	20	1
+close	post_currency_revaluation		22	1
+close	register_year_end_fx_rate_snapshots		22	1
+close	closed	keyed	27	1
+close	reconciled		264	66
+close	year_end_db_blockers		807	1
+registry	20260925131001		0	1
+registry	20260925132000		0	1
+registry	other		0	107
+registry	20260925140000		24	1
+registry	20260925141000		32	1
+registry	20260925142000		36	1
+registry	20260927100000		71	1
+registry	20260927110000		72	1
+registry	20260927120000		73	1
+registry	reference		74	1
+registry	20261001100000		107	1

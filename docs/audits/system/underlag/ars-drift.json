@@ -1,0 +1,176 @@
+{
+  "yearcheck": [
+    {
+      "ts": "2026-12-27 09:34:44.760121+00",
+      "ro": "on",
+      "closed": 1,
+      "locked": 1,
+      "projects": 1,
+      "runs": 3,
+      "access_rows": 0,
+      "annual_projects": 0,
+      "versions": 0,
+      "narratives": 0,
+      "snapshots": 1,
+      "subscription_rows": 0,
+      "purchase_rows": 0,
+      "framework_diff": 0
+    }
+  ],
+  "yearcatalog": [
+    {
+      "code": "agency_plus",
+      "is_public": true,
+      "price_excl_vat": "1999.00",
+      "currency": "SEK",
+      "billing_interval": "month",
+      "price_ref": false,
+      "features": "bookkeeping.core, reports.core, year_end.ixbrl, year_end.product, year_end.projects"
+    },
+    {
+      "code": "agency_pro",
+      "is_public": true,
+      "price_excl_vat": "3999.00",
+      "currency": "SEK",
+      "billing_interval": "month",
+      "price_ref": false,
+      "features": "bookkeeping.core, reports.core, year_end.ixbrl, year_end.product, year_end.projects"
+    },
+    {
+      "code": "agency_start",
+      "is_public": true,
+      "price_excl_vat": "799.00",
+      "currency": "SEK",
+      "billing_interval": "month",
+      "price_ref": false,
+      "features": "bookkeeping.core, reports.core, year_end.ixbrl, year_end.product, year_end.projects"
+    },
+    {
+      "code": "company_plus",
+      "is_public": true,
+      "price_excl_vat": "999.00",
+      "currency": "SEK",
+      "billing_interval": "month",
+      "price_ref": false,
+      "features": "bookkeeping.core, reports.core, year_end.ixbrl, year_end.product, year_end.projects"
+    },
+    {
+      "code": "company_pro",
+      "is_public": true,
+      "price_excl_vat": "1399.00",
+      "currency": "SEK",
+      "billing_interval": "month",
+      "price_ref": false,
+      "features": "bookkeeping.core, reports.core, year_end.ixbrl, year_end.product, year_end.projects"
+    },
+    {
+      "code": "company_start",
+      "is_public": true,
+      "price_excl_vat": "799.00",
+      "currency": "SEK",
+      "billing_interval": "month",
+      "price_ref": false,
+      "features": "bookkeeping.core, reports.core, year_end.ixbrl, year_end.product, year_end.projects"
+    },
+    {
+      "code": "year_end_one_time",
+      "is_public": false,
+      "price_excl_vat": "2495.00",
+      "currency": "SEK",
+      "billing_interval": "one_time",
+      "price_ref": false,
+      "features": "year_end.ixbrl, year_end.projects"
+    }
+  ],
+  "yearruns": [
+    {
+      "status": "closed",
+      "runs": 1,
+      "needs_recovery": 0,
+      "reopened": 0,
+      "committed": 1,
+      "error_coded": 0,
+      "missing_closing": 0,
+      "missing_opening": 0,
+      "broken_chain": 0
+    },
+    {
+      "status": "failed",
+      "runs": 2,
+      "needs_recovery": 0,
+      "reopened": 0,
+      "committed": 0,
+      "error_coded": 2,
+      "missing_closing": 0,
+      "missing_opening": 0,
+      "broken_chain": 0
+    }
+  ],
+  "yearmeta": [
+    {
+      "closed": 1,
+      "current_close_posted": 1,
+      "identity_available": 1,
+      "next_linked": 1,
+      "opening_posted": 1,
+      "failed_jobs": 0
+    }
+  ],
+  "yearbalance": [
+    {
+      "bs_accounts": 17,
+      "bs_diff": 0,
+      "other_ib": 0,
+      "balanced_ub": true
+    }
+  ],
+  "yearfail": [
+    {
+      "category": "YE_NOT_READY",
+      "failures": 1,
+      "retryable": 0,
+      "subsequently_closed": 1,
+      "linked_entries": 0
+    },
+    {
+      "category": "YE_UNKNOWN",
+      "failures": 1,
+      "retryable": 0,
+      "subsequently_closed": 1,
+      "linked_entries": 0
+    }
+  ],
+  "yearerror": [
+    {
+      "category": "missing_object",
+      "occurrences": 1
+    }
+  ],
+  "yearcause": [
+    {
+      "kind": "function",
+      "known_field_matches": null,
+      "events": 1
+    }
+  ],
+  "yearfunction": [
+    {
+      "observations": 1,
+      "known_public": null,
+      "known_builtin": "digest"
+    }
+  ],
+  "yearrepair": [
+    {
+      "digest_before": 1,
+      "digest_after": 0,
+      "closed_after": 0
+    }
+  ],
+  "yearsub": [
+    {
+      "submissions": 0,
+      "ended": 0
+    }
+  ]
+}

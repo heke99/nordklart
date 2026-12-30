@@ -10,6 +10,7 @@ import { requireAuth } from '../require-auth'
 function mockClient(opts: {
   user?: { id: string; app_metadata?: Record<string, unknown> } | null
   aal?: { currentLevel: string; nextLevel: string }
+  authError?: unknown
   aalError?: unknown
   company?: { id: string } | null
   agencyMembership?: { agency_id: string } | null
@@ -26,7 +27,7 @@ function mockClient(opts: {
 
   const client = {
     auth: {
-      getUser: vi.fn().mockResolvedValue({ data: { user: opts.user ?? null } }),
+      getUser: vi.fn().mockResolvedValue({ data: { user: opts.user ?? null }, error: opts.authError ?? null }),
       mfa: {
         getAuthenticatorAssuranceLevel: vi.fn().mockResolvedValue({
           data: opts.aal ?? null,
@@ -55,6 +56,27 @@ afterEach(() => {
 })
 
 describe('requireAuth', () => {
+  it.each([
+    { name: 'AuthRetryableFetchError', status: 0 },
+    { status: 503 },
+    { status: 429 },
+    { message: 'fetch failed' },
+  ])('reports a temporary user lookup failure without expiring the session (%j)', async authError => {
+    const client = mockClient({ authError })
+    const { user, error } = await requireAuth()
+    expect(user).toBeNull()
+    expect(error?.status).toBe(503)
+    expect(error?.headers.get('cache-control')).toContain('no-store')
+    expect(await error?.json()).toMatchObject({ code: 'auth_unavailable' })
+    expect(client.auth.getUser).toHaveBeenCalledTimes(1)
+    expect(client.from).not.toHaveBeenCalled()
+  })
+
+  it('keeps a definite rejection distinct from temporary unavailability', async () => {
+    mockClient({ authError: { name: 'AuthApiError', status: 401 } })
+    expect((await requireAuth()).error?.status).toBe(401)
+  })
+
   it('returns 401 without a user', async () => {
     mockClient({ user: null })
     const result = await requireAuth()

@@ -1,3 +1,4 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { fetchKommunTaxRates } from '@/lib/salary/tax-tables'
@@ -21,7 +22,7 @@ interface KommunRate {
 
 const cache = new Map<number, KommunRate[]>()
 
-export const GET = withRouteContext('salary.tax_tables.kommuner', async (request) => {
+export const GET = withRouteContext('salary.tax_tables.kommuner', async (request, { log, requestId }) => {
   const { searchParams } = new URL(request.url)
   // A non-numeric or out-of-range year would otherwise reach Skatteverket as
   // 'år': 'NaN' and stick a NaN key in the module cache for the process
@@ -34,7 +35,14 @@ export const GET = withRouteContext('salary.tax_tables.kommuner', async (request
 
   let kommuner = cache.get(year)
   if (!kommuner) {
-    const list = await fetchKommunTaxRates(year)
+    let list: KommunRate[]
+    try {
+      list = await fetchKommunTaxRates(year)
+    } catch (error) {
+      log.warn('Municipal tax lookup failed', { year, error })
+      return errorResponseFromCode('MUNICIPALITIES_UNAVAILABLE', log, { requestId })
+    }
+    if (!list.length) return NextResponse.json({ data: { year, kommuner: [] } })
     list.sort((a, b) => a.kommun.localeCompare(b.kommun, 'sv'))
     kommuner = list
     cache.set(year, list)

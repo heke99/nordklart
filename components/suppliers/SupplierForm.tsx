@@ -44,8 +44,8 @@ export default function SupplierForm({
     plusgiro: z.string().optional(),
     iban: z.string().optional(),
     bic: z.string().optional(),
-    default_expense_account: z.string().optional(),
-    default_payment_terms: z.number().min(1).optional(),
+    default_expense_account: z.string().trim().regex(/^(?:\d{4})?$/, t('invalid_account')).optional(),
+    default_payment_terms: z.number().int().min(0).optional(),
     default_currency: z.string().optional(),
     notes: z.string().optional(),
   }), [t])
@@ -75,7 +75,7 @@ export default function SupplierForm({
       iban: initialData?.iban || '',
       bic: initialData?.bic || '',
       default_expense_account: initialData?.default_expense_account || '',
-      default_payment_terms: initialData?.default_payment_terms || 30,
+      default_payment_terms: initialData?.default_payment_terms ?? 30,
       default_currency: initialData?.default_currency || 'SEK',
       notes: initialData?.notes || '',
     },
@@ -85,6 +85,7 @@ export default function SupplierForm({
     onSubmit({
       ...data,
       email: data.email || undefined,
+      default_expense_account: data.default_expense_account || (initialData?.default_expense_account ? null : undefined),
     })
   }
 
@@ -233,6 +234,7 @@ export default function SupplierForm({
               placeholder={t('default_account_placeholder')}
               {...register('default_expense_account')}
             />
+            {errors.default_expense_account && <p className="text-sm text-destructive">{errors.default_expense_account.message}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="payment_terms">{t('default_payment_terms_label')}</Label>
@@ -243,7 +245,7 @@ export default function SupplierForm({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="default_currency">{t('default_account_label')}</Label>
+            <Label htmlFor="default_currency">{t('default_currency_label')}</Label>
             <Controller
               name="default_currency"
               control={control}

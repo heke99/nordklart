@@ -65,10 +65,7 @@ export async function performSync(params: PerformSyncParams): Promise<PerformSyn
     return { ok: false, reason: 'not_connected', message: 'Google Drive not connected' }
   }
 
-  const estimate = await estimateArchiveSize(supabase, companyId, 'all')
-  const effectiveBytes = includeDocuments
-    ? estimate.total_bytes
-    : estimate.total_bytes - estimate.document_bytes
+  const { total_bytes: effectiveBytes } = await estimateArchiveSize(supabase, companyId, 'all', undefined, includeDocuments)
   if (effectiveBytes > SIZE_LIMIT_BYTES) {
     return {
       ok: false,
@@ -109,6 +106,16 @@ export async function performSync(params: PerformSyncParams): Promise<PerformSyn
     scope: 'all',
     include_documents: includeDocuments,
   })
+
+  if (archive.byteLength > SIZE_LIMIT_BYTES) {
+    return {
+      ok: false,
+      reason: 'archive_too_large',
+      message: 'Archive exceeds size limit',
+      size_bytes: archive.byteLength,
+      size_limit_bytes: SIZE_LIMIT_BYTES,
+    }
+  }
 
   const stamp = new Date()
     .toISOString()

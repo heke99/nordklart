@@ -27,7 +27,8 @@ import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { checkPeriodLock } from '@/lib/api/v1/check-period-lock'
 import { ownsFiscalPeriod } from '@/lib/api/v1/owns-fiscal-period'
 import { CreateJournalEntrySchema } from '@/lib/api/schemas'
-import { createDraftEntry, validateBalance } from '@/lib/bookkeeping/engine'
+import { previewDraft } from './draft-preview'
+import { createDraftEntry } from '@/lib/bookkeeping/engine'
 import { isBookkeepingError } from '@/lib/bookkeeping/errors'
 
 const JE_LINE_COLUMNS =
@@ -35,7 +36,7 @@ const JE_LINE_COLUMNS =
 const JE_COLUMNS =
   'id, fiscal_period_id, voucher_series, voucher_number, entry_date, description, status, source_type, source_id, notes, reverses_id, reversed_by_id, correction_of_id, created_at, updated_at'
 
-const JournalEntryStatus = z.enum(['draft', 'posted', 'cancelled'])
+const JournalEntryStatus = z.enum(['draft', 'posted', 'cancelled', 'reversed'])
 
 const JournalEntrySummary = z.object({
   id: z.string().uuid(),
@@ -49,7 +50,7 @@ const JournalEntrySummary = z.object({
   created_at: z.string(),
 })
 
-const JournalEntriesListResponse = z.object({ journal_entries: z.array(JournalEntrySummary) })
+const JournalEntriesListResponse = z.array(JournalEntrySummary)
 
 const JournalEntryLine = z.object({
   id: z.string().uuid(),
@@ -63,9 +64,12 @@ const JournalEntryLine = z.object({
   tax_code: z.string().nullable(),
   cost_center: z.string().nullable(),
   project: z.string().nullable(),
+  sort_order: z.number().int(),
 })
 
 const JournalEntryDetail = JournalEntrySummary.extend({
+  source_id: z.string().nullable(),
+  updated_at: z.string(),
   notes: z.string().nullable(),
   reverses_id: z.string().uuid().nullable(),
   reversed_by_id: z.string().uuid().nullable(),
@@ -222,7 +226,7 @@ registerEndpoint({
     'Lines must sum to zero (Σ debit = Σ credit). Engine rejects with JOURNAL_ENTRY_NOT_BALANCED on imbalance.',
     'entry_date must fall within fiscal_period_id\'s [period_start, period_end]; otherwise ENTRY_DATE_OUTSIDE_FISCAL_PERIOD.',
     'All account_numbers must be active in the chart_of_accounts; otherwise ACCOUNTS_NOT_IN_CHART.',
-    'voucher_series defaults to "A" if omitted. Must be a single uppercase letter.',
+    'voucher_series defaults to the configured series for this source type, then "A". Must be a single uppercase letter.',
     'This creates a DRAFT only — call POST /{id}/commit to assign the voucher_number and post atomically.',
   ],
   example: {
@@ -246,7 +250,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateJournalEntrySchema },
-  response: { success: JournalEntryDetail },
+  response: { status: 201, success: JournalEntryDetail },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
@@ -282,15 +286,6 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
 
-    // Balance pre-check — same logic the engine runs, but cheap to fail fast.
-    const balance = validateBalance(input.lines)
-    if (!balance.valid) {
-      return v1ErrorResponseFromCode('JOURNAL_ENTRY_NOT_BALANCED', ctx.log, {
-        requestId: ctx.requestId,
-        details: { total_debit: balance.totalDebit, total_credit: balance.totalCredit },
-      })
-    }
-
     // Period-lock pre-check — drafts CAN technically be inserted into locked
     // periods (no JE-trigger fires until commit), but rejecting up front is
     // cleaner UX and avoids leaving an undeletable draft behind.
@@ -302,41 +297,14 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
 
-    if (ctx.dryRun) {
-      // Dry-run preview: report the balanced lines + would-be header. No row
-      // is inserted, so the engine's per-line account-id resolution doesn't
-      // happen — chart-lookup failures will only be reported on live commit.
-      return dryRunPreview(
-        {
-          status: 'draft' as const,
-          voucher_series: input.voucher_series ?? 'A',
-          voucher_number: 0,
-          fiscal_period_id: input.fiscal_period_id,
-          entry_date: input.entry_date,
-          description: input.description,
-          source_type: input.source_type ?? 'manual',
-          source_id: input.source_id ?? null,
-          notes: input.notes ?? null,
-          lines: input.lines.map((l, i) => ({
-            sort_order: i,
-            account_number: l.account_number,
-            debit_amount: l.debit_amount,
-            credit_amount: l.credit_amount,
-            line_description: l.line_description ?? null,
-            currency: l.currency ?? null,
-            amount_in_currency: l.amount_in_currency ?? null,
-            exchange_rate: l.exchange_rate ?? null,
-            tax_code: l.tax_code ?? null,
-            cost_center: l.cost_center ?? null,
-            project: l.project ?? null,
-          })),
-          totals: { debit: balance.totalDebit, credit: balance.totalCredit },
-        },
-        { requestId: ctx.requestId, log: ctx.log },
-      )
-    }
-
     try {
+      if (ctx.dryRun) {
+        return dryRunPreview(
+          await previewDraft(ctx.supabase, ctx.companyId!, input),
+          { requestId: ctx.requestId, log: ctx.log },
+        )
+      }
+
       const entry = await createDraftEntry(ctx.supabase, ctx.companyId!, ctx.userId, input)
       // Refetch with lines to return the full detail shape.
       const { data: complete } = await ctx.supabase
@@ -344,6 +312,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         .select(`${JE_COLUMNS}, lines:journal_entry_lines(${JE_LINE_COLUMNS})`)
         .eq('company_id', ctx.companyId!)
         .eq('id', entry.id)
+        .order('sort_order', { referencedTable: 'lines' })
         .maybeSingle()
       return created(complete ?? entry, { requestId: ctx.requestId })
     } catch (err) {

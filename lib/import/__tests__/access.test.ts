@@ -12,6 +12,7 @@ type Setup = {
   companyError?: { message: string } | null
   access?: Record<string, unknown> | null
   accessError?: { message: string } | null
+  featureRows?: unknown[]
   bookkeepingFeature?: boolean
   yearEndFeature?: boolean
   ixbrlFeature?: boolean
@@ -81,7 +82,7 @@ function mockDb(setup: Setup = {}) {
           : featureCode === 'year_end.projects'
             ? setup.yearEndFeature === true
             : setup.ixbrlFeature === true
-        return Promise.resolve({ data: [{ allowed }], error: setup.featureError ?? null })
+        return Promise.resolve({ data: setup.featureRows ?? [{ allowed }], error: setup.featureError ?? null })
       }
       throw new Error(`Unexpected RPC ${name}`)
     }),
@@ -94,6 +95,13 @@ beforeEach(() => {
 })
 
 describe('resolveSieImportAccess', () => {
+  it.each([[], [{}], [{ allowed: false }, { allowed: true }]].map(featureRows => ({ featureRows })))(
+    'reports an incomplete or ambiguous feature lookup as unavailable ($featureRows)', async ({ featureRows }) => {
+      const result = await resolveSieImportAccess(mockDb({ featureRows }) as never, 'user-1', 'company-1')
+      expect(result).toMatchObject({ allowed: false, reason: 'database_error' })
+    },
+  )
+
   it('accepts ordinary bookkeeping access', async () => {
     const result = await resolveSieImportAccess(
       mockDb({ bookkeepingFeature: true }) as never,
@@ -138,13 +146,24 @@ describe('resolveSieImportAccess', () => {
     })
   })
 
+  it.each([{paid_at:null}, {access_revoked_at:'2025-06-01T00:00:00Z'}])('excludes incomplete or revoked purchases %j', async change => {
+    const purchases = [{
+      id:'purchase', fiscal_period_id:'period', paid_at:'2025-01-01T00:00:00Z',
+      access_revoked_at:null, access_starts_at:null, access_expires_at:null,
+      permanent_access:true, status:'active', ...change,
+    }]
+    const result = await resolveSieImportAccess(mockDb({purchases}) as never, 'owner-1','company-1')
+    expect(result.allowed).toBe(false)
+    expect(result.allowedPeriodIds).toEqual([])
+  })
+
   it('restricts an active one-off purchase to its purchased fiscal period', async () => {
     const result = await resolveSieImportAccess(mockDb({
       purchases: [{
         id: 'purchase-1',
         fiscal_period_id: 'period-1',
         permanent_access: false,
-        access_starts_at: null,
+        paid_at: '2025-01-01T00:00:00Z', access_revoked_at: null, access_starts_at: null,
         access_expires_at: null,
         status: 'paid',
       }],
@@ -163,7 +182,7 @@ describe('resolveSieImportAccess', () => {
         id: 'purchase-future',
         fiscal_period_id: 'period-1',
         permanent_access: true,
-        access_starts_at: '2999-01-01T00:00:00Z',
+        paid_at: '2025-01-01T00:00:00Z', access_revoked_at: null, access_starts_at: '2999-01-01T00:00:00Z',
         access_expires_at: null,
         status: 'paid',
       }],
@@ -251,7 +270,7 @@ describe('resolveSieImportAccess — entitlement never grants write', () => {
     id: 'purchase-1',
     fiscal_period_id: 'period-1',
     permanent_access: true,
-    access_starts_at: null,
+    paid_at: '2025-01-01T00:00:00Z', access_revoked_at: null, access_starts_at: null,
     access_expires_at: null,
     status: 'active',
   }

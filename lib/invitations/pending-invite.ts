@@ -31,3 +31,7 @@ export function clearPendingInvite(): void {
   if (typeof document === 'undefined') return
   document.cookie = `${INVITE_TOKEN_COOKIE}=; path=/; max-age=0`
 }
+
+export function destinationAfterJoin(type: 'company' | 'agency', companyId: string | null | undefined) {
+  return type === 'agency' && !companyId ? '/agency' : '/app'
+}

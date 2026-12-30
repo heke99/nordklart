@@ -242,3 +242,18 @@ describe('detectPeriodisering', () => {
     expect(result[1].source_invoice_id).toBe('sup-medium')
   })
 })
+
+it.each([true,false])('B9 detects only service regardless of reversed order %s', async reversed => {
+  const mock = createQueuedMockSupabase()
+  const items = [
+    {id:'install',description:'Installation 2025-12-01 till 2025-12-31',line_total:90000,account_number:'6110'},
+    {id:'service',description:'Service 2026-01-01 till 2026-12-31',line_total:10000,account_number:'6540'},
+    {id:'existing',description:'Hyra 2026-01-01 till 2026-12-31',line_total:5000,accrual_period_start:'2026-01-01'},
+  ]
+  mock.enqueue({data:{id:'p',period_start:'2025-01-01',period_end:'2025-12-31'},error:null})
+  mock.enqueue({data:[],error:null})
+  mock.enqueue({data:[{id:'supplier-1',subtotal:105000,notes:null,supplier_invoice_items:reversed ? items.reverse() : items}],error:null})
+  const result = await detectPeriodisering(mock.supabase as never,'company','p')
+  expect(result).toHaveLength(1)
+  expect(result[0]).toMatchObject({source_item_id:'service', source_account:'6540', periodisering_amount:10000})
+})

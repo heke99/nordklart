@@ -1,5 +1,6 @@
+import { roundOre, sumOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import type { FiscalPeriod } from '@/types'
 import { buildDeclarationReadiness, issue } from '@/lib/tax-declaration/readiness'
 import { fetchPeriodAccountNets } from '@/lib/reports/period-account-nets'
@@ -14,7 +15,7 @@ import { NE_ACCOUNT_MAPPINGS, NE_BALANCE_MAPPINGS, findNEMapping } from './accou
 
 /** Whole kronor, truncated toward zero like INK2 (SRU amounts carry no öre). */
 function toKrona(value: number): number {
-  return value >= 0 ? Math.floor(value) : Math.ceil(value)
+  return Math.trunc(roundOre(value))
 }
 
 function emptyRutor(): NEDeclarationRutor {
@@ -34,9 +35,12 @@ function emptyBalance(): NEBalanceRutor {
 export async function generateNEDeclaration(
   supabase: SupabaseClient,
   companyId: string,
-  fiscalPeriodId: string
+  fiscalPeriodId: string,
+  precision: 'sru' | 'statement' = 'sru',
+  expectedClosingEntryId?: string,
 ): Promise<NEDeclaration> {
 
+  const amountForForm = precision === 'statement' ? roundOre : toKrona
   const { data: period, error: periodError } = await supabase
     .from('fiscal_periods')
     .select('*')
@@ -48,11 +52,22 @@ export async function generateNEDeclaration(
     throw new Error('Fiscal period not found')
   }
 
-  const { data: settings } = await supabase
+  if (precision === 'statement' && expectedClosingEntryId &&
+      (!period.ledger_locked || period.closing_entry_id !== expectedClosingEntryId)) {
+    throw Object.assign(new Error('Bokslutet har ändrats. Läs in bokslutet igen.'), {
+      code: 'NE_STATEMENT_CHANGED',
+    })
+  }
+
+  const { data: settings, error: settingsError } = await supabase
     .from('company_settings')
     .select('company_name, org_number, entity_type, vat_registered, voluntary_vat_rental')
     .eq('company_id', companyId)
     .single()
+
+  // The entity fallback cannot resolve VAT registration or voluntary rental.
+  // Never assign R1/R2 using defaults after a failed settings read.
+  if (settingsError) throw settingsError
 
   // Resolve entity_type: prefer company_settings, fall back to companies table (NOT NULL, always reliable)
   let entityType = settings?.entity_type
@@ -67,7 +82,7 @@ export async function generateNEDeclaration(
   }
 
   if (entityType !== 'enskild_firma') {
-    throw new Error('NE declaration is only for enskild firma (sole proprietorship)')
+    throw Object.assign(new Error('NE declaration is only for enskild firma (sole proprietorship)'), { code: 'NE_WRONG_ENTITY' })
   }
 
   // Year-end closing vouchers move the result into 2010 inside the period; the
@@ -76,13 +91,13 @@ export async function generateNEDeclaration(
     excludeYearEndClosing: true,
   })
 
-  const accounts = await fetchAllRows<{ account_number: string; account_name: string }>(({ from, to }) =>
+  const accounts = await countedRows<{ account_number: string; account_name: string }>(({ from, to }) =>
     supabase
       .from('chart_of_accounts')
-      .select('account_number, account_name')
+      .select('account_number, account_name', { count: 'exact' })
       .eq('company_id', companyId)
       .order('account_number', { ascending: true })
-      .range(from, to)
+      .range(from, to), row => row.account_number
   )
   const accountNameMap = new Map<string, string>()
   for (const acc of accounts) accountNameMap.set(acc.account_number, acc.account_name)
@@ -100,8 +115,10 @@ export async function generateNEDeclaration(
   const warnings: string[] = []
   let equityAccounts = 0
 
-  for (const [accountNumber, net] of accountBalances) {
-    if (Math.abs(net) < 0.01) continue
+  for (const [accountNumber, rawNet] of accountBalances) {
+    // Debit minus credit may be slightly below one öre even for an exact cent.
+    const net = roundOre(rawNet)
+    if (net === 0) continue
     const cls = accountNumber.charAt(0)
 
     if (cls === '1' || cls === '2') {
@@ -142,30 +159,36 @@ export async function generateNEDeclaration(
     breakdown[mapping.ruta].accounts.push({
       accountNumber,
       accountName: nameOf(accountNumber),
-      amount: toKrona(amount),
+      // The audit trail retains the booked öre. Truncate only the combined form row.
+      amount,
     })
   }
 
   for (const key of Object.keys(rutor) as (keyof NEDeclarationRutor)[]) {
     if (key === 'R11') continue
-    rutor[key] = toKrona(rutor[key])
+    rutor[key] = amountForForm(rutor[key])
     breakdown[key].total = rutor[key]
   }
 
   // R11 Bokfört resultat
   const totalRevenue = rutor.R1 + rutor.R2 + rutor.R3 + rutor.R4
   const totalExpenses = rutor.R5 + rutor.R6 + rutor.R7 + rutor.R8 + rutor.R9 + rutor.R10
-  rutor.R11 = totalRevenue - totalExpenses
+  rutor.R11 = roundOre(totalRevenue - totalExpenses)
   breakdown.R11.total = rutor.R11
 
   // B1–B16 in whole kronor; B10 = tillgångar − skulder as the form defines it.
-  for (const key of Object.keys(balance) as (keyof NEBalanceRutor)[]) balance[key] = toKrona(balance[key])
+  for (const key of Object.keys(balance) as (keyof NEBalanceRutor)[]) balance[key] = amountForForm(balance[key])
   const assets = balance.B1 + balance.B2 + balance.B3 + balance.B4 + balance.B5 + balance.B6 + balance.B7 + balance.B8 + balance.B9
   const liabilities = balance.B11 + balance.B12 + balance.B13 + balance.B14 + balance.B15 + balance.B16
-  balance.B10 = assets - liabilities
+  balance.B10 = roundOre(assets - liabilities)
 
   // B10 must equal the bookkept equity (20xx) plus the year's result.
-  const bookedEquity = toKrona(equityAccounts) + rutor.R11
+  const bookedEquity = roundOre(amountForForm(equityAccounts) + rutor.R11)
+  if (precision === 'statement' && (balance.B10 !== bookedEquity || !settings)) {
+    throw Object.assign(new Error('Bokfört eget kapital, resultat och balans måste stämma före utskrift.'), {
+      code: 'NE_STATEMENT_IMBALANCE',
+    })
+  }
   if (Math.abs(balance.B10 - bookedEquity) > 2 && (assets !== 0 || liabilities !== 0)) {
     warnings.push(`Eget kapital enligt NE (${balance.B10} kr) stämmer inte med bokfört eget kapital plus årets resultat (${bookedEquity} kr). Kontrollera omappade konton.`)
   }
@@ -174,8 +197,17 @@ export async function generateNEDeclaration(
     warnings.push('Räkenskapsåret är inte stängt — deklarationen kan genereras, men siffrorna kan ändras om fler bokföringar görs.')
   }
 
-  if (rutor.R11 === 0 && totalRevenue === 0) {
+  const movements = Object.values(breakdown).flatMap(row => row.accounts)
+  if (movements.length === 0) {
     warnings.push('Inga bokförda intäkter eller kostnader hittades för perioden.')
+  }
+
+  if (precision === 'sru' && movements.some(account => !Number.isInteger(account.amount))) {
+    const mappedResult = sumOre(Object.entries(breakdown).flatMap(([key, row]) =>
+      row.accounts.map(account => /^R[1-4]$/.test(key) ? account.amount : -account.amount)))
+    if (mappedResult !== rutor.R11) {
+      warnings.push(`Kontona i R1–R10 ger ${mappedResult.toLocaleString('sv-SE')} kr före avrundning. R11 blir ${rutor.R11} kr när ören tas bort per ruta. Stäm av mot bokslutet innan belopp förs över.`)
+    }
   }
 
   const readinessIssues = [

@@ -1,11 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { createServiceClient } from '@/lib/supabase/server'
 import { eventBus } from '@/lib/events/bus'
 import { createLogger } from '@/lib/logger'
 import { roundOre } from '@/lib/money'
 import type { Customer, Invoice } from '@/types'
 import { checkFinancingEligibility, type EligibilityIssue } from './eligibility'
 import { createFinancingPayoutEntry } from './accounting'
-import { getFinancingProvider } from './provider'
+import { FinancingOfferRejected, getFinancingProvider } from './provider'
 import {
   FINANCING_REQUIRES_AGREEMENT_MESSAGE_SV,
   FINANCING_TERMINAL_STATUSES,
@@ -249,6 +250,7 @@ export async function createFinancingApplication(
       updated_at: new Date().toISOString(),
     })
     .eq('id', application.id)
+    .eq('company_id', args.companyId)
     .select('*')
     .single()
   if (updated) application = updated as FinancingApplicationRow
@@ -334,6 +336,7 @@ export async function acceptFinancingOffer(
     .from('invoice_financing_offers')
     .select('*')
     .eq('application_id', application.id)
+    .eq('company_id', args.companyId)
     .eq('status', 'open')
     .order('created_at', { ascending: false })
     .limit(1)
@@ -343,112 +346,98 @@ export async function acceptFinancingOffer(
   if (!offer) {
     return { ok: false, code: 'INVALID_STATE', message_sv: 'Inget öppet erbjudande hittades.' }
   }
-  if (offer.valid_until && new Date(offer.valid_until).getTime() < Date.now()) {
-    await supabase
-      .from('invoice_financing_offers')
-      .update({ status: 'expired', updated_at: new Date().toISOString() })
-      .eq('id', offer.id)
-    return {
-      ok: false,
-      code: 'OFFER_EXPIRED',
-      message_sv: 'Erbjudandet har gått ut — skapa en ny ansökan för att få ett nytt erbjudande.',
-    }
-  }
-
   const provider = getFinancingProvider(application.provider_slug)
   if (!provider || !application.provider_reference) {
     return { ok: false, code: 'PROVIDER_ERROR', message_sv: FINANCING_REQUIRES_AGREEMENT_MESSAGE_SV }
   }
 
+  const invalid = (message_sv: string): AcceptOfferOutcome => ({ ok: false, code: 'INVALID_STATE', message_sv })
+  const { data: invoice } = await supabase.from('invoices')
+    .select('*, customer:customers(*)').eq('id', application.invoice_id).eq('company_id', args.companyId).maybeSingle()
+  if (!invoice || checkFinancingEligibility({
+    invoice, customer: invoice.customer, provider: { min_amount: 0, max_amount: null },
+  }).length || Number(invoice.total) !== Number(application.requested_amount) ||
+      Number(invoice.remaining_amount) !== Number(offer.offered_amount) || application.recourse !== offer.recourse) {
+    return invalid('Fakturan eller erbjudandet har ändrats. Kontrollera aktuell rest innan du ansöker på nytt.')
+  }
+
+  // This booking requires an existing trade receivable. Cash-method invoices
+  // without a 1510 debit require a different VAT/settlement workflow.
+  const { data: settings } = await supabase.from('company_settings')
+    .select('accounting_method').eq('company_id', args.companyId).maybeSingle()
+  if (settings?.accounting_method !== 'accrual') {
+    return invalid('Automatisk finansiering kräver fakturametoden. Kontakta finansiären för manuell avräkning.')
+  }
+
+  // The outcome is provider evidence. Neither RPC may be callable by the
+  // browser. Reconfirm write access to this company immediately before claim.
+  const service = createServiceClient()
+  const access = await service.rpc('resolve_company_access_for_user', {
+    p_user_id: args.userId, p_company_id: args.companyId,
+  })
+  if (access.error || access.data?.[0]?.can_write !== true) {
+    return invalid('Skrivbehörigheten för företaget kunde inte bekräftas.')
+  }
+  const claim = {
+    p_company_id: args.companyId, p_application_id: application.id,
+    p_offer_id: offer.id, p_user_id: args.userId,
+  }
+  const { data: state, error: claimError } = await service.rpc('claim_financing_offer', {
+    ...claim, p_provider_reference: application.provider_reference, p_recourse: offer.recourse,
+    p_payout: offer.payout_amount, p_fee: offer.fee_amount,
+  })
+  if (claimError) {
+    log.error('Could not reserve financing offer', { error: claimError.message })
+    return invalid('Fakturan kunde inte reserveras. Kontrollera finansieringsstatus.')
+  }
+  if (state === 'expired') {
+    return { ok: false, code: 'OFFER_EXPIRED', message_sv: 'Erbjudandet har gått ut. Du kan göra en ny ansökan.' }
+  }
+  if (state !== 'claimed') return invalid('Fakturan kan inte längre finansieras med detta erbjudande.')
+
+  const review = (): AcceptOfferOutcome => ({
+    ok: false, code: 'PROVIDER_ERROR',
+    message_sv: 'Fakturan är reserverad. Stäm av utbetalningen med finansiären och kontrollera bokföringen innan du går vidare.',
+  })
   let payout
   try {
     payout = await provider.acceptOffer(application.provider_reference)
   } catch (err) {
-    return { ok: false, code: 'PROVIDER_ERROR', message_sv: (err as Error).message }
+    // Release only on a definitive rejection. A lost response can mean a
+    // payment has already gone out and must never trigger a second payout.
+    if (err instanceof FinancingOfferRejected) {
+      const { data } = await service.rpc('resolve_financing_claim', {
+        ...claim, p_outcome: 'rejected', p_journal_entry_id: null,
+      })
+      if (data === 'rejected') return invalid(err.message)
+    }
+    log.error('Financing provider outcome requires reconciliation', { applicationId: application.id })
+    return review()
   }
 
-  await supabase
-    .from('invoice_financing_offers')
-    .update({ status: 'accepted', updated_at: new Date().toISOString() })
-    .eq('id', offer.id)
-
-  await recordEvent(supabase, {
-    companyId: args.companyId,
-    applicationId: application.id,
-    eventType: 'offer_accepted',
-    statusFrom: 'offer_created',
-    statusTo: 'accepted',
-    payload: { offer_id: offer.id },
-    userId: args.userId,
-  })
-
-  // Book the payout (non-blocking: financing still advances if no open period).
-  const { data: invoiceRow } = await supabase
-    .from('invoices')
-    .select('id, invoice_number, total')
-    .eq('id', application.invoice_id)
-    .eq('company_id', args.companyId)
-    .maybeSingle()
-  const invoiceTag = (invoiceRow as { invoice_number: string | null } | null)?.invoice_number
-    ? `faktura ${(invoiceRow as { invoice_number: string }).invoice_number}`
-    : 'faktura'
-
-  let journalEntryId: string | null = null
-  let bookingWarning: string | null = null
+  if (payout.providerReference !== application.provider_reference ||
+      payout.payoutAmount !== Number(offer.payout_amount) || payout.feeAmount !== Number(offer.fee_amount)) {
+    return review()
+  }
+  let journalEntryId: string
   try {
     const entry = await createFinancingPayoutEntry(supabase, {
-      companyId: args.companyId,
-      userId: args.userId,
-      invoiceId: application.invoice_id,
-      invoiceTag,
-      invoiceAmount: application.requested_amount,
-      payoutAmount: payout.payoutAmount,
-      feeAmount: payout.feeAmount,
-      recourse: application.recourse,
-      payoutDate: payout.payoutDate,
+      companyId: args.companyId, userId: args.userId, invoiceId: application.invoice_id,
+      invoiceTag: `faktura ${invoice.invoice_number}`, invoiceAmount: Number(application.requested_amount),
+      payoutAmount: payout.payoutAmount, feeAmount: payout.feeAmount,
+      recourse: application.recourse, payoutDate: payout.payoutDate,
     })
-    journalEntryId = entry?.id ?? null
-    if (!entry) {
-      bookingWarning =
-        'Utbetalningen kunde inte bokföras automatiskt (ingen öppen räkenskapsperiod) — bokför manuellt.'
-    }
+    if (!entry) return review()
+    journalEntryId = entry.id
+    const { data, error } = await service.rpc('resolve_financing_claim', {
+      ...claim, p_outcome: 'paid_out', p_journal_entry_id: journalEntryId,
+    })
+    if (error || data !== 'paid_out') return review()
+    application = { ...application, status: 'paid_out' }
   } catch (err) {
-    log.error('financing payout booking failed', { error: (err as Error).message })
-    bookingWarning = `Utbetalningen kunde inte bokföras automatiskt: ${(err as Error).message}`
+    log.error('Financing payout booking requires reconciliation', { applicationId: application.id, error: (err as Error).message })
+    return review()
   }
-
-  await supabase.from('invoice_financing_settlements').insert({
-    company_id: args.companyId,
-    application_id: application.id,
-    payout_amount: payout.payoutAmount,
-    fee_amount: payout.feeAmount,
-    recourse: application.recourse,
-    journal_entry_id: journalEntryId,
-    settled_at: new Date().toISOString(),
-  })
-
-  const { data: updated } = await supabase
-    .from('invoice_financing_applications')
-    .update({ status: 'paid_out', updated_at: new Date().toISOString() })
-    .eq('id', application.id)
-    .select('*')
-    .single()
-  if (updated) application = updated as FinancingApplicationRow
-
-  await recordEvent(supabase, {
-    companyId: args.companyId,
-    applicationId: application.id,
-    eventType: 'paid_out',
-    statusFrom: 'accepted',
-    statusTo: 'paid_out',
-    payload: {
-      payout_amount: payout.payoutAmount,
-      fee_amount: payout.feeAmount,
-      journal_entry_id: journalEntryId,
-      booking_warning: bookingWarning,
-    },
-    userId: args.userId,
-  })
 
   try {
     await eventBus.emit({
@@ -469,9 +458,7 @@ export async function acceptFinancingOffer(
     ok: true,
     application,
     journalEntryId,
-    message_sv: bookingWarning
-      ? `Utbetalning genomförd (${payout.payoutAmount.toLocaleString('sv-SE')} kr). ${bookingWarning}`
-      : `Utbetalning genomförd: ${payout.payoutAmount.toLocaleString('sv-SE')} kr utbetalt och bokfört.`,
+    message_sv: `Utbetalning genomförd: ${payout.payoutAmount.toLocaleString('sv-SE')} kr utbetalt och bokfört.`,
   }
 }
 
@@ -509,6 +496,17 @@ export async function cancelFinancingApplication(
     }
   }
 
+  // Compete with the claim under the same application row lock.
+  const previousStatus = application.status
+  const { data: updated } = await supabase.from('invoice_financing_applications')
+    .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+    .eq('company_id', args.companyId).eq('id', application.id).eq('status', previousStatus)
+    .select('*').maybeSingle()
+  if (!updated) return { ok: false, code: 'INVALID_STATE', message_sv: 'Ansökans status har ändrats.' }
+  application = updated as FinancingApplicationRow
+  await supabase.from('invoice_financing_offers')
+    .update({ status: 'declined', updated_at: new Date().toISOString() })
+    .eq('company_id', args.companyId).eq('application_id', application.id).eq('status', 'open')
   const provider = getFinancingProvider(application.provider_slug)
   if (provider && application.provider_reference) {
     try {
@@ -517,22 +515,6 @@ export async function cancelFinancingApplication(
       return { ok: false, code: 'PROVIDER_ERROR', message_sv: (err as Error).message }
     }
   }
-
-  // Close any open offers.
-  await supabase
-    .from('invoice_financing_offers')
-    .update({ status: 'declined', updated_at: new Date().toISOString() })
-    .eq('application_id', application.id)
-    .eq('status', 'open')
-
-  const previousStatus = application.status
-  const { data: updated } = await supabase
-    .from('invoice_financing_applications')
-    .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-    .eq('id', application.id)
-    .select('*')
-    .single()
-  if (updated) application = updated as FinancingApplicationRow
 
   await recordEvent(supabase, {
     companyId: args.companyId,

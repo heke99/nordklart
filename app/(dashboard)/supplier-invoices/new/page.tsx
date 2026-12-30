@@ -1,5 +1,12 @@
 'use client'
 
+import { allocateRepresentationVat, isRepresentationAccount, representationWarnings } from '@/lib/vat/representation'
+import AccrualPeriodControl from '@/components/bookkeeping/AccrualPeriodControl'
+import { suggestBalanceAccount } from '@/lib/bookkeeping/accruals/account-suggestions'
+import { countCalendarMonths } from '@/lib/bookkeeping/accruals/compute'
+import { getFoodVatRate } from '@/lib/vat/food-vat'
+import { roundOre } from '@/lib/money'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -35,6 +42,9 @@ interface LineItem {
   // Self-assessed VAT rate for omvänd skattskyldighet (0.25/0.12/0.06). Only
   // meaningful when reverse_charge is on; the line's vat_rate is then 0.
   reverse_charge_rate?: number
+  accrual_period_start?: string
+  accrual_period_end?: string
+  accrual_balance_account?: string
 }
 
 // The existing invoice surfaced on a duplicate-number conflict, used to drive
@@ -50,6 +60,7 @@ interface ExistingSupplierInvoice {
 // envelope's inner object ({ code, message, details }); a few legacy convert
 // paths still return a flat string, so accept both.
 interface CreateResult {
+  warnings?: Array<{ code: string; message: string }>
   data?: { id: string; arrival_number: number }
   error?:
     | string
@@ -72,6 +83,10 @@ interface FormData {
   reverse_charge: boolean
   payment_reference: string
   notes: string
+  representation_persons: string
+  representation_participants: string
+  representation_context: string
+  representation_date: string
   paid_with_private_funds: boolean
   items: LineItem[]
 }
@@ -126,7 +141,7 @@ function rateToPctString(rate: number): string {
 
 const VAT_RATE_PRESETS = [0.25, 0.12, 0.06, 0]
 
-function VatRateCell({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+function VatRateCell({ rowLabel, value, onChange }: { rowLabel: string; value: number; onChange: (v: number) => void }) {
   const t = useTranslations('supplier_invoice_editor')
   const inputRef = useRef<HTMLInputElement>(null)
   // Local draft so the user can type "12," or "12." mid-keystroke without the
@@ -176,7 +191,7 @@ function VatRateCell({ value, onChange }: { value: number; onChange: (v: number)
             onChange(clamped / 100)
           }}
           className="text-right tabular-nums pr-6"
-          aria-label={t('col_vat_rate')}
+          aria-label={`${t('col_vat_rate')}, ${rowLabel}`}
         />
         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
           %
@@ -189,7 +204,7 @@ function VatRateCell({ value, onChange }: { value: number; onChange: (v: number)
             variant="ghost"
             size="icon"
             className="h-8 w-8 shrink-0"
-            aria-label={t('vat_rate_presets_aria')}
+            aria-label={`${t('vat_rate_presets_aria')}, ${rowLabel}`}
           >
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
@@ -214,11 +229,11 @@ function VatRateCell({ value, onChange }: { value: number; onChange: (v: number)
 // invoice is reverse charge. The supplier charges no VAT (the line vat_rate is
 // 0); this is the Swedish statutory rate the buyer self-assesses at — 25%
 // huvudregeln for EU services, 12%/6% for reduced-rated services (ML 6 kap 34 §).
-function RcRateSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+function RcRateSelect({ rowLabel, value, onChange }: { rowLabel: string; value: number; onChange: (v: number) => void }) {
   const t = useTranslations('supplier_invoice_editor')
   return (
     <Select value={String(value ?? 0.25)} onValueChange={(v) => onChange(parseFloat(v))}>
-      <SelectTrigger className="h-9 tabular-nums" aria-label={t('col_rc_vat_rate')}>
+      <SelectTrigger className="h-9 tabular-nums" aria-label={`${t('col_rc_vat_rate')}, ${rowLabel}`}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -263,16 +278,21 @@ export default function NewSupplierInvoicePage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [suppliersLoaded, setSuppliersLoaded] = useState(false)
   const [accounts, setAccounts] = useState<BASAccount[]>([])
-  const [entityType, setEntityType] = useState<EntityType>('enskild_firma')
+  const [entityType, setEntityType] = useState<EntityType | null>(null)
   const [accountingMethod, setAccountingMethod] = useState<'accrual' | 'cash'>('accrual')
+  const [deductionPercent, setDeductionPercent] = useState(100)
   const [periods, setPeriods] = useState<FiscalPeriod[]>([])
   const [periodsLoaded, setPeriodsLoaded] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showReview, setShowReview] = useState(false)
   const [pendingData, setPendingData] = useState<FormData | null>(null)
   const [showNewSupplier, setShowNewSupplier] = useState(false)
+  const supplierTrigger = useRef<HTMLButtonElement>(null)
+  const supplierOpener = useRef<HTMLButtonElement | null>(null)
   const [isCreatingSupplier, setIsCreatingSupplier] = useState(false)
-  const [pendingSupplierSelect, setPendingSupplierSelect] = useState<string | null>(null)
+  const [pendingSupplierSelect, setPendingSupplierSelect] = useState<string | null>(
+    () => inboxItemId ? null : searchParams.get('supplier_id')
+  )
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [newSupplier, setNewSupplier] = useState<NewSupplierForm>(EMPTY_NEW_SUPPLIER)
 
@@ -306,7 +326,7 @@ export default function NewSupplierInvoicePage() {
     defaultValues: {
       supplier_id: '',
       supplier_invoice_number: '',
-      invoice_date: new Date().toISOString().split('T')[0],
+      invoice_date: stockholmToday(),
       due_date: '',
       delivery_date: '',
       currency: 'SEK',
@@ -314,7 +334,11 @@ export default function NewSupplierInvoicePage() {
       reverse_charge: false,
       payment_reference: '',
       notes: '',
-      paid_with_private_funds: false,
+      paid_with_private_funds: searchParams.get('paid_with_private_funds') === 'true',
+      representation_persons: '',
+      representation_participants: '',
+      representation_context: '',
+      representation_date: '',
       items: [{ description: '', amount: 0, account_number: '', vat_rate: 0.25, reverse_charge_rate: 0.25 }],
     },
   })
@@ -483,7 +507,7 @@ export default function NewSupplierInvoicePage() {
     const currentDue = watch('due_date')
     if (invoiceDate && !currentDue) {
       const due = new Date(invoiceDate)
-      due.setDate(due.getDate() + supplier.default_payment_terms)
+      due.setUTCDate(due.getUTCDate() + supplier.default_payment_terms)
       setValue('due_date', due.toISOString().split('T')[0])
     }
     // Propose expense accounts from how this supplier was booked before
@@ -513,55 +537,56 @@ export default function NewSupplierInvoicePage() {
     if (supplier.default_currency && watch('currency') === 'SEK') {
       setValue('currency', supplier.default_currency)
     }
-    if (supplier.supplier_type === 'eu_business') {
+    if (supplier.supplier_type === 'eu_business' && !getValues('paid_with_private_funds') && !getValues('items').some(row => isRepresentationAccount(row.account_number))) {
       setValue('reverse_charge', true)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchedSupplierId, suppliers])
 
-  // Auto-fetch Riksbanken exchange rate when currency switches to non-SEK and
-  // the user hasn't typed a custom rate yet. Re-fetches when the invoice
-  // date changes too. Never overwrites a user-entered rate. Reuses the
-  // watchedInvoiceDate declared above for the AI-filled-indicator flag.
-  // The "user has manually edited the rate" flag is scoped *per currency*.
-  // Switching from EUR (rate 11.8 edited by hand) to USD must re-fetch — the
-  // EUR rate is meaningless for a USD invoice. Tracking last-fetched currency
-  // lets us reset the touched flag on a currency switch while still honoring
-  // a manual edit when only the invoice date changes within the same currency.
+  // Scope every observation (including a manual one) to its currency and
+  // invoice date. An older response must never replace a manual edit.
   const userTouchedRateRef = useRef(false)
-  const lastFxCurrencyRef = useRef<string | null>(null)
+  const [fxStatus, setFxStatus] = useState<'loading' | 'missing' | 'unavailable' | 'manual' | 'verified' | 'invalid'>('loading')
+  const [observedDate, setObservedDate] = useState('')
+  const [retryRate, setRetryRate] = useState(0)
   useEffect(() => {
-    if (watchedCurrency === 'SEK') {
-      setValue('exchange_rate', '')
-      userTouchedRateRef.current = false
-      lastFxCurrencyRef.current = null
-      return
-    }
-    if (lastFxCurrencyRef.current !== watchedCurrency) {
-      // Currency switched — drop the previous currency's manual-edit flag.
-      userTouchedRateRef.current = false
-      lastFxCurrencyRef.current = watchedCurrency
-    }
-    if (userTouchedRateRef.current) return
-    let cancelled = false
-    ;(async () => {
-      try {
-        const url = `/api/currency/rate?currency=${watchedCurrency}${
-          watchedInvoiceDate ? `&date=${watchedInvoiceDate}` : ''
-        }`
-        const res = await fetch(url)
-        if (!res.ok) return
-        const { data } = await res.json()
-        if (cancelled || !data?.rate) return
-        // Don't clobber a value the user typed while we were fetching.
-        if (userTouchedRateRef.current) return
-        setValue('exchange_rate', String(Math.round(data.rate * 10000) / 10000))
-      } catch {
-        // Non-critical — user can type the rate manually.
+    userTouchedRateRef.current = false
+    setValue('exchange_rate', '')
+    if (watchedCurrency === 'SEK') return
+    const controller = new AbortController()
+    async function lookup() {
+      setObservedDate('')
+      if (!watchedInvoiceDate) {
+        setFxStatus('invalid')
+        return
       }
-    })()
-    return () => { cancelled = true }
-  }, [watchedCurrency, watchedInvoiceDate, setValue])
+      setFxStatus('loading')
+      try {
+        const query = new URLSearchParams({ currency: watchedCurrency, date: watchedInvoiceDate })
+        const res = await fetch(`/api/currency/rate?${query}`, { signal: controller.signal })
+        const data = res.ok ? (await res.json()).data : null
+        if (controller.signal.aborted || userTouchedRateRef.current) return
+        if (data?.currency !== watchedCurrency || data?.requested_date !== watchedInvoiceDate ||
+            data?.source !== 'riksbanken' || !Number.isFinite(data?.rate) || data.rate <= 0 ||
+            !data.date || data.date > watchedInvoiceDate) {
+          setFxStatus(res.status === 404 ? 'missing' : res.status === 400 ? 'invalid' : 'unavailable')
+          return
+        }
+        setObservedDate(data.date)
+        setFxStatus('verified')
+        setValue('exchange_rate', String(data.rate))
+      } catch {
+        if (!controller.signal.aborted && !userTouchedRateRef.current) setFxStatus('unavailable')
+      }
+    }
+    void lookup()
+    return () => controller.abort()
+  }, [watchedCurrency, watchedInvoiceDate, setValue, retryRate])
+
+  // The URL is only a request. Select only suppliers in the active company's
+  // current list. A deleted/archived id must not fall through to a namesake.
+  const requestedSupplierMissing = suppliersLoaded && !inboxItemId && !!searchParams.get('supplier_id')
+    && !watchedSupplierId && !suppliers.some(s => s.id === searchParams.get('supplier_id'))
 
   // Auto-select newly created supplier once it shows up in the list
   useEffect(() => {
@@ -592,13 +617,14 @@ export default function NewSupplierInvoicePage() {
       const res = await fetch('/api/settings')
       const { data } = await res.json()
       if (data?.entity_type) setEntityType(data.entity_type)
+      setDeductionPercent(Number(data?.vat_deduction_percent ?? 100))
       // Cash method books at payment, not registration — drives whether the
       // out-of-period warning is relevant (see willBookAtRegistration below).
       if (data?.accounting_method === 'cash' || data?.accounting_method === 'accrual') {
         setAccountingMethod(data.accounting_method)
       }
     } catch {
-      // Default to enskild_firma / accrual
+      // Never assume an owner account if settings cannot be loaded.
     }
   }
 
@@ -624,11 +650,11 @@ export default function NewSupplierInvoicePage() {
   }
 
   const itemTotals = (watchedItems || []).map((item) => {
-    const lineTotal = Math.round((item.amount || 0) * 100) / 100
+    const lineTotal = roundOre(item.amount || 0)
     // Reverse charge: VAT is self-assessed at reverse_charge_rate (25% default),
     // not the line's vat_rate (which is 0 — the supplier charged nothing).
     const effectiveRate = watchedReverseCharge ? (item.reverse_charge_rate ?? 0.25) : (item.vat_rate || 0)
-    const vatAmount = Math.round(lineTotal * effectiveRate * 100) / 100
+    const vatAmount = roundOre(lineTotal * effectiveRate)
     return { lineTotal, vatAmount }
   })
   const subtotal = itemTotals.reduce((sum, t) => sum + t.lineTotal, 0)
@@ -637,7 +663,41 @@ export default function NewSupplierInvoicePage() {
   // payable total. The VAT is still nordklart for via 2614 / 2645 in
   // bookkeeping — the line stays in the breakdown for transparency.
   const payableVat = watchedReverseCharge ? 0 : totalVat
-  const total = Math.round((subtotal + payableVat) * 100) / 100
+  const total = roundOre(subtotal + payableVat)
+  const hasMeal = watchedItems.some(item => isRepresentationAccount(item.account_number))
+  const persons = Number(watch('representation_persons'))
+  const participants = watch('representation_participants')
+  const context = watch('representation_context')
+  const occasion = watch('representation_date')
+  const rate = watchedCurrency === 'SEK' ? 1 : Number(watch('exchange_rate'))
+  const validCount = Number.isInteger(persons) && persons > 0 && persons <= 10000
+  const mealError = hasMeal && (!validCount || !participants.trim() || !context.trim() || !occasion ||
+    watchedReverseCharge || !(rate > 0))
+  const accrualReason = !willBookAtRegistration ? 'Vid kontantmetoden hanteras periodisering separat efter betalningen.'
+    : watchedReverseCharge ? 'Hantera periodisering av omvänd moms separat.'
+    : deductionPercent !== 100 ? 'Vid begränsad avdragsrätt behöver även ej avdragsgill moms fördelas separat.'
+    : null
+  const invalidAccrual = watchedItems.some(item => {
+    if (!item.accrual_balance_account) return false
+    const start = item.accrual_period_start
+    const end = item.accrual_period_end
+    if (accrualReason || !start || !end || end < start || !/^[4-8]\d{3}$/.test(item.account_number) ||
+        isRepresentationAccount(item.account_number) || !(rate > 0)) return true
+    try {
+      const months = countCalendarMonths(start, end)
+      return months < 2 || months > 120 || roundOre(item.amount * rate) < months / 100
+    } catch { return true }
+  })
+  const blocked = invalidAccrual || mealError || !entityType || (watchedPaidPrivately && watchedReverseCharge)
+  const allocation = allocateRepresentationVat(
+    watchedItems.map((item, index) => ({
+      ...item, line_total: itemTotals[index].lineTotal, vat_amount: itemTotals[index].vatAmount,
+    })),
+    validCount ? persons : 0, rate > 0 ? rate : 1,
+  )
+  const bookedCost = roundOre(subtotal + allocation.movedToCost)
+  const deductibleVat = roundOre(totalVat - allocation.movedToCost)
+  const mealWarning = representationWarnings(allocation.movedToCost, watchedCurrency)[0]?.message
 
   // Show the AI-suggested supplier card when we have an inbox item, the AI
   // surfaced a supplier name, and we couldn't match it to an existing record.
@@ -646,7 +706,8 @@ export default function NewSupplierInvoicePage() {
     !hasMatchedSupplier &&
     !watchedSupplierId
 
-  function openSupplierDialogPrefilled() {
+  function openSupplierDialogPrefilled(event: React.MouseEvent<HTMLButtonElement>) {
+    supplierOpener.current = event.currentTarget
     setNewSupplier({
       name: extractedData?.supplier?.name || '',
       supplier_type: 'swedish_business',
@@ -661,6 +722,7 @@ export default function NewSupplierInvoicePage() {
   }
 
   function openSupplierDialogBlank() {
+    supplierOpener.current = supplierTrigger.current
     setNewSupplier(EMPTY_NEW_SUPPLIER)
     setShowNewSupplier(true)
   }
@@ -709,7 +771,7 @@ export default function NewSupplierInvoicePage() {
     const vatTreatment = inferVatTreatment(data.items, data.reverse_charge)
     // When paid privately, due_date is irrelevant — but the API still requires
     // a YYYY-MM-DD value. Default to invoice_date so the field passes validation.
-    const dueDate = data.paid_with_private_funds && !data.due_date
+    const dueDate = data.paid_with_private_funds
       ? data.invoice_date
       : data.due_date
     return {
@@ -719,16 +781,28 @@ export default function NewSupplierInvoicePage() {
       due_date: dueDate,
       delivery_date: data.delivery_date || undefined,
       currency: data.currency,
-      exchange_rate: data.exchange_rate ? parseFloat(data.exchange_rate) : undefined,
+      exchange_rate: data.exchange_rate ? Number(data.exchange_rate) : undefined,
+      exchange_rate_source: data.currency === 'SEK' ? undefined : fxStatus === 'verified' ? 'riksbanken' : 'manual',
+      exchange_rate_date: data.currency === 'SEK' ? undefined : fxStatus === 'verified' ? observedDate : data.invoice_date,
       vat_treatment: vatTreatment,
       reverse_charge: data.reverse_charge,
-      payment_reference: data.payment_reference || undefined,
-      notes: data.notes || undefined,
+      payment_reference: data.paid_with_private_funds ? undefined : data.payment_reference || undefined,
+      representation_persons: hasMeal ? Number(data.representation_persons) : undefined,
+      notes: hasMeal ? [
+        data.notes, `Representation ${data.representation_date}`,
+        `Deltagare: ${data.representation_participants.trim()}`,
+        `Syfte och samband med verksamheten: ${data.representation_context.trim()}`,
+      ].filter(Boolean).join('\n') : data.notes || undefined,
       paid_with_private_funds: data.paid_with_private_funds,
       items: data.items.map((item) => ({
         description: item.description,
         amount: item.amount,
         account_number: item.account_number,
+        ...(item.accrual_balance_account && {
+          accrual_balance_account: item.accrual_balance_account,
+          accrual_period_start: item.accrual_period_start,
+          accrual_period_end: item.accrual_period_end,
+        }),
         // Reverse charge: the supplier charges no VAT, so the line rate is 0 and
         // the self-assessed rate travels on reverse_charge_rate (25% default).
         vat_rate: data.reverse_charge ? 0 : item.vat_rate,
@@ -795,11 +869,23 @@ export default function NewSupplierInvoicePage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildPayload(data)),
     })
-    const result = await res.json()
+    const result: CreateResult = await res.json()
     return { ok: res.ok, status: res.status, result }
   }
 
+  // The toast queue shows one message. Keep any booking warnings in the
+  // same notification as the registration outcome.
+  function withWarnings(result: CreateResult, description: string) {
+    return [description, ...(result.warnings ?? []).map(w => w.message)].join(' ')
+  }
+
   function onSubmit(data: FormData) {
+    if (blocked || isSubmitting) return
+    if (data.currency !== 'SEK' && (!(Number(data.exchange_rate) > 0) || !Number.isFinite(Number(data.exchange_rate)) ||
+      (fxStatus !== 'verified' && fxStatus !== 'manual'))) {
+      toast({ title: 'Ange en giltig valutakurs för fakturadagen.', variant: 'destructive' })
+      return
+    }
     // Hard block: under faktureringsmetoden (and for privately-paid kvitton) a
     // verifikation is posted at registration, and BFL 5 kap kräver att
     // verifikationsnumret ligger i en obruten serie inom ett räkenskapsår. No
@@ -827,7 +913,7 @@ export default function NewSupplierInvoicePage() {
       return
     }
 
-    if (submitModeRef.current === 'register_and_match') {
+    if (!data.paid_with_private_funds && submitModeRef.current === 'register_and_match') {
       // Open the bank-transaction picker; actual create happens on pick.
       // For AB the review dialog is shown after a transaction is picked.
       setPendingData(data)
@@ -876,7 +962,7 @@ export default function NewSupplierInvoicePage() {
     if (data.paid_with_private_funds) {
       toast({
         title: t('expense_registered_title'),
-        description: t('arrival_number_label', { number: result.data.arrival_number }),
+        description: withWarnings(result, t('arrival_number_label', { number: result.data.arrival_number })),
       })
       router.push(afterCreate())
       setIsSubmitting(false)
@@ -888,12 +974,12 @@ export default function NewSupplierInvoicePage() {
     if (!approveRes.ok) {
       toast({
         title: t('warning_title'),
-        description: t('auto_approve_failed_description'),
+        description: withWarnings(result, t('auto_approve_failed_description')),
         variant: 'destructive',
       })
       router.push(afterCreate(result.data.id))
     } else {
-      toast({ title: t('invoice_registered_title'), description: t('arrival_number_label', { number: result.data.arrival_number }) })
+      toast({ title: t('invoice_registered_title'), description: withWarnings(result, t('arrival_number_label', { number: result.data.arrival_number })) })
       router.push(afterCreate())
     }
     setIsSubmitting(false)
@@ -927,17 +1013,17 @@ export default function NewSupplierInvoicePage() {
         if (matchRes.ok) {
           toast({
             title: t('invoice_registered_and_matched_title'),
-            description: t('invoice_registered_and_matched_description', { number: arrivalNumber }),
+            description: withWarnings(result, t('invoice_registered_and_matched_description', { number: arrivalNumber })),
           })
         } else {
           toast({
             title: t('invoice_registered_match_failed_title'),
-            description: getErrorMessage(matchResult, { context: 'supplier_invoice', statusCode: matchRes.status }),
+            description: withWarnings(result, getErrorMessage(matchResult, { context: 'supplier_invoice', statusCode: matchRes.status })),
             variant: 'destructive',
           })
         }
       } else {
-        toast({ title: t('invoice_registered_title'), description: t('arrival_number_label', { number: arrivalNumber }) })
+        toast({ title: t('invoice_registered_title'), description: withWarnings(result, t('arrival_number_label', { number: arrivalNumber })) })
       }
 
       router.push(afterCreate(invoiceId))
@@ -1017,7 +1103,7 @@ export default function NewSupplierInvoicePage() {
     if (ok && result.data) {
       toast({
         title: t('uncredit_and_register_success_title'),
-        description: t('arrival_number_label', { number: result.data.arrival_number }),
+        description: withWarnings(result, t('arrival_number_label', { number: result.data.arrival_number })),
       })
       reset(pendingData)
       router.push(afterCreate(result.data.id))
@@ -1085,12 +1171,12 @@ export default function NewSupplierInvoicePage() {
     if (matchRes.ok) {
       toast({
         title: t('invoice_registered_and_matched_title'),
-        description: t('invoice_registered_and_matched_description', { number: arrivalNumber }),
+        description: withWarnings(result, t('invoice_registered_and_matched_description', { number: arrivalNumber })),
       })
     } else {
       toast({
         title: t('invoice_registered_match_failed_title'),
-        description: getErrorMessage(matchResult, { context: 'supplier_invoice', statusCode: matchRes.status }),
+        description: withWarnings(result, getErrorMessage(matchResult, { context: 'supplier_invoice', statusCode: matchRes.status })),
         variant: 'destructive',
       })
     }
@@ -1114,6 +1200,7 @@ export default function NewSupplierInvoicePage() {
         </div>
       </div>
 
+      {requestedSupplierMissing && <p role="alert" className="text-sm text-destructive">{t('requested_supplier_missing')}</p>}
       {isLoadingInbox && (
         <Card>
           <CardContent className="py-4 flex items-center gap-3 text-sm text-muted-foreground">
@@ -1167,6 +1254,7 @@ export default function NewSupplierInvoicePage() {
                 render={({ field }) => (
                   <Checkbox
                     id="paid_with_private_funds"
+                    disabled={watchedReverseCharge}
                     checked={field.value}
                     onCheckedChange={field.onChange}
                     className="mt-0.5"
@@ -1176,14 +1264,14 @@ export default function NewSupplierInvoicePage() {
               <Label htmlFor="paid_with_private_funds" className="cursor-pointer flex-1">
                 <span className="text-sm font-medium">{t('paid_privately_label')}</span>
                 <span className="block text-[11px] text-muted-foreground font-normal mt-0.5">
-                  {isEF ? t('paid_privately_help_ef') : t('paid_privately_help_ab')}
+                  {watchedReverseCharge ? 'Stäng av omvänd moms för att välja privat betalning.' : isEF ? t('paid_privately_help_ef') : t('paid_privately_help_ab')}
                 </span>
               </Label>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>{t('supplier_label')}<RequiredMark /></Label>
+                <Label htmlFor="bill-supplier">{t('supplier_label')}<RequiredMark /></Label>
                 <Controller
                   name="supplier_id"
                   control={control}
@@ -1198,7 +1286,7 @@ export default function NewSupplierInvoicePage() {
                         }
                       }}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger ref={supplierTrigger} id="bill-supplier">
                         <SelectValue placeholder={t('supplier_placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
@@ -1215,13 +1303,13 @@ export default function NewSupplierInvoicePage() {
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label>{t('supplier_invoice_number_label')}<RequiredMark /></Label>
+                  <Label htmlFor="bill-supplier-invoice-number">{t('supplier_invoice_number_label')}<RequiredMark /></Label>
                   <AiFilledIndicator active={aiFlags.invoiceNumber} label="AI-fyllt" />
                 </div>
                 {(() => {
                   const { ref: rhfRef, ...rest } = register('supplier_invoice_number')
                   return (
-                    <Input
+                    <Input id="bill-supplier-invoice-number"
                       placeholder={t('supplier_invoice_number_placeholder')}
                       {...rest}
                       ref={(el) => {
@@ -1239,29 +1327,29 @@ export default function NewSupplierInvoicePage() {
             )}>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label>{t('invoice_date_label')}<RequiredMark /></Label>
+                  <Label htmlFor="bill-invoice-date">{t('invoice_date_label')}<RequiredMark /></Label>
                   <AiFilledIndicator active={aiFlags.invoiceDate} label="AI-fyllt" />
                 </div>
-                <Input type="date" {...register('invoice_date')} />
+                <Input id="bill-invoice-date" type="date" {...register('invoice_date')} />
               </div>
               {!watchedPaidPrivately && (
                 <>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label>{t('due_date_label')}<RequiredMark /></Label>
+                      <Label htmlFor="bill-due-date">{t('due_date_label')}<RequiredMark /></Label>
                       <AiFilledIndicator active={aiFlags.dueDate} label="AI-fyllt" />
                     </div>
-                    <Input type="date" {...register('due_date')} />
+                    <Input id="bill-due-date" type="date" {...register('due_date')} />
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label>{t('payment_reference_label')}</Label>
+                      <Label htmlFor="bill-payment-reference">{t('payment_reference_label')}</Label>
                       <AiFilledIndicator
                         active={aiFlags.paymentReference}
                         label="AI-fyllt"
                       />
                     </div>
-                    <Input placeholder={t('payment_reference_placeholder')} {...register('payment_reference')} />
+                    <Input id="bill-payment-reference" placeholder={t('payment_reference_placeholder')} {...register('payment_reference')} />
                   </div>
                 </>
               )}
@@ -1310,13 +1398,13 @@ export default function NewSupplierInvoicePage() {
                 normal moms) collapse to nothing so most users don't see this. */}
             <div className="mb-5 pb-5 border-b grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs">{t('currency_label')}</Label>
+                <Label htmlFor="bill-currency" className="text-xs">{t('currency_label')}</Label>
                 <Controller
                   name="currency"
                   control={control}
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger className="h-9">
+                      <SelectTrigger id="bill-currency" className="h-9">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1333,19 +1421,32 @@ export default function NewSupplierInvoicePage() {
               </div>
               {watchedCurrency !== 'SEK' && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs">
+                  <Label htmlFor="bill-exchange-rate" className="text-xs">
                     {t('exchange_rate_label')} <span className="text-muted-foreground">{t('exchange_rate_to_sek')}</span>
                   </Label>
-                  <Input
+                  <Input id="bill-exchange-rate"
                     type="number"
-                    step="0.0001"
+                    step="any"
+                    min="0"
+                    required
                     inputMode="decimal"
                     placeholder={t('exchange_rate_placeholder')}
                     className="h-9 text-right tabular-nums"
                     {...register('exchange_rate', {
-                      onChange: () => { userTouchedRateRef.current = true },
+                      onChange: () => { userTouchedRateRef.current = true; setFxStatus('manual') },
                     })}
                   />
+                  <p role="status" className="text-xs text-muted-foreground">
+                    {fxStatus === 'loading' && 'Hämtar kurs från Riksbanken…'}
+                    {fxStatus === 'invalid' && 'Kontrollera fakturadatum och valuta.'}
+                    {fxStatus === 'manual' && `Manuell kurs för ${watchedInvoiceDate}`}
+                    {fxStatus === 'verified' && `Riksbanken ${observedDate}${observedDate !== watchedInvoiceDate ? ' (senaste publicerade kurs före fakturadagen)' : ''}`}
+                    {fxStatus === 'missing' && 'Publicerad kurs saknas. Ange kursen manuellt.'}
+                    {fxStatus === 'unavailable' && 'Riksbankens kurs kunde inte hämtas. Ange kursen manuellt.'}
+                    {['manual', 'missing', 'unavailable'].includes(fxStatus) && (
+                      <button type="button" className="ml-1 underline" onClick={() => setRetryRate(n => n + 1)}>Hämta kurs på nytt</button>
+                    )}
+                  </p>
                 </div>
               )}
               <div
@@ -1360,6 +1461,7 @@ export default function NewSupplierInvoicePage() {
                   render={({ field }) => (
                     <Checkbox
                       id="reverse_charge"
+                      disabled={!field.value && (watchedPaidPrivately || hasMeal)}
                       checked={field.value}
                       onCheckedChange={field.onChange}
                     />
@@ -1368,7 +1470,7 @@ export default function NewSupplierInvoicePage() {
                 <Label htmlFor="reverse_charge" className="text-xs cursor-pointer">
                   {t('reverse_charge_label')}
                   <span className="block text-[11px] text-muted-foreground font-normal mt-0.5">
-                    {t('reverse_charge_help')}
+                    {watchedPaidPrivately || hasMeal ? 'Omvänd moms kan inte kombineras med privat betalning eller representation här.' : t('reverse_charge_help')}
                   </span>
                 </Label>
               </div>
@@ -1395,7 +1497,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.account_number`}
                           control={control}
                           render={({ field: f }) => (
-                            <AccountCombobox
+                            <AccountCombobox ariaLabel={`${t('col_account')}, ${t('row_label', { index: index + 1 })}`}
                               value={f.value}
                               accounts={accounts}
                               onChange={(val) => handleAccountChange(index, val)}
@@ -1408,7 +1510,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.description`}
                           control={control}
                           render={({ field }) => (
-                            <Input
+                            <Input aria-label={`${t('col_description')}, ${t('row_label', { index: index + 1 })}`}
                               placeholder={t('description_placeholder')}
                               ref={field.ref}
                               value={field.value ?? ''}
@@ -1423,7 +1525,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.amount`}
                           control={control}
                           render={({ field }) => (
-                            <Input
+                            <Input aria-label={`${t('col_amount_excl')}, ${t('row_label', { index: index + 1 })}`}
                               type="number"
                               step="0.01"
                               inputMode="decimal"
@@ -1441,7 +1543,7 @@ export default function NewSupplierInvoicePage() {
                             name={`items.${index}.reverse_charge_rate`}
                             control={control}
                             render={({ field: f }) => (
-                              <RcRateSelect value={f.value ?? 0.25} onChange={f.onChange} />
+                              <RcRateSelect rowLabel={t('row_label', { index: index + 1 })} value={f.value ?? 0.25} onChange={f.onChange} />
                             )}
                           />
                         ) : (
@@ -1449,7 +1551,7 @@ export default function NewSupplierInvoicePage() {
                             name={`items.${index}.vat_rate`}
                             control={control}
                             render={({ field: f }) => (
-                              <VatRateCell value={f.value} onChange={f.onChange} />
+                              <VatRateCell rowLabel={t('row_label', { index: index + 1 })} value={f.value} onChange={f.onChange} />
                             )}
                           />
                         )}
@@ -1488,7 +1590,7 @@ export default function NewSupplierInvoicePage() {
                       name={`items.${index}.account_number`}
                       control={control}
                       render={({ field: f }) => (
-                        <AccountCombobox value={f.value} accounts={accounts} onChange={(val) => handleAccountChange(index, val)} />
+                        <AccountCombobox ariaLabel={`${t('col_account')}, ${t('row_label', { index: index + 1 })}`} value={f.value} accounts={accounts} onChange={(val) => handleAccountChange(index, val)} />
                       )}
                     />
                   </div>
@@ -1498,7 +1600,7 @@ export default function NewSupplierInvoicePage() {
                       name={`items.${index}.description`}
                       control={control}
                       render={({ field }) => (
-                        <Input
+                        <Input aria-label={`${t('col_description')}, ${t('row_label', { index: index + 1 })}`}
                           placeholder={t('description_placeholder')}
                           ref={field.ref}
                           value={field.value ?? ''}
@@ -1515,7 +1617,7 @@ export default function NewSupplierInvoicePage() {
                         name={`items.${index}.amount`}
                         control={control}
                         render={({ field }) => (
-                          <Input
+                          <Input aria-label={`${t('col_amount_excl')}, ${t('row_label', { index: index + 1 })}`}
                             type="number"
                             step="0.01"
                             inputMode="decimal"
@@ -1534,7 +1636,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.reverse_charge_rate`}
                           control={control}
                           render={({ field: f }) => (
-                            <RcRateSelect value={f.value ?? 0.25} onChange={f.onChange} />
+                            <RcRateSelect rowLabel={t('row_label', { index: index + 1 })} value={f.value ?? 0.25} onChange={f.onChange} />
                           )}
                         />
                       ) : (
@@ -1542,7 +1644,7 @@ export default function NewSupplierInvoicePage() {
                           name={`items.${index}.vat_rate`}
                           control={control}
                           render={({ field: f }) => (
-                            <VatRateCell value={f.value} onChange={f.onChange} />
+                            <VatRateCell rowLabel={t('row_label', { index: index + 1 })} value={f.value} onChange={f.onChange} />
                           )}
                         />
                       )}
@@ -1580,6 +1682,83 @@ export default function NewSupplierInvoicePage() {
               </div>
             )}
 
+            <div className="space-y-2 py-3">
+              {fields.map((field, index) => {
+                const item = watchedItems[index]
+                if (!item) return null
+                const label = `Rad ${index + 1} · ${item.account_number} ${item.description}`
+                if (!item.accrual_balance_account) {
+                  if (accrualReason || !/^[4-8]\d{3}$/.test(item.account_number) || isRepresentationAccount(item.account_number)) return null
+                  return (
+                    <Button key={field.id} type="button" variant="outline" className="h-auto max-w-full whitespace-normal text-left"
+                      onClick={() => {
+                        setValue(`items.${index}.accrual_period_start`, watchedInvoiceDate, { shouldDirty: true })
+                        setValue(`items.${index}.accrual_period_end`, '', { shouldDirty: true })
+                        setValue(`items.${index}.accrual_balance_account`, suggestBalanceAccount('expense', item.account_number), { shouldDirty: true })
+                      }}>
+                      Periodisera · {label}
+                    </Button>
+                  )
+                }
+                return (
+                  <div key={field.id}>
+                    <p className="text-sm break-words">{label}</p>
+                    <AccrualPeriodControl direction="expense" amount={roundOre(item.amount * rate)}
+                      idPrefix={`accrual-expense-${index}`}
+                      value={{ start: item.accrual_period_start ?? '', end: item.accrual_period_end ?? '', balanceAccount: item.accrual_balance_account }}
+                      onChange={next => {
+                        setValue(`items.${index}.accrual_period_start`, next.start, { shouldDirty: true })
+                        setValue(`items.${index}.accrual_period_end`, next.end, { shouldDirty: true })
+                        setValue(`items.${index}.accrual_balance_account`, next.balanceAccount, { shouldDirty: true })
+                      }}
+                      onRemove={() => {
+                        setValue(`items.${index}.accrual_period_start`, '', { shouldDirty: true })
+                        setValue(`items.${index}.accrual_period_end`, '', { shouldDirty: true })
+                        setValue(`items.${index}.accrual_balance_account`, '', { shouldDirty: true })
+                      }}
+                    />
+                  </div>
+                )
+              })}
+              {accrualReason && <p className="text-sm text-muted-foreground">{accrualReason}</p>}
+              {invalidAccrual && <p role="status" className="text-sm text-destructive">Kontrollera kostnadskonto, valutakurs och period på 2–120 månader eller ta bort periodiseringen.</p>}
+            </div>
+
+            {hasMeal && (
+              <fieldset className="space-y-3 rounded-lg border p-4">
+                <legend className="font-medium">Representation vid ett tillfälle</legend>
+                <p className="text-sm">Registrera olika tillfällen separat. Momsunderlaget för en måltid är högst 300 kr per person för samtliga rader tillsammans. Måltiden är normalt inte avdragsgill vid inkomstbeskattningen. Kontrollera konto 6072.</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="representation_persons">Antal deltagare</Label>
+                    <Input id="representation_persons" type="number" min={1} max={10000} required {...register('representation_persons')} />
+                  </div>
+                  <div>
+                    <Label htmlFor="representation_date">Datum för tillfället</Label>
+                    <Input id="representation_date" type="date" required {...register('representation_date')} />
+                  </div>
+                </div>
+                {occasion && (
+                  <p className="text-sm">Kontrollera kvittots momssatser. Restaurangtjänst 12 %, livsmedel {getFoodVatRate(occasion) * 100} % och sprit, vin eller starköl 25 %.</p>
+                )}
+                <Label htmlFor="representation_participants">Deltagare och organisation</Label>
+                <Textarea id="representation_participants" required {...register('representation_participants')} />
+                <Label htmlFor="representation_context">Syfte och samband med verksamheten</Label>
+                <Textarea id="representation_context" required {...register('representation_context')} />
+                <div role="status" className="space-y-1 text-sm">
+                  {watchedReverseCharge ? <p>Stäng av omvänd moms för att kunna fortsätta.</p>
+                    : !(rate > 0) ? <p>Ange valutakurs för att beräkna avdraget.</p>
+                    : validCount ? (
+                      <>
+                        {mealWarning && <p className="font-medium">{mealWarning}</p>}
+                        <p>Kostnad efter begränsning {formatCurrency(bookedCost, watchedCurrency)}</p>
+                        <p>Avdragsgill moms före eventuell begränsning för blandad verksamhet {formatCurrency(deductibleVat, watchedCurrency)}</p>
+                      </>
+                    ) : <p>Ange antal deltagare för att beräkna momsavdraget.</p>}
+                </div>
+              </fieldset>
+            )}
+
             {/* Computed totals */}
             <div className="mt-4 pt-4 border-t space-y-2">
               <div className="flex justify-between sm:justify-end sm:gap-8">
@@ -1614,16 +1793,25 @@ export default function NewSupplierInvoicePage() {
           {advancedOpen && (
             <CardContent className="space-y-4 pt-0">
               <div className="space-y-2">
-                <Label>{t('delivery_date_label')}</Label>
-                <Input type="date" {...register('delivery_date')} />
+                <Label htmlFor="bill-delivery-date">{t('delivery_date_label')}</Label>
+                <Input id="bill-delivery-date" type="date" {...register('delivery_date')} />
               </div>
               <div className="space-y-2">
-                <Label>{t('notes_label')}</Label>
-                <Textarea placeholder={t('notes_placeholder')} {...register('notes')} />
+                <Label htmlFor="bill-notes">{t('notes_label')}</Label>
+                <Textarea id="bill-notes" placeholder={t('notes_placeholder')} {...register('notes')} />
               </div>
             </CardContent>
           )}
         </Card>
+
+        <p role="status" className="rounded-md border p-3 text-sm">
+          {!entityType ? 'Företagsformen behöver läsas in innan du kan bokföra. Ladda om sidan om det dröjer.'
+            : watchedPaidPrivately
+              ? `Privat betalt av ägaren. Motkonto ${isEF ? '2018 (egen insättning)' : '2893 (skuld till ägaren)'}. Kvar att betala till leverantören 0 kr.`
+              : accountingMethod === 'accrual'
+                ? 'Företaget betalar. Leverantörsskulden bokförs på 2440.'
+                : 'Företaget betalar. Köpet bokförs när betalningen registreras.'}
+        </p>
 
         {/* Submit */}
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 sm:gap-4">
@@ -1635,7 +1823,7 @@ export default function NewSupplierInvoicePage() {
               type="submit"
               variant="outline"
               className="w-full sm:w-auto"
-              disabled={isSubmitting || !canWrite || showNoPeriodWarning}
+              disabled={blocked || isSubmitting || !canWrite || showNoPeriodWarning}
               onClick={() => { submitModeRef.current = 'register_and_match' }}
               title={!canWrite ? t('viewer_disabled_tooltip') : undefined}
             >
@@ -1645,7 +1833,7 @@ export default function NewSupplierInvoicePage() {
           )}
           <Button
             type="submit"
-            disabled={isSubmitting || !canWrite || showNoPeriodWarning}
+            disabled={blocked || isSubmitting || !canWrite || showNoPeriodWarning}
             className="w-full sm:w-auto"
             onClick={() => { submitModeRef.current = 'register' }}
             title={!canWrite ? t('viewer_disabled_tooltip') : undefined}
@@ -1686,6 +1874,14 @@ export default function NewSupplierInvoicePage() {
             warningText={t('review_dialog_warning')}
             confirmLabel={t('review_dialog_confirm')}
           >
+            {hasMeal && (
+              <p className="text-sm">
+                Representation {pendingData.representation_date}, {pendingData.representation_persons} deltagare. {mealWarning}
+              </p>
+            )}
+            {pendingData.items.map((item, index) => item.accrual_balance_account && (
+              <p key={index} className="text-sm">Rad {index + 1} periodiseras {item.accrual_period_start} – {item.accrual_period_end} från {item.accrual_balance_account} till {item.account_number}.</p>
+            ))}
             <SupplierInvoiceReviewContent
               supplier={selectedSupplier}
               invoiceNumber={pendingData.supplier_invoice_number}
@@ -1696,9 +1892,9 @@ export default function NewSupplierInvoicePage() {
               exchangeRate={pendingData.exchange_rate || undefined}
               reverseCharge={pendingData.reverse_charge}
               paymentReference={pendingData.payment_reference || undefined}
-              items={pendingData.items}
-              subtotal={subtotal}
-              totalVat={totalVat}
+              items={hasMeal ? allocation.items.map(item => ({ ...item, amount: item.line_total })) : pendingData.items}
+              subtotal={bookedCost}
+              totalVat={deductibleVat}
               total={total}
             />
           </ConfirmationDialog>
@@ -1722,26 +1918,32 @@ export default function NewSupplierInvoicePage() {
 
       {/* New supplier dialog */}
       <Dialog open={showNewSupplier} onOpenChange={setShowNewSupplier}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" onCloseAutoFocus={event => {
+          // A select option is unmounted as the dialog opens. The prefilled
+          // entry point can also disappear after successful creation.
+          event.preventDefault()
+          const target = supplierOpener.current?.isConnected ? supplierOpener.current : supplierTrigger.current
+          target?.focus()
+        }}>
           <DialogHeader>
             <DialogTitle>{t('new_supplier_dialog_title')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>{t('new_supplier_name_label')}<RequiredMark /></Label>
-              <Input
+              <Label htmlFor="bill-new-supplier-name">{t('new_supplier_name_label')}<RequiredMark /></Label>
+              <Input id="bill-new-supplier-name"
                 placeholder={t('new_supplier_name_placeholder')}
                 value={newSupplier.name}
                 onChange={(e) => setNewSupplier((p) => ({ ...p, name: e.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label>{t('new_supplier_type_label')}</Label>
+              <Label htmlFor="bill-new-supplier-type">{t('new_supplier_type_label')}</Label>
               <Select
                 value={newSupplier.supplier_type}
                 onValueChange={(v) => setNewSupplier((p) => ({ ...p, supplier_type: v }))}
               >
-                <SelectTrigger>
+                <SelectTrigger id="bill-new-supplier-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1753,16 +1955,16 @@ export default function NewSupplierInvoicePage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>{t('new_supplier_org_number_label')}</Label>
-                <Input
+                <Label htmlFor="bill-new-supplier-org-number">{t('new_supplier_org_number_label')}</Label>
+                <Input id="bill-new-supplier-org-number"
                   placeholder="XXXXXX-XXXX"
                   value={newSupplier.org_number}
                   onChange={(e) => setNewSupplier((p) => ({ ...p, org_number: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label>{t('new_supplier_vat_number_label')}</Label>
-                <Input
+                <Label htmlFor="bill-new-supplier-vat-number">{t('new_supplier_vat_number_label')}</Label>
+                <Input id="bill-new-supplier-vat-number"
                   placeholder="SE..."
                   value={newSupplier.vat_number}
                   onChange={(e) => setNewSupplier((p) => ({ ...p, vat_number: e.target.value }))}
@@ -1770,8 +1972,8 @@ export default function NewSupplierInvoicePage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>{t('new_supplier_address_label')}</Label>
-              <Input
+              <Label htmlFor="bill-new-supplier-address">{t('new_supplier_address_label')}</Label>
+              <Input id="bill-new-supplier-address"
                 placeholder={t('new_supplier_address_placeholder')}
                 value={newSupplier.address_line1}
                 onChange={(e) => setNewSupplier((p) => ({ ...p, address_line1: e.target.value }))}
@@ -1779,16 +1981,16 @@ export default function NewSupplierInvoicePage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>{t('new_supplier_bankgiro_label')}</Label>
-                <Input
+                <Label htmlFor="bill-new-supplier-bankgiro">{t('new_supplier_bankgiro_label')}</Label>
+                <Input id="bill-new-supplier-bankgiro"
                   placeholder="XXX-XXXX"
                   value={newSupplier.bankgiro}
                   onChange={(e) => setNewSupplier((p) => ({ ...p, bankgiro: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label>{t('new_supplier_plusgiro_label')}</Label>
-                <Input
+                <Label htmlFor="bill-new-supplier-plusgiro">{t('new_supplier_plusgiro_label')}</Label>
+                <Input id="bill-new-supplier-plusgiro"
                   placeholder="XXXXXX-X"
                   value={newSupplier.plusgiro}
                   onChange={(e) => setNewSupplier((p) => ({ ...p, plusgiro: e.target.value }))}
@@ -1796,8 +1998,8 @@ export default function NewSupplierInvoicePage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>{t('new_supplier_default_account_label')}</Label>
-              <Input
+              <Label htmlFor="bill-new-supplier-default-account">{t('new_supplier_default_account_label')}</Label>
+              <Input id="bill-new-supplier-default-account"
                 placeholder={t('new_supplier_default_account_placeholder')}
                 value={newSupplier.default_expense_account}
                 onChange={(e) => setNewSupplier((p) => ({ ...p, default_expense_account: e.target.value }))}

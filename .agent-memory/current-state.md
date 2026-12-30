@@ -1,5 +1,299 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 6a1dd735
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar eller inlämningar. Produktionsdatabasen uppdaterades med uttryckligt godkännande. En betalningskonflikt på ett basavtal kräver manuell avstämning i Stripe. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Stripe-testkontot saknar skatteregistrering. Kassaregistret var tomt vid läsning i omgång 121. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Kontrollera likvidationsstatus med företaget och låt likvidatorn hantera eventuell likvidation. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. R3 avstämd i produktion med 580 av 580 kontrollsummor och 108 av 108 registerrader. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 2023782e
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. En betalningskonflikt på ett basavtal kräver manuell avstämning i Stripe. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Stripe-testkontot saknar skatteregistrering. Kassaregistret var tomt vid läsning i omgång 121. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Kontrollera likvidationsstatus med företaget och låt likvidatorn hantera eventuell likvidation. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 6314f0af
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. En betalningskonflikt på ett basavtal kräver manuell avstämning i Stripe. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Stripe-testkontot saknar skatteregistrering. Kassaregistret var tomt vid läsning. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Kontrollera likvidationsstatus med företaget och låt likvidatorn hantera eventuell likvidation. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 2c509884
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Kontrollera likvidationsstatus med företaget och låt likvidatorn hantera eventuell likvidation. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med d845b03a
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med b7e4ad20
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med b49e54f6
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med c827ade9
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Förhandsgranskningens ID vid SIE-stoppet är rekonstruerat, inte sparat i felraden. Registeravvikelsen R3 kräver driftsättningsunderlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med ad3ecded
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp och registeravvikelser behöver kontrolleras mot ursprungliga underlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 162f7d7f
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. De sju huvudplanerna och åtta tillägg saknar prisreferens och produktens skattekod. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp och registeravvikelser behöver kontrolleras mot ursprungliga underlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med b9a18f50
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. Nordklart saknar sju prisreferenser. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp och registeravvikelser behöver kontrolleras mot ursprungliga underlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med c4645934
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. Nordklart saknar sju prisreferenser. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp och registeravvikelser behöver kontrolleras mot ursprungliga underlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med e523c421
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. Nordklart saknar sju prisreferenser. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp och registeravvikelser behöver kontrolleras mot ursprungliga underlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med f2484bfd
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. Nordklart saknar sju prisreferenser. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp och registeravvikelser behöver kontrolleras mot ursprungliga underlag. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 710b1e94
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. Revisorns hänvisning och revisionsberättelse hanteras utanför Nordklart. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med e38d5894
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. Revisorns hänvisning och revisionsberättelse hanteras utanför Nordklart. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 8de36b6e
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. Revisorns hänvisning och revisionsberättelse hanteras utanför Nordklart. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 65b88689
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. Revisorns hänvisning och revisionsberättelse hanteras utanför Nordklart. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 1c028969
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. Revisorns hänvisning och revisionsberättelse hanteras utanför Nordklart. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med e66a1055
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. Revisorns hänvisning och revisionsberättelse hanteras utanför Nordklart. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 9d166c7c
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 0fefca89
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 559362cf
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## 2026-12-30 — omprov till och med 3859e7a2
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. BankID och myndighetsanslutningar behöver separata tjänsteprov. Å1 kräver moms- och avtalsunderlag. K3 är ett utkast. Lastgenerator och server delade maskin. R5 saknar historisk fördelning av temporära skrivningar.
+
+## 2026-12-30 — omprov till och med 440ae04
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. BankID och myndighetsanslutningar behöver separata tjänsteprov. Å1 kräver moms- och avtalsunderlag. K3 är ett utkast. Lastgenerator och server delade maskin. R5 saknar historisk fördelning av temporära skrivningar.
+
+## 2026-12-30 — omprov till och med 6ef7519
+
+305 lokalt verifierade, 11 delvis verifierade och en blockerad. 12 återstår, varav en P0, nio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Å1 kräver moms- och avtalsunderlag. Stripe-kontolistan gav inget nytt verifierbart resultat. F05 behöver externa register- och leveransprov. K3 är ett utkast. Å2 saknar entydig historisk koppling till förhandsgranskning. F09 missade 500 ms med både en och tre serverprocesser.
+
+## 2026-12-30 — omprov till och med 1c5f654
+
+304 lokalt verifierade, 12 delvis verifierade och en blockerad. 13 återstår, varav en P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. B7 och D2 behöver oberoende NE-kontroll och v2-kvittenser före skarp användning. Å1 kräver moms- och avtalsunderlag. F09 mättes på delad maskin.
+
+## 2026-12-30 — omprov till och med 7f43570
+
+302 lokalt verifierade, 14 delvis verifierade och en blockerad. 15 återstår, varav tre P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Lokal verifiering av F100, L1, F101, KÖP-8 och R4 lämnar externa prov kvar före respektive skarpt flöde. Dessa gäller historisk avstämning, bankens och Skatteverkets svar, faktiska avtal och fakturor samt formell validering i drift.
+
+## 2026-12-30 — omprov till och med 6eda49a
+
+297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, myndighetsinlämningar eller ändringar i drift. Kontoläsning i Stripe avbröts innan den gav svar. För KÖP-6 återstår prov med två testbetalningar och återbetalning. D2 behöver oberoende myndighetskvittenser. B7 behöver avstämning med verkligt underlag.
+
+## 2026-12-30 — omprov till och med bac9c72
+
+297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Endast lokala migrationer 569 och 570. Bekräfta historisk omsättningsklass och orörda äldre AGI-frister samt verklig underskrift och arkivering av K1 separat. Befintliga prisversioner är oförändrade. Sju huvudpriser saknar senast kända kopplingar i drift och momsprovet i Stripe gav not_collecting.
+
+## 2026-12-30 — omprov till och med 0b660a1
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Skrivskyddad summering 02.14 UTC saknade historiska AGI- och inlämningsrader. Sju huvuderbjudanden och åtta aktiva tillägg saknade Stripe-kopplingar. Tre ytterligare versioner tillhör arkiverade planer. Senast verifierade momsprovet gav not_collecting.
+
+## 2026-12-30 — omprov till och med 2e68b10
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Skrivskyddad summering 01.46 UTC gav noll kopplade skattekontorader. Upprepa dubblettkontrollen före installation av 568. Exakta sidantal ger ingen gemensam ögonblicksbild. Testpriserna hos Stripe saknar fortfarande verifierad moms och full leverans.
+
+## 2026-12-30 — omprov till och med 0201b81
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Skrivskyddade produktionsavläsningar, inga betalningar eller inlämningar. Separat lastmaskin och representativ databas saknas. Räkning per sida garanterar inte en gemensam ögonblicksbild vid ändringar. För R3 behövs driftsättningsloggar och för R5 jämförbar verksamhetslast. Å1 kräver fortfarande momsprov.
+
+## 2026-12-30 — omprov till och med 035ed1b
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Syntetiska VIES-frågor gav externa svar. Verkliga kunduppgifter, bankvillkor, elektroniska underskrifter och Skatteverkets anslutning är inte verifierade. Å1 är fortsatt blockerad av obekräftad moms och uteblivet slutprov.
+
+## 2026-12-30 — omprov till och med 37bb351
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Ingen publicering i drift, betalning eller inlämning. Å1 är fortsatt blockerad av obekräftad moms och uteblivet slutprov. Den lokala priskopplingen är provad. KÖP-8 behöver avstämning mot avtal och faktura, Å4 oberoende rapportkontroll och B8 undertecknat arkivexemplar.
+
+## 2026-12-30 — omprov till och med 70171b7
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Migration 567 finns lokalt. Historisk version vid bokslutsstoppet är okänd. Nordklarts Supabase saknar fortsatt sju prisreferenser och liggarpost 20260925142001. Två databasregler har noll observerade avvikelser men saknar formell validering. Ingen separat testgren hittades. Stripe-testkontot gav noll i moms med not_collecting. Sju testkassor öppnades utan betalning.
+
+## 2026-12-30 — omprov till och med 8b72dd2
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Inga nya migrationer i denna omgång. Migrationerna 565 och 566 krävs före utrullning av tidigare ändringar. Kontrollera samtidiga ärenden mot originalkvittenser före migrering. Två tidigare kända kollisioner i migrationsnumreringen kvarstår. K3 och NE är utkast.
+
+## 2026-12-30 — omprov till och med ef8fb2c
+
+293 lokalt verifierade, 23 delvis verifierade och en blockerad. 24 återstår, varav fem P0, 14 P1, tre P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Före utrullning behöver migrationerna 565 och 566 finnas. Stäm av eventuella samtidiga ärenden mot originalkvittenser före migrering. Två tidigare kända kollisioner i migrationsnumreringen kvarstår. Lokal tid för behandling av en handling är inte ett bevis på rättidig inlämning.
+
+## 2026-12-29 — omprov till och med ceebebd
+
+292 lokalt verifierade, 24 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. 25 återstår, varav fem P0, 15 P1, tre P2 och två utredningar. Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Migration 565 behöver finnas före utrullning av rapportändringen. Ett avkortat svar utan den nya funktionen stoppar rapporten. Externa testtjänster, verkliga avtal, myndighetsbesked och jämförbar belastningsmiljö återstår enligt respektive rad i registret.
+
+## 2026-12-29 — omprov på 1e3d650
+
+290 lokalt verifierade, 26 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftat Stripe-testkonto och testpriser. Det lokala bygget saknade prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar, utskick eller produktionsändringar.
+
+## 2026-12-29 — omprov på 114212e
+
+289 lokalt verifierade, 26 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-29 — omprov på e3df1bb
+
+280 lokalt verifierade, 35 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-29 — omprov på 1d03805
+
+279 lokalt verifierade, 36 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-29 — omprov på 15be687
+
+276 lokalt verifierade, 39 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-29 — omprov på cddee03
+
+272 lokalt verifierade, 43 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-29 — omprov på 38f89d6
+
+266 lokalt verifierade, 49 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-29 — omprov på af66a09
+
+261 lokalt verifierade, 54 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 behöver driftstatistik per fråga. Bygget saknade lokal prislista samt bank- och AI-konfiguration. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-29 — omprov på b6c08d2
+
+256 lokalt verifierade, 59 delvis verifierade och två blockerade. Alla 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. Å1 saknar bekräftade testpriser och rätt konto. R5 kräver frågestatistik från drift. Prislistan gick inte att läsa i det lokala bygget. Bank- och AI-konfiguration saknades. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-29 — omprov på fa60b26
+
+239 lokalt verifierade, 76 delvis och 2 blockerade. 317 unika ID i 50 arbeten. Inga skarpa åtgärder. Testklustren för denna omgång avstängda.
+
+## 2026-12-29 — individuella omprov på 53621c8
+
+317 fynd i 50 arbeten. 228 lokalt verifierade i angiven omfattning, 87 delvis och 2 blockerade. 70 av 78 P0 lokalt verifierade. Se docs/audits/system/plan-status.md och bevis-*.md. Ingen driftändring. Lokala testkluster avstängda.
+
+## 2026-12-29 — slutprov av lokal kod
+
+7 172 enhetsprov och 977 PostgreSQL-prov godkända. Bygge 363 sidor. Alla 317 fynd spåras med nästa steg i docs/audits/system/plan-status.md. Inga skarpa åtgärder. Lokala testkluster avstängda.
+
+## 2026-12-29 — sjunde genomförandeomgången
+
+Alla 317 fynd finns i docs/audits/system/plan-status.md med kvarstående kontroller. Kontrollera täckning med python3 tests/audit/plan-status.py. Ingen produktionsändring, betalning eller inlämning. Testklustren stängda.
+
+## 2026-12-29 — sjätte genomförandeomgången
+
+317 ID följs i arbetsloggen. 550 migrationsfiler inklusive 56 lokala tillägg. Inga skarpa åtgärder. Sjätte omgången utgår från c616360.
+
+## 2026-12-29 — femte genomförandeomgången
+
+Efter bcaa054. Alla grupper följs upp i statusloggen, som skiljer lokala delprov från slutlig verifiering. K3 utkast och ordinarie årsbokslut externt. K1 från år med start 2026 och senare.
+
+## 2026-12-29 — fjärde genomförandeomgången
+
+Efter 01d507d fortsätter genomförandet. Nytt år skapas efter kryssruta och behålls om betalningen avbryts. Inga skarpa transaktioner.
+
+## 2026-12-29 — tredje genomförandeomgången
+
+Efter e193f75 pågår nästa omgång. 524 migreringar i kontrollkopian. Å1 kontrollerad med läsning av katalog i Supabase. Inga driftändringar.
+
+## 2026-12-29 — andra genomförandeomgången
+
+Efter c27a702 pågår nästa omgång. Manifest med 511 migreringar. Flera prov körs på separata ögonblicksbilder. Inga skarpa ändringar.
+
+## 2026-12-29 — genomförande av åtgärdsplanen
+
+Genomförande pågår från 93ccfa7. Se docs/audits/system/plan-status.md för ID, prov och kvarvarande arbete. Ingen utrullning.
+
+## 2026-12-29 — rättningsplan för 317 poster
+
+Åtgärdsplanen för produktversion 1b1bee5 omfattar 317 historiska poster i 50 arbeten. Alla 78 P0 står kvar. NY-20261229-001 gäller två publika texter om villkor och ånger. Lokal rättning och riktade tester klara. Ingen driftsättning eller ny kontroll av kunddata. [Plan](../docs/audits/system/plan.md)
+
+## 2026-12-29 — omprov av hela systemet
+
+Systemomprovet av 1b1bee5 tillförde 38 observationer, varav 13 P0. Samlat 317 poster, 78 P0. Avvakta med godkännande av berörda flöden. Fyra nya skrivskyddade Supabase-frågor bekräftar 36 saknade fält och sju katalogversioner utan prisreferens. [Översikt](../docs/audits/system/helhet.md)
+
+## 2026-12-27 — samlat register och fördjupning
+
+Avvakta med godkännande av berörda flöden på 1b1bee5. Samlat register med 279 poster, varav 65 P0. Fördjupningen tillförde 27 observationer, varav tio P0. Underlaget gäller testdata och tidigare läskontroller i drift. [Översikt](../docs/audits/system/samlat.md)
+
+## 2026-12-27 — årsredovisning, bokslut och köp
+
+Avvakta med lansering av båda köpvägarna. Samtliga sju aktiva katalogversioner i urvalet saknade prisreferens. Gemensamma beräkningar och intyg gav fel i syntetiska prov. Ingen ändring av drift eller produktkod. [Fördjupning](../docs/audits/system/arskontroll.md)
+
+## 2026-12-27 — produktionsdatabas och kod
+
+Avvakta med godkännande av 1b1bee5. Läsåtkomst fungerade. Alla 36 kontrollerade fält saknas även i produktion. Samtliga 53 verifikationer balanserar. Inga ändringar av produkt eller drift. [Resultat och omprov](../docs/audits/system/produktion.md)
+
+## 2026-12-27 — knappar, tangentbord och löneunderlag
+
+Avvakta med godkännande av 1b1bee5. [Omgång tio](../docs/audits/system/tryck.md) visar ett rensat konto i lönefilen för 14 000 kr, ogiltig kontodel som tio nollor samt Enter som raderade en förmån och samtidigt ändrade lönen. Vid avyttring bokfördes 48 000 kr i förlust när priset skrevs 60000,00. Totalt 219 numrerade fynd varav 47 P0. Läs [tio prioriterade rättningar](../docs/audits/system/atgarder.md). Endast lokala syntetiska tester, inga ändringar av produkt eller drift.
+
+## 2026-12-27 — knappar, belopp och återhämtning
+
+Nionde omgången på 1b1bee5 visar sex nya P0 bland 30 numrerade fynd. Avvakta med godkännande. Resultaträkning, PDF och Excel gav 9 700 kr mot bokförda 300 kr. Andra stopp gäller sena svar, representation, privat motkonto och importerat tecken. Totalt 192 fynd varav 43 P0. Läs [F163–192](../docs/audits/system/knappar.md) och [uppföljning per knapp](../docs/audits/system/underlag/knapp-lage.tsv). Endast granskning i lokal testkopia.
+
+## 2026-12-27 — leverans och avstämning
+
+Åttonde omgången på 1b1bee5 omfattar 11 provserier. [Rapporten](../docs/audits/system/leverans.md) redovisar F125–162. Avvakta med godkännande. Deklarationen visade 20 000 kr mot bokförda 10 000 kr efter omöppning. Ingående balans blev ny moms. Såld fordran kunde betalas igen. Tre påminnelseavgifter samma dag. Totalt 162 numrerade fynd inklusive 37 P0. Endast lokala syntetiska kopior och simulatorer, inga produktändringar.
+
+## 2026-12-26 — kundarbete, perioder och betalningar
+
+Sjunde omgången på 1b1bee5 visar fel på belopp även vid balanserade verifikationer. Kontanträttelse öppnade betalda fakturor, LB-filen översteg AGI med 200 kr, tre periodiseringsvägar gav fel resultat och SIE rapporterade framgång efter fel. Avvakta med godkännande. Läs [F99–124](../docs/audits/system/kundarbete.md) och [samlad bedömning](../docs/audits/system/README.md). Produktkod, skarp databas och drift är oförändrade.
+
+## 2026-12-26 — registrering och bokslut
+
+Sjätte omgången på 1b1bee5 visar bokning utanför räkenskapsåret, dubbel IB i SIE, saknat resultat efter låsning, dubbel skattejustering i SRU samt blockerad AGI för v1-anställda. Avvakta med godkännande. Läs [F71–98](../docs/audits/system/bokslut.md) och [samlad bedömning](../docs/audits/system/README.md). Produktionsmiljö och produktkod är oförändrade.
+
+## 2026-12-26 — bokföring och betalningar
+
+Femte omgången på 1b1bee5 visar dubbelbokad bank, leverantörsskuld efter radering, felbelopp vid CSV-import, för tidig avyttring, fördröjd lagerbokning och ofullständigt arkiv. Avvakta med godkännande. Läs [F46–70 och omtest](../docs/audits/system/bokningar.md). Produktkod, skarp databas och drift är oförändrade.
+
+## 2026-12-26 — lön, flöden och API
+
+Fjärde omgången på 1b1bee5 visar dubbelt sjukavdrag, granskning av gammal lön och förlorade timmar vid avvisning. Avvakta med godkännande. Läs [F27–45 och rättningsordning](../docs/audits/system/integration.md). Produktkod, skarp databas och drift är oförändrade.
+
+## 2026-12-26 — granskning av gränssnitt och flöden
+
+Tredje provomgången på 1b1bee5 finns i [Knappar och flöden](../docs/audits/system/granssnitt.md). Avvakta med godkännande. Huvudbok 3001 gav 16 konton i Excel via knappen, medan explicit filtrerad API-export stämde mot SQL. Kvitto till utlägg tappade privat förval. Ingen produktändring eller publicering.
+
+## 2026-12-26 — fördjupad systemgranskning
+
+Fördjupningen på testgrenen använder samma produktversion 1b1bee5. Avvakta med godkännande. Utöver F01–02 fastnar registrering efter bekräftelse och beloppsbaserad delbetalning slutbetalar för mycket i labbet. Produktionsdatabasen var fortfarande inte tillgänglig i de fyra anslutna Supabase-kontona. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).
+
+## 2026-12-26 — lokal systemgranskning
+
+Granskningsgrenen `audit/nordklart-floden-1b1bee5` innehåller [rapport och testunderlag](../docs/audits/system/README.md) för `1b1bee5`. Efter 494 lokala migrationer gav kundskapande och nytt fakturautkast HTTP 500. Vercels produktionsversion matchade koden. Produktionsdatabasen var inte ansluten. Produktkoden är oförändrad.
+
+## Äldre lägesbild
+
 Datum: 2026-07-30.
 
 Implementerat i aktuellt arbetspass:

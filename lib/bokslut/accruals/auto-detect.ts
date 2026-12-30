@@ -7,12 +7,14 @@ export type PeriodiseringConfidence = 'high' | 'medium' | 'low'
 export interface PeriodiseringSuggestion {
   /** Underlying source invoice id (invoices.id or supplier_invoices.id). */
   source_invoice_id: string
+  source_item_id?: string
+  source_account?: string
   source_type: PeriodiseringSource
-  /** Net amount of the invoice (subtotal — excludes VAT, since VAT is
+  /** Net amount of this line or invoice (subtotal — excludes VAT, since VAT is
    *  reported in its own period and not periodiserad). */
   original_amount: number
   /** Portion of `original_amount` that falls AFTER period_end and should be
-   *  reclassified to 17xx / 2970. Rounded to whole krona to match the
+   *  reclassified to 17xx / 2970. Rounded to öre to match the
    *  manual prepaid/accrued helpers. */
   periodisering_amount: number
   /** Inclusive ISO start of the parsed service window. */
@@ -32,6 +34,16 @@ export interface PeriodiseringSuggestion {
   suggested_deferred_account: string | null
 }
 
+interface DetectionLine {
+  id: string
+  line_total: number
+  description: string
+  account_number?: string
+  revenue_account?: string
+  accrual_period_start: string | null
+  accrual_period_end: string | null
+}
+
 interface InvoiceRow {
   id: string
   invoice_number: string | null
@@ -39,7 +51,7 @@ interface InvoiceRow {
   subtotal: number
   notes: string | null
   customers: { name: string } | null
-  invoice_items: { description: string }[] | null
+  invoice_items: DetectionLine[] | null
 }
 
 interface SupplierInvoiceRow {
@@ -49,7 +61,7 @@ interface SupplierInvoiceRow {
   subtotal: number
   notes: string | null
   suppliers: { name: string } | null
-  supplier_invoice_items: { description: string; account_number: string }[] | null
+  supplier_invoice_items: DetectionLine[] | null
 }
 
 /** Compute the inclusive number of days between two ISO dates. */
@@ -84,31 +96,14 @@ function buildSuggestion(args: {
   sourceType: PeriodiseringSource
   netAmount: number
   description: string | null
-  itemDescriptions: string[]
-  /** Default expense account from the first supplier-invoice line. Reserved
-   *  for a future enhancement where the wizard can pre-fill the manual-entry
-   *  form with the actual account rather than the 5800 fallback. Not used
-   *  yet but kept on the buildSuggestion args to keep the call sites stable. */
-  _itemDefaultAccount: string | null
+  fromItem: boolean
   sourceLabel: string
   periodEnd: string
 }): PeriodiseringSuggestion | null {
-  const { sourceId, sourceType, netAmount, description, itemDescriptions, sourceLabel, periodEnd } = args
+  const { sourceId, sourceType, netAmount, description, fromItem, sourceLabel, periodEnd } = args
   if (!Number.isFinite(netAmount) || netAmount <= 0) return null
 
-  // Try the head text first, then each item — first hit wins.
-  let parsed = parseInvoiceDateRange(description)
-  let parsedFromItem = false
-  if (!parsed) {
-    for (const itemDesc of itemDescriptions) {
-      const p = parseInvoiceDateRange(itemDesc)
-      if (p) {
-        parsed = p
-        parsedFromItem = true
-        break
-      }
-    }
-  }
+  const parsed = parseInvoiceDateRange(description)
   if (!parsed) return null
 
   // If the parsed range ends within the period, nothing to periodisera.
@@ -130,7 +125,7 @@ function buildSuggestion(args: {
   // from a line item lands at "medium" since the head text is the canonical
   // location. "low" is reserved for future heuristics that catch e.g. a
   // single date + interpretation rules.
-  const confidence: PeriodiseringConfidence = parsedFromItem ? 'medium' : 'high'
+  const confidence: PeriodiseringConfidence = fromItem ? 'medium' : 'high'
 
   const isSupplier = sourceType === 'supplier_invoice'
   const reason = isSupplier
@@ -186,7 +181,7 @@ export async function detectPeriodisering(
   // status label that overlaps with sent here.
   const { data: invoiceRows } = await supabase
     .from('invoices')
-    .select('id, invoice_number, invoice_date, subtotal, notes, customers(name), invoice_items(description)')
+    .select('id, invoice_number, invoice_date, subtotal, notes, customers(name), invoice_items(id, description, line_total, revenue_account, accrual_period_start, accrual_period_end)')
     .eq('company_id', companyId)
     .gte('invoice_date', periodStart)
     .lte('invoice_date', periodEnd)
@@ -196,7 +191,7 @@ export async function detectPeriodisering(
   const { data: supplierRows } = await supabase
     .from('supplier_invoices')
     .select(
-      'id, supplier_invoice_number, invoice_date, subtotal, notes, suppliers(name), supplier_invoice_items(description, account_number)',
+      'id, supplier_invoice_number, invoice_date, subtotal, notes, suppliers(name), supplier_invoice_items(id, description, line_total, account_number, accrual_period_start, accrual_period_end)',
     )
     .eq('company_id', companyId)
     .gte('invoice_date', periodStart)
@@ -205,41 +200,39 @@ export async function detectPeriodisering(
 
   const suggestions: PeriodiseringSuggestion[] = []
 
-  for (const row of (invoiceRows ?? []) as unknown as InvoiceRow[]) {
-    const itemDescs = (row.invoice_items ?? []).map((i) => i.description).filter(Boolean)
-    const customerName = row.customers?.name ?? 'Okänd kund'
-    const sourceLabel = row.invoice_number
-      ? `${customerName} (faktura ${row.invoice_number})`
-      : customerName
-    const s = buildSuggestion({
-      sourceId: row.id,
-      sourceType: 'invoice',
-      netAmount: Number(row.subtotal ?? 0),
-      description: row.notes,
-      itemDescriptions: itemDescs,
-      _itemDefaultAccount: null,
-      sourceLabel,
-      periodEnd,
-    })
-    if (s) suggestions.push(s)
+  function addLines(row: InvoiceRow | SupplierInvoiceRow, sourceLabel: string) {
+    const supplier = 'supplier_invoice_items' in row
+    const sourceType = supplier ? 'supplier_invoice' : 'invoice'
+    const items = (supplier ? row.supplier_invoice_items : row.invoice_items) ?? []
+    const hasLineDates = items.some(item => parseInvoiceDateRange(item.description))
+    if (items.length === 0) {
+      const proposal = buildSuggestion({sourceId: row.id, sourceType, sourceLabel, periodEnd,
+        netAmount: Number(row.subtotal), description: row.notes, fromItem: false})
+      if (proposal) suggestions.push(proposal)
+      return
+    }
+    for (const item of items) {
+      if (item.accrual_period_start || item.accrual_period_end) continue
+      // Where individual windows exist, an undated line requires manual allocation.
+      const proposal = buildSuggestion({
+        sourceId: row.id, sourceType, periodEnd,
+        sourceLabel: items.length > 1 ? `${sourceLabel} · ${item.description}` : sourceLabel,
+        netAmount: Number(item.line_total ?? (items.length === 1 ? row.subtotal : 0)),
+        description: hasLineDates ? item.description : row.notes,
+        fromItem: hasLineDates,
+      })
+      if (proposal) suggestions.push({
+        ...proposal, source_item_id: item.id, source_account: item.account_number ?? item.revenue_account ?? undefined,
+      })
+    }
   }
 
+  for (const row of (invoiceRows ?? []) as unknown as InvoiceRow[]) {
+    const name = row.customers?.name ?? 'Okänd kund'
+    addLines(row, row.invoice_number ? `${name} (faktura ${row.invoice_number})` : name)
+  }
   for (const row of (supplierRows ?? []) as unknown as SupplierInvoiceRow[]) {
-    const itemDescs = (row.supplier_invoice_items ?? []).map((i) => i.description).filter(Boolean)
-    const firstAccount = row.supplier_invoice_items?.[0]?.account_number ?? null
-    const supplierName = row.suppliers?.name ?? 'Okänd leverantör'
-    const sourceLabel = `${supplierName} (lev.faktura ${row.supplier_invoice_number})`
-    const s = buildSuggestion({
-      sourceId: row.id,
-      sourceType: 'supplier_invoice',
-      netAmount: Number(row.subtotal ?? 0),
-      description: row.notes,
-      itemDescriptions: itemDescs,
-      _itemDefaultAccount: firstAccount,
-      sourceLabel,
-      periodEnd,
-    })
-    if (s) suggestions.push(s)
+    addLines(row, `${row.suppliers?.name ?? 'Okänd leverantör'} (lev.faktura ${row.supplier_invoice_number})`)
   }
 
   // Sort by confidence (high first) then by amount desc so the wizard shows

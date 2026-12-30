@@ -21,12 +21,8 @@ import { formatDate } from '@/lib/utils'
 import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
 import type { JournalEntry, JournalEntryLine, BASAccount } from '@/types'
 
-interface CorrectionLine {
-  account_number: string
-  debit_amount: string
-  credit_amount: string
-  line_description: string
-}
+import { editableLine, formTotal, journalLineInput, type FormLine as CorrectionLine } from '@/lib/bookkeeping/edit-journal-line'
+import { JournalLineDetails } from './JournalLineDetails'
 
 interface Props {
   entry: JournalEntry
@@ -62,14 +58,7 @@ export default function CorrectionEntryDialog({ entry, open, onOpenChange, onCor
     // directly within the effect body.
     const timer = setTimeout(() => {
       // Pre-fill with original entry's lines
-      setLines(
-        originalLines.map((l) => ({
-          account_number: l.account_number,
-          debit_amount: Number(l.debit_amount) > 0 ? String(Number(l.debit_amount)) : '',
-          credit_amount: Number(l.credit_amount) > 0 ? String(Number(l.credit_amount)) : '',
-          line_description: l.line_description || '',
-        }))
-      )
+      setLines(originalLines.map(editableLine))
       fetchAccounts()
     }, 0)
     return () => clearTimeout(timer)
@@ -87,10 +76,8 @@ export default function CorrectionEntryDialog({ entry, open, onOpenChange, onCor
     setLines((prev) => prev.filter((_, i) => i !== index))
   }
 
-  const totalDebit = lines.reduce((sum, l) => sum + (parseFloat(l.debit_amount) || 0), 0)
-  const totalCredit = lines.reduce((sum, l) => sum + (parseFloat(l.credit_amount) || 0), 0)
-  const roundedDebit = Math.round(totalDebit * 100) / 100
-  const roundedCredit = Math.round(totalCredit * 100) / 100
+  const roundedDebit = formTotal(lines, 'debit_amount')
+  const roundedCredit = formTotal(lines, 'credit_amount')
   const isBalanced = roundedDebit === roundedCredit && roundedDebit > 0
 
   const hasValidLines = lines.length >= 2 && lines.every((l) => l.account_number.length === 4)
@@ -100,12 +87,7 @@ export default function CorrectionEntryDialog({ entry, open, onOpenChange, onCor
 
     setIsSubmitting(true)
     try {
-      const apiLines = lines.map((l) => ({
-        account_number: l.account_number,
-        debit_amount: parseFloat(l.debit_amount) || 0,
-        credit_amount: parseFloat(l.credit_amount) || 0,
-        line_description: l.line_description || undefined,
-      }))
+      const apiLines = lines.map(journalLineInput)
 
       const res = await fetch(`/api/bookkeeping/journal-entries/${entry.id}/correct`, {
         method: 'POST',
@@ -228,6 +210,9 @@ export default function CorrectionEntryDialog({ entry, open, onOpenChange, onCor
                     min={0}
                     step="0.01"
                   />
+                </div>
+                <div className="sm:col-span-full">
+                  <JournalLineDetails line={line} update={(key, value) => updateLine(index, key, value)} />
                 </div>
               </div>
             ))}

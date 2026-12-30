@@ -1,3 +1,4 @@
+import { isBankRowReserved, matchesBankLeg } from '@/lib/reconciliation/transaction-booking'
 import { NextResponse } from 'next/server'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { eventBus } from '@/lib/events'
@@ -26,7 +27,7 @@ export const POST = withRouteContext(
   // Fetch transaction (validates ownership)
   const { data: transaction, error: fetchError } = await supabase
     .from('transactions')
-    .select('*')
+    .select('*, cash_accounts(ledger_account), transaction_voucher_links(journal_entry_id)')
     .eq('id', id)
     .eq('company_id', companyId)
     .single()
@@ -36,10 +37,16 @@ export const POST = withRouteContext(
   }
 
   // Reject if already booked
-  if (transaction.journal_entry_id) {
+  if (isBankRowReserved(transaction)) {
     return NextResponse.json(
       { error: 'Transaction already has a journal entry' },
       { status: 409 }
+    )
+  }
+
+  if (!matchesBankLeg(transaction, lines)) {
+    return NextResponse.json(
+      { error: 'Bankkonto, valuta eller belopp stämmer inte med bankraden' }, { status: 400 },
     )
   }
 
@@ -72,6 +79,7 @@ export const POST = withRouteContext(
       category: 'uncategorized',
     })
     .eq('id', id)
+    .eq('company_id', companyId)
 
   if (updateError) {
     return NextResponse.json(

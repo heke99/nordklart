@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
-import { amountToMinorUnits, getStripeTaxSettings, verifyStripeWebhookSignature } from '@/lib/billing/stripe'
+import { amountToMinorUnits, createStripeCheckoutSession, getStripeTaxSettings, verifyStripeWebhookSignature } from '@/lib/billing/stripe'
 
 const previousSecret = process.env.STRIPE_WEBHOOK_SECRET
 const previousTaxEnabled = process.env.STRIPE_TAX_ENABLED
@@ -58,5 +58,70 @@ describe('Stripe signing and tax helpers', () => {
       taxIdCollection: { enabled: true },
       customerUpdate: { address: 'auto', name: 'auto' },
     })
+  })
+})
+
+describe('Stripe Checkout form', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    [3600, 3600], [1801, 1801], [1800, 1800], [86400, 86400], [86401, 86400], [864000, 86400], [null, null],
+  ] as const)('Å1 caps Checkout lifetime in seconds for a remaining base period of %s', async (left, expected) => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fixture')
+    vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
+    vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
+    const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ id: 'cs_test' }))
+    vi.stubGlobal('fetch', request)
+    const now = 1800000000
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(now * 1000)
+      await createStripeCheckoutSession({
+        customerId: 'cus_test', priceId: 'price_test', mode: 'subscription',
+        successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
+        clientReferenceId: 'reference', metadata: { nordklart_checkout_kind: 'addon' },
+        addonPeriodEnd: left == null ? undefined : (now + left) * 1000,
+      })
+      const form = new URLSearchParams(String(request.mock.calls[0][1].body))
+      expect(form.get('expires_at')).toBe(expected == null ? null : String(now + expected))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([1, 120000, 1799999])('Å1 refuses to extend a %s ms base window to Stripe minimum', async left => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fixture')
+    vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
+    vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
+    const request = vi.fn(async () => Response.json({ id: 'cs_test' }))
+    vi.stubGlobal('fetch', request)
+    await expect(createStripeCheckoutSession({
+      customerId: 'cus_test', priceId: 'price_test', mode: 'subscription',
+      successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
+      clientReferenceId: 'reference', metadata: { nordklart_checkout_kind: 'addon' },
+      addonPeriodEnd: Date.now() + left,
+    })).rejects.toMatchObject({ status: 409 })
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it.each(['subscription', 'payment'] as const)('sets automatic tax only at session level for %s', async mode => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fixture')
+    vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
+    vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
+    const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ id: 'cs_test' }))
+    vi.stubGlobal('fetch', request)
+    await createStripeCheckoutSession({
+      customerId: 'cus_test', priceId: 'price_test', mode,
+      successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
+      clientReferenceId: 'reference', metadata: { plan: 'test' }, trialPeriodDays: 14,
+    })
+    const form = new URLSearchParams(String(request.mock.calls[0][1].body))
+    expect(form.get('automatic_tax[enabled]')).toBe('true')
+    expect(form.has('subscription_data[automatic_tax][enabled]')).toBe(false)
+    expect(form.get('subscription_data[trial_period_days]')).toBe(mode === 'subscription' ? '14' : null)
+    expect(form.get('subscription_data[metadata][plan]')).toBe(mode === 'subscription' ? 'test' : null)
   })
 })

@@ -337,6 +337,7 @@ export async function fetchKommunTaxRates(year: number): Promise<Array<{
   // kommunal + landstingsskatt, so the first row's rate is representative).
   const byKommun = new Map<string, number>()
   let offset = 0
+  let expected: number | undefined
 
   while (offset < MAX_ROWS) {
     const params = new URLSearchParams({
@@ -355,32 +356,52 @@ export async function fetchKommunTaxRates(year: number): Promise<Array<{
     }
 
     const data = await response.json() as {
-      resultCount?: number
+      resultCount: number
+      offset: number
       results: Array<{
+        'år': string
         'kommun': string
         'summa, exkl. kyrkoavgift': string
       }>
     }
 
+    // A replayed page can have the right length while omitting municipalities.
+    // Validate the provider's page and income year before caching any rates.
+    if (data.offset !== offset || !Array.isArray(data.results) || data.results.length > PAGE_SIZE) {
+      throw new Error('Invalid municipality page')
+    }
+    if (!Number.isSafeInteger(data.resultCount) || data.resultCount < 0 ||
+        data.resultCount > MAX_ROWS || (expected !== undefined && expected !== data.resultCount)) {
+      throw new Error('Invalid municipality result count')
+    }
+    expected = data.resultCount
     for (const r of data.results) {
+      if (String(r.år) !== String(year)) throw new Error('Incorrect municipality income year')
       const kommun = normalizeKommunName(r.kommun)
-      const rate = parseFloat(r['summa, exkl. kyrkoavgift'])
-      if (kommun && !byKommun.has(kommun)) {
-        byKommun.set(kommun, rate)
+      const raw = String(r['summa, exkl. kyrkoavgift']).trim()
+      const rate = Number(raw.replace(',', '.'))
+      const table = Math.ceil(rate - 0.5)
+      if (!kommun || !/^\d+(?:[.,]\d+)?$/.test(raw) || table < 29 || table > 42) {
+        throw new Error('Invalid municipality tax data')
       }
+      const existing = byKommun.get(kommun)
+      if (existing === undefined) byKommun.set(kommun, rate)
+      else if (Math.ceil(existing - 0.5) !== table) throw new Error('Conflicting municipality tax tables')
     }
 
     offset += data.results.length
-    // Stop when the page came back short or we've consumed the whole dataset.
-    if (data.results.length < PAGE_SIZE) break
-    if (typeof data.resultCount === 'number' && offset >= data.resultCount) break
+    if (offset > expected || (data.results.length < PAGE_SIZE && offset < expected)) {
+      throw new Error('Incomplete municipality list')
+    }
+    if (offset === expected || data.results.length < PAGE_SIZE) break
+    if (offset >= MAX_ROWS) throw new Error('Municipality list exceeded page limit')
   }
 
   return Array.from(byKommun.entries()).map(([kommun, rate]) => ({
     kommun,
     totalRate: rate,
-    // Table number: round total rate. ≤0.50 rounds down, ≥0.51 rounds up
-    tableNumber: Math.round(rate),
+    // SFF 13 kap. 5 §. Exactly fifty öre still selects the lower table.
+    tableNumber: Math.ceil(rate - 0.5),
   }))
 }
 
@@ -409,14 +430,15 @@ function normalizeKommunName(raw: string): string {
  * Calculate tax using jämkning (custom percentage from Skatteverket decision).
  */
 export function calculateJamkningTax(monthlyIncome: number, jamkningPercentage: number): number {
-  return Math.round(monthlyIncome * (jamkningPercentage / 100) * 100) / 100
+  // SFF 22 kap. 1 §. Drop fractional kronor without first rounding to öre.
+  return Math.trunc(Math.round(monthlyIncome * 100) * jamkningPercentage / 10000)
 }
 
 /**
  * Calculate tax for sidoinkomst (flat 30%).
  */
 export function calculateSidoinkomstTax(monthlyIncome: number): number {
-  return Math.round(monthlyIncome * 0.30 * 100) / 100
+  return calculateJamkningTax(monthlyIncome, 30)
 }
 
 /**

@@ -1,3 +1,12 @@
+import { managementEvents } from '../arsredovisning/management-events'
+import { dispositionProblem } from '../arsredovisning/disposition'
+import { missingOverviewRow } from '../arsredovisning/overview'
+import { noteNumbers } from '../arsredovisning/note-references'
+import { annualPeriodLabel, normalizeAnnualReportText, roundAnnualReportAmount } from '../arsredovisning/format'
+import { unnotedSubsequentEvent } from '../arsredovisning/disclosure-checks'
+import { validSignatureDay } from '../arsredovisning/annual-deadlines'
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { annualIntegrityProblems } from '../arsredovisning/k2-integrity'
 /**
  * Assemble IxbrlArsredovisningInput for a fiscal period.
  *
@@ -27,16 +36,15 @@ export const PROGRAMVARA_NAMN = 'Nordklart'
 export const PROGRAMVARA_VERSION = '2026.1'
 
 export interface BuildIxbrlOptions {
-  /** Undertecknare of the fastställelseintyg (chosen in the wizard). When
-   *  omitted, the first signed board member is used. */
-  undertecknare?: { firstName: string; lastName: string; role: string }
+  /** Finalisation uses the same server-built report as the PDF. */
+  annualReport?: Awaited<ReturnType<typeof buildArsredovisningData>>
   /** Override "today" for deterministic tests (ISO date). */
   todayIso?: string
 }
 
 function splitName(fullName: string): { firstName: string; lastName: string } {
-  const parts = fullName.trim().split(/\s+/)
-  if (parts.length === 1) return { firstName: parts[0], lastName: parts[0] }
+  const parts = normalizeAnnualReportText(fullName).trim().split(/\s+/)
+  if (parts.length === 1) return { firstName: parts[0], lastName: '' }
   return { firstName: parts.slice(0, -1).join(' '), lastName: parts[parts.length - 1] }
 }
 
@@ -55,7 +63,7 @@ export async function buildIxbrlInput(
   // never serve both: with bokslut booked every RR concept would map to 0,
   // without it the BR would not tie.
   const [pdfData, periodRow, signatureRequests, profitDisposition, committedRun] = await Promise.all([
-    buildArsredovisningData(supabase, companyId, fiscalPeriodId),
+    options.annualReport ?? buildArsredovisningData(supabase, companyId, fiscalPeriodId),
     supabase
       .from('fiscal_periods')
       .select('id, period_start, period_end, previous_period_id')
@@ -65,7 +73,7 @@ export async function buildIxbrlInput(
     listSignatureRequests(supabase, companyId, fiscalPeriodId),
     supabase
       .from('year_end_profit_dispositions')
-      .select('id, proposed_dividend, carried_forward, status')
+      .select('id, current_year_result, free_equity, proposed_dividend, carried_forward, status')
       .eq('company_id', companyId)
       .eq('fiscal_period_id', fiscalPeriodId)
       .in('status', ['approved', 'locked'])
@@ -81,11 +89,19 @@ export async function buildIxbrlInput(
 
   if (periodRow.error || !periodRow.data) throw new Error('Fiscal period not found')
   const period = periodRow.data
-  if (committedRun.error || !committedRun.data?.preview_id) {
-    throw new Error('IXBRL_NOT_READY: canonical year-end run is missing')
+  if (pdfData.fiscal_period.id !== period.id || pdfData.fiscal_period.period_start !== period.period_start ||
+      pdfData.fiscal_period.period_end !== period.period_end) {
+    throw Object.assign(new Error('Räkenskapsperioden i PDF-underlaget stämmer inte med iXBRL-perioden.'), {
+      code: 'ANNUAL_REPORT_PERIOD_MISMATCH',
+    })
   }
-  if (profitDisposition.error || !profitDisposition.data) {
-    throw new Error('IXBRL_NOT_READY: approved profit disposition is missing')
+  if (committedRun.error) throw committedRun.error
+  if (!committedRun.data?.preview_id) {
+    throw Object.assign(new Error('IXBRL_NOT_READY: canonical year-end run is missing'), { code: 'IXBRL_NOT_READY' })
+  }
+  if (profitDisposition.error) throw profitDisposition.error
+  if (!profitDisposition.data) {
+    throw Object.assign(new Error('IXBRL_NOT_READY: approved profit disposition is missing'), { code: 'IXBRL_NOT_READY' })
   }
 
   if (pdfData.accounting_framework !== 'k2') {
@@ -99,7 +115,10 @@ export async function buildIxbrlInput(
   // comparison values are already locked into the same canonical formal
   // model that projected the PDF rows.
   let previousPeriod: { start: string; end: string } | null = null
-  if (period.previous_period_id) {
+  // The PDF may come from a saved report. Never label its amounts with
+  // another period if the live link changed between the two reads.
+  const priorId = pdfData.prior_period?.id ?? null
+  if (period.previous_period_id && period.previous_period_id === priorId) {
     const { data: prev, error: previousPeriodError } = await supabase
       .from('fiscal_periods')
       .select('id, period_start, period_end')
@@ -109,42 +128,52 @@ export async function buildIxbrlInput(
     if (previousPeriodError) {
       throw new Error(`Jämförelseperioden kunde inte hämtas: ${previousPeriodError.message}`)
     }
-    if (prev) previousPeriod = { start: prev.period_start, end: prev.period_end }
+    if (prev && prev.id === priorId) previousPeriod = { start: prev.period_start, end: prev.period_end }
   }
 
   const mapping = pdfData.formal_report
-  if (!mapping) {
-    throw new Error(
-      'K2-underlaget saknar den kanoniska formella rapportmodellen. Generering blockeras för att PDF och iXBRL inte ska kunna drifta.',
-    )
+  try {
+    if (!mapping || !Array.isArray(mapping.warnings)) throw new Error('Missing K2 model')
+    assertK2FormalReportModel(mapping)
+  } catch (cause) {
+    throw Object.assign(new Error('Invalid K2 report model', { cause }), { code: 'ANNUAL_REPORT_MODEL_INVALID' })
   }
-  assertK2FormalReportModel(mapping)
   warnings.push(...mapping.warnings)
 
   // ---- flerårsöversikt (reuse PDF rows; whole SEK) -------------------------
   // PDF rows are oldest-first; iXBRL columns newest-first. Each row needs the
   // matching fiscal-period range so the document can declare period2/3 +
   // balans2/3 contexts explicitly.
-  const { data: allPeriods } = await supabase
+  const { data: allPeriods, error: periodsError } = await supabase
     .from('fiscal_periods')
     .select('id, name, period_start, period_end')
     .eq('company_id', companyId)
     .order('period_start', { ascending: false })
-  const periodByName = new Map(
-    ((allPeriods ?? []) as Array<{ name: string; period_start: string; period_end: string }>).map(
-      (p) => [p.name, p],
-    ),
-  )
+  if (periodsError) throw new Error(`Flerårsöversiktens perioder kunde inte hämtas: ${periodsError.message}`)
+  type Period = { id: string; name: string; period_start: string; period_end: string }
+  const periodByName = new Map<string, Period | null>()
+  for (const p of (allPeriods ?? []) as Period[]) {
+    const label = annualPeriodLabel(p.name)
+    if (label) periodByName.set(label, periodByName.has(label) ? null : p)
+  }
+  const findPeriod = (name: string) => {
+    const match = periodByName.get(annualPeriodLabel(name))
+    return match?.name === name ? match : null
+  }
+  const previous = pdfData.prior_period && findPeriod(pdfData.prior_period.name)
+  const priorMismatch = priorId !== (period.previous_period_id ?? null) ||
+    (priorId !== null && (!previous || previous.id !== priorId ||
+      previous.period_start !== previousPeriod?.start || previous.period_end !== previousPeriod?.end))
+  if (priorMismatch) previousPeriod = null
   const flerarsoversikt: FlerarsRow[] = []
   const flerarsPerioder: Array<{ start: string; end: string }> = []
   for (const row of [...pdfData.forvaltningsberattelse.flerarsoversikt].reverse()) {
-    if (row.data_missing) continue
-    const match = periodByName.get(row.year)
+    const match = findPeriod(row.year)
     if (!match) continue // can't tag a year without a known period range
-    flerarsoversikt.push({
+    flerarsoversikt.push(missingOverviewRow(row) ? { year: row.year, data_missing: true } : {
       year: row.year,
-      nettoomsattning: Math.round(row.net_revenue),
-      resultatEfterFinansiellaPoster: Math.round(row.result_after_financial),
+      nettoomsattning: roundAnnualReportAmount(row.net_revenue),
+      resultatEfterFinansiellaPoster: roundAnnualReportAmount(row.result_after_financial),
       soliditetPct: row.soliditet_pct,
     })
     flerarsPerioder.push({ start: match.period_start, end: match.period_end })
@@ -155,10 +184,10 @@ export async function buildIxbrlInput(
   // chain is inconsistent; drop the table rather than tag amounts against
   // the wrong period.
   const flerarsMisaligned =
-    (flerarsPerioder.length > 0 && flerarsPerioder[0].start !== period.period_start) ||
+    (flerarsPerioder.length > 0 &&
+      (flerarsPerioder[0].start !== period.period_start || flerarsPerioder[0].end !== period.period_end)) ||
     (flerarsPerioder.length > 1 &&
-      previousPeriod !== null &&
-      flerarsPerioder[1].start !== previousPeriod.start)
+      (!previousPeriod || flerarsPerioder[1].start !== previousPeriod.start || flerarsPerioder[1].end !== previousPeriod.end))
   if (flerarsMisaligned) {
     warnings.push(
       'Flerårsöversikten kunde inte knytas till räkenskapsperioderna — tabellen utelämnas ur iXBRL-dokumentet.',
@@ -166,28 +195,14 @@ export async function buildIxbrlInput(
     flerarsoversikt.length = 0
     flerarsPerioder.length = 0
   }
-  // Duplicate-fact consistency (TA §2.7.3): the flerårsöversikt repeats
-  // Nettoomsattning / ResultatEfterFinansiellaPoster in the same contexts
-  // (period0/period1) as the RR, and repeated facts must be value-identical
-  // or Bolagsverket rejects the filing. The PDF rows are computed from the
-  // income statement (ALL class-3 revenue), while nettoomsättning per ÅRL is
-  // strictly 3000–3799 — so the current and previous year columns are
-  // overridden with the mapper outputs. Older years have no RR facts and
-  // keep the PDF values.
-  if (flerarsoversikt.length > 0) {
-    flerarsoversikt[0] = {
-      ...flerarsoversikt[0],
-      nettoomsattning: mapping.rr['Nettoomsattning']?.current ?? 0,
-      resultatEfterFinansiellaPoster: mapping.totals.resultatEfterFinansiellaPoster.current,
-    }
-    if (flerarsoversikt.length > 1 && previousPeriod !== null) {
-      flerarsoversikt[1] = {
-        ...flerarsoversikt[1],
-        nettoomsattning: mapping.rr['Nettoomsattning']?.previous ?? 0,
-        resultatEfterFinansiellaPoster:
-          mapping.totals.resultatEfterFinansiellaPoster.previous ?? 0,
-      }
-    }
+  // Never rewrite the verified annual overview only in iXBRL. Inconsistent
+  // source amounts must remain visible in drafts and block both final files.
+  const sourceProblems = annualIntegrityProblems(pdfData)
+  if (priorMismatch) {
+    sourceProblems.push({ code: 'K2_COMPARATIVE_PERIOD', message: 'Jämförelseperioden i PDF-underlaget stämmer inte med iXBRL. Kontrollera föregående räkenskapsår och dess datum.' })
+  }
+  if (flerarsMisaligned || flerarsoversikt.length !== pdfData.forvaltningsberattelse.flerarsoversikt.length) {
+    sourceProblems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Flerårsöversikten saknar ett entydigt räkenskapsår i iXBRL.' })
   }
 
   // ---- eget kapital-förändring ---------------------------------------------
@@ -217,21 +232,38 @@ export async function buildIxbrlInput(
   const transferRow = equityMovements.find((row) =>
     /omföring av föregående års resultat/i.test(row.label),
   )
-  const dividendRow = equityMovements.find((row) => /beslutad utdelning/i.test(row.label))
   const resultRow = equityMovements.find((row) => row.row_kind === 'result')
-  const classifiedRows = equityMovements.filter(
-    (row) => row !== transferRow && row !== dividendRow && row !== resultRow,
-  )
   const balanserasINyRakning = transferRow?.balanserat_resultat ?? 0
-  const utdelning = Math.max(0, -(dividendRow?.balanserat_resultat ?? 0))
-  const forandringAktiekapital = equityMovements.reduce(
-    (sum, row) => sum + (row.aktiekapital ?? 0),
-    0,
-  )
-  const ovrigForandringBalanserat = classifiedRows.reduce(
-    (sum, row) => sum + (row.balanserat_resultat ?? 0),
-    0,
-  )
+  // Each concept occurs once per period. Aggregate repeated decisions by
+  // type, but do not net contributions against repayments.
+  let utdelning = 0
+  let erhallnaAktieagartillskott = 0
+  let aterbetalningAktieagartillskott = 0
+  let ovrigForandringBalanserat = 0
+  for (const row of equityMovements) {
+    if (row === transferRow || row === resultRow) continue
+    const amount = row.balanserat_resultat ?? 0
+    if (/^beslutad utdelning$/i.test(row.label) && amount < 0) utdelning -= amount
+    else if (/^aktieägartillskott$/i.test(row.label) && amount > 0) erhallnaAktieagartillskott += amount
+    else if (/^återbetalning av aktieägartillskott$/i.test(row.label) && amount < 0) aterbetalningAktieagartillskott -= amount
+    else ovrigForandringBalanserat += amount
+  }
+  // The roll-forward also contains unexplained residuals. A change in share
+  // capital alone does not establish a new issue, even for an increase.
+  let forandringAktiekapital = 0
+  const ejKlassificeradeKapitalandringar: number[] = []
+  for (const row of equityMovements) {
+    const amount = row.aktiekapital ?? 0
+    if (amount === 0) continue
+    if (amount > 0 && /^nyemission$/i.test(row.label.trim())) forandringAktiekapital += amount
+    else ejKlassificeradeKapitalandringar.push(amount)
+  }
+  if (ejKlassificeradeKapitalandringar.length) {
+    sourceProblems.push({
+      code: 'K2_SHARE_CAPITAL_MOVEMENT',
+      message: 'Aktiekapitalet innehåller en förändring som behöver klassificeras före digital inlämning.',
+    })
+  }
   const egetKapital: EgetKapitalForandring = {
     aktiekapital,
     balanseratResultat: balanserat,
@@ -240,7 +272,10 @@ export async function buildIxbrlInput(
     ovrigaPoster,
     balanserasINyRakning,
     utdelning,
+    erhallnaAktieagartillskott,
+    aterbetalningAktieagartillskott,
     forandringAktiekapital,
+    ejKlassificeradeKapitalandringar,
     ovrigForandringBalanserat,
     aretsResultatRorelse: resultRow?.arets_resultat ?? aretsRes.ub,
   }
@@ -252,13 +287,20 @@ export async function buildIxbrlInput(
   // separate Overkursfond concept instead of being folded into balanserat.
   const proposedDividend = Math.max(
     0,
-    Math.round(Number(profitDisposition.data.proposed_dividend) || 0),
+    roundAnnualReportAmount(Number(profitDisposition.data.proposed_dividend) || 0),
   )
   const dispBalanserat = br['BalanseratResultat']?.current ?? 0
   const dispOverkursfond = br['Overkursfond']?.current ?? 0
   const dispArets = br['AretsResultatEgetKapital']?.current ?? 0
   const dispSumma = mapping.totals.frittEgetKapital.current
-  if (proposedDividend > dispSumma) {
+  const problem = dispositionProblem(profitDisposition.data, mapping)
+  if (problem && !sourceProblems.some(item => item.message === problem)) {
+    sourceProblems.push({ code: 'ACC-DISP', message: problem })
+  }
+  if (pdfData.approved_disposition && pdfData.approved_disposition.proposed_dividend !== profitDisposition.data.proposed_dividend) {
+    sourceProblems.push({ code: 'ACC-DISP', message: 'Utdelningsförslaget har ändrats sedan PDF-underlaget skapades.' })
+  }
+  if (proposedDividend > 0 && proposedDividend > dispSumma) {
     warnings.push(
       `Föreslagen utdelning (${proposedDividend} kr) överstiger fritt eget kapital (${dispSumma} kr).`,
     )
@@ -280,14 +322,15 @@ export async function buildIxbrlInput(
   // missing date renders as an omitted fact in the preview and preflight 1214
   // blocks the submission path until everyone has signed.
   const signedRequests = signatureRequests.filter((request) => request.status === 'signed')
-  const today = options.todayIso ?? new Date().toISOString().slice(0, 10)
+  const today = options.todayIso ?? stockholmToday()
   const signers: IxbrlSigner[] = signatureRequests.map((request) => {
     const { firstName, lastName } = splitName(request.signer_name)
     return {
       firstName,
       lastName,
       role: request.role || null,
-      signedDate: request.signed_at ? request.signed_at.slice(0, 10) : null,
+      signedDate: request.status === 'signed'
+        ? validSignatureDay(request.signed_at, pdfData.fiscal_period.period_end, today) : null,
     }
   })
   if (signers.length === 0) {
@@ -299,14 +342,6 @@ export async function buildIxbrlInput(
     warnings.push('Alla underskriftsförfrågningar är inte signerade ännu.')
   }
   const harVd = signers.some((signer) => /verkställande direktör|^vd$/i.test(signer.role ?? ''))
-  const latestSignatureDate = signers.reduce<string | null>(
-    (latest, signer) =>
-      signer.signedDate !== null && (latest === null || signer.signedDate > latest)
-        ? signer.signedDate
-        : latest,
-    null,
-  )
-
   // ---- fastställelseintyg ----------------------------------------------------
   // A missing AGM date is NEVER replaced with today's date — it stays null,
   // the document renders a placeholder and preflight 1103 blocks filing
@@ -317,39 +352,35 @@ export async function buildIxbrlInput(
       'Datum för årsstämma saknas — fastställelseintyget kan inte fyllas i (kontrollera-kod 1103).',
     )
   }
-  const fallbackSigner = signers[0] ?? { firstName: '', lastName: '', role: null }
-  const narrativeCertificateSigner = pdfData.forvaltningsberattelse.certificate_signer_name
-    ? splitName(pdfData.forvaltningsberattelse.certificate_signer_name)
-    : null
-  const undertecknare = options.undertecknare ?? {
-    firstName: narrativeCertificateSigner?.firstName ?? fallbackSigner.firstName,
-    lastName: narrativeCertificateSigner?.lastName ?? fallbackSigner.lastName,
-    role:
-      pdfData.forvaltningsberattelse.certificate_signer_role ??
-      fallbackSigner.role ??
-      'Styrelseledamot',
+  // The certificate belongs to the report. Never substitute a board
+  // member or an identity entered only in the transport form.
+  const certificateName = pdfData.forvaltningsberattelse.certificate_signer_name?.trim() ?? ''
+  const undertecknare = {
+    ...splitName(certificateName),
+    role: pdfData.forvaltningsberattelse.certificate_signer_role?.trim() ?? '',
   }
   if (!undertecknare.firstName) {
     warnings.push('Undertecknare av fastställelseintyget saknas (kontrollera-kod 1169).')
   }
 
-  // ---- allmänt om verksamheten: ensure säte is mentioned ---------------------
-  let allmant = pdfData.forvaltningsberattelse.description
-  if (pdfData.company.city && !/säte/i.test(allmant)) {
-    allmant = `${allmant}\n\nBolaget har sitt säte i ${pdfData.company.city}.`
+  // The registered office has its own fact. It must not turn a missing
+  // business description into a nonempty one and bypass preflight 1051.
+  const city = normalizeAnnualReportText(pdfData.company.city).trim() || null
+  let allmant = normalizeAnnualReportText(pdfData.forvaltningsberattelse.description)
+  if (city && allmant.trim() && !/säte/i.test(allmant)) {
+    allmant = `${allmant}\n\nBolaget har sitt säte i ${city}.`
   }
 
   // ---- medelantal anställda ---------------------------------------------------
   // Compute BOTH years with the real FTE helper (the same one the PDF note
-  // uses) over the employees table. The note-prose regex stays only as a
-  // last-resort fallback when the employees query fails.
+  // uses) over the employees table. A failed read cannot establish zero.
   let medelantalAnstallda: { current: number; previous: number | null }
   const { data: employeeRows, error: employeesError } = await supabase
     .from('employees')
     .select('employment_start, employment_end, employment_degree')
     .eq('company_id', companyId)
   if (employeesError) {
-    medelantalAnstallda = extractMedelantal(pdfData.noter, null)
+    throw employeesError
   } else {
     const employees = (employeeRows ?? []) as Array<{
       employment_start: string
@@ -357,22 +388,27 @@ export async function buildIxbrlInput(
       employment_degree: number
     }>
     medelantalAnstallda = {
-      current: computeMedelantalAnstallda(employees, period.period_start, period.period_end),
+      current: pdfData.noter.find(note => note.staff_average !== undefined)?.staff_average
+        ?? computeMedelantalAnstallda(employees, period.period_start, period.period_end),
       previous: previousPeriod
         ? computeMedelantalAnstallda(employees, previousPeriod.start, previousPeriod.end)
         : null,
     }
   }
 
+  const events = managementEvents(pdfData.forvaltningsberattelse)
   return {
     company: {
-      name: pdfData.company.name,
+      name: normalizeAnnualReportText(pdfData.company.name),
+      priorLegalName: normalizeAnnualReportText(pdfData.company.prior_legal_name).trim() || null,
+      inLiquidation: pdfData.company.in_liquidation ?? null,
       orgNumber: pdfData.company.org_number,
-      city: pdfData.company.city,
+      city,
     },
     period: { start: period.period_start, end: period.period_end },
     previousPeriod,
-    isFirstFiscalYear: previousPeriod === null,
+    isFirstFiscalYear: pdfData.framework_assessment?.history === 'first' && previousPeriod === null,
+    sourceProblems,
     formalReportModelVersion: mapping.modelVersion,
     formalReportMappingVersion: mapping.mappingVersion,
     rr: mapping.rr,
@@ -380,29 +416,30 @@ export async function buildIxbrlInput(
     totals: mapping.totals,
     forvaltningsberattelse: {
       allmantOmVerksamheten: allmant,
-      vasentligaHandelser: [
-        pdfData.forvaltningsberattelse.important_events,
-        pdfData.forvaltningsberattelse.events_after_balance_sheet
-          ? `Händelser efter balansdagen: ${pdfData.forvaltningsberattelse.events_after_balance_sheet}`
-          : '',
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
+      vasentligaHandelser: [events.events, events.turnover, events.capital].filter(Boolean).join('\n\n'),
+      handelserEfterBalansdagen: unnotedSubsequentEvent(pdfData),
       flerarsoversikt,
       flerarsPerioder,
       egetKapital,
       resultatdisposition,
     },
-    noter: pdfData.noter.map((note) => ({ number: note.number, title: note.title, body: note.body })),
+    referencedSubtotals: [
+      ...pdfData.resultatrakning, ...pdfData.balansrakning.assets, ...pdfData.balansrakning.equity_liabilities,
+    ].flatMap(line => line.is_total && line.taxonomyConcept && noteNumbers(pdfData.noter, line.taxonomyConcept).length
+      ? [line.taxonomyConcept] : []),
+    noter: pdfData.noter.map(note => ({ ...note })),
     medelantalAnstallda,
     underskrifter: {
-      ort: pdfData.company.city ?? '',
-      dateringsdatum: latestSignatureDate,
+      ort: city ?? '',
+      dateringsdatum: pdfData.forvaltningsberattelse.report_date ?? null,
       signers,
       harVd,
     },
     faststallelseintyg: {
       arsstammaDatum: agmDate ?? null,
+      accountsAdopted: pdfData.forvaltningsberattelse.agm_accounts_adopted === true,
+      dispositionDecision: pdfData.forvaltningsberattelse.agm_result_disposition_decision?.trim() || null,
+      certificateDate: pdfData.forvaltningsberattelse.certificate_signed_at ?? null,
       signerFirstName: undertecknare.firstName,
       signerLastName: undertecknare.lastName,
       signerRole: undertecknare.role,
@@ -412,17 +449,4 @@ export async function buildIxbrlInput(
     entryPointId: entryPoint.id,
     warnings: [...pdfData.warnings, ...warnings],
   }
-}
-
-/** Pull the FTE figure out of the medelantal note body ("…uppgått till X."). */
-function extractMedelantal(
-  noter: Array<{ title: string; body: string }>,
-  previous: number | null,
-): { current: number; previous: number | null } {
-  const note = noter.find((n) => /medelantal.*anst/i.test(n.title))
-  if (!note) return { current: 0, previous }
-  const match = note.body.match(/uppgått till\s+([\d,.]+)/i)
-  if (!match) return { current: 0, previous }
-  const value = Number(match[1].replace(',', '.'))
-  return { current: Number.isFinite(value) ? value : 0, previous }
 }

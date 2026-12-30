@@ -1,0 +1,16 @@
+version	profil	samtidiga	vy	antal	godkända	utfall	p50_ms	p95_ms	max_ms	transaktioner	återställda	temp_byte
+e38d5894	kundbyte new109a	248	Kundfakturor	50	50	ok=50	10072	10663	10688	4510	0	0
+e38d5894	kundbyte new109a	248	Leverantörsfakturor	50	50	ok=50	9927	10709	10755	-	-	-
+e38d5894	kundbyte new109a	248	Kontoplan	50	50	ok=50	9226	10632	10682	-	-	-
+e38d5894	kundbyte new109a	248	Verifikationer	49	49	ok=49	10293	10745	10795	-	-	-
+e38d5894	kundbyte new109a	248	Kundbolag	49	49	ok=49	16391	16563	16570	-	-	-
+e38d5894	kundbyte new109b	248	Kundfakturor	50	50	ok=50	9390	10081	10093	4406	0	0
+e38d5894	kundbyte new109b	248	Leverantörsfakturor	50	50	ok=50	9585	10107	10147	-	-	-
+e38d5894	kundbyte new109b	248	Kontoplan	50	50	ok=50	9536	10072	10110	-	-	-
+e38d5894	kundbyte new109b	248	Verifikationer	49	49	ok=49	9592	10101	10126	-	-	-
+e38d5894	kundbyte new109b	248	Kundbolag	49	49	ok=49	13830	14025	14051	-	-	-
+e38d5894	kundbyte new109c	248	Kundfakturor	50	50	ok=50	11454	12382	12565	4466	0	0
+e38d5894	kundbyte new109c	248	Leverantörsfakturor	50	50	ok=50	11633	12406	12661	-	-	-
+e38d5894	kundbyte new109c	248	Kontoplan	50	50	ok=50	11451	12387	12646	-	-	-
+e38d5894	kundbyte new109c	248	Verifikationer	49	49	ok=49	11801	12674	12677	-	-	-
+e38d5894	kundbyte new109c	248	Kundbolag	49	49	ok=49	17447	17677	17720	-	-	-

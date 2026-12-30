@@ -1,3 +1,5 @@
+import { createLogger } from '@/lib/logger'
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { createClient } from '@/lib/supabase/server'
 import { requireAuth } from '@/lib/auth/require-auth'
 import { NextResponse } from 'next/server'
@@ -31,6 +33,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const enabledOnly = url.searchParams.get('enabled_only') === 'true'
 
-  const accounts = await listForCompany(supabase, companyId, { enabledOnly })
-  return NextResponse.json({ data: accounts })
+  try {
+    const accounts = await listForCompany(supabase, companyId, { enabledOnly })
+    return NextResponse.json({ data: accounts })
+  } catch {
+    return errorResponseFromCode('CASH_ACCOUNTS_UNAVAILABLE', createLogger('cash-accounts.list'))
+  }
 }

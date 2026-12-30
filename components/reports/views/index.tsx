@@ -4,7 +4,8 @@
 // Rendered by the focused /reports/[slug] route (see components/reports/FocusedReport.tsx).
 // The regulated table/figure rendering is unchanged from the original monolith.
 
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { REVIEW_EU_MESSAGE } from '@/lib/vat/triangulation'
+import React, { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -12,7 +13,11 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { AlertCircle, ChevronDown, ChevronRight } from 'lucide-react'
 import AgentSparkleButton from '@/components/agent/AgentSparkleButton'
+import { balanceDifference } from '@/lib/reports/balance-check'
+import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 import { formatDate } from '@/lib/utils'
+import { fetchVatSources, fetchTrialBalanceSources } from '@/lib/reports/journal-sources'
+import { VAT_RUTA_LABELS } from '@/types'
 import { roundOre } from '@/lib/money'
 import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
 import { AccountNumber } from '@/components/ui/account-number'
@@ -20,6 +25,7 @@ import { ReportExportMenu } from '@/components/reports/ReportExportMenu'
 import { useSettings } from '@/components/settings/useSettings'
 import { TrialBalanceChart } from '@/components/reports/TrialBalanceChart'
 import { VatCompositionChart } from '@/components/reports/VatCompositionChart'
+import { reportErrorText } from '@/lib/reports/report-error'
 import { SkatteverketPanel } from '@/components/reports/SkatteverketPanel'
 import { IncomeExpenseChart } from '@/components/reports/IncomeExpenseChart'
 import { useReportRowExpansion } from '@/components/reports/ReportRowExpansion'
@@ -43,14 +49,47 @@ function formatAmount(amount: number): string {
   return amount.toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-function reportQuery(periodId: string, range?: DateRangeValue): string {
+function reportQuery(periodId: string, range?: DateRangeValue, companyId?: string | null): string {
   const params = new URLSearchParams({ period_id: periodId })
+  if (companyId) params.set('company_id', companyId)
   if (range?.fromDate) params.set('from_date', range.fromDate)
   if (range?.toDate) params.set('to_date', range.toDate)
   return params.toString()
 }
 
+// Bind rows, loading, errors and export availability to the same URL.
+// Abort superseded requests and ignore already resolved bodies after cleanup.
+function useReportResponse<T>(url: string | null) {
+  const [response, setResponse] = useState<{ url: string; data: T | null; error: string | null } | null>(null)
+  useEffect(() => {
+    if (!url) return
+    const controller = new AbortController()
+    const { signal } = controller
+    void fetch(url, { signal })
+      .then(async (res) => {
+        const body = await res.json()
+        if (signal.aborted) return
+        if (!res.ok || body.error || !body.data) {
+          const error = getYearEndApiErrorMessage(body, 'Rapporten kunde inte hämtas.', res.status)
+          setResponse({ url, data: null, error })
+        } else {
+          setResponse({ url, data: body.data, error: null })
+        }
+      })
+      .catch(() => {
+        if (!signal.aborted) setResponse({ url, data: null, error: 'Rapporten kunde inte hämtas.' })
+      })
+    return () => controller.abort()
+  }, [url])
+  if (!url || response?.url !== url) return { data: null, error: null, loading: Boolean(url) }
+  return { ...response, loading: false }
+}
+
 export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: string; onNavigateToAccount: (account: string) => void }) {
+  return <TrialBalanceViewForPeriod key={periodId} periodId={periodId} onNavigateToAccount={onNavigateToAccount} />
+}
+
+function TrialBalanceViewForPeriod({ periodId, onNavigateToAccount }: { periodId: string; onNavigateToAccount: (account: string) => void }) {
   const [data, setData] = useState<{
     rows: TrialBalanceRow[]
     totalDebit: number
@@ -71,7 +110,7 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
         .then((res) => res.json())
         .then((result) => {
           if (result.error) {
-            setError(result.error)
+            setError(reportErrorText(result.error, 'Kunde inte hämta rapporten'))
           } else {
             setData(result.data)
           }
@@ -144,11 +183,12 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
       <TrialBalanceChart rows={data.rows} />
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>Saldobalans</CardTitle>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-0.5 rounded-md border border-border bg-card p-0.5">
                 <button
+                  aria-pressed={viewMode === 'simplified'}
                   onClick={() => setViewMode('simplified')}
                   className={`px-3 py-1 text-xs rounded-sm transition-colors ${
                     viewMode === 'simplified'
@@ -159,6 +199,7 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
                   Förenklad
                 </button>
                 <button
+                  aria-pressed={viewMode === 'detailed'}
                   onClick={() => setViewMode('detailed')}
                   className={`px-3 py-1 text-xs rounded-sm transition-colors ${
                     viewMode === 'detailed'
@@ -194,7 +235,7 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
                 <tbody>
                   {data.rows.map((row) => (
                     <TrialBalanceSimplifiedRow
-                      key={row.account_number}
+                      key={periodId + row.account_number}
                       row={row}
                       periodId={periodId}
                       onNavigateToAccount={onNavigateToAccount}
@@ -220,7 +261,7 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
                 <tbody>
                   {data.rows.map((row) => (
                     <TrialBalanceDetailedRow
-                      key={row.account_number}
+                      key={periodId + row.account_number}
                       row={row}
                       periodId={periodId}
                       onNavigateToAccount={onNavigateToAccount}
@@ -257,15 +298,21 @@ export function TrialBalanceView({ periodId, onNavigateToAccount }: { periodId: 
 // Lazy fetcher for a TB account's source lines. Memoised at the row level so
 // repeated toggling never refetches.
 function makeTrialBalanceFetcher(accountNumber: string, periodId: string): ReportSourceFetcher {
-  return async () => {
-    const res = await fetch(
-      `/api/reports/trial-balance/account/${encodeURIComponent(accountNumber)}/sources?fiscal_period_id=${encodeURIComponent(periodId)}`
-    )
-    const json = await res.json()
-    if (!res.ok) throw new Error(json.error || 'Kunde inte hämta verifikat')
-    const lines: ReportSourceLine[] = json.data?.lines || []
-    return { lines, next_cursor: json.data?.next_cursor ?? null }
-  }
+  return () => fetchTrialBalanceSources(accountNumber, periodId)
+}
+
+// Keep a single tab stop per account, alongside the separate voucher toggle.
+// Click bubbles to the cell or row so pointer and keyboard share one action.
+function AccountAction({row}: {row: {account_number: string; account_name: string}}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Öppna huvudbok för konto ${row.account_number} ${row.account_name}`}
+      className="rounded text-left hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      {row.account_name}
+    </button>
+  )
 }
 
 function TrialBalanceSimplifiedRow({
@@ -285,7 +332,7 @@ function TrialBalanceSimplifiedRow({
     () => makeTrialBalanceFetcher(row.account_number, periodId),
     [row.account_number, periodId]
   )
-  const { Toggle, Panel } = useReportRowExpansion(fetcher, `tb-${row.account_number}`)
+  const { toggleButton, renderPanel } = useReportRowExpansion(fetcher, `tb-${row.account_number}`, `Konto ${row.account_number}`)
 
   const ob = getNetBalance(row, 'opening')
   const ch = getNetBalance(row, 'period')
@@ -294,8 +341,8 @@ function TrialBalanceSimplifiedRow({
   return (
     <>
       <tr className="border-b last:border-0 hover:bg-muted/50 transition-colors">
-        <td className="py-2" onClick={(e) => e.stopPropagation()}>
-          <Toggle />
+        <td className="py-2">
+          {toggleButton}
         </td>
         <td
           className="py-2 cursor-pointer"
@@ -307,7 +354,7 @@ function TrialBalanceSimplifiedRow({
           className="py-2 cursor-pointer"
           onClick={() => onNavigateToAccount(row.account_number)}
         >
-          {row.account_name}
+          <AccountAction row={row} />
         </td>
         <td className={`py-2 text-right tabular-nums ${ob < 0 ? 'text-destructive' : ''}`}>
           {formatSigned(ob)}
@@ -319,7 +366,7 @@ function TrialBalanceSimplifiedRow({
           {formatSigned(cb)}
         </td>
       </tr>
-      <Panel colSpan={6} />
+      {renderPanel(6)}
     </>
   )
 }
@@ -337,13 +384,13 @@ function TrialBalanceDetailedRow({
     () => makeTrialBalanceFetcher(row.account_number, periodId),
     [row.account_number, periodId]
   )
-  const { Toggle, Panel } = useReportRowExpansion(fetcher, `tb-det-${row.account_number}`)
+  const { toggleButton, renderPanel } = useReportRowExpansion(fetcher, `tb-det-${row.account_number}`, `Konto ${row.account_number}`)
 
   return (
     <>
       <tr className="border-b last:border-0 hover:bg-muted/50 transition-colors">
-        <td className="py-2" onClick={(e) => e.stopPropagation()}>
-          <Toggle />
+        <td className="py-2">
+          {toggleButton}
         </td>
         <td
           className="py-2 cursor-pointer"
@@ -355,7 +402,7 @@ function TrialBalanceDetailedRow({
           className="py-2 cursor-pointer"
           onClick={() => onNavigateToAccount(row.account_number)}
         >
-          {row.account_name}
+          <AccountAction row={row} />
         </td>
         <td className="py-2 text-right">
           {row.period_debit > 0 ? formatAmount(row.period_debit) : ''}
@@ -370,57 +417,20 @@ function TrialBalanceDetailedRow({
           {row.closing_credit > 0 ? formatAmount(row.closing_credit) : ''}
         </td>
       </tr>
-      <Panel colSpan={7} />
+      {renderPanel(7)}
     </>
   )
 }
-export function IncomeStatementView({ periodId, dateRange, onNavigateToAccount }: { periodId: string; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
-  const [data, setData] = useState<IncomeStatementReport | null>(null)
-  const [monthlyData, setMonthlyData] = useState<MonthlyDataPoint[]>([])
-  const [monthlyLoading, setMonthlyLoading] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const reportQs = reportQuery(periodId, dateRange)
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setLoading(true)
-      setError(null)
-      setMonthlyLoading(true)
-
-      fetch(`/api/reports/income-statement?${reportQs}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.error) {
-            setError(result.error)
-          } else {
-            setData(result.data)
-          }
-          setLoading(false)
-        })
-        .catch(() => {
-          setError('Kunde inte hämta resultaträkning')
-          setLoading(false)
-        })
-
-      // Monthly breakdown is full-period by design (it IS the per-month view),
-      // so the date range only affects the headline numbers above the chart.
-      fetch(`/api/reports/monthly-breakdown?period_id=${periodId}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.data?.months) {
-            setMonthlyData(result.data.months)
-          }
-          setMonthlyLoading(false)
-        })
-        .catch(() => {
-          setMonthlyLoading(false)
-        })
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, reportQs])
+export function IncomeStatementView({ periodId, yearEndCompanyId, dateRange, onNavigateToAccount }: { periodId: string; yearEndCompanyId?: string | null; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
+  const reportQs = reportQuery(periodId, dateRange, yearEndCompanyId)
+  const { data, error, loading } = useReportResponse<IncomeStatementReport>(`/api/reports/income-statement?${reportQs}`)
+  const monthly = useReportResponse<{ months: MonthlyDataPoint[] }>(
+    yearEndCompanyId === undefined && !dateRange.fromDate && !dateRange.toDate
+      ? `/api/reports/monthly-breakdown?period_id=${periodId}`
+      : null,
+  )
+  const monthlyData = monthly.data?.months ?? []
+  const monthlyLoading = monthly.loading
 
   if (loading) {
     return (
@@ -537,35 +547,9 @@ export function IncomeStatementView({ periodId, dateRange, onNavigateToAccount }
   )
 }
 
-export function BalanceSheetView({ periodId, dateRange, onNavigateToAccount }: { periodId: string; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
-  const [data, setData] = useState<BalanceSheetReport | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const reportQs = reportQuery(periodId, dateRange)
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setLoading(true)
-      setError(null)
-      fetch(`/api/reports/balance-sheet?${reportQs}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.error) {
-            setError(result.error)
-          } else {
-            setData(result.data)
-          }
-          setLoading(false)
-        })
-        .catch(() => {
-          setError('Kunde inte hämta balansräkning')
-          setLoading(false)
-        })
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, reportQs])
+export function BalanceSheetView({ periodId, yearEndCompanyId, dateRange, onNavigateToAccount }: { periodId: string; yearEndCompanyId?: string | null; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
+  const reportQs = reportQuery(periodId, dateRange, yearEndCompanyId)
+  const { data, error, loading } = useReportResponse<BalanceSheetReport>(`/api/reports/balance-sheet?${reportQs}`)
 
   if (loading) {
     return (
@@ -598,16 +582,21 @@ export function BalanceSheetView({ periodId, dateRange, onNavigateToAccount }: {
     )
   }
 
-  const isBalanced = Math.abs(data.total_assets - data.total_equity_liabilities) < 0.01
+  const difference = balanceDifference(data)
+  const isBalanced = difference === 0
 
   return (
     <div className="space-y-4">
-      <ReportExportMenu
-        items={[
-          { format: 'pdf', href: `/api/reports/balance-sheet/pdf?${reportQs}` },
-          { format: 'xlsx', href: `/api/reports/balance-sheet/xlsx?${reportQs}` },
-        ]}
-      />
+      {isBalanced ? (
+        <ReportExportMenu
+          items={[
+            { format: 'pdf', href: `/api/reports/balance-sheet/pdf?${reportQs}` },
+            { format: 'xlsx', href: `/api/reports/balance-sheet/xlsx?${reportQs}` },
+          ]}
+        />
+      ) : (
+        <p role="alert" className="text-destructive">Åtgärda differensen på {formatAmount(difference)} kr före export.</p>
+      )}
 
       {/* Assets */}
       <Card>
@@ -652,7 +641,7 @@ export function BalanceSheetView({ periodId, dateRange, onNavigateToAccount }: {
                   Balanserar ej
                 </Badge>
                 <p className="text-sm text-destructive mt-1">
-                  Differens: {formatAmount(Math.abs(data.total_assets - data.total_equity_liabilities))} kr
+                  Differens: {formatAmount(difference)} kr
                 </p>
               </div>
             )}
@@ -664,34 +653,8 @@ export function BalanceSheetView({ periodId, dateRange, onNavigateToAccount }: {
 }
 
 export function ResultatrapportView({ periodId, dateRange, onNavigateToAccount }: { periodId: string; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
-  const [data, setData] = useState<ResultatrapportReport | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const reportQs = reportQuery(periodId, dateRange)
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setLoading(true)
-      setError(null)
-      fetch(`/api/reports/resultatrapport?${reportQs}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.error) {
-            setError(result.error)
-          } else {
-            setData(result.data)
-          }
-          setLoading(false)
-        })
-        .catch(() => {
-          setError('Kunde inte hämta resultatrapport')
-          setLoading(false)
-        })
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, reportQs])
+  const { data, error, loading } = useReportResponse<ResultatrapportReport>(`/api/reports/resultatrapport?${reportQs}`)
 
   if (loading) {
     return (
@@ -765,7 +728,7 @@ export function ResultatrapportView({ periodId, dateRange, onNavigateToAccount }
                         <td className="px-4 py-1.5">
                           <AccountNumber number={row.account_number} name={row.account_name} />
                         </td>
-                        <td className="px-4 py-1.5">{row.account_name}</td>
+                        <td className="px-4 py-1.5"><AccountAction row={row} /></td>
                         <td className="px-4 py-1.5 text-right tabular-nums">{formatAmount(row.current_period)}</td>
                         <td className="px-4 py-1.5 text-right tabular-nums text-muted-foreground">
                           {hasPrior ? formatAmount(row.prior_period) : '—'}
@@ -791,12 +754,12 @@ export function ResultatrapportView({ periodId, dateRange, onNavigateToAccount }
 
       <Card className="border-2">
         <CardContent className="py-4">
-          <div className="grid gap-x-6 items-baseline grid-cols-[1fr_auto_auto]">
-            <span className="font-bold text-lg">Beräknat resultat</span>
-            <span className={`tabular-nums font-bold text-lg w-32 text-right ${data.net_result_current >= 0 ? 'text-success' : 'text-destructive'}`}>
+          <div className="grid grid-cols-2 items-baseline gap-2 [overflow-wrap:anywhere] lg:grid-cols-[1fr_auto_auto] lg:gap-x-6">
+            <span className="col-span-2 font-bold text-lg lg:col-span-1">Beräknat resultat</span>
+            <span className={`tabular-nums font-bold text-lg min-w-0 text-right lg:w-32 ${data.net_result_current >= 0 ? 'text-success' : 'text-destructive'}`}>
               {formatAmount(data.net_result_current)} kr
             </span>
-            <span className="tabular-nums text-base text-muted-foreground w-32 text-right">
+            <span className="tabular-nums text-base text-muted-foreground min-w-0 text-right lg:w-32">
               {hasPrior ? `${formatAmount(data.net_result_prior)} kr` : '—'}
             </span>
           </div>
@@ -807,34 +770,8 @@ export function ResultatrapportView({ periodId, dateRange, onNavigateToAccount }
 }
 
 export function BalansrapportView({ periodId, dateRange, onNavigateToAccount }: { periodId: string; dateRange: DateRangeValue; onNavigateToAccount: (account: string) => void }) {
-  const [data, setData] = useState<BalansrapportReport | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const reportQs = reportQuery(periodId, dateRange)
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState does not run
-    // directly within the effect body.
-    const timer = setTimeout(() => {
-      setLoading(true)
-      setError(null)
-      fetch(`/api/reports/balansrapport?${reportQs}`)
-        .then((res) => res.json())
-        .then((result) => {
-          if (result.error) {
-            setError(result.error)
-          } else {
-            setData(result.data)
-          }
-          setLoading(false)
-        })
-        .catch(() => {
-          setError('Kunde inte hämta balansrapport')
-          setLoading(false)
-        })
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, reportQs])
+  const { data, error, loading } = useReportResponse<BalansrapportReport>(`/api/reports/balansrapport?${reportQs}`)
 
   if (loading) {
     return (
@@ -906,7 +843,7 @@ export function BalansrapportView({ periodId, dateRange, onNavigateToAccount }: 
                         <td className="px-4 py-1.5">
                           <AccountNumber number={row.account_number} name={row.account_name} />
                         </td>
-                        <td className="px-4 py-1.5">{row.account_name}</td>
+                        <td className="px-4 py-1.5"><AccountAction row={row} /></td>
                         <td className="px-4 py-1.5 text-right tabular-nums text-muted-foreground">{formatAmount(row.ib)}</td>
                         <td className="px-4 py-1.5 text-right tabular-nums text-muted-foreground">{formatAmount(row.period_change)}</td>
                         <td className="px-4 py-1.5 text-right tabular-nums">{formatAmount(row.ub)}</td>
@@ -989,7 +926,7 @@ function ReportSectionTable({
                   onClick={onNavigateToAccount ? () => onNavigateToAccount(row.account_number) : undefined}
                 >
                   <td className="py-1 w-16"><AccountNumber number={row.account_number} name={row.account_name} /></td>
-                  <td className="py-1">{row.account_name}</td>
+                  <td className="py-1">{onNavigateToAccount ? <AccountAction row={row} /> : row.account_name}</td>
                   <td className="py-1 text-right w-28">
                     {negate ? `-${formatAmount(row.amount)}` : formatAmount(row.amount)} kr
                   </td>
@@ -1028,7 +965,7 @@ export function VatDeclarationView({
   const [periodType, setPeriodType] = useState<VatPeriodType>('quarterly')
   const [year, setYear] = useState(currentYear)
   const [period, setPeriod] = useState(currentQuarter)
-  const [data, setData] = useState<VatDeclaration | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; revision: number; data: VatDeclaration } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -1106,16 +1043,20 @@ export function VatDeclarationView({
   // For yearly we pass the selected fiscal period so the API uses its actual
   // bounds (handles extended/shortened years); monthly/quarterly stay calendar.
   const isYearly = periodType === 'yearly'
+  const missingYear = isYearly && (!fiscalPeriodId || !fiscalPeriodBounds)
+  const reportYear = isYearly && fiscalPeriodBounds ? Number(fiscalPeriodBounds.end.slice(0, 4)) : year
   const vatQueryString = () => {
     const params = new URLSearchParams({
       periodType,
-      year: String(year),
+      year: String(reportYear),
       period: String(period),
     })
     if (isYearly && fiscalPeriodId) params.set('fiscal_period_id', fiscalPeriodId)
     return params.toString()
   }
 
+  const key = `${settings?.company_id ?? ''}|${vatQueryString()}`
+  const data = loaded?.key === key ? loaded.data : null
   const fetchDeclaration = async () => {
     setLoading(true)
     setError(null)
@@ -1124,12 +1065,14 @@ export function VatDeclarationView({
         `/api/reports/vat-declaration?${vatQueryString()}`
       )
       const result = await res.json()
-      if (result.error) {
-        setError(result.error)
+      if (!res.ok || result.error || !result.data) {
+        setLoaded(null)
+        setError(reportErrorText(result.error, 'Kunde inte hämta momsdeklaration'))
       } else {
-        setData(result.data)
+        setLoaded(previous => ({ key, revision: (previous?.revision ?? 0) + 1, data: result.data }))
       }
     } catch {
+      setLoaded(null)
       setError('Kunde inte hämta momsdeklaration')
     } finally {
       setLoading(false)
@@ -1139,15 +1082,15 @@ export function VatDeclarationView({
   return (
     <VatDrillContext.Provider value={{ fiscalPeriodId: isYearly ? fiscalPeriodId : undefined }}>
     <div className="space-y-4">
-      <ReportExportMenu
+      {missingYear ? <p role="alert">Välj räkenskapsår för att visa årsmoms.</p> : <ReportExportMenu
         items={[{ format: 'xlsx', href: `/api/reports/vat-declaration/xlsx?${vatQueryString()}` }]}
       >
         <AgentSparkleButton
           intentId="vat.review"
-          intentArgs={{ period_type: periodType, year, period }}
-          contextRef={`vat:${year}-${periodType}-${period}`}
+          intentArgs={{ period_type: periodType, year: reportYear, period }}
+          contextRef={`vat:${reportYear}-${periodType}-${period}`}
         />
-      </ReportExportMenu>
+      </ReportExportMenu>}
       {/* Period selection */}
       <Card>
         <CardHeader>
@@ -1156,8 +1099,8 @@ export function VatDeclarationView({
         <CardContent>
           <div className="flex flex-wrap items-end gap-4">
             <div>
-              <Label>Periodicitet</Label>
-              <select
+              <Label htmlFor="vat-type">Periodicitet</Label>
+              <select id="vat-type"
                 value={periodType}
                 onChange={(e) => setPeriodType(e.target.value as VatPeriodType)}
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -1181,8 +1124,8 @@ export function VatDeclarationView({
             ) : (
               <>
                 <div>
-                  <Label>År</Label>
-                  <select
+                  <Label htmlFor="vat-year">År</Label>
+                  <select id="vat-year"
                     value={year}
                     onChange={(e) => setYear(parseInt(e.target.value))}
                     className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -1195,8 +1138,8 @@ export function VatDeclarationView({
                   </select>
                 </div>
                 <div>
-                  <Label>Period</Label>
-                  <select
+                  <Label htmlFor="vat-period">Period</Label>
+                  <select id="vat-period"
                     value={period}
                     onChange={(e) => setPeriod(parseInt(e.target.value))}
                     className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -1210,7 +1153,7 @@ export function VatDeclarationView({
                 </div>
               </>
             )}
-            <Button onClick={fetchDeclaration} disabled={loading}>
+            <Button onClick={fetchDeclaration} disabled={loading || missingYear}>
               {loading ? 'Laddar...' : 'Hämta'}
             </Button>
           </div>
@@ -1226,8 +1169,15 @@ export function VatDeclarationView({
         </Card>
       )}
 
+      {/* Keep the panel stable for the period. Refresh the report and its
+          cached voucher rows together, including after a same-period fix. */}
       {data && (
-        <>
+        <React.Fragment key={`report:${key}:${loaded?.revision}`}>
+          {!!data.reconciliation?.eu_accounts_to_review?.length && (
+            <p role="alert" className="text-destructive">
+              Konto {data.reconciliation.eu_accounts_to_review.join(', ')}. {REVIEW_EU_MESSAGE}
+            </p>
+          )}
           <VatCompositionChart rutor={data.rutor} />
 
           {/* Summary */}
@@ -1260,27 +1210,21 @@ export function VatDeclarationView({
               <div className="grid md:grid-cols-2 gap-6">
                 {/* Utgående moms */}
                 <div>
-                  <h4 className="font-semibold mb-3">Utgående moms (försäljning)</h4>
+                  <h4 className="font-semibold mb-3">Försäljning, import och utgående moms</h4>
                   <div><table className="w-full text-sm">
                     <tbody>
-                      {data.rutor.ruta05 > 0 && (
-                        <VatRutaRow
-                          ruta="05"
-                          label="Momspliktig försäljning"
-                          amount={data.rutor.ruta05}
-                          baseAmount={0}
-                          periodType={periodType}
-                          year={year}
-                          period={period}
-                        />
-                      )}
+                      {(['05', '06', '07', '08'] as const).map(ruta => (
+                        <VatRutaRow key={ruta} ruta={ruta} label={VAT_RUTA_LABELS[`ruta${ruta}`]}
+                          amount={0} baseAmount={data.rutor[`ruta${ruta}`]} noVat
+                          periodType={periodType} year={reportYear} period={period} />
+                      ))}
                       <VatRutaRow
                         ruta="10"
                         label="Utgående moms 25%"
                         amount={data.rutor.ruta10}
                         baseAmount={data.breakdown.invoices.base25}
                         periodType={periodType}
-                        year={year}
+                        year={reportYear}
                         period={period}
                       />
                       <VatRutaRow
@@ -1289,7 +1233,7 @@ export function VatDeclarationView({
                         amount={data.rutor.ruta11}
                         baseAmount={data.breakdown.invoices.base12}
                         periodType={periodType}
-                        year={year}
+                        year={reportYear}
                         period={period}
                       />
                       <VatRutaRow
@@ -1298,29 +1242,19 @@ export function VatDeclarationView({
                         amount={data.rutor.ruta12}
                         baseAmount={data.breakdown.invoices.base6}
                         periodType={periodType}
-                        year={year}
+                        year={reportYear}
                         period={period}
                       />
-                      <VatRutaRow
-                        ruta="39"
-                        label="Tjänster EU (omvänd skattskyldighet)"
-                        amount={0}
-                        baseAmount={data.rutor.ruta39}
-                        noVat
-                        periodType={periodType}
-                        year={year}
-                        period={period}
-                      />
-                      <VatRutaRow
-                        ruta="40"
-                        label="Export utanför EU"
-                        amount={0}
-                        baseAmount={data.rutor.ruta40}
-                        noVat
-                        periodType={periodType}
-                        year={year}
-                        period={period}
-                      />
+                      {(['35', '36', '37', '38', '39', '40', '41', '42', '50'] as const).map(ruta => (
+                        <VatRutaRow key={ruta} ruta={ruta} label={VAT_RUTA_LABELS[`ruta${ruta}`]}
+                          amount={0} baseAmount={data.rutor[`ruta${ruta}`]} noVat
+                          periodType={periodType} year={reportYear} period={period} />
+                      ))}
+                      {(['60', '61', '62'] as const).map(ruta => (
+                        <VatRutaRow key={ruta} ruta={ruta} label={VAT_RUTA_LABELS[`ruta${ruta}`]}
+                          amount={data.rutor[`ruta${ruta}`]} baseAmount={0}
+                          periodType={periodType} year={reportYear} period={period} />
+                      ))}
                     </tbody>
                     <tfoot>
                       <tr className="border-t-2 font-semibold">
@@ -1328,7 +1262,8 @@ export function VatDeclarationView({
                         <td className="py-2 text-right">
                           {formatAmount(
                             data.rutor.ruta10 + data.rutor.ruta11 + data.rutor.ruta12 +
-                            data.rutor.ruta30 + data.rutor.ruta31 + data.rutor.ruta32
+                            data.rutor.ruta30 + data.rutor.ruta31 + data.rutor.ruta32 +
+                            data.rutor.ruta60 + data.rutor.ruta61 + data.rutor.ruta62
                           )} kr
                         </td>
                       </tr>
@@ -1336,20 +1271,20 @@ export function VatDeclarationView({
                   </table></div>
 
                   {/* Omvänd skattskyldighet (inköp) */}
-                  {(data.rutor.ruta20 > 0 || data.rutor.ruta21 > 0 || data.rutor.ruta22 > 0 || data.rutor.ruta23 > 0 || data.rutor.ruta24 > 0 ||
-                    data.rutor.ruta30 > 0 || data.rutor.ruta31 > 0 || data.rutor.ruta32 > 0) && (
+                  {(data.rutor.ruta20 !== 0 || data.rutor.ruta21 !== 0 || data.rutor.ruta22 !== 0 || data.rutor.ruta23 !== 0 || data.rutor.ruta24 !== 0 ||
+                    data.rutor.ruta30 !== 0 || data.rutor.ruta31 !== 0 || data.rutor.ruta32 !== 0) && (
                     <>
                       <h4 className="font-semibold mb-3 mt-6">Omvänd skattskyldighet (inköp)</h4>
                       <div><table className="w-full text-sm">
                         <tbody>
-                          <VatRutaRow ruta="20" label="Inköp av varor från annat EU-land" amount={0} baseAmount={data.rutor.ruta20} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="21" label="Inköp av tjänster från annat EU-land" amount={0} baseAmount={data.rutor.ruta21} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="22" label="Inköp av tjänster utanför EU" amount={0} baseAmount={data.rutor.ruta22} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="23" label="Inköp av varor i Sverige" amount={0} baseAmount={data.rutor.ruta23} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="24" label="Övriga inköp av tjänster i Sverige" amount={0} baseAmount={data.rutor.ruta24} noVat periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="30" label="Utgående moms 25% (omvänd)" amount={data.rutor.ruta30} baseAmount={0} periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="31" label="Utgående moms 12% (omvänd)" amount={data.rutor.ruta31} baseAmount={0} periodType={periodType} year={year} period={period} />
-                          <VatRutaRow ruta="32" label="Utgående moms 6% (omvänd)" amount={data.rutor.ruta32} baseAmount={0} periodType={periodType} year={year} period={period} />
+                          <VatRutaRow ruta="20" label="Inköp av varor från annat EU-land" amount={0} baseAmount={data.rutor.ruta20} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="21" label="Inköp av tjänster från annat EU-land" amount={0} baseAmount={data.rutor.ruta21} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="22" label="Inköp av tjänster utanför EU" amount={0} baseAmount={data.rutor.ruta22} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="23" label="Inköp av varor i Sverige" amount={0} baseAmount={data.rutor.ruta23} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="24" label="Övriga inköp av tjänster i Sverige" amount={0} baseAmount={data.rutor.ruta24} noVat periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="30" label="Utgående moms 25% (omvänd)" amount={data.rutor.ruta30} baseAmount={0} periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="31" label="Utgående moms 12% (omvänd)" amount={data.rutor.ruta31} baseAmount={0} periodType={periodType} year={reportYear} period={period} />
+                          <VatRutaRow ruta="32" label="Utgående moms 6% (omvänd)" amount={data.rutor.ruta32} baseAmount={0} periodType={periodType} year={reportYear} period={period} />
                         </tbody>
                       </table></div>
                     </>
@@ -1367,7 +1302,7 @@ export function VatDeclarationView({
                         amount={data.rutor.ruta48}
                         baseAmount={0}
                         periodType={periodType}
-                        year={year}
+                        year={reportYear}
                         period={period}
                       />
                       {data.breakdown.transactions.ruta48 > 0 && (
@@ -1409,9 +1344,9 @@ export function VatDeclarationView({
                   <span
                     className={`text-xl font-bold ${
                       data.rutor.ruta49 > 0
-                        ? 'text-warning'
+                        ? 'text-amber-800 dark:text-amber-300'
                         : data.rutor.ruta49 < 0
-                        ? 'text-success'
+                        ? 'text-emerald-800 dark:text-emerald-300'
                         : ''
                     }`}
                   >
@@ -1421,17 +1356,22 @@ export function VatDeclarationView({
               </div>
             </CardContent>
           </Card>
-        </>
+        </React.Fragment>
       )}
 
       {/* Skatteverket integration panel */}
-      <SkatteverketPanel
+      {!missingYear && <SkatteverketPanel
+        key={key}
+        fiscalPeriodId={isYearly ? fiscalPeriodId ?? undefined : undefined}
+        requiresEuReview={!!data?.reconciliation?.eu_accounts_to_review?.length}
+        fiscalPeriodEnd={isYearly ? fiscalPeriodBounds?.end : undefined}
+        onCorrected={fetchDeclaration}
         periodType={periodType}
-        year={year}
+        year={reportYear}
         period={period}
         hasData={data !== null}
         rutor={data?.rutor ?? null}
-      />
+      />}
 
       {!data && !loading && !error && (
         <Card>
@@ -1462,13 +1402,7 @@ function makeVatFetcher(
     if (periodType === 'yearly' && fiscalPeriodId) {
       params.set('fiscal_period_id', fiscalPeriodId)
     }
-    const res = await fetch(
-      `/api/reports/vat-declaration/ruta/${encodeURIComponent(ruta)}/sources?${params.toString()}`
-    )
-    const json = await res.json()
-    if (!res.ok) throw new Error(json.error || 'Kunde inte hämta verifikat')
-    const lines: ReportSourceLine[] = json.data?.lines || []
-    return { lines, next_cursor: json.data?.next_cursor ?? null }
+    return fetchVatSources(ruta, params)
   }
 }
 
@@ -1501,7 +1435,8 @@ function VatRutaRow({
   // is disabled. The early-return for zero rows lives below the hooks.
   const expansion = useReportRowExpansion(
     fetcher ?? (async () => ({ lines: [], next_cursor: null })),
-    `vat-${ruta}`
+    `vat-${ruta}`,
+    `Momsruta ${ruta}`
   )
 
   // Don't show rows with zero values
@@ -1513,7 +1448,7 @@ function VatRutaRow({
         <td className="py-2">
           {canDrill && (
             <span className="inline-block align-middle mr-1">
-              <expansion.Toggle />
+              {expansion.toggleButton}
             </span>
           )}
           <span className="font-mono text-xs bg-muted px-1 rounded mr-2">{ruta}</span>
@@ -1521,13 +1456,13 @@ function VatRutaRow({
         </td>
         <td className="py-2 text-right tabular-nums">{noVat ? `${formatAmount(baseAmount)} kr` : `${formatAmount(amount)} kr`}</td>
       </tr>
-      {!noVat && baseAmount > 0 && (
+      {!noVat && baseAmount !== 0 && (
         <tr className="text-muted-foreground">
           <td className="py-1 pl-6 text-xs">Underlag</td>
           <td className="py-1 text-right text-xs tabular-nums">{formatAmount(baseAmount)} kr</td>
         </tr>
       )}
-      {canDrill && <expansion.Panel colSpan={2} />}
+      {canDrill && expansion.renderPanel(2)}
     </>
   )
 }
@@ -1553,6 +1488,8 @@ interface SupplierLedgerData {
   reconciliation: {
     supplier_ledger_total: number
     account_2440_balance: number
+    as_of_date: string
+    fx_revaluation_adjustment: number
     difference: number
     is_reconciled: boolean
     unconverted_fx_count: number
@@ -1560,6 +1497,10 @@ interface SupplierLedgerData {
 }
 
 export function SupplierLedgerView({ periodId }: { periodId: string }) {
+  return <SupplierLedgerViewForPeriod key={periodId} periodId={periodId} />
+}
+
+function SupplierLedgerViewForPeriod({ periodId }: { periodId: string }) {
   const [data, setData] = useState<SupplierLedgerData | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1571,7 +1512,7 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
       const res = await fetch(`/api/reports/supplier-ledger?period_id=${periodId}`)
       const result = await res.json()
       if (result.error) {
-        setError(result.error)
+        setError(reportErrorText(result.error, 'Kunde inte hämta rapporten'))
       } else {
         setData(result.data)
       }
@@ -1624,10 +1565,13 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
   }
 
   const { ledger, reconciliation } = data
+  const asOf = reconciliation?.as_of_date
+  const dateQuery = asOf ? `&as_of_date=${encodeURIComponent(asOf)}` : ''
 
   return (
     <div className="space-y-4">
-      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/supplier-ledger/xlsx?period_id=${periodId}` }]} />
+      {asOf && <p className="text-sm">Utestående fakturor per {formatDate(asOf)}</p>}
+      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/supplier-ledger/xlsx?period_id=${periodId}${dateQuery}` }]} />
       {/* Summary cards */}
       <div className="grid md:grid-cols-3 gap-4">
         <Card>
@@ -1684,7 +1628,7 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
               </thead>
               <tbody>
                 {ledger.entries.map((entry) => (
-                  <SupplierLedgerRow key={entry.supplier_id} entry={entry} />
+                  <SupplierLedgerRow key={periodId + entry.supplier_id} entry={entry} asOf={asOf} />
                 ))}
               </tbody>
               <tfoot>
@@ -1732,6 +1676,9 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
                 ) : (
                   <Badge variant="destructive">Ej avstämd - kontrollera bokföring</Badge>
                 )}
+                {!!reconciliation.fx_revaluation_adjustment && (
+                  <p className="text-sm">I avstämningen ingår valutaomvärdering på {formatAmount(reconciliation.fx_revaluation_adjustment)} kr.</p>
+                )}
                 {reconciliation.unconverted_fx_count > 0 && (
                   <p className="text-xs text-muted-foreground">
                     {reconciliation.unconverted_fx_count} leverantörsfaktura i utländsk valuta saknar växelkurs — differensen kan bero på saknade kursuppgifter snarare än felbokning.
@@ -1746,21 +1693,22 @@ export function SupplierLedgerView({ periodId }: { periodId: string }) {
   )
 }
 
-function makeSupplierFetcher(supplierId: string): ReportSourceFetcher {
+function makeSupplierFetcher(supplierId: string, asOf?: string): ReportSourceFetcher {
   return async () => {
     const res = await fetch(
-      `/api/reports/supplier-ledger/supplier/${encodeURIComponent(supplierId)}/invoices`
+      `/api/reports/supplier-ledger/supplier/${encodeURIComponent(supplierId)}/invoices${asOf ? '?as_of_date=' + encodeURIComponent(asOf) : ''}`
     )
     const json = await res.json()
-    if (!res.ok) throw new Error(json.error || 'Kunde inte hämta leverantörsfakturor')
+    if (!res.ok) throw new Error(reportErrorText(json.error, 'Kunde inte hämta leverantörsfakturor'))
     const lines: ReportSourceLine[] = json.data?.lines || []
     return { lines, next_cursor: json.data?.next_cursor ?? null }
   }
 }
 
 function SupplierLedgerRow({
-  entry,
+  entry, asOf,
 }: {
+  asOf?: string
   entry: {
     supplier_id: string
     supplier_name: string
@@ -1773,23 +1721,23 @@ function SupplierLedgerRow({
   }
 }) {
   const fetcher = React.useMemo(
-    () => makeSupplierFetcher(entry.supplier_id),
-    [entry.supplier_id]
+    () => makeSupplierFetcher(entry.supplier_id, asOf),
+    [entry.supplier_id, asOf]
   )
-  const { Toggle, Panel } = useReportRowExpansion(fetcher, `sup-${entry.supplier_id}`)
+  const { toggleButton, renderPanel } = useReportRowExpansion(fetcher, `sup-${entry.supplier_id}`, entry.supplier_name)
   return (
     <>
       <tr className="border-b last:border-0 hover:bg-muted/30 transition-colors">
-        <td className="py-2"><Toggle /></td>
+        <td className="py-2">{toggleButton}</td>
         <td className="py-2">{entry.supplier_name}</td>
-        <td className="py-2 text-right tabular-nums">{entry.current > 0 ? formatAmount(entry.current) : ''}</td>
-        <td className="py-2 text-right tabular-nums">{entry.days_1_30 > 0 ? formatAmount(entry.days_1_30) : ''}</td>
-        <td className="py-2 text-right tabular-nums">{entry.days_31_60 > 0 ? formatAmount(entry.days_31_60) : ''}</td>
-        <td className="py-2 text-right tabular-nums">{entry.days_61_90 > 0 ? formatAmount(entry.days_61_90) : ''}</td>
-        <td className="py-2 text-right tabular-nums text-destructive">{entry.days_90_plus > 0 ? formatAmount(entry.days_90_plus) : ''}</td>
+        <td className="py-2 text-right tabular-nums">{entry.current !== 0 ? formatAmount(entry.current) : ''}</td>
+        <td className="py-2 text-right tabular-nums">{entry.days_1_30 !== 0 ? formatAmount(entry.days_1_30) : ''}</td>
+        <td className="py-2 text-right tabular-nums">{entry.days_31_60 !== 0 ? formatAmount(entry.days_31_60) : ''}</td>
+        <td className="py-2 text-right tabular-nums">{entry.days_61_90 !== 0 ? formatAmount(entry.days_61_90) : ''}</td>
+        <td className="py-2 text-right tabular-nums text-destructive">{entry.days_90_plus !== 0 ? formatAmount(entry.days_90_plus) : ''}</td>
         <td className="py-2 text-right tabular-nums font-semibold">{formatAmount(entry.total_outstanding)}</td>
       </tr>
-      <Panel colSpan={8} />
+      {renderPanel(8)}
     </>
   )
 }
@@ -1819,86 +1767,22 @@ interface GeneralLedgerData {
   period: { start: string; end: string }
 }
 
-export function GeneralLedgerView({ periodId, initialAccountFilter }: { periodId: string; initialAccountFilter: string | null }) {
-  const [data, setData] = useState<GeneralLedgerData | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [accountFrom, setAccountFrom] = useState('')
-  const [accountTo, setAccountTo] = useState('')
+export function GeneralLedgerView({ periodId, yearEndCompanyId, initialAccountFilter }: { periodId: string; yearEndCompanyId?: string | null; initialAccountFilter: string | null }) {
+  return <LedgerSelection key={JSON.stringify([periodId, yearEndCompanyId, initialAccountFilter])}
+    periodId={periodId} companyId={yearEndCompanyId} initial={initialAccountFilter ?? ''} />
+}
 
-  const fetchData = useCallback(async (fromOverride?: string, toOverride?: string) => {
-    const from = fromOverride ?? accountFrom
-    const to = toOverride ?? accountTo
-    setLoading(true)
-    setError(null)
-    try {
-      const params = new URLSearchParams({ period_id: periodId })
-      if (from) params.set('account_from', from)
-      if (to) params.set('account_to', to)
-      const res = await fetch(`/api/reports/general-ledger?${params}`)
-      const result = await res.json()
-      if (result.error) {
-        setError(result.error)
-      } else {
-        setData(result.data)
-      }
-    } catch {
-      setError('Kunde inte hämta huvudbok')
-    } finally {
-      setLoading(false)
-    }
-  }, [periodId, accountFrom, accountTo])
-
-  // When initialAccountFilter changes (drill-down from another report), apply it
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState inside
-    // fetchData does not run directly within the effect body.
-    const timer = setTimeout(() => {
-      if (initialAccountFilter) {
-        setAccountFrom(initialAccountFilter)
-        setAccountTo(initialAccountFilter)
-        fetchData(initialAccountFilter, initialAccountFilter)
-      } else {
-        fetchData()
-      }
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, initialAccountFilter])
-
-  if (loading) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center text-muted-foreground">
-          Laddar huvudbok...
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (error) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center text-destructive">
-          <AlertCircle className="h-6 w-6 mx-auto mb-2" />
-          {error}
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (!data || data.accounts.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center text-muted-foreground">
-          Inga bokförda verifikationer i denna period.
-        </CardContent>
-      </Card>
-    )
-  }
+function LedgerSelection({ periodId, companyId, initial }: { periodId: string; companyId?: string | null; initial: string }) {
+  const [accountFrom, setAccountFrom] = useState(initial)
+  const [accountTo, setAccountTo] = useState(initial)
+  const [applied, setApplied] = useState({ from: initial, to: initial })
+  const params = new URLSearchParams(reportQuery(periodId, undefined, companyId))
+  if (applied.from) params.set('account_from', applied.from)
+  if (applied.to) params.set('account_to', applied.to)
+  const { data, loading, error } = useReportResponse<GeneralLedgerData>(`/api/reports/general-ledger?${params}`)
 
   return (
     <div className="space-y-4">
-      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/general-ledger/xlsx?period_id=${periodId}` }]} />
       {/* Account range filter */}
       <Card>
         <CardContent className="pt-6">
@@ -1923,13 +1807,18 @@ export function GeneralLedgerView({ periodId, initialAccountFilter }: { periodId
                 className="w-full mt-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
-            <Button onClick={() => fetchData()} variant="outline">
+            <Button onClick={() => setApplied({ from: accountFrom.trim(), to: accountTo.trim() })} variant="outline">
               Filtrera
             </Button>
           </div>
         </CardContent>
       </Card>
 
+      {loading && <p role="status">Laddar huvudbok…</p>}
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+      {data && !data.accounts.length && <p>Inga bokförda verifikationer i detta urval.</p>}
+      {data && data.accounts.length > 0 && <>
+      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/general-ledger/xlsx?${params}` }]} />
       {data.period.start && (
         <p className="text-sm text-muted-foreground">
           Period: {data.period.start} — {data.period.end} | {data.accounts.length} konton
@@ -1965,7 +1854,7 @@ export function GeneralLedgerView({ periodId, initialAccountFilter }: { periodId
                   <tr key={i} className="border-b last:border-0">
                     <td className="py-1.5 font-mono text-xs">
                       <Link
-                        href={`/bookkeeping/${line.journal_entry_id}`}
+                        href={`/bookkeeping/${line.journal_entry_id}${companyId ? `?company_id=${encodeURIComponent(companyId)}` : ''}`}
                         className="text-foreground underline underline-offset-4 decoration-muted-foreground/40 hover:decoration-foreground transition-colors"
                       >
                         {formatVoucher(line)}
@@ -1995,6 +1884,7 @@ export function GeneralLedgerView({ periodId, initialAccountFilter }: { periodId
           </CardContent>
         </Card>
       ))}
+      </>}
     </div>
   )
 }
@@ -2038,7 +1928,7 @@ export function JournalRegisterView({ periodId }: { periodId: string }) {
       const res = await fetch(`/api/reports/journal-register?period_id=${periodId}`)
       const result = await res.json()
       if (result.error) {
-        setError(result.error)
+        setError(reportErrorText(result.error, 'Kunde inte hämta rapporten'))
       } else {
         setData(result.data)
       }
@@ -2140,11 +2030,14 @@ export function JournalRegisterView({ periodId }: { periodId: string }) {
                       onClick={() => toggleEntry(index)}
                     >
                       <td className="py-2">
-                        {isExpanded ? (
-                          <ChevronDown className="h-4 w-4" />
-                        ) : (
-                          <ChevronRight className="h-4 w-4" />
-                        )}
+                        <button
+                          type="button"
+                          className="inline-flex size-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-ring"
+                          aria-expanded={isExpanded}
+                          aria-label={`Verifikat ${formatVoucher(entry)}`}
+                        >
+                          {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                        </button>
                       </td>
                       <td className="py-2 font-mono text-xs">
                         {formatVoucher(entry)}
@@ -2228,6 +2121,8 @@ interface ARLedgerData {
   reconciliation: {
     ar_ledger_total: number
     account_1510_balance: number
+    as_of_date: string
+    fx_revaluation_adjustment: number
     difference: number
     is_reconciled: boolean
     unconverted_fx_count: number
@@ -2238,10 +2133,11 @@ interface ARLedgerData {
 // Fetches per-customer invoices (with journal_entry_id) and renders each as a
 // link to /bookkeeping/[id] when posted, /invoices/[id] when still draft.
 function ARCustomerInvoiceRows({
-  customerId,
+  customerId, asOf,
   invoices,
 }: {
   customerId: string
+  asOf?: string
   invoices: {
     invoice_id: string
     invoice_number: string
@@ -2263,7 +2159,7 @@ function ARCustomerInvoiceRows({
 
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/reports/ar-ledger/customer/${encodeURIComponent(customerId)}/invoices`)
+    fetch(`/api/reports/ar-ledger/customer/${encodeURIComponent(customerId)}/invoices${asOf ? '?as_of_date=' + encodeURIComponent(asOf) : ''}`)
       .then((r) => r.json())
       .then((json) => {
         if (cancelled) return
@@ -2282,7 +2178,7 @@ function ARCustomerInvoiceRows({
       .catch(() => { /* fail silently; rows still render without verifikat link */ })
       .finally(() => { if (!cancelled) setLoaded(true) })
     return () => { cancelled = true }
-  }, [customerId])
+  }, [customerId, asOf])
   const loading = !loaded
 
   return (
@@ -2311,7 +2207,7 @@ function ARCustomerInvoiceRows({
               {inv.days_overdue > 0 ? `${inv.days_overdue} dagar förfallen` : 'Ej förfallen'}
             </td>
             <td className="py-1 text-right text-xs text-muted-foreground">
-              {inv.paid_amount > 0 ? `Betalt: ${formatAmount(inv.paid_amount)}` : ''}
+              {inv.paid_amount > 0 ? `Reglerat: ${formatAmount(inv.paid_amount)}` : ''}
             </td>
             <td></td>
             <td className="py-1 text-right text-xs font-medium tabular-nums">
@@ -2331,6 +2227,10 @@ function ARCustomerInvoiceRows({
 }
 
 export function ARLedgerView({ periodId }: { periodId: string }) {
+  return <ARLedgerViewForPeriod key={periodId} periodId={periodId} />
+}
+
+function ARLedgerViewForPeriod({ periodId }: { periodId: string }) {
   const [data, setData] = useState<ARLedgerData | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -2343,7 +2243,7 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
       const res = await fetch(`/api/reports/ar-ledger?period_id=${periodId}`)
       const result = await res.json()
       if (result.error) {
-        setError(result.error)
+        setError(reportErrorText(result.error, 'Kunde inte hämta rapporten'))
       } else {
         setData(result.data)
       }
@@ -2408,10 +2308,13 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
   }
 
   const { ledger, reconciliation } = data
+  const asOf = reconciliation?.as_of_date
+  const dateQuery = asOf ? `&as_of_date=${encodeURIComponent(asOf)}` : ''
 
   return (
     <div className="space-y-4">
-      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/ar-ledger/xlsx?period_id=${periodId}` }]} />
+      {asOf && <p className="text-sm">Utestående fakturor per {formatDate(asOf)}</p>}
+      <ReportExportMenu items={[{ format: 'xlsx', href: `/api/reports/ar-ledger/xlsx?period_id=${periodId}${dateQuery}` }]} />
       {/* Summary cards */}
       <div className="grid md:grid-cols-3 gap-4">
         <Card>
@@ -2476,23 +2379,27 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
                         onClick={() => toggleCustomer(entry.customer_id)}
                       >
                         <td className="py-2">
-                          {isExpanded ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
+                          <button
+                            type="button"
+                            className="inline-flex size-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-ring"
+                            aria-expanded={isExpanded}
+                            aria-label={`Fakturor för ${entry.customer_name}`}
+                          >
+                            {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          </button>
                         </td>
                         <td className="py-2">{entry.customer_name}</td>
-                        <td className="py-2 text-right">{entry.current > 0 ? formatAmount(entry.current) : ''}</td>
-                        <td className="py-2 text-right">{entry.days_1_30 > 0 ? formatAmount(entry.days_1_30) : ''}</td>
-                        <td className="py-2 text-right">{entry.days_31_60 > 0 ? formatAmount(entry.days_31_60) : ''}</td>
-                        <td className="py-2 text-right">{entry.days_61_90 > 0 ? formatAmount(entry.days_61_90) : ''}</td>
-                        <td className="py-2 text-right text-destructive">{entry.days_90_plus > 0 ? formatAmount(entry.days_90_plus) : ''}</td>
+                        <td className="py-2 text-right">{entry.current !== 0 ? formatAmount(entry.current) : ''}</td>
+                        <td className="py-2 text-right">{entry.days_1_30 !== 0 ? formatAmount(entry.days_1_30) : ''}</td>
+                        <td className="py-2 text-right">{entry.days_31_60 !== 0 ? formatAmount(entry.days_31_60) : ''}</td>
+                        <td className="py-2 text-right">{entry.days_61_90 !== 0 ? formatAmount(entry.days_61_90) : ''}</td>
+                        <td className="py-2 text-right text-destructive">{entry.days_90_plus !== 0 ? formatAmount(entry.days_90_plus) : ''}</td>
                         <td className="py-2 text-right font-semibold">{formatAmount(entry.total_outstanding)}</td>
                       </tr>
                       {isExpanded && (
                         <ARCustomerInvoiceRows
                           customerId={entry.customer_id}
+                          asOf={asOf}
                           invoices={entry.invoices}
                         />
                       )}
@@ -2544,6 +2451,9 @@ export function ARLedgerView({ periodId }: { periodId: string }) {
                   <Badge variant="success">Avstämd</Badge>
                 ) : (
                   <Badge variant="destructive">Ej avstämd - kontrollera bokföring</Badge>
+                )}
+                {!!reconciliation.fx_revaluation_adjustment && (
+                  <p className="text-sm">I avstämningen ingår valutaomvärdering på {formatAmount(reconciliation.fx_revaluation_adjustment)} kr.</p>
                 )}
                 {reconciliation.unconverted_fx_count > 0 && (
                   <p className="text-xs text-muted-foreground">

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="sv">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nordklart · Omprov per fynd</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:clamp(12px,4vw,48px);max-width:1130px;background:#f1f5f4;color:#163641;font:16px/1.5 system-ui,sans-serif}
+header{color:#096853;font-weight:bold;letter-spacing:.08em;font-size:14px}
+h1{line-height:1.13;font-size:clamp(30px,5vw,48px);margin:18px 0}
+p{margin:4px 0 15px;max-width:83ch}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:24px 0 12px}
+input,select,button{background:white;border:1px solid #799397;border-radius:6px;padding:10px;font:inherit;width:100%;color:inherit}
+label{flex:1;min-width:min(100%,210px);font-size:15px;font-weight:600}
+input,select{display:block;font-weight:400;font-size:16px}
+button{color:white;background:#075846;width:auto;cursor:pointer}
+output{display:block;margin:10px 0;font-weight:650}
+details{background:white;border-bottom:1px solid #ccd9dc;overflow-wrap:anywhere}
+summary{cursor:pointer;padding:15px;display:grid;grid-template-columns:125px 1fr 155px;gap:6px;font-weight:600}
+summary b{color:#006452}
+summary b:before{content:"+ ";font-weight:bold}
+details[open] b:before{content:"− "}
+details[data-priority=P0] b{color:#a73524}
+summary span{color:#08634b;text-align:right;font-size:15px}
+details[data-state=Delvis] span{color:#80560b}
+details[data-state=Blockerad] span{color:#a73524}
+article{padding:0 20px 10px clamp(20px,12vw,146px)}
+h3{margin:12px 0 2px;font-size:16px}
+small{color:#336470}
+code{font-size:.92em;color:#205776}
+@media(max-width:700px){summary{grid-template-columns:1fr}summary span{text-align:left}article{padding:0 15px 10px}}
+.reference{padding:0;border:0;background:transparent;color:#075846;text-decoration:underline;text-underline-offset:3px;text-align:left}
+dialog{border:0;border-radius:12px;width:min(900px,96vw);max-height:90dvh;padding:0;color:inherit}
+dialog::backdrop{background:#142c39a6}
+dialog header{position:sticky;top:0;background:#f1f5f4;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;overflow-wrap:anywhere;letter-spacing:normal}
+dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:18px}
+dialog pre span{display:block;scroll-margin-top:106px}
+dialog pre .heading{font-weight:bold;font-size:1.13em;color:#075846}
+</style>
+<header>NORDKLART &nbsp; / &nbsp; SYSTEMGRANSKNING</header>
+<h1>Omprov per fynd</h1>
+<p>317 fynd i 50 arbeten. <!--totals--> Öppna en rad för att se åtgärden, vad som provats och vad som återstår.</p>
+<p><strong>Lokalt verifierad</strong> gäller det beskrivna provet. <strong>Delvis</strong> innebär att någon del saknar slutbevis. <strong>Blockerad</strong> kräver extern information eller åtkomst. Ett godkänt lokalt prov innebär inget godkännande för drift.</p>
+<p><!--overview--></p>
+<form onsubmit="return false">
+  <label>Sök fynd eller arbete<input id="query" type="search" placeholder="ID, rubrik, testfil …"></label>
+  <label>Prioritet<select id="priority"><option value="">Alla prioriteter</option><option>P0</option><option>P1</option><option>P2</option><option>Utred</option></select></label>
+  <label>Status<select id="state"><option value="">Alla statusar</option><!--status--></select></label>
+  <button type="reset">Rensa</button>
+</form>
+<output aria-live="polite">317 fynd</output>
+<main><!--rows--></main>
+<dialog aria-labelledby="document-name">
+  <header><span id="document-name"></span><button type="button" autofocus>Stäng</button></header>
+  <pre></pre>
+</dialog>
+<!--sources-->
+<script>
+const reader = document.querySelector('dialog')
+reader.querySelector('button').addEventListener('click', () => reader.close())
+document.addEventListener('click', event => {
+  const button = event.target.closest('.reference')
+  if (!button) return
+  const {name, source, section} = button.dataset
+  const text = document.getElementById(source).content.textContent
+  reader.querySelector('#document-name').textContent = name
+  const body = reader.querySelector('pre')
+  body.replaceChildren()
+  let target
+  for (const line of text.split('\n')) {
+    const row = document.createElement('span')
+    const heading = line.match(/^#+ (.*)/)
+    row.textContent = heading ? heading[1] : line || ' '
+    if (heading) {
+      row.className = 'heading'
+      const slug = heading[1].toLowerCase().replace(/[^a-z0-9åäö -]/g,'').replaceAll(' ', '-')
+      if (section && section === slug) target = row
+    }
+    body.append(row)
+  }
+  reader.showModal()
+  reader.scrollTop = 0
+  target?.scrollIntoView()
+})
+
+const form = document.querySelector('form')
+const query = document.querySelector('#query')
+const priority = document.querySelector('#priority')
+const state = document.querySelector('#state')
+const rows = Array.from(document.querySelectorAll('details'), el => ({
+  el, content: el.textContent.toLowerCase(), id: el.id.toLowerCase()
+}))
+function filter(){
+  const q = query.value.toLowerCase().trim()
+  const byId = rows.some(row => row.id === q)
+  let count = 0
+  for (const {el,content,id} of rows) {
+    el.hidden = (priority.value && priority.value !== el.dataset.priority) ||
+      (state.value && state.value !== el.dataset.state) || (byId ? id !== q : !content.includes(q))
+    if (!el.hidden) count++
+  }
+  document.querySelector('output').textContent = count + ' fynd'
+}
+form.addEventListener('input',filter)
+form.addEventListener('reset',()=>setTimeout(filter,0))
+filter()
+</script>
+</html>

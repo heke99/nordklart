@@ -129,7 +129,7 @@ describe('GET /api/reports/audit-trail', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .mockResolvedValueOnce({ data: bigPage as any, count: 600 })
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .mockResolvedValueOnce({ data: lastPage as any, count: 600 })
+      .mockResolvedValueOnce({ data: lastPage as any, count: 100 })
 
     const req = createMockRequest('/api/reports/audit-trail', {
       searchParams: { format: 'json' },
@@ -139,5 +139,27 @@ describe('GET /api/reports/audit-trail', () => {
 
     expect(body.data).toHaveLength(600)
     expect(mockGetAuditLog).toHaveBeenCalledTimes(2)
+    expect(mockGetAuditLog.mock.calls[1][2]?.before).toEqual({
+      id: 'entry-499', created_at: sampleEntries[0].created_at,
+    })
+    expect(new Set(body.data.map((row: { id: string }) => row.id)).size).toBe(600)
+  })
+
+  it('does not fetch the next page when the response is cancelled', async () => {
+    mockAuth('user-1')
+    mockGetAuditLog.mockResolvedValueOnce({
+      data: Array(500).fill(sampleEntries[0]), count: 25000,
+    })
+    const res = await GET(createMockRequest('/api/reports/audit-trail'), emptyRouteParams())
+    await res.body!.cancel()
+    expect(mockGetAuditLog).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails the stream on a short page instead of returning a partial report', async () => {
+    mockAuth('user-1')
+    mockGetAuditLog.mockResolvedValueOnce({ data: Array(500).fill(sampleEntries[0]), count: 501 })
+      .mockResolvedValueOnce({ data: [], count: 0 })
+    const res = await GET(createMockRequest('/api/reports/audit-trail'), emptyRouteParams())
+    await expect(res.text()).rejects.toThrow(/Antalet poster/)
   })
 })

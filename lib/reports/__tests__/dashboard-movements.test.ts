@@ -1,0 +1,39 @@
+import { expect, it, vi } from 'vitest'
+import { generateResultatrapport, readOpeningForResultKpis } from '../resultatrapport'
+
+it.each([null, 'opening-voucher'])('preserves formal monthly and annual results without prior balances (%s)', async opening => {
+  const period = { period_start:'2026-01-01', period_end:'2026-12-31', opening_balance_entry_id:opening }
+  const lines = [
+    { account_number:'1930', debit_amount:25000, credit_amount:0 },
+    { account_number:'2099', debit_amount:0, credit_amount:25000 },
+  ]
+  const from = (table: string) => ({
+    select() { return this }, eq() { return this }, order() { return this },
+    async single() { return { data:period } },
+    async range() { return { data:table === 'journal_entry_lines' ? lines : [] } },
+  })
+  const rpc = vi.fn(async (name: string, args: Record<string,unknown>) => {
+    if (name === 'compute_prior_opening_balances') return { data: lines.map(l => ({
+      account_number:l.account_number, debit:l.debit_amount, credit:l.credit_amount,
+    })) }
+    expect(name).toBe('account_period_sums')
+    expect(args.p_exclude_entry_id).toBe(opening)
+    expect(args.p_exclude_source_types).toContain('year_end_closing')
+    const income = args.p_from_date === '2026-02-01' ? 251.6 : args.p_to_date === '2026-01-31' ? 750 : 1001.6
+    return { data:[
+      { account_number:'3001', debit:0, credit:income },
+      { account_number:'5010', debit:100.35, credit:0 },
+      { account_number:'8999', debit:0, credit:9000 },
+    ], count:3 }
+  })
+  const db = { from, rpc } as never
+  for (const fromDate of ['2026-02-01', undefined]) {
+    const window = { fromDate, toDate:'2026-02-28' }
+    const full = await generateResultatrapport(db,'c','p',window)
+    rpc.mockClear()
+    const kpi = await generateResultatrapport(db,'c','p',{ ...window, readOpening:readOpeningForResultKpis })
+    expect(kpi).toEqual(full)
+    expect(kpi.net_result_current).toBe(fromDate ? 151.25 : 901.25)
+    expect(rpc.mock.calls.every(([name]) => name === 'account_period_sums')).toBe(true)
+  }
+})

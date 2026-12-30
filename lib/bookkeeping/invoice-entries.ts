@@ -4,7 +4,7 @@ import { resolveSekAmount, buildCurrencyMetadata } from './currency-utils'
 import { generateSalesVatLines } from './vat-entries'
 import { getVatTreatmentForRate } from '@/lib/invoices/vat-rules'
 import { computeDeduction } from '@/lib/invoices/rot-rut-rules'
-import { resolveBookingAccount } from '@/lib/bookkeeping/accruals/account-suggestions'
+import { resolveBookingAccount, itemHasAccrual } from '@/lib/bookkeeping/accruals/account-suggestions'
 import { createLogger } from '@/lib/logger'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
@@ -51,7 +51,7 @@ function buildInvoiceDescription(
 
 /**
  * Group invoice items by VAT rate and generate per-rate revenue + VAT lines.
- * Returns credit lines only (revenue + VAT). The caller adds the debit side.
+ * Returns signed sales and VAT lines. The caller adds the receivable.
  */
 function generatePerRateLines(
   items: InvoiceItem[],
@@ -119,6 +119,7 @@ function generatePerRateLines(
   const netGroups = new Map<string, { rate: number; account: string; subtotal: number }>()
   const vatGroups = new Map<number, { vatAmount: number; treatment: VatTreatment }>()
   for (const item of items) {
+    if (item.line_type === 'text') continue
     const rate = item.vat_rate ?? 0
     const treatment = rate === 0 && (invoiceVatTreatment === 'reverse_charge' || invoiceVatTreatment === 'export')
       ? invoiceVatTreatment
@@ -139,10 +140,11 @@ function generatePerRateLines(
 
   for (const group of netGroups.values()) {
     const roundedSubtotal = roundOre(toSek(group.subtotal))
+    if (roundedSubtotal === 0) continue
     lines.push({
       account_number: group.account,
-      debit_amount: 0,
-      credit_amount: roundedSubtotal,
+      debit_amount: roundedSubtotal < 0 ? -roundedSubtotal : 0,
+      credit_amount: roundedSubtotal > 0 ? roundedSubtotal : 0,
       line_description: `Försäljning faktura ${invoiceTagText}`,
     })
   }
@@ -153,8 +155,8 @@ function generatePerRateLines(
       const vatAccount = getOutputVatAccount(group.treatment)
       lines.push({
         account_number: vatAccount,
-        debit_amount: 0,
-        credit_amount: roundedVat,
+        debit_amount: roundedVat < 0 ? -roundedVat : 0,
+        credit_amount: roundedVat > 0 ? roundedVat : 0,
         line_description: `Utgående moms ${rate}% faktura ${invoiceTagText}`,
       })
     }
@@ -199,11 +201,16 @@ function generateRotRutLines(
 
   for (const item of items) {
     if (!item.deduction_type) continue
-    // Recompute server-side to defend against tampered client values.
+    // Never increase a stored (manual or historical) reduction on posting.
+    // Reapply the statutory upper bound using the VAT on the original line.
     const amount = computeDeduction({
       unit_price: item.unit_price,
       quantity: item.quantity,
       deduction_type: item.deduction_type,
+      line_type: item.line_type,
+      vat_rate: item.vat_rate,
+      vat_amount: item.vat_amount,
+      deduction_limit: item.deduction_amount,
     })
     if (amount <= 0) continue
     const amountSek = roundOre(toSek(amount))
@@ -255,7 +262,7 @@ export async function createInvoiceJournalEntry(
    * external number because the row has no own `invoice_number`.
    */
   options?: { descriptionPrefix?: string; numberOverride?: string | null }
-): Promise<JournalEntry | null> {
+): Promise<(JournalEntry & { accrualWarning?: string }) | null> {
   const fiscalPeriodId = await findFiscalPeriod(supabase, companyId, invoice.invoice_date)
   if (!fiscalPeriodId) {
     log.warn('No open fiscal period found for invoice date:', invoice.invoice_date)
@@ -317,7 +324,7 @@ export async function createInvoiceJournalEntry(
 
   // Debit: Kundfordringar — balance guarantee: debit = sum of all credit
   // lines MINUS the ROT/RUT total which goes to 1513 instead.
-  const totalCredits = creditLines.reduce((sum, l) => sum + l.credit_amount, 0)
+  const totalCredits = creditLines.reduce((sum, l) => sum + l.credit_amount - l.debit_amount, 0)
   const debitAmount = isForeign
     ? roundOre(totalCredits)
     : resolveSekAmount(invoice.total, invoice.total_sek, invoice.currency, invoice.exchange_rate)
@@ -348,7 +355,20 @@ export async function createInvoiceJournalEntry(
     lines,
   }
 
-  return createJournalEntry(supabase, companyId, userId, input)
+  const entry = await createJournalEntry(supabase, companyId, userId, input)
+  if (!entry || !invoice.items?.some(itemHasAccrual) || invoice.credited_invoice_id) return entry
+  // The voucher is committed. A scheduling error must never cause the caller
+  // to roll back the invoice status or post a new voucher on retry.
+  try {
+    const { createSchedulesForCustomerInvoice } = await import('./accruals/from-invoices')
+    const result = await createSchedulesForCustomerInvoice(
+      supabase, companyId, userId, invoice, invoice.items, entry.id, entityType,
+    )
+    if (!result.failed) return entry
+  } catch (error) {
+    log.error('Could not create revenue schedule', error as Error, { invoiceId: invoice.id })
+  }
+  return { ...entry, accrualWarning: 'Fakturan är bokförd. Kontrollera periodiseringsschemat innan bokslutet.' }
 }
 
 /**
@@ -514,7 +534,8 @@ export async function createCreditNoteJournalEntry(
    * to the corrected verifikation; the invoice number alone is insufficient
    * because it doesn't identify the entry in the verifikationsserie.
    */
-  originalVoucherRef?: string
+  originalVoucherRef?: string,
+  original?: Pick<Invoice, 'deduction_total' | 'items'>,
 ): Promise<JournalEntry | null> {
   const fiscalPeriodId = await findFiscalPeriod(supabase, companyId, creditNote.invoice_date)
   if (!fiscalPeriodId) {
@@ -530,16 +551,22 @@ export async function createCreditNoteJournalEntry(
   const debitLines: CreateJournalEntryLineInput[] = []
 
   if (creditNote.items && creditNote.items.length > 0) {
-    // Use absolute items for generatePerRateLines, then swap debit/credit
+    // Reconstruct the signed sale before grouping/conversion, then swap sides.
+    // A discount on a separate account debits that account on the sale.
+    const saleItems = creditNote.items.map(item => ({
+      ...item,
+      line_total: -item.line_total,
+      vat_amount: -(item.vat_amount ?? 0),
+    }))
     const creditLines = generatePerRateLines(
-      creditNote.items, creditNote.vat_treatment, entityType, tag,
+      saleItems, creditNote.vat_treatment, entityType, tag,
       creditNote.currency, creditNote.exchange_rate, creditNote.sale_type ?? 'services'
     )
     for (const line of creditLines) {
       debitLines.push({
         ...line,
-        debit_amount: Math.abs(line.credit_amount),
-        credit_amount: Math.abs(line.debit_amount),
+        debit_amount: line.credit_amount,
+        credit_amount: line.debit_amount,
         line_description: `Kreditfaktura ${tag}${lineSuffix}`,
       })
     }
@@ -569,12 +596,34 @@ export async function createCreditNoteJournalEntry(
 
   lines.push(...debitLines)
 
-  // Credit: Kundfordringar — balance guarantee: credit = sum of all debit lines
-  const totalDebits = debitLines.reduce((sum, l) => sum + l.debit_amount, 0)
+  // Use the historical split, never today's ROT/RUT rates. The credit note
+  // itself is not a new tax deduction request.
+  const gross = roundOre(debitLines.reduce((sum, l) => sum + l.debit_amount - l.credit_amount, 0))
+  if (creditNote.currency === 'SEK' && roundOre(gross + creditNote.total) !== 0) {
+    throw new Error('Kreditfakturans rader stämmer inte med totalbeloppet.')
+  }
+  const deduction = original?.deduction_total ?? 0
+  let deductionSek = 0
+  if (deduction > 0) {
+    const amounts = (original?.items ?? []).map(item => item.deduction_amount ?? 0)
+    if (roundOre(amounts.reduce((sum, amount) => sum + amount, 0)) !== deduction) {
+      throw new Error('ROT/RUT-avdraget stämmer inte med ursprungsraderna.')
+    }
+    const rate = creditNote.currency === 'SEK' ? 1 : creditNote.exchange_rate
+    if (!rate || rate <= 0) throw new Error('Valutakurs saknas för avdraget.')
+    deductionSek = roundOre(amounts.reduce((sum, amount) => sum + roundOre(amount * rate), 0))
+    if (deductionSek > gross) throw new Error('Avdraget överstiger krediterat belopp.')
+    lines.push({
+      account_number: '1513',
+      debit_amount: 0,
+      credit_amount: deductionSek,
+      line_description: `ROT/RUT kreditfaktura ${tag}${lineSuffix}`,
+    })
+  }
   lines.push({
     account_number: '1510',
     debit_amount: 0,
-    credit_amount: roundOre(totalDebits),
+    credit_amount: roundOre(gross - deductionSek),
     line_description: `Kreditfaktura ${tag}`,
   })
 
@@ -687,7 +736,7 @@ export async function planInvoiceCashEntry(
 
   // Debit: Företagskonto — balance guarantee: debit = sum of credit lines
   // minus the ROT/RUT total which goes to 1513 instead.
-  const totalCredits = creditLines.reduce((sum, l) => sum + l.credit_amount, 0)
+  const totalCredits = creditLines.reduce((sum, l) => sum + l.credit_amount - l.debit_amount, 0)
   const cashDebit = isForeign
     ? roundOre(totalCredits)
     : resolveSekAmount(invoice.total, invoice.total_sek, invoice.currency, invoice.exchange_rate)

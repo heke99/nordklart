@@ -1,0 +1,111 @@
+Kod	Vy	Roll	Bredd	Område	Typ	Text eller namn i inventeringen	Observationer
+R0012	/bookkeeping	owner	390	main	combobox	Alla räkenskapsår	FIELDPRESS-039
+R0014	/bookkeeping	owner	390	main	combobox	Datum, nyast först	FIELDPRESS-041
+R0019	/bookkeeping	owner	1440	main	combobox	Alla räkenskapsår	FIELDPRESS-180
+R0021	/bookkeeping	owner	1440	main	combobox	Datum, nyast först	FIELDPRESS-182
+R0026	/bookkeeping	viewer	390	main	combobox	Alla räkenskapsår	FIELDPRESS-001
+R0028	/bookkeeping	viewer	390	main	combobox	Datum, nyast först	FIELDPRESS-003
+R0033	/bookkeeping	viewer	1440	main	combobox	Alla räkenskapsår	FIELDPRESS-011
+R0035	/bookkeeping	viewer	1440	main	combobox	Datum, nyast först	FIELDPRESS-013
+R0043	/bookkeeping/year-end	owner	390	main	combobox	Räkenskapsår 2024 (2024-01-01 – 2024-12-31)	FIELDPRESS-049
+R0044	/bookkeeping/year-end	owner	1440	main	combobox	Räkenskapsår 2024 (2024-01-01 – 2024-12-31)	FIELDPRESS-190
+R0045	/deadlines	owner	390	main	combobox	Ej klara	FIELDPRESS-050
+R0046	/deadlines	owner	390	main	combobox	Alla typer	FIELDPRESS-051
+R0047	/deadlines	owner	1440	main	combobox	Ej klara	FIELDPRESS-191
+R0048	/deadlines	owner	1440	main	combobox	Alla typer	FIELDPRESS-192
+R0053	/invoices	owner	390	main	combobox	Alla	FIELDPRESS-054
+R0062	/invoices	viewer	390	main	combobox	Alla	FIELDPRESS-008
+R0071	/invoices/[id]/edit	owner	390	main	combobox	Testpost	FIELDPRESS-055
+R0072	/invoices/[id]/edit	owner	390	main	combobox	invoice_editor.article_free_text	FIELDPRESS-056
+R0073	/invoices/[id]/edit	owner	390	main	combobox	st	FIELDPRESS-057
+R0074	/invoices/[id]/edit	owner	390	main	combobox	25%	FIELDPRESS-058
+R0075	/invoices/[id]/edit	owner	390	main	combobox	Faktura	FIELDPRESS-059
+R0076	/invoices/[id]/edit	owner	390	main	combobox	SEK	FIELDPRESS-060
+R0078	/invoices/[id]/edit	owner	1440	main	combobox	Testpost	FIELDPRESS-203, FIELDAGAIN-028
+R0079	/invoices/[id]/edit	owner	1440	main	combobox	invoice_editor.article_free_text	FIELDPRESS-204
+R0080	/invoices/[id]/edit	owner	1440	main	combobox	st	FIELDPRESS-205
+R0081	/invoices/[id]/edit	owner	1440	main	combobox	25%	FIELDPRESS-206
+R0082	/invoices/[id]/edit	owner	1440	main	combobox	Faktura	FIELDPRESS-207
+R0083	/invoices/[id]/edit	owner	1440	main	combobox	SEK	FIELDPRESS-208
+R0087	/invoices/new	owner	390	main	combobox	Välj kund	FIELDPRESS-062
+R0088	/invoices/new	owner	390	main	combobox	st	FIELDPRESS-063
+R0089	/invoices/new	owner	390	main	combobox		FIELDPRESS-064, FIELDAGAIN-010
+R0090	/invoices/new	owner	390	main	combobox	Ingen	FIELDPRESS-065
+R0091	/invoices/new	owner	390	main	combobox	Faktura	FIELDPRESS-066
+R0092	/invoices/new	owner	390	main	combobox	SEK	FIELDPRESS-067
+R0095	/invoices/new	owner	1440	main	combobox	Välj kund	FIELDPRESS-210
+R0096	/invoices/new	owner	1440	main	combobox	st	FIELDPRESS-211
+R0097	/invoices/new	owner	1440	main	combobox		FIELDPRESS-212, FIELDAGAIN-031
+R0098	/invoices/new	owner	1440	main	combobox	Ingen	FIELDPRESS-213
+R0099	/invoices/new	owner	1440	main	combobox	Faktura	FIELDPRESS-214
+R0100	/invoices/new	owner	1440	main	combobox	SEK	FIELDPRESS-215
+R0115	/kpi	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-077
+R0116	/kpi	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-034
+R0131	/reports	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-081
+R0132	/reports	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-229
+R0133	/reports	viewer	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-009
+R0134	/reports	viewer	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-026
+R0135	/reports/balance-sheet	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-082
+R0136	/reports/balance-sheet	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-035
+R0137	/reports/balansrapport	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-083
+R0138	/reports/balansrapport	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-036
+R0139	/reports/bank-reconciliation	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-011
+R0140	/reports/bank-reconciliation	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-037
+R0141	/reports/grundbok	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-085
+R0142	/reports/grundbok	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-038
+R0143	/reports/huvudbok	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-012
+R0144	/reports/huvudbok	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-039
+R0145	/reports/income-statement	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-013
+R0146	/reports/income-statement	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-235
+R0147	/reports/ink2-declaration	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-014
+R0148	/reports/ink2-declaration	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-236
+R0149	/reports/kassaflodesanalys	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-089
+R0150	/reports/kassaflodesanalys	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-040
+R0151	/reports/kundreskontra	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-090
+R0152	/reports/kundreskontra	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-041
+R0153	/reports/ne-declaration	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-015
+R0154	/reports/ne-declaration	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-239
+R0155	/reports/periodisk-sammanstallning	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-092
+R0156	/reports/periodisk-sammanstallning	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-240
+R0157	/reports/resultatrapport	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-093
+R0158	/reports/resultatrapport	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-241
+R0159	/reports/supplier-ledger	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-094
+R0160	/reports/supplier-ledger	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-042
+R0161	/reports/trial-balance	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-095
+R0162	/reports/trial-balance	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-243
+R0163	/reports/vat-declaration	owner	390	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDPRESS-096
+R0164	/reports/vat-declaration	owner	1440	main	combobox	2026 (2026-01-01 — 2026-12-31)	FIELDAGAIN-043
+R0183	/salary/runs/[id]	owner	390	main	combobox	Bankgirot LB-fil	FIELDPRESS-106
+R0184	/salary/runs/[id]	owner	1440	main	combobox	Bankgirot LB-fil	FIELDPRESS-254
+R0197	/settings/automation	owner	390	main	combobox	Föreslå	FIELDPRESS-115
+R0198	/settings/automation	owner	390	main	combobox	Auto (säker)	FIELDPRESS-116
+R0199	/settings/automation	owner	390	main	combobox	Föreslå	FIELDPRESS-117
+R0200	/settings/automation	owner	390	main	combobox	Skapa granskningar	FIELDPRESS-118
+R0207	/settings/automation	owner	1440	main	combobox	Föreslå	FIELDPRESS-258
+R0208	/settings/automation	owner	1440	main	combobox	Auto (säker)	FIELDPRESS-259
+R0209	/settings/automation	owner	1440	main	combobox	Föreslå	FIELDPRESS-260
+R0210	/settings/automation	owner	1440	main	combobox	Skapa granskningar	FIELDPRESS-261
+R0248	/settings/company	owner	390	main	combobox	Läsbehörighet	FIELDPRESS-143
+R0249	/settings/company	owner	1440	main	combobox	Läsbehörighet	FIELDPRESS-281
+R0253	/settings/invoicing	owner	390	main	switch		FIELDPRESS-147
+R0254	/settings/invoicing	owner	390	main	switch		FIELDPRESS-148
+R0255	/settings/invoicing	owner	390	main	switch		FIELDPRESS-149
+R0256	/settings/invoicing	owner	390	main	switch		FIELDPRESS-150
+R0257	/settings/invoicing	owner	390	main	switch		FIELDPRESS-151
+R0258	/settings/invoicing	owner	390	main	switch		FIELDPRESS-152
+R0259	/settings/invoicing	owner	390	main	switch		FIELDPRESS-153
+R0261	/settings/invoicing	owner	1440	main	switch		FIELDPRESS-283
+R0262	/settings/invoicing	owner	1440	main	switch		FIELDPRESS-284
+R0263	/settings/invoicing	owner	1440	main	switch		FIELDPRESS-285
+R0264	/settings/invoicing	owner	1440	main	switch		FIELDPRESS-286
+R0265	/settings/invoicing	owner	1440	main	switch		FIELDPRESS-287
+R0266	/settings/invoicing	owner	1440	main	switch		FIELDPRESS-288
+R0267	/settings/invoicing	owner	1440	main	switch		FIELDPRESS-289
+R0272	/settings/tax	owner	390	main	combobox	Januari	FIELDPRESS-158
+R0276	/settings/tax	owner	1440	main	combobox	Januari	FIELDPRESS-292
+R0281	/settings/webhooks	owner	390	main	combobox	Välj händelse	FIELDPRESS-163
+R0282	/settings/webhooks	owner	1440	main	combobox	Välj händelse	FIELDPRESS-294
+R0300	/supplier-invoices/new	owner	390	main	combobox	Välj leverantör	FIELDPRESS-173
+R0301	/supplier-invoices/new	owner	390	main	combobox	SEK	FIELDPRESS-174
+R0304	/supplier-invoices/new	owner	1440	main	combobox	Välj leverantör	FIELDPRESS-304
+R0305	/supplier-invoices/new	owner	1440	main	combobox	SEK	FIELDPRESS-305

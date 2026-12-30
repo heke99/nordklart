@@ -1,4 +1,5 @@
 import { withRouteContext } from '@/lib/api/with-route-context'
+import { errorResponse } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
 import { getAuditLog } from '@/lib/core/audit/audit-service'
 import type { AuditLogEntry, AuditAction } from '@/types'
@@ -8,7 +9,7 @@ const CSV_HEADERS = 'timestamp,action,table_name,record_id,description,old_state
 function escapeCSV(value: string | null | undefined): string {
   if (value == null) return ''
   const str = String(value)
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`
   }
   return str
@@ -40,49 +41,57 @@ export const GET = withRouteContext('reports.audit_trail', async (request, ctx) 
   }
 
   try {
-    // Paginate through all matching entries
-    const allEntries: AuditLogEntry[] = []
-    let page = 1
+    const csv = format === 'csv'
     const pageSize = 500
-
-    while (true) {
-      const result = await getAuditLog(supabase, companyId, {
-        ...filters,
-        page,
-        pageSize,
-      })
-      allEntries.push(...result.data)
-      if (allEntries.length >= result.count || result.data.length < pageSize) {
-        break
-      }
-      page++
-    }
-
-    if (format === 'csv') {
-      const csvRows = [CSV_HEADERS, ...allEntries.map(entryToCSVRow)]
-      const csvContent = csvRows.join('\n')
-
-      return new NextResponse(csvContent, {
-        status: 200,
-        headers: {
-          'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Disposition': 'attachment; filename="audit-trail.csv"',
-        },
-      })
-    }
-
-    // Default: JSON
-    return new NextResponse(JSON.stringify({ data: allEntries, count: allEntries.length }), {
-      status: 200,
+    // Resolve the initial query before sending headers. The first count is
+    // the export boundary, so newer records cannot shift subsequent pages.
+    const first = await getAuditLog(supabase, companyId, { ...filters, pageSize })
+    const expected = first.count
+    const encoder = new TextEncoder()
+    let rows = first.data
+    let emitted = 0
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        request.signal?.throwIfAborted()
+        // PostgREST can cap a page below the requested size. Continue from
+        // the actual last row. Count the tail in the same query when it can
+        // fit on one page, so a late insert cannot displace an original row.
+        const remaining = expected - emitted
+        if (emitted) {
+          const last = rows[rows.length - 1]
+          const verifyRemaining = remaining <= pageSize
+          const next = await getAuditLog(supabase, companyId, {
+            ...filters, pageSize, verifyRemaining,
+            before: { created_at: last.created_at, id: last.id },
+          })
+          if (verifyRemaining && next.count !== remaining) {
+            throw new Error('Antalet poster i behandlingshistoriken ändrades under exporten.')
+          }
+          rows = next.data
+        }
+        if (rows.length > Math.min(pageSize, remaining) || (!rows.length && remaining > 0)) {
+          throw new Error('Antalet poster i behandlingshistoriken ändrades under exporten.')
+        }
+        const prefix = emitted ? '' : csv ? CSV_HEADERS : '{"data":['
+        const part = rows.map((row, i) => csv
+          ? '\n' + entryToCSVRow(row)
+          : (emitted + i ? ',' : '') + JSON.stringify(row)
+        ).join('')
+        emitted += rows.length
+        const done = emitted === expected
+        const suffix = done && !csv ? `],"count":${emitted}}` : ''
+        controller.enqueue(encoder.encode(prefix + part + suffix))
+        if (done) controller.close()
+      },
+    })
+    return new NextResponse(body, {
       headers: {
-        'Content-Type': 'application/json',
-        'Content-Disposition': 'attachment; filename="audit-trail.json"',
+        'Content-Type': csv ? 'text/csv; charset=utf-8' : 'application/json',
+        'Content-Disposition': `attachment; filename="audit-trail.${csv ? 'csv' : 'json'}"`,
+        'Cache-Control': 'private, no-store',
       },
     })
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to generate audit trail report' },
-      { status: 500 }
-    )
+    return errorResponse(err, ctx.log, { requestId: ctx.requestId })
   }
 })

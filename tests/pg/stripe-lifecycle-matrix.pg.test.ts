@@ -1,7 +1,13 @@
+import { ResultStep } from '@/components/bookkeeping/year-end/ResultStep'
+import { makeFiscalPeriod, makeJournalEntry } from '@/tests/helpers'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { PurchaseHistory } from '@/components/billing/PurchaseHistory'
+import { selectYearEndPeriod } from '@/lib/year-end/period-selection'
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { backendPid, getPool, openServiceRoleTx, waitUntilBlocked, withServiceRole } from './setup'
-import { seedCompany } from './fixtures'
+import { seedCompany,insertAuthUser,insertCompany,insertCompanyMember,insertFiscalPeriod } from './fixtures'
 
 /**
  * Stripe one-time purchase lifecycle, end to end and out of order.
@@ -38,8 +44,8 @@ interface Checkout {
   versionId: string
 }
 
-async function openCheckout(): Promise<Checkout> {
-  const seeded = await seedCompany()
+async function openCheckout(seeded?: Awaited<ReturnType<typeof seedCompany>>): Promise<Checkout> {
+  seeded ??= await seedCompany()
   const { versionId } = await activePlanVersion('year_end_one_time')
   const sessionId = `cs_test_${randomUUID()}`
   await getPool().query(
@@ -159,6 +165,58 @@ async function billingEventCount(companyId: string): Promise<number> {
 }
 
 describe('Stripe checkout completion', () => {
+  it.each(['aktiebolag', 'enskild_firma'] as const)('KÖP-7 hands the confirmed %s purchase to the selected year', async entityType => {
+    const userId = await insertAuthUser()
+    const companyId = await insertCompany({createdBy:userId, entityType, name:'Testföretag'})
+    await insertCompanyMember({userId, companyId, role:'owner'})
+    const fiscalPeriodId = await insertFiscalPeriod({userId,companyId,periodEnd:'2026-11-30'})
+    const checkout = await openCheckout({userId,companyId,fiscalPeriodId})
+    await finalizeCheckout({ sessionId:checkout.sessionId })
+    const { rows } = await getPool().query(`
+      SELECT to_jsonb(p) AS purchase, to_jsonb(f) AS period, c.entity_type, c.name
+      FROM public.one_time_purchases p
+      JOIN public.companies c ON c.id=p.company_id
+      JOIN public.fiscal_periods f ON f.company_id=p.company_id AND f.id=p.fiscal_period_id
+      WHERE p.company_id=$1 AND p.fiscal_period_id=$2`, [companyId, fiscalPeriodId])
+    expect(rows).toHaveLength(1)
+    const {purchase,period,entity_type,name} = rows[0]
+    const html = renderToStaticMarkup(createElement(PurchaseHistory,{
+      purchases:[purchase], periods:[period], entity:entity_type, companyName:name, companyId,
+      unavailable:false, now:Date.now(),
+    }))
+    expect(html).toContain('Betalt')
+    expect(html).toContain('2026-01-01 – 2026-11-30')
+    expect(html).toContain(entityType === 'aktiebolag' ? 'INK2' : 'K1-utskrift')
+    expect(html).not.toContain(entityType === 'aktiebolag' ? 'NE-bilaga' : 'INK2')
+    const href = html.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&')
+    expect(href).toBe('/bookkeeping/year-end?period=' + fiscalPeriodId + '&company_id=' + companyId)
+    const year = new URL(href!, 'https://example.test').searchParams.get('period')
+    expect(selectYearEndPeriod([{...period,id:'another'},period], year)?.id).toBe(fiscalPeriodId)
+    // Isolate the last step from the close transaction tested by year-end-journey-matrix.
+    const finalView = (valid: boolean, periodStart: string) => renderToStaticMarkup(createElement(ResultStep, {
+      companyId, entityType:entity_type, periodStart, periodEnd:period.period_end,
+      result: {
+        closingEntry:makeJournalEntry({id:'closing',company_id:companyId,fiscal_period_id:period.id,source_type:'year_end_closing'}),
+        openingBalanceEntry:makeJournalEntry({id:'opening',company_id:companyId,fiscal_period_id:'next',source_type:'opening_balance'}),
+        nextPeriod:makeFiscalPeriod({id:'next',company_id:companyId,name:'Nästa år'}),
+        runId:'run', previewId:'preview', rulesetVersion:'test', ledgerHash:'ledger', readinessHash:'ready',
+        adjustmentHash:'adjustments', revaluationEntry:null, acknowledgedAt:'2026-12-01',
+        continuity:{valid, discrepancies:[], checked_accounts:1, period_name:period.name, previous_period_name:null},
+      },
+    }))
+    const ready = finalView(true, period.period_start)
+    expect(ready).toContain('/bookkeeping/year-end/reports?period=' + fiscalPeriodId + '&amp;company_id=' + companyId)
+    expect(finalView(false, period.period_start)).not.toContain('/bookkeeping/year-end/')
+    if (entityType === 'aktiebolag') {
+      expect(ready).toContain('/bookkeeping/year-end/arsredovisning?period=' + fiscalPeriodId + '&amp;company_id=' + companyId)
+      expect(ready).not.toContain('NE-bilagan')
+    } else {
+      expect(ready).not.toContain('Skapa årsredovisning')
+      expect(ready).toContain('Förenklat årsbokslut enligt K1')
+      expect(finalView(true, '2025-12-01')).toContain('K1-utskrift saknas')
+    }
+  })
+
   it('creates exactly one purchase and is idempotent across retries', async () => {
     const checkout = await openCheckout()
     const eventId = `evt_${randomUUID()}`
@@ -641,5 +699,448 @@ describe('Stripe concurrency', () => {
     const after = await billingEventCount(checkout.companyId)
 
     expect(after - before).toBe(1)
+  })
+})
+
+describe('economic corrections', () => {
+  it('BET-1 ignores a late dispute opening after a win', async () => {
+    const { sessionId } = await openCheckout()
+    await finalizeCheckout({ sessionId })
+    const chargeId = 'ch_' + randomUUID()
+    await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId, chargeId, paymentStatus: 'paid', grossMinor: 99000 })
+    await applyEvent({ type: 'charge.dispute.closed', chargeId, disputeStatus: 'won', createdAt: '2026-05-03T10:00:00Z' })
+    const stale = await applyEvent({ type: 'charge.dispute.created', chargeId, disputeStatus: 'needs_response', createdAt: '2026-05-02T10:00:00Z' })
+    expect(stale.stale_event).toBe(true)
+    expect(stale.access_revoked_at).toBeNull()
+    expect(['active','paid']).toContain(stale.status)
+  })
+
+  it('BET-6 restores a failed full refund unless a dispute still blocks access', async () => {
+    const { sessionId } = await openCheckout()
+    await finalizeCheckout({ sessionId })
+    const chargeId = 'ch_' + randomUUID()
+    await applyEvent({ type:'checkout.session.completed', checkoutSessionId:sessionId, chargeId, paymentStatus:'paid', grossMinor:99000 })
+    const refund = { chargeId, refundId:'re_'+randomUUID(), refundedMinor:99000 }
+    await applyEvent({ ...refund, type:'refund.created', paymentStatus:'succeeded', createdAt:'2026-05-02T10:00:00Z' })
+    const failed = await applyEvent({ ...refund, type:'refund.failed', paymentStatus:'failed', createdAt:'2026-05-03T10:00:00Z' })
+    expect(failed.refunded_minor).toBe(0)
+    expect(failed.access_revoked_at).toBeNull()
+    expect(['active','paid']).toContain(failed.status)
+    await applyEvent({ type:'charge.dispute.created', chargeId, createdAt:'2026-05-04T10:00:00Z' })
+    const late = await applyEvent({ ...refund, type:'refund.updated', paymentStatus:'failed', createdAt:'2026-05-05T10:00:00Z' })
+    expect(late.access_revoked_at).not.toBeNull()
+  })
+
+  it('BET-2 protects the amount, tax and links of a paid invoice', async () => {
+    const { companyId } = await seedCompany()
+    const id = 'in_' + randomUUID()
+    const db = getPool()
+    await db.query(`insert into stripe_invoice_records(company_id,stripe_invoice_id,status,amount_excl_vat,tax_amount,amount_incl_vat,invoice_pdf_url)
+                    values ($1,$2,'paid',100,25,125,'test.pdf')`, [companyId,id])
+    await db.query(`update stripe_invoice_records set status='draft',amount_excl_vat=80,tax_amount=20,amount_incl_vat=100,invoice_pdf_url=null where stripe_invoice_id=$1`, [id])
+    const { rows } = await db.query(`select status,amount_excl_vat::int,tax_amount::int,amount_incl_vat::int,invoice_pdf_url from stripe_invoice_records where stripe_invoice_id=$1`,[id])
+    expect(rows[0]).toEqual({status:'paid',amount_excl_vat:100,tax_amount:25,amount_incl_vat:125,invoice_pdf_url:'test.pdf'})
+  })
+})
+
+describe('KÖP-6 lost Stripe response', () => {
+  async function lostResponse(type: string) {
+    const { companyId, fiscalPeriodId } = await seedCompany()
+    const { versionId } = await activePlanVersion('year_end_one_time')
+    const customer = 'cus_' + randomUUID()
+    const checkout = randomUUID()
+    const session = 'cs_' + randomUUID()
+    const db = getPool()
+    await db.query(
+      `insert into billing_checkout_sessions
+         (id, company_id, fiscal_period_id, plan_version_id, stripe_customer_id, amount_excl_vat, checkout_kind)
+       values ($1,$2,$3,$4,$5,990,'one_time')`,
+      [checkout, companyId, fiscalPeriodId, versionId, customer],
+    )
+    const store = async (overrides = {}) => {
+      const id = 'evt_' + randomUUID()
+      const object = {
+        id: session, customer, client_reference_id: checkout,
+        metadata: { nordklart_company_id: companyId, nordklart_checkout_id: checkout,
+          nordklart_plan_version_id: versionId, nordklart_checkout_kind: 'one_time',
+          nordklart_fiscal_period_id: fiscalPeriodId },
+        ...overrides,
+      }
+      await db.query(
+        'insert into stripe_webhook_events(stripe_event_id,event_type,company_id,payload) values ($1,$2,$3,$4)',
+        [id, type, companyId, { id, type, data: { object } }],
+      )
+      return id
+    }
+    const recover = (event: string) => withServiceRole(client =>
+      client.query('select stripe_recover_checkout_reference($1)', [event]))
+    const read = async () => (await db.query(
+      'select stripe_checkout_session_id, status from billing_checkout_sessions where id=$1', [checkout],
+    )).rows[0]
+    return { companyId, fiscalPeriodId, versionId, session, customer, store, recover, read }
+  }
+
+  it('only a matching expiry releases the reserved year and a different session cannot overwrite it', async () => {
+    const c = await lostResponse('checkout.session.expired')
+    await expect(c.recover(await c.store({ customer: 'cus_wrong' }))).rejects.toThrow('CHECKOUT_RESERVATION_MISMATCH')
+    await expect(c.recover(await c.store({ client_reference_id: randomUUID() }))).rejects.toThrow('CHECKOUT_EVENT_MISMATCH')
+    expect(await c.read()).toEqual({ stripe_checkout_session_id: null, status: 'created' })
+    const event = await c.store()
+    await Promise.all([c.recover(event), c.recover(event)])
+    expect(await c.read()).toEqual({ stripe_checkout_session_id: c.session, status: 'created' })
+    await withServiceRole(client => client.query('select stripe_mark_checkout_expired($1,$2)', [event, c.session]))
+    await c.recover(event)
+    await expect(c.recover(await c.store({ id: 'cs_other' }))).rejects.toThrow('CHECKOUT_REFERENCE_CONFLICT')
+    expect((await c.read()).status).toBe('expired')
+    await getPool().query(
+      `insert into billing_checkout_sessions (company_id,fiscal_period_id,plan_version_id,amount_excl_vat,checkout_kind)
+       values ($1,$2,$3,990,'one_time')`, [c.companyId,c.fiscalPeriodId,c.versionId])
+  })
+  it('recovers a paid checkout once and ignores a late expiry', async () => {
+    const c = await lostResponse('checkout.session.completed')
+    const event = await c.store()
+    for (let n = 0; n < 2; n++) {
+      await c.recover(event)
+      await withServiceRole(client => client.query(
+        "select stripe_finalize_checkout_v2($1,$2,$3,null,'paid',99000,24750,123750,'sek',null)",
+        [event, c.session, c.customer]))
+    }
+    await withServiceRole(client => client.query('select stripe_mark_checkout_expired($1,$2)', ['evt_late', c.session]))
+    expect((await c.read()).status).toBe('completed')
+    expect((await getPool().query(
+      'select id from one_time_purchases where company_id=$1 and fiscal_period_id=$2',
+      [c.companyId, c.fiscalPeriodId])).rowCount).toBe(1)
+  })
+})
+
+describe('KÖP-3/6 missing fiscal year, interruption, settlement and duplicate charge',()=>{
+  it.each(['aktiebolag','enskild_firma'] as const)('delivers only the confirmed year for %s', async entity=>{
+    const db=getPool()
+    const userId=await insertAuthUser()
+    const companyId=await insertCompany({createdBy:userId,entityType:entity})
+    await insertCompanyMember({userId,companyId,role:'owner'})
+    const other=await insertFiscalPeriod({userId,companyId})
+    const {versionId}=await activePlanVersion('year_end_one_time')
+    const prepare=async()=> (await withServiceRole(client=>client.query(
+      "select prepare_purchase_year($1,$2,'2025-01-01','2025-12-31') id",[companyId,userId]))).rows[0].id
+    const year=await prepare()
+    const access=async(id:string)=>(await withServiceRole(client=>client.query(
+      'select allowed,access_source from resolve_year_end_period_capability_for_user($1,$2,$3,true)',
+      [userId,companyId,id]))).rows[0]
+    const reserve=async()=>{
+      const session='cs_test_'+randomUUID()
+      await db.query(`insert into billing_checkout_sessions
+        (company_id,plan_version_id,checkout_kind,fiscal_period_id,stripe_checkout_session_id,status,amount_excl_vat)
+        values ($1,$2,'one_time',$3,$4,'open',990)`,[companyId,versionId,year,session])
+      return session
+    }
+    const expire=(session:string)=>withServiceRole(client=>client.query(
+      'select stripe_mark_checkout_expired($1,$2)', ['evt_'+randomUUID(),session]))
+    const original=await reserve()
+    await expire(original)
+    expect(await prepare()).toBe(year)
+    expect((await access(year)).allowed).toBe(false)
+    expect((await db.query('select id from journal_entries where company_id=$1',[companyId])).rowCount).toBe(0)
+    const replacement=await reserve()
+    await finalizeCheckout({sessionId:replacement})
+    const paid=async(session:string,charge:string)=>applyEvent({type:'checkout.session.completed',
+      checkoutSessionId:session,chargeId:charge,paymentStatus:'paid',grossMinor:123750})
+    const first='ch_'+randomUUID()
+    const second='ch_'+randomUUID()
+    expect((await paid(replacement,first)).applied).toBe(true)
+    expect(await access(year)).toMatchObject({allowed:true,access_source:'one_time_purchase'})
+    expect((await access(other)).allowed).toBe(false)
+    // Model conflicting historical notifications. The second charge needs
+    // review, never a reassignment of the first payment or its refund.
+    await finalizeCheckout({sessionId:original})
+    expect(await paid(original,second)).toMatchObject({applied:false,reason:'purchase_not_found'})
+    const refund=async(chargeId:string)=>applyEvent({type:'charge.refunded',chargeId,refundedMinor:123750})
+    expect((await refund(second)).applied).toBe(false)
+    expect((await access(year)).allowed).toBe(true)
+    const links=(await db.query(`select stripe_checkout_session_id,stripe_charge_id from one_time_purchases
+      where company_id=$1 and fiscal_period_id=$2`,[companyId,year])).rows
+    expect(links).toEqual([{stripe_checkout_session_id:replacement,stripe_charge_id:first}])
+    expect((await refund(first)).applied).toBe(true)
+    expect((await access(year)).allowed).toBe(false)
+  })
+})
+
+describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
+  it.each(['refund', 'dispute'] as const)('KÖP-6 records a late %s reversal without stealing access from a repurchase', async kind => {
+    const seed = await seedCompany()
+    const { userId, companyId, fiscalPeriodId } = seed
+    const pay = async (createdAt: string) => {
+      const { sessionId } = await openCheckout(seed)
+      const paymentIntentId = 'pi_' + randomUUID()
+      await finalizeCheckout({ sessionId })
+      const result = await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId,
+        paymentIntentId, paymentStatus: 'paid', grossMinor: 123750, createdAt })
+      expect(result.applied).toBe(true)
+      return { paymentIntentId, id: result.purchase_id, sessionId }
+    }
+    const first = await pay('2026-07-01T10:00:00Z')
+    const refs = { paymentIntentId: first.paymentIntentId, chargeId: 'ch_' + randomUUID() }
+    const refund = { refundId: 're_' + randomUUID(), refundedMinor: 123750 }
+    const revoke = await applyEvent({ ...refs, createdAt: '2026-07-02T10:00:00Z', ...(kind === 'refund'
+      ? { ...refund, type: 'refund.created', paymentStatus: 'succeeded' }
+      : { type: 'charge.dispute.created', disputeStatus: 'needs_response' }) })
+    expect(revoke.access_revoked_at).toBeTruthy()
+    const second = await pay('2026-07-03T10:00:00Z')
+    expect(second.id).not.toBe(first.id)
+    const reversal = { ...refs, eventId: 'evt_' + randomUUID(), createdAt: '2026-07-04T10:00:00Z', ...(kind === 'refund'
+      ? { ...refund, type: 'refund.failed', paymentStatus: 'failed' }
+      : { type: 'charge.dispute.closed', disputeStatus: 'won' }) }
+    const result = await applyEvent(reversal)
+    expect(result).toMatchObject({ applied: true, purchase_id: first.id, refunded_minor: 0, gross_paid_minor: 123750,
+      status: 'cancelled', revocation_reason: 'stripe_repurchase_review', access_revoked_at: revoke.access_revoked_at })
+    const count = await billingEventCount(companyId)
+    expect(await applyEvent(reversal)).toEqual(result)
+    expect(await billingEventCount(companyId)).toBe(count)
+    const { rows } = await getPool().query(`
+      select p.id, p.stripe_payment_intent_id as intent, p.status, p.access_revoked_at is null as available,
+        c.stripe_checkout_session_id as session_id, c.gross_paid_minor::int as gross, c.refunded_minor::int as refunded
+      from one_time_purchases p join billing_checkout_sessions c using (stripe_checkout_session_id)
+      where p.company_id=$1 and p.fiscal_period_id=$2 order by available`, [companyId, fiscalPeriodId])
+    expect(rows).toEqual([
+      { id: first.id, intent: first.paymentIntentId, session_id: first.sessionId, status: 'cancelled', available: false, gross: 123750, refunded: 0 },
+      { id: second.id, intent: second.paymentIntentId, session_id: second.sessionId, status: 'paid', available: true, gross: 123750, refunded: 0 },
+    ])
+    const access = await withServiceRole(client => client.query(
+      'select allowed,access_source,purchase_id from resolve_year_end_period_capability_for_user($1,$2,$3,true)',
+      [userId, companyId, fiscalPeriodId]))
+    expect(access.rows).toEqual([{ allowed: true, access_source: 'one_time_purchase', purchase_id: second.id }])
+    const review = await getPool().query(`
+      select metadata->>'stripe_replacement_purchase_id' as replacement from one_time_purchases where id=$1`, [first.id])
+    expect(review.rows).toEqual([{ replacement: second.id }])
+    if (kind === 'dispute') {
+      // If the second charge is refunded before the original is reconciled,
+      // the paid balance flagged for review must still prevent a third charge.
+      await applyEvent({ paymentIntentId: second.paymentIntentId, type: 'charge.refunded', refundedMinor: 123750,
+        createdAt: '2026-07-04T11:00:00Z' })
+      await expect(openCheckout(seed)).rejects.toMatchObject({ code: '23505' })
+    }
+    const reconciled = await applyEvent({ ...refs, type: 'refund.updated', paymentStatus: 'succeeded',
+      refundId: 're_' + randomUUID(), refundedMinor: 123750, createdAt: '2026-07-05T10:00:00Z' })
+    expect(reconciled).toMatchObject({ purchase_id: first.id, status: 'refunded', refunded_minor: 123750 })
+    const replacement = (await purchaseFor(companyId, fiscalPeriodId)).find(p => p.id === second.id)
+    if (kind === 'dispute') {
+      expect(replacement).toMatchObject({ status: 'refunded', refunded_minor: '123750' })
+      expect((await openCheckout(seed)).sessionId).toBeTruthy()
+    } else {
+      expect(replacement).toMatchObject({ status: 'paid', refunded_minor: '0', access_revoked_at: null })
+    }
+  })
+
+  it('KÖP-6 accepts a delayed charge total when a separate refund never succeeded', async () => {
+    const { sessionId } = await openCheckout()
+    const chargeId = 'ch_' + randomUUID()
+    await finalizeCheckout({ sessionId })
+    await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId, chargeId, paymentStatus: 'paid', grossMinor: 123750 })
+    await applyEvent({ chargeId, refundId: 're_' + randomUUID(), type: 'refund.failed', paymentStatus: 'failed',
+      refundedMinor: 100000, createdAt: '2026-07-01T11:00:00Z' })
+    expect(await applyEvent({ chargeId, type: 'charge.refunded', refundedMinor: 23750, createdAt: '2026-07-01T10:00:00Z' }))
+      .toMatchObject({ refunded_minor: 23750, access_revoked_at: null })
+  })
+
+  it('KÖP-6 handles refund updates delivered in reverse order within the same second', async () => {
+    const { sessionId } = await openCheckout()
+    const chargeId = 'ch_' + randomUUID()
+    await finalizeCheckout({ sessionId })
+    await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId, chargeId, paymentStatus: 'paid', grossMinor: 123750 })
+    const refund = { chargeId, refundId: 're_' + randomUUID(), refundedMinor: 123750, createdAt: '2026-07-01T10:00:00Z' }
+    await applyEvent({ ...refund, type: 'refund.updated', paymentStatus: 'succeeded' })
+    expect(await applyEvent({ ...refund, type: 'refund.created', paymentStatus: 'pending' }))
+      .toMatchObject({ status: 'refunded', refunded_minor: 123750 })
+    await applyEvent({ ...refund, type: 'refund.failed', paymentStatus: 'failed' })
+    expect(await applyEvent({ ...refund, type: 'charge.refund.updated', paymentStatus: 'succeeded' }))
+      .toMatchObject({ refunded_minor: 0, access_revoked_at: null })
+    expect(await applyEvent({ chargeId, type: 'charge.refunded', refundedMinor: 123750, createdAt: refund.createdAt }))
+      .toMatchObject({ refunded_minor: 0, access_revoked_at: null })
+  })
+
+  it('KÖP-6 keeps the corrected balance after replayed and delayed charge totals', async () => {
+    const { sessionId, companyId, fiscalPeriodId } = await openCheckout()
+    const chargeId = 'ch_' + randomUUID()
+    await finalizeCheckout({ sessionId })
+    await applyEvent({ type: 'checkout.session.completed', checkoutSessionId: sessionId, chargeId, paymentStatus: 'paid', grossMinor: 123750 })
+    await applyEvent({ type: 'refund.created', refundId: 're_' + randomUUID(), chargeId,
+      paymentStatus: 'succeeded', refundedMinor: 23750, createdAt: '2026-07-01T09:00:00Z' })
+    const refund = { chargeId, refundId: 're_' + randomUUID(), refundedMinor: 100000 }
+    await applyEvent({ ...refund, type: 'refund.created', paymentStatus: 'succeeded', createdAt: '2026-07-01T10:00:00Z' })
+    const aggregate = { chargeId, eventId: 'evt_' + randomUUID(), type: 'charge.refunded',
+      refundedMinor: 123750, grossMinor: 123750, createdAt: '2026-07-01T10:00:01Z' }
+    const original = await applyEvent(aggregate)
+    expect(original.status).toBe('refunded')
+    const corrected = await applyEvent({ ...refund, type: 'refund.failed', paymentStatus: 'failed', createdAt: '2026-07-01T11:00:00Z' })
+    expect(corrected).toMatchObject({ refunded_minor: 23750, access_revoked_at: null })
+    expect(await applyEvent(aggregate)).toEqual(original)
+    const session = async () => (await getPool().query(
+      'select refunded_minor::int from billing_checkout_sessions where stripe_checkout_session_id=$1', [sessionId])).rows[0]
+    expect(await session()).toEqual({ refunded_minor: 23750 })
+    const delayed = await applyEvent({ ...aggregate, eventId: 'evt_' + randomUUID() })
+    expect(delayed).toMatchObject({ refunded_minor: 23750, access_revoked_at: null, stale_event: true })
+    expect(await session()).toEqual({ refunded_minor: 23750 })
+    expect((await purchaseFor(companyId, fiscalPeriodId))[0]).toMatchObject({ refunded_minor: '23750', access_revoked_at: null })
+  })
+
+  it('KÖP-6 keeps the failed attempt at zero when an earlier unpaid completion arrives during a retry', async () => {
+    const seed = await seedCompany()
+    const original = await openCheckout(seed)
+    const unpaid = {
+      checkoutSessionId: original.sessionId, paymentIntentId: 'pi_' + randomUUID(),
+      paymentStatus: 'unpaid', grossMinor: null,
+    }
+    const failure = {
+      ...unpaid, type: 'checkout.session.async_payment_failed',
+      eventId: 'evt_' + randomUUID(), createdAt: '2026-07-01T10:01:00Z',
+    }
+    await applyEvent(failure)
+    const retry = await openCheckout(seed)
+    // The webhook sends only timestamped lifecycle events for unpaid sessions.
+    // Calling stripe_finalize_checkout_v2 here would reopen the failed session
+    // and conflict with the new reservation for the same fiscal period.
+    await applyEvent({ ...unpaid, type: 'checkout.session.completed', createdAt: '2026-07-01T10:00:00Z' })
+    const { rows } = await getPool().query(`
+      select stripe_checkout_session_id as session_id, status, gross_paid_minor::int as gross, last_stripe_event_id
+      from billing_checkout_sessions where company_id=$1 and fiscal_period_id=$2 order by status`,
+    [seed.companyId, seed.fiscalPeriodId])
+    expect(rows).toEqual([
+      { session_id: original.sessionId, status: 'failed', gross: 0, last_stripe_event_id: failure.eventId },
+      { session_id: retry.sessionId, status: 'open', gross: 0, last_stripe_event_id: null },
+    ])
+    expect(await purchaseFor(seed.companyId, seed.fiscalPeriodId)).toHaveLength(0)
+    await finalizeCheckout({ sessionId: retry.sessionId })
+    expect(await applyEvent({
+      type: 'checkout.session.completed', checkoutSessionId: retry.sessionId, grossMinor: 123750,
+      paymentStatus: 'paid', createdAt: '2026-07-01T10:02:00Z',
+    })).toMatchObject({ applied: true, gross_paid_minor: 123750 })
+    expect(await purchaseFor(seed.companyId, seed.fiscalPeriodId)).toHaveLength(1)
+  })
+
+  it.each(['original', 'replacement'] as const)('KÖP-6 keeps both balances separate when the %s payment arrives first', async first => {
+    const seed = await seedCompany()
+    const { userId, companyId, fiscalPeriodId } = seed
+    const payment = (checkout: Checkout, createdAt: string) => ({
+      type: 'checkout.session.async_payment_succeeded', checkoutSessionId: checkout.sessionId,
+      paymentIntentId: 'pi_' + randomUUID(), paymentStatus: 'paid', grossMinor: 123750,
+      eventId: 'evt_' + randomUUID(), createdAt,
+    })
+    const original = payment(await openCheckout(seed), '2026-07-01T10:00:00Z')
+    await withServiceRole(client => client.query('select stripe_mark_checkout_expired($1,$2)',
+      ['evt_' + randomUUID(), original.checkoutSessionId]))
+    const replacement = payment(await openCheckout(seed), '2026-07-01T11:00:00Z')
+    const [linked, extra] = first === 'original' ? [original, replacement] : [replacement, original]
+    const deliver = async (event: typeof original) => {
+      await finalizeCheckout({ sessionId: event.checkoutSessionId, eventId: event.eventId })
+      return applyEvent(event)
+    }
+    const refund = {
+      type: 'charge.refunded', eventId: 'evt_' + randomUUID(), paymentIntentId: extra.paymentIntentId,
+      chargeId: 'ch_' + randomUUID(), grossMinor: 123750, refundedMinor: 123750, createdAt: '2026-07-02T10:00:00Z',
+    }
+    const access = async () => (await withServiceRole(client => client.query(
+      'select allowed,access_source from resolve_year_end_period_capability_for_user($1,$2,$3,true)',
+      [userId, companyId, fiscalPeriodId]))).rows[0]
+    const unmatched = { applied: false, reason: 'purchase_not_found' }
+    expect(await applyEvent(refund)).toMatchObject(unmatched)
+    expect(await purchaseFor(companyId, fiscalPeriodId)).toHaveLength(0)
+    expect((await access()).allowed).toBe(false)
+    expect((await deliver(linked)).applied).toBe(true)
+    expect(await applyEvent(refund)).toMatchObject(unmatched)
+    expect(await deliver(extra)).toMatchObject(unmatched)
+    // The conflicting checkout has a balance but no entitlement of its own.
+    // It must remain available for review without revoking the linked purchase.
+    expect(await applyEvent(refund)).toMatchObject(unmatched)
+    const checkBalances = async () => {
+      const { rows } = await getPool().query(`
+        select stripe_checkout_session_id as session_id, stripe_payment_intent_id as intent,
+          gross_paid_minor::int as gross, refunded_minor::int as refunded, (gross_paid_minor-refunded_minor)::int as net
+        from billing_checkout_sessions where company_id=$1 and fiscal_period_id=$2 and checkout_kind='one_time'
+        order by refunded_minor`, [companyId, fiscalPeriodId])
+      expect(rows).toEqual([
+        { session_id: linked.checkoutSessionId, intent: linked.paymentIntentId, gross: 123750, refunded: 0, net: 123750 },
+        { session_id: extra.checkoutSessionId, intent: extra.paymentIntentId, gross: 123750, refunded: 123750, net: 0 },
+      ])
+      const purchases = await getPool().query(`
+        select id, stripe_checkout_session_id as session_id, stripe_payment_intent_id as intent,
+          gross_paid_minor::int as gross, refunded_minor::int as refunded, access_revoked_at
+        from one_time_purchases where company_id=$1 and fiscal_period_id=$2`, [companyId, fiscalPeriodId])
+      expect(purchases.rows).toEqual([{
+        id: expect.any(String), session_id: linked.checkoutSessionId, intent: linked.paymentIntentId,
+        gross: 123750, refunded: 0, access_revoked_at: null,
+      }])
+      expect(await access()).toMatchObject({ allowed: true, access_source: 'one_time_purchase' })
+      return purchases.rows[0].id
+    }
+    const purchaseId = await checkBalances()
+    const count = await billingEventCount(companyId)
+    expect(await deliver(extra)).toMatchObject(unmatched)
+    await deliver(linked)
+    expect(await applyEvent(refund)).toMatchObject(unmatched)
+    expect(await checkBalances()).toBe(purchaseId)
+    expect(await billingEventCount(companyId)).toBe(count)
+  })
+
+  it('can retry a refund that arrived before its payment without granting the same period twice', async () => {
+    const { companyId, fiscalPeriodId, sessionId } = await openCheckout()
+    const paymentIntentId = 'pi_' + randomUUID()
+    const refund = {
+      type: 'charge.refund.updated', eventId: 'evt_' + randomUUID(), paymentIntentId, chargeId: 'ch_' + randomUUID(),
+      refundId: 're_' + randomUUID(), paymentStatus: 'succeeded', refundedMinor: 123750, createdAt: '2026-07-02T10:00:00Z',
+    }
+    const paid = {
+      type: 'checkout.session.async_payment_succeeded', checkoutSessionId: sessionId, paymentIntentId,
+      paymentStatus: 'paid', eventId: 'evt_' + randomUUID(), grossMinor: 123750, createdAt: '2026-07-01T10:00:00Z',
+    }
+    expect(await applyEvent(refund)).toMatchObject({ applied: false, reason: 'purchase_not_found' })
+    expect(await purchaseFor(companyId, fiscalPeriodId)).toHaveLength(0)
+    await finalizeCheckout({ sessionId, eventId: paid.eventId })
+    expect((await applyEvent(paid)).applied).toBe(true)
+    expect(await applyEvent(refund)).toMatchObject({ status: 'refunded', refunded_minor: 123750 })
+    const storedRefund = await getPool().query(`
+      select e.event_type, r.stripe_refund_id, r.amount_minor::int, r.status
+      from stripe_one_time_refunds r
+      join stripe_one_time_event_applications e
+        on e.stripe_event_id = r.last_event_id and e.purchase_id = r.purchase_id
+      where r.company_id = $1 and e.stripe_event_id = $2`, [companyId, refund.eventId])
+    expect(storedRefund.rows).toEqual([{
+      event_type: 'charge.refund.updated', stripe_refund_id: refund.refundId, amount_minor: 123750, status: 'succeeded',
+    }])
+    const count = await billingEventCount(companyId)
+    await applyEvent(refund)
+    await finalizeCheckout({ sessionId, eventId: paid.eventId })
+    await applyEvent(paid)
+    expect(await billingEventCount(companyId)).toBe(count)
+    await applyEvent({ ...refund, type: 'refund.updated', eventId: 'evt_' + randomUUID() })
+    await applyEvent({ ...paid, type: 'checkout.session.completed', eventId: 'evt_' + randomUUID() })
+    const rows = await purchaseFor(companyId, fiscalPeriodId)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ status: 'refunded', gross_paid_minor: '123750', refunded_minor: '123750' })
+    expect(rows[0].access_revoked_at).not.toBeNull()
+  })
+
+  it('shows why a paid subscription invoice needs retry if the company is not yet attached', async () => {
+    const { companyId } = await seedCompany()
+    const customer = 'cus_' + randomUUID()
+    const subscription = 'sub_' + randomUUID()
+    const invoice = 'in_' + randomUUID()
+    const paidEventId = 'evt_' + randomUUID()
+    const record = (status: 'paid' | 'open') => withServiceRole(client => client.query(
+      "select stripe_record_invoice_event_v2($1,$2,$3,$4,$5,10000,2500,12500,'sek')",
+      [status === 'paid' ? paidEventId : 'evt_' + randomUUID(), invoice, customer, subscription, status],
+    ))
+    const invoices = async () => (await getPool().query(
+      'select company_id,stripe_subscription_id,status,amount_incl_vat::int from stripe_invoice_records where stripe_invoice_id=$1',
+      [invoice],
+    )).rows
+    await record('paid')
+    expect(await invoices()).toEqual([])
+    await getPool().query(`insert into company_billing_profiles(company_id,stripe_customer_id) values ($1,$2)
+      on conflict (company_id) do update set stripe_customer_id=excluded.stripe_customer_id`, [companyId, customer])
+    await record('paid')
+    await record('open')
+    expect(await invoices()).toEqual([{
+      company_id: companyId, stripe_subscription_id: subscription, status: 'paid', amount_incl_vat: 125,
+    }])
   })
 })

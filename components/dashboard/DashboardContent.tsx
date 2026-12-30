@@ -20,6 +20,7 @@ import {
 import type { Deadline, OnboardingProgress } from '@/types'
 import type { SuggestedMatch, WorklistCounts } from '@/lib/worklist/types'
 import { getBranding } from '@/lib/branding/service'
+import { useCompanyOptional } from '@/contexts/CompanyContext'
 import { useCanWrite } from '@/lib/hooks/use-can-write'
 
 interface DashboardContentProps {
@@ -63,6 +64,7 @@ export default function DashboardContent({
 }: DashboardContentProps) {
   const t = useTranslations('dashboard')
   const { canWrite } = useCanWrite()
+  const company = useCompanyOptional()
 
   const formatLargeNumber = (amount: number) => {
     return new Intl.NumberFormat('sv-SE', {
@@ -94,7 +96,7 @@ export default function DashboardContent({
         icon: Clock,
       }
     }
-    if (summary.overdueInvoicesCount > 0) {
+    if (!summary.dataErrors?.invoices && summary.overdueInvoicesCount > 0) {
       return {
         href: '/invoices?status=unpaid',
         title: 'Förfallna fakturor',
@@ -115,7 +117,7 @@ export default function DashboardContent({
         icon: ArrowLeftRight,
       }
     }
-    if (summary.unpaidInvoicesCount > 0) {
+    if (!summary.dataErrors?.invoices && summary.unpaidInvoicesCount > 0) {
       return {
         href: '/invoices?status=unpaid',
         title: 'Obetalda fakturor',
@@ -151,12 +153,12 @@ export default function DashboardContent({
   return (
     <div className="stagger-enter space-y-8">
       {showEmptyWorkspacePanel ? <QuickStartPanel companyId={companyId} /> : null}
-      {showEmptyWorkspacePanel ? null : !agentBuilt ? (
+      {showEmptyWorkspacePanel ? null : !agentBuilt && company?.aiAvailable && !company.isSandbox && canWrite ? (
         /* Build-assistant hero — shown until the company has a verified
            agent_profile. Takes the hero slot so existing/migrated users get a
            clear prompt instead of a full-screen onboarding takeover. */
         <section>
-          <Link href="/onboarding/agent" className="block group">
+          <Link prefetch={false} href="/onboarding/agent" className="block group">
             <Card className="transition-colors hover:border-primary/50">
               <CardContent className="p-6 flex items-center gap-5">
                 <div className="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center bg-foreground text-background">
@@ -181,7 +183,7 @@ export default function DashboardContent({
       ) : slim ? (
         /* Next best action — single hero card */
         <section>
-          <Link href={nextBestAction.href} className="block group">
+          <Link prefetch={false} href={nextBestAction.href} className="block group">
             <Card className={cn(
               'transition-colors',
               nextBestAction.tone === 'destructive' && 'border-destructive/30 hover:bg-destructive/[0.03]',
@@ -238,7 +240,7 @@ export default function DashboardContent({
             </CardContent>
           </Card>
 
-          <Link href="/invoices?status=unpaid">
+          <Link prefetch={false} href="/invoices?status=unpaid">
             <Card className="h-full hover:border-primary/50 transition-colors cursor-pointer">
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
@@ -289,7 +291,7 @@ export default function DashboardContent({
               </CardContent>
             </Card>
           ) : (
-            <Link href="/bank-automation">
+            <Link prefetch={false} href="/bank-automation">
               <Card className="h-full hover:border-primary/50 transition-colors cursor-pointer">
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between">

@@ -1,6 +1,8 @@
 'use client'
 
 import { createContext, useContext } from 'react'
+import { usePathname } from 'next/navigation'
+import { resolveWorkspaceType } from '@/lib/workspace/resolve'
 import type { Company, CompanyRole, Team } from '@/types'
 
 interface CompanyContextValue {
@@ -17,6 +19,7 @@ interface CompanyContextValue {
   isTeamMember: boolean
   team: Team | null
   isSandbox: boolean
+  aiAvailable?: boolean
   workspaceType: 'company' | 'agency' | 'platform'
   agencyId: string | null
   canManageAgency: boolean
@@ -32,7 +35,17 @@ export function CompanyProvider({
   children: React.ReactNode
   value: CompanyContextValue
 }) {
-  return <CompanyContext.Provider value={value}>{children}</CompanyContext.Provider>
+  // The dashboard layout is shared across Next client navigations. Resolve
+  // explicit workspace URLs again when navigating via a link or Back.
+  const pathname = usePathname()
+  const workspaceType = value.company ? resolveWorkspaceType({
+    pathname,
+    preferredWorkspaceType: value.workspaceType,
+    canManageAgency: value.canManageAgency,
+    canManagePlatform: value.canManagePlatform,
+  }) : value.workspaceType
+  const context = workspaceType === value.workspaceType ? value : { ...value, workspaceType }
+  return <CompanyContext.Provider value={context}>{children}</CompanyContext.Provider>
 }
 
 export function useCompany() {

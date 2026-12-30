@@ -49,11 +49,8 @@ export function isValidTransition(
  * Calculate days until a deadline
  */
 export function daysUntilDeadline(dueDate: string): number {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const deadline = new Date(dueDate)
-  deadline.setHours(0, 0, 0, 0)
-  return Math.ceil((deadline.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+  return (Date.parse(dueDate) - Date.parse(today)) / 86_400_000
 }
 
 /**
@@ -93,13 +90,9 @@ export function getAutomaticStatus(
 export async function updateDeadlineStatuses(
   supabase: SupabaseClient
 ): Promise<{ updated: number; newlyOverdue: number; newlyActionNeeded: number }> {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const todayStr = today.toISOString().split('T')[0]
-
-  // Calculate the action_needed threshold date
-  const thresholdDate = new Date(today)
-  thresholdDate.setDate(thresholdDate.getDate() + ACTION_NEEDED_THRESHOLD_DAYS)
+  const todayStr = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+  const thresholdDate = new Date(todayStr)
+  thresholdDate.setUTCDate(thresholdDate.getUTCDate() + ACTION_NEEDED_THRESHOLD_DAYS)
   const thresholdStr = thresholdDate.toISOString().split('T')[0]
 
   let updated = 0
@@ -183,18 +176,20 @@ export async function updateDeadlineStatus(
     status_changed_at: new Date().toISOString(),
   }
 
-  // If marking as confirmed, also mark as completed
-  if (newStatus === 'confirmed') {
-    updates.is_completed = true
-    updates.completed_at = new Date().toISOString()
-  }
+  updates.is_completed = newStatus === 'confirmed'
+  updates.completed_at = newStatus === 'confirmed' ? updates.status_changed_at : null
 
-  const { error: updateError } = await supabase
+  const { data, error: updateError } = await supabase
     .from('deadlines')
     .update(updates)
     .eq('id', deadlineId)
     .eq('company_id', companyId)
+    .eq('status', deadline.status)
+    .eq('is_completed', deadline.is_completed)
+    .select('id')
+    .maybeSingle()
 
+  if (!updateError && !data) return { success: false, error: 'Fristen har redan ändrats.' }
   if (updateError) {
     return { success: false, error: updateError.message }
   }

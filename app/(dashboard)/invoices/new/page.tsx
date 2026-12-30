@@ -1,13 +1,17 @@
 'use client'
 
+import { loadRegister } from '@/lib/api/load-register'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { roundOre } from '@/lib/money'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { useForm, useFieldArray, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { addDays, format } from 'date-fns'
+import { InvoiceDefaultsError, useInvoiceDefaults } from '@/components/invoices/useInvoiceDefaults'
+import { draftDueDate } from '@/lib/invoices/draft-due-date'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -16,7 +20,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import { useToast } from '@/components/ui/use-toast'
 import { formatCurrency } from '@/lib/utils'
 import { getVatRules, getAvailableVatRates } from '@/lib/invoices/vat-rules'
@@ -59,6 +63,7 @@ export default function NewInvoicePage() {
   // Toggle between a normal customer invoice (default) and registering a
   // self-billing invoice we received (mottagen självfaktura, ML 17 kap 15§).
   const [mode, setMode] = useState<'invoice' | 'self_billed'>('invoice')
+  const listTabs = useListTabs(mode)
 
   const schema = useMemo(() => {
     const itemSchema = z.object({
@@ -69,6 +74,7 @@ export default function NewInvoicePage() {
       vat_rate: z.number().min(0).max(25),
       // ROT/RUT-avdrag per line. Optional — null means "no deduction".
       deduction_type: z.enum(['rot', 'rut']).nullable().optional(),
+      deduction_limit: z.number().positive().max(75000).multipleOf(0.01).nullable().optional(),
       labor_hours: z.number().nonnegative().nullable().optional(),
       work_type: z.string().nullable().optional(),
       housing_designation: z.string().nullable().optional(),
@@ -84,6 +90,7 @@ export default function NewInvoicePage() {
       your_reference: z.string().optional(),
       our_reference: z.string().optional(),
       notes: z.string().optional(),
+      reminder_fee_agreed: z.boolean().optional(),
       // Self-billing received (mottagen självfaktura). Present in the form for
       // both modes; required only in self_billed mode — enforced in onSubmit.
       external_invoice_number: z.string().optional(),
@@ -110,7 +117,7 @@ export default function NewInvoicePage() {
   const [showSendPrompt, setShowSendPrompt] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [isPreviewing, setIsPreviewing] = useState(false)
-  const [, setDefaultNotes] = useState<string | null>(null)
+  const [companyDays, setCompanyDays] = useState<number | null>(null)
   const [isCreateCustomerOpen, setIsCreateCustomerOpen] = useState(false)
   const [isCreatingCustomer, setIsCreatingCustomer] = useState(false)
   const [hasBankDetails, setHasBankDetails] = useState<boolean | null>(null)
@@ -133,8 +140,10 @@ export default function NewInvoicePage() {
     handleSubmit,
     watch,
     setValue,
+    setFocus,
     setError,
-    formState: { errors, isDirty },
+    getFieldState,
+    formState: { errors, isDirty, dirtyFields },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -161,13 +170,13 @@ export default function NewInvoicePage() {
     },
   })
 
-  useUnsavedChanges(isDirty)
+  const confirmLeaving = useUnsavedChanges(isDirty, t('leave_dirty'))
 
   // Set date defaults on client only to avoid hydration mismatch
   useEffect(() => {
-    setValue('invoice_date', format(new Date(), 'yyyy-MM-dd'))
-    setValue('received_date', format(new Date(), 'yyyy-MM-dd'))
-    setValue('due_date', format(addDays(new Date(), 30), 'yyyy-MM-dd'))
+    const today = stockholmToday()
+    setValue('invoice_date', today)
+    setValue('received_date', today)
   }, [])
 
   const { fields, append, remove } = useFieldArray({
@@ -175,9 +184,25 @@ export default function NewInvoicePage() {
     name: 'items',
   })
 
+  function removeRow(index: number) {
+    const next = Math.min(index, fields.length - 2)
+    if (next < 0) return
+    remove(index)
+    requestAnimationFrame(() => setFocus(`items.${next}.description`))
+  }
+
   const watchItems = watch('items')
   const watchCurrency = watch('currency')
   const watchCustomerId = watch('customer_id')
+  const invoiceDate = watch('invoice_date')
+  const customerDays = customers.find(c => c.id === watchCustomerId)?.default_payment_terms
+  useEffect(() => {
+    const due = draftDueDate({
+      invoiceDate, customerId: watchCustomerId, customerDays, companyDays,
+      manual: dirtyFields.due_date,
+    })
+    if (due) setValue('due_date', due)
+  }, [invoiceDate, watchCustomerId, customerDays, companyDays, dirtyFields.due_date, setValue])
   const watchDocumentType = watch('document_type') as InvoiceDocumentType
 
   // After customers state updates with the new customer, select it
@@ -192,35 +217,33 @@ export default function NewInvoicePage() {
 
   useEffect(() => {
     if (!company?.id) return
-    fetchCustomers()
-    fetchDefaultNotes()
+    const controller = new AbortController()
+    fetchCustomers(controller.signal)
+    return () => controller.abort()
   }, [company?.id])
 
-  async function fetchDefaultNotes() {
-    if (!company?.id) return
-    const { data } = await supabase
-      .from('company_settings')
-      .select('invoice_default_notes, clearing_number, account_number, bankgiro, accounting_method, ore_rounding, logo_url, vat_registered')
-      .eq('company_id', company.id)
-      .single()
-    if (data?.invoice_default_notes) {
-      setDefaultNotes(data.invoice_default_notes)
+  const defaults = useInvoiceDefaults(supabase, company?.id, data => {
+    setCompanyDays(data.invoice_default_days ?? null)
+    if (data.invoice_default_notes && !getFieldState('notes').isDirty) {
       setValue('notes', data.invoice_default_notes)
     }
+    if (data.default_our_reference && !getFieldState('our_reference').isDirty) {
+      setValue('our_reference', data.default_our_reference)
+    }
     setHasBankDetails(
-      !!(data?.clearing_number && data?.account_number) || !!data?.bankgiro
+      !!(data.clearing_number && data.account_number) || !!data.bankgiro
     )
-    if (data?.accounting_method === 'cash' || data?.accounting_method === 'accrual') {
+    if (data.accounting_method === 'cash' || data.accounting_method === 'accrual') {
       setAccountingMethod(data.accounting_method)
     }
-    if (typeof data?.ore_rounding === 'boolean') {
+    if (typeof data.ore_rounding === 'boolean') {
       setOreRounding(data.ore_rounding)
     }
-    setLogoUrl(data?.logo_url ?? null)
-    if (typeof data?.vat_registered === 'boolean') {
+    setLogoUrl(data.logo_url ?? null)
+    if (typeof data.vat_registered === 'boolean') {
       setVatRegistered(data.vat_registered)
     }
-  }
+  })
 
   // First-invoice detection (issue #520): captured at page load so the
   // post-create flow can offer the logo prompt for genuinely first-time
@@ -270,14 +293,6 @@ export default function NewInvoicePage() {
       const customer = customers.find((c) => c.id === watchCustomerId)
       setSelectedCustomer(customer || null)
 
-      // Update due date based on customer payment terms
-      if (customer?.default_payment_terms) {
-        setValue(
-          'due_date',
-          format(addDays(new Date(), customer.default_payment_terms), 'yyyy-MM-dd')
-        )
-      }
-
       // When the customer forces a single rate (reverse charge/export),
       // update all lines so the picker can't leave stale 25% values behind.
       if (customer) {
@@ -292,15 +307,12 @@ export default function NewInvoicePage() {
     }
   }, [watchCustomerId, customers, setValue])
 
-  async function fetchCustomers() {
+  async function fetchCustomers(signal: AbortSignal) {
     if (!company?.id) return
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('company_id', company.id)
-      .order('name', { ascending: true })
-
-    if (error) {
+    const data = await loadRegister<Customer>('customers', company.id, signal)
+    if (signal.aborted) return
+    if (!data) {
+      setCustomers([])
       toast({
         title: t('load_customers_failed_title'),
         description: t('load_customers_failed_description'),
@@ -342,9 +354,9 @@ export default function NewInvoicePage() {
     setIsCreatingCustomer(false)
   }
 
-  const subtotal = watchItems.reduce((sum, item) => {
-    return sum + (item.quantity || 0) * (item.unit_price || 0)
-  }, 0)
+  const subtotal = roundOre(watchItems.reduce((sum, item) => {
+    return sum + roundOre((item.quantity || 0) * (item.unit_price || 0))
+  }, 0))
 
   const vatRules = selectedCustomer
     ? getVatRules(selectedCustomer.customer_type, selectedCustomer.vat_number_validated)
@@ -353,7 +365,7 @@ export default function NewInvoicePage() {
   const availableRates = selectedCustomer
     ? getAvailableVatRates(selectedCustomer.customer_type, selectedCustomer.vat_number_validated)
     : []
-  const isRateLocked = availableRates.length === 1
+  const isRateLocked = availableRates.length <= 1
   // Show a warning when a non-registered seller has picked any non-zero VAT
   // rate. ML 16 kap. 23 § (faktureringsmoms): stated VAT is owed to
   // Skatteverket regardless of registration, but the buyer cannot deduct it
@@ -365,16 +377,16 @@ export default function NewInvoicePage() {
   const vatByRate = new Map<number, { base: number; vat: number }>()
   let vatAmount = 0
   for (const item of watchItems) {
-    const rate = item.vat_rate ?? (vatRules?.rate || 25)
-    const lineTotal = (item.quantity || 0) * (item.unit_price || 0)
-    const lineVat = Math.round(lineTotal * rate / 100 * 100) / 100
+    const rate = vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0
+    const lineTotal = roundOre((item.quantity || 0) * (item.unit_price || 0))
+    const lineVat = roundOre(lineTotal * rate / 100)
     vatAmount += lineVat
     const existing = vatByRate.get(rate) || { base: 0, vat: 0 }
     existing.base += lineTotal
     existing.vat += lineVat
     vatByRate.set(rate, existing)
   }
-  const total = subtotal + vatAmount
+  const total = roundOre(subtotal + vatAmount)
 
   // ROT/RUT-avdrag live preview. Computed client-side for instant feedback;
   // the API recomputes server-side as the source of truth. Skipped for
@@ -383,23 +395,16 @@ export default function NewInvoicePage() {
   const isSelfBilled = mode === 'self_billed'
   // ROT/RUT is an own-issued, B2C concept — never shown for a received self-bill.
   const isInvoiceDoc = watchDocumentType === 'invoice' && !isSelfBilled
-  const deductionByKind = { rot: 0, rut: 0 }
-  if (isInvoiceDoc) {
-    for (const item of watchItems) {
-      if (!item.deduction_type) continue
-      const amount = computeDeduction({
-        unit_price: item.unit_price || 0,
-        quantity: item.quantity || 0,
-        deduction_type: item.deduction_type,
-      })
-      if (item.deduction_type === 'rot') deductionByKind.rot += amount
-      else deductionByKind.rut += amount
-    }
-  }
-  const deductionTotal = Math.round((deductionByKind.rot + deductionByKind.rut) * 100) / 100
+  const deductionAmounts = watchItems.map(item => isInvoiceDoc ? computeDeduction({
+    ...item, unit_price: item.unit_price || 0, quantity: item.quantity || 0,
+    vat_rate: vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0,
+  }) : 0)
+  const deductionTotal = roundOre(deductionAmounts.reduce((sum, amount) => sum + amount, 0))
+  const rotTotal = roundOre(deductionAmounts.reduce((sum, amount, i) =>
+    watchItems[i]?.deduction_type === 'rot' ? sum + amount : sum, 0))
   const hasAnyDeduction = deductionTotal > 0
   const hasAnyRotLine = isInvoiceDoc && watchItems.some((i) => i.deduction_type === 'rot')
-  const toPay = Math.round((total - deductionTotal) * 100) / 100
+  const toPay = roundOre(total - deductionTotal)
 
   // Self-billing path: no review dialog, no PDF, no send — it arrives already
   // booked. POST straight to the dedicated endpoint and open the verifikat.
@@ -688,6 +693,8 @@ export default function NewInvoicePage() {
           our_reference: pendingData.our_reference,
           notes: pendingData.notes,
           invoice_number: numberPreview,
+          ore_rounding: oreRounding,
+          deduction_housing_designation: pendingData.deduction_housing_designation,
         }),
       })
 
@@ -710,7 +717,8 @@ export default function NewInvoicePage() {
     }
   }
 
-  if (isLoading) {
+  if (defaults.failed) return <InvoiceDefaultsError retry={defaults.retry} />
+  if (isLoading || defaults.loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -736,7 +744,7 @@ export default function NewInvoicePage() {
   return (
     <div className="space-y-8">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label={t('back')}>
+        <Button variant="ghost" size="icon" onClick={() => { if (confirmLeaving()) router.push('/invoices') }} aria-label={t('back')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -758,9 +766,9 @@ export default function NewInvoicePage() {
       </div>
 
       <Tabs value={mode} onValueChange={(v) => setMode(v as 'invoice' | 'self_billed')}>
-        <TabsList>
-          <TabsTrigger value="invoice">{t('mode_invoice')}</TabsTrigger>
-          <TabsTrigger value="self_billed">{t('mode_self_billed')}</TabsTrigger>
+        <TabsList aria-label="Fakturatyp">
+          <TabsTrigger {...listTabs.trigger('invoice')}>{t('mode_invoice')}</TabsTrigger>
+          <TabsTrigger {...listTabs.trigger('self_billed')}>{t('mode_self_billed')}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -775,7 +783,7 @@ export default function NewInvoicePage() {
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-28 md:pb-0">
-        <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
+        <div {...listTabs.panel} className="grid gap-6 lg:grid-cols-3 lg:items-start">
           {/* Main content */}
           <div className="lg:col-span-2 space-y-6">
             {/* Customer selection */}
@@ -790,7 +798,7 @@ export default function NewInvoicePage() {
                 control={control}
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label={isSelfBilled ? ts('customer_label') : t('customer_card_title')}>
                       <SelectValue placeholder={t('select_customer_placeholder')} />
                     </SelectTrigger>
                     <SelectContent>
@@ -820,15 +828,15 @@ export default function NewInvoicePage() {
               {isSelfBilled && (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>{ts('external_number_label')}<RequiredMark /></Label>
-                    <Input placeholder={ts('external_number_placeholder')} {...register('external_invoice_number')} />
+                    <Label htmlFor="invoice-external-number">{ts('external_number_label')}<RequiredMark /></Label>
+                    <Input id="invoice-external-number" placeholder={ts('external_number_placeholder')} {...register('external_invoice_number')} />
                     {errors.external_invoice_number && (
                       <p className="text-sm text-destructive">{errors.external_invoice_number.message}</p>
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label>{ts('agreement_ref_label')}</Label>
-                    <Input placeholder={ts('agreement_ref_placeholder')} {...register('self_billing_agreement_ref')} />
+                    <Label htmlFor="invoice-agreement-ref">{ts('agreement_ref_label')}</Label>
+                    <Input id="invoice-agreement-ref" placeholder={ts('agreement_ref_placeholder')} {...register('self_billing_agreement_ref')} />
                   </div>
                 </div>
               )}
@@ -867,8 +875,8 @@ export default function NewInvoicePage() {
                       {/* Description + mobile delete button */}
                       <div className="flex items-start gap-2 md:contents">
                         <div className="flex-1 space-y-1 md:col-span-3 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('description_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-description`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('description_label')}</Label>
+                          <Input id={`invoice-${index}-description`} aria-label={t('row_field', { label: t('description_label'), row: index + 1 })}
                             placeholder={t('description_placeholder')}
                             {...register(`items.${index}.description`)}
                           />
@@ -883,7 +891,8 @@ export default function NewInvoicePage() {
                           variant="ghost"
                           size="icon"
                           className="shrink-0 min-h-[44px] min-w-[44px] -mr-2 -mt-1 md:hidden"
-                          onClick={() => remove(index)}
+                          aria-label={`Ta bort fakturarad ${index + 1}`}
+                          onClick={() => removeRow(index)}
                           disabled={fields.length === 1}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -893,8 +902,8 @@ export default function NewInvoicePage() {
                       {/* Antal, Enhet, à-pris */}
                       <div className="grid grid-cols-3 gap-2 md:contents">
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('quantity_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-quantity`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('quantity_label')}</Label>
+                          <Input id={`invoice-${index}-quantity`} aria-label={t('row_field', { label: t('quantity_label'), row: index + 1 })}
                             type="number"
                             step="0.01"
                             inputMode="decimal"
@@ -903,13 +912,13 @@ export default function NewInvoicePage() {
                           />
                         </div>
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_label')}</Label>
+                          <Label htmlFor={`invoice-${index}-unit`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_label')}</Label>
                           <Controller
                             name={`items.${index}.unit`}
                             control={control}
                             render={({ field }) => (
                               <Select value={field.value} onValueChange={field.onChange}>
-                                <SelectTrigger>
+                                <SelectTrigger id={`invoice-${index}-unit`} aria-label={t('row_field', { label: t('unit_label'), row: index + 1 })}>
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -924,8 +933,8 @@ export default function NewInvoicePage() {
                           />
                         </div>
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_price_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-unit_price`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_price_label')}</Label>
+                          <Input id={`invoice-${index}-unit_price`} aria-label={t('row_field', { label: t('unit_price_label'), row: index + 1 })}
                             type="number"
                             step="any"
                             inputMode="decimal"
@@ -937,7 +946,7 @@ export default function NewInvoicePage() {
 
                       {/* Moms */}
                       <div className="space-y-1 md:col-span-2 md:space-y-2">
-                        <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('vat_label')}</Label>
+                        <Label htmlFor={`invoice-${index}-vat`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('vat_label')}</Label>
                         <Controller
                           name={`items.${index}.vat_rate`}
                           control={control}
@@ -947,8 +956,8 @@ export default function NewInvoicePage() {
                               onValueChange={(v) => field.onChange(Number(v))}
                               disabled={isRateLocked}
                             >
-                              <SelectTrigger>
-                                <SelectValue />
+                              <SelectTrigger id={`invoice-${index}-vat`} aria-label={t('row_field', { label: t('vat_label'), row: index + 1 })}>
+                                {selectedCustomer ? <SelectValue /> : <span>{t('choose_customer_first')}</span>}
                               </SelectTrigger>
                               <SelectContent>
                                 {availableRates.map((opt) => (
@@ -968,7 +977,8 @@ export default function NewInvoicePage() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          onClick={() => remove(index)}
+                          aria-label={`Ta bort fakturarad ${index + 1}`}
+                          onClick={() => removeRow(index)}
                           disabled={fields.length === 1}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -995,15 +1005,16 @@ export default function NewInvoicePage() {
                                     onValueChange={(v) => {
                                       const next = v === 'none' ? null : (v as 'rot' | 'rut')
                                       field.onChange(next)
+                                      setValue(`items.${index}.deduction_limit`, null)
+                                      setValue(`items.${index}.work_type`, null)
                                       if (next === null) {
-                                        setValue(`items.${index}.work_type`, null)
                                         setValue(`items.${index}.labor_hours`, null)
                                         setValue(`items.${index}.housing_designation`, null)
                                         setValue(`items.${index}.apartment_number`, null)
                                       }
                                     }}
                                   >
-                                    <SelectTrigger className="h-8 w-32">
+                                    <SelectTrigger aria-label={t('row_field', { label: t('deduction_menu_label'), row: index + 1 })} className="h-8 w-32">
                                       <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -1027,7 +1038,7 @@ export default function NewInvoicePage() {
                                               value={workField.value ?? ''}
                                               onValueChange={(v) => workField.onChange(v || null)}
                                             >
-                                              <SelectTrigger className="h-8 w-56">
+                                              <SelectTrigger aria-label={t('row_field', { label: t('deduction_work_type_placeholder'), row: index + 1 })} className="h-8 w-56">
                                                 <SelectValue placeholder="Välj arbetstyp" />
                                               </SelectTrigger>
                                               <SelectContent>
@@ -1041,7 +1052,7 @@ export default function NewInvoicePage() {
                                           )
                                         }}
                                       />
-                                      <Input
+                                      <Input aria-label={t('row_field', { label: t('deduction_hours_placeholder'), row: index + 1 })}
                                         type="number"
                                         step="0.5"
                                         inputMode="decimal"
@@ -1053,12 +1064,18 @@ export default function NewInvoicePage() {
                                             v === '' || Number.isNaN(v) ? null : Number(v),
                                         })}
                                       />
+                                      <label className="flex items-center gap-2 text-xs">
+                                        {t('deduction_limit_label')}
+                                        <Input
+                                          aria-label={t('row_field', { label: t('deduction_limit_label'), row: index + 1 })} type="number" step="0.01" min="0.01" max="75000"
+                                          className="h-8 w-32 text-right tabular-nums"
+                                          {...register(`items.${index}.deduction_limit`, {
+                                            setValueAs: value => value === '' || value == null ? null : Number(value),
+                                          })}
+                                        />
+                                      </label>
                                       {(() => {
-                                        const amt = computeDeduction({
-                                          unit_price: watchItems[index]?.unit_price || 0,
-                                          quantity: watchItems[index]?.quantity || 0,
-                                          deduction_type: watchItems[index]?.deduction_type,
-                                        })
+                                        const amt = deductionAmounts[index]
                                         return amt > 0 ? (
                                           <span className="text-xs tabular-nums text-muted-foreground">
                                             −{formatCurrency(amt, watchCurrency)}
@@ -1162,12 +1179,10 @@ export default function NewInvoicePage() {
                       </p>
                     </div>
                   )}
-                  {(deductionByKind.rot > ROT_MAX || deductionByKind.rut > RUT_MAX) && (
-                    <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                      Fakturans avdrag överstiger årstaket
-                      {deductionByKind.rot > ROT_MAX && ` (ROT ${ROT_MAX.toLocaleString('sv-SE')} kr)`}
-                      {deductionByKind.rut > RUT_MAX && ` (RUT ${RUT_MAX.toLocaleString('sv-SE')} kr)`}
-                      . Kunden behöver kontrollera sitt återstående utrymme själv.
+                  <p className="text-sm text-muted-foreground">{t('deduction_cap_check')}</p>
+                  {(rotTotal > ROT_MAX || deductionTotal > RUT_MAX) && (
+                    <div role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">
+                      {t('deduction_cap_over')}
                     </div>
                   )}
                 </CardContent>
@@ -1182,9 +1197,14 @@ export default function NewInvoicePage() {
             </CardHeader>
               <CardContent>
                 <Textarea
+                  aria-label={t('notes_card_title')}
                   placeholder={t('notes_placeholder')}
                   {...register('notes')}
                 />
+                <label className="mt-3 flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" {...register('reminder_fee_agreed')} />
+                  {t('reminder_fee_agreed')}
+                </label>
               </CardContent>
             </Card>
           </div>
@@ -1199,13 +1219,13 @@ export default function NewInvoicePage() {
             <CardContent className="space-y-4">
               {!isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{t('document_type_label')}</Label>
+                  <Label htmlFor="invoice-document-type">{t('document_type_label')}</Label>
                   <Controller
                     name="document_type"
                     control={control}
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger>
+                        <SelectTrigger id="invoice-document-type">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1220,13 +1240,13 @@ export default function NewInvoicePage() {
               )}
 
               <div className="space-y-2">
-                <Label>{t('currency_label')}</Label>
+                <Label htmlFor="invoice-currency">{t('currency_label')}</Label>
                 <Controller
                   name="currency"
                   control={control}
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger>
+                      <SelectTrigger id="invoice-currency">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1242,19 +1262,19 @@ export default function NewInvoicePage() {
               </div>
 
               <div className="space-y-2">
-                <Label>{t('invoice_date_label')}<RequiredMark /></Label>
-                <Input type="date" {...register('invoice_date')} aria-required="true" />
+                <Label htmlFor="invoice-invoice-date">{t('invoice_date_label')}<RequiredMark /></Label>
+                <Input id="invoice-invoice-date" type="date" {...register('invoice_date')} aria-required="true" />
               </div>
 
               <div className="space-y-2">
-                <Label>{t('due_date_label')}<RequiredMark /></Label>
-                <Input type="date" {...register('due_date')} aria-required="true" />
+                <Label htmlFor="invoice-due-date">{t('due_date_label')}<RequiredMark /></Label>
+                <Input id="invoice-due-date" type="date" {...register('due_date')} aria-required="true" />
               </div>
 
               {isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{ts('received_date_label')}<RequiredMark /></Label>
-                  <Input type="date" {...register('received_date')} aria-required="true" />
+                  <Label htmlFor="invoice-received-date">{ts('received_date_label')}<RequiredMark /></Label>
+                  <Input id="invoice-received-date" type="date" {...register('received_date')} aria-required="true" />
                   {errors.received_date && (
                     <p className="text-sm text-destructive">{errors.received_date.message}</p>
                   )}
@@ -1263,8 +1283,8 @@ export default function NewInvoicePage() {
 
               {watchDocumentType === 'invoice' && !isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{t('delivery_date_label')}</Label>
-                  <Input type="date" {...register('delivery_date')} placeholder={t('delivery_date_placeholder')} />
+                  <Label htmlFor="invoice-delivery-date">{t('delivery_date_label')}</Label>
+                  <Input id="invoice-delivery-date" type="date" {...register('delivery_date')} placeholder={t('delivery_date_placeholder')} />
                 </div>
               )}
 
@@ -1273,12 +1293,12 @@ export default function NewInvoicePage() {
                   <Separator />
 
                   <div className="space-y-2">
-                    <Label>{t('your_reference_label')}</Label>
+                    <Label htmlFor="invoice-your-reference">{t('your_reference_label')}</Label>
                     <Controller
                       name="your_reference"
                       control={control}
                       render={({ field }) => (
-                        <TagInput
+                        <TagInput id="invoice-your-reference"
                           value={field.value ?? ''}
                           onChange={field.onChange}
                           placeholder={t('your_reference_placeholder')}
@@ -1288,12 +1308,12 @@ export default function NewInvoicePage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label>{t('our_reference_label')}</Label>
+                    <Label htmlFor="invoice-our-reference">{t('our_reference_label')}</Label>
                     <Controller
                       name="our_reference"
                       control={control}
                       render={({ field }) => (
-                        <TagInput
+                        <TagInput id="invoice-our-reference"
                           value={field.value ?? ''}
                           onChange={field.onChange}
                           placeholder={t('our_reference_placeholder')}
@@ -1470,11 +1490,12 @@ export default function NewInvoicePage() {
             currency={(pendingData?.currency || 'SEK') as Currency}
             items={(pendingData?.items || []).map((item) => ({
               ...item,
-              vat_rate: item.vat_rate ?? (vatRules?.rate || 25),
+              vat_rate: vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0,
             }))}
             subtotal={subtotal}
             vatAmount={vatAmount}
             total={total}
+            deductionTotal={deductionTotal}
             yourReference={pendingData?.your_reference}
             ourReference={pendingData?.our_reference}
             notes={pendingData?.notes}

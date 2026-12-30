@@ -1,5 +1,10 @@
+import { isCalendarDate, signatureDay } from './annual-deadlines'
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { assessFramework } from './framework-assessment'
+import { k3ComparativeProblem } from './comparatives'
+import { annualIntegrityProblems } from './k2-integrity'
 import type { ArsredovisningData } from './types'
-import { containsForbiddenAnnualReportCharacters } from './format'
+import { containsForbiddenAnnualReportCharacters, roundAnnualReportAmount } from './format'
 
 export type AnnualReportIssueScope = 'ledger' | 'annual_report' | 'presentation' | 'archive'
 export type AnnualReportIssueSeverity = 'blocking' | 'warning'
@@ -64,6 +69,38 @@ export function runAnnualReportPreflight(
 ): AnnualReportPreflightReport {
   const issues: AnnualReportPreflightIssue[] = []
   const add = (value: AnnualReportPreflightIssue) => issues.push(value)
+
+  for (const problem of annualIntegrityProblems(data)) {
+    if (problem.code === 'EQUITY_ROLLFORWARD_UNEXPLAINED') {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message,
+        [{ id: 'review_equity', label: 'Granska eget kapital' }]))
+      continue
+    }
+    if (problem.code === 'K2_PDF_ROWS') {
+      add(issue(problem.code, 'blocking', 'presentation', problem.message,
+        [{ id: 'regenerate_report', label: 'Generera om rapporten' }]))
+      continue
+    }
+    if (problem.code === 'MULTI_YEAR_DATA_MISSING') {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message,
+        [{ id: 'complete_multi_year_overview', label: 'Komplettera flerårsöversikten' }]))
+      continue
+    }
+    if (problem.code === 'ANNUAL_NOTE_REFERENCE') {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message, []))
+      continue
+    }
+    if (['FRAMEWORK_ASSESSMENT_REQUIRED','TURNOVER_COMMENT_REQUIRED',
+      'LIQUIDATION_STATUS_REQUIRED','LIQUIDATION_MANUAL_REVIEW'].includes(problem.code)) {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message,
+        [{ id: 'edit_narrative', label: 'Komplettera årsredovisningen' }]))
+      continue
+    }
+    const asset = problem.code.startsWith('K2_ASSET')
+    add(issue(problem.code, 'blocking', asset ? 'ledger' : 'annual_report', problem.message,
+      asset ? [{ id: 'show_balance_analysis', label: 'Stäm av anläggningsregistret' }]
+        : [{ id: 'enter_verified_comparatives', label: 'Granska jämförelsetal' }]))
+  }
 
   const legalName = data.company.name.trim()
   const registeredOffice = data.company.city?.trim() ?? ''
@@ -146,8 +183,8 @@ export function runAnnualReportPreflight(
     )
   }
 
-  const roundedAssets = Math.round(data.balansrakning.total_assets)
-  const roundedEquityLiabilities = Math.round(data.balansrakning.total_equity_liabilities)
+  const roundedAssets = roundAnnualReportAmount(data.balansrakning.total_assets)
+  const roundedEquityLiabilities = roundAnnualReportAmount(data.balansrakning.total_equity_liabilities)
   if (roundedAssets !== roundedEquityLiabilities) {
     add(
       issue(
@@ -185,7 +222,7 @@ export function runAnnualReportPreflight(
     )
   }
 
-  if (data.prior_period && !data.prior_period.source_type) {
+  if (data.accounting_framework === 'k2' && data.prior_period && !data.prior_period.source_type) {
     add(
       issue(
         'COMPARATIVES_NOT_VERIFIED',
@@ -200,16 +237,18 @@ export function runAnnualReportPreflight(
     )
   }
 
-  if (data.forvaltningsberattelse.flerarsoversikt.some((row) => row.data_missing)) {
-    add(
-      issue(
-        'MULTI_YEAR_DATA_MISSING',
-        'blocking',
-        'annual_report',
-        'Flerårsöversikten innehåller år utan verifierat underlag.',
-        [{ id: 'complete_multi_year_overview', label: 'Komplettera flerårsöversikten' }],
-      ),
-    )
+  // The annual report may be prepared separately. The auditor supplies
+  // both the auditor's reference on the report and the signed audit report.
+  if (data.framework_assessment && assessFramework(data.framework_assessment).auditRequired) {
+    add(issue('AUDIT_REPORT_EXTERNAL', 'warning', 'annual_report',
+      'Revisorns hänvisning och revisionsberättelse ingår inte i Nordklarts handlingar. ' +
+      'Samordna färdigställande och inlämning med revisorn utanför Nordklart (ABL 9 kap. 5 och 28 §§).', []))
+  }
+
+  const comparisonProblem = k3ComparativeProblem(data)
+  if (comparisonProblem) {
+    add(issue(comparisonProblem.code, 'blocking', 'annual_report', comparisonProblem.message,
+      [{ id: 'download_k3_draft', label: 'Ladda ned K3-utkast' }]))
   }
 
   if (data.unconfirmed_defaults.length > 0) {
@@ -239,6 +278,7 @@ export function runAnnualReportPreflight(
       ),
     )
   }
+  const today = stockholmToday()
   for (const signature of data.signatures) {
     if (signature.status === 'signed' && signature.evidence === 'bankid' && signature.registry_verified === false) {
       add(
@@ -252,7 +292,12 @@ export function runAnnualReportPreflight(
         ),
       )
     }
-    const signedDate = signature.signed_at?.slice(0, 10) ?? null
+    const signedDate = signatureDay(signature.signed_at)
+    if (signature.signed_at && (!signedDate || signedDate > today)) {
+      add(issue('SIGNATURE_DATE_INVALID', 'blocking', 'annual_report',
+        `${signature.name} har ett ogiltigt eller framtida underskriftsdatum.`,
+        [{ id: 'manage_signatures', label: 'Kontrollera underskriftsdatum' }]))
+    }
     if (signedDate && signedDate <= data.fiscal_period.period_end) {
       add(
         issue(
@@ -274,6 +319,21 @@ export function runAnnualReportPreflight(
   }
 
   const fb = data.forvaltningsberattelse
+  const date = fb.report_date
+  const cert = fb.certificate_signed_at
+  const signatures = data.signatures.flatMap(s => signatureDay(s.signed_at) ?? [])
+  if ((!date && data.fiscal_period.period_start >= '2024-07-01') ||
+      (date && (!isCalendarDate(date) || date <= data.fiscal_period.period_end || date > today || signatures.some(d => date > d)))) {
+    add(issue('REPORT_DATE_INVALID', 'blocking', 'annual_report',
+      'Ange dagen då årsredovisningen bestämdes, efter balansdagen och senast vid första underskrift.',
+      [{ id: 'complete_agm', label: 'Kontrollera årsredovisningens datum' }]))
+  }
+  if (fb.agm_date && (!isCalendarDate(fb.agm_date) || fb.agm_date <= data.fiscal_period.period_end || fb.agm_date > today || (date && date > fb.agm_date) ||
+      signatures.some(d => d > fb.agm_date!) || (cert && (!isCalendarDate(cert) || cert < fb.agm_date || cert > today)))) {
+    add(issue('AGM_DATE_INVALID', 'blocking', 'annual_report',
+      'Kontrollera ordningen mellan underskrifter, årsstämma och fastställelseintyg.',
+      [{ id: 'complete_agm', label: 'Kontrollera datum' }]))
+  }
   if (!fb.agm_date || fb.agm_accounts_adopted !== true) {
     add(
       issue(
@@ -317,7 +377,7 @@ export function runAnnualReportPreflight(
   if (
     latestOverview &&
     formalResultAfterFinancial != null &&
-    Math.round(latestOverview.result_after_financial) !== Math.round(formalResultAfterFinancial)
+    roundAnnualReportAmount(latestOverview.result_after_financial) !== roundAnnualReportAmount(formalResultAfterFinancial)
   ) {
     add(
       issue(
@@ -332,22 +392,6 @@ export function runAnnualReportPreflight(
             income_statement: formalResultAfterFinancial,
           },
         },
-      ),
-    )
-  }
-
-  if (
-    data.forvaltningsberattelse.egen_kapital_changes.some((row) =>
-      /manuell granskning|ej klassificerad/i.test(row.label),
-    )
-  ) {
-    add(
-      issue(
-        'EQUITY_ROLLFORWARD_UNEXPLAINED',
-        'blocking',
-        'annual_report',
-        'Förändringen av eget kapital innehåller en ej klassificerad rörelse.',
-        [{ id: 'review_equity', label: 'Granska eget kapital' }],
       ),
     )
   }

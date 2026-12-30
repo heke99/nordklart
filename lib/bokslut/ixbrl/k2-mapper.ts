@@ -14,9 +14,11 @@
  * for genuinely deviating values (TA §2.10.6).
  */
 
+import { roundOre } from '@/lib/money'
+import { roundAnnualReportAmount } from '../arsredovisning/format'
 import type { ConceptAmount, ConceptAmounts } from './types'
 
-export const K2_MAPPING_VERSION = 'k2-bas-2026-v1' as const
+export const K2_MAPPING_VERSION = 'k2-bas-2026-v2' as const
 
 export interface TrialBalanceRowLike {
   account_number: string
@@ -386,6 +388,12 @@ const RECLASSIFIED_ACCOUNTS: Record<string, string> = {
 }
 
 export interface K2MappingResult {
+  /** Current-year sales in SEK before presentation rounding, when different. */
+  sourceNetRevenue?: number
+  /** Before rounding and residual allocation, for matching an approved proposal. */
+  dispositionBasis?: { result: number; equity: number }
+  /** Exact source differences can disappear in the whole-krona display. */
+  sourceDifferences?: Partial<Record<'current' | 'previous', { result: number; balance: number }>>
   rr: ConceptAmounts
   br: ConceptAmounts
   /** Computed RR subtotals + BR totals, same orientation rules. */
@@ -438,7 +446,7 @@ function sumForMapping(rows: TrialBalanceRowLike[], mapping: PostMapping): numbe
       total += netBalance(row, mapping.balance)
     }
   }
-  return Math.round(total)
+  return roundOre(total)
 }
 
 function amount(
@@ -487,14 +495,14 @@ export function mapTrialBalancesToK2(
   previous: TrialBalancePair | null,
 ): K2MappingResult {
   const warnings: string[] = []
-  const rr: ConceptAmounts = {}
-  const br: ConceptAmounts = {}
+  const exactRr: ConceptAmounts = {}
+  const exactBr: ConceptAmounts = {}
 
   for (const mapping of K2_RR_MAPPINGS) {
-    rr[mapping.concept] = amount(mapping, current.preClosing, previous?.preClosing ?? null)
+    exactRr[mapping.concept] = amount(mapping, current.preClosing, previous?.preClosing ?? null)
   }
   for (const mapping of K2_BR_MAPPINGS) {
-    br[mapping.concept] = amount(mapping, current.full, previous?.full ?? null)
+    exactBr[mapping.concept] = amount(mapping, current.full, previous?.full ?? null)
   }
 
   // Reclassification + unmapped sweep over balance-carrying accounts. Both TB
@@ -510,7 +518,7 @@ export function mapTrialBalancesToK2(
     previous?.preClosing ?? [],
   ]) {
     for (const row of rows) {
-      const balance = Math.round(row.closing_debit - row.closing_credit)
+      const balance = roundAnnualReportAmount(roundOre(row.closing_debit - row.closing_credit))
       if (balance === 0) continue
       const reclass = RECLASSIFIED_ACCOUNTS[row.account_number]
       if (reclass && !seenReclass.has(row.account_number)) {
@@ -529,6 +537,17 @@ export function mapTrialBalancesToK2(
     )
   }
 
+  // Check the source to the öre first. A real 1 kr discrepancy must not be
+  // written into an unrelated sales or share-capital line as "rounding".
+  const exactTotals = computeK2Totals(exactRr, exactBr)
+  const wholeSek = (source: ConceptAmounts): ConceptAmounts => Object.fromEntries(
+    Object.entries(source).map(([concept, post]) => [concept, {
+      current: roundAnnualReportAmount(post.current),
+      previous: post.previous === null ? null : roundAnnualReportAmount(post.previous),
+    }]),
+  )
+  const rr = wholeSek(exactRr)
+  const br = wholeSek(exactBr)
   let totals = computeK2Totals(rr, br)
 
   // ---- öre-rounding residual smoothing ------------------------------------
@@ -536,23 +555,21 @@ export function mapTrialBalancesToK2(
   // rounded posts can drift by ±1 kr from the rounded exact total even though
   // the underlying trial balance ties to the öre. Bolagsverket compares the
   // tagged totals exactly (kontrollera 3005), so a ±1 kr residual is
-  // distributed back into a line item instead of tolerated. Deterministic
-  // rule, per year:
-  //   - BR: the residual (Tillgångar − Eget kapital och skulder) is added to
-  //     the largest post (by absolute value) on the equity/liabilities side,
-  //     excluding AretsResultatEgetKapital, whose value must stay equal to
-  //     the booked 2099 / RR result (ties broken toward the LATER post in
-  //     the uppställningsform, so liabilities win over aktiekapital).
-  //   - RR: the residual (RR-resultat − konto 2099) is absorbed by the
-  //     largest RR post: cost posts are increased by the residual, income
-  //     posts decreased (ties broken toward the EARLIER post).
-  // Residuals beyond ±1 kr are real bookkeeping errors and are left for the
-  // exact balance checks below.
+  // distributed back into a line item that contributed to it. Only use
+  // a fractional post rounded in the opposite direction to the adjustment.
+  // Prefer the largest such post, and the liability side before assets.
+  // Never change 2099, which has to agree with the reported income.
+  // Larger residuals remain visible for manual review, even when the
+  // underlying amounts agree to the öre.
+  const sourceDifferences: NonNullable<K2MappingResult['sourceDifferences']> = {}
   let smoothedAny = false
   for (const field of ['current', 'previous'] as const) {
     if (field === 'previous' && previous === null) continue
-    const rrSmoothed = smoothRrResidual(rr, br, totals, field)
-    const brSmoothed = smoothBrResidual(br, totals, field)
+    const result = roundOre(exactTotals.aretsResultat[field]! - exactBr.AretsResultatEgetKapital[field]!)
+    const balance = roundOre(exactTotals.tillgangar[field]! - exactTotals.egetKapitalSkulder[field]!)
+    if (result !== 0 || balance !== 0) sourceDifferences[field] = { result, balance }
+    const rrSmoothed = result === 0 && smoothRrResidual(rr, exactRr, br, totals, field)
+    const brSmoothed = balance === 0 && smoothBrResidual(br, exactBr, totals, field)
     smoothedAny = smoothedAny || rrSmoothed || brSmoothed
   }
   if (smoothedAny) totals = computeK2Totals(rr, br)
@@ -573,22 +590,32 @@ export function mapTrialBalancesToK2(
     )
   }
 
-  return { rr, br, totals, warnings, unmappedAccounts }
+  return { rr, br, totals, warnings, unmappedAccounts,
+    ...(exactRr.Nettoomsattning.current !== rr.Nettoomsattning.current
+      ? { sourceNetRevenue: exactRr.Nettoomsattning.current } : {}),
+    ...(exactTotals.frittEgetKapital.current !== totals.frittEgetKapital.current ||
+      exactBr.AretsResultatEgetKapital.current !== br.AretsResultatEgetKapital.current
+      ? { dispositionBasis: { result: exactBr.AretsResultatEgetKapital.current, equity: exactTotals.frittEgetKapital.current } }
+      : {}),
+    ...(Object.keys(sourceDifferences).length ? { sourceDifferences } : {}),
+  }
 }
 
-function pickLargestConcept(
-  amounts: ConceptAmounts,
+function pickRoundingPost(
+  exact: ConceptAmounts,
+  creditDelta: number,
   mappings: PostMapping[],
   field: 'current' | 'previous',
-  exclude: ReadonlySet<string>,
   tieBreak: 'first' | 'last',
 ): string | null {
   let best: string | null = null
   let bestAbs = -1
   for (const mapping of mappings) {
-    if (exclude.has(mapping.concept)) continue
-    const value = amounts[mapping.concept]?.[field]
-    if (value === null || value === undefined || value === 0) continue
+    if (mapping.concept === 'AretsResultatEgetKapital') continue
+    const value = exact[mapping.concept]?.[field]
+    if (value == null || Number.isInteger(value)) continue
+    const delta = mapping.balance === 'debit' ? -creditDelta : creditDelta
+    if ((value - roundAnnualReportAmount(value)) * delta <= 0) continue
     const abs = Math.abs(value)
     if (abs > bestAbs || (abs === bestAbs && tieBreak === 'last')) {
       best = mapping.concept
@@ -611,6 +638,7 @@ function adjustConcept(
 /** Absorb a ±1 kr rounding residual between the RR result and BR 2099. */
 function smoothRrResidual(
   rr: ConceptAmounts,
+  exactRr: ConceptAmounts,
   br: ConceptAmounts,
   totals: K2MappingResult['totals'],
   field: 'current' | 'previous',
@@ -620,7 +648,7 @@ function smoothRrResidual(
   if (target === null || target === undefined || result === null) return false
   const diff = result - target
   if (diff === 0 || Math.abs(diff) > 1) return false
-  const concept = pickLargestConcept(rr, K2_RR_MAPPINGS, field, new Set(), 'first')
+  const concept = pickRoundingPost(exactRr, -diff, K2_RR_MAPPINGS, field, 'first')
   if (!concept) return false
   const balance = K2_RR_MAPPINGS.find((mapping) => mapping.concept === concept)?.balance
   // Debit (cost) posts enter the result with weight −1, credit (income)
@@ -637,6 +665,7 @@ const EQ_LIAB_MAPPINGS = K2_BR_MAPPINGS.slice(
 /** Absorb a ±1 kr rounding residual between the two BR sides. */
 function smoothBrResidual(
   br: ConceptAmounts,
+  exactBr: ConceptAmounts,
   totals: K2MappingResult['totals'],
   field: 'current' | 'previous',
 ): boolean {
@@ -645,12 +674,10 @@ function smoothBrResidual(
   if (assets === null || eqLiab === null) return false
   const diff = assets - eqLiab
   if (diff === 0 || Math.abs(diff) > 1) return false
-  const concept =
-    pickLargestConcept(br, EQ_LIAB_MAPPINGS, field, new Set(['AretsResultatEgetKapital']), 'last') ??
-    'BalanseratResultat'
-  // All equity/liability posts are credit-oriented: adding the residual
-  // raises the eget kapital och skulder side to match Tillgångar.
-  adjustConcept(br, concept, field, diff)
+  const liability = pickRoundingPost(exactBr, diff, EQ_LIAB_MAPPINGS, field, 'last')
+  const concept = liability ?? pickRoundingPost(exactBr, diff, K2_BR_MAPPINGS, field, 'last')
+  if (!concept) return false
+  adjustConcept(br, concept, field, liability ? diff : -diff)
   return true
 }
 

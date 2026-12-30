@@ -17,6 +17,7 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
   const t = useTranslations('settings_tax_form')
   const [vatRegistered, setVatRegistered] = useState(settings.vat_registered ?? false)
   const [fSkatt, setFSkatt] = useState(settings.f_skatt ?? true)
+  const [large, setLarge] = useState(settings.vat_base_over_40m === true)
   const [paysSalaries, setPaysSalaries] = useState(settings.pays_salaries ?? false)
   const [voluntaryVatRental, setVoluntaryVatRental] = useState(settings.voluntary_vat_rental ?? false)
 
@@ -98,12 +99,12 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
               </div>
 
               <div className="max-w-xs space-y-2">
-                <Label>{t('moms_period_label')}</Label>
+                <Label htmlFor="tax-moms-period">{t('moms_period_label')}</Label>
                 <Select
                   name="moms_period"
                   defaultValue={settings.moms_period || undefined}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="tax-moms-period">
                     <SelectValue placeholder={t('select_period_placeholder')} />
                   </SelectTrigger>
                   <SelectContent>
@@ -118,12 +119,12 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
               </div>
 
               <div className="max-w-xs space-y-2">
-                <Label>{t('periodisk_label')}</Label>
+                <Label htmlFor="tax-periodisk">{t('periodisk_label')}</Label>
                 <Select
                   name="periodisk_sammanstallning_period"
                   defaultValue={settings.periodisk_sammanstallning_period || 'monthly'}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="tax-periodisk">
                     <SelectValue placeholder={t('select_period_placeholder')} />
                   </SelectTrigger>
                   <SelectContent>
@@ -221,10 +222,10 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
         </h2>
 
         <div className="max-w-xs space-y-2">
-          <Label>{t('fiscal_year_start_label')}</Label>
+          <Label htmlFor="tax-fiscal-year-start">{t('fiscal_year_start_label')}</Label>
           {isEnskildFirma ? (
             <>
-              <Input value={t('month_jan')} disabled />
+              <Input id="tax-fiscal-year-start" value={t('month_jan')} disabled />
               <input type="hidden" name="fiscal_year_start_month" value="1" />
               <p className="text-xs text-muted-foreground">
                 {t('fiscal_year_ef_help')}
@@ -236,7 +237,7 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
                 name="fiscal_year_start_month"
                 defaultValue={String(settings.fiscal_year_start_month || 1)}
               >
-                <SelectTrigger>
+                <SelectTrigger id="tax-fiscal-year-start">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -250,6 +251,12 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
               </p>
             </>
           )}
+        </div>
+
+        <div className="flex items-start space-x-3">
+          <Checkbox id="vat_base_over_40m" checked={large} onCheckedChange={v => setLarge(v === true)} />
+          <input type="hidden" name="vat_base_over_40m" value={large ? 'true' : 'false'} />
+          <Label htmlFor="vat_base_over_40m">{t('vat_base_over_40m')}</Label>
         </div>
 
         <div className="flex items-start space-x-3">
@@ -282,7 +289,9 @@ export function TaxSettingsForm({ settings }: TaxSettingsFormProps) {
             id="preliminary_tax_monthly"
             name="preliminary_tax_monthly"
             type="number"
-            defaultValue={settings.preliminary_tax_monthly || ''}
+            min="0"
+            step="0.01"
+            defaultValue={settings.preliminary_tax_monthly ?? ''}
           />
           <p className="text-xs text-muted-foreground">
             {t('preliminary_tax_monthly_help')}

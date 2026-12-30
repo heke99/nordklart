@@ -3,6 +3,8 @@ import { createDraftEntry } from '@/lib/bookkeeping/engine'
 import { BookkeepingDatabaseError } from '@/lib/bookkeeping/errors'
 import { eventBus } from '@/lib/events'
 import { roundOre } from '@/lib/money'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { loadPostedDepreciation } from './posted-depreciation'
 import { listAssets } from './asset-service'
 import { depreciableBaseForAsset } from './property-rules'
 import type {
@@ -75,7 +77,7 @@ export function computeAnnualDepreciation(
   fiscalPeriod: Pick<FiscalPeriod, 'period_start' | 'period_end'>,
   priorAccumulated: number = 0,
 ): { amount: number; proRated: boolean } {
-  if (asset.disposed_at && asset.disposed_at < fiscalPeriod.period_start) {
+  if (asset.acquisition_date > fiscalPeriod.period_end || (asset.disposed_at && asset.disposed_at < fiscalPeriod.period_start)) {
     return { amount: 0, proRated: false }
   }
 
@@ -277,70 +279,48 @@ export async function proposeAnnualPostings(
   companyId: string,
   fiscalPeriodId: string,
 ): Promise<DepreciationProposal> {
-  const [periodResult, assets, currentSchedulesResult, priorSchedulesResult] = await Promise.all([
+  const [periodResult, assets, currentSchedules] = await Promise.all([
     supabase
       .from('fiscal_periods')
       .select('id, name, period_start, period_end')
       .eq('id', fiscalPeriodId)
       .eq('company_id', companyId)
       .single(),
-    listAssets(supabase, companyId),
-    // Schedules in the current period (proposal lookup / "already posted" badge)
-    supabase
+    listAssets(supabase, companyId, { activeOnly: true }),
+    // Even a reversed original occupies its unique schedule slot.
+    fetchAllRows<{ id: string; asset_id: string; journal_entry_id: string | null }>(({ from, to }) => supabase
       .from('depreciation_schedules')
       .select('id, asset_id, journal_entry_id')
       .eq('company_id', companyId)
-      .eq('fiscal_period_id', fiscalPeriodId),
-    // Prior posted schedules (excluding the current period) so we can compute
-    // the true accumulated depreciation per asset for net book value.
-    supabase
-      .from('depreciation_schedules')
-      .select('asset_id, planned_depreciation, journal_entry_id, fiscal_period_id')
-      .eq('company_id', companyId)
-      .neq('fiscal_period_id', fiscalPeriodId)
-      .not('journal_entry_id', 'is', null),
+      .eq('fiscal_period_id', fiscalPeriodId)
+      .order('id')
+      .range(from, to)),
   ])
 
   if (periodResult.error || !periodResult.data) {
     throw new Error('Fiscal period not found')
   }
   const period = periodResult.data
-  const existing = new Map<string, { id: string; journal_entry_id: string | null }>(
-    (currentSchedulesResult.data ?? []).map(
-      (r: { id: string; asset_id: string; journal_entry_id: string | null }) => [
-        r.asset_id,
-        { id: r.id, journal_entry_id: r.journal_entry_id },
-      ],
-    ),
-  )
-
-  // Sum of all prior posted depreciation per asset. This is the accumulated
-  // depreciation on the books before this period — does not yet count this
-  // period's proposal or any unposted current-period draft.
-  const priorAccumulated = new Map<string, number>()
-  for (const row of (priorSchedulesResult.data ?? []) as Array<{
-    asset_id: string
-    planned_depreciation: number | string
-  }>) {
-    const v = Number(row.planned_depreciation) || 0
-    priorAccumulated.set(row.asset_id, (priorAccumulated.get(row.asset_id) ?? 0) + v)
-  }
+  const existing = new Map(currentSchedules.map(row => [row.asset_id, row]))
+  const posted = await loadPostedDepreciation(supabase, companyId, assets, period.period_start, period.period_end)
 
   const items: AssetDepreciation[] = []
   for (const asset of assets) {
-    // Skip assets disposed before period start
-    if (asset.disposed_at && asset.disposed_at < period.period_start) continue
-
-    const accumulatedBefore = priorAccumulated.get(asset.id) ?? 0
-    const { amount, proRated } = computeAnnualDepreciation(
-      asset,
-      period,
-      accumulatedBefore,
-    )
-    if (amount <= 0) continue
+    // The disposal entry has already cleared cost and accumulated depreciation.
+    if (asset.disposed_at) continue
 
     const existingSchedule = existing.get(asset.id)
-    const netBookValueAfter = roundOre(Number(asset.acquisition_cost) - accumulatedBefore - amount)
+    const movement = posted.get(asset.id)
+    const accumulated = roundOre((movement?.opening ?? 0) + (movement?.current ?? 0))
+    // A replacement may have moved this charge here from another period.
+    // Present the actual current amount, never a second proposed posting.
+    const existingJournalEntryId = (movement && movement.current > 0 ? movement.currentEntryId : null)
+      ?? existingSchedule?.journal_entry_id ?? null
+    const { amount, proRated } = existingJournalEntryId
+      ? { amount: movement?.current ?? 0, proRated: false }
+      : computeAnnualDepreciation(asset, period, accumulated)
+    if (!existingJournalEntryId && amount <= 0) continue
+    const netBookValueAfter = roundOre(Number(asset.acquisition_cost) - accumulated - (existingJournalEntryId ? 0 : amount))
 
     items.push({
       asset,
@@ -348,7 +328,7 @@ export async function proposeAnnualPostings(
       netBookValueAfter,
       proRated,
       existingScheduleId: existingSchedule?.id,
-      existingJournalEntryId: existingSchedule?.journal_entry_id ?? null,
+      existingJournalEntryId,
     })
   }
 

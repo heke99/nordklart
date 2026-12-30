@@ -1,7 +1,8 @@
+import type { BankBooking } from '@/lib/reconciliation/transaction-booking'
 import type { Transaction, TransactionCategory, Invoice, Customer, SupplierInvoice, VatTreatment } from '@/types'
 
 // Shared transaction type with potential invoice data
-export interface TransactionWithInvoice extends Transaction {
+export interface TransactionWithInvoice extends Transaction, BankBooking {
   potential_invoice?: Invoice & { customer?: Customer }
   potential_supplier_invoice?: SupplierInvoice
 }

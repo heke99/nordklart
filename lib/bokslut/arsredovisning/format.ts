@@ -20,12 +20,12 @@ export function normalizeAnnualReportText(value: string | null | undefined): str
   return stripAnnualReportControlCharacters(value ?? '').normalize('NFC')
 }
 
-export function formatAnnualReportAmount(
-  amount: number,
-  options: { decimals?: number; missing?: string } = {},
-): string {
-  if (!Number.isFinite(amount)) return options.missing ?? '—'
-  const decimals = options.decimals ?? 0
+/** Names must stay distinguishable after PDF normalization and HTML whitespace folding. */
+export function annualPeriodLabel(value: string | null | undefined): string {
+  return normalizeAnnualReportText(value).trim().replace(/\s+/g, ' ')
+}
+
+export function roundAnnualReportAmount(amount: number, decimals = 0): number {
   const factor = 10 ** decimals
   // Annual reports use conventional half-away-from-zero rounding. Native
   // Math.round() rounds negative halves towards +Infinity, so -1455.5 would
@@ -34,7 +34,16 @@ export function formatAnnualReportAmount(
   const roundedAbsolute = Math.round(
     scaledAbsolute + Number.EPSILON * Math.max(1, scaledAbsolute),
   ) / factor
-  const rounded = amount < 0 ? -roundedAbsolute : roundedAbsolute
+  return amount < 0 && roundedAbsolute !== 0 ? -roundedAbsolute : roundedAbsolute
+}
+
+export function formatAnnualReportAmount(
+  amount: number,
+  options: { decimals?: number; missing?: string } = {},
+): string {
+  if (!Number.isFinite(amount)) return options.missing ?? '—'
+  const decimals = options.decimals ?? 0
+  const rounded = roundAnnualReportAmount(amount, decimals)
   const absolute = Math.abs(rounded)
   const formatted = new Intl.NumberFormat('sv-SE', {
     minimumFractionDigits: decimals,

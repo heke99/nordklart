@@ -586,6 +586,33 @@ describe('POST /api/v1/companies/:companyId/supplier-invoices', () => {
     expect(insertedRow!.reverse_charge).toBe(true)
   })
 
+  it.each([
+    [true, 100, 'omvänd moms'],
+    [false, 50, 'begränsad avdragsrätt'],
+    [false, 0, 'begränsad avdragsrätt'],
+  ] as const)('F104 stops unsupported accrual before posting (reverse=%s, deduction=%s)', async (reverse, deduction, message) => {
+    const item = {
+      account_number: '6110', description: 'Avtal', amount: 240, vat_rate: reverse ? 0 : 0.25,
+      accrual_period_start: '2027-01-01', accrual_period_end: '2027-03-31', accrual_balance_account: '1790',
+    }
+    mockServiceClient.mockReturnValue(makeFlexibleSupabase({
+      company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
+      suppliers: { data: { ...SAMPLE_SUPPLIER, supplier_type: reverse ? 'eu_business' : 'swedish_business' }, error: null },
+      company_settings: { data: { accounting_method: 'accrual', vat_deduction_percent: deduction, bookkeeping_locked_through: null }, error: null },
+      fiscal_periods: { data: { id: 'fp-1', is_closed: false, locked_at: null }, error: null },
+      idempotency_keys: { data: null, error: null },
+    }))
+    const response = await createSI(
+      makeRequest(`https://x.test/api/v1/companies/${COMPANY_ID}/supplier-invoices`, {
+        method: 'POST',
+        body: JSON.stringify({ ...validBody, items: [item] }),
+      }),
+      companyParams(COMPANY_ID),
+    )
+    expect(response.status).toBe(400)
+    expect((await response.json()).error.details.message).toContain(message)
+  })
+
   it('rejects reverse_charge=true with non-zero item vat_rate (cross-field)', async () => {
     mockServiceClient.mockReturnValue(
       makeFlexibleSupabase({

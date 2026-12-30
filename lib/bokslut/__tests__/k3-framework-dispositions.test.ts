@@ -1,17 +1,14 @@
 /**
  * K3 framework integration test for the dispositions builder.
  *
- * Verifies that:
- *   - K3 companies get an `uppskjuten_skatt` proposal at the end of the chain.
- *   - K2 companies (the default) do NOT receive that proposal.
- *   - The latent tax amount equals 20.6 % × projected closing 21xx − current
- *     2240 balance.
+ * Legal entities carry untaxed reserves gross under both K2 and K3.
  *
  * Mocks generateIncomeStatement and generateTrialBalance directly so the
  * test can drive numeric inputs without touching the database.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+vi.mock('@/lib/tax-declaration/adjustments', () => ({ listTaxDeclarationAdjustments: async () => [] }))
 vi.mock('@/lib/reports/income-statement', () => ({
   generateIncomeStatement: vi.fn(),
 }))
@@ -168,7 +165,7 @@ beforeEach(() => {
 })
 
 describe('buildDispositionsProposal — K3 framework', () => {
-  it('appends an uppskjuten_skatt proposal for K3 aktiebolag', async () => {
+  it('keeps untaxed reserves gross for K3 aktiebolag', async () => {
     const supabase = makeSupabase({ entityType: 'aktiebolag', accountingFramework: 'k3' })
     const result = await buildDispositionsProposal(
       supabase as unknown as Parameters<typeof buildDispositionsProposal>[0],
@@ -177,14 +174,7 @@ describe('buildDispositionsProposal — K3 framework', () => {
     )
     expect(result.entityType).toBe('aktiebolag')
     const latentTax = result.proposals.find((p) => p.kind === 'uppskjuten_skatt')
-    expect(latentTax).toBeDefined()
-    expect(latentTax!.amount).toBe(20_600)
-    expect(latentTax!.lines).toHaveLength(2)
-    // Liability increased → debit 8940 / credit 2240.
-    const debit = latentTax!.lines.find((l) => l.account_number === '8940')!
-    const credit = latentTax!.lines.find((l) => l.account_number === '2240')!
-    expect(debit.debit_amount).toBe(20_600)
-    expect(credit.credit_amount).toBe(20_600)
+    expect(latentTax).toBeUndefined()
   })
 
   it('does NOT add an uppskjuten_skatt proposal for K2 aktiebolag', async () => {

@@ -24,6 +24,7 @@ describe('EF periodiseringsfond — återföring', () => {
       closingYear: 2026,
     })
     expect(items).toHaveLength(1)
+    expect(items[0].ne_ruta).toBe('R32')
     expect(items[0].amount).toBe(50_000)
     expect(items[0].warnings[0]).toContain('6-årsgränsen')
   })
@@ -40,18 +41,27 @@ describe('EF periodiseringsfond — återföring', () => {
 
 describe('Expansionsfond', () => {
   it('caps avsättning at 125.94 % of kapitalunderlag', () => {
-    const r = calculateExpansionsfondChange({
+    const r = calculateExpansionsfondChange({ surplus: 200000,
       kapitalunderlag: 100_000,
       existingBalance: 0,
       desiredChange: 200_000, // would exceed 125 940 cap
     })
     expect(r).not.toBeNull()
+    expect(r!.ne_ruta).toBe('R36')
     expect(r!.amount).toBe(125_940)
     expect(r!.warnings[0]).toContain('125,94')
   })
 
+  it('credits the same whole kronor on reversal at the half-krona boundary', () => {
+    const input = {surplus:1000, kapitalunderlag:1000}
+    const charge = calculateExpansionsfondChange({...input,desiredChange:250})
+    const credit = calculateExpansionsfondChange({...input,existingBalance:250,desiredChange:-250})
+    expect(charge?.computation.taxOnChange).toBe(52)
+    expect(credit?.computation.taxOnChange).toBe(-52)
+  })
+
   it('limits återföring to existing balance', () => {
-    const r = calculateExpansionsfondChange({
+    const r = calculateExpansionsfondChange({ surplus: 200000,
       kapitalunderlag: 100_000,
       existingBalance: 30_000,
       desiredChange: -50_000,
@@ -63,7 +73,7 @@ describe('Expansionsfond', () => {
 
   it('returns null when desiredChange is 0', () => {
     expect(
-      calculateExpansionsfondChange({ kapitalunderlag: 100_000, desiredChange: 0 }),
+      calculateExpansionsfondChange({ surplus: 200000, kapitalunderlag: 100_000, desiredChange: 0 }),
     ).toBeNull()
   })
 })

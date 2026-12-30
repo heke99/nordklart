@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { createClient } from '@/lib/supabase/client'
-import { useCompany } from '@/contexts/CompanyContext'
 import { Bell, BellOff, Loader2, Moon } from 'lucide-react'
 import type { NotificationSettings as NotificationSettingsType } from '@/types'
 
@@ -19,7 +18,6 @@ interface NotificationSettingsProps {
 export function NotificationSettings({ onSettingsChange }: NotificationSettingsProps) {
   const { toast } = useToast()
   const supabase = createClient()
-  const { company } = useCompany()
 
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -45,39 +43,25 @@ export function NotificationSettings({ onSettingsChange }: NotificationSettingsP
     setIsLoading(true)
 
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    if (!company) return
+    if (!user) {
+      setIsLoading(false)
+      return
+    }
 
+    // Settings are per user across all companies. Keep existing preferences
+    // intact even if two tabs are creating the initial row concurrently.
+    const { error: createError } = await supabase
+      .from('notification_settings')
+      .upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true })
     const { data, error } = await supabase
       .from('notification_settings')
       .select('*')
-      .eq('company_id', company.id)
+      .eq('user_id', user.id)
       .single()
-
-    if (!error && data) {
-      setSettings(data)
-    } else {
-      // Create default settings if not found
-      const { data: newSettings, error: insertError } = await supabase
-        .from('notification_settings')
-        .insert({
-          user_id: user.id,
-          company_id: company.id,
-          tax_deadlines_enabled: true,
-          invoice_reminders_enabled: true,
-          push_enabled: true,
-          email_enabled: true,
-          quiet_start: '21:00',
-          quiet_end: '08:00',
-        })
-        .select()
-        .single()
-
-      if (!insertError && newSettings) {
-        setSettings(newSettings)
-      }
+    if (data) setSettings(data)
+    else if (createError || error) {
+      toast({ title: 'Kunde inte läsa aviseringsinställningar', variant: 'destructive' })
     }
-
     setIsLoading(false)
   }
 
@@ -98,19 +82,22 @@ export function NotificationSettings({ onSettingsChange }: NotificationSettingsP
 
     setIsSaving(true)
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('notification_settings')
       .update({ [key]: value })
       .eq('id', settings.id)
+      .eq('user_id', settings.user_id)
+      .select('*')
+      .single()
 
-    if (error) {
+    if (error || !data) {
       toast({
         title: 'Fel',
         description: 'Kunde inte spara inställning',
         variant: 'destructive',
       })
     } else {
-      setSettings({ ...settings, [key]: value })
+      setSettings(data)
       onSettingsChange?.()
     }
 
@@ -203,7 +190,12 @@ export function NotificationSettings({ onSettingsChange }: NotificationSettingsP
   }
 
   if (!settings) {
-    return null
+    return (
+      <div role="alert" className="space-y-2">
+        <p>Kunde inte läsa aviseringsinställningar.</p>
+        <Button type="button" onClick={fetchSettings}>Försök igen</Button>
+      </div>
+    )
   }
 
   return (
@@ -262,7 +254,7 @@ export function NotificationSettings({ onSettingsChange }: NotificationSettingsP
         <CardHeader>
           <CardTitle>Aviseringskategorier</CardTitle>
           <CardDescription>
-            Välj vilka typer av aviseringar du vill få
+            Dina val gäller i alla dina företag.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -300,6 +292,20 @@ export function NotificationSettings({ onSettingsChange }: NotificationSettingsP
             />
           </div>
 
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label htmlFor="missing-underlag">Saknade underlag</Label>
+              <p className="text-sm text-muted-foreground">
+                Veckopåminnelse om verifikationer som saknar underlag
+              </p>
+            </div>
+            <Switch
+              id="missing-underlag"
+              checked={settings.missing_underlag_enabled}
+              onCheckedChange={(checked) => updateSetting('missing_underlag_enabled', checked)}
+              disabled={isSaving}
+            />
+          </div>
         </CardContent>
       </Card>
 

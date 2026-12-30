@@ -1,0 +1,162 @@
+import { createClient } from '@supabase/supabase-js'
+import { afterEach, expect, it, vi } from 'vitest'
+import DashboardPage from '../page'
+
+const mocks = vi.hoisted(() => ({ session: vi.fn(), settings: vi.fn() }))
+vi.mock('@/lib/supabase/dashboard-session', () => ({
+  dashboardSession: mocks.session,
+  dashboardSettings: mocks.settings,
+  dashboardCompany: async () => ({ companyId: 'company' }),
+}))
+vi.mock('@/components/dashboard/DashboardContent', () => ({ default: () => null }))
+vi.mock('@/components/dashboard/SessionUnavailable', () => ({ SessionUnavailable: () => null }))
+vi.mock('@/lib/worklist', () => ({ getWorklistCounts: async () => ({}), listSuggestedMatches: async () => [] }))
+vi.mock('@/lib/sandbox/ensure-agent', () => ({ ensureSandboxAgentProfile: vi.fn() }))
+
+afterEach(() => vi.useRealTimers())
+
+function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums-error' = 'normal',
+  posted: 'none' | 'many' | 'error' = 'none', presence: string | null = null) {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-03-31T22:30:00Z')) // April 1 in Stockholm
+  const period = {
+    id: 'period', period_start: mode === 'first-month' ? '2026-04-01' : '2025-07-01',
+    period_end: '2026-06-30', opening_balance_entry_id: 'opening',
+  }
+  const reads: string[] = []
+  const activityReads: unknown[] = []
+  const presenceReads: unknown[] = []
+  const windows: Record<string, unknown>[] = []
+  let releasePeriod: () => void
+  let releaseSettings: () => void
+  const periodGate = new Promise<void>(resolve => { releasePeriod = resolve })
+  const settingsGate = new Promise<void>(resolve => { releaseSettings = resolve })
+  const supabase = createClient('http://127.0.0.1:58431', 'synthetic', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const url = new URL(String(input))
+        const table = url.pathname.split('/').at(-1)!
+        reads.push(table)
+        if (['customers', 'invoices', 'receipts', 'transactions', 'sie_imports', 'skatteverket_connections_v'].includes(table)
+          && !url.searchParams.has('journal_entry_id') && !url.searchParams.has('document_type')) {
+          const prefer = new Headers(init?.headers).get('prefer') ?? ''
+          presenceReads.push({ table, ...Object.fromEntries(url.searchParams), count: prefer.includes('count='), method: init?.method })
+          if (presence === 'error') return Response.json({ message: 'unavailable' }, { status: 403 })
+          if (presence !== table) return Response.json([], { headers: { 'Content-Range': '*/0' } })
+          return Response.json([{ company_id: 'company' }], { headers: { 'Content-Range': '0-0/100000' } })
+        }
+        if (table === 'journal_entries') {
+          const prefer = new Headers(init?.headers).get('prefer') ?? ''
+          activityReads.push({ ...Object.fromEntries(url.searchParams), count: prefer.includes('count='), method: init?.method })
+          if (posted === 'error') return Response.json({ message: 'unavailable' }, { status: 403 })
+          const entries = posted === 'many' ? [{ id: 'one' }] : []
+          return Response.json(entries, { headers: { 'Content-Range': entries.length ? '0-0/100000' : '*/0' } })
+        }
+        if (table === 'fiscal_periods') {
+          if (url.searchParams.has('id')) return Response.json(period)
+          await periodGate
+          if (mode === 'period-error') return Response.json({ message: 'period' }, { status: 400 })
+          return Response.json(mode === 'empty' ? [] : [period])
+        }
+        if (table === 'account_period_sums') {
+          const args = JSON.parse(String(init?.body))
+          windows.push(args)
+          if (mode === 'sums-error') return Response.json({ message: 'sums' }, { status: 400 })
+          const month = args.p_from_date === '2026-04-01' || mode === 'first-month'
+          return Response.json([
+            { account_number: '3001', debit: 0, credit: month ? 100 : 850 },
+            { account_number: '5010', debit: 40.25, credit: 0 },
+            { account_number: '8310', debit: 0, credit: 1.25 },
+            { account_number: '8999', debit: 0, credit: 950 },
+          ], { headers: { 'Content-Range': '0-3/4' } })
+        }
+        return Response.json([])
+      },
+    },
+  })
+  mocks.session.mockResolvedValue({ user: { id: 'user' }, supabase })
+  mocks.settings.mockImplementation(async () => { await settingsGate; return null })
+  return { reads, windows, activityReads, presenceReads, periodReady: () => releasePeriod(), settingsReady: () => releaseSettings() }
+}
+
+it.each(['none', 'many', 'error'] as const)('F70 checks for posted activity without counting the ledger (%s)', async posted => {
+  const db = setup('empty', posted)
+  db.periodReady()
+  db.settingsReady()
+  const { props } = await DashboardPage()
+  expect(props.isEmptyWorkspace).toBe(posted !== 'many')
+  expect(db.activityReads).toEqual([{
+    method: 'GET', select: 'id', company_id: 'eq.company', status: 'eq.posted', limit: '1', count: false,
+  }])
+})
+
+it('F70 starts independent reads before the fiscal period returns and completes reports while settings wait', async () => {
+  const db = setup()
+  const rendering = DashboardPage()
+  // Drain ready tasks only. Neither ordering assertion relies on elapsed time.
+  await new Promise(resolve => setImmediate(resolve))
+  const early = db.reads.slice()
+  db.periodReady()
+  await new Promise(resolve => setImmediate(resolve))
+  const reports = db.windows.slice()
+  db.settingsReady()
+  const { props: { summary } } = await rendering
+  expect(early).toEqual(expect.arrayContaining(['fiscal_periods', 'customers', 'bank_connections', 'deadlines']))
+  expect(reports).toHaveLength(3)
+  expect(reports).toContainEqual(expect.objectContaining({
+    p_company_id: 'company', p_fiscal_period_id: 'period', p_exclude_entry_id: 'opening',
+    p_from_date: '2026-04-01', p_to_date: '2026-04-01',
+  }))
+  expect(summary).toMatchObject({
+    fiscalYearStart: '2025-07-01', dataErrors: {},
+    ytd: { income: 850, expenses: 39, net: 811 },
+    mtd: { income: 100, expenses: 39, net: 61 },
+  })
+})
+
+it('F17 reads one report when the month and fiscal year have the same window', async () => {
+  const db = setup('first-month')
+  db.periodReady()
+  db.settingsReady()
+  const { props: { summary } } = await DashboardPage()
+  expect(summary.ytd).toEqual({ income: 100, expenses: 39, net: 61 })
+  expect(summary.mtd).toEqual(summary.ytd)
+  expect(db.windows).toHaveLength(1)
+  expect(db.reads.filter(name => name === 'chart_of_accounts')).toHaveLength(1)
+})
+
+it.each([
+  ['empty', undefined],
+  ['period-error', 'Räkenskapsåret kunde inte läsas'],
+  ['sums-error', 'Resultatet kunde inte laddas'],
+] as const)('keeps %s distinct in the dashboard summary', async (mode, message) => {
+  const db = setup(mode)
+  db.periodReady()
+  db.settingsReady()
+  const { props: { summary } } = await DashboardPage()
+  expect(summary.dataErrors.result).toBe(message)
+  expect(summary.ytd).toEqual({ income: 0, expenses: 0, net: 0 })
+  expect(summary.mtd).toEqual(summary.ytd)
+  if (mode !== 'sums-error') expect(db.windows).toHaveLength(0)
+})
+
+it.each(['customers', 'invoices', 'receipts', 'transactions', 'sie_imports', 'skatteverket_connections_v', 'error', null])(
+  'F70 checks presence without counting every company row for %s', async table => {
+    const db = setup('empty', 'none', table)
+    db.periodReady()
+    db.settingsReady()
+    const { props } = await DashboardPage()
+    expect(props.isEmptyWorkspace).toBe(!table || table === 'error' || table === 'skatteverket_connections_v')
+    expect(props.onboardingProgress).toEqual({
+      hasCustomers: table === 'customers', hasInvoices: table === 'invoices', hasBankConnected: false,
+      hasSIEImport: table === 'sie_imports', hasSkatteverketConnected: table === 'skatteverket_connections_v',
+    })
+    expect(db.presenceReads).toHaveLength(6)
+    for (const name of ['customers', 'invoices', 'receipts', 'transactions', 'sie_imports', 'skatteverket_connections_v']) {
+      expect(db.presenceReads).toContainEqual({
+        table: name, method: 'GET', select: 'company_id', company_id: 'eq.company', limit: '1', count: false,
+        ...(name === 'sie_imports' && { status: 'eq.completed' }),
+      })
+    }
+  })

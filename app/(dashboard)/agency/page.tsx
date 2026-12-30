@@ -1,49 +1,57 @@
+import { agencyBatches, mergeAgencyClients } from '@/lib/agency/batches'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { dashboardSession } from '@/lib/supabase/dashboard-session'
+import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { AGENCY_ADMIN_ROLES } from '@/lib/agency/commercial'
 import { InviteStaffDialog } from '@/components/agency/InviteStaffDialog'
 import { PendingStaffInvites } from '@/components/agency/PendingStaffInvites'
 import { NordklartActionCard, NordklartPageShell, NordklartStatCard } from '@/components/nordklart/NordklartShell'
 import { Button } from '@/components/ui/button'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import { buildAgencyWorkQueue, type AgencyClientOverviewRow } from '@/lib/agency/work-queue'
 
 export const dynamic = 'force-dynamic'
 
+async function countOrThrow(query: PromiseLike<{ count: number | null; error: unknown }>) {
+  const { count, error } = await query
+  if (error || count === null) throw new Error('Byråns statistik kunde inte läsas.')
+  return count
+}
+
 export default async function AgencyPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user, unavailable } = await dashboardSession()
+  if (unavailable) return <SessionUnavailable />
   if (!user) redirect('/login')
 
-  const { data: memberships } = await supabase
-    .from('agency_members')
-    .select('agency_id, role, status, agencies:agency_id(id, name, status)')
-    .eq('user_id', user.id)
-    .eq('status', 'active')
+  const memberships = await countedRows(({ from, to }) =>
+    supabase.from('agency_members')
+      .select('agency_id, role', { count: 'exact' })
+      .eq('user_id', user.id).eq('status', 'active')
+      .order('agency_id').range(from, to), row => row.agency_id)
+  const agencyIds = memberships.map((m) => m.agency_id)
+  const groups = await agencyBatches(agencyIds, ids => Promise.all([
+    countOrThrow(supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', ids).neq('status', 'ended')),
+    countOrThrow(supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', ids).eq('status', 'active')),
+    countOrThrow(supabase.from('review_queue_items').select('*', { count: 'exact', head: true }).in('agency_id', ids).in('status', ['open', 'in_review'])),
+    countOrThrow(supabase.from('agency_templates').select('*', { count: 'exact', head: true }).in('agency_id', ids).eq('status', 'active')),
+    countedRows<AgencyClientOverviewRow>(({ from, to }) =>
+      supabase.from('agency_client_overview_v')
+        .select('agency_id, company_id, company_name, primary_accountant_name, bank_status, review_items_count, vat_status, invoice_status, supplier_invoice_status, next_deadline_at', { count: 'exact' })
+        .in('agency_id', ids).eq('agency_client_status', 'active')
+        .order('company_name').order('agency_id').order('company_id').range(from, to),
+      row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
+  ]))
+  const total = (column: 0 | 1 | 2 | 3) => groups.reduce((sum, group) => sum + group[column], 0)
+  const clientCount = total(0)
+  const activeClientCount = total(1)
+  const reviewCount = total(2)
+  const templateCount = total(3)
+  const clients = mergeAgencyClients(groups.map(group => group[4]))
+  const latestClients = clients.slice(0, 5)
+  const workQueue = buildAgencyWorkQueue(clients)
 
-  const agencyIds = (memberships || []).map((m) => m.agency_id)
-  const [
-    { count: clientCount },
-    { count: activeClientCount },
-    { count: reviewCount },
-    { count: templateCount },
-    { data: latestClients },
-    { data: overviewRows },
-  ] = agencyIds.length
-    ? await Promise.all([
-        supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds),
-        supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).eq('status', 'active'),
-        supabase.from('review_queue_items').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).in('status', ['open', 'in_review']),
-        supabase.from('agency_templates').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).eq('status', 'active'),
-        supabase.from('agency_client_overview_v').select('company_id, company_name, bank_status, review_items_count, next_deadline_at').in('agency_id', agencyIds).order('company_name', { ascending: true }).limit(5),
-        supabase.from('agency_client_overview_v').select('*').in('agency_id', agencyIds),
-      ])
-    : [{ count: 0 }, { count: 0 }, { count: 0 }, { count: 0 }, { data: [] }, { data: [] }]
-
-  // Work queue: rank clients by what needs a consultant's attention.
-  const workQueue = buildAgencyWorkQueue((overviewRows ?? []) as AgencyClientOverviewRow[]).slice(0, 8)
-
-  const adminMembership = (memberships || []).find((m) =>
+  const adminMembership = memberships.find((m) =>
     (AGENCY_ADMIN_ROLES as readonly string[]).includes(m.role),
   )
 
@@ -69,7 +77,7 @@ export default async function AgencyPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <NordklartActionCard meta="Kundstatus" title="En vy per byråkund" description="Kundöversikten samlar bankstatus, granskning, moms, bokslut, Bankgiro och nästa deadline.">
+        <NordklartActionCard meta="Kundstatus" title="En vy per byråkund" description="Kundöversikten samlar bankstatus, granskning, moms, bokslut och nästa deadline.">
           <Button asChild variant="secondary" size="sm"><Link href="/agency/clients">Öppna kundlistan</Link></Button>
         </NordklartActionCard>
         <NordklartActionCard meta="Team" title="Ansvarig konsult" description="Varje kund kan tilldelas ansvarig konsult med rätt behörighet för arbetet." />
@@ -86,8 +94,8 @@ export default async function AgencyPage() {
         </div>
         {workQueue.length > 0 ? (
           <div className="mt-4 space-y-3">
-            {workQueue.map((entry) => (
-              <div key={entry.companyId} className="flex flex-col gap-2 rounded-2xl border bg-background/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+            {workQueue.slice(0, 8).map((entry) => (
+              <div key={`${entry.agencyId}:${entry.companyId}`} className="flex flex-col gap-2 rounded-2xl border bg-background/70 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="truncate font-medium">{entry.companyName}</div>
                   <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
@@ -114,7 +122,7 @@ export default async function AgencyPage() {
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-5">
           {(latestClients ?? []).map((client) => (
-            <div key={client.company_id} className="rounded-2xl border bg-background/70 p-4">
+            <div key={`${client.agency_id}:${client.company_id}`} className="rounded-2xl border bg-background/70 p-4">
               <div className="truncate font-medium">{client.company_name}</div>
               <div className="mt-2 text-xs text-muted-foreground">Bank: {client.bank_status}</div>
               <div className="text-xs text-muted-foreground">Granska: {client.review_items_count}</div>

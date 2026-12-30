@@ -76,14 +76,25 @@ export class ResendEmailService implements EmailService {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         const resend = getResendClient()
-        const response = await resend.emails.send(payload)
+        // If a response is lost after acceptance, the bounded transport retry
+        // must reuse the invoice's initial delivery key.
+        const deliveryKey = options.context?.requireClaim && options.context.dedupeKey
+        const response = deliveryKey
+          ? await resend.emails.send(payload, { idempotencyKey: deliveryKey })
+          : await resend.emails.send(payload)
 
         if (response.error) {
           log.error('Resend error:', response.error)
           return { success: false, error: response.error.message }
         }
 
-        return { success: true, messageId: response.data?.id }
+        const messageId = response.data?.id
+        if (typeof messageId !== 'string' || !messageId.trim()) {
+          // A 2xx without the provider receipt is ambiguous. Do not retry
+          // automatically, as the provider may already have accepted the send.
+          return { success: false, error: 'Email delivery receipt missing' }
+        }
+        return { success: true, messageId }
       } catch (error) {
         lastError = error instanceof Error ? error.message : 'Unknown error'
         log.error(`Failed to send email (attempt ${attempt}/${maxAttempts}):`, error)

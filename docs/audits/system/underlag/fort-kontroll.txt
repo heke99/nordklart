@@ -1,0 +1,10 @@
+Aktiva integrationsklienter från provet = 0
+Kvarvarande lönekörningar september 2026 = 0
+Aktiva provanställningar för kalender och webb = 0
+Bokförda eller vända verifikationer i testbolaget = 100140
+Tillhörande rader = 300412
+Verifikationer med färre än två rader, saknade summor eller olika debet och kredit = 0
+
+Hela syntetiska labbet enligt extended/final.sql
+posted-and-reversed|100146|300426|0|12719313.08|12719313.08
+scope|0|0

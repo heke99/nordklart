@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
+import { registrationSelection, type RegistrationPlan } from '@/lib/onboarding/registration-plan'
 import { flowFromIntent } from '@/lib/onboarding/intents'
 import { normalizeOrgNumber } from '@/lib/company-lookup/normalize-org-number'
 import { CompanyRegistryLookupStatusLine } from '@/components/company-registry/CompanyRegistryLookupStatus'
@@ -50,31 +51,37 @@ function RegisterContent() {
     : 'company'
   const legalFromQuery = searchParams.get('legal_form')
   const [workspaceType, setWorkspaceType] = useState<WorkspaceType>(initialWorkspace)
-  const [legalForm, setLegalForm] = useState<LegalForm>(legalFromQuery === 'enskild_firma' ? 'enskild_firma' : 'aktiebolag')
+  const [manualLegalForm, setLegalForm] = useState<LegalForm | null>(null)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [loginEmail, setLoginEmail] = useState('')
-  const [companyName, setCompanyName] = useState('')
+  const [manualCompanyName, setCompanyName] = useState<string | null>(null)
   const [orgNumber, setOrgNumber] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [addressLine1, setAddressLine1] = useState('')
-  const [postalCode, setPostalCode] = useState('')
-  const [city, setCity] = useState('')
+  const [manualAddressLine1, setAddressLine1] = useState<string | null>(null)
+  const [manualPostalCode, setPostalCode] = useState<string | null>(null)
+  const [manualCity, setCity] = useState<string | null>(null)
   const [acceptedLegal, setAcceptedLegal] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null)
-  const [selectedPlan, setSelectedPlan] = useState<{ name: string; priceLabel: string } | null>(null)
+  const [resolvedPlan, setSelectedPlan] = useState<RegistrationPlan | null>(null)
+  const { selectedPlan, onboardingIntent, selectedPlanCode, selectedPlanVersionId } =
+    registrationSelection(workspaceType, planVersionId, resolvedIntent || planCode, resolvedPlan)
   const [existingSessionEmail, setExistingSessionEmail] = useState<string | null>(null)
   const [isSwitchingAccount, setIsSwitchingAccount] = useState(false)
   const [supabase] = useState(() => createClient())
   const registry = useCompanyRegistryLookup({ endpoint: '/api/public/company-lookup' })
-  const registryLookupFn = registry.lookup
-  const registryCompany = registry.company
-  const registryLookup = registryCompany
-  const registryLookupToken = registry.lookupToken
+  const registryLookup = registry.company?.organizationNumber === normalizeOrgNumber(orgNumber) ? registry.company : null
+  const legalForm = manualLegalForm ?? (registryLookup?.legalForm === 'enskild_firma' || registryLookup?.legalForm === 'aktiebolag'
+    ? registryLookup.legalForm : legalFromQuery === 'enskild_firma' ? 'enskild_firma' : 'aktiebolag')
+  const companyName = manualCompanyName ?? registryLookup?.companyName ?? ''
+  const addressLine1 = manualAddressLine1 ?? registryLookup?.address?.street ?? ''
+  const postalCode = manualPostalCode ?? registryLookup?.address?.postalCode ?? ''
+  const city = manualCity ?? registryLookup?.address?.city ?? ''
+  const registryLookupToken = registryLookup ? registry.lookupToken : null
 
-  const selectedFlow = flowFromIntent(resolvedIntent || planCode)
+  const selectedFlow = flowFromIntent(onboardingIntent)
   const label = workspaceType === 'agency' ? 'redovisningsbyrå' : legalForm === 'aktiebolag' ? 'aktiebolag' : 'enskild firma'
 
   useEffect(() => {
@@ -97,10 +104,6 @@ function RegisterContent() {
     }
   }
 
-  useEffect(() => {
-    registryLookupFn(orgNumber)
-  }, [orgNumber, registryLookupFn])
-
   // Resolve the plan chosen on /priser so the visitor sees what they picked
   // (name + price) instead of a generic "Vald prisplan" label.
   useEffect(() => {
@@ -108,9 +111,9 @@ function RegisterContent() {
     let cancelled = false
     fetch(`/api/public/price-plan?plan_version_id=${encodeURIComponent(planVersionId)}`)
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { data?: { name: string; priceLabel: string } } | null) => {
+      .then((body: { data?: RegistrationPlan } | null) => {
         if (!cancelled && body?.data) {
-          setSelectedPlan({ name: body.data.name, priceLabel: body.data.priceLabel })
+          setSelectedPlan(body.data)
         }
       })
       .catch(() => {
@@ -120,21 +123,6 @@ function RegisterContent() {
       cancelled = true
     }
   }, [planVersionId])
-
-  useEffect(() => {
-    const company = registryCompany
-    if (!company) return
-
-    queueMicrotask(() => {
-      setCompanyName(company.companyName)
-      setAddressLine1(company.address?.street || '')
-      setPostalCode(company.address?.postalCode || '')
-      setCity(company.address?.city || '')
-      if (company.legalForm === 'aktiebolag' || company.legalForm === 'enskild_firma') {
-        setLegalForm(company.legalForm)
-      }
-    })
-  }, [registryCompany])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -178,9 +166,9 @@ function RegisterContent() {
           addressLine1,
           postalCode,
           city,
-          onboardingIntent: resolvedIntent || planCode,
-          selectedPlanVersionId: planVersionId || undefined,
-          selectedPlanCode: planCode || undefined,
+          onboardingIntent,
+          selectedPlanVersionId,
+          selectedPlanCode,
           registryLookupToken: registryLookupToken ?? '',
           acceptedTerms: true,
           acceptedPrivacy: true,
@@ -258,9 +246,11 @@ function RegisterContent() {
           <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
             Vald plan: <span className="font-medium text-foreground">{selectedPlan.name}</span>
             <span className="ml-1">({selectedPlan.priceLabel} exkl. moms)</span>
-            <span className="ml-1">Planvalet sparas till betalningssteget — inget dras förrän du bekräftar betalningen.</span>
+            <span className="ml-1">Planvalet sparas. Registreringen kostar inget. Du ser slutlig moms och eventuell provperiod i kassan innan du beställer.</span>
           </div>
-        ) : (selectedFlow || planCode) && workspaceType === 'company' ? <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">Du startar med: <span className="font-medium text-foreground">{selectedFlow === 'bank_automation' ? 'Automatisk bokföring' : selectedFlow === 'year_end_one_time' ? 'Bokslut' : selectedFlow === 'bankgiro_autogiro' ? 'Bankgiro/Autogiro' : planCode ? 'Vald prisplan' : 'Bokföring'}</span>{planVersionId ? <span className="ml-1">Planvalet sparas till betalningssteget.</span> : null}</div> : null}
+        ) : planVersionId ? (
+          <p className="text-sm text-muted-foreground">Ingen prisplan har bekräftats för detta val. Du kan välja plan senare.</p>
+        ) : (selectedFlow || planCode) && workspaceType === 'company' ? <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">Du startar med: <span className="font-medium text-foreground">{selectedFlow === 'bank_automation' ? 'Automatisk bokföring' : selectedFlow === 'year_end_one_time' ? 'Bokslut' : selectedFlow === 'bankgiro_autogiro' ? 'Bankgiro/Autogiro' : planCode ? 'Vald prisplan' : 'Bokföring'}</span></div> : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Förnamn" value={firstName} onChange={setFirstName} autoComplete="given-name" />
@@ -273,7 +263,7 @@ function RegisterContent() {
             <h2 className="text-sm font-medium uppercase tracking-wider text-muted-foreground">Företagsuppgifter</h2>
             <p className="text-xs text-muted-foreground">Skriv organisationsnumret först. Nordklart hämtar bolagsnamn, adress och SNI från Bolagsverket när uppgifter finns.</p>
           </div>
-          <Field label={legalForm === 'aktiebolag' ? 'Organisationsnummer' : 'Person- eller organisationsnummer'} value={orgNumber} onChange={setOrgNumber} inputMode="numeric" required={legalForm === 'aktiebolag'} />
+          <Field label={legalForm === 'aktiebolag' ? 'Organisationsnummer' : 'Person- eller organisationsnummer'} value={orgNumber} onChange={value => { setOrgNumber(value); registry.lookup(value) }} inputMode="numeric" required={legalForm === 'aktiebolag'} />
           <CompanyRegistryLookupStatusLine status={registry.status} message={registry.message} />
           <CompanyRegistryResultCard company={registryLookup} />
           <Field label={workspaceType === 'agency' ? 'Byrånamn' : 'Företagsnamn'} value={companyName} onChange={setCompanyName} autoComplete="organization" />
@@ -307,7 +297,7 @@ function AuthShell({ children }: { children: React.ReactNode }) {
 }
 
 function ChoiceCard({ active, onClick, icon, title, description }: { active: boolean; onClick: () => void; icon?: ReactNode; title: string; description: string }) {
-  return <button type="button" onClick={onClick} className={`rounded-xl border p-4 text-left transition ${active ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/40'}`}>
+  return <button type="button" aria-pressed={active} onClick={onClick} className={`rounded-xl border p-4 text-left transition ${active ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/40'}`}>
     {icon ? <span className="mb-3 block text-primary">{icon}</span> : null}
     <span className="block font-medium">{title}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span>
   </button>

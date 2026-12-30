@@ -154,6 +154,12 @@ export async function parseCustomerImportFile(
         country: countryRaw,
       })
 
+    const terms = parsePaymentTerms(paymentTermsRaw, NaN)
+    const defaulted: NonNullable<ParsedCustomerRow['defaulted_fields']> = []
+    if (!explicitType) defaulted.push('customer_type')
+    if (!countryRaw) defaulted.push('country')
+    if (!Number.isFinite(terms)) defaulted.push('default_payment_terms')
+
     const validationErrors: string[] = []
     if (email && !EMAIL_RE.test(email)) {
       validationErrors.push('Ogiltig e-postadress')
@@ -175,7 +181,8 @@ export async function parseCustomerImportFile(
       city,
       country,
       vat_number: vatNumber,
-      default_payment_terms: parsePaymentTerms(paymentTermsRaw, 30),
+      default_payment_terms: Number.isFinite(terms) ? terms : 30,
+      defaulted_fields: defaulted,
       notes,
       is_valid: validationErrors.length === 0,
       validation_errors: validationErrors,

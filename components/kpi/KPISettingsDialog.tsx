@@ -19,7 +19,7 @@ import type { KPIPreferences } from '@/types'
 
 interface KPISettingsDialogProps {
   preferences: KPIPreferences
-  onSave: (prefs: KPIPreferences) => void
+  onSave: (prefs: KPIPreferences) => Promise<boolean>
   saving: boolean
 }
 
@@ -28,10 +28,17 @@ export function KPISettingsDialog({ preferences, onSave, saving }: KPISettingsDi
   const tCommon = useTranslations('common')
   const [draft, setDraft] = useState<KPIPreferences>(preferences)
   const [expandedKpi, setExpandedKpi] = useState<string | null>(null)
+  const [accountText, setAccountText] = useState<Record<string, string>>({})
+  const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
 
   function handleOpen(isOpen: boolean) {
-    if (isOpen) setDraft(preferences)
+    if (saving) return
+    if (isOpen) {
+      setDraft(preferences)
+      setAccountText({})
+      setError(null)
+    }
     setOpen(isOpen)
   }
 
@@ -44,36 +51,30 @@ export function KPISettingsDialog({ preferences, onSave, saving }: KPISettingsDi
     })
   }
 
-  function setAccountOverride(kpiId: string, value: string) {
-    const accounts = value
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => /^\d{4}$/.test(s))
-
-    setDraft((prev) => ({
-      ...prev,
-      accountOverrides: {
-        ...prev.accountOverrides,
-        [kpiId]: accounts,
-      },
-    }))
-  }
-
-  function clearAccountOverride(kpiId: string) {
-    setDraft((prev) => {
-      const overrides = { ...prev.accountOverrides }
-      delete overrides[kpiId]
-      return { ...prev, accountOverrides: overrides }
-    })
-  }
-
   function handleReset() {
+    setAccountText({})
+    setError(null)
     setDraft(getDefaultPreferences())
   }
 
-  function handleSave() {
-    onSave(draft)
-    setOpen(false)
+  async function handleSave() {
+    setError(null)
+    const accountOverrides = { ...draft.accountOverrides }
+    for (const [id, text] of Object.entries(accountText)) {
+      if (!text.trim()) {
+        delete accountOverrides[id]
+        continue
+      }
+      const accounts = text.split(',').map(s => s.trim())
+      if (accounts.some(s => !/^\d{4}$/.test(s))) {
+        setExpandedKpi(id)
+        setError(t('settings_bad_accounts'))
+        return
+      }
+      accountOverrides[id] = [...new Set(accounts)]
+    }
+    if (await onSave({ ...draft, accountOverrides })) setOpen(false)
+    else setError(t('settings_save_failed'))
   }
 
   return (
@@ -96,12 +97,8 @@ export function KPISettingsDialog({ preferences, onSave, saving }: KPISettingsDi
           {KPI_DEFINITIONS.map((def) => {
             const isVisible = draft.visibleKpis.includes(def.id)
             const isExpanded = expandedKpi === def.id
-            const hasOverride =
-              def.customizableAccounts &&
-              draft.accountOverrides[def.id] &&
-              draft.accountOverrides[def.id].length > 0
-            const overrideValue =
-              draft.accountOverrides[def.id]?.join(', ') ?? ''
+            const overrideValue = accountText[def.id] ?? draft.accountOverrides[def.id]?.join(', ') ?? ''
+            const hasOverride = def.customizableAccounts && !!overrideValue
 
             return (
               <div
@@ -133,6 +130,8 @@ export function KPISettingsDialog({ preferences, onSave, saving }: KPISettingsDi
                     </div>
                   </button>
                   <Switch
+                    aria-label={t(`def_${def.id}_label`)}
+                    disabled={saving}
                     checked={isVisible}
                     onCheckedChange={() => toggleKpi(def.id)}
                   />
@@ -158,14 +157,16 @@ export function KPISettingsDialog({ preferences, onSave, saving }: KPISettingsDi
 
                     {def.customizableAccounts && (
                       <div className="pt-1">
-                        <label className="font-medium text-foreground/80 block mb-1">
+                        <label htmlFor={`accounts-${def.id}`} className="font-medium text-foreground/80 block mb-1">
                           {t('settings_customize_accounts')}
                         </label>
                         <input
                           type="text"
+                          id={`accounts-${def.id}`}
+                          disabled={saving}
                           value={overrideValue}
                           onChange={(e) =>
-                            setAccountOverride(def.id, e.target.value)
+                            setAccountText({ ...accountText, [def.id]: e.target.value })
                           }
                           placeholder={def.defaultAccounts.join(', ')}
                           className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs font-mono tabular-nums placeholder:text-muted-foreground/50"
@@ -176,7 +177,8 @@ export function KPISettingsDialog({ preferences, onSave, saving }: KPISettingsDi
                         {hasOverride && (
                           <button
                             type="button"
-                            onClick={() => clearAccountOverride(def.id)}
+                            disabled={saving}
+                            onClick={() => setAccountText({ ...accountText, [def.id]: '' })}
                             className="mt-1 text-[10px] text-primary hover:underline"
                           >
                             {t('settings_reset_field')}
@@ -191,10 +193,11 @@ export function KPISettingsDialog({ preferences, onSave, saving }: KPISettingsDi
           })}
         </div>
 
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex items-center justify-between pt-2 border-t mt-2">
           <button
             type="button"
-            onClick={handleReset}
+            onClick={handleReset} disabled={saving}
             className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             <RotateCcw className="h-3 w-3" />

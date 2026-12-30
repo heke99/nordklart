@@ -1,6 +1,9 @@
+import { parseVatControls } from '@/lib/skatteverket/vat-controls'
+import { REVIEW_EU_MESSAGE } from '@/lib/vat/triangulation'
+import { reconciledAgi } from '@/lib/salary/agi/payment'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { VatPeriodType } from '@/types'
-import { calculateVatDeclaration } from '@/lib/reports/vat-declaration'
+import { calculateVatDeclaration, resolvePeriodDates } from '@/lib/reports/vat-declaration'
 import { runVatDeclarationChecks } from '@/lib/reports/vat-declaration-checks'
 import { rutorToMomsuppgift, formatRedovisare, formatRedovisningsperiod } from './mappers'
 import type { SkatteverketMomsuppgift } from '../types'
@@ -22,6 +25,7 @@ import type { SkatteverketMomsuppgift } from '../types'
 export interface VatDeclarationPrep {
   redovisare: string
   redovisningsperiod: string
+  draftFingerprint: string
   momsuppgift: SkatteverketMomsuppgift
 }
 
@@ -56,33 +60,67 @@ export async function resolveRedovisare(
   return formatRedovisare(settings.org_number, settings.entity_type)
 }
 
-/**
- * Compute the momsuppgift filed to SKV for a period, from the general ledger.
- * Body lifted verbatim from the former parseDeclarationRequest so route and
- * commit paths produce identical payloads.
- */
+export class VatPeriodConflict extends Error {}
+
+interface VatInput {
+  periodType: VatPeriodType
+  year: number
+  period: number
+  fiscalPeriodId?: string
+}
+
+function validateVatPeriod(input: VatInput) {
+  const { periodType, year, period, fiscalPeriodId } = input
+  const maxPeriod = periodType === 'monthly' ? 12 : periodType === 'quarterly' ? 4 : periodType === 'yearly' ? 1 : 0
+  if (!Number.isInteger(year) || year < 2000 || year > 2100 ||
+      !Number.isInteger(period) || period < 1 || period > maxPeriod) {
+    throw new VatPeriodConflict('Kontrollera år och redovisningsperiod.')
+  }
+  if (periodType === 'yearly' && (typeof fiscalPeriodId !== 'string' || !fiscalPeriodId.trim())) {
+    throw new VatPeriodConflict('Välj räkenskapsår innan du fortsätter med årsmomsen.')
+  }
+}
+
+function reportingMonth(end: string, year: number) {
+  if (end.slice(0, 4) !== String(year)) {
+    throw new VatPeriodConflict('Ange det år då räkenskapsåret avslutas.')
+  }
+  return end.slice(0, 7).replace('-', '')
+}
+
+export async function vatStatusPeriod(supabase: SupabaseClient, companyId: string, input: VatInput) {
+  validateVatPeriod(input)
+  const { periodType, year, period, fiscalPeriodId } = input
+  const { end } = await resolvePeriodDates(supabase, companyId, periodType, year, period, fiscalPeriodId)
+  return reportingMonth(end, year)
+}
+
+async function prepareVat(supabase: SupabaseClient, companyId: string, input: VatInput) {
+  validateVatPeriod(input)
+  const { periodType, year, period, fiscalPeriodId } = input
+  const declaration = await calculateVatDeclaration(
+    supabase, companyId, periodType, year, period, 'accrual', { fiscalPeriodId },
+  )
+  const review = declaration.reconciliation.eu_accounts_to_review
+  if (review?.length) {
+    throw new VatPeriodConflict(`Konto ${review.join(', ')}. ${REVIEW_EU_MESSAGE}`)
+  }
+  const redovisningsperiod = reportingMonth(declaration.period.end, year)
+  const momsuppgift = rutorToMomsuppgift(declaration.rutor)
+  const draftFingerprint = await declarationFingerprint(JSON.stringify([
+    companyId, periodType, declaration.period.start, declaration.period.end, momsuppgift,
+  ]))
+  return { declaration, redovisningsperiod, draftFingerprint, momsuppgift }
+}
+
 export async function buildMomsuppgift(
   supabase: SupabaseClient,
   companyId: string,
-  input: { periodType: VatPeriodType; year: number; period: number },
+  input: VatInput,
 ): Promise<VatDeclarationPrep> {
-  const { periodType, year, period } = input
-
   const redovisare = await resolveRedovisare(supabase, companyId)
-  const redovisningsperiod = formatRedovisningsperiod(periodType, year, period)
-
-  // Calculate VAT declaration from the general ledger
-  const declaration = await calculateVatDeclaration(
-    supabase,
-    companyId,
-    periodType,
-    year,
-    period,
-  )
-
-  const momsuppgift = rutorToMomsuppgift(declaration.rutor)
-
-  return { redovisare, redovisningsperiod, momsuppgift }
+  const { draftFingerprint, momsuppgift, redovisningsperiod } = await prepareVat(supabase, companyId, input)
+  return { redovisare, redovisningsperiod, momsuppgift, draftFingerprint }
 }
 
 /**
@@ -95,15 +133,27 @@ export async function buildMomsuppgift(
 export async function checkVatDeclarationLockBlockers(
   supabase: SupabaseClient,
   companyId: string,
-  input: { periodType: VatPeriodType; year: number; period: number },
+  input: VatInput & { redovisningsperiod: string; redovisare: string; saved: string | null | undefined },
 ): Promise<Array<{ code: string; message: string }>> {
-  const declaration = await calculateVatDeclaration(
-    supabase,
-    companyId,
-    input.periodType,
-    input.year,
-    input.period,
-  )
+  const { declaration, redovisningsperiod, draftFingerprint } = await prepareVat(supabase, companyId, input)
+  if (input.redovisningsperiod !== redovisningsperiod) {
+    throw new VatPeriodConflict('Utkastets redovisningsperiod skiljer sig från rapportens.')
+  }
+
+  let saved
+  try { saved = JSON.parse(input.saved || 'null') } catch { saved = null }
+  if (saved?.status !== 'draft_saved' || saved.draftFingerprint !== draftFingerprint ||
+      saved.redovisningsperiod !== redovisningsperiod || saved.redovisare !== input.redovisare ||
+      input.redovisare !== await resolveRedovisare(supabase, companyId)) {
+    throw new VatPeriodConflict('Hämta rapporten på nytt, kontrollera beloppen och spara ett aktuellt utkast före låsning.')
+  }
+
+  // The local override only concerns ledger checks. It must not bypass
+  // a rejected draft or a legacy draft with no recorded SKV check.
+  const controls = parseVatControls({ kontrollResultat: saved.kontrollresultat })
+  if (!controls || controls.status === 'ERROR') {
+    throw new VatPeriodConflict('Skatteverkets kontrollresultat saknas eller innehåller fel. Kontrollera deklarationen och spara ett nytt utkast före låsning.')
+  }
 
   const blockers: Array<{ code: string; message: string }> = []
 
@@ -151,7 +201,7 @@ export async function buildAgiUnderlag(
 
   const { data: run, error: runError } = await supabase
     .from('salary_runs')
-    .select('status')
+    .select('status, payment_date')
     .eq('id', salaryRunId)
     .eq('company_id', companyId)
     .single()
@@ -171,7 +221,7 @@ export async function buildAgiUnderlag(
   // in place per the existing /api/salary/runs/[id]/agi/xml route).
   const { data: declaration, error: declarationError } = await supabase
     .from('agi_declarations')
-    .select('xml_content, period_year, period_month')
+    .select('xml_content, period_year, period_month, status, salary_run_id, employee_count, is_correction, total_tax, total_avgifter')
     .eq('company_id', companyId)
     .eq('salary_run_id', salaryRunId)
     .order('created_at', { ascending: false })
@@ -185,6 +235,15 @@ export async function buildAgiUnderlag(
   }
 
   const period = formatRedovisningsperiod('monthly', declaration.period_year, declaration.period_month)
+  if (run.payment_date?.slice(0, 7).replace('-', '') !== period) {
+    throw new AgiConflict()
+  }
+  const employers = [...String(declaration.xml_content).matchAll(/<gem:AgRegistreradId faltkod="201">(\d+)<\/gem:AgRegistreradId>/g)]
+  if (!['generated', 'exported'].includes(declaration.status)
+      || !employers.length || employers.some(m => m[1] !== arbetsgivare)
+      || !await reconciledAgi(supabase, companyId, run.payment_date.slice(0, 7), declaration)) {
+    throw new AgiConflict()
+  }
 
   return {
     arbetsgivare,
@@ -194,4 +253,37 @@ export async function buildAgiUnderlag(
     periodYear: declaration.period_year,
     periodMonth: declaration.period_month,
   }
+}
+
+
+export class AgiConflict extends Error {
+  constructor() {
+    super('AGI kan inte användas. Kontrollera status, arbetsgivare och alla lönekörningar i utbetalningsmånaden.')
+  }
+}
+
+// Bind a later signing request to the exact XML previously sent for review.
+// Store only a fingerprint in extension settings, never payroll XML.
+export const agiFingerprint = declarationFingerprint
+
+async function declarationFingerprint(content: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(content))
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export async function checkAgiSubmission(
+  db: SupabaseClient, companyId: string, saved: string | null | undefined,
+  expected: { period?: string; arbetsgivare?: string; inlamningId?: number; salaryRunId?: string },
+) {
+  if (!saved) throw new AgiConflict()
+  let previous
+  try { previous = JSON.parse(saved) } catch { throw new AgiConflict() }
+  if (!previous?.salaryRunId || !previous.inlamningId ||
+      Object.entries(expected).some(([key, value]) => value !== undefined && previous[key] !== value)) {
+    throw new AgiConflict()
+  }
+  const current = await buildAgiUnderlag(db, companyId, previous.salaryRunId)
+  if (current.period !== previous.period || current.arbetsgivare !== previous.arbetsgivare ||
+      await agiFingerprint(current.xml) !== previous.xmlFingerprint) throw new AgiConflict()
+  return { salaryRunId: current.salaryRunId, inlamningId: previous.inlamningId, xmlFingerprint: previous.xmlFingerprint }
 }

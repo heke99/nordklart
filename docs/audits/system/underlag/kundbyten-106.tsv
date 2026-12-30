@@ -1,0 +1,17 @@
+version	serie	bredd	mål	byte_ms	tillbaka_till_lista_ms	till_navigering_ms	till_svarshuvud_ms	till_dom_ms	till_synligt_ms	navigeringar	utfall	svar_post
+65b88689	single106	1440	Testkund 1	1800	-	312	1045	229	215	1	ok	200
+65b88689	single106	390	Testkund 99	2737	-	349	945	293	1151	1	ok	200
+65b88689	single106	1440	Testbolag A	2498	3248	878	1142	221	257	1	ok	200
+65b88689	single106	390	Testbolag A	2464	3088	1007	870	291	296	1	ok	200
+65b88689	new106a	1440	Testkund 1	-	-	-	-	-	-	0	ej sparat, nytt försök möjligt	503
+65b88689	new106a	1440	Testbolag A	-	-	-	-	-	-	-	ej påbörjat	-
+65b88689	new106a	390	Testkund 99	28812	-	15557	11868	706	680	1	ok	200
+65b88689	new106a	390	Testbolag A	2941	1553	400	1332	601	608	1	ok	200
+65b88689	new106b	1440	Testkund 1	48998	-	43498	4381	674	445	1	ok	200
+65b88689	new106b	390	Testkund 99	49969	-	38177	9621	780	1391	1	ok	200
+65b88689	new106b	1440	Testbolag A	2186	2003	328	963	618	277	1	ok	200
+65b88689	new106b	390	Testbolag A	2695	1318	754	782	588	571	1	ok	200
+65b88689	new106c	390	Testkund 99	-	-	-	-	-	-	0	ej sparat, nytt försök möjligt	okänt
+65b88689	new106c	390	Testbolag A	-	-	-	-	-	-	-	ej påbörjat	-
+65b88689	new106c	1440	Testkund 1	55963	-	32295	22937	290	441	1	ok	200
+65b88689	new106c	1440	Testbolag A	1866	1444	472	1003	271	120	1	ok	200

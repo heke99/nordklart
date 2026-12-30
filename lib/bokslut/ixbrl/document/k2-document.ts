@@ -1,3 +1,7 @@
+import { hasDigitalOverviewValues } from '../../arsredovisning/overview'
+import { normalizeAnnualReportText, roundAnnualReportAmount } from '../../arsredovisning/format'
+import { noteNumbers } from '../../arsredovisning/note-references'
+import { runPreflightChecks } from '../validate/rules'
 /**
  * K2 AB årsredovisning → iXBRL 1.1 XHTML document (entry point risbs).
  *
@@ -18,7 +22,7 @@
 
 import { getEntryPoint } from '../taxonomy/entry-points'
 import { getRegistry, getConcept } from '../taxonomy/registry'
-import type { IxbrlArsredovisningInput, ConceptAmount } from '../types'
+import type { IxbrlArsredovisningInput, ConceptAmount, FlerarsRow } from '../types'
 import { FactWriter } from './ix'
 import { el, selfClosing, escapeText, escapeAttr, paragraphs, formatSekAbs } from './xml'
 
@@ -56,20 +60,26 @@ function fmtRange(start: string, end: string): string {
   return `${start} – ${end}`
 }
 
+function hasAmount(amount: ConceptAmount | undefined): boolean {
+  return (amount?.current ?? 0) !== 0 || (amount?.previous ?? 0) !== 0
+}
+
 /** Two-amount row where the concept is tagged in both year columns. */
 function moneyRow(
   writer: FactWriter,
   label: string,
   concept: string,
   amount: ConceptAmount | undefined,
-  ctx: { current: string; previous: string | null },
+  ctx: { current: string; previous: string | null; notes: IxbrlArsredovisningInput['noter'] },
   opts: { displayMinus?: boolean; rowClass?: string; indent?: boolean; alwaysShow?: boolean } = {},
 ): string {
   const current = amount?.current ?? 0
   const previous = amount?.previous ?? null
-  if (!opts.alwaysShow && current === 0 && (previous === null || previous === 0)) return ''
+  if (!opts.alwaysShow && !hasAmount(amount)) return ''
+  const refs = noteNumbers(ctx.notes, concept).map(n => el('a', { href: '#not-' + n }, 'Not ' + n))
   const cells = [
-    el('th', { scope: 'row', style: opts.indent ? 'padding-left:1.2em' : null }, escapeText(label)),
+    el('th', { scope: 'row', style: opts.indent ? 'padding-left:1.2em' : null },
+      escapeText(label) + (refs.length ? ' (' + refs.join(', ') + ')' : '')),
     el(
       'td',
       { class: 'num' },
@@ -115,6 +125,10 @@ export function generateK2IxbrlDocument(
   input: IxbrlArsredovisningInput,
   options: { isDraft?: boolean } = {},
 ): GeneratedIxbrl {
+  const preflight = runPreflightChecks(input)
+  if (!options.isDraft && !preflight.ok) {
+    throw new Error(preflight.errors.map(problem => problem.message).join(' '))
+  }
   const entryPoint = getEntryPoint(input.entryPointId)
   const registry = getRegistry(entryPoint.registryId)
   const writer = new FactWriter(entryPoint, registry, input.company.orgNumber)
@@ -141,8 +155,8 @@ export function generateK2IxbrlDocument(
     balans0: 'balans0',
     balans1: input.previousPeriod ? 'balans1' : null,
   }
-  const yearCtx = { current: ctx.period0, previous: ctx.period1 }
-  const balCtx = { current: ctx.balans0, previous: ctx.balans1 }
+  const yearCtx = { notes: input.noter, current: ctx.period0, previous: ctx.period1 }
+  const balCtx = { notes: input.noter, current: ctx.balans0, previous: ctx.balans1 }
 
   // ---- hidden allmän-information facts (TA §2.15, §3.9.3) ------------------
   writer.hiddenEnum('SprakHandlingUpprattadList', 'period0', 'se-mem-base:SprakSvenskaMember')
@@ -173,16 +187,17 @@ export function generateK2IxbrlDocument(
   // ====== Page 1 — titel + innehåll + fastställelseintyg ======
   {
     const fb = input.faststallelseintyg
-    // A missing AGM date renders as a visible placeholder — never today's
-    // date. Preflight 1103 blocks the submission path until the date exists.
-    const arsstammaFact =
-      fb.arsstammaDatum !== null
-        ? writer.date('Arsstamma', 'balans0', fb.arsstammaDatum)
-        : escapeText('[datum för årsstämma saknas]')
+    // A draft is a preview, never a declaration of signed originals. Only
+    // show the entered decision for review after the checks have passed.
     const fi = el(
       'div',
       { class: 'ar-cert', id: 'id-innehall-faststallelseintyg' },
-      [
+      options.isDraft ? [
+        el('h3', {}, 'Underlag för fastställelseintyg'),
+        el('p', {}, preflight.ok
+          ? escapeText(`Stämmans beslut den ${fb.arsstammaDatum} — ${fb.dispositionDecision}`)
+          : 'Kontrollera årsredovisningen, underskrifterna och stämmans beslut innan intyget kan skapas.'),
+      ].join('\n') : [
         el('h3', {}, 'Fastställelseintyg'),
         el(
           'p',
@@ -190,19 +205,19 @@ export function generateK2IxbrlDocument(
           writer.textHtml(
             'ArsstammaIntygande',
             'balans0',
-            writer.textPlain(
+            fb.accountsAdopted && fb.dispositionDecision && fb.arsstammaDatum ? writer.textPlain(
               'FaststallelseResultatBalansrakning',
               'balans0',
               'Jag intygar att resultaträkningen och balansräkningen har fastställts på årsstämma',
             ) +
               ' ' +
-              arsstammaFact +
-              '.<br/>' +
+              writer.date('Arsstamma', 'balans0', fb.arsstammaDatum) +
+              '.<br/>\n' +
               writer.textPlain(
-                'ArsstammaResultatDispositionGodkannaStyrelsensForslag',
+                'ArsstammaResultatDispositionBeslutstext',
                 'balans0',
-                'Årsstämman beslöt att godkänna styrelsens förslag till resultatdisposition.',
-              ),
+                fb.dispositionDecision,
+              ) : escapeText('[Fastställelse eller resultatbeslut saknas]'),
             { continuedAt: 'intygande_forts' },
           ),
         ),
@@ -266,8 +281,15 @@ export function generateK2IxbrlDocument(
             {},
             writer.textPlain('ForetagetsNamn', 'period0', input.company.name) +
               '<br/><abbr>Org.nr</abbr> ' +
-              writer.textPlain('Organisationsnummer', 'period0', input.company.orgNumber),
+              writer.textPlain('Organisationsnummer', 'period0', input.company.orgNumber) +
+              (input.company.priorLegalName
+                ? '<br/>Tidigare företagsnamn: ' + writer.textPlain('ForetagetsTidigareNamn', 'period0', input.company.priorLegalName)
+                : '') +
+              (input.company.city
+                ? '<br/>Säte: ' + writer.textPlain('ForetagetsSate', 'period0', input.company.city)
+                : ''),
           ),
+          ...(input.company.inLiquidation === true ? [el('p', {}, 'Bolaget är i likvidation.')] : []),
           el('h1', {}, `Årsredovisning för räkenskapsåret ${escapeText(fmtRange(input.period.start, input.period.end))}`),
           el(
             'p',
@@ -295,7 +317,7 @@ export function generateK2IxbrlDocument(
       el('h2', {}, 'Förvaltningsberättelse'),
       el('h3', {}, 'Verksamheten'),
       el('h4', {}, 'Allmänt om verksamheten'),
-      writer.textHtml('AllmantVerksamheten', 'period0', paragraphs(fb.allmantOmVerksamheten)),
+      writer.textHtml('AllmantVerksamheten', 'period0', paragraphs(normalizeAnnualReportText(fb.allmantOmVerksamheten))),
       el('h4', {}, 'Väsentliga händelser under räkenskapsåret'),
       writer.textHtml(
         'VasentligaHandelserRakenskapsaret',
@@ -304,6 +326,10 @@ export function generateK2IxbrlDocument(
       ),
     ]
 
+    if (fb.handelserEfterBalansdagen) {
+      parts.push(el('h4', {}, 'Händelser efter balansdagen'), paragraphs(normalizeAnnualReportText(fb.handelserEfterBalansdagen)))
+    }
+
     // Flerårsöversikt — column per year; whole SEK everywhere keeps repeated
     // facts trivially consistent across scales (TA §2.7.3).
     if (fb.flerarsoversikt.length > 0) {
@@ -311,7 +337,7 @@ export function generateK2IxbrlDocument(
         'tr',
         {},
         el('th', {}, 'Flerårsöversikt (kr)') +
-          fb.flerarsoversikt.map((row) => el('th', { class: 'num' }, escapeText(row.year))).join(''),
+          fb.flerarsoversikt.map((row) => el('th', { class: 'num' }, escapeText(normalizeAnnualReportText(row.year)))).join(''),
       )
       const factCtx = (index: number, kind: 'period' | 'balans'): string | null => {
         const id = `${kind}${index}`
@@ -319,7 +345,7 @@ export function generateK2IxbrlDocument(
       }
       const rowFor = (
         label: string,
-        emit: (ctxId: string, index: number) => string,
+        emit: (ctxId: string, row: Exclude<FlerarsRow, { data_missing: true }>) => string,
         kind: 'period' | 'balans',
       ): string =>
         el(
@@ -327,9 +353,9 @@ export function generateK2IxbrlDocument(
           {},
           el('th', {}, escapeText(label)) +
             fb.flerarsoversikt
-              .map((_, index) => {
+              .map((row, index) => {
                 const ctxId = factCtx(index, kind)
-                return el('td', { class: 'num' }, ctxId ? emit(ctxId, index) : '')
+                return el('td', { class: 'num' }, ctxId && hasDigitalOverviewValues(row) ? emit(ctxId, row) : 'Saknas')
               })
               .join(''),
         )
@@ -340,25 +366,25 @@ export function generateK2IxbrlDocument(
           header +
             rowFor(
               'Nettoomsättning',
-              (ctxId, index) =>
-                writer.money('Nettoomsattning', ctxId, fb.flerarsoversikt[index].nettoomsattning),
+              (ctxId, row) =>
+                writer.money('Nettoomsattning', ctxId, row.nettoomsattning),
               'period',
             ) +
             rowFor(
               'Resultat efter finansiella poster',
-              (ctxId, index) =>
+              (ctxId, row) =>
                 writer.money(
                   'ResultatEfterFinansiellaPoster',
                   ctxId,
-                  fb.flerarsoversikt[index].resultatEfterFinansiellaPoster,
+                  row.resultatEfterFinansiellaPoster,
                 ),
               'period',
             ) +
             rowFor(
               'Soliditet (%)',
-              (ctxId, index) => {
-                const value = fb.flerarsoversikt[index].soliditetPct
-                return value === null ? '' : writer.percent('Soliditet', ctxId, value)
+              (ctxId, row) => {
+                const value = row.soliditetPct
+                return value === null ? '—' : writer.percent('Soliditet', ctxId, value)
               },
               'balans',
             ),
@@ -388,8 +414,10 @@ export function generateK2IxbrlDocument(
     const td = (content: string): string => el('td', { class: 'num' }, content)
     // Untagged residual cells: plain text, but with the same sign handling as
     // the other untagged rows (negative renders with a minus).
-    const signedSek = (value: number): string =>
-      escapeText(`${value < 0 ? '-' : ''}${formatSekAbs(value)}`)
+    const signedSek = (value: number): string => {
+      const rounded = roundAnnualReportAmount(value)
+      return escapeText(`${rounded < 0 ? '-' : ''}${formatSekAbs(rounded)}`)
+    }
     const ibCells = [
       writer.money('Aktiekapital', ctx.balans1 ?? ctx.balans0, ek.aktiekapital.ib),
       ...(hasOvriga ? [signedSek(ek.ovrigaPoster.ib)] : []),
@@ -421,33 +449,33 @@ export function generateK2IxbrlDocument(
               writer.money(
                 'ForandringEgetKapitalAretsResultatBalanserasNyRakning',
                 'period0',
-                ek.balanserasINyRakning,
-                { displayMinus: true },
+                // Both concepts describe an increase (decrease). The transfer
+                // has opposite signed facts, including when moving a loss.
+                -ek.balanserasINyRakning,
               ),
             ) +
             td(''),
         ),
       )
     }
-    if (ek.utdelning !== 0) {
+    for (const [label, concept, amount, displayMinus] of [
+      ['Utdelning', 'Utdelning', ek.utdelning, true],
+      ['Aktieägartillskott', 'ErhallnaAktieagartillskott', ek.erhallnaAktieagartillskott, false],
+      ['Återbetalning av aktieägartillskott', 'AterbetalningAktieagartillskott', ek.aterbetalningAktieagartillskott, true],
+    ] as const) {
+      if (!amount) continue
+      // The taxonomy describes dividends and repayments as decreases.
+      // Their positive facts are displayed as deductions in both columns.
       ekRows.push(
         el(
           'tr',
           {},
-          el('th', {}, 'Utdelning') +
+          el('th', {}, label) +
             td('') +
             (hasOvriga ? td('') : '') +
-            td(
-              writer.money('ForandringEgetKapitalBalanseratResultatUtdelning', 'period0', ek.utdelning, {
-                displayMinus: true,
-              }),
-            ) +
+            td(writer.money('ForandringEgetKapitalBalanseratResultat' + concept, 'period0', amount, { displayMinus })) +
             td('') +
-            td(
-              writer.money('ForandringEgetKapitalTotaltUtdelning', 'period0', ek.utdelning, {
-                displayMinus: true,
-              }),
-            ),
+            td(writer.money('ForandringEgetKapitalTotalt' + concept, 'period0', amount, { displayMinus })),
         ),
       )
     }
@@ -474,6 +502,14 @@ export function generateK2IxbrlDocument(
                 ek.forandringAktiekapital,
               ),
             ),
+        ),
+      )
+    }
+    for (const amount of ek.ejKlassificeradeKapitalandringar ?? []) {
+      ekRows.push(
+        el('tr', {},
+          el('th', {}, 'Ej klassificerad förändring av aktiekapital - manuell granskning krävs') +
+          td(signedSek(amount)) + (hasOvriga ? td('') : '') + td('') + td('') + td(signedSek(amount)),
         ),
       )
     }
@@ -629,7 +665,7 @@ export function generateK2IxbrlDocument(
     parts.push(el('h3', {}, 'Resultatdisposition'), el('table', {}, rdRows.join('')))
     if (rd.kommentar && rd.kommentar.trim().length > 0) {
       parts.push(
-        writer.textHtml('DispositionerVinstForlustKommentar', 'balans0', paragraphs(rd.kommentar)),
+        writer.textHtml('DispositionerVinstForlustKommentar', 'balans0', paragraphs(normalizeAnnualReportText(rd.kommentar))),
       )
     }
 
@@ -795,52 +831,55 @@ export function generateK2IxbrlDocument(
         { rowClass: 'subtotal', alwaysShow: true },
       ),
     )
-    const hasDispositioner =
-      totals.bokslutsdispositioner.current !== 0 ||
-      (totals.bokslutsdispositioner.previous ?? 0) !== 0
-    if (hasDispositioner) {
-      rows.push(sectionRow('Bokslutsdispositioner'))
+    const dispositions = [
+      moneyRow(
+        writer,
+        'Erhållna koncernbidrag',
+        'ErhallnaKoncernbidrag',
+        rr['ErhallnaKoncernbidrag'],
+        yearCtx,
+        { indent: true },
+      ),
+      moneyRow(
+        writer,
+        'Lämnade koncernbidrag',
+        'LamnadeKoncernbidrag',
+        rr['LamnadeKoncernbidrag'],
+        yearCtx,
+        { indent: true, displayMinus: true },
+      ),
+      moneyRow(
+        writer,
+        'Förändring av periodiseringsfonder',
+        'ForandringPeriodiseringsfond',
+        rr['ForandringPeriodiseringsfond'],
+        yearCtx,
+        { indent: true },
+      ),
+      moneyRow(
+        writer,
+        'Förändring av överavskrivningar',
+        'ForandringOveravskrivningar',
+        rr['ForandringOveravskrivningar'],
+        yearCtx,
+        { indent: true },
+      ),
+      moneyRow(
+        writer,
+        'Övriga bokslutsdispositioner',
+        'OvrigaBokslutsdispositioner',
+        rr['OvrigaBokslutsdispositioner'],
+        yearCtx,
+        { indent: true },
+      ),
+    ]
+    // Offsetting items can net to zero. Retain the individual facts and
+    // references whenever either year has a visible line, just as in PDF.
+    if (dispositions.some(Boolean) || hasAmount(totals.bokslutsdispositioner) ||
+        input.referencedSubtotals?.includes('Bokslutsdispositioner')) {
       rows.push(
-        moneyRow(
-          writer,
-          'Erhållna koncernbidrag',
-          'ErhallnaKoncernbidrag',
-          rr['ErhallnaKoncernbidrag'],
-          yearCtx,
-          { indent: true },
-        ),
-        moneyRow(
-          writer,
-          'Lämnade koncernbidrag',
-          'LamnadeKoncernbidrag',
-          rr['LamnadeKoncernbidrag'],
-          yearCtx,
-          { indent: true, displayMinus: true },
-        ),
-        moneyRow(
-          writer,
-          'Förändring av periodiseringsfonder',
-          'ForandringPeriodiseringsfond',
-          rr['ForandringPeriodiseringsfond'],
-          yearCtx,
-          { indent: true },
-        ),
-        moneyRow(
-          writer,
-          'Förändring av överavskrivningar',
-          'ForandringOveravskrivningar',
-          rr['ForandringOveravskrivningar'],
-          yearCtx,
-          { indent: true },
-        ),
-        moneyRow(
-          writer,
-          'Övriga bokslutsdispositioner',
-          'OvrigaBokslutsdispositioner',
-          rr['OvrigaBokslutsdispositioner'],
-          yearCtx,
-          { indent: true },
-        ),
+        sectionRow('Bokslutsdispositioner'),
+        ...dispositions,
         moneyRow(
           writer,
           'Summa bokslutsdispositioner',
@@ -900,62 +939,55 @@ export function generateK2IxbrlDocument(
     const subtotal = (label: string, concept: string, amountValue: ConceptAmount): string =>
       moneyRow(writer, label, concept, amountValue, balCtx, { rowClass: 'subtotal', alwaysShow: true })
 
+    const appendGroup = (
+      rows: string[], heading: string, lines: string[], label: string, concept: string, amount: ConceptAmount,
+    ) => {
+      if (lines.some(Boolean) || hasAmount(amount) || input.referencedSubtotals?.includes(concept) ||
+          (concept === 'LangfristigaSkulder' && noteNumbers(input.noter, concept).length > 0)) {
+        rows.push(heading, ...lines, subtotal(label, concept, amount))
+      }
+    }
+
     const assetRows: string[] = [head('Balansräkning — Tillgångar (kr)')]
     assetRows.push(
       moneyRow(writer, 'Tecknat men ej inbetalt kapital', 'TecknatEjInbetaltKapital', br['TecknatEjInbetaltKapital'], balCtx, {}),
     )
     assetRows.push(sectionRow('Anläggningstillgångar'))
-    if (totals.immateriellaAnlaggningstillgangar.current !== 0 || (totals.immateriellaAnlaggningstillgangar.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Immateriella anläggningstillgångar', 'subsection'))
-      assetRows.push(
-        post('Koncessioner, patent, licenser, varumärken samt liknande rättigheter', 'KoncessionerPatentLicenserVarumarkenLiknandeRattigheter'),
-        post('Hyresrätter och liknande rättigheter', 'HyresratterLiknandeRattigheter'),
-        post('Goodwill', 'Goodwill'),
-        post('Förskott avseende immateriella anläggningstillgångar', 'ForskottImmateriellaAnlaggningstillgangar'),
-        subtotal('Summa immateriella anläggningstillgångar', 'ImmateriellaAnlaggningstillgangar', totals.immateriellaAnlaggningstillgangar),
-      )
-    }
-    if (totals.materiellaAnlaggningstillgangar.current !== 0 || (totals.materiellaAnlaggningstillgangar.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Materiella anläggningstillgångar', 'subsection'))
-      assetRows.push(
-        post('Byggnader och mark', 'ByggnaderMark'),
-        post('Maskiner och andra tekniska anläggningar', 'MaskinerAndraTekniskaAnlaggningar'),
-        post('Inventarier, verktyg och installationer', 'InventarierVerktygInstallationer'),
-        post('Förbättringsutgifter på annans fastighet', 'ForbattringsutgifterAnnansFastighet'),
-        post('Övriga materiella anläggningstillgångar', 'OvrigaMateriellaAnlaggningstillgangar'),
-        post('Pågående nyanläggningar och förskott avseende materiella anläggningstillgångar', 'PagaendeNyanlaggningarForskottMateriellaAnlaggningstillgangar'),
-        subtotal('Summa materiella anläggningstillgångar', 'MateriellaAnlaggningstillgangar', totals.materiellaAnlaggningstillgangar),
-      )
-    }
-    if (totals.finansiellaAnlaggningstillgangar.current !== 0 || (totals.finansiellaAnlaggningstillgangar.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Finansiella anläggningstillgångar', 'subsection'))
-      assetRows.push(
-        post('Andelar i koncernföretag', 'AndelarKoncernforetag'),
-        post('Fordringar hos koncernföretag', 'FordringarKoncernforetagLangfristiga'),
-        post('Andelar i intresseföretag och gemensamt styrda företag', 'AndelarIntresseforetagGemensamtStyrdaForetag'),
-        post('Fordringar hos intresseföretag och gemensamt styrda företag', 'FordringarIntresseforetagGemensamtStyrdaForetagLangfristiga'),
-        post('Ägarintressen i övriga företag', 'AgarintressenOvrigaForetag'),
-        post('Fordringar hos övriga företag som det finns ett ägarintresse i', 'FordringarOvrigaForetagAgarintresseLangfristiga'),
-        post('Andra långfristiga värdepappersinnehav', 'AndraLangfristigaVardepappersinnehav'),
-        post('Lån till delägare eller närstående', 'LanDelagareNarstaende'),
-        post('Andra långfristiga fordringar', 'AndraLangfristigaFordringar'),
-        subtotal('Summa finansiella anläggningstillgångar', 'FinansiellaAnlaggningstillgangar', totals.finansiellaAnlaggningstillgangar),
-      )
-    }
+    appendGroup(assetRows, sectionRow('Immateriella anläggningstillgångar', 'subsection'), [
+      post('Koncessioner, patent, licenser, varumärken samt liknande rättigheter', 'KoncessionerPatentLicenserVarumarkenLiknandeRattigheter'),
+      post('Hyresrätter och liknande rättigheter', 'HyresratterLiknandeRattigheter'),
+      post('Goodwill', 'Goodwill'),
+      post('Förskott avseende immateriella anläggningstillgångar', 'ForskottImmateriellaAnlaggningstillgangar'),
+    ], 'Summa immateriella anläggningstillgångar', 'ImmateriellaAnlaggningstillgangar', totals.immateriellaAnlaggningstillgangar)
+    appendGroup(assetRows, sectionRow('Materiella anläggningstillgångar', 'subsection'), [
+      post('Byggnader och mark', 'ByggnaderMark'),
+      post('Maskiner och andra tekniska anläggningar', 'MaskinerAndraTekniskaAnlaggningar'),
+      post('Inventarier, verktyg och installationer', 'InventarierVerktygInstallationer'),
+      post('Förbättringsutgifter på annans fastighet', 'ForbattringsutgifterAnnansFastighet'),
+      post('Övriga materiella anläggningstillgångar', 'OvrigaMateriellaAnlaggningstillgangar'),
+      post('Pågående nyanläggningar och förskott avseende materiella anläggningstillgångar', 'PagaendeNyanlaggningarForskottMateriellaAnlaggningstillgangar'),
+    ], 'Summa materiella anläggningstillgångar', 'MateriellaAnlaggningstillgangar', totals.materiellaAnlaggningstillgangar)
+    appendGroup(assetRows, sectionRow('Finansiella anläggningstillgångar', 'subsection'), [
+      post('Andelar i koncernföretag', 'AndelarKoncernforetag'),
+      post('Fordringar hos koncernföretag', 'FordringarKoncernforetagLangfristiga'),
+      post('Andelar i intresseföretag och gemensamt styrda företag', 'AndelarIntresseforetagGemensamtStyrdaForetag'),
+      post('Fordringar hos intresseföretag och gemensamt styrda företag', 'FordringarIntresseforetagGemensamtStyrdaForetagLangfristiga'),
+      post('Ägarintressen i övriga företag', 'AgarintressenOvrigaForetag'),
+      post('Fordringar hos övriga företag som det finns ett ägarintresse i', 'FordringarOvrigaForetagAgarintresseLangfristiga'),
+      post('Andra långfristiga värdepappersinnehav', 'AndraLangfristigaVardepappersinnehav'),
+      post('Lån till delägare eller närstående', 'LanDelagareNarstaende'),
+      post('Andra långfristiga fordringar', 'AndraLangfristigaFordringar'),
+    ], 'Summa finansiella anläggningstillgångar', 'FinansiellaAnlaggningstillgangar', totals.finansiellaAnlaggningstillgangar)
     assetRows.push(subtotal('Summa anläggningstillgångar', 'Anlaggningstillgangar', totals.anlaggningstillgangar))
     assetRows.push(sectionRow('Omsättningstillgångar'))
-    if (totals.varulager.current !== 0 || (totals.varulager.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Varulager m.m.', 'subsection'))
-      assetRows.push(
-        post('Råvaror och förnödenheter', 'LagerRavarorFornodenheter'),
-        post('Varor under tillverkning', 'LagerVarorUnderTillverkning'),
-        post('Färdiga varor och handelsvaror', 'LagerFardigaVarorHandelsvaror'),
-        post('Pågående arbete för annans räkning', 'PagaendeArbetenAnnansRakningOmsattningstillgangar'),
-        post('Förskott till leverantörer', 'ForskottTillLeverantorer'),
-        post('Övriga lagertillgångar', 'OvrigaLagertillgangar'),
-        subtotal('Summa varulager m.m.', 'VarulagerMm', totals.varulager),
-      )
-    }
+    appendGroup(assetRows, sectionRow('Varulager m.m.', 'subsection'), [
+      post('Råvaror och förnödenheter', 'LagerRavarorFornodenheter'),
+      post('Varor under tillverkning', 'LagerVarorUnderTillverkning'),
+      post('Färdiga varor och handelsvaror', 'LagerFardigaVarorHandelsvaror'),
+      post('Pågående arbete för annans räkning', 'PagaendeArbetenAnnansRakningOmsattningstillgangar'),
+      post('Förskott till leverantörer', 'ForskottTillLeverantorer'),
+      post('Övriga lagertillgångar', 'OvrigaLagertillgangar'),
+    ], 'Summa varulager m.m.', 'VarulagerMm', totals.varulager)
     assetRows.push(sectionRow('Kortfristiga fordringar', 'subsection'))
     assetRows.push(
       post('Kundfordringar', 'Kundfordringar'),
@@ -967,14 +999,10 @@ export function generateK2IxbrlDocument(
       post('Förutbetalda kostnader och upplupna intäkter', 'ForutbetaldaKostnaderUpplupnaIntakter'),
       subtotal('Summa kortfristiga fordringar', 'KortfristigaFordringar', totals.kortfristigaFordringar),
     )
-    if (totals.kortfristigaPlaceringar.current !== 0 || (totals.kortfristigaPlaceringar.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Kortfristiga placeringar', 'subsection'))
-      assetRows.push(
-        post('Andelar i koncernföretag', 'AndelarKoncernforetagKortfristiga'),
-        post('Övriga kortfristiga placeringar', 'OvrigaKortfristigaPlaceringar'),
-        subtotal('Summa kortfristiga placeringar', 'KortfristigaPlaceringar', totals.kortfristigaPlaceringar),
-      )
-    }
+    appendGroup(assetRows, sectionRow('Kortfristiga placeringar', 'subsection'), [
+      post('Andelar i koncernföretag', 'AndelarKoncernforetagKortfristiga'),
+      post('Övriga kortfristiga placeringar', 'OvrigaKortfristigaPlaceringar'),
+    ], 'Summa kortfristiga placeringar', 'KortfristigaPlaceringar', totals.kortfristigaPlaceringar)
     assetRows.push(sectionRow('Kassa och bank', 'subsection'))
     assetRows.push(
       post('Kassa och bank', 'KassaBankExklRedovisningsmedel', { alwaysShow: true }),
@@ -1006,37 +1034,25 @@ export function generateK2IxbrlDocument(
       subtotal('Summa fritt eget kapital', 'FrittEgetKapital', totals.frittEgetKapital),
       subtotal('Summa eget kapital', 'EgetKapital', totals.egetKapital),
     )
-    if (totals.obeskattadeReserver.current !== 0 || (totals.obeskattadeReserver.previous ?? 0) !== 0) {
-      eqRows.push(sectionRow('Obeskattade reserver'))
-      eqRows.push(
-        post('Periodiseringsfonder', 'Periodiseringsfonder'),
-        post('Ackumulerade överavskrivningar', 'AckumuleradeOveravskrivningar'),
-        post('Övriga obeskattade reserver', 'OvrigaObeskattadeReserver'),
-        subtotal('Summa obeskattade reserver', 'ObeskattadeReserver', totals.obeskattadeReserver),
-      )
-    }
-    if (totals.avsattningar.current !== 0 || (totals.avsattningar.previous ?? 0) !== 0) {
-      eqRows.push(sectionRow('Avsättningar'))
-      eqRows.push(
-        post('Avsättningar för pensioner och liknande förpliktelser enligt lag', 'AvsattningarPensionerLiknandeForpliktelserEnligtLag'),
-        post('Övriga avsättningar för pensioner och liknande förpliktelser', 'OvrigaAvsattningarPensionerLiknandeForpliktelser'),
-        post('Övriga avsättningar', 'OvrigaAvsattningar'),
-        subtotal('Summa avsättningar', 'Avsattningar', totals.avsattningar),
-      )
-    }
-    if (totals.langfristigaSkulder.current !== 0 || (totals.langfristigaSkulder.previous ?? 0) !== 0) {
-      eqRows.push(sectionRow('Långfristiga skulder'))
-      eqRows.push(
-        post('Obligationslån', 'Obligationslan'),
-        post('Checkräkningskredit', 'CheckrakningskreditLangfristig'),
-        post('Övriga skulder till kreditinstitut', 'OvrigaLangfristigaSkulderKreditinstitut'),
-        post('Skulder till koncernföretag', 'SkulderKoncernforetagLangfristiga'),
-        post('Skulder till intresseföretag och gemensamt styrda företag', 'SkulderIntresseforetagGemensamtStyrdaForetagLangfristiga'),
-        post('Skulder till övriga företag som det finns ett ägarintresse i', 'SkulderOvrigaForetagAgarintresseLangfristiga'),
-        post('Övriga skulder', 'OvrigaLangfristigaSkulder'),
-        subtotal('Summa långfristiga skulder', 'LangfristigaSkulder', totals.langfristigaSkulder),
-      )
-    }
+    appendGroup(eqRows, sectionRow('Obeskattade reserver'), [
+      post('Periodiseringsfonder', 'Periodiseringsfonder'),
+      post('Ackumulerade överavskrivningar', 'AckumuleradeOveravskrivningar'),
+      post('Övriga obeskattade reserver', 'OvrigaObeskattadeReserver'),
+    ], 'Summa obeskattade reserver', 'ObeskattadeReserver', totals.obeskattadeReserver)
+    appendGroup(eqRows, sectionRow('Avsättningar'), [
+      post('Avsättningar för pensioner och liknande förpliktelser enligt lag', 'AvsattningarPensionerLiknandeForpliktelserEnligtLag'),
+      post('Övriga avsättningar för pensioner och liknande förpliktelser', 'OvrigaAvsattningarPensionerLiknandeForpliktelser'),
+      post('Övriga avsättningar', 'OvrigaAvsattningar'),
+    ], 'Summa avsättningar', 'Avsattningar', totals.avsattningar)
+    appendGroup(eqRows, sectionRow('Långfristiga skulder'), [
+      post('Obligationslån', 'Obligationslan'),
+      post('Checkräkningskredit', 'CheckrakningskreditLangfristig'),
+      post('Övriga skulder till kreditinstitut', 'OvrigaLangfristigaSkulderKreditinstitut'),
+      post('Skulder till koncernföretag', 'SkulderKoncernforetagLangfristiga'),
+      post('Skulder till intresseföretag och gemensamt styrda företag', 'SkulderIntresseforetagGemensamtStyrdaForetagLangfristiga'),
+      post('Skulder till övriga företag som det finns ett ägarintresse i', 'SkulderOvrigaForetagAgarintresseLangfristiga'),
+      post('Övriga skulder', 'OvrigaLangfristigaSkulder'),
+    ], 'Summa långfristiga skulder', 'LangfristigaSkulder', totals.langfristigaSkulder)
     eqRows.push(sectionRow('Kortfristiga skulder'))
     eqRows.push(
       post('Förskott från kunder', 'ForskottFranKunder'),
@@ -1074,23 +1090,28 @@ export function generateK2IxbrlDocument(
   // ====== Page 5 — noter ======
   {
     const parts: string[] = [pageHeader(input, 5, totalPages), el('h2', {}, 'Noter')]
+    const staffNote = input.noter.find(note => note.staff_average !== undefined)
+      ?? input.noter.find(note => !note.annotation && /medelantal.*anst/i.test(note.title))
     for (const note of input.noter) {
       parts.push(
         el(
           'h3',
           { id: `not-${note.number}` },
-          `Not ${note.number} ${escapeText(note.title)}`,
+          `Not ${note.number} ${escapeText(normalizeAnnualReportText(note.title))}`,
         ),
       )
-      const isPrinciples = /redovisnings.*principer/i.test(note.title)
-      const isMedelantal = /medelantal.*anst/i.test(note.title)
+      const isPrinciples = !note.annotation && /redovisnings.*principer/i.test(note.title)
+      const noteBody = paragraphs(normalizeAnnualReportText(note.body))
+      const isMedelantal = note === staffNote
       if (isPrinciples) {
         parts.push(
-          writer.textHtml('RedovisningsVarderingsprinciper', 'period0', paragraphs(note.body)),
+          writer.textHtml('RedovisningsVarderingsprinciper', 'period0', noteBody),
         )
       } else if (isMedelantal) {
         // Render the FTE figure as tagged facts (TA §2.14) for both years.
         const medel = input.medelantalAnstallda
+        // Older notes can have company-specific text without a structured average.
+        parts.push(noteBody)
         parts.push(
           el(
             'table',
@@ -1126,7 +1147,7 @@ export function generateK2IxbrlDocument(
           ),
         )
       } else {
-        parts.push(paragraphs(note.body))
+        parts.push(noteBody)
       }
     }
     pages.push(el('div', { class: 'ar-page', id: 'ar-page-5' }, parts.join('\n')))
@@ -1234,6 +1255,15 @@ export function generateK2IxbrlDocument(
     body +
     '\n</html>\n'
 
+  // The digital template suppresses some zero-value rows even when the
+  // statement model exposes them. Never publish an orphaned manual reference.
+  for (const note of input.noter) {
+    if (note.annotation?.concept && !xhtml.includes(`href="#not-${note.number}"`)) {
+      const problem = `Not ${note.number} saknar hänvisning från motsvarande post i iXBRL.`
+      if (!options.isDraft) throw new Error(problem)
+      warnings.push(problem)
+    }
+  }
   return { xhtml, warnings }
 }
 
@@ -1248,4 +1278,10 @@ export function embedKontrollsumma(xhtml: string, kontrollsumma: string, algorit
     `<meta name="ixbrl.innehall.kontrollsumman" content="${escapeAttr(kontrollsumma)}"/>\n` +
     `<meta name="ixbrl.innehall.kontrollsumman.algoritm" content="${escapeAttr(algoritm)}"/>\n`
   return xhtml.replace('</head>', meta + '</head>')
+}
+
+/** Read the date placeholder of a generated file. This does not authenticate
+ * the file. Transport must still verify the complete archive byte for byte. */
+export function archivedGenerationDate(xhtml: string): string | null {
+  return /<ix:nonNumeric\b[^>]* id="ID_DATUM_UNDERTECKNANDE_FASTSTALLELSEINTYG"[^>]*>(\d{4}-\d{2}-\d{2})<\/ix:nonNumeric>/.exec(xhtml)?.[1] ?? null
 }

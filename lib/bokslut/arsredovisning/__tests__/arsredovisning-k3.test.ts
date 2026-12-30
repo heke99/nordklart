@@ -10,6 +10,7 @@
  * balance, kassaflöde) so the test can plant deterministic inputs.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { createClient } from '@supabase/supabase-js'
 
 vi.mock('@/lib/reports/income-statement', () => ({
   generateIncomeStatement: vi.fn(),
@@ -30,22 +31,30 @@ vi.mock('@/lib/supabase/fetch-all', () => ({
   fetchAllRows: vi.fn().mockResolvedValue([]),
 }))
 
+import { execFileSync } from 'node:child_process'
+import { renderToBuffer } from '@react-pdf/renderer'
+import { ArsredovisningK3PDF } from '../arsredovisning-k3-pdf'
+import { annualIntegrityProblems } from '../k2-integrity'
 import { buildArsredovisningData } from '../build-data'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
 import { generateBalanceSheet } from '@/lib/reports/balance-sheet'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { generateKassaflodesanalys } from '@/lib/reports/kassaflodesanalys'
 import { listAssets } from '@/lib/bokslut/assets/asset-service'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 
 interface ChainableMock {
   from: ReturnType<typeof vi.fn>
 }
 
 function makeSupabase(opts: {
-  accountingFramework: 'k2' | 'k3'
+  accountingFramework: 'k2' | 'k3' | null
+  liquidation?: boolean | null
+  savedFramework?: 'k2' | 'k3'
   entityType?: string
-  aktiekapital?: number | null
   agmDate?: string | null
+  unavailable?: string
+  annotations?: import('../note-references').AnnualAnnotation[]
 }): ChainableMock {
   const from = vi.fn((table: string) => {
     if (table === 'fiscal_periods') {
@@ -79,11 +88,7 @@ function makeSupabase(opts: {
                 data: {
                   company_name: 'Testbolaget AB',
                   org_number: '556677-8899',
-                  address: { city: 'Stockholm' },
                   entity_type: opts.entityType ?? 'aktiebolag',
-                  aktiekapital: opts.aktiekapital ?? null,
-                  antal_aktier: opts.aktiekapital ? 500 : null,
-                  kvotvarde: opts.aktiekapital ? 100 : null,
                 },
                 error: null,
               }),
@@ -114,8 +119,11 @@ function makeSupabase(opts: {
             eq: () => ({
               maybeSingle: () =>
                 Promise.resolve({
-                  data: opts.agmDate
+                  data: opts.agmDate || opts.savedFramework || opts.liquidation !== undefined
                     ? {
+                        in_liquidation: opts.liquidation,
+                        report_framework: opts.savedFramework,
+                        framework_version: opts.savedFramework ? 'previous' : null,
                         agm_date: opts.agmDate,
                         description: null,
                         important_events: null,
@@ -127,6 +135,30 @@ function makeSupabase(opts: {
             }),
           }),
         }),
+      }
+    }
+    if (opts.unavailable === 'signed_consents' && table === 'arsredovisning_signature_requests') {
+      return {
+        select() { return this }, eq() { return this },
+        order: async () => ({ data: [{ bankid_signature_data: { consent_id: 'signed' } }], error: null }),
+      }
+    }
+    if (table === 'signed_consents') {
+      return {
+        select() { return this }, eq() { return this },
+        in: async () => ({data:null, error:new Error('offline')}),
+      }
+    }
+    if (table === 'arsredovisning_signature_requests' || table === 'year_end_annotations') {
+      return {
+        select() { return this }, eq() { return this }, is() { return this },
+        order: async () => ({ data: table === 'year_end_annotations' ? opts.annotations ?? [] : [], error: table === opts.unavailable ? new Error('offline') : null }),
+      }
+    }
+    if (table === 'year_end_equity_events') {
+      return {
+        select() { return this }, eq() { return this },
+        order: async () => ({ data: [], error: null }),
       }
     }
     if (table === 'employees') {
@@ -258,6 +290,11 @@ function plantStandardReports() {
       delta_varulager: 0,
       delta_kortfristiga_skulder: 0,
       skatt_betald: 0,
+      skatt_aterbetald: 0,
+      justering_realisationsresultat: 0,
+      erhallen_ranta: 0,
+      betald_ranta: 0,
+      erhallen_utdelning: 0,
       total: 300_000,
     },
     investerings: {
@@ -267,6 +304,8 @@ function plantStandardReports() {
     },
     finansierings: {
       delta_lan: 0,
+      upptagna_lan: 0,
+      amorteringar: 0,
       utdelningar: 0,
       nyemission: 0,
       ovriga_finansiering: 0,
@@ -291,6 +330,29 @@ beforeEach(() => {
 })
 
 describe('buildArsredovisningData — K3', () => {
+  it.each(['k2', 'k3'] as const)('uses the year-end 2081 balance in %s without inventing registered particulars', async (accountingFramework) => {
+    const supabase = makeSupabase({ accountingFramework })
+    // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
+    const data = await buildArsredovisningData(supabase, 'co1', 'fp1')
+    const note = data.noter.find(n => n.title === 'Aktiekapital')
+    expect(note?.body.replace(/\s/g, ' ')).toBe('Bokfört aktiekapital på balansdagen uppgår till 50 000 kr.')
+    expect(data.warnings.some(w => w.includes('antal aktier och kvotvärde'))).toBe(true)
+  })
+
+  it.each(['k2','k3'] as const)('Å3 preserves the saved period choice %s when company settings change', async savedFramework => {
+    const supabase = makeSupabase({accountingFramework:savedFramework === 'k2' ? 'k3' : 'k2', savedFramework})
+    // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
+    const data = await buildArsredovisningData(supabase, 'co1', 'fp1')
+    expect(data).toMatchObject({accounting_framework:savedFramework, framework_version:'previous'})
+    expect(Boolean(data.kassaflodesanalys)).toBe(savedFramework === 'k3')
+  })
+
+  it('Å3 stops without a framework instead of assuming K2', async () => {
+    const supabase = makeSupabase({accountingFramework:null})
+    // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
+    await expect(buildArsredovisningData(supabase,'co1','fp1')).rejects.toMatchObject({code:'ANNUAL_FRAMEWORK_REQUIRED'})
+  })
+
   it('records accounting_framework=k3 in the output', async () => {
     const supabase = makeSupabase({ accountingFramework: 'k3' })
     // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient — chainable mock isn't fully typed
@@ -305,6 +367,16 @@ describe('buildArsredovisningData — K3', () => {
     expect(data.kassaflodesanalys).toBeDefined()
     expect(data.kassaflodesanalys?.total_cash_flow).toBe(300_000)
     expect(data.kassaflodesanalys?.reconciliation.is_reconciled).toBe(true)
+    expect(data.warnings.join(' ')).toMatch(/K3-utkast.*färdigställ årsredovisningen utanför Nordklart/)
+  })
+
+  it('Å3 explains the K3 draft requirement without treating it as a statutory duty for every small AB', async () => {
+    const supabase = makeSupabase({ accountingFramework: 'k3' })
+    mockedKassaflode.mockRejectedValueOnce(new Error('Saldon saknas'))
+    // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
+    const result = buildArsredovisningData(supabase, 'co1', 'fp1')
+    await expect(result).rejects.toThrow(/Nordklarts K3-utkast.*2 kap[.] 1 §.*större företag och bostadsrättsföreningar.*mindre aktiebolag/)
+    await expect(result).rejects.not.toThrow(/K3-årsredovisning kan inte upprättas|kör om bokslutet/)
   })
 
   it('includes a separate equity_changes_statement when framework is K3', async () => {
@@ -400,5 +472,351 @@ describe('buildArsredovisningData — K2 byte-equivalence', () => {
     // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
     await buildArsredovisningData(supabase, 'co1', 'fp1')
     expect(mockedKassaflode).not.toHaveBeenCalled()
+  })
+})
+
+it('X2 freezes K2 depreciation policies and roll-forward at fiscal year-end', async () => {
+  const common = { acquisition_cost: 60_000, salvage_value: 0, useful_life_months: 60 }
+  const computer = { ...common, category: 'computer', acquisition_date: '2025-01-01', disposed_at: null }
+  const report = async () => {
+    const db = makeSupabase({ accountingFramework: 'k2', agmDate: '2026-05-01' })
+    const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
+    return data.noter.filter(n => n.title === 'Avskrivningar' || n.title === 'Anläggningstillgångar')
+  }
+  mockedListAssets.mockResolvedValueOnce([computer] as never)
+  const before = await report()
+  mockedListAssets.mockResolvedValueOnce([
+    { ...computer, disposed_at: '2026-02-01' },
+    { ...common, category: 'vehicle', acquisition_date: '2026-03-01', disposed_at: null },
+  ] as never)
+  const after = await report()
+  expect(after).toEqual(before)
+  expect(after).toHaveLength(2)
+  for (const note of after) {
+    expect(note.body).toContain('Datorer')
+    expect(note.body).not.toContain('Fordon')
+  }
+  mockedListAssets.mockResolvedValueOnce([{ ...computer, disposed_at: '2025-12-31' }] as never)
+  expect((await report())[0].body).toContain('Datorer')
+})
+
+it.each(['arsredovisning_signature_requests', 'year_end_annotations'])(
+  'Å4 never treats a failed read of %s as an empty list', async unavailable => {
+    const db = makeSupabase({accountingFramework:'k3',unavailable})
+    await expect(buildArsredovisningData(db as never,'co1','fp1')).rejects.toThrow('offline')
+  },
+)
+
+it('Å4 distinguishes a failed consent lookup from absent signer verification', async () => {
+  const db = makeSupabase({accountingFramework:'k3',unavailable:'signed_consents'})
+  await expect(buildArsredovisningData(db as never,'co1','fp1')).rejects.toThrow('kontroll av undertecknare')
+})
+
+it.each([true, false, null, undefined])('Å4 preserves the liquidation answer for the chosen report (%s)', async liquidation => {
+  const db = makeSupabase({ accountingFramework: 'k3', liquidation })
+  const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
+  expect(data.company.in_liquidation).toBe(liquidation ?? null)
+})
+
+it('Å4 links manual K3 account notes in statement order and preserves unrelated annotations', async () => {
+  const db = makeSupabase({ accountingFramework: 'k3', liquidation: false, annotations: [
+    { target_type: 'account', target_id: '1930', annotation_text: 'Separat bankupplysning.' },
+    { target_type: 'journal_entry', target_id: '1930', annotation_text: 'Verifikation med samma nummer.' },
+    { target_type: 'account', target_id: '3001', annotation_text: 'Upplysning om försäljningen.' },
+    { target_type: 'account', target_id: '1931', annotation_text: 'Okänt konto.' },
+  ] })
+  const annual = await buildArsredovisningData(db as unknown as Parameters<typeof buildArsredovisningData>[0], 'co1', 'fp1')
+  expect(annualIntegrityProblems(annual).map(problem => problem.code)).toEqual(['ANNUAL_NOTE_REFERENCE'])
+  const pdf = await renderToBuffer(ArsredovisningK3PDF({ data: annual, isDraft: true }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain('3001 Försäljning 25% (Not 2)')
+  expect(text).toContain('1930 Bank (Not 3)')
+  expect(text).toContain('Not 3 - 1930 Separat bankupplysning.')
+  expect(text).toContain('Verifikation med samma nummer.')
+})
+
+it('Å4 uses the K3 statement balances for net sales, profit after financial items and equity ratio', async () => {
+  vi.mocked(fetchAllRows).mockResolvedValueOnce([
+    { id: 'fp1', name: '2025', period_start: '2025-01-01', period_end: '2025-12-31' },
+  ])
+  const section = (account_number: string, title: string, amount: number) => ({
+    title, rows: [{ account_number, account_name: title, amount }], subtotal: amount,
+  })
+  mockedIncomeStatement.mockResolvedValue({
+    revenue_sections: [
+      section('3001', 'Försäljning', 500000), section('3730', 'Rabatter', -10000),
+      section('3800', 'Aktiverat arbete', 30000), section('3990', 'Övriga rörelseintäkter', 60000),
+    ],
+    total_revenue: 580000,
+    expense_sections: [section('4010', 'Inköp', 200000)], total_expenses: 200000,
+    financial_sections: [
+      section('8310', 'Ränteintäkter', 4000), section('8811', 'Bokslutsdispositioner', -30000),
+      section('8910', 'Skatter och årets resultat', -54000),
+    ],
+    total_financial: -80000, net_result: 300000, period: { start:'2025-01-01', end:'2025-12-31' },
+  })
+  const db = makeSupabase({ accountingFramework: 'k3' })
+  const data = await buildArsredovisningData(db as unknown as Parameters<typeof buildArsredovisningData>[0], 'co1', 'fp1')
+  expect(data.forvaltningsberattelse.flerarsoversikt).toMatchObject([
+    { year: '2025', net_revenue: 490000, result_after_financial: 384000, soliditet_pct: 100 },
+  ])
+  expect(mockedIncomeStatement).toHaveBeenCalledTimes(1)
+  const pdf = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  // pdftotext can interleave the diagonal UTKAST watermark with the year.
+  expect(text).toContain('490 000 384 000 100,0')
+  expect(text).toContain('Resultat efter finansiella poster 384 000')
+  expect(text).toContain('Resultat före skatt 354 000')
+  expect(text).toContain('Årets resultat 300 000')
+})
+
+it('Å4 uses the actual K2 schedule amounts, methods and exact months in the asset notes', async () => {
+  const common = { salvage_value: 0, acquisition_date: '2025-01-01', disposed_at: null }
+  mockedListAssets.mockResolvedValueOnce([
+    { ...common, id: 'a', category: 'computer', depreciation_method: 'linear', acquisition_cost: 60_000, useful_life_months: 60 },
+    { ...common, id: 'b', category: 'vehicle', depreciation_method: 'declining_balance_30',
+      acquisition_date: '2024-01-01', acquisition_cost: 100_000, useful_life_months: 60 },
+    { ...common, id: 'c', category: 'equipment', depreciation_method: 'linear', acquisition_cost: 36_000, useful_life_months: 18 },
+  ] as never)
+  const { fetchAllRows: load } = await vi.importActual<typeof import('@/lib/supabase/fetch-all')>('@/lib/supabase/fetch-all')
+  vi.mocked(fetchAllRows).mockResolvedValueOnce([]).mockImplementationOnce(load)
+  const schedules = [
+    { asset_id: 'a', planned_depreciation: '12000.00', entry: { id: 'entry0', status: 'posted', reversed_by_id: null, entry_date: '2025-12-31' } },
+    { asset_id: 'b', planned_depreciation: 30000, entry: [{ id: 'entry1', status: 'posted', reversed_by_id: null, entry_date: '2024-12-31' }] },
+    { asset_id: 'b', planned_depreciation: 21000, entry: { id: 'entry2', status: 'posted', reversed_by_id: null, entry_date: '2025-12-31' } },
+    { asset_id: 'c', planned_depreciation: 24000, entry: { id: 'entry3', status: 'posted', reversed_by_id: null, entry_date: '2025-12-31' } },
+  ]
+  const transport = vi.fn(async (_url: string | Request | URL) => Response.json(schedules))
+  const local = createClient('http://127.0.0.1', 'synthetic', {
+    auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: transport },
+  })
+  const mock = makeSupabase({ accountingFramework: 'k2' }) as unknown as Parameters<typeof buildArsredovisningData>[0]
+  const db = { from: (table: string) => table === 'depreciation_schedules' ? local.from(table) : mock.from(table) }
+  const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
+  expect(transport).toHaveBeenCalledOnce()
+  const filters = new URL(String(transport.mock.calls[0][0])).searchParams
+  expect(filters.get('select')).toContain('entry:journal_entries!inner')
+  expect(filters.get('company_id')).toBe('eq.co1')
+  expect(filters.get('entry.company_id')).toBe('eq.co1')
+  expect(filters.get('entry.status')).toBe('in.(posted,reversed)')
+  expect(filters.get('entry.or')).toBe('(entry_date.lte.2025-12-31,status.eq.reversed)')
+  expect(filters.get('order')).toBe('id.asc')
+  expect(data.noter.find(note => note.title === 'Anläggningstillgångar')!.body).not.toContain('-0 kr')
+  const policy = data.noter.find(note => note.title === 'Avskrivningar')!.body
+  expect.soft(policy).toContain('18 månader')
+  expect.soft(policy).toContain('30 %')
+  const rows = data.noter.find(note => note.title === 'Anläggningstillgångar')!.asset_rollforward!
+  expect.soft(rows.find(row => row.category === 'computer')).toMatchObject({ aretsAvskrivning: 12000, ubRedovisat: 48000 })
+  expect.soft(rows.find(row => row.category === 'vehicle')).toMatchObject({ ibAck: 30000, aretsAvskrivning: 21000, ubRedovisat: 49000 })
+  expect.soft(rows.find(row => row.category === 'equipment')).toMatchObject({ aretsAvskrivning: 24000, ubRedovisat: 12000 })
+})
+
+it('Å4 skiljer ett avstämt K2-nyckeltal från en verifierad K3-kolumn och behåller utkastspärren', async () => {
+  const { validData } = await import('./annual-fixture')
+  const { finalizeAnnualReport } = await import('../version-service')
+  const prior = validData()
+  const years = [
+    { id: 'fp0', name: '2024', period_start: '2024-01-01', period_end: '2024-12-31' },
+    { id: 'fp1', name: '2025', period_start: '2025-01-01', period_end: '2025-12-31', previous_period_id: 'fp0' },
+  ]
+  const priorOverview = { ...prior.forvaltningsberattelse.flerarsoversikt[0], year: '2024' }
+  const snapshots = [{
+    id: 'snapshot', source_fiscal_period_id: 'fp0', source_type: 'final_report_snapshot',
+    source_label: 'K2 2024', formal_report_snapshot: prior.formal_report, overview_snapshot: [priorOverview],
+    verified_by: 'user', verified_at: '2025-04-15',
+  }]
+  const mock = makeSupabase({ accountingFramework: 'k3' }) as unknown as Parameters<typeof buildArsredovisningData>[0]
+  const local = createClient('http://127.0.0.1', 'synthetic', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async input => {
+        const { pathname, searchParams } = new URL(String(input))
+        if (pathname.endsWith('/annual_report_projects')) {
+          return Response.json({ annual_report_locked: false, document_revision: 1 })
+        }
+        if (pathname.endsWith('/annual_report_comparative_snapshots')) return Response.json(snapshots)
+        if (pathname.endsWith('/fiscal_periods')) {
+          return searchParams.get('id') === 'eq.fp0' ? Response.json([years[0]]) :
+            Response.json({ ...years[1], is_closed: true, ledger_locked: true, closing_entry_id: 'closing' })
+        }
+        throw new Error('Oväntad tabell')
+      },
+    },
+  })
+  const rpc = vi.fn(async () => ({ error: null }))
+  const db = {
+    from: (table: string) => ['fiscal_periods', 'annual_report_comparative_snapshots', 'annual_report_projects'].includes(table)
+      ? local.from(table) : mock.from(table),
+    rpc,
+  }
+  vi.mocked(fetchAllRows).mockResolvedValueOnce(years)
+  const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
+  expect(data.forvaltningsberattelse.flerarsoversikt[0]).toEqual(priorOverview)
+  expect(data.prior_period).toMatchObject({ name: '2024', source_type: null, verified_at: null, verified_by: null })
+  expect(data.resultatrakning.every(row => row.prior_amount == null)).toBe(true)
+  expect(data.warnings).toContainEqual(expect.stringContaining('K3-utkastet saknar fullständiga jämförelsetal för 2024'))
+  expect(mockedIncomeStatement).toHaveBeenCalledOnce()
+  expect(mockedBalanceSheet).toHaveBeenCalledOnce()
+  vi.mocked(fetchAllRows).mockResolvedValueOnce(years)
+  await expect(finalizeAnnualReport(db as never, 'user', 'co1', 'fp1')).rejects.toMatchObject({
+    name: 'AnnualReportFinalizationError',
+    report: { preflight_status: 'failed', issues: expect.arrayContaining([
+      expect.objectContaining({ code: 'K3_COMPARATIVES_MISSING', severity: 'blocking' }),
+      expect.objectContaining({ code: 'K3_DIGITAL_SUBMISSION_NOT_SUPPORTED', severity: 'blocking' }),
+    ]) },
+  })
+  expect(rpc).toHaveBeenCalledOnce()
+  expect(rpc).toHaveBeenCalledWith('record_annual_report_preflight', expect.anything())
+})
+
+describe('Å3 saved annual decisions after a company default change', () => {
+  // Exercise the real read, merge, PostgREST projection and report builder.
+  // Simulate persistence and ledger data. No database or network is used.
+  async function scenario(year: string, initialFramework: 'k2' | 'k3') {
+    const { upsertNarrative } = await import('../narrative-service')
+    const settings = { accountingFramework: initialFramework }
+    const mock = makeSupabase(settings) as unknown as Parameters<typeof buildArsredovisningData>[0]
+    const period = {
+      id: 'fp1', name: year, period_start: year + '-01-01', period_end: year + '-12-31',
+      is_closed: true, ledger_locked: true, closing_entry_id: 'closed', previous_period_id: null,
+    }
+    const answers = {
+      entity: 'private_ab', history: 'first', groupRole: 'standalone', regulatedMarket: false,
+      specialRegulated: false, foreignBranch: false, shareBasedPurchases: false,
+      compoundInstruments: false, crypto: 'none', articlesRequireAudit: false,
+      registeredAuditorAtYearEnd: false, voluntaryAuditorForYear: false,
+      periodStart: period.period_start, periodEnd: period.period_end,
+    } as const
+    const version = year === '2025' ? 'previous' : 'new'
+    const row: Record<string, unknown> = {}
+    const writes: Record<string, unknown>[] = []
+    const local = createClient('http://127.0.0.1', 'synthetic', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: async (url, init) => {
+        const { pathname, searchParams } = new URL(String(url))
+        if (pathname.endsWith('/fiscal_periods')) return Response.json(period)
+        if (!pathname.endsWith('/arsredovisning_narratives')) throw new Error('Oväntad tabell')
+        const projection = searchParams.get('select')?.split(',')
+        expect(projection).toEqual(expect.arrayContaining(['report_framework', 'framework_assessment', 'framework_version']))
+        if (init?.method === 'POST') {
+          const values = JSON.parse(String(init.body))
+          writes.push(values)
+          expect(values).toMatchObject({ company_id: 'co1', fiscal_period_id: 'fp1' })
+          expect(searchParams.get('on_conflict')).toBe('company_id,fiscal_period_id')
+          Object.assign(row, values)
+          return Response.json(row)
+        }
+        expect(searchParams.get('company_id')).toBe('eq.co1')
+        expect(searchParams.get('fiscal_period_id')).toBe('eq.fp1')
+        return Response.json(Object.keys(row).length ? [row] : [])
+      } },
+    })
+    const db = { from: (table: string) => ['fiscal_periods', 'arsredovisning_narratives'].includes(table)
+      ? local.from(table) : mock.from(table) } as typeof mock
+    const save = (changes: Parameters<typeof upsertNarrative>[4]) => upsertNarrative(db, 'co1', 'user', 'fp1', changes)
+    const read = () => buildArsredovisningData(db, 'co1', 'fp1')
+    const blocked = async () => annualIntegrityProblems(await read()).some(p => p.code === 'FRAMEWORK_ASSESSMENT_REQUIRED')
+    await save({ report_framework: initialFramework, framework_version: version, framework_assessment: answers })
+    settings.accountingFramework = initialFramework === 'k2' ? 'k3' : 'k2'
+    return { save, read, blocked, row, answers, version, writes, period, db } as const
+  }
+
+  it.each([
+    ['2025', 'k2'], ['2026', 'k2'], ['2025', 'k3'], ['2026', 'k3'],
+  ] as const)('reads %s %s after changing the default and editing a disclosure', async (year, framework) => {
+    const { save, read, blocked, answers, version, writes } = await scenario(year, framework)
+    await save({ securities_pledged: 'Företagsinteckning' })
+    for (const key of ['report_framework', 'framework_assessment', 'framework_version']) {
+      expect(writes.at(-1)).not.toHaveProperty(key)
+    }
+    const data = await read()
+    expect(data).toMatchObject({
+      accounting_framework: framework, framework_version: version, framework_assessment: answers,
+      disclosures: { securities_pledged: 'Företagsinteckning' },
+    })
+    expect(Boolean(data.kassaflodesanalys)).toBe(framework === 'k3')
+    if (framework === 'k2') expect(await blocked()).toBe(false)
+  })
+
+  it.each([['2025', 0], ['2026', 100]] as const)('Å3/Å4 builds a first year in %s without inventing comparisons', async (year, result) => {
+    const { read, save, period, db } = await scenario(year, 'k2')
+    await save({ in_liquidation: false, resultatdisposition: 'Hela resultatet balanseras.' })
+    vi.mocked(fetchAllRows).mockResolvedValueOnce([period])
+    const balance = (account_number: string, net: number) => ({
+      account_number, account_name: account_number, account_class: Number(account_number[0]),
+      opening_debit: 0, opening_credit: 0, period_debit: Math.max(0, net), period_credit: Math.max(0, -net),
+      closing_debit: Math.max(0, net), closing_credit: Math.max(0, -net),
+    })
+    mockedTrialBalance.mockImplementation(async (_db, _company, _period, opts) => ({
+      rows: [balance('1930', 25000 + result), balance('2081', -25000), balance(opts?.excludeYearEndClosing ? '3001' : '2099', -result)],
+      totalDebit: 25000 + result, totalCredit: 25000 + result, isBalanced: true,
+    }))
+    const annualReport = await read()
+    expect(annualIntegrityProblems(annualReport)).toEqual([])
+    expect(annualReport.prior_period).toBeNull()
+    const model = annualReport.formal_report!
+    for (const section of [model.rr, model.br, model.totals]) {
+      expect(Object.values(section).every(value => value.previous === null)).toBe(true)
+    }
+    const { buildIxbrlInput } = await import('../../ixbrl/build-input')
+    const { digitalIntegrityProblems } = await import('../k2-integrity')
+    const source = createClient('http://127.0.0.1', 'synthetic', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: async (url, init) => {
+        const table = new URL(String(url)).pathname.split('/').at(-1)
+        if (table === 'fiscal_periods') return Response.json(new Headers(init?.headers).get('accept')?.includes('object') ? period : [period])
+        if (table === 'employees') return Response.json([])
+        if (table === 'year_end_runs') return Response.json([{preview_id: 'approved'}])
+        if (table === 'year_end_profit_dispositions') return Response.json([{
+          proposed_dividend: 0, free_equity: result, current_year_result: result, carried_forward: result,
+        }])
+        throw new Error('Oväntad tabell')
+      } },
+    })
+    const digitalDb = { from: (table: string) => table === 'arsredovisning_signature_requests'
+      ? db.from(table) : source.from(table) } as typeof db
+    const ix = await buildIxbrlInput(digitalDb, 'co1', period.id, { annualReport })
+    expect(digitalIntegrityProblems(ix)).toEqual([])
+    expect(ix.medelantalAnstallda.previous).toBeNull()
+    expect(ix.previousPeriod).toBeNull()
+    expect(ix.isFirstFiscalYear).toBe(true)
+    expect.soft(annualReport.warnings.join(' ')).not.toContain('Importera föregående')
+    expect(annualReport.forvaltningsberattelse.egen_kapital_changes).toMatchObject([
+      { row_kind: 'result', amount: ix.forvaltningsberattelse.egetKapital.aretsResultatRorelse },
+      { row_kind: 'closing', amount: 25000 + result },
+    ])
+  })
+
+  it('Å3 still requests prior equity when the first year is unconfirmed', async () => {
+    const { read, row, period } = await scenario('2025', 'k2')
+    vi.mocked(fetchAllRows).mockResolvedValueOnce([period])
+    row.framework_assessment = null
+    const annualReport = await read()
+    expect(annualReport.warnings.join(' ')).toContain('Importera föregående')
+    expect(annualReport.forvaltningsberattelse.egen_kapital_changes).toMatchObject([{ row_kind: 'closing' }])
+  })
+
+  it('keeps an old assessment without a framework open when the company default becomes K2', async () => {
+    const { read, row, blocked, answers } = await scenario('2025', 'k3')
+    row.report_framework = null
+    expect((await read()).framework_assessment).toEqual(answers)
+    expect(await blocked()).toBe(true)
+  })
+
+  it('does not silently approve K2 on a framework-only change from K3', async () => {
+    const { save, blocked, answers, version } = await scenario('2026', 'k3')
+    await save({ report_framework: 'k2' })
+    expect(await blocked()).toBe(true)
+    await save({ report_framework: 'k2', framework_assessment: answers, framework_version: version })
+    expect(await blocked()).toBe(false)
+  })
+
+  it.each(['2025', '2026'])('leaves old unanswered auditor questions open in %s', async year => {
+    const { save, blocked, row, answers, version } = await scenario(year, 'k2')
+    delete (row.framework_assessment as Record<string, unknown>).voluntaryAuditorForYear
+    await save({ securities_pledged: 'Företagsinteckning' })
+    expect(await blocked()).toBe(true)
+    await save({ report_framework: 'k2', framework_assessment: answers, framework_version: version })
+    expect(await blocked()).toBe(false)
   })
 })

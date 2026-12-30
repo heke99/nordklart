@@ -1,0 +1,8 @@
+plan	version	lookup_key	sek_ore	interval	trial_days	tax_behavior	test_tax_code	mode	subtotal_ore	automatic_tax	status	payment_status	se_tax_ore	reason
+agency_plus	1	nordklart_test_agency_plus_v1	199900	month	14	exclusive	txcd_10103001	subscription	0	true	open	unpaid	0	not_collecting
+agency_pro	1	nordklart_test_agency_pro_v1	399900	month	14	exclusive	txcd_10103001	subscription	0	true	open	unpaid	0	not_collecting
+agency_start	1	nordklart_test_agency_start_v1	79900	month	14	exclusive	txcd_10103001	subscription	0	true	open	unpaid	0	not_collecting
+company_plus	2	nordklart_test_company_plus_v2	99900	month	14	exclusive	txcd_10103001	subscription	0	true	open	unpaid	0	not_collecting
+company_pro	2	nordklart_test_company_pro_v2	139900	month	14	exclusive	txcd_10103001	subscription	0	true	open	unpaid	0	not_collecting
+company_start	2	nordklart_test_company_start_v2	79900	month	14	exclusive	txcd_10103001	subscription	0	true	open	unpaid	0	not_collecting
+year_end_one_time	1	nordklart_test_year_end_one_time_v1	249500	one_time	0	exclusive	txcd_10103001	payment	249500	true	open	unpaid	0	not_collecting

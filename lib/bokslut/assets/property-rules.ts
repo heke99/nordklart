@@ -6,6 +6,7 @@ export type AccountingDepreciationModel = 'k2_single_unit' | 'k3_components' | '
 export interface AssetPropertyInput {
   category: Asset['category']
   acquisition_cost: number
+  salvage_value?: number
   useful_life_months?: number | null
   asset_subtype?: string | null
   property_kind?: PropertyKind | null
@@ -50,6 +51,10 @@ export function validateAssetPropertyRules(input: AssetPropertyInput, accounting
   const building = Number(input.building_value ?? 0)
   const business = input.business_use_percentage ?? 100
   const privateUse = input.private_use_percentage ?? 0
+
+  if ((input.salvage_value ?? 0) > Math.min(acquisition, depreciableBaseForAsset(input))) {
+    errors.push('Restvärdet får inte överstiga tillgångens avskrivningsunderlag.')
+  }
 
   if (business < 0 || business > 100 || privateUse < 0 || privateUse > 100) {
     errors.push('business_use_percentage och private_use_percentage måste ligga mellan 0 och 100.')

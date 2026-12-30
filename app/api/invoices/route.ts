@@ -1,5 +1,6 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { creditAmounts, creditItemsFor } from '@/lib/invoices/credit-note'
 import { NextResponse } from 'next/server'
-import { roundOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { eventBus } from '@/lib/events'
 import { ensureInitialized } from '@/lib/init'
@@ -29,7 +30,7 @@ export const GET = withRouteContext(
       .from('invoices')
       .select('*, customer:customers(*)', { count: 'exact' })
       .eq('company_id', companyId)
-      .order('invoice_date', { ascending: false })
+      .order('invoice_date', { ascending: false }).order('id')
       .range(offset, offset + limit - 1)
 
     if (status) {
@@ -101,9 +102,13 @@ export const POST = withRouteContext(
       .select('*')
       .eq('id', invoiceInput.customer_id)
       .eq('company_id', companyId!)
+      .is('archived_at', null)
       .single()
 
-    if (customerError || !customer) {
+    if (customerError && customerError.code !== 'PGRST116') {
+      return errorResponse(customerError, log, { requestId })
+    }
+    if (!customer) {
       return errorResponseFromCode('INVOICE_CUSTOMER_NOT_FOUND', log, {
         requestId,
         details: { customerId: invoiceInput.customer_id },
@@ -145,6 +150,7 @@ export const POST = withRouteContext(
         company_id: companyId,
         invoice_number: invoiceNumber,
         ...build.invoiceFields,
+        reminder_fee_agreed: invoiceInput.reminder_fee_agreed === true,
       })
       .select()
       .single()
@@ -269,7 +275,7 @@ async function createCreditNote(
     return errorResponseFromCode('INVOICE_CREDIT_ORIGINAL_NOT_FOUND', log, { requestId })
   }
 
-  if (originalInvoice.document_type && originalInvoice.document_type !== 'invoice') {
+  if (originalInvoice.credited_invoice_id || (originalInvoice.document_type && originalInvoice.document_type !== 'invoice')) {
     return errorResponseFromCode('INVOICE_CREDIT_NOT_INVOICE', log, {
       requestId,
       details: { documentType: originalInvoice.document_type },
@@ -289,6 +295,7 @@ async function createCreditNote(
 
   const creditNoteNumber = `KR-${originalInvoice.invoice_number}`
 
+  const today = stockholmToday()
   const { data: creditNote, error: creditNoteError } = await supabase
     .from('invoices')
     .insert({
@@ -296,18 +303,13 @@ async function createCreditNote(
       company_id: companyId,
       customer_id: originalInvoice.customer_id,
       invoice_number: creditNoteNumber,
-      invoice_date: new Date().toISOString().split('T')[0],
-      due_date: new Date().toISOString().split('T')[0],
+      invoice_date: today,
+      due_date: today,
       delivery_date: originalInvoice.delivery_date ?? null,
       currency: originalInvoice.currency,
       exchange_rate: originalInvoice.exchange_rate,
       exchange_rate_date: originalInvoice.exchange_rate_date,
-      subtotal: -Math.abs(originalInvoice.subtotal),
-      subtotal_sek: originalInvoice.subtotal_sek ? -Math.abs(originalInvoice.subtotal_sek) : null,
-      vat_amount: -Math.abs(originalInvoice.vat_amount),
-      vat_amount_sek: originalInvoice.vat_amount_sek ? -Math.abs(originalInvoice.vat_amount_sek) : null,
-      total: -Math.abs(originalInvoice.total),
-      total_sek: originalInvoice.total_sek ? -Math.abs(originalInvoice.total_sek) : null,
+      ...creditAmounts(originalInvoice),
       vat_treatment: originalInvoice.vat_treatment,
       vat_rate: originalInvoice.vat_rate,
       moms_ruta: originalInvoice.moms_ruta,
@@ -321,55 +323,20 @@ async function createCreditNote(
     .select()
     .single()
 
-  if (creditNoteError) {
-    log.error('credit note insert failed', creditNoteError)
+  if (creditNoteError || !creditNote) {
+    log.error('credit note insert failed', creditNoteError ?? new Error('Empty credit note'))
     return errorResponseFromCode('INVOICE_CREATE_INSERT_FAILED', log, {
       requestId,
-      details: { pgCode: creditNoteError.code, pgMessage: creditNoteError.message },
+      details: { pgCode: creditNoteError?.code, pgMessage: creditNoteError?.message },
     })
   }
 
-  const creditNoteItems = (originalInvoice.items || []).map((item: { sort_order: number; line_type?: 'product' | 'text'; description: string; quantity: number; unit: string; unit_price: number; line_total: number; vat_rate?: number; vat_amount?: number; revenue_account?: string | null; article_id?: string | null; accrual_period_start?: string | null; accrual_period_end?: string | null; accrual_balance_account?: string | null }) => ({
-    invoice_id: creditNote.id,
-    sort_order: item.sort_order,
-    line_type: item.line_type ?? 'product',
-    description: item.description,
-    quantity: -Math.abs(item.quantity),
-    unit: item.unit,
-    unit_price: item.unit_price,
-    line_total: -Math.abs(item.line_total),
-    // Credit-note VAT must mirror the ORIGINAL invoice's VAT (ML 17 kap
-    // 24 § — a kreditfaktura reverses the original tax). Items missing a
-    // per-line rate (legacy rows) inherit the invoice-level rate — never a
-    // blind 0% which would leave output VAT standing on the reversed sale.
-    vat_rate: item.vat_rate ?? originalInvoice.vat_rate ?? 0,
-    vat_amount: -(
-      item.vat_amount != null
-        ? Math.abs(item.vat_amount)
-        : roundOre(
-            Math.abs(item.line_total) * ((item.vat_rate ?? originalInvoice.vat_rate ?? 0) / 100),
-          )
-    ),
-    // Carry the original's per-line revenue-account override so the reversal
-    // hits the SAME account it originally credited (e.g. 3041, not the
-    // VAT-derived 3001) — otherwise the override account keeps a dangling
-    // balance. article_id is preserved for the usage history.
-    revenue_account: item.revenue_account ?? null,
-    article_id: item.article_id ?? null,
-    // Same reasoning for periodiserade lines: the credit-note verifikat must
-    // reverse against the 29xx interim account the original credited, not the
-    // revenue account. generatePerRateLines reads these fields to substitute.
-    // No schedule is ever created for a credit note (only send/mark-sent
-    // create schedules); the original's schedule is cancelled below.
-    accrual_period_start: item.accrual_period_start ?? null,
-    accrual_period_end: item.accrual_period_end ?? null,
-    accrual_balance_account: item.accrual_balance_account ?? null,
-  }))
+  const creditNoteItems = creditItemsFor(originalInvoice).map(item => ({ ...item, invoice_id: creditNote.id }))
 
   const { error: itemsError } = await supabase.from('invoice_items').insert(creditNoteItems)
 
   if (itemsError) {
-    await supabase.from('invoices').delete().eq('id', creditNote.id)
+    await supabase.from('invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
     log.error('credit note items insert failed; rolled back', itemsError, {
       creditNoteId: creditNote.id,
     })
@@ -379,17 +346,26 @@ async function createCreditNote(
     })
   }
 
-  const { data: completeCreditNote } = await supabase
+  const { data: completeCreditNote, error: readError } = await supabase
     .from('invoices')
     .select('*, customer:customers(*), items:invoice_items(*)')
     .eq('id', creditNote.id)
+    .eq('company_id', companyId)
     .single()
 
-  const { data: creditNoteSettings } = await supabase
+  const { data: creditNoteSettings, error: settingsError } = await supabase
     .from('company_settings')
     .select('entity_type, accounting_method')
     .eq('company_id', companyId)
     .single()
+
+  if (readError || !completeCreditNote || settingsError || !creditNoteSettings) {
+    log.error('Could not reload credit note or settings', readError ?? settingsError ?? new Error('Missing credit data'))
+    // No voucher has been written. The invoice FK cascades to its own items.
+    const { error: rollbackError } = await supabase.from('invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
+    if (rollbackError) return errorResponse(rollbackError, log, { requestId })
+    return errorResponseFromCode('INVOICE_CREDIT_BOOKING_FAILED', log, { requestId })
+  }
 
   const entityType = (creditNoteSettings?.entity_type as EntityType) || 'enskild_firma'
   const accountingMethod = (creditNoteSettings?.accounting_method as AccountingMethod) || 'accrual'
@@ -411,6 +387,8 @@ async function createCreditNote(
         completeCreditNote as Invoice,
         entityType,
         completeCreditNote.customer?.name,
+        undefined,
+        originalInvoice,
       )
       if (!journalEntry) throw new Error('Ingen verifikation skapades.')
       journalEntryId = journalEntry.id

@@ -33,14 +33,8 @@ interface AccountingFrameworkFormProps {
  * K2/K3 selector for AB. Lives on the bookkeeping settings page. Renders nothing
  * for non-AB entities — the parent gates this component by entity_type.
  *
- * UX rules (regulatory area — kept in Swedish):
- *   - Default is K2 (matches the column default and BFNAR 2016:10 baseline).
- *   - Switching K2 → K3 fires a confirmation dialog. The recommendation per
- *     BFN is that the choice is permanent for the company once made; we
- *     surface that as a warning, not a block, so the user can still revert.
- *   - The save is its own request (PATCH /api/company/current) — separate
- *     from /api/settings because the column lives on companies, not on
- *     company_settings.
+ * This company default does not establish K2 eligibility. Saved annual
+ * reports retain their period-specific choice and assessment.
  */
 export function AccountingFrameworkForm({ current, onSaved }: AccountingFrameworkFormProps) {
   const { toast } = useToast()
@@ -70,8 +64,8 @@ export function AccountingFrameworkForm({ current, onSaved }: AccountingFramewor
         title: 'Sparat',
         description:
           next === 'k3'
-            ? 'Bolaget redovisar nu enligt K3 (BFNAR 2012:1).'
-            : 'Bolaget redovisar nu enligt K2 (BFNAR 2016:10).',
+            ? 'K3 är valt i företagsinställningarna. Årsredovisningen behöver färdigställas externt.'
+            : 'K2 är valt i företagsinställningarna. Kontrollera att bolaget får använda K2 för aktuellt år.',
       })
       onSaved?.(next)
     } catch {
@@ -116,15 +110,15 @@ export function AccountingFrameworkForm({ current, onSaved }: AccountingFramewor
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="k2">K2 (BFNAR 2016:10) — mindre företag</SelectItem>
-            <SelectItem value="k3">K3 (BFNAR 2012:1) — större företag</SelectItem>
+            <SelectItem value="k3">K3 (BFNAR 2012:1) — utkast i Nordklart</SelectItem>
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          K2 är standard för mindre bolag och innebär förenklade regler. K3 krävs när
-          bolaget når två av tre tröskelvärden (nettoomsättning &gt; 80 MSEK, tillgångar
-          &gt; 40 MSEK, eller fler än 50 anställda). K3 ställer högre krav: kassaflödesanalys,
-          komponentavskrivning på materiella anläggningstillgångar och redovisning av
-          uppskjuten skatt på obeskattade reserver (79,4 % eget kapital / 20,6 % skuld).
+          Pröva K2 för varje räkenskapsår. Bolaget räknas som större om minst två av samma
+          gränsvärden överskrids under vart och ett av de två senaste räkenskapsåren.
+          Gränserna är 50 anställda i medeltal, 40 miljoner kr i balansomslutning och
+          80 miljoner kr i nettoomsättning. Kontrollera även reglerad handel, koncernförhållanden
+          och särskilda K2-hinder. Även mindre aktiebolag kan behöva använda K3.
         </p>
       </div>
 
@@ -139,11 +133,13 @@ export function AccountingFrameworkForm({ current, onSaved }: AccountingFramewor
             <DialogTitle>Byta till K3?</DialogTitle>
             <DialogDescription className="space-y-2 pt-2">
               <span className="block">
-                K3 medför löpande att kassaflödesanalys upprättas, komponentavskrivning
-                används och uppskjuten skatt redovisas separat (konto 2240 / 8940).
+                Nordklart ger ett K3-utkast med kassaflödesanalys. Färdigställ årsredovisningen
+                utanför Nordklart. Valet av K3 medför i sig inget krav på kassaflödesanalys
+                för mindre aktiebolag.
               </span>
               <span className="block">
-                Bytet är permanent enligt rekommendation. Fortsätt?
+                Kontrollera övergångsreglerna innan du byter. Ett sparat regelval för ett
+                enskilt räkenskapsår ligger kvar. Vill du byta företagsinställningen?
               </span>
             </DialogDescription>
           </DialogHeader>

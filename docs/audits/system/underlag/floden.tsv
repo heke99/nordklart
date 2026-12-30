@@ -1,0 +1,45 @@
+Test	Status	Metod	Sökväg	HTTP	Förväntat	Utfall	ms	Spår-ID
+customers.list	FAIL	GET	/api/customers	200	1201	1000	399	req_1f51e2da-2379-43bd-8a99-fd579e3cf0f2
+customers.csv	PASS	GET	/api/export/customers	200	1201	1201	395	req_79414e50-3e0b-4111-b32d-692fad867456
+suppliers.list	FAIL	GET	/api/suppliers	200	1201	1000	293	req_dfdcdd43-fb9b-4b71-843d-663db1c0dc31
+suppliers.csv	PASS	GET	/api/export/suppliers	200	1201	1201	427	req_b3a01c48-5622-4dd9-9df8-746303ae7d43
+articles.list	FAIL	GET	/api/articles	200	1201	1000	765	req_feb38e6f-2c22-4b17-a349-5de2e89eb061
+articles.csv	PASS	GET	/api/export/articles	200	1201	1201	1167	req_f68179a7-af65-41be-855d-c4104f107ac2
+create.suppliers	PASS	POST	/api/suppliers	200	Audit suppliers	Audit suppliers	524	req_5db3971e-e228-40b5-a9e3-087926d61ff5
+suppliers.persist	PASS		/api/suppliers		1	1		—
+create.articles	PASS	POST	/api/articles	200	Audit articles	Audit articles	341	req_96424b37-9cbf-42c9-be48-6c06908a5528
+articles.persist	PASS		/api/articles		1	1		—
+series.true	FAIL	GET	/api/bookkeeping/journal-entries	200	[60,50]	[0,0]	221	req_b9dca712-5b66-46e5-a336-9e591b4481a9
+series.false	PASS	GET	/api/bookkeeping/journal-entries	200	[60,50]	[60,50]	184	req_4c07ac60-d812-40a7-af12-2f6f202a5561
+journal.persist	PASS		/api/bookkeeping/journal-entries		1	1		—
+resultatrapport121	PASS	GET	/api/reports/resultatrapport	200	12100	12100	3216	req_2c6d9b5b-0209-40aa-98b4-6c87809ed93b
+balansrapport121	PASS	GET	/api/reports/balansrapport	200	12515125	12515125	5377	req_aa77eb9c-b50e-45da-a720-f4d6e353510a
+resultatrapport100000	PASS	GET	/api/reports/resultatrapport	200	10000000	10000000	7967	req_f3b01093-5f73-4be5-a4db-673c1e18cd55
+balansrapport100000	PASS	GET	/api/reports/balansrapport	200	12500000	12500000	6050	req_60077863-b54d-474e-8453-ac5dbaf7feca
+create.customer	FAIL	POST	/api/customers	500	Audit invoice customer	CUSTOMER_CREATE_FAILED	264	req_42a2a1c1-dbf8-47c7-867e-41045dbd72bf
+new-customer-to-invoice	BLOCKED		/api/invoices			create.customer		—
+invoice.draft	FAIL	POST	/api/invoices	500	draft	INVOICE_CREATE_INSERT_FAILED	633	req_8adf430c-bba2-4983-a6c4-9cf1382848f1
+resultat.1	PASS	GET	/api/reports/resultatrapport	200	12100	12100	2001	req_6cf05b76-b161-47aa-97dd-2f362b8c58d1
+balans.1	PASS	GET	/api/reports/balansrapport	200	12515125	12515125	1552	req_414013f3-2025-4822-bf15-19b636971a4e
+resultat.stor.1	PASS	GET	/api/reports/resultatrapport	200	10000000	10000000	1392	req_111e2b97-2288-47c3-928d-7789a43004dc
+balans.stor.1	PASS	GET	/api/reports/balansrapport	200	12500000	12500000	1613	req_b8f648d8-1acf-4860-acae-fea413e0f846
+resultat.2	PASS	GET	/api/reports/resultatrapport	200	12100	12100	1405	req_c2a89fb1-e0ee-46f4-8024-cc3032925449
+balans.2	PASS	GET	/api/reports/balansrapport	200	12515125	12515125	1305	req_affee403-6280-4644-af8c-f386e7863c3f
+resultat.stor.2	PASS	GET	/api/reports/resultatrapport	200	10000000	10000000	1404	req_4acf2cf9-b843-4635-9203-414b188795d0
+balans.stor.2	PASS	GET	/api/reports/balansrapport	200	12500000	12500000	1287	req_00c51a2c-9ec3-4472-930e-ff4b5c596f07
+resultat.3	PASS	GET	/api/reports/resultatrapport	200	12100	12100	1337	req_67958124-c265-4495-88fd-4bbcfd0f7550
+balans.3	PASS	GET	/api/reports/balansrapport	200	12515125	12515125	1314	req_32ace6d2-ce8e-484b-befa-10ceaa7e14ac
+resultat.stor.3	PASS	GET	/api/reports/resultatrapport	200	10000000	10000000	1293	req_528388ef-0ef4-40e5-95e7-f0ee3c3b92ef
+balans.stor.3	PASS	GET	/api/reports/balansrapport	200	12500000	12500000	1385	req_7c5be96f-71ac-4ffc-bfc2-a282ea3c0c8a
+create.original	PASS	POST	/api/bookkeeping/journal-entries	200	posted	posted	361	req_bffd2c40-df80-4b4a-97be-83949ae5cb53
+correction	PASS	POST	/api/bookkeeping/journal-entries/[id]/correct	200	["posted","posted"]	["posted","posted"]	364	req_306c5c84-8bf0-4557-9d8b-b0b0f986e318
+chain	PASS	GET	/api/bookkeeping/journal-entries/[id]/chain	200	["reversed",2]	["reversed",2]	159	req_ee90a027-5504-4432-bb55-117e37f02e7a
+storno.sql	PASS		/api/bookkeeping/journal-entries/[id]		[3,250,200,50]	[3,250,200,50]		—
+storno.resultat	PASS	GET	/api/reports/resultatrapport	200	12300	12300	1495	req_2b6addd2-20a0-4cab-b407-dd7fbb143c4f
+storno.balans	PASS	GET	/api/reports/balansrapport	200	12515375	12515375	1533	req_ce0b6d58-adf2-44ad-a484-6e157b42836a
+purchase.register	PASS	POST	/api/supplier-invoices	200	["registered",125,25]	["registered",125,25]	847	req_cd55ecc4-dfcf-4419-8bab-756fcf1ddce6
+purchase.approve	PASS	POST	/api/supplier-invoices/[id]/approve	200	approved	approved	123	req_0bcc20f3-333c-4636-8508-76f629069926
+purchase.50	PASS	POST	/api/supplier-invoices/[id]/mark-paid	200	["partially_paid",50,75]	["partially_paid",50,75]	266	req_86186f6b-a55b-4174-b5ca-6fbcf2f1efed
+purchase.75	PASS	POST	/api/supplier-invoices/[id]/mark-paid	200	["paid",125,0]	["paid",125,0]	222	req_1b7e1c5d-5476-4adb-8591-c72299a099f7
+purchase.sql	PASS		/api/supplier-invoices		[3,-125,0,25,100]	[3,-125,0,25,100]		—
+purchase.resultat	PASS	GET	/api/reports/resultatrapport	200	12200	12200	1659	req_e315d753-7513-4712-9e44-5fb07e2fe792

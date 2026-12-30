@@ -1,5 +1,9 @@
 'use client'
 
+import { useCanWrite } from '@/lib/hooks/use-can-write'
+import { readSkv, type SkvReadError } from '@/lib/skatteverket/read-service'
+import { SkvReadNotice } from '@/components/skattekonto/SkvReadNotice'
+
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { useSearchParams } from 'next/navigation'
@@ -91,6 +95,7 @@ interface QuickReviewState {
 
 export default function TransactionsPage() {
   const { company } = useCompany()
+  const { canWrite } = useCanWrite()
   const t = useTranslations('transactions')
   const [transactions, setTransactions] = useState<TransactionWithInvoice[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -186,9 +191,9 @@ export default function TransactionsPage() {
   // Set of transaction IDs that are animating out (just categorized)
   const [exitingIds, setExitingIds] = useState<Set<string>>(new Set())
 
-  // Skattekonto rows (unmatched, status='booked'). Loaded if the
-  // Skatteverket extension is enabled and connected. 503/401 → silently
-  // hidden (extension disabled or user not connected).
+  const [skvError, setSkvError] = useState<SkvReadError | null>(null)
+  const [skvLoading, setSkvLoading] = useState(false)
+  const skvRequest = useRef(0)
   const [skvRows, setSkvRows] = useState<SkattekontoTransactionWithSuggestion[]>([])
   const [skvProcessingId, setSkvProcessingId] = useState<string | null>(null)
   const [skvMatchTarget, setSkvMatchTarget] = useState<StoredSkattekontoTransaction | null>(
@@ -197,7 +202,7 @@ export default function TransactionsPage() {
 
   // Source filter for the merged inbox. Defaults to 'all' so users see
   // both sources unless they want to narrow down.
-  const [sourceFilter, setSourceFilter] = useState<'all' | 'bank' | 'skatteverket'>('all')
+  const [selectedSource, setSourceFilter] = useState<'all' | 'bank' | 'skatteverket'>('all')
 
   const { toast } = useToast()
   const { dialogProps: confirmDialogProps, confirm } = useDestructiveConfirm()
@@ -212,7 +217,7 @@ export default function TransactionsPage() {
 
   // Computed lists
   const uncategorizedTransactions = transactions
-    .filter((t) => t.is_business === null && !t.is_ignored && !exitingIds.has(t.id))
+    .filter((t) => t.is_business === null && !t.journal_entry_id && !t.transaction_voucher_links?.length && !t.is_ignored && !exitingIds.has(t.id))
     .sort((a, b) => {
       const aHasMatch = a.potential_invoice || a.potential_supplier_invoice ? 1 : 0
       const bHasMatch = b.potential_invoice || b.potential_supplier_invoice ? 1 : 0
@@ -229,6 +234,8 @@ export default function TransactionsPage() {
     | { source: 'skatteverket'; date: string; data: SkattekontoTransactionWithSuggestion }
 
   const skvUnmatched = skvRows.filter(r => !r.journal_entry_id)
+  const sourceFilter = skvUnmatched.length && uncategorizedTransactions.length ? selectedSource : 'all'
+  const inboxCount = (totalUncategorizedCount ?? uncategorizedTransactions.length) + skvUnmatched.length
 
   const bankToSkvHints = findBankSkvCounterparts({
     bankRows: uncategorizedTransactions.map(t => ({ id: t.id, date: t.date, amount: t.amount })),
@@ -288,14 +295,16 @@ export default function TransactionsPage() {
     const [{ data: txData, error: txError }, { count: uncatCount }] = await Promise.all([
       supabase
         .from('transactions')
-        .select('*')
+        .select('*, transaction_voucher_links(journal_entry_id, allocated_amount)')
         .eq('company_id', company.id)
         .order('date', { ascending: false })
         .limit(PAGE_SIZE),
       supabase
         .from('transactions')
-        .select('*', { count: 'exact', head: true })
+        .select('id, transaction_voucher_links()', { count: 'exact', head: true })
         .eq('company_id', company.id)
+        .is('transaction_voucher_links', null)
+        .is('journal_entry_id', null)
         .is('is_business', null)
         // Same predicate as lib/worklist countUnbookedTransactions — ignored
         // rows are handled, not pending.
@@ -341,29 +350,17 @@ export default function TransactionsPage() {
     setHasMore(rows.length >= PAGE_SIZE)
     setIsLoading(false)
 
-    // Fire-and-forget: load SKV rows in parallel with the rest of the
-    // page. We don't block on this — if the extension is disabled or the
-    // user isn't connected the response is 503/401 and we just leave the
-    // SKV section empty.
     void loadSkvRows()
   }
 
   async function loadSkvRows() {
-    try {
-      const res = await fetch('/api/extensions/ext/skatteverket/skattekonto/transaktioner')
-      if (!res.ok) {
-        setSkvRows([])
-        return
-      }
-      const json = await res.json()
-      const booked = (json.data?.booked ?? []) as SkattekontoTransactionWithSuggestion[]
-      // Keep all booked SKV rows in state — inbox view filters to obokförda
-      // (journal_entry_id null), history view shows all of them (matched
-      // and unmatched) interleaved with bank tx by date.
-      setSkvRows(booked)
-    } catch {
-      setSkvRows([])
-    }
+    const request = ++skvRequest.current
+    setSkvLoading(true)
+    const result = await readSkv('skattekonto/transaktioner')
+    if (request !== skvRequest.current) return
+    setSkvLoading(false)
+    setSkvError(result.error)
+    setSkvRows(result.data?.data.booked ?? [])
   }
 
   async function loadMoreTransactions() {
@@ -372,7 +369,7 @@ export default function TransactionsPage() {
     const offset = transactions.length
     const { data: txData, error: txError } = await supabase
       .from('transactions')
-      .select('*')
+      .select('*, transaction_voucher_links(journal_entry_id, allocated_amount)')
       .eq('company_id', company.id)
       .order('date', { ascending: false })
       .range(offset, offset + PAGE_SIZE - 1)
@@ -943,6 +940,8 @@ export default function TransactionsPage() {
   }
 
   async function handleConfirmInvoiceMatch(opts?: {
+    manual_exchange_rate?: number
+    amount_in_invoice_currency?: number
     force?: boolean
     expected_journal_entry_id?: string
     lines?: Array<{
@@ -966,6 +965,8 @@ export default function TransactionsPage() {
       const body: Record<string, unknown> = isSupplier
         ? { supplier_invoice_id: selectedTransaction.potential_supplier_invoice!.id }
         : { invoice_id: selectedTransaction.potential_invoice!.id }
+      if (isSupplier && opts?.amount_in_invoice_currency) body.amount_in_invoice_currency = opts.amount_in_invoice_currency
+      if (!isSupplier && opts?.manual_exchange_rate) body.manual_exchange_rate = opts.manual_exchange_rate
       if (!isSupplier && opts?.force) {
         body.force = true
         // Bind the override to the candidate the user saw in the dialog.
@@ -1423,20 +1424,9 @@ export default function TransactionsPage() {
   }
 
   function handleSkvMatched() {
-    // After a successful match, drop the row from the inbox — it's now
-    // linked to a verifikat. Trigger an exit animation first.
-    if (skvMatchTarget) {
-      const id = skvMatchTarget.id
-      setExitingIds(prev => new Set(prev).add(id))
-      setTimeout(() => {
-        setSkvRows(prev => prev.filter(r => r.id !== id))
-        setExitingIds(prev => {
-          const next = new Set(prev)
-          next.delete(id)
-          return next
-        })
-      }, 350)
-    }
+    // Refresh the authoritative link and voucher status for history too.
+    if (skvMatchTarget) setSkvRows(prev => prev.filter(row => row.id !== skvMatchTarget.id))
+    void loadSkvRows()
   }
 
   function handleTransactionBooked(transactionId: string, journalEntryId: string) {
@@ -1736,7 +1726,8 @@ export default function TransactionsPage() {
     <div className="space-y-6">
       {/* Status bar */}
       <TransactionStatusBar
-        uncategorizedCount={totalUncategorizedCount ?? uncategorizedTransactions.length}
+        uncategorizedCount={inboxCount}
+        canSelectBankRows={uncategorizedTransactions.length > 0}
         invoiceMatchCount={transactionsWithMatches.length}
         mode={mode}
         onOpenCreateDialog={() => setIsDialogOpen(true)}
@@ -1755,6 +1746,7 @@ export default function TransactionsPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label="Sök transaktioner"
             placeholder="Sök transaktioner…"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -1765,7 +1757,7 @@ export default function TransactionsPage() {
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className="h-9 gap-1.5 px-3 text-sm">
               {mode === 'inbox'
-                ? `Att bokföra${(totalUncategorizedCount ?? uncategorizedTransactions.length) > 0 ? ` (${totalUncategorizedCount ?? uncategorizedTransactions.length})` : ''}`
+                ? `Att bokföra${inboxCount > 0 ? ` (${inboxCount})` : ''}`
                 : 'Alla transaktioner'}
               <ChevronDown className="h-3.5 w-3.5 opacity-50" />
             </Button>
@@ -1773,7 +1765,7 @@ export default function TransactionsPage() {
           <DropdownMenuContent align="end" className="min-w-[14rem]">
             <DropdownMenuRadioGroup value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
               <DropdownMenuRadioItem value="inbox">
-                {`Att bokföra${(totalUncategorizedCount ?? uncategorizedTransactions.length) > 0 ? ` (${totalUncategorizedCount ?? uncategorizedTransactions.length})` : ''}`}
+                {`Att bokföra${inboxCount > 0 ? ` (${inboxCount})` : ''}`}
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="history">Alla transaktioner</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
@@ -1781,6 +1773,9 @@ export default function TransactionsPage() {
         </DropdownMenu>
       </div>
 
+      {skvError && (mode === 'history' || sourceFilter !== 'bank') && (
+        <SkvReadNotice issue={skvError} label="Skattekontots transaktioner" loading={skvLoading} retry={loadSkvRows} />
+      )}
       {/* Content based on mode */}
       {isLoading ? (
         <DataList>
@@ -1797,7 +1792,11 @@ export default function TransactionsPage() {
         </DataList>
       ) : mode === 'inbox' ? (
         inboxItems.length === 0 && !searchTerm ? (
-          <InboxZeroState
+          skvLoading ? <p role="status">Hämtar skattekontots transaktioner…</p> :
+          skvError ? null :
+          skvRows.some(r => r.journal_entry_id && r.journal_entry?.status !== 'posted')
+            ? <p>Kontrollera länkade verifikat under Alla transaktioner.</p>
+            : <InboxZeroState
             hasTransactions={transactions.length > 0 || skvRows.length > 0}
             onCreateTransaction={() => setIsDialogOpen(true)}
           />
@@ -1871,6 +1870,7 @@ export default function TransactionsPage() {
                     row={item.data}
                     matchSuggestion={item.data.match_suggestion}
                     processing={skvProcessingId === item.data.id}
+                    disabled={!canWrite || skvProcessingId !== null}
                     onBokfor={handleSkvBokfor}
                     onMatch={r => setSkvMatchTarget(r)}
                   />
@@ -1887,8 +1887,8 @@ export default function TransactionsPage() {
           onOpenMatchDialog={openMatchDialog}
           onOpenCategoryDialog={openCategoryDialog}
           onDelete={handleDeleteTransaction}
-          onSkvBokfor={handleSkvBokfor}
-          onSkvMatch={r => setSkvMatchTarget(r)}
+          onSkvBokfor={canWrite && !skvProcessingId ? handleSkvBokfor : undefined}
+          onSkvMatch={canWrite && !skvProcessingId ? setSkvMatchTarget : undefined}
           hasMore={hasMore}
           isLoadingMore={isLoadingMore}
           onLoadMore={loadMoreTransactions}
@@ -1897,7 +1897,7 @@ export default function TransactionsPage() {
 
       {/* Batch mode floating action bar */}
       {isBatchMode && selectedIds.size > 0 && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 bg-background border rounded-xl shadow-lg px-4 py-3">
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex w-[calc(100%-1rem)] max-w-[calc(100%-1rem)] sm:w-max max-h-[50dvh] overflow-y-auto flex-wrap items-center justify-center gap-2 bg-background border rounded-xl shadow-lg px-3 py-3">
           {batchProgress ? (
             <>
               <Badge variant="secondary">
@@ -2174,6 +2174,7 @@ export default function TransactionsPage() {
       />
 
       <SkattekontoMatchDialog
+        key={skvMatchTarget?.id}
         row={skvMatchTarget}
         open={!!skvMatchTarget}
         onClose={() => setSkvMatchTarget(null)}

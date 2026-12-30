@@ -1,3 +1,4 @@
+import { resolveSekAmount } from '@/lib/bookkeeping/currency-utils'
 import { fetchExchangeRate } from '@/lib/currency/riksbanken'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { roundOre } from '@/lib/money'
@@ -98,9 +99,10 @@ export const POST = withRouteContext(
     const transactionCurrency = (transaction.currency ?? 'SEK') as Currency
     const invoiceCurrency = (invoice.currency ?? 'SEK') as Currency
     const transactionAmount = Math.abs(Number(transaction.amount))
-    const transactionSek = transactionCurrency === 'SEK'
-      ? transactionAmount
-      : Number(transaction.amount_sek ?? transactionAmount * Number(transaction.exchange_rate ?? 1))
+    if (transactionCurrency !== 'SEK' && transaction.amount_sek == null && !(transaction.exchange_rate > 0)) {
+      return errorResponseFromCode('MATCH_INVOICE_FX_RATE_UNAVAILABLE', txLog, { requestId })
+    }
+    const transactionSek = resolveSekAmount(transactionAmount, transaction.amount_sek == null ? null : Math.abs(transaction.amount_sek), transactionCurrency, transaction.exchange_rate)
 
     let paymentAmount = transactionAmount
     // Which rate settled a cross-currency payment, and where it came from, is
@@ -144,6 +146,11 @@ export const POST = withRouteContext(
           // review manually but not what the discrepancy is.
           overpayment_amount: roundOre(paymentAmount - Number(invoice.remaining_amount)),
         },
+      })
+    }
+    if (invoiceCurrency !== 'SEK' && !(invoice.exchange_rate > 0)) {
+      return errorResponseFromCode('VALIDATION_ERROR', txLog, {
+        requestId, messageSv: 'Fakturans ursprungliga bokföringskurs saknas. Kontrollera fakturaunderlaget.',
       })
     }
     if (!customLines && unbookedCashInvoice && invoiceCurrency !== 'SEK') {
@@ -197,12 +204,8 @@ export const POST = withRouteContext(
       }
     }
 
-    const bookedSek = invoiceCurrency === 'SEK'
-      ? paymentAmount
-      : Math.round(paymentAmount * Number(invoice.exchange_rate ?? 1) * 100) / 100
-    const exchangeRateDifference = invoiceCurrency === 'SEK'
-      ? 0
-      : Math.round((transactionSek - bookedSek) * 100) / 100
+    const bookedSek = resolveSekAmount(paymentAmount, null, invoiceCurrency, invoice.exchange_rate)
+    const exchangeRateDifference = roundOre(transactionSek - bookedSek)
 
     const result = await markInvoicePaid(supabase, companyId, user.id, {
       invoiceId,

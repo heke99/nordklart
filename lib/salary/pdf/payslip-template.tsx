@@ -1,4 +1,5 @@
-import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
+import path from 'node:path'
+import { Font, Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import { getBranding } from '@/lib/branding/service'
 
 /**
@@ -16,9 +17,17 @@ import { getBranding } from '@/lib/branding/service'
  * - Calculation breakdown (optional detail showing every formula step)
  */
 
+Font.register({
+  family: 'PayslipSans',
+  fonts: [
+    { src: path.join(process.cwd(), 'lib/salary/pdf/fonts/OpenSans-Regular.ttf') },
+    { src: path.join(process.cwd(), 'lib/salary/pdf/fonts/OpenSans-Bold.ttf'), fontWeight: 700 },
+  ],
+})
+
 const styles = StyleSheet.create({
   page: {
-    fontFamily: 'Helvetica',
+    fontFamily: 'PayslipSans',
     fontSize: 9,
     padding: 40,
     color: '#1a1a1a',
@@ -30,7 +39,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     marginBottom: 4,
   },
   subtitle: {
@@ -39,7 +48,7 @@ const styles = StyleSheet.create({
   },
   companyName: {
     fontSize: 12,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
   },
   companyInfo: {
     fontSize: 8,
@@ -51,7 +60,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 10,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     marginBottom: 6,
     paddingBottom: 3,
     borderBottomWidth: 1,
@@ -79,7 +88,7 @@ const styles = StyleSheet.create({
   colAmount: { flex: 1.5, textAlign: 'right' as const },
   headerText: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     color: '#666',
     textTransform: 'uppercase' as const,
   },
@@ -94,7 +103,7 @@ const styles = StyleSheet.create({
   },
   summaryValue: {
     fontSize: 9,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     textAlign: 'right' as const,
   },
   totalRow: {
@@ -107,11 +116,11 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 11,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
   },
   totalValue: {
     fontSize: 11,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     textAlign: 'right' as const,
   },
   infoGrid: {
@@ -140,7 +149,7 @@ const styles = StyleSheet.create({
   },
   breakdownTitle: {
     fontSize: 9,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 700,
     marginBottom: 6,
   },
   breakdownRow: {
@@ -157,7 +166,7 @@ const styles = StyleSheet.create({
     fontSize: 7,
     color: '#888',
     flex: 3,
-    fontFamily: 'Courier',
+    fontFamily: 'PayslipSans',
   },
   breakdownValue: {
     fontSize: 7.5,
@@ -218,6 +227,9 @@ export interface PayslipData {
   grossSalary: number
   taxWithheld: number
   netSalary: number
+  netDeductions?: number
+  taxFreeAllowances?: number
+  avgifterAdjusted?: boolean
   taxReference: string // e.g. "Tabell 33, kolumn 1"
 
   // Employer cost (transparency feature)
@@ -289,7 +301,7 @@ export function PayslipPDF({ data }: { data: PayslipData }) {
             <Text style={styles.infoValue}>{data.paymentDate}</Text>
           </View>
           <View style={styles.infoColumn}>
-            <Text style={styles.infoLabel}>Skattetabell</Text>
+            <Text style={styles.infoLabel}>Skatteavdrag</Text>
             <Text style={styles.infoValue}>{data.taxReference}</Text>
             {data.bankAccount && (
               <>
@@ -329,6 +341,18 @@ export function PayslipPDF({ data }: { data: PayslipData }) {
             <Text style={styles.summaryLabel}>Preliminär skatt ({data.taxReference})</Text>
             <Text style={styles.summaryValue}>−{fmt(data.taxWithheld)}</Text>
           </View>
+          {data.netDeductions ? (
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Nettolöneavdrag</Text>
+              <Text style={styles.summaryValue}>−{fmt(data.netDeductions)}</Text>
+            </View>
+          ) : null}
+          {data.taxFreeAllowances ? (
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Skattefria ersättningar</Text>
+              <Text style={styles.summaryValue}>{fmt(data.taxFreeAllowances)}</Text>
+            </View>
+          ) : null}
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Nettolön (utbetalas)</Text>
             <Text style={styles.totalValue}>{fmt(data.netSalary)}</Text>
@@ -339,7 +363,7 @@ export function PayslipPDF({ data }: { data: PayslipData }) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Arbetsgivarkostnad</Text>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Arbetsgivaravgifter ({(data.avgifterRate * 100).toFixed(2)}%)</Text>
+            <Text style={styles.summaryLabel}>Arbetsgivaravgifter ({data.avgifterAdjusted ? 'manuell justering' : `${(data.avgifterRate * 100).toFixed(2)}%`})</Text>
             <Text style={styles.summaryValue}>{fmt(data.avgifterAmount)}</Text>
           </View>
           <View style={styles.summaryRow}>

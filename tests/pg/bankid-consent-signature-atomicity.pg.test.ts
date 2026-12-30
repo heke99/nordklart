@@ -27,7 +27,7 @@ async function seed() {
   await insertCompanyMember({ companyId, userId, role: 'owner' })
   await insertCompanySettings({ companyId })
   const fiscalPeriodId = await insertFiscalPeriod({
-    userId, companyId, periodStart: '2026-01-01', periodEnd: '2026-12-31', name: '2026',
+    userId, companyId, periodStart: '2025-01-01', periodEnd: '2025-12-31', name: '2025',
   })
   return { userId, companyId, fiscalPeriodId }
 }
@@ -63,7 +63,7 @@ function callArgs(sessionId: string, userId: string, signatureRequestId: string 
   return [
     sessionId, userId, 'arsredovisning_signature', 'Fastställelseintyg',
     'Jag godkänner…', 'hmac-hash', 'XXXXXXXX-9802', 'Test Testsson',
-    JSON.stringify({ kind: 'arsredovisning_signature' }), '2026-07-01T10:00:00Z',
+    JSON.stringify({ kind: 'arsredovisning_signature' }), '2026-03-01T10:00:00Z',
     signatureRequestId, null,
   ]
 }
@@ -103,6 +103,20 @@ describe('record_bankid_consent_v1 (pg-real)', () => {
       `SELECT count(*) AS n FROM public.audit_log
         WHERE table_name = 'signed_consents' AND record_id = $1`, [consentId])
     expect(Number(audits[0]!.n)).toBe(1)
+  })
+
+  it('F140 rolls back consent and signature when signed on the balance sheet date', async () => {
+    const { userId, companyId, fiscalPeriodId } = await seed()
+    const sessionId = await insertSession({ userId, companyId })
+    const signatureId = await insertSignatureRequest({ userId, companyId, fiscalPeriodId })
+    const args = callArgs(sessionId, userId, signatureId)
+    args[9] = '2025-12-31T22:59:59Z'
+    await expect(withServiceRole(client => client.query(SQL, args))).rejects.toThrow('ANNUAL_REPORT_DATE_ORDER')
+    const { rows } = await getPool().query(
+      `SELECT status, signed_at,
+              (SELECT count(*)::int FROM public.signed_consents WHERE bankid_session_id = $1) AS consents
+         FROM public.arsredovisning_signature_requests WHERE id = $2`, [sessionId, signatureId])
+    expect(rows).toEqual([{ status: 'pending', signed_at: null, consents: 0 }])
   })
 
   it('records no consent at all when the signature request does not exist', async () => {

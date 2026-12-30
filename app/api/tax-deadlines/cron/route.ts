@@ -22,14 +22,8 @@ export const GET = withCronContext('cron.tax_deadlines', async (_request, ctx) =
   const supabase = createClient(supabaseUrl, supabaseServiceKey)
   const result = await generateNewYearDeadlines(supabase)
 
-  ctx.log.info('tax deadlines cron summary', {
-    usersProcessed: result.usersProcessed,
-    totalCreated: result.totalCreated,
-  })
-
-  return NextResponse.json({
-    success: true,
-    usersProcessed: result.usersProcessed,
-    totalCreated: result.totalCreated,
-  })
+  const success = result.usersFailed === 0
+  if (success) ctx.log.info('tax deadlines cron summary', result)
+  else ctx.log.error('Tax deadlines missing for one or more companies', new Error('Incomplete tax deadline refresh'), result)
+  return NextResponse.json({ success, ...result }, { status: success ? 200 : 500 })
 })

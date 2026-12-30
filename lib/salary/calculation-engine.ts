@@ -1,3 +1,5 @@
+import { isTaxFreeAllowance } from './effective-pay'
+import { roundOre as r } from '@/lib/money'
 import type { PayrollConfig } from './payroll-config'
 import type { TaxTableRate } from './tax-tables'
 import { lookupTaxAmount, calculateJamkningTax, calculateSidoinkomstTax } from './tax-tables'
@@ -38,11 +40,17 @@ export interface SalaryCalculationInput {
   /** Age (from personnummer) */
   personnummer: string // encrypted — will be decrypted for age calc
   paymentDate: string
+  /** Already booked contribution basis for this recipient in the payment month. */
+  bookedMonthAvgifterBasis?: number
 
   /** Vacation */
+  protectedAbsenceHours?: number
+  excessSickPayBasis?: number
   vacationRule: 'procentregeln' | 'sammaloneregeln' | 'none' | 'semesterersattning'
   vacationDaysPerYear: number
   semestertillaggRate: number
+  /** Booked earnings before withdrawals, used only for rounding the fee. */
+  priorVacationEarned?: number
 
   /** Växa-stöd */
   vaxaStodEligible: boolean
@@ -83,17 +91,20 @@ export interface CalculationStep {
 }
 
 export interface SalaryCalculationResult {
+  baseSalary: number
   grossSalary: number
   grossDeductions: number
   benefitValues: number
   taxableIncome: number
   taxWithheld: number
+  taxShortfall: number
   netDeductions: number
   netSalary: number
   avgifterRate: number
   avgifterAmount: number
   avgifterBasis: number
   avgifterCategory: AvgifterCalculation['category']
+  vacationEarned: number
   vacationAccrual: number
   vacationAccrualAvgifter: number
   /** Semesterersättning paid out directly (vacation_rule = 'semesterersattning'). 0 otherwise. */
@@ -116,9 +127,6 @@ export interface AvgifterCalculation {
 // Rounding / formatting helpers
 // ============================================================
 
-function r(x: number): number {
-  return Math.round(x * 100) / 100
-}
 
 /**
  * Sum vacation-basis line items that ADD to base salary (overtime, bonus,
@@ -126,11 +134,18 @@ function r(x: number): number {
  * the engine's own baseSalary computation — counting them would double the
  * vacation basis.
  */
+const ABSENCE_TYPES = new Set<SalaryLineItemType>([
+  'sick_karens','sick_day2_14','sick_day15_plus','vab','parental_leave','unpaid_leave','vacation',
+])
+
 function vacationBasisAdditions(lineItems: CalculationLineItem[]): number {
-  return lineItems
-    .filter(li => li.isVacationBasis)
-    .filter(li => li.itemType !== 'monthly_salary' && li.itemType !== 'hourly_salary')
-    .reduce((sum, li) => sum + li.amount, 0)
+  return lineItems.reduce((sum, li) => {
+    if (li.isNetDeduction || ['monthly_salary','hourly_salary','vacation'].includes(li.itemType)) return sum
+    // Base salary already contains the pay corresponding to protected leave.
+    // Ordinary unpaid leave and days outside the allowance reduce that base.
+    if (ABSENCE_TYPES.has(li.itemType)) return li.isVacationBasis ? sum : sum + li.amount
+    return li.isVacationBasis ? sum + li.amount : sum
+  }, 0)
 }
 
 /**
@@ -317,7 +332,7 @@ export function calculateSalary(
     'bonus', 'commission',
   ]
   const additions = input.lineItems.filter(
-    li => ADDITION_TYPES.includes(li.itemType) && li.amount > 0
+    li => ADDITION_TYPES.includes(li.itemType) && (li.amount > 0 || li.itemType === 'bonus') && !li.isGrossDeduction && !li.isNetDeduction
   )
   // Taxable allowances (traktamente/bilersättning above the tax-free
   // schablon) are cash pay: part of bruttolön, taxed and avgiftspliktiga.
@@ -327,7 +342,7 @@ export function calculateSalary(
   const totalAdditions = r(
     additions.reduce((sum, li) => sum + li.amount, 0) + taxableOther.reduce((sum, li) => sum + li.amount, 0),
   )
-  if (totalAdditions > 0) {
+  if (totalAdditions !== 0) {
     steps.push({
       label: 'Tillägg (övertid, OB, bonus, provision)',
       formula: 'summa tillägg',
@@ -338,7 +353,7 @@ export function calculateSalary(
 
   // ─── Step 3: Subtract absence deductions ───
   const absenceItems = input.lineItems.filter(
-    li => ['sick_karens', 'sick_day2_14', 'sick_day15_plus', 'vab', 'parental_leave', 'unpaid_leave', 'vacation'].includes(li.itemType)
+    li => ABSENCE_TYPES.has(li.itemType)
   )
   const totalAbsence = r(absenceItems.reduce((sum, li) => sum + li.amount, 0))
   if (totalAbsence !== 0) {
@@ -351,7 +366,7 @@ export function calculateSalary(
   }
 
   // ─── Step 4: Bruttolöneavdrag (MUST be before tax) ───
-  const grossDeductionItems = input.lineItems.filter(li => li.isGrossDeduction)
+  const grossDeductionItems = input.lineItems.filter(li => li.isGrossDeduction && !ABSENCE_TYPES.has(li.itemType))
   const totalGrossDeductions = r(Math.abs(grossDeductionItems.reduce((sum, li) => sum + li.amount, 0)))
   if (totalGrossDeductions > 0) {
     steps.push({
@@ -362,6 +377,28 @@ export function calculateSalary(
     })
   }
 
+  // Semesterlagen 16 b §. Monthly pay already contains normal pay for
+  // protected hours. Hourly base pay includes worked hours only. Replace
+  // lost wages in the basis without paying them as ordinary worked time.
+  const protectedHours = input.protectedAbsenceHours ?? 0
+  const adjustment = input.salaryType === 'hourly'
+    ? r((input.hourlyRate ?? 0) * protectedHours)
+    : -(input.excessSickPayBasis ?? 0)
+  const vacationBasis = r(baseSalary + vacationBasisAdditions(input.lineItems) + adjustment)
+  if (adjustment !== 0 && (input.vacationRule === 'procentregeln' || input.vacationRule === 'semesterersattning')) {
+    steps.push(input.salaryType === 'hourly' ? {
+      label: 'Semestergrundande frånvaro vid timlön',
+      formula: 'ordinarie timlön × semestergrundande frånvarotimmar',
+      input: { hourly_rate: input.hourlyRate ?? 0, protected_hours: protectedHours },
+      output: adjustment,
+    } : {
+      label: 'Sjukfrånvaro över 180 registrerade dagar',
+      formula: 'ordinarie lön för överskjutande timmar dras från semesterunderlaget',
+      input: { excess_sick_pay_basis: input.excessSickPayBasis ?? 0 },
+      output: adjustment,
+    })
+  }
+
   // ─── Step 4b: Semesterersättning (paid out directly per cycle) ───
   // When vacation_rule = 'semesterersattning' the employer pays 12% (or 14.4%
   // for 30+ days) on top of each paycheck instead of accruing semesterlöneskuld.
@@ -369,12 +406,11 @@ export function calculateSalary(
   let vacationCompensation = 0
   if (input.vacationRule === 'semesterersattning') {
     const rate = input.vacationDaysPerYear >= 30 ? 0.144 : 0.12
-    const compensationBasis = r(baseSalary + vacationBasisAdditions(input.lineItems))
-    vacationCompensation = r(compensationBasis * rate)
+    vacationCompensation = r(vacationBasis * rate)
     steps.push({
       label: `Semesterersättning (${fmtPct(rate)})`,
       formula: `semesterunderlag × ${fmtPct(rate)} (betalas ut, ingen avsättning)`,
-      input: { compensation_basis: compensationBasis, rate },
+      input: { compensation_basis: vacationBasis, rate },
       output: vacationCompensation,
     })
   }
@@ -427,7 +463,7 @@ export function calculateSalary(
     })
   } else if (input.fSkattStatus === 'not_verified') {
     // Unverified: flat 30%
-    taxWithheld = r(taxableIncome * 0.30)
+    taxWithheld = calculateSidoinkomstTax(taxableIncome)
     steps.push({
       label: 'Skatteavdrag (ej verifierad)',
       formula: 'skattegrundande inkomst × 30 %',
@@ -463,7 +499,7 @@ export function calculateSalary(
     })
   } else {
     // Fallback: flat 30%
-    taxWithheld = r(taxableIncome * 0.30)
+    taxWithheld = calculateSidoinkomstTax(taxableIncome)
     steps.push({
       label: 'Skatteavdrag (30 % schablon)',
       formula: 'skattegrundande inkomst × 30 %',
@@ -472,15 +508,28 @@ export function calculateSalary(
     })
   }
 
+  // In-kind benefits increase the tax and contribution bases but do not
+  // provide cash from which to withhold tax.
+  const availableCash = Math.trunc(Math.max(0, grossSalary))
+  const taxShortfall = r(Math.max(0, taxWithheld - availableCash))
+  if (taxShortfall > 0) {
+    steps.push({
+      label: 'Begränsat skatteavdrag',
+      formula: 'lägsta av beräknad skatt och tillgänglig kontantlön',
+      input: { calculated_tax: taxWithheld, cash: availableCash, shortfall: taxShortfall },
+      output: availableCash,
+    })
+    taxWithheld = availableCash
+  }
+
   // ─── Step 7: Net salary ───
   const netDeductionItems = input.lineItems.filter(li => li.isNetDeduction)
-  const totalNetDeductions = r(Math.abs(netDeductionItems.reduce((sum, li) => sum + li.amount, 0)))
+  const totalNetDeductions = r(netDeductionItems.reduce((sum, li) => sum + Math.abs(li.amount), 0))
 
   // Skattefria traktamenten och bilersättningar (inom schablonbeloppen) are
   // paid out on top of the net salary: not bruttolön, not taxed, no avgifter.
-  const TAX_FREE_TYPES: SalaryLineItemType[] = ['traktamente_taxfree', 'mileage_taxfree']
   const totalTaxFree = r(input.lineItems
-    .filter(li => TAX_FREE_TYPES.includes(li.itemType) && li.amount > 0)
+    .filter(li => isTaxFreeAllowance(li.itemType) && li.amount > 0)
     .reduce((sum, li) => sum + li.amount, 0))
 
   const netSalary = r(grossSalary - taxWithheld - totalNetDeductions + totalTaxFree)
@@ -517,15 +566,24 @@ export function calculateSalary(
   // Handle salary caps for youth and växa-stöd:
   // Reduced rate applies only up to the cap, standard rate on the rest
   let avgifterAmount: number
-  if (avgifterCalc.category === 'youth' && config.avgifterYouthSalaryCap && avgifterBasis > config.avgifterYouthSalaryCap) {
-    const reducedPart = r(config.avgifterYouthSalaryCap * avgifterCalc.rate)
-    const standardPart = r((avgifterBasis - config.avgifterYouthSalaryCap) * config.avgifterTotal)
+  if (avgifterCalc.category === 'youth' && config.avgifterYouthSalaryCap) {
+    // Lag (2026:100) 2 §. Round both parts at the monthly level, then
+    // charge only the increase. Splitting a payment must not reset the cap.
+    const cap = config.avgifterYouthSalaryCap
+    const before = input.bookedMonthAvgifterBasis ?? 0
+    const after = r(before + avgifterBasis)
+    const reducedBasis = r(Math.min(after, cap) - Math.min(before, cap))
+    const standardBasis = r(avgifterBasis - reducedBasis)
+    const reducedPart = r(r(Math.min(after, cap) * avgifterCalc.rate) - r(Math.min(before, cap) * avgifterCalc.rate))
+    const standardFee = (basis: number) => r(r(Math.max(0, basis - cap)) * config.avgifterTotal)
+    const standardPart = r(standardFee(after) - standardFee(before))
     avgifterAmount = r(reducedPart + standardPart)
     steps.push(...avgifterCalc.steps)
     steps.push({
       label: 'Arbetsgivaravgifter (ungdomsrabatt med tak)',
-      formula: `${fmtKr(config.avgifterYouthSalaryCap)} × ${fmtPct(avgifterCalc.rate)} + ${fmtKr(avgifterBasis - config.avgifterYouthSalaryCap)} × ${fmtPct(config.avgifterTotal)}`,
-      input: { cap: config.avgifterYouthSalaryCap, reduced: reducedPart, standard: standardPart },
+      formula: `Månadens avgiftsökning för ${fmtKr(reducedBasis)} med ${fmtPct(avgifterCalc.rate)} och ${fmtKr(standardBasis)} med ${fmtPct(config.avgifterTotal)}`,
+      input: { cap, booked_basis: before, reduced_basis: reducedBasis, standard_basis: standardBasis,
+        reduced: reducedPart, standard: standardPart },
       output: avgifterAmount,
     })
   } else if (avgifterCalc.category === 'vaxa_stod' && config.avgifterVaxaStodCap && avgifterBasis > config.avgifterVaxaStodCap) {
@@ -551,62 +609,46 @@ export function calculateSalary(
   }
 
   // ─── Step 9: Vacation accrual ───
-  // Vacation basis = baseSalary (computed at the top) + any *additional*
-  // vacation-basis line items (overtime, bonus, etc). We must NOT add
-  // monthly_salary/hourly_salary line items here — those are auto-created at
-  // employee-add time and represent the same baseSalary already nordklart for.
-  const vacationBasis = r(baseSalary + vacationBasisAdditions(input.lineItems))
-  let vacationAccrual: number
-  if (input.vacationRule === 'none') {
-    vacationAccrual = 0
+  const earned = calculateVacationAccrual({
+    monthlySalary: input.monthlySalary,
+    vacationRule: input.vacationRule,
+    vacationBasis: input.vacationRule === 'sammaloneregeln' ? baseSalary : vacationBasis,
+    vacationDaysPerYear: input.vacationDaysPerYear,
+    semestertillaggRate: input.semestertillaggRate,
+    periodMonth: Number((input.periodStart ?? input.paymentDate).slice(5, 7)),
+  })
+  steps.push(...earned.steps)
+  // A positive vacation line pays the supplement (sammalöneregeln) or
+  // vacation pay (procentregeln). A salary deduction releases no liability.
+  const paidVacation = input.vacationRule === 'sammaloneregeln' || input.vacationRule === 'procentregeln'
+    ? r(absenceItems.filter(li => li.itemType === 'vacation' && li.amount > 0)
+      .reduce((sum, li) => sum + li.amount, 0))
+    : 0
+  const vacationAccrual = r(earned.accrual - paidVacation)
+  if (paidVacation > 0) {
     steps.push({
-      label: 'Semesteravsättning (avstängd)',
-      formula: 'ingen semesteravsättning bokas — semester ingår i månadslönen',
-      input: {},
-      output: 0,
-    })
-  } else if (input.vacationRule === 'semesterersattning') {
-    vacationAccrual = 0
-    steps.push({
-      label: 'Semesteravsättning (semesterersättning betald direkt)',
-      formula: 'ingen avsättning — 12 % betalas ut på varje lön',
-      input: {},
-      output: 0,
-    })
-  } else if (input.vacationRule === 'procentregeln') {
-    const rate = input.vacationDaysPerYear >= 30 ? 0.144 : 0.12
-    vacationAccrual = r(vacationBasis * rate)
-    steps.push({
-      label: `Semesteravsättning (procentregeln ${fmtPct(rate)})`,
-      formula: `semesterunderlag × ${fmtPct(rate)}`,
-      input: { vacation_basis: vacationBasis, rate },
-      output: vacationAccrual,
-    })
-  } else {
-    // Sammalöneregeln (§16a): employee keeps regular salary during vacation
-    // + semestertillägg per day (min 0.43%, often 0.8% per CBA)
-    // Accrual = tillägg only (salary cost is already in normal monthly expense)
-    // The liability (2920) for sammalöneregeln is the tillägg portion,
-    // since the base salary is expensed monthly regardless of vacation.
-    // Use baseSalary (degree-adjusted) — a 50% part-timer's tillägg should be
-    // half a full-timer's, not the same.
-    const dailyRate = r(baseSalary / 21)
-    const tillagg = r(dailyRate * input.semestertillaggRate * input.vacationDaysPerYear)
-    vacationAccrual = tillagg
-    steps.push({
-      label: `Semesteravsättning (sammalöneregeln, tillägg ${fmtPct(input.semestertillaggRate)})`,
-      formula: `dagslön × ${fmtPct(input.semestertillaggRate)} × semesterdagar`,
-      input: { daily_rate: dailyRate, semestertillagg_rate: input.semestertillaggRate, vacation_days: input.vacationDaysPerYear },
+      label: input.vacationRule === 'sammaloneregeln'
+        ? 'Förändring av skuld för semestertillägg'
+        : 'Förändring av semesterlöneskuld',
+      formula: 'intjänat belopp − utbetalt belopp',
+      input: { accrued: earned.accrual, paid: paidVacation },
       output: vacationAccrual,
     })
   }
 
   // ─── Step 10: Avgifter on vacation accrual ───
-  const vacationAccrualAvgifter = r(vacationAccrual * avgifterCalc.rate)
+  // Use the same cumulative rounding as the fixed supplement. Round the
+  // release separately so a full withdrawal cancels its original provision.
+  const prior = input.priorVacationEarned ?? earned.roundingBase ?? 0
+  const cumulativeBasis = r(prior + earned.accrual)
+  const accruedFee = r(r(cumulativeBasis * avgifterCalc.rate) - r(prior * avgifterCalc.rate))
+  const releasedFee = r(paidVacation * avgifterCalc.rate)
+  const vacationAccrualAvgifter = r(accruedFee - releasedFee)
   steps.push({
     label: 'Arbetsgivaravgifter på semesteravsättning',
-    formula: `semesteravsättning × ${fmtPct(avgifterCalc.rate)}`,
-    input: { vacation_accrual: vacationAccrual, avgifter_rate: avgifterCalc.rate },
+    formula: `avgift efter intjänande − avgift före intjänande − avgift på uttag (${fmtPct(avgifterCalc.rate)})`,
+    input: { vacation_accrual: vacationAccrual, avgifter_rate: avgifterCalc.rate,
+      rounding_base: prior, accrued_fee: accruedFee, released_fee: releasedFee },
     output: vacationAccrualAvgifter,
   })
 
@@ -619,17 +661,20 @@ export function calculateSalary(
   })
 
   return {
+    baseSalary,
     grossSalary,
     grossDeductions: totalGrossDeductions,
     benefitValues: totalBenefits,
     taxableIncome,
     taxWithheld,
+    taxShortfall,
     netDeductions: totalNetDeductions,
     netSalary,
     avgifterRate: avgifterCalc.rate,
     avgifterAmount,
     avgifterBasis,
     avgifterCategory: avgifterCalc.category,
+    vacationEarned: earned.accrual,
     vacationAccrual,
     vacationAccrualAvgifter,
     vacationCompensation,
@@ -825,7 +870,8 @@ export function calculateVacationAccrual(params: {
   vacationDaysPerYear: number
   semestertillaggRate: number
   vacationBasis: number
-}): { accrual: number; steps: CalculationStep[] } {
+  periodMonth?: number
+}): { accrual: number; roundingBase?: number; steps: CalculationStep[] } {
   const steps: CalculationStep[] = []
 
   if (params.vacationRule === 'none') {
@@ -862,15 +908,19 @@ export function calculateVacationAccrual(params: {
     // Sammalöneregeln: tillägg per vacation day. Use vacationBasis as the
     // degree-adjusted reference — callers must pass the part-time-adjusted
     // monthly amount, never the raw full-time monthlySalary.
-    const dailyRate = r(params.vacationBasis / 21)
-    const accrual = r(dailyRate * params.semestertillaggRate * params.vacationDaysPerYear)
+    // 16 a § semesterlagen. Use a cumulative difference so that twelve
+    // full monthly accruals sum to the annual amount even for half öre.
+    const annual = r(params.vacationBasis * params.semestertillaggRate * params.vacationDaysPerYear)
+    const month = params.periodMonth ?? 1
+    const roundingBase = r(annual * (month - 1) / 12)
+    const accrual = r(r(annual * month / 12) - roundingBase)
     steps.push({
       label: `Semesteravsättning (sammalöneregeln ${fmtPct(params.semestertillaggRate)})`,
-      formula: `dagslön × ${fmtPct(params.semestertillaggRate)} × semesterdagar`,
-      input: { daily_rate: dailyRate, rate: params.semestertillaggRate, days: params.vacationDaysPerYear },
+      formula: `månadslön × ${fmtPct(params.semestertillaggRate)} × semesterdagar / 12`,
+      input: { monthly_salary: params.vacationBasis, month, rate: params.semestertillaggRate, days: params.vacationDaysPerYear },
       output: accrual,
     })
-    return { accrual, steps }
+    return { accrual, roundingBase, steps }
   }
 }
 

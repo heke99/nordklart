@@ -1,0 +1,353 @@
+Vy	Roll	Bredd	Första vy	Andra vy	Visade knappar	Utan namn	Överbredd px	Andra provet	Nåbara direkt	Inaktiva	Nåbara vid omprov	Utan säkert omprov	Uppföljning
+/platform	admin	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/access	admin	1440	OPEN	OPEN	6	0	0	6	4	1	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/api-webhooks	admin	1440	OPEN	OPEN	4	0	0	4	2	1	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/bank-automation	admin	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/bankgiro	admin	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/companies	admin	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/companies/[companyId]	admin	1440	OPEN	OPEN	9	0	0	9	7	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/company-operations	admin	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/integrations	admin	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/onboarding	admin	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/price-plans	admin	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/skatteverket	admin	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/year-end	admin	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/onboarding	new	1440	OPEN	OPEN	3	0	0	3	2	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/onboarding/agency	new	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/onboarding/agent	new	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/onboarding/bankid	new	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/onboarding/problem	new	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/onboarding/workspace	new	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/select-company	new	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/access-pending	owner	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/account/set-password	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/agency	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/agency/clients	owner	1440	OPEN	OPEN	105	0	0	105	100	1	1	3	Se F116 och ROWMOBILE eller ROWDESKTOP med konsult.
+/app	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/articles	owner	1440	OPEN	OPEN	11	0	0	11	10	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/articles/[id]	owner	1440	OPEN	OPEN	6	0	0	6	5	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/assets	owner	1440	OPEN	OPEN	6	0	0	6	5	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/assets/[id]/dispose	owner	1440	OPEN	OPEN	7	0	0	7	6	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/automation	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bank-automation	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping	owner	1440	OPEN	OPEN	27	0	0	27	25	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/[id]	owner	1440	OPEN	OPEN	9	0	0	9	8	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/periodiseringar	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end/arsredovisning	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end/historical-support	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end/periodisering	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end/reconciliation	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/chat	owner	1440	REDIRECT	BLOCKED	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/chat/[id]	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/chat/intake	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/chat/new	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/companies/new	owner	1440	OPEN	OPEN	3	0	0	3	2	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/customers	owner	1440	OPEN	OPEN	11	0	0	11	10	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/customers/[id]	owner	1440	OPEN	OPEN	6	0	0	6	5	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/deadlines	owner	1440	OPEN	OPEN	7	0	0	7	6	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/e/[sector]/[slug]	owner	1440	OPEN	OPEN	9	0	0	9	6	3	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/expenses	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/expenses/[id]	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/expenses/new	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/extensions	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/extensions/[sector]	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/extensions/[sector]/[extension]	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/help	owner	1440	OPEN	OPEN	34	0	0	34	33	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/import	owner	1440	OPEN	OPEN	9	0	0	9	8	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices	owner	1440	OPEN	OPEN	6	0	0	6	5	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/[id]	owner	1440	OPEN	OPEN	8	0	0	8	7	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/[id]/credit	owner	1440	OPEN	OPEN	7	0	0	7	5	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/[id]/edit	owner	1440	OPEN	OPEN	13	0	0	13	11	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/new	owner	1440	OPEN	OPEN	11	1	0	11	9	2	0	0	Kontrollera knappnamn med hjälpmedel.
+/invoices/recurring	owner	1440	OPEN	OPEN	7	0	0	7	6	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/recurring/[id]	owner	1440	OPEN	OPEN	7	0	0	7	6	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/recurring/new	owner	1440	OPEN	OPEN	9	0	0	9	7	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/kpi	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/mfa/enroll	owner	1440	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/mfa/verify	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/payments/bankgiro	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/pending	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/receipts	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/arsredovisning	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/reports/balance-sheet	owner	1440	OPEN	OPEN	11	0	0	11	10	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/balansrapport	owner	1440	OPEN	OPEN	11	0	0	11	10	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/bank-reconciliation	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/grundbok	owner	1440	OPEN	OPEN	4	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/huvudbok	owner	1440	OPEN	OPEN	4	0	0	6	5	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/income-statement	owner	1440	OPEN	OPEN	11	0	0	11	10	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/ink2-declaration	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/kassaflodesanalys	owner	1440	OPEN	OPEN	6	0	0	6	4	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/kpi	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/reports/kundreskontra	owner	1440	OPEN	OPEN	4	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/ne-declaration	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/periodisk-sammanstallning	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/resultatrapport	owner	1440	OPEN	OPEN	10	0	0	11	10	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/sie-export	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/reports/supplier-ledger	owner	1440	OPEN	OPEN	5	0	0	8	7	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/trial-balance	owner	1440	OPEN	OPEN	23	0	0	23	22	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/vat-declaration	owner	1440	OPEN	OPEN	7	0	0	7	6	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/employees	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/employees/[id]	owner	1440	OPEN	OPEN	7	0	0	7	6	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/employees/new	owner	1440	OPEN	OPEN	6	0	0	6	5	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/runs/[id]	owner	1440	OPEN	OPEN	10	0	0	10	9	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/runs/[id]/employees/[employeeId]	owner	1440	OPEN	OPEN	48	0	0	48	5	43	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/runs/new	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/sandbox	owner	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/settings	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/[[...section]]	owner	1440	OPEN	OPEN	14	0	0	14	13	0	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/account	owner	1440	OPEN	OPEN	15	0	0	15	13	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/agent-memory	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/agent-skills	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/api	owner	1440	OPEN	OPEN	7	0	0	7	6	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/assistant	owner	1440	OPEN	OPEN	10	0	0	10	9	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/automation	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/backup	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/bankid	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/banking	owner	1440	OPEN	OPEN	10	0	0	10	9	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/billing	owner	1440	OPEN	OPEN	5	0	0	5	3	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/bookkeeping	owner	1440	OPEN	OPEN	6	0	0	6	4	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/company	owner	1440	OPEN	OPEN	13	1	0	13	9	4	0	0	Kontrollera knappnamn med hjälpmedel.
+/settings/company-profile	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/integrations	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/invoicing	owner	1440	OPEN	OPEN	8	0	0	8	7	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/salary	owner	1440	OPEN	OPEN	5	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/skatteverket	owner	1440	REDIRECT	BLOCKED	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/tax	owner	1440	OPEN	OPEN	6	0	0	6	5	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/team	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/templates	owner	1440	OPEN	OPEN	33	0	0	33	32	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/webhooks	owner	1440	OPEN	OPEN	5	0	0	5	3	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/skattekonto	owner	1440	OPEN	OPEN	6	0	0	6	5	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/skatteverket	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/supplier-invoices	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/supplier-invoices/[id]	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/supplier-invoices/new	owner	1440	OPEN	OPEN	10	0	0	10	9	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/suppliers	owner	1440	OPEN	OPEN	5	0	0	5	4	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/suppliers/[id]	owner	1440	OPEN	OPEN	8	0	0	8	7	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/transactions	owner	1440	OPEN	OPEN	13	0	0	66	65	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/villkor/godkann	owner	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/year-end	owner	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/allmanna-villkor	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/angerratt	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/bankgiro	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/boka-demo	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/bokforing	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/bokslut	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/bokslut/villkor	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/byra	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/confirm-email	public	1440	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/cookies	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/dashboard	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/docs/api	public	1440	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/changelog	public	1440	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/connect-claude	public	1440	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/cookbook/[slug]	public	1440	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/errors	public	1440	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/reference	public	1440	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/reference/[slug]	public	1440	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/versioning	public	1440	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/webhooks	public	1440	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/dpa	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/forgot-password	public	1440	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/integritetspolicy	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/invite/[token]	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/invoice-action/[token]	public	1440	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/kontakt	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/login	public	1440	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/om-oss	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/personuppgifter	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/personuppgiftsbitradesavtal	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/priser	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/prisvillkor	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/privacy	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/register	public	1440	OPEN	OPEN	5	0	0	5	5	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reset-password	public	1440	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/systemdokumentation	public	1440	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/app	viewer	1440	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/articles	viewer	1440	OPEN	OPEN	9	0	0	9	8	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping	viewer	1440	OPEN	OPEN	25	0	0	25	24	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/customers	viewer	1440	OPEN	OPEN	9	0	0	9	8	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices	viewer	1440	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports	viewer	1440	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary	viewer	1440	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/account	viewer	1440	OPEN	OPEN	13	0	0	13	13	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/transactions	viewer	1440	OPEN	OPEN	10	0	0	63	62	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform	admin	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/access	admin	390	OPEN	OPEN	3	0	0	3	1	0	1	1	Se ROWACTIONS 073–079. Ingen roll togs bort.
+/platform/api-webhooks	admin	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/bank-automation	admin	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/bankgiro	admin	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/companies	admin	390	OPEN	OPEN	2	0	0	2	1	0	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/companies/[companyId]	admin	390	OPEN	OPEN	6	0	42	6	5	1	0	0	Kontrollera åtkomst utan centrering.
+/platform/company-operations	admin	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/integrations	admin	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/onboarding	admin	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/price-plans	admin	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/platform/skatteverket	admin	390	OPEN	OPEN	1	0	11	1	1	0	0	0	Kontrollera åtkomst utan centrering.
+/platform/year-end	admin	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/onboarding	new	390	OPEN	OPEN	3	0	0	3	1	1	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/onboarding/agency	new	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/onboarding/agent	new	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/onboarding/bankid	new	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/onboarding/problem	new	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/onboarding/workspace	new	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/select-company	new	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/access-pending	owner	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/account/set-password	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/agency	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/agency/clients	owner	390	OPEN	OPEN	102	0	259	102	0	0	2	100	Kontrollera åtkomst utan centrering. Se F116 och ROWMOBILE eller ROWDESKTOP med konsult.
+/app	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/articles	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/articles/[id]	owner	390	OPEN	OPEN	3	0	414	3	1	0	2	0	Kontrollera åtkomst utan centrering.
+/assets	owner	390	OPEN	OPEN	2	0	0	3	3	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/assets/[id]/dispose	owner	390	OPEN	OPEN	4	0	0	4	1	0	3	0	Följ effekten per handling. Nåbarhet räcker inte.
+/automation	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bank-automation	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping	owner	390	OPEN	OPEN	1	0	0	24	23	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/[id]	owner	390	OPEN	OPEN	6	0	15	6	6	0	0	0	Kontrollera åtkomst utan centrering.
+/bookkeeping/periodiseringar	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end	owner	390	OPEN	OPEN	1	0	0	2	1	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end/arsredovisning	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end/historical-support	owner	390	OPEN	OPEN	2	0	0	2	1	0	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end/periodisering	owner	390	OPEN	OPEN	2	0	0	2	1	0	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping/year-end/reconciliation	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/chat	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/chat/[id]	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/chat/intake	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/chat/new	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/companies/new	owner	390	OPEN	OPEN	3	0	0	3	1	1	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/customers	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/customers/[id]	owner	390	OPEN	OPEN	3	0	0	3	1	0	2	0	Följ effekten per handling. Nåbarhet räcker inte.
+/deadlines	owner	390	OPEN	OPEN	4	0	0	4	1	0	3	0	Följ effekten per handling. Nåbarhet räcker inte.
+/e/[sector]/[slug]	owner	390	OPEN	OPEN	6	0	0	6	4	2	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/expenses	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/expenses/[id]	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/expenses/new	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/extensions	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/extensions/[sector]	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/extensions/[sector]/[extension]	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/help	owner	390	OPEN	OPEN	31	0	0	31	28	0	3	0	Följ effekten per handling. Nåbarhet räcker inte.
+/import	owner	390	OPEN	OPEN	6	0	0	6	6	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices	owner	390	OPEN	OPEN	3	0	0	3	3	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/[id]	owner	390	OPEN	OPEN	5	0	0	5	5	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/[id]/credit	owner	390	OPEN	OPEN	4	0	0	4	3	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/[id]/edit	owner	390	OPEN	OPEN	10	1	0	10	9	1	0	0	Kontrollera knappnamn med hjälpmedel.
+/invoices/new	owner	390	OPEN	OPEN	8	1	0	8	7	1	0	0	Kontrollera knappnamn med hjälpmedel.
+/invoices/recurring	owner	390	OPEN	OPEN	4	0	0	4	4	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/recurring/[id]	owner	390	OPEN	OPEN	4	0	0	4	4	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices/recurring/new	owner	390	OPEN	OPEN	6	0	0	6	5	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/kpi	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/mfa/enroll	owner	390	OPEN	OPEN	2	0	0	2	1	0	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/mfa/verify	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/payments/bankgiro	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/pending	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/receipts	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/arsredovisning	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/reports/balance-sheet	owner	390	OPEN	OPEN	8	0	0	8	8	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/balansrapport	owner	390	OPEN	OPEN	8	0	0	8	1	0	7	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/bank-reconciliation	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/grundbok	owner	390	OPEN	OPEN	2	0	0	2	1	0	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/huvudbok	owner	390	OPEN	OPEN	3	0	0	3	3	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/income-statement	owner	390	OPEN	OPEN	7	0	0	8	8	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/ink2-declaration	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/kassaflodesanalys	owner	390	OPEN	OPEN	3	0	0	3	2	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/kpi	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/reports/kundreskontra	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/ne-declaration	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/periodisk-sammanstallning	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/resultatrapport	owner	390	OPEN	OPEN	8	0	36	8	8	0	0	0	Kontrollera åtkomst utan centrering.
+/reports/sie-export	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/reports/supplier-ledger	owner	390	OPEN	OPEN	2	0	0	5	5	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports/trial-balance	owner	390	OPEN	OPEN	20	0	19	20	20	0	0	0	Kontrollera åtkomst utan centrering.
+/reports/vat-declaration	owner	390	OPEN	OPEN	4	0	0	4	4	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/employees	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/employees/[id]	owner	390	OPEN	OPEN	4	0	0	4	4	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/employees/new	owner	390	OPEN	OPEN	3	0	0	3	3	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/runs/[id]	owner	390	OPEN	OPEN	7	0	0	7	7	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	OPEN	45	0	0	45	1	42	2	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary/runs/new	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/sandbox	owner	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/settings	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/[[...section]]	owner	390	OPEN	OPEN	4	0	0	1	0	0	1	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/account	owner	390	OPEN	OPEN	12	0	0	12	11	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/agent-memory	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/agent-skills	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/api	owner	390	OPEN	OPEN	4	0	0	4	1	0	3	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/assistant	owner	390	OPEN	OPEN	7	0	0	7	7	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/automation	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/backup	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/bankid	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/banking	owner	390	OPEN	OPEN	7	0	0	7	7	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/billing	owner	390	OPEN	OPEN	2	0	0	2	1	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/bookkeeping	owner	390	OPEN	OPEN	3	0	0	3	2	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/company	owner	390	OPEN	OPEN	10	1	0	10	7	3	0	0	Kontrollera knappnamn med hjälpmedel.
+/settings/company-profile	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/integrations	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/invoicing	owner	390	OPEN	OPEN	5	0	0	5	5	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/salary	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/skatteverket	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/settings/tax	owner	390	OPEN	OPEN	3	0	0	3	3	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/team	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/templates	owner	390	OPEN	OPEN	30	0	0	30	30	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/webhooks	owner	390	OPEN	OPEN	2	0	0	2	1	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/skattekonto	owner	390	OPEN	OPEN	3	0	171	3	3	0	0	0	Kontrollera åtkomst utan centrering.
+/skatteverket	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/supplier-invoices	owner	390	OPEN	OPEN	2	0	0	2	0	0	2	0	Följ effekten per handling. Nåbarhet räcker inte.
+/supplier-invoices/[id]	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/supplier-invoices/new	owner	390	OPEN	OPEN	7	0	0	7	7	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/suppliers	owner	390	OPEN	OPEN	2	0	0	2	2	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/suppliers/[id]	owner	390	OPEN	OPEN	5	0	0	5	5	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/transactions	owner	390	OPEN	OPEN	10	0	0	63	63	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/villkor/godkann	owner	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/year-end	owner	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/allmanna-villkor	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/angerratt	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/bankgiro	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/boka-demo	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/bokforing	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/bokslut	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/bokslut/villkor	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/byra	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/confirm-email	public	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/cookies	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/dashboard	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/docs/api	public	390	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/changelog	public	390	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/connect-claude	public	390	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/cookbook/[slug]	public	390	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/errors	public	390	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/reference	public	390	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/reference/[slug]	public	390	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/versioning	public	390	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/docs/api/webhooks	public	390	EXTERNAL	EXTERNAL	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/dpa	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/forgot-password	public	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/integritetspolicy	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/invite/[token]	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/invoice-action/[token]	public	390	REDIRECT	REDIRECT	0	0		0	0	0	0	0	Kontrollera avsedd destination och förutsättningar.
+/kontakt	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/login	public	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/om-oss	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/personuppgifter	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/personuppgiftsbitradesavtal	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/priser	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/prisvillkor	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/privacy	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/register	public	390	OPEN	OPEN	5	0	0	5	5	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reset-password	public	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/systemdokumentation	public	390	OPEN	OPEN	0	0	0	0	0	0	0	0	Kontrollera länkar och andra vyer efter interaktion.
+/app	viewer	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/articles	viewer	390	OPEN	OPEN	2	0	0	2	1	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/bookkeeping	viewer	390	OPEN	OPEN	24	0	0	24	23	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/customers	viewer	390	OPEN	OPEN	2	0	0	2	1	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/invoices	viewer	390	OPEN	OPEN	3	0	0	3	2	1	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/reports	viewer	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/salary	viewer	390	OPEN	OPEN	1	0	0	1	1	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/settings/account	viewer	390	OPEN	OPEN	12	0	0	12	12	0	0	0	Följ effekten per handling. Nåbarhet räcker inte.
+/transactions	viewer	390	OPEN	OPEN	9	0	0	62	1	1	1	59	Se ROWACTIONS 001–072. Två bilagor saknades.

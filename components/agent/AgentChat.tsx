@@ -126,6 +126,8 @@ export default function AgentChat({
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [interviewUnavailable, setInterviewUnavailable] = useState(false)
+  const interview = intentId === 'onboarding.intake'
   const scrollerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   // Active turn's controller, kept in a ref (not state) so the stop button
@@ -259,8 +261,10 @@ export default function AgentChat({
       let msg = 'Kunde inte nå assistenten. Försök igen om en stund.'
       try {
         const errBody = await response.json()
-        if (errBody && typeof errBody.error === 'string' && errBody.error.trim()) {
-          msg = errBody.error
+        const message = errBody?.message ?? errBody?.error?.message ?? errBody?.error
+        if (typeof message === 'string' && message.trim()) msg = message
+        if (interview && response.status === 503 && errBody?.code === 'NOT_IMPLEMENTED') {
+          setInterviewUnavailable(true)
         }
       } catch {
         // non-JSON / empty body — keep the generic message
@@ -285,6 +289,8 @@ export default function AgentChat({
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+    let failed = false
+    let completed = false
     try {
       while (true) {
         const { done, value } = await reader.read()
@@ -307,6 +313,13 @@ export default function AgentChat({
           // First user-visible event lazily mounts the bubble. `conversation`
           // is a metadata event with no visible payload so it does not.
           const ev = parsed as { kind?: string } | null
+          if (ev?.kind === 'error') failed = true
+          if (ev?.kind === 'turn_complete') {
+            // A declined greeting can end with both error and turn_complete.
+            // The server saved no reply, so navigating would erase the error.
+            if (interview && failed) continue
+            completed = true
+          }
           if (
             ev &&
             typeof ev.kind === 'string' &&
@@ -317,6 +330,9 @@ export default function AgentChat({
           }
           handleEvent(parsed)
         }
+      }
+      if (interview && !completed && !failed && !signal.aborted) {
+        setErrorMessage('Anslutningen till intervjun avbröts innan svaret blev klart.')
       }
     } catch (err) {
       if (!signal.aborted) {
@@ -526,15 +542,9 @@ export default function AgentChat({
     el.style.height = `${Math.min(el.scrollHeight, max)}px`
   }, [input])
 
-  // Index of the last assistant bubble — used to gate the Regenerate
-  // affordance so it only appears on the latest response.
-  let lastAssistantIdx = -1
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].role === 'assistant') {
-      lastAssistantIdx = i
-      break
-    }
-  }
+  // The greeting alone is not regenerable, nor is an older reply when
+  // the latest user turn failed before producing an assistant message.
+  const hasUserMessage = messages.some(message => message.role === 'user')
 
   return (
     <div className="relative flex flex-col h-full min-h-0">
@@ -554,7 +564,9 @@ export default function AgentChat({
               streamingTail={streaming && i === messages.length - 1}
               showRegenerate={
                 !streaming &&
-                i === lastAssistantIdx &&
+                hasUserMessage &&
+                !errorMessage &&
+                i === messages.length - 1 &&
                 m.role === 'assistant' &&
                 m.text.length > 0
               }
@@ -566,12 +578,24 @@ export default function AgentChat({
 
         {errorMessage && (
           <div className="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {errorMessage}
+            <p role="alert">{errorMessage}</p>
+            {interview && !hasUserMessage && !interviewUnavailable && !streaming && (
+              <Button type="button" className="mt-3 mr-3" size="sm" variant="outline"
+                onClick={() => {
+                  setMessages([])
+                  void startTurn({ conversationId, userMessage: '' })
+                }}
+              >
+                Försök igen
+              </Button>
+            )}
+            {interview && <Link href="/app" className="underline">Till översikten</Link>}
           </div>
         )}
       </div>
 
       <form
+        hidden={interviewUnavailable}
         // padding-bottom = base 1rem + safe-area-inset-bottom on phones so
         // the iOS home indicator / Android gesture bar doesn't overlap the
         // input.
@@ -584,6 +608,7 @@ export default function AgentChat({
         <div className="flex items-end gap-2">
           <textarea
             ref={textareaRef}
+            aria-label={interview ? 'Svara på intervjun' : 'Skriv din fråga'}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Skriv din fråga…"

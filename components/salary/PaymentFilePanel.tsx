@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { salaryPaymentProblem } from '@/lib/salary/payment/payment-day'
+import { bankgiroLbAvailable } from '@/lib/salary/payment/lb-availability'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -12,6 +14,7 @@ type PaymentFormat = 'bg_lb' | 'pain001'
 
 interface PaymentFilePanelProps {
   salaryRunId: string
+  paymentDate: string
   periodLabel: string
   paymentFileFormat: string | null
   paymentFileGeneratedAt: string | null
@@ -22,30 +25,19 @@ interface PaymentFilePanelProps {
 
 const FORMAT_LABEL: Record<PaymentFormat, string> = {
   bg_lb: 'Bankgirot LB-fil',
-  pain001: 'SEPA pain.001 (XML)',
+  pain001: 'ISO 20022 pain.001 (XML)',
 }
 
 const FORMAT_DESCRIPTION: Record<PaymentFormat, string> = {
-  bg_lb: 'Standard för Swedbank, SEB, Handelsbanken, Nordea m.fl. Kräver bankgironummer hos Bankgirot.',
-  pain001: 'ISO 20022. För banker som inte är anslutna till Bankgirot, eller internationell SEPA.',
+  bg_lb: 'Kräver bankgironummer och ett aktivt avtal för LB. Banken kan ha tidigare bryttider.',
+  pain001: 'Kontrollera att banken stöder pain.001.001.03 för löner i SEK och att ert avtal omfattar filimport. Företagets IBAN och BIC krävs.',
 }
 
-const BANK_INSTRUCTIONS: Record<PaymentFormat, Array<{ bank: string; steps: string }>> = {
-  bg_lb: [
-    { bank: 'Swedbank Företag', steps: 'Företagsbetalningar → Importera fil → välj LB-format → ladda upp och signera med BankID.' },
-    { bank: 'SEB Företag', steps: 'Betalningar → Filöverföring → välj Bankgiro LB → ladda upp och attestera.' },
-    { bank: 'Handelsbanken', steps: 'Betala → Filimport → välj LB → kontrollera summor → signera.' },
-    { bank: 'Nordea Företag', steps: 'Filimport → Bankgiro LB → ladda upp → attestera betalningen.' },
-  ],
-  pain001: [
-    { bank: 'SEB', steps: 'Betalningar → Importera SEPA / ISO 20022 (pain.001) → ladda upp och signera.' },
-    { bank: 'Handelsbanken', steps: 'Betala → Filimport → ISO 20022 → välj pain.001.' },
-    { bank: 'Nordea', steps: 'Filimport → Format pain.001.001.03 → ladda upp → attestera.' },
-  ],
-}
+const LB_DATES = 'Bankgirot tar emot LB-filer senast 3 december 2026. Sista betaldag är 4 december 2026.'
 
 export function PaymentFilePanel({
   salaryRunId,
+  paymentDate,
   periodLabel,
   paymentFileFormat,
   paymentFileGeneratedAt,
@@ -54,7 +46,12 @@ export function PaymentFilePanel({
   onDownloaded,
 }: PaymentFilePanelProps) {
   const { toast } = useToast()
-  const [format, setFormat] = useState<PaymentFormat>(defaultFormat)
+  const formatId = useId()
+  const [selection, setFormat] = useState<PaymentFormat>(defaultFormat)
+  const paymentProblem = salaryPaymentProblem(paymentDate)
+  const lbAvailable = bankgiroLbAvailable(paymentDate)
+  // Never substitute a different bank format without an explicit choice.
+  const format = selection === 'bg_lb' && !lbAvailable ? '' : selection
   const [downloading, setDownloading] = useState(false)
   const [showInstructions, setShowInstructions] = useState(false)
 
@@ -64,6 +61,16 @@ export function PaymentFilePanel({
       : `/api/salary/runs/${salaryRunId}/payment/pain001`
 
   async function handleDownload() {
+    if (!format) return
+    const problem = salaryPaymentProblem(paymentDate)
+    if (problem) {
+      toast({ title: 'Kontrollera utbetalningsdagen', description: problem, variant: 'destructive' })
+      return
+    }
+    if (format === 'bg_lb' && !bankgiroLbAvailable(paymentDate)) {
+      toast({ title: 'LB-filen är inte tillgänglig', description: LB_DATES, variant: 'destructive' })
+      return
+    }
     setDownloading(true)
     try {
       const res = await fetch(endpoint)
@@ -115,21 +122,34 @@ export function PaymentFilePanel({
         {!readOnly && (
           <>
             <div className="space-y-1">
-              <label className="text-sm font-medium">Format</label>
+              <label htmlFor={formatId} className="text-sm font-medium">Format</label>
               <Select value={format} onValueChange={(v) => setFormat(v as PaymentFormat)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
+                <SelectTrigger id={formatId} className="w-full">
+                  <SelectValue placeholder="Välj betalformat" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="bg_lb">{FORMAT_LABEL.bg_lb}</SelectItem>
+                  <SelectItem value="bg_lb" disabled={!lbAvailable}>{FORMAT_LABEL.bg_lb}</SelectItem>
                   <SelectItem value="pain001">{FORMAT_LABEL.pain001}</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">{FORMAT_DESCRIPTION[format]}</p>
+              <p className="text-xs text-muted-foreground">
+                {!lbAvailable && 'Bankgirot LB är inte tillgängligt för den här lönekörningen. '}
+                {LB_DATES}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {!format && 'Välj ett annat format för den här filen. Dina sparade inställningar ändras inte. '}
+                {FORMAT_DESCRIPTION[format || 'pain001']}
+              </p>
             </div>
 
+            <p className="text-sm">Planerad utbetalningsdag i filen: {paymentDate}</p>
+            {paymentProblem ? <p role="alert">{paymentProblem}</p> : (
+              <p className="text-sm text-muted-foreground">
+                Kontrollera bankens bryttid för löner och hur många bankdagar i förväg filen ska vara signerad.
+              </p>
+            )}
             <div className="flex justify-end">
-              <Button onClick={handleDownload} disabled={downloading}>
+              <Button onClick={handleDownload} disabled={!format || !!paymentProblem || downloading}>
                 {downloading ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
@@ -139,7 +159,7 @@ export function PaymentFilePanel({
               </Button>
             </div>
 
-            <button
+            {format && <button
               type="button"
               onClick={() => setShowInstructions(s => !s)}
               className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
@@ -147,19 +167,12 @@ export function PaymentFilePanel({
             >
               <ChevronDown className={`h-3 w-3 transition-transform ${showInstructions ? 'rotate-180' : ''}`} />
               Så importerar du filen i din bank
-            </button>
+            </button>}
 
-            {showInstructions && (
+            {format && showInstructions && (
               <div className="space-y-2 rounded-md border bg-muted/30 p-3 text-xs">
-                {BANK_INSTRUCTIONS[format].map(b => (
-                  <div key={b.bank}>
-                    <strong className="text-foreground">{b.bank}.</strong>{' '}
-                    <span className="text-muted-foreground">{b.steps}</span>
-                  </div>
-                ))}
-                <p className="pt-1 text-muted-foreground border-t mt-2">
-                  Filen innehåller både lön till anställda och beloppen är förberedda — bankens BankID-signering är det enda steget kvar.
-                </p>
+                <p>Kontrollera filformat, betalningsdag och bryttid med banken innan du laddar upp filen.</p>
+                <p>Stäm av mottagare och belopp i internetbanken. Följ bankens rutiner för signering och kontrollera sedan betalningens status.</p>
               </div>
             )}
 

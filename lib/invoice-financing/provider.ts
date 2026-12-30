@@ -21,6 +21,8 @@ import type {
  * InvoiceFinancingProvider without touching the flows.
  */
 
+export class FinancingOfferRejected extends Error {}
+
 export type FinancingReadiness = 'sandbox_ready' | 'requires_agreement'
 
 export function getFinancingReadiness(): FinancingReadiness {
@@ -107,7 +109,7 @@ export const sandboxFinancingProvider: InvoiceFinancingProvider = {
   async acceptOffer(providerReference: string): Promise<AcceptOfferResult> {
     const state = sandboxApplications.get(providerReference)
     if (!state || state.status !== 'offer_created') {
-      throw new Error('Erbjudandet finns inte eller är inte längre öppet hos finansiären.')
+      throw new FinancingOfferRejected('Erbjudandet finns inte eller är inte längre öppet hos finansiären.')
     }
     sandboxApplications.set(providerReference, { ...state, status: 'accepted' })
     return {

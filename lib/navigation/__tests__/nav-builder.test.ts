@@ -145,3 +145,9 @@ describe('assistant entry and AI availability', () => {
     expect(chatItem(companyInput({ aiAvailable: false, isSandbox: true }))).toBeDefined()
   })
 })
+
+it('exposes an independent agency team even without an active client', () => {
+  const items = flatItems(companyInput({ workspaceType: 'agency', hasCompany: false, canManageAgency: true }))
+  expect(items.find(item => item.label === 'Team')).toMatchObject({ href: '/agency/team' })
+  expect(items.find(item => item.label === 'Team')?.requiresCompany).toBeFalsy()
+})

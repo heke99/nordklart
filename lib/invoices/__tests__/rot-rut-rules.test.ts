@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   ROT_PERCENT,
+  paymentCeiling2026,
   RUT_PERCENT,
   ROT_MAX,
   RUT_MAX,
@@ -190,5 +191,33 @@ describe('validateInvoice', () => {
     ]
     const result = validateInvoice(items, true, true)
     expect(result.warnings).toHaveLength(0)
+  })
+})
+
+describe('HUS 7–8 §§, betalningsåret 2026', () => {
+  const payment = {
+    kind: 'rot' as const, paidOn: '2026-12-29', completedOn: '2027-01-04', asOf: '2027-01-05',
+    electronicallyPaid: true, labourIncludingVat: 1250, labourPaid: 875, invoiceDeduction: 375,
+    priorUsage: { rot: 0, rut: 0 },
+  }
+  it('uses the year of an advance, and waits for completion and electronic payment', () => {
+    expect(paymentCeiling2026(payment)).toEqual({ paymentYear: 2026, statutoryDeadline: '2027-01-31', ceiling: 375 })
+    expect(paymentCeiling2026({ ...payment, asOf: '2026-12-30' }).ceiling).toBe(0)
+    expect(paymentCeiling2026({ ...payment, electronicallyPaid: false }).ceiling).toBe(0)
+    expect(paymentCeiling2026({ ...payment, priorUsage: null }).ceiling).toBeNull()
+    expect(paymentCeiling2026({ ...payment, asOf: '2027-02-01' }).ceiling).toBeNull()
+    expect(() => paymentCeiling2026({ ...payment, paidOn: '2025-12-30' })).toThrow()
+  })
+
+  it('checks each buyer separately, including prior ROT and combined use', () => {
+    const buyers = [{ rot: 49900, rut: 0 }, { rot: 20000, rut: 54975 }]
+    expect(buyers.map(priorUsage => paymentCeiling2026({ ...payment, priorUsage }).ceiling)).toEqual([100, 25])
+  })
+
+  it('limits each request to the paid share, outstanding labour and invoice reduction', () => {
+    expect(paymentCeiling2026({ ...payment, labourPaid: 350 }).ceiling).toBe(150)
+    expect(paymentCeiling2026({ ...payment, kind: 'rut', labourPaid: 350 }).ceiling).toBe(350)
+    expect(paymentCeiling2026({ ...payment, labourPaid: 1200 }).ceiling).toBe(50)
+    expect(paymentCeiling2026({ ...payment, invoiceDeduction: 200 }).ceiling).toBe(200)
   })
 })

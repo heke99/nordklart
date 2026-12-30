@@ -24,8 +24,8 @@ function makeRow(overrides: Partial<TrialBalanceRow>): TrialBalanceRow {
     account_class: 3,
     opening_debit: 0,
     opening_credit: 0,
-    period_debit: 0,
-    period_credit: 0,
+    period_debit: (overrides.closing_debit ?? 0) - (overrides.opening_debit ?? 0),
+    period_credit: (overrides.closing_credit ?? 0) - (overrides.opening_credit ?? 0),
     closing_debit: 0,
     closing_credit: 0,
     ...overrides,
@@ -33,6 +33,21 @@ function makeRow(overrides: Partial<TrialBalanceRow>): TrialBalanceRow {
 }
 
 describe('generateIncomeStatement', () => {
+  it('uses only April 4–6 activity for all P&L groups, including mixed financial accounts', async () => {
+    mockTrialBalance.mockResolvedValue({
+      rows: [
+        makeRow({ opening_credit: 9400, period_credit: 350, closing_credit: 9750 }),
+        makeRow({ account_number: '6110', account_class: 6, opening_debit: 400, period_debit: 60, closing_debit: 460 }),
+        makeRow({ account_number: '8310', account_class: 8, opening_credit: 400, period_credit: 10, closing_credit: 410 }),
+      ],
+      totalDebit: 460, totalCredit: 10160, isBalanced: false,
+    })
+    const range = { fromDate: '2026-04-04', toDate: '2026-04-06' }
+    const report = await generateIncomeStatement(supabase, 'company-1', 'period-1', range)
+    expect(mockTrialBalance).toHaveBeenCalledWith(supabase, 'company-1', 'period-1', { ...range, excludeYearEndClosing: true })
+    expect(report).toMatchObject({ total_revenue: 350, total_expenses: 60, total_financial: 10, net_result: 300 })
+  })
+
   it('includes every class 4–7 account, also groups without a label (48, 53, 67, 71)', async () => {
     mockTrialBalance.mockResolvedValue({
       rows: [

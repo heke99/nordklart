@@ -25,6 +25,9 @@ import {
   throwOnStructuredError,
 } from '@/lib/hooks/use-submit-with-account-activation'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
+import { formTotal, journalLineInput, type FormLine } from '@/lib/bookkeeping/edit-journal-line'
+import { JournalLineDetails } from './JournalLineDetails'
+import { roundOre } from '@/lib/money'
 import { formatCurrency } from '@/lib/utils'
 import { formatVoucher, resolveDefaultSeriesForSource } from '@/lib/bookkeeping/voucher-series-resolver'
 import { useUnsavedChanges } from '@/lib/hooks/use-unsaved-changes'
@@ -41,15 +44,7 @@ const CURRENCIES: { value: Currency; label: string }[] = [
   { value: 'DKK', label: 'DKK' },
 ]
 
-export interface FormLine {
-  account_number: string
-  debit_amount: string
-  credit_amount: string
-  line_description: string
-  currency?: string
-  amount_in_currency?: number
-  exchange_rate?: number
-}
+export type { FormLine } from '@/lib/bookkeeping/edit-journal-line'
 
 interface Props {
   onCreated?: () => void
@@ -66,7 +61,12 @@ interface Props {
 
 const BLANK_LINE: FormLine = { account_number: '', debit_amount: '', credit_amount: '', line_description: '' }
 
-export default function JournalEntryForm({
+export default function JournalEntryForm(props: Props) {
+  const { company } = useCompany()
+  return <EntryEditor key={JSON.stringify([company?.id, props.sourceType, props.sourceId, props.submitUrl])} {...props} />
+}
+
+function EntryEditor({
   onCreated,
   onEntryCreated,
   initialLines,
@@ -92,6 +92,8 @@ export default function JournalEntryForm({
     initialLines ?? [{ ...BLANK_LINE }, { ...BLANK_LINE }]
   )
   const [voucherSeries, setVoucherSeries] = useState('A')
+  const seriesEdited = useRef(false)
+  const rateEdited = useRef(false)
   const [nextVoucherNumber, setNextVoucherNumber] = useState<number | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showReview, setShowReview] = useState(false)
@@ -168,14 +170,14 @@ export default function JournalEntryForm({
       // default_voucher_series, then to 'A'.
       if (!embedded) {
         fetch('/api/settings').then(r => r.json()).then(({ data }) => {
-          if (!data) return
+          if (!data || seriesEdited.current) return
           const effectiveSourceType = sourceType ?? 'manual'
           const perSource = resolveDefaultSeriesForSource(
             data as { default_voucher_series_per_source_type?: Record<string, string> | null } | null,
             effectiveSourceType,
           )
           const fallback = data.default_voucher_series || 'A'
-          setVoucherSeries(perSource !== 'A' ? perSource : fallback)
+          setVoucherSeries(data.default_voucher_series_per_source_type?.[effectiveSourceType] ? perSource : fallback)
         }).catch(() => {/* keep 'A' */})
       }
     }, 0)
@@ -231,34 +233,37 @@ export default function JournalEntryForm({
     }
   }, [embedded, selectedPeriod, voucherSeries])
 
-  // Fetch exchange rate from Riksbanken when currency changes
-  const fetchRate = useCallback(async (currency: Currency) => {
-    if (currency === 'SEK') return
-    setIsFetchingRate(true)
-    try {
-      const res = await fetch(`/api/currency/rate?currency=${currency}&date=${entryDate}`)
-      if (res.ok) {
-        const { data } = await res.json()
-        if (data?.rate) {
-          setExchangeRate(String(data.rate))
-        }
-      }
-    } catch {
-      // Non-critical — user can enter rate manually
-    } finally {
-      setIsFetchingRate(false)
-    }
-  }, [entryDate])
-
+  // A response for another currency/date or a manual override is obsolete.
   useEffect(() => {
     if (entryCurrency === 'SEK') return
-    // Defer to the next macrotask so the synchronous setState inside
-    // fetchRate does not run directly within the effect body.
-    const timer = setTimeout(() => {
-      fetchRate(entryCurrency)
+    const controller = new AbortController()
+    const { signal } = controller
+    const timer = setTimeout(async () => {
+      if (rateEdited.current) return
+      setIsFetchingRate(true)
+      try {
+        const res = await fetch(`/api/currency/rate?currency=${entryCurrency}&date=${entryDate}`, { signal })
+        const body = res.ok ? await res.json() : null
+        if (!signal.aborted && !rateEdited.current && body?.data?.rate) {
+          setExchangeRate(String(body.data.rate))
+        }
+      } catch {
+        // Rate can also be supplied manually.
+      } finally {
+        if (!signal.aborted) setIsFetchingRate(false)
+      }
     }, 0)
-    return () => clearTimeout(timer)
-  }, [entryCurrency, fetchRate])
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [entryCurrency, entryDate])
+
+  function clearRate() {
+    rateEdited.current = false
+    setIsFetchingRate(false)
+    setExchangeRate('')
+  }
 
   // Stable key of selected account numbers across all lines, sorted + deduped.
   // Only valid 4-digit BAS account numbers are included.
@@ -362,7 +367,7 @@ export default function JournalEntryForm({
     // now opt-in via double-clicking a debit/credit field (handleFillBalance).
     if (field === 'account_number' && value) {
       const account = accounts.find((a) => a.account_number === value)
-      if (account) {
+      if (account && !updated[index].originalAccount) {
         updated[index].line_description = account.account_name
       }
     }
@@ -443,10 +448,10 @@ export default function JournalEntryForm({
     // Row counts as incomplete if exactly one of (account, amount) is present.
     return hasAccount !== hasAmount
   }).length
-  const totalDebit = submittableLines.reduce((sum, l) => sum + (parseFloat(l.debit_amount) || 0), 0)
-  const totalCredit = submittableLines.reduce((sum, l) => sum + (parseFloat(l.credit_amount) || 0), 0)
+  const totalDebit = formTotal(submittableLines, 'debit_amount')
+  const totalCredit = formTotal(submittableLines, 'credit_amount')
   const isBalanced =
-    Math.round((totalDebit - totalCredit) * 100) === 0
+    totalDebit === totalCredit
     && totalDebit > 0
     && submittableLines.length >= 2
     && incompleteLineCount === 0
@@ -457,11 +462,11 @@ export default function JournalEntryForm({
   const computedForeignAmount = isForeign && rate > 0
     ? (parsedForeignInput > 0
       ? parsedForeignInput
-      : (totalDebit > 0 ? Math.round(totalDebit / rate * 100) / 100 : 0))
+      : (totalDebit > 0 ? roundOre(totalDebit / rate) : 0))
     : 0
   // The expected SEK equivalent based on foreign amount × rate
   const computedSekAmount = isForeign && rate > 0 && computedForeignAmount > 0
-    ? Math.round(computedForeignAmount * rate * 100) / 100
+    ? roundOre(computedForeignAmount * rate)
     : 0
 
   // Month/period safety signals surfaced at the review step (not as a blocking
@@ -521,18 +526,8 @@ export default function JournalEntryForm({
     const entryLines: CreateJournalEntryLineInput[] = lines
       .filter((l) => l.account_number && (l.debit_amount || l.credit_amount))
       .map((l) => {
-        const base: CreateJournalEntryLineInput = {
-          account_number: l.account_number,
-          debit_amount: parseFloat(l.debit_amount) || 0,
-          credit_amount: parseFloat(l.credit_amount) || 0,
-          line_description: l.line_description || undefined,
-        }
-
-        if (l.currency) {
-          base.currency = l.currency
-          if (l.amount_in_currency != null) base.amount_in_currency = l.amount_in_currency
-          if (l.exchange_rate != null) base.exchange_rate = l.exchange_rate
-        } else if (isForeign && rate > 0 && l.account_number.startsWith('19') && !currencyMetaApplied) {
+        const base = journalLineInput(l)
+        if ((!l.currency || l.currency === 'SEK') && isForeign && rate > 0 && l.account_number.startsWith('19') && !currencyMetaApplied) {
           base.currency = entryCurrency
           base.amount_in_currency = computedForeignAmount
           base.exchange_rate = rate
@@ -605,7 +600,7 @@ export default function JournalEntryForm({
       setUploadedFiles([])
       setLines([{ ...BLANK_LINE }, { ...BLANK_LINE }])
       setEntryCurrency('SEK')
-      setExchangeRate('')
+      clearRate()
       setForeignAmount('')
       onCreated?.()
       if (journalEntryId) {
@@ -659,7 +654,7 @@ export default function JournalEntryForm({
       setUploadedFiles([])
       setLines([{ ...BLANK_LINE }, { ...BLANK_LINE }])
       setEntryCurrency('SEK')
-      setExchangeRate('')
+      clearRate()
       setForeignAmount('')
       onCreated?.()
       if (journalEntryId) {
@@ -712,7 +707,7 @@ export default function JournalEntryForm({
             <Input
               type="date"
               value={entryDate}
-              onChange={(e) => setEntryDate(e.target.value)}
+              onChange={(e) => { clearRate(); setEntryDate(e.target.value) }}
             />
           </div>
         )}
@@ -742,6 +737,7 @@ export default function JournalEntryForm({
               value={voucherSeries}
               onChange={(e) => {
                 const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(-1)
+                seriesEdited.current = true
                 setVoucherSeries(v)
               }}
               onFocus={(e) => {
@@ -783,9 +779,10 @@ export default function JournalEntryForm({
         <div className="w-24">
           <Label className="text-xs text-muted-foreground">{t('currency')}</Label>
           <Select value={entryCurrency} onValueChange={(v) => {
+            if (v === entryCurrency) return
+            clearRate()
             setEntryCurrency(v as Currency)
             if (v === 'SEK') {
-              setExchangeRate('')
               setForeignAmount('')
             }
           }}>
@@ -809,7 +806,7 @@ export default function JournalEntryForm({
                 <Input
                   type="number"
                   value={exchangeRate}
-                  onChange={(e) => setExchangeRate(e.target.value)}
+                  onChange={(e) => { rateEdited.current = true; setExchangeRate(e.target.value) }}
                   placeholder="0,0000"
                   className="h-8 pr-8"
                   step="0.0001"
@@ -872,6 +869,7 @@ export default function JournalEntryForm({
               onChange={(e) => updateLine(index, 'line_description', e.target.value)}
               placeholder={t('line_description_placeholder')}
             />
+            <JournalLineDetails line={line} update={(key, value) => updateLine(index, key, value)} />
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label className="text-xs text-muted-foreground">{t('col_debit')}</Label>
@@ -982,6 +980,7 @@ export default function JournalEntryForm({
                     placeholder={t('line_description_placeholder')}
                     className="h-8"
                   />
+                  <JournalLineDetails line={line} update={(key, value) => updateLine(index, key, value)} />
                 </td>
                 <td className="py-1.5 px-1">
                   <Input

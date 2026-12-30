@@ -6,7 +6,7 @@ import { useForm, useFieldArray, Controller, type UseFormReturn } from 'react-ho
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import { loadRegister } from '@/lib/api/load-register'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -145,18 +145,17 @@ export function RecurringScheduleForm({ mode, companyId, defaultValues, submitti
   const [articles, setArticles] = useState<ArticleOption[]>([])
   useEffect(() => {
     if (!companyId) return
-    const supabase = createClient()
+    const controller = new AbortController()
+    const { signal } = controller
     if (mode === 'create') {
-      supabase.from('customers').select('*').eq('company_id', companyId).order('name')
-        .then(({ data }) => setCustomers((data ?? []) as Customer[]))
+      loadRegister<Customer>('customers', companyId, signal).then(data => {
+        if (!signal.aborted) setCustomers(data ?? [])
+      })
     }
-    supabase
-      .from('articles')
-      .select('id, article_number, name, unit, price_excl_vat, vat_rate, revenue_account')
-      .eq('company_id', companyId)
-      .eq('active', true)
-      .order('name')
-      .then(({ data }) => setArticles((data ?? []) as ArticleOption[]))
+    loadRegister<ArticleOption>('articles', companyId, signal).then(data => {
+      if (!signal.aborted) setArticles(data ?? [])
+    })
+    return () => controller.abort()
   }, [companyId, mode])
 
   const values = watch()

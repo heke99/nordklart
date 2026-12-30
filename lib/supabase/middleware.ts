@@ -1,3 +1,5 @@
+import { userLookupFetch } from './user-lookup-fetch'
+import { isAuthUnavailable } from '@/lib/auth/unavailable'
 import { createServerClient } from '@supabase/ssr'
 import { isAuthApiError } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
@@ -12,7 +14,7 @@ import {
 import { shouldEnforceMfa } from '@/lib/auth/mfa'
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from '@/i18n/config'
 import { userHasPassword } from '@/lib/auth/has-password'
-import { isPublicAuthPath, isPublicMarketingPath } from '@/lib/auth/route-access'
+import { isPublicAuthPath, isPublicMarketingPath, isReminderResponsePath } from '@/lib/auth/route-access'
 import {
   LEGAL_ACCEPT_PATH,
   LEGAL_ACK_COOKIE,
@@ -30,7 +32,7 @@ export async function updateSession(request: NextRequest) {
   // `/register` hang whenever the auth endpoint was slow or misconfigured.
   // Auth callbacks handle their own PKCE exchange, and the login/register
   // clients inspect any existing session after the page has rendered.
-  if (isPublicMarketingPath(pathname) || isPublicAuthPath(pathname)) {
+  if (isPublicMarketingPath(pathname) || isPublicAuthPath(pathname) || isReminderResponsePath(pathname)) {
     const response = NextResponse.next({ request })
     response.headers.set('x-pathname', pathname)
 
@@ -51,6 +53,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: { fetch: userLookupFetch },
       cookieOptions: supabaseCookieOptions(serverCookiesSecure()),
       cookies: {
         getAll() {
@@ -115,6 +118,14 @@ export async function updateSession(request: NextRequest) {
 
   // Protected routes - require authentication
   if (!user) {
+    // A provider outage does not establish that the session expired.
+    // Stop this request but leave the selected company intact on retry.
+    if (isAuthUnavailable(authError)) {
+      return new NextResponse('Inloggningstjänsten svarar inte just nu. Försök igen om en stund.', {
+        status: 503,
+        headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+      })
+    }
     const requestedPath = `${request.nextUrl.pathname}${request.nextUrl.search}`
     const url = request.nextUrl.clone()
     url.pathname = '/login'
@@ -197,9 +208,20 @@ export async function updateSession(request: NextRequest) {
 
   // Resolved once per request: the MFA gate and the company context below both
   // need it, and each resolution is two round trips.
+  const cookieCompanyId = request.cookies.get('nordklart-company-id')?.value
+  const switchPath = (pathname === '/agency/clients/switch' && request.method === 'POST')
+    || (pathname === '/app' && request.method === 'GET')
+  const hint = switchPath && cookieCompanyId &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(cookieCompanyId) ? cookieCompanyId : undefined
   let resolvedCompany: Awaited<ReturnType<typeof resolveCompanyForMiddleware>> | null = null
   const getResolvedCompany = async () =>
-    (resolvedCompany ??= await resolveCompanyForMiddleware(supabase, user.id, request))
+    (resolvedCompany ??= await resolveCompanyForMiddleware(supabase, user.id, hint).catch(() => null))
+  function companyUnavailable() {
+    return new NextResponse('Bolagsvalet kunde inte bekräftas. Försök igen om en stund.', {
+      status: 503,
+      headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+    })
+  }
 
   // MFA enforcement (application-side only, not RLS)
   if (shouldEnforceMfa(user)) {
@@ -217,7 +239,9 @@ export async function updateSession(request: NextRequest) {
 
     // MFA required but user has no factor enrolled yet → force enrollment
     // Skip for users with no companies (still setting up)
-    const { companyId: companyIdForMfa } = await getResolvedCompany()
+    const selection = await getResolvedCompany()
+    if (!selection) return companyUnavailable()
+    const companyIdForMfa = selection.companyId
     // Agency staff without a client company still hold access to client data
     // through the agency view, so they are not "still setting up".
     const needsFactor = companyIdForMfa
@@ -279,8 +303,9 @@ export async function updateSession(request: NextRequest) {
   supabaseResponse.headers.set('x-pathname', pathname)
 
   // Company context resolution
-  const cookieCompanyId = request.cookies.get('nordklart-company-id')?.value
-  const { companyId, locale: dbLocale } = await getResolvedCompany()
+  const selection = await getResolvedCompany()
+  if (!selection) return companyUnavailable()
+  const { companyId, locale: dbLocale } = selection
 
   // If the cookie pointed at a company we can no longer resolve (e.g.
   // archived), clear it so the browser stops sending it.
@@ -389,34 +414,53 @@ export async function updateSession(request: NextRequest) {
  * we also upsert user_preferences so subsequent RLS lookups agree with
  * us without needing the fallback scan.
  *
- * Cannot use lib/company/context.ts because middleware runs on Edge.
+ * Keep selection separate from server-component cookie reads.
  */
 async function resolveCompanyForMiddleware(
   supabase: ReturnType<typeof createServerClient>,
   userId: string,
-  _request: NextRequest
-): Promise<{ companyId: string | null; locale: string | null }> {
-  const { data: prefs } = await supabase
+  hint?: string,
+): Promise<{ companyId: string | null; locale: string | null } | null> {
+  // Start the user's normal access read early. Only the stored selection
+  // determines which response counts. A stale hint can fail independently.
+  const readAccess = async (id: string) => supabase.rpc('resolve_company_access', {
+    p_company_id: id,
+  }, { get: true })
+  const hinted = hint ? readAccess(hint).catch(() => null) : null
+  const { data: prefs, error: preferenceError } = await supabase
     .from('user_preferences')
     .select('active_company_id, locale')
     .eq('user_id', userId)
     .maybeSingle()
 
+  // An unavailable preference is not an empty selection. A fallback write
+  // here would silently replace the user's company during a transient outage.
+  if (preferenceError) return null
   const locale = (prefs?.locale as string | undefined) ?? null
 
+  let resolverMissing = false
   // Prefer the central resolver because it includes agency and platform access.
   // The deployment fallback is deliberately scoped to user_id, rather than
   // relying on RLS alone: a company member can legitimately read fellow
   // members through RLS, which would otherwise make maybeSingle unsafe.
   if (prefs?.active_company_id) {
-    const { data: access, error } = await supabase.rpc('resolve_company_access', {
-      p_company_id: prefs.active_company_id,
-    })
+    const result = await (hinted && prefs.active_company_id === hint
+      ? hinted : readAccess(prefs.active_company_id))
+    if (!result) return null
+    const { data: access, error } = result
     const row = Array.isArray(access) ? access[0] as { can_read?: boolean } | undefined : undefined
+    if (error && !['PGRST202', '42883'].includes(error.code)) return null
+    resolverMissing = Boolean(error)
     if (!error && row?.can_read === true) return { companyId: prefs.active_company_id, locale }
   }
 
-  const { data: accessible, error: accessibleError } = await supabase.rpc('list_accessible_companies')
+  const { data: accessible, error: accessibleError } = await supabase.rpc('list_accessible_companies', {}, { get: true })
+  if (accessibleError && !['PGRST202', '42883'].includes(accessibleError.code)) return null
+  if (resolverMissing && !accessibleError && Array.isArray(accessible)) {
+    const selected = accessible.find(row => row.company_id === prefs.active_company_id && !row.archived_at)
+    if (selected?.can_read === true) return { companyId: prefs.active_company_id, locale }
+    if (accessible.length) return null
+  }
   const first = Array.isArray(accessible)
     ? accessible.find((row) => !(row as { archived_at?: string | null }).archived_at) as { company_id?: string } | undefined
     : undefined
@@ -424,13 +468,14 @@ async function resolveCompanyForMiddleware(
   let companyId = first?.company_id ?? null
 
   if (!companyId || accessibleError) {
-    const { data: memberships } = await supabase
+    const { data: memberships, error: membershipError } = await supabase
       .from('company_members')
       .select('company_id')
       .eq('user_id', userId)
       .in('status', ['active', 'active_limited'])
       .order('joined_at', { ascending: true })
 
+    if (membershipError) return null
     const memberIds = Array.from(new Set(
       ((memberships ?? []) as Array<{ company_id: string | null }>)
         .map((membership) => membership.company_id)
@@ -438,12 +483,13 @@ async function resolveCompanyForMiddleware(
     ))
 
     if (memberIds.length > 0) {
-      const { data: companies } = await supabase
+      const { data: companies, error: companyError } = await supabase
         .from('companies')
         .select('id')
         .in('id', memberIds)
         .is('archived_at', null)
 
+      if (companyError) return null
       const availableIds = new Set(
         ((companies ?? []) as Array<{ id: string }>).map((company) => company.id),
       )
@@ -453,14 +499,23 @@ async function resolveCompanyForMiddleware(
     }
   }
 
+  if (companyId && companyId === prefs?.active_company_id) return { companyId, locale }
+  // An incomplete directory during a rollout cannot prove the previously
+  // selected company was revoked. Do not silently replace it.
+  if (resolverMissing) return null
   if (!companyId) return { companyId: null, locale }
 
-  await supabase
-    .from('user_preferences')
-    .upsert(
-      { user_id: userId, active_company_id: companyId },
-      { onConflict: 'user_id' },
-    )
-
+  // Another tab may have switched while we read the directory. Only replace
+  // the preference we actually saw, and never overwrite a concurrent insert.
+  const table = supabase.from('user_preferences')
+  const change = prefs
+    ? table.update({ active_company_id: companyId }).eq('user_id', userId)
+    : table.upsert({ user_id: userId, active_company_id: companyId }, { onConflict: 'user_id', ignoreDuplicates: true })
+  if (prefs) {
+    if (prefs.active_company_id == null) change.is('active_company_id', null)
+    else change.eq('active_company_id', prefs.active_company_id)
+  }
+  const { data: saved, error: saveError } = await change.select('active_company_id').maybeSingle()
+  if (saveError || saved?.active_company_id !== companyId) return null
   return { companyId, locale }
 }

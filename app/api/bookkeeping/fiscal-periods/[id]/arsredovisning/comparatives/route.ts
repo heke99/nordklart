@@ -1,3 +1,4 @@
+import { columnProblems } from '@/lib/bokslut/arsredovisning/k2-integrity'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -79,7 +80,7 @@ export const POST = withRouteContext(
         requireWrite: true,
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
-      const [{ data: currentPeriod }, { data: sourcePeriod }, { data: project }] =
+      const [current, source, projectRead] =
         await Promise.all([
           supabase
             .from('fiscal_periods')
@@ -89,7 +90,7 @@ export const POST = withRouteContext(
             .maybeSingle(),
           supabase
             .from('fiscal_periods')
-            .select('id')
+            .select('id, name')
             .eq('id', validation.data.source_fiscal_period_id)
             .eq('company_id', companyId)
             .maybeSingle(),
@@ -100,6 +101,11 @@ export const POST = withRouteContext(
             .eq('fiscal_period_id', id)
             .maybeSingle(),
         ])
+      const readError = current.error ?? source.error ?? projectRead.error
+      if (readError) throw readError
+      const currentPeriod = current.data
+      const sourcePeriod = source.data
+      const project = projectRead.data
       if (!currentPeriod || !sourcePeriod) {
         return errorResponseFromCode('PERIOD_NOT_FOUND', log, { requestId })
       }
@@ -121,9 +127,20 @@ export const POST = withRouteContext(
           },
         })
       }
-      assertK2FormalReportModel(
-        validation.data.formal_report_snapshot as K2FormalReportModel,
-      )
+      const model = validation.data.formal_report_snapshot as K2FormalReportModel
+      try {
+        assertK2FormalReportModel(model)
+        const problems = columnProblems(model, 'current', sourcePeriod.name, validation.data.overview_snapshot)
+        if (problems.length) {
+          return errorResponseFromCode('VALIDATION_FAILED', log, {
+            requestId, details: { code: problems[0].code, reason: problems.map(problem => problem.message).join(' ') },
+          })
+        }
+      } catch {
+        return errorResponseFromCode('VALIDATION_FAILED', log, {
+          requestId, details: { code: 'COMPARATIVE_MODEL_INVALID', reason: 'Jämförelseunderlaget är ofullständigt eller innehåller motstridiga rader.' },
+        })
+      }
       const serviceDb = createServiceClient()
       const { data, error } = await serviceDb.rpc(
         'replace_annual_report_comparative_snapshot',

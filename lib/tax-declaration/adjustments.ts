@@ -32,11 +32,8 @@ export async function listTaxDeclarationAdjustments(
     .is('deleted_at', null)
     .order('field_code', { ascending: true })
 
-  if (error) {
-    // The completion migration may not have been applied yet in older dev
-    // databases. Generation must remain available as a safe draft instead of
-    // crashing; readiness will flag missing project storage separately.
-    return []
+  if (error || !data) {
+    throw new Error('Skattejusteringarna kunde inte läsas. Försök igen innan deklarationen skapas.')
   }
 
   return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({

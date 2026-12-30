@@ -19,13 +19,24 @@ export async function getActiveCompanyId(
     .eq('user_id', userId)
     .maybeSingle()
 
-  if (prefs?.active_company_id) {
-    const access = await resolveCompanyAccess(supabase, prefs.active_company_id)
-    if (access?.canRead) return prefs.active_company_id
+  return (await resolveActiveCompany(supabase, prefs?.active_company_id)).companyId
+}
+
+// Keep the verified access result for renderers that also need the role.
+// The fallback directory may use legacy memberships, so its first row
+// selects a company but does not replace the per-company access check.
+export async function resolveActiveCompany(
+  supabase: SupabaseClient,
+  preferredId: string | null | undefined,
+  directory = listAccessibleCompanies,
+) {
+  if (preferredId) {
+    const access = await resolveCompanyAccess(supabase, preferredId)
+    if (access?.canRead) return { companyId: preferredId, access }
   }
 
-  const companies = await listAccessibleCompanies(supabase)
-  return companies[0]?.companyId ?? null
+  const companies = await directory(supabase)
+  return { companyId: companies[0]?.companyId ?? null, access: null }
 }
 
 /** Returns all directly, agency and platform-accessible companies. */
@@ -36,6 +47,10 @@ export async function getUserCompanies(
   return listAccessibleCompanies(supabase)
 }
 
+export class CompanyAccessDenied extends Error {}
+
+export type CompanySwitchStep = 'company' | 'save' | 'cookie'
+
 /**
  * Sets the active accounting company after resolving effective access. The
  * workspace UI may be agency/platform, but bookkeeping always retains an
@@ -45,12 +60,20 @@ export async function setActiveCompany(
   supabase: SupabaseClient,
   userId: string,
   companyId: string,
+  onStep?: (step: CompanySwitchStep) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
+  signal?.throwIfAborted()
+  onStep?.('company')
   const access = await resolveCompanyAccess(supabase, companyId)
   if (!access?.canRead) {
-    throw new Error('User is not allowed to access this company')
+    throw new CompanyAccessDenied('User is not allowed to access this company')
   }
 
+  // A disconnected request waiting on access must not overwrite a newer
+  // selection. Once submitted, the write can commit even after disconnect.
+  signal?.throwIfAborted()
+  onStep?.('save')
   const { error } = await supabase
     .from('user_preferences')
     .upsert(
@@ -64,6 +87,8 @@ export async function setActiveCompany(
     )
   if (error) throw error
 
+  // Only reaching the cookie step confirms that the preference was saved.
+  onStep?.('cookie')
   const cookieStore = await cookies()
   cookieStore.set(COMPANY_COOKIE, companyId, {
     path: '/',

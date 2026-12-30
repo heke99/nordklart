@@ -1,0 +1,824 @@
+Prov	Resultat	Handling eller kontroll	Väntat	Utfall	Metod	Sökväg	HTTP	ms
+BANKING-001	PASS	Ny bankrad för enskilt inköp	[201,-63860.25,true]	[201,-63860.25,true]	POST	/api/transactions	201	260
+BANKING-002	PASS	Ångra före bokföring lämnar obokförd rad orörd	[400,1]	[400,1]	POST	/api/transactions/[id]/uncategorize	400	94
+BANKING-003	PASS	Direktbokför köp med ören	[200,true]	[200,true]	POST	/api/transactions/[id]/book	200	375
+BANKING-004	PASS	SQL verifikation för direktbokning med balans och rätt konton	[true,true,2,63860.25,63860.25,63860.25,-63860.25]	[true,true,2,63860.25,63860.25,63860.25,-63860.25]				—
+BANKING-005	PASS	SQL rätt bankrad och ursprung i verifikation	[1,1]	[1,1]				—
+BANKING-006	PASS	Samma direktbokning igen stoppas	[409,1]	[409,1]	POST	/api/transactions/[id]/book	409	70
+BANKING-007	PASS	Avstämning kan inte bryta en direktbokning	[400,1]	[400,1]	POST	/api/reconciliation/bank/unlink	400	71
+BANKING-008	PASS	SQL bank och huvudbok för enskild direktbokning	'-63860.25	'-63860.25				—
+BANKING-009	PASS	Avstämningsstatus för enskild direktbokning	[200,-63860.25,-63860.25,0,1,0,0,true]	[200,-63860.25,-63860.25,0,1,0,0,true]	GET	/api/reconciliation/bank/status	200	1432
+BANKING-010	PASS	Öppna bankrader för enskild direktbokning	[200,0]	[200,0]	GET	/api/transactions	200	338
+BANKING-011	PASS	Avstämda bankrader för enskild direktbokning	[200,1]	[200,1]	GET	/api/transactions	200	297
+BANKING-012	PASS	Ny bankrad för kontorsinköp	[201,-63861.37,true]	[201,-63861.37,true]	POST	/api/transactions	201	260
+BANKING-013	PASS	Kategorisera kontorsinköp utan moms	[200,true,true]	[200,true,true]	POST	/api/transactions/[id]/categorize	200	1411
+BANKING-014	PASS	SQL verifikation för kategorisering med balans och rätt konton	[true,true,2,63861.37,63861.37,63861.37,-63861.37]	[true,true,2,63861.37,63861.37,63861.37,-63861.37]				—
+BANKING-015	PASS	Samma kategori igen återanvänder verifikationen	[200,true,true,false]	[200,true,true,false]	POST	/api/transactions/[id]/categorize	200	383
+BANKING-016	PASS	SQL kategorin lagrad en gång och rätt länk	[1,1,1]	[1,1,1]				—
+BANKING-017	PASS	SQL bank och huvudbok för kategorisering	'-63861.37	'-63861.37				—
+BANKING-018	PASS	Avstämningsstatus för kategorisering	[200,-63861.37,-63861.37,0,1,0,0,true]	[200,-63861.37,-63861.37,0,1,0,0,true]	GET	/api/reconciliation/bank/status	200	1554
+BANKING-019	PASS	Öppna bankrader för kategorisering	[200,0]	[200,0]	GET	/api/transactions	200	115
+BANKING-020	PASS	Avstämda bankrader för kategorisering	[200,1]	[200,1]	GET	/api/transactions	200	128
+BANKING-021	PASS	Ny bankrad för avstämning	[201,63862.19,true]	[201,63862.19,true]	POST	/api/transactions	201	186
+BANKING-022	PASS	Bokför manuellt för avstämning	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	457
+BANKING-023	PASS	SQL verifikation för avstämning med balans och rätt konton	[true,true,2,63862.19,63862.19,63862.19,-63862.19]	[true,true,2,63862.19,63862.19,63862.19,-63862.19]				—
+BANKING-024	PASS	Belopp och datum ger rätt förslag i avstämningen	[200,true,true]	[200,true,true]	GET	/api/reconciliation/bank/unmatched-entries	200	208
+BANKING-025	PASS	Förhandsgranska avstämning utan att länka	[200,true,0,true,1]	[200,true,0,true,1]	POST	/api/reconciliation/bank/run	200	264
+BANKING-026	PASS	Koppla manuellt mot vald verifikation	[200,true,1,1]	[200,true,1,1]	POST	/api/reconciliation/bank/link	200	444
+BANKING-027	PASS	Kopplad verifikation försvinner bland förslagen	[200,0]	[200,0]	GET	/api/reconciliation/bank/unmatched-entries	200	313
+BANKING-028	PASS	Visa redan matchade visar en kopplad bankrad	[200,1]	[200,1]	GET	/api/reconciliation/bank/unmatched-entries	200	244
+BANKING-029	PASS	Ångra manuell avstämning utan att ändra verifikation	[200,1,true]	[200,1,true]	POST	/api/reconciliation/bank/unlink	200	176
+BANKING-030	PASS	Dubblettkontroll hittar den egna frikopplade verifikationen	[200,true,63862.19]	[200,true,63862.19]	GET	/api/transactions/[id]/duplicate-payment-check	200	847
+BANKING-031	PASS	Länka genom dubblettdialogens befintliga verifikation	[200,true,1]	[200,true,1]	POST	/api/transactions/[id]/link-journal-entry	200	341
+BANKING-032	PASS	Samma koppling igen avvisas	400	400	POST	/api/transactions/[id]/link-journal-entry	400	68
+BANKING-033	PASS	SQL bank och huvudbok för återkopplat underlag	63862.19	63862.19				—
+BANKING-034	PASS	Avstämningsstatus för återkopplat underlag	[200,63862.19,63862.19,0,1,0,0,true]	[200,63862.19,63862.19,0,1,0,0,true]	GET	/api/reconciliation/bank/status	200	1237
+BANKING-035	PASS	Öppna bankrader för återkopplat underlag	[200,0]	[200,0]	GET	/api/transactions	200	200
+BANKING-036	PASS	Avstämda bankrader för återkopplat underlag	[200,1]	[200,1]	GET	/api/transactions	200	381
+BANKING-037	PASS	Ny bankrad för samling A	[201,-63870.33,true]	[201,-63870.33,true]	POST	/api/transactions	201	363
+BANKING-038	PASS	Ny bankrad för samling B	[201,-63871.67,true]	[201,-63871.67,true]	POST	/api/transactions	201	256
+BANKING-039	PASS	Samlingsbokning avvisar balanserade rader med fel banksumma	[400,1,1,0]	[400,1,1,0]	POST	/api/transactions/bulk-book	400	166
+BANKING-040	PASS	Samla två inköp på ny verifikation	[200,2,-127742,true]	[200,2,-127742,true]	POST	/api/transactions/bulk-book	200	546
+BANKING-041	PASS	SQL verifikation för ny samlingsverifikation med balans och rätt konton	[true,true,2,127742,127742,127742,-127742]	[true,true,2,127742,127742,127742,-127742]				—
+BANKING-042	PASS	SQL båda belopp fördelade till rätt enskild bankrad	[1,1]	[1,1]				—
+BANKING-043	PASS	Upprepad samlingsbokning avvisas utan ny verifikation	[409,1]	[409,1]	POST	/api/transactions/bulk-book	409	167
+BANKING-044	PASS	SQL bank och huvudbok för ny samlingsverifikation	'-127742	'-127742				—
+BANKING-045	FAIL	Avstämningsstatus för ny samlingsverifikation	[200,-127742,-127742,0,2,0,0,true]	[200,-127742,-127742,0,0,2,1,false]	GET	/api/reconciliation/bank/status	200	1874
+BANKING-046	FAIL	Öppna bankrader för ny samlingsverifikation	[200,0]	[200,2]	GET	/api/transactions	200	60
+BANKING-047	FAIL	Avstämda bankrader för ny samlingsverifikation	[200,2]	[200,0]	GET	/api/transactions	200	82
+BANKING-048	PASS	Ny bankrad för samlad intäkt A	[201,63873.14,true]	[201,63873.14,true]	POST	/api/transactions	201	102
+BANKING-049	PASS	Ny bankrad för samlad intäkt B	[201,63874.86,true]	[201,63874.86,true]	POST	/api/transactions	201	158
+BANKING-050	PASS	Bokför manuellt för samlad intäkt	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	1034
+BANKING-051	PASS	SQL verifikation för samlad intäkt med balans och rätt konton	[true,true,2,127748,127748,127748,-127748]	[true,true,2,127748,127748,127748,-127748]				—
+BANKING-052	PASS	Koppla två inbetalningar till samma existerande verifikation	[200,true,true,127748]	[200,true,true,127748]	POST	/api/transactions/bulk-book	200	113
+BANKING-053	PASS	SQL båda andelarna tillhör ett enda tidigare verifikat	[1,1,1]	[1,1,1]				—
+BANKING-054	PASS	SQL bank och huvudbok för samlingslänk till befintlig verifikation	127748	127748				—
+BANKING-055	FAIL	Avstämningsstatus för samlingslänk till befintlig verifikation	[200,127748,127748,0,2,0,0,true]	[200,127748,127748,0,0,2,1,false]	GET	/api/reconciliation/bank/status	200	1129
+BANKING-056	FAIL	Öppna bankrader för samlingslänk till befintlig verifikation	[200,0]	[200,2]	GET	/api/transactions	200	159
+BANKING-057	FAIL	Avstämda bankrader för samlingslänk till befintlig verifikation	[200,2]	[200,0]	GET	/api/transactions	200	125
+BANKING-058	PASS	Klicka Alla transaktioner, sök och filtrera Företag	2	2				—
+BANKING-059	FAIL	Historik visar två bokförda rader med länk och utan ny bokföringsknapp	[2,0,2,0]	[0,2,0,2]				—
+BANKING-060	FAIL	Mobil historik visar samma verifikationslänkar och status	[2,0,2,0]	[0,2,0,2]				—
+BANKING-061	FAIL	Redan samlingsbokförd rad öppnar inte ett nytt bokföringsformulär	false	true				—
+BANKING-062	FAIL	Direktbokning stoppar redan gruppbokförd bankrad	409	200	POST	/api/transactions/[id]/book	200	326
+BANKING-063	FAIL	SQL en bankrad ingår bara i en bokförd verifikation efter nytt försök	1	2				—
+BANKING-064	FAIL	Kategorisering skapar ingen ny verifikation för rad i grupp	[true,0]	[false,1]	POST	/api/transactions/[id]/categorize	200	687
+BANKING-065	FAIL	SQL gruppens bankbelopp motsvarar fortfarande huvudboken efter omförsök	'-127742	'-255484				—
+BANKING-066	PASS	Ny bankrad för beloppskontroll	[201,-63890,true]	[201,-63890,true]	POST	/api/transactions	201	68
+BANKING-067	FAIL	Enskilt köp kan inte markeras avstämt med en krona för stort bankbelopp	[true,1,0]	[false,0,1]	POST	/api/transactions/[id]/book	200	354
+BANKING-068	FAIL	SQL eventuell bankrad i verifikation avviker inte från köpet	0	1				—
+BANKING-069	PASS	Bokför manuellt för kundfaktura före betalning	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	294
+BANKING-070	PASS	SQL verifikation för kundfaktura före betalning med balans och rätt konton	[true,true,2,64301,64301,64301,-64301]	[true,true,2,64301,64301,64301,-64301]				—
+BANKING-071	PASS	Ny bankrad för kundens delbetalning	[201,63950.45,true]	[201,63950.45,true]	POST	/api/transactions	201	55
+BANKING-072	PASS	Ny bankrad för kundens slutbetalning	[201,350.55,true]	[201,350.55,true]	POST	/api/transactions	201	73
+BANKING-073	PASS	Förhandsvisning för kundens delbetalning	[200,63950.45,63950.45,0]	[200,63950.45,63950.45,0]	GET	/api/transactions/[id]/match-invoice/preview	200	161
+BANKING-074	PASS	Matcha kundens delbetalning	[200,true,true,63950.45,350.55]	[200,true,true,63950.45,350.55]	POST	/api/transactions/[id]/match-invoice	200	760
+BANKING-075	PASS	SQL verifikation för kundens delbetalning med balans och rätt konton	[true,true,2,63950.45,63950.45,63950.45,-63950.45]	[true,true,2,63950.45,63950.45,63950.45,-63950.45]				—
+BANKING-076	PASS	SQL bank, betalning och fakturastatus för kundens delbetalning	[1,1,1,1]	[1,1,1,1]				—
+BANKING-077	FAIL	SQL företagsstatus efter kundens delbetalning	[1,0]	[0,1]				—
+BANKING-078	PASS	Samma betalning igen för kundens delbetalning	[200,true,1,1]	[200,true,1,1]	POST	/api/transactions/[id]/match-invoice	200	284
+BANKING-079	PASS	Förhandsvisning för kundens slutbetalning	[200,350.55,350.55,0]	[200,350.55,350.55,0]	GET	/api/transactions/[id]/match-invoice/preview	200	134
+BANKING-080	PASS	Matcha kundens slutbetalning	[200,true,true,64301,0]	[200,true,true,64301,0]	POST	/api/transactions/[id]/match-invoice	200	607
+BANKING-081	PASS	SQL verifikation för kundens slutbetalning med balans och rätt konton	[true,true,2,350.55,350.55,350.55,-350.55]	[true,true,2,350.55,350.55,350.55,-350.55]				—
+BANKING-082	PASS	SQL bank, betalning och fakturastatus för kundens slutbetalning	[1,1,1,1]	[1,1,1,1]				—
+BANKING-083	FAIL	SQL företagsstatus efter kundens slutbetalning	[1,0]	[0,1]				—
+BANKING-084	PASS	Samma betalning igen för kundens slutbetalning	[200,true,1,1]	[200,true,1,1]	POST	/api/transactions/[id]/match-invoice	200	337
+BANKING-085	PASS	SQL kundfordran helt reglerad	0	0				—
+BANKING-086	PASS	SQL bank och huvudbok för kundens två betalningar	64301	64301				—
+BANKING-087	PASS	Avstämningsstatus för kundens två betalningar	[200,64301,64301,0,2,0,0,true]	[200,64301,64301,0,2,0,0,true]	GET	/api/reconciliation/bank/status	200	659
+BANKING-088	PASS	Öppna bankrader för kundens två betalningar	[200,0]	[200,0]	GET	/api/transactions	200	45
+BANKING-089	PASS	Avstämda bankrader för kundens två betalningar	[200,2]	[200,2]	GET	/api/transactions	200	47
+BANKING-090	PASS	Bokför manuellt för leverantörsfaktura före betalning	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	225
+BANKING-091	PASS	SQL verifikation för leverantörsfaktura före betalning med balans och rätt konton	[true,true,2,63980,63980,63980,-63980]	[true,true,2,63980,63980,63980,-63980]				—
+BANKING-092	PASS	Ny bankrad för leverantörsbetalning	[201,-63980,true]	[201,-63980,true]	POST	/api/transactions	201	72
+BANKING-093	PASS	Förhandsvisning för leverantörsbetalning	[200,63980,63980,0]	[200,63980,63980,0]	GET	/api/transactions/[id]/match-supplier-invoice/preview	200	66
+BANKING-094	PASS	Matcha leverantörsbetalning	[200,true,true,63980,0]	[200,true,true,63980,0]	POST	/api/transactions/[id]/match-supplier-invoice	200	145
+BANKING-095	PASS	SQL verifikation för leverantörsbetalning med balans och rätt konton	[true,true,2,63980,63980,63980,-63980]	[true,true,2,63980,63980,63980,-63980]				—
+BANKING-096	PASS	SQL bank, betalning och fakturastatus för leverantörsbetalning	[1,1,1,1]	[1,1,1,1]				—
+BANKING-097	FAIL	SQL företagsstatus efter leverantörsbetalning	[1,0]	[0,1]				—
+BANKING-098	PASS	Samma betalning igen för leverantörsbetalning	[200,true,1,1]	[200,true,1,1]	POST	/api/transactions/[id]/match-supplier-invoice	200	95
+BANKING-099	PASS	SQL leverantörsskuld helt reglerad	0	0				—
+BANKING-100	PASS	SQL bank och huvudbok för leverantörsbetalning	'-63980	'-63980				—
+BANKING-101	PASS	Avstämningsstatus för leverantörsbetalning	[200,-63980,-63980,0,1,0,0,true]	[200,-63980,-63980,0,1,0,0,true]	GET	/api/reconciliation/bank/status	200	988
+BANKING-102	PASS	Öppna bankrader för leverantörsbetalning	[200,0]	[200,0]	GET	/api/transactions	200	51
+BANKING-103	PASS	Avstämda bankrader för leverantörsbetalning	[200,1]	[200,1]	GET	/api/transactions	200	52
+BANKING-104	PASS	Bokför manuellt för första av två kundfakturor före betalning	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	471
+BANKING-105	PASS	SQL verifikation för första av två kundfakturor före betalning med balans och rätt konton	[true,true,2,64058,64058,64058,-64058]	[true,true,2,64058,64058,64058,-64058]				—
+BANKING-106	PASS	Bokför manuellt för andra av två kundfakturor före betalning	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	254
+BANKING-107	PASS	SQL verifikation för andra av två kundfakturor före betalning med balans och rätt konton	[true,true,2,64093,64093,64093,-64093]	[true,true,2,64093,64093,64093,-64093]				—
+BANKING-108	PASS	Ny bankrad för fördelning på två kundfakturor	[201,128151,true]	[201,128151,true]	POST	/api/transactions	201	53
+BANKING-109	PASS	En krona saknas i fördelningen på kundfakturor	[400,1,0,0]	[400,1,0,0]	POST	/api/transactions/[id]/match-batch	400	47
+BANKING-110	PASS	Fördela hela bankraden på två kundfakturor	[200,128151,0,2]	[200,128151,0,2]	POST	/api/transactions/[id]/match-batch	200	371
+BANKING-111	PASS	SQL verifikation för samlingsbetalning av kundfakturor med balans och rätt konton	[true,true,3,128151,128151,128151,-128151]	[true,true,3,128151,128151,128151,-128151]				—
+BANKING-112	PASS	SQL banklänk och två betalningar på kundfakturor	[1,1,1,1,1]	[1,1,1,1,1]				—
+BANKING-113	PASS	Upprepad fördelning på kundfakturor stoppas	[409,1,1]	[409,1,1]	POST	/api/transactions/[id]/match-batch	409	54
+BANKING-114	PASS	SQL bank och huvudbok för fördelning på två kundfakturor	128151	128151				—
+BANKING-115	PASS	Avstämningsstatus för fördelning på två kundfakturor	[200,128151,128151,0,1,0,0,true]	[200,128151,128151,0,1,0,0,true]	GET	/api/reconciliation/bank/status	200	668
+BANKING-116	PASS	Öppna bankrader för fördelning på två kundfakturor	[200,0]	[200,0]	GET	/api/transactions	200	45
+BANKING-117	PASS	Avstämda bankrader för fördelning på två kundfakturor	[200,1]	[200,1]	GET	/api/transactions	200	49
+BANKING-118	PASS	Bokför manuellt för första av två leverantörsfakturor före betalning	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	230
+BANKING-119	PASS	SQL verifikation för första av två leverantörsfakturor före betalning med balans och rätt konton	[true,true,2,64060,64060,64060,-64060]	[true,true,2,64060,64060,64060,-64060]				—
+BANKING-120	PASS	Bokför manuellt för andra av två leverantörsfakturor före betalning	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	230
+BANKING-121	PASS	SQL verifikation för andra av två leverantörsfakturor före betalning med balans och rätt konton	[true,true,2,64095,64095,64095,-64095]	[true,true,2,64095,64095,64095,-64095]				—
+BANKING-122	PASS	Ny bankrad för fördelning på två leverantörsfakturor	[201,-128155,true]	[201,-128155,true]	POST	/api/transactions	201	53
+BANKING-123	PASS	En krona saknas i fördelningen på leverantörsfakturor	[400,1,0,0]	[400,1,0,0]	POST	/api/transactions/[id]/match-batch	400	49
+BANKING-124	PASS	Fördela hela bankraden på två leverantörsfakturor	[200,128155,0,2]	[200,128155,0,2]	POST	/api/transactions/[id]/match-batch	200	331
+BANKING-125	PASS	SQL verifikation för samlingsbetalning av leverantörsfakturor med balans och rätt konton	[true,true,3,128155,128155,128155,-128155]	[true,true,3,128155,128155,128155,-128155]				—
+BANKING-126	PASS	SQL banklänk och två betalningar på leverantörsfakturor	[1,1,1,1,1]	[1,1,1,1,1]				—
+BANKING-127	PASS	Upprepad fördelning på leverantörsfakturor stoppas	[409,1,1]	[409,1,1]	POST	/api/transactions/[id]/match-batch	409	51
+BANKING-128	PASS	SQL bank och huvudbok för fördelning på två leverantörsfakturor	'-128155	'-128155				—
+BANKING-129	PASS	Avstämningsstatus för fördelning på två leverantörsfakturor	[200,-128155,-128155,0,1,0,0,true]	[200,-128155,-128155,0,1,0,0,true]	GET	/api/reconciliation/bank/status	200	676
+BANKING-130	PASS	Öppna bankrader för fördelning på två leverantörsfakturor	[200,0]	[200,0]	GET	/api/transactions	200	45
+BANKING-131	PASS	Avstämda bankrader för fördelning på två leverantörsfakturor	[200,1]	[200,1]	GET	/api/transactions	200	45
+BANKING-132	PASS	Alla betalningsrader visar verifikationslänk i historik	3	3				—
+BANKING-133	FAIL	Betalningsrader för bokförda fakturor ska inte återkomma i Att bokföra	0	3				—
+SUPPLIER-001	PASS	Registrera två rader för 160 plus 40 moms	[200,"registered",200,40,true]	[200,"registered",200,40,true]	POST	/api/supplier-invoices	200	681
+SUPPLIER-002	PASS	SQL två poster och oförändrad skuld	[2,["registered",200,0]]	[2,["registered",200,0]]				—
+SUPPLIER-003	PASS	Bokförda tal, antal samt netto 2440, 2641 och 6110	[1,-200,40,160]	[1,-200,40,160]				—
+SUPPLIER-004	PASS	Avvisa upprepat fakturanummer	true	true	POST	/api/supplier-invoices	409	142
+SUPPLIER-005	PASS	Avvisa samma OCR på ny faktura	true	true	POST	/api/supplier-invoices	409	88
+SUPPLIER-006	PASS	Endast original efter två omförsök	1	1				—
+SUPPLIER-007	PASS	Byt förfallodag och intern kommentar	[200,"2027-01-15"]	[200,"2027-01-15"]	PUT	/api/supplier-invoices/[id]	200	123
+SUPPLIER-008	PASS	Läs om förfallodag och rader	[200,"2027-01-15",2,true]	[200,"2027-01-15",2,true]	GET	/api/supplier-invoices/[id]	200	94
+SUPPLIER-009	PASS	Avbryt borttagning lämnar båda raderna	2	2				—
+SUPPLIER-010	PASS	Klicka Godkänn	[200,0]	[200,0]	POST	/api/supplier-invoices/[id]/approve	200	299
+SUPPLIER-011	PASS	Godkänd i SQL efter klick	["approved",200,0]	["approved",200,0]				—
+SUPPLIER-012	PASS	Ändring efter attest spärras	true	true	PUT	/api/supplier-invoices/[id]	400	115
+SUPPLIER-013	FAIL	Krediteringsdialogen utlovar inte oåterkallelighet	false	true				—
+SUPPLIER-014	PASS	Avbruten kredit utan kreditnota	0	0				—
+SUPPLIER-015	PASS	Klicka Registrera kreditfaktura	[200,0]	[200,0]	POST	/api/supplier-invoices/[id]/credit	200	538
+SUPPLIER-016	PASS	Originalets skuld noll i SQL	["credited",0,0]	["credited",0,0]				—
+SUPPLIER-017	PASS	En kopplad kreditnota med samma antal rader	[1,2]	[1,2]				—
+SUPPLIER-018	PASS	Kredit nollar varje bokfört konto	[2,0,0,0]	[2,0,0,0]				—
+SUPPLIER-019	PASS	Samma kredit igen nekas	true	true	POST	/api/supplier-invoices/[id]/credit	409	103
+SUPPLIER-020	PASS	Kreditnota får inte tas bort direkt	true	true	DELETE	/api/supplier-invoices/[id]	400	49
+SUPPLIER-021	FAIL	Originalets id i kreditnotans GET	[200,"objekt",true]	[200,"lista",false]	GET	/api/supplier-invoices/[id]	200	73
+SUPPLIER-022	FAIL	Ingen länk med odefinierat id	0	1				—
+SUPPLIER-023	FAIL	Kreditnotans länk pekar på originalet	true	false				—
+SUPPLIER-024	PASS	Avbruten ångring behåller krediteringen	1	1				—
+SUPPLIER-025	PASS	Klicka Ångra kreditering	[200,0]	[200,0]	POST	/api/supplier-invoices/[id]/uncredit	200	629
+SUPPLIER-026	PASS	Originalets skuld återställd	["approved",200,0]	["approved",200,0]				—
+SUPPLIER-027	PASS	Makulerad kredit finns med båda raderna	["reversed",2,0]	["reversed",2,0]				—
+SUPPLIER-028	PASS	Kredit plus storno lämnar ursprungligt saldo	[3,-200,40,160]	[3,-200,40,160]				—
+SUPPLIER-029	PASS	Ångra på nytt är verkningslöst	[200,"approved"]	[200,"approved"]	POST	/api/supplier-invoices/[id]/uncredit	200	104
+SUPPLIER-030	PASS	Exakt tre verifikationer efter omförsök	[3,-200,40,160]	[3,-200,40,160]				—
+SUPPLIER-031	PASS	Kreditera på nytt efter ångring	[200,true]	[200,true]	POST	/api/supplier-invoices/[id]/credit	200	620
+SUPPLIER-032	PASS	En aktiv kredit och bokfört netto noll	[1,[4,0,0,0]]	[1,[4,0,0,0]]				—
+SUPPLIER-033	PASS	Andra ångringen	200	200	POST	/api/supplier-invoices/[id]/uncredit	200	362
+SUPPLIER-034	PASS	Två krediter och två storno återställer skulden	[5,-200,40,160]	[5,-200,40,160]				—
+SUPPLIER-035	PASS	Ny egen testfaktura för ändring och borttagning	[200,"registered",200,40,true]	[200,"registered",200,40,true]	POST	/api/supplier-invoices	200	929
+SUPPLIER-036	FAIL	Ändring till befintligt OCR ska varna eller avvisas	true	false	PUT	/api/supplier-invoices/[id]	200	92
+SUPPLIER-037	FAIL	Två aktiva skulder delar inte OCR	1	2				—
+SUPPLIER-038	PASS	Ändra datum i registrerat läge utan serverfel	true	true	PUT	/api/supplier-invoices/[id]	200	97
+SUPPLIER-039	FAIL	Fakturadatum stämmer med kopplad bokföringsdag	1	0				—
+SUPPLIER-040	PASS	Borttagning av egen faktura via knapp utan serverfel	true	true	DELETE	/api/supplier-invoices/[id]	200	278
+SUPPLIER-041	FAIL	SQL ingen kvarvarande bokning utan underlag	0	1				—
+SUPPLIER-042	FAIL	Bibehållet underlag eller fullständig återföring vid borttagning	[0,0,[0,0,0]]	[0,0,[-200,40,160]]				—
+TRANSFERS-001	PASS	Saknat betalkonto för testbolaget	true	true	POST	/api/supplier-invoices/payment-file	400	62
+TRANSFERS-002	PASS	Saknad betalningsadress för leverantören	true	true	POST	/api/supplier-invoices/payment-file	400	84
+TRANSFERS-003	PASS	Betald och oattesterad utan betalbara fakturor	true	true	POST	/api/supplier-invoices/payment-file	400	76
+TRANSFERS-004	PASS	EUR utanför SEK-filen	true	true	POST	/api/supplier-invoices/payment-file	400	74
+TRANSFERS-005	PASS	Tomt urval	true	true	POST	/api/supplier-invoices/payment-file	400	49
+TRANSFERS-006	FAIL	Ogiltigt kalenderdatum	true	false	POST	/api/supplier-invoices/payment-file	500	83
+TRANSFERS-007	PASS	Inga betalfiler efter avslag	0	0				—
+TRANSFERS-008	PASS	Alla visar fem fakturor inklusive delbetald	true	true				—
+TRANSFERS-009	FAIL	Att betala visar även delbetalning med rest 125	true	false				—
+TRANSFERS-010	PASS	Att betala döljer betald och oattesterad	[false,false]	[false,false]				—
+TRANSFERS-011	PASS	Betalda visar endast helbetald	[true,false]	[true,false]				—
+TRANSFERS-012	PASS	Skapa betalfil med två rader från webben	[200,2,250.25]	[200,2,250.25]	POST	/api/supplier-invoices/payment-file	200	186
+TRANSFERS-013	PASS	Nedladdad fil identisk med API och SQL	[true,true]	[true,true]				—
+TRANSFERS-014	PASS	XML antal, kontrollsumma, rader, unika id, belopp, valuta	[2,250.25,2,2,[125,125.25],true]	[2,250.25,2,2,[125,125.25],true]				—
+TRANSFERS-015	PASS	Filen innehåller enbart rätt två testposter	[true,true,false,false,false]	[true,true,false,false,false]				—
+TRANSFERS-016	PASS	Inget verifikat och inga ändrade skulder av att ladda ned	[true,true]	[true,true]				—
+TRANSFERS-017	PASS	Filhistorik efter hämtning	exported	exported	GET	/api/payment-initiations	200	37
+TRANSFERS-018	PASS	Avvisa kvittens till annan fil	true	true	POST	/api/payment-initiations/[id]/status-report	400	48
+TRANSFERS-019	PASS	Fel kvittens lämnar filstatus intakt	exported	exported				—
+TRANSFERS-020	PASS	Delvis godkänd kvittens i omvänd radordning	[200,"partially_accepted"]	[200,"partially_accepted"]	POST	/api/payment-initiations/[id]/status-report	200	68
+TRANSFERS-021	PASS	SQL kvittenser per betalnings-id	["accepted","rejected"]	["accepted","rejected"]				—
+TRANSFERS-022	PASS	Upprepa samma kvittens	[200,"partially_accepted"]	[200,"partially_accepted"]	POST	/api/payment-initiations/[id]/status-report	200	60
+TRANSFERS-023	PASS	Exakt två kvittensrader efter omförsök	2	2				—
+TRANSFERS-024	PASS	Första betalningen avräknad, andra avvisad	[200,"partially_accepted"]	[200,"partially_accepted"]	POST	/api/payment-initiations/[id]/status-report	200	397
+TRANSFERS-025	PASS	Ändra endast angiven rad	["settled","rejected"]	["settled","rejected"]				—
+TRANSFERS-026	FAIL	Sen äldre kvittens ska inte backa slutstatus	true	false	POST	/api/payment-initiations/[id]/status-report	200	118
+TRANSFERS-027	FAIL	Status efter gammalt besked	["partially_accepted",["settled","rejected"]]	["pending",["pending","rejected"]]				—
+TRANSFERS-028	FAIL	Okänd betalningsreferens får inte slutmarkera filen	true	false	POST	/api/payment-initiations/[id]/status-report	200	98
+TRANSFERS-029	FAIL	Gruppläge efter okänd referens får inte vara slutbetalt	false	true				—
+TRANSFERS-030	PASS	Ingen bokföring eller fakturabetalning via kvittens	[true,true]	[true,true]				—
+TRANSFERS-031	FAIL	Urval med både betald och betalbar faktura varnar vid bortfall	true	false	POST	/api/supplier-invoices/payment-file	200	117
+TRANSFERS-032	FAIL	Antal begärda och exporterade utan förklaring	2	1				—
+TRANSFERS-033	PASS	Försöksbolagets bankinställningar återställda	1	1				—
+TRANSFERS-034	PASS	Betalunderlag bevarade och inga verifikationer skapade	[true,true]	[true,true]				—
+SALES-001	PASS	PDF kräver minst en rad	400	400	POST	/api/invoices/preview-pdf	400	37
+SALES-002	PASS	PDF kräver kund när kundregistret innehåller poster	400	400	POST	/api/invoices/preview-pdf	400	65
+SALES-003	PASS	Fakturaförhandsvisning öppnar läsbar PDF med 125 kronor	[200,true,true,true]	[200,true,true,true]	POST	/api/invoices/preview-pdf	200	131
+SALES-004	PASS	Proforma visar dokumenttyp och belopp	[200,true,true,true,true]	[200,true,true,true,true]	POST	/api/invoices/preview-pdf	200	105
+SALES-005	PASS	Följesedel visar dokumenttyp och saknar pris	[200,true,true,true]	[200,true,true,true]	POST	/api/invoices/preview-pdf	200	88
+SALES-006	PASS	Blandad moms i PDF ger 125 plus 112 kronor	[200,true,true,true,true]	[200,true,true,true,true]	POST	/api/invoices/preview-pdf	200	142
+SALES-007	PASS	SQL visar inga sparade testfakturor efter PDF	0	0				—
+SALES-008	PASS	Schema utan rader avvisas	400	400	POST	/api/invoices/recurring	400	39
+SALES-009	PASS	Skapa kvartalsschema utan automatisk sändning	[201,"active",false,1,true]	[201,"active",false,1,true]	POST	/api/invoices/recurring	201	119
+SALES-010	PASS	SQL visar aktivt schema utan skapade fakturor	1	1				—
+SALES-011	PASS	Schemalista med rätt kund och en rad	[200,true,1]	[200,true,1]	GET	/api/invoices/recurring	200	72
+SALES-012	PASS	Läs schema med tom körningshistorik	[200,true,0]	[200,true,0]	GET	/api/invoices/recurring/[id]	200	72
+SALES-013	PASS	Byt till månadsvis på skottdag och två rader	[200,true,2,3,true]	[200,true,2,3,true]	PATCH	/api/invoices/recurring/[id]	200	120
+SALES-014	PASS	SQL visar giltighetsintervall och två återstående tillval	1	1				—
+SALES-015	PASS	Felvänd giltighetstid avvisas före ändring	400	400	PATCH	/api/invoices/recurring/[id]	400	44
+SALES-016	PASS	SQL bevarar schema och rader vid avvisat intervall	[1,2]	[1,2]				—
+SALES-017	PASS	Pausa schema utan att ersätta rader	[200,"paused",2]	[200,"paused",2]	PATCH	/api/invoices/recurring/[id]	200	108
+SALES-018	PASS	Pausa och läs om lagrat schema	[200,"paused",false,2]	[200,"paused",false,2]	GET	/api/invoices/recurring/[id]	200	73
+SALES-019	PASS	Återaktivera schema utan att ersätta rader	[200,"active",2]	[200,"active",2]	PATCH	/api/invoices/recurring/[id]	200	119
+SALES-020	PASS	Återaktivera och läs om lagrat schema	[200,"active",false,2]	[200,"active",false,2]	GET	/api/invoices/recurring/[id]	200	72
+SALES-021	PASS	Radera eget återkommande schema	[200,true]	[200,true]	DELETE	/api/invoices/recurring/[id]	200	56
+SALES-022	PASS	SQL visar att huvud och rader raderats	[0,0]	[0,0]				—
+SALES-023	PASS	Borttaget schema kan inte läsas om	404	404	GET	/api/invoices/recurring/[id]	404	121
+SALES-024	PASS	Tom radlista avvisas vid redigering	400	400	PATCH	/api/invoices/[id]	400	80
+SALES-025	PASS	SQL visar orörd rad och total efter avslag	[1,1]	[1,1]				—
+SALES-026	FAIL	Ej upplagt intäktskonto ger valideringsfel	[400,"REVENUE_ACCOUNT_INVALID"]	[500,"REVENUE_ACCOUNT_INVALID"]	PATCH	/api/invoices/[id]	500	87
+SALES-027	PASS	SQL · avvisat konto ändrar inga belopp	1	1				—
+SALES-028	PASS	Ändra utkast med blandad moms utan avrundningsval	[200,2,300,0,300,"OK"]	[200,2,300,0,300,"OK"]	PATCH	/api/invoices/[id]	200	242
+SALES-029	PASS	SQL · moms enligt registreringsstatus och utestående belopp	[1,1]	[1,1]				—
+SALES-030	FAIL	SQL · avrundningsfält på fakturan finns	1	0				—
+SALES-031	FAIL	Ändra utkast med uttryckligt val av öresavrundning	[200,"OK"]	[500,"INVOICE_CREATE_INSERT_FAILED"]	PATCH	/api/invoices/[id]	500	103
+SALES-032	PASS	Vanligt utkast kan inte omvandlas som proforma	400	400	POST	/api/invoices/[id]/convert	400	79
+SALES-033	PASS	Ta bort eget utkast via API	[200,true]	[200,true]	DELETE	/api/invoices/[id]	200	83
+SALES-034	PASS	SQL visar borttaget API-utkast	[0,0]	[0,0]				—
+SALES-035	PASS	Upprepad radering ger saknad faktura	404	404	DELETE	/api/invoices/[id]	404	59
+SALES-036	PASS	UI · lägg till och ta bort schemarad	0	0				—
+SALES-037	PASS	UI · skapa återkommande schema	[201,"active",false,1]	[201,"active",false,1]	POST	/api/invoices/recurring	201	444
+SALES-038	PASS	UI · eget schema öppnas från listan	true	true				—
+SALES-039	PASS	UI · pausa schema	[200,"paused"]	[200,"paused"]	PATCH	/api/invoices/recurring/[id]	200	5295
+SALES-040	PASS	UI · avbryt ändring återställer priset	40	40				—
+SALES-041	PASS	UI · ändra pris och villkor på pausat schema	[200,14,"paused"]	[200,14,"paused"]	PATCH	/api/invoices/recurring/[id]	200	419
+SALES-042	PASS	UI · pris och villkor efter omladdning	[60,14]	[60,14]				—
+SALES-043	PASS	UI · aktivera redigerat schema	[200,"active",false]	[200,"active",false]	PATCH	/api/invoices/recurring/[id]	200	211
+SALES-044	PASS	SQL bekräftar ändrat aktivt schema utan körning	1	1				—
+SALES-045	PASS	UI · avbryt borttagning sparar schemat	1	1				—
+SALES-046	PASS	UI · bekräfta borttagning av schema	200	200	DELETE	/api/invoices/recurring/[id]	200	194
+SALES-047	PASS	SQL efter radering av schemat i webbappen	0	0				—
+SALES-048	PASS	UI · lägg till rad behåller första beloppet	50	50				—
+SALES-049	FAIL	UI · spara två rader som onumrerat utkast	[200,"draft",true,"OK"]	[500,null,false,"INVOICE_CREATE_INSERT_FAILED"]	POST	/api/invoices	500	286
+SALES-050	PASS	SQL · sparade rader finns eller har rullats tillbaka vid fel	0	0				—
+SALES-051	PASS	UI · ladda ner PDF från utkast	[200,true,true,true]	[200,true,true,true]	GET	/api/invoices/[id]/pdf	200	804
+SALES-052	PASS	UI · redigering läser in den lagrade raden	true	true				—
+SALES-053	FAIL	UI · spara har svensk knapptext	svensk	save_changes				—
+SALES-054	FAIL	UI · spara ändrat utkast	[200,176,"OK"]	[500,null,"INVOICE_CREATE_INSERT_FAILED"]	PATCH	/api/invoices/[id]	500	331
+SALES-055	FAIL	SQL efter sparat UI-utkast	1	0				—
+SALES-056	PASS	UI · avbruten radering behåller fakturan	1	1				—
+SALES-057	PASS	UI · ta bort onumrerat utkast	[200,true]	[200,true]	DELETE	/api/invoices/[id]	200	182
+SALES-058	PASS	SQL visar borttaget utkast med rader	[0,0]	[0,0]				—
+SALES-059	PASS	UI · avbruten granskning tilldelar inget nummer	1	1				—
+SALES-060	PASS	UI · färdigställ från granskningsdialog utan utskick	[200,true,"draft",125]	[200,true,"draft",125]	POST	/api/invoices/[id]/finalize	200	182
+SALES-061	PASS	SQL · numrerat utkast utan sändning eller verifikation	1	1				—
+SALES-062	PASS	Färdigställ inte redan numrerat utkast	409	409	POST	/api/invoices/[id]/finalize	409	99
+SALES-063	PASS	En enda skapandehändelse i händelseloggen	1	1				—
+SALES-064	PASS	PDF efter färdigställande innehåller fakturanumret	[200,true]	[200,true]	GET	/api/invoices/[id]/pdf	200	141
+SALES-065	PASS	Bestridande av ej sänd faktura avvisas	400	400	POST	/api/invoices/[id]/resolution	400	57
+SALES-066	PASS	Makulera numrerat utkast	[200,true,true]	[200,true,true]	DELETE	/api/invoices/[id]	200	76
+SALES-067	PASS	SQL · makulering behåller nummer och rad	[1,true,1]	[1,true,1]				—
+SALES-068	PASS	SQL · proforma har varuförsäljning, leveransdatum och specificerad rad	[1,1]	[1,1]				—
+SALES-069	PASS	Omvandla proforma till numrerad kundfaktura	[200,true,true,112]	[200,true,true,112]	POST	/api/invoices/[id]/convert	200	216
+SALES-070	PASS	SQL · ursprunglig proforma makulerad med raden kvar	[1,1]	[1,1]				—
+SALES-071	PASS	SQL · ny faktura har samma total, skatt och kund	1	1				—
+SALES-072	FAIL	SQL · återstående belopp på omvandlad faktura i kronor	112	0				—
+SALES-073	FAIL	SQL · omvandling behåller varuförsäljning och leveransdatum	[1,1]	[0,0]				—
+SALES-074	FAIL	SQL · omvandling behåller radens momssats, moms och intäktskonto	[1,1,1]	[0,0,0]				—
+SALES-075	PASS	Proforma kan bara omvandlas en gång	400	400	POST	/api/invoices/[id]/convert	400	85
+SALES-076	PASS	SQL · endast en omvandlad faktura utan sändning	1	1				—
+SALES-077	PASS	Makulera egen omvandlad kundfaktura med bevarat nummer	[200,true,true]	[200,true,true]	DELETE	/api/invoices/[id]	200	78
+SALES-078	PASS	SQL · den syntetiska kunden finns inför självfakturering	1	1				—
+SALES-079	FAIL	SQL · momsvalideringsfält som används för kunduppslag finns	1	0				—
+SALES-080	PASS	Självfaktura kräver motpartens nummer	400	400	POST	/api/invoices/self-billed	400	38
+SALES-081	FAIL	Registrera syntetisk mottagen självfaktura via ordinarie flöde	[200,true,true,true,125,"OK"]	[404,null,false,false,null,"INVOICE_CUSTOMER_NOT_FOUND"]	POST	/api/invoices/self-billed	404	40
+SALES-082	PASS	Ingen halvregistrerad självfaktura efter avslag	0	0				—
+LEDGER-001	PASS	BAS-uppslag skiljer två standardkonton från tre egna	true	true	GET	/api/bookkeeping/accounts/reference	200	133
+LEDGER-002	PASS	BAS-sökning av två nummer varav ett upprepat	[true,false]	[true,false]	GET	/api/bookkeeping/accounts/bas-lookup	200	21
+LEDGER-003	PASS	Tom lista av BAS-konton avvisas	400	400	POST	/api/bookkeeping/accounts/activate	400	50
+LEDGER-004	PASS	Okänt nummer aktiverar inget konto	[200,0,0,0,1]	[200,0,0,0,1]	POST	/api/bookkeeping/accounts/activate	200	62
+LEDGER-005	PASS	SQL okänt nummer saknas	0	0				—
+LEDGER-006	PASS	UI Avbrutet konto skapas inte	0	0				—
+LEDGER-007	FAIL	UI Nytt konto efter Avbryt har tom beskrivning, SRU och moms	[true,true,true]	[false,false,false]				—
+LEDGER-008	PASS	UI Skapa eget konto	200	200	POST	/api/bookkeeping/accounts	200	162
+LEDGER-009	PASS	UI Nytt kontonamn i listan	true	true				—
+LEDGER-010	PASS	SQL eget konto aktivt i klass sex med rätt namn	1	1				—
+LEDGER-011	FAIL	SQL inga kasserade värden för beskrivning, SRU eller momskod på nytt konto	[0,0,0]	[1,1,1]				—
+LEDGER-012	PASS	Dubblett av eget konto	409	409	POST	/api/bookkeeping/accounts	409	62
+LEDGER-013	PASS	Kontonamn saknas	400	400	PUT	/api/bookkeeping/accounts/[number]	400	49
+LEDGER-014	PASS	UI Spara namn och töm SRU	200	200	PUT	/api/bookkeeping/accounts/[number]	200	197
+LEDGER-015	PASS	SQL ändrat namn och nullställt SRU	1	1				—
+LEDGER-016	PASS	UI Inaktivera eget konto	200	200	PUT	/api/bookkeeping/accounts/[number]	200	192
+LEDGER-017	FAIL	UI Eget inaktivt konto går att hitta för återaktivering	1	0				—
+LEDGER-018	PASS	UI Antal träffar för eget inaktivt konto i BAS-katalog	0	0				—
+LEDGER-019	PASS	SQL eget konto inaktivt	0	0				—
+LEDGER-020	PASS	Avstängt konto saknas i standardlista	0	0	GET	/api/bookkeeping/accounts	200	171
+LEDGER-021	PASS	Avstängt konto finns med active=false	1	1	GET	/api/bookkeeping/accounts	200	92
+LEDGER-022	PASS	Utkast med inaktivt konto kräver återaktivering	400	400	POST	/api/bookkeeping/journal-entries	400	102
+LEDGER-023	PASS	Återaktivera eget avstängt konto via API	[200,0,1,0,0]	[200,0,1,0,0]	POST	/api/bookkeeping/accounts/activate	200	169
+LEDGER-024	PASS	Återaktiverat konto i klass sex	1	1	GET	/api/bookkeeping/accounts	200	105
+LEDGER-025	PASS	Återaktiverat konto inte i klass ett	0	0	GET	/api/bookkeeping/accounts	200	95
+LEDGER-026	PASS	UI Lägg till ur BAS-katalog	[200,1,0,0,0]	[200,1,0,0,0]	POST	/api/bookkeeping/accounts/activate	200	139
+LEDGER-027	PASS	UI Inaktivera nyss aktiverat BAS-konto	200	200	PUT	/api/bookkeeping/accounts/[number]	200	170
+LEDGER-028	FAIL	UI Inaktivt BAS-konto kan återställas från Mina konton	1	0				—
+LEDGER-029	FAIL	UI Inaktivt BAS-konto visar Lägg till och saknar markering Aktiverat	[true,false]	[false,true]				—
+LEDGER-030	PASS	Grupp med inaktivt, aktivt, okänt och upprepat BAS-konto	[200,1,1,1,1]	[200,1,1,1,1]	POST	/api/bookkeeping/accounts/activate	200	101
+LEDGER-031	PASS	SQL två aktiva BAS-konton och inget okänt konto	[1,1,0]	[1,1,0]				—
+LEDGER-032	PASS	Katalogens aktiveringsstatus efter gruppoperation	2	2	GET	/api/bookkeeping/accounts/reference	200	37
+LEDGER-033	PASS	Skapa eget motkonto	200	200	POST	/api/bookkeeping/accounts	200	55
+LEDGER-034	PASS	UI Avbruten kontoradering påverkar inte kontot	1	1				—
+LEDGER-035	PASS	UI Bekräfta borttagning av oanvänt BAS-konto	200	200	DELETE	/api/bookkeeping/accounts/[number]	200	213
+LEDGER-036	PASS	SQL bekräftad borttagning av BAS-konto	0	0				—
+LEDGER-037	FAIL	Uppdatering av nyss borttaget konto ger saknad resurs	404	500	PUT	/api/bookkeeping/accounts/[number]	500	46
+LEDGER-038	PASS	Nästa nummer i egen serie före utkast	1	1	GET	/api/bookkeeping/voucher-sequences/next	200	44
+LEDGER-039	PASS	Verifikationsdatum utanför valt år	400	400	POST	/api/bookkeeping/journal-entries	400	51
+LEDGER-040	PASS	Saknad verifikationstext	400	400	POST	/api/bookkeeping/journal-entries	400	35
+LEDGER-041	PASS	För lång anteckning	400	400	POST	/api/bookkeeping/journal-entries	400	37
+LEDGER-042	PASS	En ensam verifikationsrad	400	400	POST	/api/bookkeeping/journal-entries	400	36
+LEDGER-043	PASS	Obalanserat med ett helt öre	400	400	POST	/api/bookkeeping/journal-entries	400	35
+LEDGER-044	PASS	Konto som inte lagts till	400	400	POST	/api/bookkeeping/journal-entries	400	69
+LEDGER-045	PASS	Negativ debet	400	400	POST	/api/bookkeeping/journal-entries	400	30
+LEDGER-046	PASS	SQL inga övergivna utkast från ogiltiga försök	0	0				—
+LEDGER-047	PASS	UI Serie görs om till versal	true	true				—
+LEDGER-048	FAIL	UI Manuellt vald serie kvar när inställningsläsning fördröjs 1,8 sekunder	true	false				—
+LEDGER-049	PASS	UI Fyra siffror flyttar fokus till debet	true	true				—
+LEDGER-050	PASS	UI Kontoval föreslår kontots namn	true	true				—
+LEDGER-051	PASS	UI Enkel rad spärrar Spara som utkast	true	true				—
+LEDGER-052	PASS	UI En ny tom rad tillkommer när sista kontot fylls	3	3				—
+LEDGER-053	PASS	UI Differens på ett öre spärrar utkast och granskning	[true,true]	[true,true]				—
+LEDGER-054	PASS	UI Dubbelklick fyller exakt kredit	123.45	123.45				—
+LEDGER-055	PASS	UI Belopp utan konto spärrar sparande	true	true				—
+LEDGER-056	PASS	UI Datum utan öppet år spärrar sparande	true	true				—
+LEDGER-057	PASS	UI Balanserade rader med datum i öppet år får sparas	true	true				—
+LEDGER-058	PASS	UI Spara som utkast utan slutbokföring	[200,true,true,2]	[200,true,true,2]	POST	/api/bookkeeping/journal-entries	200	689
+LEDGER-059	PASS	SQL två rader, debet, kredit och båda kontona	[2,123.45,123.45,1,1]	[2,123.45,123.45,1,1]				—
+LEDGER-060	PASS	SQL rätt datum och serie, nummer noll	1	1				—
+LEDGER-061	PASS	Omläsning av eget utkast med noter och radtexter	[true,2]	[true,2]	GET	/api/bookkeeping/journal-entries/[id]	200	171
+LEDGER-062	PASS	Kedja för egen manuell verifikation	true	true	GET	/api/bookkeeping/journal-entries/[id]/chain	200	95
+LEDGER-063	PASS	Manuellt utkast utan fakturareferens	0	0	GET	/api/bookkeeping/journal-entries/[id]/references	200	101
+LEDGER-064	PASS	Nytt datum måste anges för datumrättelse	400	400	POST	/api/bookkeeping/journal-entries/[id]/recordate	400	57
+LEDGER-065	PASS	För lång anteckning nekas även vid ändring	400	400	PATCH	/api/bookkeeping/journal-entries/[id]/notes	400	44
+LEDGER-066	PASS	SQL ursprungsanteckning kvar efter avvisning	1	1				—
+LEDGER-067	PASS	UI Detaljen visar båda konton och belopp	true	true				—
+LEDGER-068	PASS	UI Intern anteckning förifylld i detaljen	true	true				—
+LEDGER-069	FAIL	UI Avbryt och Spara anteckning har tillgängliga namn	0	2				—
+LEDGER-070	PASS	UI Avbruten redigering behåller anteckning	1	1				—
+LEDGER-071	PASS	UI Spara ändrad anteckning	200	200	PATCH	/api/bookkeeping/journal-entries/[id]/notes	200	219
+LEDGER-072	PASS	SQL ändrad anteckning	1	1				—
+LEDGER-073	PASS	UI Avbruten radering lämnar utkastet orört	true	true				—
+LEDGER-074	PASS	UI Datumfiltrerat utkast har status Utkast	true	true				—
+LEDGER-075	PASS	UI Detaljlänken hör till originalet	true	true				—
+LEDGER-076	PASS	UI Kopians text och senaste anteckning	[true,true]	[true,true]				—
+LEDGER-077	PASS	UI Kopians två rader, texter och belopp	[true,true,true,true,123.45,123.45]	[true,true,true,true,123.45,123.45]				—
+LEDGER-078	PASS	UI Ny summa efter ändrat belopp i kopian	88.2	88.2				—
+LEDGER-079	PASS	UI Spara fristående kopia som utkast	[200,true,true,2]	[200,true,true,2]	POST	/api/bookkeeping/journal-entries	200	729
+LEDGER-080	PASS	SQL eget ID och rader med ny summa i kopian	[true,2,88.2,88.2,1,1]	[true,2,88.2,88.2,1,1]				—
+LEDGER-081	PASS	SQL originalets belopp oförändrade efter kopiering	[2,123.45,123.45,1,1]	[2,123.45,123.45,1,1]				—
+LEDGER-082	PASS	Utkast med period, serie och datum	[2,2]	[2,2]	GET	/api/bookkeeping/journal-entries	200	139
+LEDGER-083	PASS	Utkast med strikt periodfilter	[2,2]	[2,2]	GET	/api/bookkeeping/journal-entries	200	103
+LEDGER-084	PASS	Utkast sorterade på nummer	[2,2]	[2,2]	GET	/api/bookkeeping/journal-entries	200	67
+LEDGER-085	PASS	Endast bokförda utesluter egna utkast	0	0	GET	/api/bookkeeping/journal-entries	200	41
+LEDGER-086	FAIL	Första sidan i serien med en rad per sida	[1,2]	[1,1]	GET	/api/bookkeeping/journal-entries	200	140
+LEDGER-087	FAIL	Andra sidan visar totalen för hela serien	[1,2]	[1,1]	GET	/api/bookkeeping/journal-entries	200	98
+LEDGER-088	PASS	Olika utkast på första och andra sidan	true	true				—
+LEDGER-089	PASS	Saldo före bokföring är fortsatt noll för båda kontona	[0,0]	[0,0]	GET	/api/bookkeeping/account-balances	200	1274
+LEDGER-090	PASS	Kontototaler omfattar inte utkast	0	0	GET	/api/bookkeeping/account-totals	200	52
+LEDGER-091	PASS	Oförändrat nästa nummer när utkast finns	1	1	GET	/api/bookkeeping/voucher-sequences/next	200	69
+LEDGER-092	PASS	Underlagsskäl längre än 200 tecken nekas	400	400	POST	/api/bookkeeping/journal-entries/[id]/no-document-required	400	45
+LEDGER-093	PASS	Gruppundantag hoppar över egna utkast	0	0	POST	/api/bookkeeping/no-doc-required/batch	200	132
+LEDGER-094	PASS	SQL inga undantag efter gruppbegäran	0	0				—
+LEDGER-095	PASS	Förhandsräkning av saknade underlag utesluter utkast	0	0	POST	/api/bookkeeping/no-doc-required/bulk-missing	200	61
+LEDGER-096	PASS	Förhandsräkning avvisar ogiltigt kalenderdatum	400	400	POST	/api/bookkeeping/no-doc-required/bulk-missing	400	65
+LEDGER-097	FAIL	Enskilt undantag på utkast jämfört med gruppundantag	false	true	POST	/api/bookkeeping/journal-entries/[id]/no-document-required	200	84
+LEDGER-098	PASS	SQL enskilt underlagsskäl sparat utan omgivande blanktecken	1	1				—
+LEDGER-099	PASS	Ändra enskilt underlagsskäl	200	200	POST	/api/bookkeeping/journal-entries/[id]/no-document-required	200	99
+LEDGER-100	PASS	En enda post efter ändrat underlagsskäl	1	1	GET	/api/bookkeeping/no-doc-required	200	34
+LEDGER-101	PASS	Återkalla undantag för eget utkast	200	200	DELETE	/api/bookkeeping/journal-entries/[id]/no-document-required	200	48
+LEDGER-102	PASS	SQL återkallat undantag	0	0				—
+LEDGER-103	PASS	Rensa intern anteckning	200	200	PATCH	/api/bookkeeping/journal-entries/[id]/notes	200	71
+LEDGER-104	PASS	SQL anteckningen borttagen på originalet	1	1				—
+LEDGER-105	PASS	SQL kopians anteckning opåverkad	1	1				—
+LEDGER-106	PASS	Radering av konto som används av utkast spärras	400	400	DELETE	/api/bookkeeping/accounts/[number]	400	87
+LEDGER-107	PASS	SQL kontot bevarat medan utkast finns	1	1				—
+LEDGER-108	FAIL	Feltexten påstår inte att det finns bokförda verifikationer	false	true				—
+LEDGER-109	PASS	UI Bekräfta radering av kopian	[200,true,true]	[200,true,true]	DELETE	/api/bookkeeping/journal-entries/[id]	200	193
+LEDGER-110	PASS	UI Åter på verifikationslistan efter radering	true	true				—
+LEDGER-111	PASS	SQL utkast med samtliga rader borta	[0,0]	[0,0]				—
+LEDGER-112	PASS	SQL raderat utkast med två rader dokumenterat i revisionslogg	1	1				—
+LEDGER-113	PASS	Borttaget utkast ger 404	404	404	GET	/api/bookkeeping/journal-entries/[id]	404	79
+LEDGER-114	PASS	SQL radering av kopia lämnade originalet kvar	true	true				—
+LEDGER-115	PASS	Ta bort eget utkast via API	[200,true,true]	[200,true,true]	DELETE	/api/bookkeeping/journal-entries/[id]	200	362
+LEDGER-116	PASS	SQL utkast med samtliga rader borta	[0,0]	[0,0]				—
+LEDGER-117	PASS	SQL raderat utkast med två rader dokumenterat i revisionslogg	1	1				—
+LEDGER-118	PASS	Borttaget utkast ger 404	404	404	GET	/api/bookkeeping/journal-entries/[id]	404	46
+LEDGER-119	FAIL	Anteckning på nyss borttaget eget utkast ger 404	404	200	PATCH	/api/bookkeeping/journal-entries/[id]/notes	200	84
+LEDGER-120	PASS	Underlagsundantag på borttaget eget utkast ger 404	404	404	POST	/api/bookkeeping/journal-entries/[id]/no-document-required	404	41
+LEDGER-121	PASS	Skapa manuellt utkast med raddimensioner och valutaunderlag	[200,true,true,2]	[200,true,true,2]	POST	/api/bookkeeping/journal-entries	200	184
+LEDGER-122	PASS	SQL original med kostnadsställe, projekt, skattekod och valutauppgifter	[1,1]	[1,1]				—
+LEDGER-123	FAIL	UI Kopiering av valuta visar EUR i formuläret	1	0				—
+LEDGER-124	PASS	UI Spara kopian med oförändrade kontorader	[200,true,true,2]	[200,true,true,2]	POST	/api/bookkeeping/journal-entries	200	315
+LEDGER-125	PASS	SQL kopians konton och SEK-belopp oförändrade	[2,123.45,123.45,1,1]	[2,123.45,123.45,1,1]				—
+LEDGER-126	FAIL	SQL kopian bevarar kostnadsställe, projekt och skattekod samt valuta, belopp och kurs	[1,1]	[0,0]				—
+LEDGER-127	PASS	Ta bort eget utkast via API	[200,true,true]	[200,true,true]	DELETE	/api/bookkeeping/journal-entries/[id]	200	160
+LEDGER-128	PASS	Ta bort eget utkast via API	[200,true,true]	[200,true,true]	DELETE	/api/bookkeeping/journal-entries/[id]	200	120
+LEDGER-129	FAIL	Halvören avvisas eller ger ett balanserat utkast	true	false	POST	/api/bookkeeping/journal-entries	200	215
+LEDGER-130	FAIL	SQL debet mot kredit efter radvis öresavrundning	10.01	10.02				—
+LEDGER-131	PASS	Ta bort eget utkast via API	[200,true,true]	[200,true,true]	DELETE	/api/bookkeeping/journal-entries/[id]	200	94
+LEDGER-132	PASS	SQL nästa verifikationsnummer efter alla utkast	1	1				—
+LEDGER-133	PASS	Återbesök datum och serie efter borttagning	0	0	GET	/api/bookkeeping/journal-entries	200	45
+LEDGER-134	PASS	Ta bort eget testkonto 6957	200	200	DELETE	/api/bookkeeping/accounts/[number]	200	69
+LEDGER-135	PASS	SQL borttaget konto 6957	0	0				—
+LEDGER-136	PASS	Ta bort eget testkonto 6940	200	200	DELETE	/api/bookkeeping/accounts/[number]	200	65
+LEDGER-137	PASS	SQL borttaget konto 6940	0	0				—
+LEDGER-138	PASS	Ta bort eget testkonto 1957	200	200	DELETE	/api/bookkeeping/accounts/[number]	200	72
+LEDGER-139	PASS	SQL borttaget konto 1957	0	0				—
+LEDGER-140	PASS	SQL inga bokförda verifikationer från proven	0	0				—
+IMPORTS-001	PASS	Leverantörer avvisa tomt urval	true	true	POST	/api/import/suppliers/execute	400	48
+IMPORTS-002	PASS	Leverantörer läs svensk CSV	[200,1,1,0]	[200,1,1,0]	POST	/api/import/suppliers/parse	200	84
+IMPORTS-003	PASS	Leverantörer svenska tecken och värden	[true,"Malmö"]	[true,"Malmö"]				—
+IMPORTS-004	PASS	Leverantörer skapa en post	[200,true,1,0,0,0]	[200,true,1,0,0,0]	POST	/api/import/suppliers/execute	200	106
+IMPORTS-005	PASS	Leverantörer SQL en ny post	1	1				—
+IMPORTS-006	PASS	Leverantörer hitta dubblett	[200,1,1,1]	[200,1,1,1]	POST	/api/import/suppliers/parse	200	62
+IMPORTS-007	PASS	Leverantörer hoppa över dubblett	[200,true,0,0,1,0]	[200,true,0,0,1,0]	POST	/api/import/suppliers/execute	200	75
+IMPORTS-008	PASS	Leverantörer SQL oförändrad ursprungspost	[1,1]	[1,1]				—
+IMPORTS-009	PASS	Leverantörer uppdatera dubblett	[200,true,0,1,0,0]	[200,true,0,1,0,0]	POST	/api/import/suppliers/execute	200	107
+IMPORTS-010	PASS	Leverantörer SQL rätt ändring utan extra rad	[1,1]	[1,1]				—
+IMPORTS-011	PASS	Leverantörer två upprepade rader	[200,2,2,2]	[200,2,2,2]	POST	/api/import/suppliers/parse	200	116
+IMPORTS-012	PASS	Leverantörer hoppa över båda	[200,true,0,0,2,0]	[200,true,0,0,2,0]	POST	/api/import/suppliers/execute	200	67
+IMPORTS-013	PASS	Leverantörer SQL antal efter omförsök	1	1				—
+IMPORTS-014	PASS	Artiklar avvisa tomt urval	true	true	POST	/api/import/articles/execute	400	36
+IMPORTS-015	PASS	Artiklar läs svensk CSV	[200,1,1,0]	[200,1,1,0]	POST	/api/import/articles/parse	200	266
+IMPORTS-016	FAIL	Artiklar svenska tecken och värden	[true,123.45]	[true,123]				—
+IMPORTS-017	PASS	Artiklar skapa en post	[200,true,1,0,0,0]	[200,true,1,0,0,0]	POST	/api/import/articles/execute	200	312
+IMPORTS-018	PASS	Artiklar SQL en ny post	1	1				—
+IMPORTS-019	FAIL	Artiklar SQL pris, enhet, moms	["123.45","st","12"]	["123","45","25"]				—
+IMPORTS-020	PASS	Artiklar hitta dubblett	[200,1,1,1]	[200,1,1,1]	POST	/api/import/articles/parse	200	335
+IMPORTS-021	PASS	Artiklar hoppa över dubblett	[200,true,0,0,1,0]	[200,true,0,0,1,0]	POST	/api/import/articles/execute	200	280
+IMPORTS-022	FAIL	Artiklar SQL oförändrad ursprungspost	[1,1]	[1,0]				—
+IMPORTS-023	PASS	Artiklar uppdatera dubblett	[200,true,0,1,0,0]	[200,true,0,1,0,0]	POST	/api/import/articles/execute	200	324
+IMPORTS-024	FAIL	Artiklar SQL rätt ändring utan extra rad	[1,1]	[1,0]				—
+IMPORTS-025	PASS	Artiklar två upprepade rader	[200,2,2,2]	[200,2,2,2]	POST	/api/import/articles/parse	200	271
+IMPORTS-026	PASS	Artiklar hoppa över båda	[200,true,0,0,2,0]	[200,true,0,0,2,0]	POST	/api/import/articles/execute	200	276
+IMPORTS-027	PASS	Artiklar SQL antal efter omförsök	1	1				—
+IMPORTS-028	PASS	Kunder avvisa tomt urval	true	true	POST	/api/import/customers/execute	400	37
+IMPORTS-029	PASS	Kunder läs svensk CSV	[200,1,1,0]	[200,1,1,0]	POST	/api/import/customers/parse	200	53
+IMPORTS-030	PASS	Kunder svenska tecken och värden	[true,"Malmö"]	[true,"Malmö"]				—
+IMPORTS-031	FAIL	Kunder skapa en post	[200,true,1,0,0,0]	[500,null,null,null,null,null]	POST	/api/import/customers/execute	500	39
+IMPORTS-032	FAIL	Kunder SQL en ny post	1	0				—
+IMPORTS-033	BLOCKED	Kunder återimport och uppdatering		Ingen unik post efter körning				—
+IMPORTS-034	FAIL	Artikel med ören och 12 procent utan citattecken	[200,5,0.99,"st",12,true,0]	[200,6,0,"99",25,true,1]	POST	/api/import/articles/parse	200	295
+IMPORTS-035	FAIL	Kund med komma i gatuadress utan citattecken	[200,"Gatan 1, bv","Malmö",true]	[200,"Gatan 1","bv",true]	POST	/api/import/customers/parse	200	54
+IMPORTS-036	FAIL	Leverantör med komma i gatuadress utan citattecken	[200,"Gatan 1, bv","Malmö",true]	[200,"Gatan 1","bv",true]	POST	/api/import/suppliers/parse	200	56
+IMPORTS-037	FAIL	Ingående balans med ören utan citattecken	[200,123.45,123.45,true,0]	[200,123,123,true,0]	POST	/api/import/opening-balance/parse	200	22
+IMPORTS-038	PASS	Artikel med ören och 12 procent omslutet av citattecken	[200,5,0.99,"st",12,true,0]	[200,5,0.99,"st",12,true,0]	POST	/api/import/articles/parse	200	250
+IMPORTS-039	PASS	Kund med komma i gatuadress omslutet av citattecken	[200,"Gatan 1, bv","Malmö",true]	[200,"Gatan 1, bv","Malmö",true]	POST	/api/import/customers/parse	200	56
+IMPORTS-040	PASS	Leverantör med komma i gatuadress omslutet av citattecken	[200,"Gatan 1, bv","Malmö",true]	[200,"Gatan 1, bv","Malmö",true]	POST	/api/import/suppliers/parse	200	56
+IMPORTS-041	PASS	Ingående balans med ören omslutet av citattecken	[200,123.45,123.45,true,0]	[200,123.45,123.45,true,0]	POST	/api/import/opening-balance/parse	200	23
+IMPORTS-042	PASS	SIE spara kontomappning	[200,true]	[200,true]	POST	/api/import/sie/mappings	200	42
+IMPORTS-043	FAIL	SIE mål i SQL efter spara	1930					—
+IMPORTS-044	FAIL	SIE hämta sparad mappning	["1930"]	[]	GET	/api/import/sie/mappings	200	34
+IMPORTS-045	FAIL	SIE avvisa ofullständigt mål	400	500	PUT	/api/import/sie/mappings	500	29
+IMPORTS-046	FAIL	SIE oförändrat efter avslag	1930					—
+IMPORTS-047	PASS	SIE ändra målkonto	[200,"2440"]	[200,"2440"]	PUT	/api/import/sie/mappings	200	38
+IMPORTS-048	PASS	SIE mål i SQL efter ändring	2440	2440				—
+IMPORTS-049	PASS	SIE ta bort enbart provmappningen	[200,true]	[200,true]	DELETE	/api/import/sie/mappings	200	44
+IMPORTS-050	PASS	SIE provmappning borta, tidigare antal kvar	["","0"]	["","0"]				—
+IMPORTUI-001	PASS	1440 px · Öppna CSV och ingående balanser	true	true				—
+IMPORTUI-002	FAIL	1440 px · Välj fil har en synlig fokuspunkt och nås efter sista kategorin	[true,true]	[false,false]				—
+IMPORTUI-003	FAIL	1440 px · Semikolonfil med decimalkomma	[200,123.45,123.45,true,0]	[200,123,123,true,0]	POST	/api/import/opening-balance/parse	200	195
+IMPORTUI-004	FAIL	1440 px · Förhandsgranskade debet och kredit behåller ören	[123.45,123.45]	[123,123]				—
+IMPORTUI-005	PASS	1440 px · Bredd på balansgranskning utan horisontellt sidskroll i pixlar	0	0				—
+IMPORTUI-006	FAIL	1440 px · Fel belopp stoppas eller ger varning före nästa steg	true	false				—
+IMPORTUI-007	FAIL	1440 px · Inlästa värden · visade debet och kredit i sammanfattningen	[123.45,123.45]	[123,123]				—
+IMPORTUI-008	FAIL	1440 px · Fel belopp får inte både grön balans och aktiv bokföringsknapp	false	true				—
+IMPORTUI-009	PASS	1440 px · Spärr och erbjudande om avrundning vid differens på 45 öre	[true,true]	[true,true]				—
+IMPORTUI-010	PASS	1440 px · Avrunda lägger en kreditrad på 2099 utan att bokföra	[3,true,0.45,true]	[3,true,0.45,true]				—
+IMPORTUI-011	PASS	1440 px · Ta bort avrundningsraden återställer spärren	[2,true]	[2,true]				—
+IMPORTUI-012	PASS	1440 px · Manuellt rättade ören tillåter nästa steg	true	true				—
+IMPORTUI-013	PASS	1440 px · Tom extrarad blockerar fortsättning	[3,true]	[3,true]				—
+IMPORTUI-014	PASS	1440 px · Ta bort tom rad återställer fortsättning	true	true				—
+IMPORTUI-015	PASS	1440 px · Manuellt rättade värden · visade debet och kredit i sammanfattningen	[123.45,123.45]	[123.45,123.45]				—
+IMPORTUI-016	PASS	1440 px · Manuellt rättade belopp balanserar	true	true				—
+IMPORTUI-017	FAIL	1440 px · Tillbaka från period behåller manuellt rättade ören	[123.45,123.45]	[123,123]				—
+IMPORTUI-018	PASS	1440 px · Kontrollfil med citattecken runt svenska decimaler	[200,123.45,123.45,true,0]	[200,123.45,123.45,true,0]	POST	/api/import/opening-balance/parse	200	132
+IMPORTUI-019	PASS	1440 px · Citerade ören i granskningen	[123.45,123.45]	[123.45,123.45]				—
+IMPORTUI-020	PASS	1440 px · Citerade värden · visade debet och kredit i sammanfattningen	[123.45,123.45]	[123.45,123.45]				—
+IMPORTUI-021	PASS	1440 px · Tillbaka två steg till filval	true	true				—
+IMPORTUI-022	FAIL	1440 px · Olika ören ger differens på 54 öre	[200,123.45,123.99,false]	[200,123,123,true]	POST	/api/import/opening-balance/parse	200	129
+IMPORTUI-023	FAIL	1440 px · Obalanserad fil ska stoppa Fortsätt	true	false				—
+IMPORTUI-024	FAIL	1440 px · Fil med differens på 54 öre · visade debet och kredit i sammanfattningen	[123.45,123.99]	[123,123]				—
+IMPORTUI-025	FAIL	1440 px · Obalanserad fil får inte grön balans och aktiv bokföringsknapp	[false,false]	[true,true]				—
+IMPORTUI-026	PASS	1440 px · Antal anrop till bokföring av ingående balanser	0	0				—
+IMPORTUI-027	PASS	1440 px · Öppna CSV och leverantörer	true	true				—
+IMPORTUI-028	FAIL	1440 px · Adress med komma i semikolonfil	[200,true,true,true]	[200,true,false,false]	POST	/api/import/suppliers/parse	200	288
+IMPORTUI-029	FAIL	1440 px · Kolumnkoppling har samma antal rubriker och värden	[3,3]	[3,4]				—
+IMPORTUI-030	FAIL	1440 px · Ortens värde finns i en valbar kolumn	[3,true]	[4,false]				—
+IMPORTUI-031	PASS	1440 px · Bredd på kolumnkoppling utan horisontellt sidskroll i pixlar	0	0				—
+IMPORTUI-032	FAIL	1440 px · Fortsätt med föreslagen koppling för namn, adress och ort	[200,true,true,true]	[200,true,false,false]	POST	/api/import/suppliers/parse	200	246
+IMPORTUI-033	PASS	1440 px · Namn med ÅÄÖ finns i granskningsvyn	true	true				—
+IMPORTUI-034	FAIL	1440 px · Adress och ort kan kontrolleras i sista steget	[true,true]	[false,false]				—
+IMPORTUI-035	FAIL	1440 px · Felaktigt skiftad ort stoppas eller ger varning före import	true	false				—
+IMPORTUI-036	PASS	1440 px · Bredd på leverantörsgranskningen utan horisontellt sidskroll i pixlar	0	0				—
+IMPORTUI-037	FAIL	1440 px · Tomt leverantörsnamn spärrar import direkt efter ändring	true	false				—
+IMPORTUI-038	PASS	1440 px · Giltigt namn kan återställas	true	true				—
+IMPORTUI-039	PASS	1440 px · Importera en ny testleverantör utan dubblettuppdatering	[200,true,1,0,0]	[200,true,1,0,0]	POST	/api/import/suppliers/execute	200	233
+IMPORTUI-040	PASS	1440 px · SQL visar exakt en egen leverantör	1	1				—
+IMPORTUI-041	PASS	1440 px · Resultatvyn visar lyckad import	true	true				—
+IMPORTUI-042	FAIL	1440 px · SQL · gatuadress och ort efter import	["hel adress","rätt ort"]	["avkortad","adressdel"]				—
+IMPORTUI-043	FAIL	Läs om sparad leverantör via detalj-API	[200,true,true,true]	[200,true,false,false]	GET	/api/suppliers/[id]	200	69
+IMPORTUI-044	PASS	1440 px · Ny import öppnar filväljaren igen	true	true				—
+IMPORTUI-045	PASS	1440 px · Kontrollfil med citattecken runt adressen	[200,true,true,true]	[200,true,true,true]	POST	/api/import/suppliers/parse	200	180
+IMPORTUI-046	PASS	1440 px · Citerad adress har rätt antal värden under rubrikerna	3	3				—
+IMPORTUI-047	PASS	1440 px · Citerad adress efter kolumnkoppling	[200,true,true,true]	[200,true,true,true]	POST	/api/import/suppliers/parse	200	133
+IMPORTUI-048	PASS	1440 px · Leverantörsguiden kan avbrytas före import	true	true				—
+IMPORTUI-049	PASS	1440 px · Tillbaka till importval återställer startsidan	true	true				—
+IMPORTUI-050	PASS	1440 px · Antal utförda leverantörsimporter	1	1				—
+IMPORTUI-051	PASS	390 px · Öppna CSV och ingående balanser	true	true				—
+IMPORTUI-052	FAIL	390 px · Välj fil har en synlig fokuspunkt och nås efter sista kategorin	[true,true]	[false,false]				—
+IMPORTUI-053	FAIL	390 px · Semikolonfil med decimalkomma	[200,123.45,123.45,true,0]	[200,123,123,true,0]	POST	/api/import/opening-balance/parse	200	177
+IMPORTUI-054	FAIL	390 px · Förhandsgranskade debet och kredit behåller ören	[123.45,123.45]	[123,123]				—
+IMPORTUI-055	PASS	390 px · Bredd på balansgranskning utan horisontellt sidskroll i pixlar	0	0				—
+IMPORTUI-056	FAIL	390 px · Fel belopp stoppas eller ger varning före nästa steg	true	false				—
+IMPORTUI-057	FAIL	390 px · Inlästa värden · visade debet och kredit i sammanfattningen	[123.45,123.45]	[123,123]				—
+IMPORTUI-058	FAIL	390 px · Fel belopp får inte både grön balans och aktiv bokföringsknapp	false	true				—
+IMPORTUI-059	PASS	390 px · Spärr och erbjudande om avrundning vid differens på 45 öre	[true,true]	[true,true]				—
+IMPORTUI-060	PASS	390 px · Avrunda lägger en kreditrad på 2099 utan att bokföra	[3,true,0.45,true]	[3,true,0.45,true]				—
+IMPORTUI-061	PASS	390 px · Ta bort avrundningsraden återställer spärren	[2,true]	[2,true]				—
+IMPORTUI-062	PASS	390 px · Manuellt rättade ören tillåter nästa steg	true	true				—
+IMPORTUI-063	PASS	390 px · Tom extrarad blockerar fortsättning	[3,true]	[3,true]				—
+IMPORTUI-064	PASS	390 px · Ta bort tom rad återställer fortsättning	true	true				—
+IMPORTUI-065	PASS	390 px · Manuellt rättade värden · visade debet och kredit i sammanfattningen	[123.45,123.45]	[123.45,123.45]				—
+IMPORTUI-066	PASS	390 px · Manuellt rättade belopp balanserar	true	true				—
+IMPORTUI-067	FAIL	390 px · Tillbaka från period behåller manuellt rättade ören	[123.45,123.45]	[123,123]				—
+IMPORTUI-068	PASS	390 px · Kontrollfil med citattecken runt svenska decimaler	[200,123.45,123.45,true,0]	[200,123.45,123.45,true,0]	POST	/api/import/opening-balance/parse	200	124
+IMPORTUI-069	PASS	390 px · Citerade ören i granskningen	[123.45,123.45]	[123.45,123.45]				—
+IMPORTUI-070	PASS	390 px · Citerade värden · visade debet och kredit i sammanfattningen	[123.45,123.45]	[123.45,123.45]				—
+IMPORTUI-071	PASS	390 px · Tillbaka två steg till filval	true	true				—
+IMPORTUI-072	FAIL	390 px · Olika ören ger differens på 54 öre	[200,123.45,123.99,false]	[200,123,123,true]	POST	/api/import/opening-balance/parse	200	112
+IMPORTUI-073	FAIL	390 px · Obalanserad fil ska stoppa Fortsätt	true	false				—
+IMPORTUI-074	FAIL	390 px · Fil med differens på 54 öre · visade debet och kredit i sammanfattningen	[123.45,123.99]	[123,123]				—
+IMPORTUI-075	FAIL	390 px · Obalanserad fil får inte grön balans och aktiv bokföringsknapp	[false,false]	[true,true]				—
+IMPORTUI-076	PASS	390 px · Antal anrop till bokföring av ingående balanser	0	0				—
+IMPORTUI-077	PASS	390 px · Öppna CSV och leverantörer	true	true				—
+IMPORTUI-078	FAIL	390 px · Adress med komma i semikolonfil	[200,true,true,true]	[200,true,false,false]	POST	/api/import/suppliers/parse	200	329
+IMPORTUI-079	FAIL	390 px · Kolumnkoppling har samma antal rubriker och värden	[3,3]	[3,4]				—
+IMPORTUI-080	FAIL	390 px · Ortens värde finns i en valbar kolumn	[3,true]	[4,false]				—
+IMPORTUI-081	PASS	390 px · Bredd på kolumnkoppling utan horisontellt sidskroll i pixlar	0	0				—
+IMPORTUI-082	FAIL	390 px · Fortsätt med föreslagen koppling för namn, adress och ort	[200,true,true,true]	[200,true,false,false]	POST	/api/import/suppliers/parse	200	269
+IMPORTUI-083	PASS	390 px · Namn med ÅÄÖ finns i granskningsvyn	true	true				—
+IMPORTUI-084	FAIL	390 px · Adress och ort kan kontrolleras i sista steget	[true,true]	[false,false]				—
+IMPORTUI-085	FAIL	390 px · Felaktigt skiftad ort stoppas eller ger varning före import	true	false				—
+IMPORTUI-086	PASS	390 px · Bredd på leverantörsgranskningen utan horisontellt sidskroll i pixlar	0	0				—
+IMPORTUI-087	FAIL	390 px · Tomt leverantörsnamn spärrar import direkt efter ändring	true	false				—
+IMPORTUI-088	PASS	390 px · Giltigt namn kan återställas	true	true				—
+IMPORTUI-089	PASS	390 px · Ta bort enda raden på mobil spärrar import	[0,true]	[0,true]				—
+IMPORTUI-090	PASS	390 px · Kontrollfil med citattecken runt adressen	[200,true,true,true]	[200,true,true,true]	POST	/api/import/suppliers/parse	200	225
+IMPORTUI-091	PASS	390 px · Citerad adress har rätt antal värden under rubrikerna	3	3				—
+IMPORTUI-092	PASS	390 px · Citerad adress efter kolumnkoppling	[200,true,true,true]	[200,true,true,true]	POST	/api/import/suppliers/parse	200	234
+IMPORTUI-093	PASS	390 px · Leverantörsguiden kan avbrytas före import	true	true				—
+IMPORTUI-094	PASS	390 px · Tillbaka till importval återställer startsidan	true	true				—
+IMPORTUI-095	PASS	390 px · Antal utförda leverantörsimporter	0	0				—
+IMPORTUI-096	PASS	Ta bort enbart egen testleverantör	[200,true]	[200,true]	DELETE	/api/suppliers/[id]	200	249
+IMPORTUI-097	PASS	SQL · inga egna leverantörer kvar	0	0				—
+ASSETS-001	PASS	Inventeringsdag, lagerkonton och bokfört värde mot SQL	[200,true,6,true,0]	[200,true,6,true,0]	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200	433
+ASSETS-002	PASS	Tom inventering stoppas	400	400	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	400	54
+ASSETS-003	PASS	Dubbelräknat lagerkonto stoppas	400	400	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	400	79
+ASSETS-004	PASS	Negativt inköpsvärde stoppas	400	400	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	400	39
+ASSETS-005	PASS	Negativt nettoförsäljningsvärde stoppas	400	400	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	400	39
+ASSETS-006	PASS	Ej lagerkonto stoppas	400	400	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	400	42
+ASSETS-007	PASS	SQL ingen lagerverifikation efter avvisade värden	true	true				—
+ASSETS-008	PASS	Lägsta värdet ger noll utan lagerbokning	[200,0,0,true,true]	[200,0,0,true,true]	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	200	347
+ASSETS-009	PASS	97 procent ger noll utan lagerbokning	[200,0,0,true,true]	[200,0,0,true,true]	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	200	316
+ASSETS-010	PASS	Saknade lagerkonton ger ett hanterbart valideringsfel	[400,true]	[400,true]	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	400	346
+ASSETS-011	PASS	SQL ingen lagerförändring när kontona saknas	true	true				—
+ASSETS-012	BLOCKED	Bokför positiv lagerförändring och återläs		Kontoparet 1460 och 4960 saknas i labbet				—
+ASSETS-013	PASS	Anskaffningsvärde noll avvisas	true	true	POST	/api/assets	400	35
+ASSETS-014	FAIL	Anskaffningsvärde lägre än restvärde avvisas	true	false	POST	/api/assets	200	63
+ASSETS-015	PASS	Konton för anskaffning och avskrivning identiska avvisas	true	true	POST	/api/assets	400	44
+ASSETS-016	PASS	Inventarie med fel kontoklass avvisas	true	true	POST	/api/assets	400	38
+ASSETS-017	PASS	Restvärdesmetod utan mål avvisas	true	true	POST	/api/assets	400	33
+ASSETS-018	PASS	Restvärde lika med inköpspris avvisas	true	true	POST	/api/assets	400	32
+ASSETS-019	PASS	Mer än hundra procents sammanlagd användning avvisas	true	true	POST	/api/assets	400	34
+ASSETS-020	FAIL	Ogiltigt kalenderdatum avvisas	true	false	POST	/api/assets	500	50
+ASSETS-021	PASS	K2 tillåter inte K3-komponenter	[422,true]	[422,true]	POST	/api/assets	422	41
+ASSETS-022	FAIL	SQL ingen inventarie med restvärde över inköpspris	0	1				—
+ASSETS-023	PASS	Skapa linjär inventarie med fem års livslängd	200	200	POST	/api/assets	200	57
+ASSETS-024	PASS	Bokför inköp av inventarie för 60000 kr	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	247
+ASSETS-025	PASS	SQL inköp för 60000 kr leder till exakt en balanserad verifikation	[1,60000,-60000]	[1,60000,-60000]				—
+ASSETS-026	PASS	Avskrivning 2025, helår linjärt	[200,12000,48000,false]	[200,12000,48000,false]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	56
+ASSETS-027	PASS	Linjär avskrivning före inköpsåret uteblir	[200,0,null,false]	[200,0,null,false]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	42
+ASSETS-028	PASS	Justera till restvärde på 10 000 kr	200	200	PATCH	/api/assets/[id]	200	62
+ASSETS-029	PASS	Linjär plan räknar bort restvärdet	[200,10000,50000,false]	[200,10000,50000,false]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	65
+ASSETS-030	PASS	Återställ restvärde och spara anteckning	200	200	PATCH	/api/assets/[id]	200	82
+ASSETS-031	PASS	Återläs sparade fält, konton och nyttjandetid	[200,true,60,0,true,true,true]	[200,true,60,0,true,true,true]	GET	/api/assets/[id]	200	57
+ASSETS-032	PASS	Byt metod till 30 procent	[200,true]	[200,true]	PATCH	/api/assets/[id]	200	212
+ASSETS-033	PASS	Beräkna årets avskrivning med 30 procent	[200,18000,42000,false]	[200,18000,42000,false]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	170
+ASSETS-034	FAIL	Ingen avskrivning före anskaffning med 30 procent	[200,0,null,false]	[200,18000,42000,false]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	82
+ASSETS-035	PASS	Byt metod till 20 procent	[200,true]	[200,true]	PATCH	/api/assets/[id]	200	328
+ASSETS-036	PASS	Beräkna årets avskrivning med 20 procent	[200,12000,48000,false]	[200,12000,48000,false]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	265
+ASSETS-037	FAIL	Ingen avskrivning före anskaffning med 20 procent	[200,0,null,false]	[200,12000,48000,false]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	119
+ASSETS-038	PASS	Byt metod till 25 procent med mål 12 000	[200,true]	[200,true]	PATCH	/api/assets/[id]	200	248
+ASSETS-039	PASS	Beräkna årets avskrivning med 25 procent med mål 12 000	[200,12000,48000,false]	[200,12000,48000,false]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	152
+ASSETS-040	FAIL	Ingen avskrivning före anskaffning med 25 procent med mål 12 000	[200,0,null,false]	[200,12000,48000,false]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	95
+ASSETS-041	PASS	Återställ linjär metod och töm metodens mål	200	200	PATCH	/api/assets/[id]	200	156
+ASSETS-042	FAIL	Motstridig kontoändring avvisas med klientfel	true	false	PATCH	/api/assets/[id]	500	96
+ASSETS-043	PASS	SQL plan före förberedelse av bokslut	1	1				—
+ASSETS-044	PASS	Separat inventarie för avskrivningsförslag 2024	200	200	POST	/api/assets	200	107
+ASSETS-045	PASS	Bokför inköp av inventarie för 60000 kr	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	471
+ASSETS-046	PASS	SQL inköp för 60000 kr leder till exakt en balanserad verifikation	[1,60000,-60000]	[1,60000,-60000]				—
+ASSETS-047	PASS	Spara eget avskrivningsförslag	[200,1]	[200,1]	POST	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	191
+ASSETS-048	PASS	SQL efter spara eget avskrivningsförslag	[1,0]	[1,0]				—
+ASSETS-049	FAIL	Spara exakt samma avskrivningsförslag igen	[200,1]	[500,null]	POST	/api/bookkeeping/fiscal-periods/[id]/depreciation	500	270
+ASSETS-050	PASS	SQL efter spara exakt samma avskrivningsförslag igen	[1,0]	[1,0]				—
+ASSETS-051	PASS	Eget avskrivningsförslag finns kvar en gång	[200,1]	[200,1]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	314
+ASSETS-052	PASS	Skapa separat inventarie för datumkontroll	200	200	POST	/api/assets	200	361
+ASSETS-053	PASS	Bokför inköp av inventarie för 49300 kr	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	782
+ASSETS-054	PASS	SQL inköp för 49300 kr leder till exakt en balanserad verifikation	[1,49300,-49300]	[1,49300,-49300]				—
+ASSETS-055	FAIL	Sälj inte tillgången dagen innan den anskaffas	true	false	POST	/api/assets/[id]/dispose	200	600
+ASSETS-056	FAIL	SQL datumfel lämnar aktiv inventarie och ingen försäljningsverifikation	[1,0,0]	[0,1,1]				—
+ASSETS-057	PASS	Klicka avbryt lämnar registret utan ny post	0	0				—
+ASSETS-058	PASS	Tomt formulär visar svenska krav på namn och pris	true	true				—
+ASSETS-059	PASS	Kategori väljer tre år för dator och tjugofem för byggnad	[3,25]	[3,25]				—
+ASSETS-060	FAIL	Byggnad har fält för fördelning av mark och byggnad	true	false				—
+ASSETS-061	FAIL	Spara byggnad med endast de fält formuläret erbjuder	200	400	POST	/api/assets	400	296
+ASSETS-062	PASS	Byt tillbaka till inventarier och fem år	5	5				—
+ASSETS-063	PASS	Mål motsvarande hela inköpspriset stoppas i dialogen	true	true				—
+ASSETS-064	PASS	Återgång till linjär metod döljer målfält	true	true				—
+ASSETS-065	PASS	Klicka Spara för inventarie på 54 000 kronor	[200,54000,60]	[200,54000,60]	POST	/api/assets	200	181
+ASSETS-066	PASS	Återläs listans värde, livslängd och aktiva status	[true,true,true]	[true,true,true]				—
+ASSETS-067	PASS	Bokför inköp av inventarie för 54000 kr	[200,true]	[200,true]	POST	/api/bookkeeping/journal-entries	200	686
+ASSETS-068	PASS	SQL inköp för 54000 kr leder till exakt en balanserad verifikation	[1,54000,-54000]	[1,54000,-54000]				—
+ASSETS-069	PASS	Linjära avskrivningar för 184 av 365 dagar	[200,5444,true,48556]	[200,5444,true,48556]	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	129
+ASSETS-070	PASS	Fel moms avvisas innan försäljning	400	400	POST	/api/assets/[id]/dispose	400	84
+ASSETS-071	PASS	SQL saknar avyttring efter fel moms	[1,0]	[1,0]				—
+ASSETS-072	PASS	Datumbyte väljer rätt period och visar mottagarkonto	true	true				—
+ASSETS-073	FAIL	Svenskt decimalkomma ger 13 500 i utgående moms	13500	0				—
+ASSETS-074	FAIL	Pris 67500,00 ska inte visas som noll när försäljningsknappen är aktiv	[67500,true]	[0,true]				—
+ASSETS-075	PASS	Samma pris med punkt ger 13 500 i utgående moms	13500	13500				—
+ASSETS-076	PASS	Momsfri försäljning nollställer och spärrar momsfältet	[0,true]	[0,true]				—
+ASSETS-077	FAIL	Stäng av jämkning och behåll manuellt val	true	false				—
+ASSETS-078	PASS	Avbryt försäljning lämnar tillgången aktiv	[1,0]	[1,0]				—
+ASSETS-079	PASS	Avyttra inventarie till bokfört värde med 25 procent moms	[200,0,13500]	[200,0,13500]	POST	/api/assets/[id]/dispose	200	514
+ASSETS-080	PASS	Efter försäljning visas Avyttrad utan ny försäljningsknapp	[true,0]	[true,0]				—
+ASSETS-081	PASS	SQL exakt en försäljning, nettovärde noll och korrekt momskonto	[1,-54000,67500,-13500,1]	[1,-54000,67500,-13500,1]				—
+ASSETS-082	PASS	Endast aktiva filtrerar bort såld inventarie	[200,false]	[200,false]	GET	/api/assets	200	66
+ASSETS-083	FAIL	Andra avyttringen ger ett hanterbart konfliktsvar	true	false	POST	/api/assets/[id]/dispose	500	87
+ASSETS-084	PASS	SQL ingen extra verifikation efter nytt försök	1	1				—
+ASSETS-085	PASS	Hämta förkontroll före lagerinventering	200	200	GET	/api/bookkeeping/fiscal-periods/[id]/bokslut-readiness	200	2059
+ASSETS-086	PASS	Guidens knapp följer förkontrollens status	false	false				—
+ASSETS-087	BLOCKED	Fysisk inventering i gränssnittet		Fortsätt är spärrad av bokslutets förkontroll				—
+STOCK-001	PASS	Aktivera lager och förändringskonto	[200,2,0]	[200,2,0]	POST	/api/bookkeeping/accounts/activate	200	82
+STOCK-002	PASS	Båda provkontona upplagda	0	0				—
+STOCK-003	PASS	Tomt lager vid start	[200,0]	[200,0]	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200	413
+STOCK-004	PASS	Lägsta värdet för inköp 1200 och netto 950	[201,950,true]	[201,950,true]	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	739
+STOCK-005	PASS	SQL första inventeringen på 1460 och 4960	[1,950,-950]	[1,950,-950]				—
+STOCK-006	PASS	Återläs lagervärde	[200,950]	[200,950]	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200	328
+STOCK-007	PASS	Upprepa samma inventering	[200,950,false]	[200,950,false]	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	200	452
+STOCK-008	PASS	SQL enbart första verifikationen	[1,950,-950]	[1,950,-950]				—
+STOCK-009	PASS	Ändra till 97 procent av 1000	[201,970,true]	[201,970,true]	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	687
+STOCK-010	PASS	SQL justering med 20 kr	[2,970,-970]	[2,970,-970]				—
+STOCK-011	PASS	Återläs höjningen	[200,970]	[200,970]	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200	337
+STOCK-012	PASS	Skriv ned till noll	[201,0,true]	[201,0,true]	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	631
+STOCK-013	PASS	SQL båda saldona noll	[3,0,0]	[3,0,0]				—
+STOCK-014	PASS	Återläs efter nedskrivning	[200,0]	[200,0]	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200	445
+STOCK-015	PASS	Samtidig inventering 1	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	907
+STOCK-016	BLOCKED	Samtidig inventering 2	true	TimeoutError	POST	/api/bookkeeping/fiscal-periods/[id]/inventory		—
+STOCK-017	PASS	Samtidiga inventeringar ger exakt en ny verifikation	1	1				—
+STOCK-018	PASS	SQL lager efter samtidiga försök	[4,950,-950]	[4,950,-950]				—
+STOCK-019	PASS	Återläs efter två försök	[200,950]	[200,950]	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200	837
+STOCK-020	FAIL	SQL inga övergivna lagerutkast	0	1				—
+STOCKRETRY-001	FAIL	Lagerutkast kvar vid separat omprov	0	1				—
+STOCKRETRY-002	PASS	Samtidigt försök 1 för lager 900	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	1757
+STOCKRETRY-003	BLOCKED	Samtidigt försök 2 för lager 900	true	TimeoutError	POST	/api/bookkeeping/fiscal-periods/[id]/inventory		—
+STOCKRETRY-004	PASS	Ett nytt verifikat för lager 900	1	1				—
+STOCKRETRY-005	PASS	SQL ny justering, belopp 1460 och 4960	[5,900,-900]	[5,900,-900]				—
+STOCKRETRY-006	PASS	Inga nya lagerutkast efter samtidiga försök	0	0				—
+STOCKRETRY-007	PASS	Läs om lagervärde 900	[200,900]	[200,900]	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200	634
+STOCKRETRY-008	PASS	Samtidigt försök 1 för lager 950	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	1469
+STOCKRETRY-009	PASS	Samtidigt försök 2 för lager 950	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	1655
+STOCKRETRY-010	FAIL	Ett nytt verifikat för lager 950	1	2				—
+STOCKRETRY-011	FAIL	SQL ny justering, belopp 1460 och 4960	[6,950,-950]	[8,950,-950]				—
+STOCKRETRY-012	FAIL	Inga nya lagerutkast efter samtidiga försök	0	'-1				—
+STOCKRETRY-013	PASS	Läs om lagervärde 950	[200,950]	[200,950]	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200	336
+STOCKRETRY-014	BLOCKED	Nästa lagerjustering		Avvikande bokfört värde				—
+STOCKTRACE-001	FAIL	Sex bokförda lagerrörelser efter två omprov och grundprov	6	8				—
+STOCKTRACE-002	FAIL	Rörelser på 1460 efter de första fyra i nummerordning	[-50,50]	[-50,50,-50,50]				—
+STOCKTRACE-003	PASS	Föregående utkast avslutade	0	0				—
+STOCKTRACE-004	PASS	Netto före separat kontroll	[950,-950]	[950,-950]				—
+STOCKTRACE-005	PASS	Första inventering till 920	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	1409
+STOCKTRACE-006	PASS	Ny inventering har sänkt värdet till 920	[920,-920]	[920,-920]				—
+STOCKTRACE-007	PASS	En enda senare inventering till 950	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	848
+STOCKTRACE-008	PASS	Senare inventering bekräftades	201	201				—
+STOCKTRACE-009	PASS	Likadan inventering till 920	true	true	POST	/api/bookkeeping/fiscal-periods/[id]/inventory	201	2484
+STOCKTRACE-010	FAIL	Två nya rörelser i SQL	[-30,30]	[-30,30,-30]				—
+STOCKTRACE-011	PASS	Inga nya utkast vid återläsning	0	0				—
+STOCKTRACE-012	FAIL	Slutsaldo i SQL stämmer med senast bekräftad inventering	[950,-950]	[920,-920]				—
+STOCKTRACE-013	FAIL	Senast bekräftade värde i lagerkortets API	[200,950]	[200,920]	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200	287
+CORRECTIONS-001	PASS	Period för 2024-12-19	[200,true,true]	[200,true,true]	GET	/api/bookkeeping/fiscal-periods/period-status	200	119
+CORRECTIONS-002	PASS	Period för 2026-03-19	[200,true,true]	[200,true,true]	GET	/api/bookkeeping/fiscal-periods/period-status	200	135
+CORRECTIONS-003	PASS	Period för 2027-01-03	[200,true,false]	[200,true,false]	GET	/api/bookkeeping/fiscal-periods/period-status	200	68
+CORRECTIONS-004	PASS	Aktivera eget nytt kostnadskonto	200	200	POST	/api/bookkeeping/accounts	200	91
+CORRECTIONS-005	PASS	Aktivera eget nytt rättelsekonto	200	200	POST	/api/bookkeeping/accounts	200	98
+CORRECTIONS-006	PASS	Aktivera eget nytt tillgångskonto	200	200	POST	/api/bookkeeping/accounts	200	95
+CORRECTIONS-007	PASS	Nytt balanserat utkast med dimensioner och valuta	[200,"draft"]	[200,"draft"]	POST	/api/bookkeeping/journal-entries	200	263
+CORRECTIONS-008	PASS	SQL dimensioner, valuta och momskod före bokföring	[1,1,1]	[1,1,1]				—
+CORRECTIONS-009	PASS	Bokför eget utkast	[200,"posted",1]	[200,"posted",1]	POST	/api/bookkeeping/journal-entries/[id]/commit	200	288
+CORRECTIONS-010	FAIL	Upprepad bokföring ger klientfel eller samma verifikat	true	false	POST	/api/bookkeeping/journal-entries/[id]/commit	500	85
+CORRECTIONS-011	PASS	Samma datum avvisas	true	true	POST	/api/bookkeeping/journal-entries/[id]/recordate	400	157
+CORRECTIONS-012	PASS	Datum utan period avvisas	true	true	POST	/api/bookkeeping/journal-entries/[id]/recordate	400	354
+CORRECTIONS-013	PASS	Identiska rader avvisas	true	true	POST	/api/bookkeeping/journal-entries/[id]/correct	400	390
+CORRECTIONS-014	PASS	Obalanserade rader avvisas	true	true	POST	/api/bookkeeping/journal-entries/[id]/correct	400	220
+CORRECTIONS-015	PASS	SQL nekade försök lämnar endast original	[1,1,0,0]	[1,1,0,0]				—
+CORRECTIONS-016	PASS	SQL debet, kredit och netto per konto före flytt	[[125,0,125],[0,0,0],[0,125,-125]]	[[125,0,125],[0,0,0],[0,125,-125]]				—
+CORRECTIONS-017	PASS	Kontosaldon mot SQL före flytt	[125,0,-125]	[125,0,-125]	GET	/api/bookkeeping/account-balances	200	513
+CORRECTIONS-018	PASS	Kontototaler mot SQL för båda kostnadskontona före flytt	[[125,0,125],[0,0,0]]	[[125,0,125],[0,0,0]]	GET	/api/bookkeeping/account-totals	200	134
+CORRECTIONS-019	PASS	Huvudbok mot SQL för båda kostnadskontona före flytt	[[125,0,125],[0,0,0]]	[[125,0,125],[0,0,0]]	GET	/api/reports/general-ledger	200	2230
+CORRECTIONS-020	PASS	UI oförändrat datum spärras	true	true				—
+CORRECTIONS-021	PASS	UI datum utan period spärras	true	true				—
+CORRECTIONS-022	PASS	UI flytta verifikation mellan två öppna år	true	true	POST	/api/bookkeeping/journal-entries/[id]/recordate	200	904
+CORRECTIONS-023	PASS	SQL original, storno och rättelse länkade	[1,1,1]	[1,1,1]				—
+CORRECTIONS-024	PASS	SQL storno på originaldagen, rättelse på måldagen	[1,1]	[1,1]				—
+CORRECTIONS-025	PASS	SQL storno bevarar dimensioner och vänder EUR	[1,1,1]	[1,1,1]				—
+CORRECTIONS-026	PASS	SQL datumflytt behåller dimensioner, EUR och momskod	[1,1,1]	[1,1,1]				—
+CORRECTIONS-027	PASS	Upprepad datumflytt avvisas	true	true	POST	/api/bookkeeping/journal-entries/[id]/recordate	400	284
+CORRECTIONS-028	PASS	Kedja från datumrättelsen	[true,2,true,true]	[true,2,true,true]	GET	/api/bookkeeping/journal-entries/[id]/chain	200	652
+CORRECTIONS-029	PASS	SQL debet, kredit och netto per konto ursprungsår efter flytt	[[125,125,0],[0,0,0],[125,125,0]]	[[125,125,0],[0,0,0],[125,125,0]]				—
+CORRECTIONS-030	PASS	Kontosaldon mot SQL ursprungsår efter flytt	[0,0,0]	[0,0,0]	GET	/api/bookkeeping/account-balances	200	563
+CORRECTIONS-031	FAIL	Kontototaler mot SQL för båda kostnadskontona ursprungsår efter flytt	[[125,125,0],[0,0,0]]	[[0,125,-125],[0,0,0]]	GET	/api/bookkeeping/account-totals	200	273
+CORRECTIONS-032	PASS	Huvudbok mot SQL för båda kostnadskontona ursprungsår efter flytt	[[125,125,0],[0,0,0]]	[[125,125,0],[0,0,0]]	GET	/api/reports/general-ledger	200	1611
+CORRECTIONS-033	PASS	SQL debet, kredit och netto per konto målår efter flytt	[[125,0,125],[0,0,0],[0,125,-125]]	[[125,0,125],[0,0,0],[0,125,-125]]				—
+CORRECTIONS-034	PASS	Kontosaldon mot SQL målår efter flytt	[125,0,-125]	[125,0,-125]	GET	/api/bookkeeping/account-balances	200	1933
+CORRECTIONS-035	PASS	Kontototaler mot SQL för båda kostnadskontona målår efter flytt	[[125,0,125],[0,0,0]]	[[125,0,125],[0,0,0]]	GET	/api/bookkeeping/account-totals	200	125
+CORRECTIONS-036	PASS	Huvudbok mot SQL för båda kostnadskontona målår efter flytt	[[125,0,125],[0,0,0]]	[[125,0,125],[0,0,0]]	GET	/api/reports/general-ledger	200	2904
+CORRECTIONS-037	PASS	UI ändring med ett öres differens spärras	true	true				—
+CORRECTIONS-038	PASS	UI rätta enbart kostnadskonto	true	true	POST	/api/bookkeeping/journal-entries/[id]/correct	200	521
+CORRECTIONS-039	PASS	SQL länkning efter radrättelse	[1,1,1]	[1,1,1]				—
+CORRECTIONS-040	FAIL	SQL oförändrad motrad behåller projekt, kostnadsställe och valuta	[1,1]	[0,0]				—
+CORRECTIONS-041	FAIL	SQL kostnadsrad behåller dimensioner och momskod vid kontobyte	1	0				—
+CORRECTIONS-042	PASS	Upprepad radrättelse avvisas	true	true	POST	/api/bookkeeping/journal-entries/[id]/correct	400	112
+CORRECTIONS-043	PASS	Kedja från original efter kontobyte	[true,4,true,false]	[true,4,true,false]	GET	/api/bookkeeping/journal-entries/[id]/chain	200	246
+CORRECTIONS-044	PASS	SQL debet, kredit och netto per konto målår efter kontobyte	[[125,125,0],[125,0,125],[125,250,-125]]	[[125,125,0],[125,0,125],[125,250,-125]]				—
+CORRECTIONS-045	PASS	Kontosaldon mot SQL målår efter kontobyte	[0,125,-125]	[0,125,-125]	GET	/api/bookkeeping/account-balances	200	1721
+CORRECTIONS-046	FAIL	Kontototaler mot SQL för båda kostnadskontona målår efter kontobyte	[[125,125,0],[125,0,125]]	[[0,125,-125],[125,0,125]]	GET	/api/bookkeeping/account-totals	200	127
+CORRECTIONS-047	PASS	Huvudbok mot SQL för båda kostnadskontona målår efter kontobyte	[[125,125,0],[125,0,125]]	[[125,125,0],[125,0,125]]	GET	/api/reports/general-ledger	200	2573
+CORRECTIONS-048	PASS	Samtidigt storno, försök 1	true	true	POST	/api/bookkeeping/journal-entries/[id]/reverse	409	161
+CORRECTIONS-049	PASS	Samtidigt storno, försök 2	true	true	POST	/api/bookkeeping/journal-entries/[id]/reverse	200	222
+CORRECTIONS-050	PASS	Exakt ett av två samtidiga storno lyckas	1	1				—
+CORRECTIONS-051	PASS	SQL endast ett slutstorno utan ny rättelse	[1,1,0]	[1,1,0]				—
+CORRECTIONS-052	PASS	Ytterligare storno avvisas	true	true	POST	/api/bookkeeping/journal-entries/[id]/reverse	400	114
+CORRECTIONS-053	PASS	SQL full kedja, antal totalt, bokförda, vända och utkast	[6,3,3,0]	[6,3,3,0]				—
+CORRECTIONS-054	PASS	Kedja från sista storno	[true,5,true,true]	[true,5,true,true]	GET	/api/bookkeeping/journal-entries/[id]/chain	200	297
+CORRECTIONS-055	PASS	SQL debet, kredit och netto per konto målår efter slutstorno	[[125,125,0],[125,125,0],[250,250,0]]	[[125,125,0],[125,125,0],[250,250,0]]				—
+CORRECTIONS-056	PASS	Kontosaldon mot SQL målår efter slutstorno	[0,0,0]	[0,0,0]	GET	/api/bookkeeping/account-balances	200	1817
+CORRECTIONS-057	FAIL	Kontototaler mot SQL för båda kostnadskontona målår efter slutstorno	[[125,125,0],[125,125,0]]	[[0,125,-125],[0,125,-125]]	GET	/api/bookkeeping/account-totals	200	95
+CORRECTIONS-058	PASS	Huvudbok mot SQL för båda kostnadskontona målår efter slutstorno	[[125,125,0],[125,125,0]]	[[125,125,0],[125,125,0]]	GET	/api/reports/general-ledger	200	2437
+CORRECTIONS-059	PASS	SQL loggen har ett COMMIT per verifikation och ett REVERSE per vändning	[6,6,3,3]	[6,6,3,3]				—
+CORRECTIONS-060	PASS	SQL årens nummerföljder är sammanhängande från ett	["1,2","1,2,3,4"]	["1,2","1,2,3,4"]				—
+CORRECTIONS-061	FAIL	SQL oförändrad motrad saknar inga enskilda fält efter radrättelse	[1,1,1,1,1]	[0,0,0,0,0]				—
+CORRECTIONS-062	FAIL	SQL kostnadsrad saknar inga enskilda fält efter radrättelse	[1,1,1]	[0,0,0]				—
+CORRECTIONS-063	FAIL	Månadstotaler visar noll i mars på det rättade kontot och senare storno på det nya	[[0,0],[125,-125]]	[[-125,0],[0,-125]]	GET	/api/bookkeeping/account-totals	200	91
+CORRECTIONS-064	PASS	Precisionstest två debetrader om 5,005 och kredit 10,01	[200,"draft"]	[200,"draft"]	POST	/api/bookkeeping/journal-entries	200	170
+CORRECTIONS-065	FAIL	SQL debet och kredit efter lagring i ören	[10.01,10.01]	[10.02,10.01]				—
+CORRECTIONS-066	FAIL	Bokföring av obalanserat utkast ger klientfel	true	false	POST	/api/bookkeeping/journal-entries/[id]/commit	500	236
+CORRECTIONS-067	PASS	SQL enbart tidigare kedja har bokförts	[7,3,3,1]	[7,3,3,1]				—
+CORRECTIONS-068	PASS	SQL avvisad bokföring tar inget nummer från målåret	4	4				—
+CORRECTIONS-069	PASS	Ta bort eget obokfört provutkast	200	200	DELETE	/api/bookkeeping/journal-entries/[id]	200	365
+CORRECTIONS-070	PASS	SQL efter provet återstår bara rättelsekedjan	[6,3,3,0]	[6,3,3,0]				—
+ARCHIVE-001	PASS	Skapa ej bokförd testrad för arkivkontroll	201	201	POST	/api/transactions	201	95
+ARCHIVE-002	PASS	SQL provpost för arkiv	1	1				—
+ARCHIVE-003	PASS	Avvisa periodarkiv utan period	400	400	GET	/api/reports/full-archive	400	60
+ARCHIVE-004	PASS	Uppskatta hela testbolagets arkiv	[200,0,true]	[200,0,true]	GET	/api/reports/full-archive	200	39
+ARCHIVE-005	PASS	Uppskatta period 2025 i litet bolag	[200,0,true]	[200,0,true]	GET	/api/reports/full-archive	200	111
+ARCHIVE-006	PASS	En period hämta ZIP utan bilagor	[200,"application/zip",true]	[200,"application/zip",true]	GET	/api/reports/full-archive	200	3015
+ARCHIVE-007	PASS	En period läsbart, unikt, utan bilagor	[true,0,0]	[true,0,0]				—
+ARCHIVE-008	PASS	En period SIE, fem rapporter per år och revisionsfiler	[1,5,2]	[1,5,2]				—
+ARCHIVE-009	PASS	En period antal VER mot SQL	2	2				—
+ARCHIVE-010	PASS	En period innehåller inga register	0	0				—
+ARCHIVE-011	PASS	Hela bolaget hämta ZIP utan bilagor	[200,"application/zip",true]	[200,"application/zip",true]	GET	/api/reports/full-archive	200	2849
+ARCHIVE-012	PASS	Hela bolaget läsbart, unikt, utan bilagor	[true,0,0]	[true,0,0]				—
+ARCHIVE-013	PASS	Hela bolaget SIE, fem rapporter per år och revisionsfiler	[2,10,2]	[2,10,2]				—
+ARCHIVE-014	PASS	Hela bolaget antal VER mot SQL	3	3				—
+ARCHIVE-015	PASS	Registret customers är en lista med rätt antal	[true,0]	[true,0]				—
+ARCHIVE-016	PASS	Registret suppliers är en lista med rätt antal	[true,1]	[true,1]				—
+ARCHIVE-017	PASS	Registret invoices är en lista med rätt antal	[true,1]	[true,1]				—
+ARCHIVE-018	PASS	Registret invoice_payments är en lista med rätt antal	[true,0]	[true,0]				—
+ARCHIVE-019	PASS	Registret supplier_invoices är en lista med rätt antal	[true,5]	[true,5]				—
+ARCHIVE-020	PASS	Registret receipts är en lista med rätt antal	[true,1]	[true,1]				—
+ARCHIVE-021	FAIL	Registret transactions är en lista med rätt antal	[true,2]	[false,0]				—
+ARCHIVE-022	PASS	Registret mapping_rules är en lista med rätt antal	[true,0]	[true,0]				—
+ARCHIVE-023	PASS	Registret categorization_templates är en lista med rätt antal	[true,0]	[true,0]				—
+ARCHIVE-024	PASS	Registret bank_file_imports är en lista med rätt antal	[true,0]	[true,0]				—
+ARCHIVE-025	PASS	Registret company_settings är en lista med rätt antal	[true,1]	[true,1]				—
+ARCHIVE-026	FAIL	Rader invoice_items är en lista med rätt antal	[true,1]	[false,0]				—
+ARCHIVE-027	FAIL	Rader supplier_invoice_items är en lista med rätt antal	[true,1]	[false,0]				—
+ARCHIVE-028	FAIL	Rader receipt_line_items är en lista med rätt antal	[true,1]	[false,0]				—
+ARCHIVE-029	FAIL	Alla datafiler innehåller listor	0	4				—
+ESTIMATES-001	PASS	Storlekskontroll före export 2026 försök 1	[200,true,false]	[200,true,false]	GET	/api/reports/full-archive	200	283
+ESTIMATES-002	FAIL	Storlekskontroll före export 2025 försök 1	[200,true,false]	[500,false,false]	GET	/api/reports/full-archive	500	17595
+ESTIMATES-003	FAIL	Storlekskontroll före export 2025 försök 2	[200,true,false]	[500,false,false]	GET	/api/reports/full-archive	500	12830
+CROSSCHECK-001	PASS	Minst 100 140 bokförda och vända verifikationer och 300 412 rader, utfall 100229 och 300605	[true,true]	[true,true]				—
+CROSSCHECK-002	PASS	Färre än två rader eller obalans per verifikation	0	0				—
+CROSSCHECK-003	PASS	Samlad debet mot kredit i kronor	16358943.51	16358943.51				—
+CROSSCHECK-004	PASS	Dubbla verifikationsnummer inom period och serie	0	0				—
+CROSSCHECK-005	PASS	Period saknas eller datum utanför perioden	[0,0]	[0,0]				—
+CROSSCHECK-006	FAIL	Bokförda registreringar utan leverantörsfaktura och netto på 2440	[0,0]	[2,-400]				—
+CROSSCHECK-007	FAIL	Bankrader med olika aktiva direkt- och grupplänkar, belopp och allokering	[0,0,0]	[6,-307910,-307910]				—
+CROSSCHECK-008	FAIL	Fakturabetalningar i bankprovet med bokföring utan företagsstatus	0	6				—
+CROSSCHECK-009	PASS	SIE kräver användarfält utan standardvärde	1	1				—

@@ -1,3 +1,5 @@
+import { balanceDifference } from '@/lib/reports/balance-check'
+import { requireYearEndReportAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
@@ -26,6 +28,10 @@ export const GET = withRouteContext('reports.balance_sheet.xlsx', async (request
   if (!periodId) {
     return errorResponseFromCode('REPORT_PERIOD_REQUIRED', log, { requestId })
   }
+  const access = await requireYearEndReportAccess(supabase, companyId, ctx.user.id, periodId, {
+    operation: 'reports.balance_sheet.xlsx', requestId,
+  })
+  if (!access.allowed) return yearEndAccessDeniedResponse('reports.core', access.reason)
 
   const [{ data: period }, { data: companyRow }] = await Promise.all([
     supabase
@@ -54,6 +60,16 @@ export const GET = withRouteContext('reports.balance_sheet.xlsx', async (request
 
   try {
     const report = await generateBalanceSheet(supabase, companyId, periodId, range)
+
+    const difference = balanceDifference(report)
+    if (difference !== 0) {
+      return errorResponseFromCode('VALIDATION_ERROR', log, {
+        requestId,
+        messageSv: 'Balansräkningen balanserar inte. Åtgärda differensen före export.',
+        messageEn: 'The balance sheet is out of balance. Resolve the difference before export.',
+        details: { difference, periodId },
+      })
+    }
 
     // Flatten nested sections into a single tabular view, mirroring how the
     // PDF lays them out: each section's rows followed by a subtotal line, with
@@ -150,4 +166,4 @@ export const GET = withRouteContext('reports.balance_sheet.xlsx', async (request
       { status: 500 }
     )
   }
-})
+}, { allowRequestedCompany: true })

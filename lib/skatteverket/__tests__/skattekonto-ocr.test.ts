@@ -3,21 +3,22 @@ import { generateSkattekontoOcr, SKATTEKONTO_BANKGIRO } from '../skattekonto-ocr
 import { luhnValidate } from '@/lib/bankgiro/luhn'
 
 describe('generateSkattekontoOcr', () => {
-  it('produces 11-digit OCR with valid Luhn check digit for AB org-number', () => {
-    const ocr = generateSkattekontoOcr('556012-3456')
-    expect(ocr).toHaveLength(11)
-    expect(ocr.startsWith('5560123456')).toBe(true)
+  // Reference values obtained with Skatteverket's public calculator,
+  // version 1.0.6, running locally with synthetic examples.
+  it.each([
+    ['556012-3456', '1655601234560'],
+    ['5560125790', '1655601257900'],
+    ['165560125790', '1655601257900'],
+    ['5561234567', '1655612345678'],
+    ['19880225-1234', '1988022512342'],
+  ])('matches the 13-digit tax account reference for %s', (identity, expected) => {
+    const ocr = generateSkattekontoOcr(identity)
+    expect(ocr).toBe(expected)
     expect(luhnValidate(ocr)).toBe(true)
   })
 
-  it('accepts org-number without dash', () => {
-    expect(generateSkattekontoOcr('5560123456')).toBe(generateSkattekontoOcr('556012-3456'))
-  })
-
-  it('accepts 12-digit personnummer by stripping century prefix', () => {
-    const ocr12 = generateSkattekontoOcr('198802251234')
-    const ocr10 = generateSkattekontoOcr('880225-1234')
-    expect(ocr12).toBe(ocr10)
+  it.each(['8802251234','5560123457','5560xx123456','175560123456'])('refuses ambiguous or invalid %s', input => {
+    expect(() => generateSkattekontoOcr(input)).toThrow(/Ogiltigt/)
   })
 
   it('rejects malformed numbers', () => {

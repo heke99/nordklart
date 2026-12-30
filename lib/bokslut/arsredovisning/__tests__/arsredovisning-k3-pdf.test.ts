@@ -1,3 +1,4 @@
+import { prepareGeneratedNotes } from '../note-references'
 /**
  * Snapshot/structure test for the K3 ÅR PDF template. We don't snapshot the
  * binary output — instead we verify that:
@@ -17,6 +18,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { ArsredovisningK3PDF } from '../arsredovisning-k3-pdf'
+import { runAnnualReportPreflight } from '../preflight'
+import { validData } from './annual-fixture'
 import { ArsredovisningPDF } from '../arsredovisning-pdf'
 import type { ArsredovisningData } from '../types'
 
@@ -26,6 +29,7 @@ function makeMinimalK3Data(): ArsredovisningData {
       name: 'Testbolaget AB',
       org_number: '556677-8899',
       city: 'Stockholm',
+      in_liquidation: false,
     },
     fiscal_period: {
       id: 'fp1',
@@ -137,6 +141,30 @@ function makeMinimalK3Data(): ArsredovisningData {
 }
 
 describe('ArsredovisningK3PDF', () => {
+  it.each([true, null, undefined])('blocks a final K3 PDF when liquidation is confirmed or unknown (%s)', status => {
+    const data = makeMinimalK3Data()
+    const signed = validData()
+    data.signatures = signed.signatures
+    data.forvaltningsberattelse = signed.forvaltningsberattelse
+    if (status === undefined) delete data.company.in_liquidation
+    else data.company.in_liquidation = status
+    expect(() => ArsredovisningK3PDF({ data, isDraft: false })).toThrow(/likvidation/i)
+  })
+
+  it.skipIf(!existsSync('/usr/bin/pdftotext'))('keeps the previous legal name and signed amounts in the K3 draft', async () => {
+    const data = makeMinimalK3Data()
+    data.company.prior_legal_name = 'Fo\u0308rr & Nu AB'
+    data.forvaltningsberattelse.important_events = 'Avtal A & B – utfall −150 kr.'
+    data.forvaltningsberattelse.turnover_comment = 'Färre reparationer (−50 %).'
+    const input = await renderToBuffer(ArsredovisningK3PDF({ data }))
+    const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input, encoding: 'utf8' })
+      .replace(/\s+/g, ' ')
+    expect(text).toContain('Tidigare företagsnamn: Förr & Nu AB')
+    expect(text).toContain('Avtal A & B - utfall -150 kr.')
+    expect(text).toContain('Färre reparationer (-50 %).')
+    expect(text).not.toContain('Kontrollbalansräkning har upprättats')
+  })
+
   it('renders without throwing against a minimal K3 fixture', async () => {
     const doc = ArsredovisningK3PDF({ data: makeMinimalK3Data() })
     const buffer = await renderToBuffer(doc)
@@ -185,8 +213,17 @@ describe('ArsredovisningK3PDF', () => {
   it('renders as a FINAL document (isDraft=false) and as a draft with blockers', async () => {
     const data = makeMinimalK3Data()
 
-    const finalBuffer = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: false }))
+    const signed = validData()
+    const finalBuffer = await renderToBuffer(ArsredovisningK3PDF({
+      data: { ...data, signatures: signed.signatures, forvaltningsberattelse: signed.forvaltningsberattelse },
+      isDraft: false,
+    }))
     expect(finalBuffer.length).toBeGreaterThan(0)
+    if (existsSync('/usr/bin/pdftotext')) {
+      const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: finalBuffer, encoding: 'utf8' })
+      expect(text).toContain('Fastställelseintyg')
+      expect(text).not.toMatch(/likvidation|UTKAST/i)
+    }
 
     const draftBuffer = await renderToBuffer(
       ArsredovisningK3PDF({
@@ -232,16 +269,7 @@ describe('ArsredovisningPDF (K2) — byte-equivalence guard', () => {
 
   const pdfTextTest = existsSync('/usr/bin/pdftotext') ? it : it.skip
   pdfTextTest('extracts canonical minus signs, page numbers and no UTKAST from a final K2 PDF', async () => {
-    const data = makeMinimalK3Data()
-    data.accounting_framework = 'k2'
-    delete data.kassaflodesanalys
-    delete data.equity_changes_statement
-    data.resultatrakning = [
-      { label: 'Nettoomsättning', amount: 21_300 },
-      { label: 'Övriga externa kostnader', amount: -1_456 },
-      { label: 'Skatt på årets resultat', amount: -2_154 },
-      { label: 'Årets resultat', amount: 17_690, is_total: true },
-    ]
+    const data = validData({ tax: 2154 })
     data.signatures = [
       {
         role: 'Styrelseledamot',
@@ -264,10 +292,123 @@ describe('ArsredovisningPDF (K2) — byte-equivalence guard', () => {
       expect(text).toContain('-1 456')
       expect(text).toContain('-2 154')
       expect(text).toMatch(/Sida\s+1\s+av\s+\d+/)
-      expect(text).not.toMatch(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/)
+      // pdftotext inserts a form feed between pages and after the last page.
+      const pages = text.replace(/\f$/, '').split('\f')
+      for (const [index, page] of pages.entries()) {
+        expect(page).toMatch(new RegExp(`Sida\\s+${index + 1}\\s+av\\s+${pages.length}\\b`))
+        expect(page).not.toMatch(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/)
+      }
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }
   })
 
+})
+
+it.skipIf(!existsSync('/usr/bin/pdftotext'))('C4 renders gross interest receipts and payments in the K3 draft', async () => {
+  const data = makeMinimalK3Data()
+  data.kassaflodesanalys!.lopande.erhallen_ranta = 11000
+  data.kassaflodesanalys!.lopande.betald_ranta = -9000
+  const buffer = await renderToBuffer(ArsredovisningK3PDF({ data }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], {
+    input: buffer, encoding: 'utf8',
+  }).replace(/\s+/g, ' ')
+  expect(text).toContain('erhållen ränta 11 000')
+  expect(text).toContain('betald ränta -9 000')
+}, 60000)
+
+it('Å4 renders K3 note numbers beside the corresponding BAS accounts in the PDF', async () => {
+  const data = makeMinimalK3Data()
+  data.noter = prepareGeneratedNotes([
+    { number: 1, title: 'Redovisnings- och värderingsprinciper', body: 'K3.' },
+    { number: 2, title: 'Aktiekapital', body: 'Aktiekapitalet är 50 000 kr.' },
+  ])
+  const pdf = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true, draftBlockers: ['Kontrollera not 2.'] }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], {
+    input: pdf,
+    encoding: 'utf8',
+  }).replace(/\s+/g, ' ')
+  expect(text).toContain('Kontrollera not 2.')
+  expect(text).toContain('2081 Aktiekapital (Not 2) 50 000')
+  expect(text).toContain('Not 2 - Aktiekapital')
+})
+
+it('Å4 keeps both period labels and opposite signs across page breaks in a long K3 draft', async () => {
+  const data = makeMinimalK3Data()
+  data.prior_period = { id: 'prev', name: '2024' }
+  const pairs = Array.from({ length: 92 }, (_, i) => ({
+    label: `${4000 + i} Inköp av varor för försäljning till kunder och inköp av material för montage och service av sålda varor hos kund`,
+    amount: i % 2 ? -100.50 : 100.50,
+    prior_amount: i % 2 ? 200.50 : -200.50,
+  }))
+  data.resultatrakning = [...pairs, { label: 'Årets resultat', is_total: true, amount: 0, prior_amount: 0 }]
+  data.balansrakning.assets = pairs.map((line, i) => ({ ...line, label: `${1500 + i} Fordran` }))
+  data.balansrakning.equity_liabilities = []
+  data.balansrakning.total_assets = data.balansrakning.total_assets_prior = 0
+  data.balansrakning.total_equity_liabilities = data.balansrakning.total_equity_liabilities_prior = 0
+  const input = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true }))
+  const pages = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input, encoding: 'utf8' })
+    .split('\f').map(page => page.replace(/(\p{L})-\r?\n/gu, '$1').replace(/\s+/g, ' '))
+  for (const [section, heading, rows, total] of [
+    ['Resultaträkning', 'Post 2025 2024', pairs, 'Årets resultat 0 0'],
+    ['Balansräkning', 'Post 2025-12-31 2024', data.balansrakning.assets, 'Summa tillgångar 0 0'],
+  ] as const) {
+    const parts = pages.filter(page => page.includes(section + ' · Sida'))
+    expect(parts.length).toBeGreaterThan(1)
+    for (const page of parts) expect(page).toContain(heading)
+    for (const [i, row] of rows.entries()) {
+      const line = row.label + (i % 2 ? ' -101 201' : ' 101 -201')
+      expect(parts.filter(page => page.includes(line)), line).toHaveLength(1)
+    }
+    expect(parts.at(-1)).toContain(total)
+  }
+}, 30000)
+
+it('Å4 identifies missing K3 comparison figures even when a prior K2 source was verified', async () => {
+  const data = makeMinimalK3Data()
+  data.prior_period = { id: 'prev', name: '2024', source_type: 'manually_verified' }
+  const check = () => runAnnualReportPreflight(data, { ledger_locked: true, period_closed: true, closing_entry_id: 'entry' })
+    .issues.filter(issue => issue.code === 'K3_COMPARATIVES_MISSING')
+  expect(check()).toContainEqual(expect.objectContaining({ severity: 'blocking' }))
+  const pdf = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain('3001 Försäljning 500 000 Saknas')
+  expect(text).toContain('Summa tillgångar 600 000 Saknas')
+  for (const row of [...data.resultatrakning, ...data.balansrakning.assets, ...data.balansrakning.equity_liabilities]) {
+    row.prior_amount = 0
+  }
+  data.balansrakning.total_assets_prior = 0
+  expect(check()).toHaveLength(1)
+  data.balansrakning.total_equity_liabilities_prior = 0
+  expect(check()).toHaveLength(0)
+})
+
+it('Å4 kräver K3-jämförelse även när ett äldre år inte är länkat', async () => {
+  const data = makeMinimalK3Data()
+  const check = () => runAnnualReportPreflight(data, { ledger_locked: true, period_closed: true, closing_entry_id: 'entry' })
+    .issues.filter(issue => issue.code === 'K3_COMPARATIVES_MISSING')
+  expect(check()).toHaveLength(0)
+  const rows = data.forvaltningsberattelse.flerarsoversikt
+  rows.unshift({ ...rows[0], year: '2024' })
+  const blockers = check()
+  expect(blockers).toContainEqual(expect.objectContaining({ severity: 'blocking' }))
+  const pdf = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true, draftBlockers: blockers.map(item => item.message) }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain('UTKAST')
+  expect(text).toContain('K3-utkastet saknar fullständiga jämförelsetal')
+  rows.shift()
+  data.framework_assessment = { ...validData().framework_assessment!, history: 'second' }
+  expect(check()).toHaveLength(1)
+})
+
+it('Å4 accepterar inte en obalanserad K3-jämförelse med numeriska belopp', () => {
+  const data = makeMinimalK3Data()
+  data.prior_period = { id: 'prev', name: '2024', source_type: 'manually_verified' }
+  for (const row of [...data.resultatrakning, ...data.balansrakning.assets, ...data.balansrakning.equity_liabilities]) {
+    row.prior_amount = row.amount
+  }
+  data.balansrakning.total_assets_prior = 600_000
+  data.balansrakning.total_equity_liabilities_prior = 599_999
+  const issues = runAnnualReportPreflight(data, { ledger_locked: true, period_closed: true, closing_entry_id: 'entry' }).issues
+  expect(issues).toContainEqual(expect.objectContaining({ code: 'K3_COMPARATIVES_MISMATCH', severity: 'blocking' }))
 })

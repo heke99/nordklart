@@ -1,19 +1,21 @@
+import { getCompanyEntityType } from '@/lib/company/entity-type'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { validateBody } from '@/lib/api/validate'
-import { calculateBolagsskatt } from '@/lib/bokslut/tax-provision/bolagsskatt-calculator'
+import { calculateBolagsskatt, taxBasis, type BolagsskattInput } from '@/lib/bokslut/tax-provision/bolagsskatt-calculator'
 import { calculateSarskildLoneskatt } from '@/lib/bokslut/tax-provision/sarskild-loneskatt-calculator'
 import {
   listExistingPeriodiseringsfonder,
   proposeAvsattning,
   proposeAteforing,
+  reversalIssue,
 } from '@/lib/bokslut/reserves/periodiseringsfond-service'
 import { proposeOveravskrivningar } from '@/lib/bokslut/reserves/overavskrivningar-service'
 import {
   buildDispositionsProposal,
-  buildLatentTaxProposal,
+  automaticTaxAdjustments,
 } from '@/lib/bokslut/dispositions-proposal-builder'
 import type { ProposedDisposition } from '@/lib/bokslut/types'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
@@ -33,7 +35,7 @@ import {
 /**
  * Canonical bokslut order. Each calculator re-reads the trial balance to
  * derive its base, so earlier items must post before later items see their
- * effect: återföring → överavskrivningar → avsättning → SLP → bolagsskatt.
+ * effect: återföring → överavskrivningar → SLP → avsättning → bolagsskatt.
  * The POST handler enforces this order regardless of how the client sends
  * its items array, so the avsättning 25 % cap can never be evaluated
  * against a stale (pre-återföring) net result.
@@ -41,12 +43,9 @@ import {
 const DISPOSITION_ORDER: Record<string, number> = {
   periodiseringsfond_ateforing: 0,
   overavskrivningar: 1,
-  periodiseringsfond_avsattning: 2,
-  sarskild_loneskatt: 3,
+  periodiseringsfond_avsattning: 3,
+  sarskild_loneskatt: 2,
   bolagsskatt: 4,
-  // K3 only — posts last because it depends on the closing 21xx balance,
-  // which only stabilises once avsättning / återföring have been applied.
-  uppskjuten_skatt: 5,
 }
 
 // ============================================================
@@ -133,15 +132,11 @@ const ItemSchema = z.discriminatedUnion('kind', [
       .enum(['machinery_equipment', 'building', 'immaterial', 'group'])
       .optional(),
   }),
-  // K3 only — uppskjuten skatt provision. Server recomputes the amount from
-  // current 2240 + 21xx state so the client cannot override it.
-  z.object({
-    kind: z.literal('uppskjuten_skatt'),
-  }),
 ])
 
 const PostBodySchema = z.object({
   items: z.array(ItemSchema),
+  expectedAmounts: z.record(z.string(), z.number()).optional(),
 }).superRefine(({ items }, ctx) => {
   const kinds = new Set<string>()
   for (const [index, item] of items.entries()) {
@@ -173,11 +168,14 @@ export const POST = withRouteContext(
         requireWrite: true,
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
+      if (await getCompanyEntityType(supabase, companyId) !== 'aktiebolag') {
+        return NextResponse.json({error:'Dessa bokslutsdispositioner gäller aktiebolag.'}, {status:422})
+      }
       const serviceDb = createServiceClient()
 
       const { data: period, error: periodError } = await supabase
         .from('fiscal_periods')
-        .select('id, name, period_end, is_closed, locked_at, closing_entry_id')
+        .select('id, name, period_start, period_end, is_closed, locked_at, closing_entry_id')
         .eq('id', id)
         .eq('company_id', companyId)
         .single()
@@ -194,15 +192,43 @@ export const POST = withRouteContext(
         excludeGroups: ['disposition'],
       })
 
+      const existing = await listExistingPeriodiseringsfonder(supabase, companyId, period.period_end, id)
+      const { schablonintaktAmount } = proposeAteforing(existing, {
+        period,
+        schablonintaktRate: ruleset.schablonintakt_rate,
+      })
+
       // Process items in canonical bokslut order regardless of client array
       // ordering — each computation pulls the current income statement, so
       // återföring must post before avsättning sees its cap base; över-
-      // avskrivningar must post before bolagsskatt; SLP and bolagsskatt last.
+      // avskrivningar must post before bolagsskatt; SLP reduces the avsättning cap.
       const sortedItems = [...validation.data.items].sort(
         (a, b) => DISPOSITION_ORDER[a.kind] - DISPOSITION_ORDER[b.kind],
       )
 
+      const kinds = new Set(sortedItems.map(item => item.kind))
+      const reversal = sortedItems.find(item => item.kind === 'periodiseringsfond_ateforing')
+      if (reversal || kinds.has('periodiseringsfond_avsattning') || kinds.has('bolagsskatt')) {
+        const issue = reversalIssue(existing, reversal?.returns)
+        if (issue) return NextResponse.json({error:issue}, {status:422})
+      }
+      const tax = sortedItems.find(item => item.kind === 'bolagsskatt')
+      if (!kinds.has('sarskild_loneskatt') &&
+          (kinds.has('periodiseringsfond_avsattning') || kinds.has('bolagsskatt'))) {
+        const slp = await calculateSarskildLoneskatt(supabase, companyId, id, {
+          pensionCostsBooked: projected.debitMovementInRange('7410', '7419'),
+          slpAlreadyBooked: projected.debitMovementInRange('7533', '7533'),
+          rate: ruleset.slp_rate,
+        })
+        if (slp) {
+          return NextResponse.json({
+            error: !slp.lines.length ? slp.warnings.join(' ') : 'Hantera särskild löneskatt före fondavsättning och bolagsskatt.',
+          }, { status: 422 })
+        }
+      }
+
       const stagedItems: StageYearEndAdjustmentInput[] = []
+      const recalculated: Record<string,number> = {}
       for (const item of sortedItems) {
         const proposal = await computeProposal(
           item,
@@ -212,8 +238,15 @@ export const POST = withRouteContext(
           fiscalYear,
           ruleset,
           projected,
+          existing,
+          schablonintaktAmount,
+          tax?.manualAdjustments,
         )
+        recalculated[item.kind] = proposal?.amount ?? 0
         if (!proposal) continue
+        if (proposal.kind === 'sarskild_loneskatt' && !proposal.lines.length) {
+          return NextResponse.json({ error: proposal.warnings.join(' ') }, { status: 422 })
+        }
         if (proposal.lines.length < 2 || proposal.amount <= 0) continue
 
         stagedItems.push({
@@ -228,6 +261,13 @@ export const POST = withRouteContext(
         projected.applyLines(proposal.lines)
       }
 
+      const expected = validation.data.expectedAmounts
+      if (expected && sortedItems.some(item => expected[item.kind] !== recalculated[item.kind])) {
+        return NextResponse.json({
+          error: 'Beloppen ändrades när dina val räknades om. Kontrollera dem före sparande.',
+          recalculated,
+        }, {status:409})
+      }
       const staged = await stageYearEndAdjustments(
         serviceDb,
         companyId,
@@ -255,38 +295,29 @@ async function computeProposal(
   fiscalYear: number,
   ruleset: YearEndRuleset,
   projected: ProjectedLedger,
+  existing: Awaited<ReturnType<typeof listExistingPeriodiseringsfonder>>,
+  schablonintaktAmount: number,
+  manualAdjustments?: BolagsskattInput['manualAdjustments'],
 ): Promise<ProposedDisposition | null> {
+  const adjustments = { ...automaticTaxAdjustments(projected, schablonintaktAmount), ...manualAdjustments }
   switch (item.kind) {
     case 'bolagsskatt':
       return calculateBolagsskatt(supabase, companyId, fiscalPeriodId, {
         resultBeforeTax: projected.resultBeforeTax(),
         taxRate: ruleset.corporate_tax_rate,
-        manualAdjustments: item.manualAdjustments,
+        manualAdjustments: adjustments,
       })
     case 'sarskild_loneskatt':
       return calculateSarskildLoneskatt(supabase, companyId, fiscalPeriodId, {
         manualAdjustment: item.manualAdjustment,
         pensionCostsBooked: projected.debitMovementInRange('7410', '7419'),
+        slpAlreadyBooked: projected.debitMovementInRange('7533', '7533'),
         rate: ruleset.slp_rate,
       })
     case 'periodiseringsfond_avsattning': {
       // Re-derive the cap base from current state so the user can't sneak in
       // a higher desiredAmount than 25 % of actual skattemässigt resultat.
-      const { data: periodRow } = await supabase
-        .from('fiscal_periods')
-        .select('period_end')
-        .eq('id', fiscalPeriodId)
-        .eq('company_id', companyId)
-        .single()
-      const periodEnd = periodRow?.period_end ?? `${fiscalYear}-12-31`
-      const existing = await listExistingPeriodiseringsfonder(supabase, companyId, periodEnd, fiscalPeriodId)
-      const schablonintaktRate = ruleset.schablonintakt_rate
-      // IL 30 kap. 6 a §: schablonintäkt on the funds at the START of the year.
-      const schablonintakt = existing.reduce(
-        (sum, f) => sum + Math.max(0, f.opening_balance) * schablonintaktRate,
-        0,
-      )
-      const base = projected.resultBeforeTax() + Math.floor(schablonintakt)
+      const base = taxBasis(projected.resultBeforeTax(), adjustments).taxableResult
       return proposeAvsattning({
         skattemassigtResultatBeforeAvsattning: base,
         desiredAmount: item.desiredAmount,
@@ -295,21 +326,6 @@ async function computeProposal(
       })
     }
     case 'periodiseringsfond_ateforing': {
-      // Recompute existing fonder server-side so the user can't return more
-      // than is on the books.
-      const { data: period } = await supabase
-        .from('fiscal_periods')
-        .select('period_end')
-        .eq('id', fiscalPeriodId)
-        .eq('company_id', companyId)
-        .single()
-      if (!period) return null
-      const existing = await listExistingPeriodiseringsfonder(
-        supabase,
-        companyId,
-        period.period_end,
-        fiscalPeriodId,
-      )
       const result = proposeAteforing(existing, {
         returns: item.returns,
         schablonintaktRate: ruleset.schablonintakt_rate,
@@ -324,17 +340,6 @@ async function computeProposal(
       return proposeOveravskrivningar({
         additionalAmount: item.additionalAmount,
         category: item.category,
-      })
-    case 'uppskjuten_skatt':
-      // Server-only: recompute from current TB (which already reflects any
-      // 21xx postings that committed earlier in this batch). The client
-      // sends no amount — the calculator owns the K3 split.
-      return buildLatentTaxProposal({
-        supabase,
-        companyId,
-        fiscalPeriodId,
-        projectedRows: projected.rows,
-        taxRate: ruleset.corporate_tax_rate,
       })
   }
 }

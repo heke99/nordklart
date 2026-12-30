@@ -109,6 +109,14 @@ describe('POST /items/:id/retry-extraction', () => {
     expect(body.error).toMatch(/redan bokfört/i)
   })
 
+  it('refuses retries on booked journal entries', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: { id: 'item-1', document_id: 'doc-1', created_journal_entry_id: 'entry' }, error: null })
+    const res = await retryRoute.handler(makeReq(), buildCtx(supabase))
+    expect(res.status).toBe(409)
+    expect(extractInvoiceFields).not.toHaveBeenCalled()
+  })
+
   it('returns 400 when the item has no attached document', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({
@@ -132,7 +140,7 @@ describe('POST /items/:id/retry-extraction', () => {
       data: { storage_path: 'path/to.pdf', mime_type: 'application/pdf', file_name: 'invoice.pdf' },
       error: null,
     })
-    enqueue({ data: null, error: null }) // inbox update on success
+    enqueue({ data: { id: 'item-1' }, error: null }) // inbox update on success
 
     supabase.storage.from = vi.fn().mockReturnValue({
       download: vi.fn().mockResolvedValue({
@@ -177,5 +185,41 @@ describe('POST /items/:id/retry-extraction', () => {
     expect(status).toBe(500)
     expect(body.error).toBe('pdfjs blew up')
     spy.mockRestore()
+  })
+})
+
+describe('F148/F152 inbox list and stale detail', () => {
+  it.each(['', 'pending'])('requests duplicate evidence even with status "%s"', async status => {
+    const row = { id: 'item-1', duplicate_reason: 'ocr_match', duplicate_of_supplier_invoice_id: 'si-1' }
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      data: [row],
+    }
+    const res = await findRoute('GET', '/items').handler(
+      createMockRequest('/items', { searchParams: { status } }), buildCtx({ from: () => query }),
+    )
+    expect(query.select).toHaveBeenCalledWith(expect.stringContaining(
+      'duplicate_of_supplier_invoice_id, duplicate_of_inbox_item_id, duplicate_reason',
+    ))
+    if (status) expect(query.eq).toHaveBeenCalledWith('status', status)
+    expect(await res.json()).toMatchObject({ data: { items: [row] } })
+  })
+
+  it('returns 404 on reading and on linking a supplier after deletion', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    const ctx = buildCtx(supabase)
+    const searchParams = { _id: 'item-1' }
+    enqueue({ data: null })
+    const get = await findRoute('GET', '/items/:id').handler(createMockRequest('/items/item-1', { searchParams }), ctx)
+    expect(get.status).toBe(404)
+    enqueue({ data: { id: 'supplier-1' } })
+    enqueue({ count: 0 })
+    const match = await findRoute('POST', '/items/:id/match-supplier').handler(
+      createMockRequest('/items/item-1/match-supplier', { method: 'POST', searchParams, body: { supplier_id: 'supplier-1' } }), ctx,
+    )
+    expect(match.status).toBe(404)
   })
 })

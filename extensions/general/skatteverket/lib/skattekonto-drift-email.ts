@@ -16,7 +16,7 @@ const log = createLogger('skattekonto-drift-email')
  * financial figures.
  *
  * Recipient resolution is restricted to active members of the company. A
- * stale company_settings.contact_email that no longer corresponds to a
+ * stale contact address that no longer corresponds to a
  * member is never used. Falls back to the syncing user only if they're
  * still an active member.
  *
@@ -27,8 +27,8 @@ export async function handleSkattekontoDriftDetected(
   payload: EventPayload<'skattekonto.drift_detected'>,
   ctx?: ExtensionContext,
 ): Promise<void> {
-  if (!ctx) {
-    log.warn('drift event fired without ctx — cannot resolve recipient', {
+  if (!ctx || ctx.companyId !== payload.companyId) {
+    log.warn('drift event fired without matching ctx — cannot resolve recipient', {
       companyId: payload.companyId,
     })
     return
@@ -117,7 +117,7 @@ export async function handleSkattekontoDriftDetected(
 
 /**
  * Resolve the recipient address for the drift alert and verify it belongs to
- * an active member of the company. A stale company_settings.contact_email
+ * an active member of the company. A stale contact address
  * (set when a now-revoked admin still owned the company) must never receive
  * a drift notification because the bare existence of one is sensitive
  * financial signal.
@@ -130,44 +130,34 @@ async function resolveAuthorisedRecipient(
   //    only addresses that appear here.
   const { data: members } = await ctx.supabase
     .from('company_members')
-    .select('user_id, profiles!inner(email)')
+    .select('user_id')
     .eq('company_id', ctx.companyId)
     .in('status', ['active', 'active_limited'])
 
-  type MemberRow = { user_id: string; profiles: { email?: string | null } | { email?: string | null }[] | null }
-  const allowedEmails = new Set<string>()
-  for (const m of (members ?? []) as MemberRow[]) {
-    const profile = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles
-    if (profile?.email) allowedEmails.add(profile.email.toLowerCase())
-  }
-
-  if (allowedEmails.size === 0) return null
+  // company_members references auth.users, so PostgREST cannot embed profiles.
+  const ids = (members ?? []).map(member => member.user_id)
+  if (!ids.length) return null
+  const { data: profiles } = await ctx.supabase
+    .from('profiles')
+    .select('id, email')
+    .in('id', ids)
+  const active = (profiles ?? []).filter(profile => ids.includes(profile.id) && profile.email)
+  const allowedEmails = new Set(active.map(profile => profile.email.toLowerCase()))
 
   // 2. Prefer the configured contact email IF it matches an active member.
   const { data: settings } = await ctx.supabase
     .from('company_settings')
-    .select('contact_email')
+    .select('tax_contact_email, email')
     .eq('company_id', ctx.companyId)
-    .in('status', ['active', 'active_limited'])
     .maybeSingle()
 
-  const contactEmail = (settings as { contact_email?: string | null } | null)?.contact_email
-  if (contactEmail && allowedEmails.has(contactEmail.toLowerCase())) {
-    return contactEmail
+  for (const address of [settings?.tax_contact_email, settings?.email]) {
+    const email = address?.trim()
+    if (email && allowedEmails.has(email.toLowerCase())) return email
   }
 
   // 3. Fall back to the syncing user's email if they're still a member.
-  const { data: profile } = await ctx.supabase
-    .from('profiles')
-    .select('email')
-    .eq('id', userId)
-    .maybeSingle()
-  const userEmail = (profile as { email?: string | null } | null)?.email
-  if (userEmail && allowedEmails.has(userEmail.toLowerCase())) {
-    return userEmail
-  }
-
-  return null
+  return active.find(profile => profile.id === userId)?.email ?? null
 }
 
 function escapeHtml(input: string): string {

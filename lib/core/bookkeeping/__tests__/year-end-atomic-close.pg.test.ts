@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { getPool } from '@/tests/pg/setup'
@@ -602,6 +603,91 @@ describe('post_currency_revaluation (database-verified FX snapshot, B05)', () =>
     )
     return rows[0].result as Record<string, unknown>
   }
+
+  it('revalues an open EUR invoice once, closes once and reverses the gain on the first day of the new year', async () => {
+    const { userId, companyId, fiscalPeriodId } = await seedCompany()
+    const pool = getPool()
+    const { rows: [invoice] } = await pool.query(
+      `INSERT INTO public.invoices (user_id,company_id,invoice_date,due_date,invoice_number,status,currency,exchange_rate,total,subtotal)
+       VALUES ($1,$2,'2025-12-10','2026-01-10','FX-1','sent','EUR',10,100,100) RETURNING id`,
+      [userId,companyId])
+    await pool.query(
+      `SELECT public.__ye_post_entry($1,$2,$3,'2025-12-10','EUR','manual','A',$4::jsonb,null)`,
+      [companyId,userId,fiscalPeriodId,JSON.stringify([
+        { account_number:'1510',debit_amount:1000,credit_amount:0 },
+        { account_number:'3001',debit_amount:0,credit_amount:1000 },
+      ])])
+    const item = { invoice_id: invoice.id, currency:'EUR', open_amount_currency:100, rate_original:10,
+      rate_closing:11, rate_closing_date:'2025-12-30', rate_source:'riksbanken',
+      open_amount_sek_original:1000, unrealized_diff_sek:100 }
+    const lines = [
+      { account_number:'1510', debit_amount:100, credit_amount:0, line_description:'Omvärdering kundfordringar — orealiserad kursvinst' },
+      { account_number:'3960', debit_amount:0, credit_amount:100, line_description:'Orealiserade valutakursvinster' },
+    ]
+    const post = () => callReval(companyId,fiscalPeriodId,userId,'fx',lines,[item])
+    await expect(post()).rejects.toThrow(/FX_RATE_SNAPSHOT_MISSING/)
+    await pool.query(
+      `INSERT INTO public.year_end_fx_rate_snapshots(company_id,fiscal_period_id,balance_date,currency,observed_date,rate,source,source_reference,source_payload_hash)
+       VALUES ($1,$2,'2025-12-31','EUR','2025-12-30',11,'riksbanken','synthetic',repeat('a',64))`,
+      [companyId,fiscalPeriodId])
+    const fx = await post()
+    expect(fx.entry_id).toBeTruthy()
+    expect((await post()).entry_id).toBe(fx.entry_id)
+    const close = () => closePeriodViaRpc(companyId,fiscalPeriodId,userId,'fx-close')
+    const result = await close()
+    expect(result.revaluation_entry_id).toBe(fx.entry_id)
+    expect((await close()).closing_entry_id).toBe(result.closing_entry_id)
+    const { rows } = await pool.query(
+      `SELECT j.entry_date::text AS day, j.source_type, (l.credit_amount-l.debit_amount)::int AS net
+       FROM journal_entries j JOIN journal_entry_lines l ON l.journal_entry_id=j.id
+       WHERE j.company_id=$1 AND l.account_number='3960' AND j.status='posted'
+       ORDER BY j.entry_date,j.source_type`, [companyId])
+    expect(rows).toEqual([
+      { day:'2025-12-31', source_type:'currency_revaluation', net:100 },
+      { day:'2025-12-31', source_type:'year_end_closing', net:-100 },
+      { day:'2026-01-01', source_type:'currency_revaluation_reversal', net:-100 },
+    ])
+  })
+
+  it('Å2 reproduces the former schema lookup failure even with no foreign currency items', async () => {
+    const { userId, companyId, fiscalPeriodId } = await seedCompany()
+    const sql = readFileSync('supabase/migrations/20260720130000_year_end_fx_database_verification.sql', 'utf8')
+    const start = sql.indexOf('create or replace function public.post_currency_revaluation(')
+    const end = sql.indexOf('$$;', start)
+    expect(start).toBeGreaterThan(0)
+    expect(end).toBeGreaterThan(start)
+    // Only the historical definition gets a temporary name. It is never
+    // installed in public, and the fixture is rolled back on either outcome.
+    const historical = sql.slice(start, end + 3)
+      .replace('public.post_currency_revaluation(', 'pg_temp.year_end_fx_legacy(')
+    const client = await getPool().connect()
+    try {
+      await client.query('BEGIN')
+      const { rows } = await client.query(
+        `SELECT n.nspname AS installed FROM pg_extension e JOIN pg_namespace n ON e.extnamespace=n.oid
+         WHERE e.extname='pgcrypto'`,
+      )
+      expect(rows[0]?.installed).toMatch(/^(public|extensions)$/)
+      await client.query(historical)
+      await client.query('SAVEPOINT before_legacy')
+      const params = [companyId, fiscalPeriodId, userId]
+      const args = "($1::uuid, $2::uuid, $3::uuid, '2025-12-31'::date, 'fixture', '[]'::jsonb, '[]'::jsonb)"
+      const legacy = client.query('SELECT pg_temp.year_end_fx_legacy' + args, params)
+      if (rows[0].installed === 'extensions') {
+        await expect(legacy).rejects.toMatchObject({
+          code: '42883', message: expect.stringContaining('digest(bytea, unknown)'),
+        })
+      } else {
+        await expect(legacy).resolves.toMatchObject({ rowCount: 1 })
+      }
+      await client.query('ROLLBACK TO before_legacy')
+      const current = await client.query('SELECT public.post_currency_revaluation' + args + ' AS result', params)
+      expect(current.rows[0].result).toMatchObject({ entry_id: null, reused: false })
+    } finally {
+      await client.query('ROLLBACK')
+      client.release()
+    }
+  })
 
   it('derives the canonical empty snapshot in PostgreSQL and reuses it regardless of a client key', async () => {
     const { userId, companyId, fiscalPeriodId } = await seedCompany()

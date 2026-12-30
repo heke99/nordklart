@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Pin, PinOff, Archive, Search, X, PanelLeftOpen, PanelLeftClose } from 'lucide-react'
+import { useToast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
 import { useAgentSheet } from './AgentSheetProvider'
 import AgentAvatar from './AgentAvatar'
@@ -73,6 +74,8 @@ export default function ChatSidebar({ initialConversations }: Props) {
   const pathname = usePathname()
   const { openAgentSheet, identity } = useAgentSheet()
   const agentName = identity.displayName?.trim() || null
+  const { toast } = useToast()
+  const [busy, setBusy] = useState(false)
   const [conversations, setConversations] = useState<ConversationRow[]>(initialConversations)
   const [query, setQuery] = useState('')
   const [, startTransition] = useTransition()
@@ -130,25 +133,27 @@ export default function ChatSidebar({ initialConversations }: Props) {
       .filter((g) => g.rows.length > 0)
   }, [filtered])
 
-  async function togglePin(id: string, current: boolean) {
-    setConversations((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, pinned: !current } : c)),
-    )
-    await fetch(`/api/agent/conversations/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pinned: !current }),
-    })
-  }
-
-  async function archive(id: string) {
-    setConversations((prev) => prev.filter((c) => c.id !== id))
-    await fetch(`/api/agent/conversations/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ archived: true }),
-    })
-    if (activeId === id) startTransition(() => router.push('/chat'))
+  async function updateConversation(id: string, patch: { pinned: boolean } | { archived: true }) {
+    if (busy) return
+    setBusy(true)
+    try {
+      const response = await fetch(`/api/agent/conversations/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+      if (!response.ok) throw new Error()
+      if ('archived' in patch) {
+        setConversations(prev => prev.filter(c => c.id !== id))
+        if (activeId === id) startTransition(() => router.push('/chat'))
+      } else {
+        setConversations(prev => prev.map(c => c.id === id ? { ...c, pinned: patch.pinned } : c))
+      }
+    } catch {
+      toast({ title: 'Ändringen kunde inte bekräftas. Försök igen.', variant: 'destructive' })
+    } finally {
+      setBusy(false)
+    }
   }
 
   // Collapsed rail (desktop only). Mobile keeps the existing behavior where
@@ -285,7 +290,7 @@ export default function ChatSidebar({ initialConversations }: Props) {
                           onClick={(e) => {
                             e.preventDefault()
                             e.stopPropagation()
-                            void togglePin(c.id, c.pinned)
+                            void updateConversation(c.id, { pinned: !c.pinned })
                           }}
                           title={c.pinned ? 'Avfäst' : 'Fäst'}
                           aria-label={c.pinned ? 'Avfäst konversation' : 'Fäst konversation'}
@@ -306,7 +311,7 @@ export default function ChatSidebar({ initialConversations }: Props) {
                           onClick={(e) => {
                             e.preventDefault()
                             e.stopPropagation()
-                            void archive(c.id)
+                            void updateConversation(c.id, { archived: true })
                           }}
                           title="Arkivera"
                           aria-label="Arkivera konversation"

@@ -40,7 +40,7 @@ describe('GET/POST /api/articles', () => {
   })
 
   it('GET lists the company articles', async () => {
-    enqueue({ data: [{ id: 'a1', name: 'Konsulttimme' }, { id: 'a2', name: 'Licens' }] })
+    enqueue({ count: 2, data: [{ id: 'a1', name: 'Konsulttimme' }, { id: 'a2', name: 'Licens' }] })
 
     const response = await GET(createMockRequest('/api/articles'), { params: Promise.resolve({}) })
     const { status, body } = await parseJsonResponse<{ data: unknown[] }>(response)

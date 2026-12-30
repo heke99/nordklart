@@ -1,3 +1,4 @@
+import type { getOpeningBalances } from './opening-balances'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateTrialBalance } from './trial-balance'
 import type {
@@ -16,6 +17,14 @@ const CLASS_LABELS: Record<number, string> = {
   8: '8 Finansiella poster och bokslutsdispositioner',
 }
 
+// Only used by the dashboard's bounded P&L movement reports. Opening
+// amounts cannot contribute to period_credit - period_debit. Keep the
+// voucher exclusion and fail if the period vanished during the read.
+export const readOpeningForResultKpis: typeof getOpeningBalances = async (_db, _company, period) => {
+  if (!period) throw new Error('Räkenskapsåret kunde inte läsas.')
+  return { balances: new Map(), obEntryId: period.opening_balance_entry_id }
+}
+
 /**
  * Resultatrapport — operational P&L report.
  *
@@ -32,7 +41,7 @@ export async function generateResultatrapport(
   supabase: SupabaseClient,
   companyId: string,
   fiscalPeriodId: string,
-  options?: { fromDate?: string; toDate?: string }
+  options?: { fromDate?: string; toDate?: string; readOpening?: typeof getOpeningBalances }
 ): Promise<ResultatrapportReport> {
   const { data: period } = await supabase
     .from('fiscal_periods')
@@ -53,6 +62,7 @@ export async function generateResultatrapport(
   // operating result as immediately before the closing entry — mirroring
   // the formal income statement.
   const currentTb = await generateTrialBalance(supabase, companyId, fiscalPeriodId, {
+    ...(options?.readOpening && { readOpening: options.readOpening }),
     fromDate: options?.fromDate,
     toDate: options?.toDate,
     excludeYearEndClosing: true,

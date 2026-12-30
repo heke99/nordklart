@@ -1,0 +1,36 @@
+version	profil	samtidiga	vy	antal	godkända	utfall	p50_ms	p95_ms	max_ms	transaktioner	återställda	temp_byte
+bb3c5cf4	byrå delad	250	Kundbolag	250	0	timeout=250	90216	90315	90356	9404	0	0
+bb3c5cf4	blandad delad	250	Kundfakturor	50	50	ok=50	31746	52504	53500	3934	0	0
+bb3c5cf4	blandad delad	250	Leverantörsfakturor	50	50	ok=50	31867	52510	53546	-	-	-
+bb3c5cf4	blandad delad	250	Kontoplan	50	50	ok=50	30808	52505	53341	-	-	-
+bb3c5cf4	blandad delad	250	Verifikationer	50	50	ok=50	32203	52524	53715	-	-	-
+bb3c5cf4	blandad delad	250	Kundbolag	50	50	ok=50	39851	54262	54474	-	-	-
+bb3c5cf4	byrå före	250	Kundbolag	250	192	200=39,503=2,ok=192,incomplete-switcher=17	78445	89436	89515	8716	0	0
+bb3c5cf4	blandad före	250	Kundfakturor	50	50	ok=50	16292	18408	18504	4414	0	0
+bb3c5cf4	blandad före	250	Leverantörsfakturor	50	50	ok=50	16282	18287	18433	-	-	-
+bb3c5cf4	blandad före	250	Kontoplan	50	50	ok=50	17634	18427	18473	-	-	-
+bb3c5cf4	blandad före	250	Verifikationer	50	50	ok=50	17713	18268	18529	-	-	-
+bb3c5cf4	blandad före	250	Kundbolag	50	50	ok=50	30396	30541	30560	-	-	-
+559362cf	byrå 1	250	Kundbolag	250	221	200=26,503=3,ok=221	67826	68767	69027	9642	0	0
+559362cf	blandad 1	250	Kundfakturor	50	50	ok=50	21628	31221	32328	3493	0	0
+559362cf	blandad 1	250	Leverantörsfakturor	50	50	ok=50	21782	31231	32330	-	-	-
+559362cf	blandad 1	250	Kontoplan	50	50	ok=50	21900	31229	32408	-	-	-
+559362cf	blandad 1	250	Verifikationer	50	50	ok=50	21894	31919	32641	-	-	-
+559362cf	blandad 1	250	Kundbolag	50	50	ok=50	23931	32946	32961	-	-	-
+559362cf	byrå 2	250	Kundbolag	250	250	ok=250	42986	60934	60991	8562	0	0
+559362cf	blandad 2	250	Kundfakturor	50	50	ok=50	14801	22866	23219	3799	0	0
+559362cf	blandad 2	250	Leverantörsfakturor	50	50	ok=50	14937	22916	23267	-	-	-
+559362cf	blandad 2	250	Kontoplan	50	50	ok=50	14862	22753	23262	-	-	-
+559362cf	blandad 2	250	Verifikationer	50	50	ok=50	14840	23020	23282	-	-	-
+559362cf	blandad 2	250	Kundbolag	50	50	ok=50	20963	23565	23605	-	-	-
+559362cf	byrå 3	250	Kundbolag	250	248	503=2,ok=248	49673	64846	66254	8895	0	0
+559362cf	blandad 3	250	Kundfakturor	50	50	ok=50	10259	18167	18549	4009	0	0
+559362cf	blandad 3	250	Leverantörsfakturor	50	50	ok=50	10295	18328	18599	-	-	-
+559362cf	blandad 3	250	Kontoplan	50	50	ok=50	10216	18221	18692	-	-	-
+559362cf	blandad 3	250	Verifikationer	50	50	ok=50	10310	18384	18865	-	-	-
+559362cf	blandad 3	250	Kundbolag	50	50	ok=50	16235	19030	19201	-	-	-
+559362cf	kundbyte med byte	248	Kundfakturor	50	50	ok=50	13014	19553	19777	4757	0	0
+559362cf	kundbyte med byte	248	Leverantörsfakturor	50	50	ok=50	15640	19779	20082	-	-	-
+559362cf	kundbyte med byte	248	Kontoplan	50	50	ok=50	16176	19721	23532	-	-	-
+559362cf	kundbyte med byte	248	Verifikationer	49	49	ok=49	16443	19849	20008	-	-	-
+559362cf	kundbyte med byte	248	Kundbolag	49	49	ok=49	30868	31625	31645	-	-	-

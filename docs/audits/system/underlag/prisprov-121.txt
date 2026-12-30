@@ -1,0 +1,9 @@
+addon_ai_automation verified [["ai.assistant", true, null, null], ["bookkeeping.automation", true, null, null]]
+addon_api_webhooks verified [["api.access", true, null, null], ["api.webhooks", true, null, null], ["webhooks.delivery", true, null, null]]
+addon_bankgiro_operations verified [["bankgiro.application", true, null, null], ["bankgiro.onboarding", true, null, null], ["bankgiro.operations", true, null, null]]
+addon_extra_agency_10_clients verified [["agency.clients", true, 10, "clients"]]
+addon_extra_agency_staff verified [["agency.staff", true, 1, "users"]]
+addon_extra_company_user verified [["company.users", true, 1, "users"]]
+addon_extra_external_advisor verified [["external.advisors", true, 1, "users"]]
+addon_extra_payroll_5_employees verified [["payroll.employees", true, 5, "employees"], ["salary.runs", true, null, null]]
+ROLLBACK

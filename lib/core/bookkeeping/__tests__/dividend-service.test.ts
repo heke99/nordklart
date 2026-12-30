@@ -5,11 +5,11 @@ vi.mock('@/lib/bookkeeping/engine', () => ({
   findFiscalPeriod: vi.fn(),
 }))
 vi.mock('@/lib/core/bookkeeping/result-appropriation-service', () => ({
-  generateResultAppropriation: vi.fn(),
+  planResultAppropriation: vi.fn(),
 }))
 
 import { createDraftEntry, findFiscalPeriod } from '@/lib/bookkeeping/engine'
-import { generateResultAppropriation } from '@/lib/core/bookkeeping/result-appropriation-service'
+import { planResultAppropriation } from '@/lib/core/bookkeeping/result-appropriation-service'
 import { eventBus } from '@/lib/events'
 import {
   assessDividendPrudence,
@@ -107,19 +107,20 @@ describe('bookDividendDecision', () => {
   })
 
   it('transfers last year\'s result first, builds the voucher from 2098 and commits through the RPC', async () => {
+    vi.mocked(planResultAppropriation).mockResolvedValueOnce({ net: 80_000 } as never)
     const c = client({
-      __ledger_balance_at: { data: 80_000, error: null },
-      book_dividend_decision: { data: { dividend_decision_id: 'dd-1', payment_date: '2026-06-01', limits: { distributable: 140_000 } }, error: null },
+      __ledger_balance_at: { data: 0, error: null },
+      book_dividend_decision_with_transfer: { data: { dividend_decision_id: 'dd-1', payment_date: '2026-06-01', limits: { distributable: 140_000 } }, error: null },
     })
     const res = await bookDividendDecision(c as never, {
       companyId: 'c1', userId: 'u1', dividendProposalId: 'dp-1', decisionDate: '2026-05-15', amount: 40_000,
     })
-    expect(generateResultAppropriation).toHaveBeenCalledWith(c, 'c1', 'u1', 'p-2026')
+    expect(planResultAppropriation).toHaveBeenCalledWith(c, 'c1', 'p-2026')
     const input = vi.mocked(createDraftEntry).mock.calls[0][3]
     expect(input.source_type).toBe('dividend_decision')
     expect(input.entry_date).toBe('2026-05-15')
     expect(input.lines.map((l) => l.account_number)).toEqual(['2098', '2898', '2091'])
-    expect(c.rpc).toHaveBeenCalledWith('book_dividend_decision', expect.objectContaining({ p_draft_entry_id: 'draft-1', p_decided_amount: 40_000 }))
+    expect(c.rpc).toHaveBeenCalledWith('book_dividend_decision_with_transfer', expect.objectContaining({ p_draft_entry_id: 'draft-1', p_transfer_net: 80_000, p_decided_amount: 40_000 }))
     expect(res.dividendDecisionId).toBe('dd-1')
     expect(res.ku31).toEqual({ incomeYear: 2026, dueDate: '2027-01-31' })
   })

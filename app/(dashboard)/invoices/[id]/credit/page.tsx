@@ -234,14 +234,14 @@ export default function CreateCreditNotePage({ params }: { params: Promise<{ id:
               <div key={item.id} className="grid grid-cols-12 gap-4 text-sm">
                 <div className="col-span-5">{item.description}</div>
                 <div className="col-span-2 text-right text-destructive">
-                  -{Math.abs(item.quantity)}
+                  {-item.quantity}
                 </div>
                 <div className="col-span-1 text-center">{item.unit}</div>
                 <div className="col-span-2 text-right">
                   {formatCurrency(item.unit_price, invoice.currency)}
                 </div>
                 <div className="col-span-2 text-right font-medium text-destructive">
-                  {formatCurrency(-Math.abs(item.line_total), invoice.currency)}
+                  {formatCurrency(-item.line_total, invoice.currency)}
                 </div>
               </div>
             ))}

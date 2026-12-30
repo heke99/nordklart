@@ -1,3 +1,4 @@
+import { readEmployeeIdentity } from '@/lib/salary/employee-identity'
 /**
  * /api/v1/companies/{companyId}/employees/{id}
  *
@@ -17,6 +18,7 @@
  *          Hard delete is never exposed from v1.
  */
 
+import { clearObsoleteTable, taxChangeError } from '@/lib/salary/employee-tax-change'
 import { z } from 'zod'
 import { ok, noContent } from '@/lib/api/v1/response'
 import { dryRunPreview } from '@/lib/api/v1/dry-run'
@@ -93,7 +95,7 @@ type ExistingRow = {
  */
 function maskExistingForResponse(row: ExistingRow): Record<string, unknown> {
   const { personnummer, ...rest } = row
-  return { ...rest, personnummer_masked: maskPersonnummer(personnummer) }
+  return { ...rest, personnummer_masked: maskPersonnummer(readEmployeeIdentity(personnummer)) }
 }
 
 registerEndpoint({
@@ -165,7 +167,7 @@ export const GET = withApiV1<{ params: Promise<{ companyId: string; id: string }
       return v1ErrorResponseFromCode('EMPLOYEE_NOT_FOUND', ctx.log, { requestId: ctx.requestId })
     }
 
-    return ok(data, { requestId: ctx.requestId })
+    return ok({ ...data, personnummer: readEmployeeIdentity(data.personnummer) }, { requestId: ctx.requestId })
   },
 )
 
@@ -187,10 +189,10 @@ registerEndpoint({
   pitfalls: [
     'personnummer in the body is ignored by this endpoint. To change it you must DELETE and recreate.',
     'salary_type changes require the matching salary field in the same request — switching to monthly without monthly_salary returns 400.',
-    'tax_table_number changes only take effect on future salary runs; runs already in `review` or beyond use a frozen snapshot.',
+    'Contract changes return affected draft, review and approved runs to draft for recalculation. Paid and booked runs keep their snapshots.',
   ],
   example: {
-    request: { monthly_salary: 38000, tax_municipality: 'Göteborg' },
+    request: { monthly_salary: 38000, tax_municipality: 'Göteborg', tax_table_number: 33 },
     response: { data: { id: 'a8f1…', monthly_salary: 38000 } },
   },
   scope: 'payroll:write',
@@ -309,6 +311,14 @@ export const PATCH = withApiV1<{ params: Promise<{ companyId: string; id: string
       }
     }
 
+    clearObsoleteTable(existing as Record<string, unknown>, updates)
+    const taxError = taxChangeError(existing as Record<string, unknown>, updates)
+    if (taxError) {
+      return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId, details: taxError,
+      })
+    }
+
     // Merged-state Växa-stöd check. UpdateEmployeeSchema enforces consistency
     // when both fields are present in the body, but a caller flipping
     // `vaxa_stod_eligible: true` ALONE without supplying `vaxa_stod_start`
@@ -388,10 +398,10 @@ registerEndpoint({
   useWhen:
     'An employee has left the company and should no longer appear in active rosters or default to new salary runs.',
   doNotUseFor:
-    'Reactivating later (PATCH `is_active=true` instead). Hard-deleting (not supported — retention).',
+    'Rehiring (create a new active employment record). Hard-deleting (not supported — retention).',
   pitfalls: [
     'Idempotent: deleting an already-inactive employee returns 204 No Content (the same as the first call).',
-    'The row is NOT removed from the database — re-creating with the same personnummer returns 409 EMPLOYEE_DUPLICATE_PERSONNUMMER even after soft-delete.',
+    'The previous employment remains in the database. Only active employment records block re-hiring.',
     'Past salary runs still reference this employee; their data continues to surface in GET /salary-runs/{id} and SIE exports.',
   ],
   example: {
@@ -402,7 +412,7 @@ registerEndpoint({
   idempotent: true,
   reversible: true,
   dryRunSupported: true,
-  response: { success: z.object({}) },
+  response: { status: 204, success: z.object({}) },
 })
 
 export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: string }> }>(

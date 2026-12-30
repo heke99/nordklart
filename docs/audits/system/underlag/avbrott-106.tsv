@@ -1,0 +1,16 @@
+vy	uppslag	prov	väntat_http	före_http	efter_http	godkänt_efter
+directory	user	warmup	200	200	200	true
+directory	user	once	200	503	200	true
+directory	user	always	503	503	503	true
+directory	user	http	503	503	503	true
+directory	user	restored	200	200	200	true
+invoices	user	warmup	200	200	200	true
+invoices	user	once	200	503	200	true
+invoices	user	always	503	503	503	true
+invoices	user	http	503	503	503	true
+invoices	user	restored	200	200	200	true
+invoices	feature	warmup	200	200	200	true
+invoices	feature	once	200	503	200	true
+invoices	feature	always	503	503	503	true
+invoices	feature	http	503	503	503	true
+invoices	feature	restored	200	200	200	true

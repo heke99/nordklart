@@ -1,0 +1,51 @@
+GET	HTTP	Innehållstyp	Form	Metadata stämmer	Status beskriven	Innehållstyp i svarsschema	Hela svaret	Enbart data
+/api/v1/health	200	application/json	objekt	ja	ja	ja	FAIL required	PASS
+/api/v1/companies	500	application/json	fel	nej	ja	nej	N/A	N/A
+/api/v1/companies/[companyId]	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/accounts	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/articles	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/audit-logs	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/bank-connections	200	application/json	objekt	ja	ja	ja	FAIL required	PASS
+/api/v1/companies/[companyId]/bankgiro-applications	403	application/json	fel	nej	ja	nej	N/A	N/A
+/api/v1/companies/[companyId]/compliance/check	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL additionalProperties
+/api/v1/companies/[companyId]/customers	500	application/json	fel	nej	ja	nej	N/A	N/A
+/api/v1/companies/[companyId]/documents	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/employees	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/events	200	application/json	objekt	ja	ja	ja	FAIL required	PASS
+/api/v1/companies/[companyId]/fiscal-periods	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/invoice-financing/applications	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/invoices	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/journal-entries	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/reconciliation/bank/status	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL required
+/api/v1/companies/[companyId]/salary-runs	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/supplier-invoices	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/suppliers	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/tax-submissions	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/transactions	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/webhook-events	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/webhooks	200	application/json	objekt	ja	ja	ja	FAIL required	PASS
+/api/v1/companies/[companyId]/year-end/projects	200	application/json	lista	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/customers/[id]	500	application/json	fel	nej	ja	nej	N/A	N/A
+/api/v1/companies/[companyId]/invoices/[id]	500	application/json	fel	nej	ja	nej	N/A	N/A
+/api/v1/companies/[companyId]/suppliers/[id]	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/supplier-invoices/[id]	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/articles/[id]	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/employees/[id]	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/salary-runs/[id]	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/journal-entries/[id]	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/transactions/[id]	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL type
+/api/v1/companies/[companyId]/invoices/[id]/pdf	200	application/pdf	fil	nej	ja	ja	N/A	N/A
+/api/v1/companies/[companyId]/reports/ar-ledger	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/avgifter-basis	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/balance-sheet	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/continuity-check	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/general-ledger	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/income-statement	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/journal-register	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/monthly-breakdown	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/salary-journal	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/sie-export	200	application/octet-stream	fil	nej	ja	nej	N/A	N/A
+/api/v1/companies/[companyId]/reports/supplier-ledger	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/trial-balance	200	application/json	objekt	ja	ja	ja	FAIL required	FAIL required
+/api/v1/companies/[companyId]/reports/vacation-liability	200	application/json	objekt	ja	ja	ja	OPEN	OPEN
+/api/v1/companies/[companyId]/reports/vat-declaration	200	application/json	objekt	ja	ja	ja	OPEN	OPEN

@@ -165,6 +165,7 @@ export interface ArsredovisningSubmission {
   entry_point: string
   environment: BolagsverketEnvironment
   status: SubmissionStatus
+  last_handelse_nr: number | null
   undertecknare_namn: string | null
   undertecknare_epost: string | null
   idnummer: string | null

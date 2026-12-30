@@ -1,3 +1,4 @@
+import { effectivePay, isTaxFreeAllowance } from './effective-pay'
 import { createDraftEntry, findFiscalPeriod } from '@/lib/bookkeeping/engine'
 import { getActor } from '@/lib/bookkeeping/actor-context'
 import { BookkeepingDatabaseError } from '@/lib/bookkeeping/errors'
@@ -12,6 +13,7 @@ import type {
   JournalEntry,
 } from '@/types'
 import { roundOre } from '@/lib/money'
+import { FUEL_NOT_SUPPORTED, INVALID_AGI_AMOUNTS, validAgiAmounts, agiPayment } from './agi/payment'
 
 const log = createLogger('salary-entries')
 
@@ -23,6 +25,11 @@ export interface SalaryRunEmployee {
   net_salary: number
   avgifter_amount: number
   avgifter_rate: number
+  avgifter_category?: string | null
+  calculation_breakdown?: Record<string, unknown> | null
+  avgifter_basis?: number
+  avgifter_basis_override?: number | null
+  avgifter_amount_override?: number | null
   vacation_accrual: number
   vacation_accrual_avgifter: number
   cost_center?: string
@@ -50,7 +57,45 @@ interface SalaryRunData {
   total_net: number
   total_avgifter: number
   total_vacation_accrual: number
+  calculation_params?: Record<string, unknown> | null
   employees: SalaryRunEmployee[]
+}
+
+/** Common voucher construction for preview and posting. */
+export function buildPayrollInputs(run: SalaryRunData, fiscalPeriodId: string) {
+  if (run.employees.some(row => !effectivePay(row).valid)) {
+    throw new Error('Ogiltigt skatteavdrag eller negativ nettolön. Beräkna om lönekörningen.')
+  }
+  if (run.employees.some(row => row.line_items.some(item => item.item_type === 'benefit_fuel'))) {
+    throw new Error(FUEL_NOT_SUPPORTED)
+  }
+  if (run.payment_date >= '2026-01-01' && run.employees.some(row => row.avgifter_category === 'vaxa_stod')) {
+    throw new Error('Beräkna om lönen. Från januari 2026 söks växa-stöd separat efter redovisning av arbetsgivaravgifter.')
+  }
+  if (run.employees.some(row => !Number.isSafeInteger(row.tax_withheld))) {
+    throw new Error('Skatteavdraget innehåller ören. Stäm av utbetald nettolön och korrigera lönekörningen före bokföring.')
+  }
+  if (!run.employees.every(validAgiAmounts)) throw new Error(INVALID_AGI_AMOUNTS)
+  const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
+  const desc = `Lön ${periodLabel}`
+
+  const salaryInput = buildSalaryInput(run, fiscalPeriodId, desc)
+
+  const { totalAvgifterAmount } = agiPayment(run.employees, run.calculation_params)
+  const avgifterInput = totalAvgifterAmount > 0 ? buildAvgifterInput(run, fiscalPeriodId, desc, totalAvgifterAmount) : null
+
+  const totalVacation = run.employees.reduce((sum, e) => sum + e.vacation_accrual, 0)
+  const totalVacationAvgifter = run.employees.reduce((sum, e) => sum + e.vacation_accrual_avgifter, 0)
+  const vacationInput = roundOre(totalVacation) !== 0 || roundOre(totalVacationAvgifter) !== 0
+    ? buildVacationInput(run, fiscalPeriodId, desc, totalVacation, totalVacationAvgifter)
+    : null
+
+  for (const entry of [salaryInput, avgifterInput, vacationInput]) {
+    if (!entry) continue
+    const difference = entry.lines.reduce((sum, line) => sum + line.debit_amount - line.credit_amount, 0)
+    if (roundOre(difference) !== 0) throw new Error('Löneunderlaget balanserar inte. Beräkna om lönekörningen.')
+  }
+  return { desc, salaryInput, avgifterInput, vacationInput }
 }
 
 /**
@@ -86,21 +131,8 @@ export async function createSalaryRunEntries(
     throw new Error(`Ingen öppen räkenskapsperiod för datum ${entryDate}`)
   }
 
-  const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
-  const desc = `Lön ${periodLabel}`
-
+  const { desc, salaryInput, avgifterInput, vacationInput } = buildPayrollInputs(run, fiscalPeriodId)
   await ensureSalaryAccountsExist(supabase, companyId, userId, run)
-
-  const salaryInput = buildSalaryInput(run, fiscalPeriodId, desc)
-
-  const totalAvgifter = roundOre(run.employees.reduce((sum, e) => sum + e.avgifter_amount, 0))
-  const avgifterInput = totalAvgifter > 0 ? buildAvgifterInput(run, fiscalPeriodId, desc) : null
-
-  const totalVacation = run.employees.reduce((sum, e) => sum + e.vacation_accrual, 0)
-  const totalVacationAvgifter = run.employees.reduce((sum, e) => sum + e.vacation_accrual_avgifter, 0)
-  const vacationInput = roundOre(totalVacation) > 0 || roundOre(totalVacationAvgifter) > 0
-    ? buildVacationInput(run, fiscalPeriodId, desc, totalVacation, totalVacationAvgifter)
-    : null
 
   // Per deductions-lonevaxling.md: pension = löneväxling × 1.058, SLP = pension × 24.26%
   const totalPension = run.employees.reduce((sum, e) => sum + (e.pension_contribution || 0), 0)
@@ -206,7 +238,6 @@ function buildSalaryInput(
     // Skattefria traktamenten/bilersättningar are paid with the net salary
     // but are not bruttolön: debit their own accounts (7321/7331) outside the
     // gross reconciliation below.
-    const TAX_FREE_TYPES = ['traktamente_taxfree', 'mileage_taxfree']
     let lineItemTotal = 0
     for (const li of emp.line_items) {
       if (li.is_gross_deduction) continue
@@ -223,7 +254,7 @@ function buildSalaryInput(
       const account = resolveLineAccount(li, emp.employment_type)
       const current = expenseByAccount.get(account) || 0
       expenseByAccount.set(account, current + li.amount)
-      if (!TAX_FREE_TYPES.includes(li.item_type)) lineItemTotal += li.amount
+      if (!isTaxFreeAllowance(li.item_type)) lineItemTotal += li.amount
     }
 
     // Ensure the debit side always equals gross_salary (minus gross deductions,
@@ -314,10 +345,9 @@ function buildSalaryInput(
 function buildAvgifterInput(
   run: SalaryRunData,
   fiscalPeriodId: string,
-  desc: string
+  desc: string,
+  roundedAvgifter: number,
 ): CreateJournalEntryInput {
-  const totalAvgifter = run.employees.reduce((sum, e) => sum + e.avgifter_amount, 0)
-  const roundedAvgifter = roundOre(totalAvgifter)
 
   const lines: CreateJournalEntryLineInput[] = [
     {
@@ -367,35 +397,35 @@ function buildVacationInput(
 
   const lines: CreateJournalEntryLineInput[] = []
 
-  if (roundedVacation > 0) {
+  if (roundedVacation !== 0) {
     lines.push(
       {
         account_number: SALARY_ACCOUNTS.VACATION_ACCRUAL_EXPENSE,
-        debit_amount: roundedVacation,
-        credit_amount: 0,
+        debit_amount: Math.max(0, roundedVacation),
+        credit_amount: Math.max(0, -roundedVacation),
         line_description: `${desc} — Semesteravsättning`,
       },
       {
         account_number: SALARY_ACCOUNTS.VACATION_ACCRUAL_LIABILITY,
-        debit_amount: 0,
-        credit_amount: roundedVacation,
+        debit_amount: Math.max(0, -roundedVacation),
+        credit_amount: Math.max(0, roundedVacation),
         line_description: `${desc} — Semesteravsättning`,
       }
     )
   }
 
-  if (roundedAvgifter > 0) {
+  if (roundedAvgifter !== 0) {
     lines.push(
       {
         account_number: SALARY_ACCOUNTS.VACATION_AVGIFTER_EXPENSE,
-        debit_amount: roundedAvgifter,
-        credit_amount: 0,
+        debit_amount: Math.max(0, roundedAvgifter),
+        credit_amount: Math.max(0, -roundedAvgifter),
         line_description: `${desc} — Sociala avgifter på semester`,
       },
       {
         account_number: SALARY_ACCOUNTS.VACATION_AVGIFTER_LIABILITY,
-        debit_amount: 0,
-        credit_amount: roundedAvgifter,
+        debit_amount: Math.max(0, -roundedAvgifter),
+        credit_amount: Math.max(0, roundedAvgifter),
         line_description: `${desc} — Sociala avgifter på semester`,
       }
     )

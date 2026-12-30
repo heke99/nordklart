@@ -40,6 +40,7 @@ export function useCompanyRegistryLookup({
   }, [])
 
   const lookupNow = useCallback(async (rawOrgNumber: string) => {
+    if (timerRef.current) clearTimeout(timerRef.current)
     const organizationNumber = normalizeOrgNumber(rawOrgNumber)
     abortRef.current?.abort()
 
@@ -115,7 +116,7 @@ export function useCompanyRegistryLookup({
       })
       return result
     } catch (error) {
-      if ((error as Error).name === 'AbortError') return null
+      if (controller.signal.aborted || (error as Error).name === 'AbortError') return null
       setState({
         status: 'error',
         company: null,
@@ -127,11 +128,11 @@ export function useCompanyRegistryLookup({
   }, [enabled, endpoint])
 
   const lookup = useCallback((rawOrgNumber: string) => {
-    if (timerRef.current) clearTimeout(timerRef.current)
+    reset()
     timerRef.current = setTimeout(() => {
       void lookupNow(rawOrgNumber)
     }, debounceMs)
-  }, [debounceMs, lookupNow])
+  }, [debounceMs, lookupNow, reset])
 
   useEffect(() => () => {
     abortRef.current?.abort()

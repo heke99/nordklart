@@ -3,7 +3,7 @@
  *
  * The engine-touching verb. Mirrors the dashboard's `/book` route: loads the
  * run + employees + line items, calls `createSalaryRunEntries()` (which posts
- * 2-4 verifikationer via the bookkeeping engine), then optimistic-lock
+ * 1-4 verifikationer via the bookkeeping engine), then optimistic-lock
  * UPDATEs status `paid` → `booked` with the journal entry foreign keys.
  *
  * BFL 5 kap + 6 §§: the verifikation must reflect the actual cash movement
@@ -22,7 +22,7 @@
  * trigger remains authoritative — this is ergonomics, not security.
  *
  * Audit block: the success response includes the salary verifikation's
- * voucher number + the entry IDs of all 2-4 posted entries, so an agent
+ * voucher number + the entry IDs of all 1-4 posted entries, so an agent
  * can verify the audit trail in one round-trip.
  */
 
@@ -33,7 +33,9 @@ import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { checkPeriodLock } from '@/lib/api/v1/check-period-lock'
-import { createSalaryRunEntries } from '@/lib/salary/salary-entries'
+import { roundOre } from '@/lib/money'
+import { buildPayrollInputs, createSalaryRunEntries } from '@/lib/salary/salary-entries'
+import { bookingRoster } from '@/lib/salary/roster'
 import { toBookingEmployee } from '@/lib/salary/booking-employee'
 import { isBookkeepingError } from '@/lib/bookkeeping/errors'
 import { eventBus } from '@/lib/events'
@@ -44,7 +46,7 @@ const SalaryRunBooked = z.object({
   booked_at: z.string(),
   booked_by: z.string().uuid().nullable(),
   salary_entry_id: z.string().uuid(),
-  avgifter_entry_id: z.string().uuid(),
+  avgifter_entry_id: z.string().uuid().nullable(),
   vacation_entry_id: z.string().uuid().nullable(),
   pension_entry_id: z.string().uuid().nullable(),
   entry_ids: z.array(z.string().uuid()),
@@ -59,7 +61,7 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/salary-runs/:id/book',
   summary: 'Post the verifikationer for a paid salary run.',
   description:
-    'Creates 2–4 journal entries (1: salary brutto/tax/net; 2: arbetsgivaravgifter; 3 if applicable: semesterlöneskuld accrual; 4 if applicable: pension + SLP from löneväxling), then advances status `paid` → `booked` with all the entry IDs recorded on the salary_runs row. Strict-mode: any engine failure aborts BEFORE the status flip — the run stays in `paid` so the caller can fix the cause (locked period, missing BAS account, etc.) and retry.',
+    'Creates 1–4 journal entries (1: salary brutto/tax/net; 2 if applicable: arbetsgivaravgifter; 3 if applicable: semesterlöneskuld accrual; 4 if applicable: pension + SLP from löneväxling), then advances status `paid` → `booked` with all the entry IDs recorded on the salary_runs row. Strict-mode: any engine failure aborts BEFORE the status flip — the run stays in `paid` so the caller can fix the cause (locked period, missing BAS account, etc.) and retry.',
   useWhen:
     'You\'ve marked a salary run as paid and want to post the BFL-required verifikationer. This is the final lifecycle verb before AGI generation; after :book, the run can no longer be edited and corrections must use the (forthcoming) `:correct` verb.',
   doNotUseFor:
@@ -153,49 +155,12 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     }
 
     // 3. Load run + employees + line items for the engine.
-    const { data: employees, error: empErr } = await ctx.supabase
-      .from('salary_run_employees')
-      .select('*, employee:employees(employment_type), line_items:salary_line_items(*)')
-      .eq('salary_run_id', salaryRunId)
-    if (empErr) {
-      return v1ErrorResponse(empErr, ctx.log, { requestId: ctx.requestId })
-    }
-    if (!employees || employees.length === 0) {
+    const employees = await bookingRoster(ctx.supabase, ctx.companyId!, salaryRunId)
+    if (!employees) return v1ErrorResponseFromCode('SALARY_ROSTER_INCOMPLETE', ctx.log, { requestId: ctx.requestId })
+    if (employees.length === 0) {
       return v1ErrorResponseFromCode('SALARY_RUN_NO_EMPLOYEES', ctx.log, {
         requestId: ctx.requestId,
       })
-    }
-
-    if (ctx.dryRun) {
-      // Without invoking the engine we can't get real voucher numbers, but
-      // we CAN preview the would-be state transition + the expected entry
-      // shape (which entries will exist based on totals). Agents can use
-      // this to detect missing employees / wrong totals before paying for
-      // the real call.
-      const totalVacation = (employees as Array<{ vacation_accrual: number }>).reduce(
-        (sum, e) => sum + e.vacation_accrual,
-        0,
-      )
-      const totalVacationAvgifter = (employees as Array<{ vacation_accrual_avgifter: number }>).reduce(
-        (sum, e) => sum + e.vacation_accrual_avgifter,
-        0,
-      )
-      return dryRunPreview(
-        {
-          id: salaryRunId,
-          would_advance_status_from: 'paid',
-          would_advance_status_to: 'booked',
-          would_post_entries: [
-            'salary (gross + tax withholding + net payment)',
-            'arbetsgivaravgifter',
-            ...(totalVacation > 0 || totalVacationAvgifter > 0 ? ['vacation accrual'] : []),
-            // Pension cannot be detected without the engine — we'd need
-            // to inspect line_items for löneväxling. Omitted from preview.
-          ],
-          note: 'A live call posts 2-4 verifikationer atomically via createSalaryRunEntries. Voucher numbers are assigned at commit time.',
-        },
-        { requestId: ctx.requestId, log: ctx.log },
-      )
     }
 
     // 4. Engine call. Strict-mode: any throw aborts before status flip.
@@ -219,13 +184,13 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         is_gross_deduction: boolean
       }> | null
     }
-    let salaryEntry: { id: string; voucher_number: string }
+    let salaryEntry: { id: string; voucher_number: number }
     let avgifterEntry: { id: string } | null
     let bookedRunFull: Record<string, unknown>
     let vacationEntry: { id: string } | null
     let pensionEntry: { id: string } | null
     try {
-      const result = await createSalaryRunEntries(ctx.supabase, ctx.companyId!, ctx.userId, {
+      const payroll = {
         id: (run as { id: string }).id,
         period_year: (run as { period_year: number }).period_year,
         period_month: (run as { period_month: number }).period_month,
@@ -235,13 +200,28 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         total_tax: (run as { total_tax: number }).total_tax,
         total_net: (run as { total_net: number }).total_net,
         total_avgifter: (run as { total_avgifter: number }).total_avgifter,
+        calculation_params: (run as { calculation_params?: Record<string, unknown> | null }).calculation_params,
         total_vacation_accrual: (run as { total_vacation_accrual: number }).total_vacation_accrual,
         employees: (employees as EmpRow[]).map(toBookingEmployee),
-      })
-      // Narrow to just the fields the route consumes — id + voucher_number
-      // for the primary salary entry, id for the others. The full
-      // JournalEntry shape is broader than what the audit block needs.
-      salaryEntry = result.salaryEntry as unknown as { id: string; voucher_number: string }
+      }
+      if (ctx.dryRun) {
+        const { avgifterInput, vacationInput } = buildPayrollInputs(payroll, lockVerdict.fiscal_period_id ?? '')
+        const pension = payroll.employees.reduce((sum, e) => sum + (e.pension_contribution ?? 0), 0)
+        return dryRunPreview({
+          id: salaryRunId,
+          would_advance_status_from: 'paid',
+          would_advance_status_to: 'booked',
+          would_post_entries: [
+            'salary (gross + tax withholding + net payment)',
+            ...(avgifterInput ? ['arbetsgivaravgifter'] : []),
+            ...(vacationInput ? ['vacation accrual'] : []),
+            ...(roundOre(pension) > 0 ? ['pension'] : []),
+          ],
+          note: 'Voucher numbers are assigned at commit time.',
+        }, { requestId: ctx.requestId, log: ctx.log })
+      }
+      const result = await createSalaryRunEntries(ctx.supabase, ctx.companyId!, ctx.userId, payroll)
+      salaryEntry = result.salaryEntry
       avgifterEntry = result.avgifterEntry
       vacationEntry = result.vacationEntry
       pensionEntry = result.pensionEntry
@@ -292,7 +272,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       {
         requestId: ctx.requestId,
         audit: {
-          voucher_number: salaryEntry.voucher_number,
+          voucher_number: String(salaryEntry.voucher_number),
           voucher_url: `/api/v1/companies/${ctx.companyId}/journal-entries/${salaryEntry.id}`,
           immutable_at: bookedAt,
         },

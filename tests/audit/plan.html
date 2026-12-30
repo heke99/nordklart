@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="sv">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nordklart • Åtgärdsplan för 317 poster</title>
+<style>
+:root{color-scheme:light;--green:#00695d;--ink:#112f42;--muted:#476475;--border:#cbd9dc;--paper:#f3f7f6}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:16px/1.58 system-ui,sans-serif;background:var(--paper);overflow-wrap:anywhere}
+header{background:#102e41;color:white}header>div,nav>div,main{max-width:1100px;margin:auto;padding:0 28px}
+header>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:19px;flex-wrap:wrap}
+.logo{letter-spacing:.13em;font-weight:800;font-size:17px}.logo i{color:#77dbc5;font-style:normal}
+header small{color:#d2e6e9}nav{background:white;border-bottom:1px solid var(--border)}nav>div{display:flex;gap:6px;flex-wrap:wrap;padding-block:10px}
+nav a,button,.button{font-size:14px;font-family:inherit;line-height:1.35;display:inline-block;border:0;text-decoration:none;padding:10px 12px;border-radius:7px;cursor:pointer;color:var(--ink);background:#e5efee;font-weight:600}
+nav a{background:white}nav a:hover,button:hover,.button:hover{background:#d7eae5}nav a[aria-current],.primary{background:var(--green);color:white}.primary:hover{background:#12463f}
+a{color:var(--green);text-underline-offset:3px}input,select,textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid #99b1bc;border-radius:6px;color:inherit;background:white}
+:focus-visible{outline:3px solid #bf6615;outline-offset:3px}input[type=checkbox]{width:17px;height:17px;accent-color:var(--green);vertical-align:-2px;margin:0 9px 0 0}
+main{padding-block:26px 90px}.chapter,#fynd{padding:clamp(16px,4vw,54px);background:white;border:1px solid #dbe5e7;border-radius:16px;box-shadow:0 5px 16px #163c4905}.chapter{max-width:940px;margin:auto}
+.eyebrow,.card small,.muted{color:var(--muted);font-size:13px}.eyebrow,.card small{color:var(--green);font-weight:750;text-transform:uppercase;letter-spacing:.09em}
+h1,h2,h3{line-height:1.2;letter-spacing:-.029em;text-wrap:balance}h1{font-size:clamp(30px,5vw,47px);margin:.35em 0 .55em}h2{font-size:26px;border-top:1px solid var(--border);padding-top:1em;margin-top:1.5em}
+p,li{margin:0 0 .8em}ul,ol{padding-left:22px}li::marker{font-weight:bold;color:var(--green)}ul.task-list,.card ul{list-style:none;padding-left:0}.task-list li{padding-left:26px;text-indent:-26px}.task-list label{cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:.93em;margin:20px 0}th,td{text-align:left;padding:9px 11px;vertical-align:top}th{background:#163d50;color:white}td{border-bottom:1px solid var(--border)}tr:nth-child(even){background:var(--paper)}
+code{font-size:.92em;color:#175965;background:#ecf4f3}details{border:1px solid var(--border);border-radius:8px;margin:10px 0;background:white}summary{cursor:pointer;padding:13px 15px;font-weight:650}summary::marker{color:var(--green)}
+.bar,.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.bar{justify-content:space-between}.panel{padding:16px;background:var(--paper);border-radius:10px;margin:14px 0}
+label.field{display:block;color:var(--muted);font-size:14px;font-weight:600;min-width:0;flex:1 1 158px}label.field>*{margin-top:5px;font-weight:450;color:var(--ink)}
+#q{font-size:16px;margin-bottom:12px}.item .body,#create form{padding:0 16px 14px}.item .body{font-size:15px}.note{white-space:pre-wrap;padding:15px;background:#f5f8fa;font-size:14px}
+mark,.tag{font-size:12px;line-height:1.4;border-radius:4px;padding:3px 6px;display:inline-block;background:#e6f2f1;color:#045c52;font-weight:750}mark.P0{background:#ffe5de;color:#982807}mark.P1{background:#fff0d6;color:#805012}
+.meta{font-weight:500;display:block;margin:5px 0 0 16px;font-size:13px;color:var(--muted)}[hidden],.paper{display:none!important}.status{font-size:13px;color:#0b5b51;min-height:1.6em}
+#notice{background:#fff1cf;padding:12px}#summary{font-size:17px;font-weight:700}#top{position:fixed;right:13px;bottom:15px;box-shadow:0 3px 12px #163c4920}.wrap{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+@media(max-width:600px){header>div,nav>div,main{padding-inline:10px}nav a{font-size:13px;padding:8px}main{padding-top:10px}body{font-size:15px}table{font-size:12px}td,th{padding:5px}h2{font-size:22px}.panel{padding:10px}summary{padding:12px 10px}}
+@page{size:A4;margin:18mm 16mm 18mm}
+@media print{
+ body{font:10.1pt/1.39 'DejaVu Sans',sans-serif;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ header,nav,#fynd,#top,#notice{display:none!important}.paper,.chapter[hidden]{display:block!important}
+ main,.chapter,.paper{margin:0;padding:0;max-width:none;box-shadow:none;border:0}.chapter:not(:first-child),.paper{break-before:page}
+ h1,h2,h3,.eyebrow,thead{break-after:avoid}h1{font-size:24pt;margin:6pt 0 12pt;line-height:1.12}h2{font-size:14pt;margin:13pt 0 8pt;padding-top:8pt}
+ h3{margin:3pt 0 6pt;font-size:12pt}.eyebrow,.card small{font-size:8pt}p,li{margin:0 0 6pt;orphans:3;widows:3}
+ li,tr,.card,.task-list label{break-inside:avoid}p:has(+ul),p:has(+table){break-after:avoid}
+ table{font-size:9pt;line-height:1.36;margin:8pt 0}th,td{padding:5pt 6pt}td:first-child{width:26%}
+ #plan table:first-of-type td:first-child{width:10%}#plan table:first-of-type td:nth-child(2){width:71%}
+ #plan h2:nth-of-type(2),#plan h2:nth-of-type(7),#plan-lon-moms h2:nth-of-type(6),#plan-regler h2:nth-of-type(5){break-before:page}
+ #plan{line-height:1.35} #plan-arsredovisning{line-height:1.35}
+ #plan-bokslut table:nth-of-type(2) td:first-child{width:17%}
+ #plan-bokslut table:nth-of-type(2) td:nth-child(2){width:36%}
+ .task-list li{padding-left:16pt;text-indent:-16pt}input[type=checkbox]{appearance:none;border:1px solid #5b807d;width:9pt;height:9pt;border-radius:1pt;margin:0 7pt 0 0;vertical-align:baseline;padding:0}
+ input[type=checkbox]:checked{background:#007166}
+ .card{border-top:1.4pt solid #4f9587;padding-top:6pt;margin:0 0 11pt;font-size:9.2pt}.card li{font-size:8.6pt;margin:1.8pt 0}.card ul{margin:0}
+ .card b{color:#126455}.card li:before{content:'□  ';color:#327567}a{color:#006458}code{background:none}
+}
+</style>
+<body>
+<header><div><span class="logo"><i>▰</i> NORDKLART</span><small>Åtgärdsplan &nbsp; / &nbsp; 29 december 2026</small><div class="actions"><button id="backup">Spara kopia</button><button id="openBackup">Läs in kopia</button><input type="file" id="upload" accept=".json" hidden></div></div></header>
+<nav aria-label="Innehåll"><div><!--NAV--><a href="#fynd">Fynd och omprov</a></div></nav>
+<main>
+<div role="alert" id="notice" hidden></div>
+<!--ARTICLES-->
+<section id="fynd" hidden>
+<div class="eyebrow">06 &nbsp; / &nbsp; Fynd och omprov</div>
+<h1>Arbetslista</h1>
+<p>Öppna en rad för att se ursprungsprovet, åtgärden och villkoren för godkännande. Dokumentera utfallet för varje ID. Status och kryss i kapitlen sparas separat i den här webbläsaren. Använd <strong>Spara kopia</strong> för att flytta eller säkerhetskopiera arbetet. Undvik kunduppgifter i anteckningarna.</p>
+<details id="create"><summary>Lägg till ett nytt fynd</summary><form id="new">
+<div class="wrap"><label class="field">Arbete<select required id="newJob"></select></label><label class="field">Prioritet<select id="newPriority"><option>P1</option><option>P0</option><option>P2</option><option>Utred</option></select></label></div>
+<label class="field">Rubrik<input id="newTitle" required maxlength="200"></label><label class="field">Reproduktion, påverkan och förväntat utfall<textarea id="newDetails" rows="3" required maxlength="4000"></textarea></label>
+<button class="primary" type="submit">Registrera fynd</button></form></details>
+<div class="panel">
+<label class="field">Sök i ID, rubrik, källa eller prov<input type="search" placeholder="Exempelvis F193, periodisering eller KÖP-1" id="q"></label>
+<div class="wrap">
+<label class="field">Prioritet<select id="prio"><option value="">Alla</option><option>P0</option><option>P1</option><option>P2</option><option>Utred</option></select></label>
+<label class="field">Steg<select id="stage"><option value="">Alla steg</option></select></label>
+<label class="field">Ansvarig roll<select id="role"><option value="">Alla roller</option></select></label>
+<label class="field">Status<select id="state"><option value="">Alla lägen</option></select></label>
+<label class="field">Ursprung<select id="origin"><option value="">Alla</option><option value="old" selected>317 ursprungliga</option><option value="new">Nya fynd</option></select></label></div>
+<div class="bar"><button id="clear">Visa samtliga</button><span id="summary" aria-live="polite"></span></div>
+</div>
+<div class="bar"><div class="muted" id="counts"></div><span class="status" id="feedback" aria-live="polite"></span></div>
+<div id="items"></div>
+</section>
+<section class="paper" id="papper"><div class="eyebrow">06 &nbsp; / &nbsp; Fynd och omprov</div><h1>50 arbeten för 317 poster</h1>
+<p>Pröva varje ID för sig. Rutorna avser verifierade omprov. B står för bokslut, Å för årsredovisning, L och M för lön och moms. G1–G7 hänvisar till de gemensamma reglerna. Nya fel registreras separat.</p><!--CARDS--></section>
+</main>
+<button id="top">Till toppen ↑</button>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const make=(tag,txt,cls)=>{const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;return el};
+const addOption=(el,txt,v=txt)=>el.add(new Option(txt,v));
+const states=['Öppen','Pågår','Blockerad','Rättad lokalt','Verifierad','Avskriven'];
+const store='nordklart.plan.20261229.v1';
+const prios=['P0','P1','P2','Utred'];
+const known=Object.values(data.rows).sort((a,b)=>a.job.localeCompare(b.job)||prios.indexOf(a.prio)-prios.indexOf(b.prio));
+const initialId='NY-20261229-001';
+let work={version:store,added:[{id:initialId,title:'Villkorens förhållande till tvingande lag',prio:'P1',job:'3.01',
+ text:'Ångerrätt och prisvillkor angav att accepterad version alltid gäller. Tillämpa G2. Kontrollera kundtyp och granska konsumentköp separat.'}],
+ changes:{[initialId]:{state:'Rättad lokalt',notes:'3 av 3 tester föll före och passerade efter rättning. Se tests/unit/public-purchase-terms.test.ts. Typkontroll och projektets kodkontroller godkända. Oberoende granskning kvarstår.'}},boxes:{}};
+const checks=[...document.querySelectorAll('.chapter input[type=checkbox]')];
+const notice=msg=>{$('notice').hidden=false;$('notice').textContent=msg};
+function validate(d){
+ if(!d||d.version!==store||!Array.isArray(d.added)||!d.changes||!d.boxes)throw Error();
+ const ids=new Set(Object.keys(data.rows));
+ for(const a of d.added){
+   if(typeof a.id!=='string'||typeof a.job!=='string'||!/^NY-\d{8}-\d{3,}$/.test(a.id)||ids.has(a.id)||!Object.hasOwn(data.groups,a.job)||!prios.includes(a.prio)||typeof a.title!=='string'||typeof a.text!=='string')throw Error();
+   ids.add(a.id);
+ }
+ if(!ids.has(initialId))throw Error();
+ for(const [id,x] of Object.entries(d.changes)){
+   if(!ids.has(id)||!x||!states.includes(x.state)||typeof x.notes!=='string'||(states.indexOf(x.state)>=4&&!x.notes.trim()))throw Error();
+ }
+ for(const [i,v] of Object.entries(d.boxes))if(!checks[i]||typeof v!=='boolean')throw Error();
+ return d;
+}
+try{const saved=localStorage.getItem(store);if(saved)work=validate(JSON.parse(saved))}
+catch{notice('Kunde inte läsa lokal lagring. Spara en kopia innan du lämnar sidan.')}
+function persist(){
+ try{localStorage.setItem(store,JSON.stringify(work));$('feedback').textContent='Sparat i webbläsaren'}
+ catch{notice('Webbläsaren kan inte spara lokalt. Använd Spara kopia för att behålla ändringarna.')}
+}
+function syncBoxes(){checks.forEach((c,i)=>c.checked=!!work.boxes[i])}
+checks.forEach((c,i)=>c.addEventListener('change',()=>{work.boxes[i]=c.checked;persist()}));
+syncBoxes();
+data.stages.forEach((s,i)=>addOption($('stage'),(i+1)+' · '+s,String(i+1)));
+for(const s of states)addOption($('state'),s);
+const jobs=Object.values(data.groups);
+for(const g of jobs)addOption($('newJob'),g.code+' · '+g.title,g.code);
+for(const r of [...new Set(jobs.map(x=>x.role))].sort((a,b)=>a.localeCompare(b,'sv')))addOption($('role'),r);
+const fields=['q','prio','stage','role','state','origin'];
+const info=row=>work.changes[row.id]||{state:'Öppen',notes:''};
+const group=row=>data.groups[row.job];
+function counts(n){
+ $('summary').textContent=n+' visade';
+ const closed=row=>states.indexOf(info(row).state)>=4;
+ $('counts').textContent=known.filter(closed).length+' av 317 avslutade  •  '+known.filter(r=>r.prio==='P0'&&!closed(r)).length+' öppna P0 i registret  •  '+work.added.length+' nya, varav '+work.added.filter(r=>!closed(r)).length+' öppna';
+}
+function focusID(id){
+ for(const f of fields)$(f).value='';
+ $('q').value=id;
+ render();
+ const match=$('item-'+id);
+ if(match){match.open=true;match.scrollIntoView();match.querySelector('summary').focus()}
+}
+function fill(d,r,g,s){
+ const b=make('div',undefined,'body');
+ const p=make('p','Regelspår  ');
+ for(const law of g.law.split(' ')){const a=make('a',law);a.href='#'+data.links[law];p.append(a,'  ')}
+ b.append(p,make('h3','Åtgärd'),make('p',g.fix),make('h3','Godkännande'),make('p',g.checks));
+ if(r.check&&r.check!==g.checks)b.append(make('p','Särskilt för '+r.id+' · '+r.check));
+ b.append(make('h3',r.file?'Ursprungsprov och underlag':'Ny observation'));
+ if(r.file)b.append(make('p',[r.file,r.phase,r.proof].join(' · '),'muted'));
+ b.append(make('div',r.text,'note'));
+ if(r.related){
+  const rel=make('div','Relaterat','wrap');
+  for(const id of r.related.split(' ')){const a=make('button',id);a.onclick=()=>focusID(id);rel.append(a)}
+  b.append(rel);
+ }
+ const w=make('div',undefined,'wrap'),nl=make('label','Ansvarig, omprov, version och granskare','field'),nt=make('textarea'),sl=make('label','Status','field'),st=make('select');
+ nt.rows=3;nt.value=info(r).notes;nt.maxLength=5000;
+ for(const v of states)addOption(st,v);st.value=info(r).state;
+ const warn=make('div','','status');warn.setAttribute('role','status');
+ function save(){
+   if(states.indexOf(st.value)>=4&&!nt.value.trim()){
+     st.value='Pågår';warn.textContent='Dokumentera resultat och granskare före avslut.';nt.focus();
+   }else warn.textContent='';
+   work.changes[r.id]={state:st.value,notes:nt.value};s.textContent=st.value;
+   persist();counts($('items').childElementCount)
+ }
+ nt.oninput=save;st.onchange=()=>{save();if($('state').value&&st.value!==$('state').value)render()};
+ nl.append(nt);sl.append(st);w.append(nl,sl);b.append(w,warn);d.append(b);
+}
+function render(){
+ const list=document.createDocumentFragment(),q=$('q').value.toLocaleLowerCase('sv').trim();
+ for(const r of [...work.added,...known]){
+  const g=group(r),v=info(r);
+  if(['prio','stage','role','state','origin'].some((f,i)=>$(f).value&&$(f).value!==[r.prio,r.job[0],g.role,v.state,r.file?'old':'new'][i]))continue;
+  if(q&&![r.id,r.title,r.area,r.file,r.text,r.job,g.role,g.title,g.fix,g.checks,v.notes].join(' ').toLocaleLowerCase('sv').includes(q))continue;
+  const d=make('details',undefined,'item'),s=make('summary'),st=make('span',v.state,'tag');
+  d.id='item-'+r.id;
+  s.append(make('mark',r.prio,r.prio),'  '+r.id+'  ·  '+r.title+'  ',st,
+    make('span',r.job+'  /  '+g.title+'  /  '+g.role,'meta'));
+  d.append(s);d.ontoggle=()=>{if(d.open&&d.childElementCount===1)fill(d,r,g,st)};
+  list.append(d);
+ }
+ counts(list.childElementCount);$('items').replaceChildren(list);
+}
+function clearFields(){for(const f of fields)$(f).value=''}
+$('clear').onclick=()=>{clearFields();render()};
+for(const f of fields)$(f).addEventListener(f==='q'?'input':'change',render);
+$('new').onsubmit=e=>{
+ e.preventDefault();
+ if(!$('newTitle').value.trim()||!$('newDetails').value.trim())return;
+ const today=new Date(),date=[today.getFullYear(),today.getMonth()+1,today.getDate()].map(d=>String(d).padStart(2,'0')).join('');
+ let i=1,id;
+ do{id='NY-'+date+'-'+String(i++).padStart(3,'0')}while(work.added.some(r=>r.id===id));
+ work.added.unshift({id,prio:$('newPriority').value,job:$('newJob').value,title:$('newTitle').value.trim(),text:$('newDetails').value.trim()});
+ persist();$('new').reset();$('create').open=false;focusID(id);
+};
+$('backup').onclick=()=>{
+ const link=make('a'),url=URL.createObjectURL(new Blob([JSON.stringify(work,null,2)],{type:'application/json'}));
+ link.href=url;link.download='Nordklart-kontroller.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+};
+$('openBackup').onclick=()=>$('upload').click();
+$('upload').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const fresh=validate(JSON.parse(await file.text()));
+  if(confirm('Kopian ersätter alla lokala kryss och anteckningar. Läs in den nu?')){
+   work=fresh;syncBoxes();persist();render();$('feedback').textContent='Kopian har lästs in';
+  }
+ }catch{alert('Kopian har fel format eller version. Dina uppgifter finns kvar.')}
+ finally{e.target.value=''}
+};
+function route(){
+ const id=location.hash.slice(1),selected=[...document.querySelectorAll('nav a')].find(a=>a.hash==='#'+id)||document.querySelector('nav a');
+ for(const a of document.querySelectorAll('nav a')){
+  const active=a===selected;$(a.hash.slice(1)).hidden=!active;
+  if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+ }
+ if(selected.hash==='#fynd')render();scrollTo(0,0)
+}
+document.querySelectorAll('[data-source]').forEach(a=>a.onclick=()=>{clearFields();$('origin').value='old';$('q').value=a.dataset.source?a.dataset.source+'.md':'';render()});
+window.onhashchange=route;$('top').onclick=()=>scrollTo(0,0);route();
+</script>
+</body></html>

@@ -28,7 +28,7 @@ async function seedInvoice(): Promise<{ userId: string; companyId: string; invoi
        (id, user_id, company_id, customer_id, invoice_number, invoice_date, due_date,
         currency, subtotal, vat_amount, total, vat_treatment, vat_rate, status,
         paid_amount, remaining_amount)
-     VALUES ($1, $2, $3, $4, $5, '2026-05-01', '2026-05-31', 'SEK',
+     VALUES ($1, $2, $3, $4, $5, current_date - 40, current_date - 10, 'SEK',
              10000, 2500, 12500, 'standard_25', 25, 'overdue', 0, 12500)`,
     [invoiceId, userId, companyId, customerId, `F-${invoiceId.slice(0, 8)}`],
   )
@@ -80,24 +80,30 @@ describe('invoice_reminders send idempotency', () => {
     const { userId, companyId, invoiceId } = await seedInvoice()
 
     await getPool().query(
-      `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, email_to, send_status)
-       VALUES ($1, $2, $3, 1, 'kund@test.invalid', 'pending')`,
+      `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, principal_amount, email_to, send_status)
+       VALUES ($1, $2, $3, 1, 12500, 'kund@test.invalid', 'pending')`,
       [invoiceId, userId, companyId],
     )
 
     await expect(
       getPool().query(
-        `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, email_to, send_status)
-         VALUES ($1, $2, $3, 1, 'kund@test.invalid', 'pending')`,
+        `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, principal_amount, email_to, send_status)
+         VALUES ($1, $2, $3, 1, 12500, 'kund@test.invalid', 'pending')`,
         [invoiceId, userId, companyId],
       ),
-    ).rejects.toThrow(/duplicate key/i)
+    ).rejects.toMatchObject({code:'23505'})
 
-    // A different level is fine.
+    // A different level must wait for the pending delivery to finish.
+    await expect(getPool().query(
+      `INSERT INTO public.invoice_reminders (invoice_id,user_id,company_id,reminder_level,principal_amount,email_to,send_status)
+       VALUES ($1,$2,$3,2,12500,'kund@test.invalid','pending')`,[invoiceId,userId,companyId],
+    )).rejects.toMatchObject({code:'23505'})
+    await getPool().query("UPDATE public.invoice_reminders SET send_status='sent' WHERE invoice_id=$1", [invoiceId])
+
     await expect(
       getPool().query(
-        `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, email_to, send_status)
-         VALUES ($1, $2, $3, 2, 'kund@test.invalid', 'pending')`,
+        `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, principal_amount, email_to, send_status)
+         VALUES ($1, $2, $3, 2, 12500, 'kund@test.invalid', 'pending')`,
         [invoiceId, userId, companyId],
       ),
     ).resolves.toBeTruthy()
@@ -107,15 +113,15 @@ describe('invoice_reminders send idempotency', () => {
     const { userId, companyId, invoiceId } = await seedInvoice()
 
     await getPool().query(
-      `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, email_to, send_status)
-       VALUES ($1, $2, $3, 1, 'kund@test.invalid', 'failed')`,
+      `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, principal_amount, email_to, send_status)
+       VALUES ($1, $2, $3, 1, 12500, 'kund@test.invalid', 'failed')`,
       [invoiceId, userId, companyId],
     )
 
     await expect(
       getPool().query(
-        `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, email_to, send_status)
-         VALUES ($1, $2, $3, 1, 'kund@test.invalid', 'pending')`,
+        `INSERT INTO public.invoice_reminders (invoice_id, user_id, company_id, reminder_level, principal_amount, email_to, send_status)
+         VALUES ($1, $2, $3, 1, 12500, 'kund@test.invalid', 'pending')`,
         [invoiceId, userId, companyId],
       ),
     ).resolves.toBeTruthy()

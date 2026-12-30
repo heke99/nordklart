@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import JSZip from 'jszip'
+import { createHash } from 'node:crypto'
+import { calculateVatDeclaration } from '../vat-declaration'
 import { generateFullArchive, estimateArchiveSize } from '../full-archive-export'
 import { createQueuedMockSupabase } from '@/tests/helpers'
 import { getAuditLog } from '@/lib/core/audit/audit-service'
@@ -65,6 +67,8 @@ vi.mock('@/lib/core/audit/audit-service', () => ({
 
 const mockGetAuditLog = vi.mocked(getAuditLog)
 
+const testBlobHash = createHash('sha256').update('test').digest('hex')
+
 const COMPANY_ROW = {
   company_name: 'Test AB',
   org_number: '5566778899',
@@ -94,10 +98,25 @@ describe('generateFullArchive', () => {
     mockGetAuditLog.mockResolvedValue({ data: [], count: 0 })
     const mock = createQueuedMockSupabase()
     supabase = mock.supabase
-    enqueueMany = mock.enqueueMany
+    // The remaining unseeded registers are empty arrays in a healthy response.
+    enqueueMany = rows => mock.enqueueMany([
+      ...rows.map(row => ({ count: Array.isArray(row.data) ? row.data.length : null, ...row })),
+      ...Array.from({ length: 20 }, () => ({ data: [], count: 0 })),
+    ])
   })
 
   describe('scope: period', () => {
+    it('keeps the original declaration and warns about unresolved EU accounts', async () => {
+      const declaration = { reconciliation: { eu_accounts_to_review: ['3107', '3109'], rutor_match_gl: false } }
+      vi.mocked(calculateVatDeclaration).mockResolvedValueOnce(declaration as any)
+      enqueueMany([{ data: COMPANY_ROW }, { data: PERIOD_2024 }, { data: [] }])
+      const zip = await JSZip.loadAsync(await generateFullArchive(supabase as any, 'company-1', {
+        scope: 'period', period_id: PERIOD_2024.id,
+      }))
+      expect(JSON.parse(await zip.file('rapporter/momsdeklaration.json')!.async('string'))).toEqual(declaration)
+      expect(await zip.file('rapporter/momsdeklaration-kontroll.txt')!.async('string')).toMatch(/3107, 3109.*ruta 38/)
+    })
+
     it('generates a ZIP with expected file structure', async () => {
       enqueueMany([
         { data: COMPANY_ROW }, // company_settings
@@ -119,6 +138,7 @@ describe('generateFullArchive', () => {
       expect(zip.file('rapporter/huvudbok.json')).not.toBeNull()
       expect(zip.file('rapporter/grundbok.json')).not.toBeNull()
       expect(zip.file('rapporter/momsdeklaration.json')).not.toBeNull()
+      expect(zip.file('rapporter/momsdeklaration-kontroll.txt')).toBeNull()
       expect(zip.file('dokument/manifest.json')).not.toBeNull()
       expect(zip.file('revision/behandlingshistorik.json')).not.toBeNull()
       expect(zip.file('revision/systemdokumentation.json')).not.toBeNull()
@@ -277,6 +297,7 @@ describe('generateFullArchive', () => {
               id: 'doc-2023',
               file_name: 'r23.pdf',
               storage_path: 'p/r23.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-2023',
               journal_entries: { voucher_number: 7, voucher_series: 'A', entry_date: '2023-06-01' },
             },
@@ -284,6 +305,7 @@ describe('generateFullArchive', () => {
               id: 'doc-2024',
               file_name: 'r24.pdf',
               storage_path: 'p/r24.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-2024',
               journal_entries: { voucher_number: 12, voucher_series: 'B', entry_date: '2024-08-20' },
             },
@@ -340,6 +362,7 @@ describe('generateFullArchive', () => {
               id: 'doc-draft',
               file_name: 'invoice.pdf',
               storage_path: 'p/invoice.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-draft',
               journal_entries: { voucher_number: null, voucher_series: 'A', entry_date: null },
             },
@@ -348,6 +371,7 @@ describe('generateFullArchive', () => {
               id: 'doc-collide-1234abcd-ee',
               file_name: 'kvitto.pdf',
               storage_path: 'p/kvitto-1.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-posted',
               journal_entries: { voucher_number: 5, voucher_series: 'A', entry_date: '2024-05-01' },
             },
@@ -355,6 +379,7 @@ describe('generateFullArchive', () => {
               id: 'doc-collide-5678efgh-ff',
               file_name: 'kvitto.pdf',
               storage_path: 'p/kvitto-2.pdf',
+              sha256_hash: testBlobHash,
               journal_entry_id: 'e-posted',
               journal_entries: { voucher_number: 5, voucher_series: 'A', entry_date: '2024-05-01' },
             },
@@ -398,6 +423,147 @@ describe('generateFullArchive', () => {
       expect(zip.file('dokument/2024/A5_kvitto_doc-coll.pdf')).not.toBeNull()
     })
 
+    it('F68 preserves three attachments whose short UUIDs and names coincide', async () => {
+      const docs = ['1', '2', '3'].map(value => ({
+        id: 'aabbccdd-' + value, file_name: 'År.pdf', storage_path: value,
+        file_size_bytes: 1, sha256_hash: createHash('sha256').update(value).digest('hex'),
+        journal_entry_id: 'entry',
+        journal_entries: { voucher_number: 1, voucher_series: 'A', entry_date: '2024-01-02' },
+      }))
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }, { data: docs },
+        { data: [{ id: 'entry', fiscal_period_id: PERIOD_2024.id }] }])
+      supabase.storage.from = vi.fn().mockReturnValue({
+        download: async (path: string) => ({ data: new Blob([path]), error: null }),
+      })
+      const zip = await JSZip.loadAsync(await generateFullArchive(supabase as any, 'company-1', { scope: 'all' }), { checkCRC32: true })
+      const manifest = JSON.parse(await zip.file('dokument/manifest.json')!.async('text'))
+      expect(manifest).toHaveLength(3)
+      for (const row of manifest) {
+        expect(await zip.file(row.zip_path)!.async('text')).toBe(row.storage_path)
+      }
+    })
+
+    it.each([
+      { file_size_bytes: 3, sha256_hash: testBlobHash },
+      { file_size_bytes: 4, sha256_hash: '0'.repeat(64) },
+    ])('F68 stops a full archive on a changed attachment %o', async metadata => {
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] },
+        { data: [{ id: 'doc', file_name: 'file.txt', storage_path: 'p', journal_entry_id: 'e', ...metadata }] },
+        { data: [{ id: 'e', fiscal_period_id: PERIOD_2024.id }] }])
+      await expect(generateFullArchive(supabase as any, 'company-1', { scope: 'all' })).rejects.toThrow('Alla dokument')
+    })
+
+    it.each([
+      'customers', 'suppliers', 'invoices', 'invoice_items', 'invoice_payments', 'supplier_invoices',
+      'supplier_invoice_items', 'receipts', 'receipt_line_items', 'transactions', 'mapping_rules',
+      'categorization_templates', 'bank_file_imports', 'company_settings',
+    ])('F17 reads every page of data/%s.json even under a lower server cap', async table => {
+      const mock = createQueuedMockSupabase()
+      if (table === 'company_settings') mock.enqueueFor('company_settings', { data: COMPANY_ROW })
+      else mock.enqueue({ data: COMPANY_ROW })
+      mock.enqueueMany([{ data: [PERIOD_2024], count: 1 },
+        ...Array.from({ length: 24 }, () => ({ data: [], count: 0 }))])
+      for (const id of ['a', 'b']) mock.enqueueFor(table, { data: [{ id }], count: 2 })
+      const zip = await JSZip.loadAsync(await generateFullArchive(mock.supabase as any, 'company-1', { scope: 'all' }))
+      expect(JSON.parse(await zip.file('data/' + table + '.json')!.async('text'))).toEqual([{ id: 'a' }, { id: 'b' }])
+    })
+
+    it('F17 reads archive audit entries beyond a short first page', async () => {
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }])
+      mockGetAuditLog.mockResolvedValueOnce({ data: [{ id: 'a' }] as any, count: 2 })
+        .mockResolvedValueOnce({ data: [{ id: 'b' }] as any, count: 2 })
+      const zip = await JSZip.loadAsync(await generateFullArchive(supabase as any, 'company-1', { scope: 'all' }))
+      expect(JSON.parse(await zip.file('revision/behandlingshistorik.json')!.async('text'))).toEqual([{ id: 'a' }, { id: 'b' }])
+      expect(mockGetAuditLog.mock.calls[1][2]).toMatchObject({ pageSize: 1, page: 2 })
+    })
+
+    it('F17 preserves both fiscal years, account numbers and voucher series with a one-row server cap', async () => {
+      const mock = createQueuedMockSupabase()
+      mock.enqueueMany([{ data: COMPANY_ROW }, ...Array.from({ length: 24 }, () => ({ data: [], count: 0 }))])
+      for (const [index, period] of [PERIOD_2023, PERIOD_2024].entries()) {
+        mock.enqueueFor('fiscal_periods', { data: [period], count: 2 })
+        mock.enqueueFor('chart_of_accounts', { data: [{ account_number: String(1900 + index) }], count: 2 })
+        mock.enqueueFor('voucher_sequences', { data: [{ fiscal_period_id: period.id, voucher_series: 'A', last_number: 1 }], count: 2 })
+      }
+      const zip = await JSZip.loadAsync(await generateFullArchive(mock.supabase as any, 'company-1', { scope: 'all' }))
+      expect(zip.file('sie/2024-01-01_2024-12-31.se')).not.toBeNull()
+      const system = JSON.parse(await zip.file('revision/systemdokumentation.json')!.async('text'))
+      expect(system.kontoplan.accounts).toHaveLength(2)
+      expect(system.verifikationsserier).toHaveLength(2)
+    })
+
+    it.each(['complete', 'changed-count', 'duplicate', 'missing-page', 'missing-count'] as const)(
+      'F17 verifies bank transaction pages under a 400-row response cap (%s)', async mode => {
+        const mock = createQueuedMockSupabase()
+        mock.enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024], count: 1 },
+          ...Array.from({ length: 24 }, () => ({ data: [], count: 0 }))])
+        const rows = Array.from({ length: 1001 }, (_, index) => ({
+          id: String(index).padStart(6, '0'), date: '2024-01-03', amount: index % 2 ? -25 : 50,
+        }))
+        const offsets: number[] = []
+        const db = {
+          ...mock.supabase,
+          from(table: string) {
+            if (table !== 'transactions') return mock.supabase.from(table)
+            const sort: string[] = []
+            return {
+              select(columns: string, options: unknown) {
+                expect([columns, options]).toEqual(['*', { count: 'exact' }])
+                return this
+              },
+              eq(key: string, value: string) {
+                expect([key, value]).toEqual(['company_id', 'company-1'])
+                return this
+              },
+              order(key: string, options: unknown) {
+                expect(options).toEqual({ ascending: true })
+                sort.push(key)
+                return this
+              },
+              range(from: number, to: number) {
+                expect(sort).toEqual(['date', 'id'])
+                offsets.push(from)
+                const start = from === 400 && mode === 'duplicate' ? 399 : from
+                const data = rows.slice(start, Math.min(start + 400, to + 1))
+                if (from !== 400) return { data, count: rows.length }
+                return {
+                  data: mode === 'missing-page' ? [] : data,
+                  count: mode === 'missing-count' ? null : mode === 'changed-count' ? 1002 : rows.length,
+                }
+              },
+            }
+          },
+        }
+        const buffer = generateFullArchive(db as any, 'company-1', { scope: 'all' })
+        if (mode !== 'complete') {
+          await expect(buffer).rejects.toThrow(/registerpost/i)
+          return
+        }
+        const zip = await JSZip.loadAsync(await buffer, { checkCRC32: true })
+        expect(offsets).toEqual([0, 400, 800])
+        const exported = JSON.parse(await zip.file('data/transactions.json')!.async('text'))
+        expect(exported).toHaveLength(1001)
+        expect(exported).toEqual(rows)
+        const manifest = JSON.parse(await zip.file('revision/register.json')!.async('text'))
+        expect(manifest).toContainEqual(expect.objectContaining({ file: 'transactions.json', rows: 1001 }))
+      },
+    )
+
+    it('F68 refuses a missing response body on page two of the chart', async () => {
+      // A full first page must trigger another query.
+      const mock = createQueuedMockSupabase()
+      mock.enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024], count: 1 }, ...Array.from({ length: 20 }, () => ({ data: [], count: 0 }))])
+      mock.enqueueFor('chart_of_accounts', { count: 1001, data: Array.from({ length: 1000 }, (_, i) => ({ account_number: String(1000+i) })) })
+      mock.enqueueFor('chart_of_accounts', { data: null })
+      await expect(generateFullArchive(mock.supabase as any, 'company-1', { scope: 'all' })).rejects.toThrow('saknar registerdata')
+    })
+
+    it('F68 aborts when a VAT report cannot be read', async () => {
+      vi.mocked(calculateVatDeclaration).mockRejectedValueOnce(new Error('VAT offline'))
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }])
+      await expect(generateFullArchive(supabase as any, 'company-1', { scope: 'all' })).rejects.toThrow('VAT offline')
+    })
+
     it('throws when no fiscal periods exist', async () => {
       enqueueMany([
         { data: COMPANY_ROW },
@@ -407,6 +573,12 @@ describe('generateFullArchive', () => {
       await expect(
         generateFullArchive(supabase as any, 'company-1', { scope: 'all' })
       ).rejects.toThrow('No fiscal periods found')
+    })
+
+    it('F68 refuses an unreadable register instead of exporting an error as JSON', async () => {
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }, {data:[]}, {data:[]}, {data:[]},
+        { error: {message:'Register offline'}, data:null }])
+      await expect(generateFullArchive(supabase as any, 'company-1', {scope:'all'})).rejects.toThrow('Register offline')
     })
 
     it('includes imported SIE source files and master-data dumps in all-mode', async () => {
@@ -433,21 +605,21 @@ describe('generateFullArchive', () => {
         { data: [PERIOD_2024] }, // fetchAllPeriods
         { data: [] }, // document_attachments
         { data: [importRow] }, // sie_imports
-        { data: [{ source_account: '9999', target_account: '1510' }] }, // sie_account_mappings
+        { data: [{ id: 'map-1', source_account: '9999', target_account: '1510' }] }, // sie_account_mappings
         { data: [{ id: 'cust-1', name: 'Acme AB' }] }, // customers
         { data: [{ id: 'sup-1', name: 'Supplier AB' }] }, // suppliers
         { data: [{ id: 'inv-1', invoice_number: 'F-001' }] }, // invoices
-        { data: [] }, // invoice_items
+        { data: [{id:'line',invoice_id:'inv-1',aggregate_parent:{company_id:'company-1'}}] }, // invoice_items
         { data: [] }, // invoice_payments
         { data: [] }, // supplier_invoices
         { data: [] }, // supplier_invoice_items
         { data: [] }, // receipts
         { data: [] }, // receipt_line_items
-        { data: [] }, // transactions
+        { data: [], count: 0 }, // transactions
         { data: [] }, // mapping_rules
         { data: [] }, // categorization_templates
         { data: [] }, // bank_file_imports
-        { data: [COMPANY_ROW] }, // company_settings
+        { data: [{ id: 'setting-1', ...COMPANY_ROW }] }, // company_settings
       ])
 
       const buffer = await generateFullArchive(supabase as any, 'company-1', {
@@ -484,6 +656,15 @@ describe('generateFullArchive', () => {
       expect(zip.file('data/company_settings.json')).not.toBeNull()
 
       const customers = JSON.parse(await zip.file('data/customers.json')!.async('text'))
+      const register = JSON.parse(await zip.file('revision/register.json')!.async('text'))
+      expect(register).toHaveLength(14)
+      for (const item of register) {
+        const content = await zip.file('data/' + item.file)!.async('text')
+        expect(Buffer.byteLength(content)).toBe(item.bytes)
+        expect(Array.isArray(JSON.parse(content))).toBe(true)
+        expect(JSON.parse(content)).toHaveLength(item.rows)
+      }
+      expect(JSON.parse(await zip.file('data/invoice_items.json')!.async('text'))).toEqual([{id:'line',invoice_id:'inv-1'}])
       expect(customers).toEqual([{ id: 'cust-1', name: 'Acme AB' }])
     })
 
@@ -533,12 +714,12 @@ describe('estimateArchiveSize', () => {
     enqueueMany = mock.enqueueMany
   })
 
-  it('sums document file_size_bytes in all-mode plus overhead', async () => {
+  it('sums attachments, manifests, vouchers and audit overhead in all-mode', async () => {
     enqueueMany([
+      { count: 100000 }, { count: 10 },
       {
         data: [
-          { file_size_bytes: 1_000_000, journal_entry_id: 'e1' },
-          { file_size_bytes: 2_500_000, journal_entry_id: 'e2' },
+          { document_count: '2', document_bytes: '3500000' },
         ],
         count: 2,
       },
@@ -548,14 +729,14 @@ describe('estimateArchiveSize', () => {
 
     expect(result.document_bytes).toBe(3_500_000)
     expect(result.document_count).toBe(2)
-    // overhead is +8 MB
-    expect(result.total_bytes).toBe(3_500_000 + 8 * 1024 * 1024)
+    expect(result.total_bytes).toBe(3_500_000 + 8 * 1024 * 1024 + 2 * 1024 + 100000 * 1536 + 10 * 2048)
   })
 
   it('returns overhead only when no documents in scope', async () => {
     enqueueMany([
-      { data: [], count: 0 }, // journal_entries for periodEntryIds
-      { data: [], count: 0 }, // document_attachments
+      { data: { id:'p-1',period_start:'2025-01-01',period_end:'2025-12-31' } },
+      { count: 0 }, { count: 0 },
+      { data: [{ document_count: 0, document_bytes: 0 }] },
     ])
 
     const result = await estimateArchiveSize(supabase as any, 'company-1', 'period', 'p-1')
@@ -564,4 +745,16 @@ describe('estimateArchiveSize', () => {
     expect(result.document_count).toBe(0)
     expect(result.total_bytes).toBe(8 * 1024 * 1024)
   })
+  it('excludes attachments but counts audit data even without vouchers', async () => {
+    enqueueMany([{ count: 0 }, { count: 50000 }])
+    const result = await estimateArchiveSize(supabase as any, 'company-1', 'all', undefined, false)
+    expect(result).toEqual({ total_bytes: 8 * 1024 * 1024 + 50000 * 2048, document_bytes: 0, document_count: 0 })
+    expect(supabase.rpc).not.toHaveBeenCalled()
+  })
+
+  it('does not silently treat an unavailable count as zero', async () => {
+    enqueueMany([{ count: null }, { count: 1 }])
+    await expect(estimateArchiveSize(supabase as any, 'company-1', 'all', undefined, false)).rejects.toThrow('storlek')
+  })
+
 })

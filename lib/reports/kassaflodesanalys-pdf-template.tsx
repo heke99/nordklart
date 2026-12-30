@@ -1,3 +1,4 @@
+import { cashFlowRows } from '@/lib/reports/cash-flow-rows'
 import {
   Document,
   Page,
@@ -165,7 +166,7 @@ function formatAmount(n: number): string {
   return new Intl.NumberFormat('sv-SE', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(n)
+  }).format(n).replace(/−/g, '-')
 }
 
 function formatOrgNumber(orgNumber: string): string {
@@ -260,16 +261,24 @@ export function KassaflodesanalysPDF({
               {formatAmount(report.lopande.delta_kortfristiga_skulder)}
             </Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Betald inkomstskatt</Text>
-            <Text style={styles.amount}>{formatAmount(report.lopande.skatt_betald)}</Text>
-          </View>
+          {cashFlowRows(report).operating.map(({ label, amount }) => (
+            <View key={label} style={styles.row}>
+              <Text style={styles.label}>{label}</Text>
+              <Text style={styles.amount}>{formatAmount(amount)}</Text>
+            </View>
+          ))}
           <View style={styles.subtotalRow}>
             <Text style={styles.subtotalLabel}>
               Kassaflöde från den löpande verksamheten
             </Text>
             <Text style={styles.subtotalAmount}>{formatAmount(report.lopande.total)}</Text>
           </View>
+          {cashFlowRows(report).included.map(({ label, amount }) => (
+            <View key={label} style={styles.row}>
+              <Text style={styles.label}>{label}</Text>
+              <Text style={styles.amount}>{formatAmount(amount)}</Text>
+            </View>
+          ))}
         </View>
 
         {/* Section 2: Investeringsverksamhet */}
@@ -300,10 +309,12 @@ export function KassaflodesanalysPDF({
         {/* Section 3: Finansieringsverksamhet */}
         <View style={styles.section}>
           <Text style={styles.sectionHeading}>Finansieringsverksamheten</Text>
-          <View style={styles.row}>
-            <Text style={styles.label}>Förändring av lån (långfristiga skulder)</Text>
-            <Text style={styles.amount}>{formatAmount(report.finansierings.delta_lan)}</Text>
-          </View>
+          {cashFlowRows(report).loans.map(({ label, amount }) => (
+            <View key={label} style={styles.row}>
+              <Text style={styles.label}>{label}</Text>
+              <Text style={styles.amount}>{formatAmount(amount)}</Text>
+            </View>
+          ))}
           <View style={styles.row}>
             <Text style={styles.label}>Utdelningar till ägare</Text>
             <Text style={styles.amount}>
@@ -313,6 +324,10 @@ export function KassaflodesanalysPDF({
           <View style={styles.row}>
             <Text style={styles.label}>Nyemission</Text>
             <Text style={styles.amount}>{formatAmount(report.finansierings.nyemission)}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Övrig finansiering</Text>
+            <Text style={styles.amount}>{formatAmount(report.finansierings.ovriga_finansiering)}</Text>
           </View>
           <View style={styles.subtotalRow}>
             <Text style={styles.subtotalLabel}>

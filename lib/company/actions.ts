@@ -1,9 +1,10 @@
 'use server'
 
 import { createClient, createServiceClient } from '@/lib/supabase/server'
-import { setActiveCompany } from '@/lib/company/context'
+import { CompanyAccessDenied, setActiveCompany } from '@/lib/company/context'
 import { revalidatePath } from 'next/cache'
 import { normalizeOrgNumber } from '@/lib/company-lookup/normalize-org-number'
+import { monthsBetween, validatePeriodDuration } from '@/lib/bookkeeping/validate-period-duration'
 import { verifyFounder } from '@/lib/company/verify-signatory'
 
 export async function switchCompany(companyId: string): Promise<{ error?: string }> {
@@ -16,13 +17,11 @@ export async function switchCompany(companyId: string): Promise<{ error?: string
 
   try {
     await setActiveCompany(supabase, user.id, companyId)
-    // No revalidatePath — the client performs a hard navigation
-    // (window.location.assign) after this action returns, which wipes
-    // every React/router/fetch cache wholesale. revalidatePath would be a
-    // no-op and would just race with the hard reload.
     return {}
-  } catch {
-    return { error: 'Du har inte tillgång till detta företag.' }
+  } catch (error) {
+    return { error: error instanceof CompanyAccessDenied
+      ? 'Du har inte tillgång till detta företag.'
+      : 'Det gick inte att byta företag. Försök igen.' }
   }
 }
 
@@ -80,6 +79,14 @@ async function createCompanyFromOnboardingImpl(params: {
     return { error: 'Ogiltig företagsform.' }
   }
 
+  const { startDate, endDate } = params.fiscalPeriod
+  const isFirstPeriod = params.settings.is_first_fiscal_year === true
+  if (validatePeriodDuration(startDate, endDate, { isFirstPeriod }) ||
+      (!isFirstPeriod && monthsBetween(startDate, endDate) !== 12) ||
+      (entityType === 'enskild_firma' && !endDate.endsWith('-12-31'))) {
+    return { error: 'Kontrollera räkenskapsårets start- och slutdatum.' }
+  }
+
   const companyName = (params.settings.company_name as string | undefined) || 'Mitt företag'
 
   // normalizeOrgNumber returns null for malformed input — refuse rather than
@@ -88,6 +95,15 @@ async function createCompanyFromOnboardingImpl(params: {
   const cleanedOrgNumber = normalizeOrgNumber(rawOrgNumber)
   if (rawOrgNumber && rawOrgNumber.trim() && !cleanedOrgNumber) {
     return { error: 'org_number_invalid' }
+  }
+
+  const vatNumber = params.settings.vat_number || (
+    params.settings.vat_registered === true && cleanedOrgNumber ? `SE${cleanedOrgNumber}01` : null
+  )
+  if (params.settings.vat_registered === true || vatNumber) {
+    if (typeof vatNumber !== 'string' || !/^SE\d{10}01$/.test(vatNumber)) {
+      return { error: 'Ange ett giltigt momsregistreringsnummer med SE, tio siffror och 01.' }
+    }
   }
 
   const service = createServiceClient()
@@ -157,7 +173,7 @@ async function createCompanyFromOnboardingImpl(params: {
     p_entity_type: entityType,
     p_team_id: params.teamId || null,
     p_org_number: cleanedOrgNumber,
-    p_settings: params.settings,
+    p_settings: { ...params.settings, org_number: cleanedOrgNumber, vat_number: vatNumber },
     p_period_start: params.fiscalPeriod.startDate,
     p_period_end: params.fiscalPeriod.endDate,
     p_period_name: params.fiscalPeriod.name,

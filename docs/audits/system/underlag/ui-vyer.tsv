@@ -1,0 +1,353 @@
+Vy	Roll	Bredd	Utfall	HTTP	Sista väg	Hinder	Reglage	Inaktiva	Utan namn	Namn okänt	Mittpunkt missad	Under 24 px	Klickprov	Klick OK	Överbredd px	JS-fel	Fetch och XHR	Väntan bröts	Felsvar	Textnycklar
+/platform	admin	1440	OPEN	200	/platform		29	1	0	0	0	0	0	0	0	0	27	ja		0
+/platform/access	admin	1440	OPEN	200	/platform/access		23	1	0	0	0	0	0	0	0	0	0	nej		0
+/platform/api-webhooks	admin	1440	OPEN	200	/platform/api-webhooks		17	1	0	0	0	0	0	0	0	0	0	nej		0
+/platform/bank-automation	admin	1440	OPEN	200	/platform/bank-automation		17	1	0	0	0	0	0	0	0	0	35	ja		0
+/platform/bankgiro	admin	1440	OPEN	200	/platform/bankgiro		18	1	0	0	0	0	0	0	0	0	38	ja		0
+/platform/companies	admin	1440	OPEN	200	/platform/companies		125	1	0	0	0	1	0	0	0	0	20	ja		0
+/platform/companies/[companyId]	admin	1440	OPEN	200	/platform/companies/[id]		40	3	11	0	0	0	0	0	0	0	0	nej		0
+/platform/company-operations	admin	1440	OPEN	200	/platform/company-operations		66	1	0	0	0	0	0	0	0	0	36	ja		0
+/platform/integrations	admin	1440	OPEN	200	/platform/integrations		30	1	0	0	0	14	0	0	0	0	29	ja		0
+/platform/onboarding	admin	1440	OPEN	200	/platform/onboarding		17	1	0	0	0	0	0	0	0	0	8	nej		0
+/platform/price-plans	admin	1440	OPEN	200	/platform/price-plans		21	1	0	0	0	0	3	3	0	0	21	nej		0
+/platform/skatteverket	admin	1440	OPEN	200	/platform/skatteverket		19	1	0	0	0	0	0	0	0	0	27	ja		0
+/platform/year-end	admin	1440	OPEN	200	/platform/year-end		18	1	0	0	0	0	0	0	0	0	23	ja		0
+/onboarding	new	1440	OPEN	200	/onboarding		3	1	0	0	0	0	0	0	0	0	0	nej		0
+/onboarding/agency	new	1440	REDIRECT	200	/register		0	0	0	0	0	0	0	0		0	0	nej		0
+/onboarding/agent	new	1440	REDIRECT	200	/onboarding		0	0	0	0	0	0	0	0		0	0	nej		0
+/onboarding/bankid	new	1440	REDIRECT	200	/onboarding		0	0	0	0	0	0	0	0		0	1	nej		0
+/onboarding/problem	new	1440	REDIRECT	200	/onboarding		0	0	0	0	0	0	0	0		0	0	nej		0
+/onboarding/workspace	new	1440	REDIRECT	200	/onboarding		0	0	0	0	0	0	0	0		0	0	nej		0
+/select-company	new	1440	OPEN	200	/select-company		1	0	0	0	0	0	0	0	0	0	2	ja		0
+/access-pending	owner	1440	OPEN	200	/access-pending		2	0	0	0	0	0	0	0	0	0	4	nej		0
+/account/set-password	owner	1440	REDIRECT	200	/settings/account		0	0	0	0	0	0	0	0		0	26	nej		0
+/agency	owner	1440	OPEN	200	/agency		18	1	0	0	0	0	0	0	0	0	17	ja		0
+/agency/clients	owner	1440	OPEN	200	/agency/clients		116	1	0	0	0	0	0	0	0	0	16	ja		0
+/app	owner	1440	OPEN	200	/app		25	1	0	0	0	0	0	0	0	0	21	nej		0
+/articles	owner	1440	OPEN	200	/articles		1028	1	0	0	0	1006	0	0	0	0	33	ja		0
+/articles/[id]	owner	1440	OPEN	200	/articles/[id]		23	1	0	0	0	1	0	0	0	0	21	ja		14
+/assets	owner	1440	OPEN	200	/assets		23	1	0	0	0	1	0	0	0	0	33	nej		0
+/assets/[id]/dispose	owner	1440	OPEN	200	/assets/[id]/dispose		34	1	0	0	0	3	2	2	0	0	33	nej		0
+/automation	owner	1440	OPEN	200	/automation		27	1	0	0	0	4	0	0	0	0	26	nej		0
+/bank-automation	owner	1440	OPEN	200	/bank-automation		21	1	0	0	0	0	0	0	0	0	22	nej		0
+/bookkeeping	owner	1440	OPEN	200	/bookkeeping		73	2	2	0	0	21	2	2	0	0	62	nej		0
+/bookkeeping/[id]	owner	1440	OPEN	200	/bookkeeping/[id]		26	1	0	0	0	1	1	1	0	0	33	nej		0
+/bookkeeping/periodiseringar	owner	1440	OPEN	200	/bookkeeping/periodiseringar		23	1	0	0	0	0	2	2	0	0	31	nej		0
+/bookkeeping/year-end	owner	1440	OPEN	200	/bookkeeping/year-end		22	1	1	0	0	0	1	1	0	0	34	ja		0
+/bookkeeping/year-end/arsredovisning	owner	1440	OPEN	200	/bookkeeping/year-end/arsredovisning		20	1	0	0	0	0	0	0	0	0	28	ja		0
+/bookkeeping/year-end/historical-support	owner	1440	OPEN	200	/bookkeeping/year-end/historical-support		22	1	0	0	0	0	0	0	0	0	16	nej		0
+/bookkeeping/year-end/periodisering	owner	1440	OPEN	200	/bookkeeping/year-end/periodisering		22	1	0	0	0	0	0	0	0	0	32	ja		0
+/bookkeeping/year-end/reconciliation	owner	1440	OPEN	200	/bookkeeping/year-end/reconciliation		21	1	0	0	0	0	0	0	0	0	28	ja		0
+/chat	owner	1440	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	28	ja		0
+/chat/[id]	owner	1440	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	30	ja		0
+/chat/intake	owner	1440	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	43	ja		0
+/chat/new	owner	1440	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	33	nej		0
+/companies/new	owner	1440	OPEN	200	/companies/new		4	1	1	0	0	1	0	0	0	0	7	nej		0
+/customers	owner	1440	OPEN	200	/customers		1028	1	0	0	0	1006	0	0	0	0	49	ja		0
+/customers/[id]	owner	1440	OPEN	200	/customers/[id]		27	1	0	0	0	1	0	0	0	0	29	nej		0
+/deadlines	owner	1440	OPEN	200	/deadlines		25	1	2	0	0	0	2	2	0	0	43	nej		0
+/e/[sector]/[slug]	owner	1440	OPEN	200	/e/general/nordklart-migration		26	3	0	0	0	0	0	0	0	0	22	nej		0
+/expenses	owner	1440	OPEN	200	/expenses		23	1	0	0	0	0	0	0	0	0	32	ja		0
+/expenses/[id]	owner	1440	REDIRECT	200	/supplier-invoices/[id]		0	0	0	0	0	0	0	0		0	32	ja		0
+/expenses/new	owner	1440	REDIRECT	200	/supplier-invoices/new		0	0	0	0	0	0	0	0		0	48	nej		0
+/extensions	owner	1440	OPEN	200	/extensions		29	1	0	0	0	9	0	0	0	0	35	ja		0
+/extensions/[sector]	owner	1440	OPEN	200	/extensions/general		30	1	0	0	0	10	0	0	0	0	39	ja		0
+/extensions/[sector]/[extension]	owner	1440	OPEN	200	/extensions/general/nordklart-migration		23	1	0	0	0	2	0	0	0	0	8	nej		0
+/help	owner	1440	OPEN	200	/help		55	1	0	0	0	1	0	0	0	0	33	ja		0
+/import	owner	1440	OPEN	200	/import		27	1	0	0	0	0	1	1	0	0	33	nej		0
+/invoices	owner	1440	OPEN	200	/invoices		37	1	0	0	0	0	7	7	0	0	42	ja		0
+/invoices/[id]	owner	1440	OPEN	200	/invoices/[id]		27	1	0	0	0	3	0	0	0	0	36	nej		0
+/invoices/[id]/credit	owner	1440	OPEN	200	/invoices/[id]/credit		25	2	0	0	0	0	0	0	0	0	23	nej		0
+/invoices/[id]/edit	owner	1440	OPEN	200	/invoices/[id]/edit		52	2	11	6	0	3	7	7	0	0	35	nej	400 /rest/v1/company_settings	11
+/invoices/new	owner	1440	OPEN	200	/invoices/new		50	2	12	6	0	2	5	5	0	0	33	nej	400 /rest/v1/company_settings	0
+/invoices/recurring	owner	1440	OPEN	200	/invoices/recurring		24	1	0	0	0	1	0	0	0	0	25	nej		0
+/invoices/recurring/[id]	owner	1440	OPEN	200	/invoices/recurring/[id]		24	1	0	0	0	1	0	0	0	0	21	nej		0
+/invoices/recurring/new	owner	1440	OPEN	200	/invoices/recurring/new		53	2	0	7	0	2	7	7	0	0	33	nej		0
+/kpi	owner	1440	OPEN	200	/kpi		22	1	1	0	0	0	1	1	0	0	25	ja		0
+/mfa/enroll	owner	1440	OPEN	200	/mfa/enroll		2	0	0	0	0	0	0	0	0	0	1	nej		0
+/mfa/verify	owner	1440	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	18	ja		0
+/payments/bankgiro	owner	1440	REDIRECT	200	/settings/billing		0	0	0	0	0	0	0	0		0	49	nej		0
+/pending	owner	1440	OPEN	200	/pending		24	1	0	0	0	0	3	3	0	0	33	nej		0
+/receipts	owner	1440	OPEN	200	/receipts		24	1	0	0	0	0	0	0	0	0	26	nej		0
+/reports	owner	1440	OPEN	200	/reports		21	1	1	0	0	0	1	1	0	0	22	nej		0
+/reports/arsredovisning	owner	1440	REDIRECT	200	/bookkeeping/year-end/arsredovisning		0	0	0	0	0	0	0	0		0	36	nej		0
+/reports/balance-sheet	owner	1440	OPEN	200	/reports/balance-sheet		29	1	1	0	0	1	2	2	0	0	32	ja		0
+/reports/balansrapport	owner	1440	OPEN	200	/reports/balansrapport		29	1	1	0	0	1	2	2	0	0	38	ja		0
+/reports/bank-reconciliation	owner	1440	OPEN	200	/reports/bank-reconciliation		22	1	1	0	0	1	1	1	0	0	34	ja		0
+/reports/grundbok	owner	1440	OPEN	200	/reports/grundbok		22	2	1	0	0	1	0	0	0	0	3	nej		0
+/reports/huvudbok	owner	1440	OPEN	200	/reports/huvudbok		22	1	1	0	0	1	1	1	0	0	28	ja		0
+/reports/income-statement	owner	1440	OPEN	200	/reports/income-statement		29	1	1	0	0	1	2	2	0	0	30	ja		0
+/reports/ink2-declaration	owner	1440	OPEN	200	/reports/ink2-declaration		24	1	1	0	0	2	1	1	0	0	30	nej		0
+/reports/kassaflodesanalys	owner	1440	OPEN	200	/reports/kassaflodesanalys		24	3	1	0	0	1	1	1	0	0	28	ja		0
+/reports/kpi	owner	1440	REDIRECT	200	/kpi		0	0	0	0	0	0	0	0		0	40	ja		0
+/reports/kundreskontra	owner	1440	OPEN	200	/reports/kundreskontra		22	1	1	0	0	1	1	1	0	0	31	ja		0
+/reports/ne-declaration	owner	1440	OPEN	200	/reports/ne-declaration		22	1	1	0	0	1	1	1	0	0	26	nej		0
+/reports/periodisk-sammanstallning	owner	1440	OPEN	200	/reports/periodisk-sammanstallning		26	1	4	0	0	1	1	1	0	0	28	nej		0
+/reports/resultatrapport	owner	1440	OPEN	200	/reports/resultatrapport		28	1	1	0	0	1	1	1	0	0	28	ja		0
+/reports/sie-export	owner	1440	REDIRECT	200	/import		0	0	0	0	0	0	0	0		0	40	nej		0
+/reports/supplier-ledger	owner	1440	OPEN	200	/reports/supplier-ledger		23	1	1	0	0	1	2	2	0	0	37	nej		0
+/reports/trial-balance	owner	1440	OPEN	200	/reports/trial-balance		41	1	1	0	0	1	18	18	0	0	52	nej		0
+/reports/vat-declaration	owner	1440	OPEN	200	/reports/vat-declaration		28	1	4	0	0	1	2	2	0	0	33	nej	503 /api/extensions/ext/skatteverket/status	0
+/salary	owner	1440	OPEN	200	/salary		23	1	1	0	0	1	0	0	0	0	26	nej		0
+/salary/employees	owner	1440	OPEN	200	/salary/employees		24	1	0	0	0	2	0	0	0	0	27	nej		0
+/salary/employees/[id]	owner	1440	OPEN	200	/salary/employees/[id]		48	1	0	4	0	1	4	4	0	0	40	nej		0
+/salary/employees/new	owner	1440	OPEN	200	/salary/employees/new		51	1	0	5	0	2	5	5	0	0	35	ja	500 /api/salary/tax-tables/kommuner	0
+/salary/runs/[id]	owner	1440	OPEN	200	/salary/runs/[id]		31	1	1	0	0	2	1	1	0	0	44	nej	503 /api/extensions/ext/skatteverket/agi/status, 503 /api/extensions/ext/skatteverket/status	0
+/salary/runs/[id]/employees/[employeeId]	owner	1440	OPEN	200	/salary/runs/[id]/employees/[id]		65	43	0	0	0	1	0	0	0	0	23	nej		0
+/salary/runs/new	owner	1440	OPEN	200	/salary/runs/new		27	1	0	0	0	0	0	0	0	0	31	nej		0
+/sandbox	owner	1440	OPEN	200	/sandbox		1	0	0	0	0	0	0	0	0	0	3	nej		0
+/settings	owner	1440	REDIRECT	200	/settings/company		0	0	0	0	0	0	0	0		0	35	nej		0
+/settings/[[...section]]	owner	1440	OPEN	200	/settings		14	0	0	0	0	1	0	0	0	0	29	nej		0
+/settings/account	owner	1440	OPEN	200	/settings/account		53	2	0	0	0	2	0	0	0	0	57	nej		0
+/settings/agent-memory	owner	1440	REDIRECT	200	/settings/assistant		0	0	0	0	0	0	0	0		0	56	nej		0
+/settings/agent-skills	owner	1440	REDIRECT	200	/settings/assistant		0	0	0	0	0	0	0	0		0	73	nej		0
+/settings/api	owner	1440	OPEN	200	/settings/api		36	1	0	0	0	1	0	0	0	1	46	nej		0
+/settings/assistant	owner	1440	OPEN	200	/settings/assistant		43	1	0	0	0	1	2	1	0	0	76	nej		0
+/settings/automation	owner	1440	OPEN	200	/settings/automation		47	1	4	0	0	6	4	4	0	0	56	nej		0
+/settings/backup	owner	1440	REDIRECT	200	/import		0	0	0	0	0	0	0	0		0	38	nej		0
+/settings/bankid	owner	1440	OPEN	200	/settings/bankid		33	1	0	0	0	0	0	0	0	0	45	nej		0
+/settings/banking	owner	1440	OPEN	200	/settings/banking		40	1	0	0	0	0	0	0	0	0	35	nej		0
+/settings/billing	owner	1440	OPEN	200	/settings/billing		35	2	0	0	0	0	0	0	0	0	57	nej		0
+/settings/bookkeeping	owner	1440	OPEN	200	/settings/bookkeeping		55	2	0	1	0	4	12	12	0	0	67	nej		0
+/settings/company	owner	1440	OPEN	200	/settings/company		56	4	2	1	0	1	1	1	0	0	62	nej		0
+/settings/company-profile	owner	1440	REDIRECT	200	/settings/company		0	0	0	0	0	0	0	0		0	78	nej		0
+/settings/integrations	owner	1440	OPEN	200	/settings/integrations		39	1	0	0	0	6	0	0	0	0	47	nej		0
+/settings/invoicing	owner	1440	OPEN	200	/settings/invoicing		55	1	7	0	0	7	0	0	0	0	58	nej		0
+/settings/salary	owner	1440	OPEN	200	/settings/salary		37	1	3	0	0	0	0	0	0	0	45	nej		0
+/settings/skatteverket	owner	1440	REDIRECT	200	/settings/tax		0	0	0	0	0	0	0	0		0	41	nej	503 /api/extensions/ext/skatteverket/status	0
+/settings/tax	owner	1440	OPEN	200	/settings/tax		44	1	1	1	0	3	1	1	0	0	52	nej	503 /api/extensions/ext/skatteverket/status	0
+/settings/team	owner	1440	OPEN	200	/settings/team		33	1	0	0	0	0	0	0	0	0	52	nej		0
+/settings/templates	owner	1440	OPEN	200	/settings/templates		62	1	0	0	0	0	0	0	0	0	51	nej		0
+/settings/webhooks	owner	1440	OPEN	200	/settings/webhooks		38	2	1	0	0	1	1	1	0	0	60	nej		0
+/skattekonto	owner	1440	OPEN	200	/skattekonto		25	1	0	0	0	0	2	2	0	0	34	nej	503 /api/extensions/ext/skatteverket/skattekonto/saldo, 503 /api/extensions/ext/skatteverket/skattekonto/transaktioner	0
+/skatteverket	owner	1440	OPEN	200	/skatteverket		24	1	0	0	0	0	0	0	0	0	23	nej		0
+/supplier-invoices	owner	1440	OPEN	200	/supplier-invoices		29	1	0	0	0	2	3	3	0	0	35	nej		0
+/supplier-invoices/[id]	owner	1440	OPEN	200	/supplier-invoices/[id]		26	1	0	0	0	5	0	0	0	0	40	nej		0
+/supplier-invoices/new	owner	1440	OPEN	200	/supplier-invoices/new		40	1	4	2	0	2	3	3	0	0	44	nej		0
+/suppliers	owner	1440	OPEN	200	/suppliers		1022	1	0	0	0	0	0	0	0	0	41	nej		0
+/suppliers/[id]	owner	1440	OPEN	200	/suppliers/[id]		26	1	0	0	0	1	0	0	0	0	24	nej		0
+/transactions	owner	1440	OPEN	200	/transactions		31	1	0	0	0	0	3	3	0	0	49	nej	503 /api/extensions/ext/skatteverket/skattekonto/transaktioner	0
+/villkor/godkann	owner	1440	REDIRECT	200	/		0	0	0	0	0	0	0	0		0	26	nej		0
+/year-end	owner	1440	OPEN	200	/year-end		24	1	0	0	0	0	0	0	0	0	19	nej		0
+/	public	1440	OPEN	200	/		49	0	0	0	0	31	0	0	0	0	26	nej		0
+/allmanna-villkor	public	1440	OPEN	200	/allmanna-villkor		32	0	0	0	0	27	0	0	0	0	23	nej		0
+/angerratt	public	1440	OPEN	200	/angerratt		32	0	0	0	0	27	0	0	0	0	23	nej		0
+/bankgiro	public	1440	OPEN	200	/bankgiro		33	0	0	0	0	26	0	0	0	0	26	nej		0
+/boka-demo	public	1440	OPEN	200	/boka-demo		33	0	0	0	0	26	0	0	0	0	22	nej		0
+/bokforing	public	1440	OPEN	200	/bokforing		33	0	0	0	0	26	0	0	0	0	26	nej		0
+/bokslut	public	1440	OPEN	200	/bokslut		33	0	0	0	0	26	0	0	0	0	26	nej		0
+/bokslut/villkor	public	1440	OPEN	200	/bokslut/villkor		31	0	0	0	0	26	0	0	0	0	23	nej		0
+/byra	public	1440	OPEN	200	/byra		33	0	0	0	0	26	0	0	0	0	24	nej		0
+/confirm-email	public	1440	OPEN	200	/confirm-email		7	0	0	0	0	4	0	0	0	0	10	nej		0
+/cookies	public	1440	OPEN	200	/cookies		32	0	0	0	0	27	0	0	0	0	23	nej		0
+/dashboard	public	1440	OPEN	200	/dashboard		49	0	0	0	0	31	0	0	0	0	27	nej		0
+/docs/api	public	1440	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/changelog	public	1440	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/connect-claude	public	1440	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/cookbook/[slug]	public	1440	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/errors	public	1440	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/reference	public	1440	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/reference/[slug]	public	1440	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/versioning	public	1440	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/webhooks	public	1440	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/dpa	public	1440	OPEN	200	/dpa		1	0	0	0	0	1	0	0	0	0	0	nej		0
+/forgot-password	public	1440	OPEN	200	/forgot-password		7	0	0	0	0	4	0	0	0	0	10	nej		0
+/integritetspolicy	public	1440	OPEN	200	/integritetspolicy		32	0	0	0	0	27	0	0	0	0	23	nej		0
+/invite/[token]	public	1440	OPEN	200	/invite/[token]		0	0	0	0	0	0	0	0	0	0	3	nej	404 /api/team/accept	0
+/invoice-action/[token]	public	1440	REDIRECT	200	/login		0	0	0	0	0	0	0	0		0	12	nej		0
+/kontakt	public	1440	OPEN	200	/kontakt		36	0	0	0	0	27	0	0	0	0	26	nej		0
+/login	public	1440	OPEN	200	/login		9	0	0	0	0	5	0	0	0	0	12	nej		0
+/om-oss	public	1440	OPEN	200	/om-oss		32	0	0	0	0	27	0	0	0	0	22	nej		0
+/personuppgifter	public	1440	OPEN	200	/personuppgifter		32	0	0	0	0	27	0	0	0	0	23	nej		0
+/personuppgiftsbitradesavtal	public	1440	OPEN	200	/personuppgiftsbitradesavtal		1	0	0	0	0	1	0	0	0	0	0	nej		0
+/priser	public	1440	OPEN	200	/priser		6	0	0	0	0	0	0	0	0	0	0	nej		0
+/prisvillkor	public	1440	OPEN	200	/prisvillkor		32	0	0	0	0	27	0	0	0	0	23	nej		0
+/privacy	public	1440	OPEN	200	/privacy		1	0	0	0	0	1	0	0	0	0	2	nej		0
+/register	public	1440	OPEN	200	/register		23	0	0	0	0	8	0	0	0	0	0	nej		0
+/reset-password	public	1440	OPEN	200	/reset-password		7	0	0	0	0	4	0	0	0	0	8	nej		0
+/systemdokumentation	public	1440	OPEN	200	/systemdokumentation		31	0	0	0	0	26	0	0	0	0	23	nej		0
+/app	viewer	1440	OPEN	200	/app		22	0	0	0	0	0	0	0	0	0	26	nej		0
+/articles	viewer	1440	OPEN	200	/articles		1025	1	0	0	0	1006	0	0	0	0	38	ja		0
+/bookkeeping	viewer	1440	OPEN	200	/bookkeeping		70	1	2	0	0	21	2	2	0	0	58	nej		0
+/customers	viewer	1440	OPEN	200	/customers		1025	1	0	0	0	1006	0	0	0	0	58	ja		0
+/invoices	viewer	1440	OPEN	200	/invoices		33	1	0	0	0	0	7	7	0	0	42	nej		0
+/reports	viewer	1440	OPEN	200	/reports		18	0	1	0	0	0	1	1	0	0	23	nej		0
+/salary	viewer	1440	OPEN	200	/salary		19	0	1	0	0	1	0	0	0	0	33	nej		0
+/settings/account	viewer	1440	OPEN	200	/settings/account		48	0	0	0	0	2	0	0	0	0	59	nej		0
+/transactions	viewer	1440	OPEN	200	/transactions		27	1	0	0	0	0	3	3	0	0	36	nej	503 /api/extensions/ext/skatteverket/skattekonto/transaktioner	0
+/platform	admin	390	OPEN	200	/platform		16	0	0	0	0	0	0	0	0	0	2	nej		0
+/platform/access	admin	390	OPEN	200	/platform/access		10	0	0	0	0	0	0	0	0	0	0	nej		0
+/platform/api-webhooks	admin	390	OPEN	200	/platform/api-webhooks		4	0	0	0	0	0	0	0	0	0	2	ja		0
+/platform/bank-automation	admin	390	OPEN	200	/platform/bank-automation		4	0	0	0	0	0	0	0	0	0	8	ja		0
+/platform/bankgiro	admin	390	OPEN	200	/platform/bankgiro		5	0	0	0	0	0	0	0	0	0	5	nej		0
+/platform/companies	admin	390	OPEN	200	/platform/companies		112	0	0	0	0	1	0	0	0	0	3	nej		0
+/platform/companies/[companyId]	admin	390	OPEN	200	/platform/companies/[id]		27	2	11	0	0	0	0	0	42	0	5	ja		0
+/platform/company-operations	admin	390	OPEN	200	/platform/company-operations		53	0	0	0	0	0	0	0	0	0	4	nej		0
+/platform/integrations	admin	390	OPEN	200	/platform/integrations		17	0	0	0	0	14	0	0	0	0	3	nej		0
+/platform/onboarding	admin	390	OPEN	200	/platform/onboarding		4	0	0	0	0	0	0	0	0	0	4	nej		0
+/platform/price-plans	admin	390	OPEN	200	/platform/price-plans		8	0	0	0	0	0	3	3	0	0	4	nej		0
+/platform/skatteverket	admin	390	OPEN	200	/platform/skatteverket		6	0	0	0	0	0	0	0	11	0	0	nej		0
+/platform/year-end	admin	390	OPEN	200	/platform/year-end		5	0	0	0	0	0	0	0	0	0	8	nej		0
+/onboarding	new	390	OPEN	200	/onboarding		3	1	0	0	0	0	0	0	0	0	0	nej		0
+/onboarding/agency	new	390	REDIRECT	200	/register		0	0	0	0	0	0	0	0		0	1	nej		0
+/onboarding/agent	new	390	REDIRECT	200	/onboarding		0	0	0	0	0	0	0	0		0	0	nej		0
+/onboarding/bankid	new	390	REDIRECT	200	/onboarding		0	0	0	0	0	0	0	0		0	0	nej		0
+/onboarding/problem	new	390	REDIRECT	200	/onboarding		0	0	0	0	0	0	0	0		0	0	nej		0
+/onboarding/workspace	new	390	REDIRECT	200	/onboarding		0	0	0	0	0	0	0	0		0	0	nej		0
+/select-company	new	390	OPEN	200	/select-company		1	0	0	0	0	0	0	0	0	0	2	nej		0
+/access-pending	owner	390	OPEN	200	/access-pending		2	0	0	0	0	0	0	0	0	0	4	nej		0
+/account/set-password	owner	390	REDIRECT	200	/settings/account		0	0	0	0	0	0	0	0		0	2	nej		0
+/agency	owner	390	OPEN	200	/agency		7	0	0	0	0	0	0	0	0	0	6	nej		0
+/agency/clients	owner	390	OPEN	200	/agency/clients		105	0	0	0	0	0	0	0	259	0	3	nej		0
+/app	owner	390	OPEN	200	/app		8	0	0	0	0	0	0	0	0	0	13	nej		0
+/articles	owner	390	OPEN	200	/articles		1005	0	0	0	0	0	0	0	0	0	15	nej		0
+/articles/[id]	owner	390	OPEN	200	/articles/[id]		6	0	0	0	0	1	0	0	414	0	3	nej		14
+/assets	owner	390	OPEN	200	/assets		4	0	0	0	0	0	0	0	0	0	1	nej		0
+/assets/[id]/dispose	owner	390	OPEN	200	/assets/[id]/dispose		17	0	0	0	0	3	2	2	0	0	6	nej		0
+/automation	owner	390	OPEN	200	/automation		10	0	0	0	0	4	0	0	0	0	6	nej		0
+/bank-automation	owner	390	OPEN	200	/bank-automation		4	0	0	0	0	0	0	0	0	0	4	nej		0
+/bookkeeping	owner	390	OPEN	200	/bookkeeping		8	1	1	0	0	0	2	2	0	0	12	nej		0
+/bookkeeping/[id]	owner	390	OPEN	200	/bookkeeping/[id]		9	0	0	0	0	1	1	1	15	0	6	ja		0
+/bookkeeping/periodiseringar	owner	390	OPEN	200	/bookkeeping/periodiseringar		6	0	0	0	0	0	2	2	0	0	3	nej		0
+/bookkeeping/year-end	owner	390	OPEN	200	/bookkeeping/year-end		5	0	1	0	0	0	1	1	0	0	11	ja		0
+/bookkeeping/year-end/arsredovisning	owner	390	OPEN	200	/bookkeeping/year-end/arsredovisning		3	0	0	0	0	0	0	0	0	0	8	ja		0
+/bookkeeping/year-end/historical-support	owner	390	OPEN	200	/bookkeeping/year-end/historical-support		5	0	0	0	0	0	0	0	0	0	6	nej		0
+/bookkeeping/year-end/periodisering	owner	390	OPEN	200	/bookkeeping/year-end/periodisering		5	0	0	0	0	0	0	0	0	0	7	nej		0
+/bookkeeping/year-end/reconciliation	owner	390	OPEN	200	/bookkeeping/year-end/reconciliation		4	0	0	0	0	0	0	0	0	0	4	nej		0
+/chat	owner	390	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	3	ja		0
+/chat/[id]	owner	390	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	5	ja		0
+/chat/intake	owner	390	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	3	ja		0
+/chat/new	owner	390	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	3	ja		0
+/companies/new	owner	390	OPEN	200	/companies/new		4	1	1	0	0	1	0	0	0	0	4	nej		0
+/customers	owner	390	OPEN	200	/customers		1005	0	0	0	0	0	0	0	0	0	13	ja		0
+/customers/[id]	owner	390	OPEN	200	/customers/[id]		10	0	0	0	0	1	0	0	0	0	12	nej		0
+/deadlines	owner	390	OPEN	200	/deadlines		8	0	2	0	0	0	2	2	0	0	5	nej		0
+/e/[sector]/[slug]	owner	390	OPEN	200	/e/general/nordklart-migration		9	2	0	0	0	0	0	0	0	0	13	nej		0
+/expenses	owner	390	OPEN	200	/expenses		6	0	0	0	0	0	0	0	0	0	8	nej		0
+/expenses/[id]	owner	390	REDIRECT	200	/supplier-invoices/[id]		0	0	0	0	0	0	0	0		0	9	nej		0
+/expenses/new	owner	390	REDIRECT	200	/supplier-invoices/new		0	0	0	0	0	0	0	0		0	8	nej		0
+/extensions	owner	390	OPEN	200	/extensions		12	0	0	0	0	9	0	0	0	0	12	nej		0
+/extensions/[sector]	owner	390	OPEN	200	/extensions/general		13	0	0	0	0	10	0	0	0	0	13	nej		0
+/extensions/[sector]/[extension]	owner	390	OPEN	200	/extensions/general/nordklart-migration		6	0	0	0	0	2	0	0	0	0	8	nej		0
+/help	owner	390	OPEN	200	/help		38	0	0	0	0	1	0	0	0	0	2	nej		0
+/import	owner	390	OPEN	200	/import		10	0	0	0	0	0	1	1	0	0	4	nej		0
+/invoices	owner	390	OPEN	200	/invoices		13	0	1	0	0	0	1	1	0	0	15	nej		0
+/invoices/[id]	owner	390	OPEN	200	/invoices/[id]		10	0	0	0	0	3	0	0	0	0	6	nej		0
+/invoices/[id]/credit	owner	390	OPEN	200	/invoices/[id]/credit		8	1	0	0	0	0	0	0	0	0	3	nej		0
+/invoices/[id]/edit	owner	390	OPEN	200	/invoices/[id]/edit		35	1	12	6	0	3	7	7	0	0	8	nej	400 /rest/v1/company_settings	10
+/invoices/new	owner	390	OPEN	200	/invoices/new		33	1	12	6	0	2	5	5	0	0	6	nej	400 /rest/v1/company_settings	0
+/invoices/recurring	owner	390	OPEN	200	/invoices/recurring		7	0	0	0	0	1	0	0	0	0	5	nej		0
+/invoices/recurring/[id]	owner	390	OPEN	200	/invoices/recurring/[id]		7	0	0	0	0	1	0	0	0	0	5	nej		0
+/invoices/recurring/new	owner	390	OPEN	200	/invoices/recurring/new		36	1	0	7	0	2	7	7	0	0	6	nej		0
+/kpi	owner	390	OPEN	200	/kpi		5	0	1	0	0	0	1	1	0	0	5	nej		0
+/mfa/enroll	owner	390	OPEN	200	/mfa/enroll		2	0	0	0	0	0	0	0	0	0	1	nej		0
+/mfa/verify	owner	390	REDIRECT	200	/app		0	0	0	0	0	0	0	0		0	2	ja		0
+/payments/bankgiro	owner	390	REDIRECT	200	/settings/billing		0	0	0	0	0	0	0	0		0	2	nej		0
+/pending	owner	390	OPEN	200	/pending		7	0	0	0	0	0	3	3	0	0	8	nej		0
+/receipts	owner	390	OPEN	200	/receipts		7	0	0	0	0	0	0	0	0	0	10	nej		0
+/reports	owner	390	OPEN	200	/reports		4	0	1	0	0	0	1	1	0	0	3	nej		0
+/reports/arsredovisning	owner	390	REDIRECT	200	/bookkeeping/year-end/arsredovisning		0	0	0	0	0	0	0	0		0	10	ja		0
+/reports/balance-sheet	owner	390	OPEN	200	/reports/balance-sheet		12	0	1	0	0	1	2	2	0	0	8	nej		0
+/reports/balansrapport	owner	390	OPEN	200	/reports/balansrapport		12	0	1	0	0	1	2	2	0	0	7	nej		0
+/reports/bank-reconciliation	owner	390	OPEN	200	/reports/bank-reconciliation		5	0	1	0	0	1	1	1	0	0	9	ja		0
+/reports/grundbok	owner	390	OPEN	200	/reports/grundbok		6	0	1	0	0	1	2	2	0	0	6	nej		0
+/reports/huvudbok	owner	390	OPEN	200	/reports/huvudbok		421	0	1	0	0	413	2	2	0	0	13	nej		0
+/reports/income-statement	owner	390	OPEN	200	/reports/income-statement		11	0	1	0	0	1	1	1	0	0	6	ja		0
+/reports/ink2-declaration	owner	390	OPEN	200	/reports/ink2-declaration		7	0	1	0	1	1	1	1	0	0	5	nej		0
+/reports/kassaflodesanalys	owner	390	OPEN	200	/reports/kassaflodesanalys		7	1	1	0	0	1	1	1	0	0	6	ja		0
+/reports/kpi	owner	390	REDIRECT	200	/kpi		0	0	0	0	0	0	0	0		0	6	ja		0
+/reports/kundreskontra	owner	390	OPEN	200	/reports/kundreskontra		6	0	1	0	0	1	2	2	0	0	7	ja		0
+/reports/ne-declaration	owner	390	OPEN	200	/reports/ne-declaration		5	0	1	0	0	1	1	1	0	0	5	nej		0
+/reports/periodisk-sammanstallning	owner	390	OPEN	200	/reports/periodisk-sammanstallning		9	0	4	0	0	1	1	1	0	0	5	nej		0
+/reports/resultatrapport	owner	390	OPEN	200	/reports/resultatrapport		12	0	1	0	0	1	2	2	36	0	7	nej		0
+/reports/sie-export	owner	390	REDIRECT	200	/import		0	0	0	0	0	0	0	0		0	6	nej		0
+/reports/supplier-ledger	owner	390	OPEN	200	/reports/supplier-ledger		6	0	1	0	0	1	2	2	0	0	6	nej		0
+/reports/trial-balance	owner	390	OPEN	200	/reports/trial-balance		24	0	1	0	0	1	18	18	19	0	21	nej		0
+/reports/vat-declaration	owner	390	OPEN	200	/reports/vat-declaration		11	0	4	0	0	1	2	2	0	0	8	nej	503 /api/extensions/ext/skatteverket/status	0
+/salary	owner	390	OPEN	200	/salary		6	0	1	0	0	1	0	0	0	0	8	nej		0
+/salary/employees	owner	390	OPEN	200	/salary/employees		7	0	0	0	2	0	0	0	0	0	11	nej		0
+/salary/employees/[id]	owner	390	OPEN	200	/salary/employees/[id]		31	0	0	4	0	1	4	4	0	0	6	nej		0
+/salary/employees/new	owner	390	OPEN	200	/salary/employees/new		34	0	0	5	0	2	5	5	0	0	5	ja	500 /api/salary/tax-tables/kommuner	0
+/salary/runs/[id]	owner	390	OPEN	200	/salary/runs/[id]		14	0	1	0	0	2	1	1	0	0	13	nej	503 /api/extensions/ext/skatteverket/status, 503 /api/extensions/ext/skatteverket/agi/status	0
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	200	/salary/runs/[id]/employees/[id]		48	42	0	0	0	1	0	0	0	0	7	nej		0
+/salary/runs/new	owner	390	OPEN	200	/salary/runs/new		10	0	0	0	0	0	0	0	0	0	4	nej		0
+/sandbox	owner	390	OPEN	200	/sandbox		1	0	0	0	0	0	0	0	0	0	3	nej		0
+/settings	owner	390	REDIRECT	200	/settings/company		0	0	0	0	0	0	0	0		0	11	nej		0
+/settings/[[...section]]	owner	390	OPEN	200	/settings		14	0	0	0	0	2	0	0	0	0	15	nej		0
+/settings/account	owner	390	OPEN	200	/settings/account		24	1	0	0	0	2	1	1	0	0	8	nej		0
+/settings/agent-memory	owner	390	REDIRECT	200	/settings/assistant		0	0	0	0	0	0	0	0		0	5	nej		0
+/settings/agent-skills	owner	390	REDIRECT	200	/settings/assistant		0	0	0	0	0	0	0	0		0	5	nej		0
+/settings/api	owner	390	OPEN	200	/settings/api		7	0	0	0	0	1	1	1	0	1	4	nej		0
+/settings/assistant	owner	390	OPEN	200	/settings/assistant		14	0	0	0	0	1	3	2	0	0	7	nej		0
+/settings/automation	owner	390	OPEN	200	/settings/automation		18	0	4	0	0	6	5	5	0	0	3	nej		0
+/settings/backup	owner	390	REDIRECT	200	/import		0	0	0	0	0	0	0	0		0	8	nej		0
+/settings/bankid	owner	390	OPEN	200	/settings/bankid		4	0	0	0	0	0	1	1	0	0	3	nej		0
+/settings/banking	owner	390	OPEN	200	/settings/banking		11	0	0	0	0	0	1	1	0	0	6	nej		0
+/settings/billing	owner	390	OPEN	200	/settings/billing		6	1	0	0	0	0	1	1	0	0	2	nej		0
+/settings/bookkeeping	owner	390	OPEN	200	/settings/bookkeeping		26	1	0	1	0	4	13	13	0	0	5	nej		0
+/settings/company	owner	390	OPEN	200	/settings/company		27	3	2	1	0	1	2	2	0	0	9	nej		0
+/settings/company-profile	owner	390	REDIRECT	200	/settings/company		0	0	0	0	0	0	0	0		0	11	nej		0
+/settings/integrations	owner	390	OPEN	200	/settings/integrations		10	0	0	0	0	6	1	1	0	0	9	nej		0
+/settings/invoicing	owner	390	OPEN	200	/settings/invoicing		26	0	7	0	0	7	1	1	0	0	5	nej		0
+/settings/salary	owner	390	OPEN	200	/settings/salary		8	0	3	0	0	0	1	1	0	0	3	nej		0
+/settings/skatteverket	owner	390	REDIRECT	200	/settings/tax		0	0	0	0	0	0	0	0		0	8	nej	503 /api/extensions/ext/skatteverket/status	0
+/settings/tax	owner	390	OPEN	200	/settings/tax		15	0	1	1	0	3	2	2	0	0	6	nej	503 /api/extensions/ext/skatteverket/status	0
+/settings/team	owner	390	OPEN	200	/settings/team		4	0	0	0	0	0	1	1	0	0	3	nej		0
+/settings/templates	owner	390	OPEN	200	/settings/templates		33	0	0	0	0	0	1	1	0	0	4	nej		0
+/settings/webhooks	owner	390	OPEN	200	/settings/webhooks		9	1	1	0	0	1	2	2	0	0	3	nej		0
+/skattekonto	owner	390	OPEN	200	/skattekonto		8	0	0	0	0	0	2	2	171	0	4	nej	503 /api/extensions/ext/skatteverket/skattekonto/saldo, 503 /api/extensions/ext/skatteverket/skattekonto/transaktioner	0
+/skatteverket	owner	390	OPEN	200	/skatteverket		7	0	0	0	0	0	0	0	0	0	4	nej		0
+/supplier-invoices	owner	390	OPEN	200	/supplier-invoices		12	0	0	0	1	0	3	3	0	0	9	nej		0
+/supplier-invoices/[id]	owner	390	OPEN	200	/supplier-invoices/[id]		9	0	0	0	0	5	0	0	0	0	7	nej		0
+/supplier-invoices/new	owner	390	OPEN	200	/supplier-invoices/new		23	0	4	2	0	2	3	3	0	0	6	nej		0
+/suppliers	owner	390	OPEN	200	/suppliers		1005	0	0	0	0	0	0	0	0	0	11	nej		0
+/suppliers/[id]	owner	390	OPEN	200	/suppliers/[id]		9	0	0	0	0	1	0	0	0	0	8	nej		0
+/transactions	owner	390	OPEN	200	/transactions		14	0	0	0	0	0	3	3	0	0	12	nej	503 /api/extensions/ext/skatteverket/skattekonto/transaktioner	0
+/villkor/godkann	owner	390	REDIRECT	200	/		0	0	0	0	0	0	0	0		0	8	nej		0
+/year-end	owner	390	OPEN	200	/year-end		7	0	0	0	0	0	0	0	0	0	4	nej		0
+/	public	390	OPEN	200	/		40	0	0	0	1	23	0	0	0	0	10	nej		0
+/allmanna-villkor	public	390	OPEN	200	/allmanna-villkor		23	0	0	0	0	20	0	0	0	0	5	nej		0
+/angerratt	public	390	OPEN	200	/angerratt		23	0	0	0	0	20	0	0	0	0	5	nej		0
+/bankgiro	public	390	OPEN	200	/bankgiro		24	0	0	0	0	19	0	0	0	0	9	nej		0
+/boka-demo	public	390	OPEN	200	/boka-demo		24	0	0	0	0	19	0	0	0	0	5	nej		0
+/bokforing	public	390	OPEN	200	/bokforing		24	0	0	0	0	19	0	0	0	0	10	nej		0
+/bokslut	public	390	OPEN	200	/bokslut		24	0	0	0	0	19	0	0	0	0	9	nej		0
+/bokslut/villkor	public	390	OPEN	200	/bokslut/villkor		22	0	0	0	0	19	0	0	0	0	5	nej		0
+/byra	public	390	OPEN	200	/byra		24	0	0	0	0	19	0	0	0	0	10	nej		0
+/confirm-email	public	390	OPEN	200	/confirm-email		7	0	0	0	0	4	0	0	0	0	10	nej		0
+/cookies	public	390	OPEN	200	/cookies		23	0	0	0	0	20	0	0	0	0	5	nej		0
+/dashboard	public	390	OPEN	200	/dashboard		40	0	0	0	1	23	0	0	0	0	9	nej		0
+/docs/api	public	390	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/changelog	public	390	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/connect-claude	public	390	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/cookbook/[slug]	public	390	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/errors	public	390	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/reference	public	390	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/reference/[slug]	public	390	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/versioning	public	390	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/docs/api/webhooks	public	390	EXTERNAL	308	docs.nordklart.se		0	0	0	0	0	0	0	0		0	0			0
+/dpa	public	390	OPEN	200	/dpa		1	0	0	0	0	1	0	0	0	0	0	nej		0
+/forgot-password	public	390	OPEN	200	/forgot-password		7	0	0	0	0	4	0	0	0	0	10	nej		0
+/integritetspolicy	public	390	OPEN	200	/integritetspolicy		23	0	0	0	0	20	0	0	0	0	5	nej		0
+/invite/[token]	public	390	OPEN	200	/invite/[token]		0	0	0	0	0	0	0	0	0	0	3	nej	404 /api/team/accept	0
+/invoice-action/[token]	public	390	REDIRECT	200	/login		0	0	0	0	0	0	0	0		0	12	nej		0
+/kontakt	public	390	OPEN	200	/kontakt		27	0	0	0	0	20	0	0	0	0	0	nej		0
+/login	public	390	OPEN	200	/login		9	0	0	0	0	5	0	0	0	0	12	nej		0
+/om-oss	public	390	OPEN	200	/om-oss		23	0	0	0	0	20	0	0	0	0	5	nej		0
+/personuppgifter	public	390	OPEN	200	/personuppgifter		23	0	0	0	0	20	0	0	0	0	5	nej		0
+/personuppgiftsbitradesavtal	public	390	OPEN	200	/personuppgiftsbitradesavtal		1	0	0	0	0	1	0	0	0	0	0	nej		0
+/priser	public	390	OPEN	200	/priser		6	0	0	0	0	0	0	0	0	0	0	nej		0
+/prisvillkor	public	390	OPEN	200	/prisvillkor		23	0	0	0	0	20	0	0	0	0	5	nej		0
+/privacy	public	390	OPEN	200	/privacy		1	0	0	0	0	1	0	0	0	0	0	nej		0
+/register	public	390	OPEN	200	/register		23	0	0	0	1	7	0	0	0	0	0	nej		0
+/reset-password	public	390	OPEN	200	/reset-password		7	0	0	0	0	4	0	0	0	0	0	nej		0
+/systemdokumentation	public	390	OPEN	200	/systemdokumentation		22	0	0	0	0	19	0	0	0	0	5	nej		0
+/app	viewer	390	OPEN	200	/app		8	0	0	0	0	0	0	0	0	0	1	nej		0
+/articles	viewer	390	OPEN	200	/articles		1005	1	0	0	0	0	0	0	0	0	13	nej		0
+/bookkeeping	viewer	390	OPEN	200	/bookkeeping		56	1	2	0	0	21	2	2	0	0	28	nej		0
+/customers	viewer	390	OPEN	200	/customers		1005	1	0	0	0	0	0	0	0	0	13	nej		0
+/invoices	viewer	390	OPEN	200	/invoices		12	1	1	0	0	0	1	1	0	0	14	nej		0
+/reports	viewer	390	OPEN	200	/reports		4	0	1	0	0	0	1	1	0	0	3	nej		0
+/salary	viewer	390	OPEN	200	/salary		5	0	1	0	0	1	0	0	0	0	16	nej		0
+/settings/account	viewer	390	OPEN	200	/settings/account		22	0	0	0	0	2	1	1	0	0	8	nej		0
+/transactions	viewer	390	OPEN	200	/transactions		13	1	0	0	0	0	3	3	0	0	12	nej	503 /api/extensions/ext/skatteverket/skattekonto/transaktioner	0

@@ -46,7 +46,7 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     const { data, error } = await supabase
       .from('salary_worked_days')
-      .select('id, work_date, hours, notes, salary_run_employee_id, created_at, updated_at')
+      .select('id, work_date, hours, start_time, end_time, notes, salary_run_employee_id, created_at, updated_at')
       .eq('company_id', companyId)
       .eq('employee_id', employeeId)
       .gte('work_date', query.data.from)
@@ -86,37 +86,16 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
     if (!validation.success) return validation.response
     const body = validation.data
 
-    // Upsert via DELETE+INSERT on the natural key (employee, date). Worked days
-    // have one row per date — re-marking overwrites. Mirrors the absence route's
-    // pattern so behaviour stays predictable across the two calendars.
-    const { error: deleteError } = await supabase
-      .from('salary_worked_days')
-      .delete()
-      .eq('company_id', companyId)
-      .eq('employee_id', employeeId)
-      .eq('work_date', body.work_date)
-
-    if (deleteError) {
-      return NextResponse.json({ error: deleteError.message }, { status: 500 })
-    }
-
-    const { data, error } = await supabase
-      .from('salary_worked_days')
-      .insert({
-        company_id: companyId,
-        employee_id: employeeId,
-        work_date: body.work_date,
-        hours: body.hours,
-        notes: body.notes ?? null,
-        salary_run_employee_id: body.salary_run_employee_id ?? null,
-      })
-      .select()
-      .single()
+    const { data, error } = await supabase.rpc('save_salary_day', {
+      p_company_id: companyId, p_employee_id: employeeId, p_hours: body.hours,
+      p_notes: body.notes ?? null, p_run_employee_id: body.salary_run_employee_id ?? null,
+      p_date: body.work_date, p_start: body.start_time ?? null, p_end: body.end_time ?? null,
+    })
 
     if (error) {
       // The 24h cap trigger raises check_violation when worked + absence > 24h
       // for the same date. Surface a clean 409 with a Swedish message.
-      if (error.message?.includes('Total tid') || error.code === '23514') {
+      if (error.message?.includes('Total tid') || error.code === '23514' || error.code === '22023') {
         return NextResponse.json({ error: error.message }, { status: 409 })
       }
       return NextResponse.json({ error: error.message }, { status: 500 })

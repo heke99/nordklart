@@ -1,3 +1,6 @@
+import { reverseAccrualsAfterCredit } from '@/lib/bookkeeping/accruals/service'
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { creditAmounts, creditItemsFor } from '@/lib/invoices/credit-note'
 /**
  * POST /api/v1/companies/{companyId}/invoices/{id}/credit
  *
@@ -41,13 +44,13 @@ const CreditNoteRequest = z.object({
 })
 
 const ORIGINAL_INVOICE_COLUMNS =
-  'id, invoice_number, customer_id, invoice_date, due_date, delivery_date, status, currency, exchange_rate, exchange_rate_date, subtotal, subtotal_sek, vat_amount, vat_amount_sek, total, total_sek, vat_treatment, vat_rate, moms_ruta, your_reference, our_reference, notes, reverse_charge_text, credited_invoice_id, document_type'
+  'id, invoice_number, customer_id, invoice_date, due_date, delivery_date, status, currency, exchange_rate, exchange_rate_date, subtotal, subtotal_sek, vat_amount, vat_amount_sek, total, total_sek, vat_treatment, vat_rate, moms_ruta, your_reference, our_reference, notes, reverse_charge_text, credited_invoice_id, document_type, sale_type, ore_rounding, deduction_total'
 
 const CREDIT_NOTE_RESPONSE_COLUMNS =
   'id, invoice_number, customer_id, invoice_date, due_date, delivery_date, status, currency, exchange_rate, exchange_rate_date, subtotal, subtotal_sek, vat_amount, vat_amount_sek, total, total_sek, vat_treatment, vat_rate, moms_ruta, your_reference, our_reference, notes, reverse_charge_text, credited_invoice_id, document_type, paid_at, paid_amount, remaining_amount, created_at, updated_at'
 
 const ORIGINAL_ITEMS_COLUMNS =
-  'sort_order, description, quantity, unit, unit_price, line_total, vat_rate, vat_amount'
+  'sort_order, description, quantity, unit, unit_price, line_total, vat_rate, vat_amount, line_type, revenue_account, article_id, accrual_period_start, accrual_period_end, accrual_balance_account, deduction_amount'
 
 const CreditNoteCreated = z.object({
   id: z.string().uuid(),
@@ -98,7 +101,7 @@ registerEndpoint({
   reversible: false,
   dryRunSupported: true,
   request: { body: CreditNoteRequest },
-  response: { success: CreditNoteCreated },
+  response: { status: 201, success: CreditNoteCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string }> }>(
@@ -213,13 +216,8 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       })
     }
 
-    const today = new Date().toISOString().split('T')[0]
+    const today = stockholmToday()
     const creditNoteNumber = `KR-${original.invoice_number ?? original.id.slice(0, 8)}`
-    const negate = (n: number | null | undefined): number =>
-      n == null ? 0 : -Math.abs(n)
-    const negateNullable = (n: number | null | undefined): number | null =>
-      n == null ? null : -Math.abs(n)
-
     // Compute credit-note items + totals up front (used in both dry-run and commit).
     const creditNoteRow = {
       user_id: ctx.userId,
@@ -232,12 +230,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       currency: original.currency,
       exchange_rate: original.exchange_rate ?? null,
       exchange_rate_date: original.exchange_rate_date ?? null,
-      subtotal: negate(original.subtotal),
-      subtotal_sek: negateNullable(original.subtotal_sek),
-      vat_amount: negate(original.vat_amount),
-      vat_amount_sek: negateNullable(original.vat_amount_sek),
-      total: negate(original.total),
-      total_sek: negateNullable(original.total_sek),
+      ...creditAmounts(original),
       vat_treatment: original.vat_treatment,
       vat_rate: original.vat_rate,
       moms_ruta: original.moms_ruta,
@@ -250,32 +243,15 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       document_type: 'invoice' as const,
     }
 
-    const creditNoteItems = (original.items ?? []).map((item) => ({
-      sort_order: item.sort_order,
-      description: item.description,
-      quantity: -Math.abs(item.quantity),
-      unit: item.unit,
-      unit_price: item.unit_price,
-      line_total: -Math.abs(item.line_total),
-      // Credit-note VAT must mirror the ORIGINAL invoice's VAT (ML 17 kap
-      // 24 §). Legacy items without a per-line rate inherit the invoice-level
-      // rate — never a blind 0%.
-      vat_rate: item.vat_rate ?? original.vat_rate ?? 0,
-      vat_amount: -(
-        item.vat_amount != null
-          ? Math.abs(item.vat_amount)
-          : Math.round(
-              Math.abs(item.line_total) * ((item.vat_rate ?? original.vat_rate ?? 0) / 100) * 100,
-            ) / 100
-      ),
-    }))
+    const creditNoteItems = creditItemsFor(original)
 
     // Fetch settings for accounting method + entity type.
-    const { data: settings } = await ctx.supabase
+    const { data: settings, error: settingsError } = await ctx.supabase
       .from('company_settings')
       .select('accounting_method, entity_type')
       .eq('company_id', ctx.companyId!)
       .maybeSingle()
+    if (settingsError) return v1ErrorResponse(settingsError, ctx.log, { requestId: ctx.requestId })
     const accountingMethod =
       ((settings as { accounting_method?: string } | null)?.accounting_method ??
         'accrual') as AccountingMethod
@@ -372,6 +348,8 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
           refreshedCreditNote,
           entityType,
           original.customer?.name,
+          undefined,
+          original,
         )
         if (!entry) throw new Error('Ingen verifikation skapades (saknas ett öppet räkenskapsår?).')
         journalEntryId = entry.id
@@ -427,6 +405,10 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         code: 'ORIGINAL_NOT_FLIPPED',
         message: 'Credit note was created but the original invoice could not be marked credited. Reconcile manually.',
       })
+    }
+
+    if (journalEntryId) {
+      warnings.push(...await reverseAccrualsAfterCredit(ctx.supabase, ctx.companyId!, ctx.userId, { invoiceId: original.id }, today))
     }
 
     // Step 5: emit credit_note.created (existing event in the bus). The

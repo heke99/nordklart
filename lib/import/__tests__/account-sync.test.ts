@@ -301,6 +301,23 @@ describe('syncMappedAccounts — create pass', () => {
 })
 
 describe('syncMappedAccounts — rename pass', () => {
+  it('F17 preserves an existing name for a SIE fallback while applying a real account name', async () => {
+    const { supabase, updates } = buildCapturingSupabase({
+      existingAccounts: [
+        { account_number: '1930', account_name: 'Eget banknamn' },
+        { account_number: '1932', account_name: 'Konto 1932' },
+      ],
+    })
+    const result = await run(supabase, [
+      mapping({ sourceAccount: '1930', targetAccount: '1930', sourceName: 'Konto 1930' }),
+      mapping({ sourceAccount: '1932', targetAccount: '1932', sourceName: 'Konto 1932 Sparkonto' }),
+    ])
+    expect(updates).toHaveLength(1)
+    expect(result.renamedAccounts).toEqual([
+      { accountNumber: '1932', from: 'Konto 1932', to: 'Konto 1932 Sparkonto' },
+    ])
+  })
+
   it('renames an existing account whose name differs from the file (K1-seeded default)', async () => {
     const basName = getBASReference('1930')!.account_name
     const { supabase, inserts, updates } = buildCapturingSupabase({

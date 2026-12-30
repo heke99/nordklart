@@ -401,6 +401,7 @@ const SIE_STEP_LABELS: Record<ImportWizardStep, string> = {
 }
 
 function SIEImportWizard() {
+  const { confirm, dialogProps } = useDestructiveConfirm()
   const { toast } = useToast()
 
   const [step, setStep] = useState<ImportWizardStep>('upload')
@@ -492,6 +493,25 @@ function SIEImportWizard() {
         return
       }
 
+      if (data.retryArchiveId) {
+        const accepted = await confirm({
+          title: 'Slutför arkiveringen',
+          description: 'Verifikationerna är redan bokförda. Vill du arkivera originalfilen utan att skapa nya verifikationer?',
+          confirmLabel: 'Arkivera originalfil',
+          variant: 'warning',
+        })
+        if (!accepted) return
+        const archive = new FormData()
+        archive.append('parseSessionId', data.parseSessionId)
+        archive.append('options', JSON.stringify({ retryArchiveId: data.retryArchiveId }))
+        const restored = await fetch('/api/import/sie/execute', { method: 'POST', body: archive })
+        const result = await restored.json()
+        if (!restored.ok || !result.archiveRestored) throw new Error(getErrorMessage(result))
+        setFile(null)
+        toast({ title: 'Originalfilen har arkiverats', description: 'Inga nya verifikationer skapades.' })
+        return
+      }
+
       setParsed({
         header: data.parsed.header,
         accounts: data.parsed.accounts,
@@ -533,7 +553,7 @@ function SIEImportWizard() {
     } finally {
       setIsLoading(false)
     }
-  }, [toast])
+  }, [toast, confirm])
 
   const handleUndo = useCallback(async (importId: string) => {
     setIsLoading(true)
@@ -622,13 +642,25 @@ function SIEImportWizard() {
     setIsCreatingAccounts(true)
 
     try {
-      const res = await fetch('/api/import/sie/create-accounts', {
+      const create = (confirmCustomAccounts: boolean) => fetch('/api/import/sie/create-accounts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accounts: missingAccounts }),
+        body: JSON.stringify({ accounts: missingAccounts, confirmCustomAccounts }),
       })
-
-      const data = await res.json()
+      let res = await create(false)
+      let data = await res.json()
+      const custom: { number: string; normal_balance: string }[] | undefined = data?.error?.details?.customAccounts
+      if (res.status === 409 && custom?.length) {
+        const accepted = await confirm({
+          title: 'Bekräfta egna konton utanför BAS',
+          description: custom.map(a => `${a.number} (${a.normal_balance === 'debit' ? 'debet' : 'kredit'})`).join(', '),
+          confirmLabel: 'Skapa konton',
+          variant: 'warning',
+        })
+        if (!accepted) return
+        res = await create(true)
+        data = await res.json()
+      }
 
       if (!res.ok) {
         toast({ title: 'Kunde inte skapa konton', description: getErrorMessage(data), variant: 'destructive' })
@@ -668,7 +700,7 @@ function SIEImportWizard() {
     } finally {
       setIsCreatingAccounts(false)
     }
-  }, [missingAccounts, toast])
+  }, [missingAccounts, toast, confirm])
 
   const handleExecuteImport = useCallback(async (options: ImportExecuteOptions) => {
     if (!file || !parseSessionId) {
@@ -776,6 +808,7 @@ function SIEImportWizard() {
         </CardContent>
       </Card>
 
+      <DestructiveConfirmDialog {...dialogProps} />
       {step === 'upload' && <SIEUploadStep onFileSelect={handleFileSelect} isLoading={isLoading} error={error} errorType={errorType} validationErrors={validationErrors} validationWarnings={validationWarnings} duplicateImportId={duplicateImportId} onReplace={handleReplace} isReplacing={isReplacing} />}
       {step === 'preview' && preview && (
         <SIEPreviewStep preview={preview} issues={issues} missingAccounts={missingAccounts}
@@ -820,6 +853,7 @@ function OpeningBalanceFlow() {
   const [editedRows, setEditedRows] = useState<{
     id: string; account_number: string; account_name: string
     debit_amount: number; credit_amount: number
+    validation_errors: string[]; bas_match: string | null
   }[]>([])
   const [executeResult, setExecuteResult] = useState<OpeningBalanceExecuteResult | null>(null)
 
@@ -853,6 +887,7 @@ function OpeningBalanceFlow() {
       }
 
       const result: OpeningBalanceParseResult = data.data
+      setEditedRows([])
       setParseResult(result)
 
       if (result.rows.length === 0) {
@@ -901,6 +936,7 @@ function OpeningBalanceFlow() {
         return
       }
 
+      setEditedRows([])
       setParseResult(data.data)
       setObStep('edit')
     } catch (err) {
@@ -1018,6 +1054,7 @@ function OpeningBalanceFlow() {
       {obStep === 'edit' && parseResult && (
         <OpeningBalanceEditStep
           rows={parseResult.rows}
+          editedRows={editedRows}
           onContinue={handleEditContinue}
           onBack={() => {
             if (needsMapping) {
@@ -2049,7 +2086,7 @@ export default function ImportPage() {
                 </p>
                 <div className="flex flex-wrap gap-1.5 mt-2.5">
                   {['CSV', 'OFX', 'SEB', 'Swedbank', 'Nordea'].map(fmt => (
-                    <span key={fmt} className="text-[11px] text-muted-foreground/80 bg-muted/80 px-1.5 py-0.5 rounded leading-none">
+                    <span key={fmt} className="text-[11px] text-muted-foreground bg-muted/80 px-1.5 py-0.5 rounded leading-none">
                       {fmt}
                     </span>
                   ))}
@@ -2088,7 +2125,7 @@ export default function ImportPage() {
                     { key: 'customers', label: t('csv_chip_customers') },
                     { key: 'suppliers', label: t('csv_chip_suppliers') },
                   ].map(chip => (
-                    <span key={chip.key} className="text-[11px] text-muted-foreground/80 bg-muted/80 px-1.5 py-0.5 rounded leading-none">
+                    <span key={chip.key} className="text-[11px] text-muted-foreground bg-muted/80 px-1.5 py-0.5 rounded leading-none">
                       {chip.label}
                     </span>
                   ))}
@@ -2121,7 +2158,7 @@ export default function ImportPage() {
                 </p>
                 <div className="flex flex-wrap gap-1.5 mt-2.5">
                   {['SIE4', '.se', '.si'].map(fmt => (
-                    <span key={fmt} className="text-[11px] text-muted-foreground/80 bg-muted/80 px-1.5 py-0.5 rounded leading-none">
+                    <span key={fmt} className="text-[11px] text-muted-foreground bg-muted/80 px-1.5 py-0.5 rounded leading-none">
                       {fmt}
                     </span>
                   ))}

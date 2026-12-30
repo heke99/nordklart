@@ -16,9 +16,8 @@
  * its own (still-active) accrual JE.
  *
  * Remediation per affected payment:
- *   1. reverseEntry(payment_je)  — storno cancels Dr 1930 / Cr 30xx / Cr 26xx
- *   2. createInvoicePaymentJournalEntry — posts the correct Dr 1930 / Cr 1510
- *   3. Re-link invoice_payments + transactions to the new JE
+ *   correct_cash_invoice_payment locks, reverses, clears and relinks the original
+ *   payment in one transaction. Normal reversal sync would delete the payment.
  *
  * Net effect on the books: 30xx and 26xx are restored to their correct
  * (single-count) amounts, 1510 is cleared, 1930 nets to a single debit,
@@ -28,10 +27,8 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
-import { reverseEntry } from '@/lib/bookkeeping/engine'
-import { createInvoicePaymentJournalEntry } from '@/lib/bookkeeping/invoice-entries'
+import { createServiceClient } from '@/lib/supabase/server'
 import { ensureInitialized } from '@/lib/init'
-import type { Invoice } from '@/types'
 
 ensureInitialized()
 
@@ -127,7 +124,7 @@ export const GET = withRouteContext(
   },
 )
 
-const PostSchema = z.object({
+const PostSchema = z.strictObject({
   // Either a single payment to fix, or omit to fix all currently detected.
   payment_id: z.string().uuid().optional(),
 })
@@ -141,7 +138,7 @@ export const POST = withRouteContext(
     try {
       body = await request.json()
     } catch {
-      body = {}
+      return errorResponseFromCode('VALIDATION_ERROR', log, { requestId })
     }
     const parsed = PostSchema.safeParse(body)
     if (!parsed.success) {
@@ -171,65 +168,26 @@ export const POST = withRouteContext(
       error?: string
     }> = []
 
+    const service = createServiceClient()
     for (const t of targets) {
       try {
-        // Storno the wrong cash entry. This reverses Dr 1930 / Cr 30xx / Cr
-        // 26xx by posting the mirror, restoring revenue + VAT to their pre-
-        // match (correctly-counted-once) state.
-        const storno = await reverseEntry(supabase, companyId!, user.id, t.payment_journal_entry_id)
-
-        // Re-fetch the invoice so we have currency / exchange rate metadata
-        // for the clearing entry. Customer name is best-effort.
-        const { data: inv, error: invErr } = await supabase
-          .from('invoices')
-          .select('*, customer:customers(name)')
-          .eq('id', t.invoice_id)
-          .eq('company_id', companyId)
-          .single()
-        if (invErr || !inv) throw invErr ?? new Error('invoice missing')
-
-        const clearing = await createInvoicePaymentJournalEntry(
-          supabase,
-          companyId!,
-          user.id,
-          inv as Invoice,
-          t.payment_date,
-          undefined,
-          (inv.customer as { name?: string } | null)?.name ?? t.counterparty_name ?? undefined,
-          t.amount,
-        )
-        if (!clearing) throw new Error('clearing entry creation returned null')
-
-        // Re-link the invoice_payments row to the new (correct) JE.
-        const { error: relinkPayErr } = await supabase
-          .from('invoice_payments')
-          .update({ journal_entry_id: clearing.id })
-          .eq('id', t.payment_id)
-          .eq('company_id', companyId)
-        if (relinkPayErr) throw relinkPayErr
-
-        // Re-link the transaction too, so /transactions reflects the correct
-        // voucher when the user clicks through.
-        if (t.transaction_id) {
-          const { error: relinkTxErr } = await supabase
-            .from('transactions')
-            .update({ journal_entry_id: clearing.id })
-            .eq('id', t.transaction_id)
-            .eq('company_id', companyId)
-          if (relinkTxErr) {
-            log.warn('failed to relink transaction; voucher chain still correct via payment row', {
-              transactionId: t.transaction_id,
-              error: relinkTxErr.message,
-            })
-          }
+        const { data, error } = await service.rpc('correct_cash_invoice_payment', {
+          p_company_id: companyId,
+          p_actor_user_id: user.id,
+          p_payment_id: t.payment_id,
+          p_original_id: t.payment_journal_entry_id,
+        })
+        if (error || !data?.storno_journal_entry_id || !data?.new_journal_entry_id) {
+          log.warn('cash correction refused', { paymentId: t.payment_id, code: error?.code })
+          throw new Error('Rättelsen kunde inte genomföras. Kontrollera period, betalning, valuta och bankkoppling.')
         }
 
         results.push({
           payment_id: t.payment_id,
           ok: true,
           old_journal_entry_id: t.payment_journal_entry_id,
-          storno_journal_entry_id: storno.id,
-          new_journal_entry_id: clearing.id,
+          storno_journal_entry_id: data.storno_journal_entry_id,
+          new_journal_entry_id: data.new_journal_entry_id,
         })
       } catch (err) {
         log.error('remediation failed for payment', err as Error, { paymentId: t.payment_id })

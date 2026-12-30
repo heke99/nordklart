@@ -175,9 +175,13 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
       .select('*')
       .eq('id', input.customer_id)
       .eq('company_id', companyId!)
+      .is('archived_at', null)
       .single()
 
-    if (customerError || !customer) {
+    if (customerError && customerError.code !== 'PGRST116') {
+      return errorResponse(customerError, ctxLog, { requestId })
+    }
+    if (!customer) {
       return errorResponseFromCode('INVOICE_CUSTOMER_NOT_FOUND', ctxLog, {
         requestId,
         details: { customerId: input.customer_id },
@@ -199,10 +203,6 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
       return errorResponseFromCode(build.code, ctxLog, { requestId, details: build.details })
     }
 
-    // Update the draft row. invoice_number + status are intentionally NOT in
-    // build.invoiceFields, so they are preserved. The .eq('status','draft')
-    // guard turns a concurrent send/finalize into a 0-row update (race), rather
-    // than silently rewriting a now-issued invoice.
     // Öresavrundning is display-only and optional in the update body. Persist
     // it when the editor sent a value; otherwise strip it so a partial update
     // can't reset a draft's stored flag (build defaults an absent flag to null).
@@ -213,58 +213,35 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
             return rest
           })()
         : build.invoiceFields
-    const { data: updated, error: updateError } = await supabase
-      .from('invoices')
-      .update({ ...updateFields, updated_at: new Date().toISOString() })
-      .eq('id', id)
-      .eq('company_id', companyId!)
-      .eq('status', 'draft')
-      .select('id')
-
+    // A row failure must leave the entire previous draft intact.
+    const { data: updated, error: updateError } = await supabase.rpc('replace_invoice_draft', {
+      p_company_id: companyId!,
+      p_invoice_id: id,
+      p_fields: updateFields,
+      p_items: build.items,
+    })
     if (updateError) {
-      ctxLog.error('invoice update failed', updateError, { invoiceId: id })
-      return errorResponseFromCode('INVOICE_CREATE_INSERT_FAILED', ctxLog, {
-        requestId,
-        details: { pgCode: updateError.code, pgMessage: updateError.message },
-      })
+      if (updateError.message === 'INVOICE_CREATE_REVENUE_ACCOUNT_INVALID') {
+        return errorResponseFromCode('INVOICE_CREATE_REVENUE_ACCOUNT_INVALID', ctxLog, { requestId })
+      }
+      if (updateError.message === 'INVOICE_REFERENCE_INVALID') {
+        return errorResponseFromCode('VALIDATION_ERROR', ctxLog, { requestId })
+      }
+      ctxLog.error('invoice draft replacement failed', updateError, { invoiceId: id })
+      return errorResponseFromCode('INVOICE_CREATE_ITEMS_FAILED', ctxLog, { requestId })
     }
-    if (!updated || updated.length === 0) {
+    if (!updated) {
       return errorResponseFromCode('INVOICE_UPDATE_NOT_DRAFT', ctxLog, { requestId })
     }
 
-    // Replace line items wholesale. A draft has no journal entry or linked docs,
-    // so delete + reinsert is safe and lets the user add / remove / reorder rows
-    // freely. invoice_items cascade nothing else.
-    const { error: deleteItemsError } = await supabase
-      .from('invoice_items')
-      .delete()
-      .eq('invoice_id', id)
-
-    if (deleteItemsError) {
-      ctxLog.error('invoice items delete failed on update', deleteItemsError, { invoiceId: id })
-      return errorResponseFromCode('INVOICE_CREATE_ITEMS_FAILED', ctxLog, {
-        requestId,
-        details: { pgCode: deleteItemsError.code, pgMessage: deleteItemsError.message },
-      })
-    }
-
-    const itemsToInsert = build.items.map((item) => ({ ...item, invoice_id: id }))
-    const { error: itemsError } = await supabase.from('invoice_items').insert(itemsToInsert)
-
-    if (itemsError) {
-      ctxLog.error('invoice items insert failed on update', itemsError, { invoiceId: id })
-      return errorResponseFromCode('INVOICE_CREATE_ITEMS_FAILED', ctxLog, {
-        requestId,
-        details: { pgCode: itemsError.code, pgMessage: itemsError.message },
-      })
-    }
-
-    const { data: completeInvoice } = await supabase
+    const { data: completeInvoice, error: reloadError } = await supabase
       .from('invoices')
       .select('*, customer:customers(*), items:invoice_items(*)')
       .eq('id', id)
+      .eq('company_id', companyId!)
       .single()
 
+    if (reloadError) return errorResponse(reloadError, ctxLog, { requestId })
     return NextResponse.json({ data: completeInvoice })
   },
   { requireWrite: true },

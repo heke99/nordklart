@@ -98,7 +98,12 @@ export default function PrivacyPolicyPage() {
               enligt GDPR Art. 28.
             </p>
 
-            <div className="overflow-x-auto mt-4">
+            <div
+              role="region"
+              aria-label="Underbiträden"
+              tabIndex={0}
+              className="mt-4 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
               <table className="min-w-full text-sm">
                 <thead>
                   <tr className="border-b">

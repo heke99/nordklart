@@ -33,6 +33,7 @@ function lineRow(opts: {
   status?: 'draft' | 'posted' | 'reversed'
 }) {
   return {
+    id: 'line-' + opts.entryId,
     debit_amount: opts.debit ?? 0,
     credit_amount: opts.credit ?? 0,
     journal_entries: {
@@ -52,11 +53,42 @@ function lineRow(opts: {
 // ──────────────────────────────────────────────────────────────────────
 
 describe('findMatchCandidates', () => {
+  it('finds candidate 51 after excluding 50 linked vouchers on the first page', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    const first = Array.from({ length: 50 }, (_, i) => lineRow({ entryId: 'old-' + i, debit: 5000 }))
+    enqueue({ data: txRow() })
+    enqueue({ data: first, count: 51 })
+    enqueue({ data: [lineRow({ entryId: 'available', debit: 5000 })], count: 51 })
+    enqueue({ data: first.map((line,i) => ({ id: 'link-' + i, journal_entry_id: line.journal_entries.id })), count: 50 })
+    const { candidates } = await findMatchCandidates(supabase as never, COMPANY, TX_ID)
+    expect(candidates.map(c => c.journal_entry_id)).toEqual(['available'])
+  })
+
+  it('ranks the whole set before limiting the dialog to 25 candidates', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: txRow() })
+    enqueue({ count: 51, data: Array.from({ length: 50 }, (_, i) =>
+      lineRow({ entryId: 'far-' + i, debit: 5000, entryDate: '2026-03-08' })) })
+    enqueue({ count: 51, data: [lineRow({ entryId: 'same-day', debit: 5000, entryDate: '2026-03-17' })] })
+    enqueue({ data: [], count: 0 })
+    const { candidates } = await findMatchCandidates(supabase as never, COMPANY, TX_ID)
+    expect(candidates).toHaveLength(25)
+    expect(candidates[0].journal_entry_id).toBe('same-day')
+  })
+
+  it('does not present a voucher as free when the link lookup fails', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: txRow() })
+    enqueue({ data: [lineRow({ entryId: 'je-1', debit: 5000 })], count: 1 })
+    enqueue({ error: { message: 'timeout' } })
+    await expect(findMatchCandidates(supabase as never, COMPANY, TX_ID)).rejects.toThrow()
+  })
+
   it('returns candidate verifikat that debits 1630 with matching amount (positive SKV → looks for debit on 1630)', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({ data: txRow() })
-    enqueue({ data: [lineRow({ entryId: 'je-1', debit: 5000, credit: 0 })] })
-    enqueue({ data: [] }) // no already-linked
+    enqueue({ count: 1, data: [lineRow({ entryId: 'je-1', debit: 5000, credit: 0 })] })
+    enqueue({ count: 0, data: [] }) // no already-linked
 
     const result = await findMatchCandidates(supabase as never, COMPANY, TX_ID)
     expect(result.candidates).toHaveLength(1)
@@ -70,8 +102,8 @@ describe('findMatchCandidates', () => {
   it('uses credit 1630 lookup when SKV amount is negative (money leaving skattekontot)', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({ data: txRow({ belopp_skatteverket: -8333, transaktionstext: 'Debiterad F-skatt' }) })
-    enqueue({ data: [lineRow({ entryId: 'je-7', debit: 0, credit: 8333 })] })
-    enqueue({ data: [] })
+    enqueue({ count: 1, data: [lineRow({ entryId: 'je-7', debit: 0, credit: 8333 })] })
+    enqueue({ count: 0, data: [] })
 
     const result = await findMatchCandidates(supabase as never, COMPANY, TX_ID)
     expect(result.candidates).toHaveLength(1)
@@ -101,12 +133,13 @@ describe('findMatchCandidates', () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({ data: txRow() })
     enqueue({
+      count: 2,
       data: [
         lineRow({ entryId: 'je-1', debit: 5000, credit: 0 }),
         lineRow({ entryId: 'je-2', debit: 5000, credit: 0 }),
       ],
     })
-    enqueue({ data: [{ journal_entry_id: 'je-1' }] }) // je-1 already linked
+    enqueue({ count: 1, data: [{ id: 'linked', journal_entry_id: 'je-1' }] }) // je-1 already linked
 
     const result = await findMatchCandidates(supabase as never, COMPANY, TX_ID)
     expect(result.candidates.map(c => c.journal_entry_id)).toEqual(['je-2'])
@@ -115,7 +148,7 @@ describe('findMatchCandidates', () => {
   it('returns an empty list when no candidate lines match', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({ data: txRow() })
-    enqueue({ data: [] }) // no candidate lines
+    enqueue({ count: 0, data: [] }) // no candidate lines
 
     const result = await findMatchCandidates(supabase as never, COMPANY, TX_ID)
     expect(result.candidates).toEqual([])
@@ -134,13 +167,14 @@ describe('findMatchCandidates', () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({ data: txRow({ transaktionsdatum: '2026-03-17' }) })
     enqueue({
+      count: 3,
       data: [
         lineRow({ entryId: 'je-far', debit: 5000, entryDate: '2026-03-08' }), // 9 days
         lineRow({ entryId: 'je-close', debit: 5000, entryDate: '2026-03-16' }), // 1 day
         lineRow({ entryId: 'je-mid', debit: 5000, entryDate: '2026-03-12' }), // 5 days
       ],
     })
-    enqueue({ data: [] })
+    enqueue({ count: 0, data: [] })
 
     const result = await findMatchCandidates(supabase as never, COMPANY, TX_ID)
     expect(result.candidates.map(c => c.journal_entry_id)).toEqual([
@@ -156,6 +190,58 @@ describe('findMatchCandidates', () => {
 // ──────────────────────────────────────────────────────────────────────
 
 describe('matchSkattekontoToEntry', () => {
+  const validEntry = {
+    id: 'je-1', status: 'posted', lines: [{ account_number: '1630', debit_amount: 5000, credit_amount: 0 }],
+  }
+
+  it('stops before writing if existing links cannot be checked', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    const queries = vi.spyOn(supabase, 'from')
+    enqueue({ data: txRow() })
+    enqueue({ data: validEntry })
+    enqueue({ error: { message: 'timeout' } })
+    await expect(matchSkattekontoToEntry(supabase as never, COMPANY, TX_ID, 'je-1')).rejects.toThrow()
+    expect(queries).toHaveBeenCalledTimes(3)
+  })
+
+  it('reports a conflict when the transaction was linked by another user before saving', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: txRow() })
+    enqueue({ data: validEntry })
+    enqueue({ data: [], count: 0 })
+    enqueue({ data: null, error: null })
+    await expect(matchSkattekontoToEntry(supabase as never, COMPANY, TX_ID, 'je-1'))
+      .rejects.toMatchObject({ code: 'ALREADY_BOOKED' })
+  })
+
+  it('maps a concurrent claim of the same voucher by another tax transaction to a conflict', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: txRow() })
+    enqueue({ data: validEntry })
+    enqueue({ data: [], count: 0 })
+    enqueue({ error: { code: '23505', message: 'duplicate key' } })
+    await expect(matchSkattekontoToEntry(supabase as never, COMPANY, TX_ID, 'je-1'))
+      .rejects.toMatchObject({ code: 'ENTRY_ALREADY_LINKED' })
+  })
+
+  it('does not present a different database error as a link conflict', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: txRow() })
+    enqueue({ data: validEntry })
+    enqueue({ data: [], count: 0 })
+    enqueue({ error: { code: '57014', message: 'timeout' } })
+    await expect(matchSkattekontoToEntry(supabase as never, COMPANY, TX_ID, 'je-1'))
+      .rejects.toThrow('Kunde inte koppla')
+  })
+
+  it('rejects a cancelled draft even when the amount still matches', async () => {
+    const { supabase, enqueue } = createQueuedMockSupabase()
+    enqueue({ data: txRow() })
+    enqueue({ data: { ...validEntry, status: 'cancelled' } })
+    await expect(matchSkattekontoToEntry(supabase as never, COMPANY, TX_ID, 'je-1'))
+      .rejects.toMatchObject({ code: 'INVALID_CANDIDATE' })
+  })
+
   it('writes the journal_entry_id when the candidate has a valid 1630 line', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({ data: txRow() })
@@ -169,8 +255,8 @@ describe('matchSkattekontoToEntry', () => {
         ],
       },
     })
-    enqueue({ data: null }) // not already linked
-    enqueue({ data: null }) // update result
+    enqueue({ count: 0, data: [] }) // not already linked
+    enqueue({ data: { id: TX_ID, journal_entry_id: 'je-1' } }) // update result
 
     await expect(
       matchSkattekontoToEntry(supabase as never, COMPANY, TX_ID, 'je-1'),
@@ -250,7 +336,7 @@ describe('matchSkattekontoToEntry', () => {
         lines: [{ account_number: '1630', debit_amount: 5000, credit_amount: 0 }],
       },
     })
-    enqueue({ data: { id: 'skv-other' } }) // already linked
+    enqueue({ count: 1, data: [{ id: 'skv-other', journal_entry_id: 'je-1' }] }) // already linked
 
     await expect(
       matchSkattekontoToEntry(supabase as never, COMPANY, TX_ID, 'je-1'),
@@ -266,13 +352,14 @@ describe('findMatchSuggestionsBulk', () => {
   it('returns a suggestion only when exactly one candidate matches per row', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({
+      count: 2,
       data: [
         lineRow({ entryId: 'je-unique', debit: 5000, entryDate: '2026-03-16' }),
         // unrelated different-amount line that should not match
         lineRow({ entryId: 'je-other', debit: 9999, entryDate: '2026-03-16' }),
       ],
     })
-    enqueue({ data: [] }) // none linked
+    enqueue({ data: [], count: 0 }) // none linked
 
     const suggestions = await findMatchSuggestionsBulk(supabase as never, COMPANY, [
       {
@@ -290,12 +377,13 @@ describe('findMatchSuggestionsBulk', () => {
   it('returns no suggestion when there are TWO candidates (ambiguous)', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({
+      count: 2,
       data: [
         lineRow({ entryId: 'je-a', debit: 5000, entryDate: '2026-03-15' }),
         lineRow({ entryId: 'je-b', debit: 5000, entryDate: '2026-03-16' }),
       ],
     })
-    enqueue({ data: [] })
+    enqueue({ data: [], count: 0 })
 
     const suggestions = await findMatchSuggestionsBulk(supabase as never, COMPANY, [
       {
@@ -310,7 +398,7 @@ describe('findMatchSuggestionsBulk', () => {
 
   it('returns no suggestion when zero candidates match', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
-    enqueue({ data: [] })
+    enqueue({ data: [], count: 0 })
 
     const suggestions = await findMatchSuggestionsBulk(supabase as never, COMPANY, [
       {
@@ -342,12 +430,13 @@ describe('findMatchSuggestionsBulk', () => {
   it('skips candidates whose entry_date is outside the per-row ±14 day window', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({
+      count: 1,
       data: [
         // 20 days before the SKV row — too far
         lineRow({ entryId: 'je-far', debit: 5000, entryDate: '2026-02-25' }),
       ],
     })
-    enqueue({ data: [] })
+    enqueue({ data: [], count: 0 })
 
     const suggestions = await findMatchSuggestionsBulk(supabase as never, COMPANY, [
       {
@@ -363,9 +452,10 @@ describe('findMatchSuggestionsBulk', () => {
   it('excludes entries that are already linked to a different SKV row', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({
+      count: 1,
       data: [lineRow({ entryId: 'je-linked', debit: 5000, entryDate: '2026-03-16' })],
     })
-    enqueue({ data: [{ journal_entry_id: 'je-linked' }] })
+    enqueue({ count: 1, data: [{ id: 'linked', journal_entry_id: 'je-linked' }] })
 
     const suggestions = await findMatchSuggestionsBulk(supabase as never, COMPANY, [
       {
@@ -381,12 +471,13 @@ describe('findMatchSuggestionsBulk', () => {
   it('respects sign convention per row: negative SKV needs a credit on 1630', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({
+      count: 1,
       data: [
         // Debit-side line — wrong side for a -8333 SKV row
         lineRow({ entryId: 'je-wrong-side', debit: 8333, entryDate: '2026-03-16' }),
       ],
     })
-    enqueue({ data: [] })
+    enqueue({ data: [], count: 0 })
 
     const suggestions = await findMatchSuggestionsBulk(supabase as never, COMPANY, [
       {

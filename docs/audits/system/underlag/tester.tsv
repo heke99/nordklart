@@ -1,0 +1,671 @@
+Fil	Svit	OK	Fel	Hoppade	Omtest OK	Omtest fel	Omtest hoppade
+lib/__tests__/format.test.ts	unit	12	0	0			—
+lib/__tests__/logger.test.ts	unit	8	0	0			—
+lib/__tests__/money.test.ts	unit	10	0	0			—
+lib/__tests__/utils.test.ts	unit	3	0	0			—
+lib/company-registry/provider.test.ts	unit	3	0	0			—
+lib/company-registry/registry-service.test.ts	unit	3	0	0			—
+scripts/__tests__/atom-discovery.test.ts	unit	5	0	0			—
+scripts/__tests__/generate-skill-bodies.test.ts	unit	5	0	0			—
+components/bookkeeping/__tests__/correction-preview-rows.test.ts	unit	11	0	0			—
+lib/accounting-rules/__tests__/rule-engine.test.ts	unit	5	0	0			—
+lib/agency/__tests__/work-queue.test.ts	unit	6	0	0			—
+lib/agent/__tests__/availability.test.ts	unit	5	0	0			—
+lib/api/__tests__/idempotency.test.ts	unit	11	0	0			—
+lib/api/__tests__/schemas.test.ts	unit	236	0	0			—
+lib/api/__tests__/validate.test.ts	unit	15	0	0			—
+lib/auth/__tests__/api-keys.test.ts	unit	37	0	0			—
+lib/auth/__tests__/auth-callback.test.ts	unit	4	0	0			—
+lib/auth/__tests__/bankid-provider.test.ts	unit	10	0	0			—
+lib/auth/__tests__/bankid.test.ts	unit	14	0	0			—
+lib/auth/__tests__/consent-service.test.ts	unit	15	0	0			—
+lib/auth/__tests__/cron.test.ts	unit	6	0	0			—
+lib/auth/__tests__/has-password.test.ts	unit	6	0	0			—
+lib/auth/__tests__/invite-tokens.test.ts	unit	7	0	0			—
+lib/auth/__tests__/mfa.test.ts	unit	8	0	0			—
+lib/auth/__tests__/oauth-allowlist.test.ts	unit	13	0	0			—
+lib/auth/__tests__/oauth-codes.test.ts	unit	10	0	0			—
+lib/auth/__tests__/rate-limit-durable.test.ts	unit	4	0	0			—
+lib/auth/__tests__/require-auth.test.ts	unit	7	0	0			—
+lib/auth/__tests__/require-write.test.ts	unit	10	0	0			—
+lib/auth/__tests__/route-access.test.ts	unit	4	0	0			—
+lib/auth/__tests__/safe-return-to.test.ts	unit	9	0	0			—
+lib/auth/__tests__/scopes.test.ts	unit	7	0	0			—
+lib/auth/__tests__/session-policy.test.ts	unit	5	0	0			—
+lib/auth/__tests__/webmail-search.test.ts	unit	10	0	0			—
+lib/automation/__tests__/bank-transaction-automation.test.ts	unit	26	0	0			—
+lib/bankgiro/__tests__/luhn.test.ts	unit	32	0	0			—
+lib/billing/__tests__/stripe.test.ts	unit	4	0	0			—
+lib/bokslut/__tests__/accrual-detector.test.ts	unit	11	0	0			—
+lib/bokslut/__tests__/asset-service.test.ts	unit	8	0	0			—
+lib/bokslut/__tests__/bolagsskatt-calculator.test.ts	unit	6	0	0			—
+lib/bokslut/__tests__/depreciation-engine.test.ts	unit	25	0	0			—
+lib/bokslut/__tests__/ef-periodiseringsfond-and-expansionsfond.test.ts	unit	7	0	0			—
+lib/bokslut/__tests__/egenavgifter-calculator.test.ts	unit	6	0	0			—
+lib/bokslut/__tests__/historical-workpapers.test.ts	unit	3	0	0			—
+lib/bokslut/__tests__/k3-framework-dispositions.test.ts	unit	5	0	0			—
+lib/bokslut/__tests__/latent-tax-calculator.test.ts	unit	11	0	0			—
+lib/bokslut/__tests__/overavskrivningar-service.test.ts	unit	13	0	0			—
+lib/bokslut/__tests__/periodiseringsfond-service.test.ts	unit	19	0	0			—
+lib/bokslut/__tests__/rantefordelning-calculator.test.ts	unit	4	0	0			—
+lib/bokslut/__tests__/readiness-aggregator.test.ts	unit	13	0	0			—
+lib/bokslut/__tests__/rounding.test.ts	unit	6	0	0			—
+lib/bokslut/__tests__/sarskild-loneskatt-calculator.test.ts	unit	5	0	0			—
+lib/bookkeeping/__tests__/account-classifier.test.ts	unit	22	0	0			—
+lib/bookkeeping/__tests__/account-descriptions.test.ts	unit	22	0	0			—
+lib/bookkeeping/__tests__/actor-context.test.ts	unit	4	0	0			—
+lib/bookkeeping/__tests__/bas-reference.test.ts	unit	45	0	0			—
+lib/bookkeeping/__tests__/booking-templates.test.ts	unit	81	0	0			—
+lib/bookkeeping/__tests__/category-mapping.test.ts	unit	84	0	0			—
+lib/bookkeeping/__tests__/counterparty-templates.test.ts	unit	55	0	0			—
+lib/bookkeeping/__tests__/currency-revaluation.test.ts	unit	43	0	0			—
+lib/bookkeeping/__tests__/currency-utils.test.ts	unit	19	0	0			—
+lib/bookkeeping/__tests__/engine-idempotent-source.test.ts	unit	2	0	0			—
+lib/bookkeeping/__tests__/engine.test.ts	unit	15	0	0			—
+lib/bookkeeping/__tests__/errors.test.ts	unit	34	0	0			—
+lib/bookkeeping/__tests__/invoice-accrual-booking.test.ts	unit	8	0	0			—
+lib/bookkeeping/__tests__/invoice-entries.test.ts	unit	40	0	0			—
+lib/bookkeeping/__tests__/invoice-payment-lines.test.ts	unit	11	0	0			—
+lib/bookkeeping/__tests__/mapping-engine.test.ts	unit	13	0	0			—
+lib/bookkeeping/__tests__/own-account-detector.test.ts	unit	6	0	0			—
+lib/bookkeeping/__tests__/payment-sync.test.ts	unit	23	0	0			—
+lib/bookkeeping/__tests__/propose-payment-lines.test.ts	unit	8	0	0			—
+lib/bookkeeping/__tests__/reminder-fee-entries.test.ts	unit	5	0	0			—
+lib/bookkeeping/__tests__/supplier-invoice-entries.test.ts	unit	76	0	0			—
+lib/bookkeeping/__tests__/supplier-payment-lines.test.ts	unit	6	0	0			—
+lib/bookkeeping/__tests__/template-embeddings.test.ts	unit	2	0	0			—
+lib/bookkeeping/__tests__/template-library.test.ts	unit	21	0	0			—
+lib/bookkeeping/__tests__/transaction-entries.test.ts	unit	20	0	0			—
+lib/bookkeeping/__tests__/validate-period-duration.test.ts	unit	26	0	0			—
+lib/bookkeeping/__tests__/vat-entries.test.ts	unit	51	0	0			—
+lib/bookkeeping/__tests__/voucher-atomicity.test.ts	unit	8	0	0			—
+lib/bookkeeping/__tests__/voucher-series-resolver.test.ts	unit	16	0	0			—
+lib/branding/__tests__/legal-identity.test.ts	unit	4	0	0			—
+lib/branding/__tests__/service.test.ts	unit	13	0	0			—
+lib/company/__tests__/actions.test.ts	unit	7	0	0			—
+lib/company/__tests__/fiscal-year.test.ts	unit	9	0	0			—
+lib/company/__tests__/verify-signatory.test.ts	unit	21	0	0			—
+lib/company-lookup/__tests__/entity-type-map.test.ts	unit	5	0	0			—
+lib/company-lookup/__tests__/normalize-org-number.test.ts	unit	6	0	0			—
+lib/currency/__tests__/riksbanken.test.ts	unit	21	0	0			—
+lib/dashboard/__tests__/workspace-state.test.ts	unit	3	0	0			—
+lib/email/__tests__/invoice-templates-security.test.ts	unit	11	0	0			—
+lib/email/__tests__/invoice-templates.test.ts	unit	11	0	0			—
+lib/email/__tests__/reminder-templates.test.ts	unit	5	0	0			—
+lib/email/__tests__/service-audit.test.ts	unit	3	0	0			—
+lib/email/__tests__/validate.test.ts	unit	5	0	0			—
+lib/errors/__tests__/get-error-message.test.ts	unit	21	0	0			—
+lib/errors/__tests__/get-structured-error.test.ts	unit	10	0	0			—
+lib/errors/__tests__/structured-errors.test.ts	unit	10	0	0			—
+lib/documents/__tests__/core-receipt-matcher.test.ts	unit	26	0	0			—
+lib/extensions/__tests__/context-factory.test.ts	unit	13	0	0			—
+lib/extensions/__tests__/registry.test.ts	unit	7	0	0			—
+lib/extensions/__tests__/sectors.test.ts	unit	10	0	0			—
+lib/extensions/__tests__/type-decoupling.test.ts	unit	1	0	0			—
+lib/extensions/__tests__/validation.test.ts	unit	38	0	0			—
+lib/events/__tests__/bus.test.ts	unit	8	0	0			—
+lib/import/__tests__/access.test.ts	unit	13	0	0			—
+lib/import/__tests__/account-mapper.test.ts	unit	34	0	0			—
+lib/import/__tests__/account-sync.test.ts	unit	20	0	0			—
+lib/import/__tests__/company-identity.test.ts	unit	8	0	0			—
+lib/import/__tests__/sie-import-coverage.test.ts	unit	9	0	0			—
+lib/import/__tests__/sie-import-derived-ib.test.ts	unit	4	0	0			—
+lib/import/__tests__/sie-import.account-names.test.ts	unit	7	0	0			—
+lib/import/__tests__/sie-import.test.ts	unit	74	0	0			—
+lib/import/__tests__/sie-ksumma.test.ts	unit	4	0	0			—
+lib/import/__tests__/sie-parser.test.ts	unit	92	0	0			—
+lib/import/__tests__/sie-status.test.ts	unit	3	0	0			—
+lib/invoice-financing/__tests__/accounting.test.ts	unit	5	0	0			—
+lib/invoice-financing/__tests__/eligibility.test.ts	unit	10	0	0			—
+lib/invoice-financing/__tests__/provider.test.ts	unit	7	0	0			—
+lib/invoices/__tests__/apply-invoice-payment.test.ts	unit	7	0	0			—
+lib/invoices/__tests__/apply-supplier-payment.test.ts	unit	7	0	0			—
+lib/invoices/__tests__/bulk-reconcile-supplier-vouchers.test.ts	unit	9	0	0			—
+lib/invoices/__tests__/contrast-check.test.ts	unit	15	0	0			—
+lib/invoices/__tests__/duplicate-payment-detection.test.ts	unit	13	0	0			—
+lib/invoices/__tests__/ensure-invoice-number.test.ts	unit	7	0	0			—
+lib/invoices/__tests__/invoice-matching.test.ts	unit	35	0	0			—
+lib/invoices/__tests__/late-payment-interest.test.ts	unit	19	0	0			—
+lib/invoices/__tests__/mark-paid-service.test.ts	unit	4	0	0			—
+lib/invoices/__tests__/pdf-template-branding.test.ts	unit	3	0	0			—
+lib/invoices/__tests__/recurring-execute-v2.test.ts	unit	6	0	0			—
+lib/invoices/__tests__/recurring-execute.test.ts	unit	8	0	0			—
+lib/invoices/__tests__/recurring-period.test.ts	unit	15	0	0			—
+lib/invoices/__tests__/recurring-schedule-service.test.ts	unit	11	0	0			—
+lib/invoices/__tests__/reminder-processor.test.ts	unit	14	0	0			—
+lib/invoices/__tests__/rot-rut-rules.test.ts	unit	20	0	0			—
+lib/invoices/__tests__/rounding.test.ts	unit	6	0	0			—
+lib/invoices/__tests__/supplier-invoice-matching.test.ts	unit	12	0	0			—
+lib/invoices/__tests__/supplier-voucher-matching.test.ts	unit	13	0	0			—
+lib/invoices/__tests__/vat-rules.test.ts	unit	44	0	0			—
+lib/invoices/__tests__/voucher-matching.test.ts	unit	14	0	0			—
+lib/ops/__tests__/maintenance.test.ts	unit	5	0	0			—
+lib/pending-operations/__tests__/create-supplier-invoice-from-inbox.test.ts	unit	11	0	0			—
+lib/pending-operations/__tests__/executors.test.ts	unit	25	0	0			—
+lib/pending-operations/__tests__/link-supplier-invoice-voucher.test.ts	unit	4	0	0			—
+lib/pending-operations/__tests__/link-transaction-journal-entry.test.ts	unit	7	0	0			—
+lib/pending-operations/__tests__/risk-tiers.test.ts	unit	8	0	0			—
+lib/pending-operations/__tests__/voucher-executors.test.ts	unit	32	0	0			—
+lib/navigation/__tests__/feature-access-routing.test.ts	unit	4	0	0			—
+lib/navigation/__tests__/nav-builder.test.ts	unit	15	0	0			—
+lib/payments/__tests__/pain002-parser.test.ts	unit	7	0	0			—
+lib/payments/__tests__/payment-matching-service.test.ts	unit	10	0	0			—
+lib/payments/__tests__/supplier-pain001.test.ts	unit	7	0	0			—
+lib/payments/__tests__/swish.test.ts	unit	6	0	0			—
+lib/peppol/__tests__/provider.test.ts	unit	5	0	0			—
+lib/peppol/__tests__/ubl-generator.test.ts	unit	17	0	0			—
+lib/platform/__tests__/entitlements.test.ts	unit	4	0	0			—
+lib/platform/__tests__/feature-policy.test.ts	unit	25	0	0			—
+lib/platform/__tests__/integration-readiness.test.ts	unit	14	0	0			—
+lib/providers/__tests__/token-encryption.test.ts	unit	6	0	0			—
+lib/reconciliation/__tests__/auto-reconcile-linked-voucher.test.ts	unit	8	0	0			—
+lib/reconciliation/__tests__/bank-reconciliation.test.ts	unit	51	0	0			—
+lib/rate-limits/__tests__/agent.test.ts	unit	7	0	0			—
+lib/rate-limits/__tests__/inbox.test.ts	unit	5	0	0			—
+lib/reports/__tests__/account-sums.test.ts	unit	2	0	0			—
+lib/reports/__tests__/ar-ledger.test.ts	unit	15	0	0			—
+lib/reports/__tests__/ar-reconciliation.test.ts	unit	13	0	0			—
+lib/reports/__tests__/balance-sheet.test.ts	unit	10	0	0			—
+lib/reports/__tests__/balansrapport.test.ts	unit	9	0	0			—
+lib/reports/__tests__/continuity-check.test.ts	unit	8	0	0			—
+lib/reports/__tests__/date-range.test.ts	unit	7	0	0			—
+lib/reports/__tests__/financial-statement-pdf-template.test.ts	unit	3	0	0			—
+lib/reports/__tests__/full-archive-export.test.ts	unit	14	0	0			—
+lib/reports/__tests__/general-ledger.test.ts	unit	7	0	0			—
+lib/reports/__tests__/income-statement-bokio-integration.test.ts	unit	0	0	2			—
+lib/reports/__tests__/income-statement.test.ts	unit	14	0	0			—
+lib/reports/__tests__/journal-register.test.ts	unit	6	0	0			—
+lib/reports/__tests__/kassaflodesanalys.test.ts	unit	9	0	0			—
+lib/reports/__tests__/kpi.test.ts	unit	16	0	0			—
+lib/reports/__tests__/monthly-breakdown.test.ts	unit	4	0	0			—
+lib/reports/__tests__/opening-balances.test.ts	unit	12	0	0			—
+lib/reports/__tests__/pagination-2500.test.ts	unit	4	0	0			—
+lib/reports/__tests__/periodisk-sammanstallning-csv.test.ts	unit	14	0	0			—
+lib/reports/__tests__/periodisk-sammanstallning.test.ts	unit	26	0	0			—
+lib/reports/__tests__/resultatrapport.test.ts	unit	11	0	0			—
+lib/reports/__tests__/sie-export.test.ts	unit	24	0	0			—
+lib/reports/__tests__/source-lines.test.ts	unit	8	0	0			—
+lib/reports/__tests__/supplier-ledger.test.ts	unit	14	0	0			—
+lib/reports/__tests__/supplier-reconciliation.test.ts	unit	12	0	0			—
+lib/reports/__tests__/trial-balance.test.ts	unit	14	0	0			—
+lib/reports/__tests__/vat-declaration-checks.test.ts	unit	15	0	0			—
+lib/reports/__tests__/vat-declaration.test.ts	unit	55	0	0			—
+lib/reports/__tests__/xlsx-export.test.ts	unit	12	0	0			—
+lib/salary/__tests__/absence-calculator.test.ts	unit	16	0	0			—
+lib/salary/__tests__/agi-xml.test.ts	unit	50	0	0			—
+lib/salary/__tests__/avgift-tier-impact.test.ts	unit	3	0	0			—
+lib/salary/__tests__/benefits.test.ts	unit	13	0	0			—
+lib/salary/__tests__/calculation-engine.test.ts	unit	79	0	0			—
+lib/salary/__tests__/derive-absence-line-items.test.ts	unit	16	0	0			—
+lib/salary/__tests__/engangsskatt.test.ts	unit	6	0	0			—
+lib/salary/__tests__/lonevaxling.test.ts	unit	8	0	0			—
+lib/salary/__tests__/medelantal.test.ts	unit	12	0	0			—
+lib/salary/__tests__/pain001.test.ts	unit	10	0	0			—
+lib/salary/__tests__/personnummer.test.ts	unit	16	0	0			—
+lib/salary/__tests__/run-calculation.test.ts	unit	2	0	0			—
+lib/salary/__tests__/salary-entries.test.ts	unit	5	0	0			—
+lib/salary/__tests__/shift-premium-engine.test.ts	unit	17	0	0			—
+lib/salary/__tests__/tax-column.test.ts	unit	10	0	0			—
+lib/salary/__tests__/tax-tables.test.ts	unit	17	0	0			—
+lib/salary/__tests__/traktamente.test.ts	unit	15	0	0			—
+lib/sandbox/__tests__/guard.test.ts	unit	6	0	0			—
+lib/signup/__tests__/provision.test.ts	unit	4	0	0			—
+lib/signup/__tests__/provisioning-status.test.ts	unit	2	0	0			—
+lib/supabase/__tests__/fetch-all-order.test.ts	unit	1	0	0			—
+lib/supabase/__tests__/middleware-mfa.test.ts	unit	13	0	0			—
+lib/skatteverket/__tests__/bank-counterpart.test.ts	unit	14	0	0			—
+lib/skatteverket/__tests__/ombud.test.ts	unit	9	0	0			—
+lib/skatteverket/__tests__/retry.test.ts	unit	11	0	0			—
+lib/skatteverket/__tests__/skattekonto-ocr.test.ts	unit	5	0	0			—
+lib/skatteverket/__tests__/submission-pipeline.test.ts	unit	5	0	0			—
+lib/supplier-invoices/__tests__/booking-proposal.test.ts	unit	11	0	0			—
+lib/supplier-invoices/__tests__/mark-paid-service.test.ts	unit	6	0	0			—
+lib/tax/__tests__/calculator-ef.test.ts	unit	2	0	0			—
+lib/tax/__tests__/deadline-config-dates.test.ts	unit	5	0	0			—
+lib/tax/__tests__/deadline-config.test.ts	unit	17	0	0			—
+lib/tax/__tests__/k10.test.ts	unit	9	0	0			—
+lib/support/__tests__/submit-feedback.test.ts	unit	7	0	0			—
+lib/transactions/__tests__/external-id.test.ts	unit	21	0	0			—
+lib/transactions/__tests__/ingest.test.ts	unit	44	0	0			—
+lib/transactions/__tests__/is-booked.test.ts	unit	11	0	0			—
+lib/validation/__tests__/swedish.test.ts	unit	14	0	0			—
+lib/vat/__tests__/deduction.test.ts	unit	11	0	0			—
+lib/vat/__tests__/food-vat.test.ts	unit	5	0	0			—
+lib/vat/__tests__/moms-box-mapping.test.ts	unit	13	0	0			—
+lib/vat/__tests__/representation.test.ts	unit	8	0	0			—
+lib/vat/__tests__/vies-client.test.ts	unit	23	0	0			—
+lib/workspace/__tests__/resolve.test.ts	unit	6	0	0			—
+lib/worklist/__tests__/aggregate.test.ts	unit	2	0	0			—
+lib/worklist/__tests__/categories.test.ts	unit	18	0	0			—
+lib/year-end/__tests__/access.test.ts	unit	18	0	0			—
+lib/year-end/__tests__/api-error.test.ts	unit	3	0	0			—
+lib/year-end/__tests__/execution-error.test.ts	unit	17	0	0			—
+lib/year-end/__tests__/idempotency.test.ts	unit	2	0	0			—
+lib/year-end/__tests__/period-access.test.ts	unit	8	0	0			—
+lib/webhooks/__tests__/pinned-fetch.test.ts	unit	8	0	0			—
+lib/webhooks/__tests__/signing.test.ts	unit	10	0	0			—
+lib/http/__tests__/fetch-with-timeout.test.ts	unit	5	0	0			—
+app/(onboarding)/onboarding/__tests__/page.test.ts	unit	6	0	0			—
+app/api/articles/__tests__/id.test.ts	unit	5	0	0			—
+app/api/articles/__tests__/route.test.ts	unit	7	0	0			—
+app/api/audit-trail/__tests__/route.test.ts	unit	4	0	0			—
+app/api/customers/__tests__/viewer.test.ts	unit	2	0	0			—
+app/api/events/__tests__/route.test.ts	unit	11	0	0			—
+app/api/invoices/__tests__/route.test.ts	unit	17	0	0			—
+app/api/pending-operations/__tests__/route.test.ts	unit	4	0	0			—
+app/api/transactions/__tests__/route.test.ts	unit	7	0	0			—
+extensions/general/bolagsverket/__tests__/client.test.ts	unit	12	0	0			—
+extensions/general/bolagsverket/__tests__/index.test.ts	unit	10	0	0			—
+extensions/general/bolagsverket/__tests__/submission-service.test.ts	unit	15	0	0			—
+extensions/general/email/__tests__/resend-header-injection.test.ts	unit	3	0	0			—
+extensions/general/document-extraction/__tests__/duplicate-reuse.test.ts	unit	2	0	0			—
+extensions/general/enable-banking/__tests__/accounts-route.test.ts	unit	25	0	0			—
+extensions/general/enable-banking/__tests__/sync-filter.test.ts	unit	2	0	0			—
+extensions/general/invoice-inbox/__tests__/book-direct-route.test.ts	unit	9	0	0			—
+extensions/general/invoice-inbox/__tests__/convert-route.test.ts	unit	15	0	0			—
+extensions/general/invoice-inbox/__tests__/extract-invoice-fields.test.ts	unit	9	0	0			—
+extensions/general/invoice-inbox/__tests__/inbound-webhook.test.ts	unit	9	0	0			—
+extensions/general/invoice-inbox/__tests__/inbox-provisioning.test.ts	unit	7	0	0			—
+extensions/general/invoice-inbox/__tests__/match-transaction.test.ts	unit	7	0	0			—
+extensions/general/invoice-inbox/__tests__/resend-inbound.test.ts	unit	6	0	0			—
+extensions/general/invoice-inbox/__tests__/retry-extraction.test.ts	unit	7	0	0			—
+extensions/general/invoice-inbox/__tests__/sandbox-skip-extraction.test.ts	unit	4	0	0			—
+extensions/general/invoice-inbox/__tests__/upload-page-count-gate.test.ts	unit	3	0	0			—
+extensions/general/nordklart-migration/__tests__/migrate-guard.test.ts	unit	3	0	0			—
+extensions/general/mcp-server/__tests__/agent-briefing.test.ts	unit	7	0	0			—
+extensions/general/mcp-server/__tests__/attention.test.ts	unit	10	0	0			—
+extensions/general/mcp-server/__tests__/audit-package.test.ts	unit	6	0	0			—
+extensions/general/mcp-server/__tests__/auto-match-period.test.ts	unit	5	0	0			—
+extensions/general/mcp-server/__tests__/create-supplier-invoice-from-inbox.test.ts	unit	9	0	0			—
+extensions/general/mcp-server/__tests__/create-supplier.test.ts	unit	20	0	0			—
+extensions/general/mcp-server/__tests__/create-transactions.test.ts	unit	7	0	0			—
+extensions/general/mcp-server/__tests__/import-sie-stage.test.ts	unit	9	0	0			—
+extensions/general/mcp-server/__tests__/list-transactions-without-documents.test.ts	unit	5	0	0			—
+extensions/general/mcp-server/__tests__/output-schema.test.ts	unit	5	0	0			—
+extensions/general/mcp-server/__tests__/payload-size.bench.test.ts	unit	1	0	0			—
+extensions/general/mcp-server/__tests__/pending-operations-tools.test.ts	unit	17	0	0			—
+extensions/general/mcp-server/__tests__/prompts.test.ts	unit	5	0	0			—
+extensions/general/mcp-server/__tests__/query-journal.test.ts	unit	15	0	0			—
+extensions/general/mcp-server/__tests__/receipt-matcher.test.ts	unit	11	0	0			—
+extensions/general/mcp-server/__tests__/resources.test.ts	unit	6	0	0			—
+extensions/general/mcp-server/__tests__/salary-tools.test.ts	unit	6	0	0			—
+extensions/general/mcp-server/__tests__/search-tools.test.ts	unit	12	0	0			—
+extensions/general/mcp-server/__tests__/set-inbox-extracted-data.test.ts	unit	8	0	0			—
+extensions/general/mcp-server/__tests__/skills.test.ts	unit	28	0	0			—
+extensions/general/mcp-server/__tests__/staging.test.ts	unit	7	0	0			—
+extensions/general/mcp-server/__tests__/strict-schemas.test.ts	unit	1	0	0			—
+extensions/general/mcp-server/__tests__/telemetry.test.ts	unit	13	0	0			—
+extensions/general/mcp-server/__tests__/tool-result.test.ts	unit	5	0	0			—
+extensions/general/mcp-server/__tests__/tool-scope-coverage.test.ts	unit	3	0	0			—
+extensions/general/mcp-server/__tests__/undo-sie-import-stage.test.ts	unit	6	0	0			—
+extensions/general/mcp-server/__tests__/vat-close-check.test.ts	unit	9	0	0			—
+extensions/general/mcp-server/__tests__/vat-report-compute.test.ts	unit	10	0	0			—
+extensions/general/mcp-server/__tests__/vat-review-widget.test.ts	unit	9	0	0			—
+extensions/general/mcp-server/__tests__/voucher-tools.test.ts	unit	26	0	0			—
+extensions/general/mcp-server/__tests__/year-end-readiness.test.ts	unit	7	0	0			—
+extensions/general/skatteverket/__tests__/api-client.test.ts	unit	10	0	0			—
+extensions/general/skatteverket/__tests__/audit-ombud.test.ts	unit	5	0	0			—
+extensions/general/skatteverket/__tests__/mappers.test.ts	unit	16	0	0			—
+extensions/general/skatteverket/__tests__/route-guards.test.ts	unit	4	0	0			—
+extensions/general/skatteverket/__tests__/skattekonto-booking.test.ts	unit	14	0	0			—
+extensions/general/skatteverket/__tests__/skattekonto-buckets.test.ts	unit	6	0	0			—
+extensions/general/skatteverket/__tests__/skattekonto-drift.test.ts	unit	7	0	0			—
+extensions/general/skatteverket/__tests__/skattekonto-manual-import.test.ts	unit	8	0	0			—
+extensions/general/skatteverket/__tests__/skattekonto-mappers.test.ts	unit	7	0	0			—
+extensions/general/skatteverket/__tests__/skattekonto-match-agi.test.ts	unit	12	0	0			—
+extensions/general/skatteverket/__tests__/skattekonto-match.test.ts	unit	23	0	0			—
+extensions/general/skatteverket/__tests__/submission-state-requires-record.test.ts	unit	6	0	0			—
+extensions/general/skatteverket/__tests__/token-store.test.ts	unit	2	0	0			—
+extensions/general/tic/__tests__/bankid-client.test.ts	unit	8	0	0			—
+extensions/general/tic/__tests__/bankid-complete.test.ts	unit	10	0	0			—
+extensions/general/tic/__tests__/lookup.test.ts	unit	18	0	0			—
+extensions/general/tic/__tests__/profile.test.ts	unit	11	0	0			—
+extensions/general/tic/__tests__/tic-client.test.ts	unit	21	0	0			—
+lib/agent/chat/__tests__/friendly-model-error.test.ts	unit	6	0	0			—
+lib/agent/chat/__tests__/response-cache.test.ts	unit	12	0	0			—
+lib/agent/chat/__tests__/run-turn-memory.test.ts	unit	4	0	0			—
+lib/agent/chat/__tests__/run-turn-thinking.test.ts	unit	7	0	0			—
+lib/agent/chat/__tests__/run-turn-tool-bounds.test.ts	unit	3	0	0			—
+lib/agent/chat/__tests__/system-prompt.test.ts	unit	5	0	0			—
+lib/agent/faq/__tests__/dataset.test.ts	unit	9	0	0			—
+lib/agent/faq/__tests__/retriever.test.ts	unit	77	0	0			—
+lib/agent/faq/__tests__/tool.test.ts	unit	8	0	0			—
+lib/agent/intents/__tests__/general-help.test.ts	unit	3	0	0			—
+lib/agent/intents/__tests__/route-mapping.test.ts	unit	14	0	0			—
+lib/agent/intents/__tests__/shared-rules.test.ts	unit	3	0	0			—
+lib/agent/intents/__tests__/transaction-categorization.test.ts	unit	13	0	0			—
+lib/agent/tools/__tests__/match-log-tool.test.ts	unit	5	0	0			—
+lib/api/v1/__tests__/expand.test.ts	unit	8	0	0			—
+lib/api/v1/__tests__/pagination.test.ts	unit	16	0	0			—
+lib/api/v1/__tests__/response.test.ts	unit	10	0	0			—
+lib/api/v1/__tests__/scope-registry-parity.test.ts	unit	3	0	0			—
+lib/api/v1/__tests__/spec-snapshot.test.ts	unit	4	0	0			—
+lib/api/v1/__tests__/with-api-v1.test.ts	unit	22	0	0			—
+lib/bokslut/arsredovisning/__tests__/anlaggningstillgangar-note.test.ts	unit	10	0	0			—
+lib/bokslut/arsredovisning/__tests__/arsredovisning-k3-pdf.test.ts	unit	8	1	0	8	1	0
+lib/bokslut/arsredovisning/__tests__/arsredovisning-k3.test.ts	unit	13	0	0			—
+lib/bokslut/arsredovisning/__tests__/core-amounts.test.ts	unit	2	0	0			—
+lib/bokslut/arsredovisning/__tests__/equity-rollforward.test.ts	unit	2	0	0			—
+lib/bokslut/arsredovisning/__tests__/formal-comparatives.test.ts	unit	4	0	0			—
+lib/bokslut/arsredovisning/__tests__/format.test.ts	unit	7	0	0			—
+lib/bokslut/arsredovisning/__tests__/k3-noter-builder.test.ts	unit	22	0	0			—
+lib/bokslut/arsredovisning/__tests__/migration-contract.test.ts	unit	3	0	0			—
+lib/bokslut/arsredovisning/__tests__/preflight.test.ts	unit	5	0	0			—
+lib/bokslut/accruals/__tests__/auto-detect.test.ts	unit	7	0	0			—
+lib/bokslut/accruals/__tests__/date-range-parser.test.ts	unit	19	0	0			—
+lib/bokslut/inventory/__tests__/book-inventory-adjustment.test.ts	unit	3	0	0			—
+lib/bokslut/inventory/__tests__/inventory-valuation.test.ts	unit	6	0	0			—
+lib/bokslut/formal-report/__tests__/k2-model.test.ts	unit	2	0	0			—
+lib/bokslut/assets/__tests__/dispose-vat.test.ts	unit	15	0	0			—
+lib/bokslut/assets/__tests__/jamkning.test.ts	unit	17	0	0			—
+lib/bokslut/assets/__tests__/k3-components.test.ts	unit	25	0	0			—
+lib/bokslut/assets/__tests__/property-rules.test.ts	unit	3	0	0			—
+app/api/supplier-invoices/__tests__/route.test.ts	unit	21	0	0			—
+lib/bookkeeping/handlers/__tests__/supplier-invoice-handler.test.ts	unit	5	0	0			—
+lib/bookkeeping/accruals/__tests__/account-suggestions.test.ts	unit	3	0	0			—
+lib/bookkeeping/accruals/__tests__/compute.test.ts	unit	12	0	0			—
+lib/bookkeeping/accruals/__tests__/service.test.ts	unit	22	0	0			—
+lib/core/bookkeeping/__tests__/dividend-service.test.ts	unit	12	0	0			—
+lib/core/bookkeeping/__tests__/financial-hardening-migration.test.ts	unit	4	0	0			—
+lib/core/bookkeeping/__tests__/journal-entry-references.test.ts	unit	5	0	0			—
+lib/core/bookkeeping/__tests__/period-service.test.ts	unit	14	0	0			—
+lib/core/bookkeeping/__tests__/prior-period-correction.test.ts	unit	13	0	0			—
+lib/core/bookkeeping/__tests__/recordate-entry.test.ts	unit	6	0	0			—
+lib/core/bookkeeping/__tests__/result-appropriation.test.ts	unit	7	0	0			—
+lib/core/bookkeeping/__tests__/storno-service.test.ts	unit	17	0	0			—
+lib/core/bookkeeping/__tests__/year-end-service.test.ts	unit	13	0	0			—
+lib/core/documents/__tests__/document-service.test.ts	unit	5	0	0			—
+lib/core/tax/__tests__/tax-code-service.test.ts	unit	3	0	0			—
+lib/events/handlers/__tests__/event-log-handler.test.ts	unit	11	0	0			—
+lib/agent/composer/__tests__/load-user-directorship.test.ts	unit	8	0	0			—
+lib/agent/composer/__tests__/narrative-voice.test.ts	unit	5	0	0			—
+lib/agent/composer/__tests__/schemas.test.ts	unit	5	0	0			—
+lib/agent/composer/__tests__/tic-fetch.test.ts	unit	10	0	0			—
+lib/import/articles/__tests__/column-detector.test.ts	unit	7	0	0			—
+lib/import/articles/__tests__/parser.test.ts	unit	14	0	0			—
+lib/import/bank-file/__tests__/camt052-054.test.ts	unit	9	0	0			—
+lib/import/bank-file/__tests__/date-utils.test.ts	unit	15	0	0			—
+lib/import/bank-file/__tests__/parser.test.ts	unit	186	0	0			—
+lib/import/bank-file/__tests__/suggest-column-mapping.test.ts	unit	7	0	0			—
+lib/import/shared/__tests__/classify.test.ts	unit	14	0	0			—
+lib/import/shared/__tests__/encoding.test.ts	unit	22	0	0			—
+lib/import/shared/__tests__/workbook-reader.test.ts	unit	5	0	0			—
+lib/import/opening-balance/__tests__/column-detector.test.ts	unit	7	0	0			—
+lib/import/opening-balance/__tests__/parser.test.ts	unit	15	0	0			—
+lib/import/customers/__tests__/column-detector.test.ts	unit	5	0	0			—
+lib/import/customers/__tests__/parser.test.ts	unit	10	0	0			—
+lib/import/suppliers/__tests__/column-detector.test.ts	unit	4	0	0			—
+lib/import/suppliers/__tests__/parser.test.ts	unit	8	0	0			—
+lib/providers/fortnox/__tests__/mapper-payment-status.test.ts	unit	8	0	0			—
+lib/reports/ink2/__tests__/ink2-engine.test.ts	unit	53	0	0			—
+lib/reports/ink2/__tests__/ink2-official-codes.test.ts	unit	13	0	0			—
+lib/reports/ink2/__tests__/sru-generator.test.ts	unit	22	0	0			—
+lib/reports/ne-bilaga/__tests__/ne-engine.test.ts	unit	18	0	0			—
+lib/salary/payment/__tests__/bg-lb-generator.test.ts	unit	12	0	0			—
+lib/salary/payment/__tests__/bg-lb-tax-payment.test.ts	unit	8	0	0			—
+lib/skatteverket/sysorg/__tests__/client-audit.test.ts	unit	2	0	0			—
+lib/skatteverket/sysorg/__tests__/client-retry.test.ts	unit	7	0	0			—
+lib/skatteverket/sysorg/__tests__/config.test.ts	unit	10	0	0			—
+lib/skatteverket/sysorg/__tests__/consent.test.ts	unit	4	0	0			—
+app/(auth)/auth/callback/__tests__/route.test.ts	unit	5	0	0			—
+app/api/account/delete/__tests__/route.test.ts	unit	4	0	0			—
+app/api/account/password/__tests__/route.test.ts	unit	16	0	0			—
+app/api/agent/faq/__tests__/route.test.ts	unit	7	0	0			—
+app/api/agent/memory/__tests__/route.test.ts	unit	17	0	0			—
+app/api/auth/invite-signup/__tests__/route.test.ts	unit	6	0	0			—
+app/api/automation/settings/__tests__/route.test.ts	unit	8	0	0			—
+app/api/billing/checkout/__tests__/route.test.ts	unit	9	0	0			—
+app/api/bookkeeping/fiscal-periods/__tests__/route.test.ts	unit	6	0	0			—
+app/api/bookkeeping/journal-entries/__tests__/route.test.ts	unit	9	0	0			—
+app/api/bookkeeping/voucher-gaps/__tests__/route.test.ts	unit	9	0	0			—
+app/api/company/current/__tests__/route.test.ts	unit	7	0	0			—
+app/api/company/check-org-number/__tests__/route.test.ts	unit	6	0	0			—
+app/api/documents/[id]/__tests__/route.test.ts	unit	6	0	0			—
+app/api/documents/inbox-available/__tests__/route.test.ts	unit	4	0	0			—
+app/api/export/articles/__tests__/route.test.ts	unit	3	0	0			—
+app/api/import/articles/__tests__/execute.test.ts	unit	8	0	0			—
+app/api/import/opening-balance/__tests__/execute.test.ts	unit	7	0	0			—
+app/api/invoice-financing/provider-webhook/__tests__/route.test.ts	unit	5	0	0			—
+app/api/invoices/[id]/__tests__/route.test.ts	unit	8	0	0			—
+app/api/invoices/recurring/__tests__/entitlement.test.ts	unit	3	0	0			—
+app/api/invoices/recurring/__tests__/route.test.ts	unit	5	0	0			—
+app/api/legal/accept/__tests__/route.test.ts	unit	7	0	0			—
+app/api/invoices/self-billed/__tests__/route.test.ts	unit	8	0	0			—
+app/api/mcp-oauth/authorize/__tests__/route.test.ts	unit	5	0	0			—
+app/api/mcp-oauth/register/__tests__/route.test.ts	unit	9	0	0			—
+app/api/mcp-oauth/token/__tests__/route.test.ts	unit	19	0	0			—
+app/api/pending-operations/[id]/__tests__/route.test.ts	unit	8	0	0			—
+app/api/peppol/inbound/__tests__/route.test.ts	unit	4	0	0			—
+app/api/pending-operations/bulk-commit/__tests__/route.test.ts	unit	10	0	0			—
+app/api/reports/audit-trail/__tests__/route.test.ts	unit	4	0	0			—
+app/api/reports/full-archive/__tests__/route.test.ts	unit	8	0	0			—
+app/api/settings/api-keys/__tests__/route.test.ts	unit	5	0	0			—
+app/api/stripe/webhook/__tests__/route.test.ts	unit	12	0	0			—
+app/api/team/accept/__tests__/route.test.ts	unit	11	0	0			—
+app/api/transactions/batch-match-invoices/__tests__/route.test.ts	unit	4	0	0			—
+app/api/transactions/[id]/__tests__/route.test.ts	unit	16	0	0			—
+app/api/transactions/bulk-book/__tests__/route.test.ts	unit	5	0	0			—
+app/api/transactions/create-from-document/__tests__/route.test.ts	unit	11	0	0			—
+app/api/vat/validate/__tests__/route.test.ts	unit	8	0	0			—
+extensions/general/cloud-backup/lib/__tests__/crypto.test.ts	unit	6	0	0			—
+extensions/general/cloud-backup/lib/__tests__/google-drive.test.ts	unit	5	0	0			—
+extensions/general/cloud-backup/lib/__tests__/google-oauth.test.ts	unit	7	0	0			—
+extensions/general/enable-banking/lib/__tests__/api-client.test.ts	unit	16	0	0			—
+extensions/general/enable-banking/lib/__tests__/sync.test.ts	unit	17	0	0			—
+extensions/general/enable-banking/lib/__tests__/transaction-label.test.ts	unit	6	0	0			—
+extensions/general/nordklart-migration/lib/__tests__/entity-mapper-status.test.ts	unit	8	0	0			—
+extensions/general/nordklart-migration/lib/__tests__/provider-client.test.ts	unit	7	0	0			—
+extensions/general/nordklart-migration/lib/__tests__/sie-fetcher.test.ts	unit	16	0	0			—
+lib/bokslut/ixbrl/taxonomy/__tests__/registry.test.ts	unit	10	0	0			—
+app/api/supplier-invoices/booking-proposal/__tests__/route.test.ts	unit	4	0	0			—
+app/api/bookkeeping/fiscal-periods/[id]/__tests__/route.test.ts	unit	9	0	0			—
+app/api/bookkeeping/voucher-sequences/next/__tests__/route.test.ts	unit	5	0	0			—
+app/api/company/[id]/delete/__tests__/route.test.ts	unit	7	0	0			—
+app/api/company/agency-links/[id]/__tests__/route.test.ts	unit	7	0	0			—
+app/api/documents/[id]/integrity/__tests__/route.test.ts	unit	10	0	0			—
+app/api/documents/[id]/link/__tests__/route.test.ts	unit	8	0	0			—
+app/api/events/cleanup/cron/__tests__/route.test.ts	unit	4	0	0			—
+app/api/extensions/ext/[...path]/__tests__/route.test.ts	unit	6	0	0			—
+app/api/extensions/enable-banking/callback/__tests__/route.test.ts	unit	6	0	0			—
+app/api/import/bank-file/execute/__tests__/route.test.ts	unit	2	2	0	4	0	0
+app/api/import/sie/mappings/__tests__/route.test.ts	unit	2	0	0			—
+app/api/invoices/[id]/mark-paid/__tests__/route.test.ts	unit	14	0	0			—
+app/api/invoices/[id]/convert/__tests__/route.test.ts	unit	7	0	0			—
+app/api/invoices/[id]/mark-sent/__tests__/route.test.ts	unit	7	0	0			—
+app/api/invoices/[id]/finalize/__tests__/route.test.ts	unit	6	0	0			—
+app/api/invoices/[id]/send/__tests__/route.test.ts	unit	17	0	0			—
+app/api/invoices/recurring/cron/__tests__/route.test.ts	unit	14	0	0			—
+app/api/invoices/recurring/[id]/__tests__/route.test.ts	unit	4	0	0			—
+app/api/pending-operations/[id]/commit/__tests__/route.test.ts	unit	9	0	0			—
+app/api/pending-operations/[id]/reject/__tests__/route.test.ts	unit	4	0	0			—
+app/api/salary/tax-tables/kommuner/__tests__/route.test.ts	unit	4	0	0			—
+app/api/salary/runs/[id]/__tests__/route.test.ts	unit	4	0	0			—
+app/api/skatteverket/tax-payments/[period]/__tests__/route.test.ts	unit	8	0	0			—
+app/api/transactions/[id]/attach-document/__tests__/route.test.ts	unit	12	0	0			—
+app/api/transactions/[id]/book/__tests__/route.test.ts	unit	7	0	0			—
+app/api/transactions/[id]/link-journal-entry/__tests__/route.test.ts	unit	11	0	0			—
+app/api/transactions/[id]/match-batch/__tests__/route.test.ts	unit	5	0	0			—
+app/api/transactions/[id]/match-supplier-invoice/__tests__/route.test.ts	unit	12	0	0			—
+app/api/transactions/[id]/match-invoice/__tests__/route.test.ts	unit	28	0	0			—
+app/api/transactions/[id]/uncategorize/__tests__/route.test.ts	unit	6	0	0			—
+app/api/transactions/[id]/categorize/__tests__/route.test.ts	unit	19	0	0			—
+app/api/supplier-invoices/[id]/link-to-voucher/__tests__/route.test.ts	unit	3	0	0			—
+app/api/supplier-invoices/[id]/approve/__tests__/route.test.ts	unit	5	0	0			—
+app/api/supplier-invoices/[id]/mark-paid/__tests__/route.test.ts	unit	11	0	0			—
+app/api/supplier-invoices/[id]/uncredit/__tests__/route.test.ts	unit	10	0	0			—
+app/api/bankid/consents/[id]/cancel/__tests__/route.test.ts	unit	4	0	0			—
+app/api/bookkeeping/accruals/post-due/cron/__tests__/route.test.ts	unit	5	0	0			—
+app/api/bookkeeping/accruals/[id]/dissolve/__tests__/route.test.ts	unit	5	0	0			—
+app/api/bookkeeping/fiscal-periods/[id]/accruals/__tests__/route.test.ts	unit	3	0	0			—
+app/api/bookkeeping/fiscal-periods/[id]/dividend/__tests__/route.test.ts	unit	8	1	0	9	0	0
+app/api/bookkeeping/fiscal-periods/[id]/inventory/__tests__/route.test.ts	unit	8	0	0			—
+app/api/bookkeeping/fiscal-periods/[id]/prior-period-correction/__tests__/route.test.ts	unit	7	0	0			—
+app/api/bookkeeping/journal-entries/[id]/chain/__tests__/route.test.ts	unit	4	0	0			—
+app/api/bookkeeping/fiscal-periods/[id]/entry-count/__tests__/route.test.ts	unit	4	0	0			—
+app/api/bookkeeping/journal-entries/[id]/no-document-required/__tests__/route.test.ts	unit	8	0	0			—
+app/api/bookkeeping/journal-entries/[id]/recordate/__tests__/route.test.ts	unit	6	0	0			—
+app/api/bookkeeping/journal-entries/[id]/reverse/__tests__/route.test.ts	unit	3	0	0			—
+app/api/bookkeeping/journal-entries/[id]/commit/__tests__/route.test.ts	unit	4	0	0			—
+app/api/bookkeeping/journal-entries/[id]/correct/__tests__/route.test.ts	unit	6	0	0			—
+app/api/extensions/cloud-backup/auto-sync/cron/__tests__/route.test.ts	unit	7	0	0			—
+app/api/platform/companies/[companyId]/troubleshooting/__tests__/route.test.ts	unit	3	0	0			—
+app/api/platform/companies/[companyId]/founder-verification/__tests__/route.test.ts	unit	5	0	0			—
+app/api/skatteverket/sysorg/moms/validate/__tests__/route.test.ts	unit	6	0	0			—
+app/api/transactions/[id]/match-invoice/preview/__tests__/route.test.ts	unit	3	0	0			—
+app/api/v1/webhook-deliveries/[id]/retry/__tests__/route.test.ts	unit	8	0	0			—
+app/api/v1/companies/[companyId]/accounts/__tests__/route.test.ts	unit	4	0	0			—
+app/api/v1/companies/[companyId]/customers/__tests__/route.test.ts	unit	29	0	0			—
+app/api/v1/companies/[companyId]/employees/__tests__/route.test.ts	unit	20	0	0			—
+app/api/v1/companies/[companyId]/invoices/__tests__/route.test.ts	unit	27	0	0			—
+app/api/v1/companies/[companyId]/reports/__tests__/reports.test.ts	unit	12	0	0			—
+app/api/v1/companies/[companyId]/salary-runs/__tests__/route.test.ts	unit	18	0	0			—
+app/api/v1/companies/[companyId]/supplier-invoices/__tests__/route.test.ts	unit	31	0	0			—
+app/api/v1/companies/[companyId]/suppliers/__tests__/route.test.ts	unit	18	0	0			—
+app/api/v1/companies/[companyId]/transactions/__tests__/route.test.ts	unit	6	0	0			—
+app/api/v1/companies/[companyId]/webhooks/__tests__/route.test.ts	unit	23	0	0			—
+app/api/extensions/skatteverket/skattekonto/sync/cron/__tests__/route.test.ts	unit	4	0	0			—
+app/api/reports/ar-ledger/customer/[customerId]/invoices/__tests__/route.test.ts	unit	3	0	0			—
+app/api/reports/trial-balance/account/[accountNumber]/sources/__tests__/route.test.ts	unit	4	0	0			—
+app/api/reports/vat-declaration/ruta/[ruta]/sources/__tests__/route.test.ts	unit	4	0	0			—
+app/api/salary/runs/[id]/agi/submit/__tests__/route.test.ts	unit	8	0	0			—
+app/api/reports/supplier-ledger/supplier/[supplierId]/invoices/__tests__/route.test.ts	unit	3	0	0			—
+app/api/v1/companies/[companyId]/customers/bulk-create/__tests__/route.test.ts	unit	7	0	0			—
+app/api/v1/companies/[companyId]/invoices/bulk-create/__tests__/route.test.ts	unit	7	0	0			—
+app/api/v1/companies/[companyId]/reconciliation/bank/__tests__/route.test.ts	unit	7	0	0			—
+app/api/v1/companies/[companyId]/imports/sie/__tests__/route.test.ts	unit	4	0	0			—
+app/api/v1/companies/[companyId]/salary-runs/[id]/__tests__/lifecycle.test.ts	unit	16	0	0			—
+app/api/v1/companies/[companyId]/transactions/[id]/__tests__/route.test.ts	unit	12	0	0			—
+app/api/v1/companies/[companyId]/transactions/batch-categorize/__tests__/route.test.ts	unit	2	0	0			—
+app/api/v1/companies/[companyId]/transactions/ingest/__tests__/route.test.ts	unit	7	0	0			—
+app/api/v1/companies/[companyId]/invoices/[id]/mark-paid/__tests__/route.test.ts	unit	11	0	0			—
+app/api/v1/companies/[companyId]/invoices/[id]/pdf/__tests__/route.test.ts	unit	7	0	0			—
+app/api/v1/companies/[companyId]/invoices/[id]/send/__tests__/route.test.ts	unit	11	0	0			—
+app/api/v1/companies/[companyId]/invoices/[id]/credit/__tests__/route.test.ts	unit	10	0	0			—
+app/api/v1/companies/[companyId]/invoices/[id]/mark-sent/__tests__/route.test.ts	unit	12	0	0			—
+tests/pg/access-hardening.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/account-period-sums.pg.test.ts	PG	2	0	0	2	0	0
+tests/pg/advisor-hardening.pg.test.ts	PG	13	0	0	13	0	0
+tests/pg/agency-access-level.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/agency-client-consent.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/agency-payroll-role.pg.test.ts	PG	3	0	0	3	0	0
+tests/pg/agent-atom-registry.pg.test.ts	PG	4	0	0	4	0	0
+tests/pg/agent-response-cache.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/annual-report-audit-trigger.pg.test.ts	PG	1	0	0	1	0	0
+tests/pg/anon-security-definer-surface.pg.test.ts	PG	8	0	0	8	0	0
+tests/pg/api-keys-lifecycle.pg.test.ts	PG	10	0	0	10	0	0
+tests/pg/api-keys-sod-ack-and-agent-write.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/approve-access-request.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/arsredovisning-hardening.pg.test.ts	PG	4	0	0	4	0	0
+tests/pg/assets.pg.test.ts	PG	18	0	0	18	0	0
+tests/pg/assistant-faq.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/bank-allocation-concurrency.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/bank-import-rows-rls.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/bankid-consent-hardening.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/bankid-consent-signature-atomicity.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/bankid-login-sessions.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/bankid-session-single-use.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/bas-sru-codes.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/billing-event-ordering.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/billing-subscription-access.pg.test.ts	PG	8	0	0	8	0	0
+tests/pg/book-salary-run-atomic.pg.test.ts	PG	4	0	0	4	0	0
+tests/pg/bulk-book-transactions.pg.test.ts	PG	12	0	0	12	0	0
+tests/pg/child-row-write-capability.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/commercial-catalog.pg.test.ts	PG	3	0	0	3	0	0
+tests/pg/commercial-grants-and-immutability.pg.test.ts	PG	12	0	0	12	0	0
+tests/pg/commit-inventory-adjustment.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/commit-journal-entry-authorization.pg.test.ts	PG	8	0	0	8	0	0
+tests/pg/commit-method-provenance.pg.test.ts	PG	10	0	0	10	0	0
+tests/pg/company-agency-integrity.pg.test.ts	PG	9	0	0	9	0	0
+tests/pg/company-founder-verification.pg.test.ts	PG	11	0	0	11	0	0
+tests/pg/correct-salary-run-atomic.pg.test.ts	PG	2	0	0	2	0	0
+tests/pg/customer-personal-number.pg.test.ts	PG	4	0	0	4	0	0
+tests/pg/delete-last-voucher-ib.pg.test.ts	PG	2	0	0	2	0	0
+tests/pg/email-deliveries-reminders.pg.test.ts	PG	4	0	0	4	0	0
+tests/pg/get_account_gl_lines_for_matching.pg.test.ts	PG	2	0	0	2	0	0
+tests/pg/get_unlinked_1930_lines.pg.test.ts	PG	3	1	0	4	0	0
+tests/pg/gl_lines_rpc_tenant_guard.pg.test.ts	PG	2	0	0	2	0	0
+tests/pg/inbox-rate-limit.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/invitation-accept.pg.test.ts	PG	16	0	0	16	0	0
+tests/pg/invoice-financing.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/journal-entry-no-doc-required.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/legal-reacceptance.pg.test.ts	PG	8	0	0	8	0	0
+tests/pg/link-transaction-to-voucher.pg.test.ts	PG	3	0	0	3	0	0
+tests/pg/link-voucher-rpcs-tenant-guard.pg.test.ts	PG	4	0	0	4	0	0
+tests/pg/mark-entry-as-opening-balance.pg.test.ts	PG	10	0	0	10	0	0
+tests/pg/match-batch-allocate.pg.test.ts	PG	9	0	0	9	0	0
+tests/pg/one-posted-voucher-per-source.pg.test.ts	PG	3	0	0	3	0	0
+tests/pg/payment-company-consistency.pg.test.ts	PG	8	0	0	8	0	0
+tests/pg/payment-initiations.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/personal-assistant-rls.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/post-depreciation-atomic.pg.test.ts	PG	3	0	0	3	0	0
+tests/pg/prior-period-correction-source.pg.test.ts	PG	2	0	0	2	0	0
+tests/pg/profit-disposition-and-dividend.pg.test.ts	PG	17	0	0	17	0	0
+tests/pg/rate-limit-counters.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/recurring-invoice-runs.pg.test.ts	PG	8	0	0	8	0	0
+tests/pg/recurring-invoices-v2.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/rls-write-capability.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/rot-rut-avdrag.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/salary-payroll-config.pg.test.ts	PG	2	0	0	2	0	0
+tests/pg/salary-run-atomic-writes.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/security-definer-authenticated-surface.pg.test.ts	PG	8	0	0	8	0	0
+tests/pg/security-definer-search-path.pg.test.ts	PG	4	0	0	4	0	0
+tests/pg/securitydefiner_write_rpc_tenant_guards.pg.test.ts	PG	8	0	0	8	0	0
+tests/pg/self-billing-invoice.pg.test.ts	PG	4	0	0	4	0	0
+tests/pg/sie-identity-and-tenancy.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/signed-consents.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/signup-provisioning-recovery.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/skatteverket-ombud-authorizations.pg.test.ts	PG	9	0	0	9	0	0
+tests/pg/skatteverket-request-retry.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/stripe-lifecycle-matrix.pg.test.ts	PG	16	0	0	16	0	0
+tests/pg/supplier-invoice-overdue-cron.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/tenant-isolation-matrix.pg.test.ts	PG	10	0	0	10	0	0
+tests/pg/transaction_voucher_links.pg.test.ts	PG	7	0	0	7	0	0
+tests/pg/transactions-cash-account-id.pg.test.ts	PG	14	0	0	14	0	0
+tests/pg/transactions-document-id.pg.test.ts	PG	5	0	0	5	0	0
+tests/pg/view-tenant-isolation.pg.test.ts	PG	6	0	0	6	0	0
+tests/pg/webhook-dedupe.pg.test.ts	PG	2	0	0	2	0	0
+tests/pg/year-end-rulesets.pg.test.ts	PG	2	0	0	2	0	0
+lib/bookkeeping/__tests__/commit-actor.pg.test.ts	PG	6	0	0	6	0	0
+lib/bookkeeping/__tests__/delete-last-voucher.pg.test.ts	PG	9	0	0	9	0	0
+lib/bookkeeping/__tests__/engine.pg.test.ts	PG	3	0	0	3	0	0
+lib/bookkeeping/__tests__/journal-entry-notes-immutability.pg.test.ts	PG	6	0	0	6	0	0
+lib/bookkeeping/__tests__/source-type-constraint.pg.test.ts	PG	36	0	0	36	0	0
+lib/bookkeeping/__tests__/voucher-series-defaults.pg.test.ts	PG	3	0	0	3	0	0
+lib/company/__tests__/create-company-team-authorization.pg.test.ts	PG	6	0	0	6	0	0
+lib/import/__tests__/fiscal-period-start-day.pg.test.ts	PG	3	0	0	3	0	0
+lib/import/__tests__/sie-import-engine.pg.test.ts	PG	10	0	0	10	0	0
+lib/import/__tests__/sie-import.replace.pg.test.ts	PG	4	0	0	4	0	0
+lib/import/__tests__/sie-import.undone-slot.pg.test.ts	PG	3	0	0	3	0	0
+lib/pending-operations/__tests__/actor-and-risk.pg.test.ts	PG	17	0	0	17	0	0
+lib/pending-operations/__tests__/inbox-link-status.pg.test.ts	PG	8	0	0	8	0	0
+lib/invoices/__tests__/generate-invoice-number.pg.test.ts	PG	8	0	0	8	0	0
+lib/invoices/__tests__/invoice-number-authorization.pg.test.ts	PG	5	0	0	5	0	0
+lib/invoices/__tests__/invoice-number-nullable.pg.test.ts	PG	4	0	0	4	0	0
+lib/invoices/__tests__/voucher-matching.pg.test.ts	PG	10	0	0	10	0	0
+lib/salary/__tests__/salary-absence-days.pg.test.ts	PG	3	0	0	3	0	0
+lib/salary/__tests__/salary-worked-days.pg.test.ts	PG	8	0	0	8	0	0
+lib/supabase/__tests__/rls.pg.test.ts	PG	1	0	0	1	0	0
+lib/webhooks/__tests__/claim-due-webhook-deliveries.pg.test.ts	PG	9	0	0	9	0	0
+lib/webhooks/__tests__/webhook-triggers.pg.test.ts	PG	13	0	0	13	0	0
+lib/year-end/__tests__/fiscal-year-creation.pg.test.ts	PG	2	1	0	3	0	0
+lib/year-end/__tests__/one-off-purchase-chain.pg.test.ts	PG	20	0	0	20	0	0
+supabase/migrations/__tests__/seed-chart-of-accounts.pg.test.ts	PG	2	0	0	2	0	0
+app/api/audit-trail/__tests__/audit-log.pg.test.ts	PG	2	0	0	2	0	0
+extensions/general/skatteverket/__tests__/skattekonto-transactions.pg.test.ts	PG	4	0	0	4	0	0
+extensions/general/tic/__tests__/bankid-enrichment.pg.test.ts	PG	3	0	0	3	0	0
+lib/api/v1/__tests__/operations-immutability.pg.test.ts	PG	9	0	0	9	0	0
+lib/core/documents/__tests__/document-immutability.pg.test.ts	PG	16	0	0	16	0	0
+lib/core/bookkeeping/__tests__/correct-correction.pg.test.ts	PG	1	0	0	1	0	0
+lib/core/bookkeeping/__tests__/financial-atomicity.pg.test.ts	PG	3	0	0	3	0	0
+lib/core/bookkeeping/__tests__/migration-ledger-rls.pg.test.ts	PG	2	0	0	2	0	0
+lib/core/bookkeeping/__tests__/recordate-entry.pg.test.ts	PG	2	0	0	2	0	0
+lib/core/bookkeeping/__tests__/settlement-atomicity.pg.test.ts	PG	8	0	0	8	0	0
+lib/core/bookkeeping/__tests__/settlement-concurrency.pg.test.ts	PG	16	0	0	16	0	0
+lib/core/bookkeeping/__tests__/settlement-failure-injection.pg.test.ts	PG	23	0	0	23	0	0
+lib/core/bookkeeping/__tests__/settlement-v2-atomicity.pg.test.ts	PG	20	0	0	20	0	0
+lib/core/bookkeeping/__tests__/storno-atomicity.pg.test.ts	PG	10	0	0	10	0	0
+lib/core/bookkeeping/__tests__/year-end-atomic-close.pg.test.ts	PG	14	0	0	14	0	0
+lib/core/bookkeeping/__tests__/year-end-historical-support.pg.test.ts	PG	6	0	0	6	0	0
+lib/core/bookkeeping/__tests__/year-end-invariants.pg.test.ts	PG	5	0	0	5	0	0
+lib/core/bookkeeping/__tests__/year-end-journey-matrix.pg.test.ts	PG	13	0	0	13	0	0
+lib/core/bookkeeping/__tests__/year-end-readiness-reconciliation.pg.test.ts	PG	9	0	0	9	0	0

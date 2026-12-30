@@ -1,3 +1,4 @@
+import { adjustmentKeys, adjustmentLabels, basisLabels, depositTypes, fundEvents } from '@/lib/bokslut/enskild-firma/ef-adjustments'
 import { NextResponse } from 'next/server'
 import {
   extractBearerToken,
@@ -76,7 +77,7 @@ import { uploadDocument, MAX_DOCUMENT_SIZE } from '@/lib/core/documents/document
 import { extractInvoiceFields, ExtractionSchema as InvoiceExtractionSchema } from '@/extensions/general/invoice-inbox/lib/extract-invoice-fields'
 import { skvRequest, SkatteverketAuthError } from '@/extensions/general/skatteverket/lib/api-client'
 import { agiGetKvittenser } from '@/extensions/general/skatteverket/lib/agi-client'
-import { buildMomsuppgift, resolveRedovisare } from '@/extensions/general/skatteverket/lib/declaration-prep'
+import { buildMomsuppgift, resolveRedovisare, vatStatusPeriod } from '@/extensions/general/skatteverket/lib/declaration-prep'
 import { writeSkatteverketAudit } from '@/extensions/general/skatteverket/lib/audit'
 import { skvAuthCodeToStructured } from '@/extensions/general/skatteverket/lib/error-map'
 import { formatRedovisningsperiod } from '@/lib/skatteverket/format'
@@ -2724,7 +2725,7 @@ export const tools: McpTool[] = [
         email: { type: 'string', description: 'Email address' },
         org_number: { type: 'string', description: 'Swedish org number' },
         vat_number: { type: 'string', description: 'EU VAT number' },
-        payment_terms: { type: 'number', description: 'Payment terms in days (default 30)' },
+        payment_terms: { type: 'integer', minimum: 0, description: 'Payment terms in days (default 30)' },
         address: { type: 'string', description: 'Street address' },
         postal_code: { type: 'string' },
         city: { type: 'string' },
@@ -2755,13 +2756,17 @@ export const tools: McpTool[] = [
         throw new Error('Invalid customer_type. Must be: individual, swedish_business, eu_business, non_eu_business')
       }
 
+      const paymentTerms = args.payment_terms ?? 30
+      if (typeof paymentTerms !== 'number' || !Number.isSafeInteger(paymentTerms) || paymentTerms < 0) {
+        throw new Error('payment_terms must be a non-negative integer.')
+      }
       const params = {
         name: name.trim(),
         customer_type: customerType,
         email: (args.email as string) || null,
         org_number: (args.org_number as string) || null,
         vat_number: (args.vat_number as string) || null,
-        payment_terms: Number(args.payment_terms) || 30,
+        payment_terms: paymentTerms,
         address: (args.address as string) || null,
         postal_code: (args.postal_code as string) || null,
         city: (args.city as string) || null,
@@ -2950,7 +2955,7 @@ export const tools: McpTool[] = [
       let dueDate = args.due_date as string | undefined
       if (!dueDate) {
         const d = new Date(invoiceDate)
-        d.setDate(d.getDate() + (customer.default_payment_terms || 30))
+        d.setDate(d.getDate() + (customer.default_payment_terms ?? 30))
         dueDate = d.toISOString().split('T')[0]
       }
 
@@ -5996,11 +6001,13 @@ export const tools: McpTool[] = [
         ?? 'standard_25'
 
       // FX: if non-SEK, fetch rate at fakturadatum (best-effort; agent can re-stage on failure)
+      let observedDate: string | null = null
       let exchangeRate: number | null = null
       if (currency !== 'SEK' && invoiceDate) {
         try {
           const result = await fetchExchangeRate(currency as Currency, new Date(invoiceDate))
           exchangeRate = result?.rate ?? null
+          observedDate = result?.date ?? null
         } catch {
           exchangeRate = null  // Agent will be informed via preview; can override later
         }
@@ -6029,6 +6036,7 @@ export const tools: McpTool[] = [
         due_date: dueDate,
         currency,
         exchange_rate: exchangeRate,
+        exchange_rate_date: observedDate,
         vat_treatment: vatTreatment,
         subtotal: Math.round(subtotal * 100) / 100,
         vat_amount: Math.round(vatAmount * 100) / 100,
@@ -6048,6 +6056,7 @@ export const tools: McpTool[] = [
         due_date: dueDate,
         currency,
         exchange_rate: exchangeRate,
+        exchange_rate_date: observedDate,
         exchange_rate_source: exchangeRate !== null ? 'riksbanken' : currency === 'SEK' ? 'not_applicable' : 'lookup_failed',
         vat_treatment: vatTreatment,
         subtotal: params.subtotal,
@@ -6715,14 +6724,15 @@ export const tools: McpTool[] = [
   {
     name: 'nordklart_vat_declaration_submit',
     title: 'Submit VAT Declaration (Momsdeklaration)',
-    description: 'Stage the period momsdeklaration for filing with Skatteverket. High-risk — approval sends it for BankID signing (returns a signing link); it is not filed until you sign. Always staged.',
+    description: 'Stage VAT return. Approval requests BankID signing. Filed only after signature.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'], description: 'Period type' },
-        year: { type: 'number', description: 'Year (e.g. 2026)' },
-        period: { type: 'number', description: '1–12 for monthly, 1–4 for quarterly, 1 for yearly' },
+        period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'] },
+        year: { type: 'number', description: 'End year' },
+        fiscal_period_id: { type: 'string', description: 'Required for yearly VAT' },
+        period: { type: 'number', description: 'Month 1–12, quarter 1–4, year 1' },
       },
       required: ['period_type', 'year', 'period'],
     },
@@ -6733,6 +6743,7 @@ export const tools: McpTool[] = [
       const periodType = args.period_type as VatPeriodType
       const year = args.year as number
       const period = args.period as number
+      const fiscalPeriodId = args.fiscal_period_id as string | undefined
       const ctx = createExtensionContext(supabase, userId, companyId, 'skatteverket')
       // Mandatory stage-time validation: the preview carries the real
       // kontrollresultat and we never stage a declaration SKV would reject.
@@ -6740,7 +6751,7 @@ export const tools: McpTool[] = [
       // the commit executor so preview numbers == filed numbers.
       const prepared = await (async () => {
         try {
-          const prep = await buildMomsuppgift(supabase, companyId, { periodType, year, period })
+          const prep = await buildMomsuppgift(supabase, companyId, { periodType, year, period, fiscalPeriodId })
           const res = await skvRequest(
             supabase, userId, 'POST', `/kontrollera/${prep.redovisare}/${prep.redovisningsperiod}`, prep.momsuppgift,
           )
@@ -6760,7 +6771,7 @@ export const tools: McpTool[] = [
       return stagePendingOperation(
         supabase, companyId, userId, 'submit_vat_declaration',
         `Lämna momsdeklaration: ${prepared.redovisningsperiod}`,
-        { period_type: periodType, year, period },
+        { period_type: periodType, year, period, draft_fingerprint: prepared.draftFingerprint, redovisare: prepared.redovisare, ...(fiscalPeriodId ? { fiscal_period_id: fiscalPeriodId } : {}) },
         {
           redovisningsperiod: prepared.redovisningsperiod,
           redovisare: prepared.redovisare,
@@ -6772,7 +6783,7 @@ export const tools: McpTool[] = [
         {
           description: 'After approval, sign in Skatteverket via the returned BankID link, then poll nordklart_vat_declaration_status.',
           tool: 'nordklart_vat_declaration_status',
-          args: { period_type: periodType, year, period },
+          args: { period_type: periodType, year, period, ...(fiscalPeriodId ? { fiscal_period_id: fiscalPeriodId } : {}) },
         },
         { dateForPeriodCheck: skvPeriodToEndDate(prepared.redovisningsperiod) },
       )
@@ -6782,15 +6793,16 @@ export const tools: McpTool[] = [
   {
     name: 'nordklart_vat_declaration_status',
     title: 'VAT Declaration Status (Momsdeklaration)',
-    description: 'Fetch the filing status of a momsdeklaration from Skatteverket: inlämnat (submitted) and/or beslutat (decided). Sections are null when nothing is on file yet.',
+    description: 'Read VAT status. Missing sections are null.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'], description: 'Period type' },
-        year: { type: 'number', description: 'Year (e.g. 2026)' },
-        period: { type: 'number', description: '1–12 for monthly, 1–4 for quarterly, 1 for yearly' },
-        state: { type: 'string', enum: ['submitted', 'decided', 'both'], description: "Which view to fetch. Default 'both'." },
+        period_type: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'] },
+        year: { type: 'number', description: 'End year' },
+        fiscal_period_id: { type: 'string', description: 'Required for yearly VAT' },
+        period: { type: 'number', description: 'Month 1–12, quarter 1–4, year 1' },
+        state: { type: 'string', enum: ['submitted', 'decided', 'both'], description: "Default 'both'." },
       },
       required: ['period_type', 'year', 'period'],
     },
@@ -6805,7 +6817,9 @@ export const tools: McpTool[] = [
       const ctx = createExtensionContext(supabase, userId, companyId, 'skatteverket')
       try {
         const redovisare = await resolveRedovisare(supabase, companyId)
-        const redovisningsperiod = formatRedovisningsperiod(periodType, year, period)
+        const redovisningsperiod = await vatStatusPeriod(supabase, companyId, {
+          periodType, year, period, fiscalPeriodId: args.fiscal_period_id as string | undefined,
+        })
         let submitted: unknown = null
         let decided: unknown = null
         if (state === 'submitted' || state === 'both') {
@@ -7269,7 +7283,7 @@ export const tools: McpTool[] = [
       const generatedAt = new Date().toISOString()
 
       // Pre-flight size estimate — also serves the estimate-only path
-      const estimate = await estimateArchiveSize(supabase, companyId, 'period', fiscalPeriodId)
+      const estimate = await estimateArchiveSize(supabase, companyId, 'period', fiscalPeriodId, includeDocuments)
       const sizeBytes = estimate.total_bytes
       const withinLimit = sizeBytes <= SIZE_LIMIT_BYTES
 
@@ -7295,9 +7309,9 @@ export const tools: McpTool[] = [
         }
       }
 
-      if (includeDocuments && !withinLimit) {
+      if (!withinLimit) {
         throw new Error(
-          `Archive would exceed ${Math.round(SIZE_LIMIT_BYTES / 1024 / 1024)} MB (estimate: ${Math.round(sizeBytes / 1024 / 1024)} MB). Retry with include_documents=false to omit receipt binaries.`
+          `Archive would exceed ${Math.round(SIZE_LIMIT_BYTES / 1024 / 1024)} MB (estimate: ${Math.round(sizeBytes / 1024 / 1024)} MB).`
         )
       }
 
@@ -7307,6 +7321,10 @@ export const tools: McpTool[] = [
         period_id: fiscalPeriodId,
         include_documents: includeDocuments,
       })
+
+      if (zipBuffer.byteLength > SIZE_LIMIT_BYTES) {
+        throw new Error(`Archive exceeds ${SIZE_LIMIT_BYTES / 1024 / 1024} MB.`)
+      }
 
       // Upload to Storage under a per-user audit-packages folder
       const storagePath = `${userId}/audit-packages/${Date.now()}_${fileName}`
@@ -8912,7 +8930,7 @@ export const tools: McpTool[] = [
     name: 'nordklart_preview_ef_declaration',
     title: 'Preview EF Declaration (NE-bilaga)',
     description:
-      'Read-only EF declaration preview: egenavgifter schablonavdrag, räntefördelning, periodiseringsfond, expansionsfond. All declaration-only, never booked. Pass kapitalunderlag and prior-year amounts as inputs.',
+      'Read-only incomplete NE scenario in whole SEK. Never submit or book it. Review inputWarnings, open questions and omitted rows with the user. Positive allocations and funds require explicit choices.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -8921,14 +8939,46 @@ export const tools: McpTool[] = [
         category: {
           type: 'string',
           enum: ['full', 'pensioner', 'passive'],
-          description: 'Egenavgifter category — defaults to "full"',
+          description: 'Confirmed eligibility for 25%, 10% or 20% deduction respectively',
         },
-        kapitalunderlag: { type: 'number', description: 'Justerat eget kapital vid föregående års utgång (default 0)' },
-        prior_year_schablonavdrag: { type: 'number' },
-        prior_year_actual_charged: { type: 'number' },
-        pfond_desired_amount: { type: 'number' },
-        expansionsfond_existing_balance: { type: 'number' },
-        expansionsfond_desired_change: { type: 'number' },
+        ...Object.fromEntries(adjustmentKeys.map(key => [key, {
+          type: 'integer', description: adjustmentLabels[key], ...(key === 'r20' ? {} : {minimum:0}),
+        }])),
+        ...Object.fromEntries(adjustmentKeys.map(key => [`${key}_basis`, {
+          type: 'integer', minimum: 0, description: basisLabels[`${key}Basis`],
+        }])),
+        deposit_surplus: { type: 'integer', minimum: 0, description: 'R28 adjusted pre-deduction surplus, not deposit' },
+        author_income: { type: 'integer', minimum: 0, description: 'R28 author account. Exclude withdrawals and photos. Omit unknown incomes.' },
+        prior_author_income: { type: 'integer', minimum: 0, description: 'Comparable income last tax year' },
+        earlier_author_income: { type: 'integer', minimum: 0, description: 'Comparable income two tax years ago' },
+        deposit_type: { type: 'string', enum: Object.keys(depositTypes), description: 'R28 single account type. Use review for mixed or unsupported deposits.' },
+        fund_event: { type: 'string', enum: Object.keys(fundEvents), description: 'Use ceased for confirmed closure with full reversal of both funds, no transfer. Review other special cases.' },
+        pfond_opening_total: { type: 'integer', minimum: 0, description: 'Independent opening total from six prior returns' },
+        adjustments_before_allocation: { type: 'integer', description: 'Net adjustment including prior losses. Cannot be combined with individual r13–r28 amounts.' },
+        positive_allocation_desired: { type: 'integer', minimum: 0, description: 'Requested voluntary R30' },
+        saved_allocation: { type: 'integer', minimum: 0, description: 'Saved positive allocation from prior NE. Verify allocationBalance separately from R30/R31.' },
+        pfond_reversal: { type: 'integer', minimum: 0, description: 'R32 total including mandatory reversals. Omit for mandatory only.' },
+        pfond_history: {
+          type: 'object', minProperties: 6, maxProperties: 6,
+          description: 'Opening balances by year for six prior calendar years including zeros',
+          propertyNames: { pattern: '^[0-9]{4}$' },
+          additionalProperties: { type: 'integer', minimum: 0 },
+        },
+        expansionsfond_kapitalunderlag: { type: 'integer', description: 'Adjusted closing capital for expansionsfond' },
+        kapitalunderlag: { type: 'integer', description: 'Adjusted opening capital basis per SKV 2196, including prior saved allocation exactly once. Omit if unknown.' },
+        pension_income_basis: { type: 'integer', minimum: 0, description: 'Confirmed qualifying active business income for either this or the previous year, never combined' },
+        pension_deduction: { type: 'integer', minimum: 0, description: 'R38, deductible amount only. R39 is calculated automatically.' },
+        pension_tax_exempt: { type: 'integer', minimum: 0, description: 'Part of R38 exempt from pension tax under 3 § third paragraph, SFS 1991:687' },
+        sickness_benefit: { type: 'integer', minimum: 0, description: 'R44' },
+        loss_start_year: { type: 'integer', minimum: 1900, maximum: 9999, description: 'Start year for ordinary new-business loss relief under IL 62:3' },
+        loss_used_general: { type: 'integer', minimum: 0, description: 'R45' },
+        loss_used_capital: { type: 'integer', minimum: 0, description: 'R46' },
+        loss_capital_basis: { type: 'integer', minimum: 0, description: 'Total business loss actually used per capital income schedules, before any quota reduction. Reconcile this with R46.' },
+        prior_year_schablonavdrag: { type: 'integer' },
+        prior_year_actual_charged: { type: 'integer' },
+        pfond_desired_amount: { type: 'integer' },
+        expansionsfond_existing_balance: { type: 'integer' },
+        expansionsfond_desired_change: { type: 'integer' },
       },
       required: ['fiscal_period_id'],
     },
@@ -8938,15 +8988,8 @@ export const tools: McpTool[] = [
       const fiscalPeriodId = args.fiscal_period_id as string
       if (!fiscalPeriodId) throw new Error('fiscal_period_id is required')
       const { computeEfDeclarationPreview } = await import('@/lib/bokslut/enskild-firma/ef-declaration-preview')
-      return computeEfDeclarationPreview(supabase, companyId, fiscalPeriodId, {
-        category: args.category as 'full' | 'pensioner' | 'passive' | undefined,
-        kapitalunderlag: args.kapitalunderlag as number | undefined,
-        priorYearSchablonavdrag: args.prior_year_schablonavdrag as number | undefined,
-        priorYearActualCharged: args.prior_year_actual_charged as number | undefined,
-        pfondDesiredAmount: args.pfond_desired_amount as number | undefined,
-        expansionsfondExistingBalance: args.expansionsfond_existing_balance as number | undefined,
-        expansionsfondDesiredChange: args.expansionsfond_desired_change as number | undefined,
-      })
+      const { efAgentInput } = await import('@/lib/bokslut/enskild-firma/ef-input')
+      return computeEfDeclarationPreview(supabase, companyId, fiscalPeriodId, efAgentInput(args))
     },
   },
 
@@ -9278,7 +9321,7 @@ export const tools: McpTool[] = [
       required: ['inbox_item_id', 'extracted_data'],
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    async execute(args, companyId, userId, supabase, actor) {
+    async execute(args, companyId, _userId, supabase) {
       const inboxItemId = args.inbox_item_id as string
       if (!inboxItemId) throw new Error('inbox_item_id is required')
 
@@ -9290,7 +9333,7 @@ export const tools: McpTool[] = [
 
       const { data: item, error: fetchError } = await supabase
         .from('invoice_inbox_items')
-        .select('id, company_id, created_supplier_invoice_id')
+        .select('id, company_id, created_supplier_invoice_id, created_journal_entry_id')
         .eq('id', inboxItemId)
         .eq('company_id', companyId)
         .maybeSingle()
@@ -9303,8 +9346,8 @@ export const tools: McpTool[] = [
       if (item.company_id !== companyId) {
         throw new Error('Inbox item belongs to a different company')
       }
-      if (item.created_supplier_invoice_id) {
-        throw new Error('Inbox item is already linked to a supplier invoice and cannot be modified')
+      if (item.created_supplier_invoice_id || item.created_journal_entry_id) {
+        throw new Error('Inbox item is already linked to a supplier invoice or journal entry and cannot be modified')
       }
 
       // Re-run supplier match so agent-supplied fields trigger the same
@@ -9331,46 +9374,28 @@ export const tools: McpTool[] = [
         if (s) matchedSupplierId = s.id
       }
 
-      const { error: updateError } = await supabase
+      const { data: updated, error: updateError } = await supabase
         .from('invoice_inbox_items')
         .update({
           extracted_data: extracted as unknown as Record<string, unknown>,
           matched_supplier_id: matchedSupplierId,
+          status: 'received',
+          error_message: null,
+          extraction_skipped: false,
         })
         .eq('id', inboxItemId)
         .eq('company_id', companyId)
+        .is('created_supplier_invoice_id', null)
+        .is('created_journal_entry_id', null)
+        .select('id')
+        .maybeSingle()
 
       if (updateError) throw new Error(`Failed to update inbox item: ${updateError.message}`)
 
-      // Audit the BYO override so financial-data provenance is traceable
-      // (GDPR Art. 5(1)(f), SOC 2 CC9.2). Failure must not block the user
-      // flow — the override has already landed in the DB.
-      try {
-        await appendProcessingHistory({
-          companyId,
-          correlationId: inboxItemId,
-          aggregateType: 'Document',
-          aggregateId: inboxItemId,
-          eventType: 'DocumentExtractionOverridden',
-          payload: {
-            inbox_item_id: inboxItemId,
-            channel: 'mcp',
-            has_supplier_org_number: extracted.supplier.orgNumber != null,
-            has_invoice_number: extracted.invoice.invoiceNumber != null,
-            extracted_total: extracted.totals.total,
-            matched_supplier_id: matchedSupplierId,
-          },
-          actor: {
-            type: actor?.type === 'api_key' ? 'api_key' : 'user',
-            id: actor?.id ?? userId,
-            ...(actor?.label ? { label: actor.label } : {}),
-          },
-          occurredAt: new Date(),
-        })
-      } catch (auditErr) {
-        log.warn('Failed to append DocumentExtractionOverridden audit event', auditErr)
-      }
+      if (!updated) throw new Error('Inbox item changed during extraction')
 
+      // The database records the change under the original correlation.
+      // MCP tool telemetry records the caller separately.
       return {
         inbox_item_id: inboxItemId,
         matched_supplier_id: matchedSupplierId,

@@ -1,0 +1,26 @@
+Användare	Del	Typ	p50 ms	p95 ms	p99 ms	OK i hela steget	Fel i hela steget	p95 utan kö ms
+1	home	HTTP	38	106	241	100	0	—
+1	pricing	HTTP	47	84	126	100	0	—
+1	login	HTTP	28	72	83	100	0	—
+1	health	HTTP	5	42	46	100	0	—
+1	agency_client_overview_v	SQL	37	37	37	1	0	37
+10	home	HTTP	64	151	158	120	0	—
+10	pricing	HTTP	115	192	210	120	0	—
+10	login	HTTP	73	160	164	120	0	—
+10	health	HTTP	5	82	100	120	0	—
+10	agency_client_overview_v	SQL	90	107	107	10	0	87
+50	home	HTTP	390	1526	2180	200	0	—
+50	pricing	HTTP	895	1306	2189	200	0	—
+50	login	HTTP	276	1733	2293	200	0	—
+50	health	HTTP	73	703	1691	200	0	—
+50	agency_client_overview_v	SQL	226	336	338	50	0	238
+100	home	HTTP	548	4535	5066	400	0	—
+100	pricing	HTTP	1314	4356	5006	400	0	—
+100	login	HTTP	481	4151	5012	400	0	—
+100	health	HTTP	114	4184	5055	400	0	—
+100	agency_client_overview_v	SQL	305	516	518	100	0	169
+250	home	HTTP	359	11379	13714	1000	0	—
+250	pricing	HTTP	636	11547	14099	1000	0	—
+250	login	HTTP	350	11598	13918	1000	0	—
+250	health	HTTP	61	12030	13527	1000	0	—
+250	agency_client_overview_v	SQL	682	1302	1328	250	0	188

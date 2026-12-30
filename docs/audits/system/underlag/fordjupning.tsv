@@ -1,0 +1,320 @@
+Serie	Prov	Status	Metod	Sökväg	HTTP	Förväntat	Utfall	Kod	ms	Spår-ID	Kommentar
+signup	signup.draft	PASS	POST	/api/auth/signup-draft	200	200	200				—
+signup	signup.mail	PASS				true	true				—
+signup	signup.local	PASS				true	true				—
+signup	signup.confirmed.sql	PASS				1	1				—
+signup	signup.callback	PASS	GET	/auth/callback	307	/account/set-password	/account/set-password				—
+signup	signup.form	FAIL				/account/set-password	/login				Bekräftad e-post. Omdirigerad till inloggning.
+endpoints	agent.conversations	HTTP_OK	GET	/api/agent/conversations	200				58	req_eb3d9ad7-8834-42e8-a47f-5a6d58228558	—
+endpoints	agent.faq	HTTP_OK	GET	/api/agent/faq	200				62		—
+endpoints	agent.memory	HTTP_OK	GET	/api/agent/memory	200				53		—
+endpoints	agent.profile	HTTP_OK	GET	/api/agent/profile	200				36		—
+endpoints	agent.skills	HTTP_OK	GET	/api/agent/skills	200				40	req_506153d6-da30-4dd1-90c7-d3cf7ed1a191	—
+endpoints	articles.[id]	HTTP_OK	GET	/api/articles/[id]	200				484	req_c13bd8b0-1fe7-4199-913f-b5d27eba6d79	—
+endpoints	articles	HTTP_OK	GET	/api/articles	200				197	req_bde3fba1-4344-4b70-b235-68e6468a60fb	—
+endpoints	assets	HTTP_OK	GET	/api/assets	200				57	req_ad404e26-69f2-4fbe-ac46-bdcad5cd99c3	—
+endpoints	audit-trail	HTTP_OK	GET	/api/audit-trail	200				227		—
+endpoints	automation.settings	HTTP_OK	GET	/api/automation/settings	200				29	req_1f8834a7-fe3a-4fe3-91a3-8f0d6e1e12c2	—
+endpoints	bookkeeping.account-balances	HTTP_OTHER	GET	/api/bookkeeping/account-balances	400				29	req_73903ea9-7055-49c8-99df-2bd84d27ba37	—
+endpoints	bookkeeping.account-totals	HTTP_OTHER	GET	/api/bookkeeping/account-totals	400				30	req_3e82226a-7e89-4012-a017-17835723cc8b	—
+endpoints	bookkeeping.accounts.bas-lookup	HTTP_OK	GET	/api/bookkeeping/accounts/bas-lookup	200				17		—
+endpoints	bookkeeping.accounts.reference	HTTP_OK	GET	/api/bookkeeping/accounts/reference	200				63	req_9a4869d1-4510-4305-ae8e-579042693a75	—
+endpoints	bookkeeping.accounts	HTTP_OK	GET	/api/bookkeeping/accounts	200				51	req_b365e3b6-d1ea-4b1f-9f06-035434b4724c	—
+endpoints	bookkeeping.accruals	HTTP_OK	GET	/api/bookkeeping/accruals	200				69	req_b96228a5-c173-4b1d-8ec1-2492678b6770	—
+endpoints	bookkeeping.fiscal-periods.[id].accruals	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/accruals	200				1744	req_65ba4ec6-a278-4fe8-af2d-2a40eb90f0b0	—
+endpoints	bookkeeping.fiscal-periods.[id].arsredovisning.comparatives	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/comparatives	200				63	req_44521261-1df9-4556-9482-a2b7439ab533	—
+endpoints	bookkeeping.fiscal-periods.[id].arsredovisning.ixbrl	HTTP_OTHER	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl	500			INTERNAL_ERROR	4189	req_317a99bc-c9bd-444a-a2b3-55837ed4a408	—
+endpoints	bookkeeping.fiscal-periods.[id].arsredovisning.ixbrl.validate	HTTP_OTHER	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/validate	500			INTERNAL_ERROR	4878	req_247b5fcd-f870-43f2-9f60-127b6fbb851f	—
+endpoints	bookkeeping.fiscal-periods.[id].arsredovisning.narrative	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/narrative	200				56	req_9a291d8b-c78a-4d1a-a4cf-5c23c25e1090	—
+endpoints	bookkeeping.fiscal-periods.[id].arsredovisning.pdf	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf	200				4828	req_e62bcf33-64a8-462d-91db-b4b6689d7d67	—
+endpoints	bookkeeping.fiscal-periods.[id].arsredovisning.reclassifications	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/reclassifications	200				597	req_62802c4c-e063-4fb3-8c5d-20fe2efed22c	—
+endpoints	bookkeeping.fiscal-periods.[id].arsredovisning	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning	200				7745	req_d4bf228f-c4cd-42fd-a0ac-2a6329fceb9d	—
+endpoints	bookkeeping.fiscal-periods.[id].arsredovisning.signatures	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/signatures	200				66	req_59c920e0-9eac-42be-9db9-da81a61985c3	—
+endpoints	bookkeeping.fiscal-periods.[id].arsredovisning.versions	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/versions	200				82	req_6138d547-0ede-4dcd-b709-cc75aceeab7d	—
+endpoints	bookkeeping.fiscal-periods.[id].bokslut-readiness	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/bokslut-readiness	200				11036	req_c9450363-fb59-4e00-8422-efea295b769a	—
+endpoints	bookkeeping.fiscal-periods.[id].bokslutsdispositioner	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner	200				1966	req_d778b00f-a33c-43be-99f4-38f20f1d0385	—
+endpoints	bookkeeping.fiscal-periods.[id].currency-revaluation	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/currency-revaluation	200				73	req_b568e427-06be-46d9-8240-1c7d68ea71c6	—
+endpoints	bookkeeping.fiscal-periods.[id].depreciation	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200				58	req_2e7df4cc-bda4-4a2c-a064-6beed433fed4	—
+endpoints	bookkeeping.fiscal-periods.[id].dividend	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/dividend	200				35	req_57db33a6-c6a8-448a-a673-f11985ed3e15	—
+endpoints	bookkeeping.fiscal-periods.[id].ef-declaration	HTTP_OTHER	GET	/api/bookkeeping/fiscal-periods/[id]/ef-declaration	500			INTERNAL_ERROR	100	req_fa4911c1-c86c-4059-8ce0-5f18f1913c88	Aktiebolag. Se sole för enskild firma.
+endpoints	bookkeeping.fiscal-periods.[id].entry-count	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/entry-count	200				116	req_d1b2f5ee-03c2-4f0f-857a-34df8a099086	—
+endpoints	bookkeeping.fiscal-periods.[id].historical-support	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/historical-support	200				2119	req_2845ec47-72bd-4408-9c42-fa5a28a0e93d	—
+endpoints	bookkeeping.fiscal-periods.[id].inventory	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/inventory	200				911	req_677e7be2-d4c5-4895-be21-627d3d92026d	—
+endpoints	bookkeeping.fiscal-periods.[id].manual-cash-reconciliation	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation	200				441	req_67b31844-72a0-4e95-a234-52ffb2b08266	—
+endpoints	bookkeeping.fiscal-periods.[id].opening-balances	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/opening-balances	200				1710	req_ef870490-28f5-4e20-9602-78263946b8b6	—
+endpoints	bookkeeping.fiscal-periods.[id].prior-period-correction	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/prior-period-correction	200				62	req_1ec54d16-c69d-4c26-b1b7-031c4e17d95f	—
+endpoints	bookkeeping.fiscal-periods.[id].reopen	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/reopen	200				61	req_f55b94d0-fbda-4cd5-86e3-b75939eb0d4f	—
+endpoints	bookkeeping.fiscal-periods.[id].tax-declaration	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/tax-declaration	200				219	req_d931118b-62cb-4ff2-bc76-443d244f1416	—
+endpoints	bookkeeping.fiscal-periods.[id].year-end	HTTP_OTHER	GET	/api/bookkeeping/fiscal-periods/[id]/year-end	409			YEAR_END_READINESS_BLOCKED	329	req_9320a2eb-eaac-478b-b030-edbf4f2bd74d	—
+endpoints	bookkeeping.fiscal-periods.[id].year-end.runs	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/year-end/runs	200				225	req_eb23b3ac-de40-4543-a3d2-788a3477120b	—
+endpoints	bookkeeping.fiscal-periods.period-status	HTTP_OTHER	GET	/api/bookkeeping/fiscal-periods/period-status	400				1617	req_372697de-1229-46c0-a3bb-11034335acab	—
+endpoints	bookkeeping.fiscal-periods	HTTP_OK	GET	/api/bookkeeping/fiscal-periods	200				6146		—
+endpoints	bookkeeping.fix-cash-mismatch	HTTP_OK	GET	/api/bookkeeping/fix-cash-mismatch	200				7863	req_f857cdcb-7218-4861-9b83-881fcb6476cf	—
+endpoints	bookkeeping.journal-entries.[id].chain	HTTP_OK	GET	/api/bookkeeping/journal-entries/[id]/chain	200				1361	req_1ca69ccd-a4d2-4e68-82b9-43051c66dc32	—
+endpoints	bookkeeping.journal-entries.[id].references	HTTP_OK	GET	/api/bookkeeping/journal-entries/[id]/references	200				69	req_edbf801c-2906-45da-80aa-887f1b73a3d0	—
+endpoints	bookkeeping.journal-entries.[id]	HTTP_OK	GET	/api/bookkeeping/journal-entries/[id]	200				100	req_5f90fd11-0d85-4e18-90c8-16614f2ae3ec	—
+endpoints	bookkeeping.journal-entries	HTTP_OK	GET	/api/bookkeeping/journal-entries	200				183	req_d2de6b7b-250e-4283-adff-e0b43c091390	—
+endpoints	bookkeeping.mapping-rules	HTTP_OK	GET	/api/bookkeeping/mapping-rules	200				41	req_69a76a93-6bca-4e55-987c-45eb1ae1a030	—
+endpoints	bookkeeping.no-doc-required	HTTP_OK	GET	/api/bookkeeping/no-doc-required	200				56	req_94455c04-be80-494b-b94e-cfebefe053af	—
+endpoints	bookkeeping.voucher-gaps	HTTP_OK	GET	/api/bookkeeping/voucher-gaps	200				139	req_7902f91d-8172-4c1c-968d-fc78f270a749	—
+endpoints	bookkeeping.voucher-sequences.next	HTTP_OK	GET	/api/bookkeeping/voucher-sequences/next	200				92	req_76319e97-7c08-4be6-99f8-133a7bf5ccaf	—
+endpoints	cash-accounts	HTTP_OK	GET	/api/cash-accounts	200				54		—
+endpoints	company.access-requests	HTTP_OK	GET	/api/company/access-requests	200				73	req_89d4cf72-3929-4ac5-a71f-dc3a9d43fefa	—
+endpoints	company.agency-links	HTTP_OK	GET	/api/company/agency-links	200				48	req_03f95374-b5ea-456a-87a8-b8cb66b92d1b	—
+endpoints	company.check-org-number	HTTP_OK	GET	/api/company/check-org-number	200				36		—
+endpoints	company.current	HTTP_OK	GET	/api/company/current	200				25		—
+endpoints	company.members	HTTP_OK	GET	/api/company/members	200				63	req_66f474db-ea66-4985-91f8-465bda4195d8	—
+endpoints	company	HTTP_OK	GET	/api/company	200				36		—
+endpoints	customers.[id]	HTTP_OK	GET	/api/customers/[id]	200				68	req_ac888628-1fda-403b-86e9-f49ccaa899fb	—
+endpoints	customers	HTTP_OK	GET	/api/customers	200				65	req_a54c1f99-f52b-462f-8f8e-2f89073774bb	—
+endpoints	deadlines	HTTP_OK	GET	/api/deadlines	200				26	req_1db36a90-c0d2-430b-a53f-298e719a1abd	—
+endpoints	documents.counts	HTTP_OTHER	GET	/api/documents/counts	400				32	req_04efd4b5-5e1c-4a9d-862a-79ff479dc215	—
+endpoints	documents.inbox-available	HTTP_OK	GET	/api/documents/inbox-available	200				49	req_5ccffcf4-39f2-431a-ae7e-442b43b3167b	—
+endpoints	documents	HTTP_OK	GET	/api/documents	200				41	req_40663b5f-e2f0-4a0e-af92-37f7a3fb53ce	—
+endpoints	events	HTTP_OK	GET	/api/events	200				48		—
+endpoints	export.articles	HTTP_OK	GET	/api/export/articles	200				463	req_cd0a2ff6-f73b-4893-86f0-bcef80d9ada2	—
+endpoints	export.customers	HTTP_OK	GET	/api/export/customers	200				122	req_23de134e-b225-417f-b86e-a4282dae1657	—
+endpoints	export.suppliers	HTTP_OK	GET	/api/export/suppliers	200				175	req_0a4150fb-2cd8-4b99-b21b-6731f34b191a	—
+endpoints	import.sie.mappings	HTTP_OK	GET	/api/import/sie/mappings	200				47	req_9771409c-ccfa-4f6a-bb33-fbed85fdc8b3	—
+endpoints	import.sie	HTTP_OK	GET	/api/import/sie	200				70	req_3eec0707-7010-488b-98b7-d783fadafa83	—
+endpoints	integrations.status	HTTP_OK	GET	/api/integrations/status	200				165	req_b68aac6d-baaf-480a-8f5a-61df6d4d12f6	—
+endpoints	invoices.next-number	HTTP_OK	GET	/api/invoices/next-number	200				34	req_de09c98d-d99d-47ac-8dcb-aaf8a877d378	—
+endpoints	invoices.recurring	HTTP_OK	GET	/api/invoices/recurring	200				49	req_8e0b5051-97e2-4daa-bb14-0adc3b4d9b94	—
+endpoints	invoices	HTTP_OK	GET	/api/invoices	200				60	req_850a3bb2-2be9-45c9-b3e3-fc88ca582b79	—
+endpoints	kpi.preferences	HTTP_OK	GET	/api/kpi/preferences	200				46		—
+endpoints	payment-initiations	HTTP_OK	GET	/api/payment-initiations	200				52	req_fa3a7311-beb1-4569-9996-a6a13cf2670d	—
+endpoints	pending-operations	HTTP_OK	GET	/api/pending-operations	200				36	req_6bb23c93-46cf-4760-bfd7-76aaa9dc905e	—
+endpoints	reconciliation.bank.status	BLOCKED	GET	/api/reconciliation/bank/status				TimeoutError			Se followup read-8 med tidsgränser.
+endpoints	reconciliation.bank.unmatched-entries	HTTP_OTHER	GET	/api/reconciliation/bank/unmatched-entries	400				49	req_b263534b-a985-4dfa-9f9e-3468f4cc4490	—
+endpoints	reports.ar-ledger.customer.[customerId].invoices	HTTP_OK	GET	/api/reports/ar-ledger/customer/[id]/invoices	200				59	req_2e7bbb23-039c-4fd5-a6e0-7bfb6fd956d3	—
+endpoints	reports.ar-ledger	HTTP_OK	GET	/api/reports/ar-ledger	200				1644	req_34a61922-af3b-43f9-8f3a-a741a58b425f	—
+endpoints	reports.ar-ledger.xlsx	HTTP_OK	GET	/api/reports/ar-ledger/xlsx	200				66	req_3c243770-9b85-437e-9d5f-c94082d5f610	—
+endpoints	reports.audit-trail	HTTP_OK	GET	/api/reports/audit-trail	200				53543	req_209c2fcc-6dc1-40f1-ab7c-830dec1481d6	—
+endpoints	reports.avgifter-basis	HTTP_OK	GET	/api/reports/avgifter-basis	200				81	req_608c4d2d-90cc-4897-bdb3-39364ed4f47c	—
+endpoints	reports.balance-sheet.pdf	HTTP_OTHER	GET	/api/reports/balance-sheet/pdf	400				1507	req_30508645-04c5-4049-a6ea-e3f689d5a011	—
+endpoints	reports.balance-sheet	HTTP_OK	GET	/api/reports/balance-sheet	200				1555	req_825f6034-e334-4577-8da7-98e00fc2e6fd	—
+endpoints	reports.balance-sheet.xlsx	HTTP_OK	GET	/api/reports/balance-sheet/xlsx	200				1497	req_4a950210-8302-4605-9148-4c6723815e68	—
+endpoints	reports.balansrapport.pdf	HTTP_OK	GET	/api/reports/balansrapport/pdf	200				1682	req_1e0ad522-7758-477b-b471-5250464e66da	—
+endpoints	reports.balansrapport	HTTP_OK	GET	/api/reports/balansrapport	200				1377	req_e2f08444-bdad-4cb4-a67d-6a52c2c74fb8	—
+endpoints	reports.balansrapport.xlsx	HTTP_OK	GET	/api/reports/balansrapport/xlsx	200				1387	req_7aef026c-6752-487e-afd0-e6cb4523345b	—
+endpoints	reports.continuity-check	HTTP_OK	GET	/api/reports/continuity-check	200				58	req_8fe2b294-8d6c-42dd-bda8-62191f72e1c8	—
+endpoints	reports.general-ledger	HTTP_OK	GET	/api/reports/general-ledger	200				2943	req_54750d68-1dfb-4bd9-b9fd-5110efb44b82	—
+endpoints	reports.general-ledger.xlsx	HTTP_OK	GET	/api/reports/general-ledger/xlsx	200				2321	req_e4c2ac29-744e-4ead-b6e2-6257a4745038	—
+endpoints	reports.income-statement.pdf	HTTP_OK	GET	/api/reports/income-statement/pdf	200				1504	req_67682e2c-7346-4235-9cb3-e6fb6bb0f116	—
+endpoints	reports.income-statement	HTTP_OK	GET	/api/reports/income-statement	200				1365	req_d2264b9c-db49-4192-81eb-3a160e5a8739	—
+endpoints	reports.income-statement.xlsx	HTTP_OK	GET	/api/reports/income-statement/xlsx	200				1440	req_dc7e7b39-aba4-4cc9-9552-5f56e7b614c2	—
+endpoints	reports.ink2	HTTP_OK	GET	/api/reports/ink2	200				206	req_df029e82-5b9c-48b9-922d-2a30149890ae	—
+endpoints	reports.journal-register	HTTP_OK	GET	/api/reports/journal-register	200				822	req_9de2ebb5-819a-47b0-ad84-b195755bf615	—
+endpoints	reports.journal-register.xlsx	HTTP_OK	GET	/api/reports/journal-register/xlsx	200				1167	req_72129f4f-6ef2-415d-b034-256357b3306e	—
+endpoints	reports.kassaflodesanalys.pdf	HTTP_OK	GET	/api/reports/kassaflodesanalys/pdf	200				1494	req_1402d30d-3972-4261-8f99-3e3705c76f66	—
+endpoints	reports.kassaflodesanalys	HTTP_OK	GET	/api/reports/kassaflodesanalys	200				1551	req_4631dc6b-9a30-4cca-8ae5-9da20d15226a	—
+endpoints	reports.kpi	HTTP_OK	GET	/api/reports/kpi	200				1745	req_dce03ae5-183d-4ec9-ac16-26755822f167	—
+endpoints	reports.kpi.xlsx	HTTP_OK	GET	/api/reports/kpi/xlsx	200				2283	req_a8363ce8-e864-4e14-8f4c-f62517ab1a40	—
+endpoints	reports.monthly-breakdown	HTTP_OK	GET	/api/reports/monthly-breakdown	200				1050	req_cff41972-1c4e-40b6-86bb-104a1df8c60b	—
+endpoints	reports.monthly-breakdown.xlsx	HTTP_OK	GET	/api/reports/monthly-breakdown/xlsx	200				815	req_ea6d725f-9ce1-4247-95c3-8948cd9cbd6e	—
+endpoints	reports.ne-bilaga	HTTP_OTHER	GET	/api/reports/ne-bilaga	500			TAX_DECL_GENERATION_FAILED	73	req_40e79fa5-afc0-4ca6-90b1-6551cc08f930	Aktiebolag. Se sole för enskild firma.
+endpoints	reports.periodisk-sammanstallning.csv	HTTP_OTHER	GET	/api/reports/periodisk-sammanstallning/csv	400			PS_REPORT_INVALID_PERIOD_TYPE	32	req_bd51a0ef-8e49-4ef9-a6dc-1c27d1badfd8	—
+endpoints	reports.periodisk-sammanstallning	HTTP_OTHER	GET	/api/reports/periodisk-sammanstallning	400			PS_REPORT_INVALID_PERIOD_TYPE	25	req_554ff495-a03a-4ced-9a84-aa097c35e2fd	—
+endpoints	reports.resultatrapport.pdf	HTTP_OK	GET	/api/reports/resultatrapport/pdf	200				1439	req_5f615cfc-8deb-4ac1-a830-65ffb0281dba	—
+endpoints	reports.resultatrapport	HTTP_OK	GET	/api/reports/resultatrapport	200				1377	req_f42bea69-e3b1-4708-a5a8-303ae3001f9d	—
+endpoints	reports.resultatrapport.xlsx	HTTP_OK	GET	/api/reports/resultatrapport/xlsx	200				2378	req_96bb8661-a863-42ff-89b8-a9ccca689a39	—
+endpoints	reports.salary-journal	HTTP_OK	GET	/api/reports/salary-journal	200				61	req_33a546f0-963b-470b-8224-c1b2298aacf8	—
+endpoints	reports.salary-journal.xlsx	HTTP_OK	GET	/api/reports/salary-journal/xlsx	200				50	req_db7dfc7c-b9dc-4fed-982e-27beb22c9d77	—
+endpoints	reports.sie-export	BLOCKED	GET	/api/reports/sie-export				TimeoutError			Se totals för längre tidsgräns.
+endpoints	reports.supplier-ledger	HTTP_OK	GET	/api/reports/supplier-ledger	200				1533	req_67d9f9b9-cd6a-44cd-badb-ce6292596c9a	—
+endpoints	reports.supplier-ledger.supplier.[supplierId].invoices	HTTP_OK	GET	/api/reports/supplier-ledger/supplier/[id]/invoices	200				59	req_acf38506-5009-466f-a226-a1bc88ca5252	—
+endpoints	reports.supplier-ledger.xlsx	HTTP_OK	GET	/api/reports/supplier-ledger/xlsx	200				76	req_55877a50-5b1a-4d74-b97f-e5acd838ef91	—
+endpoints	reports.trial-balance.account.[accountNumber].sources	HTTP_OK	GET	/api/reports/trial-balance/account/1930/sources	200				530	req_afab9832-3595-41e8-b6c4-2748d3e8160d	—
+endpoints	reports.trial-balance	HTTP_OK	GET	/api/reports/trial-balance	200				1238	req_a6b4988a-2821-4f6a-9fdf-24b0af34929d	—
+endpoints	reports.trial-balance.xlsx	HTTP_OK	GET	/api/reports/trial-balance/xlsx	200				1356	req_ff05f90d-243b-4b6e-bc2b-3aa846707a1c	—
+endpoints	reports.vacation-liability	HTTP_OK	GET	/api/reports/vacation-liability	200				50	req_9fdf03ad-1b55-4a38-b040-f832179cf370	—
+endpoints	reports.vat-declaration.rc-basis-gaps	HTTP_OK	GET	/api/reports/vat-declaration/rc-basis-gaps	200				39	req_3aed2198-77dc-4ae9-8a92-47223550f31d	—
+endpoints	reports.vat-declaration	HTTP_OK	GET	/api/reports/vat-declaration	200				878	req_327df881-35de-4115-afda-2ebe91c23360	—
+endpoints	reports.vat-declaration.ruta.[ruta].sources	HTTP_OK	GET	/api/reports/vat-declaration/ruta/10/sources	200				659	req_28673267-2ded-4a06-81a7-b2b003b7711f	—
+endpoints	reports.vat-declaration.xlsx	HTTP_OK	GET	/api/reports/vat-declaration/xlsx	200				886	req_ade7e5a3-5385-45fa-a252-8c37238dda25	—
+endpoints	salary.employees	HTTP_OK	GET	/api/salary/employees	200				34	req_74e97b5b-adae-4064-812a-3992e56afce1	—
+endpoints	salary.ku.[year]	HTTP_OTHER	GET	/api/salary/ku/2026	404				67	req_2f397452-f1d6-4f0a-b9a9-795eaa7cfc02	—
+endpoints	salary.payroll-config.[year]	HTTP_OK	GET	/api/salary/payroll-config/2026	200				20		—
+endpoints	salary.runs	HTTP_OK	GET	/api/salary/runs	200				37	req_7ce75808-bcd2-4224-8a51-bd613db87698	—
+endpoints	salary.tax-tables.status	HTTP_OK	GET	/api/salary/tax-tables/status	200				5419		—
+endpoints	settings.booking-templates.export	HTTP_OK	GET	/api/settings/booking-templates/export	200				41	req_7473fb3c-5095-46c7-8287-52b6743a67fc	—
+endpoints	settings.booking-templates	HTTP_OK	GET	/api/settings/booking-templates	200				37	req_826a83c3-64c9-45c1-94fc-e43fef8a9992	—
+endpoints	settings.counterparty-templates	HTTP_OK	GET	/api/settings/counterparty-templates	200				28	req_58a01c1b-7f5f-4a12-bf3e-d5de13eaaf92	—
+endpoints	settings	HTTP_OK	GET	/api/settings	200				43	req_6df95ff5-9579-4f3c-8d30-8883250e2c89	—
+endpoints	supplier-invoices	HTTP_OK	GET	/api/supplier-invoices	200				55	req_e371b466-1738-47a4-a0fa-4e1ed03aea73	—
+endpoints	suppliers.[id]	HTTP_OK	GET	/api/suppliers/[id]	200				57	req_a75dd955-c7a5-4210-b988-ba6f7999f1c8	—
+endpoints	suppliers	HTTP_OK	GET	/api/suppliers	200				66	req_2137b099-2a3d-46ff-bf33-c5e700c2a244	—
+endpoints	team.members	HTTP_OK	GET	/api/team/members	200				30		—
+endpoints	transactions	HTTP_OK	GET	/api/transactions	200				32		—
+endpoints	worklist.counts	HTTP_OK	GET	/api/worklist/counts	200				6548	req_28d612b8-45d4-4af4-947e-34cd1168131e	—
+followup	read-1	HTTP_OK	GET	/api/bookkeeping/account-balances	200				2526	req_a91486a0-37f8-41db-a332-03319103e720	—
+followup	read-2	HTTP_OK	GET	/api/bookkeeping/account-totals	200				144	req_66b7077b-56c1-4884-9a69-8e6438838a99	—
+followup	read-3	HTTP_OK	GET	/api/bookkeeping/account-totals	200				471	req_b0d8d5ac-f29c-4073-af84-b0e446b19ae9	—
+followup	read-4	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/period-status	200				71	req_0a4b5f44-2120-4b82-807a-a89b8e885d75	—
+followup	read-5	HTTP_OK	GET	/api/documents/counts	200				25	req_70812ed0-0e97-43b7-af53-515a2e44d967	—
+followup	read-6	HTTP_OK	GET	/api/reports/periodisk-sammanstallning	200				58	req_4aa5a4e5-5eca-452c-ad13-15c9452940e8	—
+followup	read-7	HTTP_OTHER	GET	/api/reports/periodisk-sammanstallning/csv	400			PS_REPORT_MISSING_FILER_INFO	39	req_025220b3-c9a4-4f5c-a9db-06ae3d62a9cd	—
+followup	read-8	HTTP_OK	GET	/api/reconciliation/bank/status	200				832	req_37e82191-60c4-495c-b9a3-c5cb0a36a3e3	—
+followup	read-9	HTTP_OK	GET	/api/reports/balance-sheet/pdf	200				1453	req_b90af15f-d78d-4042-a480-89ed57bde3f4	—
+followup	read-10	HTTP_OTHER	GET	/api/reports/balance-sheet/pdf	400				1278	req_3123eba6-0d00-455c-b6bf-fc3511d000dc	—
+followup	read-11	HTTP_OTHER	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl	500			INTERNAL_ERROR	4237	req_e4f6e1e1-3290-4c18-a750-402369fb780c	—
+followup	read-12	HTTP_OTHER	GET	/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/validate	500			INTERNAL_ERROR	4273	req_8b7cbace-a261-416d-86db-243a3006da02	—
+followup	read-13	HTTP_OK	GET	/api/reports/audit-trail	200				793	req_d43b4ffb-40ac-4eed-9145-f97a9a944692	—
+followup	series-false	PASS	GET	/api/bookkeeping/journal-entries	200	[60,20]	[60,20]		288	req_bae58fdb-daf3-4b47-921f-b9f8370e5c90	—
+followup	series-true	FAIL	GET	/api/bookkeeping/journal-entries	200	[60,20]	[0,0]		80	req_05182148-5c0c-4764-9fed-40a94781f095	—
+followup	customers.total	FAIL	GET	/api/customers	200	1201	1000		120	req_f2fc02bc-da9c-4f35-8ec3-97e928b88d2b	—
+followup	articles.total	FAIL	GET	/api/articles	200	1202	1000		202	req_ac6cd582-cda6-4089-a602-614cc0318fd6	—
+followup	suppliers.total	FAIL	GET	/api/suppliers	200	1202	1000		63	req_e81bfd5c-23cc-4b2b-bb75-66adf72fa7f9	—
+followup	customer.save	FAIL	POST	/api/customers	500	true	false	CUSTOMER_CREATE_FAILED	54	req_0720a5cf-28ec-49a9-8afb-7e879c803496	—
+followup	invoice.save	FAIL	POST	/api/invoices	500	draft		INVOICE_CREATE_INSERT_FAILED	74	req_4d5a47bf-6545-48fd-b9d3-5339764d6b09	—
+followup	invoices.saved	FAIL				1	0				—
+systems	articles.create	PASS	POST	/api/articles	200	Lab record	Lab record		61	req_6202f3be-1417-4fe7-bafe-5618fd50ca51	—
+systems	articles.change	PASS	PATCH	/api/articles/[id]	200	Lab updated	Lab updated		61	req_c088c524-d329-41a8-950f-af50d7c6d1d2	—
+systems	articles.read	PASS	GET	/api/articles/[id]	200	Lab updated	Lab updated		29	req_8aac18ba-e31b-487c-8f6d-8e917a426a30	—
+systems	articles.remove	PASS	DELETE	/api/articles/[id]	200	true	true		45	req_b4922a88-d595-45f1-9a67-d6a9870f4529	—
+systems	articles.removed.sql	FAIL				0	1				Testet förväntade hård radering. Inaktivering är korrekt. Se retest.
+systems	suppliers.create	PASS	POST	/api/suppliers	200	Lab record	Lab record		63	req_4d9876b7-421c-4035-b1b3-df9274cc0636	—
+systems	suppliers.change	FAIL	PATCH	/api/suppliers/[id]	405	Lab updated			11		Fel metod i första provet. PUT i retest.
+systems	suppliers.read	FAIL	GET	/api/suppliers/[id]	200	Lab updated	Lab record		53	req_fde87613-616b-42db-89ab-0fdcdbc0c424	Följdfel av fel metod. Se retest.
+systems	suppliers.remove	PASS	DELETE	/api/suppliers/[id]	200	true	true		77	req_b81a4c0e-5880-41ba-9557-71c46de80bf0	—
+systems	suppliers.removed.sql	PASS				0	0				—
+systems	assets.zero	PASS	POST	/api/assets	400	400	400		42	req_c82a3318-18d0-4849-9d63-9210e8e4ac7e	—
+systems	assets.save	PASS	POST	/api/assets	200	60000	60000		56	req_ab43774a-129c-447d-a093-aa7c095e0840	—
+systems	assets.get	PASS	GET	/api/assets/[id]	200	60	60		43	req_dd7034f7-aa64-4af5-b346-3e60e6a3991b	—
+systems	assets.update	PASS	PATCH	/api/assets/[id]	200	Lab inventarie	Lab inventarie		72	req_288fcf3b-2628-4377-bdab-cdac60890bcd	—
+systems	recurring.day32	PASS	POST	/api/invoices/recurring	400	400	400		43	req_752ae9a1-00bb-462e-8ea0-f12454a0095f	—
+systems	recurring.save	PASS	POST	/api/invoices/recurring	201	1	1		122	req_df7f87d8-74f4-40d9-9d43-ef78f18533bc	—
+systems	recurring.edit	PASS	PATCH	/api/invoices/recurring/[id]	200	Lab uppdaterat	Lab uppdaterat		115	req_db890cb0-5c8b-48cc-8662-d1a72bd6757d	—
+systems	recurring.read	PASS	GET	/api/invoices/recurring/[id]	200	["Lab uppdaterat",false]	["Lab uppdaterat",false]		236	req_9773b3fc-1bf1-49fb-8087-7c365e97320b	—
+systems	bank.registered	PASS	GET	/api/reconciliation/bank/unmatched-entries	200	200	200		132	req_b1fe9ca4-43a3-4233-95b5-17acf396ee62	—
+systems	journal.unbalanced	PASS	POST	/api/bookkeeping/journal-entries	400	true	true	JOURNAL_ENTRY_NOT_BALANCED	42	req_17c17cf0-58f9-4196-9d19-2932fa2c8149	—
+systems	journal.unbalanced.sql	PASS				0	0				—
+files	bank.parse	PASS	POST	/api/import/bank-file/parse	200	2	2		110	req_3e2ff452-361c-4936-b90e-d5764dfd5381	—
+files	bank.import	PASS	POST	/api/import/bank-file/execute	200	["completed",2]	["completed",2]		329	req_d7e3009b-ecc8-4edb-8418-2b33ebf255ad	—
+files	bank.repeat	HTTP_OK	POST	/api/import/bank-file/execute	200				59	req_c60aa740-e7cf-47e4-9645-c4aaa9f4ef96	—
+files	bank.reupload	PASS	POST	/api/import/bank-file/parse	409	BANK_FILE_DUPLICATE	BANK_FILE_DUPLICATE	BANK_FILE_DUPLICATE	55	req_fd637d58-ef42-46f8-86f5-1c6d8013f8a9	—
+files	bank.sql	PASS				[2,-125]	[2,-125]				—
+files	sie.empty	PASS	POST	/api/import/sie/parse	400	SIE_PARSE_EMPTY	SIE_PARSE_EMPTY	SIE_PARSE_EMPTY	39	req_e3333a3b-3538-4a00-9d7e-058052900845	—
+files	sie.preview	PASS	POST	/api/import/sie/parse	200	["match",3]	["match",3]		87	req_67039026-8fe4-4d24-9a39-061e64d4f96f	—
+files	sie.import	FAIL	POST	/api/import/sie/execute	400	true		SIE_IMPORT_FAILED	228	req_8265adec-8743-4d29-87dd-9aba672d9120	Öppet resultat och befintligt nästa år. Se control för balanserat fall.
+payroll	employee.validation	PASS	POST	/api/salary/employees	400	400	400		53	req_658e7447-3a78-4082-83e7-de1c69637f36	—
+payroll	employee.create	PASS	POST	/api/salary/employees	201	201	201		114	req_c0c1974d-be73-456c-bdd6-5a3d6d664640	—
+payroll	employee.read	PASS	GET	/api/salary/employees/[id]	200	[20000,true]	[20000,true]		80	req_eaffc968-2b18-48c7-932f-dbd1e0bb9b4d	—
+payroll	employee.duplicate	FAIL	POST	/api/salary/employees	201	409	201		105	req_0b9bda47-ea2d-42ab-abc7-a72e6f28d353	—
+payroll	run.create	PASS	POST	/api/salary/runs	201	draft	draft		84	req_4254e977-520c-4a49-bfbe-14efdd024ddf	—
+payroll	run.duplicate	PASS	POST	/api/salary/runs	409	409	409	CONFLICT	64	req_028cd936-3bdb-4962-82a2-456730a8b4f5	—
+payroll	run.add	PASS	POST	/api/salary/runs/[id]/employees	201	201	201		97	req_7f56db4d-c15f-4f10-a658-7d6ba30f7159	—
+payroll	run.add.again	PASS	POST	/api/salary/runs/[id]/employees	409	409	409		84	req_9ef19b7c-5c16-4de8-9c38-de1a94444703	—
+payroll	run.calculate	PASS	POST	/api/salary/runs/[id]/calculate	200	[20000,6000,14000]	[20000,6000,14000]		269	req_ae03f062-3c21-4902-a64c-1cfcfa67fb5d	—
+payroll	run.repeat	PASS	POST	/api/salary/runs/[id]/calculate	200	[20000,6000,14000]	[20000,6000,14000]		245	req_bf8468bc-b093-4cf4-9898-1e00dfb69868	—
+payroll	run.review	PASS	POST	/api/salary/runs/[id]/review	200	review	review		89	req_48fccd29-4720-4818-9f50-711d58fca698	—
+payroll	run.approve	PASS	POST	/api/salary/runs/[id]/approve	200	approved	approved		111	req_2f67f6fe-9657-4707-bcef-089fa8055044	—
+payroll	run.paid	PASS	POST	/api/salary/runs/[id]/paid	200	paid	paid		65	req_c95ea3e2-f3e4-4556-b004-4b6cea689d66	—
+payroll	run.book	PASS	POST	/api/salary/runs/[id]/book	200	booked	booked		872	req_c14c1d05-4fb3-4da9-85bb-ccd1241b5ee3	—
+payroll	run.detail	PASS	GET	/api/salary/runs/[id]/employees/[id]	200	200	200		102	req_f4ba9a63-b734-489c-abea-4992cd79c67b	—
+payroll	run.pdf	PASS	GET	/api/salary/runs/[id]/payslips/[id]/pdf	200	%PDF-	%PDF-		285	req_bc4dc96c-6088-4694-bdd7-613b65eb8e38	—
+payroll	run.agi	FAIL	GET	/api/salary/runs/[id]/agi/xml	400	[200,true,true,true]	[400,false,false,false]	AGI_INCOMPLETE_DATA	122	req_5609864c-13f8-4c08-8442-78a8766d0f41	Telefon saknades. Nytt prov med komplett kontakt i retest.
+payroll	payroll.sql	PASS				[20000,6000,14000,1,true]	[20000,6000,14000,1,true]				—
+retest	supplier.new	PASS	POST	/api/suppliers	200	200	200		76	req_e348adb4-e56b-4e32-b517-174eeeb7807a	—
+retest	supplier.edit	PASS	PUT	/api/suppliers/[id]	200	Lab change	Lab change		79	req_7916a90a-03ed-44e0-9da1-f76dc85ca24c	—
+retest	supplier.get	PASS	GET	/api/suppliers/[id]	200	Lab change	Lab change		57	req_7e742c8a-a9a4-472e-8b9f-ee485d688760	—
+retest	supplier.delete	PASS	DELETE	/api/suppliers/[id]	200	true	true		78	req_7a1df04d-4e1e-426d-8ffd-f30e6e190a77	—
+retest	article.inactive	PASS				1	1				—
+retest	employee.active	FAIL				1	2				—
+retest	agi.complete	PASS	GET	/api/salary/runs/[id]/agi/xml	200	[200,true,true,true]	[200,true,true,true]		338	req_a6cf327e-19c2-4403-b963-e052772587ce	—
+sales	draft.manual	PASS	POST	/api/invoices/[id]/mark-sent	200	["sent",true]	["sent",true]		499	req_e9792a97-e473-418f-96b1-d1d9bd22dea2	—
+sales	draft.pdf	PASS	GET	/api/invoices/[id]/pdf	200	%PDF-	%PDF-		161	req_1ad6a705-81f1-4df6-bfad-8295d83168df	—
+sales	draft.repeat	PASS	POST	/api/invoices/[id]/mark-sent	400	true	true		85	req_0d9367f4-5808-4f09-b05e-e55dd9ce2751	—
+sales	pay.50	FAIL	POST	/api/invoices/[id]/mark-paid	200	["partially_paid",50,75]	["paid",125,0]		183	req_ec1a6630-8c07-4a41-ae18-e2760ec3cfe2	—
+sales	bank.sql.50	FAIL				50	125				—
+sales	pay.75	FAIL	POST	/api/invoices/[id]/mark-paid	400	["paid",125,0]	[null,null,null]	INVOICE_PAID_NOT_PAYABLE	64	req_a0905707-11d4-4bf9-b9d4-3205782ac58d	Följdfel då första delbetalningen redan slutbetalat fakturan.
+sales	bank.sql.75	PASS				125	125				—
+sales	pay.repeat	PASS	POST	/api/invoices/[id]/mark-paid	400	true	true	INVOICE_PAID_NOT_PAYABLE	59	req_52546044-d0d3-43cc-abc7-1e7a5d21d3d9	—
+sales	pay.sql	PASS				paid|125|0|t|t	paid|125|0|t|t				—
+sales-lines	draft.manual	PASS	POST	/api/invoices/[id]/mark-sent	200	["sent",true]	["sent",true]		532	req_19955f04-2052-43f2-b905-355cf4c3b296	—
+sales-lines	draft.pdf	PASS	GET	/api/invoices/[id]/pdf	200	%PDF-	%PDF-		153	req_209e30c1-c498-431f-aa30-238edc336bfb	—
+sales-lines	draft.repeat	PASS	POST	/api/invoices/[id]/mark-sent	400	true	true		82	req_09486813-1116-4c8c-8a7d-109242e43cda	—
+sales-lines	pay.50	PASS	POST	/api/invoices/[id]/mark-paid	200	["partially_paid",50,75]	["partially_paid",50,75]		167	req_1b9b1c3a-7147-4aa0-9a44-6fba18d5297c	—
+sales-lines	bank.sql.50	PASS				50	50				—
+sales-lines	pay.75	PASS	POST	/api/invoices/[id]/mark-paid	200	["paid",125,0]	["paid",125,0]		171	req_4dcdf49f-da14-45a9-baa2-fc312f2e938b	—
+sales-lines	bank.sql.75	PASS				125	125				—
+sales-lines	pay.repeat	PASS	POST	/api/invoices/[id]/mark-paid	400	true	true	INVOICE_PAID_NOT_PAYABLE	61	req_1109f519-7962-48a8-a945-8e7c6587c2a5	—
+sales-lines	pay.sql	PASS				paid|125|0|t|t	paid|125|0|t|t				—
+totals	account.2025	FAIL	GET	/api/bookkeeping/account-totals	200	[12500000,0,12500000]	[125000,0,125000]		1150	req_0fe14b47-dd51-4497-93dd-266415ccb76e	—
+totals	account.2026	PASS	GET	/api/bookkeeping/account-totals	200	[15500,14250,15500]	[15500,14250,15500]		176	req_312541b5-6dba-43fe-b955-a835d4a3e6e8	—
+totals	export.sie.large-previous	PASS	GET	/api/reports/sie-export	200	[132,393]	[132,393]		106526	req_85d56d52-1ae7-474c-b3af-8b4bfe04c2b6	—
+control	accept	HTTP_OK	POST	/api/legal/accept	200				177		—
+control	sie.balanced.preview	PASS	POST	/api/import/sie/parse	200	["match",2]	["match",2]		175	req_959e4d53-6a05-4a66-b5eb-b5188ee46ed6	—
+control	sie.balanced.execute	PASS	POST	/api/import/sie/execute	200	true	true		8672	req_d55c746b-676e-4a86-ba08-e9492e73c384	—
+control	sie.balanced.repeat	PASS	POST	/api/import/sie/parse	409	SIE_DUPLICATE_FILE	SIE_DUPLICATE_FILE	SIE_DUPLICATE_FILE	51	req_e63c5934-1834-477c-80f0-fe4ef44c478f	—
+control	sie.balanced.export	PASS	GET	/api/reports/sie-export	200	1	1		203	req_b869ad36-5a90-481c-ba53-5e00ccec6f37	—
+control	sie.close-check	HTTP_OK	GET	/api/bookkeeping/fiscal-periods/[id]/bokslut-readiness	200				1626	req_2923a1f2-3d41-4725-9961-6f8a60a2d108	—
+control	sie.link	PASS				t|t|t	t|t|t				—
+control	next.post	PASS	POST	/api/bookkeeping/journal-entries	200	posted	posted		766	req_a78b4869-142e-4bd7-bfb4-c957787a303b	—
+control	next.continuity	PASS	GET	/api/reports/continuity-check	200	[true,2]	[true,2]		243	req_8a359aec-cd2c-4939-8a2c-c356d083ca4f	—
+control	next.balance	PASS	GET	/api/reports/balance-sheet	200	[250,250]	[250,250]		145	req_eb8ca9f7-2c7b-416e-8f73-6abe7050dbdd	—
+control	next.trial	PASS	GET	/api/reports/trial-balance	200	true	true		133	req_b051a542-f987-4de2-9e08-360efd85af35	—
+control	next.result	PASS	GET	/api/reports/resultatrapport	200	100	100		387	req_ea1042b6-f496-4fbf-a424-451cbff39c0b	—
+control	next.pdf	PASS	GET	/api/reports/balance-sheet/pdf	200	%PDF-	%PDF-		667	req_ed9bc97c-4c80-4cb4-8ba9-5bcfaba3f9dd	—
+sole	ef.company	PASS	GET	/api/company/current	200	true	true		79		—
+sole	ef.k3	PASS	PATCH	/api/company/current	400	true	true		50	req_80a51f46-1d8d-4e38-af51-513b94738b80	—
+sole	ef.preview	PASS	GET	/api/bookkeeping/fiscal-periods/[id]/ef-declaration	200	[100,100,true]	[100,100,true]		141	req_f84252b8-f06e-40e7-a27b-ff23d4e3bdbd	—
+sole	ef.ne	PASS	GET	/api/reports/ne-bilaga	200	[100,100,true]	[100,100,true]		126	req_6a4ec4ea-ff57-45c4-bda1-2da66fc257b7	—
+sole	ef.ne.incomplete	PASS	GET	/api/reports/ne-bilaga	409	409	409		132	req_2fd18318-d1c5-4211-aab6-45e7a1a906b2	—
+sole	ef.ne.draft	PASS	GET	/api/reports/ne-bilaga	200	PK	PK		280	req_da15fefb-011a-4a59-b157-75d99cd81420	—
+sole	ef.ps	PASS	GET	/api/reports/periodisk-sammanstallning/csv	200	true	true		59	req_4b39cba6-cf3e-42d4-8537-663be5dafd06	—
+sole	ef.sql	PASS				1	1				—
+closing	Lab purchase 1	PASS	POST	/api/bookkeeping/journal-entries	200	posted	posted		318	req_2ee07277-8ccb-4e58-88f8-ab0a6b467ae6	—
+closing	depreciation.stage	PASS	POST	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	1	1		153	req_d7448e12-064a-4655-b5fb-1c647e7010d8	—
+closing	depreciation.repeat	FAIL	POST	/api/bookkeeping/fiscal-periods/[id]/depreciation	500	1		INTERNAL_ERROR	109	req_f0441dda-85f9-4103-9e8c-0457a7e70323	—
+closing	depreciation.read	PASS	GET	/api/bookkeeping/fiscal-periods/[id]/depreciation	200	1	1		95	req_ec27edf0-1efc-4ef1-9c0d-c6c0dc715ba6	—
+closing	accruals.stage	PASS	POST	/api/bookkeeping/fiscal-periods/[id]/accruals	200	1	1		79	req_22f5afc9-c56b-473b-b07a-3911071090dc	—
+closing	accruals.repeat	FAIL	POST	/api/bookkeeping/fiscal-periods/[id]/accruals	500	1		INTERNAL_ERROR	66	req_56b4f3cc-6e83-4690-aac6-07c74006f2d9	—
+closing	accruals.read	PASS	GET	/api/bookkeeping/fiscal-periods/[id]/accruals	200	1	1		1402	req_69ad0b86-6cbc-4c10-aac4-38cc0baf4d1f	—
+closing	staged.not.posted	PASS				0	0				—
+closing	staged.amounts	FAIL				[[1,1200.25],[1,12000]]	[[1,1200],[1,12000]]				—
+closing	dispose.create	PASS	POST	/api/assets	200	200	200		84	req_6b0cfa18-76b5-4223-8e4a-df01ba819266	—
+closing	Lab purchase 2	PASS	POST	/api/bookkeeping/journal-entries	200	posted	posted		293	req_1ba02d3c-a6c0-4323-8095-8bcd75683372	—
+closing	dispose.wrong-vat	PASS	POST	/api/assets/[id]/dispose	400	400	400		75	req_d063a117-3375-4619-92c9-bcbb14734a34	—
+closing	dispose.sell	PASS	POST	/api/assets/[id]/dispose	200	[0,"2026-05-12"]	[0,"2026-05-12"]		318	req_435ed048-45f8-4f82-b608-de8b9327db0c	—
+closing	dispose.sql	PASS				["1220|-50000","1930|62500","2611|-12500"]	["1220|-50000","1930|62500","2611|-12500"]				—
+closing	dispose.again	FAIL	POST	/api/assets/[id]/dispose	500	true	false	INTERNAL_ERROR	57	req_b5fd09f7-531c-4ff9-a7fd-b640e43fb8ef	—
+formats	journal-register	PASS				[127,15875,15875]	[127,15875,15875]				—
+formats	income-statement	PASS				[12300,100,12200]	[12300,100,12200]				—
+formats	resultatrapport	PASS				[12200]	[12200]				—
+formats	balance-sheet	FAIL				[12515250,12515250]	[12515250,2515250]				—
+formats	trial-balance	FAIL				[true]	[false]				—
+formats	balansrapport	FAIL				[12515250,true]	[12515250,false]				—
+formats	kassaflodesanalys	PASS				[15250]	[15250]				—
+formats	trial.movement	PASS				[15875,15875]	[15875,15875]				—
+formats	vat.rutor	PASS				[12300,3075,25,3050]	[12300,3075,25,3050]				—
+formats	vat.gl	PASS				true	true				—
+formats	continuity.coverage	FAIL				true	false				Periodlänk saknas. Kontroll med explicit länk i control.
+formats	balansrapport.pdf	PASS				true	true				—
+formats	income-statement.pdf	PASS				true	true				—
+formats	kassaflodesanalys.pdf	PASS				true	true				—
+formats	resultatrapport.pdf	PASS				true	true				—
+formats	ar-ledger.xlsx.structure	PASS				true	true				—
+formats	balance-sheet.xlsx.structure	PASS				true	true				—
+formats	balance-sheet.xlsx.matches-json	PASS				true	true				—
+formats	balansrapport.xlsx.structure	PASS				true	true				—
+formats	balansrapport.xlsx.matches-json	PASS				true	true				—
+formats	general-ledger.xlsx.structure	PASS				true	true				—
+formats	income-statement.xlsx.structure	PASS				true	true				—
+formats	income-statement.xlsx.matches-json	PASS				true	true				—
+formats	journal-register.xlsx.structure	PASS				true	true				—
+formats	kpi.xlsx.structure	PASS				true	true				—
+formats	kpi.xlsx.matches-json	PASS				true	true				—
+formats	monthly-breakdown.xlsx.structure	PASS				true	true				—
+formats	resultatrapport.xlsx.structure	PASS				true	true				—
+formats	resultatrapport.xlsx.matches-json	PASS				true	true				—
+formats	salary-journal.xlsx.structure	PASS				true	true				—
+formats	supplier-ledger.xlsx.structure	PASS				true	true				—
+formats	trial-balance.xlsx.structure	PASS				true	true				—
+formats	vat-declaration.xlsx.structure	PASS				true	true				—
+formats	vat-declaration.xlsx.matches-json	PASS				true	true				—
+recovery	restored.company	PASS	GET	/api/company/current	200	true	true		296		—
+recovery	restored.invoices	PASS	GET	/api/invoices	200	3	3		359	req_547593d0-3a2d-4200-890e-796c926adcb5	—
+recovery	restored.payroll	PASS	GET	/api/salary/runs	200	["booked"]	["booked"]		65	req_5edd063e-62ba-4584-87bc-7b839f1e0010	—
+recovery	restored.assets	PASS	GET	/api/assets	200	[2,1]	[2,1]		104	req_1968d469-79c8-4929-ad5a-17c949abdf98	—
+recovery	restored.profit	PASS	GET	/api/reports/resultatrapport	200	'-16938.08	'-16938.08		2047	req_3eacbdcc-ca0d-4b05-968b-d4ca4f131a61	—

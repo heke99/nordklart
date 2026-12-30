@@ -1,0 +1,37 @@
+# Årsmoms, verifikationsrader och reskontra
+
+Det här är kompletterande fynd under omproven av F216, F45 och F125. De ingår i samma arbeten som ursprungsfynden och har inte lagts till som nya rader i det frysta urvalet om 317. [Momsregler](plan-lon-moms.md) och [regelunderlag för bokföring](plan-regler.md) beskriver regelkraven. Ett lokalt talprov kan styrka beräkningen i exemplet. Det ger inget myndighetsbesked.
+
+## Årsmoms och inlämningsunderlag
+
+- **Före rättning.** Rapporten kunde använda ett valt räkenskapsår medan utkast och status använde januari–december. Ett saknat räkenskapsår ersattes av kalenderåret. En momsruta för trepartshandel kunde lämnas tom även när rapporten krävde utredning. Rapportens delsumma för utgående moms utelämnade importmoms. Kreditbelopp kunde döljas och flera rutor saknades i vyn.
+- **Period.** Årsmoms i Skatteverkets flöden kräver valt räkenskapsår. Kontroll, utkast, låsning och status använder periodens sista månad. Webbens rapport och Excel använder samma datumintervall. I läs-API v1 måste ett valt räkenskapsår höra till bolaget, ha periodnummer 1 och sluta under angivet år. Utan period-ID behåller v1 kalenderårsberäkning för befintliga klienter. Ett angivet ID som saknas ger 404.
+- **Utkast.** Låsning kontrollerar lokalt sparat utkast mot aktuell redovisare, periodtyp, datumintervall och beloppen som ska skickas. Ändrat underlag kräver ny granskning och ny sparning. Det gäller även äldre utkast som saknar jämförelsevärde och utkast efter upplåsning. Vid ändring mellan förhandsgranskning och godkännande av ett MCP-förslag krävs nytt förslag. Kontrollen avser den lokalt kända versionen. Förändringar direkt hos Skatteverket kräver extern kontroll.
+- **Konto 3107 och 3109.** Systemet avgör inte mellanmansrollen från kontonumret. Rapport och v1 visar vilka konton som behöver granskas. Arkivet bevarar JSON och lägger en särskild kontrolltext intill filen. Excel, utkast och låsning stoppas. Kontoplanen, parterna och underlagen behöver fortfarande bedömas i det enskilda företaget.
+- **Belopp.** Tabellen använder de gemensamma svenska rutnamnen, inkluderar 60–62 i utgående moms och visar negativa belopp. Cirkeldiagrammet utelämnas om någon del är negativ. I webbprovet gav −25 och −5 kr samt 100, 12 och 6 kr i importmoms totalt 88 kr utgående moms.
+
+### Omprov
+
+1. `extensions/general/skatteverket/__tests__/vat-prep.test.ts` prövade förkortat, brutet och förlängt år. Mars som månad kunde inte ersätta kvartal 1 trots samma slutmånad. Ändrade belopp, annan redovisare, saknat utkast, fel slutår och osäker EU-klassning stoppades.
+2. `node tests/audit/controls604.mjs F216 F216year` provade periodval och simulerade svar på 390 och 1 280 px. Juli 2023–juni 2024 gav 202406 vid låsning. Vid varning om 3107 var validering, sparande och låsning inaktiva. Ett första testförsök använde fel sorts väljare. Därefter matchade texten 2024 två år i listan. Slutprovet pekar på exakt slutdatum.
+3. `lib/reports/__tests__/full-archive-export.test.ts` läste tillbaka ZIP och jämförde både varning och bevarad JSON. `tests/unit/report-period-contract.test.ts` jämförde rapportvarningen med nekad Excel-export.
+4. `tests/audit/openapi-recovery.spec.ts` jämförde v1 med rapportens period via lokal PostgreSQL och PostgREST. Juli 2027–juni 2028 gav 25 kr i ruta 49 mot 0 kr för kalenderåret 2028. Båda osäkra kontona syntes, ruta 38 var noll och avstämningsflaggan falsk. Fel slutår gav 400 och saknat räkenskapsår 404.
+
+## Kontosummor och verifikationsrader
+
+- **Samtidighet.** Vid 2 002 konton tillkom 123,45 kr på debet 3000 och kredit 5001 mellan två läsningar. Antalet konton ändrades inte. Den tidigare sidläsningen gav 123,45 kr mer i kredit än i debet. Den nya läsningen kasserar det avkortade svaret och hämtar hela kontosummeringen i ett SQL-anrop. Direkt SQL och rapporten gav vardera 20 158,45 kr på båda sidor.
+- **Driftvillkor.** Migrering 565, `20261229201800_account_period_sums_snapshot.sql`, behövs före användning med avkortade svar. Saknad funktion vid avkortning stoppar läsningen. Den äldre reservvägen utan summeringsfunktion stoppas vid 1 000 verifikationsrader. Garantin om en gemensam lästid gäller en summering. Ingående balans och periodrörelse kan fortfarande läsas vid olika tidpunkter.
+- **Detaljer.** Den tidigare detaljvyn stannade efter 500 rader. Datum och verifikationsnummer räckte inte för att känna igen nästa rad. Saldobalans och moms använder nu unika rad-ID, kontrollerar återstående antal och visar enbart en fullständig hämtning. Vid ändrat antal eller dubblett behöver rapporten hämtas igen. Vid samtidig ändring med oförändrat antal finns ingen gemensam lästid för alla detaljsidor.
+- **Prov.** `tests/audit/account-sums-volume.mjs` provade 1 000, 2 000 och 2 002 konton samt samtidig bokning. `tests/audit/openapi-recovery.spec.ts` stämde av 500 + 500 + 3 rader på konto 2611 i en enda verifikation mot SQL i båda detaljfrågorna. `lib/reports/__tests__/journal-sources.test.ts` testade även lägre sidgräns, dubbletter och ändrat antal.
+
+## Kund- och leverantörsreskontra
+
+Tidigare kunde tabellen visa dagens fakturor samtidigt som huvudbokens avstämning avsåg ett äldre år. Excel saknade koppling till årsväljaren. Fakturadetaljer var begränsade till 500 rader. En faktura i utländsk valuta utan kurs kunde visas med sitt utländska belopp i en SEK-kolumn.
+
+- Vid periodval använder tabell, avstämning, detaljanrop och Excel samma saldodag. Utgångspunkten är det tidigare av periodens slut och dagens svenska datum. En uttrycklig dag ska ligga inom vald period. Summeringen för avstämning inkluderar även bokförd valutaomvärdering. Justeringen visas separat om den påverkar beloppet.
+- Saknad växelkurs innebär att det utländska beloppet inte räknas som SEK. Excel stoppas när växelkurs krävs. Historiskt reglerat belopp kan omfatta krediteringar.
+- En leverantörsfaktura med 1 250,25 kr kvar den 31 mars betalades den 1 april. Konto 2440, faktura minus betalningar, åldersanalys och fakturaunderlag stämde på båda dagarna. Den aktuella fakturan hade då status betald och noll i rest.
+- En kundfaktura på 1 750,50 kr delbetalades med 425,15 kr den 25 mars. Den 31 mars stod 1 325,35 kr kvar. Den 1 april var beloppet en dag förfallet. Slutbetalningen den 4 april gav noll. Konto 1510, betalningshistorik, kundreskontra och v1 jämfördes även den 24 och 25 mars.
+- `tests/audit/openapi-recovery.spec.ts` använde syntetiska bokningar i ett isolerat testbolag. Prov med 1 001 fakturor i enhetstesterna använde simulerade databasresultat. Ingen verklig betalning eller inlämning genomfördes.
+- `tests/unit/ledger-balance-date.test.ts` körde sex prov med simulerade reskontrabelopp genom de ordinarie rapportvägarna. Proven öppnade de genererade Excel-filerna, läste tillbaka 1 325,35 kr från första bladet och kontrollerade datumval, 400 för fel datum och 409 för utelämnad valutakurs. Dessa sex prov testar export och datumval. De separata databasproven ovan testar själva beräkningarna.
+- `node tests/audit/controls604.mjs LedgerDate` höll tillbaka ett svar för 2025 medan användaren bytte till ett år som slutade 2024-06-30. Vid 390 och 1 280 px låg det nya urvalet kvar efter det sena svaret i bägge reskontrorna. Enter öppnade fakturaunderlaget med rätt verifikationslänk. Underlagsanropet och exportlänken bar samma datum. Första försöket väntade på ett år som den andra vyn redan hade lämnat eftersom årsväljaren sparar valet. Provet startar nu varje vy med tomt urval i sin isolerade webbläsare.

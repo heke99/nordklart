@@ -243,6 +243,16 @@ describe('ingestTransactions', () => {
   // -----------------------------------------------------------------------
   // 2. Detects duplicates
   // -----------------------------------------------------------------------
+  it('F44 ingests at most one copy of an external id within the same request', async () => {
+    const { supabase, enqueue, inserts } = createQueueMockSupabase()
+    const raw = makeRaw({ amount: -100 })
+    for (let i = 0; i < 4; i++) enqueue({ data: [], error: null })
+    enqueue({ data: makeTransaction({ id: 'tx-1', external_id: raw.external_id }), error: null })
+    const result = await ingestTransactions(supabase as never, COMPANY_ID, USER_ID, [raw, raw])
+    expect(result).toMatchObject({ imported: 1, duplicates: 1, errors: 0 })
+    expect(inserts.transactions).toHaveLength(1)
+  })
+
   it('detects duplicates via external_id', async () => {
     const { supabase, enqueue } = createQueueMockSupabase()
     const raw = makeRaw()

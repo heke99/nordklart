@@ -131,7 +131,7 @@ function getABFirstYearEndDates(
   // Try ending in the same year or next year
   for (const endYear of [startYear, startYear + 1, startYear + 2]) {
     const months = (endYear - startYear) * 12 + (endMonth - startMonth) + 1
-    if (months >= 6 && months <= 18) {
+    if (months >= 1 && months <= 18) {
       const day = lastDayOfMonth(endYear, endMonth)
       const endDate = `${endYear}-${String(endMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`
       options.push({
@@ -209,7 +209,7 @@ export default function Step3TaxRegistration({
     let firstEnd: string | undefined
 
     if (data.is_first_fiscal_year && data.first_year_start && data.first_year_end) {
-      // Validate the 6–18 month BFL 3 kap. window + EF calendar-year rule
+      // Validate the 18-month limit in BFL 3 kap. + EF calendar-year rule
       const validation = validateFirstPeriod(
         data.first_year_start,
         data.first_year_end,
@@ -343,6 +343,7 @@ export default function Step3TaxRegistration({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
+                      aria-pressed={field.value}
                       onClick={() => field.onChange(true)}
                       className="text-left"
                     >
@@ -365,6 +366,7 @@ export default function Step3TaxRegistration({
                     </button>
                     <button
                       type="button"
+                      aria-pressed={!field.value}
                       onClick={() => field.onChange(false)}
                       className="text-left"
                     >
@@ -415,7 +417,7 @@ export default function Step3TaxRegistration({
                                 {/* AB: end month selector */}
                                 {!isEF && parsedStart && (
                                   <div className="space-y-2">
-                                    <Label>{t('step3_fy_end_month_label')}</Label>
+                                    <Label htmlFor="first-fy-end-month">{t('step3_fy_end_month_label')}</Label>
                                     <Select
                                       value={abEndMonth.toString()}
                                       onValueChange={(v) => {
@@ -425,7 +427,7 @@ export default function Step3TaxRegistration({
                                         }
                                       }}
                                     >
-                                      <SelectTrigger>
+                                      <SelectTrigger id="first-fy-end-month">
                                         <SelectValue placeholder={t('step3_select_month')} />
                                       </SelectTrigger>
                                       <SelectContent>
@@ -442,12 +444,12 @@ export default function Step3TaxRegistration({
                                 {/* End date selector (options depend on entity type + start) */}
                                 {parsedStart && firstYearEndOptions.length > 0 && (
                                   <div className="space-y-2">
-                                    <Label>{t('step3_end_date_label')}</Label>
+                                    <Label htmlFor="first-fy-end">{t('step3_end_date_label')}</Label>
                                     <Select
                                       value={endField.value || ''}
                                       onValueChange={(v) => { if (v) endField.onChange(v) }}
                                     >
-                                      <SelectTrigger>
+                                      <SelectTrigger id="first-fy-end">
                                         <SelectValue placeholder={t('step3_select_end_date')} />
                                       </SelectTrigger>
                                       <SelectContent>
@@ -495,7 +497,7 @@ export default function Step3TaxRegistration({
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <Label>{t('step3_when_fy_ends')}</Label>
+                      <Label htmlFor="ongoing-fy-end-month">{t('step3_when_fy_ends')}</Label>
                       <Controller
                         name="fiscal_year_end_month"
                         control={control}
@@ -504,7 +506,7 @@ export default function Step3TaxRegistration({
                             value={field.value?.toString() || '12'}
                             onValueChange={(v) => { if (v) field.onChange(parseInt(v)) }}
                           >
-                            <SelectTrigger>
+                            <SelectTrigger id="ongoing-fy-end-month">
                               <SelectValue placeholder={t('step3_select_month')} />
                             </SelectTrigger>
                             <SelectContent>

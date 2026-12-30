@@ -52,6 +52,66 @@ const GENERIC: Record<string, StructuredErrorEntry> = {
     message_sv: 'Ett oväntat serverfel uppstod. Försök igen senare.',
     message_en: 'Internal server error.',
   },
+  VALIDATION_FAILED: {
+    httpStatus: 422,
+    message_sv: 'Kontrollera uppgifterna och åtgärda de angivna felen innan du fortsätter.',
+    message_en: 'Correct the reported validation issues before continuing.',
+  },
+  ANNUAL_WRONG_ENTITY: {
+    httpStatus: 422,
+    message_sv: 'Årsredovisningsmallen gäller aktiebolag. För enskild firma finns årsbokslut i bokslutsguiden.',
+    message_en: 'This annual report template is for Swedish limited companies.',
+  },
+  ANNUAL_FRAMEWORK_REQUIRED: {
+    httpStatus: 409,
+    message_sv: 'Välj ett tillämpligt regelverk i företagsinställningarna före årsredovisningen.',
+    message_en: 'Select the applicable accounting framework first.',
+  },
+  ANNUAL_REPORT_LOCKED_CREATE_NEW_VERSION_REQUIRED: {
+    httpStatus: 409,
+    message_sv: 'Årsredovisningen är redan låst. Öppna den sparade slutversionen eller skapa en ny version för ändringar.',
+    message_en: 'The annual report is locked. View the archived version or create a new version for edits.',
+  },
+  ANNUAL_REPORT_DOCUMENT_CHANGED_DURING_FINALIZATION: {
+    httpStatus: 409,
+    message_sv: 'Underlaget ändrades under färdigställandet. Läs in årsredovisningen igen och granska ändringarna.',
+    message_en: 'The annual report changed during finalization. Reload and review it.',
+  },
+  ANNUAL_REPORT_LIQUIDATION_CHECK_REQUIRED: {
+    httpStatus: 409,
+    message_sv: 'Kontrollera och spara uppgiften om likvidation för rätt år. Vid likvidation kan endast utkast skapas.',
+    message_en: 'Check and save the liquidation status for the selected year. Only drafts are available during liquidation.',
+  },
+  ANNUAL_REPORT_ALREADY_FILED: {
+    httpStatus: 409,
+    message_sv: 'Årsredovisningen är redan inlämnad. Kontrollera inlämningsstatus innan du går vidare.',
+    message_en: 'The annual report has already been filed. Check the submission status.',
+  },
+  ANNUAL_REPORT_ARCHIVE_UNAVAILABLE: {
+    httpStatus: 409,
+    message_sv: 'Den låsta slutversionen saknas i arkivet eller kunde inte verifieras. Kontakta supporten innan du går vidare.',
+    message_en: 'The archived final document is missing or could not be verified. Contact support.',
+  },
+  ANNUAL_REPORT_MODEL_INVALID: {
+    httpStatus: 422,
+    message_sv: 'K2-underlaget är ofullständigt eller innehåller motstridiga uppgifter. Kontrollera resultat- och balansräkningen samt jämförelsetalen.',
+    message_en: 'Check the income statement, balance sheet and comparatives in the incomplete or inconsistent K2 model.',
+  },
+  ANNUAL_REPORT_PERIOD_MISMATCH: {
+    httpStatus: 409,
+    message_sv: 'Perioderna i årsredovisningen och iXBRL skiljer sig. Kontrollera räkenskapsåret och läs in årsredovisningen igen.',
+    message_en: 'The annual report and iXBRL periods differ. Check the fiscal year and reload.',
+  },
+  IXBRL_NOT_READY: {
+    httpStatus: 409,
+    message_sv: 'Slutför bokslutet och godkänn resultatdispositionen innan du skapar iXBRL.',
+    message_en: 'Complete year-end closing and approve the profit disposition before generating iXBRL.',
+  },
+  NE_WRONG_ENTITY: {
+    httpStatus: 422,
+    message_sv: 'NE-bilagan gäller enskild firma. Välj rätt företag eller öppna aktiebolagets INK2.',
+    message_en: 'The NE form requires a sole proprietorship.',
+  },
   VALIDATION_ERROR: {
     httpStatus: 400,
     message_sv: 'Förfrågan innehåller ogiltiga uppgifter.',
@@ -238,6 +298,11 @@ const BOOKKEEPING: Record<string, StructuredErrorEntry> = {
     message_sv: 'Kontering saknas för transaktionen. Kontrollera bokföringsreglerna.',
     message_en: 'Mapping rules produced an invalid debit/credit account pair.',
   },
+  VOUCHER_GAP_NOT_FOUND: {
+    httpStatus: 409,
+    message_sv: 'Intervallet motsvarar ingen aktuell lucka i verifikationsserien. Uppdatera listan och kontrollera numren.',
+    message_en: 'The interval does not match an existing voucher gap. Reload the series and verify the numbers.',
+  },
   BOOKKEEPING_DATABASE_ERROR: {
     httpStatus: 500,
     message_sv: 'Verifikationen kunde inte sparas. Försök igen.',
@@ -411,6 +476,23 @@ const TRANSACTIONS: Record<string, StructuredErrorEntry> = {
     httpStatus: 400,
     message_sv: 'Transaktionen har ingen kopplad verifikation att stornera.',
     message_en: 'Transaction has no linked journal entry to reverse.',
+  },
+  FX_NO_OBSERVATION: {
+    httpStatus: 404,
+    message_sv: 'Ingen publicerad kurs hittades för dagen eller de sju föregående dagarna. Ange kursen manuellt.',
+    message_en: 'No rate published on the date or in the previous seven days. Enter the rate manually.',
+  },
+  CASH_ACCOUNTS_UNAVAILABLE: {
+    httpStatus: 503,
+    message_sv: 'Kassakonton kunde inte hämtas. Försök igen.',
+    message_en: 'Could not load cash accounts. Please retry.',
+    retryable: true,
+  },
+  MUNICIPALITIES_UNAVAILABLE: {
+    httpStatus: 503,
+    message_sv: 'Skatteverkets kommunlista kunde inte hämtas. Försök igen eller ange kommun och skattetabell manuellt.',
+    message_en: 'The municipal tax tables are unavailable. Retry or enter the municipality and tax table manually.',
+    retryable: true,
   },
   TX_EXCHANGE_RATE_UNAVAILABLE: {
     httpStatus: 502,
@@ -638,6 +720,16 @@ const INVOICE: Record<string, StructuredErrorEntry> = {
     message_sv: 'Kunden kunde inte hittas.',
     message_en: 'Customer not found.',
   },
+  INVOICE_CREATE_REVENUE_ACCOUNT_INVALID: {
+    httpStatus: 400,
+    message_sv: 'Välj ett aktivt intäktskonto i kontoklass 3.',
+    message_en: 'Choose an active class-3 revenue account.',
+  },
+  INVOICE_CREATE_ACCRUAL_INVALID: {
+    httpStatus: 400,
+    message_sv: 'Periodisering kan inte användas med de valda fakturauppgifterna.',
+    message_en: 'Accruals cannot be used with these invoice details.',
+  },
   INVOICE_CREATE_VAT_RULE_VIOLATION: {
     httpStatus: 400,
     message_sv: 'Momssatsen är inte tillåten för denna kundtyp.',
@@ -652,8 +744,8 @@ const INVOICE: Record<string, StructuredErrorEntry> = {
   },
   INVOICE_CREATE_ROT_RUT_VALIDATION: {
     httpStatus: 400,
-    message_sv: 'ROT/RUT-avdraget kunde inte valideras. Kontrollera personnummer och fastighetsbeteckning.',
-    message_en: 'ROT/RUT deduction failed validation. Check personnummer and housing designation.',
+    message_sv: 'Kontrollera ROT/RUT-belopp, tidigare avdrag, personnummer och fastighetsbeteckning för ROT.',
+    message_en: 'Check ROT/RUT amounts, prior deductions, personal identity number and the property designation for ROT.',
   },
   INVOICE_CREATE_ROT_RUT_PERSONNUMMER_INVALID: {
     httpStatus: 400,
@@ -1010,6 +1102,11 @@ const PERIOD: Record<string, StructuredErrorEntry> = {
     message_sv: 'Perioden kunde inte låsas.',
     message_en: 'Failed to lock period.',
   },
+  YEAR_END_REOPEN_REQUEST_NOT_PENDING: {
+    httpStatus: 409,
+    message_sv: 'Begäran om att öppna året är redan behandlad. Uppdatera sidan för att se beslutet.',
+    message_en: 'The request to reopen this year has already been processed.',
+  },
   PERIOD_LOCK_HAS_DRAFTS: {
     httpStatus: 400,
     message_sv: 'Perioden innehåller verifikationsutkast som måste bokföras eller raderas innan låsning.',
@@ -1339,6 +1436,16 @@ const REPORT: Record<string, StructuredErrorEntry> = {
     message_sv: 'period_id krävs.',
     message_en: 'period_id query parameter is required.',
   },
+  REPORT_FX_REQUIRED: {
+    httpStatus: 409,
+    message_sv: 'Växelkurs saknas för öppna fakturor. Komplettera underlaget innan export.',
+    message_en: 'Add missing exchange rates for open invoices before exporting.',
+  },
+  REPORT_INVALID_DATE: {
+    httpStatus: 400,
+    message_sv: 'Ange ett giltigt avstämningsdatum inom räkenskapsåret.',
+    message_en: 'Select a valid balance date in the fiscal year.',
+  },
   REPORT_GENERATION_FAILED: {
     httpStatus: 500,
     message_sv: 'Rapporten kunde inte genereras.',
@@ -1372,6 +1479,11 @@ const VAT_REPORT: Record<string, StructuredErrorEntry> = {
     httpStatus: 400,
     message_sv: 'period är ogiltig för vald periodtyp.',
     message_en: 'period is invalid for the chosen period type.',
+  },
+  VAT_DRAFT_CONFLICT: {
+    httpStatus: 409,
+    message_sv: 'Kontrollera momsunderlaget och skapa ett nytt utkast innan du fortsätter.',
+    message_en: 'Review the VAT report and prepare a new draft before proceeding.',
   },
   VAT_REPORT_GENERATION_FAILED: {
     httpStatus: 500,
@@ -1424,6 +1536,11 @@ const SIE_EXPORT: Record<string, StructuredErrorEntry> = {
     message_sv: 'Företagsinställningar saknas — SIE-exporten kan inte skapas.',
     message_en: 'Company settings missing; SIE export cannot be generated.',
   },
+  SIE_EXPORT_CHANGED: {
+    httpStatus: 409,
+    message_sv: 'Bokföringen ändrades under exporten. Försök exportera SIE-filen igen.',
+    message_en: 'The accounting data changed during export. Please retry the SIE export.',
+  },
   SIE_EXPORT_FAILED: {
     httpStatus: 500,
     message_sv: 'SIE-exporten misslyckades.',
@@ -1451,8 +1568,8 @@ const SIE_IMPORT: Record<string, StructuredErrorEntry> = {
   },
   SIE_PARSE_INVALID_TYPE: {
     httpStatus: 400,
-    message_sv: 'Filtypen stöds inte. Ladda upp en fil med ändelsen .sie eller .se.',
-    message_en: 'Unsupported file type; upload a .sie or .se file.',
+    message_sv: 'Filtypen stöds inte. Ladda upp en fil med ändelsen .sie, .si eller .se.',
+    message_en: 'Unsupported file type; upload a .sie, .si or .se file.',
   },
   SIE_PARSE_FILE_TOO_LARGE: {
     httpStatus: 400,
@@ -1513,6 +1630,21 @@ const SIE_IMPORT: Record<string, StructuredErrorEntry> = {
     httpStatus: 500,
     message_sv: 'Kunde inte aktivera konton i kontoplanen. Kontrollera att kontona inte redan finns med andra inställningar.',
     message_en: 'Failed to activate mapped accounts in the chart of accounts.',
+  },
+  SIE_IMPORT_HISTORY_CONFLICT: {
+    httpStatus: 409,
+    message_sv: 'Importen har ändrats eller är kopplad till sparad historik och kan därför inte raderas.',
+    message_en: 'The import changed or is linked to retained history and cannot be deleted.',
+  },
+  SIE_NEXT_PERIOD_LOCKED: {
+    httpStatus: 409,
+    message_sv: 'Nästa räkenskapsår är låst eller stängt. Ingående balans kunde inte uppdateras.',
+    message_en: 'The next fiscal year is locked or closed. The opening balance could not be updated.',
+  },
+  SIE_CONTINUITY: {
+    httpStatus: 409,
+    message_sv: 'Utgående balans stämmer inte med nästa års ingående balans. Kontrollera årets resultat före import.',
+    message_en: 'Closing balances differ from opening balances in the next period. Review the annual result before importing.',
   },
   SIE_IMPORT_FAILED: {
     httpStatus: 400,
@@ -2008,6 +2140,11 @@ const SUPPLIER_INVOICE_WAVE4: Record<string, StructuredErrorEntry> = {
     message_sv: 'Statusrapporten avser en annan betalfil (OrgnlMsgId matchar inte).',
     message_en: 'The status report refers to a different payment file (OrgnlMsgId does not match).',
   },
+  SI_POSTED_DATE_CHANGE: {
+    httpStatus: 409,
+    message_sv: 'Fakturadatumet kan inte ändras efter bokföring. Rätta verifikationen och registrera fakturan på nytt.',
+    message_en: 'The date cannot be changed after posting. Reverse and re-register the invoice.',
+  },
   SI_CREATE_DUPLICATE_PAYMENT_REFERENCE: {
     httpStatus: 409,
     message_sv:
@@ -2120,6 +2257,11 @@ const SALARY: Record<string, StructuredErrorEntry> = {
     httpStatus: 500,
     message_sv: 'Lönekörningen kunde inte beräknas.',
     message_en: 'Failed to calculate salary run.',
+  },
+  SALARY_ROSTER_INCOMPLETE: {
+    httpStatus: 503,
+    message_sv: 'Alla anställda och lönerader kunde inte läsas. Kontrollera underlaget och försök igen.',
+    message_en: 'Could not load all employees and payroll lines. Check the payroll and retry.',
   },
   SALARY_RUN_BOOK_FAILED: {
     httpStatus: 500,
@@ -2772,6 +2914,16 @@ const BOLAGSVERKET: Record<string, StructuredErrorEntry> = {
     httpStatus: 503,
     message_sv: 'Bolagsverket-integrationen saknar nödvändig konfiguration.',
     message_en: 'Required Bolagsverket configuration is missing.',
+  },
+  BOLAGSVERKET_ARCHIVE_FAILED: {
+    httpStatus: 409,
+    message_sv: 'Arkivhandlingen kunde inte säkerställas. Kontrollera årsredovisningens version innan du försöker igen.',
+    message_en: 'The archive could not be verified. Check the report version before trying again.',
+  },
+  BOLAGSVERKET_RECEIPT_UNCONFIRMED: {
+    httpStatus: 409,
+    message_sv: 'Uppladdningen kan ha gått igenom. Kontrollera ärendet hos Bolagsverket och stäm av kvittensen innan du gör ett nytt försök.',
+    message_en: 'The upload may have succeeded. Reconcile the receipt with Bolagsverket before trying again.',
   },
   BOLAGSVERKET_SUBMISSION_EXISTS: {
     httpStatus: 409,

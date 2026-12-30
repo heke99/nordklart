@@ -57,11 +57,15 @@ export const GET = withRouteContext(
       }
 
       if (format === 'sru') {
-        if (readiness?.blockerCount && new URL(request.url).searchParams.get('allow_draft') !== '1') {
+        const draft = searchParams.get('allow_draft') === '1'
+        const invalidInput = readiness?.issues.some(item =>
+          item.code === 'invalid_company_id' || item.code === 'invalid_loss_amount')
+        if (invalidInput || (readiness?.blockerCount && !draft)) {
           return NextResponse.json({
             error: 'TAX_DECLARATION_NOT_READY',
-            message: 'Deklarationen har blockerande kontroller. Åtgärda dem eller exportera uttryckligen som utkast med allow_draft=1.',
-            blockers: readiness.issues.filter((item) => item.severity === 'blocker'),
+            message: invalidInput ? 'Rätta organisationsnummer eller underskottsbelopp före export.' :
+              'Deklarationen har blockerande kontroller. Åtgärda dem eller exportera uttryckligen som utkast med allow_draft=1.',
+            blockers: readiness?.issues.filter((item) => item.severity === 'blocker') ?? [],
           }, { status: 409 })
         }
 
@@ -84,7 +88,7 @@ export const GET = withRouteContext(
         zip.file('BLANKETTER.SRU', blanketterBytes)
 
         const zipArrayBuffer = await zip.generateAsync({ type: 'arraybuffer' })
-        const filename = getZipFilename(declaration)
+        const filename = getZipFilename(declaration, draft)
         await recordTaxDeclarationExport(supabase, companyId, periodId, 'INK2', user.id, {
           format: 'sru_zip',
           filename,

@@ -40,6 +40,9 @@ export const POST = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     return NextResponse.json({ data: newVersion })
   } catch (error) {
+    if (error instanceof Error && /not the current version/i.test(error.message)) {
+      return NextResponse.json({ error: 'Dokumentet har ändrats. Ladda om sidan och välj aktuell version.' }, { status: 409 })
+    }
     console.error('[documents/versions/POST] Version creation failed:', error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Version creation failed' },

@@ -1,0 +1,447 @@
+Vy	Roll	Bredd	Vyläge	Index	Område	Typ	Text eller namn	Beredskap	ms	Orsak
+/platform/api-webhooks	admin	1440	OPEN	3	navigation	button	FÖRETAG Testbolag A	READY	130	—
+/platform/api-webhooks	admin	1440	OPEN	4	navigation	button	Bolagsarbetsyta Bokföring och drift	READY	135	—
+/platform/api-webhooks	admin	1440	OPEN	5	navigation	button	Platform admin Planer och systemstyrning	DISABLED		—
+/platform/api-webhooks	admin	1440	OPEN	16	navigation	button	Logga ut	READY	84	—
+/platform/access	admin	1440	OPEN	3	navigation	button	FÖRETAG Testbolag A	READY	700	—
+/platform/access	admin	1440	OPEN	4	navigation	button	Bolagsarbetsyta Bokföring och drift	READY	2094	—
+/platform/access	admin	1440	OPEN	5	navigation	button	Platform admin Planer och systemstyrning	DISABLED		—
+/platform/access	admin	1440	OPEN	16	navigation	button	Logga ut	READY	1950	—
+/platform/access	admin	1440	OPEN	24	main	button	Spara plattformsroll	READY	4063	—
+/platform/access	admin	1440	OPEN	28	main	button	Återkalla	READY	2035	—
+/platform/access	admin	1440	OPEN	32	main	button	Återkalla	READY	2046	—
+/agency/clients	owner	1440	OPEN	3	navigation	button	FÖRETAG Testbolag A	READY	92	—
+/agency/clients	owner	1440	OPEN	4	navigation	button	Bolagsarbetsyta Bokföring och drift	READY	96	—
+/agency/clients	owner	1440	OPEN	5	navigation	button	Byråarbetsyta Kunder och granskning	DISABLED		—
+/agency/clients	owner	1440	OPEN	14	navigation	button	Logga ut	READY	89	—
+/agency/clients	owner	1440	OPEN	17	main	button	Koppla kundbolag	READY	69	—
+/agency/clients	owner	1440	OPEN	19	main	button	Öppna	READY	107	—
+/agency/clients	owner	1440	OPEN	20	main	button	Öppna	READY	69	—
+/agency/clients	owner	1440	OPEN	21	main	button	Öppna	READY	91	—
+/agency/clients	owner	1440	OPEN	22	main	button	Öppna	READY	63	—
+/agency/clients	owner	1440	OPEN	23	main	button	Öppna	READY	56	—
+/agency/clients	owner	1440	OPEN	24	main	button	Öppna	READY	48	—
+/agency/clients	owner	1440	OPEN	25	main	button	Öppna	READY	62	—
+/agency/clients	owner	1440	OPEN	26	main	button	Öppna	READY	62	—
+/agency/clients	owner	1440	OPEN	27	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	28	main	button	Öppna	READY	57	—
+/agency/clients	owner	1440	OPEN	29	main	button	Öppna	READY	46	—
+/agency/clients	owner	1440	OPEN	30	main	button	Öppna	READY	75	—
+/agency/clients	owner	1440	OPEN	31	main	button	Öppna	READY	42	—
+/agency/clients	owner	1440	OPEN	32	main	button	Öppna	READY	45	—
+/agency/clients	owner	1440	OPEN	33	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	34	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	35	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	36	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	37	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	38	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	39	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	40	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	41	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	42	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	43	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	44	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	45	main	button	Öppna	READY	430	—
+/agency/clients	owner	1440	OPEN	46	main	button	Öppna	READY	125	—
+/agency/clients	owner	1440	OPEN	47	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	48	main	button	Öppna	READY	52	—
+/agency/clients	owner	1440	OPEN	49	main	button	Öppna	READY	54	—
+/agency/clients	owner	1440	OPEN	50	main	button	Öppna	READY	46	—
+/agency/clients	owner	1440	OPEN	51	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	52	main	button	Öppna	READY	45	—
+/agency/clients	owner	1440	OPEN	53	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	54	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	55	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	56	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	57	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	58	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	59	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	60	main	button	Öppna	READY	56	—
+/agency/clients	owner	1440	OPEN	61	main	button	Öppna	READY	73	—
+/agency/clients	owner	1440	OPEN	62	main	button	Öppna	READY	62	—
+/agency/clients	owner	1440	OPEN	63	main	button	Öppna	READY	57	—
+/agency/clients	owner	1440	OPEN	64	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	65	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	66	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	67	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	68	main	button	Öppna	READY	64	—
+/agency/clients	owner	1440	OPEN	69	main	button	Öppna	READY	41	—
+/agency/clients	owner	1440	OPEN	70	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	71	main	button	Öppna	READY	52	—
+/agency/clients	owner	1440	OPEN	72	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	73	main	button	Öppna	READY	45	—
+/agency/clients	owner	1440	OPEN	74	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	75	main	button	Öppna	READY	52	—
+/agency/clients	owner	1440	OPEN	76	main	button	Öppna	READY	46	—
+/agency/clients	owner	1440	OPEN	77	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	78	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	79	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	80	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	81	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	82	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	83	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	84	main	button	Öppna	READY	54	—
+/agency/clients	owner	1440	OPEN	85	main	button	Öppna	READY	399	—
+/agency/clients	owner	1440	OPEN	86	main	button	Öppna	READY	98	—
+/agency/clients	owner	1440	OPEN	87	main	button	Öppna	READY	48	—
+/agency/clients	owner	1440	OPEN	88	main	button	Öppna	READY	52	—
+/agency/clients	owner	1440	OPEN	89	main	button	Öppna	READY	190	—
+/agency/clients	owner	1440	OPEN	90	main	button	Öppna	READY	41	—
+/agency/clients	owner	1440	OPEN	91	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	92	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	93	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	94	main	button	Öppna	READY	52	—
+/agency/clients	owner	1440	OPEN	95	main	button	Öppna	READY	54	—
+/agency/clients	owner	1440	OPEN	96	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	97	main	button	Öppna	READY	65	—
+/agency/clients	owner	1440	OPEN	98	main	button	Öppna	READY	48	—
+/agency/clients	owner	1440	OPEN	99	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	100	main	button	Öppna	READY	55	—
+/agency/clients	owner	1440	OPEN	101	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	102	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	103	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	104	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	105	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	106	main	button	Öppna	READY	46	—
+/agency/clients	owner	1440	OPEN	107	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	108	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	109	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	110	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	111	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	112	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	113	main	button	Öppna	READY	53	—
+/agency/clients	owner	1440	OPEN	114	main	button	Öppna	READY	51	—
+/agency/clients	owner	1440	OPEN	115	main	button	Öppna	READY	49	—
+/agency/clients	owner	1440	OPEN	116	main	button	Öppna	READY	48	—
+/agency/clients	owner	1440	OPEN	117	main	button	Öppna	READY	50	—
+/agency/clients	owner	1440	OPEN	118	main	button	Öppna	READY	50	—
+/settings/[[...section]]	owner	1440	OPEN	0	dialog	button	Konto	READY	622	—
+/settings/[[...section]]	owner	1440	OPEN	1	dialog	button	Företag	READY	1183	—
+/settings/[[...section]]	owner	1440	OPEN	2	dialog	button	Bokföring	READY	129	—
+/settings/[[...section]]	owner	1440	OPEN	3	dialog	button	Skatt	READY	2236	—
+/settings/[[...section]]	owner	1440	OPEN	4	dialog	button	Löner	READY	3051	—
+/settings/[[...section]]	owner	1440	OPEN	5	dialog	button	Fakturering	READY	2092	—
+/settings/[[...section]]	owner	1440	OPEN	6	dialog	button	Mallar	READY	71	—
+/settings/[[...section]]	owner	1440	OPEN	7	dialog	button	Bank (PSD2)	READY	1036	—
+/settings/[[...section]]	owner	1440	OPEN	8	dialog	button	Automation	READY	67	—
+/settings/[[...section]]	owner	1440	OPEN	9	dialog	button	API	READY	2059	—
+/settings/[[...section]]	owner	1440	OPEN	10	dialog	button	Webhooks	READY	634	—
+/settings/[[...section]]	owner	1440	OPEN	11	dialog	button	BankID	READY	53	—
+/settings/[[...section]]	owner	1440	OPEN	12	dialog	button	Integrationer	READY	1067	—
+/settings/[[...section]]	owner	1440	OPEN	14	dialog	button	Close	READY	2025	—
+/platform/companies	admin	390	OPEN	18	övrigt	button	Öppna meny	READY	97	—
+/platform/companies	admin	390	OPEN	27	main	button	Filtrera	READY	69	—
+/onboarding	new	390	OPEN	0	main	button	Enskild firma Du driver verksamhet i eget namn med F-skattsedel	READY	89	—
+/onboarding	new	390	OPEN	1	main	button	Aktiebolag Du har ett registrerat AB med organisationsnummer	READY	47	—
+/onboarding	new	390	OPEN	2	main	button	Fortsätt	DISABLED		—
+/mfa/enroll	owner	390	OPEN	0	övrigt	button	Fortsätt	READY	60	—
+/mfa/enroll	owner	390	OPEN	1	övrigt	button	Tillbaka	READY	47	—
+/platform/access	admin	390	OPEN	18	övrigt	button	Öppna meny	READY	1945	—
+/platform/access	admin	390	OPEN	24	main	button	Spara plattformsroll	READY	3051	—
+/platform/access	admin	390	OPEN	28	main	button	Återkalla	READY	3042	—
+/platform/access	admin	390	OPEN	32	main	button	Återkalla	READY	3050	—
+/settings/[[...section]]	owner	390	OPEN	13	dialog	combobox	Inställningar	READY	2798	—
+/settings/[[...section]]	owner	390	OPEN	14	dialog	button	Close	READY	3042	—
+/agency/clients	owner	390	OPEN	16	övrigt	button	Öppna meny	READY	89	—
+/agency/clients	owner	390	OPEN	17	main	button	Koppla kundbolag	READY	64	—
+/agency/clients	owner	390	OPEN	19	main	button	Öppna	READY	55	—
+/agency/clients	owner	390	OPEN	20	main	button	Öppna	READY	61	—
+/agency/clients	owner	390	OPEN	21	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	22	main	button	Öppna	READY	66	—
+/agency/clients	owner	390	OPEN	23	main	button	Öppna	READY	66	—
+/agency/clients	owner	390	OPEN	24	main	button	Öppna	READY	67	—
+/agency/clients	owner	390	OPEN	25	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	26	main	button	Öppna	READY	65	—
+/agency/clients	owner	390	OPEN	27	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	28	main	button	Öppna	READY	67	—
+/agency/clients	owner	390	OPEN	29	main	button	Öppna	READY	66	—
+/agency/clients	owner	390	OPEN	30	main	button	Öppna	READY	67	—
+/agency/clients	owner	390	OPEN	31	main	button	Öppna	READY	65	—
+/agency/clients	owner	390	OPEN	32	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	33	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	34	main	button	Öppna	READY	52	—
+/agency/clients	owner	390	OPEN	35	main	button	Öppna	READY	53	—
+/agency/clients	owner	390	OPEN	36	main	button	Öppna	READY	61	—
+/agency/clients	owner	390	OPEN	37	main	button	Öppna	READY	52	—
+/agency/clients	owner	390	OPEN	38	main	button	Öppna	READY	65	—
+/agency/clients	owner	390	OPEN	39	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	40	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	41	main	button	Öppna	READY	66	—
+/agency/clients	owner	390	OPEN	42	main	button	Öppna	READY	67	—
+/agency/clients	owner	390	OPEN	43	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	44	main	button	Öppna	READY	66	—
+/agency/clients	owner	390	OPEN	45	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	46	main	button	Öppna	READY	66	—
+/agency/clients	owner	390	OPEN	47	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	48	main	button	Öppna	READY	67	—
+/agency/clients	owner	390	OPEN	49	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	50	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	51	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	52	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	53	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	54	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	55	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	56	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	57	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	58	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	59	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	60	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	61	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	62	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	63	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	64	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	65	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	66	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	67	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	68	main	button	Öppna	READY	48	—
+/agency/clients	owner	390	OPEN	69	main	button	Öppna	READY	67	—
+/agency/clients	owner	390	OPEN	70	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	71	main	button	Öppna	READY	55	—
+/agency/clients	owner	390	OPEN	72	main	button	Öppna	READY	68	—
+/agency/clients	owner	390	OPEN	73	main	button	Öppna	READY	60	—
+/agency/clients	owner	390	OPEN	74	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	75	main	button	Öppna	READY	96	—
+/agency/clients	owner	390	OPEN	76	main	button	Öppna	READY	91	—
+/agency/clients	owner	390	OPEN	77	main	button	Öppna	READY	65	—
+/agency/clients	owner	390	OPEN	78	main	button	Öppna	READY	65	—
+/agency/clients	owner	390	OPEN	79	main	button	Öppna	READY	65	—
+/agency/clients	owner	390	OPEN	80	main	button	Öppna	READY	65	—
+/agency/clients	owner	390	OPEN	81	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	82	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	83	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	84	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	85	main	button	Öppna	READY	54	—
+/agency/clients	owner	390	OPEN	86	main	button	Öppna	READY	46	—
+/agency/clients	owner	390	OPEN	87	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	88	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	89	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	90	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	91	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	92	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	93	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	94	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	95	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	96	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	97	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	98	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	99	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	100	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	101	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	102	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	103	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	104	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	105	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	106	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	107	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	108	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	109	main	button	Öppna	READY	49	—
+/agency/clients	owner	390	OPEN	110	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	111	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	112	main	button	Öppna	READY	51	—
+/agency/clients	owner	390	OPEN	113	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	114	main	button	Öppna	READY	54	—
+/agency/clients	owner	390	OPEN	115	main	button	Öppna	READY	63	—
+/agency/clients	owner	390	OPEN	116	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	117	main	button	Öppna	READY	50	—
+/agency/clients	owner	390	OPEN	118	main	button	Öppna	READY	50	—
+/assets/[id]/dispose	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	83	—
+/assets/[id]/dispose	owner	390	OPEN	24	main	button	Tillbaka	READY	49	—
+/assets/[id]/dispose	owner	390	OPEN	26	main	combobox	Räkenskapsperiod	READY	66	—
+/assets/[id]/dispose	owner	390	OPEN	29	main	combobox	Momsbehandling	READY	66	—
+/assets/[id]/dispose	owner	390	OPEN	31	main	switch	Räkna ut moms automatiskt	READY	50	—
+/assets/[id]/dispose	owner	390	OPEN	32	main	switch	Bokför jämkning	READY	53	—
+/assets/[id]/dispose	owner	390	OPEN	35	main	button	Avbryt	READY	47	—
+/assets/[id]/dispose	owner	390	OPEN	36	main	button	Avyttra	READY	50	—
+/bookkeeping/year-end/historical-support	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	95	—
+/bookkeeping/year-end/historical-support	owner	390	OPEN	24	main	button	Uppdatera	READY	48	—
+/articles/[id]	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	1320	—
+/articles/[id]	owner	390	OPEN	24	main	button	article_detail.edit	READY	2730	—
+/articles/[id]	owner	390	OPEN	25	main	button	article_detail.deactivate	READY	2752	—
+/bookkeeping/year-end/periodisering	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	62	—
+/bookkeeping/year-end/periodisering	owner	390	OPEN	24	main	button	Nästa	READY	47	—
+/deadlines	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	62	—
+/deadlines	owner	390	OPEN	24	main	combobox	Ej klara	READY	48	—
+/deadlines	owner	390	OPEN	25	main	combobox	Alla typer	READY	50	—
+/deadlines	owner	390	OPEN	26	main	button	Rensa	READY	50	—
+/deadlines	owner	390	OPEN	27	main	button	Ny deadline	READY	49	—
+/deadlines	owner	390	OPEN	28	main	button	Skapa en deadline	READY	50	—
+/help	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	68	—
+/help	owner	390	OPEN	24	main	button	Alla	READY	54	—
+/help	owner	390	OPEN	25	main	button	Skatt	READY	44	—
+/help	owner	390	OPEN	26	main	button	Moms	READY	83	—
+/help	owner	390	OPEN	27	main	button	Faktura	READY	51	—
+/help	owner	390	OPEN	28	main	button	Bokföring	READY	50	—
+/help	owner	390	OPEN	29	main	button	Bank	READY	49	—
+/help	owner	390	OPEN	30	main	button	Företag	READY	50	—
+/help	owner	390	OPEN	31	main	button	F-skatt Månatlig skatteinbetalning F-skatt (företagsskatt) innebär att du som företagare själv 	READY	50	—
+/help	owner	390	OPEN	32	main	button	Preliminärskatt Skatt som betalas in i förskott under inkomståret, baserat på uppskattad årsink	READY	54	—
+/help	owner	390	OPEN	33	main	button	Egenavgifter Sociala avgifter Som enskild näringsidkare betalar du egenavgifter (ca 28,97%) ist	READY	51	—
+/help	owner	390	OPEN	34	main	button	Restskatt Om du betalat in för lite preliminärskatt under året får du restskatt att betala. Det	READY	62	—
+/help	owner	390	OPEN	35	main	button	Schablonavdrag Enkla avdrag Förenklade avdrag där du använder fasta belopp istället för att spa	READY	51	—
+/help	owner	390	OPEN	36	main	button	NE-bilaga En bilaga till din inkomstdeklaration där du redovisar resultatet från din enskilda n	READY	50	—
+/help	owner	390	OPEN	37	main	button	Disponibelt Ditt att spendera Det belopp du kan använda fritt efter att vi räknat bort uppskatt	READY	50	—
+/help	owner	390	OPEN	38	main	button	Moms Mervärdesskatt Mervärdesskatt som läggs på varor och tjänster. Som momsregistrerad lägger 	READY	49	—
+/help	owner	390	OPEN	39	main	button	Momsperiod Hur ofta du rapporterar moms Hur ofta du redovisar och betalar moms till Skatteverke	READY	51	—
+/help	owner	390	OPEN	40	main	button	Omvänd skattskyldighet Kunden betalar momsen När du säljer till företag i andra EU-länder betal	READY	50	—
+/help	owner	390	OPEN	41	main	button	Ingående moms Moms du betalar på dina inköp (utgifter). Denna moms får du dra av från din momsr	READY	52	—
+/help	owner	390	OPEN	42	main	button	Utgående moms Moms du tar ut av dina kunder (lägger på fakturan). Denna moms ska du redovisa ti	READY	49	—
+/help	owner	390	OPEN	43	main	button	Förfallodag Sista dag kunden ska betala fakturan. Vanligast är 30 dagar efter fakturadatum. Eft	READY	50	—
+/help	owner	390	OPEN	44	main	button	OCR-nummer Ett referensnummer som gör det enkelt att matcha inbetalningar med rätt faktura. Gen	READY	51	—
+/help	owner	390	OPEN	45	main	button	Kreditfaktura En "minusfaktura" som du skapar om du behöver korrigera eller makulera en redan s	READY	50	—
+/help	owner	390	OPEN	46	main	button	Clearingnummer De första 4-5 siffrorna i ditt bankkonto som identifierar vilken bank och vilket	READY	50	—
+/help	owner	390	OPEN	47	main	button	IBAN Internationellt bankkontonummer som används för utlandsbetalningar. Svenska IBAN börjar me	READY	49	—
+/help	owner	390	OPEN	48	main	button	BIC/SWIFT Bankens internationella identifieringskod, används tillsammans med IBAN för utlandsbe	READY	50	—
+/help	owner	390	OPEN	49	main	button	Enskild firma Enskild näringsverksamhet Den enklaste företagsformen där du och företaget är sam	READY	50	—
+/help	owner	390	OPEN	50	main	button	Aktiebolag AB Företagsform där företaget är en egen juridisk person, skild från dig. Kräver 25 	READY	50	—
+/help	owner	390	OPEN	51	main	button	Organisationsnummer Ditt företags unika identitetsnummer. För enskild firma är det ditt personn	READY	49	—
+/help	owner	390	OPEN	52	main	button	Eget utlägg Betalat privat för bolagets räkning När du som ägare lägger ut pengar privat för en	READY	50	—
+/help	owner	390	OPEN	57	main	button	Kontakta support	READY	50	—
+/customers/[id]	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	1496	—
+/customers/[id]	owner	390	OPEN	24	main	button	Redigera	READY	3048	—
+/customers/[id]	owner	390	OPEN	25	main	button	Ta bort	READY	3049	—
+/reports/balansrapport	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	61	—
+/reports/balansrapport	owner	390	OPEN	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	48	—
+/reports/balansrapport	owner	390	OPEN	25	main	button	Hela året	READY	50	—
+/reports/balansrapport	owner	390	OPEN	26	main	button	Hittills i år	READY	51	—
+/reports/balansrapport	owner	390	OPEN	27	main	button	Denna månad	READY	50	—
+/reports/balansrapport	owner	390	OPEN	28	main	button	Förra månaden	READY	50	—
+/reports/balansrapport	owner	390	OPEN	29	main	button	Detta kvartal	READY	51	—
+/reports/balansrapport	owner	390	OPEN	30	main	button	Anpassat	READY	50	—
+/reports/balansrapport	owner	390	OPEN	31	main	button	Exportera	READY	50	—
+/reports/grundbok	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	62	—
+/reports/grundbok	owner	390	OPEN	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	49	—
+/reports/grundbok	owner	390	OPEN	25	main	button	Exportera	READY	50	—
+/reports/ne-declaration	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	2355	—
+/reports/ne-declaration	owner	390	OPEN	24	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	3058	—
+/reports	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	90	—
+/reports	owner	390	OPEN	23	main	combobox	2026 (2026-01-01 — 2026-12-31)	READY	53	—
+/settings/api	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	70	—
+/settings/api	owner	390	OPEN	23	main	combobox	Inställningar	READY	48	—
+/settings/api	owner	390	OPEN	37	main	button	Skapa nyckel	READY	50	—
+/settings/api	owner	390	OPEN	40	main	button	Anslut med API-nyckel istället	READY	50	—
+/settings/api	owner	390	OPEN	41	main	button	Registrera URI	READY	50	—
+/settings/integrations	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	59	—
+/settings/integrations	owner	390	OPEN	23	main	combobox	Inställningar	READY	49	—
+/settings/team	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	87	—
+/settings/team	owner	390	OPEN	23	main	combobox	Inställningar	READY	51	—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	1481	—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	24	main	button	Föregående månad	READY	2302	—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	25	main	button	Nästa månad	READY	3047	—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	26	main	button	30	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	27	main	button	31	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	28	main	button	1	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	29	main	button	2	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	30	main	button	3	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	31	main	button	4	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	32	main	button	5	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	33	main	button	6	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	34	main	button	7	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	35	main	button	8	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	36	main	button	9	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	37	main	button	10	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	38	main	button	11	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	39	main	button	12	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	40	main	button	13	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	41	main	button	14	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	42	main	button	15	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	43	main	button	16	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	44	main	button	17	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	45	main	button	18	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	46	main	button	19	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	47	main	button	20	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	48	main	button	21	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	49	main	button	22	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	50	main	button	23	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	51	main	button	24	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	52	main	button	25	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	53	main	button	26	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	54	main	button	27	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	55	main	button	28	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	56	main	button	29	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	57	main	button	30	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	58	main	button	1	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	59	main	button	2	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	60	main	button	3	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	61	main	button	4	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	62	main	button	5	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	63	main	button	6	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	64	main	button	7	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	65	main	button	8	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	66	main	button	9	DISABLED		—
+/salary/runs/[id]/employees/[employeeId]	owner	390	OPEN	67	main	button	10	DISABLED		—
+/settings/webhooks	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	91	—
+/settings/webhooks	owner	390	OPEN	23	main	combobox	Inställningar	READY	49	—
+/settings/webhooks	owner	390	OPEN	39	main	combobox	Välj händelse	READY	49	—
+/settings/webhooks	owner	390	OPEN	41	main	button	Skapa webhook	DISABLED		—
+/companies/new	owner	390	OPEN	1	main	button	Enskild firma Du driver verksamhet i eget namn med F-skattsedel	READY	81	—
+/companies/new	owner	390	OPEN	2	main	button	Aktiebolag Du har ett registrerat AB med organisationsnummer	READY	49	—
+/companies/new	owner	390	OPEN	3	main	button	Fortsätt	DISABLED		—
+/transactions	viewer	390	OPEN	19	övrigt	button	Öppna meny	READY	125	—
+/transactions	viewer	390	OPEN	21	main	button	Ny transaktion	DISABLED		—
+/transactions	viewer	390	OPEN	23	main	button	Att bokföra (19)	READY	79	—
+/transactions	viewer	390	OPEN	24	main	button	Bokför	READY	49	—
+/transactions	viewer	390	OPEN	25	main	button	Matcha mot leverantörsfaktura	READY	49	—
+/transactions	viewer	390	OPEN	26	main	button	Fler åtgärder	READY	81	—
+/transactions	viewer	390	OPEN	27	main	button	Öppna bifogat underlag	READY	65	—
+/transactions	viewer	390	OPEN	28	main	button	Bokför	READY	72	—
+/transactions	viewer	390	OPEN	29	main	button	Matcha mot kundfaktura	READY	46	—
+/transactions	viewer	390	OPEN	30	main	button	Fler åtgärder	READY	51	—
+/transactions	viewer	390	OPEN	31	main	button	Bokför	READY	66	—
+/transactions	viewer	390	OPEN	32	main	button	Matcha mot leverantörsfaktura	READY	52	—
+/transactions	viewer	390	OPEN	33	main	button	Fler åtgärder	READY	146	—
+/transactions	viewer	390	OPEN	34	main	button	Bokför	READY	94	—
+/transactions	viewer	390	OPEN	35	main	button	Matcha mot leverantörsfaktura	READY	112	—
+/transactions	viewer	390	OPEN	36	main	button	Fler åtgärder	READY	49	—
+/transactions	viewer	390	OPEN	37	main	button	Bokför	READY	109	—
+/transactions	viewer	390	OPEN	38	main	button	Matcha mot kundfaktura	READY	84	—
+/transactions	viewer	390	OPEN	39	main	button	Fler åtgärder	READY	128	—
+/transactions	viewer	390	OPEN	40	main	button	Bokför	READY	222	—
+/transactions	viewer	390	OPEN	41	main	button	Matcha mot kundfaktura	READY	233	—
+/transactions	viewer	390	OPEN	42	main	button	Fler åtgärder	READY	80	—
+/transactions	viewer	390	OPEN	43	main	button	Bokför	READY	66	—
+/transactions	viewer	390	OPEN	44	main	button	Matcha mot leverantörsfaktura	READY	62	—
+/transactions	viewer	390	OPEN	45	main	button	Fler åtgärder	READY	80	—
+/transactions	viewer	390	OPEN	46	main	button	Bokför	READY	72	—
+/transactions	viewer	390	OPEN	47	main	button	Matcha mot leverantörsfaktura	READY	82	—
+/transactions	viewer	390	OPEN	48	main	button	Fler åtgärder	READY	78	—
+/transactions	viewer	390	OPEN	49	main	button	Öppna bifogat underlag	READY	68	—
+/transactions	viewer	390	OPEN	50	main	button	Bokför	READY	87	—
+/transactions	viewer	390	OPEN	51	main	button	Matcha mot kundfaktura	READY	70	—
+/transactions	viewer	390	OPEN	52	main	button	Fler åtgärder	READY	41	—
+/transactions	viewer	390	OPEN	53	main	button	Bokför	READY	72	—
+/transactions	viewer	390	OPEN	54	main	button	Matcha mot leverantörsfaktura	READY	82	—
+/transactions	viewer	390	OPEN	55	main	button	Fler åtgärder	READY	81	—
+/transactions	viewer	390	OPEN	56	main	button	Bokför	READY	67	—
+/transactions	viewer	390	OPEN	57	main	button	Matcha mot kundfaktura	READY	67	—
+/transactions	viewer	390	OPEN	58	main	button	Fler åtgärder	READY	51	—
+/transactions	viewer	390	OPEN	59	main	button	Bokför	READY	68	—
+/transactions	viewer	390	OPEN	60	main	button	Matcha mot leverantörsfaktura	READY	92	—
+/transactions	viewer	390	OPEN	61	main	button	Fler åtgärder	READY	113	—
+/transactions	viewer	390	OPEN	62	main	button	Bokför	READY	180	—
+/transactions	viewer	390	OPEN	63	main	button	Matcha mot leverantörsfaktura	READY	77	—
+/transactions	viewer	390	OPEN	64	main	button	Fler åtgärder	READY	66	—
+/transactions	viewer	390	OPEN	65	main	button	Bokför	READY	84	—
+/transactions	viewer	390	OPEN	66	main	button	Matcha mot leverantörsfaktura	READY	66	—
+/transactions	viewer	390	OPEN	67	main	button	Fler åtgärder	READY	168	—
+/transactions	viewer	390	OPEN	68	main	button	Bokför	READY	162	—
+/transactions	viewer	390	OPEN	69	main	button	Matcha mot leverantörsfaktura	READY	72	—
+/transactions	viewer	390	OPEN	70	main	button	Fler åtgärder	READY	49	—
+/transactions	viewer	390	OPEN	71	main	button	Bokför	READY	67	—
+/transactions	viewer	390	OPEN	72	main	button	Matcha mot kundfaktura	READY	47	—
+/transactions	viewer	390	OPEN	73	main	button	Fler åtgärder	READY	51	—
+/transactions	viewer	390	OPEN	74	main	button	Bokför	READY	49	—
+/transactions	viewer	390	OPEN	75	main	button	Matcha mot leverantörsfaktura	READY	51	—
+/transactions	viewer	390	OPEN	76	main	button	Fler åtgärder	READY	49	—
+/transactions	viewer	390	OPEN	77	main	button	Bokför	READY	50	—
+/transactions	viewer	390	OPEN	78	main	button	Matcha mot leverantörsfaktura	READY	58	—
+/transactions	viewer	390	OPEN	79	main	button	Fler åtgärder	READY	76	—
+/transactions	viewer	390	OPEN	80	main	button	Bokför	READY	54	—
+/transactions	viewer	390	OPEN	81	main	button	Matcha mot leverantörsfaktura	READY	50	—
+/transactions	viewer	390	OPEN	82	main	button	Fler åtgärder	READY	63	—
+/supplier-invoices	owner	390	OPEN	22	övrigt	button	Öppna meny	READY	2621	—
+/supplier-invoices	owner	390	OPEN	24	main	button	Registrera faktura	READY	3052	—
+/supplier-invoices	owner	390	OPEN	25	main	tab	Alla	READY	3061	—
+/supplier-invoices	owner	390	OPEN	26	main	tab	Registrerade	READY	3050	—
+/supplier-invoices	owner	390	OPEN	27	main	tab	Godkända	READY	3037	—
+/supplier-invoices	owner	390	OPEN	28	main	tab	Att betala	READY	3049	—
+/supplier-invoices	owner	390	OPEN	29	main	tab	Betalda	READY	3062	—

@@ -225,3 +225,16 @@ describe('proposeAteforing', () => {
     expect(PFOND_MAX_HOLD_YEARS).toBe(6)
   })
 })
+
+it.each([
+  ['2026-07-01', 1275],
+  ['2026-01-01', 2550],
+  ['2025-07-01', 3825],
+])('B5 computes fund income from %s even after full reversal', (period_start, expected) => {
+  const funds = [{ account_number: '2124', cohort_year: 2024, opening_balance: 100000, balance: 0, must_return_this_year: false }]
+  const result = proposeAteforing(funds, {
+    schablonintaktRate: 0.0255,
+    period: { period_start, period_end: '2026-12-31' },
+  })
+  expect(result.schablonintaktAmount).toBe(expected)
+})

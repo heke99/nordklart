@@ -1,3 +1,4 @@
+import { supplierPaymentAmounts, supplierClearingLines } from '@/lib/bookkeeping/supplier-payment-lines'
 /**
  * GET /api/transactions/[id]/match-supplier-invoice/preview?supplier_invoice_id=...
  *
@@ -23,6 +24,7 @@ type PreviewLine = {
 
 const QuerySchema = z.object({
   supplier_invoice_id: z.string().uuid(),
+  amount_in_invoice_currency: z.coerce.number().positive().optional(),
 })
 
 export const GET = withRouteContext(
@@ -34,6 +36,7 @@ export const GET = withRouteContext(
     const url = new URL(request.url)
     const parsed = QuerySchema.safeParse({
       supplier_invoice_id: url.searchParams.get('supplier_invoice_id'),
+      amount_in_invoice_currency: url.searchParams.get('amount_in_invoice_currency') ?? undefined,
     })
     if (!parsed.success) {
       return errorResponseFromCode('VALIDATION_ERROR', log, {
@@ -48,7 +51,7 @@ export const GET = withRouteContext(
       // amount_sek is needed for the cash-method preview: a foreign-currency
       // settlement is translated at the payment-date rate (the SEK that left
       // the bank), mirroring the committed verifikat from the POST handler.
-      .select('id, date, amount, currency, amount_sek')
+      .select('id, date, amount, currency, amount_sek, exchange_rate')
       .eq('id', transactionId)
       .eq('company_id', companyId)
       .single()
@@ -68,13 +71,17 @@ export const GET = withRouteContext(
 
     const { data: settings } = await supabase
       .from('company_settings')
-      .select('accounting_method, last_supplier_payment_account')
+      .select('accounting_method')
       .eq('company_id', companyId)
       .single()
 
     const accountingMethod = settings?.accounting_method || 'accrual'
-    const paymentAccount =
-      (settings as { last_supplier_payment_account?: string } | null)?.last_supplier_payment_account || '1930'
+    const paymentAccount = '1930'
+    const amounts = supplierPaymentAmounts(transaction, invoice, parsed.data.amount_in_invoice_currency)
+    if (!amounts) return errorResponseFromCode('MATCH_INVOICE_FX_RATE_UNAVAILABLE', log, { requestId })
+    if (amounts.paymentAmount > Number(invoice.remaining_amount) + 0.005) {
+      return errorResponseFromCode('MATCH_SI_AMOUNT_EXCEEDS_REMAINING', log, { requestId })
+    }
 
     const siAlreadyBooked = !!(invoice as { registration_journal_entry_id?: string | null }).registration_journal_entry_id
     const useCashEntry = !siAlreadyBooked && accountingMethod === 'cash'
@@ -93,12 +100,10 @@ export const GET = withRouteContext(
       // the transaction is in SEK or carries a stored amount_sek; for a foreign
       // transaction without it we fall back to the invoice's own rate (the raw
       // foreign amount must never be used — that would render 19 USD as 19 kr).
-      const bankSek =
-        transaction.currency === 'SEK'
-          ? Math.abs(transaction.amount)
-          : transaction.amount_sek != null
-            ? Math.abs(transaction.amount_sek)
-            : null
+      if (si.currency !== 'SEK' && amounts.paymentAmount < Number(si.remaining_amount) - 0.005) {
+        return errorResponseFromCode('MATCH_SI_CASH_FX_UNSUPPORTED', log, { requestId })
+      }
+      const { bankSek } = amounts
       const cashRate =
         bankSek != null && si.currency !== 'SEK' && si.total > 0
           ? bankSek / si.total
@@ -156,27 +161,12 @@ export const GET = withRouteContext(
         description: 'Utbetalning från bank',
       })
     } else {
-      // Clearing: Dr 2440 / Cr 1930 (or chosen payment account).
-      const si = invoice as SupplierInvoice
-      const amountSek = resolveSekAmount(
-        Math.abs(transaction.amount),
-        null,
-        transaction.currency,
-        null,
-      )
-      const total = resolveSekAmount(si.total, si.total_sek, si.currency, si.exchange_rate)
-      const amount = Math.round(Math.min(amountSek, total) * 100) / 100
-      lines.push({
-        account_number: '2440',
-        debit_amount: amount,
-        credit_amount: 0,
-        description: 'Kvittning leverantörsskuld',
-      })
-      lines.push({
-        account_number: paymentAccount,
-        debit_amount: 0,
-        credit_amount: amount,
-        description: 'Utbetalning från bank',
+      const clearing = supplierClearingLines(amounts.bookedSek, amounts.exchangeRateDifference, paymentAccount, 'Kvittning leverantörsskuld')
+      for (const line of clearing) lines.push({
+        account_number: line.account_number,
+        debit_amount: line.debit_amount,
+        credit_amount: line.credit_amount,
+        description: line.line_description ?? '',
       })
     }
 

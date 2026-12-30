@@ -1,3 +1,4 @@
+import { CLASS_1_ACCOUNTS } from '@/lib/bookkeeping/bas-data/class-1-assets'
 import { describe, it, expect } from 'vitest'
 import { INK2R_ACCOUNT_MAPPINGS, isAccountInMapping, checkBalanceWarning } from '../ink2-engine'
 import type { INK2RSRUCode } from '../types'
@@ -382,4 +383,13 @@ describe('checkBalanceWarning', () => {
     expect(warning).toContain('100005')
     expect(warning).toContain('5')
   })
+})
+
+it('keeps every BAS 19xx INK2R reference aligned with box 2.26', () => {
+  const cash = CLASS_1_ACCOUNTS.filter(a => a.account_number.startsWith('19'))
+  expect(cash.map(a => a.account_number)).toContain('1930')
+  for (const account of cash) {
+    expect(account.sru_code).toBe('7281')
+    expect(findSRUCodeForAccount(account.account_number)).toBe(account.sru_code)
+  }
 })

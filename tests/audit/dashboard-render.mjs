@@ -1,0 +1,97 @@
+// node --conditions=react-server --import tsx --test tests/audit/dashboard-render.mjs
+// Use the real server renderer and SDK. No HTTP request leaves this process.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+import { createElement } from 'react'
+import { createClient } from '@supabase/supabase-js'
+
+const require = createRequire(import.meta.url)
+const { renderToReadableStream } = require('next/dist/compiled/react-server-dom-webpack/server.node')
+const { dashboardCompanies, dashboardCompany } = require('../../lib/supabase/dashboard-session.ts')
+
+async function render(read) {
+  let result
+  const errors = []
+  async function Page() {
+    result = await read()
+    return null
+  }
+  const stream = renderToReadableStream(createElement(Page), {}, { onError: error => { errors.push(error) } })
+  await new Response(stream).text()
+  if (errors.length) throw errors[0]
+  return result
+}
+
+function session(userId, preference, companies) {
+  const state = { preference, failed: false, reads: [] }
+  const client = createClient('http://127.0.0.1:58431', 'synthetic', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async input => {
+        const url = new URL(String(input))
+        const resource = url.pathname.split('/').at(-1)
+        state.reads.push(resource)
+        if (resource === 'user_preferences') {
+          assert.equal(url.searchParams.get('user_id'), 'eq.' + userId)
+          if (state.failed) return Response.json({ message: 'unavailable' }, { status: 400 })
+          return Response.json(state.preference ? [{
+            active_company_id: state.preference, active_workspace_type: 'agency', active_agency_id: userId,
+          }] : [])
+        }
+        if (resource === 'resolve_company_access') {
+          const id = url.searchParams.get('p_company_id')
+          return Response.json(companies.filter(row => row.company_id === id))
+        }
+        assert.equal(resource, 'list_accessible_companies')
+        const offset = Number(url.searchParams.get('offset'))
+        const rows = companies.slice(offset, offset + 350)
+        return Response.json(rows, { headers: {
+          'Content-Range': rows.length ? `${offset}-${offset + rows.length - 1}/${companies.length}` : '*/0',
+        } })
+      },
+    },
+  })
+  return { client, state, current: () => dashboardCompany(client, userId) }
+}
+
+const company = id => ({
+  company_id: id, company_name: id, access_source: 'agency', effective_role: 'accountant', can_read: true,
+})
+
+test('F70 shares one preference and access read per render, isolates clients and reloads after switching', async () => {
+  const a = session('one', 'B', [company('A'), company('B')])
+  const b = session('two', 'C', [company('C')])
+  const [layout, page, other] = await render(() => Promise.all([a.current(), a.current(), b.current()]))
+  assert.equal(layout.companyId, 'B')
+  assert.equal(layout.access.companyId, 'B')
+  assert.equal(page.workspacePrefs.active_agency_id, 'one')
+  assert.equal(other.companyId, 'C')
+  for (const { state } of [a, b]) assert.deepEqual(state.reads, ['user_preferences', 'resolve_company_access'])
+  a.state.preference = 'A'
+  assert.equal((await render(a.current)).companyId, 'A')
+  assert.deepEqual(a.state.reads.slice(2), ['user_preferences', 'resolve_company_access'])
+})
+
+test('F17 shares all six short pages between fallback, layout and agency directory', async () => {
+  const rows = Array.from({ length: 2001 }, (_, index) => company('client-' + index))
+  const user = session('one', 'no-longer-active', rows)
+  const [selection, directory, clients] = await render(() => Promise.all([
+    user.current(), dashboardCompanies(user.client), dashboardCompanies(user.client),
+  ]))
+  assert.equal(selection.companyId, rows[0].company_id)
+  assert.equal(selection.access, null)
+  for (const list of [directory, clients]) {
+    assert.deepEqual(list.map(row => row.companyId), rows.map(row => row.company_id))
+  }
+  assert.equal(user.state.reads.filter(name => name === 'list_accessible_companies').length, 6)
+})
+
+test('F70 distinguishes missing preferences from read failures and never chooses another company on error', async () => {
+  const user = session('one', null, [])
+  assert.equal((await render(user.current)).companyId, null)
+  user.state.failed = true
+  user.state.reads = []
+  await assert.rejects(render(user.current), /Företagsvalet kunde inte läsas/)
+  assert.deepEqual(user.state.reads, ['user_preferences'])
+})

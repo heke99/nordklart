@@ -33,7 +33,7 @@ export default function ImportResultStep({ result, onNewImport, onUndo }: Import
     if (!result.importId || !onUndo) return
     const ok = await confirm({
       title: 'Ångra hela importen?',
-      description: `Detta raderar ${result.journalEntriesCreated} verifikation${result.journalEntriesCreated === 1 ? '' : 'er'} och rensar ingående balanser från den här importen. Bifogade dokument blir okopplade men finns kvar.`,
+      description: 'Verifikationer och ingående balanser från importen återförs med motverifikationer. Original och revisionsspår bevaras.',
       confirmLabel: 'Ångra import',
     })
     if (!ok) return
@@ -127,7 +127,7 @@ export default function ImportResultStep({ result, onNewImport, onUndo }: Import
               </div>
               <div className="text-2xl font-display font-medium">
                 {result.fiscalPeriodId ? (
-                  <Badge variant="default" className="bg-success">Skapat</Badge>
+                  <Badge variant="default" className="bg-success text-success-foreground">Skapat</Badge>
                 ) : (
                   <Badge variant="secondary">Befintligt</Badge>
                 )}
@@ -142,7 +142,7 @@ export default function ImportResultStep({ result, onNewImport, onUndo }: Import
               </div>
               <div className="text-2xl font-display font-medium">
                 {result.openingBalanceEntryId ? (
-                  <Badge variant="default" className="bg-success">Importerade</Badge>
+                  <Badge variant="default" className="bg-success text-success-foreground">Importerade</Badge>
                 ) : (
                   <Badge variant="secondary">Inga</Badge>
                 )}

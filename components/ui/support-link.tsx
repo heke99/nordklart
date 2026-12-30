@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { Mail, Loader2, Send } from 'lucide-react'
@@ -37,6 +37,12 @@ export function SupportLink({
   const [message, setMessage] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [sent, setSent] = useState(false)
+  const session = useRef(0)
+  useEffect(() => {
+    if (!sent) return
+    const timer = setTimeout(() => handleOpenChange(false), 2000)
+    return () => clearTimeout(timer)
+  }, [sent])
   const { toast } = useToast()
   const companyCtx = useCompanyOptional()
 
@@ -44,19 +50,17 @@ export function SupportLink({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (message.trim().length < 5) return
+    if (isSending || message.trim().length < 5) return
+    const current = session.current
 
     setIsSending(true)
     const result = await submitFeedback({ subject, message: message.trim() })
+    // A reply from a closed dialog must not replace the next draft.
+    if (current !== session.current) return
     setIsSending(false)
 
     if (result.ok) {
       setSent(true)
-      setTimeout(() => {
-        setOpen(false)
-        setSent(false)
-        setMessage('')
-      }, 2000)
     } else {
       toast({
         title: t('send_failed_title'),
@@ -69,6 +73,8 @@ export function SupportLink({
   function handleOpenChange(next: boolean) {
     setOpen(next)
     if (!next) {
+      session.current++
+      setIsSending(false)
       setSent(false)
       setMessage('')
     }
@@ -119,6 +125,7 @@ export function SupportLink({
         ) : (
           <form onSubmit={handleSubmit}>
             <Textarea
+              aria-label={t('placeholder')}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={t('placeholder')}
@@ -134,7 +141,7 @@ export function SupportLink({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setOpen(false)}
+                onClick={() => handleOpenChange(false)}
                 disabled={isSending}
               >
                 {t('cancel')}

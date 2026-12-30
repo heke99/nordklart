@@ -5,6 +5,7 @@
 // Swedish invoice parser and validation. No Claude, Anthropic or Bedrock call
 // is made in this path.
 
+import { inboxCurrency, inboxDate } from './validation'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { InvoiceExtractionResult } from '@/types'
@@ -47,10 +48,10 @@ export const ExtractionSchema = z.object({
   }),
   invoice: z.object({
     invoiceNumber: z.string().nullable(),
-    invoiceDate: z.string().nullable(),
-    dueDate: z.string().nullable(),
+    invoiceDate: inboxDate,
+    dueDate: inboxDate,
     paymentReference: z.string().nullable(),
-    currency: z.string(),
+    currency: inboxCurrency,
   }),
   lineItems: z.array(
     z.object({

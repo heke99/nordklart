@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { generateBgLb } from '../bg-lb-generator'
 import type { BgLbCompanyData, BgLbEmployee, BgLbOptions } from '../bg-lb-generator'
 
@@ -148,5 +148,30 @@ describe('generateBgLb', () => {
     ], baseOptions)
     const paymentLine = result.content.split('\r\n')[1]
     expect(paymentLine.slice(16, 41).trimEnd()).toBe('Åke Östberg')
+  })
+})
+
+it('uses the Swedish creation date at New Year in the shared salary header', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(new Date('2025-12-31T23:15:00Z'))
+    const result = generateBgLb(company, [
+      { name: 'X', clearingNumber: '6000', bankAccountNumber: '1234567', netSalary: 100 },
+    ], { paymentDate: '2026-01-02', periodLabel: '2025-12' })
+    expect(result.content.slice(12, 18)).toBe('260101')
+    expect(result.content.slice(44, 50)).toBe('260102')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+describe('LB exact records', () => {
+  const employee = { name: 'Test', clearingNumber: '6000', bankAccountNumber: '1234567', netSalary: 10 }
+  it.each([NaN, Infinity, -Infinity, 0.001, 100.005])('rejects invalid salary %s before producing a partial batch', netSalary => {
+    expect(() => generateBgLb(company, [employee, { ...employee, netSalary }], baseOptions)).toThrow()
+  })
+
+  it.each(['2026-02-29', '2026-04-31', '2026-13-01'])('rejects non-calendar day %s', paymentDate => {
+    expect(() => generateBgLb(company, [employee], { ...baseOptions, paymentDate })).toThrow()
   })
 })

@@ -45,7 +45,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.object({ submissions: z.array(TaxSubmission) }) },
+  response: { success: z.array(TaxSubmission) },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>('tax_submissions.list', async (_request, ctx) => {
@@ -70,7 +70,9 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateTaxSubmission },
-  response: { success: TaxSubmission },
+  response: { status: 201,
+    createdPreview: CreateTaxSubmission.extend({ id: z.literal('dry_run'), company_id: z.string().uuid(), status: z.literal('prepared') }),
+    success: TaxSubmission },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>('tax_submissions.create', async (request, ctx) => {

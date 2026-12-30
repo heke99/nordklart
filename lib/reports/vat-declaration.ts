@@ -1,3 +1,4 @@
+import { REVIEW_EU_ACCOUNTS } from '@/lib/vat/triangulation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import type {
@@ -8,6 +9,11 @@ import type {
   AccountingMethod,
 } from '@/types'
 import { roundOre } from '@/lib/money'
+
+// A reopened year has a reversed opening voucher and a matching storno.
+// Keep both sides of that pair so the storno alone cannot create negative VAT.
+// A current opening balance is never a taxable movement.
+export const VAT_MOVEMENT_FILTER = 'source_type.neq.opening_balance,status.eq.reversed'
 
 /**
  * Calculate VAT declaration (Momsdeklaration) for a given period.
@@ -127,7 +133,7 @@ export const ACCOUNT_RUTA: Record<string, { box: keyof VatDeclarationRutor; side
   '4547': { box: 'ruta50', side: 'debit' },   // Beskattningsunderlag import 6%
 }
 
-const VAT_ACCOUNTS = Object.keys(ACCOUNT_RUTA)
+const VAT_ACCOUNTS = [...Object.keys(ACCOUNT_RUTA), ...REVIEW_EU_ACCOUNTS]
 
 /**
  * Calculate period start and end dates
@@ -187,6 +193,12 @@ function round(value: number): number {
   return roundOre(value)
 }
 
+export class VatFiscalPeriodNotFound extends Error {
+  constructor() {
+    super('Det valda räkenskapsåret kunde inte hittas.')
+  }
+}
+
 /**
  * Resolve the start/end dates for a VAT period.
  *
@@ -199,11 +211,10 @@ function round(value: number): number {
  * can be extended or shortened (up to 18 months for a first/changed year per
  * BFL 3 kap 3 §), so a calendar Jan–Dec span would silently drop part of an
  * extended year (e.g. a first year 2025-07-03 → 2026-12-31). When the caller
- * supplies the fiscal period we therefore use its actual bounds. If the period
- * can't be resolved we fall back to the calendar span so behaviour degrades
- * gracefully instead of erroring.
+ * supplies the fiscal period we therefore use its actual bounds. Only use a calendar year for callers
+ * that did not select a specific fiscal period.
  */
-async function resolvePeriodDates(
+export async function resolvePeriodDates(
   supabase: SupabaseClient,
   companyId: string,
   periodType: VatPeriodType,
@@ -212,15 +223,17 @@ async function resolvePeriodDates(
   fiscalPeriodId?: string
 ): Promise<{ start: string; end: string }> {
   if (periodType === 'yearly' && fiscalPeriodId) {
-    const { data: fp } = await supabase
+    const { data: fp, error } = await supabase
       .from('fiscal_periods')
       .select('period_start, period_end')
       .eq('id', fiscalPeriodId)
       .eq('company_id', companyId)
       .maybeSingle()
-    if (fp?.period_start && fp?.period_end) {
-      return { start: fp.period_start, end: fp.period_end }
+    if (!error && !fp) throw new VatFiscalPeriodNotFound()
+    if (error || !fp?.period_start || !fp.period_end || fp.period_end < fp.period_start) {
+      throw new Error('Det valda räkenskapsåret kunde inte verifieras.')
     }
+    return { start: fp.period_start, end: fp.period_end }
   }
   return calculatePeriodDates(periodType, year, period)
 }
@@ -273,6 +286,7 @@ export async function calculateVatDeclaration(
       .or(`account_number.in.(${VAT_ACCOUNTS.join(',')}),account_number.like.26*`)
       .eq('journal_entries.company_id', companyId)
       .in('journal_entries.status', ['posted', 'reversed'])
+      .or(VAT_MOVEMENT_FILTER, { referencedTable: 'journal_entries' })
       .gte('journal_entries.entry_date', start)
       .lte('journal_entries.entry_date', end)
       .order('id', { ascending: true }).range(from, to)
@@ -371,7 +385,8 @@ export async function calculateVatDeclaration(
   const reconciliation: VatDeclarationReconciliation = {
     gl_balances: glBalances,
     unmapped_accounts: unmappedAccounts,
-    rutor_match_gl: unmappedAccounts.length === 0,
+    rutor_match_gl: unmappedAccounts.length === 0 && !REVIEW_EU_ACCOUNTS.some(account => totals.has(account)),
+    eu_accounts_to_review: REVIEW_EU_ACCOUNTS.filter(account => totals.has(account)),
   }
 
   return {

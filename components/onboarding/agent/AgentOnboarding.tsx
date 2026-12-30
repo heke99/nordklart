@@ -36,14 +36,16 @@ interface InitialFields {
 }
 
 interface ProfilePayload {
+  display_name?: string | null
+  avatar_id?: string | null
   company_id: string
   horizontal_atoms: string[]
   vertical_atoms: string[]
   modifier_atoms: string[]
-  is_multi_vertical: boolean
+  is_multi_vertical?: boolean
   profile_summary: string
   verification_questions: string[]
-  uncertainty_notes: string[]
+  uncertainty_notes?: string[]
   composer_model: string
   composed_at: string
 }
@@ -54,8 +56,8 @@ interface Props {
   firstName: string | null
   initialFields: InitialFields
   atomTitles: Record<string, string>
-  alreadyVerified: boolean
-  existingSummary: string | null
+  canInterview: boolean
+  existingProfile: ProfilePayload | null
 }
 
 export default function AgentOnboarding({
@@ -64,12 +66,12 @@ export default function AgentOnboarding({
   firstName,
   initialFields,
   atomTitles,
-  alreadyVerified,
-  existingSummary,
+  canInterview,
+  existingProfile,
 }: Props) {
   const router = useRouter()
   const [phase, setPhase] = useState<'building' | 'review' | 'done'>(
-    alreadyVerified ? 'review' : 'building',
+    existingProfile ? 'review' : 'building',
   )
   const [statuses, setStatuses] = useState<Record<StepId, StepStatus>>({
     tic: 'pending',
@@ -77,25 +79,8 @@ export default function AgentOnboarding({
     narrative: 'pending',
     finalize: 'pending',
   })
-  // Hydrate from props during the initial render so we don't flash an empty
-  // ReviewCard for already-verified profiles.
-  const [profile, setProfile] = useState<ProfilePayload | null>(() => {
-    if (alreadyVerified && existingSummary) {
-      return {
-        company_id: companyId,
-        horizontal_atoms: [],
-        vertical_atoms: [],
-        modifier_atoms: [],
-        is_multi_vertical: false,
-        profile_summary: existingSummary,
-        verification_questions: [],
-        uncertainty_notes: [],
-        composer_model: '',
-        composed_at: '',
-      }
-    }
-    return null
-  })
+  // Resume saved edits even when an earlier verification was interrupted.
+  const [profile, setProfile] = useState<ProfilePayload | null>(existingProfile)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const setStatus = useCallback((id: StepId, status: StepStatus) => {
@@ -108,7 +93,7 @@ export default function AgentOnboarding({
   // idempotent (it upserts agent_profiles on company_id), so a transient
   // duplicate call during Strict Mode rerun is safe.
   useEffect(() => {
-    if (alreadyVerified) return
+    if (existingProfile) return
 
     const controller = new AbortController()
     void runStream(companyId, controller.signal, {
@@ -121,7 +106,7 @@ export default function AgentOnboarding({
     return () => {
       controller.abort()
     }
-  }, [companyId, alreadyVerified, setStatus])
+  }, [companyId, existingProfile, setStatus])
 
   if (phase === 'review' || phase === 'done') {
     return (
@@ -131,7 +116,8 @@ export default function AgentOnboarding({
         initialFields={initialFields}
         atomTitles={atomTitles}
         profile={profile}
-        onVerified={() => router.push('/chat/intake')}
+        canInterview={canInterview}
+        onVerified={() => router.push(canInterview ? '/chat/intake' : '/app')}
       />
     )
   }
@@ -159,7 +145,7 @@ export default function AgentOnboarding({
           </ol>
 
           {errorMessage && (
-            <div className="mt-6 flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm">
+            <div role="alert" className="mt-6 flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm">
               <AlertTriangle className="h-4 w-4 mt-0.5 text-destructive shrink-0" />
               <div>
                 <p className="font-medium">Något gick fel</p>
@@ -237,6 +223,7 @@ async function runStream(
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
+  let finished = false
 
   try {
     while (true) {
@@ -256,6 +243,7 @@ async function runStream(
             | { step: 'prewarm'; status: StepStatus }
 
           if (event.step === 'error') {
+            finished = true
             cbs.onError(event.message || 'Okänt fel under byggsekvensen.')
             continue
           }
@@ -268,7 +256,8 @@ async function runStream(
 
           cbs.setStatus(event.step, event.status as StepStatus)
 
-          if (event.step === 'finalize' && 'profile' in event) {
+          if (event.step === 'finalize' && event.status === 'success' && 'profile' in event && event.profile) {
+            finished = true
             cbs.onProfile(event.profile)
             cbs.onComplete()
           }
@@ -276,6 +265,9 @@ async function runStream(
           // Malformed JSON line — keep reading.
         }
       }
+    }
+    if (!finished && !signal.aborted) {
+      cbs.onError('Anslutningen avbröts innan profilen blev klar. Försök igen.')
     }
   } catch (err) {
     if (!signal.aborted) {

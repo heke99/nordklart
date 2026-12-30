@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { useForm, Controller } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTranslations } from 'next-intl'
@@ -16,7 +16,7 @@ import { useCanWrite } from '@/lib/hooks/use-can-write'
 import type { CreateCustomerInput } from '@/types'
 
 interface CustomerFormProps {
-  onSubmit: (data: CreateCustomerInput) => Promise<void>
+  onSubmit: (data: CreateCustomerInput, changedFields?: string[]) => Promise<void>
   isLoading: boolean
   initialData?: Partial<CreateCustomerInput>
 }
@@ -36,7 +36,7 @@ export default function CustomerForm({
   } | null>(null)
 
   const schema = useMemo(() => z.object({
-    name: z.string().min(1, t('name_required')),
+    name: z.string().trim().min(1, t('name_required')),
     customer_type: z.enum(['individual', 'swedish_business', 'eu_business', 'non_eu_business']),
     email: z.string().email(t('email_invalid')).optional().or(z.literal('')),
     phone: z.string().optional(),
@@ -53,7 +53,7 @@ export default function CustomerForm({
       .optional()
       .or(z.literal('')),
     language: z.enum(['sv', 'en']).optional(),
-    default_payment_terms: z.number().min(1).optional(),
+    default_payment_terms: z.number().int().min(0).optional(),
     peppol_id: z
       .string()
       .regex(/^\d{4}:[A-Za-z0-9][A-Za-z0-9\-.]{1,48}$/, t('peppol_invalid'))
@@ -67,9 +67,9 @@ export default function CustomerForm({
   const {
     register,
     handleSubmit,
-    watch,
+    getValues,
     control,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -78,6 +78,7 @@ export default function CustomerForm({
       email: initialData?.email || '',
       phone: initialData?.phone || '',
       address_line1: initialData?.address_line1 || '',
+      address_line2: initialData?.address_line2 || '',
       postal_code: initialData?.postal_code || '',
       city: initialData?.city || '',
       country: initialData?.country || 'Sweden',
@@ -85,18 +86,18 @@ export default function CustomerForm({
       vat_number: initialData?.vat_number || '',
       personal_number: initialData?.personal_number || '',
       language: initialData?.language || 'sv',
-      default_payment_terms: initialData?.default_payment_terms || 30,
+      default_payment_terms: initialData?.default_payment_terms ?? 30,
       peppol_id: initialData?.peppol_id || '',
       notes: initialData?.notes || '',
     },
   })
 
-  const customerType = watch('customer_type')
-  const vatNumber = watch('vat_number')
+  const [customerType, vatNumber] = useWatch({ control, name: ['customer_type', 'vat_number'] })
 
   const handleValidateVat = async () => {
     if (!vatNumber) return
 
+    const stillCurrent = () => getValues('vat_number') === vatNumber && getValues('customer_type') === 'eu_business'
     setIsValidatingVat(true)
     setVatValidationResult(null)
 
@@ -108,6 +109,15 @@ export default function CustomerForm({
       })
 
       const result = await response.json()
+      if (!stillCurrent()) return
+      if (!response.ok || typeof result?.valid !== 'boolean' || result.error) {
+        toast({
+          title: t('vat_error_title'),
+          description: typeof result?.error === 'string' ? result.error : undefined,
+          variant: 'destructive',
+        })
+        return
+      }
 
       setVatValidationResult({
         valid: result.valid,
@@ -127,6 +137,7 @@ export default function CustomerForm({
         })
       }
     } catch {
+      if (!stillCurrent()) return
       toast({
         title: t('vat_error_title'),
         variant: 'destructive',
@@ -139,9 +150,9 @@ export default function CustomerForm({
   const onFormSubmit = (data: FormData) => {
     onSubmit({
       ...data,
-      email: data.email || undefined,
+      email: data.email || (initialData?.email ? '' : undefined),
       personal_number: data.personal_number || undefined,
-    })
+    }, initialData ? Object.keys(dirtyFields) : undefined)
   }
 
   return (
@@ -219,6 +230,10 @@ export default function CustomerForm({
             {...register('address_line1')}
           />
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="address_line2">{t('street_label')} 2</Label>
+          <Input id="address_line2" {...register('address_line2')} />
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-2">
             <Label htmlFor="postal_code">{t('postal_label')}</Label>
@@ -284,7 +299,7 @@ export default function CustomerForm({
                 <Input
                   id="vat_number"
                   placeholder={customerType === 'eu_business' ? t('vat_placeholder_eu') : t('vat_placeholder_se')}
-                  {...register('vat_number')}
+                  {...register('vat_number', { onChange: () => setVatValidationResult(null) })}
                   className="flex-1"
                 />
                 {customerType === 'eu_business' && (

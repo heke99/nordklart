@@ -13,6 +13,11 @@ import { roundOre } from '@/lib/money'
 // net to the 17xx/29xx interim account instead of the P&L account, while
 // VAT and AR/AP lines stay untouched.
 
+vi.mock('@/lib/vat/deduction', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/vat/deduction')>(),
+  getVatDeductionPercent: async () => 100,
+}))
+
 vi.mock('../engine', () => ({
   findFiscalPeriod: vi.fn().mockResolvedValue('period-1'),
   createJournalEntry: vi.fn().mockImplementation(
@@ -367,4 +372,27 @@ describe('customer credit note with periodisering', () => {
       expect.objectContaining({ account_number: '1510', credit_amount: 15000 }),
     )
   })
+})
+
+it('F105 connects a posted sale to one revenue schedule and does not recreate it on retry', async () => {
+  const {createQueuedMockSupabase} = await import('@/tests/helpers')
+  const {supabase,enqueueMany} = createQueuedMockSupabase()
+  const schedules = await import('../accruals/service')
+  const create = vi.spyOn(schedules, 'createAccrualSchedule').mockResolvedValue({} as never)
+  try {
+    const invoice = makeCustomerInvoice({
+      total:450,subtotal:360,vat_amount:90,
+      items:[makeCustomerItem({line_total:360,unit_price:360,vat_amount:90,
+        accrual_period_start:'2026-01-01',accrual_period_end:'2026-03-31',accrual_balance_account:'2970'})],
+    })
+    enqueueMany([{data:[]},{data:[{invoice_item_id:'item-1'}]}])
+    for (let i=0;i<2;i++) {
+      const row = await createInvoiceJournalEntry(supabase as never,'company-1','user-1',invoice,'aktiebolag')
+      expect(row?.accrualWarning).toBeUndefined()
+    }
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledWith(supabase,'company-1','user-1',expect.objectContaining({
+      invoiceItemId:'item-1',direction:'revenue',totalAmountSek:360,balanceAccount:'2970',targetAccount:'3001',
+    }),expect.objectContaining({originJournalEntryId:'entry-1'}))
+  } finally { create.mockRestore() }
 })

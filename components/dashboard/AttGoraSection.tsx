@@ -66,6 +66,7 @@ interface WorklistRowProps {
 function WorklistRow({ href, icon: Icon, label, detail, count, badge }: WorklistRowProps) {
   return (
     <Link
+      prefetch={false}
       href={href}
       className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/60 transition-colors duration-150"
     >
@@ -263,6 +264,7 @@ export default function AttGoraSection({
                                   </p>
                                 </div>
                                 <Link
+                                  prefetch={false}
                                   href={`/transactions?highlight=${match.transaction_id}`}
                                   aria-label={t('suggested_view')}
                                   title={t('suggested_view')}

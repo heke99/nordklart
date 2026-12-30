@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { buildMigrationSql } from '../generate-skill-bodies'
+import { createHash } from 'node:crypto'
+import { buildMigrationSql, registryVersion } from '../generate-skill-bodies'
 import type { DiscoveredAtom } from '../lib/atom-discovery'
 
 function atom(overrides: Partial<DiscoveredAtom>): DiscoveredAtom {
@@ -82,4 +83,13 @@ describe('buildMigrationSql', () => {
     expect(updateClause).not.toContain('mcp_exposed')
     expect(updateClause).not.toContain('is_active')
   })
+})
+
+it('keeps content versions across manual imports and SQL generation', () => {
+  const a = atom({ frontmatter_version: 1 })
+  const hash = createHash('sha256').update(a.body).digest('hex')
+  expect(registryVersion(a, {})).toBe(1)
+  expect(registryVersion(a, { [a.id]: { hash, version: 4 } })).toBe(4)
+  expect(registryVersion(a, { [a.id]: { hash: 'changed', version: 4 } })).toBe(5)
+  expect(() => registryVersion(a, { [a.id]: { hash, version: 0 } })).toThrow()
 })

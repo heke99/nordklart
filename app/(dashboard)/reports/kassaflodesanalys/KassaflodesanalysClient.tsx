@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/info-tooltip'
 import { ArrowLeft, Download, FileSpreadsheet, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
+import { cashFlowRows } from '@/lib/reports/cash-flow-rows'
 import type { KassaflodesanalysReport } from '@/lib/reports/kassaflodesanalys'
 
 function formatAmount(n: number): string {
@@ -206,11 +207,16 @@ export function KassaflodesanalysClient() {
                 label="Förändring av kortfristiga skulder"
                 amount={report.lopande.delta_kortfristiga_skulder}
               />
-              <CashRow label="Betald inkomstskatt" amount={report.lopande.skatt_betald} />
+              {cashFlowRows(report).operating.map(({ label, amount }) => (
+                <CashRow key={label} label={label} amount={amount} />
+              ))}
               <SubtotalRow
                 label="Summa kassaflöde löpande verksamhet"
                 amount={report.lopande.total}
               />
+              {cashFlowRows(report).included.map(({ label, amount }) => (
+                <CashRow key={label} label={label} amount={amount} />
+              ))}
             </CardContent>
           </Card>
 
@@ -251,10 +257,9 @@ export function KassaflodesanalysClient() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-1">
-              <CashRow
-                label="Förändring av lån"
-                amount={report.finansierings.delta_lan}
-              />
+              {cashFlowRows(report).loans.map(({ label, amount }) => (
+                <CashRow key={label} label={label} amount={amount} />
+              ))}
               <CashRow label="Utbetald utdelning" amount={report.finansierings.utdelningar} />
               <CashRow label="Nyemission" amount={report.finansierings.nyemission} />
               <CashRow

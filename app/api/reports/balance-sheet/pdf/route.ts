@@ -1,3 +1,5 @@
+import { balanceDifference } from '@/lib/reports/balance-check'
+import { requireYearEndReportAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
@@ -15,6 +17,10 @@ export const GET = withRouteContext('reports.balance_sheet.pdf', async (request,
   if (!periodId) {
     return errorResponseFromCode('REPORT_PERIOD_REQUIRED', log, { requestId })
   }
+  const access = await requireYearEndReportAccess(supabase, companyId, ctx.user.id, periodId, {
+    operation: 'reports.balance_sheet.pdf', requestId,
+  })
+  if (!access.allowed) return yearEndAccessDeniedResponse('reports.core', access.reason)
 
   const [{ data: period }, { data: companyRow }] = await Promise.all([
     supabase
@@ -57,21 +63,14 @@ export const GET = withRouteContext('reports.balance_sheet.pdf', async (request,
     const totalAssets = report.total_assets
     const totalEquityLiab = report.total_equity_liabilities
 
-    // ÅRL 3 kap / K2 / K3 require balansräkningen to balance. Compare rounded
-    // to whole kronor — matches SFL 22:1's truncation convention for statutory
-    // reports and is immune to floating-point accumulation across hundreds of
-    // ledger lines (öresavrundning noise under half a krona is never a real
-    // accounting error). The on-screen view still surfaces a "Balanserar ej"
-    // warning at öre precision so users can diagnose smaller discrepancies.
-    const diffInKronor = Math.abs(Math.round(totalAssets) - Math.round(totalEquityLiab))
-    if (diffInKronor >= 1) {
-      return NextResponse.json(
-        {
-          error:
-            'Balansräkningen balanserar inte (tillgångar ≠ eget kapital och skulder). Åtgärda differensen innan du genererar PDF.',
-        },
-        { status: 400 }
-      )
+    const difference = balanceDifference(report)
+    if (difference !== 0) {
+      return errorResponseFromCode('VALIDATION_ERROR', log, {
+        requestId,
+        messageSv: 'Balansräkningen balanserar inte. Åtgärda differensen före export.',
+        messageEn: 'The balance sheet is out of balance. Resolve the difference before export.',
+        details: { difference, periodId },
+      })
     }
 
     const pdfBuffer = await renderToBuffer(
@@ -113,4 +112,4 @@ export const GET = withRouteContext('reports.balance_sheet.pdf', async (request,
       { status: 500 }
     )
   }
-})
+}, { allowRequestedCompany: true })

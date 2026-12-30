@@ -1,26 +1,50 @@
 'use client'
 
-import { useState } from 'react'
+import { announceCompanySwitch } from '@/lib/company/switch-channel'
+import { createContext, useContext, useId, useState, type ReactNode } from 'react'
+import { createWorkspaceSwitch, selectWorkspaceCompany } from '@/lib/agency/workspace-switch'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { useToast } from '@/components/ui/use-toast'
-import { switchCompany } from '@/lib/company/actions'
+import { toast } from '@/components/ui/use-toast'
+
+type SwitchWarning = { companyId: string; message: string }
+
+const WorkspaceContext = createContext<{
+  pending: string | null
+  warning: SwitchWarning | null
+  setWarning: (warning: SwitchWarning) => void
+  open: ReturnType<typeof createWorkspaceSwitch>
+} | null>(null)
+
+export function WorkspaceSwitchGroup({ children }: { children: ReactNode }) {
+  const [pending, setPending] = useState<string | null>(null)
+  const [warning, setWarning] = useState<SwitchWarning | null>(null)
+  const [open] = useState(() => createWorkspaceSwitch(selectWorkspaceCompany, id => {
+    if (id !== null) setWarning(null)
+    setPending(id)
+  }))
+  return <WorkspaceContext.Provider value={{ pending, open, warning, setWarning }}>{children}</WorkspaceContext.Provider>
+}
 
 /**
  * Switches the active company context to the client and performs a hard
  * navigation to /app — the same teardown semantics as CompanySwitcher, so
  * nothing from the previous company context can survive the switch.
  */
-export function OpenClientWorkspaceButton({ companyId }: { companyId: string }) {
-  const { toast } = useToast()
-  const [isPending, setIsPending] = useState(false)
+export function OpenClientWorkspaceButton({ companyId, companyName }: { companyId: string; companyName?: string }) {
+  const group = useContext(WorkspaceContext)
+  const warningId = useId()
+  if (!group) throw new Error('WorkspaceSwitchGroup saknas.')
+  const { open, pending, warning, setWarning } = group
+  const message = warning?.companyId === companyId ? warning.message : null
 
   const openWorkspace = async () => {
-    if (isPending) return
-    setIsPending(true)
-    const result = await switchCompany(companyId)
+    const result = await open(companyId)
+    if (!result) return
     if (result.error) {
-      setIsPending(false)
+      if (result.unconfirmed) {
+        setWarning({ companyId, message: result.error })
+        return
+      }
       toast({
         title: 'Kunde inte öppna kundens arbetsyta',
         description: result.error,
@@ -28,26 +52,22 @@ export function OpenClientWorkspaceButton({ companyId }: { companyId: string }) 
       })
       return
     }
-    if (typeof BroadcastChannel !== 'undefined') {
-      try {
-        const channel = new BroadcastChannel('nordklart-company-switch')
-        channel.postMessage({ companyId })
-        channel.close()
-      } catch {
-        // Best-effort — the hard reload below still corrects this tab.
-      }
-    }
+    announceCompanySwitch(companyId)
     window.location.assign('/app')
   }
 
   return (
-    <Button variant="ghost" size="sm" onClick={openWorkspace} disabled={isPending}>
-      {isPending ? (
-        <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <ArrowUpRight className="mr-1 h-3.5 w-3.5" />
-      )}
-      Öppna
-    </Button>
+    <>
+      <button type="button" aria-label={companyName ? `Öppna ${companyName}` : undefined}
+        aria-describedby={message ? warningId : undefined} onClick={openWorkspace} disabled={pending !== null}>
+        {pending === companyId ? (
+          <Loader2 className="animate-spin" />
+        ) : (
+          <ArrowUpRight />
+        )}
+        Öppna
+      </button>
+      {message && <p id={warningId} role="alert" className="mt-2 max-w-xs whitespace-normal text-left text-sm text-destructive">{message}</p>}
+    </>
   )
 }

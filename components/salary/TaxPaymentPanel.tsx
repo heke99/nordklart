@@ -1,16 +1,21 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Download, Loader2, CheckCircle2, ExternalLink } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
+import { bankgiroLbAvailable } from '@/lib/salary/payment/lb-availability'
+import { roundOre } from '@/lib/money'
 import { formatCurrency } from '@/lib/utils'
 
 interface TaxPaymentPanelProps {
   /** YYYY-MM */
   period: string
+  paymentDeadline: string
+  paymentDate: string
+  filingDeadline: string
   totalTax: number
   totalAvgifter: number
   paymentFileGeneratedAt: string | null
@@ -26,6 +31,7 @@ interface TaxPaymentPanelProps {
  */
 export function TaxPaymentPanel({
   period,
+  paymentDeadline, paymentDate, filingDeadline,
   totalTax,
   totalAvgifter,
   paymentFileGeneratedAt,
@@ -37,18 +43,9 @@ export function TaxPaymentPanel({
   const [downloading, setDownloading] = useState(false)
   const [marking, setMarking] = useState(false)
 
-  // Derived during render — the deadline is a pure function of `period`.
-  const periodMatch = /^(\d{4})-(\d{2})$/.exec(period)
-  let paymentDeadline = ''
-  if (periodMatch) {
-    const year = parseInt(periodMatch[1], 10)
-    const month = parseInt(periodMatch[2], 10)
-    const dlMonth = month === 12 ? 1 : month + 1
-    const dlYear = month === 12 ? year + 1 : year
-    paymentDeadline = `${dlYear}-${String(dlMonth).padStart(2, '0')}-12`
-  }
-
-  const totalAmount = Math.round((totalTax + totalAvgifter) * 100) / 100
+  const pastBankDate = paymentDate < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+  const lbAvailable = bankgiroLbAvailable(paymentDate)
+  const totalAmount = roundOre(totalTax + totalAvgifter)
 
   const handleDownload = useCallback(async () => {
     setDownloading(true)
@@ -74,6 +71,8 @@ export function TaxPaymentPanel({
       URL.revokeObjectURL(url)
       toast({ title: 'Betalfil för skatt nedladdad' })
       onChange?.()
+    } catch {
+      toast({ title: 'Nedladdningen avbröts', description: 'Kontrollera hämtade filer före ett nytt försök.', variant: 'destructive' })
     } finally {
       setDownloading(false)
     }
@@ -96,6 +95,8 @@ export function TaxPaymentPanel({
       }
       toast({ title: 'Markerad som betald' })
       onChange?.()
+    } catch {
+      toast({ title: 'Betalningsstatus är okänd', description: 'Ladda om sidan och kontrollera markeringen. Ingen betalning skickas här.', variant: 'destructive' })
     } finally {
       setMarking(false)
     }
@@ -119,7 +120,7 @@ export function TaxPaymentPanel({
             <p className="font-semibold tabular-nums">{formatCurrency(totalAvgifter)}</p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Totalt att betala</p>
+            <p className="text-xs text-muted-foreground">Summa enligt AGI</p>
             <p className="font-semibold tabular-nums">{formatCurrency(totalAmount)}</p>
           </div>
         </div>
@@ -129,11 +130,20 @@ export function TaxPaymentPanel({
             Mottagare: <span className="text-foreground">Skatteverket Bankgiro 5050-1055</span>
           </p>
           <p>
-            Förfallodag: <span className="text-foreground tabular-nums">{paymentDeadline}</span>
+            Sista deklarationsdag: {filingDeadline}
+          </p>
+          {lbAvailable ? <p>Planerad betalningsdag i filen: {paymentDate}</p> : (
+            <p>Bankgirots LB-tjänst är stängd för denna betalning. {!taxPaidAt && 'Kontrollera bankens bryttider om du behöver göra en inbetalning.'}</p>
+          )}
+          {lbAvailable && pastBankDate && !taxPaidAt && <p>Betalningsdagen har passerat. Kontrollera skattekontot och bankens bryttider.</p>}
+          <p>
+            Pengarna ska finnas på skattekontot senast: <span className="text-foreground tabular-nums">{paymentDeadline}</span>
           </p>
           <p className="text-xs">
-            Betalfil använder ditt Skattekonto-OCR (org-nummer + Luhn-kontrollsiffra). Skatteverket
-            applicerar betalningen på det belopp du deklarerat i AGI för perioden.
+            Stäm av saldot på skattekontot. Markeringen här skickar inga pengar. Kontrollera ditt 13-siffriga OCR-nummer i{' '}
+            <a href="https://www.skatteverket.se/ocr" target="_blank" rel="noopener noreferrer" className="underline">
+              Skatteverkets OCR-beräkning
+            </a>. Kontrollera även äldre filer och redan registrerade betalningar för att undvika dubbelbetalning.
           </p>
         </div>
 
@@ -163,7 +173,7 @@ export function TaxPaymentPanel({
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" asChild>
               <a
-                href="https://www.skatteverket.se/foretag/skatterochavdrag/skattekonto.4.18e1b10334ebe8bc80004481.html"
+                href="https://www.skatteverket.se/skattekonto"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -171,14 +181,14 @@ export function TaxPaymentPanel({
                 Skattekontot
               </a>
             </Button>
-            <Button onClick={handleDownload} disabled={downloading || marking}>
+            {lbAvailable && !taxPaidAt && <Button onClick={handleDownload} disabled={downloading || marking || pastBankDate}>
               {downloading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <Download className="mr-2 h-4 w-4" />
               )}
               Ladda ner betalfil
-            </Button>
+            </Button>}
             {!taxPaidAt && (
               <Button
                 variant="outline"

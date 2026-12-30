@@ -1,3 +1,4 @@
+import { sieFailureCode } from '@/lib/import/sie-continuity'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { parseSIEFile, validateSIEFile } from '@/lib/import/sie-parser'
@@ -37,6 +38,7 @@ const optionsSchema = z
     approveSkippedVouchers: z.boolean().default(false),
     approveMigrationAdjustment: z.boolean().default(false),
     ignoreKsummaMismatch: z.boolean().default(false),
+    retryArchiveId: z.string().uuid().optional(),
   })
   .strict()
 
@@ -226,6 +228,47 @@ export const POST = withRouteContext(
         }
       }
 
+      if (options.retryArchiveId) {
+        // Only repair archive metadata. Never replace or repost during recovery.
+        const reject = () => errorResponseFromCode('SIE_PARSE_SESSION_INVALID', opLog, {
+          requestId, details: { reason: 'Arkiveringen kräver samma originalfil och en tidigare bokförd import med arkivfel.' },
+        })
+        if (options.replaceImportId || !fiscalAccess.fiscalPeriodId) return reject()
+        const { data: partial, error: partialError } = await supabase.from('sie_imports')
+          .select('id,parse_session_id,warnings,posted_vouchers,opening_balance_entry_id')
+          .eq('company_id', companyId).eq('id', options.retryArchiveId)
+          .eq('fiscal_period_id', fiscalAccess.fiscalPeriodId).eq('file_hash', session.file_hash)
+          .eq('status', 'partial').not('archive_error', 'is', null).maybeSingle()
+        if (partialError) throw partialError
+        if (!partial?.parse_session_id || (!partial.posted_vouchers && !partial.opening_balance_entry_id)) return reject()
+        const { data: original, error: originalError } = await sessionDb.from('sie_parse_sessions')
+          .select('archive_hash').eq('company_id', companyId).eq('id', partial.parse_session_id)
+          .eq('sie_import_id', partial.id).maybeSingle()
+        if (originalError) throw originalError
+        if (!original || original.archive_hash !== session.archive_hash) return reject()
+
+        // Compare and set: a simultaneous reversal or retry wins exactly once.
+        const now = new Date().toISOString()
+        const { data: restored, error: restoreError } = await sessionDb.from('sie_imports')
+          .update({
+            status: 'completed', archived_at: now, imported_at: now,
+            archive_error: null, error_message: null, file_storage_path: session.storage_path,
+            warnings: Array.isArray(partial.warnings)
+              ? partial.warnings.filter(w => !String(w).startsWith('Originalfilen kunde inte arkiveras'))
+              : [],
+          }).eq('company_id', companyId).eq('id', partial.id).eq('status', 'partial')
+          .eq('parse_session_id', partial.parse_session_id).eq('file_hash', session.file_hash)
+          .eq('fiscal_period_id', fiscalAccess.fiscalPeriodId).not('archive_error', 'is', null)
+          .select('id').maybeSingle()
+        if (restoreError) throw restoreError
+        if (!restored) return reject()
+        const { error: sessionError } = await sessionDb.from('sie_parse_sessions')
+          .update({ status: 'completed', sie_import_id: partial.id, completed_at: now })
+          .eq('company_id', companyId).eq('id', session.id).eq('user_id', user.id)
+        if (sessionError) opLog.error('sie archive restored but retry session could not be completed', sessionError)
+        return NextResponse.json({ success: true, archiveRestored: true, importId: partial.id })
+      }
+
       let mappings: AccountMapping[]
 
       if (mappingsJson) {
@@ -343,6 +386,7 @@ export const POST = withRouteContext(
           ignoreKsummaMismatch: options.ignoreKsummaMismatch,
           rawFileBytes: rawBytes,
           parseSessionId: session.id,
+          verifiedArchivePath: session.storage_path,
         },
       )
 
@@ -358,7 +402,7 @@ export const POST = withRouteContext(
         .eq('company_id', companyId)
 
       if (!result.success) {
-        return errorResponseFromCode('SIE_IMPORT_FAILED', opLog, {
+        return errorResponseFromCode(sieFailureCode(result.errors), opLog, {
           requestId,
           details: { result },
         })

@@ -1,22 +1,17 @@
-/**
- * GET /api/v1/companies/{companyId}/reports/vat-declaration
- *
- * Computes the Swedish momsdeklaration for a period (monthly, quarterly,
- * or yearly). Returns all 12 declaration rutor (05/06/07/10/11/12/30/31/32/39/40/48/49)
- * mapped from the BAS accounts (2611/2621/2631/3001/3002/3003/etc.).
- */
-
-import { z } from 'zod'
 import { ok } from '@/lib/api/v1/response'
+import { reportQueries, reportResponses } from '@/lib/api/v1/report-contracts'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { safeGenerate } from '@/lib/api/v1/report-period'
-import { calculateVatDeclaration } from '@/lib/reports/vat-declaration'
-import type { AccountingMethod, VatPeriodType } from '@/types'
+import { calculateVatDeclaration, VatFiscalPeriodNotFound } from '@/lib/reports/vat-declaration'
 
-const VatPeriodTypeEnum = z.enum(['monthly', 'quarterly', 'yearly'])
-const AccountingMethodEnum = z.enum(['accrual', 'cash'])
+const reverseCharge = {
+  ruta20: 0, ruta21: 0, ruta22: 0, ruta23: 0, ruta24: 0, ruta30: 0, ruta31: 0, ruta32: 0,
+}
+const sales = {
+  ruta05: 1000, ruta06: 0, ruta07: 0, ruta10: 250, ruta11: 0, ruta12: 0, ruta39: 0, ruta40: 0,
+}
 
 registerEndpoint({
   operation: 'reports.vat-declaration',
@@ -24,47 +19,38 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/reports/vat-declaration',
   summary: 'Swedish VAT declaration (momsdeklaration) for a period.',
   description:
-    'Computes momsdeklaration rutor for the given period_type / year / period. The result includes ruta 05 (domestic taxable sales), 10-12 (output VAT 25/12/6%), 20-24 (EU acquisitions of goods + tax on services from EU/non-EU), 30-32 (reverse-charge output VAT 25/12/6%), 39 (export), 40 (EU-services / momsfri försäljning), 48 (input VAT), 50 (import beskattningsunderlag), 60-62 (calculated output VAT on imports 25/12/6%), and 49 (moms att betala/återfå — the bottom line). Mapping rules match SKV 4700.',
+    'Calculates Swedish VAT boxes from posted ledger movements, including reversals. The result includes the inclusive date range, numeric boxes, a breakdown and reconciliation. This read-only report does not file a declaration. For April 2026 append `?period_type=monthly&year=2026&period=4`.',
   useWhen:
-    'Submitting momsdeklaration to Skatteverket, reconciling VAT balances at month/quarter end, or building a VAT-payable dashboard.',
+    'Reviewing the period and reconciling VAT before filing or building a VAT dashboard.',
   doNotUseFor:
-    'Specific transaction VAT lookups (use /transactions/{id}). Period-mismatch reconciliation (use /reports/general-ledger filtered to 26xx accounts).',
+    'Submitting a declaration, determining tax treatment or validating individual invoices.',
   pitfalls: [
-    '`period_type` (monthly|quarterly|yearly), `year`, and `period` are all required.',
-    'For monthly: period is 1-12. For quarterly: period is 1-4. For yearly: period is 1.',
-    '`accounting_method` defaults to accrual (faktureringsmetoden); pass cash for kontantmetoden to honor the VAT-on-payment rule per ML 15 kap 8–11 §§ (ML 2023:200, which replaced ML 1994:200 on 1 July 2023 — the prior ML 13 kap reference is outdated).',
-    'Output ruta 49 = (10+11+12+30+31+32+60+61+62) − 48. Positive = pay; negative = refund.',
+    '`period_type`, `year` and `period` are required. Use monthly with 1–12, quarterly with 1–4 or yearly with 1.',
+    'For yearly VAT pass `fiscal_period_id` from GET /fiscal-periods and the year in which that fiscal year ends. Omitting the ID uses January–December and may miss or include movements for a non-calendar, short or extended year.',
+    '`accounting_method` is accepted for compatibility. Ledger posting dates determine the reporting period.',
+    'Box 35 covers EU goods, 39 EU services, 36 exported goods and 40 other services supplied abroad. Boxes 20–24 hold purchase bases, 30–32 reverse-charge VAT, 50 the import base and 60–62 import VAT.',
+    'Box 49 = (10+11+12+30+31+32+60+61+62) − 48. A positive amount is payable and a negative amount is refundable.',
+    'Review unmapped accounts and any EU accounts listed in reconciliation.eu_accounts_to_review before filing. Accounts 3107 and 3109 require separate review for triangular trade and are not assigned to box 38 automatically.',
   ],
   example: {
     response: {
       data: {
-        period_type: 'monthly',
-        year: 2026,
-        period: 4,
+        period: { type: 'monthly', year: 2026, period: 4, start: '2026-04-01', end: '2026-04-30' },
         rutor: {
-          ruta05: 0,
-          ruta10: 0,
-          ruta11: 0,
-          ruta12: 0,
-          ruta20: 0,
-          ruta21: 0,
-          ruta22: 0,
-          ruta23: 0,
-          ruta24: 0,
-          ruta30: 0,
-          ruta31: 0,
-          ruta32: 0,
-          ruta39: 0,
-          ruta40: 0,
-          ruta48: 0,
-          ruta50: 0,
-          ruta60: 0,
-          ruta61: 0,
-          ruta62: 0,
-          ruta49: 0,
+          ...sales, ...reverseCharge, ruta08: 0, ruta35: 0, ruta36: 0, ruta37: 0, ruta38: 0,
+          ruta41: 0, ruta42: 0, ruta48: 0, ruta49: 250, ruta50: 0, ruta60: 0, ruta61: 0, ruta62: 0,
+        },
+        invoiceCount: 1,
+        transactionCount: 0,
+        breakdown: {
+          invoices: { ...sales, base25: 1000, base12: 0, base6: 0 },
+          transactions: { ruta48: 0 }, receipts: { ruta48: 0 }, reverseCharge,
+        },
+        reconciliation: {
+          gl_balances: { '2611': 250 }, unmapped_accounts: [], eu_accounts_to_review: [], rutor_match_gl: true,
         },
       },
-      meta: { request_id: 'req_…', api_version: '2026-05-12' },
+      meta: { request_id: 'req_example', api_version: '2026-05-12' },
     },
   },
   scope: 'reports:read',
@@ -72,45 +58,22 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.unknown() },
+  request: { query: reportQueries['vat-declaration'] },
+  response: { success: reportResponses['vat-declaration'] },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(
   'reports.vat-declaration',
   async (request, ctx) => {
-    const url = new URL(request.url)
-    const FiltersSchema = z
-      .object({
-        period_type: VatPeriodTypeEnum,
-        year: z.coerce.number().int().min(2000).max(2100),
-        period: z.coerce.number().int().min(1).max(12),
-        accounting_method: AccountingMethodEnum.optional(),
-      })
-      // Cross-field bounds: monthly accepts 1-12, quarterly 1-4, yearly only 1.
-      // Without this guard a caller could pass period_type=quarterly + period=7
-      // and silently get a nonsensical declaration that they might submit to
-      // Skatteverket.
-      .superRefine((data, ctx) => {
-        if (data.period_type === 'quarterly' && (data.period < 1 || data.period > 4)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['period'],
-            message: 'For quarterly period_type, period must be 1-4.',
-          })
-        }
-        if (data.period_type === 'yearly' && data.period !== 1) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['period'],
-            message: 'For yearly period_type, period must be 1.',
-          })
-        }
-      })
-    const filters = FiltersSchema.safeParse({
-      period_type: url.searchParams.get('period_type'),
-      year: url.searchParams.get('year'),
-      period: url.searchParams.get('period'),
-      accounting_method: url.searchParams.get('accounting_method') ?? undefined,
+    const { searchParams } = new URL(request.url)
+    const rawYear = searchParams.get('year') ?? ''
+    const rawPeriod = searchParams.get('period') ?? ''
+    const filters = reportQueries['vat-declaration'].safeParse({
+      period_type: searchParams.get('period_type'),
+      year: /^\d{4}$/.test(rawYear) ? Number(rawYear) : NaN,
+      period: /^\d{1,2}$/.test(rawPeriod) ? Number(rawPeriod) : NaN,
+      accounting_method: searchParams.get('accounting_method') ?? undefined,
+      fiscal_period_id: searchParams.get('fiscal_period_id') ?? undefined,
     })
     if (!filters.success) {
       return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
@@ -123,22 +86,39 @@ export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(
         },
       })
     }
-    const { period_type, year, period, accounting_method } = filters.data
+    const { period_type, year, period, accounting_method, fiscal_period_id } = filters.data
 
     const gen = await safeGenerate(
       () =>
         calculateVatDeclaration(
           ctx.supabase,
           ctx.companyId!,
-          period_type as VatPeriodType,
+          period_type,
           year,
           period,
-          accounting_method as AccountingMethod | undefined,
-        ),
+          accounting_method,
+          { fiscalPeriodId: fiscal_period_id },
+        ).catch(error => {
+          if (error instanceof VatFiscalPeriodNotFound) return null
+          throw error
+        }),
       { log: ctx.log, requestId: ctx.requestId, reportName: 'vat-declaration' },
     )
     if (!gen.ok) return gen.response
+    if (!gen.result) {
+      return v1ErrorResponseFromCode('NOT_FOUND', ctx.log, {
+        requestId: ctx.requestId,
+        details: { resource: 'fiscal_period', id: fiscal_period_id },
+      })
+    }
 
+    // Validate the same company-scoped period the calculator actually read.
+    if (fiscal_period_id && gen.result.period.end.slice(0, 4) !== String(year)) {
+      return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId,
+        details: { field: 'year', message: 'Use the year in which the selected fiscal period ends.' },
+      })
+    }
     return ok(gen.result, { requestId: ctx.requestId })
   },
 )

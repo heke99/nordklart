@@ -276,6 +276,16 @@ describe('auto-booking guards', () => {
     expect(mockCreateTransactionJournalEntry).not.toHaveBeenCalled()
   })
 
+  it.each([[1,-1.01,'suggested'],[1,-1,'auto_committed'],[null,-1.01,'auto_committed']] as const)(
+    'checks amount cap %s on a fee of %s SEK', async (cap,amount,decision) => {
+      const { supabase, setResult } = createTableMockSupabase()
+      setupDecisionInsert(setResult)
+      mockEvaluateMappingRules.mockResolvedValue(feeMapping())
+      const outcome = await processBankTransactionAutomation(supabase as never, COMPANY_ID, USER_ID,
+        baseInput({transaction:feeTx({amount}),settings:autoSettings({maxAutoBookAmount:cap})}) as never)
+      expect(outcome.decision).toBe(decision)
+    })
+
   it('does not auto-book above max_auto_book_amount', async () => {
     const { supabase, setResult } = createTableMockSupabase()
     setupDecisionInsert(setResult)

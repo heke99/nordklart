@@ -2,12 +2,15 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { invoiceTab, sumReceivablesSek } from '@/lib/invoices/outstanding'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageHeader } from '@/components/ui/page-header'
 import {
@@ -32,6 +35,9 @@ import type { Invoice, InvoiceStatus } from '@/types'
 type InvoiceStatusVariant = 'default' | 'secondary' | 'success' | 'warning' | 'destructive'
 
 const STATUS_CONFIG: Record<InvoiceStatus, { labelKey: string; variant: InvoiceStatusVariant }> = {
+  financing_pending: { labelKey: 'status_financing_pending', variant: 'warning' },
+  assigned: { labelKey: 'status_assigned', variant: 'secondary' },
+  pledged: { labelKey: 'status_pledged', variant: 'secondary' },
   draft: { labelKey: 'status_draft', variant: 'secondary' },
   sent: { labelKey: 'status_sent', variant: 'default' },
   paid: { labelKey: 'status_paid', variant: 'success' },
@@ -47,7 +53,7 @@ const STATUS_CONFIG: Record<InvoiceStatus, { labelKey: string; variant: InvoiceS
 function useRelativeTimeLabel() {
   const t = useTranslations('invoices')
   return function getRelativeTimeLabel(dueDateStr: string, status: InvoiceStatus): { text: string; color: string } | null {
-    if (status === 'paid' || status === 'cancelled' || status === 'credited' || status === 'draft' || status === 'written_off') return null
+    if (['financing_pending', 'assigned', 'pledged'].includes(status) || status === 'paid' || status === 'cancelled' || status === 'credited' || status === 'draft' || status === 'written_off') return null
 
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -75,21 +81,31 @@ export default function InvoicesPage() {
   const [oreRounding, setOreRounding] = useState<boolean>(true)
   const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
-  const [activeTab, setActiveTab] = useState('all')
+  const router = useRouter()
+  const search = useSearchParams()
+  const activeTab = invoiceTab(search.get('status'))
+  const listTabs = useListTabs(activeTab)
+  function setActiveTab(next: string) {
+    const query = new URLSearchParams(search.toString())
+    if (next === 'all') query.delete('status')
+    else query.set('status', next)
+    router.push(query.size ? `/invoices?${query}` : '/invoices', { scroll: false })
+  }
   const { toast } = useToast()
   const supabase = createClient()
   const t = useTranslations('invoices')
   const getRelativeTimeLabel = useRelativeTimeLabel()
 
-  async function fetchInvoices() {
+  async function fetchInvoices(signal: AbortSignal) {
     if (!company) return
     setIsLoading(true)
     const [invoicesResult, settingsResult] = await Promise.all([
-      supabase
+      fetchAllRows<Invoice>(({ from, to }) => supabase
         .from('invoices')
         .select('*, customer:customers(name)')
         .eq('company_id', company.id)
-        .order('invoice_date', { ascending: false }),
+        .order('invoice_date', { ascending: false }).order('id').range(from, to).abortSignal(signal))
+        .then(data => ({ data, error: null })).catch(error => ({ data: [], error })),
       supabase
         .from('company_settings')
         .select('ore_rounding')
@@ -97,7 +113,9 @@ export default function InvoicesPage() {
         .maybeSingle(),
     ])
 
+    if (signal.aborted) return
     if (invoicesResult.error) {
+      setInvoices([])
       toast({
         title: t('load_failed_title'),
         description: t('load_failed_description'),
@@ -113,12 +131,13 @@ export default function InvoicesPage() {
   useEffect(() => {
     // Defer to the next macrotask so the synchronous setState inside
     // fetchInvoices does not run directly within the effect body.
+    const controller = new AbortController()
     const timer = setTimeout(() => {
-      fetchInvoices()
+      fetchInvoices(controller.signal)
     }, 0)
-    return () => clearTimeout(timer)
+    return () => { controller.abort(); clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [company?.id])
 
   const filteredInvoices = invoices.filter((invoice) => {
     const matchesSearch =
@@ -141,18 +160,13 @@ export default function InvoicesPage() {
   })
 
   const isOutstandingReceivable = (i: Invoice) =>
-    ['sent', 'partially_paid', 'overdue', 'disputed', 'collection_ready'].includes(i.status) && !i.credited_invoice_id
+    ['sent', 'partially_paid', 'overdue', 'disputed', 'collection_ready'].includes(i.status)
+    && !i.credited_invoice_id && ((i as Invoice & { document_type?: string }).document_type ?? 'invoice') === 'invoice'
+  const outstanding = invoices.filter(isOutstandingReceivable)
   const stats = {
-    unpaid: invoices.filter(isOutstandingReceivable).length,
-    unpaidAmount: invoices
-      .filter(isOutstandingReceivable)
-      .reduce((sum, i) => {
-        if (i.currency === 'SEK') {
-          return sum + getDisplayTotal({ total: Number(i.remaining_amount ?? i.total), currency: 'SEK' }, { ore_rounding: oreRounding }).displayed
-        }
-        return sum + Number(i.remaining_amount ?? i.total_sek ?? i.total)
-      }, 0),
-    overdue: invoices.filter((i) => ['overdue', 'collection_ready'].includes(i.status) && !i.credited_invoice_id).length,
+    unpaid: outstanding.length,
+    unpaidAmount: sumReceivablesSek(outstanding, { ore_rounding: oreRounding }),
+    overdue: outstanding.filter(i => ['overdue', 'collection_ready'].includes(i.status)).length,
   }
 
   return (
@@ -161,19 +175,19 @@ export default function InvoicesPage() {
         title={t('title')}
         action={
           <div className="flex gap-2">
-            <Link href="/invoices/recurring">
-              <Button variant="secondary">
+            <Button asChild variant="secondary">
+              <Link href="/invoices/recurring">
                 <Repeat className="mr-2 h-4 w-4" />
                 {t('recurring')}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             {canWrite ? (
-              <Link href="/invoices/new">
-                <Button>
+              <Button asChild>
+                <Link href="/invoices/new">
                   <Plus className="mr-2 h-4 w-4" />
                   {t('new_invoice')}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             ) : (
               <Button
                 disabled
@@ -196,7 +210,7 @@ export default function InvoicesPage() {
               {' · '}
               <span className="text-foreground">{t('summary_unpaid', { count: stats.unpaid })}</span>
               {' · '}
-              {t('summary_to_collect', { amount: formatCurrency(stats.unpaidAmount) })}
+              {stats.unpaidAmount === null ? t('missing_exchange_rate') : t('summary_to_collect', { amount: formatCurrency(stats.unpaidAmount) })}
               {stats.overdue > 0 && (
                 <>
                   {' · '}
@@ -213,6 +227,7 @@ export default function InvoicesPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label={t('search_placeholder')}
             placeholder={t('search_placeholder')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -221,7 +236,7 @@ export default function InvoicesPage() {
         </div>
         {/* Mobile: dropdown select */}
         <Select value={activeTab} onValueChange={setActiveTab}>
-          <SelectTrigger className="sm:hidden w-full">
+          <SelectTrigger aria-label="Filtrera fakturor" className="sm:hidden w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -237,20 +252,20 @@ export default function InvoicesPage() {
         </Select>
         {/* Desktop: tab bar */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="hidden sm:block">
-          <TabsList>
-            <TabsTrigger value="all">{t('tab_all')}</TabsTrigger>
-            <TabsTrigger value="unpaid">{t('tab_unpaid')}</TabsTrigger>
-            <TabsTrigger value="paid">{t('tab_paid')}</TabsTrigger>
-            <TabsTrigger value="draft">{t('tab_draft')}</TabsTrigger>
-            <TabsTrigger value="proforma">{t('tab_proforma')}</TabsTrigger>
-            <TabsTrigger value="delivery_note">{t('tab_delivery_note')}</TabsTrigger>
-            <TabsTrigger value="credit">{t('tab_credit')}</TabsTrigger>
-            <TabsTrigger value="cancelled">{t('tab_cancelled')}</TabsTrigger>
+          <TabsList aria-label="Filtrera fakturor">
+            <TabsTrigger {...listTabs.trigger('all')}>{t('tab_all')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('unpaid')}>{t('tab_unpaid')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('paid')}>{t('tab_paid')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('draft')}>{t('tab_draft')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('proforma')}>{t('tab_proforma')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('delivery_note')}>{t('tab_delivery_note')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('credit')}>{t('tab_credit')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('cancelled')}>{t('tab_cancelled')}</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
 
-      <DataList>
+      <DataList {...listTabs.panel}>
         {isLoading ? (
           [1, 2, 3].map((i) => (
             <div key={i} className="flex items-center gap-3 px-4 py-3 animate-pulse">
@@ -298,11 +313,11 @@ export default function InvoicesPage() {
             const statusVariant: InvoiceStatusVariant | 'outline' = isUnsentInvoice ? 'outline' : status.variant
             const relativeTime = invoice.due_date ? getRelativeTimeLabel(invoice.due_date, invoice.status) : null
             const displayedTotal = getDisplayTotal(
-              { total: Number(invoice.total), currency: invoice.currency },
+              { total: Number(invoice.total), currency: invoice.currency, ore_rounding: invoice.ore_rounding },
               { ore_rounding: oreRounding },
             ).displayed
             return (
-              <Link key={invoice.id} href={`/invoices/${invoice.id}`} className="block focus:outline-none">
+              <Link key={invoice.id} href={`/invoices/${invoice.id}`} className="block focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
                 <DataListRow
                   trailing={
                     <div className="text-right">

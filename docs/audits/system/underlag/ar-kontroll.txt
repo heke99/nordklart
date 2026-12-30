@@ -1,0 +1,10 @@
+posted-and-reversed|100262|300700|0|12971961.28|12971961.28
+scope|cancelled|10|0|0
+scope|draft|3|0|0
+scope|posted|100245|0|3
+scope|reversed|17|0|0
+outside|posted|2027-01-10|2027-02-01|2027-12-31|3|3
+open-drafts-locked|3|3
+occupied-explanations|2
+v1-lab-active|0
+agi|2|0

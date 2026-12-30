@@ -144,6 +144,33 @@ describe('bulk_book_transactions — create new', () => {
     })
   })
 
+  it('excludes a bulk voucher from GL matches and rejects direct booking on an allocated row', async () => {
+    const { userId, companyId, fiscalPeriodId } = await seedTenant()
+    const tx1 = await insertTransaction({ userId, companyId, amount: 100 })
+    const tx2 = await insertTransaction({ userId, companyId, amount: 200 })
+    const newEntry = { description: 'Samlingsverifikation', lines: [
+      { account_number: '1930', debit_amount: 300, credit_amount: 0 },
+      { account_number: '3001', debit_amount: 0, credit_amount: 300 },
+    ] }
+    const id = randomUUID()
+    await getPool().query(
+      `INSERT INTO public.journal_entries(id,user_id,company_id,fiscal_period_id,entry_date,description,source_type,source_id,status,voucher_number,voucher_series)
+       VALUES ($1,$2,$3,$4,'2026-06-05','Bank','bank_transaction',$5,'draft',0,'A')`, [id,userId,companyId,fiscalPeriodId,tx1])
+    await getPool().query(
+      `INSERT INTO public.journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount)
+       VALUES ($1,'1930',100,0), ($1,'3001',0,100)`, [id])
+    await withUserContext(userId, async client => {
+      const result = await client.query('SELECT bulk_book_transactions($1::uuid[], NULL, $2::jsonb, $3) AS r',
+        [[tx1, tx2], JSON.stringify(newEntry), companyId])
+      expect(result.rows[0].r.ok).toBe(true)
+      expect((await client.query('SELECT * FROM get_unlinked_gl_lines($1)', [companyId])).rows).toHaveLength(0)
+      const gl = await client.query("SELECT linked_transaction_count FROM get_account_gl_lines_for_matching($1,'1930',NULL,NULL,true)", [companyId])
+      expect(gl.rows).toEqual([{ linked_transaction_count: 2 }])
+      await expect(client.query('SELECT commit_journal_entry($1,$2)', [companyId, id]))
+        .rejects.toMatchObject({ code: '23505', message: 'Bankraden är redan fördelad' })
+    })
+  })
+
   it('rejects BULK_BOOK_DATE_MISMATCH when txs span multiple dates', async () => {
     const { userId, companyId } = await seedTenant()
     const tx1 = await insertTransaction({ userId, companyId, amount: 100, date: '2026-06-05' })

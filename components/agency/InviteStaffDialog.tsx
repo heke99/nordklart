@@ -60,18 +60,20 @@ export function InviteStaffDialog({ agencyId }: { agencyId?: string }) {
       })
       const body = await response.json().catch(() => ({}))
 
-      if (!response.ok) {
+      if (!response.ok || body.data?.status !== 'pending' ||
+        !['submitted', 'development'].includes(body.data?.delivery)) {
+        if (body.delivery === 'failed') window.dispatchEvent(new Event(AGENCY_INVITES_CHANGED_EVENT))
         toast({
           title: 'Inbjudan kunde inte skickas',
-          description: body.error ?? 'Ett oväntat fel uppstod. Försök igen.',
+          description: typeof body.error === 'string' ? body.error : 'Leveransen kunde inte bekräftas. Kontrollera väntande inbjudningar.',
           variant: 'destructive',
         })
         return
       }
 
       toast({
-        title: 'Inbjudan skickad',
-        description: `${email.trim()} har bjudits in till byrån.`,
+        title: body.data?.delivery === 'development' ? 'Testinbjudan skapad utan e-post' : 'Inbjudan skickad',
+        description: body.data?.delivery === 'development' ? undefined : `${email.trim()} har bjudits in till byrån.`,
       })
       setEmail('')
       setOpen(false)
@@ -118,7 +120,7 @@ export function InviteStaffDialog({ agencyId }: { agencyId?: string }) {
           <div className="space-y-2">
             <Label>Roll</Label>
             <Select value={role} onValueChange={setRole}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Roll">
                 <SelectValue placeholder="Välj roll" />
               </SelectTrigger>
               <SelectContent>

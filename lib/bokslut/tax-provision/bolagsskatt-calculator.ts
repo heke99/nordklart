@@ -49,7 +49,7 @@ export interface BolagsskattComputation {
  * Reads income-statement result before tax and adds the manual adjustments
  * the user provided (non-deductible expenses, schablonintäkt, etc.). For a
  * juridisk person the beskattningsbara inkomsten is rounded DOWN to whole
- * tens of kronor (IL 1 kap. 6 §) before the rate is applied, and the tax is
+ * tens of kronor (IL 1 kap. 7 §) before the rate is applied, and the tax is
  * rounded down to whole kronor.
  *
  * If the period shows a loss, no tax is proposed — Swedish AB accumulate
@@ -66,21 +66,11 @@ export async function calculateBolagsskatt(
     await generateIncomeStatement(supabase, companyId, fiscalPeriodId)
   ).net_result
 
-  const adjustments = input.manualAdjustments ?? {}
-  const nonDeductibleExpenses = adjustments.nonDeductibleExpenses ?? 0
-  const nonTaxableIncome = adjustments.nonTaxableIncome ?? 0
-  const schablonintaktPeriodiseringsfond = adjustments.schablonintaktPeriodiseringsfond ?? 0
-  const otherAdjustments = adjustments.other ?? 0
-
-  const taxableResult =
-    resultBeforeTax +
-    nonDeductibleExpenses -
-    nonTaxableIncome +
-    schablonintaktPeriodiseringsfond +
-    otherAdjustments
+  const { nonDeductibleExpenses, nonTaxableIncome, schablonintaktPeriodiseringsfond, otherAdjustments, taxableResult } =
+    taxBasis(resultBeforeTax, input.manualAdjustments)
 
   // Beskattningsbar inkomst for a juridisk person: rounded down to whole
-  // tens of kronor (IL 1 kap. 6 §). Negative taxable result = no tax provision
+  // tens of kronor (IL 1 kap. 7 §). Negative taxable result = no tax provision
   // (handled as inrullat underskott in INK2, not here).
   const taxableResultClamped = Math.max(0, Math.floor(taxableResult / 10) * 10)
   const taxRate = input.taxRate ?? BOLAGSSKATT_RATE
@@ -138,4 +128,22 @@ export async function calculateBolagsskatt(
     warnings: [],
     computation: computation as unknown as Record<string, unknown>,
   }
+}
+
+/** Shared taxable result before the final rounding for corporation tax. */
+export function taxBasis(resultBeforeTax: number, manualAdjustments?: BolagsskattInput['manualAdjustments']) {
+  const adjustments = manualAdjustments ?? {}
+  const nonDeductibleExpenses = adjustments.nonDeductibleExpenses ?? 0
+  const nonTaxableIncome = adjustments.nonTaxableIncome ?? 0
+  const schablonintaktPeriodiseringsfond = adjustments.schablonintaktPeriodiseringsfond ?? 0
+  const otherAdjustments = adjustments.other ?? 0
+
+  const taxableResult =
+    resultBeforeTax +
+    nonDeductibleExpenses -
+    nonTaxableIncome +
+    schablonintaktPeriodiseringsfond +
+    otherAdjustments
+
+  return { nonDeductibleExpenses, nonTaxableIncome, schablonintaktPeriodiseringsfond, otherAdjustments, taxableResult }
 }

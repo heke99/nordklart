@@ -31,12 +31,8 @@ describe('resolveSekAmount', () => {
     expect(resolveSekAmount(100.33, null, 'EUR', 11.5)).toBe(1153.8)
   })
 
-  it('falls back to original amount when both amountSek and exchangeRate are null', () => {
-    expect(resolveSekAmount(100, null, 'EUR', null)).toBe(100)
-  })
-
-  it('falls back when exchangeRate is 0', () => {
-    expect(resolveSekAmount(100, null, 'EUR', 0)).toBe(100)
+  it.each([null, 0, -1, Infinity, NaN])('blocks nominal SEK booking when rate is %s', rate => {
+    expect(() => resolveSekAmount(100, null, 'EUR', rate)).toThrow('Valutakurs saknas')
   })
 
   it('handles negative amounts correctly', () => {

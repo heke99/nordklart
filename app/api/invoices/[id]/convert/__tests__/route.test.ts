@@ -39,6 +39,8 @@ describe('POST /api/invoices/[id]/convert', () => {
     document_type: 'proforma',
     status: 'draft',
     customer_id: 'customer-1',
+    updated_at: '2026-03-03T11:00:00Z',
+    customer: { id: 'customer-1', customer_type: 'swedish_business' },
     due_date: '2026-06-15',
     currency: 'SEK',
     exchange_rate: null,
@@ -63,7 +65,7 @@ describe('POST /api/invoices/[id]/convert', () => {
         quantity: 10,
         unit: 'tim',
         unit_price: 1000,
-        line_total: 10000,
+        line_total: 10000, vat_rate: 25, vat_amount: 2500,
       },
     ],
   }
@@ -111,101 +113,35 @@ describe('POST /api/invoices/[id]/convert', () => {
     expect(status).toBe(400)
   })
 
-  it('does NOT advance the F-series counter when items insert fails', async () => {
-    // 1. fetch proforma
-    enqueue({ data: baseProforma, error: null })
-    // 2. insert real invoice with null number — succeeds
-    enqueue({
-      data: { id: 'inv-1', invoice_number: null, document_type: 'invoice' },
-      error: null,
-    })
-    // 3. insert items — FAILS
-    enqueue({ data: null, error: { message: 'items insert failed' } })
-    // 4. rollback delete of orphan row — succeeds
-    enqueue({ data: null, error: null })
+  it.each(['items insert failed', 'cancel failed', 'number allocation failed'])(
+    'reports transaction failure without issuing separate writes: %s', async message => {
+      enqueue({ data: baseProforma, error: null })
+      enqueue({ data: { vat_registered: true }, error: null })
+      enqueue({ data: null, error: { message } })
+      const response = await POST(
+        createMockRequest('/api/invoices/pf-1/convert', { method: 'POST' }),
+        createMockRouteParams({ id: 'pf-1' })
+      )
+      expect(response.status).toBe(500)
+      expect(mockSupabase.rpc).toHaveBeenCalledTimes(1)
+    }
+  )
 
+  it('refuses inconsistent line VAT before any write', async () => {
+    enqueue({ data: { ...baseProforma, items: [{ ...baseProforma.items[0], vat_amount: 0 }] }, error: null })
+    enqueue({ data: { vat_registered: true }, error: null })
     const response = await POST(
       createMockRequest('/api/invoices/pf-1/convert', { method: 'POST' }),
       createMockRouteParams({ id: 'pf-1' })
     )
-    const { status } = await parseJsonResponse(response)
-
-    expect(status).toBe(500)
-    // Critical: counter must not have been touched.
+    expect(response.status).toBe(409)
     expect(mockSupabase.rpc).not.toHaveBeenCalled()
   })
 
-  it('rolls back the orphan invoice when proforma cancel fails', async () => {
-    // 1. fetch proforma
+  it('converts and numbers the validated source in one transaction', async () => {
     enqueue({ data: baseProforma, error: null })
-    // 2. insert real invoice
-    enqueue({
-      data: { id: 'inv-1', invoice_number: null, document_type: 'invoice' },
-      error: null,
-    })
-    // 3. insert items
-    enqueue({ data: null, error: null })
-    // 4. cancel proforma — FAILS
-    enqueue({ data: null, error: { message: 'cancel failed' } })
-    // 5. rollback delete of orphan invoice
-    enqueue({ data: null, error: null })
-
-    const response = await POST(
-      createMockRequest('/api/invoices/pf-1/convert', { method: 'POST' }),
-      createMockRouteParams({ id: 'pf-1' })
-    )
-    const { status, body } = await parseJsonResponse<{ error: string }>(response)
-
-    expect(status).toBe(500)
-    expect(body.error).toContain('cancel failed')
-    // Counter must not have been touched and orphan invoice must have been
-    // deleted (5 enqueued calls all consumed).
-    expect(mockSupabase.rpc).not.toHaveBeenCalled()
-  })
-
-  it('rolls back invoice + un-cancels proforma when number allocation fails', async () => {
-    // 1. fetch proforma
-    enqueue({ data: baseProforma, error: null })
-    // 2. insert real invoice
-    enqueue({
-      data: { id: 'inv-1', invoice_number: null, document_type: 'invoice' },
-      error: null,
-    })
-    // 3. insert items
-    enqueue({ data: null, error: null })
-    // 4. cancel proforma — succeeds
-    enqueue({ data: null, error: null })
-    // 5. ensureInvoiceNumber → rpc THROWS
-    enqueue({ data: null, error: { message: 'number allocation failed' } })
-    // 6. un-cancel proforma (restore previous status)
-    enqueue({ data: null, error: null })
-    // 7. delete orphan invoice
-    enqueue({ data: null, error: null })
-
-    const response = await POST(
-      createMockRequest('/api/invoices/pf-1/convert', { method: 'POST' }),
-      createMockRouteParams({ id: 'pf-1' })
-    )
-    const { status } = await parseJsonResponse(response)
-
-    expect(status).toBe(500)
-  })
-
-  it('allocates the F-number after items + proforma cancel succeed', async () => {
-    // 1. fetch proforma
-    enqueue({ data: baseProforma, error: null })
-    // 2. insert real invoice
-    enqueue({
-      data: { id: 'inv-1', invoice_number: null, document_type: 'invoice' },
-      error: null,
-    })
-    // 3. insert items
-    enqueue({ data: null, error: null })
-    // 4. cancel proforma
-    enqueue({ data: null, error: null })
-    // 5. ensureInvoiceNumber → rpc returns the assigned F-number
-    enqueue({ data: 'F-2026005', error: null })
-    // 6. fetch complete invoice
+    enqueue({ data: { vat_registered: true }, error: null })
+    enqueue({ data: 'inv-1', error: null })
     enqueue({
       data: { id: 'inv-1', invoice_number: 'F-2026005', items: [] },
       error: null,
@@ -220,10 +156,10 @@ describe('POST /api/invoices/[id]/convert', () => {
     expect(status).toBe(200)
     expect(body.data.invoice_number).toBe('F-2026005')
     expect(mockSupabase.rpc).toHaveBeenCalledWith(
-      'generate_invoice_number',
+      'convert_proforma_invoice',
       expect.objectContaining({
         p_company_id: 'company-1',
-        p_invoice_id: 'inv-1',
+        p_proforma_id: 'pf-1',
       })
     )
   })

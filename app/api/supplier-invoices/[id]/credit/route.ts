@@ -1,3 +1,4 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { NextResponse } from 'next/server'
 import { roundOre } from '@/lib/money'
 import { eventBus } from '@/lib/events'
@@ -28,7 +29,7 @@ export const POST = withRouteContext(
       return errorResponseFromCode('SI_NOT_FOUND', opLog, { requestId })
     }
 
-    if (original.status === 'credited') {
+    if (original.is_credit_note || original.status === 'credited' || original.status === 'reversed') {
       return errorResponseFromCode('SI_CREDIT_ALREADY_CREDITED', opLog, { requestId })
     }
 
@@ -42,6 +43,7 @@ export const POST = withRouteContext(
       })
     }
 
+    const today = stockholmToday()
     const { data: creditNote, error: creditError } = await supabase
       .from('supplier_invoices')
       .insert({
@@ -50,13 +52,16 @@ export const POST = withRouteContext(
         supplier_id: original.supplier_id,
         arrival_number: arrivalNum,
         supplier_invoice_number: `KREDIT-${original.supplier_invoice_number}`,
-        invoice_date: new Date().toISOString().split('T')[0],
-        due_date: new Date().toISOString().split('T')[0],
+        invoice_date: today,
+        due_date: today,
         status: 'registered',
         currency: original.currency,
         exchange_rate: original.exchange_rate,
+        exchange_rate_date: original.exchange_rate_date,
+        exchange_rate_source: original.exchange_rate_source,
         vat_treatment: original.vat_treatment,
         reverse_charge: original.reverse_charge,
+        reverse_charge_type: original.reverse_charge_type,
         subtotal: original.subtotal,
         subtotal_sek: original.subtotal_sek,
         vat_amount: original.vat_amount,
@@ -105,12 +110,16 @@ export const POST = withRouteContext(
       })
     }
 
-    const { data: settings } = await supabase
+    const { data: settings, error: settingsError } = await supabase
       .from('company_settings')
       .select('accounting_method')
       .eq('company_id', companyId)
       .single()
 
+    if (settingsError) {
+      await supabase.from('supplier_invoices').delete().eq('id', creditNote.id).eq('company_id', companyId)
+      return errorResponseFromCode('SI_CREDIT_FAILED', opLog, { requestId, details: { step: 'accounting_method' } })
+    }
     const accountingMethod = (settings?.accounting_method as AccountingMethod) || 'accrual'
 
     // Cash method: skip — no original registration entry to reverse;
@@ -162,6 +171,22 @@ export const POST = withRouteContext(
     }
 
     const newRemaining = Math.max(0, roundOre(original.remaining_amount - original.total))
+    if (journalEntryId) {
+      // This endpoint always credits the entire original invoice, even if a
+      // previous partial payment has reduced the amount still outstanding.
+      try {
+        const { cancelSchedulesForSource } = await import('@/lib/bookkeeping/accruals/service')
+        const result = await cancelSchedulesForSource(supabase, companyId!, user.id,
+          { supplierInvoiceId: id }, { reversalDate: creditNote.invoice_date })
+        if (result.failedReversals) throw new Error('Unreversed accruals')
+      } catch (error) {
+        opLog.error('Incomplete supplier accrual reversal', error as Error)
+        warnings.push({
+          code: 'ACCRUAL_REVERSAL_INCOMPLETE',
+          message: 'Krediten är bokförd. Kontrollera kvarvarande periodiseringar och återföringar.',
+        })
+      }
+    }
     const newStatus = newRemaining <= 0 ? 'credited' : original.status
 
     // Guarded on the original's state as read above: a concurrent payment or

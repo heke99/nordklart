@@ -93,6 +93,7 @@ const DataListRow = React.forwardRef<HTMLDivElement, DataListRowProps>(
         </div>
         {expandedContent != null && (
           <div
+            inert={!expanded}
             className={cn(
               "grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none",
               expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"

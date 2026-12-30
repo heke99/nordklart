@@ -1,3 +1,4 @@
+import { fiscalPeriodStatus, periodFlags } from '@/lib/bookkeeping/fiscal-period-status'
 import { defineAgentIntent } from './types'
 import { OPUS_MODEL } from '@/lib/agent/composer/client'
 import { renderAgentGroundRules } from './shared-rules'
@@ -74,7 +75,7 @@ export const bokslutStep = defineAgentIntent<BokslutStepArgs, CapturedBokslutSte
     // the one matching fiscal_year_end if supplied.
     let query = supabase
       .from('fiscal_periods')
-      .select('id, period_start, period_end, status')
+      .select(`id, period_start, period_end, ${periodFlags}`)
       .eq('company_id', companyId)
     if (fiscal_year_end) query = query.eq('period_end', fiscal_year_end)
     query = query.order('period_end', { ascending: false }).limit(1)
@@ -93,7 +94,7 @@ export const bokslutStep = defineAgentIntent<BokslutStepArgs, CapturedBokslutSte
             id: (period as { id: string }).id,
             period_start: ((period as { period_start?: string | null }).period_start) ?? null,
             period_end: ((period as { period_end?: string | null }).period_end) ?? null,
-            status: ((period as { status?: string | null }).status) ?? null,
+            status: fiscalPeriodStatus(period),
           }
         : null,
       entity_type: ((company as { entity_type?: string | null } | null)?.entity_type) ?? null,

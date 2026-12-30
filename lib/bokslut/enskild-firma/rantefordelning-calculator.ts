@@ -12,12 +12,14 @@ export const NEGATIVE_THRESHOLD = -500_000
 export interface RantefordelningInput {
   /** Justerat eget kapital i näringsverksamheten vid föregående års utgång.
    *  Positivt = kapitalöverskott (positiv räntefördelning möjlig); negativt
-   *  = kapitalunderskott (negativ räntefördelning obligatorisk > -500 000). */
+   *  = kapitalunderskott (negativ räntefördelning obligatorisk under -500 000). */
   kapitalunderlag: number
-  /** SLR 30 november föregående år. Default = 0.0255 (för inkomstår 2026,
-   *  SLR 2025-11-30 = 2,55 %). Override per år tills Riksbanken-integrationen
-   *  ligger på plats. */
-  slrRate?: number
+  /** Statslåneränta vid utgången av november föregående år. */
+  slrRate: number
+  /** Justerat resultat enligt IL 33 kap. 5 §, inklusive återföringar vid upphörande. */
+  surplus: number
+  desiredAmount?: number
+  savedAllocation?: number
 }
 
 export interface RantefordelningComputation {
@@ -25,62 +27,81 @@ export interface RantefordelningComputation {
   slrRate: number
   positiveRate: number
   positiveBase: number
-  /** Maximalt belopp att räntefördela till kapital. Voluntarily. */
+  /** Utnyttjad positiv räntefördelning efter vald nivå och resultatgräns. */
   positiveAmount: number
   negativeRate: number
   negativeBase: number
-  /** Obligatorisk negativ räntefördelning (> -500 000). */
+  /** Obligatorisk negativ räntefördelning (< -500 000). */
   negativeAmount: number
 }
 
-/**
- * Compute räntefördelning for an enskild firma. Returns at most one of
- * positive or negative — the two are mutually exclusive based on sign of
- * kapitalunderlag.
- *
- * NEVER produces a journal entry — räntefördelning is a tax-only mechanism
- * (Inkomstdeklaration 1, kapitalinkomst-fältet).
- */
-export function calculateRantefordelning(
-  input: RantefordelningInput,
-): EfDeclarationItem | null {
-  const slrRate = input.slrRate ?? 0.0255
-  const positiveRate = Math.max(0.005, slrRate + POSITIVE_RANTEFORDELNING_ADD)
-  const negativeRate = Math.max(0.005, slrRate + NEGATIVE_RANTEFORDELNING_ADD)
+export interface AllocationBalance {
+  opening: number
+  earned: number
+  offset: number
+  used: number
+  closing: number
+}
 
-  const isPositive = input.kapitalunderlag > 0
-  const isNegativeMandatory = input.kapitalunderlag < NEGATIVE_THRESHOLD
+// IL 33 kap. 3–8 §§. The supplied adjusted capital already includes
+// opening savings. Do not add them a second time to the interest basis.
+export function calculateAllocation(input: RantefordelningInput): {
+  item: EfDeclarationItem | null
+  balance: AllocationBalance
+} {
+  const slrRate = input.slrRate
+  // Published SLRs are in basis points. Multiply before dividing so e.g.
+  // 1 000 × 8.55 % gives 85.50 rather than 85.49999999999999.
+  const positivePoints = Math.round((Math.max(0, slrRate) + POSITIVE_RANTEFORDELNING_ADD) * 10000)
+  const negativePoints = Math.round((Math.max(0.005, slrRate) + NEGATIVE_RANTEFORDELNING_ADD) * 10000)
+  const positiveRate = positivePoints / 10000
+  const negativeRate = negativePoints / 10000
 
-  if (!isPositive && !isNegativeMandatory) {
-    return null
+  const saved = input.savedAllocation ?? 0
+  const negative = input.kapitalunderlag < NEGATIVE_THRESHOLD
+    ? Math.round(Math.abs(input.kapitalunderlag) * negativePoints / 10000) : 0
+  const currentPositive = Math.round(Math.max(0, input.kapitalunderlag) * positivePoints / 10000)
+  const offset = Math.min(negative, saved)
+  const negativeAmount = negative - offset
+  const available = currentPositive + saved - offset
+  const positiveAmount = Math.min(input.desiredAmount ?? 0, Math.max(0, input.surplus), available)
+  // The balance can grow in a loss year even if both R30 and R31 are zero.
+  const balance = {
+    opening: saved,
+    earned: currentPositive,
+    offset,
+    used: positiveAmount,
+    closing: available - positiveAmount,
   }
+  if (negativeAmount === 0 && positiveAmount === 0) return { item: null, balance }
 
-  // Use Math.round (not floor/ceil) to absorb IEEE 754 representation error:
-  // 1 000 000 × (0.0255 + 0.06) evaluates to 85499.99999... in JS, and floor()
-  // would shave a krona off the user's deduction for a non-economic reason.
   const computation: RantefordelningComputation = {
     kapitalunderlag: input.kapitalunderlag,
     slrRate,
     positiveRate,
-    positiveBase: isPositive ? input.kapitalunderlag : 0,
-    positiveAmount: isPositive ? Math.round(input.kapitalunderlag * positiveRate) : 0,
+    positiveBase: Math.max(0, input.kapitalunderlag),
+    positiveAmount,
     negativeRate,
-    negativeBase: isNegativeMandatory ? Math.abs(input.kapitalunderlag) : 0,
-    negativeAmount: isNegativeMandatory
-      ? Math.round(Math.abs(input.kapitalunderlag) * negativeRate)
-      : 0,
+    negativeBase: negative ? Math.abs(input.kapitalunderlag) : 0,
+    negativeAmount,
   }
+  return { item: declarationItem(computation), balance }
+}
 
-  if (isPositive) {
+/** Declaration only. A carry-forward on its own is never a deduction or a journal entry. */
+export function calculateRantefordelning(input: RantefordelningInput): EfDeclarationItem | null {
+  return calculateAllocation(input).item
+}
+
+function declarationItem(computation: RantefordelningComputation): EfDeclarationItem {
+  const { positiveAmount, positiveRate, negativeRate } = computation
+  if (positiveAmount > 0) {
     return {
       kind: 'rantefordelning_positive',
       label: 'Positiv räntefördelning (frivillig)',
-      description: `${(positiveRate * 100).toFixed(2)} % på kapitalunderlag ${input.kapitalunderlag.toLocaleString('sv-SE')} kr. Avdrag i NE R30; motsvarande belopp redovisas som inkomst av kapital på Inkomstdeklaration 1 (T4).`,
+      description: `Årets ränta är ${(positiveRate * 100).toFixed(2)} %. Avdraget begränsas av tillgängligt fördelningsbelopp och justerat överskott enligt 33 kap. 5 § IL. Kontrollera även INK1 punkt 11.1.`,
       amount: computation.positiveAmount,
-      // NE-bilagan har bara fältet R30 — INK1 är ett separat formulär. Tidigare
-      // sammanslagningen 'R30 / INK1 kapital' fick användare att leta efter ett
-      // ruta-namn som inte finns på NE.
-      ne_ruta: 'R30 (avdrag i näringsverksamhet)',
+      ne_ruta: 'R30',
       computation: computation as unknown as Record<string, unknown>,
       warnings: [],
     }
@@ -89,9 +110,9 @@ export function calculateRantefordelning(
   return {
     kind: 'rantefordelning_negative',
     label: 'Negativ räntefördelning (obligatorisk)',
-    description: `${(negativeRate * 100).toFixed(2)} % på kapitalunderskott. Tillägg till resultat i näringsverksamhet eftersom verksamheten lånat av privata medel.`,
+    description: `${(negativeRate * 100).toFixed(2)} % på kapitalunderskott. Tillägg efter avräkning av sparat fördelningsbelopp. Kontrollera även INK1 punkt 11.2.`,
     amount: computation.negativeAmount,
-    ne_ruta: 'R30 (tillägg till resultat)',
+    ne_ruta: 'R31',
     computation: computation as unknown as Record<string, unknown>,
     warnings: [
       'Negativ räntefördelning är obligatorisk när kapitalunderlaget är mer negativt än -500 000 kr.',

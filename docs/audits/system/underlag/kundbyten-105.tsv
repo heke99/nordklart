@@ -1,0 +1,37 @@
+version	serie	bredd	mål	byte_ms	tillbaka_till_lista_ms	till_navigering_ms	till_svarshuvud_ms	till_dom_ms	till_synligt_ms	navigeringar	utfall	svar_post
+e66a1055	red105	1440	Testkund 1	2244	-	504	1264	260	216	1	ok	-
+e66a1055	red105	390	Testkund 99	2673	-	480	1316	222	655	1	ok	-
+e66a1055	red105	1440	Testbolag A	1517	1555	359	626	327	205	1	ok	-
+e66a1055	red105	390	Testbolag A	1974	1506	784	700	228	262	1	ok	-
+5fbba3c6	single105	1440	Testkund 1	1308	-	318	619	187	184	1	ok	-
+5fbba3c6	single105	390	Testkund 99	2305	-	359	577	230	1140	1	ok	-
+5fbba3c6	single105	1440	Testbolag A	1591	1959	267	846	296	182	1	ok	-
+5fbba3c6	single105	390	Testbolag A	2504	1338	907	1083	153	361	1	ok	-
+5fbba3c6	new105a	1440	Testkund 1	20016	-	11768	7441	520	287	1	ok	-
+5fbba3c6	new105a	390	Testkund 99	20954	-	12547	6662	526	1219	1	ok	-
+5fbba3c6	new105a	1440	Testbolag A	1276	2057	335	394	300	247	1	ok	-
+5fbba3c6	new105a	390	Testbolag A	1773	1335	568	665	209	331	1	ok	-
+5fbba3c6	new105b	1440	Testkund 1	4358	-	1347	2089	537	385	1	ok	-
+5fbba3c6	new105b	390	Testkund 99	4850	-	1276	2074	445	1055	1	ok	-
+5fbba3c6	new105b	1440	Testbolag A	4607	3630	1563	1882	845	317	1	ok	-
+5fbba3c6	new105b	390	Testbolag A	7294	3326	2198	2713	1481	902	1	ok	-
+5fbba3c6	new105c	1440	Testkund 1	15507	-	10285	4394	553	275	1	ok	-
+5fbba3c6	new105c	390	Testkund 99	16110	-	9870	4726	501	1014	1	ok	-
+5fbba3c6	new105c	1440	Testbolag A	1778	2090	345	621	511	301	1	ok	-
+5fbba3c6	new105c	390	Testbolag A	3038	1652	662	612	469	1295	1	ok	-
+11b8a488	single105f	1440	Testkund 1	897	-	231	385	106	176	1	ok	-
+11b8a488	single105f	390	Testkund 99	1228	-	224	414	187	403	1	ok	-
+11b8a488	single105f	1440	Testbolag A	2517	1917	256	518	1622	122	1	ok	-
+11b8a488	single105f	390	Testbolag A	2863	1406	483	1982	181	218	1	ok	-
+11b8a488	new105d	1440	Testkund 1	-	-	-	-	-	-	-	ingen startsida inom 90 s	okänt
+11b8a488	new105d	1440	Testbolag A	-	-	-	-	-	-	-	ej påbörjat	-
+11b8a488	new105d	390	Testkund 99	26699	-	16681	9360	144	514	1	ok	-
+11b8a488	new105d	390	Testbolag A	1761	1180	240	686	307	528	1	ok	-
+11b8a488	new105e	1440	Testkund 1	24498	-	18801	5311	152	234	1	ok	200
+11b8a488	new105e	390	Testkund 99	25757	-	15298	8815	152	1491	1	ok	200
+11b8a488	new105e	1440	Testbolag A	1204	1844	279	422	354	150	1	ok	200
+11b8a488	new105e	390	Testbolag A	2082	1314	452	846	303	481	1	ok	200
+11b8a488	new105f	1440	Testkund 1	32790	-	20250	10793	988	760	1	ok	200
+11b8a488	new105f	390	Testkund 99	33682	-	19760	10281	1177	2465	1	ok	200
+11b8a488	new105f	1440	Testbolag A	3113	2625	584	987	748	795	1	ok	200
+11b8a488	new105f	390	Testbolag A	3491	2382	800	1209	888	595	1	ok	200

@@ -16,12 +16,13 @@ export async function switchWorkspaceContext(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, error: 'Du måste vara inloggad.' }
 
-  const { data: prefs } = await supabase
+  const { data: prefs, error: preferenceError } = await supabase
     .from('user_preferences')
     .select('active_company_id')
     .eq('user_id', user.id)
     .maybeSingle()
 
+  if (preferenceError) return { ok: false, error: 'Kunde inte läsa aktuell arbetsyta. Försök igen.' }
   const activeCompanyId = prefs?.active_company_id ?? null
 
   if (workspaceType === 'platform') {
@@ -62,9 +63,10 @@ export async function switchWorkspaceContext(
     if (!access?.canRead) return { ok: false, error: 'Du saknar bolagsbehörighet.' }
   }
 
+  // Company selection is independent. A switch in another tab may have
+  // changed the active company since we checked the user's membership.
   const { error } = await supabase.from('user_preferences').upsert({
     user_id: user.id,
-    active_company_id: activeCompanyId,
     active_workspace_type: workspaceType,
     active_agency_id: resolvedAgencyId,
   }, { onConflict: 'user_id' })

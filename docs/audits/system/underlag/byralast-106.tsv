@@ -1,0 +1,16 @@
+version	profil	samtidiga	vy	antal	godkända	utfall	p50_ms	p95_ms	max_ms	transaktioner	återställda	temp_byte
+65b88689	kundbyte new106a	248	Kundfakturor	50	50	ok=50	16518	17160	17179	4458	0	0
+65b88689	kundbyte new106a	248	Leverantörsfakturor	50	50	ok=50	16580	17178	17194	-	-	-
+65b88689	kundbyte new106a	248	Kontoplan	50	50	ok=50	16263	17087	17156	-	-	-
+65b88689	kundbyte new106a	248	Verifikationer	49	49	ok=49	16726	17173	17177	-	-	-
+65b88689	kundbyte new106a	248	Kundbolag	49	49	ok=49	28092	28306	28356	-	-	-
+65b88689	kundbyte new106b	248	Kundfakturor	50	50	ok=50	31966	39817	39859	4467	0	0
+65b88689	kundbyte new106b	248	Leverantörsfakturor	50	50	ok=50	31870	43613	43860	-	-	-
+65b88689	kundbyte new106b	248	Kontoplan	50	50	ok=50	31911	39115	39852	-	-	-
+65b88689	kundbyte new106b	248	Verifikationer	49	49	ok=49	35120	39845	43574	-	-	-
+65b88689	kundbyte new106b	248	Kundbolag	49	49	ok=49	47061	48617	48668	-	-	-
+65b88689	kundbyte new106c	248	Kundfakturor	50	50	ok=50	22257	48973	49200	4420	0	0
+65b88689	kundbyte new106c	248	Leverantörsfakturor	50	49	500=1,ok=49	26313	51167	54171	-	-	-
+65b88689	kundbyte new106c	248	Kontoplan	50	48	500=2,ok=48	26353	49008	51157	-	-	-
+65b88689	kundbyte new106c	248	Verifikationer	49	48	500=1,ok=48	26456	51268	54675	-	-	-
+65b88689	kundbyte new106c	248	Kundbolag	49	48	ok=48,incomplete-table=1	55243	55731	55777	-	-	-

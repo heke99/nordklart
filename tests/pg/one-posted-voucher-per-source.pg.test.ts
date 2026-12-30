@@ -13,6 +13,16 @@ async function sourceDraft(s: Awaited<ReturnType<typeof seedCompany>>, sourceTyp
 const commit = (companyId: string, id: string) =>
   withServiceRole((c) => c.query(`SELECT public.commit_journal_entry($1, $2)`, [companyId, id]))
 
+async function bankRow(s: Awaited<ReturnType<typeof seedCompany>>, amount: number) {
+  const id = randomUUID()
+  await getPool().query(
+    `INSERT INTO public.transactions(id, user_id, company_id, date, description, amount, currency, category)
+     VALUES ($1, $2, $3, '2026-03-01', 'Bank tx', $4, 'SEK', 'uncategorized')`,
+    [id, s.userId, s.companyId, amount],
+  )
+  return id
+}
+
 describe('one posted voucher per source document', () => {
   it('refuses a second posted invoice voucher for the same invoice', async () => {
     const s = await seedCompany()
@@ -31,10 +41,31 @@ describe('one posted voucher per source document', () => {
     await expect(commit(s.companyId, await sourceDraft(s, 'invoice_paid', invoiceId))).resolves.toBeDefined()
   })
 
+  it('rejects a balanced voucher off by one öre and leaves the bank row unlinked', async () => {
+    const s = await seedCompany()
+    await insertChartAccounts({ userId: s.userId, companyId: s.companyId })
+    const tx = await bankRow(s, 999.99)
+    const entry = await sourceDraft(s, 'bank_transaction', tx)
+    await expect(commit(s.companyId, entry)).rejects.toMatchObject({ code: '23514' })
+    const row = await getPool().query('SELECT journal_entry_id FROM public.transactions WHERE id=$1', [tx])
+    expect(row.rows[0].journal_entry_id).toBeNull()
+  })
+
+  it('commits exactly one simultaneous direct voucher and links it in the same commit', async () => {
+    const s = await seedCompany()
+    await insertChartAccounts({ userId: s.userId, companyId: s.companyId })
+    const tx = await bankRow(s, 1000)
+    const drafts = [await sourceDraft(s, 'bank_transaction', tx), await sourceDraft(s, 'bank_transaction', tx)]
+    const results = await Promise.allSettled(drafts.map(id => commit(s.companyId, id)))
+    expect(results.filter(x => x.status === 'fulfilled')).toHaveLength(1)
+    const row = await getPool().query('SELECT journal_entry_id FROM public.transactions WHERE id=$1', [tx])
+    expect(row.rows[0].journal_entry_id).toBe(drafts[results.findIndex(x => x.status === 'fulfilled')])
+  })
+
   it('allows re-booking after the first voucher was reversed', async () => {
     const s = await seedCompany()
     await insertChartAccounts({ userId: s.userId, companyId: s.companyId })
-    const txId = randomUUID()
+    const txId = await bankRow(s, 1000)
     const first = await sourceDraft(s, 'bank_transaction', txId)
     await commit(s.companyId, first)
     await withServiceRole((c) => c.query(

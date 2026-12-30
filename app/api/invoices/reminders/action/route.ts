@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import { checkDurableRateLimit } from '@/lib/auth/rate-limit-durable'
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}))
     const { token, action } = body
 
-    if (!token) {
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
       return NextResponse.json({ error: 'Token saknas' }, { status: 400 })
     }
 
@@ -47,104 +48,14 @@ export async function POST(request: Request) {
 
     const supabase = createServiceClient()
 
-    // Find the reminder by action token
-    const { data: reminder, error: findError } = await supabase
-      .from('invoice_reminders')
-      .select(`
-        *,
-        invoice:invoices(
-          id,
-          invoice_number,
-          status,
-          user_id,
-          company_id
-        )
-      `)
-      .eq('action_token', token)
-      .single()
-
-    if (findError || !reminder) {
-      return NextResponse.json(
-        { error: 'Ogiltig eller utgången länk' },
-        { status: 404 }
-      )
+    const { data: outcome, error } = await supabase.rpc('answer_invoice_reminder', { p_token: token, p_action: action })
+    if (error) return NextResponse.json({ error: 'Kunde inte spara ditt svar' }, { status: 500 })
+    if (outcome !== 'saved') {
+      const status = outcome === 'missing' ? 404 : outcome === 'expired' ? 410 : 409
+      return NextResponse.json({ error: status === 409
+        ? 'Fakturan är redan besvarad eller avslutad.'
+        : 'Ogiltig eller utgången länk' }, { status })
     }
-
-    // Check if token was already used
-    if (reminder.action_token_used) {
-      return NextResponse.json(
-        { error: 'Denna länk har redan använts' },
-        { status: 400 }
-      )
-    }
-
-    const issuedAt = Date.parse(reminder.sent_at ?? reminder.created_at)
-    if (Number.isFinite(issuedAt) && Date.now() - issuedAt > ACTION_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000) {
-      return NextResponse.json(
-        { error: 'Länken har gått ut. Kontakta avsändaren direkt.' },
-        { status: 410 }
-      )
-    }
-
-    // Claim the token conditionally so two concurrent clicks cannot both act
-    // (e.g. one marking paid while the other disputes).
-    const { data: claimed, error: updateError } = await supabase
-      .from('invoice_reminders')
-      .update({
-        response_type: action,
-        response_at: new Date().toISOString(),
-        action_token_used: true
-      })
-      .eq('id', reminder.id)
-      // The column is nullable (default false); NULL is "unused" too.
-      .or('action_token_used.is.null,action_token_used.eq.false')
-      .select('id')
-      .maybeSingle()
-
-    if (updateError) {
-      console.error('Failed to update reminder:', updateError)
-      return NextResponse.json(
-        { error: 'Kunde inte spara ditt svar' },
-        { status: 500 }
-      )
-    }
-    if (!claimed) {
-      return NextResponse.json(
-        { error: 'Denna länk har redan använts' },
-        { status: 400 }
-      )
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const invoiceData = reminder.invoice as any
-    const invoice = Array.isArray(invoiceData) ? invoiceData[0] : invoiceData
-
-    if (action === 'disputed' && invoice?.id) {
-      await supabase
-        .from('invoices')
-        .update({
-          status: 'disputed',
-          disputed_at: new Date().toISOString(),
-          dispute_reason: 'Kunden invände via påminnelselänk',
-          payment_resolution_status: 'has_difference',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', invoice.id)
-        .in('status', ['sent', 'partially_paid', 'overdue', 'collection_ready'])
-
-      await supabase.from('invoice_payment_adjustments').insert({
-        user_id: invoice.user_id,
-        company_id: invoice.company_id,
-        invoice_id: invoice.id,
-        adjustment_type: 'dispute',
-        amount: 0,
-        currency: 'SEK',
-        status: 'open',
-        notes: 'Kunden invände via påminnelselänk.',
-      })
-    }
-
-    console.log(`Customer responded to invoice ${invoice?.invoice_number}: ${action}`)
 
     return NextResponse.json({
       success: true,
@@ -166,7 +77,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const token = url.searchParams.get('token')
 
-  if (!token) {
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
     return NextResponse.json({ error: 'Token saknas' }, { status: 400 })
   }
 
@@ -178,6 +89,8 @@ export async function GET(request: Request) {
     .select(`
       id,
       reminder_level,
+      company_id,
+      created_at,
       sent_at,
       response_type,
       action_token_used,
@@ -191,7 +104,10 @@ export async function GET(request: Request) {
         invoice_number,
         invoice_date,
         due_date,
+        company_id,
         total,
+        paid_amount,
+        remaining_amount,
         currency,
         status,
         customer:customers(
@@ -199,6 +115,7 @@ export async function GET(request: Request) {
         )
       )
     `)
+    .eq('send_status', 'sent')
     .eq('action_token', token)
     .single()
 
@@ -214,7 +131,7 @@ export async function GET(request: Request) {
   const invoiceData = reminder.invoice as any
   const invoice = Array.isArray(invoiceData) ? invoiceData[0] : invoiceData
 
-  if (!invoice) {
+  if (!invoice || invoice.company_id !== reminder.company_id) {
     return NextResponse.json(
       { error: 'Faktura hittades inte' },
       { status: 404 }
@@ -225,16 +142,26 @@ export async function GET(request: Request) {
   const customerData = invoice.customer
   const customer = Array.isArray(customerData) ? customerData[0] : customerData
 
-  const interestAmount = Number(reminder.interest_amount ?? 0)
-  const reminderFee = Number(reminder.reminder_fee ?? 0)
-  const totalDue =
-    Math.round((Number(invoice.total) + interestAmount + reminderFee) * 100) / 100
+  const sent = Date.parse(reminder.sent_at ?? reminder.created_at)
+  if (!Number.isFinite(sent) || Date.now() - sent > ACTION_TOKEN_TTL_DAYS * 86400000) {
+    return NextResponse.json({ error: 'Länken har gått ut.' }, { status: 410 })
+  }
+  const active = ['sent', 'overdue', 'partially_paid', 'collection_ready'].includes(invoice.status)
+  if (active && invoice.remaining_amount == null) {
+    return NextResponse.json({ error: 'Restbelopp saknas. Kontakta avsändaren.' }, { status: 409 })
+  }
+  const remainingAmount = active ? Math.max(0, roundOre(Number(invoice.remaining_amount))) : 0
+  const interestAmount = remainingAmount > 0 ? Number(reminder.interest_amount ?? 0) : 0
+  const reminderFee = remainingAmount > 0 ? Number(reminder.reminder_fee ?? 0) : 0
+  const totalDue = roundOre(remainingAmount + interestAmount + reminderFee)
 
   return NextResponse.json({
     invoiceNumber: invoice.invoice_number,
     invoiceDate: invoice.invoice_date,
     dueDate: invoice.due_date,
-    total: invoice.total,
+    total: Number(invoice.total),
+    paidAmount: Number(invoice.paid_amount ?? 0),
+    remainingAmount,
     currency: invoice.currency,
     customerName: customer?.name,
     reminderLevel: reminder.reminder_level,

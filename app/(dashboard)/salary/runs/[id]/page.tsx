@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useEffect, use } from 'react'
+import { PAYSLIP_DELIVERY_NOTICE, collectPayslips } from '@/lib/salary/payslip-download'
+
+import { useState, useEffect, useRef, useCallback, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +20,9 @@ import { useCanWrite } from '@/lib/hooks/use-can-write'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
 import type { SalaryRun, SalaryRunEmployee, Employee, CreateJournalEntryLineInput } from '@/types'
+import { MonthReviewNotice } from '@/components/salary/MonthReviewNotice'
+import { FUEL_NOT_SUPPORTED, agiPayment } from '@/lib/salary/agi/payment'
+import type { MonthReview } from '@/lib/salary/agi/month-review'
 import { AGIPanel } from '@/components/salary/AGIPanel'
 import { PaymentFilePanel } from '@/components/salary/PaymentFilePanel'
 import { TaxPaymentPanel } from '@/components/salary/TaxPaymentPanel'
@@ -56,6 +61,10 @@ interface PreviewData {
 
 export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
+  return <SalaryRunDetail key={id} id={id} />
+}
+
+function SalaryRunDetail({ id }: { id: string }) {
   const router = useRouter()
   const { toast } = useToast()
   const { canWrite } = useCanWrite()
@@ -64,49 +73,75 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
   const [availableEmployees, setAvailableEmployees] = useState<Employee[]>([])
   const [preview, setPreview] = useState<PreviewData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [missingPayslips, setMissingPayslips] = useState<string[]>([])
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [addEmployeeKey, setAddEmployeeKey] = useState(0)
   const [preferredPaymentFormat, setPreferredPaymentFormat] = useState<'bg_lb' | 'pain001'>('bg_lb')
+  const [monthReview, setMonthReview] = useState<MonthReview>(null)
+  const [taxConflict, setTaxConflict] = useState(false)
   const [taxPayment, setTaxPayment] = useState<{
     tax_payment_file_generated_at: string | null
     tax_paid_at: string | null
+    paymentDeadline: string
+    paymentDate: string
+    filingDeadline: string
+    total_tax: number
+    total_avgifter: number
   } | null>(null)
 
-  async function loadRun() {
-    const res = await fetch(`/api/salary/runs/${id}`)
-    if (res.ok) {
+  const [loadError, setLoadError] = useState(false)
+  const generation = useRef(0)
+  const loadRun = useCallback(async () => {
+    const current = ++generation.current
+    try {
+      const res = await fetch(`/api/salary/runs/${id}`)
+      if (!res.ok) throw new Error('salary_run_unavailable')
       const { data } = await res.json()
+      if (current !== generation.current) return
+      if (data?.id !== id || !Array.isArray(data.employees)) throw new Error('incomplete_roster')
       setRun(data)
-      if (data?.period_year && data?.period_month) {
-        const period = `${data.period_year}-${String(data.period_month).padStart(2, '0')}`
+      setLoadError(false)
+      setMonthReview(data.monthReview)
+      setTaxPayment(null)
+      setTaxConflict(false)
+      if (data.payment_date && data.agi_generated_at && !data.monthReview) {
+        const period = data.payment_date.slice(0, 7)
         const txRes = await fetch(`/api/skatteverket/tax-payments/${period}`)
-        if (txRes.ok) {
-          const tx = await txRes.json()
-          setTaxPayment(tx.data)
-        }
+        const tx = txRes.ok ? await txRes.json() : null
+        if (current !== generation.current) return
+        if (tx?.data?.salary_run_id === id) setTaxPayment(tx.data)
+        else setTaxConflict(true)
       }
+    } catch {
+      if (current !== generation.current) return
+      setRun(null)
+      setPreview(null)
+      setTaxPayment(null)
+      setLoadError(true)
+    } finally {
+      if (current === generation.current) setLoading(false)
     }
-  }
+  }, [id])
 
   useEffect(() => {
+    let active = true
     async function load() {
       await loadRun()
-      const empRes = await fetch('/api/salary/employees')
-      if (empRes.ok) {
-        const { data } = await empRes.json()
-        setAvailableEmployees(data || [])
-      }
-      const settingsRes = await fetch('/api/settings')
-      if (settingsRes.ok) {
-        const { data } = await settingsRes.json()
-        if (data?.preferred_payment_format === 'pain001' || data?.preferred_payment_format === 'bg_lb') {
-          setPreferredPaymentFormat(data.preferred_payment_format)
-        }
-      }
-      setLoading(false)
+      if (!active) return
+      const [employees, settings] = await Promise.allSettled(
+        ['/api/salary/employees', '/api/settings'].map(async url => {
+          const response = await fetch(url)
+          return response.ok ? (await response.json()).data : null
+        })
+      )
+      if (!active) return
+      setAvailableEmployees(employees.status === 'fulfilled' && Array.isArray(employees.value) ? employees.value : [])
+      const format = settings.status === 'fulfilled' && settings.value?.preferred_payment_format
+      setPreferredPaymentFormat(format === 'pain001' ? 'pain001' : 'bg_lb')
     }
-    load()
-  }, [id])
+    void load()
+    return () => { active = false }
+  }, [loadRun])
 
   async function handleAction(action: string, method: string = 'POST') {
     setActionLoading(action)
@@ -204,21 +239,10 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
   async function handleBulkPayslipDownload() {
     setActionLoading('bulk_payslip')
     try {
-      const { default: JSZip } = await import('jszip')
-      const zip = new JSZip()
       const periodLabel = `${run!.period_year}-${String(run!.period_month).padStart(2, '0')}`
-      let added = 0
-      for (const sre of employees) {
-        const employee = (sre as SalaryRunEmployee & { employee?: { first_name: string; last_name: string } }).employee
-        const res = await fetch(`/api/salary/runs/${id}/payslips/${sre.employee_id}/pdf`)
-        if (!res.ok) continue
-        const blob = await res.blob()
-        const name = employee
-          ? `${employee.last_name}_${employee.first_name}`.replace(/[^A-Za-z0-9_-]/g, '_')
-          : sre.employee_id.slice(0, 8)
-        zip.file(`Lonespec_${periodLabel}_${name}.pdf`, blob)
-        added++
-      }
+      setMissingPayslips([])
+      const { zip, added, missing } = await collectPayslips(id, periodLabel, employees)
+      setMissingPayslips(missing)
       if (added === 0) {
         toast({ title: 'Inga lönespecifikationer kunde laddas ner', variant: 'destructive' })
         return
@@ -232,7 +256,11 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-      toast({ title: 'Lönespecifikationer nedladdade', description: `${added} stycken i zip-arkiv.` })
+      toast({
+        title: missing.length ? 'Alla lönebesked kunde inte hämtas' : 'Lönespecifikationer nedladdade',
+        description: `${added} av ${employees.length} besked i zip-arkivet.`,
+        variant: missing.length ? 'destructive' : 'default',
+      })
     } catch (err) {
       toast({
         title: 'Kunde inte skapa zip-fil',
@@ -259,7 +287,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
     }
     const blob = await res.blob()
     const url = URL.createObjectURL(blob)
-    const periodLabel = `${run!.period_year}${String(run!.period_month).padStart(2, '0')}`
+    const periodLabel = run!.payment_date.slice(0, 7).replace('-', '')
     const a = document.createElement('a')
     a.href = url
     a.download = `AGI_${periodLabel}.xml`
@@ -281,12 +309,17 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
     )
   }
 
-  if (!run) {
-    return <p className="text-muted-foreground">Lönekörning hittades inte</p>
+  if (loadError || !run || run.id !== id) {
+    return <div role="alert" className="space-y-3">
+      <p>Hela löneunderlaget kunde inte läsas. Kontrollera lönekörningen och försök igen.</p>
+      <Button onClick={() => { setLoading(true); void loadRun() }}>Försök igen</Button>
+    </div>
   }
 
   const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
   const employees = (run.employees || []) as SalaryRunEmployee[]
+  const unsupportedFuel = employees.some(row => row.line_items?.some(line => String(line.item_type) === 'benefit_fuel'))
+  const stale = run.calculated_revision == null || run.calculated_revision !== run.input_revision
   const addedEmployeeIds = new Set(employees.map(e => e.employee_id))
   const notAdded = availableEmployees.filter(e => !addedEmployeeIds.has(e.id))
 
@@ -312,26 +345,33 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
         </Badge>
       </div>
 
+      {run.status === 'draft' && stale && (
+        <p role="status" className="text-sm text-destructive">
+          Beräkna lönen innan du granskar den. Tidigare belopp kan vara inaktuella.
+        </p>
+      )}
+
+      {unsupportedFuel && <p role="alert" className="text-sm text-destructive">{FUEL_NOT_SUPPORTED}</p>}
+
       {/* Summary cards — recompute from per-employee rows so manual overrides
           (avancerat läge) are reflected immediately, without relying on
           run.total_* columns which are frozen at calculate-time. */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {(() => {
-          const effTax = employees.reduce((s, e) => s + (e.tax_withheld_override ?? e.tax_withheld), 0)
-          const effAvgifter = employees.reduce((s, e) => s + (e.avgifter_amount_override ?? e.avgifter_amount), 0)
+          const { totalTax: effTax, totalAvgifterAmount: effAvgifter } = agiPayment(employees, run.calculation_params)
           const effNet = employees.reduce(
             (s, e) => s + (e.net_salary + (e.tax_withheld - (e.tax_withheld_override ?? e.tax_withheld))),
             0,
           )
           const effEmployerCost = employees.reduce(
-            (s, e) => s + e.gross_salary + (e.avgifter_amount_override ?? e.avgifter_amount) + e.vacation_accrual + e.vacation_accrual_avgifter,
-            0,
+            (s, e) => s + e.gross_salary + e.vacation_accrual + e.vacation_accrual_avgifter,
+            effAvgifter,
           )
           return [
             { label: 'Brutto', value: run.total_gross },
             { label: 'Skatt', value: effTax },
             { label: 'Netto', value: effNet, accent: true },
-            { label: 'Avgifter', value: effAvgifter },
+            { label: 'Avgifter (AGI)', value: effAvgifter },
             { label: 'Total kostnad', value: effEmployerCost },
           ]
         })().map(({ label, value, accent }) => (
@@ -348,9 +388,9 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
 
       {/* Employees */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">Anställda ({employees.length})</CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {employees.length > 0 && (
               <Button
                 variant="outline"
@@ -387,6 +427,13 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
             )}
           </div>
         </CardHeader>
+        <p className="px-6 pb-3 text-xs text-muted-foreground">{PAYSLIP_DELIVERY_NOTICE}</p>
+        {missingPayslips.length > 0 && (
+          <div role="alert" className="px-6 pb-3 text-sm text-destructive">
+            Följande lönebesked saknas. Prova att hämta dem enskilt.
+            <ul>{missingPayslips.map(name => <li key={name} className="break-all">{name}</li>)}</ul>
+          </div>
+        )}
         <CardContent className="p-0">
           {employees.length === 0 ? (
             <p className="text-sm text-muted-foreground px-4 py-6 text-center">
@@ -400,7 +447,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
                   <TableHead className="hidden md:table-cell text-right">Brutto</TableHead>
                   <TableHead className="hidden lg:table-cell text-right">Skatt</TableHead>
                   <TableHead className="text-right">Netto</TableHead>
-                  <TableHead className="hidden lg:table-cell text-right">Avgifter</TableHead>
+                  <TableHead className="hidden lg:table-cell text-right">Avgifter före avrundning</TableHead>
                   <TableHead className="hidden md:table-cell text-right">Semester</TableHead>
                   <TableHead className="text-right w-[80px]">Lönespec</TableHead>
                 </TableRow>
@@ -534,6 +581,7 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       {['approved', 'paid', 'booked'].includes(run.status) && (
         <PaymentFilePanel
           salaryRunId={id}
+          paymentDate={run.payment_date}
           periodLabel={periodLabel}
           paymentFileFormat={run.payment_file_format}
           paymentFileGeneratedAt={run.payment_file_generated_at}
@@ -544,11 +592,20 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
       )}
 
       {/* Tax payment (skatt + arbetsgivaravgifter) — once AGI has been generated */}
-      {run.status === 'booked' && run.agi_generated_at && (
+      {run.status === 'booked' && <MonthReviewNotice review={monthReview} period={run.payment_date.slice(0, 7)} />}
+      {taxConflict && (
+        <p role="alert" className="text-destructive">
+          Skattebetalningen kunde inte stämmas av. Kontrollera alla lönekörningar i utbetalningsmånaden före betalning.
+        </p>
+      )}
+      {run.status === 'booked' && run.agi_generated_at && !monthReview && taxPayment && (
         <TaxPaymentPanel
-          period={periodLabel}
-          totalTax={run.total_tax}
-          totalAvgifter={run.total_avgifter}
+          period={run.payment_date.slice(0, 7)}
+          paymentDate={taxPayment.paymentDate}
+          filingDeadline={taxPayment.filingDeadline}
+          paymentDeadline={taxPayment.paymentDeadline}
+          totalTax={taxPayment.total_tax}
+          totalAvgifter={taxPayment.total_avgifter}
           paymentFileGeneratedAt={taxPayment?.tax_payment_file_generated_at ?? null}
           taxPaidAt={taxPayment?.tax_paid_at ?? null}
           readOnly={!canWrite}
@@ -562,13 +619,14 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
           <AGIPanel
             salaryRunId={id}
             arbetsgivare={(run as SalaryRunWithArbetsgivare).arbetsgivare ?? ''}
-            period={`${run.period_year}${String(run.period_month).padStart(2, '0')}`}
+            period={run.payment_date.slice(0, 7).replace('-', '')}
+            filingDeadline={taxPayment?.filingDeadline}
             agiGeneratedAt={run.agi_generated_at}
             agiSubmittedAt={run.agi_submitted_at}
-            readOnly={!canWrite}
+            readOnly={!canWrite || !!monthReview || taxConflict || unsupportedFuel}
             onChange={loadRun}
           />
-          {canWrite && (
+          {canWrite && !monthReview && !unsupportedFuel && (
             <div className="flex justify-end">
               <Button
                 variant="outline"
@@ -601,11 +659,11 @@ export default function SalaryRunDetailPage({ params }: { params: Promise<{ id: 
                 {actionLoading === 'calculate' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Calculator className="mr-2 h-4 w-4" />}
                 Beräkna
               </Button>
-              <Button variant="outline" onClick={handlePreview} disabled={!!actionLoading || run.total_gross === 0}>
+              <Button variant="outline" onClick={handlePreview} disabled={!!actionLoading || stale || employees.length === 0}>
                 {actionLoading === 'preview' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Eye className="mr-2 h-4 w-4" />}
                 Förhandsgranska
               </Button>
-              <Button onClick={() => handleAction('review')} disabled={!!actionLoading || run.total_gross === 0}>
+              <Button onClick={() => handleAction('review')} disabled={!!actionLoading || stale || employees.length === 0}>
                 Till granskning
               </Button>
             </>

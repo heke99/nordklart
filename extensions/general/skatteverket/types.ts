@@ -1,3 +1,4 @@
+import type { SkatteverketSaldoResponse } from '@/types/skatteverket'
 /**
  * Skatteverket API types for Momsdeklaration 1.0
  *
@@ -252,25 +253,7 @@ export interface SkatteverketSubmission {
 // Spec: dev_docs/skattekonto(2.1.0)/skattekonto-extern.raml
 // Amount fields are in SEK (whole or decimal); negative = debt to SKV.
 
-/** Response from GET /skattekonton/{omfragad}/saldo */
-export interface SkatteverketSaldoResponse {
-  /** Next reconciliation date (YYYY-MM-DD) */
-  nastaAvstamningsdatum: string
-  /** Last update timestamp (ISO 8601) */
-  senastUppdaterad: string
-  /** Free-text info messages (max 200 chars each) */
-  informationstext: string[]
-  /** Current balance at Skatteverket (negative = debt) */
-  saldoSkatteverket: number
-  /** Balance moved to Kronofogden (negative = enforcement debt) */
-  saldoKronofogden: number
-  /** Preliminary interest accrued at Skatteverket */
-  rantaSkatteverket: number
-  /** Preliminary interest accrued at Kronofogden */
-  rantaKronofogden: number
-  /** OCR reference for paying the balance */
-  ocrNummer: string
-}
+export type { SkatteverketSaldoResponse } from '@/types/skatteverket'
 
 /** Booked transaction (tidigareTransaktioner) */
 export interface SkatteverketBookedTransaction {

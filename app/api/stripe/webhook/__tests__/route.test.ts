@@ -18,13 +18,16 @@ vi.mock('@/lib/billing/stripe', async () => {
     verifyStripeWebhookSignature: (...args: unknown[]) => verifySignatureMock(...args),
     retrieveStripeSubscription: (...args: unknown[]) => retrieveSubscriptionMock(...args),
     cancelStripeSubscription: (...args: unknown[]) => cancelSubscriptionMock(...args),
+    retrieveStripeChargeInvoice: vi.fn().mockResolvedValue('in_1'),
     isStripeLiveMode: actual.isStripeLiveMode,
     stripeSubscriptionPeriod: actual.stripeSubscriptionPeriod,
   }
 })
 
 let existingEventRow: Record<string, unknown> | null = null
+let recordedSubscription: string | null = 'sub_1'
 let claimSucceeds = true
+let baseReplacementReview = false
 let liveBaseSubscriptions: Array<{ external_subscription_id: string }> = []
 let rpcResult: unknown = null
 const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = []
@@ -36,7 +39,12 @@ const mockService = {
     chain.select = () => chain
     chain.eq = () => chain
     chain.in = async () => ({ data: table === 'company_subscriptions' ? liveBaseSubscriptions : [], error: null })
-    chain.maybeSingle = async () => ({ data: table === 'stripe_webhook_events' ? existingEventRow : null, error: null })
+    chain.maybeSingle = async () => ({ data: table === 'stripe_webhook_events' ? existingEventRow
+      : table === 'billing_checkout_sessions' ? {
+        base_replacement_review: baseReplacementReview,
+        superseded_stripe_ids: liveBaseSubscriptions.map(row => row.external_subscription_id),
+      }
+      : table === 'stripe_invoice_records' && recordedSubscription ? { stripe_subscription_id: recordedSubscription } : null, error: null })
     chain.insert = (row: Record<string, unknown>) => {
       eventWrites.push({ table, kind: 'insert', ...row })
       return Promise.resolve({ data: null, error: null })
@@ -81,6 +89,8 @@ describe('POST /api/stripe/webhook', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     existingEventRow = null
+    recordedSubscription = 'sub_1'
+    baseReplacementReview = false
     claimSucceeds = true
     liveBaseSubscriptions = []
     rpcResult = null
@@ -96,6 +106,24 @@ describe('POST /api/stripe/webhook', () => {
     const response = await POST(webhookRequest(completedEvent))
     expect(response.status).toBe(400)
     expect(rpcCalls).toHaveLength(0)
+  })
+
+  it.each([
+    ['checkout.session.expired', 'stripe_mark_checkout_expired'],
+    ['checkout.session.completed', 'stripe_finalize_checkout_v2'],
+    ['checkout.session.async_payment_failed', 'stripe_apply_one_time_purchase_event'],
+    ['checkout.session.async_payment_succeeded', 'stripe_finalize_checkout_v2'],
+  ])('KÖP-6 recovers a missing checkout reference before %s', async (type, action) => {
+    const object = completedEvent.data.object
+    const response = await POST(webhookRequest({
+      id: 'evt_recover', type,
+      data: { object: { ...object, metadata: { ...object.metadata, nordklart_checkout_id: 'checkout' } } },
+    }))
+    expect(response.status).toBe(200)
+    expect(rpcCalls[0]).toEqual({
+      fn: 'stripe_recover_checkout_reference', args: { p_stripe_event_id: 'evt_recover' },
+    })
+    expect(rpcCalls[1].fn).toBe(action)
   })
 
   it('finalizes a completed checkout exactly once', async () => {
@@ -121,6 +149,26 @@ describe('POST /api/stripe/webhook', () => {
       p_checkout_session_id: 'cs_1',
       p_payment_status: 'paid',
     })
+  })
+
+  it.each([
+    ['checkout.session.completed', 'CHECKOUT_AMOUNT_MISMATCH'],
+    ['checkout.session.async_payment_succeeded', 'CHECKOUT_AMOUNT_MISMATCH'],
+    ['charge.refunded', 'PURCHASE_AMOUNT_MISMATCH'],
+  ])('keeps %s pending reconciliation on a rejected amount', async (type, message) => {
+    const rejected = vi.spyOn(mockService, 'rpc').mockReturnValueOnce({
+      throwOnError: async () => { throw new Error(message) },
+    })
+    try {
+      const event = { ...completedEvent, type }
+      const response = await POST(webhookRequest(event))
+      expect(response.status).toBe(500)
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: message })
+      expect(rejected).toHaveBeenCalledTimes(1)
+      expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+    } finally {
+      rejected.mockRestore()
+    }
   })
 
   it('acknowledges a duplicate processed event WITHOUT re-running finalization', async () => {
@@ -151,7 +199,7 @@ describe('POST /api/stripe/webhook', () => {
   })
 
   it('marks unknown event types as ignored without side effects', async () => {
-    const response = await POST(webhookRequest({ id: 'evt_2', type: 'charge.refund.updated', data: { object: { id: 'ch_1' } } }))
+    const response = await POST(webhookRequest({ id: 'evt_2', type: 'charge.updated', data: { object: { id: 'ch_1' } } }))
     const { status } = await parseJsonResponse(response)
 
     expect(status).toBe(200)
@@ -160,8 +208,42 @@ describe('POST /api/stripe/webhook', () => {
     expect(finalWrite).toBeTruthy()
   })
 
+  it.each(['offline', 'wrong id', 'missing status', 'other customer'])(
+    'keeps a subscription event retryable when the current subscription is unavailable (%s)', async failure => {
+      const delivery = { id: 'evt_late', type: 'customer.subscription.updated', created: 1790000000,
+        data: { object: { id: 'sub_1', customer: 'cus_1', status: 'active', cancel_at_period_end: false } } }
+      if (failure !== 'offline') retrieveSubscriptionMock.mockResolvedValueOnce({
+        id: failure === 'wrong id' ? 'sub_other' : 'sub_1',
+        customer: failure === 'other customer' ? 'cus_other' : 'cus_1',
+        status: failure === 'missing status' ? undefined : 'active',
+      })
+      expect((await POST(webhookRequest(delivery))).status).toBe(500)
+      expect(rpcCalls).toHaveLength(0)
+      expect(eventWrites.at(-1)?.status).toBe('failed')
+      existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+      retrieveSubscriptionMock.mockResolvedValueOnce({
+        id: 'sub_1', customer: 'cus_1', status: 'past_due', cancel_at_period_end: true,
+      })
+      expect((await POST(webhookRequest(delivery))).status).toBe(200)
+      expect(rpcCalls[0].args).toMatchObject({ p_stripe_status: 'past_due', p_cancel_at_period_end: true })
+      existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 2 }
+      expect((await POST(webhookRequest(delivery))).status).toBe(200)
+      expect(rpcCalls).toHaveLength(1)
+      expect(retrieveSubscriptionMock).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('accepts a terminal deletion without a subscription read', async () => {
+    const event = { id: 'evt_deleted', type: 'customer.subscription.deleted', created: 1790000000,
+      data: { object: { id: 'sub_1', customer: 'cus_1', status: 'canceled' } } }
+    expect((await POST(webhookRequest(event))).status).toBe(200)
+    expect(retrieveSubscriptionMock).not.toHaveBeenCalled()
+    expect(rpcCalls[0].args.p_stripe_status).toBe('canceled')
+  })
+
   it('routes subscription events through stripe_sync_subscription_v3 with the event time', async () => {
     rpcResult = { applied: true }
+    retrieveSubscriptionMock.mockResolvedValueOnce({ id: 'sub_1', customer: 'cus_1', status: 'incomplete' })
     const response = await POST(webhookRequest({
       id: 'evt_3',
       type: 'customer.subscription.updated',
@@ -197,6 +279,7 @@ describe('POST /api/stripe/webhook', () => {
 
   it('fails (so Stripe retries) when a Nordklart subscription is not recorded yet', async () => {
     rpcResult = { applied: false, reason: 'subscription_not_found' }
+    retrieveSubscriptionMock.mockResolvedValueOnce({ id: 'sub_9', status: 'active' })
     const response = await POST(webhookRequest({
       id: 'evt_5', type: 'customer.subscription.created',
       data: { object: { id: 'sub_9', status: 'active', metadata: { nordklart_company_id: '33333333-3333-4333-8333-333333333333' } } },
@@ -206,6 +289,7 @@ describe('POST /api/stripe/webhook', () => {
 
   it('ignores a subscription Nordklart never sold', async () => {
     rpcResult = { applied: false, reason: 'subscription_not_found' }
+    retrieveSubscriptionMock.mockResolvedValueOnce({ id: 'sub_9', status: 'active' })
     const response = await POST(webhookRequest({
       id: 'evt_6', type: 'customer.subscription.created',
       data: { object: { id: 'sub_9', status: 'active' } },
@@ -241,5 +325,375 @@ describe('POST /api/stripe/webhook', () => {
     }))
     expect(cancelSubscriptionMock).toHaveBeenCalledWith(expect.objectContaining({ subscriptionId: 'sub_old' }))
     expect(cancelSubscriptionMock).not.toHaveBeenCalledWith(expect.objectContaining({ subscriptionId: 'sub_new' }))
+  })
+})
+
+
+describe('payment corrections', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    verifySignatureMock.mockReturnValue(true)
+    liveBaseSubscriptions = [{ external_subscription_id:'sub_old' }]
+    existingEventRow = null
+    recordedSubscription = 'sub_1'
+    baseReplacementReview = false
+    rpcResult = null
+    rpcCalls.length = 0
+    eventWrites.length = 0
+  })
+  const checkout = (payment_status:string) => webhookRequest({
+    id:'evt_sub',type:'checkout.session.completed',data:{object:{
+      id:'cs_2',payment_status,subscription:'sub_new',
+      metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'subscription'},
+    }},
+  })
+  const companyId = '33333333-3333-4333-8333-333333333333'
+  const checkoutId = '44444444-4444-4444-8444-444444444444'
+  const metadata = {
+    nordklart_company_id: companyId, nordklart_checkout_id: checkoutId,
+    nordklart_plan_version_id: '55555555-5555-4555-8555-555555555555', nordklart_checkout_kind: 'subscription',
+  }
+  const session = {
+    object: 'checkout.session', id: 'cs_test_quote', customer: 'cus_1', client_reference_id: checkoutId, currency: 'sek',
+    mode: 'subscription', status: 'complete', payment_status: 'paid', subscription: 'sub_new', invoice: 'in_trial',
+    payment_intent: null, automatic_tax: { enabled: true, status: 'complete' }, metadata,
+    amount_subtotal: 79900, amount_total: 89888,
+    total_details: { amount_discount: 7990, amount_tax: 17978, amount_shipping: 0 },
+  }
+
+  it.each(['checkout.session.completed', 'checkout.session.async_payment_succeeded'])(
+    'Å1 stops before cancelling any base subscription while a late checkout is under review (%s)', async type => {
+      baseReplacementReview = true
+      const deliver = () => POST(webhookRequest({ id: 'evt_review', type, data: { object: session } }))
+      expect((await deliver()).status).toBe(500)
+      existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+      expect((await deliver()).status).toBe(500)
+      expect(rpcCalls.map(call => call.fn)).toEqual([
+        'stripe_recover_checkout_reference', 'stripe_finalize_checkout_v2',
+        'stripe_recover_checkout_reference', 'stripe_finalize_checkout_v2',
+      ])
+      expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_BASE_REPLACEMENT_REVIEW' })
+    })
+
+  it.each(['checkout.session.completed', 'checkout.session.async_payment_succeeded'])(
+    'Å1 still finalizes a paid add-on reported after its link expired (%s)', async type => {
+      const object = {
+        ...session, expires_at: 1799999900,
+        subscription: 'sub_addon', metadata: { ...metadata, nordklart_checkout_kind: 'addon',
+          nordklart_parent_subscription_id: '77777777-7777-4777-8777-777777777777' },
+      }
+      const response = await POST(webhookRequest({
+        id: 'evt_paid_addon', type, created: 1800000000, data: { object },
+      }))
+      expect(response.status).toBe(200)
+      expect(rpcCalls.map(call => call.fn)).toEqual([
+        'stripe_recover_checkout_reference', 'stripe_finalize_checkout_v2', 'stripe_apply_one_time_purchase_event',
+      ])
+      expect(rpcCalls[1].args).toMatchObject({
+        p_stripe_checkout_session_id: session.id, p_payment_status: 'paid', p_stripe_subscription_id: 'sub_addon',
+      })
+      expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'processed' })
+    })
+
+  it.each(['failed', 'requires_location_inputs'])('Å1 holds a paid checkout when automatic tax reports %s', async status => {
+    const response = await POST(webhookRequest({
+      id: 'evt_failed_tax', type: 'checkout.session.completed', data: { object: {
+        ...session, amount_total: 71910, total_details: { ...session.total_details, amount_tax: 0 },
+        automatic_tax: { enabled: true, status },
+      } },
+    }))
+    expect(response.status).toBe(500)
+    expect(rpcCalls.map(call => call.fn)).toEqual(['stripe_recover_checkout_reference'])
+    expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_CHECKOUT_TAX_UNRESOLVED' })
+    expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+  })
+
+  it.each([null, 'upcoming_in_trial'])('Å1 acknowledges an upcoming preview %s without creating a real invoice', async id => {
+    const response = await POST(webhookRequest({
+      id: 'evt_upcoming', type: 'invoice.upcoming', data: { object: {
+        object: 'invoice', id, customer: 'cus_1', status: 'draft', subscription: 'sub_1',
+        subscription_details: { metadata }, subtotal: 79900, total: 89888, currency: 'sek',
+        total_discount_amounts: [{ amount: 7990, discount: 'di_1' }], total_tax_amounts: [{ amount: 17978 }],
+      } },
+    }))
+    expect(response.status).toBe(200)
+    expect(rpcCalls).toHaveLength(0)
+    expect(eventWrites.at(-1)).toMatchObject({ status: 'ignored' })
+  })
+
+  it('still requires a persistent id for a paid invoice', async () => {
+    const response = await POST(webhookRequest({
+      id: 'evt_paid', type: 'invoice.paid', data: { object: { object: 'invoice', customer: 'cus_1', id: null } },
+    }))
+    expect(response.status).toBe(400)
+    expect(rpcCalls).toHaveLength(0)
+    expect(eventWrites).toHaveLength(0)
+  })
+
+  it.each([
+    { tax: 17978 }, { total_excluding_tax: 71910 },
+    { total_tax_amounts: [{ amount: 17978 }] }, { total_taxes: [{ amount: 17500 }, { amount: 478 }] },
+  ])('Å1 reconciles an invoice after discount with the tax fields in snapshot %#', async taxes => {
+    const response = await POST(webhookRequest({
+      id: 'evt_paid_invoice', type: 'invoice.paid', data: { object: {
+        object: 'invoice', id: 'in_1', customer: 'cus_1', status: 'paid', subscription: 'sub_1',
+        subscription_details: { metadata }, currency: 'sek', subtotal: 79900, total: 89888,
+        amount_due: 69888, amount_paid: 69888, total_discount_amounts: [{ discount: 'di_1', amount: 7990 }],
+        ...taxes,
+      } },
+    }))
+    expect(response.status).toBe(200)
+    expect(rpcCalls[0]).toMatchObject({ fn: 'stripe_record_invoice_event_v2', args: {
+      p_stripe_subscription_id: 'sub_1', p_amount_subtotal_minor: 71910, p_amount_tax_minor: 17978,
+      p_amount_total_minor: 89888, p_currency: 'sek',
+    } })
+  })
+
+  it.each([
+    { title: 'trial', mode: 'subscription', subtotal: 0, discount: 0, tax: 0, net: 0, total: 0 },
+    { title: 'subscriber discount', mode: 'subscription', subtotal: 79900, discount: 7990, tax: 17978, net: 71910, total: 89888 },
+    { title: 'full discount', mode: 'payment', subtotal: 249500, discount: 249500, tax: 0, net: 0, total: 0 },
+    { title: 'reported zero tax', mode: 'payment', subtotal: 249500, discount: 9500, tax: 0, net: 240000, total: 240000 },
+    { title: 'delayed payment', mode: 'payment', subtotal: 249500, discount: 9500, tax: 28800, net: 240000, total: 268800 },
+    { title: 'inclusive', mode: 'payment', subtotal: 311875, discount: 11875, tax: 60000, net: 240000, total: 300000 },
+  ])('Å1 / KÖP-6 preserves the original checkout fields for migration 572 and sends the settled net for $title',
+    async ({ title, mode, subtotal, discount, tax, net, total }) => {
+      liveBaseSubscriptions = []
+      const subscription = mode === 'subscription'
+      const type = title === 'delayed payment' ? 'checkout.session.async_payment_succeeded' : 'checkout.session.completed'
+      const object = {
+        ...session, mode, amount_subtotal: subtotal, amount_total: total,
+        payment_status: total ? 'paid' : 'no_payment_required',
+        payment_intent: !subscription && total ? 'pi_paid' : null,
+        subscription: subscription ? 'sub_new' : null, invoice: subscription ? 'in_trial' : null,
+        metadata: subscription ? metadata : {
+          ...metadata, nordklart_checkout_kind: 'one_time', nordklart_fiscal_period_id: '66666666-6666-4666-8666-666666666666',
+        },
+        total_details: { amount_discount: discount, amount_tax: tax, amount_shipping: 0 },
+      }
+      const event = { id: 'evt_checkout', object: 'event', created: 1800000000, type, data: { object } }
+      const response = await POST(webhookRequest(event))
+      expect(response.status).toBe(200)
+      expect(eventWrites[0]).toMatchObject({ company_id: companyId, stripe_event_id: event.id, event_type: type, payload: event })
+      expect(rpcCalls.map(call => call.fn)).toEqual([
+        'stripe_recover_checkout_reference', 'stripe_finalize_checkout_v2', 'stripe_apply_one_time_purchase_event',
+      ])
+      expect(rpcCalls[1].args).toMatchObject({
+        p_stripe_event_id: event.id, p_stripe_checkout_session_id: session.id, p_stripe_customer_id: session.customer,
+        p_payment_status: object.payment_status, p_stripe_subscription_id: object.subscription, p_stripe_invoice_id: object.invoice,
+        p_amount_subtotal_minor: net, p_amount_tax_minor: tax, p_amount_total_minor: total, p_currency: 'sek',
+      })
+      expect(rpcCalls[2].args).toMatchObject({ p_payment_intent_id: object.payment_intent, p_gross_paid_minor: total })
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'processed' })
+    })
+
+  it('KÖP-6 handles a delayed discounted payment and distinguishes the last refund from the charge total', async () => {
+    const object = {
+      ...session, mode: 'payment', subscription: null, invoice: null, payment_intent: 'pi_delayed',
+      amount_subtotal: 249500, amount_total: 300000,
+      total_details: { amount_discount: 9500, amount_tax: 60000, amount_shipping: 0 },
+      metadata: { ...metadata, nordklart_checkout_kind: 'one_time', nordklart_fiscal_period_id: '66666666-6666-4666-8666-666666666666' },
+    }
+    const deliver = async (id: string, type: string, payload: object) => {
+      const response = await POST(webhookRequest({ id, type, data: { object: payload } }))
+      expect(response.status).toBe(200)
+      return rpcCalls.at(-1)?.args
+    }
+    expect(await deliver('evt_pending', 'checkout.session.completed', {
+      ...object, payment_status: 'unpaid', automatic_tax: { enabled: true, status: 'requires_location_inputs' },
+    })).toMatchObject({ p_gross_paid_minor: null, p_payment_intent_id: 'pi_delayed' })
+    expect(await deliver('evt_done', 'checkout.session.async_payment_succeeded', object))
+      .toMatchObject({ p_gross_paid_minor: 300000, p_payment_intent_id: 'pi_delayed' })
+    expect(rpcCalls.filter(call => call.fn === 'stripe_finalize_checkout_v2')).toHaveLength(1)
+    const refund = {
+      object: 'refund', id: 're_second', payment_intent: 'pi_delayed', charge: 'ch_delayed',
+      currency: 'sek', amount: 250000, status: 'succeeded',
+    }
+    expect(await deliver('evt_refund', 'refund.updated', refund)).toMatchObject({
+      p_charge_id: 'ch_delayed', p_gross_paid_minor: null, p_refunded_minor: 250000, p_refund_id: 're_second',
+    })
+    expect(await deliver('evt_charge', 'charge.refunded', {
+      object: 'charge', id: 'ch_delayed', amount: 300000, amount_captured: 300000, amount_refunded: 300000,
+      payment_intent: 'pi_delayed', status: 'succeeded', currency: 'sek', refunded: true,
+      refunds: { object: 'list', data: [refund, { ...refund, id: 're_first', amount: 50000 }] },
+    })).toMatchObject({
+      p_charge_id: 'ch_delayed', p_gross_paid_minor: 300000, p_refunded_minor: 300000, p_refund_id: null,
+    })
+  })
+
+  it.each(['checkout.session.completed','checkout.session.async_payment_succeeded'])(
+    'keeps a second paid year-end checkout visible for reconciliation (%s)',async type=>{
+      rpcResult={applied:false,reason:'purchase_not_found'}
+      const response=await POST(webhookRequest({id:'evt_second',type,data:{object:{
+        id:'cs_second',payment_status:'paid',customer:'cus_1',
+        metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'one_time'},
+      }}}))
+      expect(response.status).toBe(500)
+      expect(eventWrites.at(-1)).toMatchObject({status:'failed',processing_error:'STRIPE_PAID_CHECKOUT_WITHOUT_PURCHASE'})
+      expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+    })
+  it('keeps unpaid one-time checkouts pending without requiring a purchase',async()=>{
+    rpcResult={applied:false,reason:'purchase_not_found'}
+    const response=await POST(webhookRequest({id:'evt_pending',type:'checkout.session.completed',data:{object:{
+      id:'cs_pending',payment_status:'unpaid',customer:'cus_1',
+      metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'one_time'},
+    }}}))
+    expect(response.status).toBe(200)
+  })
+  it('KÖP-6 never reopens a failed checkout or counts unpaid totals when completion arrives late', async () => {
+    rpcResult = { applied: false, reason: 'purchase_not_found' }
+    const object = {
+      id: 'cs_pending', customer: 'cus_1', payment_intent: 'pi_pending', mode: 'payment',
+      payment_status: 'unpaid', amount_total: 311875, total_details: { amount_tax: 62375 }, currency: 'sek',
+      metadata: { nordklart_checkout_id: 'checkout', nordklart_checkout_kind: 'one_time' },
+    }
+    for (const [type, created] of [
+      ['checkout.session.async_payment_failed', 1800000060],
+      ['checkout.session.completed', 1800000000],
+    ] as const) {
+      const response = await POST(webhookRequest({ id: 'evt_' + created, type, created, data: { object } }))
+      expect(response.status).toBe(200)
+    }
+    // Finalization sets unpaid sessions to open before the lifecycle RPC can
+    // recognize an older event. Only send the timestamped lifecycle updates.
+    expect(rpcCalls.map(call => call.fn)).toEqual([
+      'stripe_recover_checkout_reference', 'stripe_apply_one_time_purchase_event',
+      'stripe_recover_checkout_reference', 'stripe_apply_one_time_purchase_event',
+    ])
+    for (const call of [rpcCalls[1], rpcCalls[3]]) {
+      expect(call.args).toMatchObject({
+        p_checkout_session_id: 'cs_pending', p_payment_intent_id: 'pi_pending',
+        p_payment_status: 'unpaid', p_gross_paid_minor: null,
+      })
+    }
+    expect(rpcCalls[3].args.p_event_created_at).toBe(new Date(1800000000000).toISOString())
+  })
+
+  it('Å1 records the gross order amount only when delayed checkout payment succeeds', async () => {
+    const object = { id: 'cs_delayed', mode: 'payment', payment_intent: 'pi_delayed', currency: 'sek',
+      amount_total: 311875, amount_subtotal: 249500, total_details: { amount_tax: 62375 } }
+    for (const [type, payment_status] of [
+      ['checkout.session.completed', 'unpaid'],
+      ['checkout.session.async_payment_succeeded', 'paid'],
+    ]) {
+      const response = await POST(webhookRequest({ id: 'evt_' + payment_status, type, data: { object: { ...object, payment_status } } }))
+      expect(response.status).toBe(200)
+    }
+    expect(rpcCalls.map(call => call.fn)).toEqual([
+      'stripe_apply_one_time_purchase_event', 'stripe_finalize_checkout_v2', 'stripe_apply_one_time_purchase_event',
+    ])
+    expect(rpcCalls[0].args.p_gross_paid_minor).toBeNull()
+    expect(rpcCalls[1].args).toMatchObject({
+      p_amount_subtotal_minor: 249500, p_amount_tax_minor: 62375, p_amount_total_minor: 311875,
+    })
+    expect(rpcCalls[2].args).toMatchObject({ p_payment_intent_id: 'pi_delayed', p_gross_paid_minor: 311875 })
+  })
+  it('BET-3 leaves the active subscription alone until paid', async () => {
+    expect((await POST(checkout('unpaid'))).status).toBe(200)
+    expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+  })
+  it('Å1 still finalizes a zero-due trial with no payment required', async () => {
+    const response = await POST(webhookRequest({
+      id: 'evt_trial', type: 'checkout.session.completed', data: { object: {
+        id: 'cs_trial', subscription: 'sub_trial', mode: 'subscription', payment_status: 'no_payment_required',
+        amount_subtotal: 0, amount_total: 0, total_details: { amount_tax: 0 },
+        metadata: { nordklart_company_id: '33333333-3333-4333-8333-333333333333', nordklart_checkout_kind: 'subscription' },
+      } },
+    }))
+    expect(response.status).toBe(200)
+    expect(rpcCalls[0]).toMatchObject({ fn: 'stripe_finalize_checkout_v2', args: {
+      p_stripe_subscription_id: 'sub_trial', p_payment_status: 'no_payment_required',
+      p_amount_subtotal_minor: 0, p_amount_tax_minor: 0, p_amount_total_minor: 0,
+    } })
+    expect(rpcCalls[1].args.p_gross_paid_minor).toBe(0)
+  })
+  it('BET-4 keeps a failed cancellation retryable', async () => {
+    cancelSubscriptionMock.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({})
+    expect((await POST(checkout('paid'))).status).toBe(500)
+    expect(eventWrites.at(-1)?.status).toBe('failed')
+    existingEventRow={id:'row',status:'failed',attempt_count:1}
+    expect((await POST(checkout('paid'))).status).toBe(200)
+    expect(cancelSubscriptionMock).toHaveBeenCalledTimes(2)
+    expect(cancelSubscriptionMock.mock.calls[0]).toEqual(cancelSubscriptionMock.mock.calls[1])
+  })
+  it.each([12500, 10000])('Å1 records net after discounts for checkout subtotal %i', async subtotal => {
+    await POST(webhookRequest({ id: 'evt_net', type: 'checkout.session.completed', data: { object: {
+      id: 'cs_net', amount_subtotal: subtotal, amount_total: 11250, total_details: { amount_tax: 2250 },
+      payment_status: 'paid',
+    } } }))
+    expect(rpcCalls[0].args).toMatchObject({
+      p_amount_subtotal_minor: 9000, p_amount_tax_minor: 2250, p_amount_total_minor: 11250,
+    })
+  })
+  it('BET-5 records invoice value before customer credit', async () => {
+    await POST(webhookRequest({id:'evt_in',type:'invoice.paid',data:{object:{
+      id:'in_1',subtotal:10000,total:12500,total_taxes:[{amount:2500}],amount_due:7500,
+    }}}))
+    expect(rpcCalls[0].args).toMatchObject({p_amount_subtotal_minor:10000,p_amount_total_minor:12500,p_amount_tax_minor:2500})
+  })
+  it('BET-7 uses the charge ID, never the dispute ID or disputed amount', async () => {
+    await POST(webhookRequest({id:'evt_dp',type:'charge.dispute.created',data:{object:{id:'dp_1',charge:'ch_1',amount:2500}}}))
+    expect(rpcCalls[0].args).toMatchObject({p_charge_id:'ch_1',p_gross_paid_minor:null})
+  })
+  it.each(['refund.created', 'refund.updated', 'charge.refund.updated'])(
+    'BET-8 distinguishes a known subscription invoice from a missing purchase for %s', async (type) => {
+      rpcResult = { applied: false, reason: 'purchase_not_found' }
+      const response = await POST(webhookRequest({
+        id: 'evt_re', type, data: { object: { id: 're_1', charge: 'ch_1', amount: 2500 } },
+      }))
+      expect(response.status).toBe(200)
+      expect(rpcCalls[0].fn).toBe('stripe_apply_one_time_purchase_event')
+      expect(eventWrites.at(-1)?.status).toBe('ignored')
+    },
+  )
+
+  it.each(['refund.created', 'refund.updated', 'charge.refund.updated'])(
+    'retries an individual %s before the purchase is available and skips the processed duplicate', async (type) => {
+      const refund = {
+        id: 'evt_re', type, data: { object: {
+          id: 're_1', charge: 'ch_1', payment_intent: 'pi_1', amount: 123750, status: 'succeeded',
+        } },
+      }
+      recordedSubscription = null
+      rpcResult = { applied: false, reason: 'purchase_not_found' }
+      expect((await POST(webhookRequest(refund))).status).toBe(500)
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_PURCHASE_NOT_READY' })
+      expect(rpcCalls[0].args).toMatchObject({
+        p_event_type: type, p_charge_id: 'ch_1', p_payment_intent_id: 'pi_1', p_refund_id: 're_1',
+        p_gross_paid_minor: null, p_refunded_minor: 123750,
+      })
+      existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+      rpcResult = { applied: true }
+      expect((await POST(webhookRequest(refund))).status).toBe(200)
+      expect(eventWrites.at(-1)?.status).toBe('processed')
+      existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 2 }
+      expect((await POST(webhookRequest(refund))).status).toBe(200)
+      expect(rpcCalls).toHaveLength(2)
+    },
+  )
+
+  it.each(['legacy', 'parent'])('retries an early subscription invoice with %s details', async (format) => {
+    const metadata = { nordklart_company_id: '33333333-3333-4333-8333-333333333333' }
+    const details = format === 'legacy'
+      ? { subscription: 'sub_1', subscription_details: { metadata } }
+      : { parent: { subscription_details: { subscription: 'sub_1', metadata } } }
+    const invoice = { id: 'evt_in', type: 'invoice.paid', data: { object: {
+      id: 'in_1', customer: 'cus_1', status: 'paid', total: 12500, ...details,
+    } } }
+    recordedSubscription = null
+    expect((await POST(webhookRequest(invoice))).status).toBe(500)
+    expect(eventWrites.at(-1)).toMatchObject({
+      status: 'failed', processing_error: 'STRIPE_SUBSCRIPTION_INVOICE_NOT_READY',
+    })
+    existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+    recordedSubscription = 'sub_1'
+    expect((await POST(webhookRequest(invoice))).status).toBe(200)
+    expect(eventWrites.at(-1)?.status).toBe('processed')
+    existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 2 }
+    expect((await POST(webhookRequest(invoice))).status).toBe(200)
+    expect(rpcCalls).toHaveLength(2)
+    expect(rpcCalls[1].args).toMatchObject({ p_stripe_subscription_id: 'sub_1', p_amount_total_minor: 12500 })
   })
 })

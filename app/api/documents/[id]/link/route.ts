@@ -87,7 +87,7 @@ export const POST = withRouteContext(
       if (/journal entry not found/i.test(message)) {
         return errorResponseFromCode('DOC_LINK_ENTRY_NOT_FOUND', opLog, { requestId })
       }
-      if (/already linked/i.test(message)) {
+      if (/already linked|BFL_DOCUMENT_IMMUTABILITY/i.test(message)) {
         return errorResponseFromCode('DOC_LINK_ALREADY_LINKED', opLog, { requestId })
       }
       return errorResponseFromCode('DOC_LINK_FAILED', opLog, {

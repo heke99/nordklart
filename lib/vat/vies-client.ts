@@ -105,10 +105,9 @@ export async function validateVatNumber(rawVatNumber: string): Promise<VatValida
     }
   }
 
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), VIES_TIMEOUT_MS)
   try {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), VIES_TIMEOUT_MS)
-
     const response = await fetch(
       `https://ec.europa.eu/taxation_customs/vies/rest-api/ms/${viesPrefix}/vat/${vatNumber}`,
       {
@@ -118,8 +117,6 @@ export async function validateVatNumber(rawVatNumber: string): Promise<VatValida
       }
     )
 
-    clearTimeout(timeout)
-
     if (!response.ok) {
       return {
         valid: false,
@@ -128,12 +125,21 @@ export async function validateVatNumber(rawVatNumber: string): Promise<VatValida
     }
 
     const data = await response.json()
-    const isValid = data.isValid === true
+    // A member state's outage can be returned with HTTP 200 and isValid=false.
+    // Only a definitive answer for this query can change a customer's status.
+    if (typeof data?.isValid !== 'boolean'
+      || (data.userError && data.userError !== (data.isValid ? 'VALID' : 'INVALID'))
+      || (data.originalVatNumber != null && data.originalVatNumber !== vatNumber)
+      || (data.countryCode != null && data.countryCode !== viesPrefix)) {
+      return { valid: false, error: 'Momsnumret kunde inte verifieras av VIES. Försök igen om en stund.' }
+    }
+    const detail = (value: unknown) =>
+      typeof value === 'string' && value.trim() !== '---' ? value.trim() || undefined : undefined
 
     return {
-      valid: isValid,
-      name: data.name || undefined,
-      address: data.address || undefined,
+      valid: data.isValid,
+      name: detail(data.name),
+      address: detail(data.address),
       country_code: viesPrefix,
       vat_number: `${viesPrefix}${vatNumber}`,
     }
@@ -143,5 +149,7 @@ export async function validateVatNumber(rawVatNumber: string): Promise<VatValida
       valid: false,
       error: 'Momsnumret kunde inte verifieras just nu. Tjänsten (VIES) är tillfälligt otillgänglig — försök igen om en stund.',
     }
+  } finally {
+    clearTimeout(timeout)
   }
 }

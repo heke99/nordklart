@@ -1,4 +1,5 @@
 import 'server-only'
+import { readFeatureDecision } from '@/lib/platform/feature-decision'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FeatureCode } from '@/lib/platform/feature-codes'
 import { purchaseHrefForFeature } from '@/lib/navigation/feature-access-routing'
@@ -83,16 +84,12 @@ export async function checkFeatureAccess(
   companyId: string,
   featureCode: FeatureCode,
 ): Promise<FeatureAccessResult> {
-  const { data, error } = await supabase.rpc('company_feature_access', {
-    p_company_id: companyId,
-    p_feature_code: featureCode,
-  })
-
-  const row = (Array.isArray(data) ? data[0] : null) as FeatureAccessRpcRow | null
+  const decision = await readFeatureDecision(supabase, companyId, featureCode)
+  const row = decision.row as FeatureAccessRpcRow | null
   // A resolver failure is not evidence that the company lacks a product.
   // Keep the failure distinct so callers fail closed without sending a Full
   // Access customer to an upgrade flow.
-  if (error || !row) {
+  if (!row) {
     return { allowed: false, reason: 'database_error' }
   }
 
@@ -167,7 +164,7 @@ export async function listCompanyFeatureAccess(
 ): Promise<CompanyFeatureAccess[]> {
   const { data, error } = await supabase.rpc('company_feature_access_catalog', {
     p_company_id: companyId,
-  })
+  }, { get: true })
 
   // Deploys can briefly serve the new application before PostgREST has
   // reloaded the new RPC schema. Fall back to the existing view so the

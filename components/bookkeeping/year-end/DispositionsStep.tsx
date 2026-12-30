@@ -65,12 +65,15 @@ export function DispositionsStep({
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [ui, setUi] = useState<UiState>({ selections: {} })
+  const [review, setReview] = useState<Record<string,number> | null>(null)
   const [posting, setPosting] = useState(false)
   const [postError, setPostError] = useState<string | null>(null)
 
   // ---- Fetch proposals ----
   const loadProposals = useCallback(async () => {
     setLoading(true)
+    setReview(null)
+    setPostError(null)
     setFetchError(null)
     try {
       const companySuffix = companyId ? `?company_id=${encodeURIComponent(companyId)}` : ''
@@ -94,7 +97,8 @@ export function DispositionsStep({
         const key = proposalKey(p)
         const saved = savedDispositionForProposal(p, staged)
         selections[key] = {
-          accept: Boolean(p.required) || (data.groupTouched ? Boolean(saved) : true),
+          accept: Boolean(p.required) || (data.groupTouched ? Boolean(saved) :
+            !(p.kind === 'sarskild_loneskatt' && p.warnings.length > 0)),
           overrideAmount: saved?.amount ?? p.amount,
           lockedSkip: Boolean(p.required),
         }
@@ -123,14 +127,26 @@ export function DispositionsStep({
     setPostError(null)
     try {
       const items = buildPostItems(proposal, ui)
+      const displayed: Record<string,number> = {}
+      for (const p of proposal.proposals) {
+        const selected = ui.selections[proposalKey(p)]
+        if (!selected?.accept) continue
+        const amount = isOverridable(p.kind) ? selected.overrideAmount ?? p.amount : p.amount
+        displayed[p.kind] = (displayed[p.kind] ?? 0) + amount
+      }
       const companySuffix = companyId ? `?company_id=${encodeURIComponent(companyId)}` : ''
       const res = await fetch(`/api/bookkeeping/fiscal-periods/${periodId}/bokslutsdispositioner${companySuffix}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({ items, expectedAmounts: review ?? displayed }),
       })
       const body = await res.json()
       if (!res.ok) {
+        if (res.status === 409 && body.recalculated &&
+            items.every(item => Number.isFinite(body.recalculated[item.kind]))) {
+          setReview(body.recalculated)
+          return
+        }
         setPostError(getYearEndApiErrorMessage(
           body,
           'Kunde inte spara dispositioner',
@@ -151,7 +167,7 @@ export function DispositionsStep({
     } finally {
       setPosting(false)
     }
-  }, [proposal, ui, periodId, companyId, onContinue, toast])
+  }, [proposal, ui, review, periodId, companyId, onContinue, toast])
 
   // ---- Render branches ----
   if (loading) {
@@ -192,7 +208,8 @@ export function DispositionsStep({
         <EfDeclarationSection
           fiscalPeriodId={periodId}
           companyId={companyId}
-          bookedSurplus={proposal.netResultBefore}
+          periodStart={proposal.fiscalPeriod.period_start}
+          periodEnd={proposal.fiscalPeriod.period_end}
           fiscalYear={fiscalYear}
         />
         <div className="flex justify-between">
@@ -202,6 +219,24 @@ export function DispositionsStep({
           </Button>
         </div>
       </div>
+    )
+  }
+
+  const reconciliation = proposal.proposals.find(p => p.kind === 'sarskild_loneskatt' && !p.lines.length)
+  if (reconciliation) {
+    return (
+      <Card>
+        <CardHeader><CardTitle>{reconciliation.label}</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p>{reconciliation.description}</p>
+          <p role="alert">{reconciliation.warnings.join(' ')}</p>
+          <p>Kontrollera bokföringen och pensionsunderlaget i INK2. Läs sedan in dispositionerna igen.</p>
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button variant="outline" onClick={onBack}>Tillbaka</Button>
+            <Button onClick={() => void loadProposals()}>Läs in igen</Button>
+          </div>
+        </CardContent>
+      </Card>
     )
   }
 
@@ -218,8 +253,7 @@ export function DispositionsStep({
             <CardTitle className="text-base">Inga dispositioner föreslagna</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Bolaget har varken pensionskostnader, periodiseringsfonder att hantera, vinst att skatta
-            på, eller skattemässiga avskrivningar att boka.
+            Inga ytterligare dispositioner föreslås utifrån det aktuella underlaget.
           </CardContent>
         </Card>
         <div className="flex justify-between">
@@ -252,6 +286,7 @@ export function DispositionsStep({
         </CardHeader>
       </Card>
 
+      <fieldset disabled={posting} className="space-y-6">
       {proposal.proposals.map((p) => {
         const key = proposalKey(p)
         const sel = ui.selections[key]
@@ -264,6 +299,8 @@ export function DispositionsStep({
             overrideAmount={sel.overrideAmount}
             lockedSkip={sel.lockedSkip}
             onChange={(next) => {
+              setReview(null)
+              setPostError(null)
               setUi((prev) => ({
                 selections: { ...prev.selections, [key]: { ...sel, ...next } },
               }))
@@ -272,6 +309,23 @@ export function DispositionsStep({
         )
       })}
 
+      </fieldset>
+      {review && (
+        <Card role="alert">
+          <CardHeader>
+            <CardTitle className="text-base">Kontrollera omräknade belopp</CardTitle>
+            <p className="text-sm">Inget har sparats. Följande belopp ersätter förslagen ovan om du bekräftar.</p>
+          </CardHeader>
+          <CardContent>
+            {buildPostItems(proposal,ui).map(({kind}) => (
+              <p key={kind} className="tabular-nums">
+                {kind === 'periodiseringsfond_ateforing' ? 'Återföring totalt' : proposal.proposals.find(p => p.kind === kind)?.label}
+                {' · '}{formatCurrency(review[kind])}
+              </p>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       {postError && (
         <Card>
           <CardContent className="p-4 text-sm text-destructive">{postError}</CardContent>
@@ -289,7 +343,7 @@ export function DispositionsStep({
             </>
           ) : (
             <>
-              Spara valda dispositioner <ArrowRight className="ml-1 h-4 w-4" />
+              {review ? 'Bekräfta omräknade belopp' : 'Spara valda dispositioner'} <ArrowRight className="ml-1 h-4 w-4" />
             </>
           )}
         </Button>
@@ -379,13 +433,13 @@ function ProposalCard({
         )}
         <div className="flex items-center gap-2 pt-1">
           <Checkbox
-            id={`accept-${proposal.kind}`}
+            id={`accept-${proposalKey(proposal)}`}
             checked={accept}
             disabled={lockedSkip}
             onCheckedChange={(checked) => onChange({ accept: Boolean(checked) })}
           />
           <Label
-            htmlFor={`accept-${proposal.kind}`}
+            htmlFor={`accept-${proposalKey(proposal)}`}
             className="text-sm cursor-pointer select-none"
           >
             {accept ? 'Boka denna disposition' : 'Hoppa över'}
@@ -456,10 +510,6 @@ function buildPostItems(proposal: DispositionsProposal, ui: UiState): PostItem[]
           kind: 'overavskrivningar',
           additionalAmount: sel.overrideAmount ?? p.amount,
         })
-        break
-      case 'uppskjuten_skatt':
-        // K3 only — server recomputes the amount; client just signals intent.
-        items.push({ kind: 'uppskjuten_skatt' })
         break
     }
   }

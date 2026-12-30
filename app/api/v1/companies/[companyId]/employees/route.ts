@@ -1,3 +1,6 @@
+import { employeeIdentityFields, legacyEmployeeExists, readEmployeeIdentity } from '@/lib/salary/employee-identity'
+import { validatePersonnummer } from '@/lib/salary/personnummer'
+import { loadSalaryDefaults } from '@/lib/salary/defaults'
 /**
  * /api/v1/companies/{companyId}/employees — list + create employees.
  *
@@ -26,7 +29,7 @@ import {
 } from '@/lib/api/v1/pagination'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
-import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
+import { v1EntitlementError, v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { CreateEmployeeSchema } from '@/lib/api/schemas'
 import { maskPersonnummer } from '@/lib/api/v1/mask-personnummer'
 import { assertCommercialLimit, COMMERCIAL_LIMITS } from '@/lib/platform/entitlement-limits'
@@ -52,7 +55,7 @@ const EmployeeSummary = z.object({
   created_at: z.string(),
 })
 
-const EmployeesListResponse = z.object({ employees: z.array(EmployeeSummary) })
+const EmployeesListResponse = z.array(EmployeeSummary)
 
 // Explicit projection — never SELECT *. Schema migrations adding columns
 // must update this list before the field becomes visible on the public API.
@@ -198,7 +201,7 @@ export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(
       id: r.id,
       first_name: r.first_name,
       last_name: r.last_name,
-      personnummer_masked: maskPersonnummer(r.personnummer),
+      personnummer_masked: maskPersonnummer(readEmployeeIdentity(r.personnummer)),
       employment_type: r.employment_type,
       employment_start: r.employment_start,
       employment_end: r.employment_end,
@@ -263,7 +266,7 @@ registerEndpoint({
   pitfalls: [
     'Idempotency-Key is mandatory — calls without it return 400 VALIDATION_ERROR.',
     'personnummer must be exactly 12 digits with the YYYYMMDD prefix (not the short 10-digit form).',
-    'Duplicate personnummer within a company returns 409 EMPLOYEE_DUPLICATE_PERSONNUMMER. Personnummer is unique per (company_id, personnummer).',
+    'Duplicate active employment within a company returns 409 EMPLOYEE_DUPLICATE_PERSONNUMMER.',
     'For A-skatt employees who are not sidoinkomst, tax_table_number is required (29–42).',
     'salary_type drives which salary field is required: monthly_salary for monthly, hourly_rate for hourly.',
     'The response masks personnummer; never echo back the supplied value. Detail endpoint (deliberate drill-in) returns the full value.',
@@ -317,7 +320,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateEmployeeSchema },
-  response: { success: EmployeeCreated },
+  response: { status: 201, success: EmployeeCreated },
 })
 
 const EMPLOYEE_RESPONSE_COLUMNS =
@@ -349,6 +352,17 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       })
     }
     const body = parsed.data
+    if (!validatePersonnummer(body.personnummer).valid) {
+      return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
+        requestId: ctx.requestId, details: {field: 'personnummer', message: 'Ogiltigt personnummer'},
+      })
+    }
+    if (body.vacation_rule === undefined || body.semestertillagg_rate === undefined) {
+      const defaults = await loadSalaryDefaults(ctx.supabase, ctx.companyId!)
+      if (!defaults) return v1ErrorResponse(new Error('Löneinställningar kunde inte läsas'), ctx.log, { requestId: ctx.requestId })
+      body.vacation_rule ??= defaults.vacation_rule
+      body.semestertillagg_rate ??= defaults.semestertillagg_rate
+    }
 
     const limitCheck = await assertCommercialLimit(
       ctx.supabase,
@@ -356,7 +370,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       COMMERCIAL_LIMITS.payrollEmployees,
       'Din plan tillåter inte fler löneanställda',
     )
-    if (!limitCheck.ok) return limitCheck.response
+    if (!limitCheck.ok) return v1EntitlementError(limitCheck.response, ctx.requestId)
 
     if (ctx.dryRun) {
       return dryRunPreview(
@@ -388,7 +402,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       )
     }
 
-    const personnummerLast4 = body.personnummer.slice(-4)
+    if (await legacyEmployeeExists(ctx.supabase, ctx.companyId!, body.personnummer)) {
+      return v1ErrorResponseFromCode('EMPLOYEE_DUPLICATE_PERSONNUMMER', ctx.log, {
+        requestId: ctx.requestId, details: { field: 'personnummer' },
+      })
+    }
 
     const { data, error } = await ctx.supabase
       .from('employees')
@@ -397,8 +415,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         company_id: ctx.companyId!,
         first_name: body.first_name,
         last_name: body.last_name,
-        personnummer: body.personnummer,
-        personnummer_last4: personnummerLast4,
+        ...employeeIdentityFields(ctx.companyId!, body.personnummer),
         employment_type: body.employment_type,
         employment_start: body.employment_start,
         employment_end: body.employment_end ?? null,
@@ -429,16 +446,10 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
       .single()
 
     if (error) {
-      // Disambiguate 23505 by constraint name — the employees table currently
-      // has only one unique index (company_id, personnummer), but a future
-      // migration could add another (e.g. (company_id, email)). Mapping every
-      // 23505 to EMPLOYEE_DUPLICATE_PERSONNUMMER would be a regression once
-      // that happens. Postgres auto-names inline `UNIQUE (...)` constraints
-      // as `<table>_<columns>_key`. Match conservatively by substring so a
-      // future rename of the constraint doesn't silently fall through.
       if (error.code === '23505') {
         const constraint = (error as { constraint?: string }).constraint
-        if (constraint && constraint.includes('personnummer')) {
+        if (constraint?.includes('personnummer') || constraint === 'employees_active_identity_reference' ||
+            error.message?.includes('employees_active_identity_reference')) {
           // GDPR Art.5(1)(c): NEVER echo back the supplied personnummer in the
           // duplicate-error payload — caller only gets the field name.
           return v1ErrorResponseFromCode('EMPLOYEE_DUPLICATE_PERSONNUMMER', ctx.log, {
@@ -483,7 +494,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(
         id: row.id,
         first_name: row.first_name,
         last_name: row.last_name,
-        personnummer_masked: maskPersonnummer(row.personnummer),
+        personnummer_masked: maskPersonnummer(readEmployeeIdentity(row.personnummer)),
         employment_type: row.employment_type,
         employment_start: row.employment_start,
         employment_end: row.employment_end,

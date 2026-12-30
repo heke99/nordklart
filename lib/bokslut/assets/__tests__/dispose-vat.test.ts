@@ -1,12 +1,14 @@
+import { makeSupabaseForDispose } from '@/lib/bokslut/assets/__tests__/depreciation-fixture'
+import { parseAssetAmount, disposalVat } from '../amounts'
+import { validateAssetPropertyRules } from '../property-rules'
 import { describe, it, expect, vi } from 'vitest'
 import { disposeAsset } from '../asset-service'
 import type { Asset } from '@/types'
 
-vi.mock('@/lib/bookkeeping/engine', () => ({
-  createJournalEntry: vi.fn().mockResolvedValue({
-    id: 'entry-1',
-    voucher_series: 'A',
-    voucher_number: 1,
+vi.mock('@/lib/bokslut/assets/commit-asset-disposal', () => ({
+  commitAssetDisposal: vi.fn().mockResolvedValue({
+    asset: {},
+    disposal_entry: { id: 'entry-1', voucher_series: 'A', voucher_number: 1 },
   }),
 }))
 
@@ -49,66 +51,20 @@ interface CapturedLine {
   line_description?: string
 }
 
-function makeSupabaseForDispose(asset: Asset, schedules: Array<{ planned_depreciation: number }>) {
-  const builders = {
-    getBuilder: {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: asset, error: null }),
-    },
-    schedulesBuilder: (() => {
-      const b: Record<string, unknown> = {
-        select: vi.fn(),
-        eq: vi.fn(),
-        not: vi.fn(),
-        then: undefined,
-      }
-      ;(b.select as ReturnType<typeof vi.fn>).mockReturnValue(b)
-      ;(b.eq as ReturnType<typeof vi.fn>).mockReturnValue(b)
-      ;(b.not as ReturnType<typeof vi.fn>).mockReturnValue(b)
-      b.then = (resolve: (v: { data: unknown; error: unknown }) => void) =>
-        resolve({ data: schedules, error: null })
-      return b as {
-        select: ReturnType<typeof vi.fn>
-        eq: ReturnType<typeof vi.fn>
-        not: ReturnType<typeof vi.fn>
-      }
-    })(),
-    updateBuilder: {
-      update: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      single: vi.fn().mockResolvedValue({
-        data: { ...asset, disposed_at: '2026-05-26' },
-        error: null,
-      }),
-    },
-  }
-  let calls = 0
-  const supabase = {
-    from: vi.fn((table: string) => {
-      calls++
-      if (table === 'depreciation_schedules') return builders.schedulesBuilder
-      return calls === 1 ? builders.getBuilder : builders.updateBuilder
-    }),
-  }
-  return { supabase, builders } as const
-}
-
 async function captureLines(asset: Asset, schedules: Array<{ planned_depreciation: number }>, input: Parameters<typeof disposeAsset>[4]): Promise<{ lines: CapturedLine[]; updateArgs: Record<string, unknown> }> {
-  const { createJournalEntry } = await import('@/lib/bookkeeping/engine')
-  vi.mocked(createJournalEntry).mockClear()
-  const { supabase, builders } = makeSupabaseForDispose(asset, schedules)
+  const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
+  vi.mocked(commitAssetDisposal).mockClear()
+  const { supabase } = makeSupabaseForDispose(asset, schedules)
   await disposeAsset(
-    supabase as unknown as Parameters<typeof disposeAsset>[0],
+    supabase,
     'co',
     'u',
     'asset-1',
     input,
   )
-  const call = vi.mocked(createJournalEntry).mock.calls[0]
+  const call = vi.mocked(commitAssetDisposal).mock.calls[0]
   const lines = (call![3] as { lines: CapturedLine[] }).lines
-  const updateArgs = (builders.updateBuilder.update.mock.calls[0]?.[0] ?? {}) as Record<string, unknown>
+  const updateArgs = call![5] as Record<string, unknown>
   return { lines, updateArgs }
 }
 
@@ -217,11 +173,11 @@ describe('disposeAsset — VAT on proceeds', () => {
   })
 
   it('throws when proceeds_vat > 0 but no vat_treatment is supplied', async () => {
-    const { createJournalEntry } = await import('@/lib/bookkeeping/engine')
-    vi.mocked(createJournalEntry).mockClear()
+    const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
+    vi.mocked(commitAssetDisposal).mockClear()
     const { supabase } = makeSupabaseForDispose(makeAsset(), [{ planned_depreciation: 40_000 }])
     await expect(
-      disposeAsset(supabase as unknown as Parameters<typeof disposeAsset>[0], 'co', 'u', 'asset-1', {
+      disposeAsset(supabase, 'co', 'u', 'asset-1', {
         disposed_at: '2026-05-26',
         disposed_proceeds: 100_000,
         proceeds_vat: 20_000,
@@ -231,11 +187,11 @@ describe('disposeAsset — VAT on proceeds', () => {
   })
 
   it('throws when reverse_charge is selected but proceeds_vat > 0', async () => {
-    const { createJournalEntry } = await import('@/lib/bookkeeping/engine')
-    vi.mocked(createJournalEntry).mockClear()
+    const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
+    vi.mocked(commitAssetDisposal).mockClear()
     const { supabase } = makeSupabaseForDispose(makeAsset(), [{ planned_depreciation: 40_000 }])
     await expect(
-      disposeAsset(supabase as unknown as Parameters<typeof disposeAsset>[0], 'co', 'u', 'asset-1', {
+      disposeAsset(supabase, 'co', 'u', 'asset-1', {
         disposed_at: '2026-05-26',
         disposed_proceeds: 80_000,
         proceeds_vat: 5_000,
@@ -341,6 +297,7 @@ describe('disposeAsset — jämkning (input VAT correction)', () => {
       bas_asset_account: '1110',
       bas_accumulated_account: '1119',
       bas_expense_account: '7821',
+      acquisition_date: '2021-01-01',
       acquisition_cost: 2_000_000,
     })
     const { lines } = await captureLines(
@@ -432,5 +389,48 @@ describe('disposeAsset — gain vs loss with VAT', () => {
     expect(lines.find((l) => l.account_number === '7973')?.debit_amount).toBe(40_000)
     expect(lines.find((l) => l.account_number === '3973')).toBeUndefined()
     expect(sumDebit(lines)).toBe(sumCredit(lines))
+  })
+})
+
+describe('F65/F66/F217 — disposal input', () => {
+  it.each([
+    ['60000.00','12000.00'], ['60000,00','12000.00'],
+    ['60000.00','12000,00'], ['60000,00','12000,00'], ['60 000,00','12\u00a0000,00'],
+  ])('posts the same sale for %s / %s', async (price, originalVat) => {
+    const gross = parseAssetAmount(price)!
+    const { lines } = await captureLines(
+      makeAsset({ acquisition_cost: 48_000, acquisition_date: '2026-01-02' }), [],
+      {
+        disposed_at: '2026-12-02', disposed_proceeds: gross, fiscal_period_id: 'fp',
+        proceeds_vat: disposalVat(gross, 'standard_25'), vat_treatment: 'standard_25',
+        jamkning_amount: 9800, jamkning_remaining_months: 49, jamkning_total_months: 60,
+        jamkning_original_input_vat: parseAssetAmount(originalVat)!,
+      },
+    )
+    expect(Object.fromEntries(lines.map(l => [l.account_number, l.debit_amount - l.credit_amount])))
+      .toEqual({ 1220: -48000, 1930: 60000, 2611: -12000, 2641: -9800, 6991: 9800 })
+  })
+
+  it('distinguishes explicit zero from malformed amounts', () => {
+    expect(parseAssetAmount('0,00')).toBe(0)
+    for (const text of ['', ' ', '-1', '1e6', '123,456', '1 23', '125 kr', '5,7.3']) {
+      expect(parseAssetAmount(text)).toBeNull()
+    }
+  })
+
+  it('refuses early dates, missing VAT and mismatched adjustment metadata', async () => {
+    const input = { disposed_at: '2026-01-01', disposed_proceeds: 500, fiscal_period_id: 'fp' }
+    await expect(captureLines(makeAsset(), [], { ...input, disposed_at: '2022-12-31' })).rejects.toThrow(/anskaffningsdagen/)
+    await expect(captureLines(makeAsset(), [], { ...input, disposed_at: '2026-02-29' })).rejects.toThrow(/anskaffningsdagen/)
+    await expect(captureLines(makeAsset(), [], { ...input, vat_treatment: 'standard_25' })).rejects.toThrow(/moms/)
+    await expect(captureLines(makeAsset(), [], { ...input, jamkning_amount: 100 })).rejects.toThrow(/jämkningsbelopp/)
+    await expect(captureLines(makeAsset({ disposed_at: '2025-01-01' }), [], input)).rejects.toThrow(/redan avyttrad/)
+  })
+
+  it('limits salvage to cost or the building share', () => {
+    expect(validateAssetPropertyRules(makeAsset({ salvage_value: 100001 })).errors).toHaveLength(1)
+    expect(validateAssetPropertyRules(makeAsset({
+      category: 'building', useful_life_months: 300, building_value: 60000, land_value: 40000, salvage_value: 60001,
+    })).errors).toHaveLength(1)
   })
 })

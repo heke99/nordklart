@@ -1,3 +1,4 @@
+import { registerList } from '@/lib/api/register-list'
 import { NextResponse } from 'next/server'
 import { eventBus } from '@/lib/events'
 import { ensureInitialized } from '@/lib/init'
@@ -13,16 +14,13 @@ ensureInitialized()
 
 export const GET = withRouteContext(
   'customer.list',
-  async (_request, ctx) => {
+  async (request, ctx) => {
     const { supabase, companyId, log, requestId } = ctx
 
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('company_id', companyId)
-      .order('name', { ascending: true })
-
-    if (error) {
+    let data
+    try {
+      data = await registerList<Customer>(supabase, companyId, 'customers', new URL(request.url).searchParams)
+    } catch (error) {
       log.error('customer list failed', error)
       return errorResponse(error, log, { requestId })
     }
@@ -62,7 +60,7 @@ export const POST = withRouteContext(
         org_number: body.org_number,
         vat_number: body.vat_number,
         language: body.language || 'sv',
-        default_payment_terms: body.default_payment_terms || 30,
+        default_payment_terms: body.default_payment_terms ?? 30,
         peppol_id: body.peppol_id ?? null,
         notes: body.notes,
         // Encrypted at rest. This used to be dropped silently — the form
@@ -92,17 +90,16 @@ export const POST = withRouteContext(
       try {
         const vatResult = await validateVatNumber(body.vat_number)
         if (vatResult.valid) {
-          await supabase
+          const { data: saved, error: validationError } = await supabase
             .from('customers')
-            .update({
-              vat_number_validated: true,
-              vat_number_validated_at: new Date().toISOString(),
-            })
+            .update({ vat_number_validated_at: new Date().toISOString() })
             .eq('id', data.id)
             .eq('company_id', companyId)
-
-          data.vat_number_validated = true
-          data.vat_number_validated_at = new Date().toISOString()
+            .eq('vat_number', body.vat_number)
+            .select('vat_number_validated, vat_number_validated_at')
+            .maybeSingle()
+          if (validationError) throw validationError
+          if (saved) Object.assign(data, saved)
         }
       } catch (err) {
         log.warn('auto-VIES validation failed on customer create', err as Error, {

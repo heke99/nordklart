@@ -45,9 +45,18 @@ export function InvoiceSettingsForm({ settings }: InvoiceSettingsFormProps) {
             name="invoice_default_days"
             type="number"
             min="0"
-            defaultValue={settings.invoice_default_days || 30}
+            defaultValue={settings.invoice_default_days ?? 30}
           />
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="default_our_reference">{t('default_our_reference_label')}</Label>
+        <Input
+          id="default_our_reference"
+          name="default_our_reference"
+          defaultValue={settings.default_our_reference ?? ''}
+        />
       </div>
 
       <div className="space-y-2">

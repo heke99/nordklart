@@ -1,14 +1,19 @@
+import { completeRoster } from '@/lib/salary/roster'
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
+import { reviewMonth } from '@/lib/salary/agi/month-review'
+import { CreateSalaryRunSchema } from '@/lib/api/schemas'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { formatRedovisare } from '@/lib/skatteverket/format'
-import { decryptPersonnummer, maskPersonnummer } from '@/lib/salary/personnummer'
+import { readEmployeeIdentity } from '@/lib/salary/employee-identity'
+import { maskPersonnummer } from '@/lib/salary/personnummer'
 
 ensureInitialized()
 
 export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
   'salary.runs.get',
-  async (_request, { supabase, companyId }, { params }) => {
+  async (_request, { supabase, companyId, log, requestId }, { params }) => {
     const { id } = await params
 
     const { data: run, error } = await supabase
@@ -23,11 +28,17 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
     }
 
     // Load employees with line items
-    const { data: employees } = await supabase
+    const { data: employees, error: rosterError, count } = await supabase
       .from('salary_run_employees')
-      .select('*, employee:employees(id, first_name, last_name, personnummer, personnummer_last4, employment_type), line_items:salary_line_items(*)')
+      .select('*, employee:employees(id, first_name, last_name, personnummer, employment_type), line_items:salary_line_items(*), line_count:salary_line_items(count)', { count: 'exact' })
+      .eq('company_id', companyId)
       .eq('salary_run_id', id)
       .order('created_at')
+
+    if (rosterError || !employees || !completeRoster(employees, count) ||
+        (employees.length === 0 && run.status !== 'draft')) {
+      return errorResponseFromCode('SALARY_ROSTER_INCOMPLETE', log, { requestId })
+    }
 
     // Resolve Skatteverket arbetsgivare ID for AGI submission. We surface this
     // in the run payload so the client doesn't need a second round-trip just to
@@ -50,11 +61,16 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
       data: {
         ...run,
         arbetsgivare,
-        employees: (employees || []).map(emp => ({
+        monthReview: run.status === 'booked'
+          ? await reviewMonth(supabase, companyId, run.payment_date.slice(0, 7), id)
+          : null,
+        employees: employees.map(emp => ({
           ...emp,
+          line_count: undefined,
           employee: emp.employee ? {
             ...emp.employee,
-            personnummer: maskPersonnummer(decryptPersonnummer(emp.employee.personnummer)),
+            identity_reference: undefined,
+            personnummer: maskPersonnummer(readEmployeeIdentity(emp.employee.personnummer)),
           } : null,
         })),
       },
@@ -83,25 +99,27 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
       return NextResponse.json({ error: 'Kan bara redigera utkast' }, { status: 400 })
     }
 
-    const body = await request.json()
-    const allowedFields = ['payment_date', 'voucher_series', 'notes']
-    const updates: Record<string, unknown> = {}
-    for (const field of allowedFields) {
-      if (body[field] !== undefined) {
-        updates[field] = body[field]
-      }
+    const result = CreateSalaryRunSchema.pick({ payment_date: true, voucher_series: true })
+      .partial().extend({ notes: CreateSalaryRunSchema.shape.notes.nullable() })
+      .safeParse(await request.json().catch(() => null))
+    if (!result.success || !Object.keys(result.data).length) {
+      return NextResponse.json({ error: 'Kontrollera utbetalningsdatum, verifikationsserie och anteckning.' }, { status: 400 })
     }
 
     const { data: updated, error } = await supabase
       .from('salary_runs')
-      .update(updates)
+      .update(result.data)
       .eq('id', id)
       .eq('company_id', companyId)
+      .eq('status', 'draft')
       .select()
-      .single()
+      .maybeSingle()
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+    if (!updated) {
+      return NextResponse.json({ error: 'Lönekörningen ändrades. Läs om sidan.' }, { status: 409 })
     }
 
     return NextResponse.json({ data: updated })

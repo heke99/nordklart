@@ -38,7 +38,8 @@ export const GET = withRouteContext('reports.full_archive', async (request, ctx)
       supabase,
       companyId,
       scope,
-      scope === 'period' ? periodId! : undefined
+      scope === 'period' ? periodId! : undefined,
+      includeDocuments,
     )
 
     if (estimateOnly) {
@@ -51,16 +52,7 @@ export const GET = withRouteContext('reports.full_archive', async (request, ctx)
       })
     }
 
-    if (includeDocuments && estimate.total_bytes > SIZE_LIMIT_BYTES) {
-      return NextResponse.json(
-        {
-          error: 'archive_too_large',
-          size_bytes: estimate.total_bytes,
-          size_limit_bytes: SIZE_LIMIT_BYTES,
-        },
-        { status: 413 }
-      )
-    }
+    if (estimate.total_bytes > SIZE_LIMIT_BYTES) return tooLarge(estimate.total_bytes)
 
     const zipBuffer = await generateFullArchive(
       supabase,
@@ -69,6 +61,8 @@ export const GET = withRouteContext('reports.full_archive', async (request, ctx)
         ? { scope: 'period', period_id: periodId!, include_documents: includeDocuments }
         : { scope: 'all', include_documents: includeDocuments }
     )
+
+    if (zipBuffer.byteLength > SIZE_LIMIT_BYTES) return tooLarge(zipBuffer.byteLength)
 
     const filename =
       scope === 'period'
@@ -88,6 +82,13 @@ export const GET = withRouteContext('reports.full_archive', async (request, ctx)
     return NextResponse.json({ error: message }, { status })
   }
 })
+
+function tooLarge(bytes: number) {
+  return NextResponse.json(
+    { error: 'archive_too_large', size_bytes: bytes, size_limit_bytes: SIZE_LIMIT_BYTES },
+    { status: 413 },
+  )
+}
 
 function formatDateStamp(d: Date): string {
   const y = d.getUTCFullYear()

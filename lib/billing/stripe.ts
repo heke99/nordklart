@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { addonWindowTooShort, ADDON_SHORT_WINDOW_MESSAGE } from './trial'
+import { roundOre } from '@/lib/money'
 import { createHmac, timingSafeEqual } from 'crypto'
 
 type StripeErrorBody = {
@@ -36,6 +38,8 @@ export type StripePrice = {
 }
 
 export type StripeCheckoutSession = {
+  payment_status?: string
+  expires_at?: number
   id: string
   url: string | null
   customer: string | null
@@ -65,6 +69,7 @@ export type StripeSubscription = {
   customer: string | null
   status: string
   cancel_at_period_end: boolean
+  trial_end?: number | null
   /** Top-level before API version 2025-03-31.basil; on the item after. */
   current_period_start?: number | null
   current_period_end?: number | null
@@ -72,6 +77,7 @@ export type StripeSubscription = {
   items: {
     data: Array<{
       id: string
+      quantity?: number | null
       current_period_start?: number | null
       current_period_end?: number | null
       price?: { id?: string | null; recurring?: { interval?: 'month' | 'year' | 'week' | 'day' | null } | null } | null
@@ -128,6 +134,16 @@ export function isStripeConfigured() {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim())
 }
 
+export function isStripeCheckoutConfigured() {
+  if (!isStripeConfigured()) return false
+  try {
+    getStripeTaxSettings()
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * Nordklart never silently charges prices without a defined tax strategy.
  * Stripe Tax is the only supported live payment mode because it derives tax
@@ -174,7 +190,7 @@ function toStripeForm(data: Record<string, unknown>) {
 async function stripeRequest<T>(
   path: string,
   body?: Record<string, unknown>,
-  options?: { idempotencyKey?: string; method?: 'POST' | 'GET' | 'DELETE' },
+  options?: { idempotencyKey?: string; method?: 'POST' | 'GET' | 'DELETE'; signal?: AbortSignal },
 ): Promise<T> {
   const key = stripeSecretKey()
   const method = options?.method ?? (body ? 'POST' : 'GET')
@@ -188,6 +204,7 @@ async function stripeRequest<T>(
     },
     body: body ? toStripeForm(body).toString() : undefined,
     cache: 'no-store',
+    signal: options?.signal,
   })
 
   const raw = await response.text()
@@ -250,23 +267,118 @@ export async function updateStripeProductTaxCode(input: {
   }, { idempotencyKey: input.idempotencyKey })
 }
 
+// Catalogue amounts are always net. Stripe expects gross for inclusive
+// prices. Use integer basis points to preserve half-öre ties.
+function catalogueUnitAmount(net: number | string, behavior: string, rate?: number | string) {
+  const minor = amountToMinorUnits(roundOre(Number(net)))
+  if (behavior === 'exclusive') return minor
+  if (behavior !== 'inclusive' || !/^\d+(?:\.\d{1,2})?$/.test(String(rate)) || Number(rate) > 100) {
+    return null
+  }
+  const basisPoints = BigInt(amountToMinorUnits(Number(rate)))
+  const tax = (BigInt(minor) * basisPoints + BigInt(5000)) / BigInt(10000)
+  return minor + Number(tax)
+}
+
 export async function createStripePrice(input: {
   productId: string
   amountExclVat: number | string
+  vatRate: number | string
   currency: string
   billingInterval: 'month' | 'year' | 'one_time'
   taxBehavior: 'exclusive' | 'inclusive'
   metadata: Record<string, string>
   idempotencyKey?: string
 }) {
+  const unitAmount = catalogueUnitAmount(input.amountExclVat, input.taxBehavior, input.vatRate)
+  if (unitAmount == null) throw new StripeRequestError('Ogiltig moms för Stripe-priset.', 422)
   return stripeRequest<StripePrice>('/v1/prices', {
     product: input.productId,
     currency: input.currency.toLowerCase(),
-    unit_amount: amountToMinorUnits(input.amountExclVat),
+    unit_amount: unitAmount,
     tax_behavior: input.taxBehavior,
     recurring: input.billingInterval === 'one_time' ? undefined : { interval: input.billingInterval },
     metadata: input.metadata,
   }, { idempotencyKey: input.idempotencyKey })
+}
+
+// The dashboard can bind an existing price. Verify its actual terms before
+// reserving a checkout, even when both local Stripe references are populated.
+type StripePlanPrice = {
+  priceId: string | null
+  productId: string | null
+  amount: number | string
+  currency: string
+  interval: string
+  taxCode: string | null
+  taxBehavior: string
+  vatRate?: number | string
+}
+
+// Existing agreements may predate the current product or its Stripe binding.
+export function catalogueVat(amount: number | string, behavior: string, rate?: number | string) {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(String(amount))) return null
+  const gross = catalogueUnitAmount(amount, 'inclusive', rate)
+  return gross === null ? null : { gross: gross / 100, rate: Number(rate), inclusive: behavior === 'inclusive' }
+}
+
+// Use the same price and rounding for the offer and the server-side comparison.
+// For exclusive prices the gross amount is only an example at the catalogue rate.
+export function stripeCataloguePrice(input: StripePlanPrice) {
+  if (!input.productId?.trim() || !input.priceId?.trim() || !input.taxCode?.trim() ||
+      !['exclusive', 'inclusive'].includes(input.taxBehavior) ||
+      !['month', 'year', 'one_time'].includes(input.interval) ||
+      !/^[A-Za-z]{3}$/.test(input.currency) ||
+      !/^\d+(?:\.\d{1,2})?$/.test(String(input.amount))) return null
+  const unitAmount = catalogueUnitAmount(input.amount, input.taxBehavior, input.vatRate)
+  if (unitAmount == null) return null
+  return { unitAmount, vat: catalogueVat(input.amount, input.taxBehavior, input.vatRate) }
+}
+
+export async function stripePriceMatchesPlan(input: StripePlanPrice & { priceId: string; versionId: string }): Promise<boolean> {
+  const catalogue = stripeCataloguePrice(input)
+  if (!catalogue) return false
+  const { unitAmount } = catalogue
+  getStripeTaxSettings()
+  type Snapshot = Omit<StripePrice, 'product'> & {
+    active: boolean
+    livemode: boolean
+    billing_scheme: string
+    transform_quantity?: unknown
+    custom_unit_amount?: unknown
+    metadata?: { nordklart_plan_version_id?: string }
+    type: string
+    recurring: { interval: string; interval_count: number; usage_type: string } | null
+    product: StripeProduct & { active: boolean }
+  }
+  const price = await stripeRequest<Snapshot>(
+    `/v1/prices/${encodeURIComponent(input.priceId)}?expand[]=product`,
+    undefined, { signal: AbortSignal.timeout(8000) },
+  )
+  const boundVersion = price.metadata?.nordklart_plan_version_id
+  if (price.id !== input.priceId || price.active !== true || price.livemode !== isStripeLiveMode() ||
+      price.product?.id !== input.productId || price.product.active !== true ||
+      price.product.tax_code !== input.taxCode || price.tax_behavior !== input.taxBehavior ||
+      price.currency !== input.currency.toLowerCase() || price.billing_scheme !== 'per_unit' ||
+      price.custom_unit_amount != null || price.transform_quantity != null ||
+      !Number.isSafeInteger(price.unit_amount) || price.unit_amount !== unitAmount ||
+      (boundVersion != null && boundVersion !== input.versionId)) return false
+  if (input.interval === 'one_time') return price.type === 'one_time' && price.recurring === null
+  return price.type === 'recurring' && price.recurring?.interval === input.interval &&
+    price.recurring.interval_count === 1 && price.recurring.usage_type === 'licensed'
+}
+
+// Never lengthen an add-on link past the base agreement. Repeat the check
+// here in case a reservation crossed the minimum while being persisted.
+function addonCheckoutExpiry(endMs: number | undefined) {
+  if (endMs == null) return undefined
+  const now = Date.now()
+  if (addonWindowTooShort(endMs, now)) {
+    throw new StripeRequestError(ADDON_SHORT_WINDOW_MESSAGE, 409, 'addon_window_too_short')
+  }
+  const end = Math.floor(endMs / 1000)
+  // The provider default starts at provider creation time, after transit.
+  return Math.min(end, Math.floor(now / 1000) + 24 * 60 * 60)
 }
 
 export async function createStripeCheckoutSession(input: {
@@ -279,11 +391,14 @@ export async function createStripeCheckoutSession(input: {
   metadata: Record<string, string>
   quantity?: number
   trialPeriodDays?: number
+  addonPeriodEnd?: number
   idempotencyKey?: string
 }) {
   const tax = getStripeTaxSettings()
   return stripeRequest<StripeCheckoutSession>('/v1/checkout/sessions', {
     mode: input.mode,
+    expires_at: input.mode === 'subscription' && input.metadata.nordklart_checkout_kind === 'addon'
+      ? addonCheckoutExpiry(input.addonPeriodEnd) : undefined,
     customer: input.customerId,
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
@@ -297,7 +412,6 @@ export async function createStripeCheckoutSession(input: {
     subscription_data: input.mode === 'subscription'
       ? {
           metadata: input.metadata,
-          automatic_tax: tax.automaticTax,
           ...(input.trialPeriodDays && input.trialPeriodDays > 0 ? { trial_period_days: input.trialPeriodDays } : {}),
         }
       : undefined,
@@ -348,6 +462,7 @@ export async function updateStripeSubscriptionSchedule(input: {
   scheduleId: string
   currentPeriodStart: number
   currentPeriodEnd: number
+  currentTrialEnd?: number
   currentPriceId: string
   targetPriceId: string
   metadata: Record<string, string>
@@ -355,11 +470,15 @@ export async function updateStripeSubscriptionSchedule(input: {
 }) {
   return stripeRequest<StripeSubscriptionSchedule>(`/v1/subscription_schedules/${encodeURIComponent(input.scheduleId)}`, {
     end_behavior: 'release',
+    // Updating the existing phase and later entering the new phase have
+    // separate proration settings. Neither should adjust the current bill.
+    proration_behavior: 'none',
     metadata: input.metadata,
     phases: [
       {
         start_date: input.currentPeriodStart,
         end_date: input.currentPeriodEnd,
+        trial_end: input.currentTrialEnd,
         proration_behavior: 'none',
         items: [{ price: input.currentPriceId, quantity: 1 }],
       },
@@ -417,4 +536,94 @@ export function verifyStripeWebhookSignature(rawBody: string, signatureHeader: s
     const candidate = Buffer.from(expected, 'utf8')
     return received.length === candidate.length && timingSafeEqual(received, candidate)
   })
+}
+
+export function expireStripeCheckoutSession(sessionId: string) {
+  return stripeRequest<StripeCheckoutSession>(
+    `/v1/checkout/sessions/${encodeURIComponent(sessionId)}/expire`,
+    {},
+    { idempotencyKey: `nordklart-expire-${sessionId}` },
+  )
+}
+
+export async function retrieveStripeChargeInvoice(chargeId: string) {
+  const charge = await stripeRequest<{ invoice?: string | { id: string } | null }>(
+    `/v1/charges/${encodeURIComponent(chargeId)}`,
+  )
+  return typeof charge.invoice === 'string' ? charge.invoice : charge.invoice?.id ?? null
+}
+
+// A lost response from Checkout can leave a local reservation without a
+// provider ID. Reconcile by reading only. A partial list cannot prove that
+// one and only one session has the local reference.
+export async function reconcileCheckout(input: {
+  checkoutId: string
+  sessionId: string | null
+  customerId: string
+  companyId: string
+  planVersionId: string
+  kind: 'subscription' | 'addon' | 'one_time'
+  periodId: string | null
+  parentSubscriptionId?: string | null
+  priceId: string
+  currency: string
+  forAddonExpiry?: boolean
+}) {
+  type Snapshot = StripeCheckoutSession & {
+    client_reference_id: string
+    metadata: Record<string,string> | null
+    mode: string
+    payment_status: string
+    currency: string
+    automatic_tax?: { enabled: boolean; status: string | null }
+    tax_id_collection?: { enabled: boolean }
+    billing_address_collection?: string
+    line_items?: {has_more: boolean; data: {quantity:number; price?:{id:string}}[]}
+  }
+  let id = input.sessionId
+  if (!id) {
+    const query = new URLSearchParams({customer:input.customerId, limit:'100'})
+    for (let page=0; page<3; page++) {
+      const result = await stripeRequest<{data:Snapshot[];has_more:boolean}>(`/v1/checkout/sessions?${query}`)
+      for (const item of result.data) {
+        if (item.client_reference_id !== input.checkoutId && item.metadata?.nordklart_checkout_id !== input.checkoutId) continue
+        if (id || !item.id) return null
+        id = item.id
+      }
+      if (result.has_more === false) break
+      const last = result.data.at(-1)?.id
+      if (!last || page === 2 || result.has_more !== true) return null
+      query.set('starting_after', last)
+    }
+  }
+  if (!id) return null
+  const session = await stripeRequest<Snapshot>(`/v1/checkout/sessions/${encodeURIComponent(id)}?expand[]=line_items`)
+  const meta = session.metadata
+  if (session.id !== id || session.customer !== input.customerId ||
+      session.client_reference_id !== input.checkoutId ||
+      session.mode !== (input.kind === 'one_time' ? 'payment' : 'subscription') ||
+      meta?.nordklart_checkout_id !== input.checkoutId ||
+      meta.nordklart_company_id !== input.companyId ||
+      meta.nordklart_checkout_kind !== input.kind ||
+      meta.nordklart_plan_version_id !== input.planVersionId ||
+      (meta.nordklart_fiscal_period_id ?? null) !== input.periodId) return null
+
+  // A completed session or an asynchronous payment belongs to the webhook.
+  if (session.payment_status !== 'unpaid') return null
+  if (input.kind === 'addon' && meta.nordklart_parent_subscription_id != null &&
+      meta.nordklart_parent_subscription_id !== input.parentSubscriptionId) return null
+  if (session.status === 'expired' && input.kind !== 'addon') return {id,status:'expired' as const}
+  if (session.currency?.toLowerCase() !== input.currency.toLowerCase() ||
+      session.line_items?.has_more !== false || session.line_items.data.length !== 1 ||
+      session.line_items.data[0].quantity !== 1 || session.line_items.data[0].price?.id !== input.priceId) return null
+  if (session.status === 'expired') return {id,status:'expired' as const}
+  if (session.status !== 'open' || !session.url) return null
+  // Only resume links with the tax settings required for a new checkout.
+  // An obsolete add-on link must still be identifiable for cancellation.
+  if (!(input.kind === 'addon' && input.forAddonExpiry) &&
+      (session.automatic_tax?.enabled !== true || session.automatic_tax.status === 'failed' ||
+       session.tax_id_collection?.enabled !== true || session.billing_address_collection !== 'required')) return null
+  const expiresAt = input.kind === 'addon' && session.expires_at != null && Number.isSafeInteger(session.expires_at)
+    ? session.expires_at * 1000 : undefined
+  return {id,status:'open' as const,url:session.url, ...(expiresAt != null && { expiresAt })}
 }

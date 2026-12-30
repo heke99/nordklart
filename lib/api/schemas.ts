@@ -1,3 +1,8 @@
+import { deductionPriorUsageSchema } from '@/lib/invoices/rot-rut-rules'
+import { isRepresentationAccount } from '@/lib/vat/representation'
+import { salaryVacationRule, salarySupplement } from '@/lib/salary/defaults'
+import { roundOre, sumOre } from '@/lib/money'
+import { invalidSalaryAccount, salaryAccount } from '@/lib/salary/payment/employee-bank'
 import { z } from 'zod'
 import { normaliseSwish, isValidSwish } from '@/lib/payments/swish'
 import { isSaneDateString } from '@/lib/utils'
@@ -131,7 +136,7 @@ export const SupplierTypeSchema = z.enum([
 
 export const InvoiceStatusSchema = z.enum([
   'draft', 'sent', 'paid', 'partially_paid', 'overdue', 'cancelled', 'credited',
-  'disputed', 'collection_ready', 'written_off',
+  'disputed', 'collection_ready', 'written_off', 'financing_pending', 'assigned', 'pledged',
 ])
 
 export const InvoiceDocumentTypeSchema = z.enum([
@@ -277,6 +282,7 @@ export const CreateInvoiceItemSchema = z
     revenue_account: revenueAccount.nullable().optional(),
     // ROT/RUT-avdrag fields. deduction_amount is computed server-side.
     deduction_type: z.enum(['rot', 'rut']).nullable().optional(),
+    deduction_limit: z.number().positive().max(75000).multipleOf(0.01).nullable().optional(),
     labor_hours: z.number().nonnegative().nullable().optional(),
     work_type: z.string().max(64).nullable().optional(),
     housing_designation: z.string().max(128).nullable().optional(),
@@ -347,14 +353,28 @@ export const CreateInvoiceSchema = z.object({
   // present (enforced via rot-rut-rules.validateInvoice in the API).
   deduction_personnummer: z.string().max(20).optional(),
   deduction_housing_designation: z.string().max(128).optional(),
+  deduction_prior_usage: deductionPriorUsageSchema.optional(),
   // When true, save as an unnumbered draft: skip F-series allocation and the
   // invoice.created event until the user finalizes via POST /invoices/{id}/finalize
   // ("Granska och skapa"). An unnumbered draft is not yet an issued faktura
   // (ML 17 kap 24§), so it can be hard-deleted with no gap in the number series.
   save_as_draft: z.boolean().optional(),
   // Per-invoice öresavrundning toggle (display-only). Omitted → inherit company setting.
+  reminder_fee_agreed: z.boolean().optional(),
   ore_rounding: z.boolean().optional(),
   items: z.array(CreateInvoiceItemSchema).min(1, 'At least one item is required'),
+})
+
+// The v1 writers have their own line mapping and cannot yet persist claims.
+// Reject them before creating a full-price invoice, including in bulk.
+const unsupportedClaim = 'Create ROT/RUT invoices in the invoice editor, one invoice per buyer.'
+export const V1CreateInvoiceSchema = CreateInvoiceSchema.extend({
+  deduction_personnummer: z.literal('', { error: unsupportedClaim }).optional(),
+  deduction_prior_usage: z.never({ error: unsupportedClaim }).optional(),
+  items: z.array(CreateInvoiceItemSchema.safeExtend({
+    deduction_type: z.null({ error: unsupportedClaim }).optional(),
+    deduction_limit: z.null({ error: unsupportedClaim }).optional(),
+  })).min(1),
 })
 
 // Update an existing DRAFT invoice in place. Same shape as create minus draft creation flag.
@@ -535,7 +555,7 @@ export const UpdateRecurringScheduleSchema = z.object({
 
 export const MarkInvoicePaidSchema = z.object({
   payment_date: isoDate.optional(),
-  amount: z.number().positive().optional(),
+  amount: z.number().positive().refine(n => roundOre(n) === n, 'Ange belopp i hela ören').optional(),
   exchange_rate_difference: z.number().optional(),
   notes: z.string().optional(),
   lines: z.array(z.object({
@@ -549,6 +569,10 @@ export const MarkInvoicePaidSchema = z.object({
   // none of them are this payment. v1 callers must use a fresh
   // Idempotency-Key on the retry — the original is body-hash bound.
   force: z.boolean().optional(),
+}).superRefine(({ amount, lines }, ctx) => {
+  if (amount !== undefined && lines && amount !== sumOre(lines.map(l => l.debit_amount))) {
+    ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Beloppet stämmer inte med konteringsraderna' })
+  }
 })
 
 // ============================================================
@@ -556,7 +580,7 @@ export const MarkInvoicePaidSchema = z.object({
 // ============================================================
 
 export const CreateCustomerSchema = z.object({
-  name: z.string().min(1, 'Customer name is required'),
+  name: z.string().trim().min(1, 'Customer name is required'),
   customer_type: CustomerTypeSchema,
   email: z.string().email('Invalid email address').optional(),
   phone: z.string().optional(),
@@ -573,7 +597,7 @@ export const CreateCustomerSchema = z.object({
     .optional()
     .nullable(),
   language: z.enum(['sv', 'en']).optional(),
-  default_payment_terms: z.number().int().positive().optional(),
+  default_payment_terms: z.number().int().nonnegative().optional(),
   // Peppol participant identifier (elektronisk adress) för e-faktura,
   // t.ex. 0007:5566778899 (0007 = svenskt organisationsnummer-schema).
   peppol_id: z
@@ -585,7 +609,10 @@ export const CreateCustomerSchema = z.object({
   notes: z.string().optional(),
 })
 
-export const UpdateCustomerSchema = CreateCustomerSchema.partial()
+export const UpdateCustomerSchema = CreateCustomerSchema.partial().extend({
+  archived_at: z.null().optional(),
+  email: CreateCustomerSchema.shape.email.or(z.literal('').transform(() => null)).nullable(),
+})
 
 // ============================================================
 // Supplier schemas
@@ -608,8 +635,8 @@ export const CreateSupplierSchema = z.object({
   bank_account: z.string().optional(),
   iban: z.string().optional(),
   bic: z.string().optional(),
-  default_expense_account: accountNumber.optional(),
-  default_payment_terms: z.number().int().positive().optional(),
+  default_expense_account: accountNumber.nullable().optional(),
+  default_payment_terms: z.number().int().nonnegative().optional(),
   default_currency: CurrencySchema.nullable().optional(),
   notes: z.string().optional(),
 })
@@ -621,6 +648,9 @@ export const UpdateSupplierSchema = CreateSupplierSchema.partial()
 // ============================================================
 
 export const CreateSupplierInvoiceItemSchema = z.object({
+  accrual_period_start: saneIsoDate.nullable().optional(),
+  accrual_period_end: saneIsoDate.nullable().optional(),
+  accrual_balance_account: z.string().regex(/^17\d{2}$/, 'Ange ett balanskonto i 17-serien.').nullable().optional(),
   description: z.string().min(1, 'Item description is required'),
   amount: z.number().optional(),
   account_number: accountNumber,
@@ -645,6 +675,20 @@ export const CreateSupplierInvoiceItemSchema = z.object({
   quantity: z.number().optional(),
   unit: z.string().optional(),
   unit_price: z.number().optional(),
+}).superRefine((item, ctx) => {
+  const start = item.accrual_period_start
+  const end = item.accrual_period_end
+  if (!start && !end && !item.accrual_balance_account) return
+  if (!start && !end) {
+    ctx.addIssue({ code: 'custom', path: ['accrual_period_start'], message: 'Ange start- och slutdatum för periodiseringen.' })
+    return
+  }
+  if ((start && !isSaneDateString(start)) || (end && !isSaneDateString(end))) return
+  validateAccrualPeriod(item, ctx)
+  const amount = item.amount ?? (item.quantity ?? 1) * (item.unit_price ?? 0)
+  if (!/^[4-8]\d{3}$/.test(item.account_number) || !(amount > 0) || isRepresentationAccount(item.account_number)) {
+    ctx.addIssue({ code: 'custom', path: ['account_number'], message: 'Periodisering kräver en positiv kostnadsrad utan representation.' })
+  }
 }).refine(
   (item) => {
     if (item.vat_amount == null) return true
@@ -652,7 +696,7 @@ export const CreateSupplierInvoiceItemSchema = z.object({
       ? item.amount
       : (item.quantity ?? 1) * (item.unit_price ?? 0)
     const vatRate = item.vat_rate ?? 0.25
-    const maxVat = Math.round(lineTotal * vatRate * 100) / 100
+    const maxVat = roundOre(lineTotal * vatRate)
     // 1-öre tolerance covers POS rounding; anything beyond is an upstream bug
     // or a client trying to inflate 2641 debit beyond the statutory ceiling.
     return item.vat_amount <= maxVat + 0.01
@@ -665,12 +709,14 @@ export const CreateSupplierInvoiceItemSchema = z.object({
 
 export const CreateSupplierInvoiceSchema = z.object({
   supplier_id: uuid,
-  supplier_invoice_number: z.string().min(1, 'Supplier invoice number is required'),
-  invoice_date: isoDate,
-  due_date: isoDate,
-  delivery_date: optionalIsoDate,
+  supplier_invoice_number: z.string().trim().min(1, 'Supplier invoice number is required'),
+  invoice_date: saneIsoDate,
+  due_date: saneIsoDate,
+  delivery_date: saneIsoDate.or(z.literal('')).transform(v => v || undefined).optional(),
   currency: CurrencySchema.optional(),
   exchange_rate: z.number().positive().optional(),
+  exchange_rate_date: saneIsoDate.optional(),
+  exchange_rate_source: z.enum(['manual', 'riksbanken']).optional(),
   vat_treatment: VatTreatmentSchema.optional(),
   reverse_charge: z.boolean().optional(),
   // Why the purchase is reverse charged. Drives the basbelopp account series
@@ -690,17 +736,37 @@ export const CreateSupplierInvoiceSchema = z.object({
   paid_with_private_funds: z.boolean().optional(),
   // For paid_with_private_funds: the date the owner paid out-of-pocket.
   // Defaults to invoice_date (common for kvitto where the two coincide).
-  payment_date: isoDate.optional(),
+  payment_date: saneIsoDate.optional(),
   // Acknowledge the duplicate-payment-reference guard: another open invoice
   // from the same supplier already carries this OCR/reference. The user has
   // reviewed both and confirmed they are genuinely distinct invoices.
   allow_duplicate_reference: z.boolean().optional(),
-  // Number of participants for representation (BAS 6070-6079) items. When
-  // provided, the input-VAT deduction is capped at 300 kr/person underlag
-  // (ML 13 kap 27 §) — the excess VAT books as a cost. When omitted and
-  // representation items exist, a review warning is returned instead.
+  // One occasion per receipt. No automatic full deduction on missing headcount.
   representation_persons: z.number().int().positive().max(10000).optional(),
   items: z.array(CreateSupplierInvoiceItemSchema).min(1, 'At least one item is required'),
+}).superRefine((body, ctx) => {
+  body.items.forEach((row, index) => {
+    const start = row.accrual_period_start
+    const end = row.accrual_period_end
+    if (!start || !end || !isSaneDateString(start) || !isSaneDateString(end) || start > end) return
+    const rate = (body.currency ?? 'SEK') === 'SEK' ? 1 : body.exchange_rate
+    const amount = roundOre(row.amount ?? (row.quantity ?? 1) * (row.unit_price ?? 0))
+    if (!rate || roundOre(amount * rate) < countCalendarMonths(start, end) / 100) {
+      ctx.addIssue({ code: 'custom', path: ['items', index], message: 'Ange valutakurs och minst ett öre per månad.' })
+    }
+  })
+  const rows = body.items.filter(row => isRepresentationAccount(row.account_number))
+  if (!rows.length) return
+  if (!body.representation_persons) {
+    ctx.addIssue({ code: 'custom', path: ['representation_persons'], message: 'Ange antal deltagare vid representation.' })
+  }
+  if (body.reverse_charge || (body.currency && body.currency !== 'SEK' && !body.exchange_rate)) {
+    ctx.addIssue({ code: 'custom', path: ['currency'], message: 'Representation kräver känd kurs och stöder inte omvänd moms här.' })
+  }
+  if (rows.some(row => ![0, 0.06, 0.12, 0.25].includes(row.vat_rate ?? 0.25) ||
+    (row.amount ?? (row.quantity ?? 1) * (row.unit_price ?? 0)) <= 0)) {
+    ctx.addIssue({ code: 'custom', path: ['items'], message: 'Kontrollera belopp och svensk momssats för representation.' })
+  }
 })
 
 export const MarkSupplierInvoicePaidSchema = z.object({
@@ -725,10 +791,10 @@ export const MarkSupplierInvoicePaidSchema = z.object({
 })
 
 export const UpdateSupplierInvoiceSchema = z.object({
-  supplier_invoice_number: z.string().min(1).optional(),
-  invoice_date: isoDate.optional(),
-  due_date: isoDate.optional(),
-  delivery_date: optionalIsoDate,
+  supplier_invoice_number: z.string().trim().min(1).optional(),
+  invoice_date: saneIsoDate.optional(),
+  due_date: saneIsoDate.optional(),
+  delivery_date: saneIsoDate.or(z.literal('')).transform(v => v || undefined).optional(),
   payment_reference: z.string().optional(),
   notes: z.string().optional(),
 })
@@ -752,7 +818,7 @@ export const CreateJournalEntryLineSchema = z.object({
 
 export const CreateJournalEntrySchema = z.object({
   fiscal_period_id: uuid,
-  entry_date: isoDate,
+  entry_date: saneIsoDate,
   description: z.string().min(1, 'Description is required'),
   source_type: JournalEntrySourceTypeSchema.default('manual'),
   source_id: z.string().optional(),
@@ -794,7 +860,7 @@ export const RecordateJournalEntrySchema = z.object({
  */
 export const CreateTransactionSchema = z.object({
   date: saneIsoDate,
-  description: z.string().min(1, 'Description is required').max(500),
+  description: z.string().trim().min(1, 'Description is required').max(500),
   amount: z.number().refine((n) => n !== 0, 'Amount must not be zero'),
   currency: CurrencySchema,
   category: TransactionCategorySchema.optional(),
@@ -1050,6 +1116,7 @@ export const CreateTransactionFromDocumentSchema = z.object({
 })
 
 export const MatchSupplierInvoiceSchema = z.object({
+  amount_in_invoice_currency: z.number().positive().optional(),
   supplier_invoice_id: uuid,
   // Same purpose as MatchInvoiceSchema.lines — user-edited rows override
   // the default 2440-clearing / cash booking. Route validates balance and
@@ -1078,7 +1145,7 @@ export const UpdateSettingsSchema = z.object({
   country: z.string().optional(),
   f_skatt: z.boolean().optional(),
   vat_registered: z.boolean().optional(),
-  vat_number: z.string().regex(/^SE\d{12}$/, 'Momsregistreringsnummer måste vara SE följt av 12 siffror').nullable().optional(),
+  vat_number: z.string().regex(/^SE\d{10}01$/, 'Momsregistreringsnummer måste vara SE följt av 10 siffror och 01').nullable().optional(),
   moms_period: MomsPeriodSchema.nullable().optional(),
   // Blandad verksamhet — proportionell avdragsrätt för ingående moms
   // (ML 13 kap 29 §). 100 = full avdragsrätt (default).
@@ -1094,7 +1161,7 @@ export const UpdateSettingsSchema = z.object({
   tax_contact_phone: z.string().max(40).nullable().optional(),
   tax_contact_email: z.string().email().nullable().optional().or(z.literal('')),
   fiscal_year_start_month: z.number().int().min(1).max(12).optional(),
-  preliminary_tax_monthly: z.number().nullable().optional(),
+  preliminary_tax_monthly: z.number().nonnegative().max(999999999999.99).multipleOf(0.01).nullable().optional(),
   bank_name: z.string().max(100, 'Banknamn får vara max 100 tecken').optional(),
   clearing_number: z.string().regex(/^\d{4,5}$/, 'Clearingnummer måste vara 4-5 siffror').optional().or(z.literal('')),
   account_number: z.string().regex(/^\d{6,12}$/, 'Kontonummer måste vara 6-12 siffror').optional().or(z.literal('')),
@@ -1123,12 +1190,14 @@ export const UpdateSettingsSchema = z.object({
   accounting_method: AccountingMethodSchema.optional(),
   invoice_prefix: z.string().nullable().optional(),
   next_invoice_number: z.number().int().positive().optional(),
-  invoice_default_days: z.number().int().positive().optional(),
+  invoice_default_days: z.number().int().nonnegative().optional(),
   invoice_default_notes: z.string().nullable().optional(),
+  default_our_reference: z.string().trim().nullable().optional(),
   phone: z.string().optional(),
   email: z.string().email().optional().or(z.literal('')),
   website: z.string().optional().or(z.literal('')),
   pays_salaries: z.boolean().optional(),
+  vat_base_over_40m: z.boolean().optional(),
   sector_slug: z.string().nullable().optional(),
   // Bookkeeping lock
   bookkeeping_locked_through: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ogiltigt datumformat (YYYY-MM-DD)').nullable().optional(),
@@ -1139,8 +1208,10 @@ export const UpdateSettingsSchema = z.object({
   // values; values are single uppercase letters A–Z. Read by the engine
   // (`createDraftEntry`) when no explicit voucher_series is passed, with a
   // fallback to 'A' for unknown keys.
+  salary_vacation_rule: salaryVacationRule.optional(),
+  salary_semestertillagg_rate: salarySupplement.optional(),
   default_voucher_series_per_source_type: z
-    .record(
+    .partialRecord(
       JournalEntrySourceTypeSchema,
       z.string().regex(/^[A-Z]$/, 'Verifikationsserie måste vara en bokstav A–Z'),
     )
@@ -1231,8 +1302,8 @@ export const CreateMappingRuleSchema = z.object({
   mcc_codes: z.array(z.string()).optional(),
   merchant_pattern: z.string().optional(),
   description_pattern: z.string().optional(),
-  amount_min: z.number().optional(),
-  amount_max: z.number().optional(),
+  amount_min: z.number().nonnegative().optional(),
+  amount_max: z.number().nonnegative().optional(),
   debit_account: accountNumber,
   credit_account: accountNumber,
   vat_treatment: z.string().optional(),
@@ -1240,7 +1311,10 @@ export const CreateMappingRuleSchema = z.object({
   default_private: z.boolean().optional(),
   requires_review: z.boolean().optional(),
   confidence_score: z.number().min(0).max(1).optional(),
-})
+}).refine(
+  ({ amount_min, amount_max }) => amount_min == null || amount_max == null || amount_min <= amount_max,
+  { path: ['amount_max'], message: 'Maxbeloppet får inte vara lägre än minimibeloppet.' },
+)
 
 export const EvaluateMappingRulesSchema = z.union([
   z.object({ transaction_id: uuid }),
@@ -1255,9 +1329,9 @@ export const EvaluateMappingRulesSchema = z.union([
 // ============================================================
 
 export const CreateDeadlineSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  due_date: isoDate,
-  due_time: timeString.nullish(),
+  title: z.string().trim().min(1, 'Title is required'),
+  due_date: saneIsoDate,
+  due_time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/, 'Expected HH:MM or HH:MM:SS').nullish(),
   deadline_type: DeadlineTypeSchema,
   priority: DeadlinePrioritySchema.nullish(),
   customer_id: uuid.nullish(),
@@ -1268,6 +1342,9 @@ export const CreateDeadlineSchema = z.object({
   linked_report_type: z.string().nullish(),
   linked_report_period: z.record(z.string(), z.unknown()).nullish(),
 })
+
+export const UpdateDeadlineSchema = CreateDeadlineSchema.omit({ source: true }).partial()
+  .refine(body => Object.keys(body).length > 0, 'No deadline fields supplied')
 
 // ============================================================
 // Account schemas
@@ -1404,7 +1481,10 @@ export const EventsQuerySchema = z.object({
 // ============================================================
 
 export const PendingOperationsQuerySchema = z.object({
-  status: z.enum(['pending', 'committed', 'rejected']).default('pending'),
+  status: z.enum(['pending', 'committed', 'rejected', 'failed', 'superseded']).default('pending'),
+  conversation: z.string().uuid().optional(),
+  operation: z.string().uuid().optional(),
+  source: z.enum(['all', 'agent', 'automation', 'high_risk']).default('all'),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().nonnegative().default(0),
 })
@@ -1424,11 +1504,11 @@ export const VoucherGapQuerySchema = z.object({
 
 export const SaveGapExplanationSchema = z.object({
   fiscal_period_id: uuid,
-  voucher_series: z.string().default('A'),
+  voucher_series: z.string().regex(/^[A-Z]$/).default('A'),
   gap_start: z.number().int().positive(),
   gap_end: z.number().int().positive(),
-  explanation: z.string().min(1).max(500),
-})
+  explanation: z.string().trim().min(1).max(500),
+}).refine(row => row.gap_end >= row.gap_start, { path: ['gap_end'], message: 'Ogiltigt intervall.' })
 
 // ============================================================
 // Opening balance import schemas
@@ -1449,7 +1529,7 @@ export const OpeningBalanceExecuteSchema = z.object({
 
 const ImportedCustomerRowSchema = z.object({
   row_index: z.number().int(),
-  name: z.string().min(1),
+  name: z.string().trim().min(1),
   customer_type: CustomerTypeSchema,
   org_number: z.string().nullable(),
   email: z.string().nullable(),
@@ -1461,6 +1541,7 @@ const ImportedCustomerRowSchema = z.object({
   country: z.string(),
   vat_number: z.string().nullable(),
   default_payment_terms: z.number().int().min(0).max(365),
+  defaulted_fields: z.array(z.enum(['customer_type', 'country', 'default_payment_terms'])).optional(),
   notes: z.string().nullable(),
 })
 
@@ -1471,7 +1552,7 @@ export const CustomerImportExecuteSchema = z.object({
 
 const ImportedSupplierRowSchema = z.object({
   row_index: z.number().int(),
-  name: z.string().min(1),
+  name: z.string().trim().min(1),
   supplier_type: SupplierTypeSchema,
   org_number: z.string().nullable(),
   email: z.string().nullable(),
@@ -1528,34 +1609,62 @@ const EmployeeSchemaBase = z.object({
   first_name: z.string().min(1).max(200),
   last_name: z.string().min(1).max(200),
   personnummer: z.string().regex(/^\d{12}$/, 'Personnummer måste vara 12 siffror (ÅÅÅÅMMDDNNNN)'),
-  employment_type: EmploymentTypeSchema.default('employee'),
+  employment_type: EmploymentTypeSchema,
   employment_start: isoDate,
   employment_end: isoDate.optional(),
-  employment_degree: z.number().min(1).max(100).default(100),
-  salary_type: SalaryTypeSchema.default('monthly'),
+  employment_degree: z.number().min(1).max(100),
+  salary_type: SalaryTypeSchema,
   monthly_salary: z.number().nonnegative().optional(),
   hourly_rate: z.number().nonnegative().optional(),
   tax_table_number: z.number().int().min(29).max(42).optional(),
-  tax_column: z.number().int().min(1).max(6).default(1),
+  tax_column: z.number().int().min(1).max(6),
   tax_municipality: z.string().max(100).optional(),
-  is_sidoinkomst: z.boolean().default(false),
-  f_skatt_status: FSkattStatusSchema.default('a_skatt'),
+  is_sidoinkomst: z.boolean(),
+  f_skatt_status: FSkattStatusSchema,
   clearing_number: z.string().max(10).optional(),
   bank_account_number: z.string().max(20).optional(),
-  vacation_rule: VacationRuleSchema.default('procentregeln'),
-  vacation_days_per_year: z.number().int().min(25).max(40).default(25),
-  semestertillagg_rate: z.number().min(0).max(0.05).default(0.0043),
+  vacation_rule: VacationRuleSchema,
+  vacation_days_per_year: z.number().int().min(25).max(40),
+  semestertillagg_rate: z.number().min(0).max(0.05),
   email: z.string().email().optional(),
   phone: z.string().max(20).optional(),
   address_line1: z.string().max(200).optional(),
   postal_code: z.string().max(10).optional(),
   city: z.string().max(100).optional(),
-  vaxa_stod_eligible: z.boolean().default(false),
+  vaxa_stod_eligible: z.boolean(),
   vaxa_stod_start: isoDate.optional(),
   vaxa_stod_end: isoDate.optional(),
 })
 
-export const CreateEmployeeSchema = EmployeeSchemaBase.superRefine((data, ctx) => {
+// In Zod 4 defaults survive partial(). Apply them only on creation, so a
+// bank-only PATCH cannot reset salary type, tax, employment or vacation fields.
+const EmployeeCreateBase = EmployeeSchemaBase.extend({
+  employment_type: EmployeeSchemaBase.shape.employment_type.default('employee'),
+  employment_degree: EmployeeSchemaBase.shape.employment_degree.default(100),
+  salary_type: EmployeeSchemaBase.shape.salary_type.default('monthly'),
+  tax_column: EmployeeSchemaBase.shape.tax_column.default(1),
+  is_sidoinkomst: EmployeeSchemaBase.shape.is_sidoinkomst.default(false),
+  f_skatt_status: EmployeeSchemaBase.shape.f_skatt_status.default('a_skatt'),
+  vacation_rule: EmployeeSchemaBase.shape.vacation_rule.optional(),
+  vacation_days_per_year: EmployeeSchemaBase.shape.vacation_days_per_year.default(25),
+  semestertillagg_rate: EmployeeSchemaBase.shape.semestertillagg_rate.optional(),
+  vaxa_stod_eligible: EmployeeSchemaBase.shape.vaxa_stod_eligible.default(false),
+})
+
+function checkEmployeeBank(
+  data: { clearing_number?: string | null; bank_account_number?: string | null },
+  ctx: z.RefinementCtx
+) {
+  const { clearing_number: clearing, bank_account_number: account } = data
+  if (clearing === undefined && account === undefined) return
+  if (clearing === null && account === null) return
+  if (!salaryAccount(clearing, account)) {
+    ctx.addIssue({ code: 'custom', message: invalidSalaryAccount, path: ['bank_account_number'] })
+  }
+}
+
+export const CreateEmployeeSchema = EmployeeCreateBase.superRefine((data, ctx) => {
+  checkEmployeeBank(data, ctx)
   // Salary amount required based on salary_type
   if (data.salary_type === 'monthly' && (data.monthly_salary === undefined || data.monthly_salary === null || data.monthly_salary <= 0)) {
     ctx.addIssue({
@@ -1617,7 +1726,17 @@ export const CreateEmployeeSchema = EmployeeSchemaBase.superRefine((data, ctx) =
   }
 })
 
-export const UpdateEmployeeSchema = EmployeeSchemaBase.partial().superRefine((data, ctx) => {
+export const UpdateEmployeeSchema = EmployeeSchemaBase.extend({
+  clearing_number: EmployeeSchemaBase.shape.clearing_number.nullable(),
+  bank_account_number: EmployeeSchemaBase.shape.bank_account_number.nullable(),
+  employment_end: EmployeeSchemaBase.shape.employment_end.nullable(),
+  email: EmployeeSchemaBase.shape.email.nullable(),
+  phone: EmployeeSchemaBase.shape.phone.nullable(),
+  address_line1: EmployeeSchemaBase.shape.address_line1.nullable(),
+  postal_code: EmployeeSchemaBase.shape.postal_code.nullable(),
+  city: EmployeeSchemaBase.shape.city.nullable(),
+}).partial().superRefine((data, ctx) => {
+  checkEmployeeBank(data, ctx)
   // Only validate salary when salary_type is being changed in this update
   if (data.salary_type === 'monthly' && data.monthly_salary !== undefined && data.monthly_salary <= 0) {
     ctx.addIssue({
@@ -1730,8 +1849,8 @@ export const UpdateEmployeeBenefitSchema = z.object({
 export const CreateSalaryRunSchema = z.object({
   period_year: z.number().int().min(2020).max(2100),
   period_month: z.number().int().min(1).max(12),
-  payment_date: isoDate,
-  voucher_series: z.string().regex(/^[A-Z]$/, 'Verifikationsserie måste vara en bokstav A–Z').default('A'),
+  payment_date: z.iso.date(),
+  voucher_series: z.string().regex(/^[A-Z]$/, 'Verifikationsserie måste vara en bokstav A–Z').optional(),
   notes: z.string().max(2000).optional(),
 })
 
@@ -1756,7 +1875,15 @@ export const CreateSalaryLineItemSchema = z.object({
   sort_order: z.number().int().default(0),
 })
 
-export const UpdateSalaryLineItemSchema = CreateSalaryLineItemSchema.partial().omit({ salary_run_employee_id: true })
+// Do not apply create defaults when only the amount or description changes.
+export const UpdateSalaryLineItemSchema = CreateSalaryLineItemSchema.omit({ salary_run_employee_id: true }).extend({
+  is_taxable: z.boolean(),
+  is_avgift_basis: z.boolean(),
+  is_vacation_basis: z.boolean(),
+  is_gross_deduction: z.boolean(),
+  is_net_deduction: z.boolean(),
+  sort_order: z.number().int(),
+}).partial()
 
 // ── Absence (frånvaro) per-day records ──────────────────────────────
 //
@@ -1777,7 +1904,7 @@ export const AbsenceTypeSchema = z.enum([
 ])
 
 export const UpsertAbsenceDaySchema = z.object({
-  absence_date: isoDate,
+  absence_date: z.iso.date(),
   absence_type: AbsenceTypeSchema,
   hours: z.number().positive().max(24).default(8),
   notes: z.string().max(2000).optional(),
@@ -1801,15 +1928,15 @@ export const AbsenceRangeQuerySchema = z.object({
 
 export const UpsertWorkedDaySchema = z
   .object({
-    work_date: isoDate,
+    work_date: z.iso.date(),
     hours: z.number().positive().max(24).default(8),
     notes: z.string().max(2000).optional(),
     salary_run_employee_id: uuid.optional(),
     // Optional shift window. Feeds the shift-premium engine — without explicit
     // times, the engine assumes a default 08:00–17:00 day shift. Either both
     // fields are provided or neither.
-    start_time: timeString.optional(),
-    end_time: timeString.optional(),
+    start_time: z.iso.time().optional(),
+    end_time: z.iso.time().optional(),
   })
   .refine(
     (data) => (data.start_time == null && data.end_time == null) || (data.start_time != null && data.end_time != null),
@@ -1831,14 +1958,14 @@ export const BatchUpsertWorkedDaysSchema = z
   .object({
     // 100-row sanity cap: typical use is one pay period (~22 weekdays). A larger
     // value usually indicates the caller is iterating wrong.
-    dates: z.array(isoDate).min(1).max(100),
+    dates: z.array(z.iso.date()).min(1).max(100),
     hours: z.number().positive().max(24).default(8),
     notes: z.string().max(2000).optional(),
     salary_run_employee_id: uuid.optional(),
     // Optional shift window applied to every date in the batch. Pair both or
     // neither; same fallback behaviour as the single-row endpoint.
-    start_time: timeString.optional(),
-    end_time: timeString.optional(),
+    start_time: z.iso.time().optional(),
+    end_time: z.iso.time().optional(),
   })
   .refine(
     (data) => (data.start_time == null && data.end_time == null) || (data.start_time != null && data.end_time != null),
@@ -2016,7 +2143,7 @@ const SALARY_OVERRIDE_MAX = 10_000_000
 
 export const SalaryEmployeeOverrideSchema = z
   .object({
-    tax_withheld_override: z.number().nonnegative().max(SALARY_OVERRIDE_MAX).nullable().optional(),
+    tax_withheld_override: z.number().int().nonnegative().max(SALARY_OVERRIDE_MAX).nullable().optional(),
     avgifter_amount_override: z.number().nonnegative().max(SALARY_OVERRIDE_MAX).nullable().optional(),
     avgifter_basis_override: z.number().nonnegative().max(SALARY_OVERRIDE_MAX).nullable().optional(),
     reason: z.string().min(1).max(500).nullable().optional(),

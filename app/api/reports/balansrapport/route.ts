@@ -13,21 +13,21 @@ export const GET = withRouteContext('reports.balansrapport', async (request, ctx
     return errorResponseFromCode('REPORT_PERIOD_REQUIRED', log, { requestId })
   }
 
-  const { data: period } = await supabase
+  const { data: period, error: periodError } = await supabase
     .from('fiscal_periods')
     .select('period_start, period_end')
     .eq('id', periodId)
     .eq('company_id', companyId)
     .single()
 
-  let range: { fromDate?: string; toDate?: string } = {}
-  if (period) {
-    const parsed = parseReportDateRange(searchParams, period)
-    if (!parsed.ok) {
-      return NextResponse.json({ error: parsed.error }, { status: 400 })
-    }
-    range = parsed.range
+  if (periodError || !period) {
+    return errorResponseFromCode('REPORT_GENERATION_FAILED', log, { requestId, reason: periodError?.message })
   }
+  const parsed = parseReportDateRange(searchParams, period)
+  if (!parsed.ok) {
+    return errorResponseFromCode('VALIDATION_ERROR', log, { requestId, messageSv: parsed.error })
+  }
+  const range = parsed.range
 
   try {
     const result = await generateBalansrapport(supabase, companyId, periodId, range)

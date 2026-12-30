@@ -1,3 +1,9 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { validateOcrReference } from '@/lib/bankgiro/luhn'
+import { SKATTEKONTO_BANKGIRO } from '@/lib/skatteverket/skattekonto-ocr'
+
+import { invalidSalaryAccount, salaryAccount } from './employee-bank'
+
 /**
  * Bankgirot LB-fil (Leverantörsbetalningar) generator for salary batch payments.
  *
@@ -71,13 +77,14 @@ export function generateBgLb(
   }
 
   const paymentDateYyMmDd = toYyMmDd(options.paymentDate)
-  const todayYyMmDd = toYyMmDd(new Date().toISOString().slice(0, 10))
+  const todayYyMmDd = toYyMmDd(stockholmToday())
 
-  const positivePayments = employees.filter((e) => e.netSalary > 0)
-  const totalAmountOre = positivePayments.reduce(
-    (sum, e) => sum + Math.round(e.netSalary * 100),
-    0
-  )
+  if (employees.some(e => !Number.isFinite(e.netSalary))) {
+    throw new Error('Ogiltigt lönebelopp i betalfilen.')
+  }
+  const positivePayments = employees.filter(e => e.netSalary > 0)
+    .map(employee => ({ employee, amountOre: paymentOre(employee.netSalary) }))
+  const totalAmountOre = positivePayments.reduce((sum, item) => sum + item.amountOre, 0)
 
   const records: string[] = []
 
@@ -111,12 +118,11 @@ export function generateBgLb(
   // Pos 42-53: Amount in öre (12 digits, right-justified, zero-padded)
   // Pos 54-59: Payment date YYMMDD
   // Pos 60-80: Free reference / period label (21 chars)
-  for (const emp of positivePayments) {
-    const { clearing4, accountWithSwedbankPrefix } = encodeReceiverAccount(
-      emp.clearingNumber,
-      emp.bankAccountNumber
-    )
-    const amountOre = Math.round(emp.netSalary * 100)
+  for (const { employee: emp, amountOre } of positivePayments) {
+    const bank = salaryAccount(emp.clearingNumber, emp.bankAccountNumber)
+    if (!bank) throw new Error(invalidSalaryAccount)
+    const clearing4 = bank.clearing.slice(0, 4)
+    const accountWithSwedbankPrefix = bank.clearing.slice(4) + bank.account
     const reference = `Lon ${options.periodLabel}`
 
     records.push(
@@ -196,14 +202,15 @@ export function generateBankgiroPaymentBgLb(
   if (!/^\d{7,8}$/.test(receiverBg)) {
     throw new Error(`Ogiltigt mottagar-bankgiro: ${payment.receiverBankgiro}`)
   }
-  const ocrDigits = payment.ocr.replace(/\D/g, '')
-  if (ocrDigits.length === 0 || ocrDigits.length > 25) {
-    throw new Error(`Ogiltigt OCR-nummer: ${payment.ocr}`)
+  const ocrDigits = payment.ocr.trim()
+  if (!validateOcrReference(ocrDigits)
+      || (receiverBg === stripBgFormat(SKATTEKONTO_BANKGIRO) && ocrDigits.length !== 13)) {
+    throw new Error('Ogiltigt OCR-nummer.')
   }
 
   const paymentDateYyMmDd = toYyMmDd(options.paymentDate)
-  const todayYyMmDd = toYyMmDd(new Date().toISOString().slice(0, 10))
-  const amountOre = Math.round(payment.amount * 100)
+  const todayYyMmDd = toYyMmDd(stockholmToday())
+  const amountOre = paymentOre(payment.amount)
 
   const records: string[] = []
 
@@ -270,10 +277,23 @@ function stripBgFormat(bg: string): string {
   return bg.replace(/[-\s]/g, '')
 }
 
+// TK14, TK54 and TK29 have unsigned 12-digit fields. Never strip a
+// sign or silently round an invalid value to a different payment.
+function paymentOre(amount: number): number {
+  const ore = Math.round(amount * 100)
+  if (!Number.isSafeInteger(ore) || ore <= 0 || ore > 999_999_999_999 || ore / 100 !== amount) {
+    throw new Error('Ogiltigt betalningsbelopp. Ange ett positivt belopp i hela ören som ryms i betalfilen.')
+  }
+  return ore
+}
+
 /** Convert YYYY-MM-DD to YYMMDD. */
 function toYyMmDd(isoDate: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
-  if (!m) throw new Error(`Ogiltigt datum: ${isoDate}`)
+  const date = new Date(isoDate + 'T00:00:00Z')
+  if (!m || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) {
+    throw new Error(`Ogiltigt datum: ${isoDate}`)
+  }
   return m[1].slice(2) + m[2] + m[3]
 }
 
@@ -301,47 +321,4 @@ function padText(value: string, length: number): string {
 function pad(value: string, length: number): string {
   if (value.length > length) return value.slice(0, length)
   return value.padEnd(length, ' ')
-}
-
-/**
- * Bankgirot encodes 4-digit clearings directly. Swedbank uses 5-digit clearings
- * (8xxx-x); the 5th digit is moved to the leading position of the account field.
- *
- * For 5-digit clearings starting with "8": digits 1-4 go to the clearing field,
- * the 5th digit becomes the first digit of the 10-position account field.
- *
- * Nordea Personkonto with 11-digit account number: the displayed account
- * already includes the 4-digit clearing as its leading digits (e.g. clearing
- * 1708 + account 17082042825). The 10-digit BG-LB account field cannot fit
- * 11 digits, so we strip the redundant clearing prefix and zero-pad the
- * remaining 7 digits to 10. The receiving bank reconstructs the full
- * personkonto from clearing + account.
- */
-function encodeReceiverAccount(
-  clearingInput: string,
-  accountInput: string
-): { clearing4: string; accountWithSwedbankPrefix: string } {
-  const clearing = clearingInput.replace(/\D/g, '')
-  const account = accountInput.replace(/\D/g, '')
-
-  if (clearing.length === 4) {
-    // Nordea Personkonto: account is 11 digits and starts with the clearing.
-    // Strip the redundant clearing prefix so it fits the 10-digit account field.
-    if (account.length === 11 && account.startsWith(clearing)) {
-      return { clearing4: clearing, accountWithSwedbankPrefix: account.slice(4) }
-    }
-    return { clearing4: clearing, accountWithSwedbankPrefix: account }
-  }
-
-  if (clearing.length === 5 && clearing.startsWith('8')) {
-    // Swedbank: keep 4 leading digits in clearing field, prepend 5th digit to account.
-    return {
-      clearing4: clearing.slice(0, 4),
-      accountWithSwedbankPrefix: clearing.slice(4) + account,
-    }
-  }
-
-  throw new Error(
-    `Ogiltigt clearingnummer: ${clearingInput} (förväntat 4 siffror, eller 5 siffror som börjar med 8 för Swedbank)`
-  )
 }

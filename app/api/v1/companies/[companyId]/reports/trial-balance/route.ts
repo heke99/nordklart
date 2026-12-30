@@ -9,18 +9,22 @@
 
 import { z } from 'zod'
 import { ok } from '@/lib/api/v1/response'
+import { reportQueries } from '@/lib/api/v1/report-contracts'
 import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { loadPeriodFromQuery, safeGenerate } from '@/lib/api/v1/report-period'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 
 const TrialBalanceRow = z.object({
-  account: z.string(),
+  account_number: z.string(),
+  account_class: z.number(),
   account_name: z.string(),
-  opening_balance: z.number(),
+  opening_debit: z.number(),
+  opening_credit: z.number(),
   period_debit: z.number(),
   period_credit: z.number(),
-  closing_balance: z.number(),
+  closing_debit: z.number(),
+  closing_credit: z.number(),
 })
 
 const TrialBalanceResponse = z.object({
@@ -50,7 +54,8 @@ registerEndpoint({
     response: {
       data: {
         rows: [
-          { account: '1930', account_name: 'Företagskonto', opening_balance: 100000, period_debit: 25000, period_credit: 18000, closing_balance: 107000 },
+          { account_number: '1930', account_class: 1, account_name: 'Företagskonto', opening_debit: 0, opening_credit: 0, period_debit: 25000, period_credit: 0, closing_debit: 25000, closing_credit: 0 },
+          { account_number: '3010', account_class: 3, account_name: 'Försäljning', opening_debit: 0, opening_credit: 0, period_debit: 0, period_credit: 25000, closing_debit: 0, closing_credit: 25000 },
         ],
         totalDebit: 25000,
         totalCredit: 25000,
@@ -64,6 +69,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
+  request: { query: reportQueries['trial-balance'] },
   response: { success: TrialBalanceResponse },
 })
 

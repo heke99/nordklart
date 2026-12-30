@@ -17,7 +17,7 @@ export interface ReminderEmailData {
   interestFromDate: string
   interestDays: number
   reminderFee: number
-  totalDue: number        // invoice.total + interestAmount + reminderFee
+  totalDue: number        // invoice.remaining_amount + interestAmount + reminderFee
 }
 
 // Reminder level configurations
@@ -149,6 +149,8 @@ export function generateReminderEmailHtml(data: ReminderEmailData): string {
             <td style="padding: 8px 0; color: #666; font-size: 14px;">Ursprungligt belopp:</td>
             <td style="padding: 8px 0; text-align: right; font-weight: 500;">${formatCurrency(invoice.total, invoice.currency)}</td>
           </tr>
+          ${invoice.remaining_amount != null && invoice.remaining_amount < invoice.total ? `
+          <tr><td>Återstår av fakturan:</td><td style="text-align:right">${formatCurrency(invoice.remaining_amount, invoice.currency)}</td></tr>` : ''}
           ${hasInterest ? `
           <tr>
             <td style="padding: 8px 0; color: #666; font-size: 14px;">
@@ -301,6 +303,9 @@ export function generateReminderEmailText(data: ReminderEmailData): string {
   text += `Fakturadatum: ${formatDate(invoice.invoice_date)}\n`
   text += `Förfallodatum: ${formatDate(invoice.due_date)}\n`
   text += `Ursprungligt belopp: ${formatCurrency(invoice.total, invoice.currency)}\n`
+  if (invoice.remaining_amount != null && invoice.remaining_amount < invoice.total) {
+    text += `Återstår av fakturan: ${formatCurrency(invoice.remaining_amount, invoice.currency)}\n`
+  }
   if (hasInterest) {
     text += `Dröjsmålsränta (${interestRatePercent}% per år, ${interestDays} dagar): ${formatCurrency(interestAmount, invoice.currency)}\n`
   }
@@ -343,12 +348,11 @@ export function generateReminderEmailText(data: ReminderEmailData): string {
  * the email.
  */
 export function generateReminderEmailSubject(data: ReminderEmailData): string {
-  const { invoice, reminderLevel, totalDue, interestAmount, reminderFee } = data
+  const { invoice, reminderLevel, totalDue } = data
   const config = REMINDER_CONFIG[reminderLevel]
-  const hasSurcharges = interestAmount > 0 || reminderFee > 0
 
-  const amount = hasSurcharges ? totalDue : invoice.total
-  const suffix = hasSurcharges ? ' (inkl. dröjsmålsränta)' : ''
+  const amount = totalDue
+  const suffix = data.interestAmount > 0 ? ' (inkl. dröjsmålsränta)' : ''
 
   return `${config.title}: Faktura ${invoice.invoice_number} - ${formatCurrency(amount, invoice.currency)}${suffix}`
 }

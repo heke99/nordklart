@@ -1,5 +1,307 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 6a1dd735
+
+R3, Å3, Å4, F09, F17 och F70. Årsredovisningens uppgifter om eget kapital första året och saknade kontonamn vid SIE-export och återimport. Förhämtningar vid byte mätta i två webbläsare. Lokalt lastprov med en och tre serverprocesser.
+
+## 2026-12-30 — omprov till och med 2023782e
+
+Å3, Å4, F09, F17 och F70. K2-kontroll av jämförelsetal för första året, nya prov av SIE vid ändring, avbrutna företagsbyten och sex förenklade uppslag på startsidan. Ny lokal lastmätning vid en, tio och 50 samtidiga användare.
+
+## 2026-12-30 — omprov till och med 6314f0af
+
+Å1, KÖP-6 och R3. Migration 580 hindrar en äldre kassalänk från att ersätta ett senare abonnemang. Den måste vara installerad före appen i testmiljön. Migration 579 skyddar bekräftad betalningsstatus och särredovisar tidpunkten för lyckad återbetalning. Nya kontroller för kassa, planbyte, uppsägning, tillägg och omleverans av Stripe-händelser. Sju testpriser jämförda och åtta tillägg provade lokalt.
+
+## 2026-12-30 — omprov till och med 2c509884
+
+Å3 och Å4. Likvidation per årsredovisning visas i PDF och iXBRL vid ja. Ett obesvarat besked eller ja spärrar ny slutversion. Vid likvidation erbjuder Nordklart bara utkast och upplyser om detta före köp. Migration 578 provad lokalt.
+
+## 2026-12-30 — omprov till och med d845b03a
+
+Å3 och Å4. Engångsköp använder sparat regelverk och köpstatus vid samma manuella datum. Soliditet avrundas med heltalsberäkning. PDF och iXBRL har provats med jämförelseår, företagsuppgifter, kontrollbalansräkning och fritext med radbrytningar.
+
+## 2026-12-30 — omprov till och med b7e4ad20
+
+F70 och F17. Bolagsval och åtkomst läses parallellt vid kundbyte och på startsidan när webbläsaren har ett bolags-ID. Databasens val avgör. Två räknare delas inom en serverrendering och kontrollen av om det finns bokförda verifikationer hämtar högst ett ID.
+
+## 2026-12-30 — omprov till och med b49e54f6
+
+F17 och F70. SIE tar med använda inaktiverade konton, kostnadsställen och projekt. Jämförelseårets resultat läses parallellt med ingående balans. Komplett export mätt med 100 000 verifikationer föregående år och vid samtidiga kundbyten.
+
+## 2026-12-30 — omprov till och med c827ade9
+
+Å2 är lokalt verifierad. Skattekontrollen ensam gav differens när förberedd justering räknades in. Den andra feltypen gäller funktionsuppslag vid valutaomvärdering. För R3 stoppar migreringsverktyget automatisk körning vid luckor. Alla 493 registrerade kontrollsummor matchar.
+
+## 2026-12-30 — omprov till och med ad3ecded
+
+Å2, Å3 och Å4. Bekräftat bokslut behåller sin status vid avbruten läsning. Avvikande antal anställda för samma koncern och år kräver avstämning. Årsrubriker upprepas på följande PDF-sidor. Omföring, tillskott, återbetalning och flera utdelningar rättade i iXBRL.
+
+## 2026-12-30 — omprov till och med 162f7d7f
+
+Å1 och KÖP-6. Befintlig bokföringsåtkomst kontrolleras på nytt vid köp. Öppna länkar med ofullständiga momsvillkor lämnas inte tillbaka. Avtalspris och moms visas även när kassan spärrats. Sena återbetalningsbesked prövades mot nytt köp.
+
+## 2026-12-30 — omprov till och med b9a18f50
+
+F70 och F17. Osäkra läsningar stoppas innan ett standardbolag kan ersätta ett sparat val. En samtidig ändring skyddas med villkor vid skrivningen. Kundlistan läser menyuppgifter parallellt med inställningar. Klassificerade fel vid sparande kan jämföras med lokala gatewaytider.
+
+## 2026-12-30 — omprov till och med c4645934
+
+F70 och F17. Osäkert svar vid kundbyte följs av en läsning av den sparade preferensen. Ingen automatisk upprepning av skrivningen. Bolagsval mäts med separata tider för sex lokala anrop och samma läsbelastning i båda riktningarna.
+
+## 2026-12-30 — omprov till och med e523c421
+
+Å4 har nya kontroller av resultatdisposition i PDF och iXBRL. Sparade belopp stäms av i ören, fri överkursfond särredovisas och tomt styrelseförslag stoppar slutversion. R3 har nio matchande kontrollsummor för tio utvalda filer och en kvarstående lucka. Lokalt registerprov återskapade textavvikelsen med tre ändrade XML-element.
+
+## 2026-12-30 — omprov till och med f2484bfd
+
+Å3 har utökat omprov i båda köpsätten. K2-bedömningen går att hämta före köp. Engångskassan sparar årets beslut på reservationen utan ekonomiska svar. En äldre version utan årsval eller byte av regelverk i årsredovisningen kräver ny bekräftelse.
+
+## 2026-12-30 — omprov till och med 710b1e94
+
+R5 är lokalt verifierad som utredning i arbete 6.05. Tre mätfönster omfattade 37 138 anrop på översta nivån och inga nya temporära databasbyte. Inget underlag för index- eller minnesändring. Driftens historiska skrivningar är inte förklarade. F17 och F70 har tider för både bolagsval och startsida. Å1 saknar fortfarande sju prisreferenser. Å4 har utökad kontroll av PDF och iXBRL för två år och båda köpformerna.
+
+## 2026-12-30 — omprov till och med e38d5894
+
+Å1 och KÖP-6 begränsar nya tilläggslänkar vid periodslut. Å2 har kontroller av kvittenser för stängning och återöppning. Å3 hindrar att belopp jämförs med fel gränsvärden när koncernens beräkningsmetod ändras. Å4 behåller saknade jämförelseår i rätt kolumn och avrundar negativ soliditet konsekvent.
+
+## 2026-12-30 — omprov till och med 8de36b6e
+
+F17 skiljer tillfälliga läsfel från databasundantag för kontoplan, verifikationer och leverantörsfakturor. För F70 delar kundlistan och båda layouterna medlemsuppslag inom samma sidvisning. Det går att försöka igen när byråuppgifter saknas på grund av fel. Fördröjda och avbrutna byten mäts per steg utan kunduppgifter.
+
+## 2026-12-30 — omprov till och med 65b88689
+
+F17 och F70 har omprov av avbrutna användaruppslag och tjänsteläsningar. SIE och bokslut skiljer ofullständigt besked från saknad åtkomst. Å1 och KÖP-6 följer upp öppna tilläggslänkar. Trafexa Nordic AB i testläge hade sju matchande priser, sju obetalda kassor och inga registreringar i Stripe Tax. Å4 har lokala omprov av noter vid nollsummeringar och periodnamn.
+
+## 2026-12-30 — omprov till och med 1c028969
+
+F17 och F70 har lokala omprov av kundval utan omrendering av listan. Å1 förtydligar befintligt och kommande pris, planbyte, provtid och uppsägning. Å4 kontrollerar jämförelseperioden även när motposter ger noll i netto.
+
+## 2026-12-30 — omprov till och med e66a1055
+
+F17 och F70 har lokala omprov av sidomeny, kundbyten och startsidans rapporter. Å1 visar provtid och moms enligt beställningen och förklarar köpstopp. Å3 tar hänsyn till frivillig revision och kräver en avgjord bedömning när ett svar saknas.
+
+## 2026-12-30 — omprov till och med 9d166c7c
+
+F17 och F70 stämmer av kundkopplingar mellan två läsningar och delar uppslag inom en och samma rendering. Å3 frågar efter historik vid direkt K3-val. Å4 har skärpt K3-kontroll av historik och jämförelsetal. KÖP-6 och Å1 har omprov av dubbla betalningar, delåterbetalningar och köpstopp med migration 577.
+
+## 2026-12-30 — omprov till och med 0fefca89
+
+F17 och F70 har separata frågor för ett och flera bolag samt entydig sortering efter migration 576. 50 203 rader stämde före och efter. Å4 och F65 följer avskrivningar, vändningar och ersättningar från rapport till försäljning med migration 574. Å1 och KÖP-6 har omprov av förhandsbesked, rabatter och misslyckad momsberäkning.
+
+## 2026-12-30 — omprov till och med 559362cf
+
+Å1 och KÖP-6 stämmer av nya kassasessioner mot erbjudna belopp och provtid med migration 572. Å4 prövar omsättning före avrundning och hämtar avskrivningar från planer med bokförda verifikat. F17 och F70 har omförsök vid två läsuppslag och separata kontroller av tabell och väljare. Å2 och R3 har ny dokumentation av versionshistoriken.
+
+## 2026-12-30 — omprov till och med 3859e7a2
+
+Å3 läser sparat regelverk per år före företagsstandarden. Å4 har nya öreskontroller och versionsmärkt K2-beräkning. Å1 visar samma belopp och valuta i prislista och registrering. Migration 571 för KÖP-6 bevarar ett senare köp vid korrigering av en äldre betalning. F17 och F70 har mindre svarsdata och omprov av kundbyten under samtidig last. Företagsformen i layouten kommer från företagsregistret även om inställningar saknas.
+
+## 2026-12-30 — omprov till och med 440ae04
+
+F140 och F06 lokalt verifierade. Vyn för underskrift skiljer äldre och pågående bekräftelser från giltiga. Kommunlistan avvisar bland annat upprepade sidor och fel år. Å3 har en valfri prövning inför abonnemang. F17 och F70 har färre företagsfrågor, rättad synkronisering mellan flikar och inloggade omprov mot SQL.
+
+## 2026-12-30 — omprov till och med 6ef7519
+
+F05 lokalt verifierat med omprov av kundändring och återläsning. Sen VIES-kontroll stoppas. Å4 har rättad K3-översikt och stopp vid otillräckliga jämförelsetal. KÖP-6 räknar inte obetalda beställningar som mottagna belopp. Revisionsloggen för Å2 visar en förberedd justering som träffar skattekontrollen.
+
+## 2026-12-30 — omprov till och med 1c5f654
+
+Å3 kontrollerar även tidigare år utan länk. B7 och D2 klarade ursprungsfallen lokalt. KÖP-6 gav en behörighet vid dubbelköp med omvänd händelseordning. F09 isolerade upprepade tidsgränsfel vid blandad last. Språktexter levereras nu i cachebar klientkod.
+
+## 2026-12-30 — omprov till och med 7f43570
+
+F100, L1 och F101 verifierades från löneunderlag till fil eller spärr i Chromium. KÖP-8 visar avtalsperiod och misslyckad begäran. R4 validerades lokalt och äldre underhållskod lämnar nu periodregler orörda. Å4 skiljer händelser efter balansdagen från händelser under året i PDF och iXBRL.
+
+## 2026-12-30 — omprov till och med 6eda49a
+
+Å3 kontrollerar årsval i båda köpsätten. D2 kräver att Bolagsverkets kontrollsvar och kvittens hör till rätt företag och handling. B7 stämmer av R28 mot årets upphovsmannaintäkt och två jämförelseår. R32 och R46 har fler gränsprov.
+
+## 2026-12-30 — omprov till och med bac9c72
+
+R2 har fått omprov med saknad frist och sen AGI-kvittens i migration 569. B8 har fått omprov av separat daterad K1-utskrift. Båda är lokalt verifierade. Å1 och KÖP-8 använder produktens momsval i nya prisutkast, beräknar bruttopris och stämmer av rapporterat netto efter rabatt. Migration 570 gäller nya obundna utkast. Å3 har rättad prövning av första året och K3-information. F17 och F70 hämtar hela listor vid lägre sidgräns. F05 kontrollerar 36 beslut mot PostgreSQL.
+
+## 2026-12-30 — omprov till och med 0b660a1
+
+F100 och L1 stämmer av förmåner per AGI-ruta och mottagare. B7 och B8 kontrollerar avdrag, tecken, ören och samtliga bokslutsrader. D2 skiljer en separat revisionsberättelse från årsredovisningen. Å1 och KÖP-8 jämför Stripe-priset med vald plan före köp och byte.
+
+## 2026-12-30 — omprov till och med 2e68b10
+
+F06 stämmer av skattekontot även efter korta svar och använder svensk midnatt. Migration 568 skyddar mot dubbelkoppling. F17 räknar även konteringsrader i SIE, F70 läser hela bolagslistan och F111 delar kontovalet och F127/F142 tar bort dubbla momsrapporter efter rättelse. Å3, Å4 och F140 förtydligar K3, stoppar motstridig historik och skiljer intyget från utkast. KÖP-8 stoppar fel period vid sen uppsägning. Alla 317 fynd har spårbara filhänvisningar i båda beviskolumnerna.
+
+## 2026-12-30 — omprov till och med 0201b81
+
+F17 och F70 stämmer av sidantal och unika nycklar för register, arkiv och byråkö. F09 avbryter ett fastnat databasprov efter två sekunder. R3 har tidslinje för enskild referens och lokalt återspelade migreringar. R5 skiljer själva mätningens temporära block från övriga frågor.
+
+## 2026-12-30 — omprov till och med 035ed1b
+
+F140 stoppar felaktiga intyg i årsredovisningens PDF. F101 och F100 har gemensam bankdagskontroll för lönefiler. F05 kopplar VIES-svar till aktuellt nummer och kontrollerar föregående verifieringstidpunkt. F06 hanterar avstängd momsanslutning och ofullständigt skattekonto efter omförsök.
+
+## 2026-12-30 — omprov till och med 37bb351
+
+Å1 och KÖP-8 har två lokala databasprov av sju prisutkast, med återlästa Stripe-testreferenser och med syntetiska referenser. Båda rullades tillbaka. Kassa och betalningsvy kontrollerar nu provtid på versionen, pris och produktens momskod. Å4 har skärpt avstämning av årets K2-rader mot PDF och rättad nolla i iXBRL. B8 kontrollerar nollställning per konto, läser om K1 vid utskrift och märker direktutskrift som utkast.
+
+## 2026-12-30 — omprov till och med 70171b7
+
+Bokslut Å2 ger nu rätt besked om differens efter bekräftat SIE-saldo och sparar kända kontrollkoder vid stopp. Det äldre valutafelet gick att återskapa även utan valutaposter. Den nuvarande funktionen klarade samma prov. D2 skiljer på uppladdning, avisering och bekräftad status. F100, F101, L1 och R2 omfattar rätt svensk bankfilsdag, beloppskontroll, rättelser och val av AGI-kvitto. KÖP-6 och KÖP-8 hanterar enskild återbetalning och begär omleverans av identifierbar faktura när företagskoppling saknas. Läsprov för Å1, R3 och R4 gav nya belägg. Å1 har nu sju separata testpriser och rättad automatisk moms på sessionsnivå. Å3 och B7 har nya kontroller av K2, koncern, R30 och R1/R2. Alla tretton kvarstår för slutprov.
+
+## 2026-12-30 — omprov till och med 8b72dd2
+
+- F07 och F185 är lokalt verifierade för ursprungsfelen. Vid tjänstebortfall finns förklaring och omförsök. Försenade svar byter inte matchningskandidat. Den nya kommunen är inte längre kopplad till den gamlas tabell. Kommunprovet omfattade 1 267 församlingsrader och 290 kommuner. I de fyra skattevyerna kontrollerades 16 uppläsningar från Orca.
+- F05 och F06. Rättat förlorad fakturareferens, kunddublett och samtidig ändring av aviseringsval. Momsvalidering godtog tjänstefel och felbesked utan detaljrader. Panel och adapter läser nu samma kontrollresultat. Äldre utkast utan kontrollresultat behöver sparas om före låsning. Stäm av oklar status före nytt försök.
+- B7 och B8. Ett öre kunde försvinna och en hel krona visas som noll. Ändrat år, periodlås och bokslutsverifikat kontrolleras på nytt. Ogiltigt datum stoppar K1-utskrift. Stängd vy tar bort utskriftskopian.
+- Å4. När två bokslutsdispositioner tog ut varandra kunde K2 iXBRL förlora rader och nothänvisningar som fanns i PDF. Nu prövas även de enskilda raderna och motsvarande fall i åtta balansgrupper, inklusive jämförelseåret.
+
+## 2026-12-30 — omprov till och med ef8fb2c
+
+- F45. De 31 ursprungliga GET-avvikelserna har omprov med dynamiskt genererad klient mot verklig lokal HTTP. Fullständiga svar godkändes och svar utan rätt hölje avvisades. Ekonomiagenten granskade omprovet separat mot 1.07. Det motiverar lokalt verifierad för just detta fynd. Förhandsvisning av verifikationer tar inte längre nummer. Batch, rättelse och återföring har ytterligare kontrollfall.
+- F100 och L1. Avkortade personal- och lönerader stoppar visning, förhandsvisning, bokning, AGI och tillämpliga betalningssteg. Tomt utkast kan öppnas. Betalning per person kräver komplett mottagarlista. Utebliven läsning visas med möjlighet till nytt försök.
+- B7. Sparat fördelningsbelopp försvann vid underskott. SKV 306 utgåva 18 s. 9 gav efter ändringen 5 930 kr att spara även när avdraget var noll. NE är fortsatt ett utkast.
+- D2 och F140. Intygets undertecknare måste matcha handlingen. Förmedling i produktionsgrenen kräver identiska arkiverade och signerade iXBRL-bytes. Osäker kvittens stoppar omförsök. Migration 566 reserverar ett aktivt ärende per bolag, period och miljö före överföring. Databasen avbryter migreringen vid befintliga konflikter. Ingen historik skrevs om.
+
+## 2026-12-29 — omprov till och med ceebebd
+
+- F23 och F216 är lokalt verifierade för de ursprungliga observationerna. Av 250 granskade förekomster hade 184 fått ett namn och 66 var dolda kopior till namngivna väljare. Orca läste 17 rapportnamn via AT-SPI. Mobilmenyn gav även en lång uppläsning. Provet omfattade inte fysisk mobil eller ljudkontroll. F211 tappade fokus vid sparad anteckning i ett webbprov. Efter rättning återgick fokus vid både 390 och 1 280 px.
+- F216 och F45. Årsmoms följer valt räkenskapsår till utkast och status. Ändrat underlag kräver ny granskning. Importmoms och negativa belopp ingår i presentationen. Båda reskontrorna använder samma saldodag i lista, detalj och Excel. Fördröjda svar från föregående årsurval ersatte inte de aktuella värdena.
+- F125. En samtidighetskontroll gav först 123,45 kr i differens. Vid avkortat svar läses nu alla konton tillsammans via migration 565. För 2 002 konton summerades debet och kredit till vardera 20 158,45 kr. Separata rapportanrop kan fortfarande avse olika tidpunkter.
+- F100 och L1. Avgifter räknas per procentsats. Underlag 21 028 kr gav 6 606 kr vid 31,42 procent. Två sådana underlag tillsammans gav 13 213 kr. Ändringen rättar inte historiska bokningar.
+- F45. Två lokala lönekörningar avslöjade att API-schemat inte motsvarade bokningen och att förhandsvisningen räknade en extra verifikation vid nollavgift. Efter rättning stämde fem verifikationer mot SQL. Semesterlöneskulden behöll noll procent. Löneunderlag i flera sidor samt ändrade skatter och avgifter kontrollerades separat.
+
+## 2026-12-29 — omprov på 1e3d650
+
+F72 räknar alla delrader i första IB-verifikationen. Provet gav 375,25 före och 575 kr efter rättningen. F71, Å3, B8 och D1 delar datumkontroll. F100 korrigerar OCR till 13 siffror och F101 stoppar utgångna LB-filer. L1, D2 och B7 har ytterligare kontroller av mottagare, händelsenummer och avdrag. F05 bevarar kundfält och aviseringsval. F45 har tolv specificerade rapporter och rätt status vid omförsök.
+
+## 2026-12-29 — omprov på 114212e
+
+F91 skiljer tekniska avbrott från avvisning och bekräftar status utan att upprepa åtgärden. KÖP-8 kontrollerar bytesperiod, provperiod och fakturans utfärdandedag. F17 avbryter exporten vid en sen post som annars kunde tränga undan en rad. F216 varnar för osäkra EU-konton och stoppar CSV respektive XLSX. Bekräfta faktisk kontoplan och affär innan ruta 38 används. Inga kundposter ändrades.
+
+## 2026-12-29 — omprov på e3df1bb
+
+KÖP-7 verifierades lokalt från simulerat betalningsbesked till köphistorik och periodval för både aktiebolag och enskild firma. Resultatsteget provades separat med syntetiskt avslut. Bokslut, meny, SIE och köphistorik använder samma tidsgräns, återkallelse och krav på betalningsdatum. K1-utskrift kontrollerar även periodens startdatum. Det äldre året hänvisas till extern färdigställning.
+
+## 2026-12-29 — omprov på 1d03805
+
+F24, F25 och F145 verifierades lokalt. Samtliga 72 kombinationer av vy, bredd och språk rymdes i Chromium efter omprov av den engelska personalknappen. Escape återställde fokus. Inbjudningar till bolag och byrå kräver meddelande-id. Återkallelse av bolagsinbjudan måste fortfarande avse samma väntande inbjudan. Se [lokalt leveransprov](inbjudan-omprov.md).
+
+## 2026-12-29 — omprov på 15be687
+
+KÖP-3 och KÖP-5 verifierades lokalt för saknat år och återupptaget köp. L4 stämde över tolv lönekörningar med två syntetiska anställda. M6 kontrollerar köparens uppgivna ROT och RUT för betalningsåret, även hos andra utförare. Varje köpare kräver egen faktura. Beloppen måste kontrolleras på nytt vid ändring och v1 avvisar dessa fakturor.
+
+## 2026-12-29 — omprov på cddee03
+
+F11 fick ett omprov med lokal SMTP och två inloggningar. F84 följde anställd, lön, AGI och simulerad kvittens. F135 och F167 provade samtidiga leveranser och utkast på skattekontot. F118 och F192 provade arbetsytebyten, historik och dialogfokus. Samtliga sex är lokalt verifierade.
+
+## 2026-12-29 — omprov på 38f89d6
+
+L5, F33 och F197 fick omprov för semester, arbetspass och löneförval. F136 täcker Bankgiro med simulerat aktivt tillägg. F108 följde ett periodbundet engångsköp från nekad åtkomst via avstämning till bokslut och nästa års ingående balanser. F45, D2, B7 och F211 har ytterligare rättningar och kvarstående prov.
+
+## 2026-12-29 — omprov på af66a09
+
+F31, F32, F69, F79 och F80 fick lokala omprov. B1 och B2 fick delat skatteunderlag, kontroll av äldsta fond och ny bekräftelse vid ändrade belopp. B7 fick sex års saldon i NE och kontroller för ordinärt underskottsavdrag. B7 är delvis verifierad.
+
+## 2026-12-29 — omprov på b6c08d2
+
+Rättade SIE-arkivering och bankkategorisering vid konkurrens, momssatser efter export, byråinbjudningar, dokumentkollisioner, omtolkningshistorik, AGI-kontroller, schablonintäkt i INK2 och pensionsunderlag i NE. NE-arbetskopian är ett textunderlag för avstämning. Se docs/audits/system/plan-status.md för versions- och provgränser.
+
+## 2026-12-29 — omprov på fa60b26
+
+fa60b26 rättade transaktionellt utkastbyte, omtag av återkommande faktura, import, sena svar, periodval, gräns för omklassificering per konto, återkallelse efter rapportfel och kontroll av äldre K2-år. Elva nya lokalt verifierade poster i bevisfilerna.
+
+## 2026-12-29 — individuella omprov på 53621c8
+
+2dd5443 och 53621c8 innehåller återkoppling av Stripe-session, schema- och fakturafält, kreditlänkar, K2-soliditet, visning av bilagor, NE R38–39 och R44–46, semesterunderlag, arkiv och periodisering vid helkredit och makulering. En individuell bevisrad per fynd i docs/audits/system/bevis-*.md.
+
+## 2026-12-29 — slutprov av lokal kod
+
+Slutprov för applikationskod f384089. Uppdaterade testdata för årsunderskrift och införde kontroll av återgång vid för tidig underskrift. Signaturhistorik finns med i testet för tabeller stängda för vanliga medlemmar.
+
+## 2026-12-29 — sjunde genomförandeomgången
+
+Sju lokala omgångar från 93ccfa7. Efter fe9169b har serverns AB-kassa fått samma K2- och årskontroll som sidan. Väntande deklarationsfält godkänns inte automatiskt. BankID-texten gäller rätt handling utan att föregripa stämman. Databas- och återläsningsprov i docs/audits/system/databas-omprov.md.
+
+## 2026-12-29 — sjätte genomförandeomgången
+
+Särskild löneskatt samordnad mellan INK2 och bokslut, K2-prövning på äldre data, K1-utskrift, återupptaget Bankgiroutkast, versionshantering av underskrifter, jämförelseår i SIE och proformaomprov. Se docs/audits/system/plan-status.md.
+
+## 2026-12-29 — femte genomförandeomgången
+
+Lokala rättningar av K1, årsvis K2-prövning, omsättningskommentar och registrerat säte, avstämning av valuta, API, skatte-, assistent-, inkorgs- och byråflöden, tillgänglighet, prestanda och testdata. Se docs/audits/system/plan-status.md.
+
+## 2026-12-29 — fjärde genomförandeomgången
+
+Lokala ändringar för årsval, jämförelse, upplysningar, utdelningsbeslut, köpår, periodisering, boksluts-API, företagskort, byrå, team och lönebesked. Se docs/audits/system/plan-status.md.
+
+## 2026-12-29 — tredje genomförandeomgången
+
+Lokala rättningar av årsövergång, arkiv, AGI, tillgångar, registrering, periodisering och kreditering, påminnelse och finansiering, import och utlägg. Se docs/audits/system/plan-status.md.
+
+## 2026-12-29 — andra genomförandeomgången
+
+Lokala rättningar av betalningar, import, SIE, rapporter, lön, moms, omöppning och periodgränser. ID och återstående kontroller finns i docs/audits/system/plan-status.md.
+
+## 2026-12-29 — genomförande av åtgärdsplanen
+
+Lokala rättningar i kund- och fakturaflöden, bank, lön, lager, bokslut och INK2. Elva tillkommande migreringar provade i lokal PostgreSQL 17.
+
+## 2026-12-29 — rättningsplan för 317 poster
+
+Sammanställde arbetsordning, checklista med ansvar och omprov, regelunderlag för bokslut, årsredovisning, lön, moms, köp och drift samt ett interaktivt arbetsregister med PDF-utskrift. Rättade felaktigt absoluta formuleringar om avtal på /angerratt och /prisvillkor. Se tests/unit/public-purchase-terms.test.ts. [Plan](../docs/audits/system/plan.md)
+
+## 2026-12-29 — omprov av hela systemet
+
+Körde om bokslut, köp, fakturabelopp, lön, direktlänkar och 352 visningsprov. 9 477 postlänkar hade motsvarande testdata. Uppdaterade sökbart register, Excel, rapport och reproduktionsprov. Produktkod och drift orörda. [Översikt](../docs/audits/system/helhet.md)
+
+## 2026-12-27 — samlat register och fördjupning
+
+Samlade F01–219, driftobservationer, årsgranskning och nya BET-, T-, X- och C-prov. Å7 har förts till F26 med P2. Skapade sökbart register, Excel med omprovskrav och separat PDF. [Översikt](../docs/audits/system/samlat.md)
+
+## 2026-12-27 — årsredovisning, bokslut och köp
+
+Följde upp engångsköp, abonnemang, AB och EF, K2 och K3. Kontrollerade elva sammanställningar i drift samt ÅRL, ABL, BFL, IL och BFN. BAS-tabell och SRU bekräftar 7281 för konto 1930 i F26. [Fördjupning](../docs/audits/system/arskontroll.md)
+
+## 2026-12-27 — produktionsdatabas och kod
+
+Jämförde sex grupper av schemadefinitioner och 494 migrationsfiler med produktionen. Stämde av SIE, verifikationer, perioder och jobb. Spårade nio saknade skrivfält till 29 kodställen. [Resultat och omprov](../docs/audits/system/produktion.md)
+
+## 2026-12-27 — knappar, tangentbord och löneunderlag
+
+Följde upp 1 300 av 1 801 inventerade knappförekomster med tidigare luckor samt 306 andra reglage. Jämförde de båda inventeringarna, följde Tab i formulär och kartlade 14 381 länkar. Provade lönefil och förmåner, bokföring, säljarbete, rapporter och arbetsytor. Mätte SQL för register och översikt. Se [matrisen](../docs/audits/system/matris.md) och [F193–219](../docs/audits/system/tryck.md).
+
+## 2026-12-27 — knappar, belopp och återhämtning
+
+Genomfört 15 provserier med 1 487 kontroller. Avstämt resultatrapporter, PDF, Excel, utlägg, skatteimport, profil och registrering. Prövat 216 menyingångar, verifikationsrader och byten mellan arbetsytor. 1 801 inventerade knappförekomster har nu typ av provkoppling och nästa kontroll. Se [rapporten](../docs/audits/system/knappar.md).
+
+## 2026-12-27 — leverans och avstämning
+
+Genomförde 874 kontroller i två isolerade kopior med Chromium, API, avstämning mot SQL, PDF, ZIP och lokal mottagarsimulator. Alla 17 jobbrutter och fem metoder i inkorgens gemensamma tilläggsrutt fick svar. Kompletterade rapportens register, metodmatris och filter för väntetider och avvikelser vid lyckade HTTP-koder. Se docs/audits/system/leverans.md och tests/audit/README.md.
+
+## 2026-12-26 — kundarbete, perioder och betalningar
+
+Utökade lokala prov och rapport på granskningsgrenen med 13 provserier för kundlivscykel, 100 bolag per enhet, bankkort, team, periodisering, bokslut, SIE, lokala assistentinställningar, rapportfiler, tillägg, matchning och skattebetalning. Lade till sökbara tabeller för tider, knappar per vy och återstående metoder. Inga produktändringar. Se [sjunde omgången](../docs/audits/system/kundarbete.md).
+
+## 2026-12-26 — registrering och bokslut
+
+Fyra parallella spår följde registrering, bolag, nyckeltal, dokument, bank och lön via v1, väntande beslut, bokslut, skatt, utdelning, SIE och årsredovisning. [1 102 nya kontroller](../docs/audits/system/underlag/ar-prov.tsv) och [metodtabellen](../docs/audits/system/underlag/ar-metoder.tsv) ingår i den frysta rapporten. Den bärbara versionen har sökbart prioritetsregister för 98 fynd.
+
+## 2026-12-26 — bokföring och betalningar
+
+Utökade granskningsgrenen med prov för bank, leverantörer, kundfakturor, lager, tillgångar, registerimport, kontoplan, rättelser, arkiv och last. [823 steg](../docs/audits/system/underlag/flode-prov.tsv) och [blandad byrålast](../docs/audits/system/underlag/flode-last.tsv) har egna tabeller. Ny SQL-kontroll omfattar länkar, belopp och tidsordning.
+
+## 2026-12-26 — lön, flöden och API
+
+Utökade granskningen med 791 kontroller och 161 tidigare obelagda metod- och vägkombinationer. Återskapade lönefel med riktiga klick i Chromium och SQL. Jämförde svar med OpenAPI, bank och kalender med SQL samt vilka reglage som går att nå på två bredder. [Samlat underlag](../docs/audits/system/README.md).
+
+## 2026-12-26 — granskning av gränssnitt och flöden
+
+Utökade granskningen med 461 UI-steg, inventering på två bredder med 74 omprov, 36 separata breddmätningar, 18 SQL-mätningar och sex jämförelser av export och bank mot SQL. Testade konsultens kundbyte i två flikar, löneutkast och avbryt. Underlag och omprov finns i [UI-rapporten](../docs/audits/system/granssnitt.md).
+
+## 2026-12-26 — fördjupad systemgranskning
+
+Utökade lokala prov för ytterligare 15 sidmallar, aktiveringsmejl i lokal inkorg, SIE och bank, kundbetalning, lön, AGI, NE, rapporter, anläggningar, bokslutsjusteringar och 250 inloggade byråkonton. Andra återläsningen jämfördes och appen provades mot kopian. Sökbara resultat finns under docs/audits/system. [Fördjupning och omtest](../docs/audits/system/fortsatt.md).
+
+## 2026-12-26 — lokal systemgranskning
+
+Inventerade 151 sidmallar, 636 HTTP-metoder och 494 migrationer. Körde två byggen, enhetstester, pg-real, återläsning, Playwright, k6 och byråvyn med upp till 250 testanvändare. Avstämde rättelse, leverantörsfaktura och två delbetalningar via API, SQL och rapporter. [Underlag och kvarvarande prov](../docs/audits/system/matris.md).
+
 ## 2026-07-30 — kanoniska historiska bokslutsunderlag
 
 - Införde en unik, tenant- och periodbunden workpaper-modell ovanpå befintlig

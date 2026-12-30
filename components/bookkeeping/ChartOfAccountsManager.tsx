@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import { useToast } from '@/components/ui/use-toast'
 import { AccountNumber } from '@/components/ui/account-number'
 import { AddAccountDialog } from './AddAccountDialog'
@@ -60,6 +60,7 @@ export default function ChartOfAccountsManager() {
 
   // View state
   const [view, setView] = useState<'my-accounts' | 'bas-catalog'>('my-accounts')
+  const listTabs = useListTabs(view)
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedClasses, setExpandedClasses] = useState<Set<number>>(new Set())
   const [hideK2Excluded, setHideK2Excluded] = useState<boolean | null>(null)
@@ -83,7 +84,7 @@ export default function ChartOfAccountsManager() {
   // -------------------------------------------
 
   const fetchAccounts = useCallback(async () => {
-    const res = await fetch('/api/bookkeeping/accounts')
+    const res = await fetch('/api/bookkeeping/accounts?active=false')
     const { data } = await res.json()
     setAccounts(data || [])
   }, [])
@@ -176,8 +177,8 @@ export default function ChartOfAccountsManager() {
         body: JSON.stringify({ account_numbers: [accountNumber] }),
       })
       if (!res.ok) throw new Error(t('toast_activate_failed'))
-      const { activated } = await res.json()
-      if (activated > 0) {
+      const { activated, reactivated } = await res.json()
+      if (activated > 0 || reactivated > 0) {
         toast({ title: t('toast_activated_title'), description: t('toast_activated_description', { number: accountNumber }) })
       }
       await refreshAll()
@@ -280,14 +281,14 @@ export default function ChartOfAccountsManager() {
             setExpandedClasses(new Set())
           }}
         >
-          <TabsList>
-            <TabsTrigger value="my-accounts">
+          <TabsList aria-label="Kontoplan">
+            <TabsTrigger {...listTabs.trigger('my-accounts')}>
               {t('tab_my_accounts')}
               <Badge variant="secondary" className="ml-1.5 text-xs">
                 {accounts.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="bas-catalog">
+            <TabsTrigger {...listTabs.trigger('bas-catalog')}>
               <BookOpen className="mr-1.5 h-3.5 w-3.5" />
               {t('tab_bas_catalog')}
             </TabsTrigger>
@@ -317,6 +318,7 @@ export default function ChartOfAccountsManager() {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
+          aria-label={t('search_placeholder')}
           placeholder={t('search_placeholder')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -326,7 +328,7 @@ export default function ChartOfAccountsManager() {
 
       {/* My Accounts view */}
       {view === 'my-accounts' && (
-        <div className="space-y-2">
+        <div {...listTabs.panel} className="space-y-2">
           {Object.entries(groupedAccounts)
             .sort(([a], [b]) => Number(a) - Number(b))
             .map(([cls, classAccounts]) => {
@@ -337,6 +339,7 @@ export default function ChartOfAccountsManager() {
               return (
                 <Card key={cls}>
                   <button
+                    aria-expanded={isExpanded}
                     onClick={() => toggleClass(classNum)}
                     className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors"
                   >
@@ -401,6 +404,7 @@ export default function ChartOfAccountsManager() {
                               </td>
                               <td className="py-2 text-center">
                                 <Switch
+                                  aria-label={`Aktivera konto ${account.account_number}`}
                                   checked={account.is_active}
                                   onCheckedChange={() => toggleActive(account)}
                                   disabled={togglingAccount === account.account_number}
@@ -413,6 +417,7 @@ export default function ChartOfAccountsManager() {
                                     variant="ghost"
                                     size="icon"
                                     className="h-10 w-10"
+                                    aria-label={`Redigera konto ${account.account_number}`}
                                     onClick={() => setEditAccount(account)}
                                   >
                                     <Pencil className="h-3.5 w-3.5" />
@@ -422,6 +427,7 @@ export default function ChartOfAccountsManager() {
                                       variant="ghost"
                                       size="icon"
                                       className="h-10 w-10 text-destructive hover:text-destructive"
+                                      aria-label={`Ta bort konto ${account.account_number}`}
                                       onClick={() => deleteAccount(account)}
                                       disabled={deletingAccount === account.account_number}
                                     >
@@ -456,17 +462,18 @@ export default function ChartOfAccountsManager() {
 
       {/* BAS Catalog view */}
       {view === 'bas-catalog' && (
-        <div className="space-y-2">
+        <div {...listTabs.panel} className="space-y-2">
           {Object.entries(groupedReference)
             .sort(([a], [b]) => Number(a) - Number(b))
             .map(([cls, classAccounts]) => {
               const classNum = Number(cls)
               const isExpanded = expandedClasses.has(classNum) || !!searchQuery
-              const activatedCount = classAccounts.filter((a) => a.is_activated).length
+              const activatedCount = classAccounts.filter((a) => a.is_active).length
 
               return (
                 <Card key={cls}>
                   <button
+                    aria-expanded={isExpanded}
                     onClick={() => toggleClass(classNum)}
                     className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors"
                   >
@@ -502,7 +509,7 @@ export default function ChartOfAccountsManager() {
                             <tr
                               key={account.account_number}
                               className={`border-b last:border-0 ${
-                                account.is_activated ? 'bg-muted/30' : ''
+                                account.is_active ? 'bg-muted/30' : ''
                               }`}
                             >
                               <td className="py-2">
@@ -529,7 +536,7 @@ export default function ChartOfAccountsManager() {
                                 </Badge>
                               </td>
                               <td className="py-2 text-right">
-                                {account.is_activated ? (
+                                {account.is_active ? (
                                   <span className="inline-flex items-center gap-1 text-xs text-success">
                                     <CheckCircle2 className="h-3.5 w-3.5" />
                                     {t('activated')}

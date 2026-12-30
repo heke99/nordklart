@@ -56,8 +56,8 @@ describe('calculateJamkningTax', () => {
     expect(calculateJamkningTax(40000, 20)).toBe(8000)
   })
 
-  it('rounds to 2 decimal places', () => {
-    expect(calculateJamkningTax(33333, 15.5)).toBe(5166.62)
+  it('drops fractional kronor', () => {
+    expect(calculateJamkningTax(33333, 15.5)).toBe(5166)
   })
 })
 
@@ -66,8 +66,8 @@ describe('calculateSidoinkomstTax', () => {
     expect(calculateSidoinkomstTax(40000)).toBe(12000)
   })
 
-  it('rounds to 2 decimal places', () => {
-    expect(calculateSidoinkomstTax(33333)).toBe(9999.90)
+  it('drops fractional kronor', () => {
+    expect(calculateSidoinkomstTax(33333)).toBe(9999)
   })
 })
 
@@ -155,7 +155,7 @@ describe('fetchKommunTaxRates', () => {
   })
 
   function row(kommun: string, rate: string) {
-    return { kommun, 'summa, exkl. kyrkoavgift': rate }
+    return { år: '2026', kommun, 'summa, exkl. kyrkoavgift': rate }
   }
 
   it('pages through every församling row and dedupes to one entry per kommun', async () => {
@@ -171,8 +171,8 @@ describe('fetchKommunTaxRates', () => {
 
     const fetchSpy = vi
       .fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ resultCount: 503, results: page1 }) } as Response)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ resultCount: 503, results: page2 }) } as Response)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ offset: 0, resultCount: 503, results: page1 }) } as Response)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ offset: 500, resultCount: 503, results: page2 }) } as Response)
     globalThis.fetch = fetchSpy
 
     const result = await fetchKommunTaxRates(2026)
@@ -191,10 +191,38 @@ describe('fetchKommunTaxRates', () => {
     expect(result.find((r) => r.kommun === 'Stockholm')!.tableNumber).toBe(31) // 30.62 → 31
   })
 
+  it('selects the lower table at exactly fifty öre and the higher one above it', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      offset: 0, results: [row('TEST A', '33.50'), row('TEST B', '33.501')], resultCount: 2,
+    }) })
+    expect((await fetchKommunTaxRates(2026)).map(r => r.tableNumber)).toEqual([33, 34])
+  })
+
+  it('reads decimal commas without silently discarding the fraction', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      offset: 0, results: [row('BODEN', '33,90')], resultCount: 1,
+    }) })
+    expect(await fetchKommunTaxRates(2026)).toEqual([{kommun:'Boden',totalRate:33.9,tableNumber:34}])
+  })
+
+  it.each(['', '33.50abc', '-4', 'Infinity'])('rejects invalid tax rate %s', async rate => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      offset: 0, results: [row('TEST',rate)], resultCount: 1,
+    }) })
+    await expect(fetchKommunTaxRates(2026)).rejects.toThrow()
+  })
+
+  it('does not cache a truncated set of municipalities as complete', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      offset: 0, results: [row('BODEN','33.90')], resultCount: 2,
+    }) })
+    await expect(fetchKommunTaxRates(2026)).rejects.toThrow()
+  })
+
   it('normalizes Skatteverket uppercase names to title case', async () => {
     const fetchSpy = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ resultCount: 2, results: [row('UPPLANDS VÄSBY', '32.042'), row('MALMÖ', '32.10')] }),
+      json: async () => ({ offset: 0, resultCount: 2, results: [row('UPPLANDS VÄSBY', '32.042'), row('MALMÖ', '32.10')] }),
     } as Response)
     globalThis.fetch = fetchSpy
 

@@ -1,3 +1,4 @@
+import { roundOre, sumOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServiceClient } from '@/lib/supabase/server'
 import { eventBus } from '@/lib/events'
@@ -33,12 +34,10 @@ export function validateBalance(lines: CreateJournalEntryLineInput[]): {
   totalDebit: number
   totalCredit: number
 } {
-  const totalDebit = lines.reduce((sum, l) => sum + (l.debit_amount || 0), 0)
-  const totalCredit = lines.reduce((sum, l) => sum + (l.credit_amount || 0), 0)
-
-  // Round to avoid floating point issues (2 decimal places for SEK)
-  const roundedDebit = Math.round(totalDebit * 100) / 100
-  const roundedCredit = Math.round(totalCredit * 100) / 100
+  // The database stores each line in whole öre. Validate those same
+  // rounded amounts, even when the caller supplied more precision.
+  const roundedDebit = sumOre(lines.map(l => roundOre(l.debit_amount ?? 0)))
+  const roundedCredit = sumOre(lines.map(l => roundOre(l.credit_amount ?? 0)))
 
   return {
     valid: roundedDebit === roundedCredit && roundedDebit > 0,
@@ -187,10 +186,10 @@ function buildLineInserts(
     journal_entry_id: entryId,
     account_number: line.account_number,
     account_id: accountIdMap.get(line.account_number) || null,
-    debit_amount: Math.round((line.debit_amount || 0) * 100) / 100,
-    credit_amount: Math.round((line.credit_amount || 0) * 100) / 100,
+    debit_amount: roundOre(line.debit_amount ?? 0),
+    credit_amount: roundOre(line.credit_amount ?? 0),
     currency: line.currency || 'SEK',
-    amount_in_currency: line.amount_in_currency ? Math.round(line.amount_in_currency * 100) / 100 : null,
+    amount_in_currency: line.amount_in_currency != null ? roundOre(line.amount_in_currency) : null,
     exchange_rate: line.exchange_rate || null,
     line_description: line.line_description || null,
     tax_code: line.tax_code || null,
@@ -200,16 +199,13 @@ function buildLineInserts(
   }))
 }
 
-/**
- * Create a draft journal entry with lines (no voucher number assigned yet)
- * The entry stays in 'draft' status until commitEntry() is called.
- */
-export async function createDraftEntry(
+// Shared by preview and insertion so a preview checks the same accounts,
+// dates, amounts and series without reserving any voucher number.
+export async function prepareDraftEntry(
   supabase: SupabaseClient,
   companyId: string,
-  userId: string,
   input: CreateJournalEntryInput
-): Promise<JournalEntry> {
+) {
   // Validate balance
   const balance = validateBalance(input.lines)
   if (!balance.valid) {
@@ -252,6 +248,21 @@ export async function createDraftEntry(
   const resolvedSeries = input.voucher_series
     ? input.voucher_series
     : await resolveSeriesFromSettings(supabase, companyId, input.source_type)
+
+  return { balance, accountIdMap, resolvedSeries }
+}
+
+/**
+ * Create a draft journal entry with lines (no voucher number assigned yet)
+ * The entry stays in 'draft' status until commitEntry() is called.
+ */
+export async function createDraftEntry(
+  supabase: SupabaseClient,
+  companyId: string,
+  userId: string,
+  input: CreateJournalEntryInput
+): Promise<JournalEntry> {
+  const { accountIdMap, resolvedSeries } = await prepareDraftEntry(supabase, companyId, input)
 
   // Insert journal entry header as draft (voucher_number = 0, will be assigned on commit)
   const { data: entry, error: entryError } = await supabase
@@ -373,6 +384,7 @@ export async function commitEntry(
   })
 
   if (commitError) {
+    if (commitError.message?.startsWith('Draft journal entry not found:')) throw new JournalEntryNotFoundError()
     log.error('commit_journal_entry RPC failed', commitError, {
       operation: 'commit_entry',
       companyId,

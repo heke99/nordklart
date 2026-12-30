@@ -9,6 +9,7 @@
  *   check extension setting -> build payload -> send via unified pipeline
  */
 
+import type { NotificationSettings } from '@/types'
 import type { Extension, ExtensionContext } from '@/lib/extensions/types'
 import type { EventPayload } from '@/lib/events/types'
 import { pushNotificationsApiRoutes } from './api-routes'
@@ -44,62 +45,64 @@ const DEFAULT_SETTINGS: PushNotificationSettings = {
   missingUnderlagEnabled: true,
 }
 
-/** Get settings via ExtensionContext (preferred in event handlers) */
-async function getSettingsViaCtx(ctx: ExtensionContext): Promise<PushNotificationSettings> {
-  const stored = await ctx.settings.get<Partial<PushNotificationSettings>>()
-  return { ...DEFAULT_SETTINGS, ...(stored || {}) }
+const columns = {
+  periodLockedEnabled: 'period_locked_enabled',
+  periodYearClosedEnabled: 'period_year_closed_enabled',
+  invoiceSentEnabled: 'invoice_sent_enabled',
+  receiptExtractedEnabled: 'receipt_extracted_enabled',
+  receiptMatchedEnabled: 'receipt_matched_enabled',
+  missingUnderlagEnabled: 'missing_underlag_enabled',
+} as const satisfies Record<keyof PushNotificationSettings, keyof NotificationSettings>
+
+export const settingKeys = Object.keys(columns) as (keyof PushNotificationSettings)[]
+const selection = 'period_locked_enabled,period_year_closed_enabled,invoice_sent_enabled,receipt_extracted_enabled,receipt_matched_enabled,missing_underlag_enabled'
+
+function settingsFromRow(row: Partial<NotificationSettings> | null) {
+  const settings = { ...DEFAULT_SETTINGS }
+  for (const key of settingKeys) {
+    settings[key] = row?.[columns[key]] ?? DEFAULT_SETTINGS[key]
+  }
+  return settings
 }
 
-/** Get settings for external callers (settings routes, cron jobs) */
-export async function getSettings(userId: string): Promise<PushNotificationSettings> {
-  const { createClient } = await import('@/lib/supabase/server')
-  const supabase = await createClient()
-
-  const { data } = await supabase
+// The per-user setting is independent of the company's extension defaults.
+// Neither a failed read nor a company default may override a user's opt-out.
+export async function getSettings(userId: string, ctx?: ExtensionContext): Promise<PushNotificationSettings> {
+  const supabase = ctx?.supabase ?? await (await import('@/lib/supabase/server')).createClient()
+  const { data, error } = await supabase
     .from('notification_settings')
-    .select(
-      'period_locked_enabled, period_year_closed_enabled, invoice_sent_enabled, receipt_extracted_enabled, receipt_matched_enabled, missing_underlag_enabled'
-    )
+    .select(selection)
     .eq('user_id', userId)
-    .single()
-
-  if (!data) return { ...DEFAULT_SETTINGS }
-  return {
-    periodLockedEnabled: data.period_locked_enabled ?? DEFAULT_SETTINGS.periodLockedEnabled,
-    periodYearClosedEnabled: data.period_year_closed_enabled ?? DEFAULT_SETTINGS.periodYearClosedEnabled,
-    invoiceSentEnabled: data.invoice_sent_enabled ?? DEFAULT_SETTINGS.invoiceSentEnabled,
-    receiptExtractedEnabled: data.receipt_extracted_enabled ?? DEFAULT_SETTINGS.receiptExtractedEnabled,
-    receiptMatchedEnabled: data.receipt_matched_enabled ?? DEFAULT_SETTINGS.receiptMatchedEnabled,
-    missingUnderlagEnabled: data.missing_underlag_enabled ?? DEFAULT_SETTINGS.missingUnderlagEnabled,
+    .maybeSingle()
+  if (error) throw new Error('Kunde inte läsa aviseringsinställningar.')
+  const settings = settingsFromRow(data)
+  if (ctx) {
+    const company = await ctx.settings.get<Partial<PushNotificationSettings>>()
+    for (const key of settingKeys) {
+      if (company?.[key] === false) settings[key] = false
+    }
   }
+  return settings
 }
 
 export async function saveSettings(
   userId: string,
-  partial: Partial<PushNotificationSettings>
+  partial: Partial<PushNotificationSettings>,
+  supabase: ExtensionContext['supabase'],
 ): Promise<PushNotificationSettings> {
-  const current = await getSettings(userId)
-  const merged = { ...current, ...partial }
-
-  const { createClient } = await import('@/lib/supabase/server')
-  const supabase = await createClient()
-
-  await supabase
+  // A read-merge-write would undo a concurrent opt-out from another tab.
+  const changed: Record<string, boolean> = {}
+  for (const key of settingKeys) {
+    const value = partial[key]
+    if (typeof value === 'boolean') changed[columns[key]] = value
+  }
+  const { data, error } = await supabase
     .from('notification_settings')
-    .upsert(
-      {
-        user_id: userId,
-        period_locked_enabled: merged.periodLockedEnabled,
-        period_year_closed_enabled: merged.periodYearClosedEnabled,
-        invoice_sent_enabled: merged.invoiceSentEnabled,
-        receipt_extracted_enabled: merged.receiptExtractedEnabled,
-        receipt_matched_enabled: merged.receiptMatchedEnabled,
-        missing_underlag_enabled: merged.missingUnderlagEnabled,
-      },
-      { onConflict: 'user_id' }
-    )
-
-  return merged
+    .upsert({ user_id: userId, ...changed }, { onConflict: 'user_id' })
+    .select(selection)
+    .single()
+  if (error || !data) throw new Error('Kunde inte spara aviseringsinställningar.')
+  return settingsFromRow(data)
 }
 
 // ============================================================
@@ -112,7 +115,7 @@ async function handlePeriodLocked(
 ): Promise<void> {
   const { period, userId } = payload
 
-  const settings = ctx ? await getSettingsViaCtx(ctx) : await getSettings(userId)
+  const settings = await getSettings(userId, ctx)
   if (!settings.periodLockedEnabled) return
 
   const supabase = ctx?.supabase ?? await (await import('@/lib/supabase/server')).createClient()
@@ -137,7 +140,7 @@ async function handleYearClosed(
 ): Promise<void> {
   const { period, userId } = payload
 
-  const settings = ctx ? await getSettingsViaCtx(ctx) : await getSettings(userId)
+  const settings = await getSettings(userId, ctx)
   if (!settings.periodYearClosedEnabled) return
 
   const supabase = ctx?.supabase ?? await (await import('@/lib/supabase/server')).createClient()
@@ -162,7 +165,7 @@ async function handleInvoiceSent(
 ): Promise<void> {
   const { invoice, userId } = payload
 
-  const settings = ctx ? await getSettingsViaCtx(ctx) : await getSettings(userId)
+  const settings = await getSettings(userId, ctx)
   if (!settings.invoiceSentEnabled) return
 
   const supabase = ctx?.supabase ?? await (await import('@/lib/supabase/server')).createClient()
@@ -190,7 +193,7 @@ async function handleReceiptExtracted(
 ): Promise<void> {
   const { receipt, userId } = payload
 
-  const settings = ctx ? await getSettingsViaCtx(ctx) : await getSettings(userId)
+  const settings = await getSettings(userId, ctx)
   if (!settings.receiptExtractedEnabled) return
 
   const supabase = ctx?.supabase ?? await (await import('@/lib/supabase/server')).createClient()
@@ -218,7 +221,7 @@ async function handleReceiptMatched(
 ): Promise<void> {
   const { receipt, transaction, userId } = payload
 
-  const settings = ctx ? await getSettingsViaCtx(ctx) : await getSettings(userId)
+  const settings = await getSettings(userId, ctx)
   if (!settings.receiptMatchedEnabled) return
 
   const supabase = ctx?.supabase ?? await (await import('@/lib/supabase/server')).createClient()
@@ -256,7 +259,7 @@ export const pushNotificationsExtension: Extension = {
   ],
   settingsPanel: {
     label: 'Push-notiser',
-    path: '/settings/extensions/push-notifications',
+    path: '/e/general/push-notifications',
   },
   async onInstall(ctx) {
     await ctx.settings.set('settings', DEFAULT_SETTINGS)

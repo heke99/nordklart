@@ -105,12 +105,12 @@ describe('GET /api/reports/full-archive', () => {
     expect(mockGenerate).not.toHaveBeenCalled()
   })
 
-  it('skips 413 when include_documents=false', async () => {
+  it('allows a small archive when include_documents=false', async () => {
     mockAuth('user-1')
     mockEstimate.mockResolvedValue({
-      total_bytes: 200 * 1024 * 1024,
-      document_bytes: 195 * 1024 * 1024,
-      document_count: 200,
+      total_bytes: 5 * 1024 * 1024,
+      document_bytes: 0,
+      document_count: 0,
     })
     mockGenerate.mockResolvedValue(new ArrayBuffer(1024))
 
@@ -120,6 +120,7 @@ describe('GET /api/reports/full-archive', () => {
       })
     , emptyRouteParams())
 
+    expect(mockEstimate).toHaveBeenCalledWith(expect.anything(), 'company-1', 'all', undefined, false)
     expect(response.status).toBe(200)
     expect(response.headers.get('Content-Type')).toBe('application/zip')
     expect(mockGenerate).toHaveBeenCalledWith(
@@ -127,6 +128,25 @@ describe('GET /api/reports/full-archive', () => {
       'company-1',
       expect.objectContaining({ scope: 'all', include_documents: false })
     )
+  })
+
+  it('blocks reports alone when they exceed the limit even without documents', async () => {
+    mockAuth('user-1')
+    mockEstimate.mockResolvedValue({ total_bytes: 100_000_000, document_bytes: 0, document_count: 0 })
+    const response = await GET(createMockRequest('/api/reports/full-archive', {
+      searchParams: { include_documents: 'false' },
+    }), emptyRouteParams())
+    expect(response.status).toBe(413)
+    expect(mockGenerate).not.toHaveBeenCalled()
+  })
+
+  it('checks the actual buffer if the estimate missed a large file', async () => {
+    mockAuth('user-1')
+    mockEstimate.mockResolvedValue({ total_bytes: 100, document_bytes: 0, document_count: 0 })
+    mockGenerate.mockResolvedValue({ byteLength: 100_000_000 } as ArrayBuffer)
+    const response = await GET(createMockRequest('/api/reports/full-archive'), emptyRouteParams())
+    expect(response.status).toBe(413)
+    expect(await response.json()).toMatchObject({ size_bytes: 100_000_000 })
   })
 
   it('defaults to scope=all when no params given', async () => {

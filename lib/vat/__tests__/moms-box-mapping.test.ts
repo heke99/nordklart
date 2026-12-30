@@ -141,7 +141,7 @@ describe('ACCOUNT_TO_BOX ↔ ACCOUNT_RUTA alignment', () => {
     // Allowed extras: accounts in ACCOUNT_TO_BOX that don't feed the declaration
     // but are useful for the Export VAT Monitor / EU Sales List. Currently these
     // are the frakter accounts that follow goods treatment.
-    const allowedExtras = new Set<string>(['3521', '3522', '3109'])
+    const allowedExtras = new Set<string>(['3521', '3522'])
 
     const drift: string[] = []
     for (const account of Object.keys(ACCOUNT_TO_BOX)) {

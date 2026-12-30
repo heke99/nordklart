@@ -32,7 +32,7 @@ export default async function PlatformSkatteverketPage() {
       description="Koppling, tokenstatus, CCG sysorg, väntande signering, kvittenser och fel hanteras som separata statusar så inget framstår som inlämnat innan kvittens finns."
       actions={<Button asChild variant="secondary"><Link href="/platform">Till plattform</Link></Button>}
     >
-      <div className="grid gap-4 md:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <NordklartStatCard label="Kopplade bolag" value={settings.count ?? 0} description="connection_status=connected." tone="success" />
         <NordklartStatCard label="Inlämningar" value={submissions.count ?? 0} description="Alla tax_submissions." />
         <NordklartStatCard label="Väntar signering" value={waiting.count ?? 0} description="Kräver åtgärd." tone={(waiting.count ?? 0) > 0 ? 'warning' : 'success'} />
@@ -40,7 +40,7 @@ export default async function PlatformSkatteverketPage() {
         <NordklartStatCard label="Deadlines" value={deadlines.count ?? 0} description="Öppna/prepared." />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <NordklartStatCard label="Sysorg" value={sysorg.enabled ? 'På' : 'Av'} description={`Miljö: ${sysorg.environment}${sysorg.environmentExplicit ? '' : ' (ej explicit satt)'}.`} tone={sysorg.enabled ? 'success' : 'warning'} />
         <NordklartStatCard label="Certifikat" value={sysorg.checks.find((c) => c.key === 'org_cert')?.ok ? 'Finns' : 'Saknas'} description="Expisoft .p12 via secret/env." tone={sysorg.checks.find((c) => c.key === 'org_cert')?.ok ? 'success' : 'warning'} />
         <NordklartStatCard label="Filframställare" value={sysorg.filframstallare ? 'Konfigurerad' : 'Saknas'} description={sysorg.filframstallare ? `${sysorg.filframstallare.name} (${sysorg.filframstallare.orgnr})` : 'SKV_FILFRAMSTALLARE_* måste sättas innan inlämning.'} tone={sysorg.filframstallare ? 'success' : 'warning'} />
@@ -74,7 +74,7 @@ export default async function PlatformSkatteverketPage() {
             <div key={check.key} className="rounded-2xl border bg-background/70 p-4">
               <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{check.required ? 'Krav' : 'Valfri'}</div>
               <div className="mt-2 font-semibold">{check.label}</div>
-              <div className={check.ok ? 'mt-1 text-sm text-emerald-600' : 'mt-1 text-sm text-amber-600'}>{check.ok ? 'OK' : 'Saknas/av'}</div>
+              <div className={check.ok ? 'mt-1 text-sm text-success' : 'mt-1 text-sm text-amber-800 dark:text-warning'}>{check.ok ? 'OK' : 'Saknas/av'}</div>
             </div>
           ))}
         </div>

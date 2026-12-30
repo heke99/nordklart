@@ -1,3 +1,4 @@
+import { isPayable } from '@/lib/payments/selection'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { ensureInitialized } from '@/lib/init'
@@ -33,10 +34,9 @@ ensureInitialized()
 
 const BodySchema = z.object({
   supplier_invoice_ids: z.array(z.string().uuid()).min(1, 'Minst en leverantörsfaktura krävs'),
-  payment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ogiltigt datum (YYYY-MM-DD)'),
+  payment_date: z.iso.date(),
+  expected_amounts: z.record(z.string().uuid(), z.number().positive()).optional(),
 })
-
-const PAYABLE_STATUSES = new Set(['approved', 'overdue', 'partially_paid'])
 
 export const POST = withRouteContext(
   'supplier_invoice.payment_file',
@@ -61,16 +61,6 @@ export const POST = withRouteContext(
       return errorResponseFromCode('PAYMENT_FILE_COMPANY_BANK_MISSING', log, { requestId })
     }
 
-    const { data: invoices, error: invErr } = await supabase
-      .from('supplier_invoices')
-      .select('id, supplier_invoice_number, status, currency, remaining_amount, payment_reference, supplier:suppliers(id, name, bankgiro, plusgiro, iban)')
-      .eq('company_id', companyId)
-      .in('id', body.supplier_invoice_ids)
-
-    if (invErr) {
-      return errorResponse(invErr, log, { requestId })
-    }
-
     type Row = {
       id: string
       supplier_invoice_number: string
@@ -80,18 +70,29 @@ export const POST = withRouteContext(
       payment_reference: string | null
       supplier: { id: string; name: string; bankgiro: string | null; plusgiro: string | null; iban: string | null } | null
     }
-    const rows = (invoices ?? []) as unknown as Row[]
+    const rows: Row[] = []
+    for (let offset = 0; offset < body.supplier_invoice_ids.length; offset += 100) {
+      const { data, error } = await supabase.from('supplier_invoices')
+        .select('id, supplier_invoice_number, status, currency, is_credit_note, remaining_amount, payment_reference, supplier:suppliers(id, name, bankgiro, plusgiro, iban)')
+        .eq('company_id', companyId).in('id', body.supplier_invoice_ids.slice(offset, offset + 100))
+      if (error) return errorResponse(error, log, { requestId })
+      rows.push(...((data ?? []) as unknown as Row[]))
+    }
 
-    const payable = rows.filter(
-      (r) => PAYABLE_STATUSES.has(r.status) && Number(r.remaining_amount) > 0,
-    )
-    if (payable.length === 0) {
+    if (new Set(body.supplier_invoice_ids).size !== body.supplier_invoice_ids.length) {
+      return errorResponseFromCode('VALIDATION_ERROR', log, { requestId, messageSv: 'En faktura förekommer flera gånger.' })
+    }
+    const payable = rows.filter(isPayable)
+    const current = new Map(payable.map(row => [row.id, row]))
+    const rejected = body.supplier_invoice_ids.filter(id => {
+      const row = current.get(id)
+      return !row || (body.expected_amounts && Number(row.remaining_amount) !== body.expected_amounts[id])
+    })
+    if (rejected.length || payable.length !== body.supplier_invoice_ids.length) {
       return errorResponseFromCode('PAYMENT_FILE_NO_INVOICES', log, {
-        requestId,
-        details: {
-          requested: body.supplier_invoice_ids.length,
-          payable: 0,
-        },
+        requestId, status: 409,
+        messageSv: 'Urvalet innehåller ej betalbara, ändrade eller dubbla fakturor. Uppdatera listan och kontrollera resterande belopp.',
+        details: { rejected, requested: body.supplier_invoice_ids.length, payable: payable.length },
       })
     }
 

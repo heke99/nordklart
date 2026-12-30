@@ -1,0 +1,17 @@
+serie	bredd	riktning	app_http	gateway_http	postgrest_http	fel	spara_ms	socket_ms	sänt_ms	svarshuvud_ms	mottaget_ms	avslutat_ms	återanvänd
+solo113	1440	första	200	200	200	-	23	5	5	17	20	21	True
+solo113	390	första	200	200	200	-	53	0	1	23	24	24	True
+solo113	1440	retur	200	200	200	-	18	1	1	12	12	12	True
+solo113	390	retur	200	200	200	-	21	0	0	8	8	8	True
+warm113a	1440	första	200	200	200	-	661	0	0	155	155	155	True
+warm113a	390	första	200	200	200	-	564	0	0	93	93	93	True
+warm113a	1440	retur	200	200	200	-	1528	0	0	199	199	199	True
+warm113a	390	retur	200	200	200	-	1617	0	1	271	271	271	True
+warm113b	1440	första	200	200	200	-	821	0	0	119	119	119	True
+warm113b	390	första	200	200	200	-	679	1	1	50	50	50	True
+warm113b	1440	retur	200	200	200	-	547	0	0	116	116	116	True
+warm113b	390	retur	200	200	200	-	613	1	1	263	277	277	True
+warm113c	1440	första	200	200	200	-	1068	0	0	110	110	110	True
+warm113c	390	första	200	200	200	-	1702	0	0	139	139	139	True
+warm113c	1440	retur	200	200	200	-	131	0	0	35	35	35	True
+warm113c	390	retur	200	200	200	-	136	0	0	14	14	14	True

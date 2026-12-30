@@ -32,30 +32,28 @@ export const GET = withRouteContext(
 
     const opLog = log.child({ periodId })
 
-    const { data: period } = await supabase
+    const { data: period, error: periodError } = await supabase
       .from('fiscal_periods')
       .select('period_start, period_end')
       .eq('id', periodId)
       .eq('company_id', companyId)
       .single()
 
-    let range: { fromDate?: string; toDate?: string } = {}
-    if (period) {
-      const parsed = parseReportDateRange(searchParams, period)
-      if (!parsed.ok) {
-        return NextResponse.json({ error: parsed.error }, { status: 400 })
-      }
-      range = parsed.range
+    if (periodError || !period) {
+      return errorResponseFromCode('REPORT_GENERATION_FAILED', log, { requestId, reason: periodError?.message })
     }
+    const parsed = parseReportDateRange(searchParams, period)
+    if (!parsed.ok) {
+      return errorResponseFromCode('VALIDATION_ERROR', log, { requestId, messageSv: parsed.error })
+    }
+    const range = parsed.range
 
     try {
       const result = await generateBalanceSheet(supabase, companyId!, periodId, range)
 
-      if (period) {
-        result.period = {
-          start: range.fromDate ?? period.period_start,
-          end: range.toDate ?? period.period_end,
-        }
+      result.period = {
+        start: range.fromDate ?? period.period_start,
+        end: range.toDate ?? period.period_end,
       }
 
       return NextResponse.json({ data: result })
@@ -67,4 +65,5 @@ export const GET = withRouteContext(
       })
     }
   },
+  { allowRequestedCompany: true },
 )

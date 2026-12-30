@@ -52,3 +52,8 @@ export function isPublicAuthPath(pathname: string): boolean {
     (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
   )
 }
+
+/** Public only for the exact generated reminder link, never an invoice ID. */
+export function isReminderResponsePath(pathname: string): boolean {
+  return /^\/invoice-action\/[a-f0-9]{64}$/.test(normalizePathname(pathname))
+}

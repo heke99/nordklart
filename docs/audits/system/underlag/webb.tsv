@@ -1,0 +1,427 @@
+Sökväg	Status	Roll	Motor	Storlek	Steg	Mål	HTTP	Fel i anrop	JS-fel	Överbredd px	LCP ms	CLS	axe-regler med träff
+/login	PASS	admin	chromium	desktop	login	/app							—
+/platform/companies/[companyId]	PASS	admin	chromium	desktop	render	/platform/companies/[companyId]	200		0	0	1632		3
+/platform/access	PASS	admin	chromium	desktop	render	/platform/access	200		0	0	688		1
+/platform/api-webhooks	PASS	admin	chromium	desktop	render	/platform/api-webhooks	200		0	0	1868		1
+/platform/bank-automation	PASS	admin	chromium	desktop	render	/platform/bank-automation	200		0	0	736		1
+/platform/bankgiro	PASS	admin	chromium	desktop	render	/platform/bankgiro	200		0	0	444		1
+/platform/companies	PASS	admin	chromium	desktop	render	/platform/companies	200		0	0	2664		1
+/platform/company-operations	PASS	admin	chromium	desktop	render	/platform/company-operations	200		0	0	1764		1
+/platform/integrations	PASS	admin	chromium	desktop	render	/platform/integrations	200		0	0	448		1
+/platform/onboarding	PASS	admin	chromium	desktop	render	/platform/onboarding	200		0	0	500		1
+/platform	PASS	admin	chromium	desktop	render	/platform	200		0	0	532		1
+/platform/price-plans	PASS	admin	chromium	desktop	render	/platform/price-plans	200		0	0	712		1
+/platform/skatteverket	PASS	admin	chromium	desktop	render	/platform/skatteverket	200		0	0	516		1
+/platform/year-end	PASS	admin	chromium	desktop	render	/platform/year-end	200		0	0	424		1
+/api/auth/logout	PASS	admin	chromium	desktop	logout	/login	200						—
+/login	PASS	new	chromium	desktop	login	/onboarding							—
+/onboarding/agency	BLOCKED	new	chromium	desktop	render	/register	200		0	0	1504	0.040344650205761313	—
+/onboarding/agent	BLOCKED	new	chromium	desktop	render	/onboarding	200		0	0	1680		—
+/onboarding/bankid	BLOCKED	new	chromium	desktop	render	/onboarding	200		0	0	1684		—
+/onboarding	PASS	new	chromium	desktop	render	/onboarding	200		0	0	1168		0
+/onboarding/problem	BLOCKED	new	chromium	desktop	render	/onboarding	200		0	0	1896	0.00430630572702332	—
+/onboarding/workspace	BLOCKED	new	chromium	desktop	render	/onboarding	200		0	0	2520		—
+/select-company	PASS	new	chromium	desktop	render	/select-company	200		0	0	1500		0
+/api/auth/logout	PASS	new	chromium	desktop	logout	/login	200						—
+/login	PASS	owner	chromium	desktop	login	/app							—
+/customers/[id]	PASS	owner	chromium	desktop	render	/customers/[id]	200		0	0	1216		1
+/suppliers/[id]	PASS	owner	chromium	desktop	render	/suppliers/[id]	200		0	0	836		1
+/articles/[id]	PASS	owner	chromium	desktop	render	/articles/[id]	200		0	0	712		1
+/bookkeeping/[id]	PASS	owner	chromium	desktop	render	/bookkeeping/[id]	200		0	0	420	0.046015450317215364	1
+/reports/resultatrapport	PASS	owner	chromium	desktop	render	/reports/resultatrapport	200		0	0	444		2
+/reports/balansrapport	PASS	owner	chromium	desktop	render	/reports/balansrapport	200		0	0	688		2
+/reports/trial-balance	PASS	owner	chromium	desktop	render	/reports/trial-balance	200		0	0	900		2
+/reports/kpi	BLOCKED	owner	chromium	desktop	render	/kpi	200		0	0	544		—
+/reports/income-statement	PASS	owner	chromium	desktop	render	/reports/income-statement	200		0	0	428		2
+/reports/balance-sheet	PASS	owner	chromium	desktop	render	/reports/balance-sheet	200		0	0	808		2
+/reports/arsredovisning	BLOCKED	owner	chromium	desktop	render	/bookkeeping/year-end/arsredovisning	200		0	0	596		—
+/reports/vat-declaration	FAIL	owner	chromium	desktop	render	/reports/vat-declaration	200	[["/api/extensions/ext/skatteverket/status",503]]	0	0	828	0.011234567901234567	3
+/reports/periodisk-sammanstallning	PASS	owner	chromium	desktop	render	/reports/periodisk-sammanstallning	200		0	0	424		3
+/reports/ne-declaration	PASS	owner	chromium	desktop	render	/reports/ne-declaration	200		0	0	404		2
+/reports/ink2-declaration	PASS	owner	chromium	desktop	render	/reports/ink2-declaration	200		0	0	848		2
+/reports/huvudbok	PASS	owner	chromium	desktop	render	/reports/huvudbok	200		0	0	476		2
+/reports/grundbok	PASS	owner	chromium	desktop	render	/reports/grundbok	200		0	0	692		2
+/reports/kundreskontra	PASS	owner	chromium	desktop	render	/reports/kundreskontra	200		0	0	468	0.00009454938472543724	2
+/reports/supplier-ledger	PASS	owner	chromium	desktop	render	/reports/supplier-ledger	200		0	0	460	0.00037210391951195994	2
+/reports/bank-reconciliation	PASS	owner	chromium	desktop	render	/reports/bank-reconciliation	200	[["/api/reconciliation/bank/unmatched-entries",400]]	0	0	456		2
+/reports/sie-export	BLOCKED	owner	chromium	desktop	render	/import	200		0	0			—
+/account/set-password	BLOCKED	owner	chromium	desktop	render	/settings/account	200		0	0	296		—
+/mfa/enroll	PASS	owner	chromium	desktop	render	/mfa/enroll	200		0	0	324		0
+/mfa/verify	BLOCKED	owner	chromium	desktop	render	/app	200		0	0	272		—
+/agency/clients	PASS	owner	chromium	desktop	render	/agency/clients	200		0	0	716		1
+/agency	PASS	owner	chromium	desktop	render	/agency	200		0	0	588		1
+/app	PASS	owner	chromium	desktop	render	/app	200		0	0	8924		1
+/articles	PASS	owner	chromium	desktop	render	/articles	200		0	0	540		—
+/assets	PASS	owner	chromium	desktop	render	/assets	200		0	0	964		1
+/automation	PASS	owner	chromium	desktop	render	/automation	200		0	0	496		1
+/bank-automation	PASS	owner	chromium	desktop	render	/bank-automation	200		0	0	504		1
+/bookkeeping	PASS	owner	chromium	desktop	render	/bookkeeping	200		0	0	504	0.00006298841520919067	4
+/bookkeeping/periodiseringar	PASS	owner	chromium	desktop	render	/bookkeeping/periodiseringar	200		0	0	804		2
+/bookkeeping/year-end/arsredovisning	PASS	owner	chromium	desktop	render	/bookkeeping/year-end/arsredovisning	200		0	0	476	0.0035960219478738	1
+/bookkeeping/year-end/historical-support	PASS	owner	chromium	desktop	render	/bookkeeping/year-end/historical-support	200		0	0	1072	0.002675034293552812	1
+/bookkeeping/year-end	PASS	owner	chromium	desktop	render	/bookkeeping/year-end	200		0	0	704	0.003664855538408779	2
+/bookkeeping/year-end/periodisering	PASS	owner	chromium	desktop	render	/bookkeeping/year-end/periodisering	200		0	0	1256		1
+/bookkeeping/year-end/reconciliation	PASS	owner	chromium	desktop	render	/bookkeeping/year-end/reconciliation	200		0	0	996		1
+/chat/intake	FAIL	owner	chromium	desktop	render	/app	200		0	0			—
+/chat/new	FAIL	owner	chromium	desktop	render	/app	200		0	0			—
+/chat	FAIL	owner	chromium	desktop	render	/app	200		0	0			—
+/customers	PASS	owner	chromium	desktop	render	/customers	200		0	0	784		—
+/deadlines	PASS	owner	chromium	desktop	render	/deadlines	200		0	0	752		2
+/expenses/new	BLOCKED	owner	chromium	desktop	render	Error							—
+/expenses	PASS	owner	chromium	desktop	render	/expenses	200		0	0	1044		1
+/extensions	PASS	owner	chromium	desktop	render	/extensions	200		0	0	904		1
+/help	PASS	owner	chromium	desktop	render	/help	200		0	0	936		1
+/import	PASS	owner	chromium	desktop	render	/import	200		0	0	864	0.0005190715020576132	1
+/invoices/new	PASS	owner	chromium	desktop	render	/invoices/new	200	[["/rest/v1/company_settings",400]]	0	0	432		4
+/invoices	PASS	owner	chromium	desktop	render	/invoices	200		0	0	928		2
+/invoices/recurring/new	PASS	owner	chromium	desktop	render	/invoices/recurring/new	200		0	0	508		1
+/invoices/recurring	PASS	owner	chromium	desktop	render	/invoices/recurring	200		0	0	408	0.010867695473251029	1
+/kpi	PASS	owner	chromium	desktop	render	/kpi	200		0	0	448	0.013903978052126202	2
+/payments/bankgiro	BLOCKED	owner	chromium	desktop	render	/settings/billing	200		0	0	1200	0.000003215020576131687	—
+/pending	PASS	owner	chromium	desktop	render	/pending	200		0	0	832	0.00011524241255144035	2
+/receipts	PASS	owner	chromium	desktop	render	/receipts	200		0	0	592		1
+/reports/kassaflodesanalys	PASS	owner	chromium	desktop	render	/reports/kassaflodesanalys	200		0	0	436	0.009832647462277093	2
+/reports	PASS	owner	chromium	desktop	render	/reports	200		0	0	548		2
+/salary/employees/new	FAIL	owner	chromium	desktop	render	/salary/employees/new	200	[["/api/salary/tax-tables/kommuner",500]]	0	0	736		1
+/salary/employees	PASS	owner	chromium	desktop	render	/salary/employees	200		0	0	764		1
+/salary	PASS	owner	chromium	desktop	render	/salary	200		0	0	760	0.009232510288065845	1
+/salary/runs/new	PASS	owner	chromium	desktop	render	/salary/runs/new	200		0	0	780		1
+/settings/account	PASS	owner	chromium	desktop	render	/settings/account	200		0	0	736	0.020650720164609053	1
+/settings/agent-memory	BLOCKED	owner	chromium	desktop	render	Error							—
+/settings/agent-skills	FAIL	owner	chromium	desktop	render	/settings/assistant	200		0	0			—
+/settings/api	FAIL	owner	chromium	desktop	render	/settings/api	200		Error Minified React error #418; visit …	0	500	0.016967078189300412	1
+/settings/assistant	PASS	owner	chromium	desktop	render	/settings/assistant	200		0	0	644		1
+/settings/automation	PASS	owner	chromium	desktop	render	/settings/automation	200		0	0	1208		2
+/settings/backup	BLOCKED	owner	chromium	desktop	render	/import	200		0	0			—
+/settings/bankid	PASS	owner	chromium	desktop	render	/settings/bankid	200		0	0	536		1
+/settings/banking	PASS	owner	chromium	desktop	render	/settings/banking	200		0	0	1048	0.007769135802469136	1
+/settings/billing	PASS	owner	chromium	desktop	render	/settings/billing	200		0	0	528		1
+/settings/bookkeeping	PASS	owner	chromium	desktop	render	/settings/bookkeeping	200		0	0	1192		1
+/settings/company-profile	FAIL	owner	chromium	desktop	render	/settings/company	200		0	0			—
+/settings/company	PASS	owner	chromium	desktop	render	/settings/company	200		0	0	1040		2
+/settings/integrations	PASS	owner	chromium	desktop	render	/settings/integrations	200		0	0	1008		1
+/settings/invoicing	PASS	owner	chromium	desktop	render	/settings/invoicing	200		0	0	552		2
+/settings	BLOCKED	owner	chromium	desktop	render	/settings/company	200		0	0			—
+/settings/salary	PASS	owner	chromium	desktop	render	/settings/salary	200		0	0	492	0.006195527906378601	2
+/settings/skatteverket	BLOCKED	owner	chromium	desktop	render	Error							—
+/settings/tax	FAIL	owner	chromium	desktop	render	/settings/tax	200	[["/api/extensions/ext/skatteverket/status",503]]	0	0	1028		2
+/settings/team	PASS	owner	chromium	desktop	render	/settings/team	200		0	0	452	0.003259465020576132	1
+/settings/templates	PASS	owner	chromium	desktop	render	/settings/templates	200		0	0	504	0.1643943930041152	1
+/settings/webhooks	PASS	owner	chromium	desktop	render	/settings/webhooks	200		0	0	472	0.0038803669410150893	2
+/skattekonto	FAIL	owner	chromium	desktop	render	/skattekonto	200	[["/api/extensions/ext/skatteverket/skattekonto/saldo",503],["/api/extensions/ext/skatteverket/skattekonto/transaktioner",503]]	0	0	432	0.003881102008584105	1
+/skatteverket	PASS	owner	chromium	desktop	render	/skatteverket	200		0	0	900		1
+/supplier-invoices/new	PASS	owner	chromium	desktop	render	/supplier-invoices/new	200		0	0	620		3
+/supplier-invoices	PASS	owner	chromium	desktop	render	/supplier-invoices	200		0	0	480		1
+/suppliers	PASS	owner	chromium	desktop	render	/suppliers	200		0	0	572		—
+/transactions	FAIL	owner	chromium	desktop	render	/transactions	200	[["/api/extensions/ext/skatteverket/skattekonto/transaktioner",503]]	0	0	848		1
+/year-end	PASS	owner	chromium	desktop	render	/year-end	200		0	0	616		1
+/access-pending	PASS	owner	chromium	desktop	render	/access-pending	200		0	0	244		0
+/companies/new	PASS	owner	chromium	desktop	render	/companies/new	200		0	0	652		1
+/villkor/godkann	BLOCKED	owner	chromium	desktop	render	/	200		0	0	376		—
+/api/auth/logout	PASS	owner	chromium	desktop	logout	/login	200						—
+/login	PASS	owner	chromium	mobile	login	/app							—
+/supplier-invoices/[id]	PASS	owner	chromium	mobile	render	/supplier-invoices/[id]	200		0	0	844		—
+/extensions/[sector]	PASS	owner	chromium	mobile	render	/extensions/[sector]	200		0	0	404		—
+/extensions/[sector]/[extension]	PASS	owner	chromium	mobile	render	/extensions/[sector]/[extension]	200		0	0	340		—
+/e/[sector]/[slug]	PASS	owner	chromium	mobile	render	/e/[sector]/[slug]	200		0	0	804	0.1964155204199228	—
+/sandbox	PASS	owner	chromium	mobile	render	/sandbox	200		0	0	368		—
+/agency/clients	FAIL	owner	chromium	mobile	render	/agency/clients	200		0	259	924		—
+/app	PASS	owner	chromium	mobile	render	/app	200		0	0	6624		—
+/articles	PASS	owner	chromium	mobile	render	/articles	200		0	0	452		—
+/bookkeeping	PASS	owner	chromium	mobile	render	/bookkeeping	200		0	0	396	0.00042182808861735663	—
+/customers	PASS	owner	chromium	mobile	render	/customers	200		0	0	392		—
+/expenses	PASS	owner	chromium	mobile	render	/expenses	200		0	0	564		—
+/import	PASS	owner	chromium	mobile	render	/import	200		0	0	380		—
+/invoices/new	PASS	owner	chromium	mobile	render	/invoices/new	200	[["/rest/v1/company_settings",400]]	0	0	1076		—
+/invoices	PASS	owner	chromium	mobile	render	/invoices	200		0	0	640		—
+/receipts	PASS	owner	chromium	mobile	render	/receipts	200		0	0	356		—
+/reports	PASS	owner	chromium	mobile	render	/reports	200		0	0	336		—
+/salary	PASS	owner	chromium	mobile	render	/salary	200		0	0	652	0.044947961751268056	—
+/settings/api	FAIL	owner	chromium	mobile	render	/settings/api	200		Error Minified React error #418; visit …	0	384	0.027546090320960608	—
+/suppliers	PASS	owner	chromium	mobile	render	/suppliers	200		0	0	400		—
+/transactions	FAIL	owner	chromium	mobile	render	/transactions	200	[["/api/extensions/ext/skatteverket/skattekonto/transaktioner",503]]	0	0	740		—
+/year-end	PASS	owner	chromium	mobile	render	/year-end	200		0	0	400		—
+/api/auth/logout	PASS	owner	chromium	mobile	logout	/login	200						—
+/confirm-email	PASS	public	chromium	desktop	render	/confirm-email	200		0	0	396		0
+/forgot-password	PASS	public	chromium	desktop	render	/forgot-password	200		0	0	260		0
+/login	PASS	public	chromium	desktop	render	/login	200		0	0	264		0
+/register	PASS	public	chromium	desktop	render	/register	200		0	0	188		0
+/reset-password	PASS	public	chromium	desktop	render	/reset-password	200		0	0	244		0
+/allmanna-villkor	PASS	public	chromium	desktop	render	/allmanna-villkor	200		0	0	200		0
+/angerratt	PASS	public	chromium	desktop	render	/angerratt	200		0	0	184		0
+/bankgiro	PASS	public	chromium	desktop	render	/bankgiro	200		0	0	196		0
+/boka-demo	PASS	public	chromium	desktop	render	/boka-demo	200		0	0	212		0
+/bokforing	PASS	public	chromium	desktop	render	/bokforing	200		0	0	220		0
+/bokslut	PASS	public	chromium	desktop	render	/bokslut	200		0	0	180		0
+/bokslut/villkor	PASS	public	chromium	desktop	render	/bokslut/villkor	200		0	0	288		0
+/byra	PASS	public	chromium	desktop	render	/byra	200		0	0	312		0
+/cookies	PASS	public	chromium	desktop	render	/cookies	200		0	0	344		0
+/dashboard	PASS	public	chromium	desktop	render	/dashboard	200		0	0	632		1
+/dpa	PASS	public	chromium	desktop	render	/dpa	200		0	0	400		0
+/integritetspolicy	PASS	public	chromium	desktop	render	/integritetspolicy	200		0	0	296		0
+/kontakt	PASS	public	chromium	desktop	render	/kontakt	200		0	0	260		0
+/om-oss	PASS	public	chromium	desktop	render	/om-oss	200		0	0	280		0
+/	PASS	public	chromium	desktop	render	/	200		0	0	424		1
+/personuppgifter	PASS	public	chromium	desktop	render	/personuppgifter	200		0	0	256		0
+/personuppgiftsbitradesavtal	PASS	public	chromium	desktop	render	/personuppgiftsbitradesavtal	200		0	0	200		0
+/priser	PASS	public	chromium	desktop	render	/priser	200		0	0	244		0
+/prisvillkor	PASS	public	chromium	desktop	render	/prisvillkor	200		0	0	444		0
+/privacy	PASS	public	chromium	desktop	render	/privacy	200		0	0	344		0
+/systemdokumentation	PASS	public	chromium	desktop	render	/systemdokumentation	200		0	0	296		0
+/docs/api/changelog	BLOCKED	public	chromium	desktop	render	Error							—
+/docs/api/connect-claude	BLOCKED	public	chromium	desktop	render	Error							—
+/docs/api/errors	BLOCKED	public	chromium	desktop	render	Error							—
+/docs/api	BLOCKED	public	chromium	desktop	render	Error							—
+/docs/api/reference	BLOCKED	public	chromium	desktop	render	Error							—
+/docs/api/versioning	BLOCKED	public	chromium	desktop	render	Error							—
+/docs/api/webhooks	BLOCKED	public	chromium	desktop	render	Error							—
+/confirm-email	PASS	public	chromium	mobile	render	/confirm-email	200		0	0	432		—
+/forgot-password	PASS	public	chromium	mobile	render	/forgot-password	200		0	0	368		—
+/login	PASS	public	chromium	mobile	render	/login	200		0	0	432		—
+/register	PASS	public	chromium	mobile	render	/register	200		0	0	208		—
+/reset-password	PASS	public	chromium	mobile	render	/reset-password	200		0	0	308		—
+/allmanna-villkor	PASS	public	chromium	mobile	render	/allmanna-villkor	200		0	0	252		—
+/angerratt	PASS	public	chromium	mobile	render	/angerratt	200		0	0	256		—
+/bankgiro	PASS	public	chromium	mobile	render	/bankgiro	200		0	0	300	0.0028404054784863845	—
+/boka-demo	PASS	public	chromium	mobile	render	/boka-demo	200		0	0	252		—
+/bokforing	PASS	public	chromium	mobile	render	/bokforing	200		0	0	320		—
+/bokslut	PASS	public	chromium	mobile	render	/bokslut	200		0	0	392	0.00491341164843557	—
+/bokslut/villkor	PASS	public	chromium	mobile	render	/bokslut/villkor	200		0	0	508		—
+/byra	PASS	public	chromium	mobile	render	/byra	200		0	0	556		—
+/cookies	PASS	public	chromium	mobile	render	/cookies	200		0	0	556		—
+/dashboard	PASS	public	chromium	mobile	render	/dashboard	200		0	0	452		—
+/dpa	PASS	public	chromium	mobile	render	/dpa	200		0	0	524		—
+/integritetspolicy	PASS	public	chromium	mobile	render	/integritetspolicy	200		0	0	328		—
+/kontakt	PASS	public	chromium	mobile	render	/kontakt	200		0	0	336		—
+/om-oss	PASS	public	chromium	mobile	render	/om-oss	200		0	0	320		—
+/	PASS	public	chromium	mobile	render	/	200		0	0	576		—
+/personuppgifter	PASS	public	chromium	mobile	render	/personuppgifter	200		0	0	516		—
+/personuppgiftsbitradesavtal	PASS	public	chromium	mobile	render	/personuppgiftsbitradesavtal	200		0	0	544		—
+/priser	PASS	public	chromium	mobile	render	/priser	200		0	0	392		—
+/prisvillkor	PASS	public	chromium	mobile	render	/prisvillkor	200		0	0	284		—
+/privacy	PASS	public	chromium	mobile	render	/privacy	200		0	0	300		—
+/systemdokumentation	PASS	public	chromium	mobile	render	/systemdokumentation	200		0	0	536		—
+/docs/api/changelog	BLOCKED	public	chromium	mobile	render	Error							—
+/docs/api/connect-claude	BLOCKED	public	chromium	mobile	render	Error							—
+/docs/api/errors	BLOCKED	public	chromium	mobile	render	Error							—
+/docs/api	BLOCKED	public	chromium	mobile	render	Error							—
+/docs/api/reference	BLOCKED	public	chromium	mobile	render	Error							—
+/docs/api/versioning	BLOCKED	public	chromium	mobile	render	Error							—
+/docs/api/webhooks	BLOCKED	public	chromium	mobile	render	Error							—
+/confirm-email	PASS	public	chromium	tablet	render	/confirm-email	200		0	0	336		—
+/forgot-password	PASS	public	chromium	tablet	render	/forgot-password	200		0	0	548		—
+/login	PASS	public	chromium	tablet	render	/login	200		0	0	440		—
+/register	PASS	public	chromium	tablet	render	/register	200		0	0	312		—
+/reset-password	PASS	public	chromium	tablet	render	/reset-password	200		0	0	312		—
+/allmanna-villkor	PASS	public	chromium	tablet	render	/allmanna-villkor	200		0	0	296		—
+/angerratt	PASS	public	chromium	tablet	render	/angerratt	200		0	0	192		—
+/bankgiro	PASS	public	chromium	tablet	render	/bankgiro	200		0	0	232		—
+/boka-demo	PASS	public	chromium	tablet	render	/boka-demo	200		0	0	204		—
+/bokforing	PASS	public	chromium	tablet	render	/bokforing	200		0	0	204		—
+/bokslut	PASS	public	chromium	tablet	render	/bokslut	200		0	0	544		—
+/bokslut/villkor	PASS	public	chromium	tablet	render	/bokslut/villkor	200		0	0	192		—
+/byra	PASS	public	chromium	tablet	render	/byra	200		0	0	208		—
+/cookies	PASS	public	chromium	tablet	render	/cookies	200		0	0	272		—
+/dashboard	PASS	public	chromium	tablet	render	/dashboard	200		0	0	232		—
+/dpa	PASS	public	chromium	tablet	render	/dpa	200		0	0	172		—
+/integritetspolicy	PASS	public	chromium	tablet	render	/integritetspolicy	200		0	0	220		—
+/kontakt	PASS	public	chromium	tablet	render	/kontakt	200		0	0	264		—
+/om-oss	PASS	public	chromium	tablet	render	/om-oss	200		0	0	224		—
+/	PASS	public	chromium	tablet	render	/	200		0	0	268		—
+/personuppgifter	PASS	public	chromium	tablet	render	/personuppgifter	200		0	0	608		—
+/personuppgiftsbitradesavtal	PASS	public	chromium	tablet	render	/personuppgiftsbitradesavtal	200		0	0	296		—
+/priser	PASS	public	chromium	tablet	render	/priser	200		0	0	416		—
+/prisvillkor	PASS	public	chromium	tablet	render	/prisvillkor	200		0	0	272		—
+/privacy	PASS	public	chromium	tablet	render	/privacy	200		0	0	240		—
+/systemdokumentation	PASS	public	chromium	tablet	render	/systemdokumentation	200		0	0	252		—
+/docs/api/changelog	BLOCKED	public	chromium	tablet	render	Error							—
+/docs/api/connect-claude	BLOCKED	public	chromium	tablet	render	Error							—
+/docs/api/errors	BLOCKED	public	chromium	tablet	render	Error							—
+/docs/api	BLOCKED	public	chromium	tablet	render	Error							—
+/docs/api/reference	BLOCKED	public	chromium	tablet	render	Error							—
+/docs/api/versioning	BLOCKED	public	chromium	tablet	render	Error							—
+/docs/api/webhooks	BLOCKED	public	chromium	tablet	render	Error							—
+/confirm-email	PASS	public	firefox	desktop	render	/confirm-email	200		0	0	1294		—
+/forgot-password	PASS	public	firefox	desktop	render	/forgot-password	200		0	0			—
+/login	PASS	public	firefox	desktop	render	/login	200		0	0	475		—
+/register	PASS	public	firefox	desktop	render	/register	200		0	0	274		—
+/reset-password	PASS	public	firefox	desktop	render	/reset-password	200		0	0	330		—
+/allmanna-villkor	PASS	public	firefox	desktop	render	/allmanna-villkor	200		0	0	324		—
+/angerratt	PASS	public	firefox	desktop	render	/angerratt	200		0	0	201		—
+/bankgiro	PASS	public	firefox	desktop	render	/bankgiro	200		0	0	265		—
+/boka-demo	PASS	public	firefox	desktop	render	/boka-demo	200		0	0	958		—
+/bokforing	PASS	public	firefox	desktop	render	/bokforing	200		0	0	202		—
+/bokslut	PASS	public	firefox	desktop	render	/bokslut	200		0	0	403		—
+/bokslut/villkor	PASS	public	firefox	desktop	render	/bokslut/villkor	200		0	0	1319		—
+/byra	PASS	public	firefox	desktop	render	/byra	200		0	0	154		—
+/cookies	PASS	public	firefox	desktop	render	/cookies	200		0	0	152		—
+/dashboard	PASS	public	firefox	desktop	render	/dashboard	200		0	0	247		—
+/dpa	PASS	public	firefox	desktop	render	/dpa	200		0	0	894		—
+/integritetspolicy	PASS	public	firefox	desktop	render	/integritetspolicy	200		0	0	150		—
+/kontakt	PASS	public	firefox	desktop	render	/kontakt	200		0	0	156		—
+/om-oss	PASS	public	firefox	desktop	render	/om-oss	200		0	0	155		—
+/	PASS	public	firefox	desktop	render	/	200		0	0	861		—
+/personuppgifter	PASS	public	firefox	desktop	render	/personuppgifter	200		0	0	154		—
+/personuppgiftsbitradesavtal	PASS	public	firefox	desktop	render	/personuppgiftsbitradesavtal	200		0	0	143		—
+/priser	PASS	public	firefox	desktop	render	/priser	200		0	0	202		—
+/prisvillkor	PASS	public	firefox	desktop	render	/prisvillkor	200		0	0	750		—
+/privacy	PASS	public	firefox	desktop	render	/privacy	200		0	0	146		—
+/systemdokumentation	PASS	public	firefox	desktop	render	/systemdokumentation	200		0	0	128		—
+/confirm-email	PASS	public	firefox	mobile	render	/confirm-email	200		0	0	1392		—
+/forgot-password	PASS	public	firefox	mobile	render	/forgot-password	200		0	0			—
+/login	PASS	public	firefox	mobile	render	/login	200		0	0	217		—
+/register	PASS	public	firefox	mobile	render	/register	200		0	0	201		—
+/reset-password	PASS	public	firefox	mobile	render	/reset-password	200		0	0	243		—
+/allmanna-villkor	PASS	public	firefox	mobile	render	/allmanna-villkor	200		0	0	216		—
+/angerratt	PASS	public	firefox	mobile	render	/angerratt	200		0	0	235		—
+/bankgiro	PASS	public	firefox	mobile	render	/bankgiro	200		0	0	196		—
+/boka-demo	PASS	public	firefox	mobile	render	/boka-demo	200		0	0	192		—
+/bokforing	PASS	public	firefox	mobile	render	/bokforing	200		0	0	279		—
+/bokslut	PASS	public	firefox	mobile	render	/bokslut	200		0	0	227		—
+/bokslut/villkor	PASS	public	firefox	mobile	render	/bokslut/villkor	200		0	0	198		—
+/byra	PASS	public	firefox	mobile	render	/byra	200		0	0	140		—
+/cookies	PASS	public	firefox	mobile	render	/cookies	200		0	0	206		—
+/dashboard	PASS	public	firefox	mobile	render	/dashboard	200		0	0	373		—
+/dpa	FAIL	public	firefox	mobile	render	/dpa	200		0	11	258		—
+/integritetspolicy	PASS	public	firefox	mobile	render	/integritetspolicy	200		0	0	206		—
+/kontakt	PASS	public	firefox	mobile	render	/kontakt	200		0	0	238		—
+/om-oss	PASS	public	firefox	mobile	render	/om-oss	200		0	0	323		—
+/	PASS	public	firefox	mobile	render	/	200		0	0	511		—
+/personuppgifter	PASS	public	firefox	mobile	render	/personuppgifter	200		0	0	246		—
+/personuppgiftsbitradesavtal	FAIL	public	firefox	mobile	render	/personuppgiftsbitradesavtal	200		0	11	253		—
+/priser	PASS	public	firefox	mobile	render	/priser	200		0	0	454		—
+/prisvillkor	PASS	public	firefox	mobile	render	/prisvillkor	200		0	0	346		—
+/privacy	PASS	public	firefox	mobile	render	/privacy	200		0	0	243		—
+/systemdokumentation	PASS	public	firefox	mobile	render	/systemdokumentation	200		0	0	326		—
+/confirm-email	PASS	public	firefox	tablet	render	/confirm-email	200		0	0			—
+/forgot-password	PASS	public	firefox	tablet	render	/forgot-password	200		0	0	3454		—
+/login	PASS	public	firefox	tablet	render	/login	200		0	0	376		—
+/register	PASS	public	firefox	tablet	render	/register	200		0	0	1032		—
+/reset-password	PASS	public	firefox	tablet	render	/reset-password	200		0	0			—
+/allmanna-villkor	PASS	public	firefox	tablet	render	/allmanna-villkor	200		0	0	196		—
+/angerratt	PASS	public	firefox	tablet	render	/angerratt	200		0	0	956		—
+/bankgiro	PASS	public	firefox	tablet	render	/bankgiro	200		0	0	179		—
+/boka-demo	PASS	public	firefox	tablet	render	/boka-demo	200		0	0	250		—
+/bokforing	PASS	public	firefox	tablet	render	/bokforing	200		0	0	459		—
+/bokslut	PASS	public	firefox	tablet	render	/bokslut	200		0	0	223		—
+/bokslut/villkor	PASS	public	firefox	tablet	render	/bokslut/villkor	200		0	0	196		—
+/byra	PASS	public	firefox	tablet	render	/byra	200		0	0	192		—
+/cookies	PASS	public	firefox	tablet	render	/cookies	200		0	0	908		—
+/dashboard	PASS	public	firefox	tablet	render	/dashboard	200		0	0	218		—
+/dpa	PASS	public	firefox	tablet	render	/dpa	200		0	0	329		—
+/integritetspolicy	PASS	public	firefox	tablet	render	/integritetspolicy	200		0	0	238		—
+/kontakt	PASS	public	firefox	tablet	render	/kontakt	200		0	0	172		—
+/om-oss	PASS	public	firefox	tablet	render	/om-oss	200		0	0	473		—
+/	PASS	public	firefox	tablet	render	/	200		0	0	276		—
+/personuppgifter	PASS	public	firefox	tablet	render	/personuppgifter	200		0	0	179		—
+/personuppgiftsbitradesavtal	PASS	public	firefox	tablet	render	/personuppgiftsbitradesavtal	200		0	0	162		—
+/priser	PASS	public	firefox	tablet	render	/priser	200		0	0	165		—
+/prisvillkor	PASS	public	firefox	tablet	render	/prisvillkor	200		0	0	265		—
+/privacy	PASS	public	firefox	tablet	render	/privacy	200		0	0	266		—
+/systemdokumentation	PASS	public	firefox	tablet	render	/systemdokumentation	200		0	0	179		—
+/confirm-email	PASS	public	webkit	desktop	render	/confirm-email	200		0	0	183		—
+/forgot-password	PASS	public	webkit	desktop	render	/forgot-password	200		0	0	133		—
+/login	PASS	public	webkit	desktop	render	/login	200		0	0	149		—
+/register	PASS	public	webkit	desktop	render	/register	200		0	0	138		—
+/reset-password	PASS	public	webkit	desktop	render	/reset-password	200		0	0	117		—
+/allmanna-villkor	PASS	public	webkit	desktop	render	/allmanna-villkor	200		0	0	329		—
+/angerratt	PASS	public	webkit	desktop	render	/angerratt	200		0	0	319		—
+/bankgiro	PASS	public	webkit	desktop	render	/bankgiro	200		0	0	145		—
+/boka-demo	PASS	public	webkit	desktop	render	/boka-demo	200		0	0	485		—
+/bokforing	PASS	public	webkit	desktop	render	/bokforing	200		0	0	140		—
+/bokslut	PASS	public	webkit	desktop	render	/bokslut	200		0	0	489		—
+/bokslut/villkor	PASS	public	webkit	desktop	render	/bokslut/villkor	200		0	0	373		—
+/byra	PASS	public	webkit	desktop	render	/byra	200		0	0	313		—
+/cookies	PASS	public	webkit	desktop	render	/cookies	200		0	0	366		—
+/dashboard	PASS	public	webkit	desktop	render	/dashboard	200		0	0	571		—
+/dpa	PASS	public	webkit	desktop	render	/dpa	200		0	0	175		—
+/integritetspolicy	PASS	public	webkit	desktop	render	/integritetspolicy	200		0	0	363		—
+/kontakt	PASS	public	webkit	desktop	render	/kontakt	200		0	0	376		—
+/om-oss	PASS	public	webkit	desktop	render	/om-oss	200		0	0	366		—
+/	PASS	public	webkit	desktop	render	/	200		0	0	539		—
+/personuppgifter	PASS	public	webkit	desktop	render	/personuppgifter	200		0	0	349		—
+/personuppgiftsbitradesavtal	PASS	public	webkit	desktop	render	/personuppgiftsbitradesavtal	200		0	0	138		—
+/priser	PASS	public	webkit	desktop	render	/priser	200		0	0	178		—
+/prisvillkor	PASS	public	webkit	desktop	render	/prisvillkor	200		0	0	341		—
+/privacy	PASS	public	webkit	desktop	render	/privacy	200		0	0	139		—
+/systemdokumentation	PASS	public	webkit	desktop	render	/systemdokumentation	200		0	0	444		—
+/docs/api/changelog	BLOCKED	public	webkit	desktop	render	Error							—
+/docs/api/connect-claude	BLOCKED	public	webkit	desktop	render	Error							—
+/docs/api/errors	BLOCKED	public	webkit	desktop	render	Error							—
+/docs/api	BLOCKED	public	webkit	desktop	render	Error							—
+/docs/api/reference	BLOCKED	public	webkit	desktop	render	Error							—
+/docs/api/versioning	BLOCKED	public	webkit	desktop	render	Error							—
+/docs/api/webhooks	BLOCKED	public	webkit	desktop	render	Error							—
+/confirm-email	PASS	public	webkit	mobile	render	/confirm-email	200		0	0	123		—
+/forgot-password	PASS	public	webkit	mobile	render	/forgot-password	200		0	0	118		—
+/login	PASS	public	webkit	mobile	render	/login	200		0	0	128		—
+/register	PASS	public	webkit	mobile	render	/register	200		0	0	142		—
+/reset-password	PASS	public	webkit	mobile	render	/reset-password	200		0	0	101		—
+/allmanna-villkor	PASS	public	webkit	mobile	render	/allmanna-villkor	200		0	0	252		—
+/angerratt	PASS	public	webkit	mobile	render	/angerratt	200		0	0	261		—
+/bankgiro	PASS	public	webkit	mobile	render	/bankgiro	200		0	0	154		—
+/boka-demo	PASS	public	webkit	mobile	render	/boka-demo	200		0	0	279		—
+/bokforing	PASS	public	webkit	mobile	render	/bokforing	200		0	0	277		—
+/bokslut	PASS	public	webkit	mobile	render	/bokslut	200		0	0	257		—
+/bokslut/villkor	PASS	public	webkit	mobile	render	/bokslut/villkor	200		0	0	320		—
+/byra	PASS	public	webkit	mobile	render	/byra	200		0	0	859		—
+/cookies	PASS	public	webkit	mobile	render	/cookies	200		0	0	261		—
+/dashboard	PASS	public	webkit	mobile	render	/dashboard	200		0	0	396		—
+/dpa	PASS	public	webkit	mobile	render	/dpa	200		0	0	118		—
+/integritetspolicy	PASS	public	webkit	mobile	render	/integritetspolicy	200		0	0	241		—
+/kontakt	PASS	public	webkit	mobile	render	/kontakt	200		0	0	260		—
+/om-oss	PASS	public	webkit	mobile	render	/om-oss	200		0	0	242		—
+/	PASS	public	webkit	mobile	render	/	200		0	0	432		—
+/personuppgifter	PASS	public	webkit	mobile	render	/personuppgifter	200		0	0	228		—
+/personuppgiftsbitradesavtal	PASS	public	webkit	mobile	render	/personuppgiftsbitradesavtal	200		0	0	333		—
+/priser	PASS	public	webkit	mobile	render	/priser	200		0	0	191		—
+/prisvillkor	PASS	public	webkit	mobile	render	/prisvillkor	200		0	0	268		—
+/privacy	PASS	public	webkit	mobile	render	/privacy	200		0	0	131		—
+/systemdokumentation	PASS	public	webkit	mobile	render	/systemdokumentation	200		0	0	274		—
+/docs/api/changelog	BLOCKED	public	webkit	mobile	render	Error							—
+/docs/api/connect-claude	BLOCKED	public	webkit	mobile	render	Error							—
+/docs/api/errors	BLOCKED	public	webkit	mobile	render	Error							—
+/docs/api	BLOCKED	public	webkit	mobile	render	Error							—
+/docs/api/reference	BLOCKED	public	webkit	mobile	render	Error							—
+/docs/api/versioning	BLOCKED	public	webkit	mobile	render	Error							—
+/docs/api/webhooks	BLOCKED	public	webkit	mobile	render	Error							—
+/confirm-email	PASS	public	webkit	tablet	render	/confirm-email	200		0	0	129		—
+/forgot-password	PASS	public	webkit	tablet	render	/forgot-password	200		0	0	120		—
+/login	PASS	public	webkit	tablet	render	/login	200		0	0	173		—
+/register	PASS	public	webkit	tablet	render	/register	200		0	0	137		—
+/reset-password	PASS	public	webkit	tablet	render	/reset-password	200		0	0	139		—
+/allmanna-villkor	PASS	public	webkit	tablet	render	/allmanna-villkor	200		0	0	356		—
+/angerratt	PASS	public	webkit	tablet	render	/angerratt	200		0	0	512		—
+/bankgiro	PASS	public	webkit	tablet	render	/bankgiro	200		0	0	228		—
+/boka-demo	PASS	public	webkit	tablet	render	/boka-demo	200		0	0	360		—
+/bokforing	PASS	public	webkit	tablet	render	/bokforing	200		0	0	339		—
+/bokslut	PASS	public	webkit	tablet	render	/bokslut	200		0	0	334		—
+/bokslut/villkor	PASS	public	webkit	tablet	render	/bokslut/villkor	200		0	0	442		—
+/byra	PASS	public	webkit	tablet	render	/byra	200		0	0	353		—
+/cookies	PASS	public	webkit	tablet	render	/cookies	200		0	0	296		—
+/dashboard	PASS	public	webkit	tablet	render	/dashboard	200		0	0	430		—
+/dpa	PASS	public	webkit	tablet	render	/dpa	200		0	0	135		—
+/integritetspolicy	PASS	public	webkit	tablet	render	/integritetspolicy	200		0	0	482		—
+/kontakt	PASS	public	webkit	tablet	render	/kontakt	200		0	0	366		—
+/om-oss	PASS	public	webkit	tablet	render	/om-oss	200		0	0	365		—
+/	PASS	public	webkit	tablet	render	/	200		0	0	488		—
+/personuppgifter	PASS	public	webkit	tablet	render	/personuppgifter	200		0	0	351		—
+/personuppgiftsbitradesavtal	PASS	public	webkit	tablet	render	/personuppgiftsbitradesavtal	200		0	0	257		—
+/priser	PASS	public	webkit	tablet	render	/priser	200		0	0	169		—
+/prisvillkor	PASS	public	webkit	tablet	render	/prisvillkor	200		0	0	127		—
+/privacy	PASS	public	webkit	tablet	render	/privacy	200		0	0	149		—
+/systemdokumentation	PASS	public	webkit	tablet	render	/systemdokumentation	200		0	0	320		—
+/docs/api/changelog	BLOCKED	public	webkit	tablet	render	Error							—
+/docs/api/connect-claude	BLOCKED	public	webkit	tablet	render	Error							—
+/docs/api/errors	BLOCKED	public	webkit	tablet	render	Error							—
+/docs/api	BLOCKED	public	webkit	tablet	render	Error							—
+/docs/api/reference	BLOCKED	public	webkit	tablet	render	Error							—
+/docs/api/versioning	BLOCKED	public	webkit	tablet	render	Error							—
+/docs/api/webhooks	BLOCKED	public	webkit	tablet	render	Error							—
+/login	PASS	viewer	chromium	desktop	login	/app							—
+/app	PASS	viewer	chromium	desktop	render	/app	200		0	0	24620		1
+/bookkeeping	PASS	viewer	chromium	desktop	render	/bookkeeping	200		0	0	2400		2
+/customers	PASS	viewer	chromium	desktop	render	/customers	200		0	0	1716		1
+/reports	PASS	viewer	chromium	desktop	render	/reports	200		0	0	2608		2
+/settings/account	PASS	viewer	chromium	desktop	render	/settings/account	200		0	0	1648	0.020650720164609053	1
+/api/auth/logout	PASS	viewer	chromium	desktop	logout	/login	200						—

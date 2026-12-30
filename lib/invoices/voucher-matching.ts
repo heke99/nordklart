@@ -1,3 +1,4 @@
+import { fiscalPeriodStatus, periodFlags } from '@/lib/bookkeeping/fiscal-period-status'
 /**
  * Link an existing posted verifikat to a customer invoice as its payment row.
  *
@@ -80,10 +81,6 @@ interface VoucherRow {
   fiscal_period_id: string
 }
 
-interface FiscalPeriodRow {
-  id: string
-  status: string
-}
 
 interface CandidateContext {
   invoice: Invoice & { customer?: Customer }
@@ -208,18 +205,14 @@ export async function findMatchingVouchersForInvoice(
   const periodIds = Array.from(
     new Set(Array.from(byEntry.values()).map((v) => v.entry.fiscal_period_id))
   )
-  const { data: periods } = await supabase
+  const { data: periods, error: periodError } = await supabase
     .from('fiscal_periods')
-    .select('id, status')
+    .select(`id, ${periodFlags}`)
+    .eq('company_id', companyId)
     .in('id', periodIds)
+  if (periodError) throw periodError
   const lockedPeriods = new Set(
-    (periods ?? [])
-      .filter(
-        (p) =>
-          (p as FiscalPeriodRow).status === 'closed' ||
-          (p as FiscalPeriodRow).status === 'locked'
-      )
-      .map((p) => (p as FiscalPeriodRow).id)
+    (periods ?? []).filter((p) => fiscalPeriodStatus(p) !== 'open').map((p) => p.id),
   )
 
   // Score and rank.

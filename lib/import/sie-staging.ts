@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ParsedSIEFile } from './types'
 import { getEffectiveOpeningBalances, isBalanceSheetAccount } from './sie-parser'
 import type { CreateJournalEntryLineInput } from '@/types'
+import { closingDifference, currentYearClosingBalances } from './sie-continuity'
 import { roundOre } from '@/lib/money'
 
 /**
@@ -395,13 +396,13 @@ export interface OpeningBalancePayload {
 /**
  * Build the next-period opening balance from the just-imported year's #UB
  * (yearIndex 0), for the N→N+1 resync inside finalize_sie_import (I12).
- * Returns null when the file carries no current-year closing balances.
+ * When #UB is absent use IB plus movements, subject to the same SQL checks.
  */
 export function buildNextPeriodObLines(
   parsed: ParsedSIEFile,
   accountMap: Map<string, string>,
 ): CreateJournalEntryLineInput[] | null {
-  const currentYearUB = parsed.closingBalances.filter((b) => b.yearIndex === 0)
+  const currentYearUB = currentYearClosingBalances(parsed)
   if (currentYearUB.length === 0) return null
 
   const lines: CreateJournalEntryLineInput[] = []
@@ -426,17 +427,9 @@ export function buildNextPeriodObLines(
 
   if (lines.length === 0) return null
 
-  const totalDebit = lines.reduce((s, l) => s + l.debit_amount, 0)
-  const totalCredit = lines.reduce((s, l) => s + l.credit_amount, 0)
-  const diff = roundOre(totalDebit - totalCredit)
-  if (Math.abs(diff) > 0.005) {
-    lines.push({
-      account_number: '2099',
-      debit_amount: diff > 0 ? 0 : Math.abs(diff),
-      credit_amount: diff > 0 ? diff : 0,
-      line_description: 'Avrundningsdifferens vid IB-synk från SIE-import',
-    })
-  }
+  // An unclosed year may still be imported in isolation. Never manufacture
+  // a result on 2099. checkSieCarryForward blocks an existing next year.
+  if (closingDifference(parsed, currentYearUB) !== 0) return null
 
   return lines
 }

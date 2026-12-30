@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import {
-  calculateVatDeclaration,
+  calculateVatDeclaration, VatFiscalPeriodNotFound,
   formatPeriodLabel,
 } from '@/lib/reports/vat-declaration'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -40,8 +40,8 @@ export const GET = withRouteContext(
       })
     }
 
-    const year = parseInt(yearStr, 10)
-    const period = parseInt(periodStr, 10)
+    const year = /^\d{4}$/.test(yearStr) ? Number(yearStr) : NaN
+    const period = /^\d{1,2}$/.test(periodStr) ? Number(periodStr) : NaN
 
     if (isNaN(year) || year < 2000 || year > 2100) {
       return errorResponseFromCode('VAT_REPORT_INVALID_YEAR', log, {
@@ -93,12 +93,13 @@ export const GET = withRouteContext(
       return NextResponse.json({
         data: {
           ...declaration,
-          // For yearly the authoritative span is declaration.period.start/end
-          // (the räkenskapsår). The label stays a coarse "Helår {year}".
-          periodLabel: formatPeriodLabel(periodType, year, period),
+          periodLabel: periodType === 'yearly'
+            ? `${declaration.period.start} – ${declaration.period.end}`
+            : formatPeriodLabel(periodType, year, period),
         },
       })
     } catch (err) {
+      if (err instanceof VatFiscalPeriodNotFound) return NextResponse.json({ error: err.message }, { status: 404 })
       log.error('vat declaration calculation failed', err as Error, {
         periodType,
         year,

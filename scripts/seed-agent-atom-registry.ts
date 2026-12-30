@@ -21,20 +21,12 @@ config({ path: '.env.local' })
 import { createClient } from '@supabase/supabase-js'
 import { fileURLToPath } from 'node:url'
 import { dirname, relative, join } from 'node:path'
+import { manualRegistryVersions } from './generate-skill-bodies'
 import { discoverAtoms } from './lib/atom-discovery'
 
 const __filename = fileURLToPath(import.meta.url)
 const ROOT = dirname(dirname(__filename))
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-if (!supabaseUrl || !serviceRoleKey) {
-  console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local')
-  process.exit(1)
-}
-
-const supabase = createClient(supabaseUrl, serviceRoleKey)
 const dryRun = process.argv.includes('--dry')
 
 async function main() {
@@ -50,6 +42,7 @@ async function main() {
   // manual kill-switch flip survives a re-seed (the column default applies on
   // first insert; ON CONFLICT leaves it untouched). `body` is inlined so runtime
   // reads from the DB rather than disk.
+  const versions = manualRegistryVersions(atoms)
   const rows = atoms.map((a) => ({
     id: a.id,
     tier: a.tier,
@@ -61,14 +54,14 @@ async function main() {
     body_path: a.body_path,
     body: a.body,
     parent_atom_id: a.parent_atom_id,
-    version: a.frontmatter_version,
+    version: versions[a.id],
     is_active: true,
     schema_version: a.schema_version,
   }))
 
   console.log(`\nFound ${rows.length} atoms:\n`)
   for (const r of rows) {
-    console.log(`  [${r.tier.padEnd(10)}] ${r.id.padEnd(40)} ${r.estimated_tokens.toString().padStart(6)} tokens`)
+    console.log(`  [${r.tier.padEnd(10)}] ${r.id.padEnd(40)} ${r.estimated_tokens.toString().padStart(6)} tokens v${r.version}`)
   }
 
   if (dryRun) {
@@ -76,6 +69,15 @@ async function main() {
     return
   }
 
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local')
+    process.exit(1)
+  }
+
+  const supabase = createClient(supabaseUrl, serviceRoleKey)
   console.log('\nUpserting...')
   const { error } = await supabase.from('agent_atom_registry').upsert(rows, { onConflict: 'id' })
   if (error) {

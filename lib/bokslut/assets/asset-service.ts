@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createJournalEntry } from '@/lib/bookkeeping/engine'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { loadPostedDepreciation } from './posted-depreciation'
+import { commitAssetDisposal } from './commit-asset-disposal'
+import { AssetInputError, disposalVatError } from './amounts'
+import { assessJamkningEligibility, computeJamkningAmount } from './jamkning'
+import { validReportDate } from '@/lib/reports/date-range'
+import { roundOre as round2 } from '@/lib/money'
 import { validateAssetPropertyRules } from './property-rules'
 import type {
   Asset,
@@ -88,9 +94,12 @@ export async function createAsset(
     method === 'restvardesavskrivning_25' ? input.restvarde_target ?? null : null
   const propertyValidation = validateAssetPropertyRules(input)
   if (propertyValidation.errors.length > 0) {
-    throw new Error(propertyValidation.errors.join(' '))
+    throw new AssetInputError(propertyValidation.errors.join(' '))
   }
 
+  if ((input.bas_asset_account ?? defaults.asset) === (input.bas_accumulated_account ?? defaults.accumulated)) {
+    throw new AssetInputError('Välj olika konton för tillgång och ackumulerad avskrivning.')
+  }
   const row = {
     user_id: userId,
     company_id: companyId,
@@ -141,19 +150,16 @@ export async function listAssets(
   companyId: string,
   options: { activeOnly?: boolean } = {},
 ): Promise<Asset[]> {
-  let query = supabase
-    .from('assets')
-    .select('*')
-    .eq('company_id', companyId)
-    .order('acquisition_date', { ascending: true })
-
-  if (options.activeOnly) {
-    query = query.is('disposed_at', null)
-  }
-
-  const { data, error } = await query
-  if (error) throw new Error(`Failed to list assets: ${error.message}`)
-  return (data ?? []) as Asset[]
+  return fetchAllRows<Asset>(({ from, to }) => {
+    const query = supabase
+      .from('assets')
+      .select('*')
+      .eq('company_id', companyId)
+      .order('acquisition_date')
+      .order('id')
+    if (options.activeOnly) query.is('disposed_at', null)
+    return query.range(from, to)
+  })
 }
 
 export async function getAsset(
@@ -214,6 +220,7 @@ export async function updateAsset(
 
   if (
     input.asset_subtype !== undefined ||
+    input.salvage_value !== undefined ||
     input.property_kind !== undefined ||
     input.land_value !== undefined ||
     input.building_value !== undefined ||
@@ -223,11 +230,11 @@ export async function updateAsset(
     input.k3_components !== undefined
   ) {
     const existing = await getAsset(supabase, companyId, assetId)
-    if (!existing) throw new Error('Asset not found')
+    if (!existing) throw new AssetInputError('Tillgången saknas.', 'NOT_FOUND')
     const merged = { ...existing, ...input, acquisition_cost: Number(existing.acquisition_cost) }
     const propertyValidation = validateAssetPropertyRules(merged)
     if (propertyValidation.errors.length > 0) {
-      throw new Error(propertyValidation.errors.join(' '))
+      throw new AssetInputError(propertyValidation.errors.join(' '))
     }
   }
 
@@ -241,10 +248,10 @@ export async function updateAsset(
     input.bas_expense_account
   ) {
     const existing = await getAsset(supabase, companyId, assetId)
-    if (!existing) throw new Error('Asset not found')
+    if (!existing) throw new AssetInputError('Tillgången saknas.', 'NOT_FOUND')
     const ranges = BAS_RANGES_BY_CATEGORY[existing.category]
     if (input.bas_asset_account && !inBasRange(input.bas_asset_account, ranges.asset)) {
-      throw new Error(
+      throw new AssetInputError(
         `bas_asset_account ${input.bas_asset_account} is outside ${ranges.asset[0]}–${ranges.asset[1]} for ${existing.category}`,
       )
     }
@@ -252,7 +259,7 @@ export async function updateAsset(
       input.bas_accumulated_account &&
       !inBasRange(input.bas_accumulated_account, ranges.accumulated)
     ) {
-      throw new Error(
+      throw new AssetInputError(
         `bas_accumulated_account ${input.bas_accumulated_account} is outside ${ranges.accumulated[0]}–${ranges.accumulated[1]} for ${existing.category}`,
       )
     }
@@ -260,7 +267,7 @@ export async function updateAsset(
       input.bas_expense_account &&
       !inBasRange(input.bas_expense_account, ranges.expense)
     ) {
-      throw new Error(
+      throw new AssetInputError(
         `bas_expense_account ${input.bas_expense_account} is outside ${ranges.expense[0]}–${ranges.expense[1]} for ${existing.category}`,
       )
     }
@@ -269,7 +276,7 @@ export async function updateAsset(
     const finalAsset = input.bas_asset_account ?? existing.bas_asset_account
     const finalAccumulated = input.bas_accumulated_account ?? existing.bas_accumulated_account
     if (finalAsset === finalAccumulated) {
-      throw new Error(
+      throw new AssetInputError(
         'bas_asset_account and bas_accumulated_account must be different accounts',
       )
     }
@@ -280,12 +287,12 @@ export async function updateAsset(
   // can null the target when switching away and require it when switching in.
   if (input.depreciation_method !== undefined || input.restvarde_target !== undefined) {
     const existing = await getAsset(supabase, companyId, assetId)
-    if (!existing) throw new Error('Asset not found')
+    if (!existing) throw new AssetInputError('Tillgången saknas.', 'NOT_FOUND')
     const finalMethod = input.depreciation_method ?? existing.depreciation_method
     const finalTarget =
       input.restvarde_target !== undefined ? input.restvarde_target : existing.restvarde_target
     if (finalMethod === 'restvardesavskrivning_25' && (finalTarget === null || finalTarget === undefined)) {
-      throw new Error(
+      throw new AssetInputError(
         'restvarde_target krävs när avskrivningsmetoden är restvärdeavskrivning (25 %).',
       )
     }
@@ -300,7 +307,7 @@ export async function updateAsset(
       finalTarget !== undefined &&
       Number(finalTarget) >= Number(existing.acquisition_cost)
     ) {
-      throw new Error(
+      throw new AssetInputError(
         'restvarde_target måste vara lägre än anskaffningsvärdet — annars finns inget kvar att skriva av.',
       )
     }
@@ -426,44 +433,29 @@ export async function disposeAsset(
   input: DisposeAssetInput,
 ): Promise<DisposalResult> {
   const asset = await getAsset(supabase, companyId, assetId)
-  if (!asset) throw new Error('Asset not found')
+  if (!asset) throw new AssetInputError('Tillgången saknas.', 'NOT_FOUND')
   if (asset.disposed_at) {
-    throw new Error('Asset is already disposed')
+    throw new AssetInputError('Tillgången är redan avyttrad.', 'CONFLICT')
+  }
+  if (!validReportDate(input.disposed_at) || input.disposed_at < asset.acquisition_date) {
+    throw new AssetInputError('Avyttring får ske tidigast på anskaffningsdagen.')
   }
 
-  // Derive accumulated depreciation server-side from posted
-  // depreciation_schedules so a malicious or buggy caller cannot inflate the
-  // book-value calculation. Limitation: manual avskrivningsverifikationer
-  // posted outside the engine aren't captured here. Phase 5+ can replace
-  // this with a trial-balance scan on bas_accumulated_account.
-  const accumulated = await sumPostedDepreciation(supabase, companyId, assetId)
-
+  // The sale clears exactly what was booked through the disposal date.
+  // Unlinked manual vouchers cannot be attributed to an individual asset.
+  const posted = await loadPostedDepreciation(supabase, companyId, [asset], asset.acquisition_date, input.disposed_at, 'disposal')
+  const movement = posted.get(assetId)
+  const accumulated = movement ? round2(movement.opening + movement.current) : 0
   const acquisitionCost = Number(asset.acquisition_cost)
+  if (accumulated < 0 || accumulated > acquisitionCost) {
+    throw new AssetInputError('Kontrollera bokförda avskrivningar före avyttringen.')
+  }
   const proceedsGross = round2(Number(input.disposed_proceeds))
   const proceedsVat = round2(Number(input.proceeds_vat ?? 0))
   const proceedsNet = round2(proceedsGross - proceedsVat)
   const vatTreatment = input.vat_treatment
-  // Internal validation guard: when caller passes a VAT amount, treatment
-  // must accompany it so we can resolve the BAS 26xx account. The API
-  // layer also enforces this via Zod refinement; mirroring here keeps
-  // the engine self-defending against direct callers (MCP, scripts).
-  if (proceedsVat > 0.005 && !vatTreatment) {
-    throw new Error(
-      'vat_treatment krävs när proceeds_vat > 0 — engine kan inte avgöra rätt 26xx-konto.',
-    )
-  }
-  // Treatments that produce no VAT line must carry 0 VAT.
-  if (
-    proceedsVat > 0.005 &&
-    vatTreatment &&
-    (vatTreatment === 'reverse_charge' ||
-      vatTreatment === 'export' ||
-      vatTreatment === 'exempt')
-  ) {
-    throw new Error(
-      `proceeds_vat måste vara 0 för momsbehandling "${vatTreatment}".`,
-    )
-  }
+  const vatError = disposalVatError(proceedsGross, proceedsVat, vatTreatment)
+  if (vatError) throw new AssetInputError(vatError)
 
   // Gain/loss is computed on the NET proceeds — VAT is pass-through and
   // never hits the income statement.
@@ -471,18 +463,29 @@ export async function disposeAsset(
   const gainOrLoss = round2(proceedsNet - netBookValue)
   const proceedsAccount = input.proceeds_account ?? '1930'
 
-  // ── Jämkning (ML 8a kap 7 §) ──────────────────────────────────────
-  // When the disposal happens inside the korrigeringstid, part of the
-  // originally-deducted input VAT must be paid back. Caller passes the
-  // precomputed amount (positive = debt to the state).
-  //
-  // Booking direction: We credit 2641 to reverse the original input-VAT
-  // deduction (2641 normal balance is debit; a credit reduces the
-  // deduction). The offset is debited to BAS 6991 — jämkning is a VAT
-  // correction per ML 8a kap, NOT a disposal loss, so it must NOT hit
-  // the 78xx förlust-vid-avyttring accounts. See the jämkning lines
-  // below for details.
+  // Check the user's adjustment against the stored acquisition date.
   const jamkning = round2(Number(input.jamkning_amount ?? 0))
+  if (jamkning !== 0 || input.jamkning_original_input_vat != null ||
+      input.jamkning_total_months != null || input.jamkning_remaining_months != null) {
+    const eligibility = assessJamkningEligibility({
+      category: asset.category,
+      basAssetAccount: asset.bas_asset_account,
+      basExpenseAccount: asset.bas_expense_account,
+      acquisitionDate: asset.acquisition_date,
+      disposalDate: input.disposed_at,
+    })
+    if (!input.jamkning_original_input_vat || !(jamkning > 0) ||
+        eligibility.remainingMonths !== input.jamkning_remaining_months ||
+        eligibility.totalCorrectionMonths !== input.jamkning_total_months ||
+        jamkning !== computeJamkningAmount({
+          originalInputVat: input.jamkning_original_input_vat,
+          remainingMonths: eligibility.remainingMonths,
+          totalCorrectionMonths: eligibility.totalCorrectionMonths,
+          disposalEvent: 'triggers_jamkning',
+        })) {
+      throw new AssetInputError('Kontrollera jämkningsbelopp och återstående tid.')
+    }
+  }
 
   const lines: CreateJournalEntryLineInput[] = []
 
@@ -563,7 +566,7 @@ export async function disposeAsset(
       account_number: '6991',
       debit_amount: jamkning,
       credit_amount: 0,
-      line_description: `Jämkning av tidigare avdragen ingående moms enligt ML 8a kap (${asset.name})`,
+      line_description: `Jämkning av tidigare avdragen ingående moms (${asset.name})`,
     })
     lines.push({
       account_number: '2641',
@@ -587,21 +590,18 @@ export async function disposeAsset(
         .join('; ')}`
     : null
 
-  let disposalEntry: JournalEntry | null = null
-  if (lines.length > 0) {
-    disposalEntry = await createJournalEntry(supabase, companyId, userId, {
+  const result = await commitAssetDisposal(
+    supabase, companyId, userId,
+    {
       fiscal_period_id: input.fiscal_period_id,
       entry_date: input.disposed_at,
       description: `Avyttring av tillgång: ${asset.name}`,
       source_type: 'manual',
       lines,
       ...(componentNotes ? { notes: componentNotes } : {}),
-    })
-  }
-
-  const { data: updated, error: updateError } = await supabase
-    .from('assets')
-    .update({
+    },
+    asset,
+    {
       disposed_at: input.disposed_at,
       disposed_proceeds: proceedsGross,
       disposed_proceeds_vat: proceedsVat,
@@ -610,21 +610,10 @@ export async function disposeAsset(
       jamkning_remaining_months: input.jamkning_remaining_months ?? null,
       jamkning_total_months: input.jamkning_total_months ?? null,
       jamkning_original_input_vat: input.jamkning_original_input_vat ?? null,
-    })
-    .eq('id', assetId)
-    .eq('company_id', companyId)
-    .select('*')
-    .single()
-
-  if (updateError || !updated) {
-    throw new Error(`Failed to mark asset disposed: ${updateError?.message ?? 'unknown'}`)
-  }
-
-  return {
-    asset: updated as Asset,
-    disposal_entry: disposalEntry,
-    gain_or_loss: gainOrLoss,
-  }
+    },
+    round2(accumulated),
+  )
+  return { ...result, gain_or_loss: gainOrLoss }
 }
 
 /** Resolve the BAS 26xx output-VAT account for a given VAT treatment.
@@ -657,38 +646,6 @@ function vatRateLabel(treatment: VatTreatment): string {
   }
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100
-}
-
-/**
- * Sum every posted depreciation_schedules row for an asset to get accumulated
- * depreciation as of "now". Used by disposeAsset so the caller cannot
- * influence the book-value calculation.
- */
-async function sumPostedDepreciation(
-  supabase: SupabaseClient,
-  companyId: string,
-  assetId: string,
-): Promise<number> {
-  const { data, error } = await supabase
-    .from('depreciation_schedules')
-    .select('planned_depreciation')
-    .eq('company_id', companyId)
-    .eq('asset_id', assetId)
-    .not('journal_entry_id', 'is', null)
-
-  if (error) {
-    throw new Error(`Failed to sum depreciation for asset ${assetId}: ${error.message}`)
-  }
-
-  type Row = { planned_depreciation: number | string }
-  return ((data ?? []) as Row[]).reduce(
-    (sum, row) => sum + (Number(row.planned_depreciation) || 0),
-    0,
-  )
-}
-
 /**
  * Sum prior depreciation booked against an asset's 78xx avskrivningskonto
  * up to and including `asOfDate`. Reads from journal_entry_lines so manually-
@@ -706,7 +663,7 @@ async function sumPostedDepreciation(
  * the accumulated account (12x9) may aggregate across assets in the same
  * category. Limitation: when multiple assets share the same bas_expense_account
  * we cannot disambiguate at the journal line level. The depreciation_schedules
- * sum (see `sumPostedDepreciation`) is the safer fallback in that case.
+ * sum (see `loadPostedDepreciation`) is the safer fallback in that case.
  * Callers that need exact per-asset accuracy should prefer the schedules sum.
  */
 export async function getAccumulatedDepreciationAsOf(
@@ -735,7 +692,7 @@ export async function getAccumulatedDepreciationAsOf(
     )
     .eq('account_number', asset.bas_expense_account)
     .eq('journal_entries.company_id', asset.company_id)
-    .eq('journal_entries.status', 'posted')
+    .in('journal_entries.status', ['posted', 'reversed'])
     .lte('journal_entries.entry_date', asOfDate)
 
   if (error) {

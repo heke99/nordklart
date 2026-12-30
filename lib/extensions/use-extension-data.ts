@@ -12,6 +12,7 @@ interface ExtensionDataRecord {
 
 export function useExtensionData(sector: string, slug: string) {
   const [data, setData] = useState<ExtensionDataRecord[]>([])
+  const [loadFailed, setLoadFailed] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const basePath = `/api/extensions/${sector}/${slug}/data`
   const mountedRef = useRef(true)
@@ -25,10 +26,15 @@ export function useExtensionData(sector: string, slug: string) {
     setIsLoading(true)
     try {
       const res = await fetch(basePath)
-      if (res.ok) {
-        const json = await res.json()
-        if (mountedRef.current) setData(json.data ?? [])
+      if (!res.ok) throw new Error()
+      const json = await res.json()
+      if (!Array.isArray(json.data)) throw new Error()
+      if (mountedRef.current) {
+        setData(json.data)
+        setLoadFailed(false)
       }
+    } catch {
+      if (mountedRef.current) setLoadFailed(true)
     } finally {
       if (mountedRef.current) setIsLoading(false)
     }
@@ -51,6 +57,7 @@ export function useExtensionData(sector: string, slug: string) {
     })
     if (res.ok) {
       const json = await res.json()
+      if (json.data?.key !== key || !json.data.value) return null
       setData(prev => {
         const idx = prev.findIndex(d => d.key === key)
         if (idx >= 0) {
@@ -87,5 +94,5 @@ export function useExtensionData(sector: string, slug: string) {
     return data.find(d => d.key === key) ?? null
   }, [data])
 
-  return { data, isLoading, save, remove, getByPrefix, getByKey, refresh }
+  return { data, isLoading, loadFailed, save, remove, getByPrefix, getByKey, refresh }
 }

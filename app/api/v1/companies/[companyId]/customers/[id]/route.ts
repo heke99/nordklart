@@ -20,7 +20,7 @@ import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { UpdateCustomerSchema } from '@/lib/api/schemas'
-import { validateVatNumber } from '@/lib/vat/vies-client'
+import { updateCustomer } from '@/lib/customers/update-customer'
 
 // v1-only extension: allow PATCH to set archived_at back to null to
 // un-archive a customer. Restricted to literal `null` so the caller can't
@@ -339,52 +339,20 @@ export const PATCH = withApiV1<{ params: Promise<{ companyId: string; id: string
         })
       }
 
-      return dryRunPreview({ ...current, ...updateData }, { requestId: ctx.requestId, log: ctx.log })
-    }
-
-    // Best-effort VIES re-validation if vat_number is changing on an
-    // eu_business customer. Resolve BEFORE the update so the result lands
-    // atomically with the rest of the change — the API response is then
-    // guaranteed to reflect committed DB state, not a stale value from a
-    // separate fire-and-forget update.
-    if (body.vat_number !== undefined) {
-      const wouldBeType =
-        body.customer_type ??
-        // Need the existing type if the caller didn't change it.
-        (
-          await ctx.supabase
-            .from('customers')
-            .select('customer_type')
-            .eq('company_id', ctx.companyId!)
-            .eq('id', customerId)
-            .maybeSingle()
-        ).data?.customer_type
-      if (wouldBeType === 'eu_business') {
-        if (body.vat_number) {
-          try {
-            const vatResult = await validateVatNumber(body.vat_number)
-            updateData.vat_number_validated = vatResult.valid
-            updateData.vat_number_validated_at = vatResult.valid ? new Date().toISOString() : null
-          } catch (err) {
-            ctx.log.warn('auto-VIES re-validation failed on customer update', err as Error)
-            updateData.vat_number_validated = false
-            updateData.vat_number_validated_at = null
-          }
-        } else {
-          // vat_number cleared
-          updateData.vat_number_validated = false
-          updateData.vat_number_validated_at = null
-        }
+      const preview = { ...current, ...updateData }
+      if (body.vat_number !== undefined && body.vat_number !== current.vat_number) {
+        preview.vat_number_validated = false
       }
+      return dryRunPreview(preview, { requestId: ctx.requestId, log: ctx.log })
     }
 
-    const { data, error } = await ctx.supabase
-      .from('customers')
-      .update(updateData)
-      .eq('company_id', ctx.companyId!)
-      .eq('id', customerId)
-      .select(CUSTOMER_UPDATE_RESPONSE_COLUMNS)
-      .maybeSingle()
+    const { data, error, conflict } = await updateCustomer(
+      ctx.supabase, ctx.companyId!, customerId, updateData, CUSTOMER_UPDATE_RESPONSE_COLUMNS, ctx.log,
+    )
+    if (conflict) return v1ErrorResponseFromCode('CONFLICT', ctx.log, {
+      requestId: ctx.requestId,
+      details: { field: 'vat_number', message: 'VAT details changed during validation. Reload the customer before saving.' },
+    })
 
     if (error) {
       if (error.code === '23505') {
@@ -438,7 +406,7 @@ registerEndpoint({
   idempotent: true,
   reversible: true,
   dryRunSupported: true,
-  response: { success: z.object({}) },
+  response: { status: 204, success: z.object({}) },
 })
 
 export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: string }> }>(
@@ -496,7 +464,7 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       }
 
       return dryRunPreview(
-        { ...current, archived_at: new Date().toISOString() },
+        { ...current, archived_at: current.archived_at ?? new Date().toISOString() },
         { requestId: ctx.requestId, log: ctx.log },
       )
     }
@@ -506,6 +474,7 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       .update({ archived_at: new Date().toISOString() })
       .eq('company_id', ctx.companyId!)
       .eq('id', customerId)
+      .is('archived_at', null)
       .select('id')
       .maybeSingle()
 
@@ -513,6 +482,11 @@ export const DELETE = withApiV1<{ params: Promise<{ companyId: string; id: strin
       return v1ErrorResponse(error, ctx.log, { requestId: ctx.requestId })
     }
     if (!data) {
+      // A repeated DELETE must preserve the original archive and update timestamps.
+      const existing = await ctx.supabase.from('customers').select('id')
+        .eq('company_id', ctx.companyId!).eq('id', customerId).not('archived_at', 'is', null).maybeSingle()
+      if (existing.error) return v1ErrorResponse(existing.error, ctx.log, { requestId: ctx.requestId })
+      if (existing.data) return noContent({ requestId: ctx.requestId })
       ctx.log.warn('customers.delete: not found', { customerId, companyId: ctx.companyId })
       return v1ErrorResponseFromCode('NOT_FOUND', ctx.log, {
         requestId: ctx.requestId,

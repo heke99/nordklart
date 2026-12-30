@@ -36,7 +36,9 @@ export async function GET(
   if (key) {
     query = query.eq('key', key)
   } else if (prefix) {
-    query = query.ilike('key', `${prefix}%`)
+    // PostgREST also treats * as the LIKE wildcard.
+    const literal = prefix.replace(/[\\%_*]/g, '\\$&')
+    query = query.like('key', `${literal}%`)
   }
 
   const { data, error } = await query
@@ -86,7 +88,7 @@ export async function POST(
         key,
         value,
       },
-      { onConflict: 'user_id,extension_id,key' }
+      { onConflict: 'company_id,extension_id,key' }
     )
     .select()
     .single()

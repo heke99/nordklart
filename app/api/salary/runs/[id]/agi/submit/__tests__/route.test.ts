@@ -64,7 +64,7 @@ const makeSalaryRun = (overrides = {}) => ({
 })
 
 const makeAgiDeclaration = (overrides = {}) => ({
-  id: 'agi-1',
+  id: 'agi-1', period_year: 2026, period_month: 3,
   status: 'generated',
   ...overrides,
 })

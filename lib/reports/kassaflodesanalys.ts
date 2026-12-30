@@ -1,3 +1,4 @@
+import { readCashPayments } from './cash-payments'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateTrialBalance } from './trial-balance'
 import type { TrialBalanceRow } from '@/types'
@@ -50,6 +51,11 @@ export type KassaflodesanalysReport = {
     delta_varulager: number
     delta_kortfristiga_skulder: number
     skatt_betald: number
+    skatt_aterbetald: number
+    justering_realisationsresultat: number
+    erhallen_ranta: number
+    betald_ranta: number
+    erhallen_utdelning: number
     total: number
   }
   investerings: {
@@ -59,6 +65,8 @@ export type KassaflodesanalysReport = {
   }
   finansierings: {
     delta_lan: number
+    upptagna_lan: number
+    amorteringar: number
     utdelningar: number
     nyemission: number
     /** Koncernbidrag, aktieägartillskott, egna uttag/insättningar (EF) m.m. */
@@ -108,7 +116,7 @@ export async function generateKassaflodesanalys(
   // Fetch period info for the report header.
   const { data: period, error: periodError } = await supabase
     .from('fiscal_periods')
-    .select('period_start, period_end')
+    .select('period_start, period_end, opening_balance_entry_id')
     .eq('id', fiscalPeriodId)
     .eq('company_id', companyId)
     .single()
@@ -122,29 +130,11 @@ export async function generateKassaflodesanalys(
   // entries that move resultaträkning balances into equity (8999 → 2099).
   // Without this filter, the closing entry for class 3-8 would inflate
   // "övriga ej-kassaflödesposter" and break the reconciliation.
-  const { rows } = await generateTrialBalance(supabase, companyId, fiscalPeriodId, {
-    excludeYearEndClosing: true,
-  })
+  const [{ rows }, flows] = await Promise.all([
+    generateTrialBalance(supabase, companyId, fiscalPeriodId, { excludeYearEndClosing: true }),
+    readCashPayments(supabase, companyId, fiscalPeriodId, period.opening_balance_entry_id ?? null),
+  ])
 
-  // ── Classification ─────────────────────────────────────────────────────
-  // Indirect method (K3 kap. 7; BFNAR 2012:1). Every balance-sheet account
-  // belongs to exactly one bucket below, and every income-statement account
-  // is either in the result or paired with a balance-sheet bucket that is
-  // left out — so Δ cash reconciles by construction and a mismatch means data
-  // the classification does not know, not an arithmetic slip.
-  //
-  //   19xx                      cash (reconciled against)
-  //   10–13xx, 18xx             investing (incl. accumulated depreciation)
-  //   14xx / 15–17xx            working capital: varulager / fordringar
-  //   22xx                      avsättningar — non-cash adjustment
-  //   21xx ↔ 88xx (ex 882–883)  bokslutsdispositioner — non-cash, both out
-  //   25xx ↔ 89xx               tax: expense out of result, cash via liability
-  //   23xx, 2410–2419,
-  //   2480–2489, 2893           financing: loans
-  //   2898                      financing: decided dividends
-  //   20xx                      financing: equity
-  //   882x–883x                 financing: koncernbidrag
-  //   other 24xx, 26–29xx       working capital: kortfristiga skulder
   const inPrefixes = (account: string, prefixes: string[]) => prefixes.some((p) => account.startsWith(p))
   const between = (account: string, from: string, to: string) => account >= from && account <= to
   const isShortTermLoan = (a: string) => between(a, '2410', '2419') || between(a, '2480', '2489') || a === '2893'
@@ -167,69 +157,39 @@ export async function generateKassaflodesanalys(
   const avskrivningar = r2(periodNet((a) => between(a, '7700', '7899')))
 
   // Avsättningar (22xx): an increase was expensed but not paid.
-  const ovrigaEjKassaflodesposter = r2(-deltaOf((a) => a.startsWith('22')))
+  const ovrigaEjKassaflodesposter = r2(-deltaOf((a) => a.startsWith('22') && a !== '2240'))
 
   // Working capital. Asset growth consumes cash; liability growth retains it.
-  const deltaKortfristigaFordringar = r2(-deltaOf((a) => inPrefixes(a, ['15', '16', '17'])))
+  const deltaKortfristigaFordringar = r2(flows.receivableAdjustment - deltaOf((a) => inPrefixes(a, ['15', '16', '17']) && a !== '1640'))
   const deltaVarulager = r2(-deltaOf((a) => a.startsWith('14')))
   const deltaKortfristigaSkulder = r2(
-    -deltaOf(
+    flows.payableAdjustment - deltaOf(
       (a) =>
-        (a.startsWith('24') || inPrefixes(a, ['26', '27', '28', '29'])) &&
+        (inPrefixes(a, ['24', '26', '27', '28', '29']) || (a.startsWith('25') && !/^251[012789]/.test(a))) &&
         !isShortTermLoan(a) &&
         a !== '2898',
     ),
   )
 
-  // Betald skatt = −(årets skattekostnad 89xx ex 899x) + ökning av skatteskulder (25xx).
-  const taxExpense = periodNet((a) => between(a, '8900', '8989'))
-  const skattBetald = r2(-taxExpense - deltaOf((a) => a.startsWith('25')))
-
+  const skattBetald = r2(flows.taxPaid)
+  const skattAterbetald = r2(flows.taxRefunded)
+  const justeringRealisationsresultat = r2(flows.disposalAdjustment)
+  // Interest and dividends received are disclosed as components of operating
+  // cash flow. They are already present in the result and accrual changes.
   const totalLopande = r2(
-    resultatEfterFinansiella +
-      avskrivningar +
-      ovrigaEjKassaflodesposter +
-      deltaKortfristigaFordringar +
-      deltaVarulager +
-      deltaKortfristigaSkulder +
-      skattBetald
+    resultatEfterFinansiella + avskrivningar + justeringRealisationsresultat +
+    ovrigaEjKassaflodesposter + deltaKortfristigaFordringar + deltaVarulager +
+    deltaKortfristigaSkulder + skattBetald + skattAterbetald,
   )
 
-  // ─── Investeringsverksamhet ────────────────────────────────────────────
-  // Change in the NET carrying amount of 10–13xx (accumulated depreciation
-  // included, whatever its account number) plus this year's depreciation is
-  // the net investment. 18xx kortfristiga placeringar are investing too.
-  const fixedAssetNetInvestment = deltaOf((a) => inPrefixes(a, ['10', '11', '12', '13'])) + avskrivningar
-  const placeringar = deltaOf((a) => a.startsWith('18'))
-  const netInvestment = fixedAssetNetInvestment + placeringar
-  const forvarv = r2(netInvestment > 0 ? -netInvestment : 0)
-  const avyttring = r2(netInvestment < 0 ? -netInvestment : 0)
-
+  const forvarv = r2(flows.purchases)
+  const avyttring = r2(flows.sales)
   const totalInvesterings = r2(forvarv + avyttring)
 
-  // ─── Finansieringsverksamhet ───────────────────────────────────────────
-  const deltaLan = r2(-deltaOf((a) => a.startsWith('23') || isShortTermLoan(a)))
-
-  // Decided dividends are credited to 2898 (against equity) and paid from it:
-  // the cash paid is the debit movement on 2898.
-  const dividendRows = rows.filter((r) => r.account_number === '2898')
-  const dividendsPaid = dividendRows.reduce((sum, r) => sum + (r.period_debit || 0), 0)
-  const dividendsDecided = dividendRows.reduce((sum, r) => sum + (r.period_credit || 0), 0)
-  const utdelningar = r2(-dividendsPaid)
-
-  // Nyemission: aktiekapital, ej registrerat aktiekapital, överkursfond.
-  const nyemission = r2(-deltaOf((a) => inPrefixes(a, ['2081', '2082', '2087', '2097'])))
-
-  // Remaining equity movements (aktieägartillskott, egna uttag/insättningar in
-  // enskild firma, the equity side of dividends) and koncernbidrag.
-  const otherEquity = -deltaOf(
-    (a) => a.startsWith('20') && !inPrefixes(a, ['2081', '2082', '2087', '2097']),
-  )
-  const koncernbidrag = -periodNet((a) => between(a, '8820', '8839'))
-  // The equity debit of a decided dividend is matched by its 2898 credit —
-  // neither is cash until 2898 is paid, which utdelningar already shows.
-  const ovrigaFinansiering = r2(otherEquity + dividendsDecided + koncernbidrag)
-
+  const deltaLan = r2(flows.borrowing + flows.repayments)
+  const utdelningar = r2(flows.dividendsPaid)
+  const nyemission = r2(flows.issues)
+  const ovrigaFinansiering = r2(flows.otherFinancing)
   const totalFinansierings = r2(deltaLan + utdelningar + nyemission + ovrigaFinansiering)
 
   // ─── Total cash flow ───────────────────────────────────────────────────
@@ -251,7 +211,10 @@ export async function generateKassaflodesanalys(
   )
   const deltaActual = r2(closingCash - openingCash)
   const mismatchAmount = r2(deltaActual - totalCashFlow)
-  const isReconciled = Math.abs(mismatchAmount) < 0.01
+  const grossMovementsMatch =
+    r2(cash1xxxRows.reduce((n, row) => n + row.period_debit, 0)) === r2(flows.bankDebits) &&
+    r2(cash1xxxRows.reduce((n, row) => n + row.period_credit, 0)) === r2(flows.bankCredits)
+  const isReconciled = grossMovementsMatch && Math.abs(mismatchAmount) < 0.01
 
   return {
     fiscal_period_id: fiscalPeriodId,
@@ -265,6 +228,11 @@ export async function generateKassaflodesanalys(
       delta_varulager: deltaVarulager,
       delta_kortfristiga_skulder: deltaKortfristigaSkulder,
       skatt_betald: skattBetald,
+      skatt_aterbetald: skattAterbetald,
+      justering_realisationsresultat: justeringRealisationsresultat,
+      erhallen_ranta: r2(flows.interestReceived),
+      betald_ranta: r2(flows.interestPaid),
+      erhallen_utdelning: r2(flows.dividendsReceived),
       total: totalLopande,
     },
     investerings: {
@@ -274,6 +242,8 @@ export async function generateKassaflodesanalys(
     },
     finansierings: {
       delta_lan: deltaLan,
+      upptagna_lan: r2(flows.borrowing),
+      amorteringar: r2(flows.repayments),
       utdelningar,
       nyemission,
       ovriga_finansiering: ovrigaFinansiering,

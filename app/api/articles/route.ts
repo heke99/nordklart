@@ -1,3 +1,4 @@
+import { registerList } from '@/lib/api/register-list'
 import { NextResponse } from 'next/server'
 import { eventBus } from '@/lib/events'
 import { ensureInitialized } from '@/lib/init'
@@ -19,17 +20,10 @@ export const GET = withRouteContext(
   async (request, ctx) => {
     const { supabase, companyId, log, requestId } = ctx
 
-    const includeInactive = new URL(request.url).searchParams.get('include_inactive') === '1'
-
-    let query = supabase
-      .from('articles')
-      .select('*')
-      .eq('company_id', companyId)
-    if (!includeInactive) query = query.eq('active', true)
-
-    const { data, error } = await query.order('name', { ascending: true })
-
-    if (error) {
+    let data
+    try {
+      data = await registerList<unknown>(supabase, companyId, 'articles', new URL(request.url).searchParams)
+    } catch (error) {
       log.error('article list failed', error)
       return errorResponse(error, log, { requestId })
     }

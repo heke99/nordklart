@@ -30,8 +30,9 @@ const KIND = ['fact', 'preference', 'pattern', 'correction'] as const
 const SOURCE = ['composer', 'user_taught', 'agent_learned', 'derived'] as const
 
 const BodySchema = z.object({
+  request_id: z.string().uuid().optional(),
   company_id: z.string().uuid().optional(),
-  content: z.string().min(2).max(2000),
+  content: z.string().trim().min(2).max(2000),
   kind: z.enum(KIND).default('fact'),
   source: z.enum(SOURCE).default('user_taught'),
   source_ref: z.string().max(200).optional(),
@@ -126,11 +127,23 @@ export async function POST(request: Request) {
       relevance_score: body.relevance_score,
       is_active: true,
       created_by_user_id: user.id,
+      ...(body.request_id ? { request_id: body.request_id } : {}),
     })
     .select(
       'id, kind, content, source, source_ref, relevance_score, is_pinned, is_active, last_accessed_at, created_at, updated_at',
     )
     .single()
+  if (error?.code === '23505' && body.request_id) {
+    const { data: existing, error: readError } = await supabase.from('agent_memory')
+      .select('id, kind, content, source, source_ref, relevance_score, is_pinned, is_active, last_accessed_at, created_at, updated_at')
+      .eq('company_id', companyId).eq('created_by_user_id', user.id).eq('request_id', body.request_id)
+      .maybeSingle()
+    if (readError) return NextResponse.json({ error: 'Minnet kunde inte läsas.' }, { status: 500 })
+    if (!existing?.is_active || existing.content !== body.content || existing.kind !== body.kind || existing.source !== body.source || existing.source_ref !== (body.source_ref ?? null)) {
+      return NextResponse.json({ error: 'Minnet har redan ändrats.' }, { status: 409 })
+    }
+    return NextResponse.json({ data: existing })
+  }
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   return NextResponse.json({ data })

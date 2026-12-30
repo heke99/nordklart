@@ -81,7 +81,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.object({ applications: z.array(ApplicationSummary) }) },
+  response: { success: z.array(ApplicationSummary) },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(
@@ -162,6 +162,7 @@ registerEndpoint({
   dryRunSupported: false,
   request: { body: CreateApplicationSchema },
   response: {
+    status: 201,
     success: z.object({
       application: ApplicationSummary,
       offer: z

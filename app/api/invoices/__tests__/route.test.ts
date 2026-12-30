@@ -169,7 +169,7 @@ describe('POST /api/invoices (create invoice)', () => {
   })
 
   it('returns 404 when customer not found', async () => {
-    enqueue({ data: null, error: { message: 'Not found' } })
+    enqueue({ data: null, error: { message: 'Not found', code: 'PGRST116' } })
 
     const request = createMockRequest('/api/invoices', {
       method: 'POST',
@@ -239,6 +239,23 @@ describe('POST /api/invoices (create invoice)', () => {
     expect(emitSpy).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'invoice.created' })
     )
+  })
+
+  it('M6 rejects a RUT claim one öre over the buyer’s combined remaining room before saving', async () => {
+    mockGetVatRules.mockReturnValue({ treatment: 'standard_25', rate: 25, momsRuta: '05' })
+    mockGetAvailableVatRates.mockReturnValue([{ rate: 25 }])
+    enqueue({ data: makeCustomer({ id: VALID_UUID, customer_type: 'individual' }), error: null })
+    enqueue({ data: { vat_registered: true, f_skatt: true }, error: null })
+    const response = await POST(createMockRequest('/api/invoices', {
+      method: 'POST',
+      body: {
+        customer_id: VALID_UUID, invoice_date: '2026-03-01', due_date: '2026-03-31', currency: 'SEK',
+        deduction_personnummer: 'synthetic', deduction_prior_usage: { rot: 50000, rut: 24375.01 },
+        items: [{ description: 'Städ', quantity: 1, unit: 'tim', unit_price: 1000, deduction_type: 'rut' }],
+      },
+    }))
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain('INVOICE_CREATE_ROT_RUT_VALIDATION')
   })
 
   it('saves an unnumbered draft without a number or event when save_as_draft is true', async () => {
@@ -437,6 +454,21 @@ describe('POST /api/invoices (create credit note)', () => {
 
     expect(status).toBe(400)
     expect((body.error as unknown as { code: string }).code).toBe('INVOICE_CREDIT_NOT_SENT')
+  })
+
+  it('M13 rejects a failed reload without issuing an unbooked credit', async () => {
+    enqueue({ data: makeInvoice({ id: VALID_UUID, status: 'sent', items: [] }), error: null })
+    enqueue({ data: makeInvoice({ id: 'cn-error', credited_invoice_id: VALID_UUID }), error: null })
+    enqueue({ data: null, error: null })
+    enqueue({ data: null, error: { message: 'read failed' } })
+    enqueue({ data: { entity_type: 'aktiebolag', accounting_method: 'accrual' }, error: null })
+    enqueue({ data: null, error: null }) // rollback
+    const response = await POST(createMockRequest('/api/invoices', {
+      method: 'POST', body: { credited_invoice_id: VALID_UUID },
+    }))
+    expect(response.status).toBe(500)
+    expect(mockCreateCreditNoteJournalEntry).not.toHaveBeenCalled()
+    expect(eventBus.emit).not.toHaveBeenCalled()
   })
 
   it('removes the credit note and leaves the original untouched when booking fails', async () => {

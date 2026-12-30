@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { annualReportScope, soleTraderScope } from '@/lib/billing/year-end-purchase'
 import { MarketingInfoPage } from '@/components/marketing/MarketingInfoPage'
 
 export const metadata: Metadata = {
@@ -16,6 +17,11 @@ export default function BokslutPage() {
       secondaryCta={{ label: 'Se allt i ett', href: '/register?intent=all-in-one' }}
       highlights={['Kan användas som separat bokslutsflöde', 'SIE-import från befintlig bokföring', 'Kontroller och justeringar', 'Rapport- och exportpaket']}
       sections={[
+        {
+          title: 'Vilka handlingar kan jag färdigställa?',
+          body: 'Samma begränsningar gäller vid engångsköp och när bokslut ingår i ett abonnemang.',
+          points: [annualReportScope, soleTraderScope()],
+        },
         {
           title: 'När du bara behöver bokslut',
           body: 'Du ska inte behöva flytta hela bokföringen för att få ordning på årsslutet. Nordklart kan starta från SIE och fokusera på bokslutsarbetet.',

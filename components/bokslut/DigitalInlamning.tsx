@@ -82,7 +82,7 @@ type SubmitOutcome =
   | { outcome: 'avtal_required'; avtalstext: string; avtalstextAndrad: string }
   | { outcome: 'preflight_failed'; issues: PreflightIssue[] }
   | { outcome: 'kontrollera_stopped'; submissionId: string; utfall: KontrolleraUtfall[] }
-  | { outcome: 'uploaded'; submissionId: string; idnummer: string; url: string; utfall: KontrolleraUtfall[] }
+  | { outcome: 'uploaded'; subscriptionConfirmed: boolean; submissionId: string; idnummer: string; url: string; utfall: KontrolleraUtfall[] }
 
 /**
  * Normalize a Swedish personnummer to the 12-digit ÅÅÅÅMMDDNNNN form the
@@ -118,6 +118,11 @@ const STATUS_BADGES: Record<string, { label: string; variant: 'default' | 'secon
 }
 
 export function DigitalInlamning({ periodId }: { periodId: string }) {
+  // A receipt, validation result or agreement pertains to exactly one year.
+  return <PeriodSubmission key={periodId} periodId={periodId} />
+}
+
+function PeriodSubmission({ periodId }: { periodId: string }) {
   const { toast } = useToast()
   const ixbrlUrl = `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/ixbrl`
 
@@ -126,7 +131,7 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
   const [validation, setValidation] = useState<ValidateResponse | null>(null)
 
   // Extension availability: probe the status route; 404 = not enabled.
-  const [extensionActive, setExtensionActive] = useState<boolean | null>(null)
+  const [extensionActive, setExtensionActive] = useState<boolean | 'error' | null>(null)
   const [environment, setEnvironment] = useState<string>('test')
 
   // Submission form
@@ -139,7 +144,10 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
   const [submitting, setSubmitting] = useState(false)
   const [avtal, setAvtal] = useState<{ text: string; andrad: string; accepted: boolean } | null>(null)
   const [utfall, setUtfall] = useState<KontrolleraUtfall[] | null>(null)
-  const [kvittens, setKvittens] = useState<{ idnummer: string; url: string } | null>(null)
+  const [kvittens, setKvittens] = useState<{ idnummer: string; url: string; subscriptionConfirmed: boolean } | null>(null)
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const [polling, setPolling] = useState(false)
+  const [validationFailed, setValidationFailed] = useState(false)
 
   const previewUrl = ixbrlUrl
   const downloadUrl = `${ixbrlUrl}?download=1`
@@ -154,18 +162,17 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
       const res = await fetch(
         `/api/extensions/ext/bolagsverket/submissions?fiscal_period_id=${periodId}`,
       )
-      if (res.ok) {
-        const body = await res.json()
-        setSubmissions((body.data ?? []) as SubmissionRow[])
-        setSubmissionsError(null)
-      } else {
-        setSubmissionsError('Kunde inte hämta inlämningshistoriken — försök igen.')
+      const body = await res.json()
+      if (!res.ok || body?.error || !Array.isArray(body?.data) ||
+          !body.data.every((row: SubmissionRow) => row?.id && typeof row.status === 'string')) {
+        throw new Error('Ofullständig historik')
       }
+      setSubmissions(body.data)
+      setSubmissionsError(null)
+      return true
     } catch {
-      // Non-blocking: the call sites fire-and-forget (`void loadSubmissions()`),
-      // so a network failure must surface here instead of as an unhandled
-      // rejection.
-      setSubmissionsError('Kunde inte hämta inlämningshistoriken — försök igen.')
+      setSubmissionsError('Kunde inte hämta inlämningshistoriken. Eventuella tidigare uppgifter kan vara inaktuella.')
+      return false
     } finally {
       setLoadingSubmissions(false)
     }
@@ -177,16 +184,18 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
       .then(async (res) => {
         if (cancelled) return
         if (!res.ok) {
-          setExtensionActive(false)
+          setExtensionActive(res.status === 404 ? false : 'error')
           return
         }
         const body = await res.json()
+        if (cancelled) return
+        if (!['test', 'accept', 'prod'].includes(body?.data?.environment)) throw new Error('Okänd miljö')
         setExtensionActive(true)
-        setEnvironment(body.data?.environment ?? 'test')
+        setEnvironment(body.data.environment)
         void loadSubmissions()
       })
       .catch(() => {
-        if (!cancelled) setExtensionActive(false)
+        if (!cancelled) setExtensionActive('error')
       })
     return () => {
       cancelled = true
@@ -195,14 +204,22 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
 
   const handleValidate = async () => {
     setValidating(true)
+    setValidation(null)
+    setValidationFailed(true)
     try {
       const res = await fetch(`${ixbrlUrl}/validate`)
       const body = await res.json()
-      if (body?.error) {
-        toast({ title: 'Kunde inte validera', description: body.error.message, variant: 'destructive' })
+      const result = body?.data as ValidateResponse | undefined
+      if (!res.ok || body?.error || !result || !Array.isArray(result.issues) ||
+          result.issues.some(issue => !issue || !['warn', 'error'].includes(issue.severity)) ||
+          result.error_count !== result.issues.filter(issue => issue.severity === 'error').length ||
+          result.warning_count !== result.issues.length - result.error_count ||
+          result.ok !== (result.error_count === 0)) {
+        toast({ title: 'Kunde inte validera', description: body?.error?.message, variant: 'destructive' })
         return
       }
-      setValidation(body.data as ValidateResponse)
+      setValidation(result)
+      setValidationFailed(false)
     } catch {
       toast({ title: 'Kunde inte validera', variant: 'destructive' })
     } finally {
@@ -244,10 +261,11 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
         }),
       })
       const body = await res.json()
-      if (body?.error) {
+      if (body?.error && res.status >= 400 && res.status < 500) {
         toast({ title: 'Inlämningen misslyckades', description: body.error.message, variant: 'destructive' })
         return
       }
+      if (!res.ok || body?.error) throw new Error('Obekräftat svar')
       const result = body.data as SubmitOutcome
       if (result.outcome === 'avtal_required') {
         setAvtal({ text: result.avtalstext, andrad: result.avtalstextAndrad, accepted: false })
@@ -274,19 +292,24 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
         void loadSubmissions()
         return
       }
-      setKvittens({ idnummer: result.idnummer, url: result.url })
+      if (result.outcome !== 'uploaded' || !result.submissionId || !result.idnummer ||
+          !result.url || !Array.isArray(result.utfall)) throw new Error('Ofullständig kvittens')
+      setKvittens({ idnummer: result.idnummer, url: result.url, subscriptionConfirmed: result.subscriptionConfirmed === true })
       setUtfall(result.utfall.length > 0 ? result.utfall : null)
       setAvtal(null)
       void loadSubmissions()
       toast({ title: 'Uppladdad till Bolagsverkets eget utrymme' })
     } catch {
-      toast({ title: 'Inlämningen misslyckades', variant: 'destructive' })
+      setUnconfirmed(true)
+      void loadSubmissions()
+      toast({ title: 'Uppladdningen kunde inte bekräftas', variant: 'destructive' })
     } finally {
       setSubmitting(false)
     }
   }
 
   const handlePollEvents = async () => {
+    setPolling(true)
     try {
       const res = await fetch('/api/extensions/ext/bolagsverket/poll-events', {
         method: 'POST',
@@ -294,18 +317,25 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
         body: JSON.stringify({}),
       })
       const body = await res.json()
-      if (body?.error) {
-        toast({ title: 'Kunde inte hämta händelser', description: body.error.message, variant: 'destructive' })
+      const applied = body?.data?.applied
+      if (!res.ok || body?.error || !Number.isSafeInteger(applied) || applied < 0) {
+        toast({ title: 'Kunde inte hämta händelser', description: body?.error?.message, variant: 'destructive' })
         return
       }
-      void loadSubmissions()
-      toast({ title: 'Status uppdaterad från Bolagsverket' })
+      if (!await loadSubmissions()) {
+        toast({ title: 'Kunde inte bekräfta aktuell inlämningsstatus', variant: 'destructive' })
+        return
+      }
+      toast({ title: applied === 0 ? 'Inga nya statusändringar för företaget' : 'Företagets status uppdaterad från Bolagsverket' })
     } catch {
       toast({ title: 'Kunde inte hämta händelser', variant: 'destructive' })
+    } finally {
+      setPolling(false)
     }
   }
 
-  const blockingErrors = validation !== null && validation.error_count > 0
+  const blockingErrors = polling || validating || validationFailed || (validation !== null && !validation.ok) ||
+    unconfirmed || kvittens !== null || loadingSubmissions || submissionsError !== null
   const utfallHasErrors = (utfall ?? []).some((item) => item.typ?.toLowerCase() === 'error')
 
   return (
@@ -411,6 +441,9 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
             </p>
           )}
 
+          {extensionActive === 'error' && (
+            <p role="alert">Kunde inte kontrollera anslutningen till Bolagsverket. Ladda om sidan för att försöka igen.</p>
+          )}
           {extensionActive === false && (
             <div className="space-y-3">
               <p className="text-muted-foreground">
@@ -561,13 +594,16 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
                   <Button
                     variant="outline"
                     onClick={() => void handleSubmit({ ignoreWarnings: true })}
-                    disabled={submitting}
+                    disabled={submitting || blockingErrors}
                   >
                     Skicka in trots varningar
                   </Button>
                 )}
               </div>
 
+              {unconfirmed && (
+                <p role="alert">Kontrollera ärendet hos Bolagsverket innan du försöker igen. En uppladdning kan redan ha skett.</p>
+              )}
               {kvittens && (
                 <div className="rounded-lg border border-border p-4 space-y-2">
                   <div className="flex items-center gap-2">
@@ -576,9 +612,12 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
                   </div>
                   <p className="text-muted-foreground text-xs">
                     Dokument-id: <span className="tabular-nums">{kvittens.idnummer}</span>.
-                    Undertecknaren har fått e-post från Bolagsverket och signerar
+                    Undertecknaren signerar
                     fastställelseintyget där. Ärendet startar först efter signering.
                   </p>
+                  {!kvittens.subscriptionConfirmed && (
+                    <p role="alert">Automatisk statusuppdatering kunde inte bekräftas. Följ ärendet hos Bolagsverket.</p>
+                  )}
                   <Button variant="outline" size="sm" asChild>
                     <a href={kvittens.url} target="_blank" rel="noopener noreferrer">
                       <ExternalLink className="mr-2 h-4 w-4" /> Signera hos Bolagsverket
@@ -597,16 +636,23 @@ export function DigitalInlamning({ periodId }: { periodId: string }) {
           <CardHeader>
             <CardTitle className="text-base">Inlämningsstatus</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Status uppdateras automatiskt via händelseaviseringar från Bolagsverket.
+              Här visas senast sparade händelser från Bolagsverket.
             </p>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
             <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={() => void handlePollEvents()}>
+              <Button variant="outline" size="sm" disabled={polling || loadingSubmissions || submitting} onClick={() => void handlePollEvents()}>
                 <RefreshCcw className="mr-2 h-4 w-4" /> Uppdatera status
               </Button>
             </div>
-            {submissionsError && <p className="text-xs text-destructive">{submissionsError}</p>}
+            {submissionsError && (
+              <div role="alert" className="space-y-2">
+                <p className="text-xs text-destructive">{submissionsError}</p>
+                <Button variant="outline" size="sm" disabled={loadingSubmissions || polling} onClick={() => void loadSubmissions()}>
+                  Läs in historiken igen
+                </Button>
+              </div>
+            )}
             {loadingSubmissions && submissions.length === 0 && (
               <p className="text-muted-foreground">
                 <Loader2 className="inline h-4 w-4 animate-spin mr-2" /> Hämtar …

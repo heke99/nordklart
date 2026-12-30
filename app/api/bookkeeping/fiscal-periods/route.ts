@@ -42,6 +42,18 @@ function accessErrorCode(reason?: string): string {
   }
 }
 
+function blockingPeriods(message: string) {
+  const prefix = 'PERIOD_CREATE_BLOCKED_BY_OPEN_PERIODS:'
+  if (!message.startsWith(prefix)) return []
+  try {
+    return z.array(z.object({
+      id: z.string().uuid(), name: z.string(), period_start: z.iso.date(), period_end: z.iso.date(),
+    })).parse(JSON.parse(message.slice(prefix.length)))
+  } catch {
+    return []
+  }
+}
+
 function rpcErrorCode(message: string): string {
   const known = [
     'INVALID_COMPANY_ID',
@@ -140,6 +152,7 @@ export async function GET(request: Request) {
     status: periods.length === 0 ? 'empty' : 'ok',
     data: periods,
     periods,
+    entityType: access.entityType,
     canCreateFiscalYear: access.canCreateFiscalYear,
     accessSource: access.accessSource,
     requestId: rid,
@@ -190,7 +203,7 @@ export async function POST(request: Request) {
     return errorResponseFromCode(code, log, {
       requestId: rid,
       reason: error.message,
-      details: { company_id: requested.companyId },
+      details: { company_id: requested.companyId, blockingPeriods: blockingPeriods(error.message) },
     })
   }
 

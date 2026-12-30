@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
 GRANT SELECT ON auth.users TO authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- auth.uid() / auth.jwt() / auth.role() — mirror Supabase semantics
+-- auth.uid() / auth.role() — auth.jwt() is shared with CI in bootstrap.sql
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid
@@ -103,17 +103,6 @@ AS $$
     NULLIF(current_setting('request.jwt.claim.sub', true), ''),
     NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
   )::uuid
-$$;
-
-CREATE OR REPLACE FUNCTION auth.jwt()
-RETURNS jsonb
-LANGUAGE sql
-STABLE
-AS $$
-  SELECT COALESCE(
-    NULLIF(current_setting('request.jwt.claims', true), '')::jsonb,
-    '{}'::jsonb
-  )
 $$;
 
 -- auth.role() reads `request.jwt.claim.role` ONLY, with no fallback to the
@@ -137,7 +126,6 @@ AS $$
 $$;
 
 GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION auth.role() TO anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------

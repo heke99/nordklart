@@ -155,3 +155,10 @@ describe('proposeAccruedUtility', () => {
     expect(r!.reverses_on).toBe('2026-01-01')
   })
 })
+
+it('keeps öre on both sides of the accrual', () => {
+  const proposal = proposeAuditFee({ amount: 125.49, closingDate: '2025-12-31' })
+  expect(proposal?.amount).toBe(125.49)
+  expect(proposal?.lines[0].debit_amount).toBe(125.49)
+  expect(proposal?.lines[1].credit_amount).toBe(125.49)
+})

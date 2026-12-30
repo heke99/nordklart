@@ -1,3 +1,4 @@
+import { hasCompleteBankBooking, isBankRowReserved, type BankBooking } from './transaction-booking'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Transaction, ReconciliationMethod } from '@/types'
 import { eventBus } from '@/lib/events/bus'
@@ -261,8 +262,9 @@ export async function runReconciliation(
   const transactions = await fetchAllRows<Transaction>(({ from, to }) => {
     let query = supabase
       .from('transactions')
-      .select('*')
+      .select('*, transaction_voucher_links()')
       .eq('company_id', companyId)
+      .is('transaction_voucher_links', null)
       .is('journal_entry_id', null)
       .eq('is_ignored', false)
     query = scopeTransactionsToAccount(query, cashAccountId, currency, includeUnassigned)
@@ -361,15 +363,14 @@ export async function getReconciliationStatus(
   // reconcile. Scoping by cash account (not just currency) is what stops a
   // second same-currency account from inflating bankTotal here.
   // Paginated (A01/A03) and fail-closed: every bank row is counted.
-  const transactions = await fetchAllRows<{
+  const transactions = await fetchAllRows<BankBooking & {
     amount: number | string | null
-    journal_entry_id: string | null
     reconciliation_method: string | null
     is_ignored: boolean | null
   }>(({ from, to }) => {
     let txQuery = supabase
       .from('transactions')
-      .select('id, amount, journal_entry_id, reconciliation_method, is_ignored')
+      .select('id, amount, journal_entry_id, reconciliation_method, is_ignored, transaction_voucher_links(journal_entry_id, allocated_amount)')
       .eq('company_id', companyId)
     txQuery = scopeTransactionsToAccount(txQuery, cashAccountId, currency, includeUnassigned)
 
@@ -456,11 +457,11 @@ export async function getReconciliationStatus(
   const glPeriodMovement = glBalance - glOpeningBalance - glCorrectionAdjustment
 
   const matchedCount = (transactions || []).filter(
-    (tx) => tx.journal_entry_id !== null
+    (tx) => hasCompleteBankBooking(tx)
   ).length
 
   const unmatchedTransactionCount = (transactions || []).filter(
-    (tx) => tx.journal_entry_id === null && tx.is_ignored !== true
+    (tx) => !hasCompleteBankBooking(tx) && tx.is_ignored !== true
   ).length
 
   // Unlinked GL lines count (RPC excludes opening_balance, storno and correction
@@ -514,7 +515,7 @@ export async function manualLink(
   // Fetch transaction
   const { data: tx, error: txError } = await supabase
     .from('transactions')
-    .select('*')
+    .select('*, transaction_voucher_links(journal_entry_id, allocated_amount)')
     .eq('id', transactionId)
     .eq('company_id', companyId)
     .single()
@@ -523,7 +524,7 @@ export async function manualLink(
     return { success: false, error: 'Transaktionen kunde inte hittas.' }
   }
 
-  if (tx.journal_entry_id) {
+  if (isBankRowReserved(tx)) {
     return { success: false, error: 'Transaktionen är redan kopplad till en verifikation.' }
   }
 
@@ -878,8 +879,9 @@ export async function autoReconcileTransactionForLinkedVoucher(
   const toDate = shiftIsoDate(entry.entry_date, windowDays)
   let candQuery = supabase
     .from('transactions')
-    .select('id, amount')
+    .select('id, amount, transaction_voucher_links()')
     .eq('company_id', companyId)
+    .is('transaction_voucher_links', null)
     .is('journal_entry_id', null)
     .eq('is_ignored', false)
     .gte('date', fromDate)

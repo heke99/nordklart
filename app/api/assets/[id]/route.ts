@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
-import { errorResponse } from '@/lib/errors/get-structured-error'
+import { AssetInputError } from '@/lib/bokslut/assets/amounts'
+import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { validateBody } from '@/lib/api/validate'
 import { K3ComponentSchema } from '@/lib/api/schemas'
 import { getAsset, updateAsset } from '@/lib/bokslut/assets/asset-service'
@@ -174,6 +175,7 @@ export const PATCH = withRouteContext(
 
     if (
       validation.data.asset_subtype !== undefined ||
+      validation.data.salvage_value !== undefined ||
       validation.data.property_kind !== undefined ||
       validation.data.land_value !== undefined ||
       validation.data.building_value !== undefined ||
@@ -206,6 +208,9 @@ export const PATCH = withRouteContext(
       const asset = await updateAsset(supabase, companyId, id, validation.data)
       return NextResponse.json({ data: asset })
     } catch (err) {
+      if (err instanceof AssetInputError) {
+        return errorResponseFromCode(err.code, log, { requestId, messageSv: err.message })
+      }
       return errorResponse(err, log, { requestId })
     }
   },

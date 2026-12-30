@@ -1,11 +1,13 @@
 'use client'
 
+import { voucherStatusLabel } from '@/lib/skatteverket/read-service'
+import { hasCompleteBankBooking, isBankRowReserved } from '@/lib/reconciliation/transaction-booking'
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import {
   DataList,
   DataListHeader,
@@ -84,7 +86,8 @@ export default function TransactionHistoryList({
 }: TransactionHistoryListProps) {
   const t = useTranslations('tx_history')
   const [filter, setFilter] = useState<HistoryFilter>('all')
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
+  const listTabs = useListTabs(filter)
+  const [selectedSource, setSourceFilter] = useState<SourceFilter>('all')
 
   // The bank/private filter doesn't apply to SKV rows — they have no
   // is_business flag. So when the filter is 'business' or 'private' we
@@ -103,6 +106,8 @@ export default function TransactionHistoryList({
     return r.transaktionstext.toLowerCase().includes(searchTerm.toLowerCase())
   })
 
+  const showSourceFilter = filter === 'all' && skvRows.length > 0 && transactions.length > 0
+  const sourceFilter = showSourceFilter ? selectedSource : 'all'
   const merged: HistoryRow[] = []
   if (sourceFilter !== 'skatteverket') {
     for (const tx of bankFiltered) {
@@ -119,7 +124,6 @@ export default function TransactionHistoryList({
     return a.source === 'bank' ? -1 : 1
   })
 
-  const showSourceFilter = skvRows.length > 0 && transactions.length > 0
   const filtered = merged
   const showHeader = showSourceFilter
 
@@ -127,14 +131,14 @@ export default function TransactionHistoryList({
     <div className="space-y-4">
       {/* Business/private tabs */}
       <Tabs value={filter} onValueChange={(v) => setFilter(v as HistoryFilter)}>
-        <TabsList>
-          <TabsTrigger value="all">{t('filter_all')}</TabsTrigger>
-          <TabsTrigger value="business">{t('filter_business')}</TabsTrigger>
-          <TabsTrigger value="private">{t('filter_private')}</TabsTrigger>
+        <TabsList aria-label="Filtrera transaktioner">
+          <TabsTrigger {...listTabs.trigger('all')}>{t('filter_all')}</TabsTrigger>
+          <TabsTrigger {...listTabs.trigger('business')}>{t('filter_business')}</TabsTrigger>
+          <TabsTrigger {...listTabs.trigger('private')}>{t('filter_private')}</TabsTrigger>
         </TabsList>
       </Tabs>
 
-      <DataList>
+      <DataList {...listTabs.panel}>
         {showHeader && (
           <DataListHeader>
             <span className="text-xs uppercase tracking-wider text-muted-foreground">
@@ -229,13 +233,20 @@ function BankHistoryRow({
   // dead end.
   const { canWrite } = useCanWrite()
   const isIncome = transaction.amount > 0
-  const isBooked = !!transaction.journal_entry_id
+  const isBooked = isBankRowReserved(transaction)
+  const voucherIds = [...new Set([
+    ...(transaction.journal_entry_id ? [transaction.journal_entry_id] : []),
+    ...(transaction.transaction_voucher_links ?? []).map(l => l.journal_entry_id),
+  ])]
   const isLinkedToInvoice = !!transaction.invoice_id
   const hasInvoiceMatch =
     !isLinkedToInvoice && !!transaction.potential_invoice && !isBooked
 
   // Primary status badge — pick the most informative one.
   const statusBadge = (() => {
+    if (isBooked && !hasCompleteBankBooking(transaction)) {
+      return <Badge variant="warning">{t('partial_allocation')}</Badge>
+    }
     if (isBooked) {
       return (
         <Badge variant="success" className="h-4 gap-1 px-1.5 py-0 text-[10px]">
@@ -256,7 +267,7 @@ function BankHistoryRow({
     !(
       transaction.is_business &&
       transaction.category === 'uncategorized' &&
-      transaction.journal_entry_id
+      isBooked
     )
       ? transaction.is_business
         ? getCategoryDisplayName(transaction.category)
@@ -309,14 +320,14 @@ function BankHistoryRow({
               {t('book')}
             </Button>
           )}
-          {isBooked && (
-            <Button asChild size="sm" variant="ghost" className="h-8 px-3 text-xs">
-              <Link href={`/bookkeeping/${transaction.journal_entry_id}`}>
-                {t('view_voucher_short')}
+          {voucherIds.map((id, i) => (
+            <Button key={id} asChild size="sm" variant="ghost" className="h-8 px-3 text-xs">
+              <Link href={`/bookkeeping/${id}`}>
+                {t('view_voucher_short')}{voucherIds.length > 1 ? ` ${i + 1}` : ''}
               </Link>
             </Button>
-          )}
-          {(hasInvoiceMatch || (!isBooked && onDelete) || (isBooked && canWrite)) && (
+          ))}
+          {(hasInvoiceMatch || (!isBooked && onDelete) || (transaction.journal_entry_id && canWrite)) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -425,14 +436,15 @@ function SkattekontoHistoryRow({
   const t = useTranslations('tx_history')
   const amount = Number(row.belopp_skatteverket)
   const isIncome = amount > 0
-  const isBooked = !!row.journal_entry_id
+  const hasLink = !!row.journal_entry_id
+  const posted = row.journal_entry?.status === 'posted'
 
   const statusBadge = (() => {
-    if (isBooked) {
+    if (hasLink || row.journal_link_removed_at) {
       return (
-        <Badge variant="success" className="h-4 gap-1 px-1.5 py-0 text-[10px]">
-          <Check className="h-3 w-3" />
-          {t('posted')}
+        <Badge variant={posted ? 'success' : 'outline'} className="h-4 gap-1 px-1.5 py-0 text-[10px]">
+          {posted && <Check className="h-3 w-3" />}
+          {voucherStatusLabel(row)}
         </Badge>
       )
     }
@@ -452,6 +464,7 @@ function SkattekontoHistoryRow({
 
   return (
     <DataListRow
+      rowClassName="max-md:flex-wrap max-md:[&>div:last-child]:w-full max-md:[&>div:last-child]:flex-wrap"
       leading={
         <span
           className={cn(
@@ -480,7 +493,7 @@ function SkattekontoHistoryRow({
               {formatCurrency(amount)}
             </p>
           </div>
-          {!isBooked && onMatch && (
+          {!hasLink && onMatch && (
             <Button
               size="sm"
               variant={row.match_suggestion ? 'default' : 'outline'}
@@ -491,7 +504,7 @@ function SkattekontoHistoryRow({
               {row.match_suggestion ? t('link') : t('match')}
             </Button>
           )}
-          {!isBooked && !row.match_suggestion && onBokfor && (
+          {!hasLink && !row.match_suggestion && onBokfor && (
             <Button
               size="sm"
               variant="default"
@@ -501,7 +514,7 @@ function SkattekontoHistoryRow({
               {t('book')}
             </Button>
           )}
-          {isBooked && (
+          {hasLink && (
             <Button asChild size="sm" variant="ghost" className="h-8 px-3 text-xs">
               <Link href={`/bookkeeping/${row.journal_entry_id}`}>
                 {t('view_voucher_short')}

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -46,13 +46,23 @@ export default function JournalEntryList({ periodId }: Props) {
   const t = useTranslations('journal_list')
   const [entries, setEntries] = useState<JournalEntry[]>([])
   const [committingId, setCommittingId] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [reload, setReload] = useState(0)
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState(false)
+  const [dateError, setDateError] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [count, setCount] = useState(0)
   const [page, setPage] = useState(0)
   const [attachmentCounts, setAttachmentCounts] = useState<Record<string, number>>({})
   const [noDocRequired, setNoDocRequired] = useState<Map<string, string | null>>(new Map())
-  const [showMissingOnly, setShowMissingOnly] = useState(false)
+  const showMissingOnly = useSearchParams().get('missingUnderlag') === 'true'
+  function setShowMissingOnly(value: boolean) {
+    const next = new URL(location.href)
+    if (value) next.searchParams.set('missingUnderlag', 'true')
+    else next.searchParams.delete('missingUnderlag')
+    setPage(0)
+    window.history.replaceState(null, '', next)
+  }
   const [correctionEntry, setCorrectionEntry] = useState<JournalEntry | null>(null)
   const [previewEntryId, setPreviewEntryId] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<'date_desc' | 'date_asc' | 'voucher_asc' | 'voucher_desc'>('date_desc')
@@ -93,8 +103,13 @@ export default function JournalEntryList({ periodId }: Props) {
   const applyDateFilter = () => {
     const fromVal = dateFromInput.trim()
     const toVal = dateToInput.trim()
-    const nextFrom = fromVal === '' ? '' : normalizeDate(fromVal) ?? dateFrom
-    const nextTo = toVal === '' ? '' : normalizeDate(toVal) ?? dateTo
+    const nextFrom = fromVal === '' ? '' : normalizeDate(fromVal)
+    const nextTo = toVal === '' ? '' : normalizeDate(toVal)
+    if (nextFrom === null || nextTo === null || (nextFrom && nextTo && nextFrom > nextTo)) {
+      setDateError(true)
+      return
+    }
+    setDateError(false)
     setDateFromInput(nextFrom)
     setDateToInput(nextTo)
     if (nextFrom !== dateFrom || nextTo !== dateTo) {
@@ -104,83 +119,63 @@ export default function JournalEntryList({ periodId }: Props) {
     }
   }
 
-  const fetchAttachmentCounts = useCallback(async (entryIds: string[]) => {
-    if (entryIds.length === 0) return
-    try {
-      const res = await fetch(
-        `/api/documents/counts?journal_entry_ids=${entryIds.join(',')}`
-      )
-      const { data } = await res.json()
-      setAttachmentCounts(data || {})
-    } catch {
-      // Non-critical — silently ignore
-    }
-  }, [])
-
-  const fetchNoDocRequired = useCallback(async () => {
-    try {
-      const res = await fetch('/api/bookkeeping/no-doc-required')
-      if (!res.ok) return
-      const { data } = await res.json()
-      const map = new Map<string, string | null>()
-      for (const row of (data || []) as { journal_entry_id: string; reason: string | null }[]) {
-        map.set(row.journal_entry_id, row.reason)
-      }
-      setNoDocRequired(map)
-    } catch {
-      // Non-critical — silently ignore
-    }
-  }, [])
+  const params = new URLSearchParams({
+    limit: String(pageSize),
+    missingUnderlag: String(showMissingOnly),
+    offset: String(page * pageSize),
+    sort_by: sortBy,
+  })
+  if (periodId) params.set('period_id', periodId)
+  if (dateFrom) params.set('date_from', dateFrom)
+  if (dateTo) params.set('date_to', dateTo)
+  if (seriesFilter !== 'all') params.set('series', seriesFilter)
+  const url = `/api/bookkeeping/journal-entries?${params}`
+  const requestKey = `${url}:${reload}`
+  const fetchEntries = () => setReload((value) => value + 1)
 
   useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState inside
-    // fetchNoDocRequired does not run directly within the effect body.
-    const timer = setTimeout(() => {
-      fetchNoDocRequired()
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [fetchNoDocRequired])
-
-  async function fetchEntries() {
-    setLoading(true)
-    const params = new URLSearchParams({
-      limit: String(pageSize),
-      offset: String(page * pageSize),
-      sort_by: sortBy,
-    })
-    if (periodId) params.set('period_id', periodId)
-    if (dateFrom) params.set('date_from', dateFrom)
-    if (dateTo) params.set('date_to', dateTo)
-    if (seriesFilter !== 'all') params.set('series', seriesFilter)
-
-    const res = await fetch(`/api/bookkeeping/journal-entries?${params}`)
-    if (!res.ok) {
-      setLoading(false)
-      return
-    }
-    const { data, count: total } = await res.json()
-    const loadedEntries = data || []
-    setEntries(loadedEntries)
-    setCount(total || 0)
-    setLoading(false)
-
-    // Fetch attachment counts for the loaded entries
-    const ids = loadedEntries.map((e: JournalEntry) => e.id)
-    fetchAttachmentCounts(ids)
-  }
-
-  useEffect(() => {
-    // Defer to the next macrotask so the synchronous setState inside
-    // fetchEntries does not run directly within the effect body.
-    const timer = setTimeout(() => {
-      fetchEntries()
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [periodId, page, sortBy, dateFrom, dateTo, seriesFilter])
+    const controller = new AbortController()
+    const { signal } = controller
+    void fetch(url, { signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Journal entries could not be loaded')
+        const { data, count: total } = await res.json()
+        if (signal.aborted) return
+        if (!Array.isArray(data)) throw new Error('Invalid journal entries')
+        if (page > 0 && !data.length) {
+          setPage(0)
+          return
+        }
+        const counts: Record<string, number> = {}
+        const exempt = new Map<string, string | null>()
+        for (const entry of data) {
+          if (!Number.isInteger(entry.attachment_count) || entry.attachment_count < 0 || typeof entry.exempt !== 'boolean') {
+            throw new Error('Incomplete attachment information')
+          }
+          counts[entry.id] = entry.attachment_count
+          if (entry.exempt) exempt.set(entry.id, entry.exemption_reason)
+        }
+        setAttachmentCounts(counts)
+        setNoDocRequired(exempt)
+        setEntries(data)
+        setCount(total || 0)
+        setLoadError(false)
+        setLoadedKey(requestKey)
+      })
+      .catch(() => {
+        if (signal.aborted) return
+        setEntries([])
+        setCount(0)
+        setLoadError(true)
+        setLoadedKey(requestKey)
+      })
+    return () => controller.abort()
+  }, [url, requestKey, page])
 
   const handleAttachmentCountChange = useCallback((entryId: string, count: number) => {
-    setAttachmentCounts((prev) => ({ ...prev, [entryId]: count }))
-  }, [])
+    if (showMissingOnly && count > 0) setReload(v => v + 1)
+    else setAttachmentCounts((prev) => ({ ...prev, [entryId]: count }))
+  }, [showMissingOnly])
 
   const toggleExpand = (id: string) => {
     setExpandedId(expandedId === id ? null : id)
@@ -197,7 +192,7 @@ export default function JournalEntryList({ periodId }: Props) {
           title: t('toast_posted_title'),
           description: t('toast_posted_description', { voucher: formatVoucher(posted ?? {}) }),
         })
-        await fetchEntries()
+        fetchEntries()
       } else {
         toast({ title: t('toast_post_failed'), description: getErrorMessage(result, { context: 'journal_entry' }), variant: 'destructive' })
       }
@@ -208,7 +203,7 @@ export default function JournalEntryList({ periodId }: Props) {
     }
   }
 
-  if (loading) {
+  if (loadedKey !== requestKey) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center py-12">
@@ -219,7 +214,17 @@ export default function JournalEntryList({ periodId }: Props) {
     )
   }
 
-  if (entries.length === 0) {
+  if (loadError) {
+    return (
+      <div role="alert" className="space-y-2">
+        <p>{t('page_failed', { page: page + 1 })}</p>
+        <Button variant="outline" onClick={fetchEntries}>{t('retry')}</Button>
+        {page > 0 && <Button variant="outline" onClick={() => setPage(0)}>{t('first_page')}</Button>}
+      </div>
+    )
+  }
+
+  if (!showMissingOnly && entries.length === 0 && !dateFrom && !dateTo && seriesFilter === 'all') {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center py-12">
@@ -235,15 +240,7 @@ export default function JournalEntryList({ periodId }: Props) {
     )
   }
 
-  const filteredEntries = showMissingOnly
-    ? entries.filter(
-        (e) =>
-          NEEDS_ATTACHMENT.has(e.source_type) &&
-          !attachmentCounts[e.id] &&
-          e.status === 'posted' &&
-          !noDocRequired.has(e.id)
-      )
-    : entries
+  const filteredEntries = entries
 
   return (
     <div className="space-y-4">
@@ -261,13 +258,13 @@ export default function JournalEntryList({ periodId }: Props) {
             </Label>
             {showMissingOnly && (
               <Badge variant="secondary" className="text-xs">
-                {filteredEntries.length}
+                {count}
               </Badge>
             )}
           </div>
         </div>
         <Select value={sortBy} onValueChange={(v) => { setSortBy(v as typeof sortBy); setPage(0) }}>
-          <SelectTrigger className="h-8 w-auto gap-1.5 text-xs sm:w-[200px]">
+          <SelectTrigger aria-label="Sortera verifikationer" className="h-8 w-auto gap-1.5 text-xs sm:w-[200px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -297,6 +294,8 @@ export default function JournalEntryList({ periodId }: Props) {
           <Input
             type="text"
             placeholder={t('date_from_placeholder')}
+            aria-label={t('date_from_placeholder')}
+            aria-invalid={dateError}
             value={dateFromInput}
             onChange={(e) => setDateFromInput(e.target.value)}
             onBlur={() => {
@@ -316,6 +315,8 @@ export default function JournalEntryList({ periodId }: Props) {
           <Input
             type="text"
             placeholder={t('date_to_placeholder')}
+            aria-label={t('date_to_placeholder')}
+            aria-invalid={dateError}
             value={dateToInput}
             onChange={(e) => setDateToInput(e.target.value)}
             onBlur={() => {
@@ -343,7 +344,7 @@ export default function JournalEntryList({ periodId }: Props) {
           {(dateFrom || dateTo) && (
             <button
               type="button"
-              onClick={() => { setDateFrom(''); setDateTo(''); setDateFromInput(''); setDateToInput(''); setPage(0) }}
+              onClick={() => { setDateFrom(''); setDateTo(''); setDateFromInput(''); setDateToInput(''); setDateError(false); setPage(0) }}
               className="p-1 rounded-sm hover:bg-muted text-muted-foreground shrink-0"
               title={t('clear_date_filter')}
             >
@@ -353,18 +354,42 @@ export default function JournalEntryList({ periodId }: Props) {
         </div>
       </div>
 
+      {dateError && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('invalid_range', { from: dateFrom || '…', to: dateTo || '…' })}
+        </p>
+      )}
+      {!entries.length && <p role="status">{t('no_matching')}</p>}
       <div className="space-y-2">
         {filteredEntries.map((entry) => {
           const isExpanded = expandedId === entry.id
           const lines = (entry.lines || []) as JournalEntryLine[]
 
+          const voucher = formatVoucher(entry)
+          const headerLabel = [voucher, formatDate(entry.entry_date), entry.description].filter(Boolean).join(' ')
+          const attachment = attachmentCounts[entry.id] ? (
+            <Button
+              type="button" variant="ghost" size="icon"
+              className="relative h-8 w-8 text-muted-foreground hover:bg-secondary"
+              aria-label={`${t('view_attachments')} ${headerLabel}`}
+              title={t('attachment_count_tooltip', { count: attachmentCounts[entry.id] })}
+              onClick={() => setPreviewEntryId(entry.id)}
+            >
+              <Paperclip className="h-3.5 w-3.5" />
+              <span className="text-xs">{attachmentCounts[entry.id]}</span>
+            </Button>
+          ) : null
           return (
             <Card key={entry.id}>
-              <button
-                onClick={() => toggleExpand(entry.id)}
-                aria-expanded={isExpanded}
-                className="w-full p-4 text-left hover:bg-muted/50 transition-colors min-h-[44px]"
-              >
+              <div data-journal-header className="relative w-full p-4 text-left hover:bg-muted/50 transition-colors min-h-[44px]">
+                {/* Keep the header action, detail link and attachments separate in the tab order. */}
+                <button
+                  type="button"
+                  onClick={() => toggleExpand(entry.id)}
+                  aria-expanded={isExpanded}
+                  aria-label={headerLabel}
+                  className="absolute inset-0 w-full cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-ring"
+                />
                 {/* Desktop: single row */}
                 <div className="hidden sm:flex items-center gap-3 flex-1">
                   {isExpanded ? (
@@ -374,10 +399,9 @@ export default function JournalEntryList({ periodId }: Props) {
                   )}
                   <Link
                     href={`/bookkeeping/${entry.id}`}
-                    className="font-mono text-sm text-primary hover:underline w-16"
-                    onClick={(e) => e.stopPropagation()}
+                    className="relative font-mono text-sm text-primary hover:underline w-16"
                   >
-                    {formatVoucher(entry)}
+                    {voucher}
                   </Link>
                   <span className="text-sm text-muted-foreground tabular-nums w-24">
                     {formatDate(entry.entry_date)}
@@ -395,38 +419,7 @@ export default function JournalEntryList({ periodId }: Props) {
                     <JournalEntryStatusBadge entry={entry} showStatus={entry.status === 'reversed' || entry.status === 'draft'} />
                   )}
                   <span className="flex-1 truncate">{entry.description}</span>
-                  {attachmentCounts[entry.id] ? (
-                    <Button
-                      asChild
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 mr-1 text-muted-foreground transition-colors duration-150 hover:bg-secondary"
-                    >
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        aria-label={t('view_attachments')}
-                        title={t('attachment_count_tooltip', { count: attachmentCounts[entry.id] })}
-                        onClick={(e) => {
-                          e.preventDefault()
-                          e.stopPropagation()
-                          setPreviewEntryId(entry.id)
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            setPreviewEntryId(entry.id)
-                          }
-                        }}
-                      >
-                        <span className="flex items-center gap-0.5">
-                          <Paperclip className="h-3.5 w-3.5" />
-                          <span className="text-xs">{attachmentCounts[entry.id]}</span>
-                        </span>
-                      </span>
-                    </Button>
-                  ) : (
+                  {attachment ?? (
                     NEEDS_ATTACHMENT.has(entry.source_type) && entry.status === 'posted' && (
                       noDocRequired.has(entry.id) ? (
                         <span className="mr-1" title={t('no_doc_required_indicator_tooltip')}>
@@ -450,10 +443,9 @@ export default function JournalEntryList({ periodId }: Props) {
                     )}
                     <Link
                       href={`/bookkeeping/${entry.id}`}
-                      className="font-mono text-sm text-primary hover:underline"
-                      onClick={(e) => e.stopPropagation()}
+                      className="relative font-mono text-sm text-primary hover:underline"
                     >
-                      {formatVoucher(entry)}
+                      {voucher}
                     </Link>
                     <span className="text-sm text-muted-foreground tabular-nums">
                       {formatDate(entry.entry_date)}
@@ -471,38 +463,7 @@ export default function JournalEntryList({ periodId }: Props) {
                       <JournalEntryStatusBadge entry={entry} showStatus={entry.status === 'reversed' || entry.status === 'draft'} />
                     )}
                     <span className="ml-auto flex items-center gap-1">
-                      {attachmentCounts[entry.id] ? (
-                        <Button
-                          asChild
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground transition-colors duration-150 hover:bg-secondary"
-                        >
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            aria-label={t('view_attachments')}
-                            title={t('attachment_count_tooltip', { count: attachmentCounts[entry.id] })}
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              setPreviewEntryId(entry.id)
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault()
-                                e.stopPropagation()
-                                setPreviewEntryId(entry.id)
-                              }
-                            }}
-                          >
-                            <span className="flex items-center gap-0.5">
-                              <Paperclip className="h-3.5 w-3.5" />
-                              <span className="text-xs">{attachmentCounts[entry.id]}</span>
-                            </span>
-                          </span>
-                        </Button>
-                      ) : (
+                      {attachment ?? (
                         NEEDS_ATTACHMENT.has(entry.source_type) && entry.status === 'posted' && (
                           noDocRequired.has(entry.id) ? (
                             <span title={t('no_doc_required_indicator_tooltip')}>
@@ -519,7 +480,7 @@ export default function JournalEntryList({ periodId }: Props) {
                   </div>
                   <p className="mt-1 ml-6 text-sm truncate">{entry.description}</p>
                 </div>
-              </button>
+              </div>
 
               {isExpanded && (
                 <CardContent className="pt-0 pb-4">
@@ -596,6 +557,7 @@ export default function JournalEntryList({ periodId }: Props) {
                       initialReason={noDocRequired.get(entry.id) ?? null}
                       canWrite={canWrite}
                       onChange={(exempted, reason) => {
+                        if (showMissingOnly && exempted) fetchEntries()
                         setNoDocRequired((prev) => {
                           const next = new Map(prev)
                           if (exempted) next.set(entry.id, reason ?? null)

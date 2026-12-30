@@ -1,7 +1,8 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
-import { errorResponse } from '@/lib/errors/get-structured-error'
+import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { validateBody } from '@/lib/api/validate'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 
@@ -56,12 +57,25 @@ export const PATCH = withRouteContext(
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
 
-      const { data: project } = await supabase
+      if (validation.data.status === 'signed') {
+        const { data: period, error } = await supabase.from('fiscal_periods')
+          .select('period_end').eq('company_id', companyId).eq('id', fiscalPeriodId).single()
+        if (error) throw error
+        const signed = validation.data.signed_at
+        if (!period || signed <= period.period_end || signed > stockholmToday()) {
+          return errorResponseFromCode('VALIDATION_ERROR', log, {
+            requestId, messageSv: 'Underskriften måste göras efter balansdagen och senast idag.',
+          })
+        }
+      }
+
+      const { data: project, error: projectError } = await supabase
         .from('annual_report_projects')
         .select('annual_report_locked')
         .eq('company_id', companyId)
         .eq('fiscal_period_id', fiscalPeriodId)
         .maybeSingle()
+      if (projectError) throw projectError
       if (project?.annual_report_locked) {
         return NextResponse.json(
           {
@@ -84,6 +98,11 @@ export const PATCH = withRouteContext(
         .select('*')
         .maybeSingle()
 
+      if (error?.message === 'ANNUAL_REPORT_DATE_ORDER') {
+        return errorResponseFromCode('VALIDATION_ERROR', log, {
+          requestId, messageSv: 'Underskriften får inte ligga före årsredovisningens datum eller efter stämman.',
+        })
+      }
       if (error) {
         throw new Error(`Failed to update signature: ${error.message}`)
       }

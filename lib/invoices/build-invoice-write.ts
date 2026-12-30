@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Currency, Customer, InvoiceDocumentType } from '@/types'
 import { getVatRules, getAvailableVatRates } from '@/lib/invoices/vat-rules'
@@ -7,6 +8,7 @@ import {
   computeDeduction,
   computeInvoiceDeductionTotal,
   validateInvoice as validateRotRut,
+  type DeductionPriorUsage,
 } from '@/lib/invoices/rot-rut-rules'
 import {
   encryptPersonnummer,
@@ -47,6 +49,7 @@ export interface InvoiceWriteItemInput {
   article_id?: string | null
   revenue_account?: string | null
   deduction_type?: 'rot' | 'rut' | null
+  deduction_limit?: number | null
   labor_hours?: number | null
   work_type?: string | null
   housing_designation?: string | null
@@ -71,6 +74,7 @@ export interface InvoiceWriteInput {
   ore_rounding?: boolean
   deduction_personnummer?: string
   deduction_housing_designation?: string
+  deduction_prior_usage?: DeductionPriorUsage
   items: InvoiceWriteItemInput[]
 }
 
@@ -145,7 +149,7 @@ export async function buildInvoiceWriteData(params: {
   input: InvoiceWriteInput
 }): Promise<BuildInvoiceWriteResult> {
   const { supabase, companyId, customer, documentType, input } = params
-  const items = input.items
+  const items = input.items.map(item => ({ ...item }))
   const saleType = input.sale_type ?? 'services'
 
   const vatRules = getVatRules(customer.customer_type, customer.vat_number_validated, saleType)
@@ -170,11 +174,12 @@ export async function buildInvoiceWriteData(params: {
   // company books no output VAT: zero every line rate so the sale lands as
   // momsfri (treatment 'exempt' → revenue 3004/3100, no 2611). 0% is a valid
   // rate for every customer type, so the allowedRates guard below still passes.
-  const { data: vatSettings } = await supabase
+  const { data: vatSettings, error: vatSettingsError } = await supabase
     .from('company_settings')
-    .select('vat_registered')
+    .select('vat_registered, f_skatt')
     .eq('company_id', companyId)
     .maybeSingle()
+  if (vatSettingsError) return { ok: false, dbError: vatSettingsError }
   const notVatRegistered = vatSettings?.vat_registered === false
   if (notVatRegistered && documentType !== 'delivery_note') {
     for (const item of items) item.vat_rate = 0
@@ -205,10 +210,10 @@ export async function buildInvoiceWriteData(params: {
   }
 
   // Free-text rows carry no amounts and are excluded from totals + VAT.
-  const subtotal = items.reduce(
-    (sum, item) => (item.line_type === 'text' ? sum : sum + item.quantity * item.unit_price),
+  const subtotal = roundOre(items.reduce(
+    (sum, item) => (item.line_type === 'text' ? sum : sum + roundOre(item.quantity * item.unit_price)),
     0,
-  )
+  ))
 
   let vatAmount = 0
   if (documentType !== 'delivery_note') {
@@ -226,11 +231,12 @@ export async function buildInvoiceWriteData(params: {
           },
         }
       }
-      const lineTotal = item.quantity * item.unit_price
-      vatAmount += Math.round(lineTotal * itemRate / 100 * 100) / 100
+      const lineTotal = roundOre(item.quantity * item.unit_price)
+      vatAmount += roundOre(lineTotal * itemRate / 100)
     }
   }
-  const total = documentType === 'delivery_note' ? 0 : subtotal + vatAmount
+  vatAmount = roundOre(vatAmount)
+  const total = documentType === 'delivery_note' ? 0 : roundOre(subtotal + vatAmount)
 
   // Validate any per-line revenue-account override against the company's chart
   // of accounts. Zod already constrains the shape to a 3xxx string; here we
@@ -275,19 +281,27 @@ export async function buildInvoiceWriteData(params: {
     const personnummerRaw = input.deduction_personnummer?.trim() || ''
     const personnummerProvided = personnummerRaw.length > 0
 
-    const validateInput = items.map((item) => ({
+    const validateInput = items.filter(item => item.line_type !== 'text').map((item) => ({
       unit_price: item.unit_price,
       quantity: item.quantity,
       deduction_type: item.deduction_type ?? null,
+      vat_rate: item.vat_rate ?? vatRules.rate,
+      deduction_limit: item.deduction_limit,
       labor_hours: item.labor_hours ?? null,
       housing_designation: item.housing_designation ?? null,
     }))
-    const validation = validateRotRut(validateInput, personnummerProvided, housingProvided)
-    if (validation.errors.length > 0) {
+    const validation = validateRotRut(validateInput, personnummerProvided, housingProvided, input.deduction_prior_usage)
+    if (validateInput.some(item => item.deduction_type)) {
+      if (customer.customer_type !== 'individual') validation.errors.push('ROT/RUT kräver en privatkund.')
+      if (vatSettings?.f_skatt === false) validation.errors.push('Kontrollera utförarens godkännande för F-skatt.')
+      if (input.currency !== 'SEK') validation.errors.push('ROT/RUT stöds bara i SEK.')
+      if (input.sale_type === 'goods') validation.errors.push('ROT/RUT gäller endast arbete.')
+    }
+    if (validation.errors.length > 0 || validation.warnings.length > 0) {
       return {
         ok: false,
         code: 'INVOICE_CREATE_ROT_RUT_VALIDATION',
-        details: { errors: validation.errors, warnings: validation.warnings },
+        details: { errors: [...validation.errors, ...validation.warnings], warnings: validation.warnings },
       }
     }
 
@@ -295,7 +309,7 @@ export async function buildInvoiceWriteData(params: {
     // never touches the DB — only the AES-256-GCM ciphertext + the last four
     // digits go into invoices columns.
     deductionTotal = computeInvoiceDeductionTotal(validateInput)
-    if (personnummerProvided) {
+    if (deductionTotal > 0 && personnummerProvided) {
       const pnValid = validatePersonnummer(personnummerRaw)
       if (!pnValid.valid) {
         return { ok: false, code: 'INVOICE_CREATE_ROT_RUT_PERSONNUMMER_INVALID', details: { error: pnValid.error } }
@@ -323,13 +337,12 @@ export async function buildInvoiceWriteData(params: {
     // "today". fetchExchangeRate falls back through the last 7 days when the
     // date is a weekend/holiday.
     const rateData = await fetchExchangeRate(input.currency, new Date(input.invoice_date))
-    if (rateData) {
-      exchangeRate = rateData.rate
-      exchangeRateDate = rateData.date
-      subtotalSek = convertToSEK(subtotal, exchangeRate)
-      vatAmountSek = convertToSEK(vatAmount, exchangeRate)
-      totalSek = convertToSEK(total, exchangeRate)
-    }
+    if (!rateData) return { ok: false, code: 'TX_EXCHANGE_RATE_UNAVAILABLE' }
+    exchangeRate = rateData.rate
+    exchangeRateDate = rateData.date
+    subtotalSek = convertToSEK(subtotal, exchangeRate)
+    vatAmountSek = convertToSEK(vatAmount, exchangeRate)
+    totalSek = convertToSEK(total, exchangeRate)
   }
 
   const invoiceFields: InvoiceWriteFields = {
@@ -350,7 +363,7 @@ export async function buildInvoiceWriteData(params: {
     // queries treat them as fully unpaid for the CUSTOMER's share — the
     // Skatteverket portion is on 1513 and clears when the agency pays out.
     // Proformas / delivery notes have no payment obligation → keep 0.
-    remaining_amount: documentType === 'invoice' ? total - deductionTotal : 0,
+    remaining_amount: documentType === 'invoice' ? roundOre(total - deductionTotal) : 0,
     vat_treatment: notVatRegistered ? 'exempt' : vatRules.treatment,
     vat_rate: documentType === 'delivery_note' ? 0 : (isMixedRate ? null : (uniqueRates.values().next().value ?? vatRules.rate)),
     moms_ruta: notVatRegistered ? null : vatRules.momsRuta,
@@ -396,8 +409,8 @@ export async function buildInvoiceWriteData(params: {
       }
     }
     const itemRate = item.vat_rate !== undefined ? item.vat_rate : vatRules.rate
-    const lineTotal = item.quantity * item.unit_price
-    const itemVat = documentType === 'delivery_note' ? 0 : Math.round(lineTotal * itemRate / 100 * 100) / 100
+    const lineTotal = roundOre(item.quantity * item.unit_price)
+    const itemVat = documentType === 'delivery_note' ? 0 : roundOre(lineTotal * itemRate / 100)
     // ROT/RUT deduction is recomputed server-side so a tampered client can't
     // expand the 1513 receivable beyond the rules. Non-invoice document types
     // never carry deduction_type.
@@ -407,6 +420,8 @@ export async function buildInvoiceWriteData(params: {
           unit_price: item.unit_price,
           quantity: item.quantity,
           deduction_type: deductionType,
+          deduction_limit: item.deduction_limit,
+          vat_amount: itemVat,
         })
       : 0
     return {
@@ -428,7 +443,9 @@ export async function buildInvoiceWriteData(params: {
       deduction_amount: deductionAmount,
       labor_hours: documentType === 'invoice' ? (item.labor_hours ?? null) : null,
       work_type: documentType === 'invoice' ? (item.work_type ?? null) : null,
-      housing_designation: documentType === 'invoice' ? (item.housing_designation ?? null) : null,
+      housing_designation: deductionType
+        ? (input.deduction_housing_designation?.trim() || item.housing_designation || null)
+        : null,
       apartment_number: documentType === 'invoice' ? (item.apartment_number ?? null) : null,
       // Periodisering (förutbetald intäkt): frozen onto the line. The schedule
       // itself is created when the invoice is sent/booked. ROT/RUT lines never

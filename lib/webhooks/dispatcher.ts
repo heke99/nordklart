@@ -355,7 +355,7 @@ async function disableWebhook(
   // state. Service-role read; bypasses RLS.
   const { data: prior } = await supabase
     .from('webhooks')
-    .select('user_id, company_id, name, active, disabled_at, disabled_reason')
+    .select('company_id, name, active, disabled_at, disabled_reason')
     .eq('id', webhookId)
     .maybeSingle()
 
@@ -374,8 +374,7 @@ async function disableWebhook(
 
   // V16 security event log. Auto-disable is a privileged action taken by
   // the dispatcher (not a human caller), so actor_id is null. The
-  // audit_log entry is written UNCONDITIONALLY — even when prior is null
-  // or prior.user_id is null — because the SECURITY_EVENT must produce
+  // audit_log entry is written UNCONDITIONALLY — even when prior is null — because the SECURITY_EVENT must produce
   // a durable record (A.8.15 / V16.1.1 / CC7.2). The audit_log.user_id
   // column is nullable post-multi-tenant-refactor (20260330130000), so
   // a system-initiated event can legitimately write user_id=NULL. Such
@@ -387,7 +386,6 @@ async function disableWebhook(
   // (http_410_gone / redirect_blocked / url_unsafe:<class>) so SIEM
   // tooling can alert on systematic patterns.
   const p = prior as {
-    user_id: string | null
     company_id: string | null
     name: string
     active: boolean
@@ -396,7 +394,7 @@ async function disableWebhook(
   } | null
 
   const { error: auditErr } = await supabase.from('audit_log').insert({
-    user_id: p?.user_id ?? null,
+    user_id: null,
     company_id: p?.company_id ?? null,
     action: 'SECURITY_EVENT',
     table_name: 'webhooks',

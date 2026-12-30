@@ -1,5 +1,6 @@
 'use client'
 
+import { resolveBookingAccount } from '@/lib/bookkeeping/accruals/account-suggestions'
 import { useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
@@ -23,6 +24,9 @@ interface ReviewLineItem {
   // Self-assessed VAT rate for omvänd skattskyldighet (0.06/0.12/0.25). The
   // supplier charges no VAT (vat_rate = 0); this drives the fiktiv-moms preview.
   reverse_charge_rate?: number
+  accrual_period_start?: string
+  accrual_period_end?: string
+  accrual_balance_account?: string
 }
 
 interface SupplierInvoiceReviewContentProps {
@@ -77,8 +81,9 @@ function buildJournalPreview(
   // Aggregate expense amounts by account number (in SEK)
   const expenseByAccount = new Map<string, number>()
   for (const item of items) {
-    const current = expenseByAccount.get(item.account_number) || 0
-    expenseByAccount.set(item.account_number, current + toSek(item.amount))
+    const account = resolveBookingAccount('expense', item, item.account_number)
+    const current = expenseByAccount.get(account) || 0
+    expenseByAccount.set(account, current + toSek(item.amount))
   }
 
   // Debit: Expense accounts

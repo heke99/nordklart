@@ -19,7 +19,8 @@ export interface ConceptAmount {
 
 export type ConceptAmounts = Record<string, ConceptAmount>
 
-export interface FlerarsRow {
+export type FlerarsRow = { year: string; data_missing: true } | {
+  data_missing?: false
   /** Label for the column, e.g. "2025". */
   year: string
   nettoomsattning: number
@@ -39,7 +40,11 @@ export interface EgetKapitalForandring {
   /** Movement rows (whole SEK). */
   balanserasINyRakning: number
   utdelning: number
+  erhallnaAktieagartillskott: number
+  aterbetalningAktieagartillskott: number
+  /** Only explicitly identified new issues may use Nyemission facts. */
   forandringAktiekapital: number
+  ejKlassificeradeKapitalandringar?: number[]
   /** Balanserat-column residual that is not utdelning/balansering. */
   ovrigForandringBalanserat: number
   aretsResultatRorelse: number
@@ -60,6 +65,10 @@ export interface Resultatdisposition {
 }
 
 export interface IxbrlNote {
+  generated?: boolean
+  annotation?: import('../arsredovisning/types').NoteEntry['annotation']
+  staff_average?: number
+  asset_rollforward?: import('../arsredovisning/anlaggningstillgangar-note').CategoryRollforward[]
   number: number
   title: string
   body: string
@@ -77,8 +86,11 @@ export interface IxbrlSigner {
 }
 
 export interface IxbrlArsredovisningInput {
+  sourceProblems?: Array<{ code: string; message: string }>
   company: {
     name: string
+    priorLegalName?: string | null
+    inLiquidation?: boolean | null
     /** Formatted with dash, e.g. "556999-9999". */
     orgNumber: string
     /** Säte (city) — used in underskrifter and allmänt om verksamheten. */
@@ -105,6 +117,7 @@ export interface IxbrlArsredovisningInput {
   forvaltningsberattelse: {
     allmantOmVerksamheten: string
     vasentligaHandelser: string
+    handelserEfterBalansdagen?: string | null
     flerarsoversikt: FlerarsRow[]
     /** Period ranges aligned 1:1 with flerarsoversikt rows (newest first).
      *  Index 0/1 reuse period0/period1; 2/3 get their own contexts. */
@@ -113,6 +126,8 @@ export interface IxbrlArsredovisningInput {
     resultatdisposition: Resultatdisposition
   }
 
+  /** Subtotals with a note reference in the actual PDF statement projection. */
+  referencedSubtotals?: string[]
   noter: IxbrlNote[]
   /** Medelantal anställda (FTE) for current + previous year. */
   medelantalAnstallda: { current: number; previous: number | null }
@@ -134,6 +149,9 @@ export interface IxbrlArsredovisningInput {
      *  placeholder instead of a fabricated date and preflight 1103 blocks
      *  filing (Bolagsverket kontrollera 1103 semantics). */
     arsstammaDatum: string | null
+    accountsAdopted: boolean
+    dispositionDecision: string | null
+    certificateDate: string | null
     /** The företrädare who will sign at Bolagsverket. */
     signerFirstName: string
     signerLastName: string

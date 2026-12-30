@@ -1,3 +1,4 @@
+import type { FrameworkAssessmentInput } from './framework-assessment'
 import type { K2FormalReportModel } from '@/lib/bokslut/formal-report/k2-model'
 
 /**
@@ -13,6 +14,8 @@ export interface FlerarsoversiktRow {
   /** Fiscal-year name (e.g. "2025"). */
   year: string
   net_revenue: number
+  /** Optional SEK with öre for the K2 turnover test. Both documents display whole SEK. */
+  net_revenue_before_rounding?: number
   result_after_financial: number
   /** Soliditet = eget kapital / totala tillgångar, in percent. */
   soliditet_pct: number | null
@@ -34,6 +37,11 @@ export interface EgenKapitalRow {
 }
 
 export interface NoteEntry {
+  generated?: boolean
+  /** Public annotation, linked only by an explicit account or report row. */
+  annotation?: { concept?: string; account?: string; unresolved?: boolean }
+  staff_average?: number
+  asset_rollforward?: import('../arsredovisning/anlaggningstillgangar-note').CategoryRollforward[]
   /** Note number per K2 convention (1 = redovisningsprinciper). */
   number: number
   /** Short Swedish title. */
@@ -45,6 +53,7 @@ export interface NoteEntry {
 }
 
 export interface IncomeStatementLine {
+  taxonomyConcept?: string | null
   /** Föregående års jämförelsetal (R03). Null when no prior period exists. */
   prior_amount?: number | null
   label: string
@@ -54,6 +63,7 @@ export interface IncomeStatementLine {
 }
 
 export interface BalanceSheetLine {
+  taxonomyConcept?: string | null
   /** Föregående års jämförelsetal (R03). Null when no prior period exists. */
   prior_amount?: number | null
   label: string
@@ -72,6 +82,8 @@ export interface ArsredovisningData {
     city: string | null
     /** Historical legal name retained from SIE/registry source data. */
     prior_legal_name?: string | null
+    /** Explicit answer for this report. Omitted on historical snapshots. */
+    in_liquidation?: boolean | null
   }
   fiscal_period: {
     id: string
@@ -84,6 +96,8 @@ export interface ArsredovisningData {
    *  page and a richer note set) and lets the UI label the document
    *  correctly. K2 is the default for AB without an explicit election. */
   accounting_framework: 'k2' | 'k3'
+  framework_assessment?: FrameworkAssessmentInput | null
+  framework_version?: 'previous' | 'new' | null
   /** Canonical row model shared by K2 PDF, preview, preflight and iXBRL. */
   formal_report?: K2FormalReportModel
   forvaltningsberattelse: {
@@ -91,6 +105,7 @@ export interface ArsredovisningData {
     description: string
     /** Viktiga händelser (företaget kan editera). */
     important_events: string
+    turnover_comment?: string | null
     /** Verifierade händelser efter balansdagen, e.g. a legal-name change. */
     events_after_balance_sheet?: string
     /** Har kontrollbalansräkning upprättats? */
@@ -103,6 +118,7 @@ export interface ArsredovisningData {
     /** ISO date of the årsstämma where the årsredovisning was adopted.
      *  Populates the fastställelseintyg date blank. Null means "not yet
      *  recorded" — PDF then leaves the blank. */
+    report_date?: string | null
     agm_date: string | null
     /** AGM adoption is separate from the board proposal. */
     agm_accounts_adopted?: boolean | null
@@ -158,6 +174,7 @@ export interface ArsredovisningData {
    *  Non-empty blocks the FINAL document — standard texts asserting facts
    *  require active user confirmation. */
   unconfirmed_defaults: string[]
+  approved_disposition?: import('./disposition').DispositionAmounts | null
   /** Pre-download blockers / warnings the UI surfaces so the user knows the
    *  PDF is not yet Bolagsverket-fileable as-is. Examples: aktiekapital
    *  uppgifter saknas, AGM-datum saknas, K3 entity. Never an error — the
@@ -195,6 +212,11 @@ export interface KassaflodesAnalysisSummary {
     delta_varulager: number
     delta_kortfristiga_skulder: number
     skatt_betald: number
+    skatt_aterbetald?: number
+    justering_realisationsresultat?: number
+    erhallen_ranta?: number
+    betald_ranta?: number
+    erhallen_utdelning?: number
     total: number
   }
   investerings: {
@@ -204,6 +226,8 @@ export interface KassaflodesAnalysisSummary {
   }
   finansierings: {
     delta_lan: number
+    upptagna_lan?: number
+    amorteringar?: number
     utdelningar: number
     nyemission: number
     ovriga_finansiering?: number

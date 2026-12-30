@@ -1,0 +1,1802 @@
+Vy	Roll	Bredd	Tidigare index	Område	Knapp	Tidigare beredskap	Tidigare omprov	Menyprov	Första utfall vid omtag	Öppna meny ms	Bolagslista ms	Väntan före klick ms	Prov A	Prov B	Andra utfall vid ytterligare omtag
+/agency	owner	390	16	övrigt	Öppna meny	READY		PASS	same TimeoutError	249	604	4383	NAVMATRIX-002	NAVMATRIX-003	—
+/agency	owner	390	17	main	Bjud in medarbetare	READY		Utanför menyprovet							—
+/agency	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1554	3501	NAVMATRIX-004	NAVMATRIX-005	—
+/agency	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/agency	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	DISABLED		Utanför menyprovet							—
+/agency	owner	1440	14	navigation	Logga ut	READY		Utanför menyprovet							—
+/agency	owner	1440	17	main	Bjud in medarbetare	READY		Utanför menyprovet							—
+/agency/clients	owner	390	16	övrigt	Öppna meny	TIMEOUT	READY	PASS		1189	2056	3630	NAVMATRIX-006	NAVMATRIX-007	—
+/agency/clients	owner	390	17	main	Koppla kundbolag	TIMEOUT	READY	Utanför menyprovet							—
+/agency/clients	owner	390	19	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	20	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	21	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	22	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	23	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	24	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	25	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	26	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	27	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	28	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	29	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	30	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	31	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	32	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	33	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	34	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	35	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	36	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	37	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	38	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	39	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	40	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	41	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	42	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	43	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	44	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	45	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	46	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	47	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	48	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	49	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	50	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	51	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	52	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	53	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	54	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	55	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	56	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	57	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	58	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	59	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	60	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	61	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	62	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	63	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	64	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	65	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	66	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	67	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	68	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	69	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	70	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	71	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	72	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	73	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	74	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	75	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	76	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	77	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	78	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	79	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	80	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	81	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	82	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	83	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	84	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	85	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	86	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	87	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	88	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	89	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	90	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	91	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	92	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	93	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	94	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	95	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	96	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	97	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	98	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	99	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	100	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	101	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	102	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	103	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	104	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	105	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	106	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	107	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	108	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	109	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	110	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	111	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	112	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	113	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	114	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	115	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	116	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	117	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	390	118	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			209	3577	NAVMATRIX-008	NAVMATRIX-009	—
+/agency/clients	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	DISABLED		Utanför menyprovet							—
+/agency/clients	owner	1440	14	navigation	Logga ut	TIMEOUT	READY	Utanför menyprovet							—
+/agency/clients	owner	1440	17	main	Koppla kundbolag	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	19	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	1440	20	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	21	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	22	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	23	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	24	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	1440	25	main	Öppna	TIMEOUT		Utanför menyprovet							—
+/agency/clients	owner	1440	26	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	27	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	28	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	29	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	30	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	31	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	32	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	33	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	34	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	35	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	36	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	37	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	38	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	39	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	40	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	41	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	42	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	43	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	44	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	45	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	46	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	47	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	48	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	49	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	50	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	51	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	52	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	53	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	54	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	55	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	56	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	57	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	58	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	59	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	60	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	61	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	62	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	63	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	64	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	65	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	66	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	67	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	68	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	69	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	70	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	71	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	72	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	73	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	74	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	75	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	76	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	77	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	78	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	79	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	80	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	81	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	82	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	83	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	84	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	85	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	86	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	87	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	88	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	89	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	90	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	91	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	92	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	93	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	94	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	95	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	96	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	97	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	98	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	99	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	100	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	101	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	102	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	103	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	104	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	105	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	106	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	107	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	108	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	109	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	110	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	111	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	112	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	113	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	114	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	115	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	116	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	117	main	Öppna	READY		Utanför menyprovet							—
+/agency/clients	owner	1440	118	main	Öppna	READY		Utanför menyprovet							—
+/app	owner	390	22	övrigt	Öppna meny	READY		PASS		316	298	20975	NAVMATRIX-010	NAVMATRIX-011	—
+/app	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			235	19582	NAVMATRIX-012	NAVMATRIX-013	—
+/app	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/app	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/app	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/app	viewer	390	19	övrigt	Öppna meny	READY		PASS	open TimeoutError	84	219	12362	NAVMATRIX-014	NAVMATRIX-015	open TimeoutError
+/app	viewer	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS	open TimeoutError		52	10920	NAVMATRIX-016	NAVMATRIX-017	open TimeoutError
+/app	viewer	1440	17	navigation	Logga ut	READY		Utanför menyprovet							—
+/articles	owner	390	22	övrigt	Öppna meny	READY		PASS		290	269	1378	NAVMATRIX-018	NAVMATRIX-019	—
+/articles	owner	390	23	main	Ny artikel	READY		Utanför menyprovet							—
+/articles	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			460	1837	NAVMATRIX-020	NAVMATRIX-021	—
+/articles	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/articles	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/articles	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/articles	owner	1440	23	main	Ny artikel	READY		Utanför menyprovet							—
+/articles	owner	1440	25	main	ARTIKELNUMMER	READY		Utanför menyprovet							—
+/articles	owner	1440	26	main	BENÄMNING	READY		Utanför menyprovet							—
+/articles	owner	1440	27	main	TYP	READY		Utanför menyprovet							—
+/articles	owner	1440	28	main	ENHET	READY		Utanför menyprovet							—
+/articles	owner	1440	29	main	PRIS EXKL. MOMS	READY		Utanför menyprovet							—
+/articles	owner	1440	30	main	MOMS	READY		Utanför menyprovet							—
+/articles	viewer	390	19	övrigt	Öppna meny	READY		PASS		283	317	1564	NAVMATRIX-022	NAVMATRIX-023	—
+/articles	viewer	390	20	main	Ny artikel	DISABLED		Utanför menyprovet							—
+/articles	viewer	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			366	1887	NAVMATRIX-024	NAVMATRIX-025	—
+/articles	viewer	1440	17	navigation	Logga ut	READY		Utanför menyprovet							—
+/articles	viewer	1440	20	main	Ny artikel	DISABLED		Utanför menyprovet							—
+/articles	viewer	1440	22	main	ARTIKELNUMMER	READY		Utanför menyprovet							—
+/articles	viewer	1440	23	main	BENÄMNING	READY		Utanför menyprovet							—
+/articles	viewer	1440	24	main	TYP	READY		Utanför menyprovet							—
+/articles	viewer	1440	25	main	ENHET	READY		Utanför menyprovet							—
+/articles	viewer	1440	26	main	PRIS EXKL. MOMS	READY		Utanför menyprovet							—
+/articles	viewer	1440	27	main	MOMS	READY		Utanför menyprovet							—
+/articles/[id]	owner	390	22	övrigt	Öppna meny	READY		PASS		988	287	2546	NAVMATRIX-026	NAVMATRIX-027	—
+/articles/[id]	owner	390	24	main	article_detail.edit	TIMEOUT	READY	Utanför menyprovet							—
+/articles/[id]	owner	390	25	main	article_detail.deactivate	TIMEOUT	READY	Utanför menyprovet							—
+/articles/[id]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1105	2555	NAVMATRIX-028	NAVMATRIX-029	—
+/articles/[id]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/articles/[id]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/articles/[id]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/articles/[id]	owner	1440	24	main	article_detail.edit	READY		Utanför menyprovet							—
+/articles/[id]	owner	1440	25	main	article_detail.deactivate	READY		Utanför menyprovet							—
+/assets	owner	390	22	övrigt	Öppna meny	READY		PASS		451	539	2457	NAVMATRIX-030	NAVMATRIX-031	—
+/assets	owner	390	23	main	Ny tillgång	READY		Utanför menyprovet							—
+/assets	owner	390	25	main	Avyttra	READY		Utanför menyprovet							—
+/assets	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			725	2203	NAVMATRIX-032	NAVMATRIX-033	—
+/assets	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/assets	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/assets	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/assets	owner	1440	23	main	Ny tillgång	READY		Utanför menyprovet							—
+/assets	owner	1440	25	main	Avyttra	READY		Utanför menyprovet							—
+/assets/[id]/dispose	owner	390	22	övrigt	Öppna meny	READY		PASS		423	129	1699	NAVMATRIX-034	NAVMATRIX-035	—
+/assets/[id]/dispose	owner	390	24	main	Tillbaka	TIMEOUT	READY	Utanför menyprovet							—
+/assets/[id]/dispose	owner	390	35	main	Avbryt	CHANGED	READY	Utanför menyprovet							—
+/assets/[id]/dispose	owner	390	36	main	Avyttra	CHANGED	READY	Utanför menyprovet							—
+/assets/[id]/dispose	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			376	1544	NAVMATRIX-036	NAVMATRIX-037	—
+/assets/[id]/dispose	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/assets/[id]/dispose	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/assets/[id]/dispose	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/assets/[id]/dispose	owner	1440	24	main	Tillbaka	READY		Utanför menyprovet							—
+/assets/[id]/dispose	owner	1440	35	main	Avbryt	READY		Utanför menyprovet							—
+/assets/[id]/dispose	owner	1440	36	main	Avyttra	READY		Utanför menyprovet							—
+/automation	owner	390	22	övrigt	Öppna meny	READY		PASS		262	313	1449	NAVMATRIX-038	NAVMATRIX-039	—
+/automation	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			134	1456	NAVMATRIX-040	NAVMATRIX-041	—
+/automation	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/automation	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/automation	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/bank-automation	owner	390	22	övrigt	Öppna meny	READY		PASS		172	259	1264	NAVMATRIX-042	NAVMATRIX-043	—
+/bank-automation	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			252	1201	NAVMATRIX-044	NAVMATRIX-045	—
+/bank-automation	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/bank-automation	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/bank-automation	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	22	övrigt	Öppna meny	READY		PASS		305	537	1080	NAVMATRIX-046	NAVMATRIX-047	—
+/bookkeeping	owner	390	33	main	Filtrera	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	34	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	37	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	40	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	43	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	46	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	49	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	52	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	55	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	58	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	61	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	64	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	67	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	70	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	73	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	76	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	79	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	82	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	85	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	88	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	91	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	390	94	main	Föregående	DISABLED		Utanför menyprovet							—
+/bookkeeping	owner	390	95	main	Nästa	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			203	2043	NAVMATRIX-048	NAVMATRIX-049	—
+/bookkeeping	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/bookkeeping	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	33	main	Filtrera	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	34	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	37	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	40	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	43	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	46	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	49	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	52	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	55	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	58	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	61	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	64	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	67	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	70	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	73	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	76	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	79	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	82	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	85	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	88	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	91	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	owner	1440	94	main	Föregående	DISABLED		Utanför menyprovet							—
+/bookkeeping	owner	1440	95	main	Nästa	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	19	övrigt	Öppna meny	READY		PASS		982	264	1733	NAVMATRIX-050	NAVMATRIX-051	—
+/bookkeeping	viewer	390	30	main	Filtrera	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	31	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	34	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	37	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	40	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	43	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	46	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	49	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	52	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	55	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	58	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	61	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	64	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	67	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	70	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	73	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	76	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	79	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	82	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	85	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	88	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	390	91	main	Föregående	DISABLED		Utanför menyprovet							—
+/bookkeeping	viewer	390	92	main	Nästa	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			390	2440	NAVMATRIX-052	NAVMATRIX-053	—
+/bookkeeping	viewer	1440	17	navigation	Logga ut	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	30	main	Filtrera	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	31	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	34	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	37	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	40	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	43	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	46	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	49	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	52	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	55	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	58	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	61	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	64	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	67	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	70	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	73	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	76	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	79	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	82	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	85	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	88	main	Testpost	READY		Utanför menyprovet							—
+/bookkeeping	viewer	1440	91	main	Föregående	DISABLED		Utanför menyprovet							—
+/bookkeeping	viewer	1440	92	main	Nästa	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	390	22	övrigt	Öppna meny	READY		PASS		722	2145	3368	NAVMATRIX-054	NAVMATRIX-055	—
+/bookkeeping/[id]	owner	390	24	main	Rätta	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	390	25	main	Kopiera verifikat	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	390	26	main	Redigera anteckning	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	390	28	main	Välj från inkorgen	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	390	29	main	Lägg till underlag	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			383	3510	NAVMATRIX-056	NAVMATRIX-057	—
+/bookkeeping/[id]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/bookkeeping/[id]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	1440	24	main	Rätta	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	1440	25	main	Kopiera verifikat	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	1440	26	main	Redigera anteckning	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	1440	28	main	Välj från inkorgen	READY		Utanför menyprovet							—
+/bookkeeping/[id]	owner	1440	29	main	Lägg till underlag	READY		Utanför menyprovet							—
+/bookkeeping/periodiseringar	owner	390	22	övrigt	Öppna meny	READY		PASS		930	2286	2266	NAVMATRIX-058	NAVMATRIX-059	—
+/bookkeeping/periodiseringar	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			198	2445	NAVMATRIX-060	NAVMATRIX-061	—
+/bookkeeping/periodiseringar	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/bookkeeping/periodiseringar	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/bookkeeping/periodiseringar	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/bookkeeping/year-end	owner	390	22	övrigt	Öppna meny	READY		PASS	Avvikelse	352	745	3729	NAVMATRIX-062	NAVMATRIX-063	—
+/bookkeeping/year-end	owner	390	35	main	Fortsätt	DISABLED		Utanför menyprovet							—
+/bookkeeping/year-end	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS	Avvikelse		83	2380	NAVMATRIX-064	NAVMATRIX-065	Avvikelse
+/bookkeeping/year-end	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/bookkeeping/year-end	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/bookkeeping/year-end	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/bookkeeping/year-end/arsredovisning	owner	390	22	övrigt	Öppna meny	READY		PASS	Avvikelse	137	266	2403	NAVMATRIX-066	NAVMATRIX-067	Avvikelse
+/bookkeeping/year-end/arsredovisning	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS	Avvikelse		162	2839	NAVMATRIX-068	NAVMATRIX-069	Avvikelse
+/bookkeeping/year-end/arsredovisning	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/bookkeeping/year-end/arsredovisning	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/bookkeeping/year-end/arsredovisning	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/bookkeeping/year-end/historical-support	owner	390	22	övrigt	Öppna meny	READY		PASS		1579	1550	4711	NAVMATRIX-070	NAVMATRIX-071	—
+/bookkeeping/year-end/historical-support	owner	390	24	main	Uppdatera	TIMEOUT	READY	Utanför menyprovet							—
+/bookkeeping/year-end/historical-support	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			704	5815	NAVMATRIX-072	NAVMATRIX-073	—
+/bookkeeping/year-end/historical-support	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/bookkeeping/year-end/historical-support	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/bookkeeping/year-end/historical-support	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/bookkeeping/year-end/historical-support	owner	1440	24	main	Uppdatera	READY		Utanför menyprovet							—
+/bookkeeping/year-end/periodisering	owner	390	22	övrigt	Öppna meny	READY		PASS		954	1057	5754	NAVMATRIX-074	NAVMATRIX-075	—
+/bookkeeping/year-end/periodisering	owner	390	24	main	Nästa	TIMEOUT	READY	Utanför menyprovet							—
+/bookkeeping/year-end/periodisering	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			305	4879	NAVMATRIX-076	NAVMATRIX-077	—
+/bookkeeping/year-end/periodisering	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/bookkeeping/year-end/periodisering	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/bookkeeping/year-end/periodisering	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/bookkeeping/year-end/periodisering	owner	1440	24	main	Nästa	READY		Utanför menyprovet							—
+/bookkeeping/year-end/reconciliation	owner	390	22	övrigt	Öppna meny	READY		PASS		349	585	4946	NAVMATRIX-078	NAVMATRIX-079	—
+/bookkeeping/year-end/reconciliation	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1259	3130	NAVMATRIX-080	NAVMATRIX-081	—
+/bookkeeping/year-end/reconciliation	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/bookkeeping/year-end/reconciliation	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/bookkeeping/year-end/reconciliation	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/companies/new	owner	390	1	main	Enskild firma Du driver verksamhet i eget namn med F-skattsedel	READY		Utanför menyprovet							—
+/companies/new	owner	390	2	main	Aktiebolag Du har ett registrerat AB med organisationsnummer	TIMEOUT	READY	Utanför menyprovet							—
+/companies/new	owner	390	3	main	Fortsätt	DISABLED		Utanför menyprovet							—
+/companies/new	owner	1440	1	main	Enskild firma Du driver verksamhet i eget namn med F-skattsedel	READY		Utanför menyprovet							—
+/companies/new	owner	1440	2	main	Aktiebolag Du har ett registrerat AB med organisationsnummer	READY		Utanför menyprovet							—
+/companies/new	owner	1440	3	main	Fortsätt	DISABLED		Utanför menyprovet							—
+/confirm-email	public	390	1	övrigt	Skicka ny bekräftelselänk	READY		Utanför menyprovet							—
+/confirm-email	public	1440	1	övrigt	Skicka ny bekräftelselänk	READY		Utanför menyprovet							—
+/customers	owner	390	22	övrigt	Öppna meny	READY		PASS		1724	359	2442	NAVMATRIX-082	NAVMATRIX-083	—
+/customers	owner	390	23	main	Ny kund	READY		Utanför menyprovet							—
+/customers	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			465	2836	NAVMATRIX-084	NAVMATRIX-085	—
+/customers	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/customers	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/customers	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/customers	owner	1440	23	main	Ny kund	READY		Utanför menyprovet							—
+/customers	owner	1440	25	main	NAMN	READY		Utanför menyprovet							—
+/customers	owner	1440	26	main	TYP	READY		Utanför menyprovet							—
+/customers	owner	1440	27	main	ORG.NR / PERSONNUMMER	READY		Utanför menyprovet							—
+/customers	owner	1440	28	main	E-POST	READY		Utanför menyprovet							—
+/customers	owner	1440	29	main	STAD	READY		Utanför menyprovet							—
+/customers	owner	1440	30	main	SKAPAD	READY		Utanför menyprovet							—
+/customers	viewer	390	19	övrigt	Öppna meny	READY		PASS		1899	979	4360	NAVMATRIX-086	NAVMATRIX-087	—
+/customers	viewer	390	20	main	Ny kund	DISABLED		Utanför menyprovet							—
+/customers	viewer	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			276	4493	NAVMATRIX-088	NAVMATRIX-089	—
+/customers	viewer	1440	17	navigation	Logga ut	READY		Utanför menyprovet							—
+/customers	viewer	1440	20	main	Ny kund	DISABLED		Utanför menyprovet							—
+/customers	viewer	1440	22	main	NAMN	READY		Utanför menyprovet							—
+/customers	viewer	1440	23	main	TYP	READY		Utanför menyprovet							—
+/customers	viewer	1440	24	main	ORG.NR / PERSONNUMMER	READY		Utanför menyprovet							—
+/customers	viewer	1440	25	main	E-POST	READY		Utanför menyprovet							—
+/customers	viewer	1440	26	main	STAD	READY		Utanför menyprovet							—
+/customers	viewer	1440	27	main	SKAPAD	READY		Utanför menyprovet							—
+/customers/[id]	owner	390	22	övrigt	Öppna meny	READY		PASS		1813	2444	4127	NAVMATRIX-090	NAVMATRIX-091	—
+/customers/[id]	owner	390	24	main	Redigera	TIMEOUT	READY	Utanför menyprovet							—
+/customers/[id]	owner	390	25	main	Ta bort	TIMEOUT	READY	Utanför menyprovet							—
+/customers/[id]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			751	3226	NAVMATRIX-092	NAVMATRIX-093	—
+/customers/[id]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/customers/[id]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/customers/[id]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/customers/[id]	owner	1440	24	main	Redigera	READY		Utanför menyprovet							—
+/customers/[id]	owner	1440	25	main	Ta bort	READY		Utanför menyprovet							—
+/deadlines	owner	390	22	övrigt	Öppna meny	READY		PASS		880	906	3535	NAVMATRIX-094	NAVMATRIX-095	—
+/deadlines	owner	390	26	main	Rensa	TIMEOUT	READY	Utanför menyprovet							—
+/deadlines	owner	390	27	main	Ny deadline	TIMEOUT	READY	Utanför menyprovet							—
+/deadlines	owner	390	28	main	Skapa en deadline	TIMEOUT	READY	Utanför menyprovet							—
+/deadlines	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1199	2871	NAVMATRIX-096	NAVMATRIX-097	—
+/deadlines	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/deadlines	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/deadlines	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/deadlines	owner	1440	26	main	Rensa	READY		Utanför menyprovet							—
+/deadlines	owner	1440	27	main	Ny deadline	READY		Utanför menyprovet							—
+/deadlines	owner	1440	28	main	Skapa en deadline	READY		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	390	22	övrigt	Öppna meny	READY		PASS		765	370	2780	NAVMATRIX-098	NAVMATRIX-099	—
+/e/[sector]/[slug]	owner	390	24	main	Fortnox Fortnox Anslut via inloggning	READY		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	390	25	main	Visma Visma SIE krävs först Importera SIE-fil först	DISABLED		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	390	26	main	Bokio Bokio SIE krävs först Importera SIE-fil först	DISABLED		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	390	27	main	Björn Lundén Björn Lundén Anslut med API-nyckel	READY		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	390	28	main	Briox Briox Anslut med API-nyckel	READY		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			508	2838	NAVMATRIX-100	NAVMATRIX-101	—
+/e/[sector]/[slug]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	1440	24	main	Fortnox Fortnox Anslut via inloggning	READY		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	1440	25	main	Visma Visma SIE krävs först Importera SIE-fil först	DISABLED		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	1440	26	main	Bokio Bokio SIE krävs först Importera SIE-fil först	DISABLED		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	1440	27	main	Björn Lundén Björn Lundén Anslut med API-nyckel	READY		Utanför menyprovet							—
+/e/[sector]/[slug]	owner	1440	28	main	Briox Briox Anslut med API-nyckel	READY		Utanför menyprovet							—
+/expenses	owner	390	22	övrigt	Öppna meny	READY		PASS		231	265	3106	NAVMATRIX-102	NAVMATRIX-103	—
+/expenses	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			149	1837	NAVMATRIX-104	NAVMATRIX-105	—
+/expenses	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/expenses	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/expenses	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/extensions	owner	390	22	övrigt	Öppna meny	READY		PASS	same TimeoutError	339	365	5675	NAVMATRIX-106	NAVMATRIX-107	—
+/extensions	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			560	2478	NAVMATRIX-108	NAVMATRIX-109	—
+/extensions	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/extensions	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/extensions	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/extensions/[sector]	owner	390	22	övrigt	Öppna meny	READY		PASS		509	298	1912	NAVMATRIX-110	NAVMATRIX-111	—
+/extensions/[sector]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			332	2032	NAVMATRIX-112	NAVMATRIX-113	—
+/extensions/[sector]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/extensions/[sector]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/extensions/[sector]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/extensions/[sector]/[extension]	owner	390	22	övrigt	Öppna meny	READY		PASS		248	332	2110	NAVMATRIX-114	NAVMATRIX-115	—
+/extensions/[sector]/[extension]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			440	2013	NAVMATRIX-116	NAVMATRIX-117	—
+/extensions/[sector]/[extension]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/extensions/[sector]/[extension]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/extensions/[sector]/[extension]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/forgot-password	public	390	1	övrigt	Skicka återställningslänk	READY		Utanför menyprovet							—
+/forgot-password	public	1440	1	övrigt	Skicka återställningslänk	READY		Utanför menyprovet							—
+/help	owner	390	22	övrigt	Öppna meny	READY		PASS		350	204	1737	NAVMATRIX-118	NAVMATRIX-119	—
+/help	owner	390	24	main	Alla	READY		Utanför menyprovet							—
+/help	owner	390	25	main	Skatt	READY		Utanför menyprovet							—
+/help	owner	390	26	main	Moms	READY		Utanför menyprovet							—
+/help	owner	390	27	main	Faktura	READY		Utanför menyprovet							—
+/help	owner	390	28	main	Bokföring	READY		Utanför menyprovet							—
+/help	owner	390	29	main	Bank	READY		Utanför menyprovet							—
+/help	owner	390	30	main	Företag	READY		Utanför menyprovet							—
+/help	owner	390	31	main	F-skatt Månatlig skatteinbetalning F-skatt (företagsskatt) innebär att du som företagare själv 	READY		Utanför menyprovet							—
+/help	owner	390	32	main	Preliminärskatt Skatt som betalas in i förskott under inkomståret, baserat på uppskattad årsink	READY		Utanför menyprovet							—
+/help	owner	390	33	main	Egenavgifter Sociala avgifter Som enskild näringsidkare betalar du egenavgifter (ca 28,97%) ist	READY		Utanför menyprovet							—
+/help	owner	390	34	main	Restskatt Om du betalat in för lite preliminärskatt under året får du restskatt att betala. Det	READY		Utanför menyprovet							—
+/help	owner	390	35	main	Schablonavdrag Enkla avdrag Förenklade avdrag där du använder fasta belopp istället för att spa	READY		Utanför menyprovet							—
+/help	owner	390	36	main	NE-bilaga En bilaga till din inkomstdeklaration där du redovisar resultatet från din enskilda n	TIMEOUT	READY	Utanför menyprovet							—
+/help	owner	390	37	main	Disponibelt Ditt att spendera Det belopp du kan använda fritt efter att vi räknat bort uppskatt	READY		Utanför menyprovet							—
+/help	owner	390	38	main	Moms Mervärdesskatt Mervärdesskatt som läggs på varor och tjänster. Som momsregistrerad lägger 	TIMEOUT	READY	Utanför menyprovet							—
+/help	owner	390	39	main	Momsperiod Hur ofta du rapporterar moms Hur ofta du redovisar och betalar moms till Skatteverke	READY		Utanför menyprovet							—
+/help	owner	390	40	main	Omvänd skattskyldighet Kunden betalar momsen När du säljer till företag i andra EU-länder betal	READY		Utanför menyprovet							—
+/help	owner	390	41	main	Ingående moms Moms du betalar på dina inköp (utgifter). Denna moms får du dra av från din momsr	TIMEOUT	READY	Utanför menyprovet							—
+/help	owner	390	42	main	Utgående moms Moms du tar ut av dina kunder (lägger på fakturan). Denna moms ska du redovisa ti	READY		Utanför menyprovet							—
+/help	owner	390	43	main	Förfallodag Sista dag kunden ska betala fakturan. Vanligast är 30 dagar efter fakturadatum. Eft	READY		Utanför menyprovet							—
+/help	owner	390	44	main	OCR-nummer Ett referensnummer som gör det enkelt att matcha inbetalningar med rätt faktura. Gen	READY		Utanför menyprovet							—
+/help	owner	390	45	main	Kreditfaktura En "minusfaktura" som du skapar om du behöver korrigera eller makulera en redan s	READY		Utanför menyprovet							—
+/help	owner	390	46	main	Clearingnummer De första 4-5 siffrorna i ditt bankkonto som identifierar vilken bank och vilket	READY		Utanför menyprovet							—
+/help	owner	390	47	main	IBAN Internationellt bankkontonummer som används för utlandsbetalningar. Svenska IBAN börjar me	READY		Utanför menyprovet							—
+/help	owner	390	48	main	BIC/SWIFT Bankens internationella identifieringskod, används tillsammans med IBAN för utlandsbe	READY		Utanför menyprovet							—
+/help	owner	390	49	main	Enskild firma Enskild näringsverksamhet Den enklaste företagsformen där du och företaget är sam	READY		Utanför menyprovet							—
+/help	owner	390	50	main	Aktiebolag AB Företagsform där företaget är en egen juridisk person, skild från dig. Kräver 25 	READY		Utanför menyprovet							—
+/help	owner	390	51	main	Organisationsnummer Ditt företags unika identitetsnummer. För enskild firma är det ditt personn	READY		Utanför menyprovet							—
+/help	owner	390	52	main	Eget utlägg Betalat privat för bolagets räkning När du som ägare lägger ut pengar privat för en	READY		Utanför menyprovet							—
+/help	owner	390	57	main	Kontakta support	READY		Utanför menyprovet							—
+/help	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			161	1745	NAVMATRIX-120	NAVMATRIX-121	—
+/help	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/help	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/help	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/help	owner	1440	24	main	Alla	READY		Utanför menyprovet							—
+/help	owner	1440	25	main	Skatt	READY		Utanför menyprovet							—
+/help	owner	1440	26	main	Moms	READY		Utanför menyprovet							—
+/help	owner	1440	27	main	Faktura	READY		Utanför menyprovet							—
+/help	owner	1440	28	main	Bokföring	READY		Utanför menyprovet							—
+/help	owner	1440	29	main	Bank	READY		Utanför menyprovet							—
+/help	owner	1440	30	main	Företag	READY		Utanför menyprovet							—
+/help	owner	1440	31	main	F-skatt Månatlig skatteinbetalning F-skatt (företagsskatt) innebär att du som företagare själv 	READY		Utanför menyprovet							—
+/help	owner	1440	32	main	Preliminärskatt Skatt som betalas in i förskott under inkomståret, baserat på uppskattad årsink	READY		Utanför menyprovet							—
+/help	owner	1440	33	main	Egenavgifter Sociala avgifter Som enskild näringsidkare betalar du egenavgifter (ca 28,97%) ist	READY		Utanför menyprovet							—
+/help	owner	1440	34	main	Restskatt Om du betalat in för lite preliminärskatt under året får du restskatt att betala. Det	READY		Utanför menyprovet							—
+/help	owner	1440	35	main	Schablonavdrag Enkla avdrag Förenklade avdrag där du använder fasta belopp istället för att spa	READY		Utanför menyprovet							—
+/help	owner	1440	36	main	NE-bilaga En bilaga till din inkomstdeklaration där du redovisar resultatet från din enskilda n	READY		Utanför menyprovet							—
+/help	owner	1440	37	main	Disponibelt Ditt att spendera Det belopp du kan använda fritt efter att vi räknat bort uppskatt	READY		Utanför menyprovet							—
+/help	owner	1440	38	main	Moms Mervärdesskatt Mervärdesskatt som läggs på varor och tjänster. Som momsregistrerad lägger 	READY		Utanför menyprovet							—
+/help	owner	1440	39	main	Momsperiod Hur ofta du rapporterar moms Hur ofta du redovisar och betalar moms till Skatteverke	READY		Utanför menyprovet							—
+/help	owner	1440	40	main	Omvänd skattskyldighet Kunden betalar momsen När du säljer till företag i andra EU-länder betal	READY		Utanför menyprovet							—
+/help	owner	1440	41	main	Ingående moms Moms du betalar på dina inköp (utgifter). Denna moms får du dra av från din momsr	READY		Utanför menyprovet							—
+/help	owner	1440	42	main	Utgående moms Moms du tar ut av dina kunder (lägger på fakturan). Denna moms ska du redovisa ti	READY		Utanför menyprovet							—
+/help	owner	1440	43	main	Förfallodag Sista dag kunden ska betala fakturan. Vanligast är 30 dagar efter fakturadatum. Eft	READY		Utanför menyprovet							—
+/help	owner	1440	44	main	OCR-nummer Ett referensnummer som gör det enkelt att matcha inbetalningar med rätt faktura. Gen	READY		Utanför menyprovet							—
+/help	owner	1440	45	main	Kreditfaktura En "minusfaktura" som du skapar om du behöver korrigera eller makulera en redan s	READY		Utanför menyprovet							—
+/help	owner	1440	46	main	Clearingnummer De första 4-5 siffrorna i ditt bankkonto som identifierar vilken bank och vilket	READY		Utanför menyprovet							—
+/help	owner	1440	47	main	IBAN Internationellt bankkontonummer som används för utlandsbetalningar. Svenska IBAN börjar me	READY		Utanför menyprovet							—
+/help	owner	1440	48	main	BIC/SWIFT Bankens internationella identifieringskod, används tillsammans med IBAN för utlandsbe	READY		Utanför menyprovet							—
+/help	owner	1440	49	main	Enskild firma Enskild näringsverksamhet Den enklaste företagsformen där du och företaget är sam	READY		Utanför menyprovet							—
+/help	owner	1440	50	main	Aktiebolag AB Företagsform där företaget är en egen juridisk person, skild från dig. Kräver 25 	READY		Utanför menyprovet							—
+/help	owner	1440	51	main	Organisationsnummer Ditt företags unika identitetsnummer. För enskild firma är det ditt personn	READY		Utanför menyprovet							—
+/help	owner	1440	52	main	Eget utlägg Betalat privat för bolagets räkning När du som ägare lägger ut pengar privat för en	READY		Utanför menyprovet							—
+/help	owner	1440	57	main	Kontakta support	READY		Utanför menyprovet							—
+/import	owner	390	22	övrigt	Öppna meny	READY		PASS		618	1951	2199	NAVMATRIX-122	NAVMATRIX-123	—
+/import	owner	390	25	main	Koppla bank Rekommenderat Anslut ditt bankkonto direkt och synka transaktioner automatiskt via 	READY		Utanför menyprovet							—
+/import	owner	390	26	main	Hämta från annat system Inget ändras i ditt befintliga system. Fortnox Fortnox Visma Visma Boki	READY		Utanför menyprovet							—
+/import	owner	390	27	main	Banktransaktioner Importera kontoutdrag från din bank. Stöder de flesta svenska banker. CSV OFX	READY		Utanför menyprovet							—
+/import	owner	390	28	main	Importera CSV/Excel-data Importera ingående balanser, kunder eller leverantörer. XLSX CSV Ingåe	READY		Utanför menyprovet							—
+/import	owner	390	29	main	Bokföringsdata (SIE) Importera verifikationer och kontoplan från ett annat bokföringsprogram. S	READY		Utanför menyprovet							—
+/import	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			154	1806	NAVMATRIX-124	NAVMATRIX-125	—
+/import	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/import	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/import	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/import	owner	1440	25	main	Koppla bank Rekommenderat Anslut ditt bankkonto direkt och synka transaktioner automatiskt via 	READY		Utanför menyprovet							—
+/import	owner	1440	26	main	Hämta från annat system Inget ändras i ditt befintliga system. Fortnox Fortnox Visma Visma Boki	READY		Utanför menyprovet							—
+/import	owner	1440	27	main	Banktransaktioner Importera kontoutdrag från din bank. Stöder de flesta svenska banker. CSV OFX	READY		Utanför menyprovet							—
+/import	owner	1440	28	main	Importera CSV/Excel-data Importera ingående balanser, kunder eller leverantörer. XLSX CSV Ingåe	READY		Utanför menyprovet							—
+/import	owner	1440	29	main	Bokföringsdata (SIE) Importera verifikationer och kontoplan från ett annat bokföringsprogram. S	READY		Utanför menyprovet							—
+/invoices	owner	390	22	övrigt	Öppna meny	READY		PASS		253	230	1558	NAVMATRIX-126	NAVMATRIX-127	—
+/invoices	owner	390	24	main	Återkommande	READY		Utanför menyprovet							—
+/invoices	owner	390	26	main	Ny faktura	READY		Utanför menyprovet							—
+/invoices	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			452	1737	NAVMATRIX-128	NAVMATRIX-129	—
+/invoices	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/invoices	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/invoices	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/invoices	owner	1440	24	main	Återkommande	READY		Utanför menyprovet							—
+/invoices	owner	1440	26	main	Ny faktura	READY		Utanför menyprovet							—
+/invoices	viewer	390	19	övrigt	Öppna meny	READY		PASS		1521	550	2397	NAVMATRIX-130	NAVMATRIX-131	—
+/invoices	viewer	390	21	main	Återkommande	READY		Utanför menyprovet							—
+/invoices	viewer	390	22	main	Ny faktura	DISABLED		Utanför menyprovet							—
+/invoices	viewer	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			739	3148	NAVMATRIX-132	NAVMATRIX-133	—
+/invoices	viewer	1440	17	navigation	Logga ut	READY		Utanför menyprovet							—
+/invoices	viewer	1440	21	main	Återkommande	READY		Utanför menyprovet							—
+/invoices	viewer	1440	22	main	Ny faktura	DISABLED		Utanför menyprovet							—
+/invoices/[id]	owner	390	22	övrigt	Öppna meny	READY		PASS	same TimeoutError	519	873	4378	NAVMATRIX-134	NAVMATRIX-135	—
+/invoices/[id]	owner	390	23	main	Tillbaka	READY		Utanför menyprovet							—
+/invoices/[id]	owner	390	24	main	Ladda ner PDF	READY		Utanför menyprovet							—
+/invoices/[id]	owner	390	26	main	Något fel? Skapa ändringsverifikation	READY		Utanför menyprovet							—
+/invoices/[id]	owner	390	29	main	Skapa kreditfaktura	READY		Utanför menyprovet							—
+/invoices/[id]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			530	3136	NAVMATRIX-136	NAVMATRIX-137	—
+/invoices/[id]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/invoices/[id]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/invoices/[id]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/invoices/[id]	owner	1440	23	main	Tillbaka	READY		Utanför menyprovet							—
+/invoices/[id]	owner	1440	24	main	Ladda ner PDF	READY		Utanför menyprovet							—
+/invoices/[id]	owner	1440	26	main	Något fel? Skapa ändringsverifikation	READY		Utanför menyprovet							—
+/invoices/[id]	owner	1440	29	main	Skapa kreditfaktura	READY		Utanför menyprovet							—
+/invoices/[id]/credit	owner	390	22	övrigt	Öppna meny	READY		PASS		1363	4324	3268	NAVMATRIX-138	NAVMATRIX-139	—
+/invoices/[id]/credit	owner	390	23	main	Tillbaka	READY		Utanför menyprovet							—
+/invoices/[id]/credit	owner	390	26	main	Avbryt	READY		Utanför menyprovet							—
+/invoices/[id]/credit	owner	390	27	main	Skapa kreditfaktura	DISABLED		Utanför menyprovet							—
+/invoices/[id]/credit	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			463	2562	NAVMATRIX-140	NAVMATRIX-141	—
+/invoices/[id]/credit	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/invoices/[id]/credit	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/invoices/[id]/credit	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/invoices/[id]/credit	owner	1440	23	main	Tillbaka	READY		Utanför menyprovet							—
+/invoices/[id]/credit	owner	1440	26	main	Avbryt	READY		Utanför menyprovet							—
+/invoices/[id]/credit	owner	1440	27	main	Skapa kreditfaktura	DISABLED		Utanför menyprovet							—
+/invoices/[id]/edit	owner	390	22	övrigt	Öppna meny	READY		PASS		973	3263	2144	NAVMATRIX-142	NAVMATRIX-143	—
+/invoices/[id]/edit	owner	390	23	main	Tillbaka	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	390	24	main	Lägg till nu	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	390	27	main	Skapa kund	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	390	28	main	invoice_editor.drag_handle_aria	DISABLED		Utanför menyprovet							—
+/invoices/[id]/edit	owner	390	31	main		READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	390	33	main	invoice_editor.row_actions_aria	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	390	42	main	Lägg till rad	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	390	43	main	invoice_editor.add_text_row	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	390	57	main	invoice_editor.save_changes	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			3208	2427	NAVMATRIX-144	NAVMATRIX-145	—
+/invoices/[id]/edit	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	23	main	Tillbaka	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	24	main	Lägg till nu	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	27	main	Skapa kund	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	28	main	invoice_editor.drag_handle_aria	DISABLED		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	31	main	invoice_editor.save_as_article	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	40	main	invoice_editor.row_actions_aria	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	42	main	Lägg till rad	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	43	main	invoice_editor.add_text_row	READY		Utanför menyprovet							—
+/invoices/[id]/edit	owner	1440	56	main	invoice_editor.save_changes	READY		Utanför menyprovet							—
+/invoices/new	owner	390	22	övrigt	Öppna meny	READY		PASS		2818	610	1881	NAVMATRIX-146	NAVMATRIX-147	—
+/invoices/new	owner	390	23	main	Tillbaka	READY		Utanför menyprovet							—
+/invoices/new	owner	390	26	main	Lägg till nu	READY		Utanför menyprovet							—
+/invoices/new	owner	390	29	main	Skapa kund	READY		Utanför menyprovet							—
+/invoices/new	owner	390	31	main		DISABLED		Utanför menyprovet							—
+/invoices/new	owner	390	41	main	Lägg till rad	READY		Utanför menyprovet							—
+/invoices/new	owner	390	54	main	Utkast	READY		Utanför menyprovet							—
+/invoices/new	owner	390	55	main	Granska & skapa	READY		Utanför menyprovet							—
+/invoices/new	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			2104	1801	NAVMATRIX-148	NAVMATRIX-149	—
+/invoices/new	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/invoices/new	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/invoices/new	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/invoices/new	owner	1440	23	main	Tillbaka	READY		Utanför menyprovet							—
+/invoices/new	owner	1440	26	main	Lägg till nu	READY		Utanför menyprovet							—
+/invoices/new	owner	1440	29	main	Skapa kund	READY		Utanför menyprovet							—
+/invoices/new	owner	1440	38	main		DISABLED		Utanför menyprovet							—
+/invoices/new	owner	1440	41	main	Lägg till rad	READY		Utanför menyprovet							—
+/invoices/new	owner	1440	52	main	Granska & skapa	READY		Utanför menyprovet							—
+/invoices/new	owner	1440	53	main	Spara som utkast	READY		Utanför menyprovet							—
+/invoices/recurring	owner	390	22	övrigt	Öppna meny	READY		PASS		220	275	1813	NAVMATRIX-150	NAVMATRIX-151	—
+/invoices/recurring	owner	390	24	main	Nytt schema	READY		Utanför menyprovet							—
+/invoices/recurring	owner	390	25	main	Pausa	READY		Utanför menyprovet							—
+/invoices/recurring	owner	390	26	main	Ta bort	READY		Utanför menyprovet							—
+/invoices/recurring	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			185	2251	NAVMATRIX-152	NAVMATRIX-153	—
+/invoices/recurring	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/invoices/recurring	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/invoices/recurring	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/invoices/recurring	owner	1440	24	main	Nytt schema	READY		Utanför menyprovet							—
+/invoices/recurring	owner	1440	25	main	Pausa	READY		Utanför menyprovet							—
+/invoices/recurring	owner	1440	26	main	Ta bort	READY		Utanför menyprovet							—
+/invoices/recurring/[id]	owner	390	22	övrigt	Öppna meny	READY		PASS		345	592	2242	NAVMATRIX-154	NAVMATRIX-155	—
+/invoices/recurring/[id]	owner	390	24	main	Pausa	READY		Utanför menyprovet							—
+/invoices/recurring/[id]	owner	390	25	main	Redigera	READY		Utanför menyprovet							—
+/invoices/recurring/[id]	owner	390	26	main	Ta bort	READY		Utanför menyprovet							—
+/invoices/recurring/[id]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			304	2506	NAVMATRIX-156	NAVMATRIX-157	—
+/invoices/recurring/[id]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/invoices/recurring/[id]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/invoices/recurring/[id]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/invoices/recurring/[id]	owner	1440	24	main	Pausa	READY		Utanför menyprovet							—
+/invoices/recurring/[id]	owner	1440	25	main	Redigera	READY		Utanför menyprovet							—
+/invoices/recurring/[id]	owner	1440	26	main	Ta bort	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	390	22	övrigt	Öppna meny	READY		PASS		3195	2219	3328	NAVMATRIX-158	NAVMATRIX-159	—
+/invoices/recurring/new	owner	390	48	main	Fler val för raden	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	390	49	main	Ta bort rad	DISABLED		Utanför menyprovet							—
+/invoices/recurring/new	owner	390	50	main	Lägg till rad	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	390	54	main	Avbryt	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	390	55	main	Skapa schema	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS	company TimeoutError		2397	4523	NAVMATRIX-160	NAVMATRIX-161	—
+/invoices/recurring/new	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/invoices/recurring/new	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	1440	48	main	Fler val för raden	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	1440	49	main	Ta bort rad	DISABLED		Utanför menyprovet							—
+/invoices/recurring/new	owner	1440	50	main	Lägg till rad	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	1440	54	main	Avbryt	READY		Utanför menyprovet							—
+/invoices/recurring/new	owner	1440	55	main	Skapa schema	READY		Utanför menyprovet							—
+/kpi	owner	390	22	övrigt	Öppna meny	READY		PASS		506	468	2968	NAVMATRIX-162	NAVMATRIX-163	—
+/kpi	owner	390	23	main	Anpassa	READY		Utanför menyprovet							—
+/kpi	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			956	3341	NAVMATRIX-164	NAVMATRIX-165	—
+/kpi	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/kpi	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/kpi	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/kpi	owner	1440	23	main	Anpassa	READY		Utanför menyprovet							—
+/login	public	390	3	övrigt	Logga in	READY		Utanför menyprovet							—
+/login	public	1440	3	övrigt	Logga in	READY		Utanför menyprovet							—
+/mfa/enroll	owner	390	0	övrigt	Fortsätt	READY		Utanför menyprovet							—
+/mfa/enroll	owner	390	1	övrigt	Tillbaka	TIMEOUT	READY	Utanför menyprovet							—
+/mfa/enroll	owner	1440	0	övrigt	Fortsätt	READY		Utanför menyprovet							—
+/mfa/enroll	owner	1440	1	övrigt	Tillbaka	READY		Utanför menyprovet							—
+/onboarding	new	390	0	main	Enskild firma Du driver verksamhet i eget namn med F-skattsedel	READY		Utanför menyprovet							—
+/onboarding	new	390	1	main	Aktiebolag Du har ett registrerat AB med organisationsnummer	TIMEOUT	READY	Utanför menyprovet							—
+/onboarding	new	390	2	main	Fortsätt	DISABLED		Utanför menyprovet							—
+/onboarding	new	1440	0	main	Enskild firma Du driver verksamhet i eget namn med F-skattsedel	READY		Utanför menyprovet							—
+/onboarding	new	1440	1	main	Aktiebolag Du har ett registrerat AB med organisationsnummer	READY		Utanför menyprovet							—
+/onboarding	new	1440	2	main	Fortsätt	DISABLED		Utanför menyprovet							—
+/pending	owner	390	22	övrigt	Öppna meny	READY		PASS		905	698	4331	NAVMATRIX-166	NAVMATRIX-167	—
+/pending	owner	390	26	main	FILTER Alla	READY		Utanför menyprovet							—
+/pending	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			491	3728	NAVMATRIX-168	NAVMATRIX-169	—
+/pending	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/pending	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/pending	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/pending	owner	1440	26	main	FILTER Alla	READY		Utanför menyprovet							—
+/platform	admin	390	18	övrigt	Öppna meny	READY		PASS		1020	671	4411	NAVMATRIX-170	NAVMATRIX-171	—
+/platform	admin	390	19	main	Superadmin aktiv	READY		Utanför menyprovet							—
+/platform	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			452	4170	NAVMATRIX-172	NAVMATRIX-173	—
+/platform	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform	admin	1440	19	main	Superadmin aktiv	READY		Utanför menyprovet							—
+/platform/access	admin	390	18	övrigt	Öppna meny	READY		PASS		2478	2114	4092	NAVMATRIX-174	NAVMATRIX-175	—
+/platform/access	admin	390	24	main	Spara plattformsroll	TIMEOUT	READY	Utanför menyprovet							—
+/platform/access	admin	390	28	main	Återkalla	TIMEOUT		Utanför menyprovet							—
+/platform/access	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1513	4699	NAVMATRIX-176	NAVMATRIX-177	—
+/platform/access	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/access	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/access	admin	1440	16	navigation	Logga ut	TIMEOUT	READY	Utanför menyprovet							—
+/platform/access	admin	1440	24	main	Spara plattformsroll	READY		Utanför menyprovet							—
+/platform/access	admin	1440	28	main	Återkalla	READY		Utanför menyprovet							—
+/platform/api-webhooks	admin	390	18	övrigt	Öppna meny	READY		PASS		292	228	4092	NAVMATRIX-178	NAVMATRIX-179	—
+/platform/api-webhooks	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			218	3729	NAVMATRIX-180	NAVMATRIX-181	—
+/platform/api-webhooks	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/api-webhooks	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/api-webhooks	admin	1440	16	navigation	Logga ut	TIMEOUT	READY	Utanför menyprovet							—
+/platform/bank-automation	admin	390	18	övrigt	Öppna meny	READY		PASS		1123	823	2468	NAVMATRIX-182	NAVMATRIX-183	—
+/platform/bank-automation	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			700	2928	NAVMATRIX-184	NAVMATRIX-185	—
+/platform/bank-automation	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/bank-automation	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/bank-automation	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform/bankgiro	admin	390	18	övrigt	Öppna meny	READY		PASS		503	358	3158	NAVMATRIX-186	NAVMATRIX-187	—
+/platform/bankgiro	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1024	3215	NAVMATRIX-188	NAVMATRIX-189	—
+/platform/bankgiro	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/bankgiro	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/bankgiro	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform/companies	admin	390	18	övrigt	Öppna meny	READY		PASS		2165	2714	12936	NAVMATRIX-190	NAVMATRIX-191	—
+/platform/companies	admin	390	27	main	Filtrera	TIMEOUT	READY	Utanför menyprovet							—
+/platform/companies	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			2516	6996	NAVMATRIX-192	NAVMATRIX-193	—
+/platform/companies	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/companies	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/companies	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform/companies	admin	1440	27	main	Filtrera	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	390	18	övrigt	Öppna meny	READY		PASS		440	3600	3152	NAVMATRIX-194	NAVMATRIX-195	—
+/platform/companies/[companyId]	admin	390	28	main	Spara abonnemang	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	390	36	main	Lägg till	DISABLED		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	390	43	main	Bevilja åtkomst	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	390	48	main	Återkalla	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	390	54	main	Skapa räkenskapsår	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			929	4938	NAVMATRIX-196	NAVMATRIX-197	—
+/platform/companies/[companyId]	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	1440	28	main	Spara abonnemang	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	1440	36	main	Lägg till	DISABLED		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	1440	43	main	Bevilja åtkomst	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	1440	48	main	Återkalla	READY		Utanför menyprovet							—
+/platform/companies/[companyId]	admin	1440	54	main	Skapa räkenskapsår	READY		Utanför menyprovet							—
+/platform/company-operations	admin	390	18	övrigt	Öppna meny	READY		PASS		529	1314	6428	NAVMATRIX-198	NAVMATRIX-199	—
+/platform/company-operations	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1792	8501	NAVMATRIX-200	NAVMATRIX-201	—
+/platform/company-operations	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/company-operations	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/company-operations	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform/integrations	admin	390	18	övrigt	Öppna meny	READY		PASS		713	302	3885	NAVMATRIX-202	NAVMATRIX-203	—
+/platform/integrations	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			341	4177	NAVMATRIX-204	NAVMATRIX-205	—
+/platform/integrations	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/integrations	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/integrations	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform/onboarding	admin	390	18	övrigt	Öppna meny	READY		PASS		691	1228	4135	NAVMATRIX-206	NAVMATRIX-207	—
+/platform/onboarding	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			2229	4107	NAVMATRIX-208	NAVMATRIX-209	—
+/platform/onboarding	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/onboarding	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/onboarding	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform/price-plans	admin	390	18	övrigt	Öppna meny	READY		PASS		676	3487	4119	NAVMATRIX-210	NAVMATRIX-211	—
+/platform/price-plans	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1818	4761	NAVMATRIX-212	NAVMATRIX-213	—
+/platform/price-plans	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/price-plans	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/price-plans	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform/skatteverket	admin	390	18	övrigt	Öppna meny	READY		PASS		932	452	5633	NAVMATRIX-214	NAVMATRIX-215	—
+/platform/skatteverket	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			467	5118	NAVMATRIX-216	NAVMATRIX-217	—
+/platform/skatteverket	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/skatteverket	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/skatteverket	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/platform/year-end	admin	390	18	övrigt	Öppna meny	READY		PASS		1660	597	3820	NAVMATRIX-218	NAVMATRIX-219	—
+/platform/year-end	admin	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			407	4881	NAVMATRIX-220	NAVMATRIX-221	—
+/platform/year-end	admin	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	READY		Utanför menyprovet							—
+/platform/year-end	admin	1440	5	navigation	Platform admin Planer och systemstyrning	DISABLED		Utanför menyprovet							—
+/platform/year-end	admin	1440	16	navigation	Logga ut	READY		Utanför menyprovet							—
+/receipts	owner	390	22	övrigt	Öppna meny	READY		PASS		528	1195	4297	NAVMATRIX-222	NAVMATRIX-223	—
+/receipts	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			2086	4884	NAVMATRIX-224	NAVMATRIX-225	—
+/receipts	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/receipts	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/receipts	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/register	public	390	0	övrigt	Företag Bokföring för min egen verksamhet.	READY		Utanför menyprovet							—
+/register	public	390	1	övrigt	Redovisningsbyrå Flera kundbolag, team och granskning.	READY		Utanför menyprovet							—
+/register	public	390	2	övrigt	Enskild firma För egen verksamhet.	READY		Utanför menyprovet							—
+/register	public	390	3	övrigt	Aktiebolag För verksamhet med organisationsnummer.	READY		Utanför menyprovet							—
+/register	public	390	17	övrigt	Fortsätt	READY		Utanför menyprovet							—
+/register	public	1440	0	övrigt	Företag Bokföring för min egen verksamhet.	READY		Utanför menyprovet							—
+/register	public	1440	1	övrigt	Redovisningsbyrå Flera kundbolag, team och granskning.	READY		Utanför menyprovet							—
+/register	public	1440	2	övrigt	Enskild firma För egen verksamhet.	READY		Utanför menyprovet							—
+/register	public	1440	3	övrigt	Aktiebolag För verksamhet med organisationsnummer.	READY		Utanför menyprovet							—
+/register	public	1440	17	övrigt	Fortsätt	READY		Utanför menyprovet							—
+/reports	owner	390	22	övrigt	Öppna meny	READY		PASS		1107	1092	5198	NAVMATRIX-226	NAVMATRIX-227	—
+/reports	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1354	4830	NAVMATRIX-228	NAVMATRIX-229	—
+/reports	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports	viewer	390	19	övrigt	Öppna meny	READY		PASS		1204	600	5735	NAVMATRIX-230	NAVMATRIX-231	—
+/reports	viewer	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			774	5098	NAVMATRIX-232	NAVMATRIX-233	—
+/reports	viewer	1440	17	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	390	22	övrigt	Öppna meny	READY		PASS		2465	3195	4487	NAVMATRIX-234	NAVMATRIX-235	—
+/reports/balance-sheet	owner	390	25	main	Hela året	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	390	26	main	Hittills i år	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	390	27	main	Denna månad	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	390	28	main	Förra månaden	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	390	29	main	Detta kvartal	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	390	30	main	Anpassat	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	390	31	main	Exportera	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			2264	4947	NAVMATRIX-236	NAVMATRIX-237	—
+/reports/balance-sheet	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	25	main	Hela året	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	26	main	Hittills i år	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	27	main	Denna månad	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	28	main	Förra månaden	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	29	main	Detta kvartal	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	30	main	Anpassat	READY		Utanför menyprovet							—
+/reports/balance-sheet	owner	1440	31	main	Exportera	READY		Utanför menyprovet							—
+/reports/balansrapport	owner	390	22	övrigt	Öppna meny	READY		PASS		1646	2854	4424	NAVMATRIX-238	NAVMATRIX-239	—
+/reports/balansrapport	owner	390	25	main	Hela året	TIMEOUT	READY	Utanför menyprovet							—
+/reports/balansrapport	owner	390	26	main	Hittills i år	TIMEOUT	READY	Utanför menyprovet							—
+/reports/balansrapport	owner	390	27	main	Denna månad	TIMEOUT	READY	Utanför menyprovet							—
+/reports/balansrapport	owner	390	28	main	Förra månaden	TIMEOUT	READY	Utanför menyprovet							—
+/reports/balansrapport	owner	390	29	main	Detta kvartal	TIMEOUT	READY	Utanför menyprovet							—
+/reports/balansrapport	owner	390	30	main	Anpassat	TIMEOUT	READY	Utanför menyprovet							—
+/reports/balansrapport	owner	390	31	main	Exportera	TIMEOUT	READY	Utanför menyprovet							—
+/reports/balansrapport	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			828	4736	NAVMATRIX-240	NAVMATRIX-241	—
+/reports/balansrapport	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/balansrapport	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/balansrapport	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/balansrapport	owner	1440	25	main	Hela året	READY		Utanför menyprovet							—
+/reports/balansrapport	owner	1440	26	main	Hittills i år	READY		Utanför menyprovet							—
+/reports/balansrapport	owner	1440	27	main	Denna månad	READY		Utanför menyprovet							—
+/reports/balansrapport	owner	1440	28	main	Förra månaden	READY		Utanför menyprovet							—
+/reports/balansrapport	owner	1440	29	main	Detta kvartal	READY		Utanför menyprovet							—
+/reports/balansrapport	owner	1440	30	main	Anpassat	READY		Utanför menyprovet							—
+/reports/balansrapport	owner	1440	31	main	Exportera	READY		Utanför menyprovet							—
+/reports/bank-reconciliation	owner	390	22	övrigt	Öppna meny	READY		PASS		1704	1174	4386	NAVMATRIX-242	NAVMATRIX-243	—
+/reports/bank-reconciliation	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1867	4713	NAVMATRIX-244	NAVMATRIX-245	—
+/reports/bank-reconciliation	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/bank-reconciliation	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/bank-reconciliation	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/grundbok	owner	390	22	övrigt	Öppna meny	READY		PASS		3043	2651	4815	NAVMATRIX-246	NAVMATRIX-247	—
+/reports/grundbok	owner	390	25	main	Exportera	TIMEOUT	READY	Utanför menyprovet							—
+/reports/grundbok	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1818	4380	NAVMATRIX-248	NAVMATRIX-249	—
+/reports/grundbok	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/grundbok	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/grundbok	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/grundbok	owner	1440	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/huvudbok	owner	390	22	övrigt	Öppna meny	READY		PASS		1315	204	4202	NAVMATRIX-250	NAVMATRIX-251	—
+/reports/huvudbok	owner	390	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/huvudbok	owner	390	28	main	Filtrera	READY		Utanför menyprovet							—
+/reports/huvudbok	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			850	5365	NAVMATRIX-252	NAVMATRIX-253	—
+/reports/huvudbok	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/huvudbok	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/huvudbok	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/huvudbok	owner	1440	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/huvudbok	owner	1440	28	main	Filtrera	READY		Utanför menyprovet							—
+/reports/income-statement	owner	390	22	övrigt	Öppna meny	READY		PASS		3020	2181	6977	NAVMATRIX-254	NAVMATRIX-255	—
+/reports/income-statement	owner	390	25	main	Hela året	READY		Utanför menyprovet							—
+/reports/income-statement	owner	390	26	main	Hittills i år	READY		Utanför menyprovet							—
+/reports/income-statement	owner	390	27	main	Denna månad	READY		Utanför menyprovet							—
+/reports/income-statement	owner	390	28	main	Förra månaden	READY		Utanför menyprovet							—
+/reports/income-statement	owner	390	29	main	Detta kvartal	READY		Utanför menyprovet							—
+/reports/income-statement	owner	390	30	main	Anpassat	READY		Utanför menyprovet							—
+/reports/income-statement	owner	390	31	main	Exportera	READY		Utanför menyprovet							—
+/reports/income-statement	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			817	6395	NAVMATRIX-256	NAVMATRIX-257	—
+/reports/income-statement	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/income-statement	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/income-statement	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/income-statement	owner	1440	25	main	Hela året	READY		Utanför menyprovet							—
+/reports/income-statement	owner	1440	26	main	Hittills i år	READY		Utanför menyprovet							—
+/reports/income-statement	owner	1440	27	main	Denna månad	READY		Utanför menyprovet							—
+/reports/income-statement	owner	1440	28	main	Förra månaden	READY		Utanför menyprovet							—
+/reports/income-statement	owner	1440	29	main	Detta kvartal	READY		Utanför menyprovet							—
+/reports/income-statement	owner	1440	30	main	Anpassat	READY		Utanför menyprovet							—
+/reports/income-statement	owner	1440	31	main	Exportera	READY		Utanför menyprovet							—
+/reports/ink2-declaration	owner	390	22	övrigt	Öppna meny	READY		PASS		1102	988	5158	NAVMATRIX-258	NAVMATRIX-259	—
+/reports/ink2-declaration	owner	390	26	main	Hämta INK2	READY		Utanför menyprovet							—
+/reports/ink2-declaration	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			2050	5884	NAVMATRIX-260	NAVMATRIX-261	—
+/reports/ink2-declaration	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/ink2-declaration	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/ink2-declaration	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/ink2-declaration	owner	1440	26	main	Hämta INK2	READY		Utanför menyprovet							—
+/reports/kassaflodesanalys	owner	390	22	övrigt	Öppna meny	READY		PASS		2709	1058	6208	NAVMATRIX-262	NAVMATRIX-263	—
+/reports/kassaflodesanalys	owner	390	25	main	Ladda ner PDF	READY		Utanför menyprovet							—
+/reports/kassaflodesanalys	owner	390	26	main	Ladda ner Excel	DISABLED		Utanför menyprovet							—
+/reports/kassaflodesanalys	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			2038	9648	NAVMATRIX-264	NAVMATRIX-265	—
+/reports/kassaflodesanalys	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/kassaflodesanalys	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/kassaflodesanalys	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/kassaflodesanalys	owner	1440	25	main	Ladda ner PDF	READY		Utanför menyprovet							—
+/reports/kassaflodesanalys	owner	1440	26	main	Ladda ner Excel	DISABLED		Utanför menyprovet							—
+/reports/kundreskontra	owner	390	22	övrigt	Öppna meny	READY		PASS		1806	1921	7603	NAVMATRIX-266	NAVMATRIX-267	—
+/reports/kundreskontra	owner	390	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/kundreskontra	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			946	4350	NAVMATRIX-268	NAVMATRIX-269	—
+/reports/kundreskontra	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/kundreskontra	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/kundreskontra	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/kundreskontra	owner	1440	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/ne-declaration	owner	390	22	övrigt	Öppna meny	READY		PASS		2950	2096	5417	NAVMATRIX-270	NAVMATRIX-271	—
+/reports/ne-declaration	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			685	3982	NAVMATRIX-272	NAVMATRIX-273	—
+/reports/ne-declaration	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/ne-declaration	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/ne-declaration	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/periodisk-sammanstallning	owner	390	22	övrigt	Öppna meny	READY		PASS		2081	822	4172	NAVMATRIX-274	NAVMATRIX-275	—
+/reports/periodisk-sammanstallning	owner	390	28	main	Hämta	READY		Utanför menyprovet							—
+/reports/periodisk-sammanstallning	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			914	3194	NAVMATRIX-276	NAVMATRIX-277	—
+/reports/periodisk-sammanstallning	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/periodisk-sammanstallning	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/periodisk-sammanstallning	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/periodisk-sammanstallning	owner	1440	28	main	Hämta	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	390	22	övrigt	Öppna meny	READY		PASS		928	1482	2969	NAVMATRIX-278	NAVMATRIX-279	—
+/reports/resultatrapport	owner	390	25	main	Hela året	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	390	26	main	Hittills i år	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	390	27	main	Denna månad	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	390	28	main	Förra månaden	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	390	29	main	Detta kvartal	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	390	30	main	Anpassat	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	390	31	main	Exportera	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1770	3045	NAVMATRIX-280	NAVMATRIX-281	—
+/reports/resultatrapport	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	25	main	Hela året	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	26	main	Hittills i år	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	27	main	Denna månad	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	28	main	Förra månaden	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	29	main	Detta kvartal	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	30	main	Anpassat	READY		Utanför menyprovet							—
+/reports/resultatrapport	owner	1440	31	main	Exportera	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	390	22	övrigt	Öppna meny	READY		PASS		1930	2509	4029	NAVMATRIX-282	NAVMATRIX-283	—
+/reports/supplier-ledger	owner	390	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	390	26	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	390	27	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	390	28	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1627	3623	NAVMATRIX-284	NAVMATRIX-285	—
+/reports/supplier-ledger	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/supplier-ledger	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	1440	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	1440	26	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	1440	27	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/supplier-ledger	owner	1440	28	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	22	övrigt	Öppna meny	READY		PASS		1258	1770	3822	NAVMATRIX-286	NAVMATRIX-287	—
+/reports/trial-balance	owner	390	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	26	main	Förenklad	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	27	main	Detaljerad	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	28	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	29	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	30	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	31	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	32	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	33	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	34	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	35	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	36	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	37	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	38	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	39	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	40	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	41	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	42	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	390	43	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1586	4186	NAVMATRIX-288	NAVMATRIX-289	—
+/reports/trial-balance	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	26	main	Förenklad	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	27	main	Detaljerad	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	28	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	29	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	30	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	31	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	32	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	33	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	34	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	35	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	36	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	37	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	38	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	39	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	40	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	41	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	42	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/trial-balance	owner	1440	43	main	Visa verifikat	READY		Utanför menyprovet							—
+/reports/vat-declaration	owner	390	22	övrigt	Öppna meny	READY		PASS		2304	3022	3407	NAVMATRIX-290	NAVMATRIX-291	—
+/reports/vat-declaration	owner	390	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/vat-declaration	owner	390	29	main	Hämta	READY		Utanför menyprovet							—
+/reports/vat-declaration	owner	390	30	main	Anslut med BankID	READY		Utanför menyprovet							—
+/reports/vat-declaration	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1668	4272	NAVMATRIX-292	NAVMATRIX-293	—
+/reports/vat-declaration	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/reports/vat-declaration	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/reports/vat-declaration	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/reports/vat-declaration	owner	1440	25	main	Exportera	READY		Utanför menyprovet							—
+/reports/vat-declaration	owner	1440	29	main	Hämta	READY		Utanför menyprovet							—
+/reports/vat-declaration	owner	1440	30	main	Anslut med BankID	READY		Utanför menyprovet							—
+/reset-password	public	390	2	övrigt	Spara lösenord	READY		Utanför menyprovet							—
+/reset-password	public	1440	2	övrigt	Spara lösenord	READY		Utanför menyprovet							—
+/salary	owner	390	22	övrigt	Öppna meny	READY		PASS		565	732	3910	NAVMATRIX-294	NAVMATRIX-295	—
+/salary	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			776	5204	NAVMATRIX-296	NAVMATRIX-297	—
+/salary	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/salary	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/salary	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/salary	viewer	390	19	övrigt	Öppna meny	READY		PASS		878	1269	5815	NAVMATRIX-298	NAVMATRIX-299	—
+/salary	viewer	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			936	3287	NAVMATRIX-300	NAVMATRIX-301	—
+/salary	viewer	1440	17	navigation	Logga ut	READY		Utanför menyprovet							—
+/salary/employees	owner	390	22	övrigt	Öppna meny	READY		PASS		1283	1297	3613	NAVMATRIX-302	NAVMATRIX-303	—
+/salary/employees	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1323	4596	NAVMATRIX-304	NAVMATRIX-305	—
+/salary/employees	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/salary/employees	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/salary/employees	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/salary/employees/[id]	owner	390	22	övrigt	Öppna meny	READY		PASS		1726	2441	4216	NAVMATRIX-306	NAVMATRIX-307	—
+/salary/employees/[id]	owner	390	24	main	Inaktivera	READY		Utanför menyprovet							—
+/salary/employees/[id]	owner	390	48	main	Lägg till förmån	READY		Utanför menyprovet							—
+/salary/employees/[id]	owner	390	50	main	Spara ändringar	READY		Utanför menyprovet							—
+/salary/employees/[id]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			240	3573	NAVMATRIX-308	NAVMATRIX-309	—
+/salary/employees/[id]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/salary/employees/[id]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/salary/employees/[id]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/salary/employees/[id]	owner	1440	24	main	Inaktivera	READY		Utanför menyprovet							—
+/salary/employees/[id]	owner	1440	48	main	Lägg till förmån	READY		Utanför menyprovet							—
+/salary/employees/[id]	owner	1440	50	main	Spara ändringar	READY		Utanför menyprovet							—
+/salary/employees/new	owner	390	22	övrigt	Öppna meny	READY		PASS		1026	681	3773	NAVMATRIX-310	NAVMATRIX-311	—
+/salary/employees/new	owner	390	44	main	Ange tabell manuellt	READY		Utanför menyprovet							—
+/salary/employees/new	owner	390	53	main	Spara	READY		Utanför menyprovet							—
+/salary/employees/new	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1725	2680	NAVMATRIX-312	NAVMATRIX-313	—
+/salary/employees/new	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/salary/employees/new	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/salary/employees/new	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/salary/employees/new	owner	1440	44	main	Ange tabell manuellt	READY		Utanför menyprovet							—
+/salary/employees/new	owner	1440	53	main	Spara	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	390	22	övrigt	Öppna meny	READY		PASS		767	1854	2467	NAVMATRIX-314	NAVMATRIX-315	—
+/salary/runs/[id]	owner	390	24	main	Ladda ner alla	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	390	28	main	Ladda ner betalfil	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	390	29	main	Så importerar du filen i din bank	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	390	31	main	Ladda ner betalfil	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	390	32	main	Markera som betald	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	390	33	main	Ladda ner AGI-fil (XML)	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			423	2701	NAVMATRIX-316	NAVMATRIX-317	—
+/salary/runs/[id]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	1440	24	main	Ladda ner alla	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	1440	28	main	Ladda ner betalfil	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	1440	29	main	Så importerar du filen i din bank	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	1440	31	main	Ladda ner betalfil	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	1440	32	main	Markera som betald	READY		Utanför menyprovet							—
+/salary/runs/[id]	owner	1440	33	main	Ladda ner AGI-fil (XML)	READY		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	22	övrigt	Öppna meny	READY		PASS		513	1240	2701	NAVMATRIX-318	NAVMATRIX-319	—
+/salary/runs/[id]/employees/[employeeId]	owner	390	24	main	Föregående månad	TIMEOUT	READY	Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	25	main	Nästa månad	TIMEOUT	READY	Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	26	main	30	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	27	main	31	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	28	main	1	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	29	main	2	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	30	main	3	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	31	main	4	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	32	main	5	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	33	main	6	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	34	main	7	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	35	main	8	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	36	main	9	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	37	main	10	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	38	main	11	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	39	main	12	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	40	main	13	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	41	main	14	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	42	main	15	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	43	main	16	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	44	main	17	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	45	main	18	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	46	main	19	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	47	main	20	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	48	main	21	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	49	main	22	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	50	main	23	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	51	main	24	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	52	main	25	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	53	main	26	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	54	main	27	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	55	main	28	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	56	main	29	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	57	main	30	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	58	main	1	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	59	main	2	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	60	main	3	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	61	main	4	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	62	main	5	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	63	main	6	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	64	main	7	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	65	main	8	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	66	main	9	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	390	67	main	10	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			558	2685	NAVMATRIX-320	NAVMATRIX-321	—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	24	main	Föregående månad	READY		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	25	main	Nästa månad	READY		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	26	main	30	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	27	main	31	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	28	main	1	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	29	main	2	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	30	main	3	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	31	main	4	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	32	main	5	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	33	main	6	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	34	main	7	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	35	main	8	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	36	main	9	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	37	main	10	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	38	main	11	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	39	main	12	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	40	main	13	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	41	main	14	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	42	main	15	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	43	main	16	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	44	main	17	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	45	main	18	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	46	main	19	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	47	main	20	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	48	main	21	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	49	main	22	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	50	main	23	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	51	main	24	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	52	main	25	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	53	main	26	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	54	main	27	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	55	main	28	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	56	main	29	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	57	main	30	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	58	main	1	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	59	main	2	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	60	main	3	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	61	main	4	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	62	main	5	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	63	main	6	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	64	main	7	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	65	main	8	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	66	main	9	DISABLED		Utanför menyprovet							—
+/salary/runs/[id]/employees/[employeeId]	owner	1440	67	main	10	DISABLED		Utanför menyprovet							—
+/salary/runs/new	owner	390	22	övrigt	Öppna meny	READY		PASS		356	3568	2449	NAVMATRIX-322	NAVMATRIX-323	—
+/salary/runs/new	owner	390	29	main	Skapa och fortsätt	READY		Utanför menyprovet							—
+/salary/runs/new	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			385	3395	NAVMATRIX-324	NAVMATRIX-325	—
+/salary/runs/new	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/salary/runs/new	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/salary/runs/new	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/salary/runs/new	owner	1440	29	main	Skapa och fortsätt	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	390	14	dialog	Close	TIMEOUT	READY	Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	0	dialog	Konto	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	1	dialog	Företag	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	2	dialog	Bokföring	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	3	dialog	Skatt	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	4	dialog	Löner	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	5	dialog	Fakturering	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	6	dialog	Mallar	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	7	dialog	Bank (PSD2)	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	8	dialog	Automation	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	9	dialog	API	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	10	dialog	Webhooks	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	11	dialog	BankID	TIMEOUT	READY	Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	12	dialog	Integrationer	READY		Utanför menyprovet							—
+/settings/[[...section]]	owner	1440	14	dialog	Close	READY		Utanför menyprovet							—
+/settings/account	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	399	483	4019	NAVMATRIX-326	NAVMATRIX-327	—
+/settings/account	owner	390	37	main	Ljust	READY		Utanför menyprovet							—
+/settings/account	owner	390	38	main	Mörkt	READY		Utanför menyprovet							—
+/settings/account	owner	390	39	main	System	READY		Utanför menyprovet							—
+/settings/account	owner	390	40	main	Svenska	READY		Utanför menyprovet							—
+/settings/account	owner	390	41	main	Engelska	READY		Utanför menyprovet							—
+/settings/account	owner	390	45	main	Uppdatera lösenord	READY		Utanför menyprovet							—
+/settings/account	owner	390	46	main	Logga ut andra enheter	READY		Utanför menyprovet							—
+/settings/account	owner	390	47	main	Aktivera 2FA	READY		Utanför menyprovet							—
+/settings/account	owner	390	48	main	Logga ut	READY		Utanför menyprovet							—
+/settings/account	owner	390	54	main	Kontakta support	READY		Utanför menyprovet							—
+/settings/account	owner	390	56	main	Radera mitt konto	DISABLED		Utanför menyprovet							—
+/settings/account	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			788	4099	NAVMATRIX-328	NAVMATRIX-329	—
+/settings/account	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/account	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/account	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/account	owner	1440	37	main	Ljust	READY		Utanför menyprovet							—
+/settings/account	owner	1440	38	main	Mörkt	READY		Utanför menyprovet							—
+/settings/account	owner	1440	39	main	System	READY		Utanför menyprovet							—
+/settings/account	owner	1440	40	main	Svenska	READY		Utanför menyprovet							—
+/settings/account	owner	1440	41	main	Engelska	READY		Utanför menyprovet							—
+/settings/account	owner	1440	45	main	Uppdatera lösenord	READY		Utanför menyprovet							—
+/settings/account	owner	1440	46	main	Logga ut andra enheter	READY		Utanför menyprovet							—
+/settings/account	owner	1440	47	main	Aktivera 2FA	READY		Utanför menyprovet							—
+/settings/account	owner	1440	48	main	Logga ut	READY		Utanför menyprovet							—
+/settings/account	owner	1440	54	main	Kontakta support	READY		Utanför menyprovet							—
+/settings/account	owner	1440	56	main	Radera mitt konto	DISABLED		Utanför menyprovet							—
+/settings/account	viewer	390	19	övrigt	Öppna meny	READY		PASS	close TimeoutError	445	413	4511	NAVMATRIX-330	NAVMATRIX-331	—
+/settings/account	viewer	390	34	main	Ljust	READY		Utanför menyprovet							—
+/settings/account	viewer	390	35	main	Mörkt	READY		Utanför menyprovet							—
+/settings/account	viewer	390	36	main	System	READY		Utanför menyprovet							—
+/settings/account	viewer	390	37	main	Svenska	READY		Utanför menyprovet							—
+/settings/account	viewer	390	38	main	Engelska	READY		Utanför menyprovet							—
+/settings/account	viewer	390	42	main	Uppdatera lösenord	READY		Utanför menyprovet							—
+/settings/account	viewer	390	43	main	Logga ut andra enheter	READY		Utanför menyprovet							—
+/settings/account	viewer	390	44	main	Aktivera 2FA	READY		Utanför menyprovet							—
+/settings/account	viewer	390	45	main	Logga ut	READY		Utanför menyprovet							—
+/settings/account	viewer	390	49	main	Kontakta support	READY		Utanför menyprovet							—
+/settings/account	viewer	390	51	main	Radera mitt konto	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1196	4713	NAVMATRIX-332	NAVMATRIX-333	—
+/settings/account	viewer	1440	17	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	34	main	Ljust	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	35	main	Mörkt	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	36	main	System	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	37	main	Svenska	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	38	main	Engelska	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	42	main	Uppdatera lösenord	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	43	main	Logga ut andra enheter	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	44	main	Aktivera 2FA	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	45	main	Logga ut	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	49	main	Kontakta support	READY		Utanför menyprovet							—
+/settings/account	viewer	1440	51	main	Radera mitt konto	READY		Utanför menyprovet							—
+/settings/api	owner	390	22	övrigt	Öppna meny	READY		FAIL	close TimeoutError	85	137	2992	NAVMATRIX-334	NAVMATRIX-335	Avvikelse
+/settings/api	owner	390	37	main	Skapa nyckel	TIMEOUT	READY	Utanför menyprovet							—
+/settings/api	owner	390	40	main	Anslut med API-nyckel istället	TIMEOUT	READY	Utanför menyprovet							—
+/settings/api	owner	390	41	main	Registrera URI	TIMEOUT	READY	Utanför menyprovet							—
+/settings/api	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		FAIL	Avvikelse		79	3212	NAVMATRIX-336	NAVMATRIX-337	Avvikelse
+/settings/api	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/api	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/api	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/api	owner	1440	37	main	Skapa nyckel	READY		Utanför menyprovet							—
+/settings/api	owner	1440	40	main	Anslut med API-nyckel istället	READY		Utanför menyprovet							—
+/settings/api	owner	1440	41	main	Registrera URI	READY		Utanför menyprovet							—
+/settings/assistant	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	298	228	4638	NAVMATRIX-338	NAVMATRIX-339	—
+/settings/assistant	owner	390	40	main	Lägg till minne	READY		Utanför menyprovet							—
+/settings/assistant	owner	390	41	main	Alla	READY		Utanför menyprovet							—
+/settings/assistant	owner	390	42	main	Fakta	READY		Utanför menyprovet							—
+/settings/assistant	owner	390	43	main	Preferenser	READY		Utanför menyprovet							—
+/settings/assistant	owner	390	44	main	Mönster	READY		Utanför menyprovet							—
+/settings/assistant	owner	390	45	main	Korrigeringar	READY		Utanför menyprovet							—
+/settings/assistant	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			348	4660	NAVMATRIX-340	NAVMATRIX-341	—
+/settings/assistant	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/assistant	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/assistant	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/assistant	owner	1440	40	main	Lägg till minne	READY		Utanför menyprovet							—
+/settings/assistant	owner	1440	41	main	Alla	READY		Utanför menyprovet							—
+/settings/assistant	owner	1440	42	main	Fakta	READY		Utanför menyprovet							—
+/settings/assistant	owner	1440	43	main	Preferenser	READY		Utanför menyprovet							—
+/settings/assistant	owner	1440	44	main	Mönster	READY		Utanför menyprovet							—
+/settings/assistant	owner	1440	45	main	Korrigeringar	READY		Utanför menyprovet							—
+/settings/automation	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	151	225	3048	NAVMATRIX-342	NAVMATRIX-343	—
+/settings/automation	owner	390	50	main	Spara inställningar	READY		Utanför menyprovet							—
+/settings/automation	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1070	2713	NAVMATRIX-344	NAVMATRIX-345	—
+/settings/automation	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/automation	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/automation	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/automation	owner	1440	50	main	Spara inställningar	READY		Utanför menyprovet							—
+/settings/bankid	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	192	277	3220	NAVMATRIX-346	NAVMATRIX-347	—
+/settings/bankid	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			319	1806	NAVMATRIX-348	NAVMATRIX-349	—
+/settings/bankid	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/bankid	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/bankid	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/banking	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	107	240	2835	NAVMATRIX-350	NAVMATRIX-351	—
+/settings/banking	owner	390	37	main	Företagskonto	READY		Utanför menyprovet							—
+/settings/banking	owner	390	38	main	Privatkonto	READY		Utanför menyprovet							—
+/settings/banking	owner	390	40	main	Nordea	READY		Utanför menyprovet							—
+/settings/banking	owner	390	41	main	SEB	READY		Utanför menyprovet							—
+/settings/banking	owner	390	42	main	Swedbank	READY		Utanför menyprovet							—
+/settings/banking	owner	390	43	main	Handelsbanken	READY		Utanför menyprovet							—
+/settings/banking	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1749	2441	NAVMATRIX-352	NAVMATRIX-353	—
+/settings/banking	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/banking	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/banking	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/banking	owner	1440	37	main	Företagskonto	READY		Utanför menyprovet							—
+/settings/banking	owner	1440	38	main	Privatkonto	READY		Utanför menyprovet							—
+/settings/banking	owner	1440	40	main	Nordea	READY		Utanför menyprovet							—
+/settings/banking	owner	1440	41	main	SEB	READY		Utanför menyprovet							—
+/settings/banking	owner	1440	42	main	Swedbank	READY		Utanför menyprovet							—
+/settings/banking	owner	1440	43	main	Handelsbanken	READY		Utanför menyprovet							—
+/settings/billing	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	301	412	2833	NAVMATRIX-354	NAVMATRIX-355	—
+/settings/billing	owner	390	37	main	Inte redo för betalning	DISABLED		Utanför menyprovet							—
+/settings/billing	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			466	3823	NAVMATRIX-356	NAVMATRIX-357	—
+/settings/billing	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/billing	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/billing	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/billing	owner	1440	37	main	Inte redo för betalning	DISABLED		Utanför menyprovet							—
+/settings/bookkeeping	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	110	322	3653	NAVMATRIX-358	NAVMATRIX-359	—
+/settings/bookkeeping	owner	390	43	main	Spara ändringar	READY		Utanför menyprovet							—
+/settings/bookkeeping	owner	390	54	main	Spara serier	DISABLED		Utanför menyprovet							—
+/settings/bookkeeping	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1019	2389	NAVMATRIX-360	NAVMATRIX-361	—
+/settings/bookkeeping	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/bookkeeping	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/bookkeeping	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/bookkeeping	owner	1440	43	main	Spara ändringar	READY		Utanför menyprovet							—
+/settings/bookkeeping	owner	1440	54	main	Spara serier	DISABLED		Utanför menyprovet							—
+/settings/company	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	1279	517	2685	NAVMATRIX-362	NAVMATRIX-363	—
+/settings/company	owner	390	45	main	Spara ändringar	READY		Utanför menyprovet							—
+/settings/company	owner	390	46	main	Välj fil eller dra hit	READY		Utanför menyprovet							—
+/settings/company	owner	390	51	main	Bjud in	DISABLED		Utanför menyprovet							—
+/settings/company	owner	390	52	main		READY		Utanför menyprovet							—
+/settings/company	owner	390	53	main	Återkalla	READY		Utanför menyprovet							—
+/settings/company	owner	390	56	main	Återställ	DISABLED		Utanför menyprovet							—
+/settings/company	owner	390	57	main	Spara ändring	DISABLED		Utanför menyprovet							—
+/settings/company	owner	390	58	main	Uppdatera från Bolagsverket	READY		Utanför menyprovet							—
+/settings/company	owner	390	60	main	Radera företag	READY		Utanför menyprovet							—
+/settings/company	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			776	2574	NAVMATRIX-364	NAVMATRIX-365	—
+/settings/company	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/company	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/company	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/company	owner	1440	45	main	Spara ändringar	READY		Utanför menyprovet							—
+/settings/company	owner	1440	46	main	Välj fil eller dra hit	READY		Utanför menyprovet							—
+/settings/company	owner	1440	51	main	Bjud in	DISABLED		Utanför menyprovet							—
+/settings/company	owner	1440	52	main		READY		Utanför menyprovet							—
+/settings/company	owner	1440	53	main	Återkalla	READY		Utanför menyprovet							—
+/settings/company	owner	1440	56	main	Återställ	DISABLED		Utanför menyprovet							—
+/settings/company	owner	1440	57	main	Spara ändring	DISABLED		Utanför menyprovet							—
+/settings/company	owner	1440	58	main	Uppdatera från Bolagsverket	READY		Utanför menyprovet							—
+/settings/company	owner	1440	60	main	Radera företag	READY		Utanför menyprovet							—
+/settings/integrations	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	94	156	3077	NAVMATRIX-366	NAVMATRIX-367	—
+/settings/integrations	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			830	1702	NAVMATRIX-368	NAVMATRIX-369	—
+/settings/integrations	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/integrations	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/integrations	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/invoicing	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	144	189	2366	NAVMATRIX-370	NAVMATRIX-371	—
+/settings/invoicing	owner	390	37	main	Förhandsvisa faktura	READY		Utanför menyprovet							—
+/settings/invoicing	owner	390	48	main	Spara ändringar	READY		Utanför menyprovet							—
+/settings/invoicing	owner	390	56	main	Huvud	READY		Utanför menyprovet							—
+/settings/invoicing	owner	390	57	main	Sidfot	READY		Utanför menyprovet							—
+/settings/invoicing	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			652	1847	NAVMATRIX-372	NAVMATRIX-373	—
+/settings/invoicing	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/invoicing	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/invoicing	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/invoicing	owner	1440	37	main	Förhandsvisa faktura	READY		Utanför menyprovet							—
+/settings/invoicing	owner	1440	48	main	Spara ändringar	READY		Utanför menyprovet							—
+/settings/invoicing	owner	1440	56	main	Huvud	READY		Utanför menyprovet							—
+/settings/invoicing	owner	1440	57	main	Sidfot	READY		Utanför menyprovet							—
+/settings/salary	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	236	156	2360	NAVMATRIX-374	NAVMATRIX-375	—
+/settings/salary	owner	390	38	main	Kontrollera igen	READY		Utanför menyprovet							—
+/settings/salary	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			2486	2574	NAVMATRIX-376	NAVMATRIX-377	—
+/settings/salary	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/salary	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/salary	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/tax	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	100	138	2667	NAVMATRIX-378	NAVMATRIX-379	—
+/settings/tax	owner	390	52	main	Spara ändringar	READY		Utanför menyprovet							—
+/settings/tax	owner	390	53	main	Anslut med BankID	READY		Utanför menyprovet							—
+/settings/tax	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			979	2400	NAVMATRIX-380	NAVMATRIX-381	—
+/settings/tax	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/tax	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/tax	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/tax	owner	1440	52	main	Spara ändringar	READY		Utanför menyprovet							—
+/settings/tax	owner	1440	53	main	Anslut med BankID	READY		Utanför menyprovet							—
+/settings/team	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	726	95	2671	NAVMATRIX-382	NAVMATRIX-383	—
+/settings/team	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			203	2211	NAVMATRIX-384	NAVMATRIX-385	—
+/settings/team	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/team	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/team	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/templates	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	86	153	2506	NAVMATRIX-386	NAVMATRIX-387	—
+/settings/templates	owner	390	37	main	Exportera	READY		Utanför menyprovet							—
+/settings/templates	owner	390	38	main	Importera	READY		Utanför menyprovet							—
+/settings/templates	owner	390	40	main	Ny mall	READY		Utanför menyprovet							—
+/settings/templates	owner	390	41	main	Försäljning EU-tjänster (B2B) EU-handel	READY		Utanför menyprovet							—
+/settings/templates	owner	390	42	main	Försäljning export (utanför EU) EU-handel	READY		Utanför menyprovet							—
+/settings/templates	owner	390	43	main	Inköp EU-tjänster, omvänd moms 25% EU-handel	READY		Utanför menyprovet							—
+/settings/templates	owner	390	44	main	Inköp EU-varor, omvänd moms 25% EU-handel	READY		Utanför menyprovet							—
+/settings/templates	owner	390	45	main	Bankavgift Bank & finans	READY		Utanför menyprovet							—
+/settings/templates	owner	390	46	main	Ränteintäkt Bank & finans	READY		Utanför menyprovet							—
+/settings/templates	owner	390	47	main	Räntekostnad Bank & finans	READY		Utanför menyprovet							—
+/settings/templates	owner	390	48	main	Aktieägarlån — insättning Egna transaktioner Aktiebolag	READY		Utanför menyprovet							—
+/settings/templates	owner	390	49	main	Aktieägarlån — återbetalning Egna transaktioner Aktiebolag	READY		Utanför menyprovet							—
+/settings/templates	owner	390	50	main	Eget insättning Egna transaktioner Enskild firma	READY		Utanför menyprovet							—
+/settings/templates	owner	390	51	main	Eget uttag Egna transaktioner Enskild firma	READY		Utanför menyprovet							—
+/settings/templates	owner	390	52	main	Utdelning till aktieägare Egna transaktioner Aktiebolag	READY		Utanför menyprovet							—
+/settings/templates	owner	390	53	main	Representation (avdragsgill, 25% moms) Representation	READY		Utanför menyprovet							—
+/settings/templates	owner	390	54	main	Arbetsgivaravgifter Lön Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	390	55	main	Löneutbetalning Lön Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	390	56	main	Arbetsgivaravgifter via skattekonto Skattekonto	READY		Utanför menyprovet							—
+/settings/templates	owner	390	57	main	Insättning skattekonto Skattekonto	READY		Utanför menyprovet							—
+/settings/templates	owner	390	58	main	Momsbetalning via skattekonto Skattekonto	READY		Utanför menyprovet							—
+/settings/templates	owner	390	59	main	Preliminär F-skatt (AB) Skattekonto Aktiebolag	READY		Utanför menyprovet							—
+/settings/templates	owner	390	60	main	Preliminär F-skatt (EF) Skattekonto Enskild firma	READY		Utanför menyprovet							—
+/settings/templates	owner	390	61	main	Skatteåterbäring Skattekonto	READY		Utanför menyprovet							—
+/settings/templates	owner	390	62	main	Momsredovisning (nettning) Moms Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	390	63	main	Beräknad bolagsskatt Bokslut Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	390	64	main	Periodiseringsfond avsättning (AB) Bokslut Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	390	65	main	Periodiseringsfond återföring (AB) Bokslut Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	390	66	main	Överavskrivning inventarier Bokslut Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			239	2728	NAVMATRIX-388	NAVMATRIX-389	—
+/settings/templates	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/templates	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	37	main	Exportera	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	38	main	Importera	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	40	main	Ny mall	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	41	main	Försäljning EU-tjänster (B2B) EU-handel	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	42	main	Försäljning export (utanför EU) EU-handel	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	43	main	Inköp EU-tjänster, omvänd moms 25% EU-handel	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	44	main	Inköp EU-varor, omvänd moms 25% EU-handel	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	45	main	Bankavgift Bank & finans	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	46	main	Ränteintäkt Bank & finans	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	47	main	Räntekostnad Bank & finans	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	48	main	Aktieägarlån — insättning Egna transaktioner Aktiebolag	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	49	main	Aktieägarlån — återbetalning Egna transaktioner Aktiebolag	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	50	main	Eget insättning Egna transaktioner Enskild firma	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	51	main	Eget uttag Egna transaktioner Enskild firma	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	52	main	Utdelning till aktieägare Egna transaktioner Aktiebolag	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	53	main	Representation (avdragsgill, 25% moms) Representation	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	54	main	Arbetsgivaravgifter Lön Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	55	main	Löneutbetalning Lön Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	56	main	Arbetsgivaravgifter via skattekonto Skattekonto	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	57	main	Insättning skattekonto Skattekonto	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	58	main	Momsbetalning via skattekonto Skattekonto	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	59	main	Preliminär F-skatt (AB) Skattekonto Aktiebolag	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	60	main	Preliminär F-skatt (EF) Skattekonto Enskild firma	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	61	main	Skatteåterbäring Skattekonto	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	62	main	Momsredovisning (nettning) Moms Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	63	main	Beräknad bolagsskatt Bokslut Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	64	main	Periodiseringsfond avsättning (AB) Bokslut Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	65	main	Periodiseringsfond återföring (AB) Bokslut Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/templates	owner	1440	66	main	Överavskrivning inventarier Bokslut Aktiebolag Endast i verifikat	READY		Utanför menyprovet							—
+/settings/webhooks	owner	390	22	övrigt	Öppna meny	READY		PASS	close TimeoutError	83	118	2504	NAVMATRIX-390	NAVMATRIX-391	—
+/settings/webhooks	owner	390	41	main	Skapa webhook	DISABLED		Utanför menyprovet							—
+/settings/webhooks	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			524	2367	NAVMATRIX-392	NAVMATRIX-393	—
+/settings/webhooks	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/settings/webhooks	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/settings/webhooks	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/settings/webhooks	owner	1440	41	main	Skapa webhook	DISABLED		Utanför menyprovet							—
+/skattekonto	owner	390	22	övrigt	Öppna meny	READY		PASS		356	2310	2453	NAVMATRIX-394	NAVMATRIX-395	—
+/skattekonto	owner	390	23	main	Importera kontoutdrag	READY		Utanför menyprovet							—
+/skattekonto	owner	390	24	main	Synkronisera nu	READY		Utanför menyprovet							—
+/skattekonto	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			317	2097	NAVMATRIX-396	NAVMATRIX-397	—
+/skattekonto	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/skattekonto	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/skattekonto	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/skattekonto	owner	1440	23	main	Importera kontoutdrag	READY		Utanför menyprovet							—
+/skattekonto	owner	1440	24	main	Synkronisera nu	READY		Utanför menyprovet							—
+/skatteverket	owner	390	22	övrigt	Öppna meny	READY		PASS		911	700	2512	NAVMATRIX-398	NAVMATRIX-399	—
+/skatteverket	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			637	2384	NAVMATRIX-400	NAVMATRIX-401	—
+/skatteverket	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/skatteverket	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/skatteverket	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/supplier-invoices	owner	390	22	övrigt	Öppna meny	TIMEOUT	READY	PASS		1683	2222	3680	NAVMATRIX-402	NAVMATRIX-403	—
+/supplier-invoices	owner	390	24	main	Registrera faktura	TIMEOUT	READY	Utanför menyprovet							—
+/supplier-invoices	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			464	3581	NAVMATRIX-404	NAVMATRIX-405	—
+/supplier-invoices	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/supplier-invoices	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/supplier-invoices	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/supplier-invoices	owner	1440	24	main	Registrera faktura	READY		Utanför menyprovet							—
+/supplier-invoices/[id]	owner	390	22	övrigt	Öppna meny	READY		PASS		632	1178	3672	NAVMATRIX-406	NAVMATRIX-407	—
+/supplier-invoices/[id]	owner	390	23	main	Tillbaka till leverantörsfakturor	READY		Utanför menyprovet							—
+/supplier-invoices/[id]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			715	1756	NAVMATRIX-408	NAVMATRIX-409	—
+/supplier-invoices/[id]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/supplier-invoices/[id]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/supplier-invoices/[id]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/supplier-invoices/[id]	owner	1440	23	main	Tillbaka till leverantörsfakturor	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	390	22	övrigt	Öppna meny	READY		PASS		631	1750	1846	NAVMATRIX-410	NAVMATRIX-411	—
+/supplier-invoices/new	owner	390	23	main	Tillbaka till leverantörsfakturor	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	390	32	main	Lägg till rad	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	390	46	main	Välj momssats från lista	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	390	47	main	Avbryt	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	390	48	main	Registrera & markera som betald	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	390	49	main	Granska & registrera	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1482	1711	NAVMATRIX-412	NAVMATRIX-413	—
+/supplier-invoices/new	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/supplier-invoices/new	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	1440	23	main	Tillbaka till leverantörsfakturor	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	1440	32	main	Lägg till rad	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	1440	41	main	Välj momssats från lista	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	1440	47	main	Avbryt	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	1440	48	main	Registrera & markera som betald	READY		Utanför menyprovet							—
+/supplier-invoices/new	owner	1440	49	main	Granska & registrera	READY		Utanför menyprovet							—
+/suppliers	owner	390	22	övrigt	Öppna meny	READY		PASS		2048	2536	2499	NAVMATRIX-414	NAVMATRIX-415	—
+/suppliers	owner	390	23	main	Ny leverantör	READY		Utanför menyprovet							—
+/suppliers	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1509	2095	NAVMATRIX-416	NAVMATRIX-417	—
+/suppliers	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/suppliers	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/suppliers	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/suppliers	owner	1440	23	main	Ny leverantör	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	390	22	övrigt	Öppna meny	READY		PASS		724	325	2017	NAVMATRIX-418	NAVMATRIX-419	—
+/suppliers/[id]	owner	390	23	main	Tillbaka till leverantörer	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	390	24	main	Redigera	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	390	25	main	Ta bort	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	390	27	main	Ny faktura	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			512	2453	NAVMATRIX-420	NAVMATRIX-421	—
+/suppliers/[id]	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/suppliers/[id]	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	1440	23	main	Tillbaka till leverantörer	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	1440	24	main	Redigera	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	1440	25	main	Ta bort	READY		Utanför menyprovet							—
+/suppliers/[id]	owner	1440	27	main	Ny faktura	READY		Utanför menyprovet							—
+/transactions	owner	390	22	övrigt	Öppna meny	READY		PASS		890	1429	2068	NAVMATRIX-422	NAVMATRIX-423	—
+/transactions	owner	390	24	main	Välj flera	READY		Utanför menyprovet							—
+/transactions	owner	390	25	main	Ny transaktion	READY		Utanför menyprovet							—
+/transactions	owner	390	27	main	Att bokföra (19)	READY		Utanför menyprovet							—
+/transactions	owner	390	28	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	29	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	30	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	31	main	Öppna bifogat underlag	READY		Utanför menyprovet							—
+/transactions	owner	390	32	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	33	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	34	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	35	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	36	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	37	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	38	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	39	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	40	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	41	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	42	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	43	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	44	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	45	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	46	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	47	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	48	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	49	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	50	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	51	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	52	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	53	main	Öppna bifogat underlag	READY		Utanför menyprovet							—
+/transactions	owner	390	54	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	55	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	56	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	57	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	58	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	59	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	60	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	61	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	62	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	63	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	64	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	65	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	66	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	67	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	68	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	69	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	70	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	71	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	72	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	73	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	74	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	75	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	76	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	77	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	78	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	79	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	80	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	81	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	82	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	83	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	390	84	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	390	85	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	390	86	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			1706	2371	NAVMATRIX-424	NAVMATRIX-425	—
+/transactions	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/transactions	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/transactions	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—
+/transactions	owner	1440	24	main	Välj flera	READY		Utanför menyprovet							—
+/transactions	owner	1440	25	main	Ny transaktion	READY		Utanför menyprovet							—
+/transactions	owner	1440	27	main	Att bokföra (19)	READY		Utanför menyprovet							—
+/transactions	owner	1440	28	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	29	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	30	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	31	main	Öppna bifogat underlag	READY		Utanför menyprovet							—
+/transactions	owner	1440	32	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	33	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	34	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	35	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	36	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	37	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	38	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	39	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	40	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	41	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	42	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	43	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	44	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	45	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	46	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	47	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	48	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	49	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	50	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	51	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	52	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	53	main	Öppna bifogat underlag	READY		Utanför menyprovet							—
+/transactions	owner	1440	54	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	55	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	56	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	57	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	58	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	59	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	60	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	61	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	62	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	63	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	64	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	65	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	66	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	67	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	68	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	69	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	70	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	71	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	72	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	73	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	74	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	75	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	76	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	77	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	78	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	79	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	80	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	81	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	82	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	83	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	owner	1440	84	main	Bokför	READY		Utanför menyprovet							—
+/transactions	owner	1440	85	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	owner	1440	86	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	390	19	övrigt	Öppna meny	READY		PASS		1516	680	3831	NAVMATRIX-426	NAVMATRIX-427	—
+/transactions	viewer	390	21	main	Ny transaktion	DISABLED		Utanför menyprovet							—
+/transactions	viewer	390	23	main	Att bokföra (19)	TIMEOUT	READY	Utanför menyprovet							—
+/transactions	viewer	390	24	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	25	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	26	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	27	main	Öppna bifogat underlag	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	28	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	29	main	Matcha mot kundfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	30	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	31	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	32	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	33	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	34	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	35	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	36	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	37	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	38	main	Matcha mot kundfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	39	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	40	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	41	main	Matcha mot kundfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	42	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	43	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	44	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	45	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	46	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	47	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	48	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	49	main	Öppna bifogat underlag	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	50	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	51	main	Matcha mot kundfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	52	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	53	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	54	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	55	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	56	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	57	main	Matcha mot kundfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	58	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	59	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	60	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	61	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	62	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	63	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	64	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	65	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	66	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	67	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	68	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	69	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	70	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	71	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	72	main	Matcha mot kundfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	73	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	74	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	75	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	76	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	77	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	78	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	79	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	80	main	Bokför	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	81	main	Matcha mot leverantörsfaktura	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	390	82	main	Fler åtgärder	TIMEOUT		Utanför menyprovet							—
+/transactions	viewer	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			539	4064	NAVMATRIX-428	NAVMATRIX-429	—
+/transactions	viewer	1440	17	navigation	Logga ut	READY		Utanför menyprovet							—
+/transactions	viewer	1440	21	main	Ny transaktion	DISABLED		Utanför menyprovet							—
+/transactions	viewer	1440	23	main	Att bokföra (19)	READY		Utanför menyprovet							—
+/transactions	viewer	1440	24	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	25	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	26	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	27	main	Öppna bifogat underlag	READY		Utanför menyprovet							—
+/transactions	viewer	1440	28	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	29	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	30	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	31	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	32	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	33	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	34	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	35	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	36	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	37	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	38	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	39	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	40	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	41	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	42	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	43	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	44	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	45	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	46	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	47	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	48	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	49	main	Öppna bifogat underlag	READY		Utanför menyprovet							—
+/transactions	viewer	1440	50	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	51	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	52	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	53	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	54	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	55	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	56	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	57	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	58	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	59	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	60	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	61	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	62	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	63	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	64	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	65	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	66	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	67	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	68	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	69	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	70	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	71	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	72	main	Matcha mot kundfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	73	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	74	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	75	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	76	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	77	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	78	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	79	main	Fler åtgärder	READY		Utanför menyprovet							—
+/transactions	viewer	1440	80	main	Bokför	READY		Utanför menyprovet							—
+/transactions	viewer	1440	81	main	Matcha mot leverantörsfaktura	READY		Utanför menyprovet							—
+/transactions	viewer	1440	82	main	Fler åtgärder	READY		Utanför menyprovet							—
+/year-end	owner	390	22	övrigt	Öppna meny	READY		PASS		262	702	3280	NAVMATRIX-430	NAVMATRIX-431	—
+/year-end	owner	1440	3	navigation	FÖRETAG Testbolag A	READY		PASS			257	3489	NAVMATRIX-432	NAVMATRIX-433	—
+/year-end	owner	1440	4	navigation	Bolagsarbetsyta Bokföring och drift	DISABLED		Utanför menyprovet							—
+/year-end	owner	1440	5	navigation	Byråarbetsyta Kunder och granskning	READY		Utanför menyprovet							—
+/year-end	owner	1440	20	navigation	Logga ut	READY		Utanför menyprovet							—

@@ -178,12 +178,12 @@ beforeEach(() => {
 })
 
 describe('POST /api/v1/companies/:companyId/invoices/:id/send', () => {
-  it('sends a draft invoice end-to-end and returns 200 with messageId', async () => {
+  it.each([null, 'Plan 2'])('sends a draft with address_line2=%s and returns a messageId', async (address_line2) => {
     mockServiceClient.mockReturnValue(
       makeFlexibleSupabase({
         company_members: { data: { company_id: COMPANY_ID, role: 'owner' }, error: null },
         invoices: [
-          { data: DRAFT_INVOICE, error: null }, // pre-flight fetch
+          { data: { ...DRAFT_INVOICE, ore_rounding: false, customer: { ...DRAFT_INVOICE.customer, address_line2 } }, error: null }, // pre-flight fetch
           { data: { invoice_number: '2026-0042' }, error: null }, // re-read after allocation
         ],
         company_settings: { data: COMPANY_SETTINGS, error: null },
@@ -205,6 +205,13 @@ describe('POST /api/v1/companies/:companyId/invoices/:id/send', () => {
     expect(body.data.sent_to).toBe('billing@acme.test')
     expect(body.data.journal_entry_id).toBe('jjjjjjjj-jjjj-4jjj-8jjj-jjjjjjjjjjjj')
     expect(mockSendEmail).toHaveBeenCalledTimes(1)
+    expect(mockSendEmail.mock.calls[0][0].context).toMatchObject({
+      companyId: COMPANY_ID, templateKey: 'invoice.send',
+      dedupeKey: `v1.invoice.send:${COMPANY_ID}:${INVOICE_ID}`, requireClaim: true,
+    })
+    expect(vi.mocked(InvoicePDF).mock.calls.at(-1)?.[0]).toMatchObject({
+      invoice: { ore_rounding: false }, customer: { address_line2 },
+    })
   })
 
   it('returns 503 when email service is not configured', async () => {

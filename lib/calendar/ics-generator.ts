@@ -87,6 +87,11 @@ function formatDeadlineDescription(deadline: Deadline): string {
   if (deadline.tax_period) {
     lines.push(`Period: ${deadline.tax_period}`)
   }
+  if (deadline.linked_report_type) lines.push(`Rapport: ${deadline.linked_report_type}`)
+  if (deadline.linked_report_period) {
+    const period = Object.entries(deadline.linked_report_period).map(([key, value]) => `${key}: ${String(value)}`)
+    if (period.length) lines.push(`Rapportperiod: ${period.join(', ')}`)
+  }
   if (deadline.notes) {
     lines.push(`\nNoteringar: ${deadline.notes}`)
   }
@@ -101,12 +106,12 @@ function formatDeadlineDescription(deadline: Deadline): string {
  * Generate invoice events
  */
 function generateInvoiceEvents(invoices: Invoice[]): EventAttributes[] {
-  return invoices.map((invoice) => {
+  return invoices.filter(invoice => invoice.status !== 'draft').map((invoice) => {
     const customerName = invoice.customer?.name || 'Okänd kund'
 
     const event: EventAttributes = {
       uid: getEventUID('invoice', invoice.id),
-      title: `Faktura #${invoice.invoice_number} - ${customerName}`,
+      title: invoice.invoice_number == null ? `Faktura - ${customerName}` : `Faktura #${invoice.invoice_number} - ${customerName}`,
       start: dateToArray(invoice.due_date),
       duration: { days: 1 },
       description: formatInvoiceDescription(invoice),
@@ -147,10 +152,6 @@ export function generateCalendarFeed(
   if (options.includeTaxDeadlines) {
     const taxDeadlines = data.deadlines.filter((d) => d.deadline_type === 'tax')
     events.push(...generateDeadlineEvents(taxDeadlines))
-
-    // Include non-tax deadlines too
-    const otherDeadlines = data.deadlines.filter((d) => d.deadline_type !== 'tax')
-    events.push(...generateDeadlineEvents(otherDeadlines))
   }
 
   if (options.includeInvoices) {

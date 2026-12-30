@@ -114,7 +114,7 @@ export function calculateSjuklon(
 /**
  * Calculate VAB (vård av barn) deduction.
  * Full daily rate deduction — Försäkringskassan compensates the parent.
- * Semesterlönegrundande for first 120 days (180 for sole custody) per §17b.
+ * Semesterlönegrundande for first 120 days (180 for sole custody) per §17a.
  */
 export function calculateVabDeduction(
   monthlySalary: number,
@@ -140,7 +140,7 @@ export function calculateVabDeduction(
 
 /**
  * Calculate parental leave deduction.
- * Semesterlönegrundande for first 120 days per pregnancy per §17a.
+ * Semesterlönegrundande for first 120 days per child or multiple birth per §17a.
  */
 export function calculateParentalLeaveDeduction(
   monthlySalary: number,

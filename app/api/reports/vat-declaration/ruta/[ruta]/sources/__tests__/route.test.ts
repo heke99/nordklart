@@ -49,7 +49,7 @@ function buildSupabase(
       limit: vi.fn().mockReturnThis(),
       or: vi.fn().mockReturnThis(),
       maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-      then: (resolve: (v: unknown) => void) => resolve(linesResult),
+      then: (resolve: (v: unknown) => void) => resolve({ ...linesResult, count: Array.isArray(linesResult.data) ? linesResult.data.length : null }),
     })),
   }
 }
@@ -91,6 +91,7 @@ describe('GET /api/reports/vat-declaration/ruta/[ruta]/sources', () => {
   it('happy path: returns mapped lines for ruta10', async () => {
     const linesData = [
       {
+        id: 'line-1',
         account_number: '2611',
         debit_amount: 0,
         credit_amount: 250,

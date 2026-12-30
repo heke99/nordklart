@@ -18,12 +18,13 @@ import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { checkPeriodLock } from '@/lib/api/v1/check-period-lock'
-import { reverseEntry } from '@/lib/bookkeeping/engine'
+import { isSaneDateString } from '@/lib/utils'
+import { getSwedishLocalDate, reverseEntry } from '@/lib/bookkeeping/engine'
 import { isBookkeepingError } from '@/lib/bookkeeping/errors'
 
 const ReverseRequest = z
   .object({
-    reversal_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'reversal_date must be ISO YYYY-MM-DD').optional(),
+    reversal_date: z.string().refine(isSaneDateString, 'reversal_date must be a valid ISO date').optional(),
   })
   .strict()
 
@@ -42,14 +43,14 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/journal-entries/:id/reverse',
   summary: 'Storno a posted journal entry.',
   description:
-    'Creates a reversing journal entry that nullifies the original. The original remains posted and visible — the reversal links via reverses_id and the original is annotated reversed_by_id. The reversal carries its own voucher_number in the same series so the löpnummer chain stays unbroken (BFL 5 kap 5–7 §§).',
+    'Creates a reversing journal entry that nullifies the original. The original remains visible with status reversed — the reversal links via reverses_id and the original is annotated reversed_by_id. The reversal carries its own voucher_number in the same series so the löpnummer chain stays unbroken (BFL 5 kap 5–7 §§).',
   useWhen:
     'A posted entry needs to be cancelled and there is no replacement coming — e.g. a duplicate booking, an entry posted to the wrong period. Use /correct instead when you need to replace the entry with corrected lines.',
   doNotUseFor:
     'Cancelling a draft (drafts have no voucher_number; cancel via the dashboard). Reversing an already-reversed entry (returns ENTRY_ALREADY_REVERSED).',
   pitfalls: [
     'Idempotency-Key is mandatory.',
-    'reversal_date defaults to today; the reversal is posted in the fiscal period covering that date. If today\'s period is locked the call returns PERIOD_LOCKED.',
+    'reversal_date defaults to today in Sweden and must fall within the original fiscal period. Pass an explicit date for older entries. A locked period returns PERIOD_LOCKED.',
     'You cannot reverse a draft (status must be posted). Use /correct after commit if the original needs replacing.',
   ],
   example: {
@@ -85,7 +86,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     const entryId = idParse.data
 
     let bodyReversalDate: string | undefined
-    let rawBody: unknown = null
+    let rawBody: unknown
     try {
       const text = await request.text()
       if (text.trim()) rawBody = JSON.parse(text)
@@ -95,7 +96,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
         details: { field: 'body', message: 'Body is not valid JSON.' },
       })
     }
-    if (rawBody) {
+    if (rawBody !== undefined) {
       const parsed = ReverseRequest.safeParse(rawBody)
       if (!parsed.success) {
         return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
@@ -106,8 +107,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       bodyReversalDate = parsed.data.reversal_date
     }
 
-    const today = new Date().toISOString().split('T')[0]
-    const reversalDate = bodyReversalDate || today
+    const reversalDate = bodyReversalDate ?? getSwedishLocalDate()
 
     // Period-lock on the reversal date. Engine + DB trigger are still
     // authoritative; this gives a structured error instead of a 500.
@@ -122,7 +122,7 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     // Pre-flight: confirm the original exists, is posted, and not already reversed.
     const { data: original, error: fetchErr } = await ctx.supabase
       .from('journal_entries')
-      .select('id, status, reversed_by_id, voucher_series, voucher_number')
+      .select('id, status, reversed_by_id, fiscal_period_id')
       .eq('company_id', ctx.companyId!)
       .eq('id', entryId)
       .maybeSingle()
@@ -131,17 +131,25 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
     if (!original) {
       return v1ErrorResponseFromCode('JOURNAL_ENTRY_NOT_FOUND', ctx.log, { requestId: ctx.requestId })
     }
-    const typed = original as { id: string; status: string; reversed_by_id: string | null }
-    if (typed.status !== 'posted') {
-      return v1ErrorResponseFromCode('CANNOT_REVERSE_NON_POSTED', ctx.log, {
-        requestId: ctx.requestId,
-        details: { current_status: typed.status },
-      })
-    }
-    if (typed.reversed_by_id) {
+    if (original.status === 'reversed' || original.reversed_by_id) {
       return v1ErrorResponseFromCode('ENTRY_ALREADY_REVERSED', ctx.log, {
         requestId: ctx.requestId,
-        details: { existing_reversal_id: typed.reversed_by_id },
+        details: { existing_reversal_id: original.reversed_by_id },
+      })
+    }
+    if (original.status !== 'posted') {
+      return v1ErrorResponseFromCode('CANNOT_REVERSE_NON_POSTED', ctx.log, {
+        requestId: ctx.requestId,
+        details: { current_status: original.status },
+      })
+    }
+
+    // planReversalJournal always inherits the original period. The posting RPC
+    // enforces the same boundary, so preview must not promise a cross-year storno.
+    if (lockVerdict.fiscal_period_id !== original.fiscal_period_id) {
+      return v1ErrorResponseFromCode('ENTRY_DATE_OUTSIDE_FISCAL_PERIOD', ctx.log, {
+        requestId: ctx.requestId,
+        details: { fiscal_period_id: original.fiscal_period_id, reversal_date: reversalDate },
       })
     }
 

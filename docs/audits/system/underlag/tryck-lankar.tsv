@@ -1,0 +1,145 @@
+Mål	Förekomster	Antal vyer	Roller	Utan namn	Typ	Matchning	Underlag
+/	68	17	public	0	Sidmall	/	Tidigare visningsprov godkänt för mallen
+/agency	90	86	owner	0	Sidmall	/agency	Tidigare visningsprov godkänt för mallen
+/agency/clients	12	3	admin, owner	0	Sidmall	/agency/clients	Tidigare visningsprov godkänt för mallen
+/allmanna-villkor	46	22	public	0	Sidmall	/allmanna-villkor	Tidigare visningsprov godkänt för mallen
+/angerratt	34	17	public	0	Sidmall	/angerratt	Tidigare visningsprov godkänt för mallen
+/api/platform/companies/[id]/troubleshooting	2	1	admin	0	GET	/api/platform/companies/[companyId]/troubleshooting	Svar i metodtabellen
+/api/salary/runs/[id]/payslips/[id]/pdf	2	1	owner	0	GET	/api/salary/runs/[id]/payslips/[employeeId]/pdf	Svar i metodtabellen
+/api/skatteverket/sysorg/status	2	1	admin	0	GET	/api/skatteverket/sysorg/status	Svar i metodtabellen
+/api/v1/openapi.json	2	1	admin	0	GET	/api/v1/openapi.json	Svar i metodtabellen
+/app	319	102	admin, owner, viewer	2	Sidmall	/app	Tidigare visningsprov godkänt för mallen
+/articles	6	2	owner, viewer	0	Sidmall	/articles	Tidigare visningsprov godkänt för mallen
+/articles/[id]	4002	2	owner, viewer	0	Sidmall	/articles/[id]	Tidigare visningsprov godkänt för mallen
+/assets	6	2	owner	0	Sidmall	/assets	Tidigare visningsprov godkänt för mallen
+/assets/[id]/dispose	3	2	owner	0	Sidmall	/assets/[id]/dispose	Tidigare visningsprov godkänt för mallen
+/automation	95	84	owner, viewer	0	Sidmall	/automation	Tidigare visningsprov godkänt för mallen
+/bank-automation	10	4	admin, owner, viewer	0	Sidmall	/bank-automation	Tidigare visningsprov godkänt för mallen
+/bankgiro	55	19	admin, owner, public	0	Sidmall	/bankgiro	Tidigare visningsprov godkänt för mallen
+/boka-demo	57	17	public	0	Sidmall	/boka-demo	Tidigare visningsprov godkänt för mallen
+/bokforing	51	17	public	0	Sidmall	/bokforing	Tidigare visningsprov godkänt för mallen
+/bokslut	51	17	public	0	Sidmall	/bokslut	Tidigare visningsprov godkänt för mallen
+/bookkeeping	109	84	owner, viewer	0	Sidmall	/bookkeeping	Tidigare visningsprov godkänt för mallen
+/bookkeeping/[id]	486	5	owner, viewer	0	Sidmall	/bookkeeping/[id]	Tidigare visningsprov godkänt för mallen
+/bookkeeping/periodiseringar	2	1	owner	0	Sidmall	/bookkeeping/periodiseringar	Tidigare visningsprov godkänt för mallen
+/bookkeeping/year-end	16	7	admin, owner, viewer	0	Sidmall	/bookkeeping/year-end	Tidigare visningsprov godkänt för mallen
+/bookkeeping/year-end/arsredovisning	2	1	owner	0	Sidmall	/bookkeeping/year-end/arsredovisning	Tidigare visningsprov godkänt för mallen
+/bookkeeping/year-end/historical-support	2	1	owner	0	Sidmall	/bookkeeping/year-end/historical-support	Tidigare visningsprov godkänt för mallen
+/bookkeeping/year-end/periodisering	4	2	owner	0	Sidmall	/bookkeeping/year-end/periodisering	Tidigare visningsprov godkänt för mallen
+/bookkeeping/year-end/reconciliation	2	1	owner	0	Sidmall	/bookkeeping/year-end/reconciliation	Tidigare visningsprov godkänt för mallen
+/byra	51	17	public	0	Sidmall	/byra	Tidigare visningsprov godkänt för mallen
+/cookies	44	22	public	0	Sidmall	/cookies	Tidigare visningsprov godkänt för mallen
+/customers	6	2	owner, viewer	0	Sidmall	/customers	Tidigare visningsprov godkänt för mallen
+/customers/[id]	4002	2	owner, viewer	0	Sidmall	/customers/[id]	Tidigare visningsprov godkänt för mallen
+/deadlines	4	3	owner	0	Sidmall	/deadlines	Tidigare visningsprov godkänt för mallen
+/docs/api/webhooks	2	1	owner	0	Sidmall	/docs/api/webhooks	Utan tidigare godkänd visning av mallen
+/docs/arkivplan-mall.md	2	1	owner	0	Fil	/docs/arkivplan-mall.md	Finns i källträdet
+/docs/systemdokumentation-mall.md	2	1	owner	0	Fil	/docs/systemdokumentation-mall.md	Finns i källträdet
+/dpa	6	2	owner, public, viewer	0	Sidmall	/dpa	Tidigare visningsprov godkänt för mallen
+/e/general/invoice-inbox	2	1	owner	0	Sidmall	/e/[sector]/[slug]	Tidigare visningsprov godkänt för mallen
+/e/general/nordklart-migration	4	2	owner	0	Sidmall	/e/[sector]/[slug]	Tidigare visningsprov godkänt för mallen
+/expenses	2	1	owner	0	Sidmall	/expenses	Tidigare visningsprov godkänt för mallen
+/expenses/new	2	1	owner	0	Sidmall	/expenses/new	Utan tidigare godkänd visning av mallen
+/extensions	115	85	admin, owner, viewer	0	Sidmall	/extensions	Tidigare visningsprov godkänt för mallen
+/extensions/general	4	2	owner	0	Sidmall	/extensions/[sector]	Tidigare visningsprov godkänt för mallen
+/extensions/general/cloud-backup	4	2	owner	0	Sidmall	/extensions/[sector]/[extension]	Tidigare visningsprov godkänt för mallen
+/extensions/general/document-extraction	4	2	owner	0	Sidmall	/extensions/[sector]/[extension]	Tidigare visningsprov godkänt för mallen
+/extensions/general/email	4	2	owner	0	Sidmall	/extensions/[sector]/[extension]	Tidigare visningsprov godkänt för mallen
+/extensions/general/enable-banking	4	2	owner	0	Sidmall	/extensions/[sector]/[extension]	Tidigare visningsprov godkänt för mallen
+/extensions/general/invoice-inbox	4	2	owner	0	Sidmall	/extensions/[sector]/[extension]	Tidigare visningsprov godkänt för mallen
+/extensions/general/mcp-server	4	2	owner	0	Sidmall	/extensions/[sector]/[extension]	Tidigare visningsprov godkänt för mallen
+/extensions/general/nordklart-migration	6	3	owner	0	Sidmall	/extensions/[sector]/[extension]	Tidigare visningsprov godkänt för mallen
+/extensions/general/skatteverket	4	2	owner	0	Sidmall	/extensions/[sector]/[extension]	Tidigare visningsprov godkänt för mallen
+/extensions/general/tic	4	2	owner	0	Sidmall	/extensions/[sector]/[extension]	Tidigare visningsprov godkänt för mallen
+/forgot-password	2	1	public	0	Sidmall	/forgot-password	Tidigare visningsprov godkänt för mallen
+/help	2	1	owner	0	Sidmall	/help	Tidigare visningsprov godkänt för mallen
+/import	12	5	owner, viewer	0	Sidmall	/import	Tidigare visningsprov godkänt för mallen
+/integritetspolicy	46	22	public	0	Sidmall	/integritetspolicy	Tidigare visningsprov godkänt för mallen
+/invoices	101	84	owner, viewer	0	Sidmall	/invoices	Tidigare visningsprov godkänt för mallen
+/invoices/[id]	26	3	owner, viewer	0	Sidmall	/invoices/[id]	Tidigare visningsprov godkänt för mallen
+/invoices/[id]/credit	4	2	owner	0	Sidmall	/invoices/[id]/credit	Tidigare visningsprov godkänt för mallen
+/invoices/[id]/edit	2	1	owner	0	Sidmall	/invoices/[id]/edit	Tidigare visningsprov godkänt för mallen
+/invoices/new	4	2	owner	0	Sidmall	/invoices/new	Tidigare visningsprov godkänt för mallen
+/invoices/recurring	10	4	owner, viewer	0	Sidmall	/invoices/recurring	Tidigare visningsprov godkänt för mallen
+/invoices/recurring/[id]	2	1	owner	0	Sidmall	/invoices/recurring/[id]	Tidigare visningsprov godkänt för mallen
+/invoices/recurring/new	4	2	owner	0	Sidmall	/invoices/recurring/new	Tidigare visningsprov godkänt för mallen
+/kontakt	35	17	public	0	Sidmall	/kontakt	Tidigare visningsprov godkänt för mallen
+/kpi	2	1	owner	0	Sidmall	/kpi	Tidigare visningsprov godkänt för mallen
+/login	59	21	owner, public	0	Sidmall	/login	Tidigare visningsprov godkänt för mallen
+/om-oss	55	17	public	0	Sidmall	/om-oss	Tidigare visningsprov godkänt för mallen
+/onboarding	4	2	admin, new	0	Sidmall	/onboarding	Tidigare visningsprov godkänt för mallen
+/onboarding/agent	4	1	owner, viewer	0	Sidmall	/onboarding/agent	Utan tidigare godkänd visning av mallen
+/payments/bankgiro	4	2	admin, owner	0	Sidmall	/payments/bankgiro	Utan tidigare godkänd visning av mallen
+/pending	97	86	owner, viewer	0	Sidmall	/pending	Tidigare visningsprov godkänt för mallen
+/personuppgifter	34	17	public	0	Sidmall	/personuppgifter	Tidigare visningsprov godkänt för mallen
+/personuppgiftsbitradesavtal	44	22	public	0	Sidmall	/personuppgiftsbitradesavtal	Tidigare visningsprov godkänt för mallen
+/platform	27	13	admin	0	Sidmall	/platform	Tidigare visningsprov godkänt för mallen
+/platform/access	4	2	admin	0	Sidmall	/platform/access	Tidigare visningsprov godkänt för mallen
+/platform/api-webhooks	17	13	admin	0	Sidmall	/platform/api-webhooks	Tidigare visningsprov godkänt för mallen
+/platform/bank-automation	17	13	admin	0	Sidmall	/platform/bank-automation	Tidigare visningsprov godkänt för mallen
+/platform/bankgiro	17	13	admin	0	Sidmall	/platform/bankgiro	Tidigare visningsprov godkänt för mallen
+/platform/companies	8	4	admin, owner	0	Sidmall	/platform/companies	Tidigare visningsprov godkänt för mallen
+/platform/companies/[id]	302	3	admin	0	Sidmall	/platform/companies/[companyId]	Tidigare visningsprov godkänt för mallen
+/platform/company-operations	17	13	admin	0	Sidmall	/platform/company-operations	Tidigare visningsprov godkänt för mallen
+/platform/integrations	17	13	admin	0	Sidmall	/platform/integrations	Tidigare visningsprov godkänt för mallen
+/platform/onboarding	17	13	admin	0	Sidmall	/platform/onboarding	Tidigare visningsprov godkänt för mallen
+/platform/price-plans	19	13	admin	0	Sidmall	/platform/price-plans	Tidigare visningsprov godkänt för mallen
+/platform/skatteverket	19	13	admin	0	Sidmall	/platform/skatteverket	Tidigare visningsprov godkänt för mallen
+/platform/year-end	17	13	admin	0	Sidmall	/platform/year-end	Tidigare visningsprov godkänt för mallen
+/priser	53	17	public	0	Sidmall	/priser	Tidigare visningsprov godkänt för mallen
+/prisvillkor	34	17	public	0	Sidmall	/prisvillkor	Tidigare visningsprov godkänt för mallen
+/privacy	8	3	owner, public, viewer	0	Sidmall	/privacy	Tidigare visningsprov godkänt för mallen
+/receipts	2	1	owner	0	Sidmall	/receipts	Tidigare visningsprov godkänt för mallen
+/register	232	19	public	0	Sidmall	/register	Tidigare visningsprov godkänt för mallen
+/reports	135	86	owner, viewer	0	Sidmall	/reports	Tidigare visningsprov godkänt för mallen
+/reports/balance-sheet	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/balansrapport	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/bank-reconciliation	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/grundbok	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/huvudbok	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/income-statement	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/ink2-declaration	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/kassaflodesanalys	2	1	owner	0	Sidmall	/reports/kassaflodesanalys	Tidigare visningsprov godkänt för mallen
+/reports/kundreskontra	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/ne-declaration	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/periodisk-sammanstallning	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/resultatrapport	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/supplier-ledger	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/trial-balance	2	1	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/reports/vat-declaration	4	2	owner	0	Sidmall	/reports/[slug]	Tidigare visningsprov godkänt för mallen
+/salary	12	4	owner, viewer	0	Sidmall	/salary	Tidigare visningsprov godkänt för mallen
+/salary/employees	14	4	owner, viewer	0	Sidmall	/salary/employees	Tidigare visningsprov godkänt för mallen
+/salary/employees/[id]	6	2	owner	0	Sidmall	/salary/employees/[id]	Tidigare visningsprov godkänt för mallen
+/salary/employees/new	4	2	owner	0	Sidmall	/salary/employees/new	Utan tidigare godkänd visning av mallen
+/salary/runs/[id]	8	3	owner, viewer	4	Sidmall	/salary/runs/[id]	Tidigare visningsprov godkänt för mallen
+/salary/runs/[id]/employees/[id]	4	2	owner	0	Sidmall	/salary/runs/[id]/employees/[employeeId]	Tidigare visningsprov godkänt för mallen
+/salary/runs/new	4	2	owner	0	Sidmall	/salary/runs/new	Tidigare visningsprov godkänt för mallen
+/settings	95	86	owner, viewer	0	Sidmall	/settings	Utan tidigare godkänd visning av mallen
+/settings/account	21	16	owner, viewer	0	Sidmall	/settings/account	Tidigare visningsprov godkänt för mallen
+/settings/api	21	16	owner, viewer	0	Sidmall	/settings/api	Utan tidigare godkänd visning av mallen
+/settings/assistant	2	1	owner	0	Sidmall	/settings/assistant	Tidigare visningsprov godkänt för mallen
+/settings/automation	19	16	owner, viewer	0	Sidmall	/settings/automation	Tidigare visningsprov godkänt för mallen
+/settings/backup	7	3	owner, viewer	0	Sidmall	/settings/backup	Utan tidigare godkänd visning av mallen
+/settings/bankid	23	17	admin, owner, viewer	0	Sidmall	/settings/bankid	Tidigare visningsprov godkänt för mallen
+/settings/banking	27	18	admin, owner, viewer	0	Sidmall	/settings/banking	Tidigare visningsprov godkänt för mallen
+/settings/billing	97	84	owner, viewer	0	Sidmall	/settings/billing	Tidigare visningsprov godkänt för mallen
+/settings/bookkeeping	19	16	owner, viewer	0	Sidmall	/settings/bookkeeping	Tidigare visningsprov godkänt för mallen
+/settings/company	23	16	owner, viewer	0	Sidmall	/settings/company	Tidigare visningsprov godkänt för mallen
+/settings/integrations	21	17	owner, viewer	0	Sidmall	/settings/integrations	Tidigare visningsprov godkänt för mallen
+/settings/invoicing	19	16	owner, viewer	0	Sidmall	/settings/invoicing	Tidigare visningsprov godkänt för mallen
+/settings/salary	19	16	owner, viewer	0	Sidmall	/settings/salary	Tidigare visningsprov godkänt för mallen
+/settings/tax	25	17	owner, viewer	0	Sidmall	/settings/tax	Utan tidigare godkänd visning av mallen
+/settings/team	4	3	owner	0	Sidmall	/settings/team	Tidigare visningsprov godkänt för mallen
+/settings/templates	19	16	owner, viewer	0	Sidmall	/settings/templates	Tidigare visningsprov godkänt för mallen
+/settings/webhooks	23	17	owner, viewer	0	Sidmall	/settings/webhooks	Tidigare visningsprov godkänt för mallen
+/skattekonto	2	1	owner	0	Sidmall	/skattekonto	Utan tidigare godkänd visning av mallen
+/skatteverket	105	86	admin, owner, viewer	0	Sidmall	/skatteverket	Tidigare visningsprov godkänt för mallen
+/supplier-invoices	97	84	owner, viewer	0	Sidmall	/supplier-invoices	Tidigare visningsprov godkänt för mallen
+/supplier-invoices/[id]	6	3	owner	0	Sidmall	/supplier-invoices/[id]	Tidigare visningsprov godkänt för mallen
+/supplier-invoices/new	10	4	owner	0	Sidmall	/supplier-invoices/new	Tidigare visningsprov godkänt för mallen
+/suppliers	2	1	owner	0	Sidmall	/suppliers	Tidigare visningsprov godkänt för mallen
+/suppliers/[id]	2006	4	owner	0	Sidmall	/suppliers/[id]	Tidigare visningsprov godkänt för mallen
+/systemdokumentation	34	17	public	0	Sidmall	/systemdokumentation	Tidigare visningsprov godkänt för mallen
+/transactions	103	84	owner, viewer	0	Sidmall	/transactions	Utan tidigare godkänd visning av mallen
+/year-end	99	87	admin, owner, viewer	0	Sidmall	/year-end	Tidigare visningsprov godkänt för mallen
+extern	12	5	owner, public	0	Extern	—	Utanför intern mappning

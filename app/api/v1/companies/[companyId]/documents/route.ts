@@ -65,7 +65,7 @@ const DocumentUploaded = z.object({
 // caller MIGHT supply in the multipart envelope besides the file itself).
 // The actual multipart parsing happens in-route via request.formData().
 const MultipartBodySchema = z.object({
-  file: z.unknown(), // OpenAPI generator renders this as { type: 'string', format: 'binary' }
+  file: z.string().meta({ format: 'binary' }),
   upload_source: z.enum(['file_upload', 'camera', 'email', 'api']).optional(),
   journal_entry_id: z.string().uuid().optional(),
   journal_entry_line_id: z.string().uuid().optional(),
@@ -118,7 +118,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.object({ documents: z.array(DocumentSummary) }) },
+  response: { success: z.array(DocumentSummary) },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(
@@ -221,7 +221,7 @@ registerEndpoint({
   reversible: false,
   dryRunSupported: false,
   request: { body: MultipartBodySchema, contentType: 'multipart/form-data' },
-  response: { success: DocumentUploaded },
+  response: { status: 201, success: DocumentUploaded },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

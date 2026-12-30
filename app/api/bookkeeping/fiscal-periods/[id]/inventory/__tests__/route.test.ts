@@ -27,7 +27,7 @@ vi.mock('@/lib/bokslut/inventory/book-inventory-adjustment', async () => {
   return {
     ...actual,
     bookInventoryAdjustment: (...args: unknown[]) => mockBook(...args),
-    loadInventoryBalances: (...args: unknown[]) => mockBalances(...args),
+    loadInventorySnapshot: (...args: unknown[]) => mockBalances(...args),
   }
 })
 
@@ -48,14 +48,15 @@ function userClient(period: unknown, authed = true) {
 
 const url = '/api/bookkeeping/fiscal-periods/period-1/inventory'
 const params = () => createMockRouteParams({ id: 'period-1' })
-const post = (body: unknown) => createMockRequest(url, { method: 'POST', body })
+const expected_version = 'b1b855f0-ecdb-3836-0123-456789012345'
+const post = (body: object) => createMockRequest(url, { method: 'POST', body: { expected_version, ...body } })
 const count = { account: '1460', cost: 120000, method: 'lowest_value' }
 
 beforeEach(() => {
   vi.clearAllMocks()
   mockCreateClient.mockResolvedValue(userClient(openPeriod))
   mockRequireYearEndAccess.mockResolvedValue({ allowed: true })
-  mockBalances.mockResolvedValue({ '1460': 100000 })
+  mockBalances.mockResolvedValue({ version: expected_version, balance_date: openPeriod.period_end, balances: { '1460': 100000 } })
 })
 
 describe('GET /inventory', () => {
@@ -97,10 +98,17 @@ describe('POST /inventory', () => {
     expect(mockBook).not.toHaveBeenCalled()
   })
 
+  it('requires a revision and a declaration of eligible inventory before using the alternative', async () => {
+    const { POST } = await import('../route')
+    expect((await POST(post({ expected_version: undefined, counts: [count] }), params())).status).toBe(400)
+    expect((await POST(post({ counts: [{ ...count, method: 'alternative_97' }] }), params())).status).toBe(400)
+    expect(mockBook).not.toHaveBeenCalled()
+  })
+
   it('books the valued count at the balance date', async () => {
     mockBook.mockResolvedValue({ id: 'je-1' })
     const { POST } = await import('../route')
-    const res = await POST(post({ counts: [{ ...count, method: 'alternative_97' }] }), params())
+    const res = await POST(post({ complete_eligible_inventory: true, counts: [{ ...count, method: 'alternative_97' }] }), params())
     expect(res.status).toBe(201)
     const [ctx, valuations] = mockBook.mock.calls[0]
     expect(ctx).toMatchObject({ companyId: 'company-1', fiscalPeriodId: 'period-1', balanceDate: '2026-12-31' })

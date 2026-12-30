@@ -545,9 +545,9 @@ describe('CreateCustomerSchema', () => {
     expect(result.success).toBe(false)
   })
 
-  it('rejects zero payment terms', () => {
+  it('accepts same-day payment terms', () => {
     const result = CreateCustomerSchema.safeParse(validCustomer({ default_payment_terms: 0 }))
-    expect(result.success).toBe(false)
+    expect(result.success).toBe(true)
   })
 
   it('rejects non-integer payment terms', () => {

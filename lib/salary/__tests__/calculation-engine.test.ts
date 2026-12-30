@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   calculateSalary,
   calculateKarensavdrag,
@@ -639,8 +639,8 @@ describe('hardening — vacation rule contract', () => {
     )
     expect(r.grossSalary).toBe(40000)
     expect(r.vacationCompensation).toBe(0)
-    // dagslön 40000/21 × 0.43% × 25 ≈ 204.76
-    expect(r.vacationAccrual).toBeCloseTo(204.76, 1)
+    // 40000 × 0.43% × 25 / 12
+    expect(r.vacationAccrual).toBeCloseTo(358.33, 1)
   })
 
   it('none: nothing accrued, nothing paid out', () => {
@@ -753,8 +753,8 @@ describe('hardening — sammalöneregeln', () => {
       }),
       config2026, emptyTaxRates
     )
-    // 40000/21 × 0.8% × 25 ≈ 380.95
-    expect(r.vacationAccrual).toBeCloseTo(380.95, 1)
+    // 40000 × 0.8% × 25 / 12
+    expect(r.vacationAccrual).toBeCloseTo(666.67, 1)
   })
 })
 
@@ -943,8 +943,8 @@ describe('calculateVacationAccrual (standalone export)', () => {
       vacationBasis: 40000,
     })
     expect(partTime.accrual).toBeCloseTo(fullTime.accrual / 2, 1)
-    // Independent check: 20000/21 × 0.43% × 25 ≈ 102.38
-    expect(partTime.accrual).toBeCloseTo(102.38, 1)
+    // Independent check: 20000 × 0.43% × 25 / 12
+    expect(partTime.accrual).toBeCloseTo(179.17, 1)
   })
 
   it('semesterersattning: 0 accrual with the correct step label', () => {
@@ -1253,4 +1253,114 @@ describe('calculateSalary — shift premiums (OB-tillägg och övertid)', () => 
     expect(additionStep).toBeDefined()
     expect(additionStep?.output).toBe(2400)
   })
+})
+
+describe('L2–4 salary reconciliation', () => {
+  it.each([0, 1000])('limits tax to %i cash while keeping the full contribution basis', monthlySalary => {
+    const pay = calculateSalary(makeBasicInput({
+      monthlySalary, isSidoinkomst: true,
+      lineItems: [lineItem({itemType: 'benefit_car', amount: 5000})],
+    }), config2026, [])
+    expect(pay.taxWithheld).toBe(monthlySalary)
+    expect(pay.netSalary).toBe(0)
+    expect(pay.taxShortfall).toBe(monthlySalary === 0 ? 1500 : 800)
+    expect(pay.avgifterBasis).toBe(monthlySalary + 5000)
+  })
+
+  it.each([[-300,1000],[300,-1000],[300,1000],[-300,-1000]])('deducts %i and %i separately', (fee, advance) => {
+    const pay = calculateSalary(makeBasicInput({
+      monthlySalary: 21000, isSidoinkomst: true,
+      lineItems: [
+        lineItem({itemType:'net_deduction_union', amount:fee, isNetDeduction:true}),
+        lineItem({itemType:'net_deduction_advance', amount:advance, isNetDeduction:true}),
+      ],
+    }), config2026, [])
+    expect(pay.netDeductions).toBe(1300)
+    expect(pay.netSalary).toBe(13400)
+  })
+
+  it('accrues a full year of supplement and releases paid supplements', () => {
+    const input = {monthlySalary:21000, vacationRule:'sammaloneregeln'}
+    const monthly = Array.from({length:12}, (_, i) => calculateSalary(makeBasicInput({
+      ...input, paymentDate: `2026-${String(i+1).padStart(2,'0')}-25`,
+    }), config2026, []))
+    expect(monthly.reduce((total,row) => total + row.vacationAccrual,0)).toBeCloseTo(2257.50, 2)
+    expect(monthly.reduce((total,row) => total + row.vacationAccrualAvgifter,0)).toBeCloseTo(709.31, 2)
+    const taken = calculateSalary(makeBasicInput({
+      ...input, lineItems:[lineItem({itemType:'vacation', amount:903})],
+    }), config2026, [])
+    expect(taken.grossSalary).toBe(21903)
+    expect(taken.vacationAccrual).toBeCloseTo(monthly[3].vacationAccrual - 903, 2)
+    expect(taken.vacationAccrualAvgifter).toBeLessThan(0)
+  })
+})
+
+describe('Vacation withdrawals under procentregeln', () => {
+  it.each([[25, 2520], [30, 3024]])('releases the payment separately for %i days', (days, earned) => {
+    const result = calculateSalary(makeBasicInput({
+      monthlySalary: 21000, vacationDaysPerYear: days, vacationRule: 'procentregeln',
+      lineItems: [lineItem({ itemType: 'vacation', amount: 3500 })],
+    }), config2026, [])
+    expect(result.grossSalary).toBe(24500)
+    expect(result.vacationAccrual).toBe(earned - 3500)
+    expect(result.vacationAccrualAvgifter).toBeCloseTo(Math.round(earned * 31.42) / 100 - 1099.7, 2)
+  })
+
+  it('does not release liability for a negative absence line', () => {
+    const result = calculateSalary(makeBasicInput({
+      monthlySalary: 21000, vacationRule: 'procentregeln',
+      lineItems: [lineItem({ itemType: 'vacation', amount: -1000 })],
+    }), config2026, [])
+    expect(result.grossSalary).toBe(20000)
+    expect(result.vacationAccrual).toBe(2520)
+  })
+})
+
+describe('L5 and L9 vacation basis',()=>{
+  it.each([[1000,22000,2640],[-1000,20000,2400],[0,21000,2520]])('applies signed bonus %i consistently', (amount,gross,accrual)=>{
+    const result=calculateSalary(makeBasicInput({monthlySalary:21000,
+      lineItems:[lineItem({itemType:'bonus',amount,isVacationBasis:true})],
+    }),config2026,[])
+    expect(result.grossSalary).toBe(gross)
+    expect(result.vacationAccrual).toBe(accrual)
+  })
+  it('reduces direct vacation compensation for unpaid leave and retains protected leave',()=>{
+    const result=calculateSalary(makeBasicInput({monthlySalary:21000,vacationRule:'semesterersattning',
+      lineItems:[lineItem({itemType:'unpaid_leave',amount:-1000,isVacationBasis:false})],
+    }),config2026,[])
+    expect(result.vacationCompensation).toBe(2400)
+    expect(result.grossSalary).toBe(22400)
+  })
+})
+
+describe('L1 monthly youth cap', () => {
+  const youth = {personnummer:'mock_born_2004', paymentDate:'2026-06-25', monthlySalary:10000}
+  it.each([
+    [0,2081], [15000,2081], [20000,2611.5], [25000,3142], [40000,3142],
+  ])('charges the marginal contribution after %i kr of booked basis', (bookedMonthAvgifterBasis, expected) => {
+    const current = calculateSalary(makeBasicInput({...youth,bookedMonthAvgifterBasis}),config2026,[])
+    expect(current.avgifterBasis).toBe(10000)
+    expect(current.avgifterAmount).toBe(expected)
+  })
+
+  it('includes benefits and rounds the month once across multiple payments', () => {
+    let basis = 0
+    let amount = 0
+    for (const monthlySalary of [12500.02, 12499.98, 2000, 1000]) {
+      const current = calculateSalary(makeBasicInput({
+        ...youth, monthlySalary, bookedMonthAvgifterBasis:basis,
+        lineItems:[lineItem({itemType:'benefit_car',amount:500})],
+      }),config2026,[])
+      basis += current.avgifterBasis
+      amount += current.avgifterAmount
+    }
+    expect(basis).toBe(30000)
+    expect(amount).toBeCloseTo(6773.5, 2)
+  })
+})
+
+it.each([true, false])('withholds whole SEK before paying the remaining öre, side income=%s', isSidoinkomst => {
+  const result = calculateSalary(makeBasicInput({ monthlySalary: 21029.99, isSidoinkomst }), config2026, [])
+  // 6308.997 must never round to 6309 and take a krona from the recipient.
+  expect(result).toMatchObject({ taxWithheld: 6308, netSalary: 14721.99 })
 })

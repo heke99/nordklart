@@ -15,7 +15,7 @@ const Account = z.object({
   account_number: z.string(),
   account_name: z.string(),
   account_class: z.number().int().min(1).max(8),
-  account_group: z.string(),
+  account_group: z.string().nullable(),
   account_type: z.string(),
   normal_balance: z.string(),
   is_system_account: z.boolean(),

@@ -34,6 +34,8 @@ export interface SendEmailOptions {
      * `{ success: true, deduped: true }`.
      */
     dedupeKey?: string
+    /** Require a durable claim before delivery for non-repeatable operations. */
+    requireClaim?: boolean
   }
 }
 
@@ -131,7 +133,13 @@ class AuditedEmailService implements EmailService {
       return this.inner.sendEmail(options)
     }
 
+    if (options.context?.requireClaim && !options.context.dedupeKey) {
+      return { success: false, error: 'Delivery key missing' }
+    }
     const claim = await claimDelivery(options)
+    if (!claim && options.context?.requireClaim) {
+      return { success: false, error: 'Delivery reservation unavailable' }
+    }
     if (claim === 'duplicate') {
       return { success: true, deduped: true }
     }

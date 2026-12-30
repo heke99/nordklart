@@ -1,5 +1,7 @@
 'use client'
 
+import { PAYSLIP_DELIVERY_NOTICE } from '@/lib/salary/payslip-download'
+
 import { useState, useEffect, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -57,7 +59,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
 
   async function handleSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setSaving(true)
+    if (!canWrite || saving) return
 
     const form = new FormData(e.currentTarget)
     const body: Record<string, unknown> = {
@@ -65,7 +67,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
       last_name: form.get('last_name') as string,
       employment_type: employmentType,
       employment_start: form.get('employment_start') as string || undefined,
-      employment_end: form.get('employment_end') as string || undefined,
+      employment_end: form.get('employment_end') || null,
       employment_degree: parseFloat(form.get('employment_degree') as string) || 100,
       salary_type: salaryType,
       f_skatt_status: tax?.f_skatt_status,
@@ -73,13 +75,13 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
       tax_table_number: tax?.tax_table_number ?? undefined,
       tax_column: tax?.tax_column ?? 1,
       tax_municipality: tax?.tax_municipality || undefined,
-      email: form.get('email') as string || undefined,
-      phone: form.get('phone') as string || undefined,
-      address_line1: form.get('address_line1') as string || undefined,
-      postal_code: form.get('postal_code') as string || undefined,
-      city: form.get('city') as string || undefined,
-      clearing_number: form.get('clearing_number') as string || undefined,
-      bank_account_number: form.get('bank_account_number') as string || undefined,
+      email: form.get('email') || null,
+      phone: form.get('phone') || null,
+      address_line1: form.get('address_line1') || null,
+      postal_code: form.get('postal_code') || null,
+      city: form.get('city') || null,
+      clearing_number: form.get('clearing_number') || null,
+      bank_account_number: form.get('bank_account_number') || null,
       vacation_rule: vacationRule,
       vacation_days_per_year: parseInt(form.get('vacation_days_per_year') as string) || 25,
     }
@@ -91,26 +93,31 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
       body.hourly_rate = parseFloat(form.get('hourly_rate') as string) || undefined
     }
 
-    const res = await fetch(`/api/salary/employees/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-
-    if (res.ok) {
-      const { data } = await res.json()
-      setEmployee(data)
-      toast({ title: 'Anställd uppdaterad' })
-    } else {
-      const result = await res.json()
-      toast({
-        title: 'Kunde inte uppdatera anställd',
-        description: getErrorMessage(result, { context: 'salary', statusCode: res.status }),
-        variant: 'destructive',
+    setSaving(true)
+    try {
+      const res = await fetch(`/api/salary/employees/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       })
-    }
 
-    setSaving(false)
+      if (res.ok) {
+        const { data } = await res.json()
+        setEmployee(data)
+        toast({ title: 'Anställd uppdaterad' })
+      } else {
+        const result = await res.json()
+        toast({
+          title: 'Kunde inte uppdatera anställd',
+          description: getErrorMessage(result, { context: 'salary', statusCode: res.status }),
+          variant: 'destructive',
+        })
+      }
+    } catch {
+      toast({ title: 'Kunde inte bekräfta ändringarna. Läs om uppgifterna innan du försöker igen.', variant: 'destructive' })
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function handleDeactivate() {
@@ -160,7 +167,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
         )}
       </div>
 
-      <form onSubmit={handleSave} className="space-y-6">
+      <form key={employee.updated_at} onSubmit={handleSave} className="space-y-6">
         {/* Personal info */}
         <Card>
           <CardHeader>
@@ -181,7 +188,7 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
               <div className="space-y-2">
                 <Label htmlFor="email">E-post</Label>
                 <Input id="email" name="email" type="email" defaultValue={employee.email || ''} disabled={!canWrite} />
-                <p className="text-xs text-muted-foreground">Krävs för att skicka lönebesked</p>
+                <p className="text-xs text-muted-foreground">{PAYSLIP_DELIVERY_NOTICE}</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="phone">Telefon</Label>
@@ -371,12 +378,9 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
                 <Input id="bank_account_number" name="bank_account_number" defaultValue={employee.bank_account_number || ''} disabled={!canWrite} />
               </div>
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Krävs innan lönekörning kan godkännas</p>
+            <p className="text-xs text-muted-foreground mt-2">Ange både clearingnummer och kontonummer eller töm båda. Giltiga bankuppgifter krävs innan en lönekörning kan godkännas.</p>
           </CardContent>
         </Card>
-
-        {/* Benefits */}
-        <EmployeeBenefitsPanel employeeId={id} canWrite={canWrite} />
 
         {canWrite && (
           <div className="flex justify-end gap-3">
@@ -390,6 +394,8 @@ export default function EmployeeDetailPage({ params }: { params: Promise<{ id: s
           </div>
         )}
       </form>
+
+      <EmployeeBenefitsPanel key={id} employeeId={id} canWrite={canWrite} />
     </div>
   )
 }

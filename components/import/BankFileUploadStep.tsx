@@ -73,6 +73,7 @@ export default function BankFileUploadStep({
     e.preventDefault()
     setIsDragging(false)
 
+    if (isLoading) return
     const files = e.dataTransfer.files
     if (files.length > 0) {
       const file = files[0]
@@ -82,7 +83,7 @@ export default function BankFileUploadStep({
         onFileSelect(file, formatOverride)
       }
     }
-  }, [onFileSelect, formatOverride])
+  }, [onFileSelect, formatOverride, isLoading])
 
   const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
@@ -115,12 +116,13 @@ export default function BankFileUploadStep({
         <CardContent className="space-y-4">
           {/* Format override */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-            <label className="text-sm font-medium whitespace-nowrap">Bank/format:</label>
+            <label htmlFor="bank-file-format" className="text-sm font-medium whitespace-nowrap">Bank/format</label>
             <Select
+              disabled={isLoading}
               value={formatOverride || 'auto'}
               onValueChange={handleFormatChange}
             >
-              <SelectTrigger className="w-full sm:w-64">
+              <SelectTrigger id="bank-file-format" className="w-full sm:w-64">
                 <SelectValue placeholder="Automatisk identifiering" />
               </SelectTrigger>
               <SelectContent>
@@ -144,7 +146,7 @@ export default function BankFileUploadStep({
           {/* Drop zone */}
           <div
             className={`
-              relative border-2 border-dashed rounded-lg p-8 text-center transition-colors
+              relative focus-within:ring-2 focus-within:ring-ring border-2 border-dashed rounded-lg p-8 text-center transition-colors
               ${isDragging ? 'border-primary bg-primary/5' : 'border-muted-foreground/25'}
               ${error ? 'border-destructive bg-destructive/5' : ''}
               ${isLoading ? 'pointer-events-none opacity-50' : 'cursor-pointer hover:border-primary/50'}
@@ -152,13 +154,13 @@ export default function BankFileUploadStep({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            onClick={() => document.getElementById('bank-file-input')?.click()}
           >
             <input
               id="bank-file-input"
               type="file"
               accept={acceptedExtensions}
-              className="hidden"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              aria-label="Välj bankfil"
               onChange={handleFileInput}
               disabled={isLoading}
             />

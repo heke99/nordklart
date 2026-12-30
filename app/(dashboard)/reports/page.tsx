@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -22,6 +23,8 @@ import { getReport } from '@/lib/reports/catalog'
  */
 export default function ReportsPage() {
   const router = useRouter()
+  const [periodError, setPeriodError] = useState(false)
+  const [periodAttempt, setPeriodAttempt] = useState(0)
   const [selectedPeriod, setSelectedPeriod] = useState('')
   const [isLoadingInit, setIsLoadingInit] = useState(true)
   const { company } = useCompany()
@@ -50,6 +53,8 @@ export default function ReportsPage() {
         title={t('title')}
         action={
           <FiscalYearSelector
+            key={periodAttempt}
+            onLoadError={() => setPeriodError(true)}
             value={selectedPeriod || null}
             onChange={(id) => setSelectedPeriod(id || '')}
             includeAllOption={false}
@@ -59,7 +64,16 @@ export default function ReportsPage() {
         }
       />
 
-      {isLoadingInit ? (
+      {periodError ? (
+        <div role="alert" className="space-y-2">
+          <p>Räkenskapsåren kunde inte hämtas.</p>
+          <Button variant="outline" onClick={() => {
+            setPeriodError(false)
+            setIsLoadingInit(true)
+            setPeriodAttempt((attempt) => attempt + 1)
+          }}>Försök igen</Button>
+        </div>
+      ) : isLoadingInit ? (
         <div className="space-y-6">
           <Skeleton className="h-4 w-40" />
           <Card>

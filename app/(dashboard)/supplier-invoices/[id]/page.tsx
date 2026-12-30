@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import CorrectionChain from '@/components/bookkeeping/CorrectionChain'
+import type { JournalEntry } from '@/types'
 import { useParams, useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
@@ -24,6 +26,25 @@ import { DestructiveConfirmDialog, useDestructiveConfirm } from '@/components/ui
 import AccountCombobox from '@/components/bookkeeping/AccountCombobox'
 import { formatCurrency } from '@/lib/utils'
 import type { SupplierInvoice, SupplierInvoiceItem, SupplierInvoicePayment, BASAccount } from '@/types'
+
+function PaymentCorrections({ id }: { id: string }) {
+  const [chain, setChain] = useState<JournalEntry[] | null>([])
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetch(`/api/bookkeeping/journal-entries/${id}/chain`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error()
+        const { data } = await response.json()
+        if (!controller.signal.aborted && data.chain.length) setChain([data.entry, ...data.chain])
+      })
+      .catch(() => { if (!controller.signal.aborted) setChain(null) })
+    return () => controller.abort()
+  }, [id])
+  if (!chain) return <p>Rättelser kunde inte hämtas. Öppna verifikationen för att kontrollera historiken.</p>
+  if (!chain.length) return null
+  const current = chain.filter(entry => entry.status === 'posted' && !entry.reversed_by_id && !entry.reverses_id)
+  return <CorrectionChain currentEntryId={current.length === 1 ? current[0].id : ''} chain={chain} />
+}
 
 interface EditableLine {
   account_number: string
@@ -76,7 +97,11 @@ export default function SupplierInvoiceDetailPage() {
   const router = useRouter()
   const { toast } = useToast()
   const t = useTranslations('supplier_invoice_detail')
-  const [invoice, setInvoice] = useState<SupplierInvoice | null>(null)
+  type RelatedInvoice = Pick<SupplierInvoice, 'id' | 'supplier_invoice_number' | 'arrival_number'>
+  const [invoice, setInvoice] = useState<(SupplierInvoice & {
+    credited_original?: RelatedInvoice | null
+    credit_notes?: RelatedInvoice[]
+  }) | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isPayDialogOpen, setIsPayDialogOpen] = useState(false)
   const [payTab, setPayTab] = useState<'new' | 'existing'>('new')
@@ -354,15 +379,52 @@ export default function SupplierInvoiceDetailPage() {
     })
     if (!ok) return
     setIsProcessing(true)
-    const res = await fetch(`/api/supplier-invoices/${params.id}/credit`, { method: 'POST' })
-    const result = await res.json()
-    if (!res.ok) {
-      toast({ title: t('credit_failed_title'), description: getErrorMessage(result, { context: 'supplier_invoice' }), variant: 'destructive' })
-    } else {
-      toast({ title: t('credit_success_title') })
-      fetchInvoice()
+    try {
+      const res = await fetch(`/api/supplier-invoices/${params.id}/credit`, { method: 'POST' })
+      const result = await res.json()
+      if (!res.ok) {
+        toast({ title: t('credit_failed_title'), description: getErrorMessage(result, { context: 'supplier_invoice' }), variant: 'destructive' })
+      } else {
+        const description = result.warnings?.map((row: { message: string }) => row.message).join(' ')
+        toast({ title: t('credit_success_title'), description, variant: description ? 'destructive' : 'default' })
+        fetchInvoice()
+      }
+    } catch {
+      toast({ title: t('credit_failed_title'), variant: 'destructive' })
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
+  }
+
+  async function handleCancellation() {
+    const registration = invoice?.registration_journal_entry_id
+    if (!registration || isProcessing) return
+    const ok = await confirmAction({
+      title: t('cancel_registration'),
+      description: t('cancel_registration_description'),
+      confirmLabel: t('cancel_registration'),
+      variant: 'destructive',
+    })
+    if (!ok) return
+    setIsProcessing(true)
+    try {
+      const response = await fetch(`/api/supplier-invoices/${params.id}/cancel`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ registration_journal_entry_id: registration }),
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        toast({ title: t('cancel_registration_failed'), description: getErrorMessage(result, { context: 'supplier_invoice' }), variant: 'destructive' })
+        return
+      }
+      toast({ title: t('status_reversed') })
+      await fetchInvoice()
+    } catch {
+      toast({ title: t('cancel_registration_unknown'), variant: 'destructive' })
+    } finally {
+      setIsProcessing(false)
+    }
   }
 
   async function handleDelete() {
@@ -477,16 +539,23 @@ export default function SupplierInvoiceDetailPage() {
                 {canWrite ? <CheckCircle className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
                 {t('approve')}
               </Button>
-              <Button
-                variant="destructive"
-                size="icon"
-                onClick={handleDelete}
-                disabled={isProcessing || !canWrite}
-                title={!canWrite ? t('viewer_disabled_tooltip') : undefined}
-                aria-label={t('delete_confirm_label')}
-              >
-                {canWrite ? <Trash2 className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-              </Button>
+              {invoice.registration_journal_entry_id ? (
+                <Button variant="outline" onClick={handleCancellation} disabled={isProcessing || !canWrite}>
+                  <Undo2 className="mr-2 h-4 w-4" />
+                  {t('cancel_registration')}
+                </Button>
+              ) : (
+                <Button
+                  variant="destructive"
+                  size="icon"
+                  onClick={handleDelete}
+                  disabled={isProcessing || !canWrite}
+                  title={!canWrite ? t('viewer_disabled_tooltip') : undefined}
+                  aria-label={t('delete_confirm_label')}
+                >
+                  {canWrite ? <Trash2 className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                </Button>
+              )}
             </>
           )}
           {['approved', 'overdue', 'partially_paid'].includes(invoice.status) && (
@@ -526,6 +595,12 @@ export default function SupplierInvoiceDetailPage() {
         </div>
       </div>
 
+      {invoice.credit_notes?.map(note => (
+        <Link key={note.id} href={`/supplier-invoices/${note.id}`} className="block text-primary hover:underline">
+          {t('credit_note_button')} {note.supplier_invoice_number || note.arrival_number}
+        </Link>
+      ))}
+
       {/* Credit note banner — explain why this row has no edit/delete affordances and where to undo */}
       {invoice.is_credit_note && (
         <div className="rounded-lg border bg-muted/40 p-4 flex gap-3 text-sm">
@@ -534,12 +609,12 @@ export default function SupplierInvoiceDetailPage() {
             <p className="font-medium">{t('credit_note_banner_title')}</p>
             <p className="text-muted-foreground">
               {t('credit_note_banner_prefix')}{' '}
-              {(invoice as SupplierInvoice & { credited_original?: { id: string; supplier_invoice_number: string; arrival_number: number } }).credited_original ? (
+              {invoice.credited_original ? (
                 <Link
-                  href={`/supplier-invoices/${(invoice as SupplierInvoice & { credited_original: { id: string; supplier_invoice_number: string; arrival_number: number } }).credited_original.id}`}
+                  href={`/supplier-invoices/${invoice.credited_original.id}`}
                   className="text-primary hover:underline font-medium"
                 >
-                  {t('credit_note_banner_link', { number: (invoice as SupplierInvoice & { credited_original: { id: string; supplier_invoice_number: string; arrival_number: number } }).credited_original.supplier_invoice_number })}
+                  {t('credit_note_banner_link', { number: invoice.credited_original.supplier_invoice_number || invoice.credited_original.arrival_number })}
                 </Link>
               ) : (
                 <span>{t('credit_note_banner_original_fallback')}</span>
@@ -598,6 +673,14 @@ export default function SupplierInvoiceDetailPage() {
             <CardTitle className="text-lg">{t('amounts_title')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
+            {invoice.currency !== 'SEK' && (
+              <p>
+                {invoice.exchange_rate ? `1 ${invoice.currency} = ${invoice.exchange_rate} SEK` : 'Kurs saknas'}
+                {' · '}{invoice.exchange_rate_source === 'riksbanken' ? 'Riksbanken' :
+                  invoice.exchange_rate_source === 'manual' ? 'Manuell kurs' : 'Okänd källa'}
+                {' '}{invoice.exchange_rate_date}
+              </p>
+            )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t('net_excl_vat')}</span>
               <span className="font-mono">{formatAmount(invoice.subtotal)} {invoice.currency}</span>
@@ -772,7 +855,14 @@ export default function SupplierInvoiceDetailPage() {
               </Link>
             </div>
           ) : (
-            <p className="text-muted-foreground">{t('no_registration_voucher')}</p>
+            <p className="text-muted-foreground">
+              {invoice.paid_with_private_funds
+                ? 'Privat betalt utlägg. Kostnaden bokfördes direkt mot ägarens konto.'
+                : 'Ingen separat registreringsverifikation är kopplad.'}
+            </p>
+          )}
+          {invoice.paid_with_private_funds && invoice.payment_journal_entry_id && (
+            <PaymentCorrections key={invoice.payment_journal_entry_id} id={invoice.payment_journal_entry_id} />
           )}
           {invoice.payment_journal_entry_id && (
             <div className="flex justify-between">

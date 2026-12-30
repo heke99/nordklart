@@ -25,6 +25,8 @@ export function BolagsverketRegistrySection({
   const { toast } = useToast()
   const [snapshot, setSnapshot] = useState<BolagsverketSnapshot | null>(null)
   const [diff, setDiff] = useState<BolagsverketDiffRow[]>([])
+  const [readFailed, setReadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [applying, setApplying] = useState(false)
@@ -33,19 +35,20 @@ export function BolagsverketRegistrySection({
     let cancelled = false
     fetch('/api/company-registry/bolagsverket/snapshot')
       .then(async (res) => {
-        if (!res.ok) return null
+        if (!res.ok) throw new Error('snapshot')
         return await res.json() as SnapshotResponse
       })
       .then((payload) => {
         if (cancelled) return
-        setSnapshot(payload?.snapshot ?? null)
+        if (!payload || !('snapshot' in payload)) throw new Error('snapshot')
+        setSnapshot(payload.snapshot)
       })
-      .catch(() => undefined)
+      .catch(() => { if (!cancelled) setReadFailed(true) })
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [])
+  }, [attempt])
 
   async function sync(applySafeFields = false) {
     applySafeFields ? setApplying(true) : setSyncing(true)
@@ -64,7 +67,10 @@ export function BolagsverketRegistrySection({
         throw new Error(details.join(' · '))
       }
 
-      setSnapshot(payload.snapshot ?? null)
+      if (!payload.snapshot || (applySafeFields && !payload.updatedSettings)) {
+        throw new Error('Uppdateringen kunde inte bekräftas.')
+      }
+      setSnapshot(payload.snapshot)
       setDiff(payload.updatedSettings ? [] : payload.diff ?? [])
       if (payload.updatedSettings) onSettingsUpdated?.(payload.updatedSettings)
       toast({
@@ -83,6 +89,16 @@ export function BolagsverketRegistrySection({
     }
   }
 
+  if (readFailed) return (
+    <div role="alert">
+      Registerkopian kunde inte läsas.{' '}
+      <button type="button" className="underline" onClick={() => {
+        setLoading(true)
+        setReadFailed(false)
+        setAttempt(n => n + 1)
+      }}>Läs igen</button>
+    </div>
+  )
   if (loading) return <Skeleton className="h-52 w-full rounded-lg" />
 
   return (

@@ -1,11 +1,16 @@
+import { roundAnnualReportAmount } from './format'
+import { prepareGeneratedNotes, attachAnnualAnnotations, type AnnualAnnotation } from './note-references'
+import { columnProblems } from './k2-integrity'
+import { assessFramework } from './framework-assessment'
+import { k2EquityRatio } from './k2-equity-ratio'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
 import { generateBalanceSheet } from '@/lib/reports/balance-sheet'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { generateKassaflodesanalys } from '@/lib/reports/kassaflodesanalys'
+import { loadPostedDepreciation } from '@/lib/bokslut/assets/posted-depreciation'
 import { listAssets } from '@/lib/bokslut/assets/asset-service'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
-import { LATENT_TAX_DEFAULT_RATE } from '@/lib/bokslut/tax-provision/latent-tax-calculator'
 import { getNarrative, type NarrativeRow } from './narrative-service'
 import { listSignatureRequests } from './signature-service'
 import {
@@ -15,9 +20,10 @@ import {
   buildMateriellaAnlaggningsNot,
   buildUppskjutenSkattNot,
 } from './k3-noter-builder'
-import { buildAnlaggningstillgangarNote } from './anlaggningstillgangar-note'
-import { computeMedelantalAnstallda } from '@/lib/salary/medelantal'
-import { roundOre } from '@/lib/money'
+import { buildAnlaggningstillgangarNote, overlapsPeriod } from './anlaggningstillgangar-note'
+import type { DispositionAmounts } from './disposition'
+import { agmDeadline, disclosureText, eventNote, staffingNote } from './disclosure-checks'
+import { roundOre, sumOre } from '@/lib/money'
 import { YEAR_END_CLOSING_SOURCE_TYPES } from '@/lib/reports/period-account-nets'
 import {
   applyVerifiedComparativeSnapshot,
@@ -28,6 +34,7 @@ import {
   type K2FormalReportModel,
 } from '@/lib/bokslut/formal-report/k2-model'
 import {
+  k3ComparativeProblem,
   loadVerifiedComparativeSnapshot,
   overviewRowFromSnapshot,
   type VerifiedComparativeSnapshot,
@@ -77,7 +84,7 @@ export async function buildArsredovisningData(
       .single(),
     supabase
       .from('company_settings')
-      .select('company_name, org_number, address, entity_type')
+      .select('company_name, org_number, entity_type')
       .eq('company_id', companyId)
       .maybeSingle(),
     // Source-of-truth for entity_type and accounting_framework lives on
@@ -88,7 +95,7 @@ export async function buildArsredovisningData(
       .select('entity_type, accounting_framework')
       .eq('id', companyId)
       .maybeSingle(),
-    fetchAllRows(({ from, to }) =>
+    fetchAllRows<PeriodRow>(({ from, to }) =>
       supabase
         .from('fiscal_periods')
         .select('id, name, period_start, period_end')
@@ -102,24 +109,32 @@ export async function buildArsredovisningData(
     // carry from earlier phases. Caller-supplied overrides (passed in via
     // the second arg) still win, so the API can layer per-request edits on
     // top of the saved baseline if needed.
-    getNarrative(supabase, companyId, fiscalPeriodId).catch(() => null),
+    getNarrative(supabase, companyId, fiscalPeriodId),
   ])
 
   if (periodResult.error || !periodResult.data) {
     throw new Error('Fiscal period not found')
   }
   const period = periodResult.data
+  if (settingsResult.error || companyResult.error) {
+    throw new Error('Kunde inte läsa företagsuppgifter för årsredovisningen.')
+  }
   const settings = settingsResult.data
   const lockedCompanySnapshot = await loadLockedCompanySnapshot(
     supabase,
     companyId,
     fiscalPeriodId,
   )
-  const structuredDisposition = await loadStructuredProfitDisposition(
+  const freeAccounts = balanceSheet.equity_liability_sections.flatMap(section => section.rows)
+    .filter(row => /^209[0-9]$/.test(row.account_number))
+  const premium = sumOre(freeAccounts.filter(row => row.account_number === '2097').map(row => row.amount))
+  const disposition = await loadStructuredProfitDisposition(
     supabase,
     companyId,
     fiscalPeriodId,
+    premium,
   )
+  const structuredDisposition = disposition?.text ?? null
   const companyRow = companyResult.data as
     | { entity_type?: string | null; accounting_framework?: AccountingFramework | null }
     | null
@@ -139,23 +154,22 @@ export async function buildArsredovisningData(
     companyRow?.entity_type
     ?? (settings as { entity_type?: string } | null)?.entity_type
     ?? 'unknown'
-  // K3 is opt-in; only AB ever set it. Default to K2 when not set.
-  const accountingFramework: AccountingFramework =
-    companyRow?.accounting_framework === 'k3' ? 'k3' : 'k2'
+  if (companyRow?.entity_type !== 'aktiebolag') {
+    throw Object.assign(new Error('Den här årsredovisningen stöder endast aktiebolag.'), { code: 'ANNUAL_WRONG_ENTITY' })
+  }
+  const framework = narrative?.report_framework ?? companyRow.accounting_framework
+  if (framework !== 'k2' && framework !== 'k3') {
+    throw Object.assign(new Error('Välj regelverk före årsredovisningen.'), {code:'ANNUAL_FRAMEWORK_REQUIRED'})
+  }
+  const accountingFramework: AccountingFramework = framework
 
-  type AddressShape = { city?: string | null; postal_city?: string | null } | null
-  const addressUnknown = (settings as { address?: AddressShape } | null)?.address ?? null
-  const city =
-    narrative?.report_registered_office
-    ?? lockedCompanySnapshot?.registered_office
-    ?? lockedCompanySnapshot?.city
-    ?? (addressUnknown && (addressUnknown.city ?? addressUnknown.postal_city))
-    ?? null
+  // The postal city and the registered office can be different municipalities.
+  const city = narrative?.report_registered_office?.trim() || lockedCompanySnapshot?.registered_office?.trim() || null
 
   // Merge precedence: caller overrides → persisted narrative → boilerplate
   const persistedDescription = narrative?.description ?? undefined
   const persistedEvents = narrative?.important_events ?? undefined
-  const persistedAfterBalance = narrative?.events_after_balance_sheet ?? undefined
+  const persistedAfterBalance = disclosureText(narrative?.events_after_balance_sheet) ?? undefined
   const persistedPriorLegalName = narrative?.prior_legal_name ?? undefined
   const persistedRd = narrative?.resultatdisposition ?? undefined
   const persistedAgmDate = narrative?.agm_date ?? null
@@ -166,7 +180,7 @@ export async function buildArsredovisningData(
     supabase,
     companyId,
     fiscalPeriodId,
-  ).catch(() => [])
+  )
 
   // Comparison figures must come from an established/final/manual verified
   // annual-report snapshot. A live query against the prior ledger would let a
@@ -174,45 +188,43 @@ export async function buildArsredovisningData(
   let verifiedComparative: VerifiedComparativeSnapshot | null = null
   let priorPeriodMeta: ArsredovisningData['prior_period'] = null
   if (period.previous_period_id) {
-    const { data: priorPeriodRow } = await supabase
+    const { data: priorPeriodRow, error: priorError } = await supabase
       .from('fiscal_periods')
       .select('id, name')
       .eq('id', period.previous_period_id)
       .eq('company_id', companyId)
       .maybeSingle()
+    if (priorError) throw priorError
     if (priorPeriodRow) {
       verifiedComparative = await loadVerifiedComparativeSnapshot(
         supabase,
         companyId,
         priorPeriodRow.id as string,
-      ).catch(() => null)
+      )
+      // Only a K2 comparison column can claim verification from this
+      // source. K3 may reuse checked key figures in its overview only.
+      const columnSource = accountingFramework === 'k2' ? verifiedComparative : null
       let verifiedByName: string | null = null
-      if (verifiedComparative?.verified_by) {
+      if (columnSource?.verified_by) {
         const { data: verifierProfile } = await supabase
           .from('profiles')
           .select('full_name')
-          .eq('id', verifiedComparative.verified_by)
+          .eq('id', columnSource.verified_by)
           .maybeSingle()
         verifiedByName = verifierProfile?.full_name?.trim() || null
       }
       priorPeriodMeta = {
         id: priorPeriodRow.id as string,
         name: priorPeriodRow.name as string,
-        source_type: verifiedComparative?.source_type ?? null,
-        source_label: verifiedComparative?.source_label ?? null,
-        verified_at: verifiedComparative?.verified_at ?? null,
+        source_type: columnSource?.source_type ?? null,
+        source_label: columnSource?.source_label ?? null,
+        verified_at: columnSource?.verified_at ?? null,
         verified_by: verifiedByName,
       }
+    } else {
+      throw new Error('Föregående räkenskapsår kunde inte läsas.')
     }
   }
-
-  const flerarsoversikt = await buildFlerarsoversikt(
-    supabase,
-    companyId,
-    fiscalPeriodId,
-    (periodList ?? []) as Array<{ id: string; name: string; period_start: string; period_end: string }>,
-    accountingFramework,
-  )
 
   let egen_kapital_changes = buildEquityChanges(balanceSheet.equity_liability_sections)
   const equityWarnings: string[] = []
@@ -229,6 +241,7 @@ export async function buildArsredovisningData(
           entityType,
           period.period_start,
           period.period_end,
+          balanceSheet.equity_liability_sections,
           narrative,
         )
       : await buildK2Noter(
@@ -237,20 +250,16 @@ export async function buildArsredovisningData(
           entityType,
           period.period_start,
           period.period_end,
+          balanceSheet.equity_liability_sections,
           narrative,
         )
+  noter.push({ number: noter.length + 1, ...eventNote(persistedAfterBalance) })
   const annualReportAnnotations = await loadAnnualReportAnnotations(
     supabase,
     companyId,
     fiscalPeriodId,
   )
-  for (const annotation of annualReportAnnotations) {
-    noter.push({
-      number: noter.length + 1,
-      title: annotation.target_id || 'Övrig upplysning',
-      body: annotation.annotation_text,
-    })
-  }
+  const accountNumbers = new Set<string>()
 
   // Kassaflödesanalys + separate equity-changes statement — K3 only. K2
   // mindre företag is exempt from kassaflödesanalys (BFNAR 2016:10 punkt
@@ -279,12 +288,13 @@ export async function buildArsredovisningData(
         reconciliation: cashFlow.reconciliation,
       }
     } catch (cashFlowErr) {
-      // K3 REQUIRES a kassaflödesanalys (BFNAR 2012:1 / ÅRL). A technical
-      // failure must BLOCK the K3 document (R08) — a seemingly-complete PDF
-      // without the mandatory statement is worse than an error.
+      // Nordklart's K3 draft always includes this statement. Keep technical
+      // failures blocking without treating this product choice as a legal duty.
       throw new Error(
         `Kassaflödesanalysen kunde inte genereras (${cashFlowErr instanceof Error ? cashFlowErr.message : 'okänt fel'}). ` +
-          'K3-årsredovisning kan inte upprättas utan kassaflödesanalys — kontrollera att ingående och utgående saldon på 19xx finns och kör om bokslutet.',
+          'Nordklarts K3-utkast innehåller alltid en kassaflödesanalys. Kontrollera underlaget för likvida medel och försök igen. ' +
+          'Enligt 2 kap. 1 § årsredovisningslagen krävs analysen för större företag och bostadsrättsföreningar. ' +
+          'Valet av K3 medför i sig inget sådant krav för mindre aktiebolag.',
       )
     }
 
@@ -301,6 +311,7 @@ export async function buildArsredovisningData(
   }
 
   let formal_report: K2FormalReportModel | undefined
+  let k3Overview: Omit<FlerarsoversiktRow, 'year'> | undefined
   let resultatrakning: IncomeStatementLine[]
   let balansrakning: ArsredovisningData['balansrakning']
 
@@ -332,6 +343,15 @@ export async function buildArsredovisningData(
     if (presentationError) {
       throw new Error(`Presentationsomklassificeringar kunde inte hämtas: ${presentationError.message}`)
     }
+    // A reclassified account may be split across rows. Do not infer a
+    // destination from its original BAS range in that case.
+    for (const row of currentFull.rows) {
+      if (row.account_number < '3000' && row.closing_debit !== row.closing_credit) accountNumbers.add(row.account_number)
+    }
+    for (const row of currentPreClosing.rows) {
+      if (row.account_number >= '3000' && row.closing_debit !== row.closing_credit) accountNumbers.add(row.account_number)
+    }
+    for (const row of presentationRows ?? []) accountNumbers.delete(String(row.account_number))
     formal_report = applyPresentationReclassifications(
       formal_report,
       (presentationRows ?? []).map((row: {
@@ -350,42 +370,42 @@ export async function buildArsredovisningData(
         reason: String(row.reason),
       })),
     )
+    // A missing link alone does not establish that the business is new.
+    const assessment = narrative?.framework_assessment
+    const firstYear = assessment?.history === 'first' && narrative?.report_framework === 'k2'
+      && assessment.periodStart === period.period_start && assessment.periodEnd === period.period_end
+      && assessFramework(assessment).status === 'eligible' && !period.previous_period_id
+      && periodList.at(-1)?.id === period.id // periods are ordered newest first
     const equityRollforward = await buildK2EquityRollforward(
       supabase,
       companyId,
       fiscalPeriodId,
       formal_report,
+      { firstYear },
     )
     egen_kapital_changes = equityRollforward.rows
     equityWarnings.push(...equityRollforward.warnings)
     resultatrakning = formalIncomeStatementLines(formal_report)
     balansrakning = formalBalanceSheetLines(formal_report)
 
-    // The current flerårsöversikt row must use the exact same classified K2
-    // model as the statements. This prevents an abnormal debtor balance on a
-    // liability account from inflating soliditet or letting the overview use
-    // result after tax instead of result after financial items.
-    const currentOverview = flerarsoversikt.find((row) => row.year === period.name)
-    if (currentOverview) {
-      const totalAssets = formal_report.totals.tillgangar.current
-      const adjustedEquity =
-        formal_report.totals.egetKapital.current
-        + formal_report.totals.obeskattadeReserver.current * (1 - LATENT_TAX_DEFAULT_RATE)
-      currentOverview.net_revenue = Math.round(
-        formal_report.rr.Nettoomsattning?.current ?? 0,
-      )
-      currentOverview.result_after_financial = Math.round(
-        formal_report.totals.resultatEfterFinansiellaPoster.current,
-      )
-      currentOverview.soliditet_pct =
-        totalAssets > 0
-          ? Math.round((adjustedEquity / totalAssets) * 1000) / 10
-          : null
-      currentOverview.data_missing = false
-    }
   } else {
-    resultatrakning = flattenIncomeStatement(incomeStatement)
+    const statement = buildK3IncomeStatement(incomeStatement)
+    resultatrakning = statement.lines
     balansrakning = flattenBalanceSheet(balanceSheet)
+
+    // Use the exact same balance as the K3 draft, including the synthetic
+    // period result before closing. Do not mix in results from earlier open years.
+    const accounts = balanceSheet.equity_liability_sections.flatMap(section => section.rows)
+    const equity = sumOre(accounts
+      .filter(row => row.account_number.startsWith('20') ||
+        (row.account_number === '' && row.account_name === 'Beräknat resultat'))
+      .map(row => row.amount))
+    const reserves = sumOre(accounts.filter(row => row.account_number.startsWith('21')).map(row => row.amount))
+    k3Overview = {
+      net_revenue: roundAnnualReportAmount(statement.netSales),
+      result_after_financial: roundAnnualReportAmount(statement.resultAfterFinancial),
+      soliditet_pct: k2EquityRatio(balanceSheet.total_assets, equity, reserves),
+    }
 
     // K3 comparison figures also require a verified K3 snapshot. The current
     // snapshot schema stores the canonical K2 formal model, so no live prior
@@ -393,8 +413,22 @@ export async function buildArsredovisningData(
     // missing verified K3 comparatives explicitly.
   }
 
+  const orderedNotes = attachAnnualAnnotations(noter, annualReportAnnotations, {
+    formal_report, resultatrakning, balansrakning,
+  }, accountNumbers)
+  const flerarsoversikt = await buildFlerarsoversikt(
+    supabase,
+    companyId,
+    fiscalPeriodId,
+    periodList,
+    accountingFramework,
+    verifiedComparative,
+    formal_report,
+    k3Overview,
+  )
+
   const warnings: string[] = [...noterWarnings, ...equityWarnings]
-  if (priorPeriodMeta && !verifiedComparative) {
+  if (accountingFramework === 'k2' && priorPeriodMeta && !verifiedComparative) {
     warnings.push(
       `Jämförelsetal ${priorPeriodMeta.name} saknar verifierad källa. Importera föregående fastställda årsredovisning eller registrera manuellt verifierade jämförelsetal.`,
     )
@@ -412,14 +446,10 @@ export async function buildArsredovisningData(
     )
   }
   if (entityType === 'aktiebolag' && accountingFramework === 'k3') {
-    // Soliditet now reflects the K3 split (79,4 % equity portion of 21xx is
-    // folded into eget kapital). 18e/f provides the K3 noter, kassaflöde
-    // and separate equity-changes statement so the PDF is now substantively
-    // K3-compliant; we keep a soft notice here so the filer remembers to
-    // verify the document against their specific obligations before sending
-    // to Bolagsverket.
     warnings.push(
-      'Bolaget redovisar enligt K3 (BFNAR 2012:1). Soliditeten är beräknad med 79,4 % av obeskattade reserver inräknat i eget kapital. PDF:en innehåller kassaflödesanalys, förändring av eget kapital och utökade noter — granska innehållet mot er specifika redovisning innan inlämning.',
+      'Bolaget redovisar enligt K3 (BFNAR 2012:1). I soliditeten räknas 79,4 % av obeskattade reserver in i eget kapital. ' +
+        'Nordklarts K3-utkast innehåller kassaflödesanalys, förändring av eget kapital och utökade noter. ' +
+        'Granska uppgifterna och färdigställ årsredovisningen utanför Nordklart.',
     )
   }
   if (entityType === 'unknown') {
@@ -432,7 +462,7 @@ export async function buildArsredovisningData(
       'Datum för årsstämma saknas. Fastställelseintyget i PDF:en lämnas tomt på datumraden tills det fylls i nedan.',
     )
   } else {
-    // ÅRL 8 kap 3 § + ÅRL 7 kap 10 §: AGM must be held after the räkenskapsår
+    // ÅRL 8 kap 3 § + ABL 7 kap. 10 §: AGM must be held after the räkenskapsår
     // ends and within 6 months of period end (för privat AB). A date before
     // period_end is logically impossible; after the deadline is a legally
     // defective fastställelseintyg.
@@ -441,13 +471,10 @@ export async function buildArsredovisningData(
         `Datum för årsstämma (${persistedAgmDate}) ligger på eller före räkenskapsårets slut (${period.period_end}) — fastställelseintyget blir juridiskt felaktigt. Kontrollera datumet.`,
       )
     } else {
-      const periodEndDate = new Date(`${period.period_end}T00:00:00Z`)
-      const deadline = new Date(periodEndDate)
-      deadline.setUTCMonth(deadline.getUTCMonth() + 6)
-      const deadlineIso = deadline.toISOString().slice(0, 10)
+      const deadlineIso = agmDeadline(period.period_end)
       if (persistedAgmDate > deadlineIso) {
         warnings.push(
-          `Datum för årsstämma (${persistedAgmDate}) är efter 6-månadersgränsen (${deadlineIso}). För privat AB ska årsstämman hållas inom 6 månader från räkenskapsårets slut (ÅRL 7 kap 10 §).`,
+          `Datum för årsstämma (${persistedAgmDate}) är efter 6-månadersgränsen (${deadlineIso}). För privat AB ska årsstämman hållas inom 6 månader från räkenskapsårets slut (ABL 7 kap. 10 §).`,
         )
       }
     }
@@ -458,22 +485,23 @@ export async function buildArsredovisningData(
   // a user-persisted narrative exists — the boilerplate below would
   // otherwise be published as a factual statement.
   const unconfirmedDefaults: string[] = []
-  if (overrides.description === undefined && persistedDescription === undefined) {
+  if (!disclosureText(overrides.description ?? persistedDescription)) {
     unconfirmedDefaults.push('description')
   }
-  if (overrides.important_events === undefined && persistedEvents === undefined) {
+  if (!disclosureText(overrides.important_events ?? persistedEvents)) {
     unconfirmedDefaults.push('important_events')
   }
   if (persistedAfterBalance === undefined) {
     unconfirmedDefaults.push('events_after_balance_sheet')
   }
   if (
-    overrides.resultatdisposition === undefined
-    && persistedRd === undefined
-    && structuredDisposition === null
+    !disclosureText(overrides.resultatdisposition ?? persistedRd ?? structuredDisposition)
   ) {
     unconfirmedDefaults.push('resultatdisposition')
   }
+  if (narrative?.long_term_debt_over_five_years == null) unconfirmedDefaults.push('long_term_debt_over_five_years')
+  if (!disclosureText(narrative?.securities_pledged)) unconfirmedDefaults.push('securities_pledged')
+  if (!disclosureText(narrative?.contingent_liabilities)) unconfirmedDefaults.push('contingent_liabilities')
   if (unconfirmedDefaults.length > 0) {
     warnings.push(
       `Förvaltningsberättelsen innehåller obekräftade standardtexter (${unconfirmedDefaults.join(', ')}). ` +
@@ -486,12 +514,13 @@ export async function buildArsredovisningData(
     )
   }
 
-  return {
+  const report: ArsredovisningData = {
     company: {
       name: companyName,
       org_number: orgNumber,
       city,
       prior_legal_name: persistedPriorLegalName ?? null,
+      in_liquidation: narrative?.in_liquidation ?? null,
     },
     fiscal_period: {
       id: period.id,
@@ -500,12 +529,17 @@ export async function buildArsredovisningData(
       period_end: period.period_end,
     },
     accounting_framework: accountingFramework,
+    framework_assessment: narrative?.framework_assessment ?? null,
+    // A company default can seed the draft, but cannot turn unassigned
+    // historical answers into an approved decision for this reporting year.
+    framework_version: narrative?.report_framework ? narrative.framework_version ?? null : null,
     formal_report,
     forvaltningsberattelse: {
       description:
         overrides.description ??
         persistedDescription ??
         '[Verksamhetsbeskrivning saknas – beskriv vad bolaget faktiskt har gjort och hur intäkterna har uppkommit.]',
+      turnover_comment: disclosureText(narrative?.turnover_comment) ?? null,
       important_events:
         overrides.important_events ??
         persistedEvents ??
@@ -521,6 +555,7 @@ export async function buildArsredovisningData(
         persistedRd ??
         structuredDisposition ??
         'Styrelsen föreslår att årets resultat balanseras i ny räkning.',
+      report_date: narrative?.report_date ?? null,
       agm_date: persistedAgmDate,
       agm_accounts_adopted: narrative?.agm_accounts_adopted ?? null,
       agm_result_disposition_decision:
@@ -532,7 +567,7 @@ export async function buildArsredovisningData(
     resultatrakning,
     warnings,
     balansrakning,
-    noter,
+    noter: orderedNotes,
     kassaflodesanalys,
     equity_changes_statement,
     signatures: signatureRequests.map((r) => ({
@@ -545,6 +580,7 @@ export async function buildArsredovisningData(
     })),
     prior_period: priorPeriodMeta,
     unconfirmed_defaults: unconfirmedDefaults,
+    approved_disposition: disposition?.row ?? null,
     disclosures: {
       long_term_debt_over_five_years: narrative?.long_term_debt_over_five_years ?? null,
       securities_pledged: narrative?.securities_pledged ?? null,
@@ -554,6 +590,9 @@ export async function buildArsredovisningData(
       parent_company_city: narrative?.parent_company_city ?? null,
     },
   }
+  const comparisonProblem = k3ComparativeProblem(report)
+  if (comparisonProblem) warnings.push(comparisonProblem.message)
+  return report
 }
 
 interface LockedCompanySnapshot {
@@ -593,7 +632,8 @@ async function loadStructuredProfitDisposition(
   supabase: SupabaseClient,
   companyId: string,
   fiscalPeriodId: string,
-): Promise<string | null> {
+  premium: number,
+): Promise<{text: string, row: DispositionAmounts} | null> {
   try {
     const { data, error } = await supabase
       .from('year_end_profit_dispositions')
@@ -605,7 +645,9 @@ async function loadStructuredProfitDisposition(
       .in('status', ['approved', 'locked'])
       .maybeSingle()
     if (error || !data) return null
-    if (data.narrative_override) return String(data.narrative_override)
+    const { current_year_result, free_equity, proposed_dividend, carried_forward } = data
+    const row = { current_year_result, free_equity, proposed_dividend, carried_forward }
+    if (data.narrative_override) return { text: String(data.narrative_override), row }
 
     type ProposalRow = { amount_per_share: number | null; prudence_assessment: string | null }
     let proposal: ProposalRow | null = null
@@ -619,7 +661,8 @@ async function loadStructuredProfitDisposition(
         .maybeSingle()
       proposal = (row as ProposalRow | null) ?? null
     }
-    return formatProfitDispositionText({
+    const text = formatProfitDispositionText({
+      overkursfond: premium,
       currentYearResult: Number(data.current_year_result) || 0,
       availableFunds: Number(data.free_equity) || 0,
       dividend: Number(data.proposed_dividend) || 0,
@@ -627,6 +670,7 @@ async function loadStructuredProfitDisposition(
       amountPerShare: proposal?.amount_per_share != null ? Number(proposal.amount_per_share) : null,
       boardStatement: proposal?.prudence_assessment ?? null,
     })
+    return { text, row }
   } catch {
     return null
   }
@@ -640,6 +684,7 @@ async function loadStructuredProfitDisposition(
  */
 export function formatProfitDispositionText(p: {
   currentYearResult: number
+  overkursfond?: number
   availableFunds: number
   dividend: number
   carriedForward: number
@@ -648,9 +693,11 @@ export function formatProfitDispositionText(p: {
 }): string {
   const format = (value: number) =>
     new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
-  const retained = roundOre(p.availableFunds - p.currentYearResult)
+  const premium = p.overkursfond ?? 0
+  const retained = roundOre(p.availableFunds - p.currentYearResult - premium)
   const parts = [
     `Till årsstämmans förfogande står följande medel (kr): balanserat resultat ${format(retained)}, ` +
+      (premium ? `fri överkursfond ${format(premium)}, ` : '') +
       `årets resultat ${format(p.currentYearResult)}, totalt ${format(p.availableFunds)}.`,
   ]
   if (p.dividend > 0) {
@@ -671,21 +718,17 @@ async function loadAnnualReportAnnotations(
   supabase: SupabaseClient,
   companyId: string,
   fiscalPeriodId: string,
-): Promise<Array<{ target_id: string | null; annotation_text: string }>> {
-  try {
-    const { data, error } = await supabase
-      .from('year_end_annotations')
-      .select('target_id, annotation_text')
-      .eq('company_id', companyId)
-      .eq('fiscal_period_id', fiscalPeriodId)
-      .eq('visibility', 'annual_report')
-      .is('superseded_at', null)
-      .order('created_at')
-    if (error) throw error
-    return (data ?? []) as Array<{ target_id: string | null; annotation_text: string }>
-  } catch {
-    return []
-  }
+): Promise<AnnualAnnotation[]> {
+  const { data, error } = await supabase
+    .from('year_end_annotations')
+    .select('target_type, target_id, annotation_text')
+    .eq('company_id', companyId)
+    .eq('fiscal_period_id', fiscalPeriodId)
+    .eq('visibility', 'annual_report')
+    .is('superseded_at', null)
+    .order('created_at')
+  if (error) throw error
+  return (data ?? []) as AnnualAnnotation[]
 }
 
 interface PeriodRow {
@@ -695,12 +738,15 @@ interface PeriodRow {
   period_end: string
 }
 
-async function buildFlerarsoversikt(
+export async function buildFlerarsoversikt(
   supabase: SupabaseClient,
   companyId: string,
   currentPeriodId: string,
   allPeriods: PeriodRow[],
   accountingFramework: AccountingFramework,
+  verifiedComparative: VerifiedComparativeSnapshot | null,
+  currentModel?: K2FormalReportModel,
+  k3Overview?: Omit<FlerarsoversiktRow, 'year'>,
 ): Promise<FlerarsoversiktRow[]> {
   // Current year is computed from the current locked ledger. Historical rows
   // are accepted only from a verified annual-report snapshot.
@@ -712,12 +758,21 @@ async function buildFlerarsoversikt(
 
   for (const period of slice) {
     if (period.id !== currentPeriodId) {
-      const snapshot = await loadVerifiedComparativeSnapshot(
-        supabase,
-        companyId,
-        period.id,
-      ).catch(() => null)
-      const verifiedRow = snapshot ? overviewRowFromSnapshot(snapshot, period.name) : null
+      // A replacement snapshot must not change the overview between reads.
+      const snapshot = verifiedComparative?.source_fiscal_period_id === period.id
+        ? verifiedComparative
+        : await loadVerifiedComparativeSnapshot(supabase, companyId, period.id)
+      let verifiedRow = snapshot ? overviewRowFromSnapshot(snapshot, period.name) : null
+      if (verifiedRow) {
+        // The stored model belongs to the source year. Check its figures
+        // even when the new report is a K3 draft after a framework switch.
+        const model = snapshot?.formal_report_snapshot
+        try {
+          if (!model || columnProblems(model, 'current', period.name, verifiedRow).length) verifiedRow = null
+        } catch {
+          verifiedRow = null
+        }
+      }
       rows.push(
         verifiedRow ?? {
           year: period.name,
@@ -730,44 +785,26 @@ async function buildFlerarsoversikt(
       continue
     }
 
-    try {
-      const [incomeStatement, trialBalance] = await Promise.all([
-        generateIncomeStatement(supabase, companyId, period.id),
-        generateTrialBalance(supabase, companyId, period.id),
-      ])
-      const totalAssets = trialBalance.rows
-        .filter((row) => row.account_class === 1)
-        .reduce((sum, row) => sum + (row.closing_debit - row.closing_credit), 0)
-      const baseEquity = trialBalance.rows
-        .filter((row) => row.account_number.startsWith('20'))
-        .reduce((sum, row) => sum + (row.closing_credit - row.closing_debit), 0)
-      let equity = baseEquity
-      if (accountingFramework === 'k3') {
-        const untaxedReserves = trialBalance.rows
-          .filter((row) => row.account_number.startsWith('21'))
-          .reduce((sum, row) => sum + (row.closing_credit - row.closing_debit), 0)
-        equity += untaxedReserves * (1 - LATENT_TAX_DEFAULT_RATE)
-      }
+    if (accountingFramework === 'k2') {
+      if (!currentModel) throw new Error('K2-underlag för flerårsöversikten saknas.')
+      // Reuse the classified statements. A second ledger read can disagree
+      // with the report after a presentation adjustment or concurrent posting.
+      const totals = currentModel.totals
       rows.push({
         year: period.name,
-        net_revenue: Math.round(incomeStatement.total_revenue),
-        result_after_financial: Math.round(
-          incomeStatement.total_revenue
-            - incomeStatement.total_expenses
-            + incomeStatement.total_financial,
-        ),
-        soliditet_pct:
-          totalAssets > 0 ? Math.round((equity / totalAssets) * 1000) / 10 : null,
+        net_revenue: roundAnnualReportAmount(currentModel.rr.Nettoomsattning.current),
+        ...(currentModel.sourceNetRevenue !== undefined && {
+          net_revenue_before_rounding: currentModel.sourceNetRevenue,
+        }),
+        result_after_financial: roundAnnualReportAmount(totals.resultatEfterFinansiellaPoster.current),
+        soliditet_pct: k2EquityRatio(totals.tillgangar.current, totals.egetKapital.current,
+          totals.obeskattadeReserver.current),
+        data_missing: false,
       })
-    } catch {
-      rows.push({
-        year: period.name,
-        net_revenue: 0,
-        result_after_financial: 0,
-        soliditet_pct: null,
-        data_missing: true,
-      })
+      continue
     }
+    if (!k3Overview) throw new Error('K3-underlag för flerårsöversikten saknas.')
+    rows.push({ year: period.name, ...k3Overview })
   }
   return rows
 }
@@ -790,12 +827,36 @@ function buildEquityChanges(sections: BalanceSheetSection[]): EgenKapitalRow[] {
   return equity
 }
 
+function addShareCapitalNote(
+  notes: NoteEntry[],
+  warnings: string[],
+  entityType: string,
+  sections: BalanceSheetSection[],
+) {
+  if (entityType !== 'aktiebolag' && entityType !== 'unknown') return
+  // Only 2081 represents booked share capital. Do not mix in unregistered
+  // increases (2082) or infer the share count from this year's balance.
+  const amount = sections.flatMap(section => section.rows)
+    .find(row => row.account_number === '2081')?.amount
+  if (entityType === 'aktiebolag' && amount && amount > 0) {
+    notes.push({
+      number: notes.length + 1,
+      title: 'Aktiekapital',
+      body: `Bokfört aktiekapital på balansdagen uppgår till ${roundOre(amount).toLocaleString('sv-SE')} kr.`,
+    })
+  }
+  warnings.push(
+    'Kontrollera registrerat aktiekapital, antal aktier och kvotvärde på balansdagen mot bolagets handlingar. Komplettera vid behov i noterna.',
+  )
+}
+
 async function buildK2Noter(
   supabase: SupabaseClient,
   companyId: string,
   entityType: string,
   periodStart: string,
   periodEnd: string,
+  equitySections: BalanceSheetSection[],
   narrative: NarrativeRow | null,
 ): Promise<{ notes: NoteEntry[]; warnings: string[] }> {
   const notes: NoteEntry[] = []
@@ -813,81 +874,40 @@ async function buildK2Noter(
       : 'Årsredovisningen är upprättad i enlighet med Årsredovisningslagen och Bokföringsnämndens allmänna råd.',
   })
 
-  // Note: aktiekapital. K2 punkt 18.x requires AB to disclose share-capital
-  // structure. Read from company_settings when present; surface a warning
-  // when missing so the user knows to fill it in. We also surface the
-  // warning when entityType is 'unknown' since the company may in fact be
-  // an AB the user just hasn't configured yet — staying silent would let
-  // them download an incomplete K2 ÅR without realising.
-  const maybeAb = isAbK2 || entityType === 'unknown'
-  if (maybeAb) {
-    const { data: settings } = await supabase
-      .from('company_settings')
-      .select('aktiekapital, antal_aktier, kvotvarde')
-      .eq('company_id', companyId)
-      .maybeSingle()
-    type AktiekapitalShape = { aktiekapital?: number | null; antal_aktier?: number | null; kvotvarde?: number | null }
-    const ak = settings as AktiekapitalShape | null
-    const aktiekapital = ak?.aktiekapital ?? null
-    const antalAktier = ak?.antal_aktier ?? null
-    const kvotvarde = ak?.kvotvarde ?? null
-    if (aktiekapital || antalAktier) {
-      const parts: string[] = []
-      if (aktiekapital) parts.push(`Aktiekapital: ${aktiekapital.toLocaleString('sv-SE')} kr.`)
-      if (antalAktier) parts.push(`Antal aktier: ${antalAktier.toLocaleString('sv-SE')}.`)
-      if (kvotvarde) parts.push(`Kvotvärde per aktie: ${kvotvarde.toLocaleString('sv-SE')} kr.`)
-      notes.push({
-        number: notes.length + 1,
-        title: 'Aktiekapital',
-        body: parts.join(' '),
-      })
-    } else {
-      // Don't write a "saknas — komplettera" placeholder into the PDF body —
-      // that text would land in the Bolagsverket-filed document as a user-
-      // facing error string and the filing would be K2-non-compliant
-      // (BFNAR 2016:10 punkt 5.4 / ÅRL 5 kap 14 § require the actual
-      // registered amount). Omit the note entirely and surface a warning so
-      // the UI can flag this pre-download.
-      warnings.push(
-        'Aktiekapitalnoten saknas eftersom uppgifter om aktiekapital inte finns i Inställningar → Företag. K2 / ÅRL kräver att noten innehåller registrerat belopp innan inlämning till Bolagsverket.',
-      )
-    }
-  }
+  addShareCapitalNote(notes, warnings, entityType, equitySections)
 
   // Avskrivningstider — derive from asset register (supplementary
   // disclosure; the statutory ÅRL 5:8 § roll-forward follows below).
-  const assets = await listAssets(supabase, companyId)
+  const assets = (await listAssets(supabase, companyId)).filter(asset => overlapsPeriod(asset, periodStart, periodEnd))
+  const posted = await loadPostedDepreciation(supabase, companyId, assets, periodStart, periodEnd)
   if (assets.length > 0) {
-    const byCategory = new Map<string, Set<number>>()
-    for (const a of assets) {
-      if (a.disposed_at) continue
-      const years = Math.round(a.useful_life_months / 12)
-      if (!byCategory.has(a.category)) byCategory.set(a.category, new Set())
-      byCategory.get(a.category)!.add(years)
+    const categoryLabels: Record<string, string> = {
+      immaterial: 'Immateriella anläggningstillgångar',
+      building: 'Byggnader',
+      land_improvement: 'Markanläggningar',
+      machinery: 'Maskiner',
+      equipment: 'Inventarier',
+      vehicle: 'Fordon',
+      computer: 'Datorer',
+      other_tangible: 'Övriga materiella anläggningstillgångar',
     }
-    if (byCategory.size > 0) {
-      const lines: string[] = ['Avskrivningar görs linjärt över bedömd nyttjandeperiod:']
-      const categoryLabels: Record<string, string> = {
-        immaterial: 'Immateriella anläggningstillgångar',
-        building: 'Byggnader',
-        land_improvement: 'Markanläggningar',
-        machinery: 'Maskiner',
-        equipment: 'Inventarier',
-        vehicle: 'Fordon',
-        computer: 'Datorer',
-        other_tangible: 'Övriga materiella anläggningstillgångar',
+    const policies = new Set<string>()
+    for (const asset of assets) {
+      const months = asset.useful_life_months
+      const life = months % 12 === 0 ? `${months / 12} år` : `${months} ${months === 1 ? 'månad' : 'månader'}`
+      const methods = {
+        linear: `linjär avskrivning över ${life}`,
+        declining_balance_30: 'degressiv avskrivning med 30 %',
+        declining_balance_20: 'degressiv avskrivning med 20 %',
+        restvardesavskrivning_25: 'restvärdesavskrivning med 25 %',
       }
-      for (const [cat, yearsSet] of byCategory.entries()) {
-        const yrs = Array.from(yearsSet).sort((a, b) => a - b)
-        const yrsLabel = yrs.length === 1 ? `${yrs[0]} år` : `${yrs[0]}–${yrs[yrs.length - 1]} år`
-        lines.push(`• ${categoryLabels[cat] ?? cat}: ${yrsLabel}`)
-      }
-      notes.push({
-        number: notes.length + 1,
-        title: 'Avskrivningar',
-        body: lines.join('\n'),
-      })
+      policies.add(`• ${categoryLabels[asset.category] ?? asset.category}: ${methods[asset.depreciation_method ?? 'linear']}`)
     }
+    notes.push({
+      number: notes.length + 1,
+      title: 'Avskrivningar',
+      body: [...policies].sort((a, b) => a.localeCompare(b, 'sv')).join('\n'),
+    })
   }
 
   // Anläggningstillgångar roll-forward (ÅRL 5:8 §). Per-category IB →
@@ -898,6 +918,8 @@ async function buildK2Noter(
     noteNumber: notes.length + 1,
     assets: assets.map((a) => ({
       category: a.category,
+      bas_asset_account: a.bas_asset_account,
+      postedDepreciation: posted.get(a.id) ?? { opening: 0, current: 0 },
       acquisition_date: a.acquisition_date,
       acquisition_cost: a.acquisition_cost,
       salvage_value: a.salvage_value,
@@ -915,34 +937,20 @@ async function buildK2Noter(
   // ÅRL 5:20 § requires the note for AB regardless of value — "0" must be
   // disclosed as "Inga anställda". For enskild firma the disclosure is
   // discretionary, so we still skip when medelantal === 0 there.
-  const { data: employeeRows } = await supabase
+  const { data: employeeRows, error: employeeError } = await supabase
     .from('employees')
     .select('employment_start, employment_end, employment_degree')
     .eq('company_id', companyId)
-  const medelantal = computeMedelantalAnstallda(
-    (employeeRows ?? []) as Array<{
-      employment_start: string
-      employment_end: string | null
-      employment_degree: number
-    }>,
-    periodStart,
-    periodEnd,
-  )
-  if (medelantal > 0 || entityType === 'aktiebolag') {
-    notes.push({
-      number: notes.length + 1,
-      title: 'Medelantal anställda',
-      body:
-        medelantal > 0
-          ? `Under räkenskapsåret har medeltalet anställda uppgått till ${medelantal}.`
-          : 'Bolaget har inte haft några anställda under räkenskapsåret.',
-    })
+  if (employeeError) throw employeeError
+  const staff = staffingNote(employeeRows ?? [], periodStart, periodEnd)
+  if (staff.employed || entityType === 'aktiebolag') {
+    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body, staff_average: staff.average })
   }
 
   // Långfristiga skulder förfallande efter mer än fem år (ÅRL 5:13 §).
   // Disclosed amount lives on arsredovisning_narratives as a manual entry;
   // loan-maturity data isn't tagged in journal lines so we can't derive it.
-  // A null/zero value defaults to "Inga." per Swedish ÅR convention.
+  // An explicit zero confirms that no such debt exists.
   const longTermDebtAmount = narrative?.long_term_debt_over_five_years ?? null
   notes.push({
     number: notes.length + 1,
@@ -950,6 +958,7 @@ async function buildK2Noter(
     body:
       longTermDebtAmount && longTermDebtAmount > 0
         ? `Av långfristiga skulder förfaller ${longTermDebtAmount.toLocaleString('sv-SE')} kr till betalning senare än fem år efter balansdagen.`
+        : longTermDebtAmount == null ? '[Skulder med mer än fem års löptid har inte verifierats.]'
         : 'Inga skulder förfaller till betalning senare än fem år efter balansdagen.',
   })
 
@@ -959,14 +968,14 @@ async function buildK2Noter(
   notes.push({
     number: notes.length + 1,
     title: 'Ställda säkerheter',
-    body: narrative?.securities_pledged?.trim() || 'Inga.',
+    body: disclosureText(narrative?.securities_pledged) ?? '[Ställda säkerheter har inte verifierats.]',
   })
 
   // Eventualförpliktelser (ÅRL 5:15 §)
   notes.push({
     number: notes.length + 1,
     title: 'Eventualförpliktelser',
-    body: narrative?.contingent_liabilities?.trim() || 'Inga.',
+    body: disclosureText(narrative?.contingent_liabilities) ?? '[Eventualförpliktelser har inte verifierats.]',
   })
 
   // Koncernförhållanden (BFNAR 2016:10 kap. 19). Emitted only when a parent
@@ -985,7 +994,7 @@ async function buildK2Noter(
     })
   }
 
-  return { notes, warnings }
+  return { notes: prepareGeneratedNotes(notes), warnings }
 }
 
 /**
@@ -997,8 +1006,6 @@ async function buildK2Noter(
  *   - Standard K3 placeholders for händelser efter balansdagen +
  *     eventualförpliktelser
  *
- * The aktiekapital note is shared with K2 logic — K3 punkt 18.x also
- * mandates the share-capital disclosure for AB.
  */
 async function buildK3Noter(
   supabase: SupabaseClient,
@@ -1007,6 +1014,7 @@ async function buildK3Noter(
   entityType: string,
   periodStartIso: string,
   periodEndIso: string,
+  equitySections: BalanceSheetSection[],
   narrative: NarrativeRow | null,
 ): Promise<{ notes: NoteEntry[]; warnings: string[] }> {
   const notes: NoteEntry[] = []
@@ -1025,7 +1033,9 @@ async function buildK3Noter(
   // (months elapsed / useful life) which matches what the per-component
   // depreciation engine (computeComponentDepreciation) produces over a year.
   // The fiscal period end is the as-of date for the depreciation snapshot.
-  const assets = (await listAssets(supabase, companyId)) as Asset[]
+  const assets = (await listAssets(supabase, companyId))
+    .filter(asset => overlapsPeriod(asset, periodStartIso, periodEndIso))
+    .map(asset => asset.disposed_at && asset.disposed_at > periodEndIso ? { ...asset, disposed_at: null } : asset)
   const monthsBetween = (fromIso: string, toIso: string): number => {
     const from = new Date(`${fromIso}T00:00:00Z`)
     const to = new Date(`${toIso}T00:00:00Z`)
@@ -1069,41 +1079,7 @@ async function buildK3Noter(
   const hasComponents = anyAssetHasComponents(adaptedAssets)
   notes.push(buildK3RedovisningsPrinciper(hasComponents))
 
-  // 2. Aktiekapital (shared with K2 logic — K3 punkt 18.x mandates the same
-  // disclosure for AB).
-  const isAb = entityType === 'aktiebolag'
-  const maybeAb = isAb || entityType === 'unknown'
-  if (maybeAb) {
-    const { data: settings } = await supabase
-      .from('company_settings')
-      .select('aktiekapital, antal_aktier, kvotvarde')
-      .eq('company_id', companyId)
-      .maybeSingle()
-    type AktiekapitalShape = {
-      aktiekapital?: number | null
-      antal_aktier?: number | null
-      kvotvarde?: number | null
-    }
-    const ak = settings as AktiekapitalShape | null
-    const aktiekapital = ak?.aktiekapital ?? null
-    const antalAktier = ak?.antal_aktier ?? null
-    const kvotvarde = ak?.kvotvarde ?? null
-    if (aktiekapital || antalAktier) {
-      const parts: string[] = []
-      if (aktiekapital) parts.push(`Aktiekapital: ${aktiekapital.toLocaleString('sv-SE')} kr.`)
-      if (antalAktier) parts.push(`Antal aktier: ${antalAktier.toLocaleString('sv-SE')}.`)
-      if (kvotvarde) parts.push(`Kvotvärde per aktie: ${kvotvarde.toLocaleString('sv-SE')} kr.`)
-      notes.push({
-        number: notes.length + 1,
-        title: 'Aktiekapital',
-        body: parts.join(' '),
-      })
-    } else if (isAb) {
-      warnings.push(
-        'Aktiekapitalnoten saknas eftersom uppgifter om aktiekapital inte finns i Inställningar → Företag. K3 / ÅRL kräver att noten innehåller registrerat belopp innan inlämning till Bolagsverket.',
-      )
-    }
-  }
+  addShareCapitalNote(notes, warnings, entityType, equitySections)
 
   // 3. Materiella anläggningstillgångar — with optional per-component
   // breakdown. The note is omitted when no tangible assets exist. Uses the
@@ -1123,6 +1099,7 @@ async function buildK3Noter(
     noteNumber: notes.length + 1,
     assets: assets.map((a) => ({
       category: a.category,
+      bas_asset_account: a.bas_asset_account,
       acquisition_date: a.acquisition_date,
       acquisition_cost: a.acquisition_cost,
       salvage_value: a.salvage_value,
@@ -1176,28 +1153,14 @@ async function buildK3Noter(
   // 5. Medelantal anställda — FTE-weighted average per ÅRL 5:20 §. The note is
   // statutory for AB regardless of value (disclose "0" explicitly); for non-AB
   // entities we still skip when there are no employees.
-  const { data: employeeRows } = await supabase
+  const { data: employeeRows, error: employeeError } = await supabase
     .from('employees')
     .select('employment_start, employment_end, employment_degree')
     .eq('company_id', companyId)
-  const medelantal = computeMedelantalAnstallda(
-    (employeeRows ?? []) as Array<{
-      employment_start: string
-      employment_end: string | null
-      employment_degree: number
-    }>,
-    periodStartIso,
-    periodEndIso,
-  )
-  if (medelantal > 0 || entityType === 'aktiebolag') {
-    notes.push({
-      number: notes.length + 1,
-      title: 'Medelantal anställda',
-      body:
-        medelantal > 0
-          ? `Under räkenskapsåret har medeltalet anställda uppgått till ${medelantal}.`
-          : 'Bolaget har inte haft några anställda under räkenskapsåret.',
-    })
+  if (employeeError) throw employeeError
+  const staff = staffingNote(employeeRows ?? [], periodStartIso, periodEndIso)
+  if (staff.employed || entityType === 'aktiebolag') {
+    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body, staff_average: staff.average })
   }
 
   // 6. Långfristiga skulder förfallande efter mer än fem år (ÅRL 5:13 §).
@@ -1208,6 +1171,7 @@ async function buildK3Noter(
     body:
       longTermDebtAmount && longTermDebtAmount > 0
         ? `Av långfristiga skulder förfaller ${longTermDebtAmount.toLocaleString('sv-SE')} kr till betalning senare än fem år efter balansdagen.`
+        : longTermDebtAmount == null ? '[Skulder med mer än fem års löptid har inte verifierats.]'
         : 'Inga skulder förfaller till betalning senare än fem år efter balansdagen.',
   })
 
@@ -1215,14 +1179,14 @@ async function buildK3Noter(
   notes.push({
     number: notes.length + 1,
     title: 'Eventualförpliktelser',
-    body: narrative?.contingent_liabilities?.trim() || 'Inga.',
+    body: disclosureText(narrative?.contingent_liabilities) ?? '[Eventualförpliktelser har inte verifierats.]',
   })
 
   // 8. Ställda säkerheter (ÅRL 5:14 §).
   notes.push({
     number: notes.length + 1,
     title: 'Ställda säkerheter',
-    body: narrative?.securities_pledged?.trim() || 'Inga.',
+    body: disclosureText(narrative?.securities_pledged) ?? '[Ställda säkerheter har inte verifierats.]',
   })
 
   // 9. Koncernförhållanden (BFNAR 2012:1 kap. 8 — moderföretagets namn,
@@ -1241,14 +1205,7 @@ async function buildK3Noter(
     })
   }
 
-  // 10. Väsentliga händelser efter balansdagen (K3 ch.32)
-  notes.push({
-    number: notes.length + 1,
-    title: 'Väsentliga händelser efter balansdagen',
-    body: 'Inga väsentliga händelser har inträffat efter räkenskapsårets utgång som påverkar bedömningen av företagets ställning och resultat.',
-  })
-
-  return { notes, warnings }
+  return { notes: prepareGeneratedNotes(notes), warnings }
 }
 
 /**
@@ -1415,7 +1372,7 @@ async function buildK3EquityChangesStatement(
   return buildEquityChangesNote({ opening, changes })
 }
 
-function flattenIncomeStatement(is: {
+function buildK3IncomeStatement(is: {
   revenue_sections: IncomeStatementSection[]
   total_revenue: number
   expense_sections: IncomeStatementSection[]
@@ -1423,7 +1380,7 @@ function flattenIncomeStatement(is: {
   financial_sections: IncomeStatementSection[]
   total_financial: number
   net_result: number
-}): IncomeStatementLine[] {
+}): { lines: IncomeStatementLine[]; netSales: number; resultAfterFinancial: number } {
   const lines: IncomeStatementLine[] = []
   for (const s of is.revenue_sections) {
     for (const r of s.rows) {
@@ -1442,67 +1399,26 @@ function flattenIncomeStatement(is: {
     is_total: true,
   })
 
-  // Split financial sections so the RR follows the K2 / ÅRL 3:2 structure:
-  // financial items (80–87) → "Resultat efter finansiella poster" →
-  // bokslutsdispositioner (88) → "Resultat före skatt" → skatt (89) →
-  // "Årets resultat". Without the dispositioner + skatt rows the document
-  // is non-compliant for any AB that posted bolagsskatt or
-  // periodiseringsfond, and the RR doesn't reconcile to BS 2099.
-  const finItems = is.financial_sections.filter(
-    (s) => !/bokslutsdisposition|skatter och årets resultat/i.test(s.title),
-  )
-  const dispositionsSections = is.financial_sections.filter((s) =>
-    /bokslutsdisposition/i.test(s.title),
-  )
-  const skattSections = is.financial_sections.filter((s) =>
-    /skatter och årets resultat/i.test(s.title),
-  )
-  for (const s of finItems) {
-    for (const r of s.rows) {
-      lines.push({ label: `${r.account_number} ${r.account_name}`, amount: r.amount })
+  // BAS 30–37 excludes capitalised work (38) and other operating
+  // income (39). Financial income and expenses exclude appropriations (88)
+  // and tax (89), both of which are included in total_financial.
+  const netSales = sumOre(is.revenue_sections.flatMap(section => section.rows)
+    .filter(row => /^3[0-7]/.test(row.account_number)).map(row => row.amount))
+  const financialRows = is.financial_sections.flatMap(section => section.rows)
+  const append = (prefix: RegExp) => {
+    const rows = financialRows.filter(row => prefix.test(row.account_number))
+    for (const row of rows) {
+      lines.push({ label: `${row.account_number} ${row.account_name}`, amount: row.amount })
     }
+    return sumOre(rows.map(row => row.amount))
   }
-  const finSubtotal = finItems.reduce((sum, s) => sum + s.subtotal, 0)
-  const resAfterFinancial = is.total_revenue - is.total_expenses + finSubtotal
-  lines.push({
-    label: 'Resultat efter finansiella poster',
-    amount: roundOre(resAfterFinancial),
-    is_total: true,
-  })
-
-  if (dispositionsSections.length > 0) {
-    for (const s of dispositionsSections) {
-      for (const r of s.rows) {
-        lines.push({ label: `${r.account_number} ${r.account_name}`, amount: r.amount })
-      }
-    }
-    const dispositionsSubtotal = dispositionsSections.reduce((sum, s) => sum + s.subtotal, 0)
-    lines.push({
-      label: 'Resultat före skatt',
-      amount: roundOre((resAfterFinancial + dispositionsSubtotal)),
-      is_total: true,
-    })
-  } else {
-    // No dispositioner posted — keep the simpler "Resultat före skatt" row
-    // immediately after the finansnetto totals so the RR still has the
-    // pre-tax subtotal expected by ÅRL.
-    lines.push({
-      label: 'Resultat före skatt',
-      amount: roundOre(resAfterFinancial),
-      is_total: true,
-    })
-  }
-
-  if (skattSections.length > 0) {
-    for (const s of skattSections) {
-      for (const r of s.rows) {
-        lines.push({ label: `${r.account_number} ${r.account_name}`, amount: r.amount })
-      }
-    }
-  }
-
+  const resultAfterFinancial = sumOre([is.total_revenue, -is.total_expenses, append(/^8[0-7]/)])
+  lines.push({ label: 'Resultat efter finansiella poster', amount: resultAfterFinancial, is_total: true })
+  const beforeTax = sumOre([resultAfterFinancial, append(/^88/)])
+  lines.push({ label: 'Resultat före skatt', amount: beforeTax, is_total: true })
+  append(/^89/)
   lines.push({ label: 'Årets resultat', amount: is.net_result, is_total: true })
-  return lines
+  return { lines, netSales, resultAfterFinancial }
 }
 
 function flattenBalanceSheet(bs: {

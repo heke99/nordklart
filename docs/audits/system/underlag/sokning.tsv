@@ -1,0 +1,6 @@
+Vy	Status	Förväntat	Utfall
+/customers	FAIL	[true,true]	[true,false]
+/suppliers	FAIL	[true,true]	[true,false]
+/articles	FAIL	[true,true]	[true,false]
+/bookkeeping	FAIL	[60,20]	[0,0]
+/agency/clients	PASS	100	100

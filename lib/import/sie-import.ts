@@ -25,6 +25,7 @@ import {
   stageVouchers,
   buildNextPeriodObLines,
 } from './sie-staging'
+import { checkSieCarryForward } from './sie-continuity'
 import { verifySieKsumma } from './sie-ksumma'
 import {
   calculateFileHash,
@@ -1032,7 +1033,9 @@ export async function finalizeImportRecord(
   companyId: string,
   result: ImportResult,
   fileContent: string,
-  documentation?: MigrationDocumentation
+  documentation?: MigrationDocumentation,
+  verifiedArchivePath?: string,
+  rawFileBytes?: Uint8Array,
 ): Promise<void> {
   // Safety net: if the import ran without errors but didn't actually create
   // any journal entries (no OB entry, no vouchers), refuse to mark it as
@@ -1076,9 +1079,14 @@ export async function finalizeImportRecord(
   let archived = false
   let archiveError: string | null = null
   let storagePath: string | null = null
-  if (result.success) {
+  if (result.success && verifiedArchivePath) {
+    // The web route has re-read the immutable session original, checked
+    // both hashes, and the finalize RPC has linked the import to it.
+    storagePath = verifiedArchivePath
+    archived = true
+  } else if (result.success) {
     storagePath = `${companyId}/${importId}.se`
-    const fileBlob = new Blob([fileContent], { type: 'text/plain' })
+    const fileBlob = new Blob([rawFileBytes ? new Uint8Array(rawFileBytes) : fileContent], { type: 'text/plain' })
     const { error: uploadError } = await supabase.storage
       .from('sie-files')
       .upload(storagePath, fileBlob, { upsert: false })
@@ -1121,7 +1129,7 @@ export async function finalizeImportRecord(
   } else if (finalStatus === 'partial') {
     result.success = false
     result.errors.push(
-      'Importen bokfördes men originalfilen kunde inte arkiveras — status "partial". Försök arkivera igen från importhistoriken.'
+      'Importen bokfördes men originalfilen kunde inte arkiveras — status "partial". Ladda upp samma originalfil igen för att slutföra arkiveringen.'
     )
   }
 }
@@ -1132,32 +1140,27 @@ export async function finalizeImportRecord(
 export async function saveMappings(
   supabase: SupabaseClient,
   companyId: string,
-  mappings: AccountMapping[]
-): Promise<void> {
-  // Filter to only mapped accounts
-  const mappingsToSave = mappings
-    .filter((m) => m.targetAccount)
-    .map((m) => ({
-      company_id: companyId,
-      source_account: m.sourceAccount,
-      source_name: m.sourceName,
-      target_account: m.targetAccount,
-      confidence: m.confidence,
-      match_type: m.matchType,
-    }))
-
-  if (mappingsToSave.length === 0) return
-
-  // Batch upsert in chunks of 100
-  const BATCH_SIZE = 100
-  for (let i = 0; i < mappingsToSave.length; i += BATCH_SIZE) {
-    const batch = mappingsToSave.slice(i, i + BATCH_SIZE)
-    await supabase
-      .from('sie_account_mappings')
-      .upsert(batch, {
-        onConflict: 'company_id,source_account',
-      })
+  mappings: AccountMapping[],
+  userId: string,
+): Promise<number> {
+  const rows = mappings.filter(m => m.targetAccount).map(m => ({
+    user_id: userId,
+    company_id: companyId,
+    source_account: m.sourceAccount,
+    source_name: m.sourceName,
+    target_account: m.targetAccount,
+    confidence: m.confidence,
+    match_type: m.matchType,
+  }))
+  if (rows.length === 0) return 0
+  // One statement prevents a failed later batch leaving a partial save.
+  // Request the exact count instead of depending on PostgREST's row limit.
+  const { count, error } = await supabase.from('sie_account_mappings')
+    .upsert(rows, { onConflict: 'company_id,source_account', count: 'exact' })
+  if (error || count !== rows.length) {
+    throw new Error(error?.message ?? 'Antalet sparade kontomappningar kunde inte verifieras.')
   }
+  return count
 }
 
 /**
@@ -1318,6 +1321,8 @@ export async function executeSIEImport(
     rawFileBytes?: Uint8Array
     /** Durable parse session whose archived original is the execute source. */
     parseSessionId?: string | null
+    /** Supplied only by the server after reading and verifying the original. */
+    verifiedArchivePath?: string
   }
 ): Promise<ImportResult> {
   const result: ImportResult = {
@@ -1440,6 +1445,13 @@ export async function executeSIEImport(
       replacesImportId,
       options.parseSessionId,
     )
+
+    const continuityError = await checkSieCarryForward(supabase, companyId, parsed)
+    if (continuityError) {
+      result.errors.push(continuityError)
+      await finalizeImportRecord(supabase, result.importId, companyId, result, options.fileContent)
+      return result
+    }
 
     // Persist the KSUMMA verification outcome on the import row.
     if (ksummaDeclared !== null) {
@@ -1915,7 +1927,7 @@ export async function executeSIEImport(
 
     // Save account mappings for future use (non-fatal)
     try {
-      await saveMappings(supabase, companyId, mappings)
+      await saveMappings(supabase, companyId, mappings, userId)
     } catch (mappingError) {
       console.error('[sie-import] Failed to save mappings (non-fatal):', mappingError)
       result.warnings.push('Kunde inte spara kontomappningar — påverkar inte importerade data')
@@ -1997,14 +2009,16 @@ export async function executeSIEImport(
       companyId,
       result,
       options.fileContent,
-      documentation
+      documentation,
+      options.parseSessionId ? options.verifiedArchivePath : undefined,
+      options.rawFileBytes,
     )
 
     // Populate counterparty templates from voucher patterns (non-blocking)
     if (result.success && parsed.vouchers.length > 0) {
       try {
         const templateCount = await populateTemplatesFromSieVouchers(
-          supabase, companyId, parsed.vouchers
+          supabase, companyId, parsed.vouchers, { userId }
         )
         if (templateCount > 0) {
           console.info(`[sie-import] ${templateCount} counterparty templates extracted from voucher history`)
@@ -2015,6 +2029,7 @@ export async function executeSIEImport(
     }
 
   } catch (error) {
+    result.success = false
     result.errors.push(
       `Import failed: ${error instanceof Error ? error.message : 'Unknown error'}`
     )

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponse } from '@/lib/errors/get-structured-error'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { registerExportRows } from '@/lib/api/register-list'
 import { textColumn, currencyColumn, integerColumn } from '@/lib/reports/xlsx-export'
 import { buildRegisterExport, parseExportFormat, todayIso } from '@/lib/export/register-export'
 import type { Article } from '@/types'
@@ -29,14 +29,7 @@ export const GET = withRouteContext(
         .eq('company_id', companyId)
         .single()
 
-      const articles = (await fetchAllRows(({ from, to }) => {
-        let query = supabase
-          .from('articles')
-          .select('*')
-          .eq('company_id', companyId)
-        if (!includeInactive) query = query.eq('active', true)
-        return query.order('name', { ascending: true }).range(from, to)
-      })) as unknown as Article[]
+      const articles = await registerExportRows<Article>(supabase, companyId, 'articles', includeInactive)
 
       const { buffer, contentType, filename } = await buildRegisterExport(
         [

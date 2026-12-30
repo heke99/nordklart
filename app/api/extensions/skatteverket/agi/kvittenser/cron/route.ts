@@ -1,3 +1,4 @@
+import { agiReceipts } from '@/lib/salary/agi/receipts'
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -50,7 +51,7 @@ export const GET = withCronContext('cron.skatteverket_agi_kvittenser', async (_r
 
   const { data: pending, error: pendingError } = await supabase
     .from('agi_declarations')
-    .select('id, company_id, salary_run_id, period_year, period_month')
+    .select('id, company_id, salary_run_id, period_year, period_month, is_correction, updated_at')
     .eq('status', 'pending_signature')
     .order('created_at', { ascending: true })
     .limit(100)
@@ -126,7 +127,14 @@ export const GET = withCronContext('cron.skatteverket_agi_kvittenser', async (_r
         throw new Error(kvittRes.error)
       }
 
-      const kvittens = kvittRes.data.kvittenser?.[0]
+      // Do not assume the provider returns only one receipt or sorts it.
+      // Corrections need a signature no older than the pending declaration.
+      const candidates = agiReceipts(kvittRes.data.kvittenser ?? [], arbetsgivare, period, {
+        is_correction: decl.is_correction as boolean,
+        updated_at: decl.updated_at as string,
+      })
+      if (candidates.length > 1) throw new Error('Flera kvittenser kan avse aktuell AGI. Stäm av manuellt.')
+      const kvittens = candidates[0]
       if (!kvittens?.uuidKvittens) {
         stillPending += 1
         itemLog.info('still pending signature', { declarationId, companyId, period })
@@ -155,7 +163,7 @@ export const GET = withCronContext('cron.skatteverket_agi_kvittenser', async (_r
       // full kvittens in response_data so the audit trail (BFL 5 kap 6§,
       // BFNAR 2013:2 kap 8) records the actual BankID signer regardless
       // of who triggered the reconciliation.
-      await supabase
+      const { data: saved, error: saveError } = await supabase
         .from('agi_declarations')
         .update({
           status: 'submitted',
@@ -173,14 +181,14 @@ export const GET = withCronContext('cron.skatteverket_agi_kvittenser', async (_r
           },
         })
         .eq('id', declarationId)
-
-      if (decl.salary_run_id) {
-        await supabase
-          .from('salary_runs')
-          .update({ agi_submitted_at: submittedAt })
-          .eq('id', decl.salary_run_id)
-          .eq('company_id', companyId)
-      }
+        .eq('company_id', companyId)
+        .eq('salary_run_id', decl.salary_run_id)
+        .eq('status', 'pending_signature')
+        .eq('updated_at', decl.updated_at)
+        .select('id').single()
+      // agi_version_and_receipt stamps the linked payroll and deadline in
+      // the same transaction. Never clear pending state on a refused write.
+      if (saveError || !saved) throw new Error('Kunde inte registrera AGI-kvittensen.')
 
       // Clear the locally-cached submission state so the panel doesn't
       // pop a stale "awaiting signature" view if the user revisits.

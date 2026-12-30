@@ -34,6 +34,7 @@ import '@/app/api/v1/companies/[companyId]/compliance/check/route'
 import '@/app/api/v1/companies/[companyId]/fiscal-periods/[id]/lock/route'
 import '@/app/api/v1/companies/[companyId]/fiscal-periods/[id]/close/route'
 import '@/app/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end/route'
+import '@/app/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end/preview/route'
 import '@/app/api/v1/companies/[companyId]/fiscal-periods/[id]/opening-balances/route'
 import '@/app/api/v1/companies/[companyId]/fiscal-periods/[id]/currency-revaluation/route'
 

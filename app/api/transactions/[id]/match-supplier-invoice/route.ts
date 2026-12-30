@@ -1,3 +1,4 @@
+import { supplierPaymentAmounts } from '@/lib/bookkeeping/supplier-payment-lines'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { roundOre } from '@/lib/money'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
@@ -69,12 +70,10 @@ export const POST = withRouteContext(
       return errorResponseFromCode('MATCH_SI_NOT_FOUND', txLog, { requestId })
     }
 
-    const transactionAmount = Math.abs(Number(transaction.amount))
-    const transactionCurrency = transaction.currency ?? 'SEK'
     const invoiceCurrency = invoice.currency ?? 'SEK'
-    const paymentAmount = transactionCurrency === invoiceCurrency
-      ? transactionAmount
-      : Number(invoice.remaining_amount)
+    const amounts = supplierPaymentAmounts(transaction, invoice, validation.data.amount_in_invoice_currency)
+    if (!amounts) return errorResponseFromCode('MATCH_INVOICE_FX_RATE_UNAVAILABLE', txLog, { requestId })
+    const { paymentAmount, bookedSek, bankSek, exchangeRateDifference } = amounts
     if (!committedReplay && paymentAmount > Number(invoice.remaining_amount) + 0.005) {
       return errorResponseFromCode('MATCH_SI_AMOUNT_EXCEEDS_REMAINING', txLog, {
         requestId,
@@ -87,33 +86,6 @@ export const POST = withRouteContext(
         },
       })
     }
-
-    // Rate on the invoice row, if any. `?? 1` would silently treat a missing
-    // rate as parity and book a 25 USD payable as 25 SEK, so the absence is
-    // kept explicit and handled below.
-    const invoiceRate = invoice.exchange_rate != null ? Number(invoice.exchange_rate) : null
-    const bankSek = transactionCurrency === 'SEK'
-      ? transactionAmount
-      : (transaction.amount_sek != null ? Math.abs(Number(transaction.amount_sek)) : null)
-    const bookedSek = invoiceCurrency === 'SEK'
-      ? paymentAmount
-      : invoiceRate != null
-        ? roundOre(paymentAmount * invoiceRate)
-        // No rate on file: the AP-booked SEK cannot be derived, so settle at
-        // what actually left the bank rather than inventing a parity rate.
-        : (bankSek ?? paymentAmount)
-    const actualBankSek = bankSek ?? bookedSek
-    // The residual is the difference between what the payable was booked at and
-    // what actually left the bank, in SEK. Keying it off the INVOICE currency
-    // dropped a real realised difference in the reverse case: a SEK invoice
-    // settled from a foreign-currency account, where amount_sek differs from the
-    // booked amount. Paying a 1 000 SEK payable with a card movement worth
-    // 1 063 SEK is a 63 SEK realised loss that must reach 7960/3960 rather than
-    // vanish. When both sides are SEK the two figures are equal and this is 0,
-    // and the entry builder only emits an FX line for a non-zero difference.
-    // With no rate on file the booked amount IS the bank amount, so there is no
-    // difference to attribute; every other case compares the two directly.
-    const exchangeRateDifference = roundOre(bookedSek - actualBankSek)
 
     const { data: settings } = await supabase
       .from('company_settings')

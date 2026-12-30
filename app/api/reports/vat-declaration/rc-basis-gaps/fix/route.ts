@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { validateBody } from '@/lib/api/validate'
-import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
+import { basisAccountFor, calculateRcGaps } from '@/lib/reports/rc-basis-gaps'
+import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { correctEntry } from '@/lib/core/bookkeeping/storno-service'
 import type { CreateJournalEntryLineInput, JournalEntryLine } from '@/types'
 
@@ -22,42 +23,8 @@ const FixGapSchema = z.object({
   entryId: z.string().uuid(),
   supplierType: SUPPLIER_TYPE,
   supplyType: SERVICE_OR_GOODS,
+  missingBasisAmount: z.number().positive().optional(),
 })
-
-const RC_OUTPUT_ACCOUNTS = new Set(['2614', '2624', '2634'])
-const RATE_BY_OUTPUT: Record<string, number> = {
-  '2614': 0.25,
-  '2624': 0.12,
-  '2634': 0.06,
-}
-
-function pickBasisAccount(
-  outputAccount: string,
-  supplierType: 'eu_business' | 'non_eu_business' | 'swedish_business',
-  supplyType: 'service' | 'goods',
-): { account: string; error?: undefined } | { account?: undefined; error: string } {
-  const rateIdx = outputAccount === '2614' ? 0 : outputAccount === '2624' ? 1 : outputAccount === '2634' ? 2 : -1
-  if (rateIdx < 0) return { error: 'Okänt RC-utgående konto.' }
-
-  // EU services 4535/4536/4537, EU goods 4515/4516/4517,
-  // non-EU services 4531/4532/4533, domestic services 4425/4426/4427,
-  // domestic goods 4415/4416/4417.
-  // Non-EU goods is NOT reverse charge — it's import VAT (ruta 50/60-62 via
-  // 4545-4547), a separate flow that doesn't belong on this correction path.
-  if (supplierType === 'eu_business' && supplyType === 'service') return { account: ['4535', '4536', '4537'][rateIdx] }
-  if (supplierType === 'eu_business' && supplyType === 'goods') return { account: ['4515', '4516', '4517'][rateIdx] }
-  if (supplierType === 'non_eu_business' && supplyType === 'service') return { account: ['4531', '4532', '4533'][rateIdx] }
-  if (supplierType === 'non_eu_business' && supplyType === 'goods') {
-    return {
-      error:
-        'Varor från leverantörer utanför EU hanteras som import (ruta 50/60-62), inte omvänd skattskyldighet. ' +
-        'Korrigera verifikationen manuellt med importmoms på 2615/4545.',
-    }
-  }
-  if (supplierType === 'swedish_business' && supplyType === 'service') return { account: ['4425', '4426', '4427'][rateIdx] }
-  if (supplierType === 'swedish_business' && supplyType === 'goods') return { account: ['4415', '4416', '4417'][rateIdx] }
-  return { error: 'Kunde inte välja basbeloppskonto för angiven leverantörstyp.' }
-}
 
 export const POST = withRouteContext(
   'report.vat_declaration.rc_basis_gaps.fix',
@@ -71,7 +38,7 @@ export const POST = withRouteContext(
     // Fetch the entry + its lines (RLS + explicit company filter)
     const { data: entry, error: fetchErr } = await supabase
       .from('journal_entries')
-      .select('id, status, lines:journal_entry_lines(*)')
+      .select('*, lines:journal_entry_lines(*), line_count:journal_entry_lines(count)')
       .eq('id', entryId)
       .eq('company_id', companyId)
       .single()
@@ -80,55 +47,33 @@ export const POST = withRouteContext(
       return errorResponseFromCode('JOURNAL_ENTRY_NOT_FOUND', log, { requestId, details: { entryId } })
     }
 
-    if (entry.status !== 'posted') {
-      return errorResponseFromCode('JOURNAL_ENTRY_NOT_FOUND', log, {
-        requestId,
-        details: { entryId, reason: `entry is ${entry.status}, expected posted` },
-      })
+    const invalid = (messageSv: string, status = 422) =>
+      errorResponseFromCode('VALIDATION_ERROR', log, { requestId, status, messageSv })
+    const stale = () => invalid('Förslaget är inaktuellt. Hämta momsdeklarationen igen.', 409)
+    if (entry.status !== 'posted') return stale()
+    if (entry.source_type === 'opening_balance' || entry.reverses_id) {
+      return invalid('Ingående balans och stornorader kan inte rättas här.')
     }
 
     const originalLines = (entry.lines as JournalEntryLine[]) || []
-
-    // Identify the RC output account and amount (sum across multiple lines if any)
-    let outputAccount: string | null = null
-    let outputAmount = 0
-    for (const line of originalLines) {
-      if (RC_OUTPUT_ACCOUNTS.has(line.account_number)) {
-        const net = (Number(line.credit_amount) || 0) - (Number(line.debit_amount) || 0)
-        if (net > 0) {
-          if (outputAccount && outputAccount !== line.account_number) {
-            return errorResponseFromCode('VAT_REPORT_GENERATION_FAILED', log, {
-              requestId,
-              details: {
-                reason: 'Verifikationen har RC-moms på flera räntesatser. Korrigera manuellt.',
-              },
-            })
-          }
-          outputAccount = line.account_number
-          outputAmount += net
-        }
-      }
+    if (originalLines.length !== entry.line_count?.[0]?.count) {
+      return invalid('Alla verifikationsrader kunde inte läsas. Korrigera manuellt.')
     }
-
-    if (!outputAccount || outputAmount <= 0) {
-      return errorResponseFromCode('VAT_REPORT_GENERATION_FAILED', log, {
-        requestId,
-        details: { reason: 'Ingen RC-utgående moms hittades i verifikationen.' },
-      })
+    const [gap] = calculateRcGaps(originalLines)
+    if (!gap) return stale()
+    if (gap.manualReason) return invalid(gap.manualReason)
+    const basisAccount = basisAccountFor(gap.rcOutputAccount, supplierType, supplyType)
+    if (!basisAccount) {
+      return invalid('Varor från leverantörer utanför EU hanteras som import. Korrigera verifikationen manuellt.')
     }
-
-    const rate = RATE_BY_OUTPUT[outputAccount]
-    const pick = pickBasisAccount(outputAccount, supplierType, supplyType)
-    if (!pick.account) {
-      return errorResponseFromCode('VAT_REPORT_GENERATION_FAILED', log, {
-        requestId,
-        details: { reason: pick.error ?? 'Kunde inte välja basbeloppskonto.' },
-      })
+    if (gap.existingBasisAccount && basisAccount !== gap.existingBasisAccount) {
+      return invalid('Det valda kontot avviker från bokfört underlag. Korrigera verifikationen manuellt.')
     }
-    const basisAccount: string = pick.account
-
-    const basisAmount = Math.round((outputAmount / rate) * 100) / 100
-    const rateLabel = `${Math.round(rate * 100)}%`
+    const basisAmount = gap.missingBasisAmount
+    if (result.data.missingBasisAmount !== undefined && result.data.missingBasisAmount !== basisAmount) {
+      return stale()
+    }
+    const rateLabel = `${gap.rate * 100}%`
 
     // Build corrected lines = original lines + basis pair (44xx debit + 4598 credit)
     const correctedLines: CreateJournalEntryLineInput[] = [
@@ -162,7 +107,7 @@ export const POST = withRouteContext(
     ]
 
     try {
-      const correction = await correctEntry(supabase, companyId, user.id, entryId, correctedLines)
+      const correction = await correctEntry(supabase, companyId, user.id, entryId, correctedLines, { preloadedOriginal: entry })
       return NextResponse.json({
         data: {
           reversalId: correction.reversal.id,
@@ -172,11 +117,7 @@ export const POST = withRouteContext(
         },
       })
     } catch (err) {
-      log.error('rc-basis-gap fix failed', err as Error, { entryId })
-      return errorResponseFromCode('VAT_REPORT_GENERATION_FAILED', log, {
-        requestId,
-        details: { reason: err instanceof Error ? err.message : 'unknown' },
-      })
+      return errorResponse(err, log, { requestId, details: { entryId } })
     }
   },
   { requireWrite: true },

@@ -310,3 +310,26 @@ describe('PATCH /api/agent/memory/[id]', () => {
     expect(response.status).toBe(400)
   })
 })
+
+describe('retry and input boundaries', () => {
+  const requestId = 'c0e0cbf5-cfba-402c-95cb-5405279547ce'
+  const save = (content: string) => POST(createMockRequest('/api/agent/memory', {
+    method: 'POST', body: { content, request_id: requestId },
+  }))
+
+  it('rejects whitespace before insert and update', async () => {
+    expect((await save('    ')).status).toBe(400)
+    expect((await PATCH(createMockRequest('/api/agent/memory/1', {
+      method: 'PATCH', body: { content: '   ' },
+    }), createMockRouteParams({ id: '1' }))).status).toBe(400)
+  })
+  it.each([1999, 2000, 2001])('enforces the 2000 character boundary at %i', async length => {
+    enqueue({ data: { id: 'note' } })
+    expect((await save('x'.repeat(length))).status).toBe(length <= 2000 ? 200 : 400)
+  })
+  it.each(['Anteckning', 'Ändrad text'])('returns only the same active memory on retry for %s', async previous => {
+    enqueue({ error: { code: '23505' } })
+    enqueue({ data: { id: 'note', kind: 'fact', content: previous, source: 'user_taught', source_ref: null, is_active: true } })
+    expect((await save(' Anteckning ')).status).toBe(previous === 'Anteckning' ? 200 : 409)
+  })
+})

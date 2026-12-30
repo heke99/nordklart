@@ -1,3 +1,9 @@
+import { managementEvents } from './management-events'
+import { overviewCells } from './overview'
+import { unnotedSubsequentEvent } from './disclosure-checks'
+import { labelWithNotes } from './note-references'
+import { annualPdfDates, signatureCaption } from './annual-deadlines'
+import { annualIntegrityProblems } from './k2-integrity'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import type { ArsredovisningData, EgenKapitalRow } from './types'
 import { formatAnnualReportAmount, normalizeAnnualReportText } from './format'
@@ -173,23 +179,18 @@ function PageChrome({
  * vid den ordinarie bolagsstämman…"). Until adoption is recorded the text says
  * so instead of asserting it.
  */
-export function FaststallelseText({ data }: { data: ArsredovisningData }) {
-  const role = clean(data.forvaltningsberattelse.certificate_signer_role) || 'styrelseledamot'
+export function FaststallelseText({ data, dates }: {
+  data: ArsredovisningData
+  dates: ReturnType<typeof annualPdfDates>
+}) {
+  const role = clean(data.forvaltningsberattelse.certificate_signer_role) || '____________________'
   const company = clean(data.company.name)
-  const date = data.forvaltningsberattelse.agm_date ?? '____________________'
-  if (data.forvaltningsberattelse.agm_accounts_adopted !== true) {
-    return (
-      <>
-        Fastställelse på årsstämma har ännu inte registrerats. Intyget kan undertecknas
-        först när årsstämman har fastställt resultaträkningen och balansräkningen.
-      </>
-    )
-  }
+  if (dates.problem) return <>{dates.problem}</>
   return (
     <>
       Undertecknad {role} i {company} intygar att den här kopian av årsredovisningen
       överensstämmer med originalet, och att resultaträkningen och balansräkningen har
-      fastställts på årsstämma den {date}.
+      fastställts på årsstämma den {dates.meeting}.
     </>
   )
 }
@@ -237,14 +238,14 @@ export function ArsredovisningPDF({
   isDraft?: boolean
   draftBlockers?: string[]
 }) {
+  if (!isDraft) {
+    const problems = annualIntegrityProblems(data)
+    if (problems.length) throw new Error(problems.map(problem => problem.message).join(' '))
+  }
+  const events = managementEvents(data.forvaltningsberattelse)
+  const dates = annualPdfDates(data, isDraft)
   const comparison = comparisonSource(data)
   const equityCols = equityColumns(data.forvaltningsberattelse.egen_kapital_changes)
-  const signedDates = data.signatures
-    .map((signature) => signature.signed_at?.slice(0, 10) ?? null)
-    .filter((value): value is string => Boolean(value))
-    .sort()
-  const latestSignatureDate = signedDates.at(-1) ?? null
-
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -260,6 +261,9 @@ export function ArsredovisningPDF({
             <Text style={styles.paragraph}>Tidigare företagsnamn: {clean(data.company.prior_legal_name)}</Text>
           ) : null}
           {data.company.city ? <Text style={styles.paragraph}>Säte: {clean(data.company.city)}</Text> : null}
+          {data.company.in_liquidation === true ? (
+            <Text style={styles.paragraph}>Bolaget är i likvidation.</Text>
+          ) : null}
           {isDraft && draftBlockers.length > 0 ? (
             <View style={{ marginTop: 40 }}>
               <Text style={styles.sectionTitle}>Kvarvarande blockerare</Text>
@@ -279,16 +283,23 @@ export function ArsredovisningPDF({
         <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.description)}</Text>
 
         <Text style={styles.sectionTitle}>Väsentliga händelser under räkenskapsåret</Text>
-        <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.important_events)}</Text>
+        <Text style={styles.paragraph}>{events.events}</Text>
+        {!!events.turnover && (
+          <Text style={styles.paragraph}>{events.turnover}</Text>
+        )}
 
-        <Text style={styles.sectionTitle}>Händelser efter balansdagen</Text>
-        <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.events_after_balance_sheet)}</Text>
+        {unnotedSubsequentEvent(data) && (
+          <>
+            <Text style={styles.sectionTitle}>Händelser efter balansdagen</Text>
+            <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.events_after_balance_sheet)}</Text>
+          </>
+        )}
 
-        {data.forvaltningsberattelse.kontrollbalans_required ? (
+        {events.capital ? (
           <>
             <Text style={styles.sectionTitle}>Kontrollbalansräkning</Text>
             <Text style={styles.paragraph}>
-              Kontrollbalansräkning har upprättats under räkenskapsåret enligt ABL 25 kap.
+              {events.capital}
             </Text>
           </>
         ) : null}
@@ -304,11 +315,7 @@ export function ArsredovisningPDF({
         {data.forvaltningsberattelse.flerarsoversikt.map((row) => (
           <View key={row.year} style={styles.tableRow}>
             <Text style={styles.colLabel}>{clean(row.year)}</Text>
-            <Text style={styles.colAmount}>{row.data_missing ? 'Saknas' : fmt(row.net_revenue)}</Text>
-            <Text style={styles.colAmount}>{row.data_missing ? 'Saknas' : fmt(row.result_after_financial)}</Text>
-            <Text style={styles.colAmount}>
-              {row.data_missing ? 'Saknas' : row.soliditet_pct === null ? '—' : row.soliditet_pct.toFixed(1)}
-            </Text>
+            {overviewCells(row).map((value, i) => <Text key={i} style={styles.colAmount}>{value}</Text>)}
           </View>
         ))}
 
@@ -334,14 +341,14 @@ export function ArsredovisningPDF({
         <PageChrome data={data} isDraft={isDraft} pageLabel="Resultaträkning" />
         <Text style={styles.sectionTitle}>Resultaträkning (kr)</Text>
         {comparison ? <Text style={styles.sourceText}>{comparison}</Text> : null}
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{clean(data.fiscal_period.name)}</Text>
           {data.prior_period ? <Text style={styles.colAmount}>{clean(data.prior_period.name)}</Text> : null}
         </View>
         {data.resultatrakning.map((line, index) => (
-          <View key={`${line.label}-${index}`} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
-            <Text style={styles.colLabel}>{clean(line.label)}</Text>
+          <View key={`${line.label}-${index}`} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+            <Text style={styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>{line.prior_amount == null ? '—' : fmt(line.prior_amount)}</Text>
@@ -354,14 +361,14 @@ export function ArsredovisningPDF({
         <PageChrome data={data} isDraft={isDraft} pageLabel="Balansräkning" />
         <Text style={styles.sectionTitle}>Tillgångar (kr)</Text>
         {comparison ? <Text style={styles.sourceText}>{comparison}</Text> : null}
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{clean(data.fiscal_period.period_end)}</Text>
           {data.prior_period ? <Text style={styles.colAmount}>{clean(data.prior_period.name)}</Text> : null}
         </View>
         {data.balansrakning.assets.map((line, index) => (
-          <View key={`${line.label}-${index}`} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
-            <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(line.label)}</Text>
+          <View key={`${line.label}-${index}`} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+            <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>{line.prior_amount == null ? '—' : fmt(line.prior_amount)}</Text>
@@ -380,8 +387,8 @@ export function ArsredovisningPDF({
 
         <Text style={styles.sectionTitle}>Eget kapital och skulder (kr)</Text>
         {data.balansrakning.equity_liabilities.map((line, index) => (
-          <View key={`${line.label}-${index}`} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
-            <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(line.label)}</Text>
+          <View key={`${line.label}-${index}`} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
+            <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>{line.prior_amount == null ? '—' : fmt(line.prior_amount)}</Text>
@@ -419,7 +426,7 @@ export function ArsredovisningPDF({
         <Text style={styles.sectionTitle}>Underskrifter</Text>
         <Text style={styles.paragraph}>
           {data.company.city ? `${clean(data.company.city)}, ` : ''}
-          {latestSignatureDate ?? 'underskriftsdatum saknas'}
+          {dates.report ?? 'årsredovisningens datum saknas'}
         </Text>
         {data.signatures.length > 0 ? (
           data.signatures.map((signature, index) => (
@@ -429,7 +436,7 @@ export function ArsredovisningPDF({
               </View>
               <Text style={{ width: 180 }}>
                 {clean(signature.role)}
-                {signature.signed_at ? ` - signerad ${signature.signed_at.slice(0, 10)}` : ' - ej signerad'}
+                {signatureCaption(signature.status === 'signed' ? signature.signed_at : null, data.fiscal_period.period_end)}
               </Text>
             </View>
           ))
@@ -444,23 +451,23 @@ export function ArsredovisningPDF({
         <PageChrome data={data} isDraft={isDraft} pageLabel="Fastställelseintyg" />
         <Text style={styles.sectionTitle}>Fastställelseintyg</Text>
         <Text style={styles.paragraph}>
-          <FaststallelseText data={data} />
+          <FaststallelseText data={data} dates={dates} />
         </Text>
         <Text style={styles.sectionTitle}>Årsstämmans beslut om resultatdisposition</Text>
         <Text style={styles.paragraph}>
-          {clean(data.forvaltningsberattelse.agm_result_disposition_decision) || 'Årsstämmans beslut har inte registrerats.'}
+          {dates.meeting ? clean(data.forvaltningsberattelse.agm_result_disposition_decision) : 'Beslutet behöver kontrolleras.'}
         </Text>
         <View style={styles.signatureLine}>
           <View style={styles.signatureSlot}>
             <Text>{clean(data.forvaltningsberattelse.certificate_signer_name) || ' '}</Text>
           </View>
           <Text style={{ width: 240 }}>
-            {clean(data.forvaltningsberattelse.certificate_signer_role) || 'Styrelseledamot (närvarande vid stämman)'}
+            {clean(data.forvaltningsberattelse.certificate_signer_role) || 'Roll saknas'}
           </Text>
         </View>
         <Text style={[styles.paragraph, { marginTop: 30, fontSize: 9, color: '#666' }]}>
           {data.company.city ? `${clean(data.company.city)}, ` : ''}
-          datum: {data.forvaltningsberattelse.certificate_signed_at?.slice(0, 10) ?? '____________________'}
+          datum: {dates.certificate ?? '____________________'}
         </Text>
       </Page>
     </Document>

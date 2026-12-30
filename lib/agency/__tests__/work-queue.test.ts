@@ -84,3 +84,14 @@ describe('buildAgencyWorkQueue', () => {
     }
   })
 })
+
+it('F70 uses Swedish calendar days at midday and around midnight', () => {
+  const clients = [row({ next_deadline_at: '2026-07-01' })]
+  for (const now of ['2026-06-30T22:15:00Z', '2026-07-01T12:15:00Z']) {
+    const item = buildAgencyWorkQueue(clients, new Date(now))[0].items[0]
+    expect(item.code).toBe('deadline_imminent')
+    expect(item.label_sv).toBe('Deadline idag (2026-07-01)')
+  }
+  expect(buildAgencyWorkQueue(clients, new Date('2026-07-01T22:00:00Z'))[0].items[0].code).toBe('deadline_overdue')
+  expect(buildAgencyWorkQueue([row({ next_deadline_at: '2026-07-16' })], new Date('2026-07-01T12:00:00Z'))).toEqual([])
+})

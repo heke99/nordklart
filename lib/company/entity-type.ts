@@ -41,8 +41,12 @@ export async function getCompanyEntityType(
     throw new Error(`Företagsformen kunde inte läsas: ${error.message}`)
   }
 
-  const entityType = data?.entity_type
-  if (!entityType || !VALID_ENTITY_TYPES.has(entityType)) {
+  return companyEntityTypeFromRow(companyId, data?.entity_type)
+}
+
+/** Reuse the canonical companies row when the caller already read it. */
+export function companyEntityTypeFromRow(companyId: string, entityType: unknown): EntityType {
+  if (typeof entityType !== 'string' || !VALID_ENTITY_TYPES.has(entityType)) {
     throw new EntityTypeMissingError(companyId)
   }
 

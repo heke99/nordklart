@@ -27,7 +27,7 @@ export const DELETE = withRouteContext<{ params: Promise<{ id: string }> }>(
 
   const { data: invitation } = await serviceClient
     .from('company_invitations')
-    .select('id, company_id, status')
+    .select('id, company_id, status, token_hash')
     .eq('id', inviteId)
     .eq('company_id', companyId)
     .single()
@@ -40,14 +40,24 @@ export const DELETE = withRouteContext<{ params: Promise<{ id: string }> }>(
     return NextResponse.json({ error: 'Inbjudan är inte väntande.' }, { status: 400 })
   }
 
-  const { error } = await serviceClient
+  // A concurrent acceptance or reissue must survive a stale revoke. Company
+  // invitations reuse the row id, so the pending status alone is insufficient.
+  const { data: revoked, error } = await serviceClient
     .from('company_invitations')
     .update({ status: 'revoked', revoked_by: user.id, revoked_at: new Date().toISOString() })
     .eq('id', inviteId)
     .eq('company_id', companyId)
+    .eq('status', 'pending')
+    .eq('token_hash', invitation.token_hash)
+    .select('id')
+    .maybeSingle()
 
   if (error) {
     return NextResponse.json({ error: 'Kunde inte återkalla inbjudan.' }, { status: 500 })
+  }
+
+  if (!revoked) {
+    return NextResponse.json({ error: 'Inbjudan har redan ändrats. Uppdatera listan.' }, { status: 409 })
   }
 
   return NextResponse.json({ data: { revoked: inviteId } })

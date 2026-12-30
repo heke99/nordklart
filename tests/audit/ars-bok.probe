@@ -1,0 +1,82 @@
+// Snapshot probes for Nordklart 1b1bee5. Copy to tests/unit/ars-bok.test.ts
+// in a temporary working tree. Green here means the reported observation repeats.
+import { test, expect, vi } from 'vitest'
+import { GET, POST } from '@/app/api/bookkeeping/fiscal-periods/[id]/bokslutsdispositioner/route'
+import { buildLatentTaxProposal } from '@/lib/bokslut/dispositions-proposal-builder'
+import { computeEfDeclarationPreview } from '@/lib/bokslut/enskild-firma/ef-declaration-preview'
+import { proposeAteforing } from '@/lib/bokslut/reserves/periodiseringsfond-service'
+import { valueInventory } from '@/lib/bokslut/inventory/inventory-valuation'
+const scenario = vi.hoisted(() => ({ expense: '6072', amount: 10000, profit: 100000 }))
+vi.mock('@/lib/api/with-route-context',()=>({withRouteContext:(_op,handler)=>handler}))
+vi.mock('@/lib/year-end/access',()=>({requireYearEndAccess:async()=>({allowed:true})}))
+vi.mock('@/lib/supabase/server',()=>({createServiceClient:()=>({})}))
+vi.mock('@/lib/company/entity-type',()=>({getCompanyEntityType:async()=>'aktiebolag'}))
+vi.mock('@/lib/core/bookkeeping/year-end-staging',()=>({
+ getYearEndRuleset:async()=>({version:'test',corporate_tax_rate:0.206,periodiseringsfond_rate:0.25,slp_rate:0.2426,schablonintakt_rate:0.0196}),
+ listStagedYearEndAdjustments:async()=>[],
+ stageYearEndAdjustments:async(...a)=>a[5],
+}))
+vi.mock('@/lib/bokslut/reserves/periodiseringsfond-service',async(load)=>({
+ ...await load(), listExistingPeriodiseringsfonder:async()=>[],
+}))
+vi.mock('@/lib/reports/income-statement',()=>({generateIncomeStatement:async()=>({net_result:scenario.profit})}))
+vi.mock('@/lib/reports/trial-balance',()=>({generateTrialBalance:async()=>({rows:[
+ ['1930',scenario.profit,0],[scenario.expense,scenario.amount,0],['3001',0,scenario.profit+scenario.amount],
+ ].map(([account_number,d,c])=>({account_number,account_class:Number(account_number[0]),period_debit:d,period_credit:c,closing_debit:d,closing_credit:c}))})}))
+const db = {
+ from(){return this}, select(){return this}, eq(){return this},
+ async single(){return {data:{id:'p',period_start:'2025-01-01',period_end:'2025-12-31',is_closed:false}}},
+ async maybeSingle(){return {data:{accounting_framework:'k2'}}},
+}
+const args = [{companyId:'c',user:{id:'u'},log:{child:()=>console},supabase:db},{params:Promise.resolve({id:'p'})}]
+async function compare(expense:string,amount:number){
+ Object.assign(scenario,{expense,amount,profit:100000})
+ const {data} = await (await GET(null,...args)).json()
+ const items=data.proposals.map(p=>p.kind==='bolagsskatt'?{kind:p.kind,manualAdjustments:{}}:p.kind==='periodiseringsfond_avsattning'?{kind:p.kind,desiredAmount:p.amount}:{kind:p.kind})
+ const resp=await POST(new Request('https://example.invalid/',{method:'POST',body:JSON.stringify({items})}),...args)
+ const saved=await resp.json()
+ return [data.proposals.map(p=>[p.kind,p.amount]),saved.data.staged.map(s=>[s.adjustment_kind,s.calculation_payload.proposal.amount])]
+}
+test('6072, 10 000 kr: default proposal and stage diverge',async()=>{
+ const [get,post]=await compare('6072',10000)
+ expect(get).toEqual([['periodiseringsfond_avsattning',25000],['bolagsskatt',17510]])
+ expect(post).toEqual([['periodiseringsfond_avsattning',25000],['bolagsskatt',15450]])
+})
+test('7410, 100 000 kr: pension tax comes after cap',async()=>{
+ const [get,post]=await compare('7410',100000)
+ expect(get).toEqual(post)
+ expect(get.slice(0,2)).toEqual([['periodiseringsfond_avsattning',25000],['sarskild_loneskatt',24260]])
+ expect((100000-24260)*0.25).toBe(18935)
+})
+test('K3 proposal adds tax without releasing reserve',async()=>{
+ const p=await buildLatentTaxProposal({projectedRows:[{account_number:'2125',closing_credit:100000,closing_debit:0}],taxRate:0.206})
+ expect(p.lines.map(l=>[l.account_number,l.debit_amount,l.credit_amount])).toEqual([['8940',20600,0],['2240',0,20600]])
+})
+test('EF preview default fund and deduction',async()=>{
+ scenario.profit=100000
+ const p=await computeEfDeclarationPreview(db,'c','p',{})
+ expect(p.items.map(i=>[i.ne_ruta,i.amount])).toEqual([['R43',25000],['R30',22500]])
+})
+test('EF preview above available profit',async()=>{
+ scenario.profit=10000
+ const p=await computeEfDeclarationPreview(db,'c','p',{kapitalunderlag:1000000,expansionsfondDesiredChange:50000})
+ expect(p.items.map(i=>[i.ne_ruta,i.amount])).toEqual([['R43',2500],['R30 (avdrag i näringsverksamhet)',85500],['R30',2250],['R34',50000]])
+})
+test('EF negative interest allocation and fund decrease',async()=>{
+ const p=await computeEfDeclarationPreview(db,'c','p',{kapitalunderlag:-1000000,expansionsfondExistingBalance:5000,expansionsfondDesiredChange:-5000})
+ expect(p.items.filter(i=>['rantefordelning_negative','expansionsfond_ateforing'].includes(i.kind)).map(i=>i.ne_ruta)).toEqual(['R30 (tillägg till resultat)','R33'])
+})
+test('No prorating in fund calculator',()=>{
+ expect(proposeAteforing([{balance:100000,opening_balance:100000,must_return_this_year:false}],{schablonintaktRate:0.0196}).schablonintaktAmount).toBe(1960)
+})
+test('97 percent value above net realisable value',()=>{
+ expect(valueInventory({account:'1460',cost:100000,netRealizableValue:60000,method:'alternative_97'}).value).toBe(97000)
+})
+test('Different periods within one invoice apply first match to entire subtotal',async()=>{
+ const {detectPeriodisering}=await import('@/lib/bokslut/accruals/auto-detect')
+ const rows=[{description:'Service 2026-01-01 - 2026-12-31',amount:10000},{description:'Installation 2025-12-01 - 2025-12-31',amount:90000}]
+ const fake={from(table){return {...db,gte(){return this},lte(){return this},in(){return {data:table==='invoices'?[{id:'i',subtotal:100000,invoice_items:rows}]:[]}}}}}
+ expect((await detectPeriodisering(fake,'c','p'))[0].periodisering_amount).toBe(100000)
+ rows.reverse()
+ expect(await detectPeriodisering(fake,'c','p')).toEqual([])
+})

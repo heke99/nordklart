@@ -1,0 +1,15 @@
+försök	phase	stage	status	preferenceSaved	durationMs	inputMs	authMs	companyMs	saveMs	cookieMs	responseMs
+1	finished	save	503	-	77	1	58	13	5	-	0
+2	finished	save	503	-	34	0	15	13	6	-	0
+3	slow	save	-	-	3979	1	1695	1195	1087	-	-
+3	finished	response	200	True	4540	1	1695	1195	1647	1	0
+4	slow	company	-	False	4940	0	1733	3207	-	-	-
+4	finished	response	200	True	5989	0	1733	3462	794	0	0
+5	slow	save	-	-	3513	0	1864	1060	589	-	-
+6	slow	save	-	-	3323	0	1671	1067	585	-	-
+5	finished	response	200	True	4230	0	1864	1060	1305	0	0
+6	finished	response	200	True	4043	0	1671	1067	1305	0	0
+7	slow	company	-	False	3797	0	1761	2036	-	-	-
+8	slow	company	-	False	3778	0	1722	2056	-	-	-
+8	finished	response	200	True	4743	0	1722	2239	782	0	0
+7	finished	response	200	True	4772	0	1761	2117	895	0	0

@@ -107,8 +107,10 @@ export function CompanyMembersSection() {
       })
       const data = await res.json()
 
-      if (!res.ok) {
-        toast({ title: data.error, variant: 'destructive' })
+      if (!res.ok || data.data?.status !== 'pending' ||
+        !['submitted', 'development'].includes(data.data?.delivery)) {
+        toast({ title: typeof data.error === 'string' ? data.error : t('members_invite_failed'), variant: 'destructive' })
+        if (data.delivery === 'failed') void fetchMembers()
         return
       }
 
@@ -116,7 +118,7 @@ export function CompanyMembersSection() {
         console.log('[DEV] Company invite URL:', data.data.inviteUrl)
       }
       toast({
-        title: t('members_invite_sent_title'),
+        title: data.data.delivery === 'development' ? t('members_invite_dev_title') : t('members_invite_sent_title'),
         description: data.data.inviteUrl
           ? t('members_invite_sent_dev_url')
           : t('members_invite_sent_description', { email }),
@@ -214,8 +216,8 @@ export function CompanyMembersSection() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleInvite} className="flex gap-3">
-              <div className="flex-1">
+            <form onSubmit={handleInvite} className="flex flex-col gap-3 md:flex-row">
+              <div className="min-w-0 flex-1">
                 <Label htmlFor="company-invite-email" className="sr-only">{t('members_invite_email_label')}</Label>
                 <Input
                   id="company-invite-email"
@@ -228,7 +230,7 @@ export function CompanyMembersSection() {
                 />
               </div>
               <Select value={inviteRole} onValueChange={setInviteRole}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger aria-label={t('members_invite_role')} className="w-full md:w-[170px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -380,6 +382,7 @@ export function CompanyMembersSection() {
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    aria-label={t('members_remove_label', { email: member.email })}
                     onClick={() => handleRemoveMember(member.id)}
                     disabled={removingId === member.id}
                   >
@@ -415,7 +418,7 @@ export function CompanyMembersSection() {
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Clock className="h-3 w-3" />
                         <span>
-                          {t('invitations_expires', { date: formatDateLong(inv.expires_at) })}
+                          {t(new Date(inv.expires_at) <= new Date() ? 'invitations_expired_on' : 'invitations_expires', { date: formatDateLong(inv.expires_at) })}
                         </span>
                       </div>
                     </div>
@@ -429,6 +432,7 @@ export function CompanyMembersSection() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        aria-label={t('members_revoke_label', { email: inv.email })}
                         onClick={() => handleRevokeInvite(inv.id)}
                         disabled={revokingId === inv.id}
                       >

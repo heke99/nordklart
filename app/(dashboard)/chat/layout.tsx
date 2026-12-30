@@ -3,9 +3,20 @@ import { redirect } from 'next/navigation'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
 import ChatSidebar from '@/components/agent/ChatSidebar'
-import { isAiConfigured } from '@/lib/agent/availability'
+import Link from 'next/link'
+import { AI_UNAVAILABLE_MESSAGE_SV, isAiConfigured } from '@/lib/agent/availability'
 
 export const dynamic = 'force-dynamic'
+
+function ChatUnavailable({ message }: { message: string }) {
+  return (
+    <section className="mx-auto max-w-xl p-6">
+      <h1 className="text-xl font-semibold">Chatten är inte tillgänglig</h1>
+      <p className="my-4">{message}</p>
+      <Link href="/app" className="underline">Till översikten</Link>
+    </section>
+  )
+}
 
 // Two-pane chat layout: sidebar with conversations on the left, active
 // conversation (or empty state) in the main panel. Both /chat and /chat/[id]
@@ -26,15 +37,11 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
       .select('is_sandbox')
       .eq('company_id', companyId)
       .maybeSingle()
-    if (!sandbox?.is_sandbox) redirect('/app')
+    if (!sandbox?.is_sandbox) return <ChatUnavailable message={AI_UNAVAILABLE_MESSAGE_SV} />
   }
 
-  // Block the chat surface until the agent is built. Without this a user
-  // who deep-links to /chat (bookmark, ⌘K, "+ Ny" elsewhere) lands on an
-  // empty conversations list with no Anna to talk to. The dashboard at /app
-  // stays available and shows assistant setup as an optional action, so we
-  // forward there instead of duplicating setup UI here.
-  let { data: agent } = await supabase
+  // A stale interview link should explain why chat cannot start.
+  let { data: agent, error: profileError } = await supabase
     .from('agent_profiles')
     .select('verified_at')
     .eq('company_id', companyId)
@@ -56,10 +63,12 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
         .eq('company_id', companyId)
         .maybeSingle()
       agent = refresh.data
+      profileError = refresh.error
     }
   }
 
-  if (!agent?.verified_at) redirect('/app')
+  if (profileError) return <ChatUnavailable message="Assistentprofilen kunde inte läsas. Försök igen senare." />
+  if (!agent?.verified_at) return <ChatUnavailable message="Assistentprofilen behöver bekräftas innan du kan starta en intervju eller chatt." />
 
   const { data: conversations } = await supabase
     .from('agent_conversations')

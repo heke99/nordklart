@@ -118,6 +118,13 @@ export async function POST() {
     return NextResponse.json({ data: result }, { headers: { 'Cache-Control': 'no-store' } })
   }
 
+  // The compatibility path is only for a not-yet-deployed RPC. A write
+  // error must remain visible and must not trigger a second mutation.
+  if (!error || !['PGRST202', '42883'].includes(error.code)) {
+    log.error('Onboarding RPC failed', { code: error?.code })
+    return NextResponse.json({ error: 'Kunde inte spara arbetsytan. Försök igen.' }, { status: 503 })
+  }
+
   // The accounting workspace is already provisioned before this optional
   // completion step. Do not strand a user on onboarding if a staged database
   // rollout has not exposed the RPC yet; persist the state best-effort and
@@ -130,6 +137,7 @@ export async function POST() {
     })
   }
 
+  if (!persisted) return NextResponse.json({ error: 'Kunde inte spara arbetsytan. Försök igen.' }, { status: 503 })
   return NextResponse.json({
     data: {
       company_id: companyId,

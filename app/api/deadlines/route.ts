@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { validateBody } from '@/lib/api/validate'
+import { getAutomaticStatus } from '@/lib/deadlines/status-engine'
 import { CreateDeadlineSchema } from '@/lib/api/schemas'
 
 /**
@@ -81,6 +82,12 @@ export const POST = withRouteContext(
       priority: body.priority || 'normal',
       customer_id: body.customer_id || null,
       notes: body.notes || null,
+      status: getAutomaticStatus(body.due_date, 'upcoming') ?? 'upcoming',
+      source: 'user',
+      tax_deadline_type: body.tax_deadline_type ?? null,
+      tax_period: body.tax_period ?? null,
+      linked_report_type: body.linked_report_type ?? null,
+      linked_report_period: body.linked_report_period ?? null,
     })
     .select('*, customer:customers(id, name)')
     .single()

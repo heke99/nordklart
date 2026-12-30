@@ -58,17 +58,17 @@ describe('getVatDeductionPercent', () => {
     expect(await getVatDeductionPercent(mockSettingsClient(null), 'c1')).toBe(100)
   })
 
-  it('defaults to 100 for out-of-range values', async () => {
-    expect(await getVatDeductionPercent(mockSettingsClient(120), 'c1')).toBe(100)
-    expect(await getVatDeductionPercent(mockSettingsClient(-5), 'c1')).toBe(100)
+  it('blocks out-of-range values', async () => {
+    await expect(getVatDeductionPercent(mockSettingsClient(120), 'c1')).rejects.toThrow()
+    await expect(getVatDeductionPercent(mockSettingsClient(-5), 'c1')).rejects.toThrow()
   })
 
   it('coerces numeric strings (pg NUMERIC)', async () => {
     expect(await getVatDeductionPercent(mockSettingsClient('75'), 'c1')).toBe(75)
   })
 
-  it('never throws when the client is unusable — returns 100', async () => {
-    expect(await getVatDeductionPercent(null as never, 'c1')).toBe(100)
+  it('blocks booking when the client is unusable', async () => {
+    await expect(getVatDeductionPercent(null as never, 'c1')).rejects.toThrow()
   })
 })
 

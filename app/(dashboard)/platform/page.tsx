@@ -43,7 +43,7 @@ export default async function PlatformPage() {
       eyebrow="Nordklart Plattform"
       title="Nordklart styrs centralt men isolerar varje bolag"
       description="Hantera bolag, byråer, prisplaner, produktåtkomst och drift från en gemensam plattform utan att blanda kunddata mellan bolag."
-      actions={<Button variant={isPlatform ? 'default' : 'secondary'}>{isPlatform ? 'Superadmin aktiv' : PLATFORM_ROLE_LABELS[role]}</Button>}
+      actions={<span role="status" className="text-sm font-medium text-muted-foreground">{isPlatform ? 'Superadmin aktiv' : PLATFORM_ROLE_LABELS[role]}</span>}
     >
       <div className="grid gap-4 md:grid-cols-4">
         <NordklartStatCard label="Bolag" value={companyCount || 0} description="Alla bolag i plattformen." />

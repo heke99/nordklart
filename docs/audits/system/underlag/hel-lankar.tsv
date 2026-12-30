@@ -1,0 +1,306 @@
+Roll	Typ	Mål	Parameternamn	Ankare	Antal	Källvyer	Bedömning	Utfall	Ankarkontroll
+public	local	/	—	—	68	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/register	intent	—	218	17	Parametrar, prövas separat i urval	—	—
+public	local	/om-oss	—	—	55	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/bokforing	—	—	51	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/bokslut	—	—	51	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/bankgiro	—	—	51	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/byra	—	—	51	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/priser	—	—	53	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/boka-demo	—	—	53	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/login	—	—	59	21	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/allmanna-villkor	—	—	46	22	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/prisvillkor	—	—	34	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/integritetspolicy	—	—	46	22	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/personuppgifter	—	—	34	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/personuppgiftsbitradesavtal	—	—	44	22	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/angerratt	—	—	34	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/systemdokumentation	—	—	34	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/cookies	—	—	44	22	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/kontakt	—	—	35	17	samma adress och roll i vyprovet	200 Öppnad	—
+public	mailto:		subject	—	2	1	Utanför appen	—	—
+public	local	/boka-demo	intent	—	4	2	Parametrar, prövas separat i urval	—	—
+public	local	/privacy	—	—	4	2	samma adress och roll i vyprovet	200 Öppnad	—
+public	mailto:		—	—	2	1	Utanför appen	—	—
+public	local	/forgot-password	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/register	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+public	local	/register	intent,plan,plan_version_id,workspace	—	6	1	Parametrar, prövas separat i urval	—	—
+public	local	/register	intent,workspace,plan,plan_version_id	—	6	1	Parametrar, prövas separat i urval	—	—
+public	local	/dpa	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/app	—	—	268	92	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/login	—	—	2	1	lokalt GET, första svar	200	—
+owner	local	/settings/account	—	#main-content	3	2	samma adress och roll i vyprovet	200 Öppnad	3 av 3 på samma sida
+owner	local	/pending	—	—	88	88	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/transactions	—	—	90	86	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/bookkeeping	—	—	92	86	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/invoices	—	—	86	86	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/supplier-invoices	—	—	88	86	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/reports	—	—	120	88	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/skatteverket	—	—	92	86	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/year-end	—	—	88	88	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/billing	feature,return_to	#bankgiro	86	86	Parametrar, prövas separat i urval	—	1 av 1 på samma sida
+owner	local	/extensions	—	—	90	86	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/automation	—	—	86	86	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/agency	—	—	90	88	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings	—	—	88	88	samma adress och roll i vyprovet	200 Omdirigerad	—
+owner	local	/privacy	—	—	3	2	lokalt GET, första svar	200	—
+owner	local	/dpa	—	—	3	2	lokalt GET, första svar	200	—
+owner	local	/settings/backup	—	—	5	4	samma adress och roll i vyprovet	200 Omdirigerad	—
+owner	local	/reports	type	—	3	2	Parametrar, prövas separat i urval	—	—
+owner	local	/agency	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/agency/clients	—	—	8	2	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/deadlines	—	—	2	2	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/team	—	—	2	2	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/agency/clients	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/app	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/onboarding/agent	—	—	2	1	lokalt GET, första svar	200	—
+owner	local	/invoices	status	—	4	2	Parametrar, prövas separat i urval	—	—
+owner	local	/bank-automation	—	—	4	2	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/bookkeeping	missingUnderlag	—	2	1	Parametrar, prövas separat i urval	—	—
+owner	local	/articles	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/articles/[id]	—	—	1000	1	Stickprov, lokalt GET, första svar	200	—
+owner	local	/articles/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/articles	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/assets	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/assets/[id]/dispose	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/assets/[id]/dispose	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/assets	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/automation	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/banking	—	—	22	17	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/integrations	—	—	18	17	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/webhooks	—	—	20	17	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/bank-automation	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bookkeeping	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bookkeeping/year-end	—	—	12	7	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/bookkeeping/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bookkeeping/periodiseringar	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bookkeeping/year-end	—	#main-content	1	1	samma adress och roll i vyprovet	200 Öppnad	1 av 1 på samma sida
+owner	local	/bookkeeping/year-end	period	#main-content	1	1	Parametrar, prövas separat i urval	—	1 av 1 på samma sida
+owner	local	/bookkeeping/year-end/arsredovisning	—	#main-content	2	2	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bookkeeping/year-end/arsredovisning	period	#main-content	1	1	Parametrar, prövas separat i urval	—	1 av 1 på samma sida
+owner	local	/bookkeeping/year-end/historical-support	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bookkeeping/year-end/periodisering	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bookkeeping/year-end/reconciliation	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/customers	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/customers/[id]	—	—	2000	1	Stickprov, lokalt GET, första svar	200	—
+owner	local	/customers/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/customers	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/invoices/[id]	—	—	58	2	Stickprov, lokalt GET, första svar	200	—
+owner	local	/deadlines	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/e/general/nordklart-migration	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/import	mode	—	3	2	Parametrar, prövas separat i urval	—	—
+owner	local	/expenses	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/supplier-invoices/new	paid_with_private_funds	—	4	1	Parametrar, prövas separat i urval	—	—
+owner	local	/supplier-invoices	status	—	2	1	Parametrar, prövas separat i urval	—	—
+owner	local	/supplier-invoices/new	paid_with_private_funds	#main-content	1	1	Parametrar, prövas separat i urval	—	1 av 1 på samma sida
+owner	local	/extensions	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/extensions/general/enable-banking	—	—	4	2	lokalt GET, första svar	200	—
+owner	local	/extensions/general/email	—	—	4	2	lokalt GET, första svar	200	—
+owner	local	/extensions/general/nordklart-migration	—	—	4	2	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/extensions/general/tic	—	—	4	2	lokalt GET, första svar	200	—
+owner	local	/extensions/general/mcp-server	—	—	4	2	lokalt GET, första svar	200	—
+owner	local	/extensions/general/cloud-backup	—	—	4	2	lokalt GET, första svar	200	—
+owner	local	/extensions/general/skatteverket	—	—	4	2	lokalt GET, första svar	200	—
+owner	local	/extensions/general/invoice-inbox	—	—	4	2	lokalt GET, första svar	200	—
+owner	local	/extensions/general/document-extraction	—	—	4	2	lokalt GET, första svar	200	—
+owner	local	/extensions/general	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/extensions/general/nordklart-migration	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/extensions/general	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/e/general/nordklart-migration	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/help	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/docs/arkivplan-mall.md	—	—	2	1	lokalt GET, första svar	200	—
+owner	local	/docs/systemdokumentation-mall.md	—	—	2	1	lokalt GET, första svar	200	—
+owner	https:	www.skatteverket.se	—	—	4	2	Utanför appen	—	—
+owner	https:	www.verksamt.se	—	—	2	1	Utanför appen	—	—
+owner	local	/import	—	#main-content	1	1	samma adress och roll i vyprovet	200 Öppnad	1 av 1 på samma sida
+owner	local	/import	view	#main-content	1	1	Parametrar, prövas separat i urval	—	1 av 1 på samma sida
+owner	local	/invoices	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/invoices/recurring	—	—	5	3	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/invoices/new	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/invoices/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bookkeeping/[id]	—	—	12	2	Stickprov, lokalt GET, första svar	200	—
+owner	local	/invoices/[id]/credit	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/invoices/[id]/credit	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/invoices/[id]/edit	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/invoices/new	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/invoices/recurring	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/invoices/recurring/new	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/invoices/recurring/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/invoices/recurring/new	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/kpi	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/pending	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/receipts	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/import	—	—	4	2	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/e/general/invoice-inbox	—	—	2	1	lokalt GET, första svar	200	—
+owner	local	/expenses/new	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/platform/companies	—	—	2	1	lokalt GET, första svar	200	—
+owner	local	/reports	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/arsredovisning	—	#main-content	1	1	samma adress och roll i vyprovet	200 Öppnad	1 av 1 på samma sida
+owner	local	/reports/balance-sheet	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/balansrapport	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/bank-reconciliation	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/grundbok	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/huvudbok	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/income-statement	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/ink2-declaration	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/kassaflodesanalys	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/kundreskontra	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/ne-declaration	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/periodisk-sammanstallning	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/resultatrapport	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/supplier-ledger	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/trial-balance	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/vat-declaration	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/salary	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/salary/employees	—	—	7	3	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/salary/runs/new	—	—	1	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/salary/runs/[id]	—	—	1	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/salary/employees	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/salary	—	—	8	3	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/salary/employees/new	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/salary/employees/[id]	—	—	4	1	Stickprov, samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/salary/employees/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/salary/employees/new	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/salary/runs/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/salary/runs/[id]/employees/[id]	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/api/salary/runs/[id]/payslips/[id]/pdf	—	—	2	1	API, ingen åtgärd	—	—
+owner	local	/salary/runs/[id]/employees/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/salary/runs/new	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/company	—	—	20	16	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/account	—	—	16	16	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/bookkeeping	—	—	16	16	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/tax	—	—	22	17	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/salary	—	—	16	16	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/invoicing	—	—	16	16	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/templates	—	—	16	16	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/automation	—	—	16	16	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/api	—	—	18	16	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/bankid	—	—	18	16	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/api	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/assistant	—	#main-content	1	1	samma adress och roll i vyprovet	200 Öppnad	1 av 1 på samma sida
+owner	local	/settings/assistant	view	#main-content	1	1	Parametrar, prövas separat i urval	—	1 av 1 på samma sida
+owner	local	/settings/automation	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/bankid	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/banking	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/billing	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/payments/bankgiro	—	—	2	1	samma adress och roll i vyprovet	200 Omdirigerad	—
+owner	local	/settings/bookkeeping	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bookkeeping/year-end/periodisering	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/settings/company	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/integrations	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/bankgiro	—	—	2	1	lokalt GET, första svar	200	—
+owner	local	/settings/invoicing	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/salary	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/tax	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/team	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/templates	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/webhooks	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/docs/api/webhooks	—	—	2	1	lokalt GET, första svar	308	—
+owner	local	/skattekonto	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/skatteverket	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/reports/vat-declaration	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/supplier-invoices	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/supplier-invoices/new	—	—	4	2	samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/suppliers/[id]	—	—	2015	3	Stickprov, samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/supplier-invoices/[id]	—	—	15	2	Stickprov, samma adress och roll i vyprovet	200 Öppnad	—
+owner	local	/supplier-invoices/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/supplier-invoices/new	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/suppliers	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/suppliers/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/transactions	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/year-end	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+owner	local	/settings/billing	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+viewer	local	/app	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+viewer	local	/app	—	—	27	9	samma adress och roll i vyprovet	200 Öppnad	—
+viewer	local	/onboarding/agent	—	—	2	1	lokalt GET, första svar	200	—
+viewer	local	/invoices	status	—	2	1	Parametrar, prövas separat i urval	—	—
+viewer	local	/bank-automation	—	—	2	1	lokalt GET, första svar	200	—
+viewer	local	/transactions	—	—	11	9	samma adress och roll i vyprovet	200 Öppnad	—
+viewer	local	/supplier-invoices	—	—	11	9	lokalt GET, första svar	200	—
+viewer	local	/bookkeeping	missingUnderlag	—	2	1	Parametrar, prövas separat i urval	—	—
+viewer	local	/pending	—	—	9	9	lokalt GET, första svar	200	—
+viewer	local	/bookkeeping	—	—	9	9	samma adress och roll i vyprovet	200 Öppnad	—
+viewer	local	/invoices	—	—	9	9	samma adress och roll i vyprovet	200 Öppnad	—
+viewer	local	/reports	—	—	9	9	samma adress och roll i vyprovet	200 Öppnad	—
+viewer	local	/skatteverket	—	—	9	9	lokalt GET, första svar	200	—
+viewer	local	/year-end	—	—	9	9	lokalt GET, första svar	200	—
+viewer	local	/settings/billing	feature,return_to	#bankgiro	9	9	Parametrar, prövas separat i urval	—	Separat kontroll krävs
+viewer	local	/extensions	—	—	9	9	lokalt GET, första svar	200	—
+viewer	local	/automation	—	—	9	9	lokalt GET, första svar	200	—
+viewer	local	/settings	—	—	9	9	lokalt GET, första svar	200	—
+viewer	local	/articles	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+viewer	local	/articles/[id]	—	—	2000	1	Stickprov, lokalt GET, första svar	200	—
+viewer	local	/bookkeeping	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+viewer	local	/bookkeeping/year-end	—	—	2	1	lokalt GET, första svar	200	—
+viewer	local	/bookkeeping/[id]	—	—	20	1	Stickprov, lokalt GET, första svar	200	—
+viewer	local	/customers	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+viewer	local	/customers/[id]	—	—	2000	1	Stickprov, lokalt GET, första svar	200	—
+viewer	local	/invoices	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+viewer	local	/invoices/recurring	—	—	2	1	lokalt GET, första svar	200	—
+viewer	local	/invoices/[id]	—	—	16	1	Stickprov, lokalt GET, första svar	200	—
+viewer	local	/reports	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+viewer	local	/salary	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+viewer	local	/salary/employees	—	—	2	1	lokalt GET, första svar	200	—
+viewer	local	/salary/runs/[id]	—	—	2	1	lokalt GET, första svar	200	—
+viewer	local	/settings/account	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+viewer	local	/privacy	—	—	2	1	lokalt GET, första svar	200	—
+viewer	local	/dpa	—	—	2	1	lokalt GET, första svar	200	—
+viewer	local	/settings/backup	—	—	2	1	lokalt GET, första svar	200	—
+viewer	local	/reports	type	—	2	1	Parametrar, prövas separat i urval	—	—
+viewer	local	/settings/account	—	—	1	1	samma adress och roll i vyprovet	200 Öppnad	—
+viewer	local	/settings/company	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/bookkeeping	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/tax	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/salary	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/invoicing	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/templates	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/banking	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/automation	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/api	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/webhooks	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/bankid	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/settings/integrations	—	—	1	1	lokalt GET, första svar	200	—
+viewer	local	/transactions	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+viewer	local	/import	—	—	2	1	lokalt GET, första svar	200	—
+new	local	/onboarding	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/app	—	—	26	13	lokalt GET, första svar	200	—
+admin	local	/platform/companies	—	—	4	2	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/price-plans	—	—	17	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/onboarding	—	—	15	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/agency/clients	—	—	2	1	lokalt GET, första svar	200	—
+admin	local	/platform/bank-automation	—	—	15	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/year-end	—	—	15	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/skatteverket	—	—	17	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/bankgiro	—	—	15	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/api-webhooks	—	—	15	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/access	—	—	2	1	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/integrations	—	—	15	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/company-operations	—	—	15	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform	—	—	25	13	samma adress och roll i vyprovet	200 Öppnad	—
+admin	local	/platform/access	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/platform/api-webhooks	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/api/v1/openapi.json	—	—	2	1	API, ingen åtgärd	—	—
+admin	local	/platform/bank-automation	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/bank-automation	—	—	2	1	lokalt GET, första svar	200	—
+admin	local	/platform/bankgiro	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/payments/bankgiro	—	—	2	1	lokalt GET, första svar	307	—
+admin	local	/platform/companies	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/platform/companies/[id]	—	—	300	2	Stickprov, lokalt GET, första svar	200	—
+admin	local	/platform/companies/[id]	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/api/platform/companies/[id]/troubleshooting	—	—	2	1	API, ingen åtgärd	—	—
+admin	local	/bookkeeping/year-end	company_id	—	2	1	Parametrar, prövas separat i urval	—	—
+admin	local	/platform/company-operations	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/platform/integrations	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/settings/bankid	—	—	2	1	lokalt GET, första svar	200	—
+admin	local	/skatteverket	—	—	4	2	lokalt GET, första svar	200	—
+admin	local	/settings/banking	—	—	2	1	lokalt GET, första svar	200	—
+admin	local	/bankgiro	—	—	2	1	lokalt GET, första svar	200	—
+admin	local	/extensions	—	—	16	1	lokalt GET, första svar	200	—
+admin	local	/platform/onboarding	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/onboarding	—	—	2	1	lokalt GET, första svar	200	—
+admin	local	/platform/price-plans	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/platform/skatteverket	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/api/skatteverket/sysorg/status	—	—	2	1	API, ingen åtgärd	—	—
+admin	local	/platform/year-end	—	#main-content	2	1	samma adress och roll i vyprovet	200 Öppnad	2 av 2 på samma sida
+admin	local	/year-end	—	—	2	1	lokalt GET, första svar	200	—

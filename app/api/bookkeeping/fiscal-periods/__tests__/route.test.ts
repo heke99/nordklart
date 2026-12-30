@@ -118,6 +118,18 @@ describe('/api/bookkeeping/fiscal-periods', () => {
     }))
   })
 
+  it('F75 returns the blocking year to the lock and retry action', async () => {
+    const { client } = serviceClient([])
+    const period = {id:'11111111-1111-4111-8111-111111111111', name:'2025', period_start:'2025-01-01', period_end:'2025-12-31'}
+    client.rpc.mockResolvedValueOnce({data:null,error:{message:'PERIOD_CREATE_BLOCKED_BY_OPEN_PERIODS: '+JSON.stringify([period])}})
+    createServiceClientMock.mockReturnValue(client)
+    const response = await POST(new Request('http://localhost/api/bookkeeping/fiscal-periods', {
+      method: 'POST', body: JSON.stringify({}), headers: { 'content-type': 'application/json' },
+    }))
+    expect(response.status).toBe(409)
+    await expect(response.json()).resolves.toMatchObject({error:{details:{blockingPeriods:[period]}}})
+  })
+
   it('fails closed when the resolved role cannot write', async () => {
     const { client } = serviceClient([])
     createServiceClientMock.mockReturnValue(client)

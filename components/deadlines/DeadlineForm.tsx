@@ -115,14 +115,14 @@ export function DeadlineForm({
         completed_at: initialData?.completed_at || null,
         is_auto_generated: false,
         // New tax deadline fields with defaults for user-created deadlines
-        tax_deadline_type: null,
-        tax_period: null,
+        tax_deadline_type: formData.deadline_type === 'tax' ? initialData?.tax_deadline_type ?? null : null,
+        tax_period: formData.deadline_type === 'tax' ? initialData?.tax_period ?? null : null,
         source: 'user',
         reminder_offsets: [14, 7, 1, 0],
         status: 'upcoming',
         status_changed_at: new Date().toISOString(),
-        linked_report_type: null,
-        linked_report_period: null,
+        linked_report_type: formData.deadline_type === 'tax' ? initialData?.linked_report_type ?? null : null,
+        linked_report_period: formData.deadline_type === 'tax' ? initialData?.linked_report_period ?? null : null,
       })
     } finally {
       setIsLoading(false)
@@ -184,12 +184,12 @@ export function DeadlineForm({
           {/* Type and Priority */}
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label>Typ *</Label>
+              <Label htmlFor="deadline-type">Typ *</Label>
               <Select
                 value={formData.deadline_type}
                 onValueChange={(v) => { if (v) updateField('deadline_type', v as DeadlineType) }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="deadline-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -202,12 +202,12 @@ export function DeadlineForm({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Prioritet</Label>
+              <Label htmlFor="deadline-priority">Prioritet</Label>
               <Select
                 value={formData.priority}
                 onValueChange={(v) => { if (v) updateField('priority', v as DeadlinePriority) }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="deadline-priority">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -224,12 +224,12 @@ export function DeadlineForm({
           {/* Customer */}
           {customers.length > 0 && (
             <div className="space-y-2">
-              <Label>Kund (valfritt)</Label>
+              <Label htmlFor="deadline-customer">Kund (valfritt)</Label>
               <Select
                 value={formData.customer_id || 'none'}
                 onValueChange={(v) => { if (v) updateField('customer_id', v === 'none' ? '' : v) }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="deadline-customer">
                   <SelectValue placeholder="Välj kund..." />
                 </SelectTrigger>
                 <SelectContent>

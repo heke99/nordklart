@@ -40,7 +40,7 @@ function pagingSupabase(tables: Record<string, unknown[]>, rpcs: Record<string, 
           : { data: null, error: { message: 'not found' } },
       )
     builder.then = (
-      resolve: (v: { data: unknown[]; error: null }) => unknown,
+      resolve: (v: { data: unknown[]; error: null; count: number }) => unknown,
       reject?: (e: unknown) => unknown,
     ) => {
       void reject
@@ -48,7 +48,7 @@ function pagingSupabase(tables: Record<string, unknown[]>, rpcs: Record<string, 
       state.isRange = false
       state.from = 0
       state.to = PAGE_SIZE - 1
-      return Promise.resolve(resolve({ data: page as unknown[], error: null }))
+      return Promise.resolve(resolve({ data: page as unknown[], error: null, count: rows.length }))
     }
     return builder
   }
@@ -73,6 +73,7 @@ describe('SIE export with 2 500 vouchers (I21)', () => {
       description: `V${i + 1}`,
       status: 'posted',
       source_type: 'manual',
+      line_count: [{ count: 2 }],
       lines: [
         { account_number: '1930', debit_amount: 10, credit_amount: 0, line_description: null },
         { account_number: '3001', debit_amount: 0, credit_amount: 10, line_description: null },
@@ -89,8 +90,8 @@ describe('SIE export with 2 500 vouchers (I21)', () => {
         },
       ],
       chart_of_accounts: [
-        { account_number: '1930', account_name: 'Bank', sru_code: null },
-        { account_number: '3001', account_name: 'Försäljning', sru_code: null },
+        { id: 'bank', account_number: '1930', account_name: 'Bank', sru_code: null },
+        { id: 'revenue', account_number: '3001', account_name: 'Försäljning', sru_code: null },
       ],
       journal_entries: entries,
       cost_centers: [],
@@ -125,9 +126,6 @@ describe('SIE export with 2 500 vouchers (I21)', () => {
       }
       return origFrom(table)
     }
-
-    // The opening-balances helper hits an RPC; stub it to empty.
-    supabase.rpc = () => Promise.resolve({ data: [], error: null })
 
     const sie = await generateSIEExport(supabase, 'c1', {
       fiscal_period_id: 'p1',

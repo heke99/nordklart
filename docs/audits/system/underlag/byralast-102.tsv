@@ -1,0 +1,36 @@
+version	profil	samtidiga	vy	antal	godkända	utfall	p50_ms	p95_ms	max_ms	transaktioner	återställda	temp_byte
+559362cf äldre lista	byrå före delad	250	Kundbolag	250	31	200=10,timeout=209,ok=31	90326	90465	90468	9316	0	0
+559362cf äldre lista	blandad före delad	250	Kundfakturor	50	50	ok=50	16804	23515	27324	4329	0	0
+559362cf äldre lista	blandad före delad	250	Leverantörsfakturor	50	50	ok=50	16935	22208	23491	-	-	-
+559362cf äldre lista	blandad före delad	250	Kontoplan	50	50	ok=50	16760	22196	28123	-	-	-
+559362cf äldre lista	blandad före delad	250	Verifikationer	50	50	ok=50	17917	22248	28075	-	-	-
+559362cf äldre lista	blandad före delad	250	Kundbolag	50	50	ok=50	36807	37085	37116	-	-	-
+559362cf ny lista	byrå efter delad	250	Kundbolag	250	250	ok=250	81396	81932	83959	9909	0	0
+559362cf ny lista	blandad efter delad	250	Kundfakturor	50	50	ok=50	21497	34288	34483	3748	0	0
+559362cf ny lista	blandad efter delad	250	Leverantörsfakturor	50	50	ok=50	21479	34280	34378	-	-	-
+559362cf ny lista	blandad efter delad	250	Kontoplan	50	50	ok=50	21266	34278	34409	-	-	-
+559362cf ny lista	blandad efter delad	250	Verifikationer	50	50	ok=50	21581	34261	34575	-	-	-
+559362cf ny lista	blandad efter delad	250	Kundbolag	50	50	ok=50	25662	37747	37797	-	-	-
+d5cd99ac ny lista	byrå 1	250	Kundbolag	250	250	ok=250	32640	55535	55598	8750	0	0
+d5cd99ac ny lista	blandad 1	250	Kundfakturor	50	50	ok=50	9132	15447	16016	3762	0	0
+d5cd99ac ny lista	blandad 1	250	Leverantörsfakturor	50	50	ok=50	9179	15479	16100	-	-	-
+d5cd99ac ny lista	blandad 1	250	Kontoplan	50	50	ok=50	9140	15627	16097	-	-	-
+d5cd99ac ny lista	blandad 1	250	Verifikationer	50	50	ok=50	9299	15806	16107	-	-	-
+d5cd99ac ny lista	blandad 1	250	Kundbolag	50	50	ok=50	11964	16357	16578	-	-	-
+d5cd99ac ny lista	byrå 2	250	Kundbolag	250	250	ok=250	59003	59746	59821	9672	0	0
+d5cd99ac ny lista	blandad 2	250	Kundfakturor	50	50	ok=50	12717	25104	25509	3526	0	0
+d5cd99ac ny lista	blandad 2	250	Leverantörsfakturor	50	50	ok=50	12727	25043	25408	-	-	-
+d5cd99ac ny lista	blandad 2	250	Kontoplan	50	50	ok=50	12747	25177	25488	-	-	-
+d5cd99ac ny lista	blandad 2	250	Verifikationer	50	50	ok=50	13111	25325	25598	-	-	-
+d5cd99ac ny lista	blandad 2	250	Kundbolag	50	50	ok=50	17801	26138	26154	-	-	-
+d5cd99ac ny lista	byrå 3	250	Kundbolag	250	250	ok=250	64396	64855	64901	9763	0	0
+d5cd99ac ny lista	blandad 3	250	Kundfakturor	50	50	ok=50	7824	17073	17401	3862	0	0
+d5cd99ac ny lista	blandad 3	250	Leverantörsfakturor	50	50	ok=50	8063	17170	17644	-	-	-
+d5cd99ac ny lista	blandad 3	250	Kontoplan	50	50	ok=50	7668	16809	17610	-	-	-
+d5cd99ac ny lista	blandad 3	250	Verifikationer	50	50	ok=50	8080	17322	17690	-	-	-
+d5cd99ac ny lista	blandad 3	250	Kundbolag	50	50	ok=50	11273	18061	18110	-	-	-
+d5cd99ac ny lista	kundbyte med byte	248	Kundfakturor	50	50	ok=50	13768	20484	21102	4390	0	0
+d5cd99ac ny lista	kundbyte med byte	248	Leverantörsfakturor	50	50	ok=50	13421	20628	20868	-	-	-
+d5cd99ac ny lista	kundbyte med byte	248	Kontoplan	50	50	ok=50	13808	20697	20849	-	-	-
+d5cd99ac ny lista	kundbyte med byte	248	Verifikationer	49	49	ok=49	13595	20714	20945	-	-	-
+d5cd99ac ny lista	kundbyte med byte	248	Kundbolag	49	49	ok=49	18252	21268	21602	-	-	-

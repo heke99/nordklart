@@ -1,0 +1,8 @@
+code	active_versions	with_price	ex_vat	currency	billing_interval	trial_days
+agency_plus	1	0	1999.00	SEK	month	14
+agency_pro	1	0	3999.00	SEK	month	14
+agency_start	1	0	799.00	SEK	month	14
+company_plus	1	0	999.00	SEK	month	14
+company_pro	1	0	1399.00	SEK	month	14
+company_start	1	0	799.00	SEK	month	14
+year_end_one_time	1	0	2495.00	SEK	one_time	0

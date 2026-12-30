@@ -10,13 +10,14 @@ const isBuildPlaceholder = url?.startsWith('__')
 const safeUrl = isBuildPlaceholder ? 'https://placeholder.supabase.co' : url
 const safeKey = isBuildPlaceholder ? 'placeholder' : key
 
-export async function createClient() {
+export async function createClient(options?: { fetch: typeof fetch }) {
   const cookieStore = await cookies()
 
   return createServerClient(
     safeUrl,
     safeKey,
     {
+      ...(options ? { global: { fetch: options.fetch } } : {}),
       cookieOptions: supabaseCookieOptions(serverCookiesSecure()),
       cookies: {
         getAll() {

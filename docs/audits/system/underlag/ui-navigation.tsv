@@ -1,0 +1,175 @@
+ID	Vy	Kontroll	Förväntat	Utfall	Status	ms
+NAV-BILL-001	/salary · 1440 px	Bankgiro · Aktivera	Bankgiro och Autogiro i abonnemangsvyn	Företagsformulär i inställningsdialogen	FAIL	1426
+NAV-BILL-002	/settings/billing · 1440 px	Ladda om samma adress	Bankgiro och Autogiro i abonnemangsvyn	Bankgiro och Autogiro visas	PASS	2697
+NAV-CMD-001	/salary · 1440 px	Ctrl+K	Sökfältet har fokus	Sökfältet aktivt	PASS	1005
+NAV-CMD-002	/salary · 1440 px	Sökord på engelska	Sök på ledger ger Huvudbok	Huvudbok	PASS	148
+NAV-CMD-003	/salary · 1440 px	Piltangenter ned och upp	Valet ändras och återgår	Val återställt	PASS	595
+NAV-CMD-004	/salary · 1440 px	Piltangenter till sista alternativet	Aktivt alternativ inom synlig lista	Sista alternativet synligt	PASS	842
+NAV-CMD-005	/salary · 1440 px	DOM-koppling för aktivt val	Aktivt alternativ får fokus eller anges från sökfält	Ingen fokus- eller id-koppling till vald rad	FAIL	132
+NAV-CMD-006	/salary · 1440 px	Okänd sökning	Anna-förslag utan sändning	Anna-förslag	PASS	122
+NAV-CMD-007	/salary · 1440 px	Escape och Ctrl+K	Tomt fält och översta valet	Sökning återställd	PASS	1382
+NAV-CMD-008	/customers · 1440 px	Ctrl+K · Ny faktura	/invoices/new	/invoices/new med synligt innehåll	PASS	11344
+NAV-CMD-009	/invoices/new · 1440 px	Ctrl+K · Boka transaktion	/transactions	/transactions med synligt innehåll	PASS	4470
+NAV-CMD-010	/salary · 1440 px	Ctrl+K · Lägg till kund	/customers med formulär	Endast kundlistan, stängt formulär	FAIL	4813
+NAV-CMD-011	/customers · 1440 px	Ctrl+K · Skapa leverantörsfaktura	/supplier-invoices/new	/supplier-invoices/new med synligt innehåll	PASS	15389
+NAV-CMD-012	/supplier-invoices/new · 1440 px	Ctrl+K · Visa resultaträkning	/reports/income-statement	Målsida /reports	FAIL	19741
+NAV-CMD-013	/customers · 1440 px	Ctrl+K · Kunder	/customers	Kundvyn med dialogknapp synlig	PASS	5274
+NAV-CMD-014	/customers · 1440 px	Ctrl+K · Leverantörer	/suppliers	/suppliers med synligt innehåll	PASS	14879
+NAV-CMD-015	/suppliers · 1440 px	Ctrl+K · Leverantörsfakturor	/supplier-invoices	/supplier-invoices med synligt innehåll	PASS	8607
+NAV-CMD-016	/supplier-invoices · 1440 px	Ctrl+K · Bokföring	/bookkeeping	/bookkeeping med synligt innehåll	PASS	4553
+NAV-CMD-017	/bookkeeping · 1440 px	Ctrl+K · Anläggningstillgångar	/assets	/assets med synligt innehåll	PASS	5616
+NAV-CMD-018	/customers · 1440 px	Ctrl+K · Rapporter	/reports	/reports med synligt innehåll	PASS	4969
+NAV-CMD-019	/assets · 1440 px	Ctrl+K · Visa rapport: Resultatrapport	/reports/resultatrapport	/reports/resultatrapport med synligt innehåll	PASS	4544
+NAV-CMD-020	/reports/resultatrapport · 1440 px	Ctrl+K · Visa rapport: Balansrapport	/reports/balansrapport	/reports/balansrapport med synligt innehåll	PASS	3505
+NAV-CMD-021	/reports/balansrapport · 1440 px	Ctrl+K · Visa rapport: Saldobalans	/reports/trial-balance	/reports/trial-balance med synligt innehåll	PASS	2516
+NAV-CMD-022	/reports/trial-balance · 1440 px	Ctrl+K · Visa rapport: Momsdeklaration	/reports/vat-declaration	/reports/vat-declaration med synligt innehåll	PASS	4114
+NAV-CMD-023	/reports/vat-declaration · 1440 px	Ctrl+K · Visa rapport: Huvudbok	/reports/huvudbok	/reports/huvudbok med synligt innehåll	PASS	2194
+NAV-CMD-024	/reports/huvudbok · 1440 px	Ctrl+K · Visa rapport: Kundreskontra	/reports/kundreskontra	/reports/kundreskontra med synligt innehåll	PASS	2930
+NAV-CMD-025	/reports · 1440 px	Ctrl+K · Importera	/import	/import med synligt innehåll	PASS	2195
+NAV-CMD-026	/import · 1440 px	Ctrl+K · Granskning	/pending	/pending med synligt innehåll	PASS	4139
+NAV-CMD-027	/pending · 1440 px	Ctrl+K · Löner	/salary	/salary med synligt innehåll	PASS	5830
+NAV-CMD-028	/salary · 1440 px	Ctrl+K · Anställda	/salary/employees	/salary/employees med synligt innehåll	PASS	2338
+NAV-CMD-029	/import · 1440 px	Ctrl+K · Dokumentinkorg	/e/general/invoice-inbox	/e/general/invoice-inbox med synligt innehåll	PASS	2518
+NAV-CMD-030	/e/general/invoice-inbox · 1440 px	Ctrl+K · Nyckeltal	/kpi	/kpi med synligt innehåll	PASS	2824
+NAV-CMD-031	/kpi · 1440 px	Ctrl+K · Hjälp	/help	/help med synligt innehåll	PASS	2668
+NAV-CMD-032	/help · 1440 px	Ctrl+K · Inställningar	/settings	Inställningsdialog	PASS	4574
+NAV-DESK-001	/salary · 1440 px	Sidomeny · Översikt	/app	/app med synligt innehåll	PASS	23120
+NAV-DESK-002	/app · 1440 px	Sidomeny · Att göra	/pending	/pending med synligt innehåll	PASS	3738
+NAV-DESK-003	/pending · 1440 px	Sidomeny · Bank & transaktioner	/transactions	/transactions med synligt innehåll	PASS	3406
+NAV-DESK-004	/transactions · 1440 px	Sidomeny · Bokföring	/bookkeeping	/bookkeeping med synligt innehåll	PASS	2901
+NAV-DESK-005	/bookkeeping · 1440 px	Sidomeny · Fakturor	/invoices	/invoices med synligt innehåll	PASS	2209
+NAV-DESK-006	/invoices · 1440 px	Sidomeny · Leverantörer	/supplier-invoices	/supplier-invoices med synligt innehåll	PASS	1529
+NAV-DESK-007	/supplier-invoices · 1440 px	Sidomeny · Rapporter	/reports	/reports med synligt innehåll	PASS	947
+NAV-DESK-008	/reports · 1440 px	Sidomeny · Moms & skatt	/skatteverket	/skatteverket med synligt innehåll	PASS	1340
+NAV-DESK-009	/skatteverket · 1440 px	Sidomeny · Bokslut	/year-end	/year-end med synligt innehåll	PASS	1354
+NAV-DESK-010	/year-end · 1440 px	Sidomeny · Bankgiro AKTIVERA	/settings/billing	Företagsformulär i inställningsdialogen	FAIL	5494
+NAV-DESK-011	/year-end · 1440 px	Sidomeny · Integrationer	/extensions	/extensions med synligt innehåll	PASS	3692
+NAV-DESK-012	/extensions · 1440 px	Sidomeny · Automatisering	/automation	/automation med synligt innehåll	PASS	2928
+NAV-DESK-013	/app · 1440 px	Sidomeny · Redovisningsbyrå	/agency	/agency med synligt innehåll	PASS	732
+NAV-DESK-014	/agency · 1440 px	Sidomeny · Inställningar	/settings	Inställningsdialog	PASS	2893
+NAV-MOB-001	/salary · 390 px	Öppna meny	Sidomeny visas	Meny öppen	PASS	131
+NAV-MOB-002	/salary · 390 px	Fokus efter öppning	Fokus i öppen meny	Fokus utanför menyn	FAIL	175
+NAV-MOB-003	/salary · 390 px	Escape	Överliggande meny stängs	Meny kvar	FAIL	442
+NAV-MOB-004	/salary · 390 px	Tryck på skuggan utanför menyn	Meny stängs	Meny kvar	FAIL	503
+NAV-MOB-005	/salary · 390 px	Stäng med kryss	Stängd, fokus på menyknapp	Stängd utan återställt fokus	FAIL	500
+NAV-MOB-006	/salary · 390 px	Öppna med Enter och tryck Tab	Fokus flyttas inom appens meny	Fokus på menykontroll	PASS	340
+NAV-MOB-007	/salary · 390 px	Fortsätt tabba förbi sista menyalternativet	Fokus bakom spärren undviks	Tangentbordet når huvudvyn bakom menyn	FAIL	188
+NAV-MOB-008	/salary · 390 px	Sidomeny · Översikt	/app och stängd meny	/app med synligt innehåll	PASS	27563
+NAV-MOB-009	/app · 390 px	Sidomeny · Att göra	/pending och stängd meny	/pending med synligt innehåll	PASS	1917
+NAV-MOB-010	/pending · 390 px	Sidomeny · Bank & transaktioner	/transactions och stängd meny	/transactions med synligt innehåll	PASS	4562
+NAV-MOB-011	/transactions · 390 px	Sidomeny · Bokföring	/bookkeeping och stängd meny	/bookkeeping med synligt innehåll	PASS	2074
+NAV-MOB-012	/bookkeeping · 390 px	Sidomeny · Fakturor	/invoices och stängd meny	/invoices med synligt innehåll	PASS	1174
+NAV-MOB-013	/invoices · 390 px	Sidomeny · Leverantörer	/supplier-invoices och stängd meny	/supplier-invoices med synligt innehåll	PASS	1834
+NAV-MOB-014	/supplier-invoices · 390 px	Sidomeny · Rapporter	/reports och stängd meny	/reports med synligt innehåll	PASS	1009
+NAV-MOB-015	/reports · 390 px	Sidomeny · Moms & skatt	/skatteverket och stängd meny	/skatteverket med synligt innehåll	PASS	1982
+NAV-MOB-016	/skatteverket · 390 px	Sidomeny · Bokslut	/year-end och stängd meny	/year-end med synligt innehåll	PASS	3210
+NAV-MOB-017	/year-end · 390 px	Sidomeny · Bankgiro AKTIVERA	/settings/billing och stängd meny	Företagsformulär i inställningsdialogen	FAIL	2391
+NAV-MOB-018	/year-end · 390 px	Sidomeny · Integrationer	/extensions och stängd meny	/extensions med synligt innehåll	PASS	1490
+NAV-MOB-019	/extensions · 390 px	Sidomeny · Automatisering	/automation och stängd meny	/automation med synligt innehåll	PASS	2194
+NAV-MOB-020	/automation · 390 px	Sidomeny · Redovisningsbyrå	/agency och stängd meny	/agency med synligt innehåll	PASS	2115
+NAV-MOB-021	/agency · 390 px	Sidomeny · Inställningar	/settings och stängd meny	Inställningsdialog	PASS	2216
+NAV-PUB-001	/ · 1440 px	header 1 · Nordklart startsida	/	/ med sidrubrik	PASS	1117
+NAV-PUB-002	/ · 1440 px	header 2 · Automatiserad bokföring	/bokforing	/bokforing med sidrubrik	PASS	1487
+NAV-PUB-003	/ · 1440 px	header 3 · Bokslut	/bokslut	/bokslut med sidrubrik	PASS	2058
+NAV-PUB-004	/ · 1440 px	header 4 · Bankgiro	/bankgiro	/bankgiro med sidrubrik	PASS	3802
+NAV-PUB-005	/ · 1440 px	header 5 · Byrå	/byra	/byra med sidrubrik	PASS	2319
+NAV-PUB-006	/ · 1440 px	header 6 · Priser	/priser	/priser med sidrubrik	PASS	3134
+NAV-PUB-007	/ · 1440 px	header 7 · Om oss	/om-oss	/om-oss med sidrubrik	PASS	3523
+NAV-PUB-008	/ · 1440 px	header 8 · Kontakt	/kontakt	/kontakt med sidrubrik	PASS	2719
+NAV-PUB-009	/ · 1440 px	header 9 · Logga in	/login	Inloggningsfält	PASS	4686
+NAV-PUB-010	/ · 1440 px	header 10 · Boka demo	/boka-demo	/boka-demo med sidrubrik	PASS	2329
+NAV-PUB-011	/ · 1440 px	header 11 · Starta	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	1918
+NAV-PUB-012	/ · 1440 px	main 1 · Starta automatiserad bokföring	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	2941
+NAV-PUB-013	/ · 1440 px	main 2 · Automatisera fakturor	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	5143
+NAV-PUB-014	/ · 1440 px	main 3 · Gör bokslut	Bokslut	Registrering med Bokslut	PASS	5040
+NAV-PUB-015	/ · 1440 px	main 4 · Ansök om Bankgiro	Bankgiro/Autogiro	Registrering med Bankgiro/Autogiro	PASS	3955
+NAV-PUB-016	/ · 1440 px	main 5 · Läs om Trafexa Nordic AB och Nordklart	/om-oss	/om-oss med sidrubrik	PASS	3065
+NAV-PUB-017	/ · 1440 px	main 6 · Starta automatiserad bokföring	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	3972
+NAV-PUB-018	/ · 1440 px	main 7 · Kom igång med fakturor	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	4539
+NAV-PUB-019	/ · 1440 px	main 8 · Gör bokslut	Bokslut	Registrering med Bokslut	PASS	2808
+NAV-PUB-020	/ · 1440 px	main 9 · Ansök om Bankgiro	Bankgiro/Autogiro	Registrering med Bankgiro/Autogiro	PASS	2424
+NAV-PUB-021	/ · 1440 px	main 10 · Starta med allt i ett	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	2553
+NAV-PUB-022	/ · 1440 px	main 11 · Starta bokslut	Bokslut	Registrering med Bokslut	PASS	2602
+NAV-PUB-023	/ · 1440 px	main 12 · Ansök om Bankgiro	Bankgiro/Autogiro	Registrering med Bankgiro/Autogiro	PASS	2519
+NAV-PUB-024	/ · 1440 px	main 13 · Koppla med bokföring	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	2454
+NAV-PUB-025	/ · 1440 px	main 14 · Boka byrådemo	/boka-demo	Byråregistrering i stället för demo	FAIL	1707
+NAV-PUB-026	/ · 1440 px	main 15 · Starta automatiserad bokföring	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	2608
+NAV-PUB-027	/ · 1440 px	main 16 · Automatisera fakturor	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	2183
+NAV-PUB-028	/ · 1440 px	main 17 · Gör bokslut	Bokslut	Registrering med Bokslut	PASS	4973
+NAV-PUB-029	/ · 1440 px	main 18 · Ansök om Bankgiro	Bankgiro/Autogiro	Registrering med Bankgiro/Autogiro	PASS	5146
+NAV-PUB-030	/ · 1440 px	footer 1 · Nordklart	/	/ med sidrubrik	PASS	1701
+NAV-PUB-031	/ · 1440 px	footer 2 · Automatiserad bokföring	/bokforing	/bokforing med sidrubrik	PASS	2438
+NAV-PUB-032	/ · 1440 px	footer 3 · Bokslut	/bokslut	/bokslut med sidrubrik	PASS	2857
+NAV-PUB-033	/ · 1440 px	footer 4 · Bankgiro	/bankgiro	/bankgiro med sidrubrik	PASS	3255
+NAV-PUB-034	/ · 1440 px	footer 5 · Redovisningsbyrå	/byra	/byra med sidrubrik	PASS	2626
+NAV-PUB-035	/ · 1440 px	footer 6 · Priser	/priser	/priser med sidrubrik	PASS	2941
+NAV-PUB-036	/ · 1440 px	footer 7 · Om Nordklart	/om-oss	/om-oss med sidrubrik	PASS	4550
+NAV-PUB-037	/ · 1440 px	footer 8 · Starta automatiserad bokföring	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	2776
+NAV-PUB-038	/ · 1440 px	footer 9 · Gör bokslut	Bokslut	Registrering med Bokslut	PASS	2390
+NAV-PUB-039	/ · 1440 px	footer 10 · Ansök om Bankgiro	Bankgiro/Autogiro	Registrering med Bankgiro/Autogiro	PASS	2159
+NAV-PUB-040	/ · 1440 px	footer 11 · Boka demo	/boka-demo	/boka-demo med sidrubrik	PASS	2184
+NAV-PUB-041	/ · 1440 px	footer 12 · Logga in	/login	Inloggningsfält	PASS	2978
+NAV-PUB-042	/ · 1440 px	footer 13 · Allmänna villkor	/allmanna-villkor	/allmanna-villkor med sidrubrik	PASS	3453
+NAV-PUB-043	/ · 1440 px	footer 14 · Prisvillkor	/prisvillkor	/prisvillkor med sidrubrik	PASS	5399
+NAV-PUB-044	/ · 1440 px	footer 15 · Integritetspolicy	/integritetspolicy	/integritetspolicy med sidrubrik	PASS	1780
+NAV-PUB-045	/ · 1440 px	footer 16 · Personuppgifter	/personuppgifter	/personuppgifter med sidrubrik	PASS	5908
+NAV-PUB-046	/ · 1440 px	footer 17 · Personuppgiftsbiträdesavtal	/personuppgiftsbitradesavtal	/personuppgiftsbitradesavtal med sidrubrik	PASS	7135
+NAV-PUB-047	/ · 1440 px	footer 18 · Ångerrätt	/angerratt	/angerratt med sidrubrik	PASS	8365
+NAV-PUB-048	/ · 1440 px	footer 19 · Systemdokumentation	/systemdokumentation	/systemdokumentation med sidrubrik	PASS	1917
+NAV-PUB-049	/ · 1440 px	footer 20 · Cookies	/cookies	/cookies med sidrubrik	PASS	2012
+NAV-PUB-050	/priser · 1440 px	main 1 · Kom igång	Företag Start	Rätt plan, arbetsyta och företagsform	PASS	1286
+NAV-PUB-051	/priser · 1440 px	main 2 · Kom igång	Företag Plus	Rätt plan, arbetsyta och företagsform	PASS	1524
+NAV-PUB-052	/priser · 1440 px	main 3 · Kom igång	Företag Pro	Rätt plan, arbetsyta och företagsform	PASS	1576
+NAV-PUB-053	/priser · 1440 px	main 4 · Kom igång	Byrå Start	Rätt plan, arbetsyta och företagsform	PASS	2835
+NAV-PUB-054	/priser · 1440 px	main 5 · Kom igång	Byrå Plus	Rätt plan, arbetsyta och företagsform	PASS	2660
+NAV-PUB-055	/priser · 1440 px	main 6 · Kom igång	Byrå Pro	Rätt plan, arbetsyta och företagsform	PASS	2544
+NAV-PUB-056	/bokforing · 1440 px	main 1 · Starta automatiserad bokföring	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	1423
+NAV-PUB-057	/bokforing · 1440 px	main 2 · Boka demo	/boka-demo	/boka-demo med sidrubrik	PASS	2413
+NAV-PUB-058	/bokslut · 1440 px	main 1 · Gör bokslut	Bokslut	Registrering med Bokslut	PASS	2393
+NAV-PUB-059	/bokslut · 1440 px	main 2 · Se allt i ett	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	2780
+NAV-PUB-060	/bankgiro · 1440 px	main 1 · Ansök om Bankgiro	Bankgiro/Autogiro	Registrering med Bankgiro/Autogiro	PASS	1924
+NAV-PUB-061	/bankgiro · 1440 px	main 2 · Starta bokföring först	Automatisk bokföring	Registrering med Automatisk bokföring	PASS	2593
+NAV-PUB-062	/byra · 1440 px	main 1 · Boka byrådemo	/boka-demo	/boka-demo med sidrubrik	PASS	1499
+NAV-PUB-063	/byra · 1440 px	main 2 · Se priser	/priser	/priser med sidrubrik	PASS	2288
+NAV-PUB-064	/om-oss · 1440 px	main 1 · nordklart.se/kontakt	/kontakt	/kontakt med sidrubrik	PASS	1571
+NAV-PUB-065	/kontakt · 1440 px	main 1 · Boka demo	/boka-demo	/boka-demo med sidrubrik	PASS	1851
+NAV-PUB-066	/kontakt · 1440 px	main 2 · Gör bokslut	Bokslut	Registrering med Bokslut	PASS	2937
+NAV-PUB-067	/kontakt · 1440 px	main 3 · Ansök om Bankgiro	Bankgiro/Autogiro	Registrering med Bankgiro/Autogiro	PASS	2699
+NAV-PUB-068	/kontakt · 1440 px	main 4 · nordklart.se/kontakt	/kontakt	/kontakt med sidrubrik	PASS	1656
+NAV-PUB-069	/boka-demo · 1440 px	main 1 · Kontakta oss	/kontakt	/kontakt med sidrubrik	PASS	2750
+NAV-PUBM-001	/ · 390 px	Inloggning i sidhuvud	Kontroll åtkomlig på mobil	Dold på 390 px utan menyknapp	FAIL	514
+NAV-PUBM-002	/ · 390 px	Produktmeny eller menyknapp i sidhuvud	Kontroll åtkomlig på mobil	Dold på 390 px utan menyknapp	FAIL	103
+NAV-PUBM-003	/ · 390 px	Starta i sidhuvudet	Öppna registrering för automatisk bokföring	Rätt val visas	PASS	1908
+NAV-PUBM-004	/ · 390 px	Logga in i sidfoten	Visa inloggningsformulär	Inloggningsformulär	PASS	1696
+NAV-PUBM-005	/login · 390 px	Tangentbord i inloggningen	Tab går via Glömt lösenord till lösenord	Lösenord i fokus	PASS	545
+NAV-PUBM-006	/login · 390 px	Glömt lösenord	Återställningsformulär utan utskick	Formulär utan utskick	PASS	699
+NAV-SET-001	/customers · 1440 px	Ctrl+,	Öppna inställningar ovanpå kundlistan	Dialog öppen, kundlistan kvar	PASS	1390
+NAV-SET-002	/settings · 1440 px	Inställningsmeny · Konto	/settings/account visar Utseende	Vald sektion och innehåll	PASS	15314
+NAV-SET-003	/settings/account · 1440 px	Inställningsmeny · Företag	/settings/company visar Företagsnamn	Vald sektion och innehåll	PASS	9693
+NAV-SET-004	/settings/company · 1440 px	Inställningsmeny · Bokföring	/settings/bookkeeping visar Bokföringsmetod	Vald sektion och innehåll	PASS	10953
+NAV-SET-005	/settings/bookkeeping · 1440 px	Inställningsmeny · Skatt	/settings/tax visar Skatt & moms	Vald sektion och innehåll · 503 /api/extensions/ext/skatteverket/status	PASS	10682
+NAV-SET-006	/settings/tax · 1440 px	Inställningsmeny · Löner	/settings/salary visar Löneinställningar	Vald sektion och innehåll	PASS	8185
+NAV-SET-007	/settings · 1440 px	Inställningsmeny · Fakturering	/settings/invoicing visar Fakturainställningar	Vald sektion och innehåll	PASS	3595
+NAV-SET-008	/settings/invoicing · 1440 px	Inställningsmeny · Mallar	/settings/templates visar Bokföringsmallar	Vald sektion och innehåll	PASS	11473
+NAV-SET-009	/settings/invoicing · 1440 px	Inställningsmeny · Bank (PSD2)	/settings/banking visar bank	Vald sektion och innehåll	PASS	2814
+NAV-SET-010	/settings/banking · 1440 px	Inställningsmeny · Automation	/settings/automation visar Trösklar och gränser	Vald sektion och innehåll	PASS	2453
+NAV-SET-011	/settings/automation · 1440 px	Inställningsmeny · API	/settings/api visar API-nycklar	Vald sektion och innehåll	PASS	2156
+NAV-SET-012	/settings/api · 1440 px	Inställningsmeny · Webhooks	/settings/webhooks visar Registrerade webhooks	Vald sektion och innehåll	PASS	6672
+NAV-SET-013	/settings/webhooks · 1440 px	Inställningsmeny · BankID	/settings/bankid visar BankID-verifierade samtycken	Vald sektion och innehåll	PASS	6717
+NAV-SET-014	/settings/bankid · 1440 px	Inställningsmeny · Integrationer	/settings/integrations visar Bankkoppling (PSD2)	Vald sektion och innehåll	PASS	5666
+NAV-SET-015	/settings/api · 1440 px	Escape efter byte av sektion	/customers utan inställningsdialog	Tillbaka på kundlistan	PASS	393
+NAV-SETM-001	/customers · 390 px	Ctrl+,	Öppna inställningar ovanpå kundlistan	Dialog öppen, kundlistan kvar	PASS	1647
+NAV-SETM-002	/settings · 390 px	Inställningslista · Konto	/settings/account visar Utseende	Vald sektion och innehåll	PASS	8993
+NAV-SETM-003	/settings/account · 390 px	Inställningslista · Företag	/settings/company visar Företagsnamn	Vald sektion och innehåll	PASS	8567
+NAV-SETM-004	/settings/company · 390 px	Inställningslista · Bokföring	/settings/bookkeeping visar Bokföringsmetod	Vald sektion och innehåll	PASS	6894
+NAV-SETM-005	/settings · 390 px	Inställningslista · Skatt	/settings/tax visar Skatt & moms	Vald sektion och innehåll · 503 /api/extensions/ext/skatteverket/status	PASS	3333
+NAV-SETM-006	/settings/tax · 390 px	Inställningslista · Löner	/settings/salary visar Löneinställningar	Vald sektion och innehåll · 503 /api/extensions/ext/skatteverket/status	PASS	14876
+NAV-SETM-007	/settings/salary · 390 px	Inställningslista · Fakturering	/settings/invoicing visar Fakturainställningar	Vald sektion och innehåll	PASS	16446
+NAV-SETM-008	/settings/invoicing · 390 px	Inställningslista · Mallar	/settings/templates visar Bokföringsmallar	Vald sektion och innehåll	PASS	11333
+NAV-SETM-009	/settings/templates · 390 px	Inställningslista · Bank (PSD2)	/settings/banking visar bank	Vald sektion och innehåll	PASS	9292
+NAV-SETM-010	/settings/banking · 390 px	Inställningslista · Automation	/settings/automation visar Trösklar och gränser	Vald sektion och innehåll	PASS	14557
+NAV-SETM-011	/settings/automation · 390 px	Inställningslista · API	/settings/api visar API-nycklar	Vald sektion och innehåll	PASS	9902
+NAV-SETM-012	/settings/api · 390 px	Inställningslista · Webhooks	/settings/webhooks visar Registrerade webhooks	Vald sektion och innehåll	PASS	11188
+NAV-SETM-013	/settings/webhooks · 390 px	Inställningslista · BankID	/settings/bankid visar BankID-verifierade samtycken	Vald sektion och innehåll	PASS	10305
+NAV-SETM-014	/settings/bankid · 390 px	Inställningslista · Integrationer	/settings/integrations visar Bankkoppling (PSD2)	Vald sektion och innehåll	PASS	8224
+NAV-SETM-015	/settings/tax · 390 px	Escape efter byte av sektion	/customers utan inställningsdialog	Tillbaka på kundlistan	PASS	651

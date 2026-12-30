@@ -41,6 +41,7 @@ export interface InventoryCount {
   cost: number
   /** Nettoförsäljningsvärde, when it is below cost for some goods. */
   netRealizableValue?: number | null
+  additionalGroups?: Array<{ cost: number; netRealizableValue?: number | null }>
   method: InventoryValuationMethod
 }
 
@@ -59,24 +60,46 @@ export class InventoryValuationError extends Error {
   }
 }
 
-/** Value one inventory account at the balance date. */
+/** K2 12.5: compare one 97% total against the sum of item/group minima.
+ * Never mix a markdown in one group with a 3% discount on the rest. */
+export function valueInventoryBatch(counts: InventoryCount[]): InventoryValuation[] {
+  const alternative = counts.some((count) => count.method === 'alternative_97')
+  if (alternative && counts.some((count) => count.method !== 'alternative_97' || count.account === '1470')) {
+    throw new InventoryValuationError('97-procentsregeln kräver en gemensam metod för hela varulagret. Pågående arbeten bedöms separat.')
+  }
+  const rows = counts.map((count) => {
+    const mapping = INVENTORY_CHANGE_ACCOUNTS[count.account]
+    if (!mapping) throw new InventoryValuationError(`Konto ${count.account} är inte ett lagerkonto som stöds.`)
+    let cost = 0
+    let lowest = 0
+    for (const group of [count, ...(count.additionalGroups ?? [])]) {
+      const net = group.netRealizableValue ?? group.cost
+      if (!Number.isFinite(group.cost) || group.cost < 0 || !Number.isFinite(net) || net < 0) {
+        throw new InventoryValuationError('Lagervärden måste vara noll eller större.')
+      }
+      cost = roundOre(cost + roundOre(group.cost))
+      lowest = roundOre(lowest + roundOre(Math.min(group.cost, net)))
+    }
+    return { account: count.account, changeAccount: mapping.changeAccount, cost, lowest }
+  })
+  const totalCost = rows.reduce((sum, row) => roundOre(sum + row.cost), 0)
+  const totalLowest = rows.reduce((sum, row) => roundOre(sum + row.lowest), 0)
+  const use97 = !rows.some((row) => row.account === '1470') && roundOre(totalCost * ALTERNATIVE_RULE_SHARE) <= totalLowest
+  // Allocate the single reduction by acquisition cost. Cumulative rounding
+  // makes the sum agree with 97% of the total even for small öre amounts.
+  let runningCost = 0
+  let allocated = 0
+  return rows.map(({ account, changeAccount, cost, lowest }) => {
+    runningCost = roundOre(runningCost + cost)
+    const cumulative = roundOre(runningCost * ALTERNATIVE_RULE_SHARE)
+    const taxFloor = use97 ? roundOre(cumulative - allocated) : lowest
+    allocated = cumulative
+    return { account, changeAccount, value: alternative ? taxFloor : lowest, taxFloor }
+  })
+}
+
 export function valueInventory(count: InventoryCount): InventoryValuation {
-  const mapping = INVENTORY_CHANGE_ACCOUNTS[count.account]
-  if (!mapping) throw new InventoryValuationError(`Konto ${count.account} är inte ett lagerkonto som stöds.`)
-  if (!(count.cost >= 0)) throw new InventoryValuationError('Anskaffningsvärdet måste vara noll eller större.')
-  if (count.netRealizableValue != null && !(count.netRealizableValue >= 0)) {
-    throw new InventoryValuationError('Nettoförsäljningsvärdet måste vara noll eller större.')
-  }
-  const cost = roundOre(count.cost)
-  const lowest = roundOre(count.netRealizableValue != null ? Math.min(cost, count.netRealizableValue) : cost)
-  const alternative = roundOre(cost * ALTERNATIVE_RULE_SHARE)
-  const value = count.method === 'alternative_97' ? alternative : lowest
-  return {
-    account: count.account,
-    changeAccount: mapping.changeAccount,
-    value,
-    taxFloor: Math.min(lowest, alternative),
-  }
+  return valueInventoryBatch([count])[0]
 }
 
 /**

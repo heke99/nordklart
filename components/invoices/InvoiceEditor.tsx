@@ -2,14 +2,18 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { roundOre } from '@/lib/money'
 import { useTranslations } from 'next-intl'
+import { loadRegister } from '@/lib/api/load-register'
 import { createClient } from '@/lib/supabase/client'
 import { useForm, useFieldArray, Controller } from 'react-hook-form'
 import { Reorder } from 'framer-motion'
 import { SortableRow } from '@/components/ui/sortable-row'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { addDays, format } from 'date-fns'
+import { InvoiceDefaultsError, useInvoiceDefaults } from '@/components/invoices/useInvoiceDefaults'
+import { draftDueDate } from '@/lib/invoices/draft-due-date'
+import { stockholmToday } from '@/lib/dates/stockholm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -19,12 +23,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useListTabs } from '@/components/ui/tabs'
 import { useToast } from '@/components/ui/use-toast'
 import { formatCurrency } from '@/lib/utils'
 import { getVatRules, getAvailableVatRates } from '@/lib/invoices/vat-rules'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
-import { Loader2, Plus, Trash2, ArrowLeft, Send, Eye, Landmark, Lock, AlertTriangle, MoreVertical, CalendarClock } from 'lucide-react'
+import { Loader2, Plus, Trash2, X, ArrowLeft, Send, Eye, Landmark, Lock, AlertTriangle, MoreVertical, CalendarClock } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
@@ -49,8 +53,8 @@ import AgentSparkleButton from '@/components/agent/AgentSparkleButton'
 import {
   ROT_WORK_TYPES,
   RUT_WORK_TYPES,
-  ROT_MAX,
-  RUT_MAX,
+  checkDeductionCaps,
+  deductionPriorUsageSchema,
   computeDeduction,
 } from '@/lib/invoices/rot-rut-rules'
 import AccrualPeriodControl from '@/components/bookkeeping/AccrualPeriodControl'
@@ -101,6 +105,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // self-billing invoice we received (mottagen självfaktura, ML 17 kap 15§).
   // Self-billing is never available when editing an existing draft.
   const [mode, setMode] = useState<'invoice' | 'self_billed'>('invoice')
+  const listTabs = useListTabs(mode)
 
   const schema = useMemo(() => {
     const itemSchema = z.object({
@@ -118,6 +123,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       revenue_account: z.string().nullable().optional(),
       // ROT/RUT-avdrag per line. Optional — null means "no deduction".
       deduction_type: z.enum(['rot', 'rut']).nullable().optional(),
+      deduction_limit: z.number().positive().max(75000).multipleOf(0.01).nullable().optional(),
       labor_hours: z.number().nonnegative().nullable().optional(),
       work_type: z.string().nullable().optional(),
       housing_designation: z.string().nullable().optional(),
@@ -181,6 +187,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       // Invoice-level ROT/RUT claim info. Personnummer is plaintext on
       // the wire; the API encrypts it before storage.
       deduction_personnummer: z.string().optional(),
+      deduction_prior_usage: deductionPriorUsageSchema.optional(),
       deduction_housing_designation: z.string().optional(),
       items: z.array(itemSchema).min(1, t('validation_min_one_row')),
     })
@@ -192,6 +199,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSavingDraft, setIsSavingDraft] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const saveTrigger = useRef<HTMLElement | null>(null)
+  function startSaveAttempt() {
+    setSaveError(null)
+    saveTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const [showReview, setShowReview] = useState(false)
   const [pendingData, setPendingData] = useState<FormData | null>(null)
@@ -199,7 +212,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const [showSendPrompt, setShowSendPrompt] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [isPreviewing, setIsPreviewing] = useState(false)
-  const [, setDefaultNotes] = useState<string | null>(null)
+  const [companyDays, setCompanyDays] = useState<number | null>(null)
   const [isCreateCustomerOpen, setIsCreateCustomerOpen] = useState(false)
   const [isCreatingCustomer, setIsCreatingCustomer] = useState(false)
   const [hasBankDetails, setHasBankDetails] = useState<boolean | null>(null)
@@ -210,6 +223,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const [oreRounding, setOreRounding] = useState<boolean>(
     typeof initial?.ore_rounding === 'boolean' ? initial.ore_rounding : true,
   )
+  const [roundingOverride, setRoundingOverride] = useState<boolean | undefined>()
   const [vatRegistered, setVatRegistered] = useState<boolean>(true)
   const [numberPreview, setNumberPreview] = useState<string | null>(null)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
@@ -219,7 +233,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // Class-3 (revenue) accounts for the optional per-line försäljningskonto
   // override, plus which rows currently show that picker.
   const [revenueAccounts, setRevenueAccounts] = useState<BASAccount[]>([])
-  const [accountOverrideRows, setAccountOverrideRows] = useState<Set<number>>(new Set())
+  const [accountOverrideRows, setAccountOverrideRows] = useState<Set<string>>(new Set())
   // True only when the user had zero invoices when this page loaded. The
   // post-create flow uses this to offer a one-shot "upload a logo?" prompt
   // — issue #520. Self-limits: once count > 0 it stays false.
@@ -227,9 +241,13 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const [showLogoPrompt, setShowLogoPrompt] = useState(false)
   const pendingCustomerRef = useRef<Customer | null>(null)
   // In edit mode the first time we resolve the pre-filled customer we must NOT
-  // re-derive due_date / forced VAT rates from it — those came from the saved
+  // re-derive forced VAT rates from it — those came from the saved
   // draft. Starts true for create (always derive), false for edit (skip once).
   const didInitialCustomerSync = useRef(!isEditMode)
+  // A forced export/RC rate must not leak into a later domestic sale.
+  // Stable field IDs follow rows through deletion and drag-and-drop.
+  const domesticRates = useRef(new Map<string, number>())
+  const wasRateLocked = useRef(false)
 
   const {
     register,
@@ -238,7 +256,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     watch,
     setValue,
     setError,
-    formState: { errors, isDirty },
+    getFieldState,
+    formState: { errors, isDirty, dirtyFields },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     // Edit mode pre-fills from the existing draft (header + every line incl.
@@ -260,7 +279,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
           self_billing_agreement_ref: '',
           received_date: '',
           deduction_personnummer: '',
-          deduction_housing_designation: '',
+          deduction_housing_designation: initial.items?.find(i => i.deduction_type === 'rot')?.housing_designation ?? '',
           items: (initial.items ?? []).map((item) => ({
             line_type: (item.line_type ?? 'product') as 'product' | 'text',
             description: item.description,
@@ -271,6 +290,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             article_id: item.article_id ?? null,
             revenue_account: item.revenue_account ?? null,
             deduction_type: item.deduction_type ?? null,
+            deduction_limit: item.deduction_amount || null,
             labor_hours: item.labor_hours ?? null,
             work_type: item.work_type ?? null,
             housing_designation: item.housing_designation ?? null,
@@ -309,21 +329,27 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
         },
   })
 
-  useUnsavedChanges(isDirty)
+  const confirmLeaving = useUnsavedChanges(isDirty || (roundingOverride !== undefined && roundingOverride !== oreRounding), t('leave_dirty'))
 
   // Set date defaults on client only to avoid hydration mismatch. Skipped when
   // editing — the draft's own dates are already loaded into the form.
   useEffect(() => {
     if (isEditMode) return
-    setValue('invoice_date', format(new Date(), 'yyyy-MM-dd'))
-    setValue('received_date', format(new Date(), 'yyyy-MM-dd'))
-    setValue('due_date', format(addDays(new Date(), 30), 'yyyy-MM-dd'))
+    const today = stockholmToday()
+    setValue('invoice_date', today)
+    setValue('received_date', today)
   }, [])
 
   const { fields, append, remove, move } = useFieldArray({
     control,
     name: 'items',
   })
+
+  const [moveNotice, setMoveNotice] = useState('')
+  function moveLine(from: number, to: number) {
+    move(from, to)
+    setMoveNotice(t('row_moved', { from: from + 1, to: to + 1 }))
+  }
 
   // Drag-to-reorder (grip handle left of each row). framer-motion hands back
   // the fully reordered array; we translate the single displacement into a
@@ -334,12 +360,33 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     const movedAt = newOrder.findIndex((f, i) => f.id !== fields[i]?.id)
     if (movedAt === -1) return
     const from = fields.findIndex((f) => f.id === newOrder[movedAt].id)
+    // The first differing index can be the displaced neighbour. Announce
+    // the source row only for explicit up/down actions, where it is known.
     if (from !== -1 && from !== movedAt) move(from, movedAt)
   }
 
   const watchItems = watch('items')
   const watchCurrency = watch('currency')
   const watchCustomerId = watch('customer_id')
+  const invoiceDate = watch('invoice_date')
+  // A change of customer must never carry another buyer's identity or tax usage.
+  const previousBuyer = useRef(watchCustomerId)
+  useEffect(() => {
+    if (previousBuyer.current === watchCustomerId) return
+    previousBuyer.current = watchCustomerId
+    setValue('deduction_personnummer', '')
+    setValue('deduction_housing_designation', '')
+    setValue('deduction_prior_usage.rot', undefined)
+    setValue('deduction_prior_usage.rut', undefined)
+  }, [watchCustomerId, setValue])
+  const customerDays = customers.find(c => c.id === watchCustomerId)?.default_payment_terms
+  useEffect(() => {
+    const due = draftDueDate({
+      invoiceDate, customerId: watchCustomerId, customerDays, companyDays,
+      manual: dirtyFields.due_date, saved: initial,
+    })
+    if (due) setValue('due_date', due)
+  }, [invoiceDate, watchCustomerId, customerDays, companyDays, dirtyFields.due_date, setValue, initial])
   const watchDocumentType = watch('document_type') as InvoiceDocumentType
 
   // After customers state updates with the new customer, select it
@@ -354,22 +401,15 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
 
   useEffect(() => {
     if (!company?.id) return
-    fetchCustomers()
-    fetchDefaultNotes()
-    fetchArticles()
+    const controller = new AbortController()
+    const signal = controller.signal
+    fetchCustomers(signal)
+    loadRegister<ArticleOption>('articles', company.id, signal).then(data => {
+      if (!signal.aborted) setArticles(data ?? [])
+    })
     fetchRevenueAccounts()
+    return () => controller.abort()
   }, [company?.id])
-
-  async function fetchArticles() {
-    if (!company?.id) return
-    const { data } = await supabase
-      .from('articles')
-      .select('id, article_number, name, unit, price_excl_vat, vat_rate, revenue_account')
-      .eq('company_id', company.id)
-      .eq('active', true)
-      .order('name')
-    setArticles((data ?? []) as ArticleOption[])
-  }
 
   async function fetchRevenueAccounts() {
     if (!company?.id) return
@@ -400,6 +440,9 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     // Only adopt the article's VAT rate when it's allowed for this customer
     // (and the rate isn't locked, e.g. reverse charge / export). Otherwise keep
     // the line's current rate so the API's per-customer VAT rule isn't violated.
+    if (wasRateLocked.current && fields[index]) {
+      domesticRates.current.set(fields[index].id, a.vat_rate)
+    }
     if (!isRateLocked && availableRates.some((r) => r.rate === a.vat_rate)) {
       setValue(`items.${index}.vat_rate`, a.vat_rate, { shouldValidate: true, shouldDirty: true })
     }
@@ -447,38 +490,32 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     }
   }
 
-  async function fetchDefaultNotes() {
-    if (!company?.id) return
-    const { data } = await supabase
-      .from('company_settings')
-      .select('invoice_default_notes, default_our_reference, clearing_number, account_number, bankgiro, accounting_method, ore_rounding, logo_url, vat_registered')
-      .eq('company_id', company.id)
-      .single()
-    if (data?.invoice_default_notes) {
-      setDefaultNotes(data.invoice_default_notes)
+  const defaults = useInvoiceDefaults(supabase, company?.id, data => {
+    setCompanyDays(data.invoice_default_days ?? null)
+    if (!isEditMode && data.invoice_default_notes && !getFieldState('notes').isDirty) {
       setValue('notes', data.invoice_default_notes)
     }
     // Pre-fill "Vår referens" from the company default — only when creating a
     // fresh invoice, so an edited draft's own reference is never overwritten.
-    if (!isEditMode && data?.default_our_reference) {
+    if (!isEditMode && data.default_our_reference && !getFieldState('our_reference').isDirty) {
       setValue('our_reference', data.default_our_reference)
     }
     setHasBankDetails(
-      !!(data?.clearing_number && data?.account_number) || !!data?.bankgiro
+      !!(data.clearing_number && data.account_number) || !!data.bankgiro
     )
-    if (data?.accounting_method === 'cash' || data?.accounting_method === 'accrual') {
+    if (data.accounting_method === 'cash' || data.accounting_method === 'accrual') {
       setAccountingMethod(data.accounting_method)
     }
     // An explicit per-invoice flag (edit mode) wins; only fall back to the
     // company-wide setting when creating or when the draft never set one.
-    if (typeof data?.ore_rounding === 'boolean' && (!isEditMode || initial?.ore_rounding == null)) {
+    if (typeof data.ore_rounding === 'boolean' && (!isEditMode || initial?.ore_rounding == null)) {
       setOreRounding(data.ore_rounding)
     }
-    setLogoUrl(data?.logo_url ?? null)
-    if (typeof data?.vat_registered === 'boolean') {
+    setLogoUrl(data.logo_url ?? null)
+    if (typeof data.vat_registered === 'boolean') {
       setVatRegistered(data.vat_registered)
     }
-  }
+  })
 
   // First-invoice detection (issue #520): captured at page load so the
   // post-create flow can offer the logo prompt for genuinely first-time
@@ -530,44 +567,37 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       const customer = customers.find((c) => c.id === watchCustomerId)
       setSelectedCustomer(customer || null)
 
-      // Skip the derived side-effects (due_date, forced VAT rate) the first time
+      // Skip the derived side-effects (forced VAT rate) the first time
       // we resolve a pre-filled customer in edit mode — those values came from
       // the saved draft and must not be overwritten. Applied normally on every
       // subsequent (user-initiated) customer change, and always in create mode.
       if (customer) {
-        if (didInitialCustomerSync.current) {
-          // Update due date based on customer payment terms
-          if (customer.default_payment_terms) {
-            setValue(
-              'due_date',
-              format(addDays(new Date(), customer.default_payment_terms), 'yyyy-MM-dd')
-            )
-          }
-
-          // When the customer forces a single rate (reverse charge/export),
-          // update all lines so the picker can't leave stale 25% values behind.
-          const rates = getAvailableVatRates(customer.customer_type, customer.vat_number_validated)
-          if (rates.length === 1) {
-            const forcedRate = rates[0].rate
-            watchItems.forEach((_, i) => {
-              setValue(`items.${i}.vat_rate`, forcedRate)
-            })
-          }
+        const rates = getAvailableVatRates(customer.customer_type, customer.vat_number_validated)
+        const locked = rates.length === 1
+        if (didInitialCustomerSync.current && (locked || wasRateLocked.current)) {
+          watchItems.forEach((item, index) => {
+            const rowId = fields[index]?.id
+            if (!rowId || item.line_type === 'text') return
+            if (locked && !wasRateLocked.current) {
+              domesticRates.current.set(rowId, item.vat_rate ?? 25)
+            }
+            const rate = locked ? rates[0].rate : (domesticRates.current.get(rowId) ?? rates[0].rate)
+            setValue(`items.${index}.vat_rate`, rate, { shouldDirty: true })
+          })
+          if (!locked) domesticRates.current.clear()
         }
+        wasRateLocked.current = locked
         didInitialCustomerSync.current = true
       }
     }
   }, [watchCustomerId, customers, setValue])
 
-  async function fetchCustomers() {
+  async function fetchCustomers(signal: AbortSignal) {
     if (!company?.id) return
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('company_id', company.id)
-      .order('name', { ascending: true })
-
-    if (error) {
+    const data = await loadRegister<Customer>('customers', company.id, signal)
+    if (signal.aborted) return
+    if (!data) {
+      setCustomers([])
       toast({
         title: t('load_customers_failed_title'),
         description: t('load_customers_failed_description'),
@@ -609,9 +639,10 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     setIsCreatingCustomer(false)
   }
 
-  const subtotal = watchItems.reduce((sum, item) => {
-    return sum + (item.quantity || 0) * (item.unit_price || 0)
-  }, 0)
+  const subtotal = roundOre(watchItems.reduce((sum, item) => {
+    if (item.line_type === 'text') return sum
+    return sum + roundOre((item.quantity || 0) * (item.unit_price || 0))
+  }, 0))
 
   const vatRules = selectedCustomer
     ? getVatRules(selectedCustomer.customer_type, selectedCustomer.vat_number_validated)
@@ -620,7 +651,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const availableRates = selectedCustomer
     ? getAvailableVatRates(selectedCustomer.customer_type, selectedCustomer.vat_number_validated)
     : []
-  const isRateLocked = availableRates.length === 1
+  const isRateLocked = availableRates.length <= 1
   // A non-momsregistrerad company never charges VAT: hide the Moms column and
   // book every line momsfritt. `vatRegistered` is the single switch the whole
   // form keys off — no rate picker, no warning, no VAT in the totals/preview.
@@ -634,16 +665,17 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const vatByRate = new Map<number, { base: number; vat: number }>()
   let vatAmount = 0
   for (const item of watchItems) {
-    const rate = vatRegistered ? (item.vat_rate ?? (vatRules?.rate || 25)) : 0
-    const lineTotal = (item.quantity || 0) * (item.unit_price || 0)
-    const lineVat = Math.round(lineTotal * rate / 100 * 100) / 100
+    if (item.line_type === 'text') continue
+    const rate = vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0
+    const lineTotal = roundOre((item.quantity || 0) * (item.unit_price || 0))
+    const lineVat = roundOre(lineTotal * rate / 100)
     vatAmount += lineVat
     const existing = vatByRate.get(rate) || { base: 0, vat: 0 }
     existing.base += lineTotal
     existing.vat += lineVat
     vatByRate.set(rate, existing)
   }
-  const total = subtotal + vatAmount
+  const total = roundOre(subtotal + vatAmount)
 
   // ROT/RUT-avdrag live preview. Computed client-side for instant feedback;
   // the API recomputes server-side as the source of truth. Skipped for
@@ -652,23 +684,31 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   const isSelfBilled = mode === 'self_billed'
   // ROT/RUT is an own-issued, B2C concept — never shown for a received self-bill.
   const isInvoiceDoc = watchDocumentType === 'invoice' && !isSelfBilled
-  const deductionByKind = { rot: 0, rut: 0 }
-  if (isInvoiceDoc) {
-    for (const item of watchItems) {
-      if (!item.deduction_type) continue
-      const amount = computeDeduction({
-        unit_price: item.unit_price || 0,
-        quantity: item.quantity || 0,
-        deduction_type: item.deduction_type,
-      })
-      if (item.deduction_type === 'rot') deductionByKind.rot += amount
-      else deductionByKind.rut += amount
-    }
-  }
-  const deductionTotal = Math.round((deductionByKind.rot + deductionByKind.rut) * 100) / 100
+  const deductionAmounts = watchItems.map(item => isInvoiceDoc ? computeDeduction({
+    ...item, unit_price: item.unit_price || 0, quantity: item.quantity || 0,
+    vat_rate: vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0,
+  }) : 0)
+  const deductionTotal = roundOre(deductionAmounts.reduce((sum, amount) => sum + amount, 0))
+  const rotTotal = roundOre(deductionAmounts.reduce((sum, amount, i) =>
+    watchItems[i]?.deduction_type === 'rot' ? sum + amount : sum, 0))
   const hasAnyDeduction = deductionTotal > 0
+  useEffect(() => {
+    // Removed deductions must not leave hidden invalid values blocking save.
+    if (!hasAnyDeduction) {
+      setValue('deduction_prior_usage.rot', undefined)
+      setValue('deduction_prior_usage.rut', undefined)
+    }
+  }, [hasAnyDeduction, setValue])
+  const priorUsage = watch('deduction_prior_usage')
+  const caps = checkDeductionCaps(rotTotal, roundOre(deductionTotal - rotTotal), priorUsage)
+  const exceedsCap = hasAnyDeduction && caps.valid && (caps.overRot || caps.overCombined)
+  function cannotSaveDeduction() {
+    if (!exceedsCap) return false
+    toast({ title: t('deduction_cap_over'), variant: 'destructive' })
+    return true
+  }
   const hasAnyRotLine = isInvoiceDoc && watchItems.some((i) => i.deduction_type === 'rot')
-  const toPay = Math.round((total - deductionTotal) * 100) / 100
+  const toPay = roundOre(total - deductionTotal)
 
   // Periodisering per rad: kräver faktureringsmetoden och en riktig faktura.
   // EU-/exportkunder bokas på 3308/3305 (omvänd skattskyldighet/export) och
@@ -697,16 +737,17 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // Open/close the optional per-line försäljningskonto override. Closing clears
   // the value so the engine falls back to the VAT-rate-derived revenue account.
   function toggleAccountOverride(index: number) {
-    const isOpen = accountOverrideRows.has(index) || !!watchItems[index]?.revenue_account
+    const rowId = fields[index].id
+    const isOpen = accountOverrideRows.has(rowId) || !!watchItems[index]?.revenue_account
     if (isOpen) {
       setValue(`items.${index}.revenue_account`, null, { shouldDirty: true })
       setAccountOverrideRows((prev) => {
         const next = new Set(prev)
-        next.delete(index)
+        next.delete(rowId)
         return next
       })
     } else {
-      setAccountOverrideRows((prev) => new Set(prev).add(index))
+      setAccountOverrideRows((prev) => new Set(prev).add(rowId))
     }
   }
 
@@ -757,6 +798,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   }
 
   async function onSubmit(data: FormData) {
+    startSaveAttempt()
+    if (cannotSaveDeduction()) return
     if (isEditMode) {
       // Editing a draft: no review dialog, straight to PATCH.
       await saveEdit(data)
@@ -832,7 +875,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     // user actually claims a deduction. Defaults are pre-instantiated as
     // null in the form state, but null personal-data fields shouldn't ride
     // along on every regular invoice.
-    const anyDeduction = pendingData.items.some((i) => i.deduction_type)
+    const anyDeduction = pendingData.document_type === 'invoice' && pendingData.items.some((i) => i.deduction_type)
     const sanitizedItems = pendingData.items.map((item) => {
       if (item.deduction_type) return item
       const {
@@ -847,11 +890,11 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     })
     const sanitizedPayload: CreateInvoiceInput = {
       ...(pendingData as CreateInvoiceInput),
-      ore_rounding: oreRounding,
+      ore_rounding: roundingOverride ?? oreRounding,
       items: sanitizedItems as CreateInvoiceInput['items'],
       ...(anyDeduction
         ? {}
-        : { deduction_personnummer: undefined, deduction_housing_designation: undefined }),
+        : { deduction_personnummer: undefined, deduction_housing_designation: undefined, deduction_prior_usage: undefined }),
     }
 
     try {
@@ -903,9 +946,11 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   // until the user opens it and clicks "Granska & skapa" (finalize). Same
   // ROT/RUT privacy sanitization as handleConfirm.
   async function saveDraftData(data: FormData) {
+    startSaveAttempt()
+    if (cannotSaveDeduction()) return
     setIsSavingDraft(true)
 
-    const anyDeduction = data.items.some((i) => i.deduction_type)
+    const anyDeduction = data.document_type === 'invoice' && data.items.some((i) => i.deduction_type)
     const sanitizedItems = data.items.map((item) => {
       if (item.deduction_type) return item
       const {
@@ -921,11 +966,11 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     const payload: CreateInvoiceInput = {
       ...(data as CreateInvoiceInput),
       save_as_draft: true,
-      ore_rounding: oreRounding,
+      ore_rounding: roundingOverride ?? oreRounding,
       items: sanitizedItems as CreateInvoiceInput['items'],
       ...(anyDeduction
         ? {}
-        : { deduction_personnummer: undefined, deduction_housing_designation: undefined }),
+        : { deduction_personnummer: undefined, deduction_housing_designation: undefined, deduction_prior_usage: undefined }),
     }
 
     try {
@@ -944,11 +989,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       })
       router.push(`/invoices/${result.data.id}`)
     } catch (error) {
-      toast({
-        title: t('save_draft_failed_title'),
-        description: getErrorMessage(error, { context: 'invoice' }),
-        variant: 'destructive',
-      })
+      setSaveError(`${t('save_draft_failed_title')}. ${getErrorMessage(error, { context: 'invoice' })}`)
     } finally {
       setIsSavingDraft(false)
     }
@@ -962,7 +1003,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     if (!initial) return
     setIsSubmitting(true)
 
-    const anyDeduction = data.items.some((i) => i.deduction_type)
+    const anyDeduction = data.document_type === 'invoice' && data.items.some((i) => i.deduction_type)
     const sanitizedItems = data.items.map((item) => {
       if (item.deduction_type) return item
       const {
@@ -977,11 +1018,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     })
     const payload: CreateInvoiceInput = {
       ...(data as CreateInvoiceInput),
-      ore_rounding: oreRounding,
+      ...(initial.sale_type ? { sale_type: initial.sale_type } : {}),
+      ore_rounding: roundingOverride ?? oreRounding,
       items: sanitizedItems as CreateInvoiceInput['items'],
       ...(anyDeduction
         ? {}
-        : { deduction_personnummer: undefined, deduction_housing_designation: undefined }),
+        : { deduction_personnummer: undefined, deduction_housing_designation: undefined, deduction_prior_usage: undefined }),
     }
 
     try {
@@ -1000,11 +1042,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
       })
       router.push(`/invoices/${initial.id}`)
     } catch (error) {
-      toast({
-        title: t('update_failed_title'),
-        description: getErrorMessage(error, { context: 'invoice' }),
-        variant: 'destructive',
-      })
+      setSaveError(`${t('update_failed_title')}. ${getErrorMessage(error, { context: 'invoice' })}`)
     } finally {
       setIsSubmitting(false)
     }
@@ -1060,6 +1098,9 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
           our_reference: pendingData.our_reference,
           notes: pendingData.notes,
           invoice_number: numberPreview,
+          ore_rounding: roundingOverride ?? oreRounding,
+          deduction_housing_designation: pendingData.deduction_housing_designation,
+          deduction_prior_usage: hasAnyDeduction ? pendingData.deduction_prior_usage : undefined,
         }),
       })
 
@@ -1082,7 +1123,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     }
   }
 
-  if (isLoading) {
+  if (defaults.failed) return <InvoiceDefaultsError retry={defaults.retry} />
+  if (isLoading || defaults.loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -1112,7 +1154,11 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   return (
     <div className="space-y-8">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label={t('back')}>
+        <Button variant="ghost" size="icon" onClick={() => {
+          if (!confirmLeaving()) return
+          if (initial) router.push(`/invoices/${initial.id}`)
+          else router.push('/invoices')
+        }} aria-label={t('back')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -1135,9 +1181,9 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
 
       {!isEditMode && (
         <Tabs value={mode} onValueChange={(v) => setMode(v as 'invoice' | 'self_billed')}>
-          <TabsList>
-            <TabsTrigger value="invoice">{t('mode_invoice')}</TabsTrigger>
-            <TabsTrigger value="self_billed">{t('mode_self_billed')}</TabsTrigger>
+          <TabsList aria-label="Fakturatyp">
+            <TabsTrigger {...listTabs.trigger('invoice')}>{t('mode_invoice')}</TabsTrigger>
+            <TabsTrigger {...listTabs.trigger('self_billed')}>{t('mode_self_billed')}</TabsTrigger>
           </TabsList>
         </Tabs>
       )}
@@ -1152,8 +1198,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-28 md:pb-0">
-        <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
+      <form onSubmit={handleSubmit(onSubmit, () => setSaveError(null))} className="space-y-6 pb-28 md:pb-0">
+        <div {...(isEditMode ? {} : listTabs.panel)} className="grid gap-6 lg:grid-cols-3 lg:items-start">
           {/* Main content */}
           <div className="lg:col-span-2 space-y-6">
             {/* Customer selection */}
@@ -1168,7 +1214,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                 control={control}
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label={isSelfBilled ? ts('customer_label') : t('customer_card_title')}>
                       <SelectValue placeholder={t('select_customer_placeholder')} />
                     </SelectTrigger>
                     <SelectContent>
@@ -1198,15 +1244,15 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
               {isSelfBilled && (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label>{ts('external_number_label')}<RequiredMark /></Label>
-                    <Input placeholder={ts('external_number_placeholder')} {...register('external_invoice_number')} />
+                    <Label htmlFor="invoice-external-number">{ts('external_number_label')}<RequiredMark /></Label>
+                    <Input id="invoice-external-number" placeholder={ts('external_number_placeholder')} {...register('external_invoice_number')} />
                     {errors.external_invoice_number && (
                       <p className="text-sm text-destructive">{errors.external_invoice_number.message}</p>
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label>{ts('agreement_ref_label')}</Label>
-                    <Input placeholder={ts('agreement_ref_placeholder')} {...register('self_billing_agreement_ref')} />
+                    <Label htmlFor="invoice-agreement-ref">{ts('agreement_ref_label')}</Label>
+                    <Input id="invoice-agreement-ref" placeholder={ts('agreement_ref_placeholder')} {...register('self_billing_agreement_ref')} />
                   </div>
                 </div>
               )}
@@ -1222,6 +1268,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
+                <span className="sr-only" role="status">{moveNotice}</span>
                 <Reorder.Group
                   as="div"
                   axis="y"
@@ -1230,6 +1277,14 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   className="space-y-4"
                 >
                 {fields.map((field, index) => {
+                  const reorder = {
+                    value: field,
+                    handleLabel: t('drag_handle_aria', { row: index + 1 }),
+                    upLabel: t('move_row_up', { row: index + 1 }),
+                    downLabel: t('move_row_down', { row: index + 1 }),
+                    moveUp: index > 0 ? () => moveLine(index, index - 1) : undefined,
+                    moveDown: index < fields.length - 1 ? () => moveLine(index, index + 1) : undefined,
+                  }
                   const isTextRow = watchItems[index]?.line_type === 'text'
                   const lineTotal = (watchItems[index]?.quantity || 0) * (watchItems[index]?.unit_price || 0)
                   const lineVat = vatRegistered && !isTextRow
@@ -1239,17 +1294,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   // empty for a spacer) and a delete button.
                   if (isTextRow) {
                     return (
-                      <SortableRow
-                        key={field.id}
-                        value={field}
-                        handleLabel={t('drag_handle_aria')}
-                        disabled={fields.length === 1}
-                      >
+                      <SortableRow key={field.id} {...reorder}>
                         <div className="rounded-lg border bg-card p-4 md:rounded-none md:border-0 md:bg-transparent md:p-0">
                           <div className="flex items-end gap-2">
                             <div className="flex-1 space-y-1">
-                              <Label className="text-xs text-muted-foreground">{t('text_row_label')}</Label>
-                              <Input
+                              <Label htmlFor={`invoice-${index}-text_row`} className="text-xs text-muted-foreground">{t('text_row_label')}</Label>
+                              <Input id={`invoice-${index}-text_row`} aria-label={t('row_field', { label: t('text_row_label'), row: index + 1 })}
                                 placeholder={t('text_row_placeholder')}
                                 {...register(`items.${index}.description`)}
                               />
@@ -1261,7 +1311,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                               className="shrink-0 min-h-[44px] min-w-[44px] text-muted-foreground hover:text-destructive"
                               onClick={() => remove(index)}
                               disabled={fields.length === 1}
-                              aria-label={t('remove_row_aria')}
+                              aria-label={t('remove_row_aria', { row: index + 1 })}
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -1283,7 +1333,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                             variant="ghost"
                             size="icon"
                             className={triggerClassName}
-                            aria-label={t('row_actions_aria')}
+                            aria-label={t('row_actions_aria', { row: index + 1 })}
                           >
                             <MoreVertical className="h-4 w-4" />
                           </Button>
@@ -1295,8 +1345,9 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                             onValueChange={(v) => {
                               const next = v === 'none' ? null : (v as 'rot' | 'rut')
                               setValue(`items.${index}.deduction_type`, next, { shouldDirty: true })
+                              setValue(`items.${index}.deduction_limit`, null)
+                              setValue(`items.${index}.work_type`, null)
                               if (next === null) {
-                                setValue(`items.${index}.work_type`, null)
                                 setValue(`items.${index}.labor_hours`, null)
                                 setValue(`items.${index}.housing_designation`, null)
                                 setValue(`items.${index}.apartment_number`, null)
@@ -1329,7 +1380,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                               <DropdownMenuSeparator />
                               <DropdownMenuItem onSelect={() => toggleAccountOverride(index)} className="py-2">
                                 <Landmark className="h-4 w-4" />
-                                {(accountOverrideRows.has(index) || watchItems[index]?.revenue_account)
+                                {(accountOverrideRows.has(field.id) || watchItems[index]?.revenue_account)
                                   ? t('row_menu_remove_account')
                                   : t('row_menu_set_account')}
                               </DropdownMenuItem>
@@ -1354,18 +1405,13 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                         className={triggerClassName}
                         onClick={() => remove(index)}
                         disabled={fields.length === 1}
-                        aria-label={t('remove_row_aria')}
+                        aria-label={t('remove_row_aria', { row: index + 1 })}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )
                   return (
-                    <SortableRow
-                      key={field.id}
-                      value={field}
-                      handleLabel={t('drag_handle_aria')}
-                      disabled={fields.length === 1}
-                    >
+                    <SortableRow key={field.id} {...reorder}>
                     <div
                       className="rounded-lg border bg-card p-4 space-y-3 relative md:rounded-none md:border-0 md:bg-transparent md:p-0 md:space-y-0 md:grid md:grid-cols-12 md:gap-4 md:items-start"
                     >
@@ -1375,7 +1421,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           revenue-account override. */}
                       <div className="md:col-span-12 flex flex-wrap items-end gap-2">
                         <div className="flex-1 min-w-[180px] space-y-1 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('article_label')}</Label>
+                          <Label htmlFor={`invoice-${index}-article`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('article_label')}</Label>
                           <Controller
                             name={`items.${index}.article_id`}
                             control={control}
@@ -1384,7 +1430,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                                 value={field.value ?? 'none'}
                                 onValueChange={(v) => applyArticle(index, v)}
                               >
-                                <SelectTrigger>
+                                <SelectTrigger id={`invoice-${index}-article`} aria-label={t('row_field', { label: t('article_label'), row: index + 1 })}>
                                   <SelectValue placeholder={t('article_placeholder')} />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1405,6 +1451,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                             variant="ghost"
                             size="sm"
                             className="h-10 shrink-0"
+                            aria-label={t('row_field', { label: t('save_as_article'), row: index + 1 })}
                             onClick={() => saveLineAsArticle(index)}
                             disabled={savingArticleIndex === index}
                           >
@@ -1421,8 +1468,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                       {/* Description + mobile delete button */}
                       <div className="flex items-start gap-2 md:contents">
                         <div className={`flex-1 space-y-1 ${descColSpan} md:space-y-2`}>
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('description_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-description`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('description_label')}</Label>
+                          <Input id={`invoice-${index}-description`} aria-label={t('row_field', { label: t('description_label'), row: index + 1 })}
                             placeholder={t('description_placeholder')}
                             {...register(`items.${index}.description`)}
                           />
@@ -1438,8 +1485,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                       {/* Antal, Enhet, à-pris */}
                       <div className="grid grid-cols-3 gap-2 md:contents">
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('quantity_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-quantity`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('quantity_label')}</Label>
+                          <Input id={`invoice-${index}-quantity`} aria-label={t('row_field', { label: t('quantity_label'), row: index + 1 })}
                             type="number"
                             step="0.01"
                             inputMode="decimal"
@@ -1448,13 +1495,13 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           />
                         </div>
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_label')}</Label>
+                          <Label htmlFor={`invoice-${index}-unit`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_label')}</Label>
                           <Controller
                             name={`items.${index}.unit`}
                             control={control}
                             render={({ field }) => (
                               <Select value={field.value} onValueChange={field.onChange}>
-                                <SelectTrigger>
+                                <SelectTrigger id={`invoice-${index}-unit`} aria-label={t('row_field', { label: t('unit_label'), row: index + 1 })}>
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1469,8 +1516,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           />
                         </div>
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_price_label')}</Label>
-                          <Input
+                          <Label htmlFor={`invoice-${index}-unit_price`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('unit_price_label')}</Label>
+                          <Input id={`invoice-${index}-unit_price`} aria-label={t('row_field', { label: t('unit_price_label'), row: index + 1 })}
                             type="number"
                             step="any"
                             inputMode="decimal"
@@ -1484,18 +1531,24 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           momsregistrerad (no VAT may be charged). */}
                       {vatRegistered && (
                         <div className="space-y-1 md:col-span-2 md:space-y-2">
-                          <Label className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('vat_label')}</Label>
+                          <Label htmlFor={`invoice-${index}-vat`} className="text-xs text-muted-foreground md:text-sm md:text-foreground">{t('vat_label')}</Label>
                           <Controller
                             name={`items.${index}.vat_rate`}
                             control={control}
                             render={({ field }) => (
                               <Select
                                 value={String(field.value ?? 25)}
-                                onValueChange={(v) => field.onChange(Number(v))}
+                                onValueChange={(v) => {
+                                  // Radix can emit an empty value as the native options
+                                  // change. An empty string is not a deliberate 0% choice.
+                                  if (v !== '' && !isRateLocked && availableRates.some(option => String(option.rate) === v)) {
+                                    field.onChange(Number(v))
+                                  }
+                                }}
                                 disabled={isRateLocked}
                               >
-                                <SelectTrigger>
-                                  <SelectValue />
+                                <SelectTrigger id={`invoice-${index}-vat`} aria-label={t('row_field', { label: t('vat_label'), row: index + 1 })}>
+                                  {selectedCustomer ? <SelectValue /> : <span>{t('choose_customer_first')}</span>}
                                 </SelectTrigger>
                                 <SelectContent>
                                   {availableRates.map((opt) => (
@@ -1545,7 +1598,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                                     value={workField.value ?? ''}
                                     onValueChange={(v) => workField.onChange(v || null)}
                                   >
-                                    <SelectTrigger className="h-8 w-56">
+                                    <SelectTrigger aria-label={t('row_field', { label: t('deduction_work_type_placeholder'), row: index + 1 })} className="h-8 w-56">
                                       <SelectValue placeholder={t('deduction_work_type_placeholder')} />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -1559,7 +1612,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                                 )
                               }}
                             />
-                            <Input
+                            <Input aria-label={t('row_field', { label: t('deduction_hours_placeholder'), row: index + 1 })}
                               type="number"
                               step="0.5"
                               inputMode="decimal"
@@ -1571,12 +1624,18 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                                   v === '' || Number.isNaN(v) ? null : Number(v),
                               })}
                             />
+                            <label className="flex items-center gap-2 text-xs">
+                              {t('deduction_limit_label')}
+                              <Input
+                                aria-label={t('row_field', { label: t('deduction_limit_label'), row: index + 1 })} type="number" step="0.01" min="0.01" max="75000"
+                                className="h-8 w-32 text-right tabular-nums"
+                                {...register(`items.${index}.deduction_limit`, {
+                                  setValueAs: value => value === '' || value == null ? null : Number(value),
+                                })}
+                              />
+                            </label>
                             {(() => {
-                              const amt = computeDeduction({
-                                unit_price: watchItems[index]?.unit_price || 0,
-                                quantity: watchItems[index]?.quantity || 0,
-                                deduction_type: watchItems[index]?.deduction_type,
-                              })
+                              const amt = deductionAmounts[index]
                               return amt > 0 ? (
                                 <span className="text-xs tabular-nums text-muted-foreground">
                                   −{formatCurrency(amt, watchCurrency)}
@@ -1630,7 +1689,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                           unset the engine derives the revenue account from the VAT
                           rate; reverse-charge/export lines ignore the override. */}
                       {isInvoiceDoc && watchItems[index]?.line_type !== 'text' &&
-                        (accountOverrideRows.has(index) || watchItems[index]?.revenue_account) && (
+                        (accountOverrideRows.has(field.id) || watchItems[index]?.revenue_account) && (
                         <div className="md:col-span-12 mt-2 md:mt-3">
                           <div className="flex flex-wrap items-end gap-2">
                             <div className="min-w-[220px] flex-1 space-y-1 md:space-y-2">
@@ -1774,13 +1833,38 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                       </p>
                     </div>
                   )}
-                  {(deductionByKind.rot > ROT_MAX || deductionByKind.rut > RUT_MAX) && (
-                    <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">{t('deduction_cap_check')}</p>
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium">{t('deduction_prior_title')}</legend>
+                    <p className="text-xs text-muted-foreground">{t('deduction_prior_hint')}</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {(['rot', 'rut'] as const).map(kind => (
+                        <label key={kind} className="space-y-1 text-sm">
+                          <span>{kind.toUpperCase()} (SEK)</span>
+                          <Input
+                            type="number" step="0.01" min="0" autoComplete="off"
+                            aria-invalid={!caps.valid}
+                            {...register(`deduction_prior_usage.${kind}`, {
+                              setValueAs: value => value === '' || value == null ? undefined : Number(value),
+                            })}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    {!caps.valid ? (
+                      <p role="alert" className="text-sm text-destructive">{t('deduction_prior_invalid')}</p>
+                    ) : priorUsage?.rot != null && priorUsage?.rut != null && (
+                      <p className="text-sm" aria-live="polite">
+                        {t('deduction_prior_room', {
+                          rot: formatCurrency(caps.rotRoom, 'SEK'),
+                          combined: formatCurrency(caps.combinedRoom, 'SEK'),
+                        })}
+                      </p>
+                    )}
+                  </fieldset>
+                  {exceedsCap && (
+                    <div role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">
                       {t('deduction_cap_over')}
-                      {deductionByKind.rot > ROT_MAX && ` (ROT ${ROT_MAX.toLocaleString('sv-SE')} kr)`}
-                      {deductionByKind.rut > RUT_MAX && ` (RUT ${RUT_MAX.toLocaleString('sv-SE')} kr)`}
-                      {'. '}
-                      {t('deduction_cap_check')}
                     </div>
                   )}
                 </CardContent>
@@ -1795,6 +1879,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             </CardHeader>
               <CardContent>
                 <Textarea
+                  aria-label={t('notes_card_title')}
                   placeholder={t('notes_placeholder')}
                   {...register('notes')}
                 />
@@ -1812,13 +1897,13 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             <CardContent className="space-y-4">
               {!isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{t('document_type_label')}</Label>
+                  <Label htmlFor="invoice-document-type">{t('document_type_label')}</Label>
                   <Controller
                     name="document_type"
                     control={control}
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger>
+                        <SelectTrigger id="invoice-document-type">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1833,13 +1918,13 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
               )}
 
               <div className="space-y-2">
-                <Label>{t('currency_label')}</Label>
+                <Label htmlFor="invoice-currency">{t('currency_label')}</Label>
                 <Controller
                   name="currency"
                   control={control}
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger>
+                      <SelectTrigger id="invoice-currency">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1855,19 +1940,19 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
               </div>
 
               <div className="space-y-2">
-                <Label>{t('invoice_date_label')}<RequiredMark /></Label>
-                <Input type="date" {...register('invoice_date')} aria-required="true" />
+                <Label htmlFor="invoice-invoice-date">{t('invoice_date_label')}<RequiredMark /></Label>
+                <Input id="invoice-invoice-date" type="date" {...register('invoice_date')} aria-required="true" />
               </div>
 
               <div className="space-y-2">
-                <Label>{t('due_date_label')}<RequiredMark /></Label>
-                <Input type="date" {...register('due_date')} aria-required="true" />
+                <Label htmlFor="invoice-due-date">{t('due_date_label')}<RequiredMark /></Label>
+                <Input id="invoice-due-date" type="date" {...register('due_date')} aria-required="true" />
               </div>
 
               {isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{ts('received_date_label')}<RequiredMark /></Label>
-                  <Input type="date" {...register('received_date')} aria-required="true" />
+                  <Label htmlFor="invoice-received-date">{ts('received_date_label')}<RequiredMark /></Label>
+                  <Input id="invoice-received-date" type="date" {...register('received_date')} aria-required="true" />
                   {errors.received_date && (
                     <p className="text-sm text-destructive">{errors.received_date.message}</p>
                   )}
@@ -1876,8 +1961,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
 
               {watchDocumentType === 'invoice' && !isSelfBilled && (
                 <div className="space-y-2">
-                  <Label>{t('delivery_date_label')}</Label>
-                  <Input type="date" {...register('delivery_date')} placeholder={t('delivery_date_placeholder')} />
+                  <Label htmlFor="invoice-delivery-date">{t('delivery_date_label')}</Label>
+                  <Input id="invoice-delivery-date" type="date" {...register('delivery_date')} placeholder={t('delivery_date_placeholder')} />
                 </div>
               )}
 
@@ -1886,12 +1971,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   <Separator />
 
                   <div className="space-y-2">
-                    <Label>{t('your_reference_label')}</Label>
+                    <Label htmlFor="invoice-your-reference">{t('your_reference_label')}</Label>
                     <Controller
                       name="your_reference"
                       control={control}
                       render={({ field }) => (
-                        <TagInput
+                        <TagInput id="invoice-your-reference"
                           value={field.value ?? ''}
                           onChange={field.onChange}
                           placeholder={t('your_reference_placeholder')}
@@ -1901,12 +1986,12 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   </div>
 
                   <div className="space-y-2">
-                    <Label>{t('our_reference_label')}</Label>
+                    <Label htmlFor="invoice-our-reference">{t('our_reference_label')}</Label>
                     <Controller
                       name="our_reference"
                       control={control}
                       render={({ field }) => (
-                        <TagInput
+                        <TagInput id="invoice-our-reference"
                           value={field.value ?? ''}
                           onChange={field.onChange}
                           placeholder={t('our_reference_placeholder')}
@@ -1986,8 +2071,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                     </div>
                     <Switch
                       id="ore-rounding"
-                      checked={oreRounding}
-                      onCheckedChange={setOreRounding}
+                      checked={roundingOverride ?? oreRounding}
+                      onCheckedChange={setRoundingOverride}
                       aria-label={t('ore_rounding_label')}
                     />
                   </div>
@@ -1995,6 +2080,21 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
               )}
             </CardContent>
           </Card>
+
+            {/* Keep one live region mounted across attempts for both layouts.
+                A second toast would announce the same failure twice. */}
+            <div className={saveError ? 'fixed inset-x-4 bottom-[calc(9rem+env(safe-area-inset-bottom,0px))] z-40 flex items-start gap-2 rounded-lg border border-destructive bg-card p-3 text-sm text-destructive md:static' : 'm-0'}>
+              <p role="alert" aria-atomic="true" className="min-w-0 flex-1 break-words">{saveError}</p>
+              {saveError && (
+                <Button type="button" variant="ghost" size="icon" className="shrink-0"
+                  aria-label={t('dismiss_save_error')} onClick={() => {
+                    setSaveError(null)
+                    saveTrigger.current?.focus()
+                  }}>
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
 
             {/* Actions — desktop/tablet only */}
             <div className="hidden md:flex md:flex-col md:gap-2">
@@ -2017,7 +2117,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   size="lg"
                   disabled={isSubmitting || isSavingDraft || !canWrite}
                   title={!canWrite ? t('viewer_disabled_tooltip') : t('save_as_draft_tooltip')}
-                  onClick={handleSubmit(saveDraftData)}
+                  onClick={handleSubmit(saveDraftData, () => setSaveError(null))}
                 >
                   {isSavingDraft ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   {t('save_as_draft')}
@@ -2044,7 +2144,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                   type="button"
                   variant="outline"
                   disabled={isSubmitting || isSavingDraft || !canWrite}
-                  onClick={handleSubmit(saveDraftData)}
+                  onClick={handleSubmit(saveDraftData, () => setSaveError(null))}
                 >
                   {isSavingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : t('save_as_draft_short')}
                 </Button>
@@ -2108,16 +2208,17 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             currency={(pendingData?.currency || 'SEK') as Currency}
             items={(pendingData?.items || []).map((item) => ({
               ...item,
-              vat_rate: vatRegistered ? (item.vat_rate ?? (vatRules?.rate || 25)) : 0,
+              vat_rate: vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0,
             }))}
             subtotal={subtotal}
             vatAmount={vatAmount}
             total={total}
+            deductionTotal={deductionTotal}
             yourReference={pendingData?.your_reference}
             ourReference={pendingData?.our_reference}
             notes={pendingData?.notes}
             numberPreview={numberPreview}
-            oreRounding={oreRounding}
+            oreRounding={roundingOverride ?? oreRounding}
             vatRegistered={vatRegistered}
           />
         </ConfirmationDialog>

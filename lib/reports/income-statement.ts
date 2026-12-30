@@ -165,17 +165,11 @@ function buildSections(
     const title = groupLabels[groupCode] ?? `${groupRows[0]?.account_name ?? 'Övrigt'} (${groupCode}xx)`
 
     const sectionRows = groupRows.map((r) => {
-      let amount: number
-      if (normalBalance === 'credit') {
-        // Revenue: credit - debit (positive = revenue)
-        amount = r.closing_credit - r.closing_debit
-      } else if (normalBalance === 'debit') {
-        // Expense: debit - credit (positive = expense)
-        amount = r.closing_debit - r.closing_credit
-      } else {
-        // Mixed: net balance (financial items)
-        amount = r.closing_credit - r.closing_debit
-      }
+      // Trial balance carries earlier activity into opening balances. Income
+      // and expense accounts must reflect only movements in the requested dates.
+      const amount = normalBalance === 'debit'
+        ? r.period_debit - r.period_credit
+        : r.period_credit - r.period_debit
 
       return {
         account_number: r.account_number,

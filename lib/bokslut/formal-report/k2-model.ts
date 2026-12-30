@@ -37,7 +37,7 @@ export interface K2FormalReportNode {
 
 export interface K2FormalReportModel {
   modelVersion: 'k2-risbs-2024-09-12-v1'
-  mappingVersion: typeof K2_MAPPING_VERSION
+  mappingVersion: 'k2-bas-2026-v1' | typeof K2_MAPPING_VERSION
   framework: 'k2'
   taxonomyEntryPointId: string
   taxonomyRegistryId: string
@@ -45,6 +45,9 @@ export interface K2FormalReportModel {
   rr: K2MappingResult['rr']
   br: K2MappingResult['br']
   totals: K2MappingResult['totals']
+  sourceNetRevenue?: number
+  dispositionBasis?: K2MappingResult['dispositionBasis']
+  sourceDifferences?: K2MappingResult['sourceDifferences']
   warnings: string[]
   unmappedAccounts: K2MappingResult['unmappedAccounts']
 }
@@ -440,6 +443,9 @@ export function buildK2FormalReportModel(
     rr: mapping.rr,
     br: mapping.br,
     totals: mapping.totals,
+    ...(mapping.sourceNetRevenue !== undefined && { sourceNetRevenue: mapping.sourceNetRevenue }),
+    ...(mapping.dispositionBasis && { dispositionBasis: mapping.dispositionBasis }),
+    ...(mapping.sourceDifferences && { sourceDifferences: mapping.sourceDifferences }),
     warnings: mapping.warnings,
     unmappedAccounts: mapping.unmappedAccounts,
   }
@@ -534,6 +540,12 @@ export function applyVerifiedComparativeSnapshot(
   ) as K2FormalReportModel['totals']
 
   const model: K2FormalReportModel = { ...currentModel, nodes, rr, br, totals }
+  if (currentModel.sourceDifferences || priorModel.sourceDifferences?.current) {
+    model.sourceDifferences = {
+      current: currentModel.sourceDifferences?.current,
+      previous: priorModel.sourceDifferences?.current,
+    }
+  }
   assertK2FormalReportModel(model)
   return model
 }
@@ -612,12 +624,29 @@ export function applyPresentationReclassifications(
   return model
 }
 
+// Rebuild the expected PDF rows from amounts and the canonical sequence.
+// Reusing the stored display values here would miss sign and visibility drift.
+export function expectedK2PdfStatements(model: K2FormalReportModel) {
+  const rebuilt = {
+    ...model,
+    nodes: [
+      ...createNodes('income_statement', RR_SEQUENCE, model.rr, model.totals),
+      ...createNodes('balance_sheet', BR_SEQUENCE, model.br, model.totals),
+    ],
+  }
+  return {
+    resultatrakning: formalIncomeStatementLines(rebuilt),
+    balansrakning: formalBalanceSheetLines(rebuilt),
+  }
+}
+
 export function formalIncomeStatementLines(model: K2FormalReportModel): IncomeStatementLine[] {
   assertK2FormalReportModel(model)
   return model.nodes
     .filter((node) => node.reportType === 'income_statement' && node.kind !== 'section' && node.visible)
     .map((node) => ({
       label: node.label,
+      taxonomyConcept: node.taxonomyConcept,
       amount: node.displayCurrent,
       prior_amount: node.displayPrevious,
       is_total: node.kind === 'subtotal' || node.kind === 'total',
@@ -635,6 +664,7 @@ export function formalBalanceSheetLines(model: K2FormalReportModel): {
   assertK2FormalReportModel(model)
   const toLine = (node: K2FormalReportNode): BalanceSheetLine => ({
     label: node.label,
+    taxonomyConcept: node.taxonomyConcept,
     amount: node.displayCurrent,
     prior_amount: node.displayPrevious,
     is_total: node.kind === 'subtotal' || node.kind === 'total',

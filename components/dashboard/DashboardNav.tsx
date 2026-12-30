@@ -35,7 +35,8 @@ import { useCompany } from '@/contexts/CompanyContext'
 import { buildNavGroups, type NavIconKey, type NavItemSpec } from '@/lib/navigation/nav-builder'
 import { purchaseHrefForFeature } from '@/lib/navigation/feature-access-routing'
 import type { EntityType } from '@/types'
-import { useMemo, useState } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
+import { useEffect, useMemo, useState } from 'react'
 
 interface ExtensionNavItem {
   href: string
@@ -94,6 +95,8 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
+// Each speculative route request resolves a session and company. Let users
+// navigate these links on demand, especially when switching workspaces.
 function NavLink({ item, pathname, disabled, onClick }: {
   item: NavItemSpec
   pathname: string
@@ -108,11 +111,12 @@ function NavLink({ item, pathname, disabled, onClick }: {
   if (item.locked) {
     return (
       <Link
+        prefetch={false}
         href={purchaseHrefForFeature(item.feature ?? '', item.href)}
         onClick={onClick}
         title="Tjänsten är inte aktiv — välj rätt plan eller tillägg"
       >
-        <span className="group flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground/70 transition-all hover:bg-accent/60 hover:text-accent-foreground">
+        <span className="group flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-all hover:bg-accent/60 hover:text-accent-foreground">
           <span className="flex min-w-0 items-center gap-3">
             <Icon className="h-4 w-4 shrink-0 opacity-60" />
             <span className="truncate">{item.label}</span>
@@ -144,7 +148,7 @@ function NavLink({ item, pathname, disabled, onClick }: {
     </span>
   )
 
-  return disabled ? content : <Link href={item.href} onClick={onClick}>{content}</Link>
+  return disabled ? content : <Link prefetch={false} href={item.href} onClick={onClick}>{content}</Link>
 }
 
 export default function DashboardNav({
@@ -165,6 +169,12 @@ export default function DashboardNav({
     workspaceType,
   } = useCompany()
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 48rem)')
+    const closeOnDesktop = () => { if (desktop.matches) setOpen(false) }
+    desktop.addEventListener('change', closeOnDesktop)
+    return () => desktop.removeEventListener('change', closeOnDesktop)
+  }, [])
   const branding = getBranding()
   const hasCompany = Boolean(company)
 
@@ -199,9 +209,9 @@ export default function DashboardNav({
   }
 
   const Sidebar = (
-    <aside className="flex h-full w-72 flex-col border-r border-border/70 bg-card/85 px-4 py-5 shadow-sm backdrop-blur-xl md:w-64">
+    <aside className="flex h-full w-72 max-w-full flex-col overflow-y-auto border-r border-border/70 bg-card/85 px-4 py-5 shadow-sm backdrop-blur-xl md:w-64">
       <div className="mb-5 flex items-center justify-between gap-3">
-        <Link href="/app" className="flex items-center gap-3">
+        <Link prefetch={false} href="/app" className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
             <Scale className="h-5 w-5" />
           </div>
@@ -219,7 +229,7 @@ export default function DashboardNav({
         <WorkspaceSwitcher />
       </div>
 
-      <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto pr-1">
+      <nav className="min-h-fit flex-1 space-y-6 md:min-h-0 md:overflow-y-auto pr-1">
         {groups.map((group) => (
           <section key={group.label} className="space-y-2">
             <div className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{group.label}</div>
@@ -256,25 +266,33 @@ export default function DashboardNav({
   )
 
   return (
-    <>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
       <div className="fixed left-0 top-0 z-40 hidden h-screen md:block">{Sidebar}</div>
       <div className="fixed inset-x-0 top-0 z-40 border-b bg-card/90 px-4 py-3 backdrop-blur-xl md:hidden">
         <div className="flex items-center justify-between">
-          <Link href="/app" className="flex items-center gap-2 font-display text-xl font-semibold nordklart-gradient-text">
+          <Link prefetch={false} href="/app" className="flex items-center gap-2 font-display text-xl font-semibold nordklart-gradient-text">
             <Scale className="h-5 w-5 text-primary" />
             {branding.appName}
           </Link>
-          <Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label="Öppna meny">
-            <Menu className="h-5 w-5" />
-          </Button>
+          <Dialog.Trigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Öppna meny">
+              <Menu className="h-5 w-5" />
+            </Button>
+          </Dialog.Trigger>
         </div>
       </div>
-      {open ? (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <button aria-label="Stäng meny" className="absolute inset-0 bg-foreground/20 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="relative h-full animate-slide-up">{Sidebar}</div>
-        </div>
-      ) : null}
-    </>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-sm" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          onEscapeKeyDown={event => {
+            if (document.querySelector('[role="dialog"] [data-company-list]')) event.preventDefault()
+          }}
+          className="fixed inset-y-0 left-0 z-50 w-72 max-w-[90vw] bg-card">
+          <Dialog.Title className="sr-only">Huvudmeny</Dialog.Title>
+          {Sidebar}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

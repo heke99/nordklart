@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { normalizeOrgNumber } from '@/lib/company-lookup/normalize-org-number'
 import { useExtensionData } from '@/lib/extensions/use-extension-data'
 import { useToast } from '@/components/ui/use-toast'
 import {
@@ -151,8 +152,20 @@ function ProfileSkeleton() {
   )
 }
 
-export default function TicWorkspace({ userId }: WorkspaceComponentProps) {
-  const { getByKey, save, isLoading: isDataLoading } = useExtensionData('general', 'tic')
+// Older or incomplete extension records may lack lists the cards need.
+// Never treat those, or a reply for a different organisation, as confirmed.
+function displayableProfile(value: unknown, expectedOrg?: string): value is TICCompanyProfile {
+  if (!value || typeof value !== 'object') return false
+  const row = value as Partial<TICCompanyProfile>
+  if (typeof row.orgNumber !== 'string' || typeof row.companyName !== 'string' || !row.registration) return false
+  const org = normalizeOrgNumber(row.orgNumber)
+  if (!org || (expectedOrg && normalizeOrgNumber(expectedOrg) !== org)) return false
+  return [row.sniCodes, row.bankAccounts, row.statuses, row.signatory, row.fiscalYearHistory,
+    row.representatives, row.payrolls, row.financialReports].every(Array.isArray)
+}
+
+export default function TicWorkspace(_props: WorkspaceComponentProps) {
+  const { getByKey, save, refresh, loadFailed, isLoading: isDataLoading } = useExtensionData('general', 'tic')
   const { toast } = useToast()
   const t = useTranslations('tic_workspace')
   const [profile, setProfile] = useState<TICCompanyProfile | null>(null)
@@ -163,18 +176,20 @@ export default function TicWorkspace({ userId }: WorkspaceComponentProps) {
 
   // Load cached profile from extension data
   useEffect(() => {
-    if (isDataLoading) return
+    // Later saves must pass the organisation check in fetchProfile below.
+    if (!initialLoad || isDataLoading || loadFailed) return
     // Defer to the next macrotask so the synchronous setState does not run
     // directly within the effect body.
     const timer = setTimeout(() => {
       const cached = getByKey('company_profile')
-      if (cached?.value) {
-        setProfile(cached.value as unknown as TICCompanyProfile)
+      if (cached) {
+        if (displayableProfile(cached.value)) setProfile(cached.value)
+        else setFetchFailed(true)
       }
       setInitialLoad(false)
     }, 0)
     return () => clearTimeout(timer)
-  }, [isDataLoading, getByKey])
+  }, [initialLoad, isDataLoading, loadFailed, getByKey])
 
   const fetchProfile = useCallback(async () => {
     setIsFetching(true)
@@ -185,6 +200,7 @@ export default function TicWorkspace({ userId }: WorkspaceComponentProps) {
       // Get org_number from company settings
       const settingsRes = await fetch('/api/settings')
       if (!settingsRes.ok) {
+        setFetchFailed(true)
         toast({ title: t('toast_settings_failed'), variant: 'destructive' })
         return
       }
@@ -202,14 +218,24 @@ export default function TicWorkspace({ userId }: WorkspaceComponentProps) {
 
       if (!res.ok) {
         const { error } = await res.json()
-        toast({ title: error ?? t('toast_profile_failed'), variant: 'destructive' })
+        toast({ title: typeof error === 'string' ? error : t('toast_profile_failed'), variant: 'destructive' })
         setFetchFailed(true)
         return
       }
 
       const { data } = await res.json()
-      setProfile(data)
-      await save('company_profile', data)
+      if (!displayableProfile(data, orgNumber)) {
+        setFetchFailed(true)
+        toast({ title: t('toast_profile_failed'), variant: 'destructive' })
+        return
+      }
+      const saved = await save('company_profile', { ...data })
+      if (!displayableProfile(saved?.value, orgNumber)) {
+        setFetchFailed(true)
+        toast({ title: t('toast_save_failed'), variant: 'destructive' })
+        return
+      }
+      setProfile(saved.value)
     } catch {
       toast({ title: t('toast_unexpected_error'), variant: 'destructive' })
       setFetchFailed(true)
@@ -220,7 +246,7 @@ export default function TicWorkspace({ userId }: WorkspaceComponentProps) {
 
   // Auto-fetch on first visit when no cached data
   useEffect(() => {
-    if (!initialLoad && !profile && !noOrgNumber && !isFetching && !fetchFailed) {
+    if (!initialLoad && !loadFailed && !profile && !noOrgNumber && !isFetching && !fetchFailed) {
       // Defer to the next macrotask so the synchronous setState inside
       // fetchProfile does not run directly within the effect body.
       const timer = setTimeout(() => {
@@ -228,7 +254,16 @@ export default function TicWorkspace({ userId }: WorkspaceComponentProps) {
       }, 0)
       return () => clearTimeout(timer)
     }
-  }, [initialLoad, profile, noOrgNumber, isFetching, fetchFailed, fetchProfile])
+  }, [initialLoad, loadFailed, profile, noOrgNumber, isFetching, fetchFailed, fetchProfile])
+
+  if (loadFailed && !isDataLoading) {
+    return (
+      <div role="alert" className="space-y-3 py-8 text-center">
+        <p>{t('fetch_failed_title')}</p>
+        <Button variant="outline" onClick={refresh}>{t('retry')}</Button>
+      </div>
+    )
+  }
 
   if (initialLoad || isDataLoading) {
     return <ProfileSkeleton />

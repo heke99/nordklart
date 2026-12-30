@@ -9,6 +9,7 @@
  *
  * Idempotent over the whole batch. Dry-runnable.
  */
+import { recordFailedReversal } from '@/lib/api/v1/record-failed-reversal'
 import { z } from 'zod'
 import { ok } from '@/lib/api/v1/response'
 import { dryRunPreview } from '@/lib/api/v1/dry-run'
@@ -126,7 +127,7 @@ async function categorizeOne(
 ): Promise<Item> {
   const { data: transaction, error: fetchErr } = await supabase
     .from('transactions')
-    .select('*')
+    .select('*, transaction_voucher_links(journal_entry_id)')
     .eq('id', transactionId)
     .eq('company_id', companyId)
     .single()
@@ -136,6 +137,15 @@ async function categorizeOne(
       request_index: index,
       transaction_id: transactionId,
       error: { code: 'TX_CATEGORIZE_TX_NOT_FOUND', message: 'Transaction not found.' },
+    }
+  }
+
+  if (transaction.transaction_voucher_links?.length) {
+    return {
+      ok: false,
+      request_index: index,
+      transaction_id: transactionId,
+      error: { code: 'TX_CATEGORIZE_RACE', message: 'Bankraden ingår redan i en bokning' },
     }
   }
 
@@ -337,7 +347,7 @@ async function categorizeOne(
     }
   }
 
-  const { data: updated, error: updateErr } = await supabase
+  const categoryUpdate = supabase
     .from('transactions')
     .update({
       is_business,
@@ -346,8 +356,13 @@ async function categorizeOne(
     })
     .eq('id', transactionId)
     .eq('company_id', companyId)
-    .is('journal_entry_id', null)
-    .select('id')
+    // The database can already have linked the voucher during commit.
+    .or(journalEntryId ? `journal_entry_id.is.null,journal_entry_id.eq.${journalEntryId}` : 'journal_entry_id.is.null')
+  // Only one request may learn from the original category and emit an event.
+  if (transaction.category != null) categoryUpdate.eq('category', transaction.category)
+  else categoryUpdate.is('category', null)
+  if (transaction.is_business == null) categoryUpdate.is('is_business', null)
+  const { data: updated, error: updateErr } = await categoryUpdate.select('id,journal_entry_id')
   if (updateErr) {
     return {
       ok: false,
@@ -362,10 +377,14 @@ async function categorizeOne(
     // it. That is success, not a race — and the voucher must not be reversed.
     const { data: current } = await supabase
       .from('transactions')
-      .select('journal_entry_id')
+      .select('journal_entry_id,category,is_business')
       .eq('id', transactionId)
       .eq('company_id', companyId)
       .maybeSingle()
+    if (!current?.journal_entry_id || (current.journal_entry_id === journalEntryId &&
+        (current.category !== finalCategory || current.is_business !== is_business))) {
+      return { ok: false, request_index: index, transaction_id: transactionId, error: { code: 'TX_CATEGORIZE_RACE', message: 'Concurrent state change.' } }
+    }
     if (current?.journal_entry_id === journalEntryId) {
       return {
         ok: true,
@@ -391,29 +410,11 @@ async function categorizeOne(
         request_index: index,
         orphanJournalEntryId: journalEntryId,
       })
-      // Document the gap so the orphan is traceable per BFL 5 kap 5 §.
+      // Record the failed reversal, never a fictitious gap.
       try {
-        const { data: orphan } = await supabase
-          .from('journal_entries')
-          .select('fiscal_period_id, voucher_series, voucher_number')
-          .eq('id', journalEntryId)
-          .single()
-        if (orphan && orphan.voucher_series) {
-          // Same rationale as the single :categorize route: skip the gap row
-          // when no series exists rather than filing under a fallback series
-          // that an audit query won't find.
-          await supabase.from('voucher_gap_explanations').insert({
-            company_id: companyId,
-            fiscal_period_id: orphan.fiscal_period_id,
-            voucher_series: orphan.voucher_series,
-            gap_number: orphan.voucher_number,
-            explanation:
-              'CAS-race orphan; automatisk storno misslyckades. Manuell reconciliation krävs.',
-            created_by: userId,
-          })
-        }
+        await recordFailedReversal(supabase, companyId, userId, journalEntryId)
       } catch (gapErr) {
-        log.error('batch-categorize: failed to log voucher_gap_explanations', gapErr as Error, {
+        log.error('batch-categorize: failed to record reversal failure', gapErr as Error, {
           request_index: index,
           orphanJournalEntryId: journalEntryId,
         })

@@ -1,3 +1,6 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { countedRows } from '@/lib/supabase/counted-rows'
+import { agiReceipts } from '@/lib/salary/agi/receipts'
 import crypto from 'crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Extension, ExtensionContext } from '@/lib/extensions/types'
@@ -15,14 +18,15 @@ import { writeSkatteverketAudit } from './lib/audit'
 import { skvAuthCodeToStructured } from './lib/error-map'
 import { checkFeatureAccess, NORDKLART_FEATURES } from '@/lib/platform/entitlements'
 import {
-  buildMomsuppgift,
-  buildAgiUnderlag,
+  buildMomsuppgift, VatPeriodConflict,
+  buildAgiUnderlag, AgiConflict, agiFingerprint, checkAgiSubmission,
   checkVatDeclarationLockBlockers,
   type VatDeclarationPrep,
   type AgiUnderlagPrep,
 } from './lib/declaration-prep'
 import { createExtensionContext } from '@/lib/extensions/context-factory'
 import { transitionTaxSubmission } from '@/lib/skatteverket/submission-pipeline'
+import { parseVatControls } from '@/lib/skatteverket/vat-controls'
 import type { SkvSubmitResult } from '@/lib/pending-operations/skatteverket-commit'
 import {
   agiPostUnderlag,
@@ -48,7 +52,7 @@ import {
   SkattekontoMatchError,
 } from './lib/skattekonto-match'
 import { splitTransactions } from './lib/skattekonto-buckets'
-import type { SkattekontoBalanceSnapshot, SkatteverketUtkastResponse } from './types'
+import type { SkattekontoBalanceSnapshot, SkatteverketUtkastResponse, StoredSkattekontoTransaction } from './types'
 import type { VatPeriodType } from '@/types'
 
 /**
@@ -448,14 +452,8 @@ export const skatteverketExtension: Extension = {
         }
 
         try {
-          const { redovisare, redovisningsperiod, momsuppgift } =
-            await parseDeclarationRequest(request, ctx)
-
-          console.log('[skatteverket] Validating:', {
-            redovisare,
-            redovisningsperiod,
-            momsuppgift: JSON.stringify(momsuppgift),
-          })
+          const prep = await parseDeclarationRequest(request, ctx)
+          const { redovisare, redovisningsperiod, momsuppgift } = prep
 
           const response = await skvRequest(
             ctx.supabase,
@@ -474,21 +472,9 @@ export const skatteverketExtension: Extension = {
             )
           }
 
-          const data = await response.json()
-
-          // Unified pipeline: validated against SKV's kontroller.
-          await transitionTaxSubmission(ctx.supabase, {
-            companyId: ctx.companyId,
-            userId: ctx.userId,
-            submissionType: 'vat_return',
-            periodKey: redovisningsperiod,
-            status: 'prepared',
-            eventType: 'moms.validated',
-            amount: momsuppgift.summaMoms ?? null,
-            payload: { kontrollresultat: data?.kontrollresultat ?? null },
-          })
-
-          return NextResponse.json({ data })
+          const checked = await recordVatControls(ctx, prep, response, 'validate')
+          if (!checked) return NextResponse.json({ error: INCOMPLETE_VAT_CHECK }, { status: 502 })
+          return NextResponse.json({ data: checked.data })
         } catch (err) {
           return handleSkvError(err)
         }
@@ -507,14 +493,8 @@ export const skatteverketExtension: Extension = {
         }
 
         try {
-          const { redovisare, redovisningsperiod, momsuppgift } =
-            await parseDeclarationRequest(request, ctx)
-
-          console.log('[skatteverket] Sending draft:', {
-            redovisare,
-            redovisningsperiod,
-            momsuppgift: JSON.stringify(momsuppgift),
-          })
+          const prep = await parseDeclarationRequest(request, ctx)
+          const { redovisare, redovisningsperiod, momsuppgift } = prep
 
           const response = await skvRequest(
             ctx.supabase,
@@ -533,33 +513,9 @@ export const skatteverketExtension: Extension = {
             )
           }
 
-          const data = await response.json()
-
-          // Track submission status
-          await ctx.settings.set(
-            `submission_${redovisningsperiod}`,
-            JSON.stringify({
-              status: 'draft_saved',
-              redovisare,
-              redovisningsperiod,
-              kontrollresultat: data.kontrollresultat,
-              updatedAt: new Date().toISOString(),
-            })
-          )
-
-          // Unified pipeline: utkast uppladdat till eget utrymme.
-          await transitionTaxSubmission(ctx.supabase, {
-            companyId: ctx.companyId,
-            userId: ctx.userId,
-            submissionType: 'vat_return',
-            periodKey: redovisningsperiod,
-            status: 'sent_to_skatteverket',
-            eventType: 'moms.draft_saved',
-            amount: momsuppgift.summaMoms ?? null,
-            payload: { kontrollresultat: data?.kontrollresultat ?? null },
-          })
-
-          return NextResponse.json({ data })
+          const checked = await recordVatControls(ctx, prep, response, 'draft')
+          if (!checked) return NextResponse.json({ error: INCOMPLETE_VAT_CHECK }, { status: 502 })
+          return NextResponse.json({ data: checked.data })
         } catch (err) {
           return handleSkvError(err)
         }
@@ -657,7 +613,7 @@ export const skatteverketExtension: Extension = {
     // Returns a signeringslänk (deep link) that the user opens
     // in a new tab to sign with BankID on Skatteverket's site.
     //
-    // Guard: when the caller supplies period_type/year/period the local
+    // Guard: require period_type/year/period. The local
     // pre-flight checks + GL reconciliation are re-run and any ERROR-level
     // finding BLOCKS the lock (409) unless force=true is passed — a locked
     // declaration that disagrees with the ledger must never happen silently.
@@ -677,40 +633,42 @@ export const skatteverketExtension: Extension = {
           const guardYear = Number(url.searchParams.get('year'))
           const guardPeriod = Number(url.searchParams.get('period'))
           const force = url.searchParams.get('force') === 'true'
-          if (
-            (guardPeriodType === 'monthly' || guardPeriodType === 'quarterly' || guardPeriodType === 'yearly') &&
-            Number.isInteger(guardYear) && Number.isInteger(guardPeriod) && guardPeriod >= 1
-          ) {
-            const blockers = await checkVatDeclarationLockBlockers(ctx.supabase, ctx.companyId, {
-              periodType: guardPeriodType,
-              year: guardYear,
-              period: guardPeriod,
+          if (guardPeriodType !== 'monthly' && guardPeriodType !== 'quarterly' && guardPeriodType !== 'yearly') {
+            throw new VatPeriodConflict('Välj en giltig redovisningsperiod innan du låser utkastet.')
+          }
+          const blockers = await checkVatDeclarationLockBlockers(ctx.supabase, ctx.companyId, {
+            periodType: guardPeriodType,
+            year: guardYear,
+            period: guardPeriod,
+            redovisare,
+            saved: await ctx.settings.get(`submission_${redovisningsperiod}`),
+            redovisningsperiod,
+            fiscalPeriodId: url.searchParams.get('fiscal_period_id') ?? undefined,
+          })
+          if (blockers.length > 0 && !force) {
+            await writeSkatteverketAudit(ctx, {
+              endpoint: 'declaration/lock', agRegistreradId: redovisare, redovisningsperiod,
+              outcome: 'validation_error', responseStatus: 409,
+              errorMessage: `Låsning blockerad av lokala kontroller: ${blockers.map((b) => b.code).join(', ')}`,
             })
-            if (blockers.length > 0 && !force) {
-              await writeSkatteverketAudit(ctx, {
-                endpoint: 'declaration/lock', agRegistreradId: redovisare, redovisningsperiod,
-                outcome: 'validation_error', responseStatus: 409,
-                errorMessage: `Låsning blockerad av lokala kontroller: ${blockers.map((b) => b.code).join(', ')}`,
-              })
-              return NextResponse.json(
-                {
-                  error:
-                    'Deklarationen kan inte låsas: den stämmer inte mot huvudboken eller ' +
-                    'faller på lokala kontroller. Åtgärda punkterna nedan, eller lås ändå ' +
-                    'om du har granskat och tar ansvar för avvikelsen.',
-                  blockers,
-                  can_force: true,
-                },
-                { status: 409 }
-              )
-            }
-            if (blockers.length > 0 && force) {
-              await writeSkatteverketAudit(ctx, {
-                endpoint: 'declaration/lock', agRegistreradId: redovisare, redovisningsperiod,
-                outcome: 'ok', responseStatus: 200,
-                errorMessage: `Användaren låste trots lokala kontrollfel (force=true): ${blockers.map((b) => b.code).join(', ')}`,
-              })
-            }
+            return NextResponse.json(
+              {
+                error:
+                  'Deklarationen kan inte låsas: den stämmer inte mot huvudboken eller ' +
+                  'faller på lokala kontroller. Åtgärda punkterna nedan, eller lås ändå ' +
+                  'om du har granskat och tar ansvar för avvikelsen.',
+                blockers,
+                can_force: true,
+              },
+              { status: 409 }
+            )
+          }
+          if (blockers.length > 0 && force) {
+            await writeSkatteverketAudit(ctx, {
+              endpoint: 'declaration/lock', agRegistreradId: redovisare, redovisningsperiod,
+              outcome: 'ok', responseStatus: 200,
+              errorMessage: `Användaren låste trots lokala kontrollfel (force=true): ${blockers.map((b) => b.code).join(', ')}`,
+            })
           }
 
           const response = await skvRequest(
@@ -729,7 +687,8 @@ export const skatteverketExtension: Extension = {
             )
           }
 
-          const data = await response.json()
+          const data = await readVatLock(response)
+          if (!data) return NextResponse.json({ error: INCOMPLETE_VAT_LOCK }, { status: 502 })
 
           await ctx.settings.set(
             `submission_${redovisningsperiod}`,
@@ -968,6 +927,7 @@ export const skatteverketExtension: Extension = {
             `agi_submission_${period}`,
             JSON.stringify({
               status: 'underlag_submitted',
+              xmlFingerprint: await agiFingerprint(xml),
               arbetsgivare,
               period,
               salaryRunId,
@@ -1104,14 +1064,6 @@ export const skatteverketExtension: Extension = {
             return NextResponse.json({ error: 'Saknar inlamningId' }, { status: 400 })
           }
 
-          const result = await agiSparaUnderlag(ctx.supabase, ctx.userId, inlamningId)
-          if (!result.ok) {
-            return NextResponse.json(
-              { error: result.error, code: result.body?.kod },
-              { status: result.status },
-            )
-          }
-
           // Promote the matching declaration to 'exported'. salaryRunId is
           // accepted in the body for the happy path; if missing we can still
           // fall back to the locally-cached submission state, which always
@@ -1137,6 +1089,18 @@ export const skatteverketExtension: Extension = {
               } catch { /* skip malformed */ }
             }
           }
+          if (!runId) throw new AgiConflict()
+          const { period } = await buildAgiUnderlag(ctx.supabase, ctx.companyId, runId)
+          await checkAgiSubmission(ctx.supabase, ctx.companyId,
+            await ctx.settings.get<string>(`agi_submission_${period}`), { inlamningId, salaryRunId: runId })
+          const result = await agiSparaUnderlag(ctx.supabase, ctx.userId, inlamningId)
+          if (!result.ok) {
+            return NextResponse.json(
+              { error: result.error, code: result.body?.kod },
+              { status: result.status },
+            )
+          }
+
           if (runId) {
             // Monotonicity guard: only flip from a pre-filing state. If the
             // kvittens cron or the interactive /agi/kvittenser handler has
@@ -1299,6 +1263,8 @@ export const skatteverketExtension: Extension = {
             )
           }
 
+          const submitted = await checkAgiSubmission(ctx.supabase, ctx.companyId,
+            await ctx.settings.get<string>(`agi_submission_${period}`), { arbetsgivare, period })
           const result = await agiSkapaGranskningsunderlag(
             ctx.supabase, ctx.userId, arbetsgivare, period, { lasPeriod },
           )
@@ -1325,6 +1291,7 @@ export const skatteverketExtension: Extension = {
           await ctx.settings.set(
             `agi_submission_${period}`,
             JSON.stringify({
+              ...submitted,
               status: canSign ? 'awaiting_signing' : 'underlag_rejected',
               arbetsgivare,
               period,
@@ -1349,9 +1316,10 @@ export const skatteverketExtension: Extension = {
               .from('agi_declarations')
               .update({ status: 'pending_signature' })
               .eq('company_id', ctx.companyId)
+              .eq('salary_run_id', submitted.salaryRunId)
               .eq('period_year', periodYear)
               .eq('period_month', periodMonth)
-              .in('status', ['generated', 'rejected'])
+              .in('status', ['generated', 'exported'])
 
             // Unified pipeline: granskningsunderlag klart — väntar på signering.
             await transitionTaxSubmission(ctx.supabase, {
@@ -1403,31 +1371,29 @@ export const skatteverketExtension: Extension = {
             )
           }
 
-          // Newest kvittens for the period drives the local state.
-          const kvittens = result.data.kvittenser?.[0]
-          if (kvittens?.uuidKvittens) {
+          if (result.data.kvittenser?.length) {
             const periodYear = parseInt(period.slice(0, 4))
             const periodMonth = parseInt(period.slice(4, 6))
-            await ctx.settings.set(
-              `agi_submission_${period}`,
-              JSON.stringify({
-                status: 'signed',
-                arbetsgivare,
-                period,
-                kvittensnummer: kvittens.uuidKvittens,
-                signeradAv: kvittens.signeradAv,
-                signeradTid: kvittens.signeradTid,
-                updatedAt: new Date().toISOString(),
-              }),
-            )
-
-            // Pin the receipt to the most recent declaration for this period
-            // (id desc) so a correction chain doesn't get its kvittens written
-            // onto a superseded row. Also stamp salary_runs.agi_submitted_at
-            // here, mirroring SKV's signeradTid — this is the only place we
-            // know the AGI was actually filed (the orchestrator deliberately
-            // doesn't stamp on underlag-ingest, see route.ts comment).
-            //
+            const { data: latest, error: loadError } = await ctx.supabase
+              .from('agi_declarations')
+              .select('id, salary_run_id, status, kvittensnummer, is_correction, updated_at')
+              .eq('company_id', ctx.companyId)
+              .eq('period_year', periodYear)
+              .eq('period_month', periodMonth)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle()
+            if (loadError || !latest) {
+              return NextResponse.json({ error: 'Deklarationen saknas.' }, { status: 409 })
+            }
+            const candidates = agiReceipts(result.data.kvittenser, arbetsgivare, period, latest)
+            if (candidates.length > 1) {
+              return NextResponse.json({ error: 'Flera kvittenser kan avse aktuell AGI. Stäm av manuellt.' }, { status: 409 })
+            }
+            const kvittens = candidates[0]
+            if (!kvittens?.uuidKvittens) {
+              return NextResponse.json({ data: { kvittenser: [] } })
+            }
             // The presence of `uuidKvittens` confirms SKV signed and accepted
             // the AGI. signeradTid is the precise signing moment; if SKV
             // omits it we fall back to reconciliation time + warn so the
@@ -1442,23 +1408,17 @@ export const skatteverketExtension: Extension = {
                 companyId: ctx.companyId, period, uuidKvittens: kvittens.uuidKvittens,
               })
             }
-            const { data: latest } = await ctx.supabase
-              .from('agi_declarations')
-              .select('id, salary_run_id')
-              .eq('company_id', ctx.companyId)
-              .eq('period_year', periodYear)
-              .eq('period_month', periodMonth)
-              .order('created_at', { ascending: false })
-              .limit(1)
-              .maybeSingle()
-            if (latest?.id) {
+            if (latest.kvittensnummer !== kvittens.uuidKvittens) {
+              if (latest.status !== 'pending_signature') {
+                return NextResponse.json({ error: 'Kvittensen kan inte kopplas till aktuell deklaration.' }, { status: 409 })
+              }
               // submitted_by is the auth.users UUID we have on hand (the
               // operator who polled the kvittens endpoint). The actual
               // BankID signer is identified by kvittens.signeradAv (a
               // personnummer string), which we preserve in response_data
               // alongside the rest of the receipt — that's the legally
               // load-bearing audit record per BFL 5 kap 6§.
-              await ctx.supabase
+              const { error: receiptError } = await ctx.supabase
                 .from('agi_declarations')
                 .update({
                   status: 'submitted',
@@ -1475,15 +1435,26 @@ export const skatteverketExtension: Extension = {
                   },
                 })
                 .eq('id', latest.id)
-
-              if (latest.salary_run_id) {
-                await ctx.supabase
-                  .from('salary_runs')
-                  .update({ agi_submitted_at: submittedAt })
-                  .eq('id', latest.salary_run_id)
-                  .eq('company_id', ctx.companyId)
+                .eq('company_id', ctx.companyId)
+                .eq('status', 'pending_signature')
+                .eq('salary_run_id', latest.salary_run_id)
+                .select('id').single()
+              if (receiptError) {
+                return NextResponse.json({ error: 'Kvittensen kunde inte registreras. Läs in den igen.' }, { status: 409 })
               }
             }
+            await ctx.settings.set(
+              `agi_submission_${period}`,
+              JSON.stringify({
+                status: 'signed',
+                arbetsgivare,
+                period,
+                kvittensnummer: kvittens.uuidKvittens,
+                signeradAv: kvittens.signeradAv,
+                signeradTid: kvittens.signeradTid,
+                updatedAt: new Date().toISOString(),
+              }),
+            )
 
             // Unified pipeline: kvittens observerad — AGI:n är inlämnad och
             // signerad hos Skatteverket.
@@ -1501,6 +1472,7 @@ export const skatteverketExtension: Extension = {
                 uuidKvittens: kvittens.uuidKvittens,
               },
             })
+            return NextResponse.json({ data: { kvittenser: [kvittens] } })
           }
 
           return NextResponse.json({ data: result.data })
@@ -1862,51 +1834,54 @@ export const skatteverketExtension: Extension = {
           return NextResponse.json({ error: 'Extension context required' }, { status: 500 })
         }
         const url = new URL(request.url)
-        const from = url.searchParams.get('from')
+        const startDate = url.searchParams.get('from')
+        try {
+          const rows = await countedRows<StoredSkattekontoTransaction>(({ from, to }) => {
+            let query = ctx.supabase
+              .from('skattekonto_transactions')
+              .select('*, journal_entry:journal_entries!skattekonto_transactions_journal_entry_id_fkey(status)', { count: 'exact' })
+              .eq('company_id', ctx.companyId)
+              .eq('journal_entry.company_id', ctx.companyId)
+              .order('transaktionsdatum', { ascending: false }).order('id')
+            if (startDate) query = query.gte('transaktionsdatum', startDate)
+            return query.range(from, to)
+          })
 
-        let query = ctx.supabase
-          .from('skattekonto_transactions')
-          .select('*')
-          .eq('company_id', ctx.companyId)
-          .order('transaktionsdatum', { ascending: false })
+          const today = stockholmToday()
+          const { booked, overdue, upcoming } = splitTransactions(rows, today)
 
-        if (from) query = query.gte('transaktionsdatum', from)
+          // Enrich obokförda rader with a single-best-candidate suggestion.
+          // Only attached when there's exactly one match — avoids the UI
+          // confidently pointing at the wrong verifikat.
+          const suggestions = await findMatchSuggestionsBulk(
+            ctx.supabase,
+            ctx.companyId,
+            booked.map(r => ({
+              id: r.id,
+              transaktionsdatum: r.transaktionsdatum,
+              belopp_skatteverket: Number(r.belopp_skatteverket),
+              journal_entry_id: r.journal_entry_id,
+            })),
+          )
 
-        const { data, error } = await query
-        if (error) {
-          return NextResponse.json({ error: error.message }, { status: 500 })
+          const bookedEnriched = booked.map(r => ({
+            ...r,
+            match_suggestion: suggestions.get(r.id) ?? null,
+          }))
+
+          return NextResponse.json({
+            data: {
+              booked: bookedEnriched,
+              overdue,
+              upcoming,
+            },
+          })
+        } catch {
+          return NextResponse.json(
+            { error: 'Skattekontots transaktioner och matchningar kunde inte läsas fullständigt. Försök igen.' },
+            { status: 503 },
+          )
         }
-
-        const rows = data ?? []
-        const today = new Date().toISOString().slice(0, 10)
-        const { booked, overdue, upcoming } = splitTransactions(rows, today)
-
-        // Enrich obokförda rader with a single-best-candidate suggestion.
-        // Only attached when there's exactly one match — avoids the UI
-        // confidently pointing at the wrong verifikat.
-        const suggestions = await findMatchSuggestionsBulk(
-          ctx.supabase,
-          ctx.companyId,
-          booked.map(r => ({
-            id: r.id,
-            transaktionsdatum: r.transaktionsdatum,
-            belopp_skatteverket: Number(r.belopp_skatteverket),
-            journal_entry_id: r.journal_entry_id,
-          })),
-        )
-
-        const bookedEnriched = booked.map(r => ({
-          ...r,
-          match_suggestion: suggestions.get(r.id) ?? null,
-        }))
-
-        return NextResponse.json({
-          data: {
-            booked: bookedEnriched,
-            overdue,
-            upcoming,
-          },
-        })
       },
     },
 
@@ -1979,13 +1954,13 @@ export const skatteverketExtension: Extension = {
             status: 'booked',
           }))
 
-          const { error } = await ctx.supabase
+          const { count, error } = await ctx.supabase
             .from('skattekonto_transactions')
-            .upsert(rows, { onConflict: 'company_id,dedup_key', ignoreDuplicates: true })
+            .upsert(rows, { onConflict: 'company_id,dedup_key', ignoreDuplicates: true, count: 'exact' })
 
-          if (error) {
+          if (error || count == null) {
             return NextResponse.json(
-              { error: `Kunde inte spara transaktionerna: ${error.message}` },
+              { error: `Kunde inte bekräfta importen: ${error?.message ?? 'antal saknas'}` },
               { status: 500 },
             )
           }
@@ -1998,7 +1973,8 @@ export const skatteverketExtension: Extension = {
 
           return NextResponse.json({
             data: {
-              imported: rows.length,
+              imported: count,
+              duplicates: rows.length - count,
               issues: parsed.issues,
             },
           })
@@ -2257,6 +2233,63 @@ for (let i = 0; i < (skatteverketExtension.apiRoutes?.length ?? 0); i++) {
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
+const INCOMPLETE_VAT_CHECK = 'Skatteverket gav ett ofullständigt kontrollresultat. Kontrollera status innan du försöker igen.'
+const FAILED_VAT_CHECK = 'Skatteverkets kontroll hittade fel. Granska deklarationen och spara ett nytt utkast före låsning.'
+
+const INCOMPLETE_VAT_LOCK = 'Skatteverket bekräftade inte låsningen med en giltig signeringslänk. Kontrollera utkastets status hos Skatteverket.'
+
+// A lock need not repeat the controls, but a conflicting result cannot
+// support a transition to waiting_for_signature.
+async function readVatLock(response: Response) {
+  const data = await response.json().catch(() => null) as SkatteverketUtkastResponse | null
+  if (typeof data?.signeringsLank !== 'string' || !data.signeringsLank.trim() || data.locked === false) return null
+  if (data.kontrollResultat !== undefined) {
+    const controls = parseVatControls(data)
+    if (!controls || controls.status === 'ERROR') return null
+  }
+  return { ...data, signeringsLank: data.signeringsLank.trim() }
+}
+
+// Only validate and draft POSTs require kontrollResultat. Successful DELETEs
+// may have no body. Keep the existing lowercase key in our stored records.
+async function recordVatControls(
+  ctx: ExtensionContext,
+  prep: VatDeclarationPrep,
+  response: Response,
+  stage: 'validate' | 'draft',
+) {
+  const { redovisningsperiod, redovisare, draftFingerprint, momsuppgift } = prep
+  const data = await response.json().catch(() => null)
+  const controls = parseVatControls(data)
+  const key = `submission_${redovisningsperiod}`
+  const draft = stage === 'draft'
+  if (!controls) {
+    // POST /utkast may already have replaced the old draft at Skatteverket.
+    // Its previous proof of successful checks must no longer enable locking.
+    if (draft) await ctx.settings.clear(key)
+    return null
+  }
+  if (draft) {
+    await ctx.settings.set(key, JSON.stringify({
+      status: 'draft_saved', draftFingerprint, redovisare, redovisningsperiod,
+      kontrollresultat: controls, updatedAt: new Date().toISOString(),
+    }))
+  }
+  const failed = controls.status === 'ERROR'
+  await transitionTaxSubmission(ctx.supabase, {
+    companyId: ctx.companyId, userId: ctx.userId,
+    submissionType: 'vat_return', periodKey: redovisningsperiod,
+    status: failed ? 'failed' : draft ? 'sent_to_skatteverket' : 'prepared',
+    eventType: failed
+      ? (draft ? 'moms.draft_validation_failed' : 'moms.validation_failed')
+      : (draft ? 'moms.draft_saved' : 'moms.validated'),
+    amount: momsuppgift.summaMoms ?? null,
+    errorMessage: failed ? FAILED_VAT_CHECK : null,
+    payload: { kontrollresultat: controls },
+  })
+  return { data, controls }
+}
+
 /**
  * Parse and validate declaration request body, then compute the momsuppgift.
  *
@@ -2279,7 +2312,7 @@ async function parseDeclarationRequest(
     throw new Error('Saknar obligatoriska fält: periodType, year, period')
   }
 
-  return buildMomsuppgift(ctx.supabase, ctx.companyId, { periodType, year, period })
+  return buildMomsuppgift(ctx.supabase, ctx.companyId, { periodType, year, period, fiscalPeriodId: body.fiscalPeriodId })
 }
 
 /**
@@ -2324,6 +2357,8 @@ async function loadAGIXml(
  * Convert Skatteverket errors to appropriate HTTP responses.
  */
 function handleSkvError(err: unknown): NextResponse {
+  if (err instanceof VatPeriodConflict) return NextResponse.json({ error: err.message, can_force: false }, { status: 409 })
+  if (err instanceof AgiConflict) return NextResponse.json({ error: err.message }, { status: 409 })
   if (err instanceof SkatteverketAuthError) {
     // MISSING_SCOPE returns 401 — the existing token works, but it doesn't
     // grant access to this resource. Treating it as 401 (rather than 403)
@@ -2389,6 +2424,12 @@ async function mapServiceError(
   endpoint: string,
   err: unknown,
 ): Promise<Extract<SkvSubmitResult, { ok: false }>> {
+  if (err instanceof VatPeriodConflict) {
+    return { ok: false, code: 'VAT_DRAFT_CONFLICT', http_status: 409, recoverable: false, error: err.message }
+  }
+  if (err instanceof AgiConflict) {
+    return { ok: false, code: 'AGI_CONFLICT', http_status: 409, recoverable: false, error: err.message }
+  }
   if (err instanceof SkatteverketAuthError) {
     const mapped = skvAuthCodeToStructured(err.code)
     await writeSkatteverketAudit(ctx, {
@@ -2434,8 +2475,14 @@ async function commitSubmitVatDeclaration(
   const ctx = createExtensionContext(supabase, userId, companyId, 'skatteverket')
 
   try {
-    const { redovisare, redovisningsperiod, momsuppgift } =
-      await buildMomsuppgift(supabase, companyId, { periodType, year, period })
+    const { redovisare, redovisningsperiod, momsuppgift, draftFingerprint } =
+      await buildMomsuppgift(supabase, companyId, {
+        periodType, year, period, fiscalPeriodId: params.fiscal_period_id as string | undefined,
+      })
+
+    if (draftFingerprint !== params.draft_fingerprint || redovisare !== params.redovisare) {
+      throw new VatPeriodConflict('Momsunderlaget har ändrats. Skapa och granska ett nytt förslag.')
+    }
 
     // 1. POST /utkast — save the draft to Eget utrymme. Overwrites any prior
     //    draft for the period, so retry after a mid-chain failure is safe.
@@ -2454,7 +2501,15 @@ async function commitSubmitVatDeclaration(
         recoverable: false, error: sanitizeSkvUpstreamError(utkast.status),
       }
     }
-    const utkastData = (await utkast.json()) as SkatteverketUtkastResponse
+    const checked = await recordVatControls(ctx, {
+      redovisare, redovisningsperiod, draftFingerprint, momsuppgift,
+    }, utkast, 'draft')
+    if (!checked || checked.controls.status === 'ERROR') {
+      return {
+        ok: false, code: 'SKATTEVERKET_SUBMIT_REJECTED', http_status: checked ? 422 : 502,
+        recoverable: false, error: checked ? FAILED_VAT_CHECK : INCOMPLETE_VAT_CHECK,
+      }
+    }
 
     // 2. PUT /las — lock for signing; returns the BankID signeringslänk.
     const las = await skvRequest(
@@ -2472,11 +2527,11 @@ async function commitSubmitVatDeclaration(
         recoverable: false, error: sanitizeSkvUpstreamError(las.status),
       }
     }
-    const lasData = (await las.json()) as SkatteverketUtkastResponse
-    if (!lasData.signeringsLank) {
+    const lasData = await readVatLock(las)
+    if (!lasData) {
       return {
         ok: false, code: 'SKATTEVERKET_SUBMIT_REJECTED', http_status: 502, recoverable: false,
-        error: 'Skatteverket låste deklarationen men returnerade ingen signeringslänk.',
+        error: INCOMPLETE_VAT_LOCK,
       }
     }
 
@@ -2486,15 +2541,21 @@ async function commitSubmitVatDeclaration(
       JSON.stringify({
         status: 'draft_locked', redovisare, redovisningsperiod,
         signeringsLank: lasData.signeringsLank, updatedAt: new Date().toISOString(),
+        kontrollresultat: checked.controls,
       }),
     )
+    await transitionTaxSubmission(supabase, {
+      companyId, userId, submissionType: 'vat_return', periodKey: redovisningsperiod,
+      status: 'waiting_for_signature', eventType: 'moms.draft_locked',
+      payload: { signeringsLank: lasData.signeringsLank },
+    })
 
     return {
       ok: true,
       signing_url: lasData.signeringsLank,
       redovisningsperiod,
       redovisare,
-      kontrollresultat: utkastData.kontrollResultat ?? null,
+      kontrollresultat: checked.controls,
     }
   } catch (err) {
     return mapServiceError(ctx, 'declaration/submit', err)
@@ -2533,9 +2594,10 @@ async function commitSubmitAgi(
         recoverable: false, error: submit.error }
     }
     const inlamningId = submit.data.inlamningId
+    const submitted = { salaryRunId, xmlFingerprint: await agiFingerprint(xml), inlamningId }
     await ctx.settings.set(`agi_submission_${period}`, JSON.stringify({
-      status: 'underlag_submitted', arbetsgivare, period, salaryRunId,
-      inlamningId, updatedAt: new Date().toISOString(),
+      status: 'underlag_submitted', arbetsgivare, period, ...submitted,
+      updatedAt: new Date().toISOString(),
     }))
 
     // 2. Poll kontrollresultat (bounded; SKV is typically sub-second).
@@ -2570,6 +2632,8 @@ async function commitSubmitAgi(
     }
 
     // 3. skapaGranskningsunderlag (lasPeriod=true) → Mina Sidor signing link.
+    await checkAgiSubmission(supabase, companyId, await ctx.settings.get<string>(`agi_submission_${period}`),
+      { salaryRunId, inlamningId, arbetsgivare, period })
     const gransk = await agiSkapaGranskningsunderlag(supabase, userId, arbetsgivare, period, { lasPeriod: true })
     await writeSkatteverketAudit(ctx, {
       endpoint: 'agi/granskningsunderlag', agRegistreradId: arbetsgivare, redovisningsperiod: period,
@@ -2584,7 +2648,7 @@ async function commitSubmitAgi(
     const canSign = tillstand === 'LOCKED_FOR_SIGNING' || tillstand === 'UNLOCKED'
 
     await ctx.settings.set(`agi_submission_${period}`, JSON.stringify({
-      status: canSign ? 'awaiting_signing' : 'underlag_rejected', arbetsgivare, period,
+      ...submitted, status: canSign ? 'awaiting_signing' : 'underlag_rejected', arbetsgivare, period,
       signeringslank: gransk.data.link, tillstand, meddelande: gransk.data.meddelande,
       updatedAt: new Date().toISOString(),
     }))
@@ -2605,7 +2669,7 @@ async function commitSubmitAgi(
     await supabase.from('agi_declarations').update({ status: 'pending_signature' })
       .eq('company_id', companyId).eq('salary_run_id', salaryRunId)
       .eq('period_year', periodYear).eq('period_month', periodMonth)
-      .in('status', ['generated', 'rejected'])
+      .in('status', ['generated', 'exported'])
 
     return {
       ok: true,

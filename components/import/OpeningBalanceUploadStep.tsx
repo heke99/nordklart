@@ -82,11 +82,11 @@ export default function OpeningBalanceUploadStep({
               <p className="text-sm text-muted-foreground mt-1">
                 eller
               </p>
-              <label>
+              <label className="rounded-md focus-within:ring-2 focus-within:ring-ring">
                 <input
                   type="file"
                   accept={ACCEPTED_TYPES}
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => {
                     const file = e.target.files?.[0]
                     if (file) handleFile(file)

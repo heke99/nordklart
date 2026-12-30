@@ -37,6 +37,7 @@ export const GET = withRouteContext(
         if (!archived) {
           return errorResponseFromCode('VALIDATION_FAILED', log, {
             requestId,
+            messageSv: 'Ingen låst slutversion finns. Använd Färdigställ årsredovisning först.',
             details: {
               code: 'ANNUAL_REPORT_FINAL_VERSION_NOT_FOUND',
               reason: 'Ingen låst slutversion finns. Använd Färdigställ årsredovisning först.',

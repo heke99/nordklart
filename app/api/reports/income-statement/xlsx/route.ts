@@ -1,3 +1,5 @@
+import { roundOre } from '@/lib/money'
+import { requireYearEndReportAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { NextResponse } from 'next/server'
@@ -58,6 +60,10 @@ export const GET = withRouteContext('reports.income_statement.xlsx', async (requ
   if (!periodId) {
     return errorResponseFromCode('REPORT_PERIOD_REQUIRED', log, { requestId })
   }
+  const access = await requireYearEndReportAccess(supabase, companyId, ctx.user.id, periodId, {
+    operation: 'reports.income_statement.xlsx', requestId,
+  })
+  if (!access.allowed) return yearEndAccessDeniedResponse('reports.core', access.reason)
 
   const [{ data: period }, { data: companyRow }] = await Promise.all([
     supabase
@@ -111,7 +117,7 @@ export const GET = withRouteContext('reports.income_statement.xlsx', async (requ
         section: 'Sammanfattning',
         account_number: '',
         account_name: 'Rörelseresultat',
-        amount: Math.round((report.total_revenue - report.total_expenses) * 100) / 100,
+        amount: roundOre(report.total_revenue - report.total_expenses),
       },
       {
         section: 'Sammanfattning',
@@ -153,4 +159,4 @@ export const GET = withRouteContext('reports.income_statement.xlsx', async (requ
       { status: 500 }
     )
   }
-})
+}, { allowRequestedCompany: true })

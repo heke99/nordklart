@@ -1,16 +1,24 @@
+import type { FrameworkAssessmentInput } from './framework-assessment'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export interface NarrativeOverrides {
   description: string | null
   important_events: string | null
+  turnover_comment?: string | null
+  framework_assessment?: FrameworkAssessmentInput | null
+  report_framework?: 'k2' | 'k3' | null
+  framework_version?: 'previous' | 'new' | null
   events_after_balance_sheet: string | null
   report_legal_name: string | null
   report_registered_office: string | null
   prior_legal_name: string | null
+  /** null means the liquidation status has not been confirmed for this year. */
+  in_liquidation?: boolean | null
   resultatdisposition: string | null
   /** ISO date of the AGM (årsstämma) where the årsredovisning was adopted.
    *  Populates the fastställelseintyg date blank — without it the PDF
    *  cannot be filed at Bolagsverket without manual pen-and-ink edit. */
+  report_date?: string | null
   agm_date: string | null
   agm_accounts_adopted: boolean | null
   agm_result_disposition_decision: string | null
@@ -46,11 +54,17 @@ export interface NarrativeRow {
   fiscal_period_id: string
   description: string | null
   important_events: string | null
+  turnover_comment?: string | null
+  framework_assessment?: FrameworkAssessmentInput | null
+  report_framework?: 'k2' | 'k3' | null
+  framework_version?: 'previous' | 'new' | null
   events_after_balance_sheet: string | null
   report_legal_name: string | null
   report_registered_office: string | null
   prior_legal_name: string | null
+  in_liquidation?: boolean | null
   resultatdisposition: string | null
+  report_date?: string | null
   agm_date: string | null
   agm_accounts_adopted: boolean | null
   agm_result_disposition_decision: string | null
@@ -72,7 +86,7 @@ const TABLE = 'arsredovisning_narratives'
 // of API responses. GDPR Art.25.2 / ISO A.8.3 data-minimization: callers
 // only need the narrative content + last-updated timestamp.
 const NARRATIVE_API_COLUMNS =
-  'id, company_id, fiscal_period_id, description, important_events, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, resultatdisposition, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
+  'id, company_id, fiscal_period_id, description, important_events, turnover_comment, framework_assessment, report_framework, framework_version, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, in_liquidation, resultatdisposition, report_date, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
 
 /**
  * Load persisted narrative overrides for a fiscal period. Returns null when
@@ -112,11 +126,28 @@ export async function upsertNarrative(
   // converted every missing property to null, so saving one disclosure could
   // silently clear AGM/signature data written in another editor.
   const existing = await getNarrative(supabase, companyId, fiscalPeriodId)
+  // Only an explicit review binds the answers and rule version to the
+  // selected framework. Keep older answers editable on a framework-only
+  // change, but require confirmation before they can support a final report.
+  // Omit all three fields on unrelated edits so the upsert cannot restore
+  // a decision that changed after the read.
+  const review: Pick<NarrativeOverrides, 'report_framework' | 'framework_assessment' | 'framework_version'> =
+    input.framework_assessment !== undefined
+    ? {
+        report_framework: input.report_framework ?? existing?.report_framework ?? null,
+        framework_assessment: input.framework_assessment,
+        framework_version: input.framework_version ?? null,
+      }
+    : input.report_framework && input.report_framework !== existing?.report_framework
+      ? { report_framework: input.report_framework, framework_version: null }
+      : {}
   const payload = {
     user_id: userId,
     company_id: companyId,
     fiscal_period_id: fiscalPeriodId,
     description: input.description !== undefined ? input.description : existing?.description ?? null,
+    ...review,
+    turnover_comment: input.turnover_comment !== undefined ? input.turnover_comment : existing?.turnover_comment ?? null,
     important_events:
       input.important_events !== undefined ? input.important_events : existing?.important_events ?? null,
     events_after_balance_sheet:
@@ -133,10 +164,13 @@ export async function upsertNarrative(
         : existing?.report_registered_office ?? null,
     prior_legal_name:
       input.prior_legal_name !== undefined ? input.prior_legal_name : existing?.prior_legal_name ?? null,
+    // Omit when untouched so another editor's answer cannot be overwritten.
+    ...(input.in_liquidation !== undefined && { in_liquidation: input.in_liquidation }),
     resultatdisposition:
       input.resultatdisposition !== undefined
         ? input.resultatdisposition
         : existing?.resultatdisposition ?? null,
+    report_date: input.report_date !== undefined ? input.report_date : existing?.report_date ?? null,
     agm_date: input.agm_date !== undefined ? input.agm_date : existing?.agm_date ?? null,
     agm_accounts_adopted:
       input.agm_accounts_adopted !== undefined
@@ -198,6 +232,8 @@ export async function upsertNarrative(
   // primary operation; the confirmation is the audit trail on top.
   const confirmedFields: Array<{ field: string; text: string }> = []
   if (input.description != null) confirmedFields.push({ field: 'description', text: input.description })
+  if (input.turnover_comment != null)
+    confirmedFields.push({ field: 'turnover_comment', text: input.turnover_comment })
   if (input.important_events != null)
     confirmedFields.push({ field: 'important_events', text: input.important_events })
   if (input.events_after_balance_sheet != null)

@@ -8,13 +8,8 @@ vi.mock('@/lib/core/bookkeeping/year-end-service', () => ({
   validateYearEndReadiness: vi.fn(),
 }))
 
-vi.mock('@/lib/bokslut/enskild-firma/ef-declaration-preview', () => ({
-  computeEfDeclarationPreview: vi.fn(),
-}))
-
 import { buildBokslutReadinessReport } from '../readiness-aggregator'
 import { validateYearEndReadiness } from '@/lib/core/bookkeeping/year-end-service'
-import { computeEfDeclarationPreview } from '@/lib/bokslut/enskild-firma/ef-declaration-preview'
 
 interface MockBuilder {
   select: ReturnType<typeof vi.fn>
@@ -120,9 +115,6 @@ const CASH_RECON_CLEAN = [{
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(computeEfDeclarationPreview).mockResolvedValue({
-    bookedSurplus: 0,
-  } as Awaited<ReturnType<typeof computeEfDeclarationPreview>>)
 })
 
 describe('buildBokslutReadinessReport', () => {
@@ -169,11 +161,8 @@ describe('buildBokslutReadinessReport', () => {
     expect(report.reminders.find((r) => r.code === 'ef_skatt_via_ne')).toBeDefined()
   })
 
-  it('warns EF owners about missing kapitalunderlag when the surplus is large', async () => {
+  it('reminds EF owners to review both capital bases regardless of profit', async () => {
     vi.mocked(validateYearEndReadiness).mockResolvedValue(baseValidation())
-    vi.mocked(computeEfDeclarationPreview).mockResolvedValue({
-      bookedSurplus: 120_000,
-    } as Awaited<ReturnType<typeof computeEfDeclarationPreview>>)
     const { supabase } = makeSupabase({
       period: { data: PERIOD, error: null },
       company: EF_COMPANY,
@@ -181,7 +170,7 @@ describe('buildBokslutReadinessReport', () => {
 
     const report = await buildBokslutReadinessReport(supabase, 'co-1', 'user-1', 'fp-1')
 
-    const reminder = report.reminders.find((r) => r.code === 'ef_kapitalunderlag_missing')
+    const reminder = report.reminders.find((r) => r.code === 'ef_kapitalunderlag_review')
     expect(reminder).toBeDefined()
     expect(reminder?.severity).toBe('warning')
     // Informational only — never a blocker.

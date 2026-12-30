@@ -13,12 +13,15 @@ import { v1ErrorResponse, v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { getReconciliationStatus } from '@/lib/reconciliation/bank-reconciliation'
 
 const StatusResponse = z.object({
-  matched_transactions: z.number().int(),
-  unmatched_transactions: z.number().int(),
-  unmatched_gl_lines: z.number().int(),
-  total_unmatched_amount: z.number(),
-  bank_balance: z.number(),
-  gl_balance: z.number(),
+  matched_count: z.number().int(),
+  unmatched_transaction_count: z.number().int(),
+  unmatched_gl_line_count: z.number().int(),
+  gl_1930_period_movement: z.number(),
+  gl_1930_opening_balance: z.number(),
+  gl_1930_correction_adjustment: z.number(),
+  is_reconciled: z.boolean(),
+  bank_transaction_total: z.number(),
+  gl_1930_balance: z.number(),
   difference: z.number(),
 })
 
@@ -35,17 +38,20 @@ registerEndpoint({
     'Running the matcher — that\'s POST `/reconciliation/bank/run`. Per-transaction detail — use the transaction list with `?status=unbooked`.',
   pitfalls: [
     'A non-zero difference is normal between sync runs (uncleared cheques, in-flight transfers). Investigate only if it persists across reconciliations.',
-    'total_unmatched_amount is the absolute sum — positive even when the unmatched rows include both credits and debits.',
+    'Check is_reconciled. A zero difference can still include unmatched transactions.',
   ],
   example: {
     response: {
       data: {
-        matched_transactions: 142,
-        unmatched_transactions: 3,
-        unmatched_gl_lines: 2,
-        total_unmatched_amount: 1850.0,
-        bank_balance: 50000,
-        gl_balance: 48150,
+        matched_count: 142,
+        unmatched_transaction_count: 3,
+        unmatched_gl_line_count: 2,
+        gl_1930_period_movement: 48150,
+        gl_1930_opening_balance: 0,
+        gl_1930_correction_adjustment: 0,
+        is_reconciled: false,
+        bank_transaction_total: 50000,
+        gl_1930_balance: 48150,
         difference: 1850,
       },
       meta: { request_id: 'req_…', api_version: '2026-05-12' },

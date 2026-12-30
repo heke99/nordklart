@@ -1145,19 +1145,11 @@ describe('calculateVatDeclaration — annual VAT spans the räkenskapsår', () =
     expect(result.rutor.ruta48).toBe(7048.45)
   })
 
-  it('falls back to the calendar year when the fiscal period cannot be resolved', async () => {
-    results = [
-      { data: null, error: null }, // fiscal_periods lookup → not found
-      { data: [], error: null },   // journal lines
-      { data: [], error: null },   // entry counts
-    ]
-
-    const result = await calculateVatDeclaration(
+  it.each([null, { message: 'unavailable' }])('rejects a missing selected year (%o)', async error => {
+    results = [{ data: null, error }]
+    await expect(calculateVatDeclaration(
       supabase, 'company-1', 'yearly', 2026, 1, 'accrual', { fiscalPeriodId: 'missing' },
-    )
-
-    expect(result.period.start).toBe('2026-01-01')
-    expect(result.period.end).toBe('2026-12-31')
+    )).rejects.toThrow('räkenskapsåret')
   })
 
   it('ignores fiscalPeriodId for monthly periods (calendar month, no lookup)', async () => {

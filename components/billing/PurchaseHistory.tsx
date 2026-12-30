@@ -1,0 +1,79 @@
+import Link from 'next/link'
+import { ReceiptText } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { activeYearEndPurchase, expiredYearEndPurchase, soleTraderScope, yearEndDescription, type PeriodPurchase } from '@/lib/billing/year-end-purchase'
+import { yearEndHref } from '@/lib/year-end/period-selection'
+import { stockholmToday } from '@/lib/dates/stockholm'
+
+export type PurchaseRow = PeriodPurchase & {
+  purchase_type: string
+  price_excl_vat: number | string | null
+  currency: string
+  created_at: string
+}
+
+type Period = { id: string; name: string; period_start: string; period_end: string }
+
+function purchaseLabel(row: PurchaseRow, now: number) {
+  if (row.status === 'refunded') return 'Återbetald'
+  if (row.revocation_reason === 'stripe_repurchase_review') return 'Betalning behöver stämmas av'
+  if (row.access_revoked_at || row.status === 'revoked') return 'Åtkomst återkallad'
+  if (['pending_payment', 'pending'].includes(row.status)) return 'Väntar på betalning'
+  if (row.status === 'cancelled') return 'Avbruten'
+  if (row.status === 'failed') return 'Misslyckad'
+  if (row.status === 'expired' || expiredYearEndPurchase(row, now)) return 'Utgången'
+  if (!row.paid_at || !Number.isFinite(Date.parse(row.paid_at))) return 'Betalning behöver kontrolleras'
+  if (row.access_starts_at && Date.parse(row.access_starts_at) > now) return 'Åtkomst börjar senare'
+  return 'Kontrollera köpstatus'
+}
+
+export function PurchaseHistory({ purchases, periods, companyId, companyName, entity, unavailable, now }: {
+  purchases: PurchaseRow[]
+  periods: Period[]
+  companyId: string
+  companyName: string | null
+  entity?: string | null
+  unavailable: boolean
+  now: number
+}) {
+  const byId = new Map(periods.map(period => [period.id, period]))
+  return (
+    <section className="min-w-0 rounded-3xl border bg-card p-5 shadow-sm">
+      <div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Köp och fakturering</h2></div>
+      <div className="mt-4 space-y-3">
+        {unavailable && <p role="alert">Köphistoriken kunde inte hämtas i sin helhet. Ladda om sidan.</p>}
+        {!unavailable && !purchases.length && <p className="text-sm text-muted-foreground">Inga engångsköp ännu.</p>}
+        {purchases.map(row => {
+          const period = row.fiscal_period_id ? byId.get(row.fiscal_period_id) : null
+          const yearEnd = row.purchase_type === 'year_end'
+          const active = activeYearEndPurchase(row, now)
+          const paid = row.paid_at && Number.isFinite(Date.parse(row.paid_at)) ? row.paid_at : null
+          const amount = row.price_excl_vat === null ? null : new Intl.NumberFormat('sv-SE', {
+            style: 'currency', currency: row.currency, maximumFractionDigits: 2,
+          }).format(Number(row.price_excl_vat))
+          return (
+            <article key={row.id} className="space-y-2 break-words rounded-2xl border bg-background/60 p-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-medium">{yearEnd ? 'Bokslut' : 'Engångsköp'}{companyName && ' · ' + companyName}</h3>
+                <Badge variant={active ? 'success' : 'secondary'}>{active ? 'Aktiv' : purchaseLabel(row, now)}</Badge>
+              </div>
+              {yearEnd && <p>{period ? period.period_start + ' – ' + period.period_end : 'Räkenskapsår behöver kontrolleras'}</p>}
+              {yearEnd && row.revocation_reason === 'stripe_repurchase_review' && (
+                <p>Det finns ett annat köp för samma räkenskapsår. Kontakta Nordklart för att stämma av betalningen innan du köper på nytt.</p>
+              )}
+              <p>{paid ? 'Betalt' : 'Skapat'} {stockholmToday(new Date(paid ?? row.created_at))}{amount && ' · ' + amount + ' exkl. moms'}</p>
+              {yearEnd && active && period && !unavailable && <>
+                <p>{yearEndDescription(entity)}</p>
+                {entity === 'enskild_firma' && <p>{soleTraderScope(period.period_start)}</p>}
+                <Button asChild size="sm" variant="outline">
+                  <Link href={yearEndHref(period.id, companyId)}>Öppna bokslut {period.period_end.slice(0, 4)}</Link>
+                </Button>
+              </>}
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}

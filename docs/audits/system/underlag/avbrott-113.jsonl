@@ -1,0 +1,6 @@
+{"width":390,"phase":"before-save","events":["POST /agency/clients/switch","GET /api/company/selection"],"selectionMatches":true,"persistentAlert":true}
+{"width":1440,"phase":"before-save","events":["POST /agency/clients/switch","GET /api/company/selection"],"selectionMatches":true,"persistentAlert":true}
+{"width":1440,"phase":"response-lost","events":["POST /agency/clients/switch","GET /api/company/selection","navigate /app"],"selectionMatches":true,"persistentAlert":false}
+{"width":390,"phase":"response-lost","events":["POST /agency/clients/switch","GET /api/company/selection","navigate /app"],"selectionMatches":true,"persistentAlert":false}
+{"width":1440,"restored":true}
+{"width":390,"restored":true}

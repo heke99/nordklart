@@ -1,0 +1,39 @@
+/* One set of rules for the entire table, including the mobile grid. */
+@layer components {
+  .agency-clients tbody tr {
+    @apply grid grid-cols-2 border-t align-top xl:table-row;
+  }
+  .agency-clients td {
+    @apply p-3;
+    overflow-wrap: anywhere;
+  }
+  .agency-clients td.wide {
+    @apply col-span-2;
+  }
+  .agency-clients td > span {
+    @apply block text-xs text-muted-foreground xl:hidden;
+  }
+  .agency-clients [data-tone] {
+    @apply inline-flex items-center rounded-md border border-transparent px-2.5 py-0.5 text-xs font-medium transition-colors;
+  }
+  .agency-clients [data-tone="success"] {
+    @apply bg-success/10 text-success;
+  }
+  .agency-clients [data-tone="warning"] {
+    @apply bg-warning/15 text-warning-foreground dark:text-warning;
+  }
+  .agency-clients [data-tone="destructive"] {
+    @apply bg-destructive/10 text-destructive;
+  }
+  .agency-clients [data-tone="secondary"] {
+    @apply bg-secondary text-secondary-foreground;
+  }
+  .agency-clients td button {
+    @apply inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-4 text-xs font-medium transition-colors duration-150;
+    @apply hover:bg-secondary hover:text-secondary-foreground disabled:pointer-events-none disabled:opacity-50;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+  }
+  .agency-clients td button svg {
+    @apply mr-1 h-3.5 w-3.5;
+  }
+}

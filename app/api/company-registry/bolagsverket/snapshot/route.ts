@@ -14,6 +14,10 @@ export async function GET() {
   }
 
   const service = createServiceClient()
-  const snapshot = await getLatestBolagsverketSnapshot(service, companyId)
-  return NextResponse.json({ snapshot })
+  try {
+    const snapshot = await getLatestBolagsverketSnapshot(service, companyId)
+    return NextResponse.json({ snapshot })
+  } catch {
+    return NextResponse.json({ error: 'Registerkopian kunde inte läsas.' }, { status: 500 })
+  }
 }

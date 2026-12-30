@@ -48,14 +48,27 @@ describe('fetchExchangeRate', () => {
     })
   })
 
-  it('returns fallback rate on fetch error', async () => {
+  it('returns no estimate on fetch error', async () => {
     vi.spyOn(global, 'fetch').mockRejectedValueOnce(new Error('Network error'))
 
     const result = await fetchExchangeRate('EUR')
 
-    expect(result).not.toBeNull()
-    expect(result!.currency).toBe('EUR')
-    expect(result!.rate).toBeGreaterThan(0)
+    expect(result).toBeNull()
+  })
+
+  it('selects the most recent historical observation on a weekend, regardless of sorting', async () => {
+    vi.spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json([{ value: '11.21345', date: '2025-02-07' }, { value: '11', date: '2025-02-06' }]))
+    expect(await fetchExchangeRate('EUR', new Date('2025-02-09'))).toEqual({ currency: 'EUR', rate: 11.21345, date: '2025-02-07' })
+  })
+
+  it.each([
+    { value: 12, date: '2025-02-05' }, { value: '12x', date: '2025-02-04' },
+    { value: 0, date: '2025-02-04' }, { value: -1, date: '2025-02-04' },
+  ])('does not trust an invalid observation %o', async row => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json([row]))
+    expect(await fetchExchangeRate('EUR', new Date('2025-02-04'))).toBeNull()
   })
 
   it('tries fallback URL when primary returns non-200', async () => {
@@ -92,7 +105,7 @@ describe('fetchMultipleRates', () => {
         new Response(JSON.stringify([{ value: '10.50', date: '2025-01-15' }]), { status: 200 })
       )
 
-    const result = await fetchMultipleRates(['EUR', 'USD'])
+    const result = await fetchMultipleRates(['EUR', 'USD'], new Date('2025-01-15'))
 
     expect(result.size).toBe(3) // EUR, USD, + always SEK
     expect(result.get('SEK')!.rate).toBe(1)
@@ -100,20 +113,14 @@ describe('fetchMultipleRates', () => {
     expect(result.get('USD')!.rate).toBe(10.50)
   })
 
-  it('handles partial failure — returns fallback for failed currencies', async () => {
+  it('rejects partial results without a made-up rate', async () => {
     vi.spyOn(global, 'fetch')
       .mockResolvedValueOnce(
         new Response(JSON.stringify([{ value: '11.42', date: '2025-01-15' }]), { status: 200 })
       )
       .mockRejectedValueOnce(new Error('Network error'))
 
-    const result = await fetchMultipleRates(['EUR', 'GBP'])
-
-    expect(result.size).toBe(3)
-    expect(result.get('EUR')!.rate).toBe(11.42)
-    // GBP gets fallback rate (from the catch in fetchExchangeRate)
-    expect(result.get('GBP')).toBeDefined()
-    expect(result.get('GBP')!.rate).toBeGreaterThan(0)
+    await expect(fetchMultipleRates(['EUR', 'GBP'], new Date('2025-01-15'))).rejects.toThrow('GBP')
   })
 
   it('returns only SEK when given empty array', async () => {
@@ -127,7 +134,7 @@ describe('fetchMultipleRates', () => {
       new Response(JSON.stringify([{ value: '11.42', date: '2025-01-15' }]), { status: 200 })
     )
 
-    const result = await fetchMultipleRates(['SEK', 'EUR'])
+    const result = await fetchMultipleRates(['SEK', 'EUR'], new Date('2025-01-15'))
 
     expect(result.size).toBe(2)
     expect(result.get('SEK')!.rate).toBe(1)
@@ -236,14 +243,12 @@ describe('fetchLatestRate', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('returns fallback on error', async () => {
+  it('returns null on error', async () => {
     vi.spyOn(global, 'fetch').mockRejectedValueOnce(new Error('Network error'))
 
     const result = await fetchLatestRate('EUR')
 
-    expect(result).not.toBeNull()
-    expect(result!.currency).toBe('EUR')
-    expect(result!.rate).toBeGreaterThan(0)
+    expect(result).toBeNull()
   })
 
   it('returns null on empty API response', async () => {

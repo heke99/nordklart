@@ -1,3 +1,4 @@
+import { checkSieCarryForward } from '@/lib/import/sie-continuity'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import {
@@ -39,7 +40,7 @@ export const POST = withRouteContext(
       : null
 
     if (replaceImportId && !replaceImportId.success) {
-      return errorResponseFromCode('VALIDATION_FAILED', log, { requestId, details: { reason: 'Ogiltigt ersättnings-ID.' } })
+      return errorResponseFromCode('VALIDATION_ERROR', log, { requestId, details: { reason: 'Ogiltigt ersättnings-ID.' } })
     }
 
     if (!file) {
@@ -131,6 +132,11 @@ export const POST = withRouteContext(
         })
       }
 
+      const continuityError = await checkSieCarryForward(supabase, companyId, parsed)
+      if (continuityError) {
+        return errorResponseFromCode('SIE_CONTINUITY', opLog, { requestId, details: { reason: continuityError } })
+      }
+
       const validation = validateSIEFile(parsed)
 
       if (!validation.valid) {
@@ -176,6 +182,17 @@ export const POST = withRouteContext(
             },
           },
         )
+      }
+
+      // A posted import with an archive failure must not be booked again.
+      // Let the owner explicitly retry with the byte-identical original.
+      const { data: partial, error: partialError } = await supabase.from('sie_imports')
+        .select('id,fiscal_period_id')
+        .eq('company_id', companyId).eq('file_hash', fileHash).eq('status', 'partial')
+        .not('archive_error', 'is', null).maybeSingle()
+      if (partialError) throw partialError
+      if (partial && partial.fiscal_period_id === fiscalAccess.fiscalPeriodId && !replacementRecord) {
+        return NextResponse.json({ success: true, retryArchiveId: partial.id, parseSessionId: parseSession.id })
       }
 
       const excludedSystemAccounts = parsed.accounts

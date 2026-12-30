@@ -84,7 +84,7 @@ describe('generatePain001', () => {
 
   it('formats amounts with 2 decimal places', () => {
     const empWithDecimals = [
-      { name: 'Test', clearingNumber: '1234', bankAccountNumber: '5678', netSalary: 28333.33 },
+      { name: 'Test', clearingNumber: '1234', bankAccountNumber: '5678901', netSalary: 28333.33 },
     ]
     const xml = generatePain001(company, empWithDecimals, options)
     expect(xml).toContain('28333.33')

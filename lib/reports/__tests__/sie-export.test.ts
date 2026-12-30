@@ -5,33 +5,57 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // ============================================================
 
 let resultIdx: number
-let results: Array<{ data?: unknown; error?: unknown }>
+let results: Array<{ data?: unknown; error?: unknown; count?: number | null }>
 
 function makeBuilder() {
   const b: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'neq', 'in', 'order', 'range', 'lt', 'lte', 'gte', 'gt', 'limit']) {
+  let activeOnly = false
+  b.eq = vi.fn((column: string, value: unknown) => {
+    if (column === 'is_active' && value === true) activeOnly = true
+    return b
+  })
+  for (const m of ['select', 'neq', 'in', 'order', 'range', 'lt', 'lte', 'gte', 'gt', 'limit']) {
     b[m] = vi.fn().mockReturnValue(b)
   }
   b.single = vi.fn().mockImplementation(async () => results[resultIdx++] ?? { data: null, error: null })
   // Prior-period lookup uses .maybeSingle() — no prior period is a legitimate
   // null result, but a QUERY error must fail the export closed (I23).
   b.maybeSingle = vi.fn().mockImplementation(async () => results[resultIdx++] ?? { data: null, error: null })
-  b.then = (resolve: (v: unknown) => void) => resolve(results[resultIdx++] ?? { data: null, error: null })
+  b.then = (resolve: (v: unknown) => void) => {
+    const page = results[resultIdx++] ?? { data: null, error: null }
+    if (!Array.isArray(page.data)) return resolve(page)
+    // Model PostgREST metadata for single-page fixtures. Multi-page
+    // fixtures explicitly supply the total count and wide voucher count.
+    const data = page.data.filter(row => !activeOnly || row.is_active !== false).map((row, i) => ({
+      id: `row-${resultIdx}-${i}`,
+      ...(row.lines ? { line_count: [{ count: row.lines.length }] } : {}),
+      ...row,
+    }))
+    return resolve({ count: data.length, ...page, data })
+  }
   return b
 }
 
 function makeClient() {
   return {
-    from: vi.fn().mockImplementation(() => makeBuilder()),
+    from: vi.fn().mockImplementation((table: string) => {
+      const query = makeBuilder()
+      if (table === 'audit_log') query.then = (resolve: (v: unknown) => void) => resolve({ data: [], count: 0 })
+      return query
+    }),
     // `rpc` drains the same queue so tests can intersperse RPC + table fetches.
     // SIE export calls `compute_prior_opening_balances` via getOpeningBalances
     // whenever `opening_balance_entry_id` is null (the multi-year-import path).
-    rpc: vi.fn().mockImplementation(async () => results[resultIdx++] ?? { data: null, error: null }),
+    rpc: vi.fn().mockImplementation(() => makeBuilder()),
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any
 }
 
 import { generateSIEExport, encodeSieToPc8 } from '../sie-export'
+import { editableLine, journalLineInput } from '@/lib/bookkeeping/edit-journal-line'
+import { planCorrectionJournal } from '@/lib/bookkeeping/storno-plan'
+import { prepareStagedVouchers } from '@/lib/import/sie-staging'
+import type { JournalEntry, JournalEntryLine } from '@/types'
 import { parseSIEFile } from '@/lib/import/sie-parser'
 
 let supabase: ReturnType<typeof makeClient>
@@ -67,9 +91,9 @@ describe('generateSIEExport', () => {
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' }, error: null },
       // 1: previous fiscal period (#RAR -1) via maybeSingle
       { data: null, error: null },
-      // 2: chart_of_accounts (empty — fetchAllRows ends on empty page)
+      // 2: chart_of_accounts (empty)
       { data: [], error: null },
-      // 3: journal_entries (empty — fetchAllRows ends on empty page)
+      // 3: journal_entries (empty)
       { data: [], error: null },
       // 4: cost_centers (empty)
       { data: [], error: null },
@@ -191,9 +215,8 @@ describe('generateSIEExport', () => {
   })
 
   it('exports every voucher when journal entries span multiple pagination pages (I21)', async () => {
-    // fetchAllRows keeps requesting ranges until a page returns fewer than
-    // 1000 rows — a period with more vouchers than PostgREST's default page
-    // must still export every #VER/#TRANS.
+    // A period with more vouchers than PostgREST's default page must
+    // still export every #VER/#TRANS.
     const makeEntry = (n: number) => ({
       id: `e${n}`,
       entry_date: '2024-06-15',
@@ -213,8 +236,8 @@ describe('generateSIEExport', () => {
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' }, error: null },
       { data: null, error: null }, // prevPeriod
       { data: [], error: null }, // accounts
-      { data: page1, error: null }, // journal_entries page 1 (full → keep going)
-      { data: page2, error: null }, // journal_entries page 2 (partial → stop)
+      { data: page1, count: 1001, error: null }, // journal_entries page 1 (full → keep going)
+      { data: page2, count: 1001, error: null }, // journal_entries page 2 (partial → stop)
       { data: [], error: null }, // cost_centers
       { data: [], error: null }, // projects
       { data: [], error: null }, // RPC fallback
@@ -257,6 +280,107 @@ describe('generateSIEExport', () => {
     expect(output).toContain('#DIM 6 "Projekt"')
     expect(output).toContain('#OBJEKT 1 "CC1" "Avdelning 1"')
     expect(output).toContain('#OBJEKT 6 "P001" "Projekt Alpha"')
+  })
+
+  it('declares used inactive accounts and objects including opening and prior-only accounts', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      { data: ['1510','1930','2081','3001','3999','5010'].map(account_number => ({
+        account_number, account_name: 'Konto ' + account_number, is_active: account_number === '1510',
+      })) },
+      { data: [{ id: 'voucher', description: 'Hyra', voucher_number: 1, entry_date: '2024-03-01', lines: [
+        { account_number: '5010', debit_amount: 10, credit_amount: 0, cost_center: 'CC', project: 'P' },
+        { account_number: '1930', debit_amount: 0, credit_amount: 10 },
+      ] }] },
+      { data: [{ code: 'CC', name: 'Avdelning', is_active: false }, { code: 'P', name: 'Unused', is_active: false }] },
+      { data: [{ code: 'CC', name: 'Unused', is_active: false }, { code: 'P', name: 'Projektnamn', is_active: false }] },
+      { data: [{ account_number: '1930', debit: 100, credit: 0 }, { account_number: '2081', debit: 0, credit: 100 }] },
+      { data: { row_count: 2, movements: { '3001': '-90', '3999': '0' } } },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output.match(/^#KONTO .+$/gm)).toEqual(['1510','1930','2081','3001','5010'].map(
+      number => `#KONTO ${number} "Konto ${number}"`,
+    ))
+    expect(output).toContain('#RES -1 3001 -90.00')
+    expect(output).toContain('#UB -1 2081 -100.00')
+    expect(output).toContain('#IB 0 2081 -100.00')
+    expect(output).toContain('#DIM 1 "Kostnadsställe"')
+    expect(output).toContain('#DIM 6 "Projekt"')
+    expect(output.match(/^#OBJEKT .+$/gm)).toEqual(['#OBJEKT 1 "CC" "Avdelning"', '#OBJEKT 6 "P" "Projektnamn"'])
+    expect(output).toContain('#TRANS 5010 {1 "CC" 6 "P"} 10.00')
+    expect(parseSIEFile(output).issues.filter(i => i.severity === 'error')).toEqual([])
+  })
+
+  it('F17 declares missing voucher, opening and prior-only accounts once, without borrowing descriptions', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      { data: [{ account_number: '1930', account_name: 'Eget banknamn', is_active: false }] },
+      { data: [{ id: 'v1', description: 'Hyra', voucher_number: 1, entry_date: '2024-03-01', lines: [
+        { account_number: '5010', debit_amount: 10, credit_amount: 0, line_description: 'Mars' },
+        { account_number: '1930', debit_amount: 0, credit_amount: 10 },
+      ] }] },
+      { data: [] }, { data: [] },
+      { data: [{ account_number: '1930', debit: 100, credit: 0 }, { account_number: '2081', debit: 0, credit: 100 }] },
+      { data: { row_count: 3, movements: { '3001': '-90', '5010': '90', '3999': '0' } } },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output.match(/^#KONTO .+$/gm)?.sort()).toEqual([
+      '#KONTO 1930 "Eget banknamn"', '#KONTO 2081 "Konto 2081"',
+      '#KONTO 3001 "Konto 3001"', '#KONTO 5010 "Konto 5010"',
+    ])
+    expect(output).toContain('#KTYP 2081 S')
+    expect(output).toContain('#KTYP 3001 I')
+    expect(output).toContain('#KTYP 5010 K')
+    expect(output).toMatch(/^#SRU 3001 \d+$/m)
+    expect(output).toContain('#IB 0 2081 -100.00')
+    expect(output).toContain('#UB -1 2081 -100.00')
+    expect(output).toContain('#RES -1 3001 -90.00')
+    expect(output).toContain('#TRANS 5010 {} 10.00')
+    const parsed = parseSIEFile(output)
+    expect(parsed.accounts.map(a => a.name).sort()).toEqual(['Eget banknamn', 'Konto 2081', 'Konto 3001', 'Konto 5010'])
+    expect(parsed.issues.filter(issue => issue.message.includes('not in #KONTO'))).toEqual([])
+  })
+
+  it.each(['', 'abc', '19 30', '12'])('F17 refuses a fallback for an invalid account code %#', async account_number => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, { data: [] },
+      { data: [{ id: 'v1', description: 'Test', voucher_number: 1, entry_date: '2024-01-01', lines: [
+        { account_number, debit_amount: 10, credit_amount: 0 },
+        { account_number: '1930', debit_amount: 0, credit_amount: 10 },
+      ] }] },
+      { data: [] }, { data: [] }, { data: [] },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/kontonummer/)
+  })
+
+  it.each([{ message: 'timeout' }, null])('F17 does not substitute missing accounts on a failed or incomplete chart read %#', async error => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null },
+      { data: [{ account_number: '1930', account_name: 'Bank' }], count: 2 },
+      { data: [], count: 2, error },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/timeout|Antalet registerposter/)
+  })
+
+  it('does not declare inactive objects or accounts used only by an excluded closing', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null },
+      { data: [{ account_number: '8999', account_name: 'Årets resultat', is_active: false }] },
+      { data: [{ id: 'closed', source_type: 'year_end', lines: [
+        { account_number: '8999', debit_amount: 10, credit_amount: 0, cost_center: 'CC', project: 'P' },
+        { account_number: '2099', debit_amount: 0, credit_amount: 10 },
+      ] }] },
+      { data: [{ code: 'CC', name: 'Avdelning', is_active: false }] },
+      { data: [{ code: 'P', name: 'Projekt', is_active: false }] },
+      { data: [] },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', { ...baseOptions, exclude_year_end_closing: true })
+    expect(output).not.toMatch(/^#(?:KONTO|DIM|OBJEKT|VER) /m)
   })
 
   it('declares #DIM/#OBJEKT for non-standard dimensions from line.dimensions jsonb (I22)', async () => {
@@ -332,6 +456,40 @@ describe('generateSIEExport', () => {
     // The extra dims also ride on the #TRANS object list (integer-like jsonb
     // keys iterate in ascending numeric order per JS object semantics).
     expect(output).toContain('\t#TRANS 5010 {7 "ANST1" 10 "F1"} 500.00 20240315')
+  })
+
+  it('F58 preserves dimensions and signed SEK amounts when copying and correcting before SIE re-import', async () => {
+    const source = [
+      { account_number:'6110', debit_amount:123.45, credit_amount:0, cost_center:'CC1', project:'P1', tax_code:'I25' },
+      { account_number:'1930', debit_amount:0, credit_amount:123.45, cost_center:'CC2', project:'P2', tax_code:null },
+    ].map(line => ({ ...line, currency:'EUR', amount_in_currency:10, exchange_rate:12.345 })) as JournalEntryLine[]
+    const edit = source.map(editableLine)
+    const copy = edit.map(journalLineInput)
+    edit[0].account_number = '6210'
+    const correction = planCorrectionJournal({ description:'Test',voucher_series:'A' } as JournalEntry,
+      edit.map(journalLineInput), 'period-1', '2024-03-16')
+    results = [
+      { data: { id:'period-1',period_start:'2024-01-01',period_end:'2024-12-31' } },
+      { data:null }, { data:[] },
+      { data:[copy,correction.lines].map((lines,i) => ({
+        id:'entry-'+i, entry_date:'2024-03-1'+(i+5), voucher_number:i+1,
+        voucher_series:'A', description:'Test', status:'posted', lines,
+      })) },
+      { data:['CC1','CC2'].map(code => ({ code, name:code, is_active:true })) },
+      { data:['P1','P2'].map(code => ({ code, name:code, is_active:true })) },
+      { data:[] },
+    ]
+    const parsed = parseSIEFile(await generateSIEExport(supabase, 'company-1', baseOptions))
+    const result = prepareStagedVouchers(parsed, new Map(['6110','6210','1930'].map(n => [n,n])), 'A',
+      { approveOreRounding:false, approveSkippedVouchers:false })
+    expect(result.blockingErrors).toEqual([])
+    expect(result.staged).toHaveLength(2)
+    result.staged.forEach(({ lines },i) => {
+      expect(lines).toMatchObject([
+        { account_number:i ? '6210':'6110', debit_amount:123.45, credit_amount:0, cost_center:'CC1', project:'P1' },
+        { account_number:'1930', debit_amount:0, credit_amount:123.45, cost_center:'CC2', project:'P2' },
+      ])
+    })
   })
 
   it('includes dimension objects in #TRANS lines', async () => {
@@ -531,7 +689,7 @@ describe('generateSIEExport', () => {
 
   it('reads #IB from explicit opening_balance_entry_id when set', async () => {
     // When opening_balance_entry_id is set, getOpeningBalances uses the
-    // journal_entry_lines path (fetchAllRows) instead of the RPC, so the
+    // journal_entry_lines path instead of the RPC, so the
     // queue here serves the line rows rather than RPC rows.
     results = [
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31', opening_balance_entry_id: 'ob-entry-1' }, error: null },
@@ -540,7 +698,7 @@ describe('generateSIEExport', () => {
       { data: [], error: null }, // journal_entries
       { data: [], error: null }, // cost_centers
       { data: [], error: null }, // projects
-      // fetchAllRows page 1 — explicit OB entry lines
+      // page 1 — explicit OB entry lines
       {
         data: [
           { account_number: '1930', debit_amount: 12000, credit_amount: 0 },
@@ -558,6 +716,47 @@ describe('generateSIEExport', () => {
     expect(output).toContain('#UB 0 2440 -12000.00')
   })
 
+  it('F72 counts the explicit opening voucher once', async () => {
+    // When opening_balance_entry_id is set, getOpeningBalances uses the
+    // journal_entry_lines path instead of the RPC, so the
+    // queue here serves the line rows rather than RPC rows.
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31', opening_balance_entry_id: 'ob-entry-1' }, error: null },
+      { data: null, error: null }, // prevPeriod
+      { data: [], error: null }, // accounts
+      {
+        data: [
+          { id: 'ob-entry-1', source_type: 'opening_balance', description: 'Opening voucher', entry_date: '2024-01-01', voucher_number: 1,
+            lines: [{ account_number: '1930', debit_amount: 750, credit_amount: 0 }, { account_number: '2440', debit_amount: 0, credit_amount: 750 }] },
+          { id: 'closed', source_type: 'year_end', description: 'Old closing', entry_date: '2024-12-31', voucher_number: 3, lines: [] },
+          { id: 'undo', source_type: 'storno', reverses_id: 'closed', description: 'Undo closing', entry_date: '2024-12-31', voucher_number: 4, lines: [] },
+          { id: 'movement', description: 'Sale', entry_date: '2024-06-01', voucher_number: 2,
+            lines: [{ account_number: '1930', debit_amount: 150, credit_amount: 0 }, { account_number: '3001', debit_amount: 0, credit_amount: 150 }] },
+        ], error: null,
+      },
+      { data: [], error: null }, // cost_centers
+      { data: [], error: null }, // projects
+      // page 1 — explicit OB entry lines
+      {
+        data: [
+          { account_number: '1930', debit_amount: 750, credit_amount: 0 },
+          { account_number: '2440', debit_amount: 0, credit_amount: 750 },
+        ],
+        error: null,
+      },
+    ]
+
+    const output = await generateSIEExport(supabase, 'company-1', { ...baseOptions, exclude_year_end_closing: true })
+
+    expect(output).not.toContain('Undo closing')
+    expect(output).not.toContain('Old closing')
+    expect(output).not.toContain('Opening voucher')
+    expect(output).toContain('#IB 0 1930 750.00')
+    expect(output).toContain('#IB 0 2440 -750.00')
+    expect(output).toContain('#UB 0 1930 900.00')
+    expect(output).toContain('#UB 0 2440 -750.00')
+  })
+
   it('emits #KTYP derived from the BAS class', async () => {
     results = [
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' }, error: null },
@@ -567,6 +766,8 @@ describe('generateSIEExport', () => {
           { account_number: '1930', account_name: 'Företagskonto', sru_code: null },
           { account_number: '2440', account_name: 'Leverantörsskulder', sru_code: null },
           { account_number: '3001', account_name: 'Försäljning', sru_code: null },
+          { account_number: '8310', account_name: 'Ränteintäkter', sru_code: null },
+          { account_number: '8410', account_name: 'Räntekostnader', sru_code: null },
           { account_number: '5010', account_name: 'Lokalhyra', sru_code: null },
         ],
         error: null,
@@ -583,6 +784,8 @@ describe('generateSIEExport', () => {
     expect(output).toContain('#KTYP 2440 S')
     expect(output).toContain('#KTYP 3001 I')
     expect(output).toContain('#KTYP 5010 K')
+    expect(output).toContain('#KTYP 8310 I')
+    expect(output).toContain('#KTYP 8410 K')
   })
 
   it('emits #UB -1 / #RES -1 when a prior period exists, and the export reparses cleanly', async () => {
@@ -627,27 +830,20 @@ describe('generateSIEExport', () => {
         ],
         error: null,
       },
-      { data: [], error: null }, // cost_centers
-      { data: [], error: null }, // projects
+      { data: [{ code:'100', name:'Kostnadsställe' }], error: null },
+      { data: [{ code:'P1', name:'Projekt' }], error: null },
       // compute_prior_opening_balances RPC → IB 0 (= UB -1 by continuity)
       { data: [{ account_number: '1930', debit: 5000, credit: 0 }], error: null },
-      // prior-period journal entries for #RES -1 (fetchAllRows page 1)
-      {
-        data: [
-          {
-            id: 'je-prev',
-            lines: [
-              { account_number: '3001', debit_amount: 0, credit_amount: 8000 },
-              { account_number: '1930', debit_amount: 8000, credit_amount: 0 },
-            ],
-          },
-        ],
-        error: null,
-      },
+      { data: { row_count: 2, movements: { '3001': '-8000.00', '4010': '0.22' } }, error: null },
     ]
 
     const output = await generateSIEExport(supabase, 'company-1', baseOptions)
 
+    expect(supabase.rpc).toHaveBeenLastCalledWith('sie_comparative_result', {
+      p_company_id: 'company-1',
+      p_fiscal_period_id: 'period-0',
+    })
+    expect(output).toContain('#RES -1 4010 0.22')
     expect(output).toContain('#RAR -1 20230101 20231231')
     expect(output).toContain('#UB -1 1930 5000.00')
     expect(output).toContain('#RES -1 3001 -8000.00')
@@ -668,6 +864,108 @@ describe('generateSIEExport', () => {
       { dimension: '8', code: 'E7' },
     ])
     expect(reparsed.header.fiscalYears).toHaveLength(2)
+  })
+
+  it.each([
+    null,
+    { row_count: 2, movements: { 3001: '-1.00' } },
+    { row_count: 1, movements: { 3001: 'NaN' } },
+    { row_count: 1, movements: { 3001: null } },
+    { row_count: 1, movements: { 1930: '1' } },
+  ])('refuses incomplete or malformed comparative results %#', async (data) => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      ...Array.from({ length: 5 }, () => ({ data: [] })),
+      { data },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/jämförelsesaldo/)
+  })
+
+  it('starts comparative results before the opening balance scan finishes', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      ...Array.from({ length: 4 }, () => ({ data: [] })),
+    ]
+    const opening = makeBuilder()
+    let finished = false
+    let overlapped = false
+    opening.range = async () => {
+      await Promise.resolve()
+      finished = true
+      return { data: [], count: 0, error: null }
+    }
+    supabase.rpc.mockImplementation((name: string) => {
+      if (name === 'compute_prior_opening_balances') return opening
+      expect(name).toBe('sie_comparative_result')
+      overlapped = !finished
+      return Promise.resolve({ data: { row_count: 1, movements: { 3001: '-1.00' } } })
+    })
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output).toContain('#RES -1 3001 -1.00')
+    expect(overlapped).toBe(true)
+  })
+
+  it('exports 7000 comparative accounts once and 1001 opening balances without truncation', async () => {
+    const balances = Array.from({ length: 1000 }, (_, i) => ({ account_number: String(1000+i), debit: 1, credit: 0 }))
+    const movements = Object.fromEntries(Array.from({ length: 7000 }, (_, i) => [String(3000+i), '-0.01']))
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      ...Array.from({ length: 4 }, () => ({ data: [] })),
+      { data: balances, count: 1001 },
+      { data: { row_count: 7000, movements } },
+      { data: [{ account_number: '2440', debit: 0, credit: 1000 }], count: 1001 },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output.match(/#RES -1 /g)).toHaveLength(7000)
+    expect(output.match(/#UB -1 /g)).toHaveLength(1001)
+    expect(output).toContain('#RES -1 9999 -0.01')
+    expect(output).toContain('#IB 0 2440 -1000.00')
+  })
+
+  it('reads past the embedded row limit and the first dimension page', async () => {
+    const lines = Array.from({ length: 1000 }, () => ({ account_number: '1930', debit_amount: 1, credit_amount: 0 }))
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, { data: [] },
+      { data: [{ id: 'voucher', description: 'Wide', voucher_number: 1, entry_date: '2024-02-01', lines, line_count: [{ count: 1001 }] }] },
+      { data: lines, count: 1001 }, { data: [{ account_number: '3001', debit_amount: 0, credit_amount: 1000 }], count: 1001 },
+      { data: Array.from({ length: 1000 }, (_, i) => ({ code: String(i), name: 'Cost center' })), count: 1001 },
+      { data: [{ code: '1000', name: 'Last' }], count: 1001 }, { data: [] }, { data: [] },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output.match(/#TRANS /g)).toHaveLength(1001)
+    expect(output).toContain('#OBJEKT 1 "1000" "Last"')
+    expect(output).toContain('#RES 0 3001 -1000.00')
+  })
+
+  it.each([{ message: 'timeout' }, null])('refuses a failed or missing second dimension page %#', async error => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, { data: [] }, { data: [] },
+      { data: Array.from({ length: 1000 }, (_, i) => ({ code: String(i), name: 'Cost center' })), count: 1001 },
+      { data: null, error },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/timeout|Svaret saknar registerdata/)
+  })
+
+  it('stops when the opening balance RPC response body is missing', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, ...Array.from({ length: 4 }, () => ({ data: [] })), { data: null },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/ingående balans/)
+  })
+
+  it('refuses an incomplete voucher instead of exporting unbalanced TRANS rows', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, { data: [] },
+      { data: [{ id: 'voucher', lines: [{ account_number: '1930', debit_amount: 1, credit_amount: 0 }] }] },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/obalanserad/)
   })
 
   it('fails closed when the prior-year entries fetch errors (I23)', async () => {

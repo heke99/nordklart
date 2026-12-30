@@ -103,7 +103,7 @@ export function AccountDangerZone() {
   return (
     <>
       <section className="space-y-4 border-t border-border/8 pt-8">
-        <h2 className="text-sm font-medium uppercase tracking-wider text-destructive/80">
+        <h2 className="text-sm font-medium uppercase tracking-wider text-destructive">
           {t('heading')}
         </h2>
 
@@ -142,7 +142,7 @@ export function AccountDangerZone() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Button variant="outline" className="w-full sm:w-auto" asChild>
-            <Link href="/reports?type=sie">
+            <Link href="/import?view=export#sie-export">
               <ExternalLink className="mr-2 h-4 w-4" />
               {t('export_sie')}
             </Link>

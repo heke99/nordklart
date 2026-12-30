@@ -60,7 +60,9 @@ export function paragraphs(text: string, className?: string): string {
         `<p${classAttr}>${block
           .split(/\r?\n/)
           .map((line) => escapeText(line))
-          .join('<br/>')}</p>`,
+          // A br is visible in XHTML but contributes no text to the
+          // extracted string fact. Preserve the separator for both readers.
+          .join('<br/>\n')}</p>`,
     )
     .join('\n')
 }

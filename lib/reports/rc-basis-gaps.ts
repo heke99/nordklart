@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
-import { calculatePeriodDates } from './vat-declaration'
+import { roundOre } from '@/lib/money'
+import { resolvePeriodDates, VAT_MOVEMENT_FILTER } from './vat-declaration'
 import type { VatPeriodType } from '@/types'
 
 /**
@@ -15,27 +16,31 @@ import type { VatPeriodType } from '@/types'
 const RC_OUTPUT_ACCOUNTS = ['2614', '2624', '2634'] as const
 type RcOutputAccount = typeof RC_OUTPUT_ACCOUNTS[number]
 
-const RC_BASIS_ACCOUNTS = new Set([
-  '4515', '4516', '4517', // EU goods 25/12/6%
-  '4531', '4532', '4533', // non-EU services 25/12/6%
-  '4535', '4536', '4537', // EU services 25/12/6%
-  '4415', '4416', '4417', // domestic goods RC
-  '4425', '4426', '4427', // domestic services RC
-])
+const BASIS_BY_TYPE = {
+  eu_business: { service: ['4535', '4536', '4537'], goods: ['4515', '4516', '4517'] },
+  non_eu_business: { service: ['4531', '4532', '4533'], goods: [] },
+  swedish_business: { service: ['4425', '4426', '4427'], goods: ['4415', '4416', '4417'] },
+} satisfies Record<string, Record<string, string[]>>
+
+type Supplier = keyof typeof BASIS_BY_TYPE
+type Supply = 'goods' | 'service'
+
+export function basisAccountFor(output: RcOutputAccount, supplier: Supplier, supply: Supply): string | undefined {
+  return BASIS_BY_TYPE[supplier][supply][RC_OUTPUT_ACCOUNTS.indexOf(output)]
+}
+
+const basisAccounts = (Object.keys(BASIS_BY_TYPE) as Supplier[]).flatMap(supplierType =>
+  (['service', 'goods'] as const).flatMap(supplyType =>
+    BASIS_BY_TYPE[supplierType][supplyType].map((account, index) => ({
+      account, supplierType, supplyType, output: RC_OUTPUT_ACCOUNTS[index],
+    })),
+  ),
+)
 
 const RATE_BY_OUTPUT: Record<RcOutputAccount, number> = {
   '2614': 0.25,
   '2624': 0.12,
   '2634': 0.06,
-}
-
-// Default to EU services (matches the booking-template default
-// reverse_charge_supplier_type = 'eu_business'). The user can pick a
-// different supplier type on the Korrigera form if needed.
-const DEFAULT_BASIS_BY_OUTPUT: Record<RcOutputAccount, string> = {
-  '2614': '4535',
-  '2624': '4536',
-  '2634': '4537',
 }
 
 export interface RcBasisGap {
@@ -47,33 +52,16 @@ export interface RcBasisGap {
   rcOutputAccount: RcOutputAccount
   rcOutputAmount: number
   expectedBasisAmount: number
+  missingBasisAmount: number
+  existingBasisAccount: string | null
+  supplierType: Supplier
+  supplyType: Supply
+  manualReason: string | null
   suggestedBasisAccount: string
   rate: number
 }
 
-interface RcLineRow {
-  journal_entry_id: string
-  account_number: string
-  debit_amount: number
-  credit_amount: number
-  // Supabase typings unpredictably model joined relations as either an object
-  // or an array depending on the FK; we accept both and normalize below.
-  journal_entries:
-    | {
-        id: string
-        voucher_number: number
-        voucher_series: string
-        entry_date: string
-        description: string
-      }
-    | {
-        id: string
-        voucher_number: number
-        voucher_series: string
-        entry_date: string
-        description: string
-      }[]
-}
+type RcLineRow = SiblingLineRow & { journal_entries: EntryFields | EntryFields[] }
 
 interface EntryFields {
   id: string
@@ -96,14 +84,56 @@ interface SiblingLineRow {
   credit_amount: number
 }
 
+type GapAmounts = Omit<RcBasisGap, 'entryId' | 'voucherNumber' | 'voucherSeries' | 'entryDate' | 'description'>
+
+/** The same immutable lines drive both the preview and the storno. */
+export function calculateRcGaps(lines: Omit<SiblingLineRow, 'journal_entry_id'>[]): GapAmounts[] {
+  const net = new Map<string, number>()
+  for (const line of lines) {
+    const debit = Number(line.debit_amount) - Number(line.credit_amount)
+    net.set(line.account_number, roundOre((net.get(line.account_number) ?? 0) + debit))
+  }
+  const outputs = RC_OUTPUT_ACCOUNTS.filter(a => net.get(a))
+  const bases = basisAccounts.filter(b => net.get(b.account))
+  const hasImport = ['2615', '2625', '2635', '4545', '4546', '4547'].some(a => net.get(a))
+  return outputs.flatMap(rcOutputAccount => {
+    const rcOutputAmount = -net.get(rcOutputAccount)!
+    if (rcOutputAmount <= 0) return []
+    const rate = RATE_BY_OUTPUT[rcOutputAccount]
+    const expectedBasisAmount = roundOre(rcOutputAmount / rate)
+    const matching = bases.filter(b => b.output === rcOutputAccount)
+    const actual = roundOre(matching.reduce((sum, b) => sum + net.get(b.account)!, 0))
+    const missingBasisAmount = roundOre(expectedBasisAmount - actual)
+    // Do not infer a gap when the booked base already produces the exact VAT
+    // after öre rounding (for example 6% of 1,000.16 = 60.01).
+    if (missingBasisAmount <= 0 || roundOre(actual * rate) === rcOutputAmount) return []
+    const existing = matching[0]
+    const manualReason = outputs.length > 1
+      ? 'Verifikationen har flera momssatser. Korrigera den manuellt.'
+      : hasImport
+        ? 'Verifikationen innehåller importmoms. Korrigera den manuellt.'
+        : bases.length > matching.length || matching.length > 1 || actual < 0
+          ? 'Underlagen kan inte fördelas säkert. Korrigera verifikationen manuellt.'
+          : null
+    return [{
+      rcOutputAccount, rcOutputAmount, rate, expectedBasisAmount, missingBasisAmount, manualReason,
+      existingBasisAccount: existing?.account ?? null,
+      suggestedBasisAccount: existing?.account ?? basisAccountFor(rcOutputAccount, 'eu_business', 'service')!,
+      supplierType: existing?.supplierType ?? 'eu_business',
+      supplyType: existing?.supplyType ?? 'service',
+    }]
+  })
+}
+
 export async function findRcBasisGaps(
   supabase: SupabaseClient,
   companyId: string,
   periodType: VatPeriodType,
   year: number,
   period: number,
+  fiscalPeriodId?: string,
 ): Promise<RcBasisGap[]> {
-  const { start, end } = calculatePeriodDates(periodType, year, period)
+  const { start, end } = await resolvePeriodDates(supabase, companyId, periodType, year, period, fiscalPeriodId)
 
   const rcLines = (await fetchAllRows<unknown>(({ from, to }) =>
     supabase
@@ -120,6 +150,8 @@ export async function findRcBasisGaps(
       .in('account_number', RC_OUTPUT_ACCOUNTS as unknown as string[])
       .eq('journal_entries.company_id', companyId)
       .eq('journal_entries.status', 'posted')
+      .or(VAT_MOVEMENT_FILTER, { referencedTable: 'journal_entries' })
+      .is('journal_entries.reverses_id', null)
       .gte('journal_entries.entry_date', start)
       .lte('journal_entries.entry_date', end)
       .order('id', { ascending: true }).range(from, to),
@@ -127,66 +159,35 @@ export async function findRcBasisGaps(
 
   if (rcLines.length === 0) return []
 
-  const entryIds = [...new Set(rcLines.map((l) => l.journal_entry_id))]
-
-  const siblingLines = await fetchAllRows<SiblingLineRow>(({ from, to }) =>
-    supabase
-      .from('journal_entry_lines')
-      .select('journal_entry_id, account_number, debit_amount, credit_amount')
-      .in('journal_entry_id', entryIds)
-      .order('id', { ascending: true }).range(from, to),
-  )
-
-  const basisByEntry = new Map<string, number>()
-  for (const line of siblingLines) {
-    if (RC_BASIS_ACCOUNTS.has(line.account_number)) {
-      const prev = basisByEntry.get(line.journal_entry_id) || 0
-      basisByEntry.set(
-        line.journal_entry_id,
-        prev + (Number(line.debit_amount) || 0) - (Number(line.credit_amount) || 0),
-      )
-    }
-  }
-
-  // Aggregate RC output per (entry, account) — a voucher may have multiple
-  // 2614 lines (rare) and we want to flag the total shortfall.
-  const aggregated = new Map<string, { row: RcLineRow; amount: number }>()
-  for (const line of rcLines) {
-    const key = `${line.journal_entry_id}:${line.account_number}`
-    const amount = (Number(line.credit_amount) || 0) - (Number(line.debit_amount) || 0)
-    const existing = aggregated.get(key)
-    if (existing) {
-      existing.amount += amount
-    } else {
-      aggregated.set(key, { row: line, amount })
-    }
-  }
-
-  const eps = 0.5
+  const entries = new Map(rcLines.map(line => [line.journal_entry_id, pickEntry(line)]))
+  const entryIds = [...entries.keys()]
   const gaps: RcBasisGap[] = []
-  for (const { row, amount } of aggregated.values()) {
-    if (amount <= eps) continue
-    const account = row.account_number as RcOutputAccount
-    const rate = RATE_BY_OUTPUT[account]
-    if (!rate) continue
-    const expectedBasis = Math.round((amount / rate) * 100) / 100
-    const actualBasis = basisByEntry.get(row.journal_entry_id) || 0
-    if (actualBasis + eps >= expectedBasis) continue
-
-    const entry = pickEntry(row)
-    if (!entry) continue
-    gaps.push({
-      entryId: row.journal_entry_id,
-      voucherNumber: entry.voucher_number,
-      voucherSeries: entry.voucher_series,
-      entryDate: entry.entry_date,
-      description: entry.description,
-      rcOutputAccount: account,
-      rcOutputAmount: amount,
-      expectedBasisAmount: expectedBasis,
-      suggestedBasisAccount: DEFAULT_BASIS_BY_OUTPUT[account],
-      rate,
-    })
+  for (let i = 0; i < entryIds.length; i += 50) {
+    const ids = entryIds.slice(i, i + 50)
+    const siblings = await fetchAllRows<SiblingLineRow>(({ from, to }) =>
+      supabase
+        .from('journal_entry_lines')
+        .select('journal_entry_id, account_number, debit_amount, credit_amount, journal_entries!inner(company_id)')
+        .eq('journal_entries.company_id', companyId)
+        .eq('journal_entries.status', 'posted')
+        .in('journal_entry_id', ids)
+        .order('id', { ascending: true }).range(from, to),
+    )
+    for (const id of ids) {
+      const entry = entries.get(id)
+      if (!entry) continue
+      const amounts = calculateRcGaps(siblings.filter(line => line.journal_entry_id === id))
+      for (const gap of amounts) {
+        gaps.push({
+          entryId: id,
+          voucherNumber: entry.voucher_number,
+          voucherSeries: entry.voucher_series,
+          entryDate: entry.entry_date,
+          description: entry.description,
+          ...gap,
+        })
+      }
+    }
   }
 
   gaps.sort((a, b) => {

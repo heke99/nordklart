@@ -52,7 +52,7 @@
 import type { CreateJournalEntryLineInput } from '@/types'
 import { resolveSekAmount } from './currency-utils'
 
-const TWO_DP = (n: number): number => Math.round(n * 100) / 100
+import { roundOre as TWO_DP } from '@/lib/money'
 
 export interface PaymentClearingTx {
   amount: number
@@ -100,7 +100,7 @@ export interface PaymentClearingLines {
  * a bank tx. Pure — no DB calls. Caller decides how to persist.
  *
  * # Same-currency
- *   Bank-leg = AR-leg = bankSek. No FX diff line.
+ *   SEK clears at face value. A foreign receipt uses the bank and booking rates separately.
  *
  * # Cross-currency with explicit paidInInvoiceCurrency (preferred path)
  *   The caller supplies how many units of the invoice's currency this bank
@@ -145,26 +145,20 @@ export function buildInvoicePaymentClearingLines(
   let arSek: number
   let fxDiffSek: number
 
-  if (sameCurrency || !invoiceIsForeign) {
-    // Same currency (or SEK invoice paid by SEK tx): the customer-debt
-    // reduction equals what hit the bank. No FX diff possible.
+  if (!invoiceIsForeign) {
     arSek = bankSek
     fxDiffSek = 0
-  } else if (paidInInvoiceCurrency != null && paidInInvoiceCurrency > 0) {
-    // Proper FX path: caller computed the invoice-currency equivalent
-    // using today's spot rate. AR-leg comes off 1510 at the invoice's
-    // BOOKING rate (so the GL credit matches what was originally posted
-    // for those units of foreign currency). FX diff balances the verifikat.
-    const invRate = invoice.exchange_rate ?? 1
-    arSek = TWO_DP(paidInInvoiceCurrency * invRate)
+  } else if (sameCurrency || (paidInInvoiceCurrency != null && paidInInvoiceCurrency > 0)) {
+    // The same foreign currency can have different invoice and payment rates.
+    const units = sameCurrency ? Math.abs(tx.amount) : paidInInvoiceCurrency!
+    arSek = resolveSekAmount(units, null, invoice.currency, invoice.exchange_rate)
     fxDiffSek = TWO_DP(arSek - bankSek)
   } else {
     // Fallback when no paidInInvoiceCurrency is supplied (e.g. legacy
     // callers, Riksbanken lookup failed with no manual override). Same
     // pre-FX-rewrite behaviour: full-clear gets FX diff, partial defers.
     const invRemainingForeign = invoice.remaining_amount ?? invoice.total - (invoice.paid_amount ?? 0)
-    const invRate = invoice.exchange_rate ?? 1
-    const arSekFullRemaining = TWO_DP(invRemainingForeign * invRate)
+    const arSekFullRemaining = resolveSekAmount(invRemainingForeign, null, invoice.currency, invoice.exchange_rate)
     if (bankSek >= arSekFullRemaining - 0.005) {
       arSek = arSekFullRemaining
       fxDiffSek = TWO_DP(arSek - bankSek)

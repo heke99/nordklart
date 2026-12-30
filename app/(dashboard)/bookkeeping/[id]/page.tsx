@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, use } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect, useCallback, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
@@ -46,6 +46,14 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
   const [isCommitting, setIsCommitting] = useState(false)
   const [isLastInSeries, setIsLastInSeries] = useState(false)
   const [attachmentCount, setAttachmentCount] = useState(0)
+  const noteTrigger = useRef<HTMLButtonElement>(null)
+  const noteField = useRef<HTMLTextAreaElement>(null)
+  const pendingNote = useRef(false)
+  const restoreNoteFocus = useRef(false)
+  function closeNote() {
+    restoreNoteFocus.current = true
+    setEditingNotes(false)
+  }
   const [editingNotes, setEditingNotes] = useState(false)
   const [notesValue, setNotesValue] = useState('')
   const [savingNotes, setSavingNotes] = useState(false)
@@ -72,6 +80,8 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
   }, [id, t])
 
   const saveNotes = useCallback(async (value: string) => {
+    if (pendingNote.current) return
+    pendingNote.current = true
     setSavingNotes(true)
     try {
       const res = await fetch(`/api/bookkeeping/journal-entries/${id}/notes`, {
@@ -81,16 +91,27 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
       })
       if (res.ok) {
         setEntry(prev => prev ? { ...prev, notes: value || null } : prev)
-        setEditingNotes(false)
+        closeNote()
       } else {
         toast({ title: t('toast_save_note_failed'), variant: 'destructive' })
       }
     } catch {
       toast({ title: t('toast_save_note_failed'), variant: 'destructive' })
     } finally {
+      pendingNote.current = false
       setSavingNotes(false)
     }
   }, [id, toast, t])
+
+  // React may commit an async save after the next animation frame. Wait for
+  // the actual trigger to mount and leave initial page focus unchanged.
+  useLayoutEffect(() => {
+    if (editingNotes && !savingNotes) noteField.current?.focus()
+    if (!editingNotes && restoreNoteFocus.current) {
+      restoreNoteFocus.current = false
+      noteTrigger.current?.focus()
+    }
+  }, [editingNotes, savingNotes])
 
   const handleCommit = useCallback(async () => {
     setIsCommitting(true)
@@ -212,8 +233,8 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
       </Link>
 
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+        <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="font-display text-2xl md:text-3xl font-medium tracking-tight font-mono">
               {formatVoucher(entry)}
@@ -224,7 +245,7 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
         </div>
 
         {(entry.status === 'posted' || entry.status === 'draft') && (
-          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <div className="flex flex-col flex-wrap gap-2 sm:flex-row xl:shrink-0">
             {entry.status === 'draft' && (
               <Button
                 size="sm"
@@ -335,6 +356,7 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
                     variant="ghost"
                     size="icon"
                     onClick={() => { setNotesValue(entry.notes || ''); setEditingNotes(true) }}
+                    ref={noteTrigger}
                     aria-label={t('edit_note_aria')}
                   >
                     <Pencil className="h-3.5 w-3.5" />
@@ -344,20 +366,29 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
               {editingNotes ? (
                 <div className="space-y-2">
                   <Textarea
+                    disabled={savingNotes}
+                    aria-label={t('field_note')}
                     value={notesValue}
                     onChange={(e) => setNotesValue(e.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape' && !savingNotes) {
+                        event.preventDefault()
+                        closeNote()
+                      }
+                    }}
                     placeholder={t('note_placeholder')}
                     className="resize-none text-sm"
                     rows={3}
                     maxLength={2000}
-                    autoFocus
+                    ref={noteField}
                   />
                   <div className="flex gap-1 justify-end">
                     <Button
                       variant="ghost"
                       size="sm"
                       className="h-7 px-2"
-                      onClick={() => setEditingNotes(false)}
+                      aria-label={t('cancel_note_aria')}
+                      onClick={closeNote}
                       disabled={savingNotes}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -365,6 +396,7 @@ export default function JournalEntryDetailPage({ params }: { params: Promise<{ i
                     <Button
                       size="sm"
                       className="h-7 px-2"
+                      aria-label={t('save_note_aria')}
                       onClick={() => saveNotes(notesValue)}
                       disabled={savingNotes}
                     >

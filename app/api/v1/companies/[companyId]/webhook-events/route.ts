@@ -30,7 +30,7 @@ registerEndpoint({
   idempotent: true,
   reversible: false,
   dryRunSupported: false,
-  response: { success: z.object({ events: z.array(WebhookEvent) }) },
+  response: { success: z.array(WebhookEvent) },
 })
 
 export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>('webhook_events.list', async (_request, ctx) => {

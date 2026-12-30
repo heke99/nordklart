@@ -211,7 +211,7 @@ describe('runChatTurn — memory_captured emission', () => {
 
     // Intercept supabase to capture the .in() call on agent_memory.
     const inSpy = vi.fn().mockResolvedValue({ data: null, error: null })
-    const updateChain = { eq: vi.fn().mockResolvedValue({ data: null, error: null }), in: inSpy }
+    const updateChain = { eq: vi.fn().mockReturnThis(), in: inSpy }
     const memoryRows = [
       { id: 'mem-A', content: 'X', kind: 'fact', relevance_score: 1, last_accessed_at: null, is_pinned: false },
       { id: 'mem-B', content: 'Y', kind: 'preference', relevance_score: 0.8, last_accessed_at: null, is_pinned: false },

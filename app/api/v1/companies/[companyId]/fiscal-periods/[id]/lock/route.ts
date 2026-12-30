@@ -25,9 +25,9 @@ registerEndpoint({
   path: '/api/v1/companies/:companyId/fiscal-periods/:id/lock',
   summary: 'Lock a fiscal period (no new entries can be posted into it).',
   description:
-    'Sets locked_at on the period. Refuses if uncategorised business transactions remain in the period — they must be bokfört first. The DB trigger blocks JE inserts into locked periods; locking is the application-level pre-step before /close. Sync.',
+    'Sets locked_at on the period. Refuses if uncategorised business transactions remain in the period — they must be bokfört first. The DB trigger blocks JE inserts into locked periods; unlock before starting year-end. Sync.',
   useWhen:
-    'Finishing a period and you want to stop new postings. Step 1 of a three-step year-end flow: lock → year-end → close.',
+    'Temporarily stop postings. Keep the period unlocked for /year-end/preview and /year-end.',
   doNotUseFor:
     'Locking an already-closed period (no-op). Bypassing the uncategorised-transactions guard — categorise or mark-private first.',
   pitfalls: [

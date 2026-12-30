@@ -169,3 +169,24 @@ describe('validateVatNumber', () => {
     )
   })
 })
+
+describe('VIES REST result status', () => {
+  beforeEach(() => vi.restoreAllMocks())
+  it.each([
+    { isValid: false, userError: 'MS_UNAVAILABLE' },
+    { isValid: false, userError: 'TIMEOUT' },
+    { errorWrappers: [{ error: 'SERVICE_UNAVAILABLE' }] },
+    { isValid: true, originalVatNumber: '000000001' },
+  ])('does not certify or reject a number from an inconclusive response %j', async reply => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json(reply))
+    expect(await validateVatNumber('DE123456789')).toMatchObject({ valid: false, error: expect.any(String) })
+  })
+  it('distinguishes a confirmed negative from temporary failure and removes placeholders', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({
+      isValid: false, userError: 'INVALID', vatNumber: '000000000000', name: '---', address: '---',
+    }))
+    expect(await validateVatNumber('SE000000000000')).toEqual({
+      valid: false, country_code: 'SE', vat_number: 'SE000000000000',
+    })
+  })
+})

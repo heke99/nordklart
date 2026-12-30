@@ -1,7 +1,10 @@
+import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
-import { SALARY_ACCOUNTS, getLineItemAccount } from '@/lib/salary/account-mapping'
+import { buildPayrollInputs } from '@/lib/salary/salary-entries'
+import { bookingRoster } from '@/lib/salary/roster'
+import { toBookingEmployee } from '@/lib/salary/booking-employee'
 import type { CreateJournalEntryLineInput } from '@/types'
 
 ensureInitialized()
@@ -29,114 +32,24 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
       return NextResponse.json({ error: 'Lönekörning hittades inte' }, { status: 404 })
     }
 
-    // Load employees with line items
-    const { data: employees } = await supabase
-      .from('salary_run_employees')
-      .select('*, employee:employees(employment_type), line_items:salary_line_items(*)')
-      .eq('salary_run_id', id)
+    if (run.status === 'draft' && (run.calculated_revision == null || run.input_revision !== run.calculated_revision)) {
+      return NextResponse.json({error:'Beräkna om lönen före förhandsvisning.'},{status:409})
+    }
 
-    if (!employees || employees.length === 0) {
+    // Load employees with line items
+    const employees = await bookingRoster(supabase, companyId!, id)
+    if (!employees) return errorResponseFromCode('SALARY_ROSTER_INCOMPLETE', ctx.log, { requestId: ctx.requestId })
+    if (employees.length === 0) {
       return NextResponse.json({ error: 'Inga beräknade resultat — kör beräkning först' }, { status: 400 })
     }
 
-    const periodLabel = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`
-    const desc = `Lön ${periodLabel}`
-
-    // Build salary entry preview
-    const salaryLines: CreateJournalEntryLineInput[] = []
-    const expenseByAccount = new Map<string, number>()
-
-    for (const sre of employees) {
-      for (const li of sre.line_items || []) {
-        if (li.is_net_deduction || li.is_gross_deduction) continue
-        const account = li.account_number || getLineItemAccount(li.item_type, sre.employee?.employment_type || 'employee')
-        expenseByAccount.set(account, (expenseByAccount.get(account) || 0) + li.amount)
-      }
+    let inputs: ReturnType<typeof buildPayrollInputs>
+    try {
+      inputs = buildPayrollInputs({ ...run, employees: employees.map(toBookingEmployee) }, 'preview')
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : 'Löneunderlaget är ogiltigt' }, {status:400})
     }
-
-    for (const [account, amount] of expenseByAccount) {
-      if (amount === 0) continue
-      salaryLines.push({
-        account_number: account,
-        debit_amount: amount > 0 ? Math.round(amount * 100) / 100 : 0,
-        credit_amount: amount < 0 ? Math.round(Math.abs(amount) * 100) / 100 : 0,
-        line_description: `${desc}`,
-      })
-    }
-
-    const totalTax = employees.reduce((sum, e) => sum + e.tax_withheld, 0)
-    if (totalTax > 0) {
-      salaryLines.push({
-        account_number: SALARY_ACCOUNTS.TAX_WITHHELD,
-        debit_amount: 0,
-        credit_amount: Math.round(totalTax * 100) / 100,
-        line_description: `${desc} — Personalskatt`,
-      })
-    }
-
-    const totalNet = employees.reduce((sum, e) => sum + e.net_salary, 0)
-    if (totalNet > 0) {
-      salaryLines.push({
-        account_number: SALARY_ACCOUNTS.BANK,
-        debit_amount: 0,
-        credit_amount: Math.round(totalNet * 100) / 100,
-        line_description: `${desc} — Nettolön`,
-      })
-    }
-
-    // Build avgifter entry preview
-    const totalAvgifter = employees.reduce((sum, e) => sum + e.avgifter_amount, 0)
-    const avgifterLines: CreateJournalEntryLineInput[] = [
-      {
-        account_number: SALARY_ACCOUNTS.AVGIFTER_EXPENSE,
-        debit_amount: Math.round(totalAvgifter * 100) / 100,
-        credit_amount: 0,
-        line_description: `${desc} — Arbetsgivaravgifter`,
-      },
-      {
-        account_number: SALARY_ACCOUNTS.AVGIFTER_LIABILITY,
-        debit_amount: 0,
-        credit_amount: Math.round(totalAvgifter * 100) / 100,
-        line_description: `${desc} — Arbetsgivaravgifter`,
-      },
-    ]
-
-    // Build vacation entry preview
-    const totalVacation = employees.reduce((sum, e) => sum + e.vacation_accrual, 0)
-    const totalVacationAvgifter = employees.reduce((sum, e) => sum + e.vacation_accrual_avgifter, 0)
-    const vacationLines: CreateJournalEntryLineInput[] = []
-    if (totalVacation > 0) {
-      vacationLines.push(
-        {
-          account_number: SALARY_ACCOUNTS.VACATION_ACCRUAL_EXPENSE,
-          debit_amount: Math.round(totalVacation * 100) / 100,
-          credit_amount: 0,
-          line_description: `${desc} — Semesteravsättning`,
-        },
-        {
-          account_number: SALARY_ACCOUNTS.VACATION_ACCRUAL_LIABILITY,
-          debit_amount: 0,
-          credit_amount: Math.round(totalVacation * 100) / 100,
-          line_description: `${desc} — Semesteravsättning`,
-        }
-      )
-    }
-    if (totalVacationAvgifter > 0) {
-      vacationLines.push(
-        {
-          account_number: SALARY_ACCOUNTS.VACATION_AVGIFTER_EXPENSE,
-          debit_amount: Math.round(totalVacationAvgifter * 100) / 100,
-          credit_amount: 0,
-          line_description: `${desc} — Sociala avgifter semester`,
-        },
-        {
-          account_number: SALARY_ACCOUNTS.VACATION_AVGIFTER_LIABILITY,
-          debit_amount: 0,
-          credit_amount: Math.round(totalVacationAvgifter * 100) / 100,
-          line_description: `${desc} — Sociala avgifter semester`,
-        }
-      )
-    }
+    const { desc, salaryInput, avgifterInput, vacationInput } = inputs
 
     // Build pension entry preview (löneväxling — per deductions-lonevaxling.md)
     // This would be populated from salary_line_items with type 'gross_deduction_pension'
@@ -166,18 +79,9 @@ export const GET = withRouteContext<{ params: Promise<{ id: string }> }>(
 
     return NextResponse.json({
       data: {
-        salaryEntry: {
-          description: desc,
-          lines: salaryLines,
-        },
-        avgifterEntry: {
-          description: `${desc} — Arbetsgivaravgifter`,
-          lines: avgifterLines,
-        },
-        vacationEntry: vacationLines.length > 0 ? {
-          description: `${desc} — Semesteravsättning`,
-          lines: vacationLines,
-        } : null,
+        salaryEntry: { description: salaryInput.description, lines: salaryInput.lines },
+        avgifterEntry: avgifterInput ? { description: avgifterInput.description, lines: avgifterInput.lines } : null,
+        vacationEntry: vacationInput ? { description: vacationInput.description, lines: vacationInput.lines } : null,
         pensionEntry: pensionLines.length > 0 ? {
           description: `${desc} — Pensionsavsättning`,
           lines: pensionLines,

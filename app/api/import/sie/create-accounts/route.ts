@@ -1,53 +1,10 @@
+import { buildSieAccountRow } from '@/lib/import/account-sync'
 import { NextResponse } from 'next/server'
-import type { SIEAccount } from '@/lib/import/types'
+import { z } from 'zod'
+import { getBASReference } from '@/lib/bookkeeping/bas-reference'
+import { classifyAccount } from '@/lib/bookkeeping/account-classifier'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
-
-/**
- * Determine account type based on account class (first digit)
- */
-function getAccountType(accountNumber: string): 'asset' | 'equity' | 'liability' | 'revenue' | 'expense' {
-  const firstDigit = parseInt(accountNumber.charAt(0), 10)
-
-  switch (firstDigit) {
-    case 1:
-      return 'asset'
-    case 2:
-      // 20xx-20xx is equity, 21xx-29xx is liability
-      const group = parseInt(accountNumber.substring(0, 2), 10)
-      return group <= 20 ? 'equity' : 'liability'
-    case 3:
-      return 'revenue'
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-      return 'expense'
-    case 8:
-      // 8xxx can be either revenue (83xx interest income) or expense
-      const subGroup = parseInt(accountNumber.substring(0, 2), 10)
-      return subGroup >= 83 && subGroup <= 84 ? 'revenue' : 'expense'
-    default:
-      return 'expense'
-  }
-}
-
-/**
- * Determine normal balance based on account type
- */
-function getNormalBalance(accountType: string): 'debit' | 'credit' {
-  switch (accountType) {
-    case 'asset':
-    case 'expense':
-      return 'debit'
-    case 'equity':
-    case 'liability':
-    case 'revenue':
-      return 'credit'
-    default:
-      return 'debit'
-  }
-}
 
 /**
  * POST /api/import/sie/create-accounts
@@ -58,36 +15,28 @@ export const POST = withRouteContext(
   async (request, ctx) => {
     const { user, supabase, companyId, log, requestId } = ctx
     try {
-      const body = await request.json()
-      const accounts: SIEAccount[] = body.accounts
-
-      if (!accounts || !Array.isArray(accounts) || accounts.length === 0) {
-        return errorResponseFromCode('VALIDATION_FAILED', log, {
-          requestId,
-          details: { reason: 'Inga konton att skapa.' },
+      const body = await request.json().catch(() => null)
+      const parsed = z.array(z.object({
+        number: z.string().trim().regex(/^[1-8]\d{3}$/),
+        name: z.string().trim().min(1),
+      })).min(1).safeParse(body?.accounts)
+      if (!parsed.success) {
+        return errorResponseFromCode('VALIDATION_ERROR', log, {
+          requestId, messageSv: 'Ange minst ett fyrsiffrigt konto i kontoklass 1–8 med namn.',
+        })
+      }
+      const accounts = parsed.data
+      const unknown = accounts.filter(account => !getBASReference(account.number))
+      if (unknown.length && body.confirmCustomAccounts !== true) {
+        return errorResponseFromCode('VALIDATION_ERROR', log, {
+          requestId, status: 409, messageSv: 'Bekräfta klassningen av egna konton innan de skapas.',
+          details: { customAccounts: unknown.map(a => ({ number: a.number, ...classifyAccount(a.number) })) },
         })
       }
 
-      const accountsToUpsert = accounts.map((account) => {
-        const accountClass = parseInt(account.number.charAt(0), 10) || 1
-        const accountGroup = account.number.substring(0, 2)
-        const accountType = getAccountType(account.number)
-        const normalBalance = getNormalBalance(accountType)
-        return {
-          user_id: user.id,
-          company_id: companyId,
-          account_number: account.number,
-          account_name: account.name,
-          account_class: accountClass,
-          account_group: accountGroup,
-          account_type: accountType,
-          normal_balance: normalBalance,
-          plan_type: 'full_bas',
-          is_active: true,
-          is_system_account: false,
-          sort_order: parseInt(account.number, 10) || 0,
-        }
-      })
+      const accountsToUpsert = accounts.map(({ number, name }) =>
+        buildSieAccountRow(number, name, getBASReference(number), companyId, user.id)
+      )
 
       const batchSize = 100
       let totalCreated = 0

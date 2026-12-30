@@ -33,9 +33,7 @@ const TransactionSummary = z.object({
   created_at: z.string(),
 })
 
-const TransactionListResponse = z.object({
-  transactions: z.array(TransactionSummary),
-})
+const TransactionListResponse = z.array(TransactionSummary)
 
 // Explicit projection — no SELECT *. created_at is required for cursor
 // stability (see ordering rationale in the GET handler).

@@ -79,6 +79,16 @@ describe('GET /api/salary/tax-tables/kommuner', () => {
     expect(fetchKommunTaxRates).toHaveBeenCalledWith(currentYear)
   })
 
+  it('distinguishes timeouts from empty years and allows retries for both', async () => {
+    vi.mocked(fetchKommunTaxRates).mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce([])
+    const get = () => GET(new Request('http://localhost/api/salary/tax-tables/kommuner?year=2033'), { params: Promise.resolve({}) })
+    const failure = await get()
+    expect(failure.status).toBe(503)
+    expect(await failure.text()).toContain('MUNICIPALITIES_UNAVAILABLE')
+    expect(await (await get()).json()).toEqual({ data: { year: 2033, kommuner: [] } })
+    expect((await (await get()).json()).data.kommuner.length).toBe(3)
+  })
+
   it('caches per year — a second request for the same year does not refetch', async () => {
     const req1 = new Request('http://localhost/api/salary/tax-tables/kommuner?year=2032')
     await GET(req1, { params: Promise.resolve({}) })

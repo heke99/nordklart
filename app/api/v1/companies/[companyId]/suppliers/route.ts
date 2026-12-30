@@ -47,9 +47,7 @@ const SupplierSummary = z.object({
   created_at: z.string(),
 })
 
-const SuppliersListResponse = z.object({
-  suppliers: z.array(SupplierSummary),
-})
+const SuppliersListResponse = z.array(SupplierSummary)
 
 // Explicit projection — never SELECT *. Schema migrations adding columns
 // must update this list before the field becomes visible on the public API.
@@ -309,7 +307,7 @@ registerEndpoint({
   reversible: true,
   dryRunSupported: true,
   request: { body: CreateSupplierSchema },
-  response: { success: SupplierCreated },
+  response: { status: 201, success: SupplierCreated },
 })
 
 export const POST = withApiV1<{ params: Promise<{ companyId: string }> }>(

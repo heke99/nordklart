@@ -1,5 +1,7 @@
 'use server'
 
+import { readChangeTarget, verifyCurrentPrice } from '@/lib/billing/change-target'
+import { validTrialDays } from '@/lib/billing/trial'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requirePlatformAdmin } from '@/lib/auth/platform'
@@ -109,7 +111,7 @@ async function syncPlanVersionToStripe(planVersionId: string) {
   const { supabase } = await requirePlatformAdmin()
   const { data: version, error: versionError } = await supabase
     .from('platform_plan_versions')
-    .select('id, plan_id, status, price_excl_vat, currency, billing_interval, stripe_product_id, stripe_price_id, stripe_tax_behavior')
+    .select('id, plan_id, status, price_excl_vat, vat_rate, currency, billing_interval, stripe_product_id, stripe_price_id, stripe_tax_behavior')
     .eq('id', planVersionId)
     .maybeSingle()
   assertRpc(versionError, 'Planversionen kunde inte läsas.')
@@ -165,6 +167,7 @@ async function syncPlanVersionToStripe(planVersionId: string) {
   const stripePrice = await createStripePrice({
     productId: stripeProductId,
     amountExclVat: Number(version.price_excl_vat),
+    vatRate: version.vat_rate,
     currency: version.currency,
     billingInterval: version.billing_interval as 'month' | 'year' | 'one_time',
     taxBehavior,
@@ -213,6 +216,9 @@ export async function createPricePlanAction(formData: FormData) {
   const price = numberValue(formData, 'price_excl_vat', 0)!
   const vatRate = numberValue(formData, 'vat_rate', 25)!
   const trialDays = numberValue(formData, 'trial_days', 0)!
+  if (!validTrialDays(trialDays)) {
+    redirectWith('error', 'Provtiden måste vara ett heltal mellan 0 och 730 dagar.')
+  }
   const includedClients = numberValue(formData, 'monthly_included_clients')
   const graceDays = numberValue(formData, 'grace_days', 7)!
   if (graceDays < 0 || graceDays > 90) redirectWith('error', 'Grace-perioden måste vara mellan 0 och 90 dagar.')
@@ -225,7 +231,7 @@ export async function createPricePlanAction(formData: FormData) {
     p_description: description,
     p_billing_interval: billingInterval,
     p_currency: currency,
-    p_trial_days: Math.round(trialDays),
+    p_trial_days: trialDays,
     p_monthly_included_clients: includedClients === null ? null : Math.round(includedClients),
     p_sort_order: 100,
   })
@@ -238,7 +244,7 @@ export async function createPricePlanAction(formData: FormData) {
     p_vat_rate: vatRate,
     p_currency: currency,
     p_billing_interval: billingInterval,
-    p_trial_days: Math.round(trialDays),
+    p_trial_days: trialDays,
     p_monthly_included_clients: includedClients === null ? null : Math.round(includedClients),
     p_effective_from: new Date().toISOString(),
     p_metadata: { created_via: 'platform_pricing_console' },
@@ -269,6 +275,9 @@ export async function createPlanVersionAction(formData: FormData) {
   const interval = text(formData, 'billing_interval', true)!
   const currency = (text(formData, 'currency') || 'SEK').toUpperCase()
   const trialDays = numberValue(formData, 'trial_days', 0)!
+  if (!validTrialDays(trialDays)) {
+    redirectWith('error', 'Provtiden måste vara ett heltal mellan 0 och 730 dagar.')
+  }
   const includedClients = numberValue(formData, 'monthly_included_clients')
   const graceDays = numberValue(formData, 'grace_days', 7)!
   if (graceDays < 0 || graceDays > 90) redirectWith('error', 'Grace-perioden måste vara mellan 0 och 90 dagar.')
@@ -280,7 +289,7 @@ export async function createPlanVersionAction(formData: FormData) {
     p_vat_rate: vatRate,
     p_currency: currency,
     p_billing_interval: interval,
-    p_trial_days: Math.round(trialDays),
+    p_trial_days: trialDays,
     p_monthly_included_clients: includedClients === null ? null : Math.round(includedClients),
     p_effective_from: effectiveFrom,
     p_metadata: { created_via: 'platform_pricing_console' },
@@ -458,7 +467,7 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
 
   const { data: request, error: requestError } = await service
     .from('company_subscription_change_requests')
-    .select('id,company_id,subscription_id,request_type,target_plan_version_id,status')
+    .select('id,company_id,subscription_id,request_type,target_plan_version_id,status,requested_at')
     .eq('id', requestId)
     .maybeSingle()
   assertRpc(requestError, 'Ändringsbegäran kunde inte läsas.')
@@ -490,29 +499,71 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
   try {
     await mark('processing', `Behandlas av ${user.email ?? user.id}`)
     const stripeSubscription = await stripe.retrieveStripeSubscription(subscription.external_subscription_id)
-    const { start: periodStart, end: periodEnd } = stripe.stripeSubscriptionPeriod(stripeSubscription)
-    if (!periodEnd) throw new Error('Stripe-abonnemanget saknar periodslut och kan inte schemaläggas säkert.')
+    // Both changes and cancellations belong to the period in which the
+    // customer asked. A renewal can already have updated the local end date.
+    const requestedAt = Date.parse(request.requested_at)
+    const changedPeriod = 'Faktureringsperioden har ändrats. Stäm av datum och eventuell debitering med kunden.'
+    const reviewedPeriod = (remote: typeof stripeSubscription, localEnd: string | null, baseEnd?: number) => {
+      const { start, end } = stripe.stripeSubscriptionPeriod(remote)
+      if (!start || !end || !Number.isFinite(requestedAt) ||
+        requestedAt < start * 1000 || requestedAt >= end * 1000 || end * 1000 <= Date.now() ||
+        (localEnd && Date.parse(localEnd) !== end * 1000) ||
+        (baseEnd != null && end !== baseEnd) ||
+        remote.items.data.some(item => item.current_period_end != null && item.current_period_end !== end)
+      ) throw new Error(changedPeriod)
+      return { start, end }
+    }
+    const { start: periodStart, end: periodEnd } = reviewedPeriod(stripeSubscription, subscription.current_period_end)
+    // Reads and earlier provider calls may span the renewal boundary.
+    const requireOpenPeriod = () => {
+      if (Date.now() >= periodEnd * 1000) throw new Error(changedPeriod)
+    }
 
     if (request.request_type === 'cancel_subscription') {
-      const { data: dependentItems, error: itemsError } = await service
+      const { data: dependentItems, error: itemsError, count } = await service
         .from('company_subscription_items')
-        .select('id,external_subscription_item_id,status')
+        .select('id,external_provider,external_subscription_item_id,current_period_end', { count: 'exact' })
         .eq('subscription_id', subscription.id)
+        .eq('item_type', 'addon')
         .in('status', ['trialing', 'active', 'past_due', 'paused'])
       if (itemsError) throw itemsError
-      for (const item of dependentItems ?? []) {
-        if (!item.external_subscription_item_id) continue
-        await stripe.scheduleStripeSubscriptionCancellation({
-          subscriptionId: item.external_subscription_item_id,
+      if (!dependentItems || dependentItems.length !== count) throw new Error('Alla tillägg kunde inte kontrolleras.')
+      // Each add-on has its own Stripe subscription. Check all dates before
+      // scheduling any cancellation, including that of the first add-on.
+      const addons: Array<{ id: string; subscriptionId: string }> = []
+      for (const item of dependentItems) {
+        if (item.external_provider !== 'stripe' || !item.external_subscription_item_id) {
+          throw new Error('Tillägg utan Stripe-abonnemang behöver hanteras manuellt.')
+        }
+        const addon = await stripe.retrieveStripeSubscription(item.external_subscription_item_id)
+        reviewedPeriod(addon, item.current_period_end, periodEnd)
+        addons.push({ id: item.id, subscriptionId: item.external_subscription_item_id })
+      }
+      // A successful HTTP exchange does not by itself confirm the requested
+      // cancellation. Stop before updating another subscription on ambiguity.
+      const confirmCancellation = (reply: typeof stripeSubscription, expectedId: string) => {
+        if (reply.id !== expectedId || reply.cancel_at_period_end !== true ||
+            stripe.stripeSubscriptionPeriod(reply).end !== periodEnd ||
+            reply.items?.data?.some(item => item.current_period_end != null && item.current_period_end !== periodEnd)) {
+          throw new Error('Uppsägningen kunde inte bekräftas. Stäm av basabonnemang och tillägg i Stripe innan du försöker igen.')
+        }
+      }
+      for (const item of addons) {
+        requireOpenPeriod()
+        const reply = await stripe.scheduleStripeSubscriptionCancellation({
+          subscriptionId: item.subscriptionId,
           metadata: { nordklart_change_request_id: request.id, nordklart_company_id: request.company_id, nordklart_parent_subscription_id: subscription.id },
           idempotencyKey: `nordklart-cancel-addon-${request.id}-${item.id}`,
         })
+        confirmCancellation(reply, item.subscriptionId)
       }
+      requireOpenPeriod()
       const cancelled = await stripe.scheduleStripeSubscriptionCancellation({
         subscriptionId: subscription.external_subscription_id,
         metadata: { nordklart_change_request_id: request.id, nordklart_company_id: request.company_id },
         idempotencyKey: `nordklart-cancel-subscription-${request.id}`,
       })
+      confirmCancellation(cancelled, subscription.external_subscription_id)
       const { error: cancelStateError } = await supabase.rpc('platform_set_subscription_cancellation_state', {
         p_subscription_id: subscription.id,
         p_cancel_at_period_end: true,
@@ -522,25 +573,41 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
       await mark('scheduled', 'Uppsägning är schemalagd i Stripe. Beroende tillägg avslutas samtidigt.', null, cancelled.id, new Date(periodEnd * 1000).toISOString())
     } else {
       if (!request.target_plan_version_id) throw new Error('Målplan saknas.')
-      const { data: target, error: targetError } = await service
-        .from('platform_plan_versions')
-        .select('id,stripe_price_id,status')
-        .eq('id', request.target_plan_version_id)
-        .eq('status', 'active')
-        .maybeSingle()
-      if (targetError) throw targetError
-      if (!target?.stripe_price_id) throw new Error('Målplanen saknar publicerat Stripe-pris.')
+      const target = await readChangeTarget(service, request.target_plan_version_id, request.company_id)
       const currentItem = stripeSubscription.items.data[0]
       const currentPriceId = currentItem?.price?.id
-      if (!currentPriceId || !periodStart || !periodEnd) throw new Error('Stripe-abonnemanget saknar period- eller prisdata och kan inte bytas säkert.')
+      if (!currentPriceId) throw new Error('Stripe-abonnemanget saknar prisdata och kan inte bytas säkert.')
+      if (stripeSubscription.items.data.length !== 1 || (currentItem.quantity ?? 1) !== 1) {
+        throw new Error('Abonnemang med flera poster eller enheter behöver hanteras manuellt.')
+      }
+      if (!['active', 'trialing'].includes(stripeSubscription.status) || stripeSubscription.cancel_at_period_end) {
+        throw new Error('Kontrollera abonnemangets status innan du schemalägger ett planbyte.')
+      }
+      const trial = stripeSubscription.status === 'trialing'
+      if (trial && stripeSubscription.trial_end !== periodEnd) {
+        throw new Error('Kontrollera provperiodens slutdatum före planbytet.')
+      }
+      requireOpenPeriod()
+      await verifyCurrentPrice(service, subscription.plan_version_id, currentPriceId)
+      if (currentPriceId === target.priceId) {
+        throw new Error('Abonnemanget har redan målplanens pris. Stäm av det befintliga avtalet före planbytet.')
+      }
+      requireOpenPeriod()
+      const matches = await stripe.stripePriceMatchesPlan(target).catch(() => {
+        throw new Error('Målplanens pris kunde inte kontrolleras hos Stripe. Försök igen senare.')
+      })
+      if (!matches) throw new Error('Målplanens pris eller momsinställning stämmer inte med Stripe.')
+      requireOpenPeriod()
       const schedule = await stripe.createStripeSubscriptionScheduleFromSubscription({ subscriptionId: subscription.external_subscription_id, idempotencyKey: `nordklart-change-schedule-${request.id}` })
+      requireOpenPeriod()
       const updatedSchedule = await stripe.updateStripeSubscriptionSchedule({
         scheduleId: schedule.id,
         currentPeriodStart: periodStart,
         currentPeriodEnd: periodEnd,
+        currentTrialEnd: trial ? periodEnd : undefined,
         currentPriceId,
-        targetPriceId: target.stripe_price_id,
-        metadata: { nordklart_change_request_id: request.id, nordklart_company_id: request.company_id, nordklart_target_plan_version_id: target.id },
+        targetPriceId: target.priceId,
+        metadata: { nordklart_change_request_id: request.id, nordklart_company_id: request.company_id, nordklart_target_plan_version_id: target.versionId },
         idempotencyKey: `nordklart-change-schedule-update-${request.id}`,
       })
       await mark('scheduled', 'Planbyte är schemalagt i Stripe till nästa faktureringsperiod.', null, updatedSchedule.id, new Date(periodEnd * 1000).toISOString())

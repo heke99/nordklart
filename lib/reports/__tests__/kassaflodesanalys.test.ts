@@ -1,3 +1,4 @@
+import { booked, cashDb, type Entry } from './cash-flow-fixture'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // Mock trial-balance and income-statement so we can plant deterministic
@@ -20,19 +21,8 @@ import type { TrialBalanceRow, IncomeStatementReport } from '@/types'
 const mockTrialBalance = vi.mocked(generateTrialBalance)
 const mockIncomeStatement = vi.mocked(generateIncomeStatement)
 
-function makeSupabase(period: { period_start: string; period_end: string } | null) {
-  // Lightweight chainable mock — kassaflodesanalys only calls
-  // supabase.from('fiscal_periods').select().eq().eq().single()
-  const builder: Record<string, unknown> = {}
-  for (const m of ['select', 'eq']) {
-    builder[m] = vi.fn().mockReturnValue(builder)
-  }
-  builder.single = vi.fn().mockResolvedValue(
-    period ? { data: period, error: null } : { data: null, error: null }
-  )
-  return {
-    from: vi.fn().mockReturnValue(builder),
-  } as unknown as Parameters<typeof generateKassaflodesanalys>[0]
+function makeSupabase(period: { period_start: string; period_end: string } | null, entries: Entry[] = []) {
+  return cashDb(period, entries.map((entry, index) => booked(entry, String(index))))
 }
 
 function makeRow(overrides: Partial<TrialBalanceRow>): TrialBalanceRow {
@@ -104,7 +94,14 @@ describe('generateKassaflodesanalys', () => {
     }))
     mockTrialBalance.mockResolvedValue({ rows, totalDebit: 0, totalCredit: 0, isBalanced: true })
 
-    const report = await generateKassaflodesanalys(makeSupabase(PERIOD), 'c', 'p')
+    const report = await generateKassaflodesanalys(makeSupabase(PERIOD, [
+      { 1510: 250000, 3001: -200000, 2611: -50000 },
+      { 1930: 225000, 1510: -225000 }, { 5010: 60000, 1930: -60000 },
+      { 7832: 10000, 1229: -10000 }, { 8811: 20000, 2125: -20000 },
+      { 8910: 25000, 2512: -25000 }, { 2512: 15000, 1930: -15000 },
+      { 2098: 30000, 2898: -30000 }, { 2898: 20000, 1930: -20000 },
+      { 1220: 40000, 1930: -40000 }, { 2611: 50000, 1930: -50000 },
+    ]), 'c', 'p')
 
     // Result after financial items excludes 88xx and 89xx.
     expect(report.lopande.resultat_efter_finansiella_poster).toBe(130000)
@@ -181,7 +178,7 @@ describe('generateKassaflodesanalys', () => {
     )
 
     const report = await generateKassaflodesanalys(
-      makeSupabase(PERIOD),
+      makeSupabase(PERIOD, [{ 7832: 100000, 1219: -100000 }]),
       'company-1',
       'period-1'
     )
@@ -236,7 +233,7 @@ describe('generateKassaflodesanalys', () => {
     mockIncomeStatement.mockResolvedValue(makeIs())
 
     const report = await generateKassaflodesanalys(
-      makeSupabase(PERIOD),
+      makeSupabase(PERIOD, [{ 1930: 50000, 1510: -50000 }]),
       'company-1',
       'period-1'
     )
@@ -284,7 +281,7 @@ describe('generateKassaflodesanalys', () => {
     mockIncomeStatement.mockResolvedValue(makeIs())
 
     const report = await generateKassaflodesanalys(
-      makeSupabase(PERIOD),
+      makeSupabase(PERIOD, [{ 1220: 200000, 1930: -200000 }]),
       'company-1',
       'period-1'
     )
@@ -328,7 +325,7 @@ describe('generateKassaflodesanalys', () => {
     mockIncomeStatement.mockResolvedValue(makeIs())
 
     const report = await generateKassaflodesanalys(
-      makeSupabase(PERIOD),
+      makeSupabase(PERIOD, [{ 1930: 500000, 2350: -500000 }]),
       'company-1',
       'period-1'
     )
@@ -368,7 +365,7 @@ describe('generateKassaflodesanalys', () => {
     mockIncomeStatement.mockResolvedValue(makeIs())
 
     const report = await generateKassaflodesanalys(
-      makeSupabase(PERIOD),
+      makeSupabase(PERIOD, [{ 1930: 10000, 9999: -10000 }]),
       'company-1',
       'period-1'
     )
