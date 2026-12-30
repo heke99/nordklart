@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med ad3ecded
+
+Bygget av ad3ecded skapade 365 av 365 sidor och rutter. 8 777 av 8 777 enhetstester i 678 filer samt typkontroll, ESLint på ändrade filer och projektkontroller passerade. 60 av 60 riktade PostgreSQL-prov och omprov av 13 med stärkt kvittenskontroll godkända. Alla åtta lokala Chromium-fall för regelval och de båda köpvägarna passerade. Inga nya migreringar eller ändringar i drift. Bank- och AI-tjänster saknade lokal konfiguration och verifierades inte.
+
 ## 2026-12-30 — omprov till och med 162f7d7f
 
 Bygget av 162f7d7f skapade 365 av 365 sidor och rutter. 8 751 av 8 751 enhetstester i 678 filer samt typkontroll, ESLint på ändrade filer och projektkontroller passerade. 70 riktade PostgreSQL-prov godkända. Sju testpriser stämde mot Supabase, sju lokala omspelningar och sju bindningar i återställd testtransaktion godkända. Alla sju kassor var obetalda. Ingen ändring i drift eller ny migrering. Bank- och AI-tjänster saknade lokal konfiguration och verifierades inte.

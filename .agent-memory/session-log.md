@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med ad3ecded
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å2, Å3 och Å4. Bekräftat bokslut behåller sin status vid avbruten läsning. Avvikande antal anställda för samma koncern och år kräver avstämning. Årsrubriker upprepas på följande PDF-sidor. Omföring, tillskott, återbetalning och flera utdelningar rättade i iXBRL.
+
 ## 2026-12-30 — omprov till och med 162f7d7f
 
 308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
