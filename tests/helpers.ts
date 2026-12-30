@@ -538,6 +538,7 @@ export function makeCompanySettings(
     next_delivery_note_number: 1,
     invoice_default_days: 30,
     invoice_default_notes: null,
+    default_our_reference: null,
     bookkeeping_locked_through: null,
     auto_lock_period_days: null,
     default_voucher_series: 'A',
