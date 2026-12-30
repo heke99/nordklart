@@ -1,8 +1,7 @@
-import { dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
+import { dashboardCompany, dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
 import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
 import DashboardContent from '@/components/dashboard/DashboardContent'
-import { getActiveCompanyId } from '@/lib/company/context'
 import { sumReceivablesSek } from '@/lib/invoices/outstanding'
 import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
 import { getWorklistCounts, listSuggestedMatches } from '@/lib/worklist'
@@ -25,7 +24,7 @@ export default async function DashboardPage() {
 
   // user_preferences + resolveCompanyAccess is the single access source for
   // direct members, agency staff and platform admins.
-  const companyId = await getActiveCompanyId(supabase, user.id)
+  const { companyId } = await dashboardCompany(supabase, user.id)
   if (!companyId) redirect('/onboarding')
 
   // Date boundaries in Europe/Stockholm (R21) — never raw UTC days.

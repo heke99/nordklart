@@ -24,6 +24,13 @@ describe('Accessible controls', () => {
     }))
     const html = renderToStaticMarkup(createElement(AgencyClientList, { clients }))
     expect(html.match(/<button /g)).toHaveLength(100)
+    expect(html.match(/<td\b/g)).toHaveLength(800)
+    expect(html.match(/Ej kopplad/g)).toHaveLength(100)
+    expect(html.match(/Behöver åtgärd/g)).toHaveLength(100)
+    expect(html.match(/Ej startad/g)).toHaveLength(100)
+    // Keep all 100 rows in the HTML without repeating lengthy utility
+    // classes and icon markup for each of the 300 badges and 100 buttons.
+    expect(Buffer.byteLength(html)).toBeLessThan(110_000)
     for (const client of clients) expect(html).toContain(`aria-label="Öppna ${client.company_name}"`)
   })
 

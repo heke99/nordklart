@@ -1,5 +1,8 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
+import { listAccessibleCompanies } from '@/lib/access/company'
+import { resolveActiveCompany } from '@/lib/company/context'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 // A busy server can reuse a keep-alive socket just as its peer closes it.
 // Retry only the idempotent user read, never a refresh, mutation or HTTP error.
@@ -29,6 +32,23 @@ export const dashboardSession = cache(async () => {
     (error.status ?? 0) >= 500 || (!error.status && error.message === 'fetch failed')
   )
   return { supabase, user, unavailable }
+})
+
+// The shell, /app and the agency directory share one server render. Keep
+// these reads request-scoped and keyed by the authenticated client. The
+// switch action and the following navigation always consult the DB anew.
+export const dashboardCompanies = cache(listAccessibleCompanies)
+
+export const dashboardCompany = cache(async (supabase: SupabaseClient, userId: string) => {
+  const { data: workspacePrefs, error } = await supabase
+    .from('user_preferences')
+    .select('active_company_id, active_workspace_type, active_agency_id')
+    .eq('user_id', userId)
+    .maybeSingle()
+  // A failed read during a switch must not silently select the first company.
+  if (error) throw new Error('Företagsvalet kunde inte läsas.')
+  const selected = await resolveActiveCompany(supabase, workspacePrefs?.active_company_id, dashboardCompanies)
+  return { ...selected, workspacePrefs }
 })
 
 // Newly linked companies may have no settings row. The company_id unique

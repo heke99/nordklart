@@ -19,13 +19,24 @@ export async function getActiveCompanyId(
     .eq('user_id', userId)
     .maybeSingle()
 
-  if (prefs?.active_company_id) {
-    const access = await resolveCompanyAccess(supabase, prefs.active_company_id)
-    if (access?.canRead) return prefs.active_company_id
+  return (await resolveActiveCompany(supabase, prefs?.active_company_id)).companyId
+}
+
+// Keep the verified access result for renderers that also need the role.
+// The fallback directory may use legacy memberships, so its first row
+// selects a company but does not replace the per-company access check.
+export async function resolveActiveCompany(
+  supabase: SupabaseClient,
+  preferredId: string | null | undefined,
+  directory = listAccessibleCompanies,
+) {
+  if (preferredId) {
+    const access = await resolveCompanyAccess(supabase, preferredId)
+    if (access?.canRead) return { companyId: preferredId, access }
   }
 
-  const companies = await listAccessibleCompanies(supabase)
-  return companies[0]?.companyId ?? null
+  const companies = await directory(supabase)
+  return { companyId: companies[0]?.companyId ?? null, access: null }
 }
 
 /** Returns all directly, agency and platform-accessible companies. */

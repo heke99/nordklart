@@ -1,5 +1,5 @@
 import { companyEntityTypeFromRow } from '@/lib/company/entity-type'
-import { dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
+import { dashboardCompanies, dashboardCompany, dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
 import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
@@ -16,7 +16,6 @@ import { MaintenanceBanner } from '@/components/dashboard/MaintenanceBanner'
 import { getMaintenanceMode, getMaintenanceMessage } from '@/lib/ops/maintenance'
 import { getExtensionNavItems } from '@/lib/extensions/sectors'
 import { CompanyProvider } from '@/contexts/CompanyContext'
-import { getActiveCompanyId, getUserCompanies } from '@/lib/company/context'
 import { legacyRoleFromEffectiveRole, resolveCompanyAccess } from '@/lib/access/company'
 import { getBranding } from '@/lib/branding/service'
 import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
@@ -54,25 +53,19 @@ export default async function DashboardLayout({
     redirect('/login')
   }
 
-  // Resolve active company from user_preferences (authoritative). The
-  // `nordklart-company-id` cookie is intentionally no longer consulted here —
-  // `getActiveCompanyId` reads from user_preferences and validates access
-  // through resolve_company_access. Keeping both sides on the same source
-  // avoids cross-tab / cookie divergence.
-  const companyId = await getActiveCompanyId(supabase, user.id)
+  // Team membership is user-scoped and independent of the selected company.
+  const [
+    { companyId, access, workspacePrefs },
+    { data: teamMembership },
+  ] = await Promise.all([
+    dashboardCompany(supabase, user.id),
+    supabase.from('team_members').select('team_id, role').eq('user_id', user.id).limit(1).maybeSingle(),
+  ])
 
   // Read the pathname forwarded by middleware so we can branch on it.
   const isNoCompanyAllowed = NO_COMPANY_ALLOWED_PATHS.some((p) =>
     pathname.startsWith(p)
   )
-
-  // Fetch team membership + team info
-  const { data: teamMembership } = await supabase
-    .from('team_members')
-    .select('team_id, role')
-    .eq('user_id', user.id)
-    .limit(1)
-    .maybeSingle()
 
   let team: Team | null = null
   if (teamMembership?.team_id) {
@@ -156,8 +149,8 @@ export default async function DashboardLayout({
     accessibleCompanies,
   ] = await Promise.all([
     supabase.from('companies').select('*').eq('id', companyId).single(),
-    resolveCompanyAccess(supabase, companyId),
-    getUserCompanies(supabase, user.id),
+    access ?? resolveCompanyAccess(supabase, companyId),
+    dashboardCompanies(supabase),
   ])
 
   if (!companyRow || !activeAccess) {
@@ -219,7 +212,6 @@ export default async function DashboardLayout({
     pendingOpsCount,
     { data: agentProfileIdentity },
     { data: userProfile },
-    { data: workspacePrefs },
     { data: platformRole },
     { data: agencyMembership },
   ] = await Promise.all([
@@ -240,7 +232,6 @@ export default async function DashboardLayout({
     // popover (full_name + initial) so it's clear which user is logged
     // in, distinct from the active company shown at the top.
     supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-    supabase.from('user_preferences').select('active_workspace_type, active_agency_id').eq('user_id', user.id).maybeSingle(),
     supabase.from('platform_roles').select('role').eq('user_id', user.id).in('role', PLATFORM_ROLES).is('revoked_at', null).limit(1).maybeSingle(),
     supabase.from('agency_members').select('agency_id, role').eq('user_id', user.id).eq('status', 'active').order('agency_id').limit(1).maybeSingle(),
   ])

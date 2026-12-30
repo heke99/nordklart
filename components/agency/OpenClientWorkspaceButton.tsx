@@ -4,8 +4,7 @@ import { announceCompanySwitch } from '@/lib/company/switch-channel'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { createWorkspaceSwitch } from '@/lib/agency/workspace-switch'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { useToast } from '@/components/ui/use-toast'
+import { toast } from '@/components/ui/use-toast'
 import { switchCompany } from '@/lib/company/actions'
 
 const WorkspaceContext = createContext<{
@@ -25,7 +24,6 @@ export function WorkspaceSwitchGroup({ children }: { children: ReactNode }) {
  * nothing from the previous company context can survive the switch.
  */
 export function OpenClientWorkspaceButton({ companyId, companyName }: { companyId: string; companyName?: string }) {
-  const { toast } = useToast()
   const group = useContext(WorkspaceContext)
   if (!group) throw new Error('WorkspaceSwitchGroup saknas.')
   const { open, pending } = group
@@ -46,13 +44,13 @@ export function OpenClientWorkspaceButton({ companyId, companyName }: { companyI
   }
 
   return (
-    <Button aria-label={companyName ? `Öppna ${companyName}` : undefined} variant="ghost" size="sm" onClick={openWorkspace} disabled={pending !== null}>
+    <button type="button" aria-label={companyName ? `Öppna ${companyName}` : undefined} onClick={openWorkspace} disabled={pending !== null}>
       {pending === companyId ? (
-        <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+        <Loader2 className="animate-spin" />
       ) : (
-        <ArrowUpRight className="mr-1 h-3.5 w-3.5" />
+        <ArrowUpRight />
       )}
       Öppna
-    </Button>
+    </button>
   )
 }

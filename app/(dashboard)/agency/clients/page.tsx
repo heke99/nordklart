@@ -1,9 +1,8 @@
-import { agencyBatches, mergeAgencyClients } from '@/lib/agency/batches'
+import { agencyBatches, confirmedAgencyClients, mergeAgencyClients } from '@/lib/agency/batches'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { dashboardSession } from '@/lib/supabase/dashboard-session'
+import { dashboardCompanies, dashboardSession } from '@/lib/supabase/dashboard-session'
 import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
-import { listAccessibleCompanies } from '@/lib/access/company'
 import { AGENCY_ADMIN_ROLES } from '@/lib/agency/commercial'
 import { countedRows } from '@/lib/supabase/counted-rows'
 import { formatAgencyStatus } from '@/lib/agency/dashboard'
@@ -32,7 +31,7 @@ export default async function AgencyClientsPage() {
   // inactive links need a separate directory lookup. Start the administrator
   // lookup alongside the batches and await both even if one read fails.
   const [groups, directory] = await Promise.all([
-    agencyBatches(agencyIds, ids => Promise.all([
+    agencyBatches(agencyIds, ids => confirmedAgencyClients(() => Promise.all([
       countedRows<ClientListRow>(({ from, to }) =>
         supabase.from('agency_client_overview_v')
           .select('agency_id, company_id, company_name, org_number, primary_accountant_name, bank_status, review_items_count, vat_status, year_end_status, invoice_status, supplier_invoice_status, next_deadline_at', { count: 'exact' })
@@ -42,25 +41,21 @@ export default async function AgencyClientsPage() {
       countedRows<{ id: string; agency_id: string; company_id: string; status: string; created_at: string; approved_at: string | null; ended_at: string | null }>(({ from, to }) =>
         supabase.from('agency_clients').select('id, agency_id, company_id, status, created_at, approved_at, ended_at', { count: 'exact' })
           .in('agency_id', ids).order('created_at', { ascending: false }).order('id').range(from, to), row => row.id),
-    ])),
-    adminMemberships.length ? listAccessibleCompanies(supabase) : null,
+    ]))),
+    adminMemberships.length ? dashboardCompanies(supabase) : null,
   ])
-  const overview = mergeAgencyClients(groups.map(group => group[0]))
-  const history = groups.flatMap(group => group[1])
+  const clients = mergeAgencyClients(groups.map(group => group.clients))
+  const complete = groups.every(group => group.complete)
+  const history = groups.flatMap(group => group.history)
   if (groups.length > 1) {
     history.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id))
   }
-  // A relationship can end between reading the view and the history.
-  // Never offer a workspace action unless both reads still show it as active.
-  const active = new Set(history.filter(link => link.status === 'active')
-    .map(link => `${link.agency_id}:${link.company_id}`))
-  const clients = overview.filter(row => active.has(`${row.agency_id}:${row.company_id}`))
   const agencyNames = new Map(memberships.map(membership => {
     const agency = Array.isArray(membership.agencies) ? membership.agencies[0] : membership.agencies
     return [membership.agency_id, agency?.name] as const
   }))
   const otherLinks = history.filter(row => row.status !== 'active')
-  const accessibleCompanies = directory ?? (otherLinks.length ? await listAccessibleCompanies(supabase) : [])
+  const accessibleCompanies = directory ?? (otherLinks.length ? await dashboardCompanies(supabase) : [])
   const companyNames = new Map(accessibleCompanies.map(company => [company.companyId, company.name]))
   const needsReview = clients.filter((c) => c.review_items_count > 0).length
   const bankNeedsAttention = clients.filter((c) => ['not_connected', 'needs_attention'].includes(c.bank_status)).length
@@ -92,11 +87,16 @@ export default async function AgencyClientsPage() {
       description="Byrån ser kundbolag, ansvarig konsult, bankstatus, granskningskö, fakturastatus, bokslut och nästa deadline på ett ställe."
       actions={
         <div className="flex flex-wrap gap-2">
-          {invitations}
+          {complete && invitations}
           <Button asChild variant="secondary"><Link href="/agency">Byråöversikt</Link></Button>
         </div>
       }
     >
+      {!complete && (
+        <p role="alert" className="text-sm text-destructive">
+          Kundlistan kan vara ofullständig. Antalen nedan gäller bara bekräftade kundkopplingar. Ladda om sidan innan du lägger till kunder.
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <NordklartStatCard label="Kunder" value={clients.length} description="Kopplade kundbolag." tone="primary" />
         <NordklartStatCard label="Behöver granskning" value={needsReview} description="Kunder med öppna granskningspunkter." tone="warning" />
