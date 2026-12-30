@@ -1,0 +1,5 @@
+serie	bredd	riktning	före_node_ms	post_node_ms	session_ms	preferens_ms	tidigare_åtkomst_ms	ny_session_ms	målåtkomst_ms	spara_ms	varav_före_sändning_ms	varav_sänt_till_klart_ms	övrigt_node_ms	startsida_node_ms	totalt_ms
+single113c	1440	första	5	232	38	20	33	54	27	17	24	165	43	877	1947
+single113c	390	första	3	171	26	37	11	24	16	22	13	123	35	807	3093
+single113c	1440	retur	35	256	31	52	25	37	18	16	7	172	77	1247	3164
+single113c	390	retur	0	630	135	21	11	42	96	105	43	367	220	1887	4371

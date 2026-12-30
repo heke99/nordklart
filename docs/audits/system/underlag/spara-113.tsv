@@ -1,0 +1,17 @@
+serie	bredd	riktning	app_http	gateway_http	postgrest_http	fel	spara_ms	socket_ms	sänt_ms	svarshuvud_ms	mottaget_ms	avslutat_ms	återanvänd
+single113c	1440	första	200	200	200	-	17	0	0	16	16	16	True
+single113c	390	första	200	200	200	-	22	0	0	18	18	18	True
+single113c	1440	retur	200	200	200	-	16	2	2	12	12	12	True
+single113c	390	retur	200	200	200	-	105	2	2	100	138	138	True
+load113a	1440	första	200	200	200	-	841	0	0	56	56	56	True
+load113a	390	första	200	200	200	-	1106	0	0	82	84	84	True
+load113a	1440	retur	200	200	200	-	128	0	0	23	23	23	True
+load113a	390	retur	200	200	200	-	65	0	0	17	17	17	True
+load113b	1440	första	200	200	200	-	1511	0	0	844	844	844	True
+load113b	390	första	200	200	200	-	5622	0	0	532	533	533	True
+load113b	1440	retur	200	200	200	-	403	0	0	38	38	38	True
+load113b	390	retur	200	200	200	-	261	0	0	38	39	39	True
+load113c	1440	första	200	200	200	-	2277	1	2	785	785	785	True
+load113c	390	första	200	200	200	-	2300	1	1	742	742	742	True
+load113c	390	retur	503	-	-	UND_ERR_SOCKET	921	-	-	-	-	-	-
+load113c	1440	retur	503	-	-	UND_ERR_SOCKET	1940	-	-	-	-	-	-

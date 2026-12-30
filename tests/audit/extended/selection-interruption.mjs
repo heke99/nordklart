@@ -1,7 +1,7 @@
 // Run alone in the loopback agency fixture. The gateway must call
 // interruptSelection(req,res) with the same temporary marker path.
 import assert from 'node:assert/strict'
-import { writeFileSync, unlinkSync } from 'node:fs'
+import { existsSync, writeFileSync, unlinkSync } from 'node:fs'
 import { fixture, login, sql, uuid } from './local.mjs'
 
 const marker = process.env.AUDIT_SELECTION_MARKER
@@ -15,12 +15,12 @@ try {
   assert(current() === original)
   assert.equal((await select(target)).http, 200)
   assert(current() === target)
-  for (const [mode, path] of [['preferences', '/app'], ['access', '/agency/clients'], ['save', '/agency/clients/switch']]) {
+  for (const [mode, path] of [['preferences', '/app'], ['access', '/agency/clients'], ['save', '/agency/clients/switch'], ['transport', '/agency/clients/switch']]) {
     writeFileSync(marker, mode, { flag: 'wx' })
     try {
-      const result = mode === 'save' ? await select(original) : await session.send(path)
+      const result = path === '/agency/clients/switch' ? await select(original) : await session.send(path)
       assert.equal(result.http, 503)
-      if (mode === 'save') assert.equal(result.json.code, 'switch_failed')
+      if (path === '/agency/clients/switch') assert.equal(result.json.code, 'switch_failed')
       else assert.match(result.bytes.toString(), /Bolagsvalet kunde inte bekräftas/)
       assert(current() === target, 'Selection was replaced during an outage')
     } finally {
@@ -31,9 +31,42 @@ try {
     assert(confirmation.json.companyId === target)
     console.log(mode, '503, original selection preserved, confirmed after recovery')
   }
+  const clear = async () => {
+    const { error } = await session.client.from('user_preferences').update({ active_company_id: null }).eq('user_id', session.id)
+    assert(!error)
+    assert(!current())
+  }
+  await clear()
+  const normal = await session.send('/agency/clients')
+  assert.equal(normal.http, 200)
+  assert(current() && current() !== target)
+  console.log('verified default saved for an empty selection')
+
+  await clear()
+  const waiting = marker + '.waiting'
+  assert(!existsSync(waiting))
+  writeFileSync(marker, 'race', { flag: 'wx' })
+  const pending = session.send('/agency/clients')
+  try {
+    for (let i = 0; i < 200 && !existsSync(waiting); i++) {
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    assert(existsSync(waiting), 'Conditional default did not reach gateway')
+    const { error } = await session.client.from('user_preferences').upsert(
+      { user_id: session.id, active_company_id: target }, { onConflict: 'user_id' },
+    )
+    assert(!error)
+    assert(current() === target)
+  } finally {
+    unlinkSync(marker)
+    if (existsSync(waiting)) unlinkSync(waiting)
+  }
+  assert.equal((await pending).http, 503)
+  assert(current() === target, 'Stale default overwrote a newer selection')
+  console.log('concurrent explicit selection preserved')
 } finally {
   try {
-    if (current() === target) assert.equal((await select(original)).http, 200)
+    if (current() !== original) assert.equal((await select(original)).http, 200)
     assert(current() === original)
   } finally {
     await session.close()
