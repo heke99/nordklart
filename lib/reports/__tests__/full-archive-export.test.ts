@@ -99,7 +99,10 @@ describe('generateFullArchive', () => {
     const mock = createQueuedMockSupabase()
     supabase = mock.supabase
     // The remaining unseeded registers are empty arrays in a healthy response.
-    enqueueMany = rows => mock.enqueueMany([...rows, ...Array.from({ length: 20 }, () => ({ data: [] }))])
+    enqueueMany = rows => mock.enqueueMany([
+      ...rows.map(row => ({ count: Array.isArray(row.data) ? row.data.length : null, ...row })),
+      ...Array.from({ length: 20 }, () => ({ data: [], count: 0 })),
+    ])
   })
 
   describe('scope: period', () => {
@@ -450,11 +453,107 @@ describe('generateFullArchive', () => {
       await expect(generateFullArchive(supabase as any, 'company-1', { scope: 'all' })).rejects.toThrow('Alla dokument')
     })
 
+    it.each([
+      'customers', 'suppliers', 'invoices', 'invoice_items', 'invoice_payments', 'supplier_invoices',
+      'supplier_invoice_items', 'receipts', 'receipt_line_items', 'transactions', 'mapping_rules',
+      'categorization_templates', 'bank_file_imports', 'company_settings',
+    ])('F17 reads every page of data/%s.json even under a lower server cap', async table => {
+      const mock = createQueuedMockSupabase()
+      if (table === 'company_settings') mock.enqueueFor('company_settings', { data: COMPANY_ROW })
+      else mock.enqueue({ data: COMPANY_ROW })
+      mock.enqueueMany([{ data: [PERIOD_2024], count: 1 },
+        ...Array.from({ length: 24 }, () => ({ data: [], count: 0 }))])
+      for (const id of ['a', 'b']) mock.enqueueFor(table, { data: [{ id }], count: 2 })
+      const zip = await JSZip.loadAsync(await generateFullArchive(mock.supabase as any, 'company-1', { scope: 'all' }))
+      expect(JSON.parse(await zip.file('data/' + table + '.json')!.async('text'))).toEqual([{ id: 'a' }, { id: 'b' }])
+    })
+
+    it('F17 reads archive audit entries beyond a short first page', async () => {
+      enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }])
+      mockGetAuditLog.mockResolvedValueOnce({ data: [{ id: 'a' }] as any, count: 2 })
+        .mockResolvedValueOnce({ data: [{ id: 'b' }] as any, count: 2 })
+      const zip = await JSZip.loadAsync(await generateFullArchive(supabase as any, 'company-1', { scope: 'all' }))
+      expect(JSON.parse(await zip.file('revision/behandlingshistorik.json')!.async('text'))).toEqual([{ id: 'a' }, { id: 'b' }])
+      expect(mockGetAuditLog.mock.calls[1][2]).toMatchObject({ pageSize: 1, page: 2 })
+    })
+
+    it('F17 preserves both fiscal years, account numbers and voucher series with a one-row server cap', async () => {
+      const mock = createQueuedMockSupabase()
+      mock.enqueueMany([{ data: COMPANY_ROW }, ...Array.from({ length: 24 }, () => ({ data: [], count: 0 }))])
+      for (const [index, period] of [PERIOD_2023, PERIOD_2024].entries()) {
+        mock.enqueueFor('fiscal_periods', { data: [period], count: 2 })
+        mock.enqueueFor('chart_of_accounts', { data: [{ account_number: String(1900 + index) }], count: 2 })
+        mock.enqueueFor('voucher_sequences', { data: [{ fiscal_period_id: period.id, voucher_series: 'A', last_number: 1 }], count: 2 })
+      }
+      const zip = await JSZip.loadAsync(await generateFullArchive(mock.supabase as any, 'company-1', { scope: 'all' }))
+      expect(zip.file('sie/2024-01-01_2024-12-31.se')).not.toBeNull()
+      const system = JSON.parse(await zip.file('revision/systemdokumentation.json')!.async('text'))
+      expect(system.kontoplan.accounts).toHaveLength(2)
+      expect(system.verifikationsserier).toHaveLength(2)
+    })
+
+    it.each(['complete', 'changed-count', 'duplicate', 'missing-page', 'missing-count'] as const)(
+      'F17 verifies bank transaction pages under a 400-row response cap (%s)', async mode => {
+        const mock = createQueuedMockSupabase()
+        mock.enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024], count: 1 },
+          ...Array.from({ length: 24 }, () => ({ data: [], count: 0 }))])
+        const rows = Array.from({ length: 1001 }, (_, index) => ({
+          id: String(index).padStart(6, '0'), date: '2024-01-03', amount: index % 2 ? -25 : 50,
+        }))
+        const offsets: number[] = []
+        const db = {
+          ...mock.supabase,
+          from(table: string) {
+            if (table !== 'transactions') return mock.supabase.from(table)
+            const sort: string[] = []
+            return {
+              select(columns: string, options: unknown) {
+                expect([columns, options]).toEqual(['*', { count: 'exact' }])
+                return this
+              },
+              eq(key: string, value: string) {
+                expect([key, value]).toEqual(['company_id', 'company-1'])
+                return this
+              },
+              order(key: string, options: unknown) {
+                expect(options).toEqual({ ascending: true })
+                sort.push(key)
+                return this
+              },
+              range(from: number, to: number) {
+                expect(sort).toEqual(['date', 'id'])
+                offsets.push(from)
+                const start = from === 400 && mode === 'duplicate' ? 399 : from
+                const data = rows.slice(start, Math.min(start + 400, to + 1))
+                if (from !== 400) return { data, count: rows.length }
+                return {
+                  data: mode === 'missing-page' ? [] : data,
+                  count: mode === 'missing-count' ? null : mode === 'changed-count' ? 1002 : rows.length,
+                }
+              },
+            }
+          },
+        }
+        const buffer = generateFullArchive(db as any, 'company-1', { scope: 'all' })
+        if (mode !== 'complete') {
+          await expect(buffer).rejects.toThrow(/registerpost/i)
+          return
+        }
+        const zip = await JSZip.loadAsync(await buffer, { checkCRC32: true })
+        expect(offsets).toEqual([0, 400, 800])
+        const exported = JSON.parse(await zip.file('data/transactions.json')!.async('text'))
+        expect(exported).toHaveLength(1001)
+        expect(exported).toEqual(rows)
+        const manifest = JSON.parse(await zip.file('revision/register.json')!.async('text'))
+        expect(manifest).toContainEqual(expect.objectContaining({ file: 'transactions.json', rows: 1001 }))
+      },
+    )
+
     it('F68 refuses a missing response body on page two of the chart', async () => {
       // A full first page must trigger another query.
       const mock = createQueuedMockSupabase()
-      mock.enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024] }, ...Array.from({ length: 20 }, () => ({ data: [] }))])
-      mock.enqueueFor('chart_of_accounts', { data: Array.from({ length: 1000 }, (_, i) => ({ account_number: String(1000+i) })) })
+      mock.enqueueMany([{ data: COMPANY_ROW }, { data: [PERIOD_2024], count: 1 }, ...Array.from({ length: 20 }, () => ({ data: [], count: 0 }))])
+      mock.enqueueFor('chart_of_accounts', { count: 1001, data: Array.from({ length: 1000 }, (_, i) => ({ account_number: String(1000+i) })) })
       mock.enqueueFor('chart_of_accounts', { data: null })
       await expect(generateFullArchive(mock.supabase as any, 'company-1', { scope: 'all' })).rejects.toThrow('saknar registerdata')
     })
@@ -506,7 +605,7 @@ describe('generateFullArchive', () => {
         { data: [PERIOD_2024] }, // fetchAllPeriods
         { data: [] }, // document_attachments
         { data: [importRow] }, // sie_imports
-        { data: [{ source_account: '9999', target_account: '1510' }] }, // sie_account_mappings
+        { data: [{ id: 'map-1', source_account: '9999', target_account: '1510' }] }, // sie_account_mappings
         { data: [{ id: 'cust-1', name: 'Acme AB' }] }, // customers
         { data: [{ id: 'sup-1', name: 'Supplier AB' }] }, // suppliers
         { data: [{ id: 'inv-1', invoice_number: 'F-001' }] }, // invoices
@@ -516,11 +615,11 @@ describe('generateFullArchive', () => {
         { data: [] }, // supplier_invoice_items
         { data: [] }, // receipts
         { data: [] }, // receipt_line_items
-        { data: [] }, // transactions
+        { data: [], count: 0 }, // transactions
         { data: [] }, // mapping_rules
         { data: [] }, // categorization_templates
         { data: [] }, // bank_file_imports
-        { data: [COMPANY_ROW] }, // company_settings
+        { data: [{ id: 'setting-1', ...COMPANY_ROW }] }, // company_settings
       ])
 
       const buffer = await generateFullArchive(supabase as any, 'company-1', {

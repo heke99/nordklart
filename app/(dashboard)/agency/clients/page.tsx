@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { listAccessibleCompanies } from '@/lib/access/company'
 import { AGENCY_ADMIN_ROLES } from '@/lib/agency/commercial'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import { formatAgencyStatus } from '@/lib/agency/dashboard'
 import { AddClientDialog, type LinkableCompany } from '@/components/agency/AddClientDialog'
 import { AgencyClientList, type ClientListRow } from '@/components/agency/AgencyClientList'
@@ -29,14 +29,15 @@ export default async function AgencyClientsPage() {
   // The bankgiro column in the overview performs a further subquery per
   // client. This page never displays it. Keep the two result sets complete.
   const [overview, history] = await Promise.all([
-    fetchAllRows<ClientListRow>(({ from, to }) =>
+    countedRows<ClientListRow>(({ from, to }) =>
       supabase.from('agency_client_overview_v')
-        .select('agency_id, company_id, company_name, org_number, primary_accountant_name, bank_status, review_items_count, vat_status, year_end_status, invoice_status, supplier_invoice_status, next_deadline_at')
+        .select('agency_id, company_id, company_name, org_number, primary_accountant_name, bank_status, review_items_count, vat_status, year_end_status, invoice_status, supplier_invoice_status, next_deadline_at', { count: 'exact' })
         .in('agency_id', agencyIds).eq('agency_client_status', 'active')
-        .order('company_name').order('agency_id').order('company_id').range(from, to)),
-    fetchAllRows<{ id: string; agency_id: string; company_id: string; status: string; approved_at: string | null; ended_at: string | null }>(({ from, to }) =>
-      supabase.from('agency_clients').select('id, agency_id, company_id, status, approved_at, ended_at')
-        .in('agency_id', agencyIds).order('created_at', { ascending: false }).order('id').range(from, to)),
+        .order('company_name').order('agency_id').order('company_id').range(from, to),
+          row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
+    countedRows<{ id: string; agency_id: string; company_id: string; status: string; approved_at: string | null; ended_at: string | null }>(({ from, to }) =>
+      supabase.from('agency_clients').select('id, agency_id, company_id, status, approved_at, ended_at', { count: 'exact' })
+        .in('agency_id', agencyIds).order('created_at', { ascending: false }).order('id').range(from, to), row => row.id),
   ])
   // A relationship can end between reading the view and the history.
   // Never offer a workspace action unless both reads still show it as active.

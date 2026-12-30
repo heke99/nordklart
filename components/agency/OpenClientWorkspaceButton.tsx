@@ -1,10 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createWorkspaceSwitch } from '@/lib/agency/workspace-switch'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { switchCompany } from '@/lib/company/actions'
+
+const WorkspaceContext = createContext<{
+  pending: string | null
+  open: ReturnType<typeof createWorkspaceSwitch>
+} | null>(null)
+
+export function WorkspaceSwitchGroup({ children }: { children: ReactNode }) {
+  const [pending, setPending] = useState<string | null>(null)
+  const [open] = useState(() => createWorkspaceSwitch(switchCompany, setPending))
+  return <WorkspaceContext.Provider value={{ pending, open }}>{children}</WorkspaceContext.Provider>
+}
 
 /**
  * Switches the active company context to the client and performs a hard
@@ -13,14 +25,14 @@ import { switchCompany } from '@/lib/company/actions'
  */
 export function OpenClientWorkspaceButton({ companyId, companyName }: { companyId: string; companyName?: string }) {
   const { toast } = useToast()
-  const [isPending, setIsPending] = useState(false)
+  const group = useContext(WorkspaceContext)
+  if (!group) throw new Error('WorkspaceSwitchGroup saknas.')
+  const { open, pending } = group
 
   const openWorkspace = async () => {
-    if (isPending) return
-    setIsPending(true)
-    const result = await switchCompany(companyId).catch(() => ({ error: 'Försök igen.' }))
+    const result = await open(companyId)
+    if (!result) return
     if (result.error) {
-      setIsPending(false)
       toast({
         title: 'Kunde inte öppna kundens arbetsyta',
         description: result.error,
@@ -41,8 +53,8 @@ export function OpenClientWorkspaceButton({ companyId, companyName }: { companyI
   }
 
   return (
-    <Button aria-label={companyName ? `Öppna ${companyName}` : undefined} variant="ghost" size="sm" onClick={openWorkspace} disabled={isPending}>
-      {isPending ? (
+    <Button aria-label={companyName ? `Öppna ${companyName}` : undefined} variant="ghost" size="sm" onClick={openWorkspace} disabled={pending !== null}>
+      {pending === companyId ? (
         <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
       ) : (
         <ArrowUpRight className="mr-1 h-3.5 w-3.5" />

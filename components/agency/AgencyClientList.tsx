@@ -1,5 +1,5 @@
 import { agencyStatusTone, formatAgencyStatus, type AgencyClientOverview } from '@/lib/agency/dashboard'
-import { OpenClientWorkspaceButton } from '@/components/agency/OpenClientWorkspaceButton'
+import { OpenClientWorkspaceButton, WorkspaceSwitchGroup } from '@/components/agency/OpenClientWorkspaceButton'
 import { Badge } from '@/components/ui/badge'
 
 export type ClientListRow = Omit<AgencyClientOverview, 'bankgiro_status' | 'primary_accountant_id' | 'agency_client_status'>
@@ -7,6 +7,7 @@ export type ClientListRow = Omit<AgencyClientOverview, 'bankgiro_status' | 'prim
 export function AgencyClientList({ clients }: { clients: ClientListRow[] }) {
   return (
     <div className="overflow-x-auto rounded-3xl border bg-card shadow-sm">
+      <WorkspaceSwitchGroup>
       <table className="block w-full text-left xl:table text-sm">
         <thead className="hidden xl:table-header-group bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
@@ -43,6 +44,7 @@ export function AgencyClientList({ clients }: { clients: ClientListRow[] }) {
           ) : null}
         </tbody>
       </table>
+      </WorkspaceSwitchGroup>
     </div>
   )
 }

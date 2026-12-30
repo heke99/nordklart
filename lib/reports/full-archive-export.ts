@@ -1,3 +1,4 @@
+import { countedRows as fetchArchiveRows } from '@/lib/supabase/counted-rows'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import JSZip from 'jszip'
 import { createHash } from 'node:crypto'
@@ -10,7 +11,6 @@ import { generateJournalRegister } from './journal-register'
 import { REVIEW_EU_MESSAGE } from '@/lib/vat/triangulation'
 import { calculateVatDeclaration } from './vat-declaration'
 import { getAuditLog } from '@/lib/core/audit/audit-service'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { getBranding } from '@/lib/branding/service'
 import type { AuditLogEntry } from '@/types'
 
@@ -82,16 +82,6 @@ interface PeriodReports {
   generalLedger: unknown
   journalRegister: unknown
   vatDeclaration: Awaited<ReturnType<typeof calculateVatDeclaration>> | null
-}
-
-// A missing response body is not an empty register. Do not silently drop
-// a whole table or return a truncated file after a failed later page.
-function fetchArchiveRows<T>(read: Parameters<typeof fetchAllRows<T>>[0]) {
-  return fetchAllRows<T>(async range => {
-    const page = await read(range)
-    if (!page.error && !Array.isArray(page.data)) throw new Error('Arkivexporten saknar registerdata.')
-    return page
-  })
 }
 
 const REPORT_CONCURRENCY = 3
@@ -273,9 +263,10 @@ async function fetchAllPeriods(
   const rows = await fetchArchiveRows<FiscalPeriodRow>(({ from, to }) =>
     supabase
       .from('fiscal_periods')
-      .select('id, period_start, period_end, opening_balance_entry_id')
+      .select('id, period_start, period_end, opening_balance_entry_id', { count: 'exact' })
       .eq('company_id', companyId)
       .order('period_start', { ascending: true })
+      .order('id', { ascending: true })
       .range(from, to)
   )
   return rows
@@ -342,7 +333,8 @@ async function writeDocuments(
       supabase
         .from('document_attachments')
         .select(
-          'id, file_name, storage_path, journal_entry_id, sha256_hash, version, digitization_date, upload_source, mime_type, file_size_bytes, journal_entries:journal_entry_id(voucher_number, voucher_series, entry_date)'
+          'id, file_name, storage_path, journal_entry_id, sha256_hash, version, digitization_date, upload_source, mime_type, file_size_bytes, journal_entries:journal_entry_id(voucher_number, voucher_series, entry_date)',
+          { count: 'exact' },
         )
         .eq('company_id', companyId)
         .not('journal_entry_id', 'is', null)
@@ -566,7 +558,8 @@ async function writeSieSourceFiles(
       supabase
         .from('sie_imports')
         .select(
-          'id, filename, file_hash, file_storage_path, org_number, company_name, sie_type, fiscal_year_start, fiscal_year_end, accounts_count, transactions_count, status, fiscal_period_id, imported_at, created_at'
+          'id, filename, file_hash, file_storage_path, org_number, company_name, sie_type, fiscal_year_start, fiscal_year_end, accounts_count, transactions_count, status, fiscal_period_id, imported_at, created_at',
+          { count: 'exact' },
         )
         .eq('company_id', companyId)
         .order('created_at', { ascending: true })
@@ -661,7 +654,7 @@ async function writeSieSourceFiles(
     const mappings = await fetchArchiveRows<Record<string, unknown>>(({ from, to }) =>
       supabase
         .from('sie_account_mappings')
-        .select('*')
+        .select('*', { count: 'exact' })
         .eq('company_id', companyId)
         .order('id', { ascending: true })
         .range(from, to)
@@ -707,7 +700,7 @@ async function writeMasterData(
     const rows = await fetchArchiveRows<unknown>(({ from, to }) => {
       const columns = table.parent ? `*,aggregate_parent:${table.parent}!inner(company_id)` as const : '*'
       const companyFilter = table.parent ? 'aggregate_parent.company_id' : 'company_id'
-      let query = supabase.from(table.name).select(columns).eq(companyFilter, companyId)
+      let query = supabase.from(table.name).select(columns, { count: 'exact' }).eq(companyFilter, companyId)
       if (table.orderBy) query = query.order(table.orderBy, { ascending: true })
       return query.order('id', { ascending: true }).range(from, to)
     })
@@ -740,7 +733,7 @@ async function buildEntryToPeriodMap(
   const entries = await fetchArchiveRows<{ id: string; fiscal_period_id: string }>(({ from, to }) => {
     let query = supabase
       .from('journal_entries')
-      .select('id, fiscal_period_id')
+      .select('id, fiscal_period_id', { count: 'exact' })
       .eq('company_id', companyId)
       .in('status', ['posted', 'reversed'])
     query = scope === 'period'
@@ -760,19 +753,15 @@ async function fetchAllAuditEntries(
   companyId: string,
   filters: { from_date?: string; to_date?: string }
 ): Promise<AuditLogEntry[]> {
-  const all: AuditLogEntry[] = []
-  let page = 1
-  const pageSize = 500
-
-  while (true) {
-    const result = await getAuditLog(supabase, companyId, { ...filters, page, pageSize })
-    all.push(...result.data)
-    if (all.length >= result.count || result.data.length < pageSize) {
-      break
-    }
-    page++
-  }
-  return all
+  // The audit service takes pages, not offsets. If PostgREST imposes a
+  // smaller cap, use its actual first page length for subsequent requests.
+  let pageSize = 500
+  return fetchArchiveRows<AuditLogEntry>(async ({ from }) => {
+    if (from % pageSize !== 0) throw new Error('Sidstorleken för behandlingshistoriken ändrades.')
+    const result = await getAuditLog(supabase, companyId, { ...filters, page: 1 + from / pageSize, pageSize })
+    if (from === 0 && result.data.length > 0) pageSize = result.data.length
+    return { ...result, error: null }
+  })
 }
 
 async function buildSystemDoc(
@@ -782,18 +771,18 @@ async function buildSystemDoc(
   scope: ArchiveScope
 ): Promise<Record<string, unknown>> {
   const [accounts, voucherSeries] = await Promise.all([
-    fetchArchiveRows(({ from, to }) => supabase
+    fetchArchiveRows<{ account_number: string }>(({ from, to }) => supabase
       .from('chart_of_accounts')
-      .select('account_number, account_name, account_type, is_active')
+      .select('account_number, account_name, account_type, is_active', { count: 'exact' })
       .eq('company_id', companyId)
-      .order('account_number').order('id').range(from, to)),
+      .order('account_number').order('id').range(from, to), row => row.account_number),
     fetchArchiveRows<{ voucher_series: string; last_number: number; fiscal_period_id: string }>(({ from, to }) => {
       let query = supabase.from('voucher_sequences')
-        .select('voucher_series, last_number, fiscal_period_id')
+        .select('voucher_series, last_number, fiscal_period_id', { count: 'exact' })
         .eq('company_id', companyId)
       if (scope === 'period') query = query.eq('fiscal_period_id', periods[0].id)
       return query.order('id').range(from, to)
-    }),
+    }, row => JSON.stringify([row.fiscal_period_id, row.voucher_series])),
   ])
 
   const branding = getBranding()

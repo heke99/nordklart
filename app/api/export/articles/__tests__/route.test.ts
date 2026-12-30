@@ -18,10 +18,6 @@ vi.mock('@/lib/company/context', () => ({
   getActiveCompanyId: vi.fn().mockResolvedValue('company-1'),
 }))
 
-const mockFetchAllRows = vi.fn()
-vi.mock('@/lib/supabase/fetch-all', () => ({
-  fetchAllRows: (...a: unknown[]) => mockFetchAllRows(...a),
-}))
 
 import { GET as getRoute } from '../route'
 
@@ -51,7 +47,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   reset()
   mockSupabase.auth.getUser.mockResolvedValue({ data: { user: mockUser } })
-  mockFetchAllRows.mockResolvedValue([ARTICLE])
 })
 
 describe('GET /api/export/articles', () => {
@@ -64,6 +59,7 @@ describe('GET /api/export/articles', () => {
 
   it('returns an xlsx workbook whose headers round-trip through the importer', async () => {
     enqueue({ data: { company_name: 'Acme AB' } })
+    enqueue({ data: [ARTICLE], count: 1 })
 
     const res = await GET(createMockRequest('/api/export/articles'))
 
@@ -90,6 +86,7 @@ describe('GET /api/export/articles', () => {
 
   it('returns a UTF-8 BOM CSV when format=csv', async () => {
     enqueue({ data: { company_name: 'Acme AB' } })
+    enqueue({ data: [ARTICLE], count: 1 })
 
     const res = await GET(createMockRequest('/api/export/articles', { searchParams: { format: 'csv' } }))
 

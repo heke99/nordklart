@@ -105,6 +105,7 @@ beforeAll(async () => {
       PGRST_SERVER_PORT: '50864',
       PGRST_JWT_SECRET: secret,
       PGRST_DB_POOL: '4',
+      ...(process.env.AUDIT_SHORT_PAGES === '1' ? { PGRST_DB_MAX_ROWS: '350' } : {}),
       PGRST_DB_POOL_ACQUISITION_TIMEOUT: '60',
       PGRST_LOG_LEVEL: 'warn',
     },
@@ -1171,4 +1172,33 @@ it('F05 preserves a newer VIES check and clears only a definitive negative for t
   expect(await read()).toEqual({vat_number:number,vat_number_validated:false})
   expect((await check()).status).toBe(200)
   expect((await read()).vat_number_validated).toBe(true)
+})
+
+it('F17 reads every customer with an identical name despite a low PostgREST limit', async () => {
+  const { registerList, registerExportRows } = await import('@/lib/api/register-list')
+  const name = 'F17 paged fixture'
+  const { rows } = await getPool().query<{ id: string }>(
+    `insert into customers(user_id,company_id,name,customer_type)
+     select $1,$2,$3,'swedish_business' from generate_series(1,1001) returning id`,
+    [seed.userId,companyId,name])
+  const expected = rows.map(r => r.id).sort()
+  if (process.env.AUDIT_SHORT_PAGES === '1') {
+    const { data } = await service.from('customers').select('id').eq('company_id',companyId).eq('name',name).range(0,999)
+    expect(data).toHaveLength(350)
+  }
+  const list = await registerList<{ id: string }>(service,companyId,'customers',new URLSearchParams({ q:name }))
+  expect(list.map(row=>row.id)).toEqual(expected)
+  const exported = await registerExportRows<{ id:string; name:string }>(service,companyId,'customers')
+  expect(exported.filter(row=>row.name===name).map(row=>row.id)).toEqual(expected)
+  const { generateFullArchive } = await import('@/lib/reports/full-archive-export')
+  const { default: JSZip } = await import('jszip')
+  const { rows: transactions } = await getPool().query<{ id:string }>(
+    `insert into transactions(company_id,user_id,currency,amount,date,description,external_id,category)
+     select $1,$2,'SEK',-5,'2025-11-03',$3,'F17-'||i,'uncategorized' from generate_series(1,1001) i returning id`,
+    [companyId,seed.userId,name])
+  const zip = await JSZip.loadAsync(await generateFullArchive(service,companyId,{scope:'all',include_documents:false}))
+  const customers = JSON.parse(await zip.file('data/customers.json')!.async('string')) as { id:string; name:string }[]
+  const bank = JSON.parse(await zip.file('data/transactions.json')!.async('string')) as { id:string; description:string }[]
+  expect(customers.filter(row=>row.name===name).map(row=>row.id).sort()).toEqual(expected)
+  expect(bank.filter(row=>row.description===name).map(row=>row.id).sort()).toEqual(transactions.map(r=>r.id).sort())
 })

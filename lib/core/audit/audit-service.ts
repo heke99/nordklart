@@ -69,8 +69,11 @@ export async function getAuditLog(
     throw new Error(`Failed to fetch audit log: ${error.message}`)
   }
 
+  if (!Array.isArray(data) || (!filters.before && (count == null || !Number.isSafeInteger(count) || count < 0))) {
+    throw new Error('Kan inte verifiera antalet poster i behandlingshistoriken.')
+  }
   return {
-    data: (data as AuditLogEntry[]) || [],
+    data: data as AuditLogEntry[],
     count: count ?? 0,
   }
 }

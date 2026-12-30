@@ -4,11 +4,11 @@ import { CreateSupplierSchema, UpdateCustomerSchema } from '../schemas'
 
 describe('register lists', () => {
   it.each([999, 1000, 1001])('pages all %i active entries in a stable order', async count => {
-    const rows = Array.from({ length: count }, (_, id) => ({ id }))
+    const rows = Array.from({ length: count }, (_, id) => ({ id: String(id) }))
     const db = {
       from: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
       is: vi.fn().mockReturnThis(), not: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
-      range: vi.fn(async (start: number, end: number) => ({ data: rows.slice(start, end + 1), error: null })),
+      range: vi.fn(async (start: number, end: number) => ({ data: rows.slice(start, end + 1), count, error: null })),
     }
     for (const table of ['customers', 'suppliers', 'articles'] as const) {
       expect(await registerList(db as never, 'company', table, new URLSearchParams())).toEqual(rows)

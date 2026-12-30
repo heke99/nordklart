@@ -33,3 +33,11 @@ it('continues the same filtered audit export after a timestamp tie without anoth
   expect(next.getAll('created_at')).toContain('lte.' + stamp)
   expect(next.get('or')).toBe(`(created_at.lt.${stamp},and(created_at.eq.${stamp},id.lt.${id}))`)
 })
+
+it('rejects a missing total instead of reporting an empty archive', async () => {
+  const supabase = createClient('https://unit.invalid', 'unit-test', {
+    global: { fetch: async () => Response.json([]) },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  await expect(getAuditLog(supabase, 'company')).rejects.toThrow('behandlingshistorik')
+})
