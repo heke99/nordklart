@@ -141,7 +141,7 @@ async function applyOneTimeLifecycle(
     // failed and disputed payments still require reconciliation.
     const gross = result.gross_paid_minor
     if (typeof gross === 'number' && Number.isSafeInteger(gross) && gross > 0 && result.refunded_minor === gross) {
-      const chargeRefunded = event.type === 'charge.refunded' &&
+      const chargeRefunded = event.type === 'charge.refunded' && object.status === 'succeeded' &&
         object.amount === gross && object.amount_refunded === gross
       const refundSucceeded = ['refund.created', 'refund.updated', 'charge.refund.updated'].includes(event.type) &&
         object.status === 'succeeded' && typeof object.amount === 'number' &&

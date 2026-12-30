@@ -659,13 +659,15 @@ describe('payment corrections', () => {
     ['refund.failed', 'failed', 12500, 12500],
     ['charge.dispute.closed', 'lost', 12500, 12500],
     ['charge.refunded', 'succeeded', 12500, 12500],
+    ['charge.refunded', 'failed', 12500, 12500],
   ] as const)('KÖP-6 requires a confirmed credit and a matching full balance, case %#',
     async (type, status, gross_paid_minor, refunded_minor) => {
       recordedSubscription = null
       rpcResult = { applied: false, reason: 'purchase_not_found', gross_paid_minor, refunded_minor }
       const response = await POST(webhookRequest({
         id: 'evt_review', type, data: { object: {
-          id: 'event_object', payment_intent: 'pi_test', amount: 12500, amount_refunded: 12499, status,
+          id: 'event_object', payment_intent: 'pi_test', amount: 12500,
+          amount_refunded: status === 'succeeded' ? 12499 : 12500, status,
         } },
       }))
       expect(response.status).toBe(500)
