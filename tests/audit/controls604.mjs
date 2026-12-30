@@ -194,10 +194,14 @@ async function KommunWebb(page){
   await field.press('ArrowDown')
   await field.press('Tab')
   await page.getByRole('listbox').waitFor({state:'hidden'})
-  await field.fill('Bod')
-  await option.tap()
-  assert.equal(await field.inputValue(),'Boden')
-  await page.getByText('34',{exact:true}).waitFor()
+  for(let trial=0;trial<5;trial++){
+    await field.fill('Bod')
+    await page.getByRole('option',{name:/Alingsås/}).waitFor({state:'hidden'})
+    await option.tap()
+    await page.getByText('34',{exact:true}).waitFor({timeout:5000})
+    assert.equal(await field.inputValue(),'Boden')
+    assert.equal(await field.getAttribute('aria-expanded'),'false')
+  }
 }
 
 async function MomsWebb(page){
