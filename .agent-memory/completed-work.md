@@ -1,5 +1,12 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med ef8fb2c
+
+- F45. De 31 ursprungliga GET-avvikelserna har omprov med dynamiskt genererad klient mot verklig lokal HTTP. Fullständiga svar godkändes och svar utan rätt hölje avvisades. Ekonomiagenten granskade omprovet separat mot 1.07. Det motiverar lokalt verifierad för just detta fynd. Förhandsvisning av verifikationer tar inte längre nummer. Batch, rättelse och återföring har ytterligare kontrollfall.
+- F100 och L1. Avkortade personal- och lönerader stoppar visning, förhandsvisning, bokning, AGI och tillämpliga betalningssteg. Tomt utkast kan öppnas. Betalning per person kräver komplett mottagarlista. Utebliven läsning visas med möjlighet till nytt försök.
+- B7. Sparat fördelningsbelopp försvann vid underskott. SKV 306 utgåva 18 s. 9 gav efter ändringen 5 930 kr att spara även när avdraget var noll. NE är fortsatt ett utkast.
+- D2 och F140. Intygets undertecknare måste matcha handlingen. Förmedling i produktionsgrenen kräver identiska arkiverade och signerade iXBRL-bytes. Osäker kvittens stoppar omförsök. Migration 566 reserverar ett aktivt ärende per bolag, period och miljö före överföring. Databasen avbryter migreringen vid befintliga konflikter. Ingen historik skrevs om.
+
 ## 2026-12-29 — omprov till och med ceebebd
 
 - F23 och F216 är lokalt verifierade för de ursprungliga observationerna. Av 250 granskade förekomster hade 184 fått ett namn och 66 var dolda kopior till namngivna väljare. Orca läste 17 rapportnamn via AT-SPI. Mobilmenyn gav även en lång uppläsning. Provet omfattade inte fysisk mobil eller ljudkontroll. F211 tappade fokus vid sparad anteckning i ett webbprov. Efter rättning återgick fokus vid både 390 och 1 280 px.

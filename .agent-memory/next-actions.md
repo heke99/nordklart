@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-30 — omprov till och med ef8fb2c
+
+F100 och L1 kräver historisk avstämning, rättelser och test mot bank och Skatteverket. Behåll spärren vid flera aktiva körningar per månad. Å1 kräver identifierat Stripe-testkonto och sju testpriser. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och kontroll före utrullning. Behåll även F140 för verklig elektronisk underskrift. Fortsätt med kvarvarande lokala omprov för F05, F07 och F185. Se respektive rad för externa beroenden.
+
 ## 2026-12-29 — omprov till och med ceebebd
 
 Kontrollera F100 och L1 mot tidigare bokningar, skattefiler och eventuella betalningar. Behåll spärren vid flera lönekörningar samma månad. Å1 kräver identifierat Stripe-testkonto och testpriser. B7 är fortfarande ett utkast för enskild firma och behöver avstämning mot individuella deklarationsunderlag. D2 kräver oberoende v2-testkvitto. Fortsätt lokalt med F45 för återstående skrivningar och autentiserad testklient.

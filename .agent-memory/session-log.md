@@ -1,5 +1,14 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med ef8fb2c
+
+293 lokalt verifierade, 23 delvis verifierade och en blockerad. 24 återstår, varav fem P0, 14 P1, tre P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md, lon-ne-verifikationer.md och ars-kvittenser.md.
+
+- F45. De 31 ursprungliga GET-avvikelserna har omprov med dynamiskt genererad klient mot verklig lokal HTTP. Fullständiga svar godkändes och svar utan rätt hölje avvisades. Ekonomiagenten granskade omprovet separat mot 1.07. Det motiverar lokalt verifierad för just detta fynd. Förhandsvisning av verifikationer tar inte längre nummer. Batch, rättelse och återföring har ytterligare kontrollfall.
+- F100 och L1. Avkortade personal- och lönerader stoppar visning, förhandsvisning, bokning, AGI och tillämpliga betalningssteg. Tomt utkast kan öppnas. Betalning per person kräver komplett mottagarlista. Utebliven läsning visas med möjlighet till nytt försök.
+- B7. Sparat fördelningsbelopp försvann vid underskott. SKV 306 utgåva 18 s. 9 gav efter ändringen 5 930 kr att spara även när avdraget var noll. NE är fortsatt ett utkast.
+- D2 och F140. Intygets undertecknare måste matcha handlingen. Förmedling i produktionsgrenen kräver identiska arkiverade och signerade iXBRL-bytes. Osäker kvittens stoppar omförsök. Migration 566 reserverar ett aktivt ärende per bolag, period och miljö före överföring. Databasen avbryter migreringen vid befintliga konflikter. Ingen historik skrevs om.
+
 ## 2026-12-29 — omprov till och med ceebebd
 
 292 lokalt verifierade, 24 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. 25 återstår, varav fem P0, 15 P1, tre P2 och två utredningar. Se docs/audits/system/plan-status.md för underlag och versionsgränser.

@@ -12,7 +12,28 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med ceebebd den 29 december 2026
+## Verifiering till och med ef8fb2c den 30 december 2026
+
+**293 lokalt verifierade, 23 delvis verifierade och en blockerad. 24 återstår, varav fem P0, 14 P1, tre P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+- F45. De 31 ursprungliga GET-avvikelserna har omprov med dynamiskt genererad klient mot verklig lokal HTTP. Fullständiga svar godkändes och svar utan rätt hölje avvisades. Ekonomiagenten granskade omprovet separat mot 1.07. Det motiverar lokalt verifierad för just detta fynd. Förhandsvisning av verifikationer tar inte längre nummer. Batch, rättelse och återföring har ytterligare kontrollfall.
+- F100 och L1. Avkortade personal- och lönerader stoppar visning, förhandsvisning, bokning, AGI och tillämpliga betalningssteg. Tomt utkast kan öppnas. Betalning per person kräver komplett mottagarlista. Utebliven läsning visas med möjlighet till nytt försök.
+- B7. Sparat fördelningsbelopp försvann vid underskott. SKV 306 utgåva 18 s. 9 gav efter ändringen 5 930 kr att spara även när avdraget var noll. NE är fortsatt ett utkast.
+- D2 och F140. Intygets undertecknare måste matcha handlingen. Förmedling i produktionsgrenen kräver identiska arkiverade och signerade iXBRL-bytes. Osäker kvittens stoppar omförsök. Migration 566 reserverar ett aktivt ärende per bolag, period och miljö före överföring. Databasen avbryter migreringen vid befintliga konflikter. Ingen historik skrevs om.
+
+Se [lön, NE och verifikationer](lon-ne-verifikationer.md) och [intyg, arkiv och kvittenser](ars-kvittenser.md) för regler, belopp, ansvar och omprov.
+
+Första PostgreSQL-körningen gav 1 011 godkända och ett stopp i F84. SQL-adaptern saknade det nya radantalet. Efter rättning och migration 566 godkändes 1 013 av 1 013 prov i 160 filer. Första breda enhetskörningen gav 7 720 godkända och två stopp i äldre lönefilstester. Testdata kompletterades med faktiskt antal personer. De 14 riktade omproven gick igenom.
+
+På ef8fb2c godkändes samtliga 7 722 enhetsprov i 639 filer och produktionsbygget skapade 363 av 363 sidor. Båda förväntade färgerna fanns i byggd CSS. Bygget kördes isolerat med syntetisk konfiguration och avstängd filcache för Turbopack. Den publika prislistan kunde inte hämtas. PostgreSQL-provet omfattade migration 566 men startade före den sista ändringen i lönesidans klient och kompletteringen av OpenAPI-parametrar.
+
+Separata omprov omfattade 62 lokala HTTP-prov inklusive alla 31 tidigare avvikelser, 545 löneprov, sju nya kontroller av ofullständigt underlag, sex webbläsarfall i lönevyn, 46 prov kring enskild firma och sju lokala scenarier med årsredovisningsstatus. Dessa körningar överlappar bredare prov. Typkontroll och projektets kontroller godkändes. ESLint rapporterade 18 varningar och inga fel. Rapportfiltret provades vid 390 och 1 280 px.
+
+F100 och L1 kräver historisk avstämning, rättelser och test mot bank och Skatteverket. Behåll spärren vid flera aktiva körningar per månad. Å1 kräver identifierat Stripe-testkonto och sju testpriser. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och kontroll före utrullning. Behåll även F140 för verklig elektronisk underskrift. Fortsätt med kvarvarande lokala omprov för F05, F07 och F185. Se respektive rad för externa beroenden.
+
+Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Före utrullning behöver migrationerna 565 och 566 finnas. Stäm av eventuella samtidiga ärenden mot originalkvittenser före migrering. Två tidigare kända kollisioner i migrationsnumreringen kvarstår. Lokal tid för behandling av en handling är inte ett bevis på rättidig inlämning.
+
+## Tidigare verifiering till och med ceebebd den 29 december 2026
 
 **292 lokalt verifierade, 24 delvis verifierade och en blockerad. Samtliga 317 fynd i 50 arbeten har en egen rad. Inget fynd är avskrivet. 25 återstår, varav fem P0, 15 P1, tre P2 och två utredningar.**
 

@@ -1,5 +1,13 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med ef8fb2c
+
+Första PostgreSQL-körningen gav 1 011 godkända och ett stopp i F84. SQL-adaptern saknade det nya radantalet. Efter rättning och migration 566 godkändes 1 013 av 1 013 prov i 160 filer. Första breda enhetskörningen gav 7 720 godkända och två stopp i äldre lönefilstester. Testdata kompletterades med faktiskt antal personer. De 14 riktade omproven gick igenom.
+
+På ef8fb2c godkändes samtliga 7 722 enhetsprov i 639 filer och produktionsbygget skapade 363 av 363 sidor. Båda förväntade färgerna fanns i byggd CSS. Bygget kördes isolerat med syntetisk konfiguration och avstängd filcache för Turbopack. Den publika prislistan kunde inte hämtas. PostgreSQL-provet omfattade migration 566 men startade före den sista ändringen i lönesidans klient och kompletteringen av OpenAPI-parametrar.
+
+Separata omprov omfattade 62 lokala HTTP-prov inklusive alla 31 tidigare avvikelser, 545 löneprov, sju nya kontroller av ofullständigt underlag, sex webbläsarfall i lönevyn, 46 prov kring enskild firma och sju lokala scenarier med årsredovisningsstatus. Dessa körningar överlappar bredare prov. Typkontroll och projektets kontroller godkändes. ESLint rapporterade 18 varningar och inga fel. Rapportfiltret provades vid 390 och 1 280 px.
+
 ## 2026-12-29 — omprov till och med ceebebd
 
 Den första breda enhetskörningen med start på 853cc2e gav 7 682 godkända och ett fel. Uppskattningen för MCP:s verktygslista var 36 003 mot gränsen under 36 000. Momstexterna kortades utan ändring av gränsen. 207 riktade prov gick igenom. Med start på f4da42e godkändes samtliga 7 689 enhetsprov i 637 filer och 1 012 PostgreSQL-prov i 159 filer. Alla 565 lokala migrationer fanns. Två tidigare kända kollisioner i migrationsnumreringen kvarstår.
