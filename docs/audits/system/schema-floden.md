@@ -40,3 +40,7 @@ VIES och händelsehantering simulerades. Faktisk leverans, registeruppgifter och
 | company_settings.preliminary_tax_monthly | Noll kronor skiljs från saknat månadsbelopp | 20261229192200_preliminary_tax_monthly.sql |
 
 Jämförelsen gäller fältlistornas täckning. Den avgör inte vilka dynamiska alternativ eller externa uppgifter som gäller i drift.
+
+## Senaste omprov av F05
+
+[Omgång 98](slutprov-omgang-98.md) följde dynamiska kunduppdateringar i webb och v1 via lokal PostgREST till databasen och tillbaka. Sex aviseringsval provades med båda värdena. Fältkontrollerna passerade i nyinstallerad, uppgraderad och återställd databas med 570 migrationer. Avgränsningen ovan beskriver tidigare prov. Registerdata och faktisk leverans behöver fortfarande extern kontroll.

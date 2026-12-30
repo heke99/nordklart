@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-30 — omprov till och med 6ef7519
+
+Se docs/audits/system/slutprov.md för 12 återstående ID och separata driftvillkor. Prioritera Å1 och KÖP-6 med separat testkonto. Stäm av äldre obetalda sessioner före eventuell korrigering. För Å2 jämför kodversion med migrationsliggare och förhandsgranskning. För R5 jämför enkel databasvy med frågeräknare vid representativ last.
+
 ## 2026-12-30 — omprov till och med 1c5f654
 
 Se docs/audits/system/slutprov.md för 13 återstående ID och separata driftvillkor. Prioritera moms och full testleverans Å1 samt dubbelbetalning i testläge KÖP-6. Behåll spärrar för ej godkänd slutexport och följ upp blandad last på skilda maskiner.

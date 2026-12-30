@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 1c5f654 den 30 december 2026
+## Verifiering till och med 6ef7519 den 30 december 2026
+
+**305 lokalt verifierade, 11 delvis verifierade och en blockerad. 12 återstår, varav en P0, nio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [12 öppna fynd och externa kontroller](slutprov.md) och [årsredovisning, bokslut, köp och kundregister](slutprov-omgang-98.md).
+
+F05 lokalt verifierat med omprov av kundändring och återläsning. Sen VIES-kontroll stoppas. Å4 har rättad K3-översikt och stopp vid otillräckliga jämförelsetal. KÖP-6 räknar inte obetalda beställningar som mottagna belopp. Revisionsloggen för Å2 visar en förberedd justering som träffar skattekontrollen.
+
+På 0583019 passerade 8 189 av 8 189 enhetsprov i 658 filer och bygget genererade 363 av 363 sidor. Publika priser gick inte att hämta i den syntetiska byggmiljön. Därefter ändrades bara prov och underlag. Typkontroll, ESLint och projektkontroller passerade. 30 betalningsprov och sju bokslutsprov passerade i lokal PostgreSQL. Fem fältprov passerade i var och en av tre installationer med 570 migrationer. 286 tabeller och 1 049 733 rader gav samma kontrollsummor vid återläsning. Ett villkor med avvikande parenteser gav noll skillnader på 324 värdepar. PostgREST gav 77 av 77 i båda profilerna efter korrigering av testets förväntade sidstorlek. F09 gav 875 korrekta svar per körning men nådde inte tidsmålet i blandad 50-profil. Överlappande prov summeras inte.
+
+Se docs/audits/system/slutprov.md för 12 återstående ID och separata driftvillkor. Prioritera Å1 och KÖP-6 med separat testkonto. Stäm av äldre obetalda sessioner före eventuell korrigering. För Å2 jämför kodversion med migrationsliggare och förhandsgranskning. För R5 jämför enkel databasvy med frågeräknare vid representativ last.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Å1 kräver moms- och avtalsunderlag. Stripe-kontolistan gav inget nytt verifierbart resultat. F05 behöver externa register- och leveransprov. K3 är ett utkast. Å2 saknar entydig historisk koppling till förhandsgranskning. F09 missade 500 ms med både en och tre serverprocesser.
+
+## Tidigare verifiering till och med 1c5f654 den 30 december 2026
 
 **304 lokalt verifierade, 12 delvis verifierade och en blockerad. 13 återstår, varav en P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

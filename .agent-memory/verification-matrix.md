@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 6ef7519
+
+På 0583019 passerade 8 189 av 8 189 enhetsprov i 658 filer och bygget genererade 363 av 363 sidor. Publika priser gick inte att hämta i den syntetiska byggmiljön. Därefter ändrades bara prov och underlag. Typkontroll, ESLint och projektkontroller passerade. 30 betalningsprov och sju bokslutsprov passerade i lokal PostgreSQL. Fem fältprov passerade i var och en av tre installationer med 570 migrationer. 286 tabeller och 1 049 733 rader gav samma kontrollsummor vid återläsning. Ett villkor med avvikande parenteser gav noll skillnader på 324 värdepar. PostgREST gav 77 av 77 i båda profilerna efter korrigering av testets förväntade sidstorlek. F09 gav 875 korrekta svar per körning men nådde inte tidsmålet i blandad 50-profil. Överlappande prov summeras inte.
+
 ## 2026-12-30 — omprov till och med 1c5f654
 
 På 2a72de5 passerade 8 151 av 8 151 enhetsprov i 657 filer. Bygget genererade 363 av 363 sidor. Publika priser gick inte att hämta i den syntetiska byggmiljön. På 1c5f654 efter en ändrad typ för barnkomponenten och motsvarande testanrop passerade tre riktade språkprov, typkontroll, ESLint och projektets skyddskontroller. På lokal PostgreSQL med 570 migrationer passerade 29 betalningsprov och ett separat återförsök efter negativt årsbesked. Sju statussteg passerade även i Chromium. F09 gav 0 fel av 600 svar efter ändring mot 75 före i blandad 50-profil. Hälsans p95 på 707–1 183 ms överskred målet 500 ms. Överlappande prov summeras inte.

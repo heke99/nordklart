@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 6ef7519
+
+305 lokalt verifierade, 11 delvis verifierade och en blockerad. 12 återstår, varav en P0, nio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Å1 kräver moms- och avtalsunderlag. Stripe-kontolistan gav inget nytt verifierbart resultat. F05 behöver externa register- och leveransprov. K3 är ett utkast. Å2 saknar entydig historisk koppling till förhandsgranskning. F09 missade 500 ms med både en och tre serverprocesser.
+
 ## 2026-12-30 — omprov till och med 1c5f654
 
 304 lokalt verifierade, 12 delvis verifierade och en blockerad. 13 återstår, varav en P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. B7 och D2 behöver oberoende NE-kontroll och v2-kvittenser före skarp användning. Å1 kräver moms- och avtalsunderlag. F09 mättes på delad maskin.
