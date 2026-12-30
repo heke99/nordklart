@@ -445,7 +445,7 @@ it.each([true, false])('Å4 separates later events from current-year events, wit
   const turnover = 'Omsättningen ökade genom export.'
   const annualReport = {
     ...data,
-    forvaltningsberattelse: { ...fb, events_after_balance_sheet: later, turnover_comment: turnover },
+    forvaltningsberattelse: { ...data.forvaltningsberattelse, events_after_balance_sheet: later, turnover_comment: turnover },
     noter: withNote ? [...data.noter, { number: 2, title: 'Väsentliga händelser efter balansdagen', body: later }] : data.noter,
   }
   const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
