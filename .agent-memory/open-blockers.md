@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-30 — omprov till och med 8b72dd2
+
+Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Inga nya migrationer i denna omgång. Migrationerna 565 och 566 krävs före utrullning av tidigare ändringar. Kontrollera samtidiga ärenden mot originalkvittenser före migrering. Två tidigare kända kollisioner i migrationsnumreringen kvarstår. K3 och NE är utkast. Se docs/audits/system/slutprov.md för samtliga 22 kvarstående ID. F100 och L1 kräver historisk avstämning och prov mot bank och Skatteverket. Behåll spärren vid flera aktiva lönekörningar per månad. Å1 kräver identifierat Stripe-testkonto och sju testpriser. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och historikkontroll före utrullning.
+
 ## 2026-12-30 — omprov till och med ef8fb2c
 
 Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Före utrullning behöver migrationerna 565 och 566 finnas. Stäm av eventuella samtidiga ärenden mot originalkvittenser före migrering. Två tidigare kända kollisioner i migrationsnumreringen kvarstår. Lokal tid för behandling av en handling är inte ett bevis på rättidig inlämning. F100 och L1 kräver historisk avstämning, rättelser och test mot bank och Skatteverket. Behåll spärren vid flera aktiva körningar per månad. Å1 kräver identifierat Stripe-testkonto och sju testpriser. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och kontroll före utrullning. Behåll även F140 för verklig elektronisk underskrift. Fortsätt med kvarvarande lokala omprov för F05, F07 och F185. Se respektive rad för externa beroenden.

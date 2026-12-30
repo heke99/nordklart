@@ -12,7 +12,28 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med ef8fb2c den 30 december 2026
+## Verifiering till och med 8b72dd2 den 30 december 2026
+
+**295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+[Slutprov per ansvarig roll](slutprov.md) omfattar alla 22 öppna poster. [Schema och fakturastandarder](schema-floden.md), [intervju](intervju-omprov.md), [skattekonto](skattekonto-vyer.md) samt [kommunval och moms](kommun-moms-omprov.md) beskriver fel, rättningar och omprov.
+
+- F07 och F185 är lokalt verifierade för ursprungsfelen. Vid tjänstebortfall finns förklaring och omförsök. Försenade svar byter inte matchningskandidat. Den nya kommunen är inte längre kopplad till den gamlas tabell. Kommunprovet omfattade 1 267 församlingsrader och 290 kommuner. I de fyra skattevyerna kontrollerades 16 uppläsningar från Orca.
+- F05 och F06. Rättat förlorad fakturareferens, kunddublett och samtidig ändring av aviseringsval. Momsvalidering godtog tjänstefel och felbesked utan detaljrader. Panel och adapter läser nu samma kontrollresultat. Äldre utkast utan kontrollresultat behöver sparas om före låsning. Stäm av oklar status före nytt försök.
+- B7 och B8. Ett öre kunde försvinna och en hel krona visas som noll. Ändrat år, periodlås och bokslutsverifikat kontrolleras på nytt. Ogiltigt datum stoppar K1-utskrift. Stängd vy tar bort utskriftskopian.
+- Å4. När två bokslutsdispositioner tog ut varandra kunde K2 iXBRL förlora rader och nothänvisningar som fanns i PDF. Nu prövas även de enskilda raderna och motsvarande fall i åtta balansgrupper, inklusive jämförelseåret.
+
+Den breda enhetskörningen under arbetet gav 7 786 godkända prov i 641 filer. Den startade före de sista ändringarna i NE, iXBRL och moms. Därefter godkändes 217 riktade prov i 17 filer på 3658698. På baaf10a godkändes 1 013 PostgreSQL-prov i 160 filer med 566 migrationsfiler. Inga nya databasändringar sedan dess.
+
+Första typkontrollen saknade default_our_reference i tests/helpers.ts. Efter komplettering gick npm run typecheck igenom. npm run check:guards godkändes. ESLint för ändrade filer gav noll fel och 16 varningar om effektberoenden, oanvänd kod och React Hook Form. Det isolerade bygget av 1daa6f2 med kompletterad testdata från 3658698 skapade 363 av 363 sidor. Två CSS-färger stämde. Bygget använde syntetisk konfiguration utan anslutna tjänster. Publika priser gick inte att hämta. Efter ett avvikande pekskärmsprov inväntar 8b72dd2 både färdig filtrering och tabell innan värdet kontrolleras. Två omgångar gav 20 av 20 godkända val med byggd CSS.
+
+Separata omprov omfattade 68 HTTP-prov med PostgreSQL och PostgREST, 72 intervjuprov, 67 moms- och integrationsprov, 59 för NE och förhandsgranskning och 63 för årsredovisning. Dessa antal ska inte summeras med de breda sviterna. Chromiumproven omfattade intervju, fakturastandarder, skattekonto, transaktioner, skatt, moms, K1 och NE vid 390 och 1 280 px eller 1 440 px för fakturor. Svar från externa tjänster simulerades. Kommunprovet använde offentliga data för 2026.
+
+Se docs/audits/system/slutprov.md för samtliga 22 kvarstående ID. F100 och L1 kräver historisk avstämning och prov mot bank och Skatteverket. Behåll spärren vid flera aktiva lönekörningar per månad. Å1 kräver identifierat Stripe-testkonto och sju testpriser. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och historikkontroll före utrullning.
+
+Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Inga nya migrationer i denna omgång. Migrationerna 565 och 566 krävs före utrullning av tidigare ändringar. Kontrollera samtidiga ärenden mot originalkvittenser före migrering. Två tidigare kända kollisioner i migrationsnumreringen kvarstår. K3 och NE är utkast.
+
+## Tidigare verifiering till och med ef8fb2c den 30 december 2026
 
 **293 lokalt verifierade, 23 delvis verifierade och en blockerad. 24 återstår, varav fem P0, 14 P1, tre P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

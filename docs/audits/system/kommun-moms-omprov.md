@@ -1,0 +1,22 @@
+# Kommunval och moms den 30 december 2026
+
+## Lön och kommun
+
+- Byte från Alingsås till Boden lämnade den tidigare tabellen kvar. När användaren skrev ett nytt namn saknades ett nytt bekräftat val. Även det manuella valet kunde överleva kommunbytet. Nu krävs ett nytt val eller en uttryckligt ifylld manuell tabell. Byte av inkomstår återställer tabellvalet.
+- Båda uppdateringsvägarna för anställda kräver nytt tabellnummer vid kommunbyte med A-skatt och huvudinkomst. Vid byte via sidoinkomst rensas den gamla tabellen om en ny saknas. PostgreSQL-provet i [salary-v1-agi](../../../tests/pg/salary-v1-agi.pg.test.ts) visade först HTTP 200 vid ofullständigt byte. Efter ändringen gav samma försök 400 och oförändrad rad. Byte med tabell lyckades. Återgång från sidoinkomst utan ny tabell nekades.
+- [Skatteverkets öppna data för 2026](https://skatteverket.entryscape.net/rowstore/dataset/c67b320b-ffee-4876-b073-dd9236cd2a99?%C3%A5r=2026&_limit=500&_offset=0) hämtades i tre sidor. Spara sidornas JSON som `nk-66-0.json`, `nk-66-500.json` och `nk-66-1000.json` med motsvarande värde på `_offset`. Kör `AUDIT_KOMMUN_DIR=/tmp node_modules/.bin/tsx tests/audit/kommun-data.ts` med katalogen där filerna ligger.
+- [Omprovet](../../../tests/audit/kommun-data.ts) jämförde alla 1 267 församlingsrader mot komponenternas summa med och utan kyrkoavgift i tusendelar. Den automatiska beräkningen utan kyrkoavgift stämde för 290 unika kommuner. Alingsås gav 33,132 och tabell 33. Boden gav 34,232 och tabell 34. Inga exakta halvtal fanns. [Enhetsprov](../../../lib/salary/__tests__/tax-tables.test.ts) kontrollerar 33,500 mot 33,501, decimaltecken och avkortade svar. Provet styrker grundtabellen. Individuell A-skattsedel, avgifter och jämkning kräver separat kontroll.
+
+## Momsdeklaration
+
+- Ett simulerat HTTP 503 med enbart meddelande och ett HTTP 200 med ERROR utan detaljrader gav båda beskedet att Skatteverket saknade tekniska invändningar. Historiken läste dessutom ett annat fältnamn än vyn. Panelen och tillägget använder nu [samma tolkning](../../../lib/skatteverket/vat-controls.ts) av kontrollResultat. Ett fel i sammanfattningen eller på en rad väger tyngre än OK. En varning visas också när detaljrader saknas.
+- Ett ofullständigt svar på validering eller sparande ger 502 i adaptern. En felaktig kontroll markeras som misslyckad. Äldre utkast utan sparat kontrollresultat behöver sparas om före låsning. Kontrollera först aktuell status hos Skatteverket vid okänt utfall. Även direktflödet avbryts före låsning vid fel. Signeringslänk krävs för att visa väntan på underskrift.
+- [Adapterprov](../../../extensions/general/skatteverket/__tests__/vat-controls.test.ts) och fyra relaterade testfiler gav 67 godkända prov. Kontrollsvar, historik och tjänst var simulerade. Provet intygar varken korrekt materiell moms eller en verklig inlämning.
+
+## F07 och F06
+
+Kör `AUDIT_CSS='../scratch/fix/build/.next/static/chunks/*.css' node tests/audit/controls604.mjs Kommun KommunWebb MomsWebb F216year` med sökväg till byggd CSS. [Webbprovet](../../../tests/audit/controls604.mjs) använder lokal Chromium med simulerade svar vid 390 och 1 280 px. Det täcker omförsök, tangentbord, pekskärm, fel och varningar, tömning av gammalt kvitto, brutet räkenskapsår och period i anropen. Efter kontrastträff på ruta 49 används mörkare text på ljus bakgrund.
+
+I en separat skrivbordssession med Orca och AT-SPI används `--orca-tax` och `ORCA_LOG` enligt [provverktyget](../../../tests/audit/orca.mjs). När listans första alternativ fick fokus direkt kunde uppläsningen av fältnamnet utebli. Nu aktiveras förslaget först vid inmatning eller piltryckning. Sju träffar i Orcas talutdata bekräftade två omförsök, fältnamn, Alingsås, Boden, momsrubrik och valideringsknapp. Nio ytterligare träffar avsåg [skattekontot och transaktionerna](skattekonto-vyer.md). Detta kontrollerar vad skärmläsaren skickar till talsyntesen. Verklig anslutning och kvittens hos myndigheten återstår under F06.
+
+Med nybyggd CSS från tillämpningskoden i `1daa6f2` läste ett första prov vid 1 280 px fortfarande ”Bod” direkt efter ett tryck. Det räcker inte för att avgöra om trycket missades eller om avläsningen skedde för tidigt. Provet inväntar nu färdig filtrering före tryck och kräver både tabell 34, texten Boden och stängd lista efteråt. Ingen extra tryckning tillåts. Samtliga åtta kombinationer av vy och bredd gick igenom. Två omgångar med fem val vid vardera bredden gav 20 av 20 godkända val.

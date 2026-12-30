@@ -1,5 +1,12 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 8b72dd2
+
+- F07 och F185 är lokalt verifierade för ursprungsfelen. Vid tjänstebortfall finns förklaring och omförsök. Försenade svar byter inte matchningskandidat. Den nya kommunen är inte längre kopplad till den gamlas tabell. Kommunprovet omfattade 1 267 församlingsrader och 290 kommuner. I de fyra skattevyerna kontrollerades 16 uppläsningar från Orca.
+- F05 och F06. Rättat förlorad fakturareferens, kunddublett och samtidig ändring av aviseringsval. Momsvalidering godtog tjänstefel och felbesked utan detaljrader. Panel och adapter läser nu samma kontrollresultat. Äldre utkast utan kontrollresultat behöver sparas om före låsning. Stäm av oklar status före nytt försök.
+- B7 och B8. Ett öre kunde försvinna och en hel krona visas som noll. Ändrat år, periodlås och bokslutsverifikat kontrolleras på nytt. Ogiltigt datum stoppar K1-utskrift. Stängd vy tar bort utskriftskopian.
+- Å4. När två bokslutsdispositioner tog ut varandra kunde K2 iXBRL förlora rader och nothänvisningar som fanns i PDF. Nu prövas även de enskilda raderna och motsvarande fall i åtta balansgrupper, inklusive jämförelseåret.
+
 ## 2026-12-30 — omprov till och med ef8fb2c
 
 - F45. De 31 ursprungliga GET-avvikelserna har omprov med dynamiskt genererad klient mot verklig lokal HTTP. Fullständiga svar godkändes och svar utan rätt hölje avvisades. Ekonomiagenten granskade omprovet separat mot 1.07. Det motiverar lokalt verifierad för just detta fynd. Förhandsvisning av verifikationer tar inte längre nummer. Batch, rättelse och återföring har ytterligare kontrollfall.

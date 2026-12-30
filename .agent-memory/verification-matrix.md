@@ -1,5 +1,13 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 8b72dd2
+
+Den breda enhetskörningen under arbetet gav 7 786 godkända prov i 641 filer. Den startade före de sista ändringarna i NE, iXBRL och moms. Därefter godkändes 217 riktade prov i 17 filer på 3658698. På baaf10a godkändes 1 013 PostgreSQL-prov i 160 filer med 566 migrationsfiler. Inga nya databasändringar sedan dess.
+
+Första typkontrollen saknade default_our_reference i tests/helpers.ts. Efter komplettering gick npm run typecheck igenom. npm run check:guards godkändes. ESLint för ändrade filer gav noll fel och 16 varningar om effektberoenden, oanvänd kod och React Hook Form. Det isolerade bygget av 1daa6f2 med kompletterad testdata från 3658698 skapade 363 av 363 sidor. Två CSS-färger stämde. Bygget använde syntetisk konfiguration utan anslutna tjänster. Publika priser gick inte att hämta. Efter ett avvikande pekskärmsprov inväntar 8b72dd2 både färdig filtrering och tabell innan värdet kontrolleras. Två omgångar gav 20 av 20 godkända val med byggd CSS.
+
+Separata omprov omfattade 68 HTTP-prov med PostgreSQL och PostgREST, 72 intervjuprov, 67 moms- och integrationsprov, 59 för NE och förhandsgranskning och 63 för årsredovisning. Dessa antal ska inte summeras med de breda sviterna. Chromiumproven omfattade intervju, fakturastandarder, skattekonto, transaktioner, skatt, moms, K1 och NE vid 390 och 1 280 px eller 1 440 px för fakturor. Svar från externa tjänster simulerades. Kommunprovet använde offentliga data för 2026.
+
 ## 2026-12-30 — omprov till och med ef8fb2c
 
 Första PostgreSQL-körningen gav 1 011 godkända och ett stopp i F84. SQL-adaptern saknade det nya radantalet. Efter rättning och migration 566 godkändes 1 013 av 1 013 prov i 160 filer. Första breda enhetskörningen gav 7 720 godkända och två stopp i äldre lönefilstester. Testdata kompletterades med faktiskt antal personer. De 14 riktade omproven gick igenom.

@@ -1,0 +1,42 @@
+# Underlag för återstående slutprov
+
+Ögonblicksbild efter kodversion `8b72dd2` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
+
+Använd isolerade testkonton och syntetiska företag för tjänsteprov. För historisk avstämning behövs befintliga, vid behov avidentifierade, originalunderlag. Dokumentera version, miljö, testperiod, förväntat och faktiskt utfall, avvikelse och granskare. Registrera aldrig ny betalning eller skicka in en handling för att kontrollera en gammal händelse.
+
+## Fem P0 före berört skarpt flöde
+
+| ID | Ansvar | Underlag och godkänt utfall |
+|---|---|---|
+| F100 | Lön och ekonomi | Stäm av tidigare löneunderlag, skatt, avgift, verifikation och bankfil. Kör december med januaribetalning. Varje krona ska kunna följas till samma redovisningsmånad och mottagare i AGI, gränssnitt, bokföring och bankens filkontroll. Utred avvikelse före varje nytt försök. |
+| L1 | Lön | Pröva original, rättelse, borttag och förmåner med kända FK570 i Skatteverkets testmiljö. En mottagare med flera utbetalningar får inte dubbelräknas. Behåll spärr för gemensam AGI vid flera aktiva körningar tills detta har självständigt stöd. Kontrollera underskrift och kvittens. |
+| Å1 | Produkt och ekonomi | Bekräfta vilket Stripe-testkonto som hör till Nordklart. Jämför sju prisversioner mot avtal, valuta, intervall och moms. Testa ett engångsköp samt Start, Plus och Pro för företag respektive byrå. Varje beställning ska ge exakt avtalad åtkomst och belopp. Verifiera fortsatt köpstopp utan pris. Publicering beslutas separat. |
+| B7 | Redovisningskunnig för EF | Stäm av fondhistorik, fördelningsunderlag, kvalificerat överskott i R28, R46 och individuella avdragsvillkor mot en oberoende beräkning för rätt år. Jämför arbetskopia, NE-rutor, INK1 och SRU, inklusive förlust och öresgränser. Behåll utkastläge. |
+| D2 | Årsredovisning och integration | Använd oberoende v2-testkvittenser från Bolagsverket för registrerad respektive avslutad utan registrering. Kontrollera även försenat och upprepat besked. Rätt version, ärende, status och tid ska vara identiska i databas och vy. Kontrollera historiska samtidiga ärenden innan migration 566. Se [kvittenserna](ars-kvittenser.md). |
+
+## Avtal, rapporter och tjänster
+
+| ID | Ansvar | Underlag och godkänt utfall |
+|---|---|---|
+| KÖP-6 | Betalning | Två testbetalningar följda av återbetalning och sena händelser i omvänd ordning ska ge rätt order, saldo och behörighet utan dubbel leverans. |
+| KÖP-8 | Avtal | Jämför kundavtal, prisvy, nästa faktura och provtid vid planbyte, sen handläggning och uppsägning. Kontrollera flera enheter. |
+| Å3 | Redovisning | Dokumentera regelverk och revisionsplikt per företag och räkenskapsår före köp. Pröva gränsfall för övergången 2025–2026 i båda köpsätten. K3 är ett utkast. |
+| Å4 | Redovisning | Jämför bolagsspecifika noter, jämförelsetal, förändrad omsättning och fritext mot underlag. Följ varje relevant beloppsrad i PDF och iXBRL. Kontrollera även grupper med noll i netto och validera för rätt taxonomi. |
+| F140 | Firmatecknare och redovisning | Kontrollera elektronisk underskrift på oförändrat original, företrädare, individuell dag, stämma, intyg och arkiverad kopia. Ett ändrat original kräver ny kontroll. |
+| B8 | Redovisning | Kontrollera komplett daterat, undertecknat och arkiverat K1 mot rätt låst verifikat. Äldre år och ordinarie årsbokslut behöver färdigställas separat. Kontrollera återläsning efter arkivering. |
+| F05 | Ekonomi och integration | Följ kvarvarande dynamiska frågor från inmatning till återläsning. Jämför bolagsuppgifter med register och verifiera VIES samt leverans av valda aviseringar. Se [tabellförteckningen](schema-floden.md). |
+| F06 | Integration | Bekräfta separata testanslutningar, behörigheter, momsstatus och skattekontohändelser. Pröva avbrott och omförsök mot testtjänst. Stäm av senaste utkast innan omsparning. |
+| F101 | Bank | Kontrollera ersättningstjänst, bankkalender och bryttid mot bankens provsvar. Filens planerade dag och verkligt genomförandedatum måste särskiljas. |
+| R2 | Lön | AGI utan kvitto ska ha öppen frist. Stäm av rätt period och kvittens efter underskrift i testmiljö, även när beskedet kommer två gånger. |
+
+## Drift och last
+
+| ID | Ansvar | Underlag och godkänt utfall |
+|---|---|---|
+| R3 | Databas | Jämför driftsättningsloggarna för 20260925131001 och 20260925142001 med SQL, metadata och liggare. De 108 matchande texterna förklarar inte den saknade posten. Ingen omskrivning på antagande. |
+| R4 | Databas | Kontrollera period- och inbjudningsreglernas avvikelser på nytt. Efter separat godkänd utrullning krävs formellt validerade regler och oförändrade giltiga data. |
+| F09 | Prestanda | Separera lastgenerator och server. Upprepa hälsa isolerat och under blandad last med en respektive 50 användare på jämförbar databas. Redovisa P95 mot 500 ms samt tid före Node. |
+| F17 | Prestanda | Mät inloggade vyer, export och stor kundbas från separat maskin. Kontrollera svarstider, avbrott och fullständiga ID-listor vid samtidig ändring. |
+| F70 | Byrå | Upprepa blandad byrålast inklusive kundbyte för minst samma datamängd som ursprungsprovet. Jämför fördröjning och åtkomst till rätt bolag. |
+| Å2 | Drift och bokslut | Knyt YE_NOT_READY och YE_UNKNOWN till respektive körnings kontroll, tjänsteversion, migrering och logg. En lyckad senare stängning förklarar inte tidigare fel. |
+| R5 | Databas | Mät ändring per tidsintervall i temporära block och byte under jämförbar verksamhetslast. Särredovisa katalogfrågor, övervakning och återställningstider för statistik. Historiska 2,12 TB kräver eget belägg. |
