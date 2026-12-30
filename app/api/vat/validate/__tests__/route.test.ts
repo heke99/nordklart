@@ -245,3 +245,25 @@ describe('POST /api/vat/validate', () => {
     expect(body).toMatchObject({ valid: false, error: expect.stringContaining('unavailable') })
   })
 })
+
+describe('VIES recheck of an existing customer', () => {
+  it.each([
+    { stored: 'DE123456789', error: undefined, saved: false, status: 200, writes: 1 },
+    { stored: 'DE123456789', error: undefined, saved: true, status: 500, writes: 1 },
+    { stored: 'DE123456789', error: undefined, saved: null, status: 409, writes: 1 },
+    { stored: 'DE123456789', error: 'offline', saved: false, status: 200, writes: 0 },
+    { stored: 'DE000000000', error: undefined, saved: false, status: 200, writes: 0 },
+  ])('reconciles a negative result only for the same number %j', async ({ stored, error, saved, status, writes }) => {
+    const { supabase, enqueueFor } = createQueuedMockSupabase()
+    enqueueFor('customers', { data: { vat_number: stored, vat_number_validated_at: '2026-01-01T00:00:00Z' } })
+    enqueueFor('customers', { data: saved === null ? null : { vat_number: stored, vat_number_validated: saved } })
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null })
+    mockCreateClient.mockResolvedValue(supabase as never)
+    mockValidateVatNumber.mockResolvedValueOnce({ valid: false, vat_number: 'DE123456789', error })
+    const response = await POST(createMockRequest('/api/vat/validate', {
+      method: 'POST', body: { vat_number: 'DE123456789', customer_id: '550e8400-e29b-41d4-a716-446655440000' },
+    }), emptyRouteParams())
+    expect(response.status).toBe(status)
+    expect(supabase.from.mock.calls.filter(([table]) => table === 'customers')).toHaveLength(1 + writes)
+  })
+})

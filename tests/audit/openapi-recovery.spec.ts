@@ -40,7 +40,7 @@ type Handler = (request: Request, ctx: unknown, params: unknown) => Promise<Resp
 // Internal handlers use the same local company, user and PostgREST connection.
 // Never contact the VAT registry. Only the synthetic fixture has a positive reply.
 vi.mock('@/lib/vat/vies-client', () => ({
-  validateVatNumber: async (number: string) => ({ valid: number === 'DE000000001', vat_number: number }),
+  validateVatNumber: vi.fn(async (number: string) => ({ valid: number === 'DE000000001', vat_number: number })),
 }))
 vi.mock('@/lib/api/with-route-context', () => ({
   withRouteContext: (_name: string, handler: Handler) =>
@@ -1141,4 +1141,34 @@ it('F05 reads back invoice defaults and recent activity from the installed schem
   expect(await recentActivityResource.read(ctx)).toMatchObject({
     invoices: expect.arrayContaining([expect.objectContaining({ id: invoice, total_amount: 1450.25 })]),
   })
+})
+
+it('F05 preserves a newer VIES check and clears only a definitive negative for the saved number', async () => {
+  const { POST } = await import('@/app/api/vat/validate/route')
+  const { validateVatNumber } = await import('@/lib/vat/vies-client')
+  const db = getPool()
+  const number = 'DE000000001'
+  const { rows: [{ id }] } = await db.query(
+    `insert into customers(user_id,company_id,name,customer_type,vat_number,vat_number_validated_at)
+     values ($1,$2,'F05 VIES','eu_business',$3,now()) returning id`, [seed.userId,companyId,number])
+  const read = async () => (await db.query(
+    'select vat_number,vat_number_validated from customers where id=$1', [id])).rows[0]
+  const check = (vat_number = number) => POST(new Request(origin, {
+    method:'POST', body:JSON.stringify({customer_id:id,vat_number}),
+  }), { params: Promise.resolve({}) })
+  vi.mocked(validateVatNumber).mockResolvedValueOnce({valid:false,error:'offline',vat_number:number})
+  expect((await check()).status).toBe(200)
+  expect((await check('DE000000002')).status).toBe(200)
+  expect(await read()).toEqual({vat_number:number,vat_number_validated:true})
+  vi.mocked(validateVatNumber).mockImplementationOnce(async () => {
+    await db.query("update customers set vat_number_validated_at=vat_number_validated_at+interval '1 second' where id=$1",[id])
+    return {valid:false,vat_number:number}
+  })
+  expect((await check()).status).toBe(409)
+  expect((await read()).vat_number_validated).toBe(true)
+  vi.mocked(validateVatNumber).mockResolvedValueOnce({valid:false,vat_number:number})
+  expect((await check()).status).toBe(200)
+  expect(await read()).toEqual({vat_number:number,vat_number_validated:false})
+  expect((await check()).status).toBe(200)
+  expect((await read()).vat_number_validated).toBe(true)
 })

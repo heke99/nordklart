@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { useForm, Controller } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTranslations } from 'next-intl'
@@ -67,7 +67,7 @@ export default function CustomerForm({
   const {
     register,
     handleSubmit,
-    watch,
+    getValues,
     control,
     formState: { errors, dirtyFields },
   } = useForm<FormData>({
@@ -92,12 +92,12 @@ export default function CustomerForm({
     },
   })
 
-  const customerType = watch('customer_type')
-  const vatNumber = watch('vat_number')
+  const [customerType, vatNumber] = useWatch({ control, name: ['customer_type', 'vat_number'] })
 
   const handleValidateVat = async () => {
     if (!vatNumber) return
 
+    const stillCurrent = () => getValues('vat_number') === vatNumber && getValues('customer_type') === 'eu_business'
     setIsValidatingVat(true)
     setVatValidationResult(null)
 
@@ -109,6 +109,15 @@ export default function CustomerForm({
       })
 
       const result = await response.json()
+      if (!stillCurrent()) return
+      if (!response.ok || typeof result?.valid !== 'boolean' || result.error) {
+        toast({
+          title: t('vat_error_title'),
+          description: typeof result?.error === 'string' ? result.error : undefined,
+          variant: 'destructive',
+        })
+        return
+      }
 
       setVatValidationResult({
         valid: result.valid,
@@ -128,6 +137,7 @@ export default function CustomerForm({
         })
       }
     } catch {
+      if (!stillCurrent()) return
       toast({
         title: t('vat_error_title'),
         variant: 'destructive',
@@ -289,7 +299,7 @@ export default function CustomerForm({
                 <Input
                   id="vat_number"
                   placeholder={customerType === 'eu_business' ? t('vat_placeholder_eu') : t('vat_placeholder_se')}
-                  {...register('vat_number')}
+                  {...register('vat_number', { onChange: () => setVatValidationResult(null) })}
                   className="flex-1"
                 />
                 {customerType === 'eu_business' && (
