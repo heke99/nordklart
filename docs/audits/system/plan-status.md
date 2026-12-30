@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 0b660a1 den 30 december 2026
+## Verifiering till och med bac9c72 den 30 december 2026
+
+**297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [samtliga 20 slutprov](slutprov.md) och [frister, K1, moms och stora listor](slutprov-omgang-94.md).
+
+R2 har fått omprov med saknad frist och sen AGI-kvittens i migration 569. B8 har fått omprov av separat daterad K1-utskrift. Båda är lokalt verifierade. Å1 och KÖP-8 använder produktens momsval i nya prisutkast, beräknar bruttopris och stämmer av rapporterat netto efter rabatt. Migration 570 gäller nya obundna utkast. Å3 har rättad prövning av första året och K3-information. F17 och F70 hämtar hela listor vid lägre sidgräns. F05 kontrollerar 36 beslut mot PostgreSQL.
+
+Enhetssviten på 235d49a gav 8 086 av 8 086 i 655 filer. Bygget på samma kod genererade 363 av 363 sidor. Den syntetiska miljön saknade flera externa inställningar och hämtningen av publika priser misslyckades. Därefter tillkom migration 570 och prov i bac9c72. PostgreSQL med 569 migrationer gav 1 021 av 1 021 och med 570 migrationer 1 022 av 1 022 i 161 filer. Båda lokala databaserna har nu 570 migrationer. Tio riktade prov gick igenom efter uppgradering av den första kopian. PostgreSQL och PostgREST gav 75 av 75 efter att jämförelsen för planbyte även tog med momssatsen. Fem riktade prov med korta sidor passerade. K1 och regelval provades i Chromium vid 390 och 1 280 px. ESLint för ändrade filer, typkontroll och projektets skyddskontroller godkända. Överlappande körningar summeras inte.
+
+Se docs/audits/system/slutprov.md för 20 återstående ID. Prioritera lönehistorik och bankfiler F100, signerat AGI-prov L1, moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Endast lokala migrationer 569 och 570. Bekräfta historisk omsättningsklass och orörda äldre AGI-frister samt verklig underskrift och arkivering av K1 separat. Befintliga prisversioner är oförändrade. Sju huvudpriser saknar senast kända kopplingar i drift och momsprovet i Stripe gav not_collecting.
+
+## Tidigare verifiering till och med 0b660a1 den 30 december 2026
 
 **295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 
