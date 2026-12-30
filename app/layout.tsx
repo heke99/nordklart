@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Hedvig_Letters_Serif } from "next/font/google";
 import Script from "next/script";
-import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
+import { ClientIntlProvider } from "@/i18n/client-provider";
+import { getLocale, getNow, getTimeZone } from "next-intl/server";
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/components/theme-provider";
 import { RecaptLoader } from "@/components/RecaptLoader";
@@ -66,8 +66,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const branding = getBranding();
-  const locale = await getLocale();
-  const messages = await getMessages();
+  const [locale, now, timeZone] = await Promise.all([getLocale(), getNow(), getTimeZone()]);
   return (
     <html lang={locale} suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${hedvigSerif.variable}`}>
       <head>
@@ -76,7 +75,7 @@ export default async function RootLayout({
       <body
         className="antialiased"
       >
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <ClientIntlProvider locale={locale} now={now} timeZone={timeZone}>
           <ThemeProvider
             attribute="class"
             defaultTheme="light"
@@ -89,7 +88,7 @@ export default async function RootLayout({
             <RecaptLoader />
             <RecaptHideWidget />
           </ThemeProvider>
-        </NextIntlClientProvider>
+        </ClientIntlProvider>
         <Script src="/sw-register.js" strategy="afterInteractive" />
       </body>
     </html>
