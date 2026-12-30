@@ -2906,6 +2906,11 @@
       "file": "20261230233000_prior_result_before_closing.sql",
       "version": "20261230233000",
       "sha256": "b8041083b4b147a92763baa4b4d02254a01063046fba6e65598adbee96101723"
+    },
+    {
+      "file": "20261230234500_confirm_prior_result.sql",
+      "version": "20261230234500",
+      "sha256": "4d5e281a0851c75dd1ea83bab5dd809e0be4755df932b22d5e06fc9b4bdec142"
     }
   ]
 }

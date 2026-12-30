@@ -390,6 +390,26 @@ const BOOKKEEPING: Record<string, StructuredErrorEntry> = {
     message_sv: 'Fakturan har redan skickats eller betalats.',
     message_en: 'The invoice is already sent or paid.',
   },
+  PRIOR_RESULT_DENIED: {
+    httpStatus: 403,
+    message_sv: 'Du saknar behörighet att föra om föregående års resultat för det här räkenskapsåret.',
+    message_en: 'You cannot transfer the prior result for this fiscal year.',
+  },
+  PRIOR_RESULT_UNAVAILABLE: {
+    httpStatus: 409,
+    message_sv: 'Omföringen kräver ett öppet och olåst räkenskapsår i ett aktiebolag. Kontrollera också att året har börjat.',
+    message_en: 'The transfer requires an open, unlocked fiscal year of a limited company. Check that the year has started.',
+  },
+  PRIOR_RESULT_REVIEW: {
+    httpStatus: 409,
+    message_sv: 'Stäm av föregående års bokslut, ingående saldo och verifikationer på konto 2099 innan du för om resultatet.',
+    message_en: 'Reconcile the prior closing, opening balance and postings on account 2099 before transferring the result.',
+  },
+  PRIOR_RESULT_CHANGED: {
+    httpStatus: 409,
+    message_sv: 'Underlaget för omföringen har ändrats. Hämta förslaget igen och kontrollera belopp och datum.',
+    message_en: 'The transfer details have changed. Reload the proposal and verify the amount and date.',
+  },
   PRIOR_CORRECTION_PERIOD_NOT_CLOSED: {
     httpStatus: 409,
     message_sv:
