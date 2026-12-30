@@ -78,57 +78,38 @@ describe('countInboxDocuments', () => {
 })
 
 describe('countVerifikatMissingDocument', () => {
-  it('counts posted document-requiring entries with neither document nor exemption', async () => {
-    // 6 posted entries: je-1 documented+exempt, je-2 documented, je-3 exempt
-    // → je-4, je-5, je-6 missing.
-    enqueue({
-      data: [
-        { id: 'je-1' },
-        { id: 'je-2' },
-        { id: 'je-3' },
-        { id: 'je-4' },
-        { id: 'je-5' },
-        { id: 'je-6' },
-      ],
-    })
-    enqueue({
-      data: [
-        { journal_entry_id: 'je-1' },
-        { journal_entry_id: 'je-1' }, // second doc on the same entry — still one entry
-        { journal_entry_id: 'je-2' },
-      ],
-    })
-    enqueue({
-      data: [{ journal_entry_id: 'je-1' }, { journal_entry_id: 'je-3' }],
-    })
-    await expect(countVerifikatMissingDocument(supabase, COMPANY)).resolves.toBe(3)
+  it('counts parent rows with no current document and no exemption in the same company', async () => {
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      in: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue({ count: 100118, error: null }),
+    }
+    const client = { from: vi.fn().mockReturnValue(query) }
+    await expect(countVerifikatMissingDocument(client as unknown as SupabaseClient, COMPANY)).resolves.toBe(100118)
+    expect(client.from).toHaveBeenCalledExactlyOnceWith('journal_entries')
+    expect(query.select).toHaveBeenCalledWith(
+      'id,docs:document_attachments(),exempt:journal_entry_no_doc_required()',
+      { head: true, count: 'exact' },
+    )
+    expect(query.eq.mock.calls).toEqual([
+      ['company_id', COMPANY], ['status', 'posted'],
+      ['docs.company_id', COMPANY], ['docs.is_current_version', true], ['exempt.company_id', COMPANY],
+    ])
+    expect(query.in).toHaveBeenCalledWith('source_type', [
+      'manual', 'bank_transaction', 'supplier_invoice_registered', 'supplier_invoice_paid',
+      'supplier_invoice_cash_payment', 'import',
+    ])
+    expect(query.is.mock.calls).toEqual([['docs', null], ['exempt', null]])
   })
 
-  it('ignores documents attached to entries outside the document-requiring set', async () => {
-    // The doc on je-99 (e.g. a VAT-settlement entry) must not shrink the count.
-    enqueue({ data: [{ id: 'je-1' }] })
-    enqueue({ data: [{ journal_entry_id: 'je-99' }] })
-    enqueue({ data: [] })
-    await expect(countVerifikatMissingDocument(supabase, COMPANY)).resolves.toBe(1)
-  })
-
-  it('soft-fails to 0 when a paginated read errors', async () => {
-    enqueue({ error: { message: 'boom' } })
-    enqueue({ data: [] })
-    enqueue({ data: [] })
-    await expect(countVerifikatMissingDocument(supabase, COMPANY)).resolves.toBe(0)
-  })
-
-  it('soft-fails to 0 (never a silent partial) when pagination errors mid-stream', async () => {
-    // First page of entries is full (1000 = fetchAllRows page size), so a
-    // second page is requested and errors. fetchAllRows must throw — the
-    // count drops to a logged 0 rather than computing from a truncated set.
-    enqueue({
-      data: Array.from({ length: 1000 }, (_, i) => ({ id: `je-${i}` })),
-    })
-    enqueue({ data: [] }) // document_attachments page 1
-    enqueue({ data: [] }) // exemptions page 1
-    enqueue({ error: { message: 'mid-stream failure' } }) // entries page 2
+  it.each([
+    { count: 0 },
+    { count: null },
+    { count: 17, error: { message: 'incomplete count' } },
+  ])('returns zero for no missing entries or an unavailable count %j', async result => {
+    enqueue(result)
     await expect(countVerifikatMissingDocument(supabase, COMPANY)).resolves.toBe(0)
   })
 })
