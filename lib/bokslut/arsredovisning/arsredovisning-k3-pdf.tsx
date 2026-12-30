@@ -1,5 +1,5 @@
 import { labelWithNotes } from './note-references'
-import { signatureCaption } from './annual-deadlines'
+import { annualPdfDates, signatureCaption } from './annual-deadlines'
 import { cashFlowRows } from '@/lib/reports/cash-flow-rows'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import type { ArsredovisningData } from './types'
@@ -212,6 +212,7 @@ export function ArsredovisningK3PDF({
   isDraft?: boolean
   draftBlockers?: string[]
 }) {
+  const dates = annualPdfDates(data, isDraft)
   return (
     <Document>
       {/* Cover */}
@@ -574,7 +575,7 @@ export function ArsredovisningK3PDF({
         <Text style={styles.sectionTitle}>Underskrifter</Text>
         <Text style={styles.paragraph}>
           {data.company.city ? `${data.company.city}, ` : ''}
-          {data.forvaltningsberattelse.report_date ?? 'årsredovisningens datum saknas'}
+          {dates.report ?? 'årsredovisningens datum saknas'}
         </Text>
         {data.signatures.length > 0 ? (
           data.signatures.map((sig, i) => (
@@ -605,11 +606,11 @@ export function ArsredovisningK3PDF({
         <PageChrome data={data} isDraft={isDraft} pageLabel="Fastställelseintyg" />
         <Text style={styles.sectionTitle}>Fastställelseintyg</Text>
         <Text style={styles.paragraph}>
-          <FaststallelseText data={data} />
+          <FaststallelseText data={data} dates={dates} />
         </Text>
         <Text style={styles.sectionTitle}>Stämmans beslut om resultatdisposition</Text>
         <Text style={styles.paragraph}>
-          {clean(data.forvaltningsberattelse.agm_result_disposition_decision) || 'Årsstämmans beslut har inte registrerats.'}
+          {dates.meeting ? clean(data.forvaltningsberattelse.agm_result_disposition_decision) : 'Beslutet behöver kontrolleras.'}
         </Text>
         <View style={styles.signatureLine}>
           <View style={styles.signatureSlot}>
@@ -619,7 +620,7 @@ export function ArsredovisningK3PDF({
         </View>
         <Text style={[styles.paragraph, { marginTop: 30, fontSize: 9, color: '#666' }]}>
           {data.company.city ? `${data.company.city}, ` : ''}
-          datum: {data.forvaltningsberattelse.certificate_signed_at?.slice(0, 10) ?? '____________________'}
+          datum: {dates.certificate ?? '____________________'}
         </Text>
       </Page>
     </Document>

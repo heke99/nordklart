@@ -1,3 +1,4 @@
+import type { ArsredovisningData } from './types'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { isSwedishHolidayISO } from '@/lib/tax/swedish-holidays'
 
@@ -102,4 +103,37 @@ export function annualDateError(
     return 'Kontrollera datumordningen för årsredovisningen, underskrifterna, stämman och intyget.'
   }
   return null
+}
+
+/** The certificate in a PDF is a statement of fact. Direct renderers and
+ * historical drafts must enforce the same chronology as finalization. */
+export function annualPdfDates(data: ArsredovisningData, isDraft: boolean, today = stockholmToday()) {
+  const fb = data.forvaltningsberattelse
+  const { period_start, period_end } = data.fiscal_period
+  const signedDays = data.signatures.flatMap(signer => {
+    const day = signer.status === 'signed' && validSignatureDay(signer.signed_at, period_end, today)
+    return day ? [day] : []
+  })
+  const report = fb.report_date ?? ''
+  const meeting = fb.agm_date ?? ''
+  const certificate = fb.certificate_signed_at ?? ''
+  const reportValid = report && isCalendarDate(report) && report > period_end && report <= today
+    && signedDays.every(day => report <= day)
+  const dateError = annualDateError(period_end, report, meeting, fb.agm_accounts_adopted === true,
+    certificate, signedDays, today)
+  const ready = Boolean(
+    !dateError && (reportValid || (!report && period_start < '2024-07-01'))
+    && signedDays.length > 0 && signedDays.length === data.signatures.length
+    && meeting && fb.agm_accounts_adopted === true && fb.agm_result_disposition_decision?.trim()
+    && certificate && fb.certificate_signer_name?.trim() && fb.certificate_signer_role?.trim(),
+  )
+  const problem = 'Fastställelseintyget kan inte bekräftas. ' +
+    (dateError ?? 'Kontrollera årsredovisningens datum, underskrifterna, stämmobeslutet och intygsuppgifterna.')
+  if (!isDraft && !ready) throw new Error(problem)
+  return {
+    report: reportValid ? report : null,
+    certificate: ready ? certificate : null,
+    meeting: ready ? meeting : null,
+    problem: ready ? null : problem,
+  }
 }

@@ -187,7 +187,11 @@ describe('ArsredovisningK3PDF', () => {
   it('renders as a FINAL document (isDraft=false) and as a draft with blockers', async () => {
     const data = makeMinimalK3Data()
 
-    const finalBuffer = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: false }))
+    const signed = validData()
+    const finalBuffer = await renderToBuffer(ArsredovisningK3PDF({
+      data: { ...data, signatures: signed.signatures, forvaltningsberattelse: signed.forvaltningsberattelse },
+      isDraft: false,
+    }))
     expect(finalBuffer.length).toBeGreaterThan(0)
 
     const draftBuffer = await renderToBuffer(

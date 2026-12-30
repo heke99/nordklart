@@ -1,5 +1,5 @@
 import { labelWithNotes } from './note-references'
-import { signatureCaption } from './annual-deadlines'
+import { annualPdfDates, signatureCaption } from './annual-deadlines'
 import { annualIntegrityProblems } from './k2-integrity'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import type { ArsredovisningData, EgenKapitalRow } from './types'
@@ -176,23 +176,18 @@ function PageChrome({
  * vid den ordinarie bolagsstämman…"). Until adoption is recorded the text says
  * so instead of asserting it.
  */
-export function FaststallelseText({ data }: { data: ArsredovisningData }) {
+export function FaststallelseText({ data, dates }: {
+  data: ArsredovisningData
+  dates: ReturnType<typeof annualPdfDates>
+}) {
   const role = clean(data.forvaltningsberattelse.certificate_signer_role) || '____________________'
   const company = clean(data.company.name)
-  const date = data.forvaltningsberattelse.agm_date ?? '____________________'
-  if (data.forvaltningsberattelse.agm_accounts_adopted !== true) {
-    return (
-      <>
-        Fastställelse på årsstämma har ännu inte registrerats. Intyget kan undertecknas
-        först när årsstämman har fastställt resultaträkningen och balansräkningen.
-      </>
-    )
-  }
+  if (dates.problem) return <>{dates.problem}</>
   return (
     <>
       Undertecknad {role} i {company} intygar att den här kopian av årsredovisningen
       överensstämmer med originalet, och att resultaträkningen och balansräkningen har
-      fastställts på årsstämma den {date}.
+      fastställts på årsstämma den {dates.meeting}.
     </>
   )
 }
@@ -244,6 +239,7 @@ export function ArsredovisningPDF({
     const problems = annualIntegrityProblems(data)
     if (problems.length) throw new Error(problems.map(problem => problem.message).join(' '))
   }
+  const dates = annualPdfDates(data, isDraft)
   const comparison = comparisonSource(data)
   const equityCols = equityColumns(data.forvaltningsberattelse.egen_kapital_changes)
   return (
@@ -423,7 +419,7 @@ export function ArsredovisningPDF({
         <Text style={styles.sectionTitle}>Underskrifter</Text>
         <Text style={styles.paragraph}>
           {data.company.city ? `${clean(data.company.city)}, ` : ''}
-          {data.forvaltningsberattelse.report_date ?? 'årsredovisningens datum saknas'}
+          {dates.report ?? 'årsredovisningens datum saknas'}
         </Text>
         {data.signatures.length > 0 ? (
           data.signatures.map((signature, index) => (
@@ -448,11 +444,11 @@ export function ArsredovisningPDF({
         <PageChrome data={data} isDraft={isDraft} pageLabel="Fastställelseintyg" />
         <Text style={styles.sectionTitle}>Fastställelseintyg</Text>
         <Text style={styles.paragraph}>
-          <FaststallelseText data={data} />
+          <FaststallelseText data={data} dates={dates} />
         </Text>
         <Text style={styles.sectionTitle}>Årsstämmans beslut om resultatdisposition</Text>
         <Text style={styles.paragraph}>
-          {clean(data.forvaltningsberattelse.agm_result_disposition_decision) || 'Årsstämmans beslut har inte registrerats.'}
+          {dates.meeting ? clean(data.forvaltningsberattelse.agm_result_disposition_decision) : 'Beslutet behöver kontrolleras.'}
         </Text>
         <View style={styles.signatureLine}>
           <View style={styles.signatureSlot}>
@@ -464,7 +460,7 @@ export function ArsredovisningPDF({
         </View>
         <Text style={[styles.paragraph, { marginTop: 30, fontSize: 9, color: '#666' }]}>
           {data.company.city ? `${clean(data.company.city)}, ` : ''}
-          datum: {data.forvaltningsberattelse.certificate_signed_at?.slice(0, 10) ?? '____________________'}
+          datum: {dates.certificate ?? '____________________'}
         </Text>
       </Page>
     </Document>
