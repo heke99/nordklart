@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med b7e4ad20
+
+309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F70 och F17. Bolagsval och åtkomst läses parallellt vid kundbyte och på startsidan när webbläsaren har ett bolags-ID. Databasens val avgör. Två räknare delas inom en serverrendering och kontrollen av om det finns bokförda verifikationer hämtar högst ett ID.
+
 ## 2026-12-30 — omprov till och med b49e54f6
 
 309 lokalt verifierade, 7 delvis verifierade och en blockerad. 8 återstår, varav en P0 och sju P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

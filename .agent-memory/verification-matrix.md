@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med b7e4ad20
+
+Bygget av b7e4ad20 skapade 365 av 365 sidor och rutter. 8 798 av 8 798 enhetsprov i 678 filer, typkontroll, ESLint på ändrade filer och projektkontroller passerade. 282 av 282 listprov, 12 av 12 kundbyten och sex av sex simulerade avbrott gav rätt resultat. Inget byte klarade tre sekunder. Fyra av fyra SIE-filer med 1 502 konton stämde. Bank- och AI-tjänster var inte konfigurerade lokalt. Inga nya migreringar, produktionsändringar, betalningar eller inlämningar.
+
 ## 2026-12-30 — omprov till och med b49e54f6
 
 Bygget av b49e54f6 skapade 365 av 365 sidor och rutter. 8 780 av 8 780 enhetsprov i 678 filer, typkontroll, ESLint på ändrade filer och projektkontroller passerade. 23 SIE-filer kontrollerades före och efter ändringen. Medianen för fyra upprepade exporter per version sjönk från 14,19 till 6,95 sekunder. Efter ändringen klarades 282 av 282 listkontroller och 12 av 12 kundbyten, men inget byte klarade tre sekunder. Bank- och AI-tjänster var inte konfigurerade lokalt. Inga nya migreringar, produktionsändringar, betalningar eller inlämningar.
