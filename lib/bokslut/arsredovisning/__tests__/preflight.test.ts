@@ -136,3 +136,27 @@ it('Å3/Å4 blocks a first year with an earlier year in the overview even withou
   })
   expect(runAnnualReportPreflight(data, lockedState).issues.map(i => i.code)).toContain('K2_COMPARATIVE_HISTORY')
 })
+
+describe('Å4 liquidation disclosure before finalization', () => {
+  it.each([
+    [undefined, 'LIQUIDATION_STATUS_REQUIRED'],
+    [null, 'LIQUIDATION_STATUS_REQUIRED'],
+    [true, 'LIQUIDATION_MANUAL_REVIEW'],
+  ] as const)('blocks status %s without guessing from the company name', (status, code) => {
+    const data = validData()
+    if (status === undefined) delete data.company.in_liquidation
+    else data.company.in_liquidation = status
+    const report = runAnnualReportPreflight(data, lockedState)
+    expect(report.preflight_status).toBe('failed')
+    expect(report.issues).toContainEqual(expect.objectContaining({
+      code, severity: 'blocking', scope: 'annual_report',
+      actions: [expect.objectContaining({ id: 'edit_narrative' })],
+    }))
+  })
+
+  it('accepts a confirmed negative response', () => {
+    const data = validData()
+    data.company.in_liquidation = false
+    expect(runAnnualReportPreflight(data, lockedState).preflight_status).toBe('passed')
+  })
+})

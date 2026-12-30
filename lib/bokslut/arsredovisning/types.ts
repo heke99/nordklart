@@ -82,6 +82,8 @@ export interface ArsredovisningData {
     city: string | null
     /** Historical legal name retained from SIE/registry source data. */
     prior_legal_name?: string | null
+    /** Explicit answer for this report. Omitted on historical snapshots. */
+    in_liquidation?: boolean | null
   }
   fiscal_period: {
     id: string

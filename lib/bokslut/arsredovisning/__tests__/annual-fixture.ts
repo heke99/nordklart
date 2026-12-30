@@ -17,7 +17,7 @@ export function validData({ unreclassifiedVat = false, tax = 0 } = {}): Arsredov
     ],
   }, null)
   return {
-    company: { name: 'Trafexa Nordic AB', org_number: '556855-4884', city: 'Linköping' },
+    company: { in_liquidation: false, name: 'Trafexa Nordic AB', org_number: '556855-4884', city: 'Linköping' },
     fiscal_period: {
       id: 'period',
       name: '2025',

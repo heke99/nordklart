@@ -77,6 +77,11 @@ const GENERIC: Record<string, StructuredErrorEntry> = {
     message_sv: 'Underlaget ändrades under färdigställandet. Läs in årsredovisningen igen och granska ändringarna.',
     message_en: 'The annual report changed during finalization. Reload and review it.',
   },
+  ANNUAL_REPORT_LIQUIDATION_CHECK_REQUIRED: {
+    httpStatus: 409,
+    message_sv: 'Kontrollera och spara uppgiften om likvidation för rätt år. Vid likvidation kan endast utkast skapas.',
+    message_en: 'Check and save the liquidation status for the selected year. Only drafts are available during liquidation.',
+  },
   ANNUAL_REPORT_ALREADY_FILED: {
     httpStatus: 409,
     message_sv: 'Årsredovisningen är redan inlämnad. Kontrollera inlämningsstatus innan du går vidare.',

@@ -90,6 +90,7 @@ export interface IxbrlArsredovisningInput {
   company: {
     name: string
     priorLegalName?: string | null
+    inLiquidation?: boolean | null
     /** Formatted with dash, e.g. "556999-9999". */
     orgNumber: string
     /** Säte (city) — used in underskrifter and allmänt om verksamheten. */

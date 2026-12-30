@@ -154,6 +154,7 @@ function AnnualPeriod() {
   const [reportLegalName, setReportLegalName] = useState('')
   const [reportRegisteredOffice, setReportRegisteredOffice] = useState('')
   const [priorLegalName, setPriorLegalName] = useState('')
+  const [liquidationEdit, setLiquidationEdit] = useState<boolean | null>()
   const [resultatdisposition, setResultatdisposition] = useState('')
   const [savedDescription, setSavedDescription] = useState('')
   const [savedImportantEvents, setSavedImportantEvents] = useState('')
@@ -197,14 +198,17 @@ function AnnualPeriod() {
   const [signerName, setSignerName] = useState('')
   const [signerRole, setSignerRole] = useState('Styrelseledamot')
 
-  const refreshAnnualReportState = useCallback(async () => {
+  const refreshAnnualReportState = useCallback(async (afterSave = false) => {
     if (!periodId) return
     const response = await fetch(
       `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning${companySuffix}`,
     )
     if (!response.ok) return
     const body = await response.json()
-    if (body?.data) setData(body.data as ArsredovisningData)
+    if (body?.data) {
+      setData(body.data as ArsredovisningData)
+      if (afterSave) setLiquidationEdit(undefined)
+    }
     setLifecycle((body?.lifecycle ?? null) as AnnualReportLifecycle | null)
   }, [periodId, companySuffix])
 
@@ -248,6 +252,7 @@ function AnnualPeriod() {
         setReportLegalName(d.company.name)
         setReportRegisteredOffice(d.company.city ?? '')
         setPriorLegalName(d.company.prior_legal_name ?? '')
+        setLiquidationEdit(undefined)
         setResultatdisposition(d.forvaltningsberattelse.resultatdisposition)
         setReportDate(d.forvaltningsberattelse.report_date ?? '')
         setSavedReportDate(d.forvaltningsberattelse.report_date ?? '')
@@ -303,7 +308,15 @@ function AnnualPeriod() {
     }
   }, [periodId, companySuffix])
 
+  // A legacy report has no answer. Only a saved, explicitly negative
+  // answer allows the ordinary finalization flow, regardless of purchase type.
+  const savedLiquidation = data?.company.in_liquidation ?? null
+  // An untouched field follows the latest server response, including changes
+  // by another editor. Explicit null clears the answer.
+  const inLiquidation = liquidationEdit === undefined ? savedLiquidation : liquidationEdit
+  const liquidationBlocksFinal = inLiquidation !== false || savedLiquidation !== false
   const hasUnsavedNarrative =
+    inLiquidation !== savedLiquidation ||
     description !== savedDescription ||
     assessment !== savedAssessment ||
     (chosenFramework !== undefined && chosenFramework !== data?.accounting_framework) ||
@@ -371,6 +384,7 @@ function AnnualPeriod() {
             report_legal_name: reportLegalName.trim() || null,
             report_registered_office: reportRegisteredOffice.trim() || null,
             prior_legal_name: priorLegalName.trim() || null,
+            ...(inLiquidation !== savedLiquidation && { in_liquidation: inLiquidation }),
             resultatdisposition,
             report_date: reportDate || null,
             agm_date: agmDate || null,
@@ -420,7 +434,7 @@ function AnnualPeriod() {
       setSavedParentOrgNr(parentOrgNr)
       setSavedParentCity(parentCity)
       setSavedAt(Date.now())
-      await refreshAnnualReportState()
+      await refreshAnnualReportState(true)
     } catch (err) {
       toast({
         title: 'Kunde inte spara texten',
@@ -444,6 +458,8 @@ function AnnualPeriod() {
     reportLegalName,
     reportRegisteredOffice,
     priorLegalName,
+    inLiquidation,
+    savedLiquidation,
     resultatdisposition,
     reportDate,
     agmDate,
@@ -547,7 +563,7 @@ function AnnualPeriod() {
   }, [periodId, companySuffix, signerName, signerRole, refreshAnnualReportState, toast])
 
   const handleFinalize = useCallback(async () => {
-    if (!periodId || hasUnsavedNarrative) return
+    if (!periodId || hasUnsavedNarrative || savingNarrative || liquidationBlocksFinal) return
     setFinalizing(true)
     try {
       const res = await fetch(
@@ -576,7 +592,7 @@ function AnnualPeriod() {
     } finally {
       setFinalizing(false)
     }
-  }, [periodId, companySuffix, hasUnsavedNarrative, lifecycle, toast])
+  }, [periodId, companySuffix, hasUnsavedNarrative, savingNarrative, liquidationBlocksFinal, lifecycle, toast])
 
   const handleCreateNewVersion = useCallback(async () => {
     if (!periodId) return
@@ -1014,6 +1030,31 @@ function AnnualPeriod() {
             </div>
           )}
           <fieldset disabled={lifecycle?.annual_report_locked} className="space-y-4 disabled:opacity-70">
+          <div className="grid gap-1 text-sm">
+            <Label htmlFor="ar-in-liquidation">Är bolaget i likvidation?</Label>
+            <select
+              id="ar-in-liquidation"
+              className="rounded border bg-background p-2"
+              value={String(inLiquidation ?? '')}
+              disabled={savingNarrative || lifecycle?.annual_report_locked}
+              onChange={event => {
+                const answer = event.target.value === '' ? null : event.target.value === 'true'
+                setLiquidationEdit(answer === savedLiquidation ? undefined : answer)
+              }}
+              aria-describedby="ar-liquidation-help"
+            >
+              <option value="">Ej angivet</option>
+              <option value="false">Nej</option>
+              <option value="true">Ja</option>
+            </select>
+            <p id="ar-liquidation-help" aria-live="polite">
+              {inLiquidation === true
+                ? 'Vid likvidation gäller särskilda redovisningsregler. Nordklart ger endast utkast. Färdigställ årsredovisningen med likvidatorn utanför Nordklart.'
+                : inLiquidation === null
+                  ? 'För en slutversion behöver du ange om bolaget är i likvidation och spara svaret.'
+                  : 'Svaret gäller årsredovisningen för det valda räkenskapsåret.'}
+            </p>
+          </div>
           <label className="grid gap-1 text-sm">Regelverk för detta räkenskapsår
             <select className="rounded border bg-background p-2" value={chosenFramework ?? data.accounting_framework}
               onChange={event => setChosenFramework(event.target.value === 'k3' ? 'k3' : 'k2')}>
@@ -1343,12 +1384,16 @@ function AnnualPeriod() {
       <Card id="annual-report-signatures">
         <CardHeader>
           <CardTitle className="text-base">Underskrifter</CardTitle>
+          {inLiquidation === true ? (
+            <p className="text-sm">Samordna underskrifterna med likvidatorn utanför Nordklart.</p>
+          ) : (
           <p className="text-sm text-muted-foreground">
             Lägg till alla styrelseledamöter och eventuell VD. Registrera verklig underskriftsdag för
             pappersoriginal. Ett elektroniskt original kräver avancerade elektroniska underskrifter enligt
             ÅRL 2 kap. 7 §. BankID-godkännandet här dokumenterar identitet och tidpunkt. Det styrker
             inte i sig att originalet har undertecknats med en avancerad elektronisk underskrift.
           </p>
+          )}
           {!lifecycle?.annual_report_locked && lifecycle?.versions?.length ? (
             <p className="text-sm font-medium">
               Du arbetar i ett nytt utkast. Version {lifecycle.versions[0].version_number} finns i historiken.
@@ -1390,7 +1435,7 @@ function AnnualPeriod() {
                     <Button
                       size="sm"
                       onClick={() => setBankIdSignFor(sig)}
-                      disabled={lifecycle?.annual_report_locked || hasUnsavedNarrative}
+                      disabled={lifecycle?.annual_report_locked || hasUnsavedNarrative || inLiquidation === true}
                     >
                       Godkänn med BankID
                     </Button>
@@ -1398,7 +1443,7 @@ function AnnualPeriod() {
                       size="sm"
                       variant="outline"
                       onClick={() => void handleMarkSigned(sig)}
-                      disabled={lifecycle?.annual_report_locked || hasUnsavedNarrative}
+                      disabled={lifecycle?.annual_report_locked || hasUnsavedNarrative || inLiquidation === true}
                     >
                       Markera som signerad
                     </Button>
@@ -1444,7 +1489,7 @@ function AnnualPeriod() {
               }}
             />
           )}
-          <div className="flex flex-wrap gap-2 items-end pt-2">
+          {inLiquidation !== true && <div className="flex flex-wrap gap-2 items-end pt-2">
             <div className="space-y-1">
               <Label htmlFor="signer-role" className="text-xs">
                 Roll
@@ -1481,7 +1526,7 @@ function AnnualPeriod() {
             >
               <Plus className="mr-1 h-4 w-4" /> Lägg till
             </Button>
-          </div>
+          </div>}
         </CardContent>
       </Card>
 
@@ -1702,6 +1747,11 @@ function AnnualPeriod() {
             stängd och samtliga dokument-, underskrifts-, jämförelse- och iXBRL-kontroller
             är godkända.
           </p>
+          {!lifecycle?.annual_report_locked && liquidationBlocksFinal && (
+            <p>{inLiquidation === true
+              ? 'Vid likvidation kan du enbart hämta utkast. Kontakta likvidatorn för att färdigställa årsredovisningen.'
+              : <a className="underline" href="#ar-in-liquidation">Ange och spara svaret på frågan om likvidation före färdigställandet.</a>}</p>
+          )}
           <div className="flex flex-wrap gap-3">
             <Button variant="outline" asChild>
               <Link href={pdfUrl} target="_blank" rel="noopener noreferrer">
@@ -1733,6 +1783,8 @@ function AnnualPeriod() {
                 onClick={handleFinalize}
                 disabled={
                   finalizing ||
+                  savingNarrative ||
+                  liquidationBlocksFinal ||
                   hasUnsavedNarrative ||
                   (lifecycle?.preflight.blocking_issue_count ?? 1) > 0
                 }

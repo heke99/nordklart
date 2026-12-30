@@ -512,6 +512,7 @@ export async function buildArsredovisningData(
       org_number: orgNumber,
       city,
       prior_legal_name: persistedPriorLegalName ?? null,
+      in_liquidation: narrative?.in_liquidation ?? null,
     },
     fiscal_period: {
       id: period.id,

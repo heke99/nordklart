@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
+import { renderToBuffer } from '@react-pdf/renderer'
+import { ArsredovisningPDF } from '../../arsredovisning/arsredovisning-pdf'
 import { GET as pdf } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf/route'
 import { buildK2EquityRollforward } from '../../arsredovisning/equity-rollforward'
 import { validData } from '../../arsredovisning/__tests__/annual-fixture'
@@ -308,4 +310,70 @@ it.each([5000, -5000])('Å4 never identifies an unexplained share capital change
   const row = draft.match(/<tr[^>]*>[\s\S]*?<\/tr>/g)?.find(r => r.includes('Ej klassificerad förändring'))
   expect(row?.match(/<td class="num">-?5 000<\/td>/g)).toEqual(Array(2).fill(`<td class="num">${delta < 0 ? '-' : ''}5 000</td>`))
   expect(runPreflightChecks(input).errors.map(e => e.code)).toContain('K2_SHARE_CAPITAL_MOVEMENT')
+})
+
+it.each([true, false, null, undefined])('Å4 declares liquidation only when confirmed on all three draft covers (%s)', async status => {
+  const report = validData()
+  report.fiscal_period = periods[0]
+  if (status === undefined) delete report.company.in_liquidation
+  else report.company.in_liquidation = status
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  const read = async (handler: typeof GET, source: string) => {
+    rpc.mockResolvedValueOnce({ data: [{ allowed: true, access_source: source }] })
+    loadReport.mockResolvedValueOnce(report)
+    const result = await handler(new Request('http://localhost/annual'), { params: Promise.resolve({ id: '2025' }) })
+    expect(result.status).toBe(200)
+    expect(result.headers.get('X-Annual-Report-Status')).toBe('draft')
+    return result
+  }
+
+  const xhtml = await (await read(GET, 'one_time_purchase')).text()
+  const cover = xhtml.slice(xhtml.indexOf('id="ar-page-1"'), xhtml.indexOf('id="ar-page-2"'))
+  expect.soft(cover.includes('<p>Bolaget är i likvidation.</p>')).toBe(status === true)
+  expect.soft(xhtml.match(/Bolaget är i likvidation\./g) ?? []).toHaveLength(status === true ? 1 : 0)
+  expect.soft(xhtml).not.toMatch(/<ix:[^>]*name="[^"]*likvidation/i)
+  for (const framework of ['k2', 'k3'] as const) {
+    report.accounting_framework = framework
+    const input = Buffer.from(await (await read(pdf, 'feature_entitlement')).arrayBuffer())
+    const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-f', '1', '-l', '1', '-', '-'], { input, encoding: 'utf8' })
+      .replace(/\s+/g, ' ')
+    const identity = text.split('Kvarvarande blockerare')[0]
+    expect(identity).toContain(report.company.org_number)
+    expect.soft(identity.match(/Bolaget är i likvidation\./g) ?? [], framework).toHaveLength(status === true ? 1 : 0)
+  }
+})
+
+it.each([true, false, null, undefined])('Å4 requires a confirmed no for final K2 PDF and iXBRL (%s)', async status => {
+  const report = validData()
+  if (status === undefined) delete report.company.in_liquidation
+  else report.company.in_liquidation = status
+  const firstYear = {
+    from(table: string) {
+      // This signed report covers the first fiscal year with no comparative period.
+      const query = db.from(table)
+      return Object.assign(query, { single: () => ({ data: report.fiscal_period }) })
+    },
+  }
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  signatures.mockResolvedValueOnce(report.signatures.map(s => ({ ...s, signer_name: s.name })))
+  const input = await buildIxbrlInput(firstYear as never, 'company', report.fiscal_period.id, {
+    annualReport: report, todayIso: '2026-06-01',
+  })
+  const pdfDocument = () => ArsredovisningPDF({ data: report, isDraft: false })
+  const digitalDocument = () => generateK2IxbrlDocument(input, { isDraft: false }).xhtml
+  const codes = runPreflightChecks(input, '2026-06-01').errors.map(error => error.code)
+  if (status !== false) {
+    expect(codes).toEqual([status === true ? 'LIQUIDATION_MANUAL_REVIEW' : 'LIQUIDATION_STATUS_REQUIRED'])
+    expect(pdfDocument).toThrow(/likvidation/i)
+    expect(digitalDocument).toThrow(/likvidation/i)
+    return
+  }
+  expect(codes).toEqual([])
+  const xhtml = digitalDocument()
+  const bytes = await renderToBuffer(pdfDocument())
+  const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: bytes, encoding: 'utf8' })
+  for (const output of [text, xhtml]) {
+    expect(output).toContain('Fastställelseintyg')
+    expect(output).not.toMatch(/likvidation|UTKAST/i)
+  }
 })

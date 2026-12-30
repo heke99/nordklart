@@ -124,6 +124,23 @@ const subscription = {
   price: 999, currency: 'SEK', stripeReady: true, productType: 'subscription' as const, billingInterval: 'month',
 }
 
+it('Å4 discloses draft-only liquidation support before purchase, subscription and plan change', () => {
+  const company = { companyEntity: 'aktiebolag', companyFramework: 'k2' }
+  const plan = { ...company, plans: [subscription] }
+  for (const [html, action] of [
+    [offer(company), 'Köp bokslut'],
+    [offer(plan), 'Välj plan'],
+    [offer({ ...plan, hasActiveBaseSubscription: true, hasBaseCommercialAccess: true,
+      activeSubscriptionId: 'current', activePlanVersionId: 'old' }), 'Begär planbyte'],
+  ]) {
+    expect(html).toMatch(/Vid likvidation[^.]*endast utkast.*likvidatorn utanför Nordklart/)
+    expect(html.indexOf('Vid likvidation')).toBeLessThan(html.indexOf(action))
+  }
+  for (const plans of [undefined, [subscription]]) {
+    expect(offer({ companyEntity: 'enskild_firma', ...(plans && { plans }) })).not.toContain('likvidatorn')
+  }
+})
+
 it.each([false, true])('Å3 explains K3 limits before subscription or plan change (active=%s)', active => {
   const ui = offer({ plans: [subscription], companyEntity: 'aktiebolag', companyFramework: 'k3',
     hasActiveBaseSubscription: active, hasBaseCommercialAccess: active, activePlanVersionId: active ? 'old' : null,

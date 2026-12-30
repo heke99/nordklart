@@ -261,6 +261,9 @@ export function ArsredovisningPDF({
             <Text style={styles.paragraph}>Tidigare företagsnamn: {clean(data.company.prior_legal_name)}</Text>
           ) : null}
           {data.company.city ? <Text style={styles.paragraph}>Säte: {clean(data.company.city)}</Text> : null}
+          {data.company.in_liquidation === true ? (
+            <Text style={styles.paragraph}>Bolaget är i likvidation.</Text>
+          ) : null}
           {isDraft && draftBlockers.length > 0 ? (
             <View style={{ marginTop: 40 }}>
               <Text style={styles.sectionTitle}>Kvarvarande blockerare</Text>

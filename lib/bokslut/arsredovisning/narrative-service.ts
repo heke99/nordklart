@@ -12,6 +12,8 @@ export interface NarrativeOverrides {
   report_legal_name: string | null
   report_registered_office: string | null
   prior_legal_name: string | null
+  /** null means the liquidation status has not been confirmed for this year. */
+  in_liquidation?: boolean | null
   resultatdisposition: string | null
   /** ISO date of the AGM (årsstämma) where the årsredovisning was adopted.
    *  Populates the fastställelseintyg date blank — without it the PDF
@@ -60,6 +62,7 @@ export interface NarrativeRow {
   report_legal_name: string | null
   report_registered_office: string | null
   prior_legal_name: string | null
+  in_liquidation?: boolean | null
   resultatdisposition: string | null
   report_date?: string | null
   agm_date: string | null
@@ -83,7 +86,7 @@ const TABLE = 'arsredovisning_narratives'
 // of API responses. GDPR Art.25.2 / ISO A.8.3 data-minimization: callers
 // only need the narrative content + last-updated timestamp.
 const NARRATIVE_API_COLUMNS =
-  'id, company_id, fiscal_period_id, description, important_events, turnover_comment, framework_assessment, report_framework, framework_version, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, resultatdisposition, report_date, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
+  'id, company_id, fiscal_period_id, description, important_events, turnover_comment, framework_assessment, report_framework, framework_version, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, in_liquidation, resultatdisposition, report_date, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
 
 /**
  * Load persisted narrative overrides for a fiscal period. Returns null when
@@ -161,6 +164,8 @@ export async function upsertNarrative(
         : existing?.report_registered_office ?? null,
     prior_legal_name:
       input.prior_legal_name !== undefined ? input.prior_legal_name : existing?.prior_legal_name ?? null,
+    // Omit when untouched so another editor's answer cannot be overwritten.
+    ...(input.in_liquidation !== undefined && { in_liquidation: input.in_liquidation }),
     resultatdisposition:
       input.resultatdisposition !== undefined
         ? input.resultatdisposition

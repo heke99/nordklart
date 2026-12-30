@@ -64,7 +64,7 @@ const fb = {
   certificate_signed_at: '2026-05-20',
 }
 const data = {
-  company: { name: 'Exempel AB', org_number: '556677-8899', city: 'Lund' },
+  company: { in_liquidation: false, name: 'Exempel AB', org_number: '556677-8899', city: 'Lund' },
   fiscal_period: period,
   accounting_framework: 'k2',
   framework_version: 'previous',

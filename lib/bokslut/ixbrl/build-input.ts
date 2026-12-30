@@ -401,6 +401,7 @@ export async function buildIxbrlInput(
     company: {
       name: normalizeAnnualReportText(pdfData.company.name),
       priorLegalName: normalizeAnnualReportText(pdfData.company.prior_legal_name).trim() || null,
+      inLiquidation: pdfData.company.in_liquidation ?? null,
       orgNumber: pdfData.company.org_number,
       city,
     },

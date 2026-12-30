@@ -35,7 +35,8 @@ export function purchaseFramework(rows: unknown, companyDefault: unknown): 'k2' 
 }
 
 export const annualReportScope =
-  'För aktiebolag prövas rätten att använda K2 för varje räkenskapsår. K3 är endast ett utkast och måste färdigställas och lämnas in utanför Nordklart.'
+  'För aktiebolag prövas rätten att använda K2 för varje räkenskapsår. K3 är endast ett utkast och måste färdigställas och lämnas in utanför Nordklart. ' +
+  'Vid likvidation ger Nordklart endast utkast. Färdigställ årsredovisningen med likvidatorn utanför Nordklart.'
 
 export function yearEndDescription(entity?: string | null) {
   if (entity === 'aktiebolag') return 'Ladda upp SIE och förbered bokslut och INK2. ' + annualReportScope

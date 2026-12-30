@@ -44,6 +44,7 @@ const PostSchema = z.object({
   report_legal_name: sanitizedText(200).nullable().optional(),
   report_registered_office: sanitizedText(100).nullable().optional(),
   prior_legal_name: sanitizedText(200).nullable().optional(),
+  in_liquidation: z.boolean().nullable().optional(),
   resultatdisposition: sanitizedText(2000).nullable().optional(),
   // ISO YYYY-MM-DD per the DATE column; null clears it. Validate as a
   // real calendar date (not just regex) so '2024-13-99' returns 400 from

@@ -29,6 +29,7 @@ function makeMinimalK3Data(): ArsredovisningData {
       name: 'Testbolaget AB',
       org_number: '556677-8899',
       city: 'Stockholm',
+      in_liquidation: false,
     },
     fiscal_period: {
       id: 'fp1',
@@ -140,6 +141,16 @@ function makeMinimalK3Data(): ArsredovisningData {
 }
 
 describe('ArsredovisningK3PDF', () => {
+  it.each([true, null, undefined])('blocks a final K3 PDF when liquidation is confirmed or unknown (%s)', status => {
+    const data = makeMinimalK3Data()
+    const signed = validData()
+    data.signatures = signed.signatures
+    data.forvaltningsberattelse = signed.forvaltningsberattelse
+    if (status === undefined) delete data.company.in_liquidation
+    else data.company.in_liquidation = status
+    expect(() => ArsredovisningK3PDF({ data, isDraft: false })).toThrow(/likvidation/i)
+  })
+
   it.skipIf(!existsSync('/usr/bin/pdftotext'))('keeps the previous legal name and signed amounts in the K3 draft', async () => {
     const data = makeMinimalK3Data()
     data.company.prior_legal_name = 'Fo\u0308rr & Nu AB'
@@ -208,6 +219,11 @@ describe('ArsredovisningK3PDF', () => {
       isDraft: false,
     }))
     expect(finalBuffer.length).toBeGreaterThan(0)
+    if (existsSync('/usr/bin/pdftotext')) {
+      const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: finalBuffer, encoding: 'utf8' })
+      expect(text).toContain('Fastställelseintyg')
+      expect(text).not.toMatch(/likvidation|UTKAST/i)
+    }
 
     const draftBuffer = await renderToBuffer(
       ArsredovisningK3PDF({

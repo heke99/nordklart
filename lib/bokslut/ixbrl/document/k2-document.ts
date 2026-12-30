@@ -289,6 +289,7 @@ export function generateK2IxbrlDocument(
                 ? '<br/>Säte: ' + writer.textPlain('ForetagetsSate', 'period0', input.company.city)
                 : ''),
           ),
+          ...(input.company.inLiquidation === true ? [el('p', {}, 'Bolaget är i likvidation.')] : []),
           el('h1', {}, `Årsredovisning för räkenskapsåret ${escapeText(fmtRange(input.period.start, input.period.end))}`),
           el(
             'p',

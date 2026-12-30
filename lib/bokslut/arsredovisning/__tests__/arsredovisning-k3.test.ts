@@ -49,6 +49,7 @@ interface ChainableMock {
 
 function makeSupabase(opts: {
   accountingFramework: 'k2' | 'k3' | null
+  liquidation?: boolean | null
   savedFramework?: 'k2' | 'k3'
   entityType?: string
   agmDate?: string | null
@@ -118,8 +119,9 @@ function makeSupabase(opts: {
             eq: () => ({
               maybeSingle: () =>
                 Promise.resolve({
-                  data: opts.agmDate || opts.savedFramework
+                  data: opts.agmDate || opts.savedFramework || opts.liquidation !== undefined
                     ? {
+                        in_liquidation: opts.liquidation,
                         report_framework: opts.savedFramework,
                         framework_version: opts.savedFramework ? 'previous' : null,
                         agm_date: opts.agmDate,
@@ -504,8 +506,14 @@ it('Å4 distinguishes a failed consent lookup from absent signer verification', 
   await expect(buildArsredovisningData(db as never,'co1','fp1')).rejects.toThrow('kontroll av undertecknare')
 })
 
+it.each([true, false, null, undefined])('Å4 preserves the liquidation answer for the chosen report (%s)', async liquidation => {
+  const db = makeSupabase({ accountingFramework: 'k3', liquidation })
+  const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
+  expect(data.company.in_liquidation).toBe(liquidation ?? null)
+})
+
 it('Å4 links manual K3 account notes in statement order and preserves unrelated annotations', async () => {
-  const db = makeSupabase({ accountingFramework: 'k3', annotations: [
+  const db = makeSupabase({ accountingFramework: 'k3', liquidation: false, annotations: [
     { target_type: 'account', target_id: '1930', annotation_text: 'Separat bankupplysning.' },
     { target_type: 'journal_entry', target_id: '1930', annotation_text: 'Verifikation med samma nummer.' },
     { target_type: 'account', target_id: '3001', annotation_text: 'Upplysning om försäljningen.' },

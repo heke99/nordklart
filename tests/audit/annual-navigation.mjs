@@ -84,6 +84,8 @@ try {
     const errors = [], saves = [], narrativeSaves = []
     const extended = { ...periods[1], period_start: '2025-07-01', period_end: '2026-12-31' }
     let testTransition = false
+    let testLiquidation = false
+    let liquidation
     page.on('pageerror', (err) => {
       errors.push(err.message)
       console.error(err.message)
@@ -101,8 +103,9 @@ try {
       if (!url.pathname.startsWith('/api/bookkeeping/fiscal-periods')) return route.abort()
       assert.equal(url.searchParams.get('company_id'), 'client')
       if (url.pathname.endsWith('/fiscal-periods')) return route.fulfill({ json: { data: testTransition ? [extended] : periods } })
-      if (testTransition && url.pathname.endsWith('/narrative')) {
+      if ((testTransition || testLiquidation) && url.pathname.endsWith('/narrative')) {
         narrativeSaves.push(req.postDataJSON())
+        if (testLiquidation && Object.hasOwn(narrativeSaves.at(-1), 'in_liquidation')) liquidation = narrativeSaves.at(-1).in_liquidation
         return route.fulfill({ json: { data: narrativeSaves.at(-1) } })
       }
       if (url.pathname.endsWith('/comparatives')) {
@@ -124,6 +127,11 @@ try {
         },
       }
       const data = testTransition ? { ...report(extended), accounting_framework: 'k3' } : report(period)
+      if (testLiquidation) {
+        // Even a stale "passed" from the API must not enable an unconfirmed draft.
+        lifecycle.preflight = { preflight_status: 'passed', blocking_issue_count: 0, issues: [] }
+        data.company.in_liquidation = liquidation
+      }
       return route.fulfill({ json: { data, lifecycle } })
     })
     const selector = page.getByRole('combobox', { name: 'Räkenskapsår', exact: true })
@@ -179,6 +187,49 @@ try {
     )
     assert.deepEqual(errors, [])
     console.log('F79 PASS', width, 'automatic, change, back, reload, direct, all three review actions')
+    testLiquidation = true
+    await page.reload()
+    await check(2025)
+    const choice = page.getByRole('combobox', { name: 'Är bolaget i likvidation?' })
+    const saveText = page.getByRole('button', { name: 'Spara texten' })
+    const finalize = page.getByRole('button', { name: 'Färdigställ årsredovisning' })
+    assert.equal(await choice.count(), 1)
+    assert.equal(await choice.inputValue(), '')
+    assert(await saveText.isDisabled())
+    assert(await finalize.isDisabled())
+    for (const [key, answer] of [['ArrowDown', false], ['End', true], ['Home', null]]) {
+      await choice.press(key)
+      assert.equal(await choice.inputValue(), String(answer ?? ''))
+      assert(await finalize.isDisabled())
+      const refreshed = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/arsredovisning'))
+      await saveText.press('Enter')
+      await refreshed
+      await page.getByText('Sparat', {exact:true}).waitFor()
+      assert.equal(narrativeSaves.at(-1).in_liquidation, answer)
+      assert.equal(await finalize.isEnabled(), answer === false)
+      await page.reload()
+      await check(2025)
+      assert.equal(await choice.inputValue(), String(answer ?? ''))
+      assert(await saveText.isDisabled())
+      assert.equal(await finalize.isEnabled(), answer === false)
+      if (answer === true) {
+        assert.match(await page.locator('#annual-report-narrative').innerText(), /likvidator/i)
+        assert.equal(await page.getByRole('link', {name:'Ladda ner PDF-utkast'}).count(), 1)
+      }
+    }
+    assert.deepEqual(narrativeSaves.map(item => item.in_liquidation), [false, true, null])
+    console.log('Å4 PASS', width, 'legacy, no, yes, clear, save and reload, draft access')
+    // A second editor confirms liquidation while this page still has no answer.
+    liquidation = true
+    await page.locator('#ar-description').fill('Uppdaterad verksamhet')
+    const reread = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/arsredovisning'))
+    await saveText.press('Enter')
+    await reread
+    assert(!Object.hasOwn(narrativeSaves.at(-1), 'in_liquidation'))
+    await page.waitForFunction(() => document.getElementById('ar-in-liquidation')?.value === 'true')
+    assert(await finalize.isDisabled())
+    console.log('Å4 PASS', width, 'unrelated save preserved concurrent answer')
+    testLiquidation = false
     // A company starting directly in K3 has no previously saved K2 answers.
     testTransition = true
     await page.goto(base + '&period=fy2025')

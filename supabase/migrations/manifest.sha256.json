@@ -2886,6 +2886,11 @@
       "file": "20261230113500_duplicate_checkout_refunds.sql",
       "version": "20261230113500",
       "sha256": "331b41107745ef3b9e23f1435fa448964a0c15fc68511a01e42a606a6e0729dd"
+    },
+    {
+      "file": "20261230191041_annual_report_liquidation.sql",
+      "version": "20261230191041",
+      "sha256": "3f9b992048e73c5997a7b8f004d2d3047d91ed112317ca65278506c21bb4e815"
     }
   ]
 }

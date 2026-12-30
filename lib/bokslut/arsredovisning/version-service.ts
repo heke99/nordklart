@@ -331,6 +331,7 @@ export async function finalizeAnnualReport(
       throw reportConflict('ANNUAL_REPORT_LOCKED_CREATE_NEW_VERSION_REQUIRED')
     }
     if (versionError?.message === 'ANNUAL_REPORT_DOCUMENT_CHANGED_DURING_FINALIZATION'
+        || versionError?.message === 'ANNUAL_REPORT_LIQUIDATION_CHECK_REQUIRED'
         || versionError?.message === 'ANNUAL_REPORT_ALREADY_FILED') {
       throw reportConflict(versionError.message)
     }

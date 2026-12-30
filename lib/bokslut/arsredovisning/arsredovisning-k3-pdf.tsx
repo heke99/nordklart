@@ -1,3 +1,4 @@
+import { liquidationProblem } from './k2-integrity'
 import { managementEvents } from './management-events'
 import { overviewCells } from './overview'
 import { labelWithNotes } from './note-references'
@@ -214,6 +215,10 @@ export function ArsredovisningK3PDF({
   isDraft?: boolean
   draftBlockers?: string[]
 }) {
+  if (!isDraft) {
+    const problem = liquidationProblem(data)
+    if (problem) throw new Error(problem.message)
+  }
   const events = managementEvents(data.forvaltningsberattelse)
   const dates = annualPdfDates(data, isDraft)
   return (
@@ -235,6 +240,9 @@ export function ArsredovisningK3PDF({
           {data.company.city && (
             <Text style={styles.paragraph}>Säte: {clean(data.company.city)}</Text>
           )}
+          {data.company.in_liquidation === true ? (
+            <Text style={styles.paragraph}>Bolaget är i likvidation.</Text>
+          ) : null}
           {isDraft && draftBlockers.length > 0 ? (
             <View style={{ marginTop: 40 }}>
               <Text style={styles.sectionTitle}>Kvarvarande blockerare</Text>

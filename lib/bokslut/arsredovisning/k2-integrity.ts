@@ -119,10 +119,26 @@ function periodLabelProblems(rows: { year: string }[]): Problem[] {
   return []
 }
 
+// ÅRL 2 kap. 5 §. The ordinary board/CEO signing workflow does not
+// cover a liquidator. Do not silently treat an old snapshot as a "no".
+export function liquidationProblem(data: ArsredovisningData): Problem | null {
+  if (data.company.in_liquidation === false) return null
+  if (data.company.in_liquidation === true) return {
+    code: 'LIQUIDATION_MANUAL_REVIEW',
+    message: 'Vid likvidation kan endast utkast skapas. Låt likvidatorn granska redovisningen och underskrifterna.',
+  }
+  return {
+    code: 'LIQUIDATION_STATUS_REQUIRED',
+    message: 'Ange om bolaget är i likvidation och spara svaret innan årsredovisningen färdigställs.',
+  }
+}
+
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
   const rows = data.forvaltningsberattelse.flerarsoversikt
   const problems: Problem[] = annotationProblems(data.noter)
+  const liquidation = liquidationProblem(data)
+  if (liquidation) problems.push(liquidation)
   if (!disclosureText(data.forvaltningsberattelse.resultatdisposition)) {
     problems.push({ code: 'ACC-DISP', message: 'Styrelsens förslag till resultatdisposition saknas.' })
   }

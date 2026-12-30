@@ -74,11 +74,12 @@ const checks = (d) => [
   d?.long_term_debt_over_five_years,
   d?.securities_pledged === fields.securities,
   d?.contingent_liabilities === fields.contingent,
+  d?.in_liquidation,
 ]
-const expected = [true, true, true, true, true, true, 12345.67, true, true]
+const expected = [true, true, true, true, true, true, 12345.67, true, true, false]
 const narrativeState = () =>
   list(
-    `select json_build_array(description='${fields.description}',important_events='${fields.events}',events_after_balance_sheet='${fields['after-balance']}',resultatdisposition='${fields.rd}',report_registered_office='${fields['registered-office']}',agm_date='2026-03-16',long_term_debt_over_five_years,securities_pledged='${fields.securities}',contingent_liabilities='${fields.contingent}') from ${narr} where ${where}`,
+    `select json_build_array(description='${fields.description}',important_events='${fields.events}',events_after_balance_sheet='${fields['after-balance']}',resultatdisposition='${fields.rd}',report_registered_office='${fields['registered-office']}',agm_date='2026-03-16',long_term_debt_over_five_years,securities_pledged='${fields.securities}',contingent_liabilities='${fields.contingent}',in_liquidation) from ${narr} where ${where}`,
   )
 const record = 'ARLAB Årsredovisning prov av debetsaldo'
 const safe = () =>
@@ -317,6 +318,7 @@ await suite(
         compare('Kontrollknappen rullar till relevant avsnitt, ' + name, found, true)
       }
       for (const [id, value] of Object.entries(fields)) await field(id).fill(value)
+      await field('in-liquidation').selectOption('false')
       compare(
         'Ändringar indikeras och går att spara',
         [
@@ -337,7 +339,7 @@ await suite(
       )
       await field('ltd').fill(fields.ltd)
       const result = await press(
-        'Spara texten med svenskt decimalkomma och nio fält',
+        'Spara texten med svenskt decimalkomma och likvidationsbesked',
         form,
         save,
         (r) => [r.http, ...checks(r.json?.data)],
