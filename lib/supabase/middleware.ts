@@ -208,9 +208,14 @@ export async function updateSession(request: NextRequest) {
 
   // Resolved once per request: the MFA gate and the company context below both
   // need it, and each resolution is two round trips.
+  const cookieCompanyId = request.cookies.get('nordklart-company-id')?.value
+  const switchPath = (pathname === '/agency/clients/switch' && request.method === 'POST')
+    || (pathname === '/app' && request.method === 'GET')
+  const hint = switchPath && cookieCompanyId &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(cookieCompanyId) ? cookieCompanyId : undefined
   let resolvedCompany: Awaited<ReturnType<typeof resolveCompanyForMiddleware>> | null = null
   const getResolvedCompany = async () =>
-    (resolvedCompany ??= await resolveCompanyForMiddleware(supabase, user.id).catch(() => null))
+    (resolvedCompany ??= await resolveCompanyForMiddleware(supabase, user.id, hint).catch(() => null))
   function companyUnavailable() {
     return new NextResponse('Bolagsvalet kunde inte bekräftas. Försök igen om en stund.', {
       status: 503,
@@ -298,7 +303,6 @@ export async function updateSession(request: NextRequest) {
   supabaseResponse.headers.set('x-pathname', pathname)
 
   // Company context resolution
-  const cookieCompanyId = request.cookies.get('nordklart-company-id')?.value
   const selection = await getResolvedCompany()
   if (!selection) return companyUnavailable()
   const { companyId, locale: dbLocale } = selection
@@ -415,7 +419,14 @@ export async function updateSession(request: NextRequest) {
 async function resolveCompanyForMiddleware(
   supabase: ReturnType<typeof createServerClient>,
   userId: string,
+  hint?: string,
 ): Promise<{ companyId: string | null; locale: string | null } | null> {
+  // Start the user's normal access read early. Only the stored selection
+  // determines which response counts. A stale hint can fail independently.
+  const readAccess = async (id: string) => supabase.rpc('resolve_company_access', {
+    p_company_id: id,
+  }, { get: true })
+  const hinted = hint ? readAccess(hint).catch(() => null) : null
   const { data: prefs, error: preferenceError } = await supabase
     .from('user_preferences')
     .select('active_company_id, locale')
@@ -433,9 +444,10 @@ async function resolveCompanyForMiddleware(
   // relying on RLS alone: a company member can legitimately read fellow
   // members through RLS, which would otherwise make maybeSingle unsafe.
   if (prefs?.active_company_id) {
-    const { data: access, error } = await supabase.rpc('resolve_company_access', {
-      p_company_id: prefs.active_company_id,
-    }, { get: true })
+    const result = await (hinted && prefs.active_company_id === hint
+      ? hinted : readAccess(prefs.active_company_id))
+    if (!result) return null
+    const { data: access, error } = result
     const row = Array.isArray(access) ? access[0] as { can_read?: boolean } | undefined : undefined
     if (error && !['PGRST202', '42883'].includes(error.code)) return null
     resolverMissing = Boolean(error)

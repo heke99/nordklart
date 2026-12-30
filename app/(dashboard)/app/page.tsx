@@ -50,7 +50,7 @@ export default async function DashboardPage() {
     { count: staleUncategorizedCount },
     { count: skatteverketTokenCount },
     { data: agentProfile },
-    { count: postedEntriesCount },
+    { data: postedActivity },
     worklist,
     suggestedMatches,
   ] = await Promise.all([
@@ -79,8 +79,8 @@ export default async function DashboardPage() {
     // through the metadata view — the token table itself is service-role only.
     supabase.from('skatteverket_connections_v').select('*', { count: 'exact', head: true }).eq('company_id', companyId),
     supabase.from('agent_profiles').select('verified_at').eq('company_id', companyId).maybeSingle(),
-    // Any posted entry counts as real dashboard activity for workspace state.
-    supabase.from('journal_entries').select('*', { count: 'exact', head: true }).eq('company_id', companyId).eq('status', 'posted'),
+    // Workspace state only needs to know whether any posted entry exists.
+    supabase.from('journal_entries').select('id').eq('company_id', companyId).eq('status', 'posted').limit(1),
     // Pending-work counts + suggested matches come from lib/worklist — the
     // same source as the sidebar badges, so the numbers can never diverge.
     getWorklistCounts(supabase, companyId),
@@ -113,7 +113,7 @@ export default async function DashboardPage() {
     invoiceCount,
     receiptCount,
     transactionCount,
-    postedEntriesCount,
+    postedEntriesCount: postedActivity?.length ?? null,
     sieImportCount,
     bankConnectionCount: bankConnectionsResult.data?.length ?? 0,
     skatteverketTokenCount,

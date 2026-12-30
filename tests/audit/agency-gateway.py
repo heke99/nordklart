@@ -11,20 +11,32 @@ def read_trace(event):
     selection = event['stages']['selection']
     destination = event['stages']['destination']
     spans = selection['gateway']
-    assert [s['kind'] for s in spans] == ['auth', 'preferences', 'access', 'auth', 'access', 'save']
+    kinds = [s['kind'] for s in spans]
+    assert kinds[:1] == ['auth'] and sorted(kinds[1:3]) == ['access', 'preferences']
+    assert kinds[3:] == ['auth', 'access', 'save']
     duration = selection['headers'] - selection['received']
-    previous = 0
-    queue = wire = 0
-    per_call = []
     for span in spans:
         assert 'error' not in span
-        assert previous <= span['created'] <= span['sent'] <= span['headers'] <= span['done'] <= duration
-        queue += span['sent'] - span['created']
-        wire += span['done'] - span['sent']
-        per_call.append(span['done'] - span['created'])
-        previous = span['done']
-    gap = duration - wire - queue
-    assert gap >= 0
+        assert 0 <= span['created'] <= span['sent'] <= span['headers'] <= span['done'] <= duration
+    # Only the middleware's two reads may overlap. Preserve the column order
+    # independently of which read was created or finished first.
+    reads = spans[1:3]
+    assert spans[0]['done'] <= min(s['created'] for s in reads)
+    assert max(s['done'] for s in reads) <= spans[3]['created']
+    assert spans[3]['done'] <= spans[4]['created'] and spans[4]['done'] <= spans[5]['created']
+    ordered = [spans[0], *sorted(reads, key=lambda s: s['kind'] != 'preferences'), *spans[3:]]
+    per_call = [s['done'] - s['created'] for s in ordered]
+
+    def overlap(start):
+        return max(0, min(s['done'] for s in reads) - max(s[start] for s in reads))
+
+    # Per-call durations are inclusive. For wall time count a millisecond as
+    # sent if any call is in flight, queued only if every active call is waiting.
+    covered = sum(per_call) - overlap('created')
+    wire = sum(s['done'] - s['sent'] for s in spans) - overlap('sent')
+    queue = covered - wire
+    gap = duration - covered
+    assert min(queue, wire, gap) >= 0
     return [
         event['width'], 'retur' if event['returnMs'] is not None else 'första',
         selection['received'] - selection['dispatched'], duration, *per_call, queue, wire, gap,

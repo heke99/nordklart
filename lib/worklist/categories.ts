@@ -9,6 +9,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { cache } from 'react'
 import { createLogger } from '@/lib/logger'
 import type { SuggestedMatch } from './types'
 
@@ -57,12 +58,13 @@ function logAndZero(
  * All booking flows (incl. the bulk-book RPCs) set is_business = true, so
  * is_business IS NULL is sufficient; is_ignored excludes the user's
  * explicitly-suppressed rows. Served by the partial index
- * idx_transactions_company_unbooked.
+ * idx_transactions_company_unbooked. The dashboard and its layout share
+ * both badge counts only within one React render for this client and company.
  */
-export async function countUnbookedTransactions(
+export const countUnbookedTransactions = cache(async (
   supabase: SupabaseClient,
   companyId: string,
-): Promise<number> {
+): Promise<number> => {
   const { count, error } = await supabase
     .from('transactions')
     .select('id', { count: 'exact', head: true })
@@ -71,7 +73,7 @@ export async function countUnbookedTransactions(
     .eq('is_ignored', false)
   if (error) return logAndZero('book_transaction', companyId, error)
   return count ?? 0
-}
+})
 
 /**
  * Unconsumed inbox documents. Mirrors /api/documents/inbox-available:
@@ -232,10 +234,10 @@ export async function countDeadlinesNeedingAction(
 }
 
 /** Agent-staged operations awaiting review. */
-export async function countPendingOperations(
+export const countPendingOperations = cache(async (
   supabase: SupabaseClient,
   companyId: string,
-): Promise<number> {
+): Promise<number> => {
   const { count, error } = await supabase
     .from('pending_operations')
     .select('id', { count: 'exact', head: true })
@@ -243,7 +245,7 @@ export async function countPendingOperations(
     .eq('status', 'pending')
   if (error) return logAndZero('pending_operations', companyId, error)
   return count ?? 0
-}
+})
 
 interface SuggestedMatchTxRow {
   id: string

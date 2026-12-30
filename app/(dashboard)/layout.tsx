@@ -259,10 +259,9 @@ export default async function DashboardLayout({
     supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
     supabase.from('platform_roles').select('role').eq('user_id', user.id).in('role', PLATFORM_ROLES).is('revoked_at', null).limit(1).maybeSingle(),
     directoryMembership ?? readAgency(),
-    // CompanyProvider reuses this shell when a client-side navigation
-    // switches back to the company menu. Keep its locks and badges ready,
-    // but avoid a second round trip after the directory settings load.
-    directoryMembership?.data ? loadMenuAccess() : null,
+    // Both the directory and the destination after a client switch need
+    // the company menu. Access is verified above, independently of settings.
+    directoryMembership?.data || pathname === '/app' ? loadMenuAccess() : null,
   ])
 
   const isSandbox = settings?.is_sandbox === true

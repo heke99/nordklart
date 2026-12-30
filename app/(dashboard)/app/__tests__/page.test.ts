@@ -15,7 +15,8 @@ vi.mock('@/lib/sandbox/ensure-agent', () => ({ ensureSandboxAgentProfile: vi.fn(
 
 afterEach(() => vi.useRealTimers())
 
-function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums-error' = 'normal') {
+function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums-error' = 'normal',
+  posted: 'none' | 'many' | 'error' = 'none') {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-03-31T22:30:00Z')) // April 1 in Stockholm
   const period = {
@@ -23,6 +24,7 @@ function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums
     period_end: '2026-06-30', opening_balance_entry_id: 'opening',
   }
   const reads: string[] = []
+  const activityReads: unknown[] = []
   const windows: Record<string, unknown>[] = []
   let releasePeriod: () => void
   let releaseSettings: () => void
@@ -35,6 +37,13 @@ function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums
         const url = new URL(String(input))
         const table = url.pathname.split('/').at(-1)!
         reads.push(table)
+        if (table === 'journal_entries') {
+          const prefer = new Headers(init?.headers).get('prefer') ?? ''
+          activityReads.push({ ...Object.fromEntries(url.searchParams), count: prefer.includes('count='), method: init?.method })
+          if (posted === 'error') return Response.json({ message: 'unavailable' }, { status: 403 })
+          const entries = posted === 'many' ? [{ id: 'one' }] : []
+          return Response.json(entries, { headers: { 'Content-Range': entries.length ? '0-0/100000' : '*/0' } })
+        }
         if (table === 'fiscal_periods') {
           if (url.searchParams.has('id')) return Response.json(period)
           await periodGate
@@ -59,8 +68,19 @@ function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums
   })
   mocks.session.mockResolvedValue({ user: { id: 'user' }, supabase })
   mocks.settings.mockImplementation(async () => { await settingsGate; return null })
-  return { reads, windows, periodReady: () => releasePeriod(), settingsReady: () => releaseSettings() }
+  return { reads, windows, activityReads, periodReady: () => releasePeriod(), settingsReady: () => releaseSettings() }
 }
+
+it.each(['none', 'many', 'error'] as const)('F70 checks for posted activity without counting the ledger (%s)', async posted => {
+  const db = setup('empty', posted)
+  db.periodReady()
+  db.settingsReady()
+  const { props } = await DashboardPage()
+  expect(props.isEmptyWorkspace).toBe(posted !== 'many')
+  expect(db.activityReads).toEqual([{
+    method: 'GET', select: 'id', company_id: 'eq.company', status: 'eq.posted', limit: '1', count: false,
+  }])
+})
 
 it('F70 starts independent reads before the fiscal period returns and completes reports while settings wait', async () => {
   const db = setup()

@@ -94,6 +94,34 @@ it('F17 preserves commercial checks on a shared destination reached from the age
   expect(mocks.check).toHaveBeenCalledWith(expect.anything(), 'company', 'reports.core')
 })
 
+it('F70 starts the app menu after access but before settings resolve, and uses the selected company name', async () => {
+  mocks.pathname = '/app'
+  const started = Promise.withResolvers<void>()
+  const settings = Promise.withResolvers<{ company_name: string; is_sandbox: boolean }>()
+  mocks.settings.mockImplementationOnce(() => { started.resolve(); return settings.promise })
+  const rendering = layout()
+  await started.promise
+  const catalogReads = mocks.catalog.mock.calls.length
+  const purchaseReads = mocks.from.mock.calls.filter(([table]) => table === 'one_time_purchases').length
+  settings.resolve({ company_name: 'Valt kundbolag', is_sandbox: false })
+  renderToStaticMarkup(await rendering)
+  expect(mocks.resolve).toHaveBeenCalledBefore(mocks.catalog)
+  expect(mocks.catalog).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company')
+  expect(mocks.nav.mock.calls.at(-1)).toEqual([
+    expect.objectContaining({ companyName: 'Valt kundbolag', pendingOperationsCount: 7,
+      uncategorizedTransactionCount: 11, enabledFeatures: ['bookkeeping.core'], hasYearEndAccess: true }),
+    'company',
+  ])
+  expect([catalogReads, purchaseReads]).toEqual([1, 1])
+})
+
+it('F70 does not present a stale company name if settings fail on the app page', async () => {
+  mocks.pathname = '/app'
+  mocks.settings.mockRejectedValueOnce(new Error('Företagsinställningarna kunde inte läsas.'))
+  await expect(layout()).rejects.toThrow('Företagsinställningarna kunde inte läsas.')
+  expect(mocks.nav).not.toHaveBeenCalled()
+})
+
 it('F17 keeps the transaction badge and purchase state when the same layout becomes a company menu', async () => {
   const shell = await layout()
   renderToStaticMarkup(shell)
@@ -117,7 +145,8 @@ it('F17 keeps a membership outage distinct from an empty directory', async () =>
   expect(mocks.from).not.toHaveBeenCalledWith('one_time_purchases')
 })
 
-it('F17 does not load products or counters for a failed company access check', async () => {
+it.each(['/agency/clients', '/app'])('F17/F70 does not load products or counters after denied access to %s', async pathname => {
+  mocks.pathname = pathname
   mocks.resolve.mockResolvedValue(null)
   await layout()
   expect(mocks.resolve).toHaveBeenCalledOnce()

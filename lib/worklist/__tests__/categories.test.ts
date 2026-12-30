@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createQueuedMockSupabase } from '@/tests/helpers'
@@ -20,6 +22,23 @@ const COMPANY = 'company-1'
 beforeEach(() => {
   vi.clearAllMocks()
   reset()
+})
+
+it('F70 shares both dashboard badge counts per server render, client and company', () => {
+  const probe = fileURLToPath(new URL('./server-render.mjs', import.meta.url))
+  execFileSync(process.execPath, ['--conditions=react-server', '--import', 'tsx', probe], { timeout: 20_000 })
+}, 25_000)
+
+it('keeps badge counts fresh outside a server render', async () => {
+  enqueue({ count: 4 })
+  enqueue({ count: 5 })
+  enqueue({ count: 6 })
+  enqueue({ count: 7 })
+  for (const count of [countUnbookedTransactions, countPendingOperations]) {
+    const first = await count(supabase, COMPANY)
+    expect(await count(supabase, COMPANY)).toBe(first + 1)
+  }
+  expect(mockSupabase.from).toHaveBeenCalledTimes(4)
 })
 
 describe('countUnbookedTransactions', () => {
