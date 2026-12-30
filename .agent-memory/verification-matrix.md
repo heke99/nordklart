@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med e523c421
+
+Bygget av e523c421 skapade 364 av 364 sidor och rutter. 8 633 av 8 633 enhetstester i 675 filer, typkontroll, ESLint och projektkontroller passerade. Där ingår 13 riktade prov av resultatdisposition. Lokalt registerprov i PostgreSQL med återställning passerade. Ingen migrering ändrades. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610. Bygget varnade för saknad lokal konfiguration av bank- och AI-tjänster. De tjänsterna verifierades inte. Inga skarpa betalningar, inlämningar eller driftändringar genomfördes.
+
 ## 2026-12-30 — omprov till och med f2484bfd
 
 Bygget av f2484bfd skapade 364 av 364 sidor och rutter. Typkontroll, ESLint och projektkontroller passerade. Vid omprov godkändes 8 620 av 8 620 enhetstester i 674 filer. Nio miljöberoende prov rättades och passerade med och utan lokal Supabase-konfiguration. Chromium klarade 8 av 8 fall. Fem riktade PostgreSQL-prov passerade. Ingen migrering ändrades. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610. Bygget varnade för saknad lokal konfiguration av bank- och AI-tjänster. Externa tjänster verifierades inte i denna körning.

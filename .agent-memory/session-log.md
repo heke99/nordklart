@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med e523c421
+
+308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å4 har nya kontroller av resultatdisposition i PDF och iXBRL. Sparade belopp stäms av i ören, fri överkursfond särredovisas och tomt styrelseförslag stoppar slutversion. R3 har nio matchande kontrollsummor för tio utvalda filer och en kvarstående lucka. Lokalt registerprov återskapade textavvikelsen med tre ändrade XML-element.
+
 ## 2026-12-30 — omprov till och med f2484bfd
 
 308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
