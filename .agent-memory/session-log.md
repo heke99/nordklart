@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 7f43570
+
+302 lokalt verifierade, 14 delvis verifierade och en blockerad. 15 återstår, varav tre P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F100, L1 och F101 verifierades från löneunderlag till fil eller spärr i Chromium. KÖP-8 visar avtalsperiod och misslyckad begäran. R4 validerades lokalt och äldre underhållskod lämnar nu periodregler orörda. Å4 skiljer händelser efter balansdagen från händelser under året i PDF och iXBRL.
+
 ## 2026-12-30 — omprov till och med 6eda49a
 
 297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-30 — omprov till och med 7f43570
+
+Se docs/audits/system/slutprov.md för 15 återstående ID och separata driftvillkor. Prioritera moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2. F100 och L1 behöver fortfarande externa P0-kontroller före skarp lön.
+
 ## 2026-12-30 — omprov till och med 6eda49a
 
 Se docs/audits/system/slutprov.md för 20 återstående ID. Prioritera lönehistorik och bankfiler F100, signerat AGI-prov L1, moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2.

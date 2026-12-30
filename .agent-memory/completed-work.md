@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 7f43570
+
+F100, L1 och F101 verifierades från löneunderlag till fil eller spärr i Chromium. KÖP-8 visar avtalsperiod och misslyckad begäran. R4 validerades lokalt och äldre underhållskod lämnar nu periodregler orörda. Å4 skiljer händelser efter balansdagen från händelser under året i PDF och iXBRL.
+
 ## 2026-12-30 — omprov till och med 6eda49a
 
 Å3 kontrollerar årsval i båda köpsätten. D2 kräver att Bolagsverkets kontrollsvar och kvittens hör till rätt företag och handling. B7 stämmer av R28 mot årets upphovsmannaintäkt och två jämförelseår. R32 och R46 har fler gränsprov.

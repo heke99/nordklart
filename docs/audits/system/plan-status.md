@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 6eda49a den 30 december 2026
+## Verifiering till och med 7f43570 den 30 december 2026
+
+**302 lokalt verifierade, 14 delvis verifierade och en blockerad. 15 återstår, varav tre P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [15 öppna fynd och externa kontroller](slutprov.md) och [lön, planbyte, periodregler och årsredovisning](slutprov-omgang-96.md).
+
+F100, L1 och F101 verifierades från löneunderlag till fil eller spärr i Chromium. KÖP-8 visar avtalsperiod och misslyckad begäran. R4 validerades lokalt och äldre underhållskod lämnar nu periodregler orörda. Å4 skiljer händelser efter balansdagen från händelser under året i PDF och iXBRL.
+
+På 02a9b57 passerade 8 124 av 8 124 enhetsprov i 656 filer. Därefter tillkom två kontrollfall inom löneprovet, en typkorrigering i rapportprovet och Playwright som utvecklingsberoende. Första isolerade bygget saknade Playwright. Efter rättning passerade 32 rapportprov, sex lönefall med Chromium i isolerad katalog, typkontroll och npm ci --dry-run. ESLint och projektets skyddskontroller godkända. Bygget på 7f43570 genererade 363 av 363 sidor. Den syntetiska miljön kunde inte hämta publika priser. Två riktade R4-prov godkända på lokal PostgreSQL med 570 migrationer. Överlappande prov summeras inte.
+
+Se docs/audits/system/slutprov.md för 15 återstående ID och separata driftvillkor. Prioritera moms och full testleverans Å1, oberoende NE-kontroll B7 och v2-kvittenser D2. F100 och L1 behöver fortfarande externa P0-kontroller före skarp lön.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Lokal verifiering av F100, L1, F101, KÖP-8 och R4 lämnar externa prov kvar före respektive skarpt flöde. Dessa gäller historisk avstämning, bankens och Skatteverkets svar, faktiska avtal och fakturor samt formell validering i drift.
+
+## Tidigare verifiering till och med 6eda49a den 30 december 2026
 
 **297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

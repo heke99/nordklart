@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 7f43570
+
+På 02a9b57 passerade 8 124 av 8 124 enhetsprov i 656 filer. Därefter tillkom två kontrollfall inom löneprovet, en typkorrigering i rapportprovet och Playwright som utvecklingsberoende. Första isolerade bygget saknade Playwright. Efter rättning passerade 32 rapportprov, sex lönefall med Chromium i isolerad katalog, typkontroll och npm ci --dry-run. ESLint och projektets skyddskontroller godkända. Bygget på 7f43570 genererade 363 av 363 sidor. Den syntetiska miljön kunde inte hämta publika priser. Två riktade R4-prov godkända på lokal PostgreSQL med 570 migrationer. Överlappande prov summeras inte.
+
 ## 2026-12-30 — omprov till och med 6eda49a
 
 Riktad körning under arbetet gav 1 026 godkända prov. Chromium godkände NE vid 390 och 1 280 px. På a48b9cc byggdes 363 av 363 sidor. Den simulerade miljön kunde inte hämta publika priser. Hela enhetssviten gav 8 119 av 8 120. MCP-beskrivningarna uppskattades till 36 053 token mot gränsen 36 000. Efter förkortning i 6eda49a passerade 335 av 335 prov i 34 filer för MCP och NE, inklusive storlekskontrollen. Gränsen ändrades inte. Hela sviten och bygget upprepades inte efter textändringen. Typkontroll och projektets skyddskontroller godkända. ESLint gav 17 varningar om oanvända namn och inga fel. Ingen ny databasändring.

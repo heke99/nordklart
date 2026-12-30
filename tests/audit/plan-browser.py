@@ -11,7 +11,7 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport=dict(width=width, height=820), offline=True)
         page.set_content(report.read_text(encoding="utf-8"))
         assert page.locator("details").count() == 317
-        for field, value, count in [("priority", "P0", 78), ("state", "Delvis", 4)]:
+        for field, value, count in [("priority", "P0", 78), ("state", "Delvis", 2)]:
             page.locator("#" + field).select_option(value)
             assert page.locator("output").inner_text() == f"{count} fynd"
         page.get_by_role("button", name="Rensa").click()

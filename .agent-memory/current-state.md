@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-30 — omprov till och med 7f43570
+
+302 lokalt verifierade, 14 delvis verifierade och en blockerad. 15 återstår, varav tre P0, tio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, inlämningar eller ändringar i drift. Lokal verifiering av F100, L1, F101, KÖP-8 och R4 lämnar externa prov kvar före respektive skarpt flöde. Dessa gäller historisk avstämning, bankens och Skatteverkets svar, faktiska avtal och fakturor samt formell validering i drift.
+
 ## 2026-12-30 — omprov till och med 6eda49a
 
 297 lokalt verifierade, 19 delvis verifierade och en blockerad. 20 återstår, varav fem P0, 12 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Inga skarpa betalningar, myndighetsinlämningar eller ändringar i drift. Kontoläsning i Stripe avbröts innan den gav svar. För KÖP-6 återstår prov med två testbetalningar och återbetalning. D2 behöver oberoende myndighetskvittenser. B7 behöver avstämning med verkligt underlag.
