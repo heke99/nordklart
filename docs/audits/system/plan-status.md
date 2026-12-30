@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 6ef7519 den 30 december 2026
+## Verifiering till och med 440ae04 den 30 december 2026
+
+**307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [tio öppna fynd och externa kontroller](slutprov.md) och [underskrift, skatteuppgifter, köp och byrå](slutprov-omgang-99.md).
+
+F140 och F06 lokalt verifierade. Vyn för underskrift skiljer äldre och pågående bekräftelser från giltiga. Kommunlistan avvisar bland annat upprepade sidor och fel år. Å3 har en valfri prövning inför abonnemang. F17 och F70 har färre företagsfrågor, rättad synkronisering mellan flikar och inloggade omprov mot SQL.
+
+Slutbygge 36e9fa0 med 363 av 363 sidor och 8 205 godkända enhetsprov i 660 filer. Syntetisk byggnyckel gav PGRST301 för prislistan. Typkontroll, projektkontroller och lint på berörda filer godkända. Nio riktade PostgreSQL-prov för underskrift. Båda lastserierna gav 826 av 826 korrekta svar. Vid 250 samtidiga kundlistor steg p95 från 58,8 till 62,9 sekunder. Blandad last fick lägre p95 för varje vy. Separat omprov av arbetslistan gav 100 118 saknade underlag på 249 ms mot tidigare 15 591 ms. Fyra kundbyten i slutbygget med rätt bolag och ingen ökning av temporära byte. Rapportens 112 hänvisningar öppnades utan nätanslutning vid både 390 och 1 280 pixlar.
+
+Se docs/audits/system/slutprov.md för tio öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag, Å2 och R3 mot historiska loggar samt F09, F17 och F70 med separat lastgenerator.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. BankID och myndighetsanslutningar behöver separata tjänsteprov. Å1 kräver moms- och avtalsunderlag. K3 är ett utkast. Lastgenerator och server delade maskin. R5 saknar historisk fördelning av temporära skrivningar.
+
+## Tidigare verifiering till och med 6ef7519 den 30 december 2026
 
 **305 lokalt verifierade, 11 delvis verifierade och en blockerad. 12 återstår, varav en P0, nio P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

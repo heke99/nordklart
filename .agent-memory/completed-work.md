@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 440ae04
+
+F140 och F06 lokalt verifierade. Vyn för underskrift skiljer äldre och pågående bekräftelser från giltiga. Kommunlistan avvisar bland annat upprepade sidor och fel år. Å3 har en valfri prövning inför abonnemang. F17 och F70 har färre företagsfrågor, rättad synkronisering mellan flikar och inloggade omprov mot SQL.
+
 ## 2026-12-30 — omprov till och med 6ef7519
 
 F05 lokalt verifierat med omprov av kundändring och återläsning. Sen VIES-kontroll stoppas. Å4 har rättad K3-översikt och stopp vid otillräckliga jämförelsetal. KÖP-6 räknar inte obetalda beställningar som mottagna belopp. Revisionsloggen för Å2 visar en förberedd justering som träffar skattekontrollen.

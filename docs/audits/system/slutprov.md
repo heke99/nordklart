@@ -1,6 +1,6 @@
 # Underlag för återstående slutprov
 
-Ögonblicksbild efter omprov till och med `6ef7519` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [årsredovisning, bokslut, köp och kundregister](slutprov-omgang-98.md), [årshistorik, NE, kvittenser och last](slutprov-omgang-97.md), [lön, planbyte och årsredovisning](slutprov-omgang-96.md), [årsval, kvittens och NE](slutprov-omgang-95.md), [frister, K1 och moms](slutprov-omgang-94.md), [lön, NE och priser](slutprov-omgang-90.md), [skattekonto, SIE och intyg](slutprov-omgang-84.md), [register och drift](slutprov-omgang-80.md), [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md), [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
+Ögonblicksbild efter omprov till och med `440ae04` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [underskrifter, skatteuppgifter, köp och byrå](slutprov-omgang-99.md), [årsredovisning, bokslut, köp och kundregister](slutprov-omgang-98.md), [årshistorik, NE, kvittenser och last](slutprov-omgang-97.md), [lön, planbyte och årsredovisning](slutprov-omgang-96.md), [årsval, kvittens och NE](slutprov-omgang-95.md), [frister, K1 och moms](slutprov-omgang-94.md), [lön, NE och priser](slutprov-omgang-90.md), [skattekonto, SIE och intyg](slutprov-omgang-84.md), [register och drift](slutprov-omgang-80.md), [intyg, lönefiler, VIES och Skatteverket](slutprov-omgang-78.md), [pris- och rapportprov](slutprov-omgang-76.md) samt [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
 
 Använd isolerade testkonton och syntetiska företag för tjänsteprov. För historisk avstämning behövs befintliga, vid behov avidentifierade, originalunderlag. Dokumentera version, miljö, testperiod, förväntat och faktiskt utfall, avvikelse och granskare. Registrera aldrig ny betalning eller skicka in en handling för att kontrollera en gammal händelse.
 
@@ -17,8 +17,6 @@ Använd isolerade testkonton och syntetiska företag för tjänsteprov. För his
 | KÖP-6 | Betalning | Två testbetalningar följda av återbetalning och sena händelser i omvänd ordning ska ge rätt order, saldo och behörighet utan dubbel leverans. Stäm av tidigare obetalda och misslyckade sessioner som kan ha fått belopp registrerade. |
 | Å3 | Redovisning | Dokumentera regelverk och revisionsplikt per företag och räkenskapsår före köp. Pröva gränsfall för övergången 2025–2026 i båda köpsätten. K3 är ett utkast. |
 | Å4 | Redovisning | Jämför bolagsspecifika noter, jämförelsetal, förändrad omsättning och fritext mot underlag. Följ varje relevant beloppsrad i PDF och iXBRL. Kontrollera även grupper med noll i netto och validera för rätt taxonomi. |
-| F140 | Firmatecknare och redovisning | Kontrollera elektronisk underskrift på oförändrat original, företrädare, individuell dag, stämma, intyg och arkiverad kopia. Ett ändrat original kräver ny kontroll. |
-| F06 | Integration | Upprepa dubblettkontroll inför 568. Bekräfta separata testanslutningar, behörigheter, momsstatus och skattekontohändelser. Pröva avbrott och omförsök mot testtjänst. Stäm av senaste utkast innan omsparning. |
 
 ## Drift och last
 
@@ -32,6 +30,9 @@ Använd isolerade testkonton och syntetiska företag för tjänsteprov. För his
 | R5 | Databas | Mät ändring per tidsintervall i temporära block och byte under jämförbar verksamhetslast. Särredovisa katalogfrågor, övervakning och återställningstider för statistik. Historiska 2,12 TB kräver eget belägg. |
 
 ## Uppföljning efter lokalt godkänt omprov
+
+- **F140** · Firmatecknare och redovisning. Kontrollera elektronisk underskrift på oförändrat original, företrädare, individuell dag, stämma, intyg och arkiverad kopia. Ett ändrat original kräver ny kontroll.
+- **F06** · Integration. Upprepa dubblettkontroll inför 568. Bekräfta separata testanslutningar, behörigheter, momsstatus och skattekontohändelser. Pröva avbrott och omförsök mot testtjänst. Stäm av senaste utkast innan omsparning.
 
 - **F05** · Ekonomi och integration. Följ kvarvarande dynamiska frågor från inmatning till återläsning. Jämför bolagsuppgifter med register och bekräfta positiv VIES-kontroll av relevant registrering samt leverans av valda aviseringar. Se [tabellförteckningen](schema-floden.md).
 

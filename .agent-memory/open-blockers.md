@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-30 — omprov till och med 440ae04
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. BankID och myndighetsanslutningar behöver separata tjänsteprov. Å1 kräver moms- och avtalsunderlag. K3 är ett utkast. Lastgenerator och server delade maskin. R5 saknar historisk fördelning av temporära skrivningar. Se docs/audits/system/slutprov.md för tio öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag, Å2 och R3 mot historiska loggar samt F09, F17 och F70 med separat lastgenerator.
+
 ## 2026-12-30 — omprov till och med 6ef7519
 
 Inga skarpa betalningar, inlämningar eller ändringar i drift. Å1 kräver moms- och avtalsunderlag. Stripe-kontolistan gav inget nytt verifierbart resultat. F05 behöver externa register- och leveransprov. K3 är ett utkast. Å2 saknar entydig historisk koppling till förhandsgranskning. F09 missade 500 ms med både en och tre serverprocesser. Se docs/audits/system/slutprov.md för 12 återstående ID och separata driftvillkor. Prioritera Å1 och KÖP-6 med separat testkonto. Stäm av äldre obetalda sessioner före eventuell korrigering. För Å2 jämför kodversion med migrationsliggare och förhandsgranskning. För R5 jämför enkel databasvy med frågeräknare vid representativ last.

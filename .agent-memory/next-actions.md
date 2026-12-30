@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-30 — omprov till och med 440ae04
+
+Se docs/audits/system/slutprov.md för tio öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag, Å2 och R3 mot historiska loggar samt F09, F17 och F70 med separat lastgenerator.
+
 ## 2026-12-30 — omprov till och med 6ef7519
 
 Se docs/audits/system/slutprov.md för 12 återstående ID och separata driftvillkor. Prioritera Å1 och KÖP-6 med separat testkonto. Stäm av äldre obetalda sessioner före eventuell korrigering. För Å2 jämför kodversion med migrationsliggare och förhandsgranskning. För R5 jämför enkel databasvy med frågeräknare vid representativ last.
