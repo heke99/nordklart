@@ -126,7 +126,7 @@ def export(folder):
         value = re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
         return re.sub(r"\[([^\]]+)\]\(([\w./-]+\.(?:md|tsv))(?:#([\w-]+))?\)", reference, value)
 
-    overview = display("[Alla återstående slutprov](slutprov.md) · [Senaste omgången](slutprov-omgang-111.md)")
+    overview = display("[Alla återstående slutprov](slutprov.md) · [Senaste omgången](slutprov-omgang-112.md)")
     blocks = []
     for key, priority, work, title, state, fix, test, todo in records:
         blocks.append(f"""

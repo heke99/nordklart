@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med c4645934
+
+F70 och F17. Osäkert svar vid kundbyte följs av en läsning av den sparade preferensen. Ingen automatisk upprepning av skrivningen. Bolagsval mäts med separata tider för sex lokala anrop och samma läsbelastning i båda riktningarna.
+
 ## 2026-12-30 — omprov till och med e523c421
 
 Å4 har nya kontroller av resultatdisposition i PDF och iXBRL. Sparade belopp stäms av i ören, fri överkursfond särredovisas och tomt styrelseförslag stoppar slutversion. R3 har nio matchande kontrollsummor för tio utvalda filer och en kvarstående lucka. Lokalt registerprov återskapade textavvikelsen med tre ändrade XML-element.

@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med c4645934
+
+Bygget av c4645934 skapade 365 av 365 sidor och rutter. 8 656 av 8 656 enhetstester i 676 filer, typkontroll, ESLint och projektkontroller passerade. Fyra avbrottsfall i Chromium godkändes. Alla 1 488 samtidiga läsningar över sex serier godkändes för innehåll. 11 av 12 kundbyten under last lyckades och inget klarade tre sekunder. Ett återbyte gav 503. Alla 250 syntetiska användare återställdes efter ett separat nytt försök. Ingen migrering ändrades. Bank- och AI-tjänster saknade lokal konfiguration och verifierades inte. Inga produktionsändringar, skarpa betalningar eller inlämningar.
+
 ## 2026-12-30 — omprov till och med e523c421
 
 Bygget av e523c421 skapade 364 av 364 sidor och rutter. 8 633 av 8 633 enhetstester i 675 filer, typkontroll, ESLint och projektkontroller passerade. Där ingår 13 riktade prov av resultatdisposition. Lokalt registerprov i PostgreSQL med återställning passerade. Ingen migrering ändrades. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610. Bygget varnade för saknad lokal konfiguration av bank- och AI-tjänster. De tjänsterna verifierades inte. Inga skarpa betalningar, inlämningar eller driftändringar genomfördes.
