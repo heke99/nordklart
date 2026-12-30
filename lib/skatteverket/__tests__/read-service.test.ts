@@ -26,11 +26,26 @@ describe('Skatteverket dashboard reads', () => {
   })
 
   it('allows local transactions even if the live balance is disconnected', async () => {
-    const transactions = { data: { booked: [{ id: 'import' }], upcoming: [], overdue: [] } }
+    const transactions = { data: { booked: [{ id: 'import', transaktionsdatum: '2026-03-01', transaktionstext: 'Skatt', belopp_skatteverket: 10, status: 'booked', journal_entry_id: null }], upcoming: [], overdue: [] } }
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({}, { status: 401 }))
       .mockResolvedValueOnce(Response.json(transactions))
     expect((await readSkv('skattekonto/saldo')).error).toBe('unauthorized')
     expect(await readSkv('skattekonto/transaktioner')).toEqual({ data: transactions, error: null })
+  })
+
+  it.each([
+    ['skattekonto/saldo', { saldoSkatteverket: 50 }],
+    ['skattekonto/transaktioner', { booked: [null], overdue: [], upcoming: [] }],
+    ['skattekonto/transaktioner', { booked: [], overdue: [{}], upcoming: [] }],
+    ['skattekonto/transaktioner', { booked: [], overdue: [], upcoming: [{ id: 'x' }] }],
+  ] as const)('allows another read after a partial %s payload', async (path, data) => {
+    const next = { data: path === 'skattekonto/saldo' ? null : { booked: [], overdue: [], upcoming: [] } }
+    const request = vi.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({ data }))
+      .mockResolvedValueOnce(Response.json(next))
+    expect(await readSkv(path)).toEqual({ data: null, error: 'unavailable' })
+    expect(await readSkv(path)).toEqual({ data: next, error: null })
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(request.mock.calls[1][1]?.cache).toBe('no-store')
   })
 
   it('distinguishes a truncated response from a valid empty result', async () => {

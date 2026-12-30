@@ -26,12 +26,30 @@ export const skvReadErrors = {
 }
 export type SkvReadError = keyof typeof skvReadErrors
 
+// A successful HTTP response may still be partial. Check the fields shown
+// by the dashboard before replacing the previous list or enabling actions.
+function validBalance(value: SkatteverketSaldoResponse) {
+  return Number.isFinite(value?.saldoSkatteverket) && Number.isFinite(value.saldoKronofogden)
+    && Number.isFinite(value.rantaSkatteverket) && Number.isFinite(value.rantaKronofogden)
+    && typeof value.ocrNummer === 'string' && typeof value.nastaAvstamningsdatum === 'string'
+    && typeof value.senastUppdaterad === 'string' && Number.isFinite(Date.parse(value.senastUppdaterad))
+    && Array.isArray(value.informationstext) && value.informationstext.every(item => typeof item === 'string')
+}
+
+function validEntries(rows: StoredSkattekontoTransaction[], status: StoredSkattekontoTransaction['status']) {
+  return Array.isArray(rows) && rows.every(row => typeof row?.id === 'string' && row.id.length > 0
+    && row.status === status && Number.isFinite(row.belopp_skatteverket)
+    && typeof row.transaktionsdatum === 'string' && typeof row.transaktionstext === 'string'
+    && (row.forfallodatum == null || typeof row.forfallodatum === 'string')
+    && (row.journal_entry_id === null || typeof row.journal_entry_id === 'string'))
+}
+
 /** Read-only. Never replay a submission when checking service availability. */
 export async function readSkv<K extends keyof Reads>(path: K): Promise<
   { data: Reads[K]; error: null } | { data: null; error: SkvReadError }
 > {
   try {
-    const res = await fetch('/api/extensions/ext/skatteverket/' + path, { signal: AbortSignal.timeout(15000) })
+    const res = await fetch('/api/extensions/ext/skatteverket/' + path, { signal: AbortSignal.timeout(15000), cache: 'no-store' })
     if (res.status === 401) return { data: null, error: 'unauthorized' }
     if (res.status === 403) return { data: null, error: 'forbidden' }
     const body = await res.json()
@@ -42,8 +60,9 @@ export async function readSkv<K extends keyof Reads>(path: K): Promise<
         (typeof body.scope === 'string' && typeof body.expiresAt === 'string' &&
          typeof body.expired === 'boolean' && typeof body.canRefresh === 'boolean'))
       : path === 'skattekonto/saldo'
-        ? body.data === null || (body.data && typeof body.data === 'object' && !Array.isArray(body.data))
-        : ['booked', 'upcoming', 'overdue'].every(key => Array.isArray(body.data?.[key]))
+        ? body.data === null || validBalance(body.data)
+        : validEntries(body.data?.booked, 'booked') && validEntries(body.data?.upcoming, 'upcoming')
+          && validEntries(body.data?.overdue, 'upcoming')
     if (!valid) return { data: null, error: 'unavailable' }
     return { data: body, error: null }
   } catch {

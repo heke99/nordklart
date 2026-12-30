@@ -56,6 +56,8 @@ const entries={
 }
 window.fetch=async (url,options={})=>{
   if(url==='/api/settings')return Response.json({data:{entity_type:'aktiebolag'}})
+  if(url.endsWith('/saldo') && window.partial==='saldo')return Response.json({data:{saldoSkatteverket:50}})
+  if(url.endsWith('/transaktioner') && window.partial==='rows')return Response.json({data:{...entries,booked:[null]}})
   if(url.endsWith('/saldo'))return Response.json({data:{
     saldoSkatteverket:-47005.25,saldoKronofogden:0,rantaSkatteverket:0,rantaKronofogden:0,
     informationstext:['Syntetiskt underlag'],ocrNummer:'123456789',nastaAvstamningsdatum:'2026-04-01',
@@ -146,6 +148,27 @@ try{
   }
   for(const width of [390,1280]){
     await page.setViewportSize({width,height:850})
+    if(process.argv.includes('--retry-read')){
+      for(const partial of ['rows','saldo']){
+        await show(page,'skattekonto')
+        const retryButton=page.getByRole('button',{name:'Försök igen'})
+        await retryButton.waitFor()
+        await page.evaluate(mode=>{window.partial=mode;window.fail=false},partial)
+        await retryButton.press('Enter')
+        await page.waitForTimeout(300)
+        assert.deepEqual(failures,[])
+        assert.equal(await retryButton.count(),1)
+        if(partial==='rows')assert.equal(await page.getByRole('button',{name:'Matcha'}).count(),0)
+        else await page.getByText('Inbetalning A',{exact:true}).waitFor()
+        await page.evaluate(()=>window.partial=null)
+        await retry(page)
+        await page.getByText('Syntetiskt underlag').waitFor()
+        await retryButton.waitFor({state:'hidden'})
+        assert.equal(await page.evaluate(()=>window.writes.length),0)
+        console.log('PASS',width,partial)
+      }
+      continue
+    }
     for(const view of ['skattekonto','transactions']){
       const label=view+' '+width
       await show(page,view)

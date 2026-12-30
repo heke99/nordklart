@@ -230,8 +230,8 @@ function SkatteverketPanelInner({ periodType, year, period, hasData, requiresEuR
   const fetchStatus = useCallback(async () => {
     setLoading(true)
     const result = await readSkv('status')
-    setLookupError(result.error)
-    setStatus(result.data)
+    setLookupError(result.data?.disabled ? 'disabled' : result.error)
+    setStatus(result.data?.disabled ? null : result.data)
     setLoading(false)
   }, [])
 
