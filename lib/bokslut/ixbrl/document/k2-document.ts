@@ -212,7 +212,7 @@ export function generateK2IxbrlDocument(
             ) +
               ' ' +
               writer.date('Arsstamma', 'balans0', fb.arsstammaDatum) +
-              '.<br/>' +
+              '.<br/>\n' +
               writer.textPlain(
                 'ArsstammaResultatDispositionBeslutstext',
                 'balans0',
@@ -281,7 +281,13 @@ export function generateK2IxbrlDocument(
             {},
             writer.textPlain('ForetagetsNamn', 'period0', input.company.name) +
               '<br/><abbr>Org.nr</abbr> ' +
-              writer.textPlain('Organisationsnummer', 'period0', input.company.orgNumber),
+              writer.textPlain('Organisationsnummer', 'period0', input.company.orgNumber) +
+              (input.company.priorLegalName
+                ? '<br/>Tidigare företagsnamn: ' + writer.textPlain('ForetagetsTidigareNamn', 'period0', input.company.priorLegalName)
+                : '') +
+              (input.company.city
+                ? '<br/>Säte: ' + writer.textPlain('ForetagetsSate', 'period0', input.company.city)
+                : ''),
           ),
           el('h1', {}, `Årsredovisning för räkenskapsåret ${escapeText(fmtRange(input.period.start, input.period.end))}`),
           el(
@@ -310,7 +316,7 @@ export function generateK2IxbrlDocument(
       el('h2', {}, 'Förvaltningsberättelse'),
       el('h3', {}, 'Verksamheten'),
       el('h4', {}, 'Allmänt om verksamheten'),
-      writer.textHtml('AllmantVerksamheten', 'period0', paragraphs(fb.allmantOmVerksamheten)),
+      writer.textHtml('AllmantVerksamheten', 'period0', paragraphs(normalizeAnnualReportText(fb.allmantOmVerksamheten))),
       el('h4', {}, 'Väsentliga händelser under räkenskapsåret'),
       writer.textHtml(
         'VasentligaHandelserRakenskapsaret',
@@ -320,7 +326,7 @@ export function generateK2IxbrlDocument(
     ]
 
     if (fb.handelserEfterBalansdagen) {
-      parts.push(el('h4', {}, 'Händelser efter balansdagen'), paragraphs(fb.handelserEfterBalansdagen))
+      parts.push(el('h4', {}, 'Händelser efter balansdagen'), paragraphs(normalizeAnnualReportText(fb.handelserEfterBalansdagen)))
     }
 
     // Flerårsöversikt — column per year; whole SEK everywhere keeps repeated
@@ -498,6 +504,14 @@ export function generateK2IxbrlDocument(
         ),
       )
     }
+    for (const amount of ek.ejKlassificeradeKapitalandringar ?? []) {
+      ekRows.push(
+        el('tr', {},
+          el('th', {}, 'Ej klassificerad förändring av aktiekapital - manuell granskning krävs') +
+          td(signedSek(amount)) + (hasOvriga ? td('') : '') + td('') + td('') + td(signedSek(amount)),
+        ),
+      )
+    }
     if (ek.ovrigForandringBalanserat !== 0) {
       warnings.push(
         `Förändringen av balanserat resultat innehåller en post om ${ek.ovrigForandringBalanserat} kr som inte kan härledas till utdelning eller balansering — raden "Övrig förändring" är otaggad, granska den.`,
@@ -650,7 +664,7 @@ export function generateK2IxbrlDocument(
     parts.push(el('h3', {}, 'Resultatdisposition'), el('table', {}, rdRows.join('')))
     if (rd.kommentar && rd.kommentar.trim().length > 0) {
       parts.push(
-        writer.textHtml('DispositionerVinstForlustKommentar', 'balans0', paragraphs(rd.kommentar)),
+        writer.textHtml('DispositionerVinstForlustKommentar', 'balans0', paragraphs(normalizeAnnualReportText(rd.kommentar))),
       )
     }
 

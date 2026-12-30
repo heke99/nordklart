@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { validData } from './annual-fixture'
 import { ArsredovisningPDF } from '../arsredovisning-pdf'
 import { k2EquityRatio } from '../k2-equity-ratio'
-import { applyVerifiedComparativeSnapshot, formalBalanceSheetLines, formalIncomeStatementLines } from '../../formal-report/k2-model'
+import { applyVerifiedComparativeSnapshot, buildK2FormalReportModel, formalBalanceSheetLines, formalIncomeStatementLines } from '../../formal-report/k2-model'
 import { buildIxbrlInput } from '../../ixbrl/build-input'
 import { generateK2IxbrlDocument } from '../../ixbrl/document/k2-document'
 import { runPreflightChecks } from '../../ixbrl/validate/rules'
@@ -111,4 +111,26 @@ it('Å4 rounds negative and positive equity-ratio ties symmetrically', () => {
   expect(k2EquityRatio(1600, 100, 0)).toBe(6.3)
   expect(k2EquityRatio(1600, -100, 0)).toBe(-6.3)
   expect(k2EquityRatio(100000, -1, 0)).toBe(0)
+})
+
+it('Å4 keeps the verified negative reserve-adjusted ratio in the PDF and the prior iXBRL balance context', async () => {
+  const data = fixture()
+  const row = (account_number: string, closing_debit: number, closing_credit: number) => ({
+    account_number, account_name: account_number, closing_debit, closing_credit,
+  })
+  const prior = buildK2FormalReportModel({
+    full: [row('1930', 200200, 0), row('2081', 0, 25000), row('2091', 65078, 0),
+      row('2122', 0, 50350), row('2440', 0, 189928)],
+    preClosing: [],
+  }, null)
+  const model = applyVerifiedComparativeSnapshot(data.formal_report!, prior)
+  data.formal_report = model
+  data.resultatrakning = formalIncomeStatementLines(model)
+  data.balansrakning = formalBalanceSheetLines(model)
+  data.forvaltningsberattelse.flerarsoversikt[2] = {
+    year: '2023/24', net_revenue: 0, result_after_financial: 0, soliditet_pct: -0.1,
+  }
+  expect(await pdfText(data)).toContain('2023/24 0 0 -0,1')
+  const { xhtml } = generateK2IxbrlDocument(await digital(data))
+  expect(xhtml).toMatch(/contextRef="balans1" name="[^"]+:Soliditet"[^>]*sign="-"[^>]*>0,1</)
 })

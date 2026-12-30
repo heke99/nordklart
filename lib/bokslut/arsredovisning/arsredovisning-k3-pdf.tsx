@@ -1,3 +1,4 @@
+import { managementEvents } from './management-events'
 import { overviewCells } from './overview'
 import { labelWithNotes } from './note-references'
 import { annualPdfDates, signatureCaption } from './annual-deadlines'
@@ -213,6 +214,7 @@ export function ArsredovisningK3PDF({
   isDraft?: boolean
   draftBlockers?: string[]
 }) {
+  const events = managementEvents(data.forvaltningsberattelse)
   const dates = annualPdfDates(data, isDraft)
   return (
     <Document>
@@ -225,10 +227,13 @@ export function ArsredovisningK3PDF({
             för räkenskapsåret {data.fiscal_period.period_start} - {data.fiscal_period.period_end}
           </Text>
           <Text style={styles.k3Banner}>Upprättad enligt K3 (BFNAR 2012:1)</Text>
-          <Text style={styles.paragraph}>{data.company.name}</Text>
-          <Text style={styles.paragraph}>Organisationsnummer: {data.company.org_number}</Text>
+          <Text style={styles.paragraph}>{clean(data.company.name)}</Text>
+          <Text style={styles.paragraph}>Organisationsnummer: {clean(data.company.org_number)}</Text>
+          {data.company.prior_legal_name ? (
+            <Text style={styles.paragraph}>Tidigare företagsnamn: {clean(data.company.prior_legal_name)}</Text>
+          ) : null}
           {data.company.city && (
-            <Text style={styles.paragraph}>Säte: {data.company.city}</Text>
+            <Text style={styles.paragraph}>Säte: {clean(data.company.city)}</Text>
           )}
           {isDraft && draftBlockers.length > 0 ? (
             <View style={{ marginTop: 40 }}>
@@ -247,19 +252,19 @@ export function ArsredovisningK3PDF({
         <Text style={styles.sectionTitle}>Förvaltningsberättelse</Text>
 
         <Text style={styles.sectionTitle}>Verksamhet</Text>
-        <Text style={styles.paragraph}>{data.forvaltningsberattelse.description}</Text>
+        <Text style={styles.paragraph}>{normalizeAnnualReportText(data.forvaltningsberattelse.description)}</Text>
 
         <Text style={styles.sectionTitle}>Väsentliga händelser under räkenskapsåret</Text>
-        <Text style={styles.paragraph}>{data.forvaltningsberattelse.important_events}</Text>
-        {data.forvaltningsberattelse.turnover_comment && (
-          <Text style={styles.paragraph}>Förändring av nettoomsättning — {data.forvaltningsberattelse.turnover_comment}</Text>
+        <Text style={styles.paragraph}>{events.events}</Text>
+        {!!events.turnover && (
+          <Text style={styles.paragraph}>{events.turnover}</Text>
         )}
 
-        {data.forvaltningsberattelse.kontrollbalans_required && (
+        {!!events.capital && (
           <>
             <Text style={styles.sectionTitle}>Kontrollbalansräkning</Text>
             <Text style={styles.paragraph}>
-              Kontrollbalansräkning har upprättats under räkenskapsåret enligt ABL 25 kap.
+              {events.capital}
             </Text>
           </>
         )}

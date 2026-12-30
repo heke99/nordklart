@@ -42,7 +42,9 @@ export interface EgetKapitalForandring {
   utdelning: number
   erhallnaAktieagartillskott: number
   aterbetalningAktieagartillskott: number
+  /** Only explicitly identified new issues may use Nyemission facts. */
   forandringAktiekapital: number
+  ejKlassificeradeKapitalandringar?: number[]
   /** Balanserat-column residual that is not utdelning/balansering. */
   ovrigForandringBalanserat: number
   aretsResultatRorelse: number
@@ -87,6 +89,7 @@ export interface IxbrlArsredovisningInput {
   sourceProblems?: Array<{ code: string; message: string }>
   company: {
     name: string
+    priorLegalName?: string | null
     /** Formatted with dash, e.g. "556999-9999". */
     orgNumber: string
     /** Säte (city) — used in underskrifter and allmänt om verksamheten. */

@@ -6,6 +6,9 @@ import { validData } from '../../arsredovisning/__tests__/annual-fixture'
 import { attachAnnualAnnotations } from '../../arsredovisning/note-references'
 import { applyVerifiedComparativeSnapshot } from '../../formal-report/k2-model'
 import { GET } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/route'
+import { buildIxbrlInput } from '../build-input'
+import { generateK2IxbrlDocument } from '../document/k2-document'
+import { runPreflightChecks } from '../validate/rules'
 import { K2_BR_MAPPINGS, K2_RR_MAPPINGS } from '../k2-mapper'
 import {
   buildK2FormalReportModel,
@@ -30,7 +33,8 @@ vi.mock('@/lib/errors/get-structured-error', () => ({
   },
 }))
 vi.mock('../../arsredovisning/version-service', () => ({}))
-vi.mock('../../arsredovisning/signature-service', () => ({ listSignatureRequests: async () => [] }))
+const signatures = vi.hoisted(() => vi.fn().mockResolvedValue([]))
+vi.mock('../../arsredovisning/signature-service', () => ({ listSignatureRequests: signatures }))
 const { rpc, loadReport } = vi.hoisted(() => ({ rpc: vi.fn(), loadReport: vi.fn() }))
 vi.mock('../../arsredovisning/build-data', () => ({ buildArsredovisningData: loadReport }))
 vi.mock('@/lib/supabase/server', () => ({ createServiceClient: () => ({ rpc }) }))
@@ -155,6 +159,9 @@ it.each(['one_time_purchase', 'feature_entitlement'])('Å4 keeps company disclos
   })
   report.resultatrakning = formalIncomeStatementLines(model)
   report.balansrakning = formalBalanceSheetLines(model)
+  report.company.prior_legal_name = 'Fo\u0308rra & Co–AB'
+  report.forvaltningsberattelse.description = 'Verksamheten har sitt säte i Linköping.'
+  report.forvaltningsberattelse.important_events = 'Utfall −250 kr & 3\n12 nya kunder.'
   const titles = ['Summa bokslutsdispositioner', 'Summa avsättningar']
   report.noter = attachAnnualAnnotations([], titles.map((target_id, i) => ({
     target_type: 'annual_report_section', target_id, annotation_text: 'Avtal ' + (i + 1) + ' med Ek & Bok AB 2024–2025.',
@@ -173,6 +180,18 @@ it.each(['one_time_purchase', 'feature_entitlement'])('Å4 keeps company disclos
   const bytes = Buffer.from(await (await read(pdf)).arrayBuffer())
   const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: bytes, encoding: 'utf8' }).replace(/\s+/g, ' ')
   const xhtml = await (await read(GET)).text()
+  expect(text).toContain('Tidigare företagsnamn: Förra & Co-AB')
+  expect(text).toContain('Säte: Linköping')
+  expect(text).toContain('Utfall -250 kr & 3 12 nya kunder.')
+  const fact = (name: string) => xhtml.match(new RegExp(
+    '<ix:nonNumeric contextRef="period0" name="[^"]+:' + name + '">([\\s\\S]*?)</ix:nonNumeric>',
+  ))?.[1]
+  expect.soft(fact('ForetagetsTidigareNamn')).toBe('Förra &amp; Co-AB')
+  expect.soft(fact('ForetagetsSate')).toBe('Linköping')
+  // An unescaped string fact consists of the descendant text. A bare br
+  // has no text and would merge the two numbers into 312.
+  expect.soft(fact('VasentligaHandelserRakenskapsaret')?.replace(/<[^>]+>/g, '').replace(/\s+/g, ' '))
+    .toBe('Utfall -250 kr &amp; 3 12 nya kunder.')
   for (const [index, title] of titles.entries()) {
     const n = index + 1
     expect(text).toContain(title + ' (Not ' + n + ') 0 0')
@@ -248,3 +267,45 @@ it.each(['one_time_purchase', 'feature_entitlement'].flatMap(source =>
     }
     expect(xhtml).not.toContain('Övrig förändring')
   })
+
+it('Å4 does not fill a missing business description with the registered office or repeat a lone name', async () => {
+  const report = validData()
+  report.fiscal_period = periods[0]
+  report.forvaltningsberattelse.description = '   '
+  signatures.mockResolvedValueOnce([{ signer_name: 'Anna', role: 'Styrelseledamot', status: 'signed', signed_at: '2026-04-30T10:00:00Z' }])
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  const input = await buildIxbrlInput(db as never, 'company', '2025', { annualReport: report, todayIso: '2026-06-01' })
+  const codes = runPreflightChecks(input).errors.map(e => e.code)
+  expect.soft(codes).toContain('1051')
+  expect.soft(codes).toContain('1201')
+  expect(input.underskrifter.signers[0]).toMatchObject({ firstName: 'Anna', lastName: '' })
+})
+
+it.each([5000, -5000])('Å4 never identifies an unexplained share capital change of %i as a new issue', async delta => {
+  const year = (amount: number) => ({
+    full: [
+      { account_number: '1930', account_name: 'Bank', closing_debit: amount, closing_credit: 0 },
+      { account_number: '2081', account_name: 'Aktiekapital', closing_debit: 0, closing_credit: amount },
+    ],
+    preClosing: [],
+  })
+  const model = buildK2FormalReportModel(year(25000 + delta), year(25000))
+  const query = { select: () => query, eq: () => query, order: () => ({ data: [] }) }
+  const equity = await buildK2EquityRollforward({ from: () => query } as never, 'company', '2025', model)
+  expect(equity.reconciled).toBe(false)
+  const report = validData()
+  report.formal_report = model
+  report.fiscal_period = periods[0]
+  report.prior_period = { ...periods[1], source_type: 'manually_verified' }
+  report.framework_assessment!.history = 'second'
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  report.forvaltningsberattelse.egen_kapital_changes = equity.rows
+  proposal = { current_year_result: 0, free_equity: 0, carried_forward: 0 }
+  const input = await buildIxbrlInput(db as never, 'company', '2025', { annualReport: report })
+  const draft = generateK2IxbrlDocument(input, { isDraft: true }).xhtml
+  expect(draft.includes('Nyemission')).toBe(false)
+  const row = draft.match(/<tr[^>]*>[\s\S]*?<\/tr>/g)?.find(r => r.includes('Ej klassificerad förändring'))
+  expect(row?.match(/<td class="num">-?5 000<\/td>/g)).toEqual(Array(2).fill(`<td class="num">${delta < 0 ? '-' : ''}5 000</td>`))
+  expect(runPreflightChecks(input).errors.map(e => e.code)).toContain('K2_SHARE_CAPITAL_MOVEMENT')
+})

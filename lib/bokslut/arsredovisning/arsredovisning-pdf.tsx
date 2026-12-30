@@ -1,3 +1,4 @@
+import { managementEvents } from './management-events'
 import { overviewCells } from './overview'
 import { unnotedSubsequentEvent } from './disclosure-checks'
 import { labelWithNotes } from './note-references'
@@ -241,6 +242,7 @@ export function ArsredovisningPDF({
     const problems = annualIntegrityProblems(data)
     if (problems.length) throw new Error(problems.map(problem => problem.message).join(' '))
   }
+  const events = managementEvents(data.forvaltningsberattelse)
   const dates = annualPdfDates(data, isDraft)
   const comparison = comparisonSource(data)
   const equityCols = equityColumns(data.forvaltningsberattelse.egen_kapital_changes)
@@ -278,9 +280,9 @@ export function ArsredovisningPDF({
         <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.description)}</Text>
 
         <Text style={styles.sectionTitle}>Väsentliga händelser under räkenskapsåret</Text>
-        <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.important_events)}</Text>
-        {data.forvaltningsberattelse.turnover_comment && (
-          <Text style={styles.paragraph}>Förändring av nettoomsättning — {data.forvaltningsberattelse.turnover_comment}</Text>
+        <Text style={styles.paragraph}>{events.events}</Text>
+        {!!events.turnover && (
+          <Text style={styles.paragraph}>{events.turnover}</Text>
         )}
 
         {unnotedSubsequentEvent(data) && (
@@ -290,11 +292,11 @@ export function ArsredovisningPDF({
           </>
         )}
 
-        {data.forvaltningsberattelse.kontrollbalans_required ? (
+        {events.capital ? (
           <>
             <Text style={styles.sectionTitle}>Kontrollbalansräkning</Text>
             <Text style={styles.paragraph}>
-              Kontrollbalansräkning har upprättats under räkenskapsåret enligt ABL 25 kap.
+              {events.capital}
             </Text>
           </>
         ) : null}

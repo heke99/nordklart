@@ -1,7 +1,8 @@
+import { managementEvents } from '../arsredovisning/management-events'
 import { dispositionProblem } from '../arsredovisning/disposition'
 import { missingOverviewRow } from '../arsredovisning/overview'
 import { noteNumbers } from '../arsredovisning/note-references'
-import { annualPeriodLabel, roundAnnualReportAmount } from '../arsredovisning/format'
+import { annualPeriodLabel, normalizeAnnualReportText, roundAnnualReportAmount } from '../arsredovisning/format'
 import { unnotedSubsequentEvent } from '../arsredovisning/disclosure-checks'
 import { validSignatureDay } from '../arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -42,8 +43,8 @@ export interface BuildIxbrlOptions {
 }
 
 function splitName(fullName: string): { firstName: string; lastName: string } {
-  const parts = fullName.trim().split(/\s+/)
-  if (parts.length === 1) return { firstName: parts[0], lastName: parts[0] }
+  const parts = normalizeAnnualReportText(fullName).trim().split(/\s+/)
+  if (parts.length === 1) return { firstName: parts[0], lastName: '' }
   return { firstName: parts.slice(0, -1).join(' '), lastName: parts[parts.length - 1] }
 }
 
@@ -247,10 +248,22 @@ export async function buildIxbrlInput(
     else if (/^återbetalning av aktieägartillskott$/i.test(row.label) && amount < 0) aterbetalningAktieagartillskott -= amount
     else ovrigForandringBalanserat += amount
   }
-  const forandringAktiekapital = equityMovements.reduce(
-    (sum, row) => sum + (row.aktiekapital ?? 0),
-    0,
-  )
+  // The roll-forward also contains unexplained residuals. A change in share
+  // capital alone does not establish a new issue, even for an increase.
+  let forandringAktiekapital = 0
+  const ejKlassificeradeKapitalandringar: number[] = []
+  for (const row of equityMovements) {
+    const amount = row.aktiekapital ?? 0
+    if (amount === 0) continue
+    if (amount > 0 && /^nyemission$/i.test(row.label.trim())) forandringAktiekapital += amount
+    else ejKlassificeradeKapitalandringar.push(amount)
+  }
+  if (ejKlassificeradeKapitalandringar.length) {
+    sourceProblems.push({
+      code: 'K2_SHARE_CAPITAL_MOVEMENT',
+      message: 'Aktiekapitalet innehåller en förändring som behöver klassificeras före digital inlämning.',
+    })
+  }
   const egetKapital: EgetKapitalForandring = {
     aktiekapital,
     balanseratResultat: balanserat,
@@ -262,6 +275,7 @@ export async function buildIxbrlInput(
     erhallnaAktieagartillskott,
     aterbetalningAktieagartillskott,
     forandringAktiekapital,
+    ejKlassificeradeKapitalandringar,
     ovrigForandringBalanserat,
     aretsResultatRorelse: resultRow?.arets_resultat ?? aretsRes.ub,
   }
@@ -342,17 +356,19 @@ export async function buildIxbrlInput(
   // member or an identity entered only in the transport form.
   const certificateName = pdfData.forvaltningsberattelse.certificate_signer_name?.trim() ?? ''
   const undertecknare = {
-    ...(certificateName.includes(' ') ? splitName(certificateName) : { firstName: certificateName, lastName: '' }),
+    ...splitName(certificateName),
     role: pdfData.forvaltningsberattelse.certificate_signer_role?.trim() ?? '',
   }
   if (!undertecknare.firstName) {
     warnings.push('Undertecknare av fastställelseintyget saknas (kontrollera-kod 1169).')
   }
 
-  // ---- allmänt om verksamheten: ensure säte is mentioned ---------------------
-  let allmant = pdfData.forvaltningsberattelse.description
-  if (pdfData.company.city && !/säte/i.test(allmant)) {
-    allmant = `${allmant}\n\nBolaget har sitt säte i ${pdfData.company.city}.`
+  // The registered office has its own fact. It must not turn a missing
+  // business description into a nonempty one and bypass preflight 1051.
+  const city = normalizeAnnualReportText(pdfData.company.city).trim() || null
+  let allmant = normalizeAnnualReportText(pdfData.forvaltningsberattelse.description)
+  if (city && allmant.trim() && !/säte/i.test(allmant)) {
+    allmant = `${allmant}\n\nBolaget har sitt säte i ${city}.`
   }
 
   // ---- medelantal anställda ---------------------------------------------------
@@ -380,11 +396,13 @@ export async function buildIxbrlInput(
     }
   }
 
+  const events = managementEvents(pdfData.forvaltningsberattelse)
   return {
     company: {
-      name: pdfData.company.name,
+      name: normalizeAnnualReportText(pdfData.company.name),
+      priorLegalName: normalizeAnnualReportText(pdfData.company.prior_legal_name).trim() || null,
       orgNumber: pdfData.company.org_number,
-      city: pdfData.company.city,
+      city,
     },
     period: { start: period.period_start, end: period.period_end },
     previousPeriod,
@@ -397,14 +415,7 @@ export async function buildIxbrlInput(
     totals: mapping.totals,
     forvaltningsberattelse: {
       allmantOmVerksamheten: allmant,
-      vasentligaHandelser: [
-        pdfData.forvaltningsberattelse.important_events,
-        pdfData.forvaltningsberattelse.turnover_comment
-          ? `Förändring av nettoomsättning — ${pdfData.forvaltningsberattelse.turnover_comment}`
-          : '',
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
+      vasentligaHandelser: [events.events, events.turnover, events.capital].filter(Boolean).join('\n\n'),
       handelserEfterBalansdagen: unnotedSubsequentEvent(pdfData),
       flerarsoversikt,
       flerarsPerioder,
@@ -418,7 +429,7 @@ export async function buildIxbrlInput(
     noter: pdfData.noter.map(note => ({ ...note })),
     medelantalAnstallda,
     underskrifter: {
-      ort: pdfData.company.city ?? '',
+      ort: city ?? '',
       dateringsdatum: pdfData.forvaltningsberattelse.report_date ?? null,
       signers,
       harVd,

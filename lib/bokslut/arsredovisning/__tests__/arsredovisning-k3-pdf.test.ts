@@ -140,6 +140,20 @@ function makeMinimalK3Data(): ArsredovisningData {
 }
 
 describe('ArsredovisningK3PDF', () => {
+  it.skipIf(!existsSync('/usr/bin/pdftotext'))('keeps the previous legal name and signed amounts in the K3 draft', async () => {
+    const data = makeMinimalK3Data()
+    data.company.prior_legal_name = 'Fo\u0308rr & Nu AB'
+    data.forvaltningsberattelse.important_events = 'Avtal A & B – utfall −150 kr.'
+    data.forvaltningsberattelse.turnover_comment = 'Färre reparationer (−50 %).'
+    const input = await renderToBuffer(ArsredovisningK3PDF({ data }))
+    const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input, encoding: 'utf8' })
+      .replace(/\s+/g, ' ')
+    expect(text).toContain('Tidigare företagsnamn: Förr & Nu AB')
+    expect(text).toContain('Avtal A & B - utfall -150 kr.')
+    expect(text).toContain('Färre reparationer (-50 %).')
+    expect(text).not.toContain('Kontrollbalansräkning har upprättats')
+  })
+
   it('renders without throwing against a minimal K3 fixture', async () => {
     const doc = ArsredovisningK3PDF({ data: makeMinimalK3Data() })
     const buffer = await renderToBuffer(doc)

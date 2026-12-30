@@ -9,7 +9,9 @@ const bundle = await build({
   stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
     import {createRoot} from 'react-dom/client'
     import {BillingActions} from '@/components/billing/BillingActions'
-    const periods = [2024,2025,2026].map(y => ({id:String(y),reportFramework:y===2025 ? window.saved : undefined,name:String(y),periodStart:y+'-01-01',periodEnd:y+'-12-31'}))
+    const periods = window.extended
+      ? [{id:'extended',name:'Förlängt år',periodStart:'2025-07-01',periodEnd:'2026-12-31',reportFramework:window.saved}]
+      : [2024,2025,2026].map(y => ({id:String(y),reportFramework:y===2025 ? window.saved : undefined,name:String(y),periodStart:y+'-01-01',periodEnd:y+'-12-31'}))
     const plan = {price:100,currency:'SEK',stripeReady:true}
     createRoot(document.querySelector('main')).render(<BillingActions
       companyName="Testbolag" companyEntity="aktiebolag" companyFramework={window.framework}
@@ -18,13 +20,18 @@ const bundle = await build({
         {...plan,id:'year',name:'Bokslut',productType:'one_time',productCode:'year_end',planCode:'year_end_one_time',billingInterval:'one_time'}
       ]}
       fiscalPeriods={periods} hasActiveBaseSubscription={false} hasBaseCommercialAccess={false}
+      yearEndPurchasedPeriodIds={window.paid ? ['extended'] : []}
+      yearEndReservedPeriodIds={window.reserved ? ['extended'] : []}
       hasStripeCustomer={false} changeRequests={[]} />)
   ` },
 })
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
 try {
-  for (const width of [390,1280]) for (const [framework, saved] of [['k2'], ['k3'], ['k2','k3'], ['k3','k2']]) {
+  for (const width of [390,1280]) for (const [framework, saved, extended] of [
+    ['k2','k3','open'], ['k3','k2','open'], ['k2','k3','paid'], ['k3','k2','reserved'],
+    ['k2'], ['k3'], ['k2','k3'], ['k3','k2'],
+  ]) {
     const origin = 'http://127.0.0.1:38300'
     const page = await browser.newPage({ viewport: { width, height: 844 }, locale:'sv-SE' })
     page.setDefaultTimeout(15000)
@@ -40,12 +47,63 @@ try {
       return route.fulfill({ contentType:'text/html', body:'<main></main>' })
     })
     await page.goto(origin)
-    await page.evaluate(values => Object.assign(window, values), { framework, saved })
+    await page.clock.setFixedTime(new Date('2027-01-01T10:00:00Z'))
+    await page.evaluate(values => Object.assign(window, values), {
+      framework, saved, extended, paid: extended === 'paid', reserved: extended === 'reserved',
+    })
     await page.addScriptTag({ content:bundle.outputFiles[0].text })
     const subscription = page.locator('article').filter({hasText:'Välj plan'})
     assert.match(await subscription.innerText(), /K3 är endast ett utkast.*lämnas in utanför Nordklart/)
     const oneTime = page.locator('article').filter({hasText:'Köp bokslut'})
     const review = page.getByText('Pröva K2 före planvalet')
+    if (extended) {
+      // Typing the dates of an existing year must use that year's framework
+      // and purchase state, even if the company default has since changed.
+      const card = page.locator('article').filter({hasText:'Engångsköp'})
+      await review.click()
+      await page.getByLabel('Räkenskapsår för K2-kontrollen').selectOption('custom')
+      await page.getByLabel('Startdatum för K2').fill('2025-07-01')
+      await page.getByLabel('Slutdatum för K2').fill('2026-12-31')
+      await card.getByRole('combobox').selectOption('new')
+      await card.getByLabel('Första dagen').fill('2025-07-01')
+      await card.getByLabel('Sista dagen').fill('2026-12-31')
+      const buy = card.getByRole('button')
+      const sub = page.locator('details').filter({has:review}).first()
+      const k2 = /Kontrollera K2 för 2025-07-01/
+      assert.equal(await sub.getByText(k2).count(), Number(saved === 'k2'))
+      assert.equal(await card.getByText(k2).count(), Number(saved === 'k2' && extended === 'open'))
+      assert.equal(await card.getByLabel(/Skapa räkenskapsåret/).count(), 0)
+      assert(await buy.isDisabled())
+      if (extended !== 'open') {
+        assert.match(await buy.innerText(), extended === 'paid' ? /Redan köpt/ : /Kontrollera befintligt köp/)
+        assert.deepEqual(requests, [])
+      } else {
+        if (saved === 'k3') {
+          for (const form of [sub, card]) assert.match(await form.innerText(), /K3 gäller för det valda året/)
+        } else {
+          for (const form of [sub, card]) {
+            await form.getByText(k2).click()
+            const history = form.getByLabel('Vilket räkenskapsår är detta?')
+            const result = form.locator('details').getByRole('status')
+            await history.selectOption('second')
+            assert.match(await result.innerText(), /Tidigare K2-version/)
+            await history.selectOption('first')
+            assert.match(await result.innerText(), /Ny K2-version/)
+            await form.getByLabel('Typ av aktiebolag').selectOption('private_ab')
+            await form.getByLabel(/Fanns en registrerad revisor/).selectOption('true')
+            assert.match(await result.innerText(), /Revision krävs/)
+          }
+        }
+        await card.getByLabel(/Jag vill köpa bokslut.*utanför Nordklart/).check()
+        await buy.click()
+        await page.waitForURL(origin+'/simulated')
+        assert.deepEqual(requests, [{ planVersionId:'year', fiscalPeriodId:'extended', externalCompletion:true }])
+      }
+      assert.deepEqual(errors, [])
+      console.log('PASS', width, framework, saved, extended)
+      await page.close()
+      continue
+    }
     if (saved === 'k3') {
       await review.click()
       await page.getByLabel('Räkenskapsår för K2-kontrollen').selectOption('2025')

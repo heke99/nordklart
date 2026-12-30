@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { applyVerifiedComparativeSnapshot, buildK2FormalReportModel, formalBalanceSheetLines, formalIncomeStatementLines } from '../../formal-report/k2-model'
 import { buildFlerarsoversikt } from '../build-data'
+import { k2EquityRatio } from '../k2-equity-ratio'
 import type { VerifiedComparativeSnapshot } from '../comparatives'
 
 const row = (account_number: string, closing_debit: number, closing_credit: number) => ({
@@ -61,6 +62,40 @@ function overview(overrides: Record<string,unknown> = {}, offline=false) {
 
 it('Å4 uses four chronological years, excluding future periods and reusing the classified current report', async () => {
   expect(await overview()).toEqual([...expected.slice(0,3),{...expected[3],data_missing:false}])
+})
+
+it('Å4 preserves the sign of a half-tenth equity ratio after reserve adjustment in both years', async () => {
+  const ledger = (loss: number, reserves: number, debts: number) => buildK2FormalReportModel({
+    full: [row('1930', 200200, 0), row('2081', 0, 25000), row('2091', loss, 0),
+      row('2122', 0, reserves), row('2440', 0, debts)],
+    preClosing: [],
+  }, null)
+  // 25 000 - 65 078 + 50 350 × 0.794 = -100.10. On 200 200 assets this is -0.05%.
+  const previous = ledger(65078, 50350, 189928)
+  // 25 000 - 64 719 + 50 150 × 0.794 = +100.10, or +0.05%.
+  const current = ledger(64719, 50150, 189769)
+  const snapshot = {
+    ...source(2), formal_report_snapshot: previous,
+    overview_snapshot: [{ year: '2024', net_revenue: 0, result_after_financial: 0, soliditet_pct: -0.1 }],
+  }
+  const withPrior = applyVerifiedComparativeSnapshot(current, previous)
+  const rows = await buildFlerarsoversikt({} as SupabaseClient, 'company', '2025',
+    years.filter(year => year.id === '2024' || year.id === '2025'), 'k2', snapshot, withPrior)
+  expect(rows.map(row => row.soliditet_pct)).toEqual([-0.1, 0.1])
+})
+
+it.each([
+  [-40040, 50050, -0.2],
+  [-40039.99, 50050, -0.1],
+  [-40040.01, 50050, -0.2],
+  [-39719, 50150, 0.1],
+  [-39719.01, 50150, 0],
+  [-39718.99, 50150, 0.1],
+  [-40078, 50350, -0.1],
+  [-40077.99, 50350, 0],
+  [-40078.01, 50350, -0.1],
+] as const)('Å4 checks one öre either side of reserve-adjusted equity ties (%s, %s)', (equity, reserves, expected) => {
+  expect(k2EquityRatio(200200, equity, reserves)).toBe(expected)
 })
 it.each([{soliditet_pct:20},{soliditet_pct:'27.9'},{data_missing:true},{net_revenue:10001},{result_after_financial:1999}])(
   'Å4 refuses inconsistent values in the oldest year %j', async invalid => {

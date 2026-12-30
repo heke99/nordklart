@@ -135,8 +135,10 @@ it('Å4 reconciles every PDF row and iXBRL fact over two years from SIE4 and sub
     report.formal_report = model
     report.resultatrakning = formalIncomeStatementLines(model)
     report.balansrakning = formalBalanceSheetLines(model)
-    report.forvaltningsberattelse.description = description
-    report.forvaltningsberattelse.turnover_comment = 'Färre reparationer under vintern.'
+    report.forvaltningsberattelse.description = description.replace('Luleå', 'Lulea\u030a')
+    report.forvaltningsberattelse.kontrollbalans_required = true
+    report.forvaltningsberattelse.important_events = 'Avtal A & B – utfall −150 kr.'
+    report.forvaltningsberattelse.turnover_comment = 'Färre reparationer (−50 %).'
     const t = model.totals
     for (const [field, year] of [['previous', prior], ['current', current]] as const) {
       const assets = [...year.ub].reduce((total, [account, v]) => account.startsWith('1') ? total + v : total, 0)
@@ -184,7 +186,10 @@ it('Å4 reconciles every PDF row and iXBRL fact over two years from SIE4 and sub
       .replace(/(\p{L})-\r?\n(?!(?:och|eller)\b)(?=\p{Ll})/gu, '$1')
       .replace(/\s+/g, ' ')
     const xhtml = (await (await read(ixbrl)).text()).replaceAll('&amp;', '&')
-    for (const content of [description, note, report.forvaltningsberattelse.turnover_comment]) {
+    for (const content of [description, note,
+      'Kontrollbalansräkning har upprättats under räkenskapsåret enligt ABL 25 kap.',
+      'Avtal A & B - utfall -150 kr.', 'Färre reparationer (-50 %).',
+    ]) {
       expect(text.split(content)).toHaveLength(2)
       expect(xhtml.split(content)).toHaveLength(2)
     }
