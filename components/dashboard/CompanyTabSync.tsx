@@ -1,5 +1,6 @@
 'use client'
 
+import { listenForCompanySwitch } from '@/lib/company/switch-channel'
 import { useEffect } from 'react'
 import { useCompany } from '@/contexts/CompanyContext'
 
@@ -43,16 +44,9 @@ export default function CompanyTabSync() {
     }
 
     // Layer 1: BroadcastChannel — live cross-tab sync
-    let channel: BroadcastChannel | null = null
-    if (typeof BroadcastChannel !== 'undefined') {
-      channel = new BroadcastChannel('nordklart-company-switch')
-      channel.onmessage = (event: MessageEvent<{ companyId: string | null }>) => {
-        const incomingId = event.data?.companyId ?? null
-        if (incomingId !== currentCompanyId) {
-          hardReload()
-        }
-      }
-    }
+    const unsubscribe = listenForCompanySwitch(incomingId => {
+      if (incomingId !== currentCompanyId) hardReload()
+    })
 
     // Layer 2: visibilitychange — on focus, verify against server
     const checkServer = async () => {
@@ -87,7 +81,7 @@ export default function CompanyTabSync() {
     window.addEventListener('pageshow', handlePageShow)
 
     return () => {
-      channel?.close()
+      unsubscribe()
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('pageshow', handlePageShow)
     }

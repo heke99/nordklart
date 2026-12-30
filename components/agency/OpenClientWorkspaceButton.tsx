@@ -1,5 +1,6 @@
 'use client'
 
+import { announceCompanySwitch } from '@/lib/company/switch-channel'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { createWorkspaceSwitch } from '@/lib/agency/workspace-switch'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
@@ -40,15 +41,7 @@ export function OpenClientWorkspaceButton({ companyId, companyName }: { companyI
       })
       return
     }
-    if (typeof BroadcastChannel !== 'undefined') {
-      try {
-        const channel = new BroadcastChannel('nordklart-company-switch')
-        channel.postMessage({ companyId })
-        channel.close()
-      } catch {
-        // Best-effort — the hard reload below still corrects this tab.
-      }
-    }
+    announceCompanySwitch(companyId)
     window.location.assign('/app')
   }
 

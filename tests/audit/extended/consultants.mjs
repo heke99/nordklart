@@ -1,3 +1,4 @@
+import { completeAgencyTable } from './agency-table.mjs'
 import { provision, uuid, sql, login, fixture, save } from './local.mjs'
 const agency = uuid(
   sql("select id from agencies where company_id='" + fixture.other + "' and name='Granskningsbyrån'"),
@@ -32,14 +33,8 @@ try {
         try {
           const r = await c.send('/agency/clients')
           const html = r.bytes.toString()
-          const count = (html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/)?.[1]?.match(/<tr\b/g) || []).length
-          const ok =
-            r.http === 200 &&
-            count === 100 &&
-            html.includes('Testbolag A') &&
-            html.includes('Testkund 99') &&
-            html.includes('Kundbolag och status')
-          return { http: r.http, ms: r.ms, count, ok, redirect: r.redirect }
+          const ok = r.http === 200 && completeAgencyTable(html)
+          return { http: r.http, ms: r.ms, ok, redirect: r.redirect }
         } catch (e) {
           return { ok: false, ms: 90000, http: 0, reason: e.name }
         }

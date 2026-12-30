@@ -1,5 +1,6 @@
 'use client'
 
+import { announceCompanySwitch } from '@/lib/company/switch-channel'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
@@ -102,15 +103,7 @@ export default function CompanySwitcher() {
     // browser doesn't support it (very old) we still hard-reload
     // ourselves, and other tabs will self-correct via the visibilitychange
     // / pageshow listeners in CompanyTabSync on their next focus event.
-    if (typeof BroadcastChannel !== 'undefined') {
-      try {
-        const channel = new BroadcastChannel('nordklart-company-switch')
-        channel.postMessage({ companyId })
-        channel.close()
-      } catch {
-        // Ignore — hard reload still happens below
-      }
-    }
+    announceCompanySwitch(companyId)
     // Hard navigation — tears down React state, router cache, in-flight
     // fetches, blob URLs, etc. This is the whole point: nothing from the
     // previous company can survive the switch.

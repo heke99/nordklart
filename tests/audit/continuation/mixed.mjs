@@ -1,3 +1,4 @@
+import { completeAgencyTable } from '../extended/agency-table.mjs'
 // Independent authenticated reads on the isolated agency installation.
 // This is a burst, not five consecutive actions by one user or a production SLA.
 import { writeFileSync } from 'node:fs'
@@ -26,19 +27,9 @@ const tasks = [
   ],
   ['Kundbolag', '/agency/clients'],
 ]
-const fullList = (r) => {
-  const html = r.bytes.toString()
-  const count = (html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/)?.[1]?.match(/<tr\b/g) || []).length
-  return (
-    count === 100 &&
-    html.includes('Testbolag A') &&
-    html.includes('Testkund 99') &&
-    html.includes('Kundbolag och status')
-  )
-}
 function validate(r, k, expected) {
   if (r.http !== 200) return false
-  if (k === 4) return fullList(r)
+  if (k === 4) return completeAgencyTable(r.bytes.toString())
   const rows = r.json?.data
   const n = k === 3 ? Math.min(expected.size, 10) : expected.size
   return (
