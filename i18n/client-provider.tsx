@@ -14,7 +14,7 @@ export function ClientIntlProvider({ locale, timeZone, now, children }: {
   locale: string
   timeZone: string
   now: Date
-  children: ReactNode
+  children?: ReactNode
 }) {
   const language = isLocale(locale) ? locale : DEFAULT_LOCALE
   return (
