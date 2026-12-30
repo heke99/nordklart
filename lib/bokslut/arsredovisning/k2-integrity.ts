@@ -128,7 +128,7 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   // Legacy snapshots can omit the entire assessment. Require a fresh decision.
   const answers = data.framework_assessment
   const decision = answers && assessFramework(answers)
-  if (!answers || answers.entity !== 'private_ab' || decision?.status !== 'eligible'
+  if (!answers?.history || answers.entity !== 'private_ab' || decision?.status !== 'eligible'
       || decision.auditRequired === null || decision.version !== data.framework_version
       || answers.periodStart !== data.fiscal_period.period_start || answers.periodEnd !== data.fiscal_period.period_end) {
     problems.push({ code:'FRAMEWORK_ASSESSMENT_REQUIRED',
@@ -138,6 +138,15 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
     problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Flera rader i flerårsöversikten avser samma år.' })
   }
   const hasComparison = model.totals.tillgangar.previous != null
+  // A company's first year in Nordklart may be years after incorporation.
+  // Never infer an exemption from the absence of an imported period.
+  if (answers?.history === 'first' && (data.prior_period || hasComparison || rows.length > 1)) {
+    problems.push({ code: 'K2_COMPARATIVE_HISTORY', message:
+      'Uppgiften om första räkenskapsår motsägs av tidigare år i rapporten. Kontrollera företagets historik.' })
+  } else if ((answers?.history === 'second' || answers?.history === 'established') && !data.prior_period) {
+    problems.push({ code: 'K2_COMPARATIVE_HISTORY', message:
+      'Koppla föregående räkenskapsår och verifiera jämförelsetalen innan årsredovisningen färdigställs.' })
+  }
   if (data.prior_period || hasComparison) {
     problems.push(...columnProblems(model, 'previous', data.prior_period?.name ?? 'Jämförelseår', rows.at(-2)))
   }

@@ -1,3 +1,4 @@
+import { applyVerifiedComparativeSnapshot, formalIncomeStatementLines, formalBalanceSheetLines } from '../../formal-report/k2-model'
 import { validData } from './annual-fixture'
 import { describe, expect, it } from 'vitest'
 import { runAnnualReportPreflight } from '../preflight'
@@ -30,8 +31,15 @@ describe('annual-report preflight', () => {
 
   it('allows document data on a locked ledger and reports only the >100% solidity warning', () => {
     const data = validData()
+    const prior = validData({ unreclassifiedVat: true })
+    const model = applyVerifiedComparativeSnapshot(data.formal_report!, prior.formal_report!)
+    data.framework_assessment!.history = 'second'
+    data.prior_period = { id: 'previous', name: '2024', source_type: 'manually_verified' }
+    data.formal_report = model
+    data.resultatrakning = formalIncomeStatementLines(model)
+    data.balansrakning = formalBalanceSheetLines(model)
     data.forvaltningsberattelse.flerarsoversikt.unshift({
-      ...data.forvaltningsberattelse.flerarsoversikt[0], year: '2024', soliditet_pct: 116.5,
+      ...prior.forvaltningsberattelse.flerarsoversikt[0], year: '2024',
     })
     const report = runAnnualReportPreflight(data, {
       ledger_locked: true,
@@ -119,4 +127,12 @@ it('requires the private AB assessment to cover the same fiscal period and rule 
   data.framework_version = 'previous'
   data.framework_assessment.periodStart = '2025-02-01'
   expect(check()).toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+})
+
+it('Å3/Å4 blocks a first year with an earlier year in the overview even without a linked period', () => {
+  const data = validData()
+  data.forvaltningsberattelse.flerarsoversikt.unshift({
+    ...data.forvaltningsberattelse.flerarsoversikt[0], year: '2024',
+  })
+  expect(runAnnualReportPreflight(data, lockedState).issues.map(i => i.code)).toContain('K2_COMPARATIVE_HISTORY')
 })

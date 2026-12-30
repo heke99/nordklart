@@ -13,6 +13,7 @@ import { AccountNumber } from '@/components/ui/account-number'
 import { AlertCircle, ChevronDown, ChevronRight, Link2, Unlink, Play, Eye, EyeOff, PiggyBank, MoreHorizontal } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
+import { selectedCashAccount } from '@/lib/cash-accounts/selection'
 import { CashAccountSelector } from '@/components/common/CashAccountSelector'
 import { MatchVerifikationPicker, type UnlinkedGLLine } from '@/components/reconciliation/MatchVerifikationPicker'
 import {
@@ -124,10 +125,10 @@ interface DryRunMatch {
 
 export function BankReconciliationView() {
   const { company } = useCompany()
-  return company?.id ? <CompanyReconciliation key={company.id} /> : null
+  return company?.id ? <CompanyReconciliation key={company.id} companyId={company.id} /> : null
 }
 
-function CompanyReconciliation() {
+function CompanyReconciliation({ companyId }: { companyId: string }) {
   const [status, setStatus] = useState<ReconciliationStatus | null>(null)
   const [unmatchedTx, setUnmatchedTx] = useState<UnmatchedTransaction[]>([])
   const [glLines, setGlLines] = useState<UnlinkedGLLine[]>([])
@@ -211,15 +212,15 @@ function CompanyReconciliation() {
         if (!Array.isArray(data)) throw new Error('Invalid cash account response')
         if (controller.signal.aborted) return
         const accounts = data as CashAccount[]
-        const primary = accounts.find(a => a.is_primary) ?? accounts[0]
-        if (primary) setAccountNumber(primary.ledger_account)
+        const selected = selectedCashAccount(companyId, accounts)
+        if (selected) setAccountNumber(selected.ledger_account)
         setCashAccounts(accounts)
       })
       .catch(() => {
         if (!controller.signal.aborted) setAccountError(true)
       })
     return () => controller.abort()
-  }, [retryAccounts])
+  }, [companyId, retryAccounts])
 
   const fetchAll = useCallback(async () => {
     if (!accountCurrency) return
@@ -595,6 +596,7 @@ function CompanyReconciliation() {
         <CardContent className="pt-6">
           <div className="flex flex-wrap items-end gap-4">
             <CashAccountSelector
+              accounts={cashAccounts}
               value={accountNumber}
               onChange={setAccountNumber}
             />

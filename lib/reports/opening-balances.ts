@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 
 /**
@@ -37,23 +38,21 @@ export async function getOpeningBalances(
 
   if (obEntryId) {
     // Use the explicit opening balance entry (set by year-end closing).
-    // Typically ~50 rows — one per balance sheet account. Uses fetchAllRows
-    // for consistency (avoids silent truncation) and joins journal_entries
-    // to enforce company_id ownership (defense in depth alongside RLS).
-    const obLines = await fetchAllRows<{
-      account_number: string
-      debit_amount: number
-      credit_amount: number
-    }>(async ({ from, to }) => {
+    // A strict export must check the count even for a short first page.
+    const readLines = async ({ from, to }: { from: number; to: number }) => {
       const page = await supabase
         .from('journal_entry_lines')
-        .select('account_number, debit_amount, credit_amount, journal_entries!inner(company_id)')
+        .select('id, account_number, debit_amount, credit_amount, journal_entries!inner(company_id)',
+          period.require_complete ? { count: 'exact' } : {})
         .eq('journal_entry_id', obEntryId)
         .eq('journal_entries.company_id', companyId)
         .order('id', { ascending: true }).range(from, to)
       if (!page.error && !Array.isArray(page.data)) throw new Error('Svar saknas för ingående balans.')
       return page
-    })
+    }
+    const obLines = period.require_complete
+      ? await countedRows(readLines)
+      : await fetchAllRows(readLines)
     if (period.require_complete && !obLines.length) throw new Error('Ingående balans saknar verifikationsrader.')
 
     for (const line of obLines) {
@@ -71,21 +70,22 @@ export async function getOpeningBalances(
     // violate BFNAR 2013:2. Filtering them in SQL keeps the payload small
     // and the round-trip count at one regardless of history size.
     const args = { p_company_id: companyId, p_period_start: period.period_start }
-    const { data: priorRows, error } = await supabase.rpc('compute_prior_opening_balances', args)
-    if (error) throw new Error(error.message)
-    if (period.require_complete && !Array.isArray(priorRows)) throw new Error('Svar saknas för ingående balans.')
-
     type PriorRow = { account_number: string; debit: number | string; credit: number | string }
-    // The usual case is one small response. At the PostgREST limit, start
-    // again in account order so pages from the aggregate cannot overlap.
-    const allRows: PriorRow[] = priorRows?.length >= 1000
-      ? await fetchAllRows<PriorRow>(async ({ from, to }) => {
-          const page = await supabase.rpc('compute_prior_opening_balances', args)
-            .order('account_number').range(from, to)
-          if (!page.error && !Array.isArray(page.data)) throw new Error('Svar saknas för ingående balans.')
-          return page
-        })
-      : priorRows ?? []
+    const readPrior = async ({ from, to }: { from: number; to: number }) => {
+      const page = await supabase.rpc('compute_prior_opening_balances', args,
+        period.require_complete ? { count: 'exact' } : {})
+        .order('account_number').range(from, to)
+      if (!page.error && !Array.isArray(page.data)) throw new Error('Svar saknas för ingående balans.')
+      return page
+    }
+    let allRows: PriorRow[]
+    if (period.require_complete) {
+      allRows = await countedRows<PriorRow>(readPrior, row => row.account_number)
+    } else {
+      const { data: priorRows, error } = await supabase.rpc('compute_prior_opening_balances', args)
+      if (error) throw new Error(error.message)
+      allRows = priorRows?.length >= 1000 ? await fetchAllRows<PriorRow>(readPrior) : priorRows ?? []
+    }
 
     for (const row of allRows) {
       balances.set(row.account_number, {

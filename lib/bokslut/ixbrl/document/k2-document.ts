@@ -1,5 +1,5 @@
 import { noteNumbers } from '../../arsredovisning/note-references'
-import { digitalIntegrityProblems } from '../../arsredovisning/k2-integrity'
+import { runPreflightChecks } from '../validate/rules'
 /**
  * K2 AB årsredovisning → iXBRL 1.1 XHTML document (entry point risbs).
  *
@@ -123,9 +123,9 @@ export function generateK2IxbrlDocument(
   input: IxbrlArsredovisningInput,
   options: { isDraft?: boolean } = {},
 ): GeneratedIxbrl {
-  if (!options.isDraft) {
-    const problems = digitalIntegrityProblems(input)
-    if (problems.length) throw new Error(problems.map(problem => problem.message).join(' '))
+  const preflight = runPreflightChecks(input)
+  if (!options.isDraft && !preflight.ok) {
+    throw new Error(preflight.errors.map(problem => problem.message).join(' '))
   }
   const entryPoint = getEntryPoint(input.entryPointId)
   const registry = getRegistry(entryPoint.registryId)
@@ -185,16 +185,17 @@ export function generateK2IxbrlDocument(
   // ====== Page 1 — titel + innehåll + fastställelseintyg ======
   {
     const fb = input.faststallelseintyg
-    // A missing AGM date renders as a visible placeholder — never today's
-    // date. Preflight 1103 blocks the submission path until the date exists.
-    const arsstammaFact =
-      fb.arsstammaDatum !== null
-        ? writer.date('Arsstamma', 'balans0', fb.arsstammaDatum)
-        : escapeText('[datum för årsstämma saknas]')
+    // A draft is a preview, never a declaration of signed originals. Only
+    // show the entered decision for review after the checks have passed.
     const fi = el(
       'div',
       { class: 'ar-cert', id: 'id-innehall-faststallelseintyg' },
-      [
+      options.isDraft ? [
+        el('h3', {}, 'Underlag för fastställelseintyg'),
+        el('p', {}, preflight.ok
+          ? escapeText(`Stämmans beslut den ${fb.arsstammaDatum} — ${fb.dispositionDecision}`)
+          : 'Kontrollera årsredovisningen, underskrifterna och stämmans beslut innan intyget kan skapas.'),
+      ].join('\n') : [
         el('h3', {}, 'Fastställelseintyg'),
         el(
           'p',
@@ -208,7 +209,7 @@ export function generateK2IxbrlDocument(
               'Jag intygar att resultaträkningen och balansräkningen har fastställts på årsstämma',
             ) +
               ' ' +
-              arsstammaFact +
+              writer.date('Arsstamma', 'balans0', fb.arsstammaDatum) +
               '.<br/>' +
               writer.textPlain(
                 'ArsstammaResultatDispositionBeslutstext',

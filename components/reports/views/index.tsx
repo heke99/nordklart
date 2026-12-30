@@ -965,7 +965,7 @@ export function VatDeclarationView({
   const [periodType, setPeriodType] = useState<VatPeriodType>('quarterly')
   const [year, setYear] = useState(currentYear)
   const [period, setPeriod] = useState(currentQuarter)
-  const [loaded, setLoaded] = useState<{ key: string; data: VatDeclaration } | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; revision: number; data: VatDeclaration } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -1069,7 +1069,7 @@ export function VatDeclarationView({
         setLoaded(null)
         setError(reportErrorText(result.error, 'Kunde inte hämta momsdeklaration'))
       } else {
-        setLoaded({ key, data: result.data })
+        setLoaded(previous => ({ key, revision: (previous?.revision ?? 0) + 1, data: result.data }))
       }
     } catch {
       setLoaded(null)
@@ -1169,8 +1169,10 @@ export function VatDeclarationView({
         </Card>
       )}
 
+      {/* Keep the panel stable for the period. Refresh the report and its
+          cached voucher rows together, including after a same-period fix. */}
       {data && (
-        <React.Fragment key={key}>
+        <React.Fragment key={`report:${key}:${loaded?.revision}`}>
           {!!data.reconciliation?.eu_accounts_to_review?.length && (
             <p role="alert" className="text-destructive">
               Konto {data.reconciliation.eu_accounts_to_review.join(', ')}. {REVIEW_EU_MESSAGE}

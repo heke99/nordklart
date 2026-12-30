@@ -5,6 +5,7 @@ import csv
 import html
 from pathlib import Path
 import re
+import subprocess
 
 docs = Path(__file__).resolve().parents[2] / "docs/audits/system"
 plan = (docs / "plan-fynd.md").read_text(encoding="utf-8")
@@ -49,6 +50,27 @@ for group in groups:
     ):
         items[key] = (priority, work, title)
 assert items.keys() == expected
+# Require durable evidence in the repository. Short filenames must have
+# exactly one matching tracked path, so a new namesake cannot silently
+# invalidate a previous reference.
+root = docs.parents[2]
+files = {name for name in subprocess.check_output(
+    ["git", "ls-files", "-z"], cwd=root, text=True
+).split("\0") if name and (root / name).is_file()}
+suffixes = Counter()
+for filename in files:
+    parts = filename.split("/")
+    for index in range(1, len(parts)):
+        suffixes["/".join(parts[index:])] += 1
+
+
+def check_references(key, text):
+    refs = re.findall(r"`([^`]+\.(?:mjs|cjs|js|tsx?|sql|py|sh|md|json|tsv|ya?ml))(?::\d+)?`", text)
+    assert refs, f"{key} saknar filhänvisning"
+    for ref in refs:
+        assert ref in files or suffixes[ref] == 1, (key, ref)
+
+
 proof = {}
 states = ("Lokalt verifierad", "Delvis", "Blockerad", "Avskriven")
 for path in sorted(docs.glob("bevis-*.md")):
@@ -60,6 +82,8 @@ for path in sorted(docs.glob("bevis-*.md")):
         assert work == items[key][1].split()[0], (key, work)
         assert state in states, (key, state)
         assert all((fix, test, todo)) and "`" in fix and "`" in test, key
+        check_references(key, fix)
+        check_references(key, test)
         proof[key] = (state, fix, test, todo)
 assert proof.keys() == expected, expected - proof.keys()
 totals = Counter(row[0] for row in proof.values())

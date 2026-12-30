@@ -2836,6 +2836,11 @@
       "file": "20261230004500_year_end_workpaper_difference_message.sql",
       "version": "20261230004500",
       "sha256": "1d6544cb47a8c63b23edf9ab1f5ae628e690a805ecd4e25afd99e00e29ee087a"
+    },
+    {
+      "file": "20261230014200_unique_skattekonto_match.sql",
+      "version": "20261230014200",
+      "sha256": "3d6d86cc86e11c0a20c7165145889209a92aaad45fba864253ee54dd0dd35ab3"
     }
   ]
 }

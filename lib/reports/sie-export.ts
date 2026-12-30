@@ -2,21 +2,14 @@ import { classifyAccount } from '@/lib/bookkeeping/account-classifier'
 import { roundOre } from '@/lib/money'
 import { isValidSruCode, sruCodeForAccount, type SruEntityType } from '@/lib/reports/sru/account-sru'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import { getBranding } from '@/lib/branding/service'
 import { getOpeningBalances } from './opening-balances'
 import type { SIEExportOptions, JournalEntry, JournalEntryLine, BASAccount } from '@/types'
 
-// A null page (e.g. a missing response body) is not an end-of-data marker.
-function fetchSieRows<T>(read: Parameters<typeof fetchAllRows<T>>[0]) {
-  return fetchAllRows<T>(async range => {
-    const page = await read(range)
-    if (!page.error && !Array.isArray(page.data)) throw new Error('SIE-exporten avbröts: svar saknas.')
-    return page
-  })
-}
+type SieEntry = JournalEntry & { line_count: { count: number }[] }
 
-function withoutClosings(entries: JournalEntry[]): JournalEntry[] {
+function withoutClosings(entries: SieEntry[]): SieEntry[] {
   const closingIds = new Set(entries
     .filter(entry => entry.source_type === 'year_end' || entry.source_type === 'year_end_closing')
     .map(entry => entry.id))
@@ -76,23 +69,23 @@ export async function generateSIEExport(
   }
 
   // Fetch all accounts
-  const accounts = await fetchSieRows(({ from, to }) =>
+  const accounts = await countedRows<BASAccount>(({ from, to }) =>
     supabase
       .from('chart_of_accounts')
-      .select('*')
+      .select('*', { count: 'exact' })
       .eq('company_id', companyId)
       .eq('is_active', true)
-      .order('account_number')
+      .order('account_number').order('id')
       .range(from, to)
   )
 
   // Fetch ALL posted journal entries with lines — paginated (I21): a period
   // with more vouchers than PostgREST's default page must still export every
   // #VER/#TRANS.
-  const postedEntries = await fetchSieRows<JournalEntry>(({ from, to }) => {
+  const postedEntries = await countedRows<SieEntry>(({ from, to }) => {
     const entriesQuery = supabase
       .from('journal_entries')
-      .select('*, lines:journal_entry_lines(*)')
+      .select('*, lines:journal_entry_lines(*), line_count:journal_entry_lines(count)', { count: 'exact' })
       .eq('company_id', companyId)
       .eq('fiscal_period_id', options.fiscal_period_id)
       .in('status', ['posted', 'reversed'])
@@ -110,18 +103,21 @@ export async function generateSIEExport(
     !period.opening_balance_entry_id || entry.id !== period.opening_balance_entry_id)
 
   // Large embedded relations are independently capped by PostgREST.
-  // Read an entry at the cap directly with deterministic pagination.
+  // Compare the embedded count even for balanced entries: the omitted tail
+  // could be a balanced pair of postings, at any configured row limit.
   for (const entry of entries) {
-    if (!Array.isArray(entry.lines) || !entry.lines.length) {
+    const expected = entry.line_count?.[0]?.count
+    if (!Array.isArray(entry.lines) || !entry.lines.length ||
+        !Number.isSafeInteger(expected) || expected < entry.lines.length) {
       throw new Error('SIE-exporten avbröts: verifikationsrader saknas.')
     }
-    if (entry.lines.length >= 1000) {
-      const all = await fetchSieRows<JournalEntryLine>(({ from, to }) =>
+    if (entry.lines.length < expected) {
+      const all = await countedRows<JournalEntryLine>(({ from, to }) =>
         supabase.from('journal_entry_lines')
-          .select('*, journal_entries!inner(company_id)')
+          .select('*, journal_entries!inner(company_id)', { count: 'exact' })
           .eq('journal_entries.company_id', companyId).eq('journal_entry_id', entry.id)
           .order('sort_order').order('id').range(from, to))
-      if (all.length < entry.lines.length) {
+      if (all.length !== expected) {
         throw new Error('SIE-exporten avbröts: verifikationsrader saknas.')
       }
       entry.lines = all
@@ -134,8 +130,8 @@ export async function generateSIEExport(
   }
 
   const dimensions = (table: 'cost_centers' | 'projects') =>
-    fetchSieRows<{ code: string; name: string }>(({ from, to }) =>
-      supabase.from(table).select('code, name')
+    countedRows<{ id: string; code: string; name: string }>(({ from, to }) =>
+      supabase.from(table).select('id, code, name', { count: 'exact' })
         .eq('company_id', companyId).eq('is_active', true)
         .order('code').order('id').range(from, to))
   const costCenters = await dimensions('cost_centers')
@@ -218,7 +214,7 @@ export async function generateSIEExport(
   }
 
   // === Chart of accounts ===
-  for (const account of (accounts as BASAccount[]) || []) {
+  for (const account of accounts) {
     lines.push(`#KONTO ${account.account_number} "${escapeQuotes(account.account_name)}"`)
 
     // #KTYP derived from BAS class: 1 = Tillgång, 2 = Skuld/Eget kapital,

@@ -35,6 +35,7 @@ function mockDashboard(failingPage = -1, cap = 1000, duplicate = false) {
       count: rows.length,
       data: overview ? rows.slice(0, 1000) : [{ agency_id: 'a', role: 'member' }],
       range: (start: number, end: number) => {
+        if (table === 'agency_members') return { count: 2, data: [{ agency_id: String(start), role: 'member' }] }
         ranges.push(start)
         if (start === failingPage) return { data: null, error: { message: 'Sidan kunde inte läsas' } }
         const data = rows.slice(start, Math.min(end + 1, start + cap))
@@ -70,4 +71,20 @@ it('F70 continues after a lower PostgREST limit', async () => {
 it('F70 refuses to rank a repeated agency and client pair', async () => {
   mockDashboard(-1, 1000, true)
   await expect(AgencyPage()).rejects.toThrow('upprepad')
+})
+
+it('F70 bounds UUID filters and merges company names across 201 agency memberships', async () => {
+  const { agencyBatches, mergeAgencyClients } = await import('../batches')
+  const ids = Array.from({ length: 201 }, (_, i) => String(i))
+  const groups = await agencyBatches(ids, async group => group.map(id => ({
+    agency_id: id, company_name: id === '200' ? 'A' : 'Å',
+  })))
+  expect(groups.map(group => group.length)).toEqual([100, 100, 1])
+  const clients = mergeAgencyClients(groups)
+  expect(clients[0].agency_id).toBe('200')
+  expect(new Set(clients.map(client => client.agency_id))).toEqual(new Set(ids))
+  await expect(agencyBatches(ids, async batch => {
+    if (batch.includes('100')) throw new Error('Byrå saknas')
+    return batch
+  })).rejects.toThrow('Byrå saknas')
 })

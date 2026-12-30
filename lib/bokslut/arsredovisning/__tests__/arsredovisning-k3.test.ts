@@ -340,6 +340,16 @@ describe('buildArsredovisningData — K3', () => {
     expect(data.kassaflodesanalys).toBeDefined()
     expect(data.kassaflodesanalys?.total_cash_flow).toBe(300_000)
     expect(data.kassaflodesanalys?.reconciliation.is_reconciled).toBe(true)
+    expect(data.warnings.join(' ')).toMatch(/K3-utkast.*färdigställ årsredovisningen utanför Nordklart/)
+  })
+
+  it('Å3 explains the K3 draft requirement without treating it as a statutory duty for every small AB', async () => {
+    const supabase = makeSupabase({ accountingFramework: 'k3' })
+    mockedKassaflode.mockRejectedValueOnce(new Error('Saldon saknas'))
+    // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
+    const result = buildArsredovisningData(supabase, 'co1', 'fp1')
+    await expect(result).rejects.toThrow(/Nordklarts K3-utkast.*2 kap[.] 1 §.*större företag och bostadsrättsföreningar.*mindre aktiebolag/)
+    await expect(result).rejects.not.toThrow(/K3-årsredovisning kan inte upprättas|kör om bokslutet/)
   })
 
   it('includes a separate equity_changes_statement when framework is K3', async () => {

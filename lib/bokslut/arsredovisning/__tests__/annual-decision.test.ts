@@ -132,6 +132,11 @@ it('D1 AGM rejection matches between PDF and iXBRL', async () => {
   }).replace(/\s+/g, ' ')
   expect(text).toContain(decision)
   expect(xhtml).toContain(decision)
+  expect(xhtml).toContain('IntygandeOriginalInnehall')
+  const draft = generateK2IxbrlDocument(ix, { isDraft: true }).xhtml
+  expect(draft).toContain(decision)
+  expect(draft).not.toContain('Jag intygar')
+  expect(draft).not.toContain('Elektroniskt underskriven av')
   expect(xhtml).not.toContain('Årsstämman beslöt att godkänna styrelsens förslag')
   expect(xhtml).not.toContain('UTKAST')
 })
@@ -158,9 +163,8 @@ it('an unadopted report fails annual preflight and standalone iXBRL', async () =
     expect(runAnnualReportPreflight(data, state).blocking_issue_count).toBeGreaterThan(0)
     const ix = await input()
     expect(runPreflightChecks(ix, todayIso).ok).toBe(false)
-    expect(generateK2IxbrlDocument(ix).xhtml).not.toContain(
-      'Jag intygar att resultaträkningen och balansräkningen har fastställts',
-    )
+    expect(generateK2IxbrlDocument(ix, { isDraft: true }).xhtml).not.toContain('Jag intygar')
+    expect(() => generateK2IxbrlDocument(ix)).toThrow(/Fastställelse/)
   } finally {
     data.forvaltningsberattelse = before
   }
@@ -391,3 +395,47 @@ it('Å4 retains offsetting comparative rows in an otherwise empty balance group'
   expect(xhtml).toContain('Summa obeskattade reserver')
   expect(xhtml).not.toContain('Summa bokslutsdispositioner')
 })
+
+
+it.each(['second', 'established'] as const)('Å3/Å4 does not treat an unlinked %s year as a first year', async history => {
+  const prior = { employees: 1, balance: 25000, turnover: 100 }
+  const annualReport = {
+    ...data,
+    framework_assessment: {
+      ...data.framework_assessment!, history, previous: prior,
+      penultimate: history === 'established' ? prior : null,
+    },
+  }
+  const checks = runAnnualReportPreflight(annualReport, state).issues
+  expect(checks.map(i => i.code)).not.toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+  expect(checks).toContainEqual(expect.objectContaining({ code: 'K2_COMPARATIVE_HISTORY', severity: 'blocking' }))
+  expect(() => ArsredovisningPDF({ data: annualReport, isDraft: false })).toThrow(/föregående räkenskapsår/)
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  expect(ix.isFirstFiscalYear).toBe(false)
+  expect(runPreflightChecks(ix, todayIso).errors.map(issue => issue.code))
+    .toEqual(expect.arrayContaining(['3006', '3007', 'K2_COMPARATIVE_HISTORY']))
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/föregående räkenskapsår/)
+})
+
+it.each(['unsigned', 'missing', 'futureAGM', 'lateSigner', 'invalidCertificate', 'missingDecision'] as const)(
+  'F140 renders no certificate claims in draft and rejects the final iXBRL for %s', async reason => {
+    const ix = await input()
+    if (reason === 'unsigned') ix.underskrifter.signers[0].signedDate = null
+    if (reason === 'missing') ix.underskrifter.signers = []
+    if (reason === 'futureAGM') {
+      ix.faststallelseintyg.arsstammaDatum = '2099-01-01'
+      ix.faststallelseintyg.certificateDate = '2099-01-01'
+    }
+    if (reason === 'lateSigner') ix.underskrifter.signers[1].signedDate = '2026-05-21'
+    if (reason === 'invalidCertificate') ix.faststallelseintyg.certificateDate = '2026-04-31'
+    if (reason === 'missingDecision') ix.faststallelseintyg.dispositionDecision = '  '
+    expect(runPreflightChecks(ix, todayIso).ok).toBe(false)
+    const { xhtml } = generateK2IxbrlDocument(ix, { isDraft: true })
+    expect(xhtml).toContain('UTKAST')
+    expect(xhtml.includes('Jag intygar')).toBe(false)
+    expect(xhtml.includes('Elektroniskt underskriven av')).toBe(false)
+    expect(xhtml.includes('IntygandeOriginalInnehall')).toBe(false)
+    expect(xhtml.includes('2099-01-01')).toBe(false)
+    expect(() => generateK2IxbrlDocument(ix, { isDraft: false })).toThrow()
+  },
+)

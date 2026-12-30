@@ -276,12 +276,13 @@ export async function buildArsredovisningData(
         reconciliation: cashFlow.reconciliation,
       }
     } catch (cashFlowErr) {
-      // K3 REQUIRES a kassaflödesanalys (BFNAR 2012:1 / ÅRL). A technical
-      // failure must BLOCK the K3 document (R08) — a seemingly-complete PDF
-      // without the mandatory statement is worse than an error.
+      // Nordklart's K3 draft always includes this statement. Keep technical
+      // failures blocking without treating this product choice as a legal duty.
       throw new Error(
         `Kassaflödesanalysen kunde inte genereras (${cashFlowErr instanceof Error ? cashFlowErr.message : 'okänt fel'}). ` +
-          'K3-årsredovisning kan inte upprättas utan kassaflödesanalys — kontrollera att ingående och utgående saldon på 19xx finns och kör om bokslutet.',
+          'Nordklarts K3-utkast innehåller alltid en kassaflödesanalys. Kontrollera underlaget för likvida medel och försök igen. ' +
+          'Enligt 2 kap. 1 § årsredovisningslagen krävs analysen för större företag och bostadsrättsföreningar. ' +
+          'Valet av K3 medför i sig inget sådant krav för mindre aktiebolag.',
       )
     }
 
@@ -409,14 +410,10 @@ export async function buildArsredovisningData(
     )
   }
   if (entityType === 'aktiebolag' && accountingFramework === 'k3') {
-    // Soliditet now reflects the K3 split (79,4 % equity portion of 21xx is
-    // folded into eget kapital). 18e/f provides the K3 noter, kassaflöde
-    // and separate equity-changes statement so the PDF is now substantively
-    // K3-compliant; we keep a soft notice here so the filer remembers to
-    // verify the document against their specific obligations before sending
-    // to Bolagsverket.
     warnings.push(
-      'Bolaget redovisar enligt K3 (BFNAR 2012:1). Soliditeten är beräknad med 79,4 % av obeskattade reserver inräknat i eget kapital. PDF:en innehåller kassaflödesanalys, förändring av eget kapital och utökade noter — granska innehållet mot er specifika redovisning innan inlämning.',
+      'Bolaget redovisar enligt K3 (BFNAR 2012:1). I soliditeten räknas 79,4 % av obeskattade reserver in i eget kapital. ' +
+        'Nordklarts K3-utkast innehåller kassaflödesanalys, förändring av eget kapital och utökade noter. ' +
+        'Granska uppgifterna och färdigställ årsredovisningen utanför Nordklart.',
     )
   }
   if (entityType === 'unknown') {

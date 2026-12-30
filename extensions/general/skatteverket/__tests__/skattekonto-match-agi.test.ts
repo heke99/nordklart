@@ -76,6 +76,7 @@ function lineRow(opts: {
   status?: 'draft' | 'posted' | 'reversed'
 }) {
   return {
+    id: 'line-' + opts.entryId,
     debit_amount: opts.debit ?? 0,
     credit_amount: opts.credit ?? 0,
     journal_entries: {
@@ -96,12 +97,13 @@ describe('findMatchSuggestionsBulk — AGI period disambiguation', () => {
     // Two journal entries credit 1630 with the same amount — without period
     // disambiguation, this would be ambiguous and return no suggestion.
     enqueue({
+      count: 2,
       data: [
         lineRow({ entryId: 'je-other-month', credit: 12345, entryDate: '2026-06-10' }),
         lineRow({ entryId: 'je-agi-may', credit: 12345, entryDate: '2026-06-12' }),
       ],
     })
-    enqueue({ data: [] }) // none already linked
+    enqueue({ data: [], count: 0 }) // none already linked
     // AGI declarations lookup
     enqueue({
       data: [
@@ -144,9 +146,10 @@ describe('findMatchSuggestionsBulk — AGI period disambiguation', () => {
   it('falls back to amount-only matching when no AGI declaration exists for the period', async () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({
+      count: 1,
       data: [lineRow({ entryId: 'je-unique', credit: 9999, entryDate: '2026-06-12' })],
     })
-    enqueue({ data: [] })
+    enqueue({ data: [], count: 0 })
     // No AGI declaration for 2026-05
     enqueue({ data: [] })
     // (no salary_runs lookup; agi_declarations was empty)
@@ -172,12 +175,13 @@ describe('findMatchSuggestionsBulk — AGI period disambiguation', () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     // Two amount-matching entries, neither is the AGI-linked one.
     enqueue({
+      count: 2,
       data: [
         lineRow({ entryId: 'je-a', credit: 5000, entryDate: '2026-06-12' }),
         lineRow({ entryId: 'je-b', credit: 5000, entryDate: '2026-06-13' }),
       ],
     })
-    enqueue({ data: [] })
+    enqueue({ data: [], count: 0 })
     enqueue({
       data: [
         { period_year: 2026, period_month: 5, salary_run_id: 'sr-may-2026' },
@@ -230,6 +234,7 @@ describe('findMatchCandidates — AGI period boost', () => {
     const { supabase, enqueue } = createQueuedMockSupabase()
     enqueue({ data: txRow() })
     enqueue({
+      count: 2,
       data: [
         // closer to SKV date but unrelated
         lineRow({ entryId: 'je-close', credit: 12345, entryDate: '2026-06-12' }),
@@ -237,7 +242,7 @@ describe('findMatchCandidates — AGI period boost', () => {
         lineRow({ entryId: 'je-agi', credit: 12345, entryDate: '2026-06-05' }),
       ],
     })
-    enqueue({ data: [] }) // none linked
+    enqueue({ data: [], count: 0 }) // none linked
     enqueue({
       data: [
         { period_year: 2026, period_month: 5, salary_run_id: 'sr-may-2026' },

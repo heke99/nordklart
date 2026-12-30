@@ -11,10 +11,11 @@ import {
 } from '@/components/ui/select'
 import { useCompany } from '@/contexts/CompanyContext'
 import type { CashAccount } from '@/types'
-
-const STORAGE_KEY_PREFIX = 'Nordklart:cash-account:'
+import { rememberCashAccount, selectedCashAccount } from '@/lib/cash-accounts/selection'
 
 interface Props {
+  /** Use the parent's list when supplied. null means it is still loading. */
+  accounts?: CashAccount[] | null
   /**
    * Current selection — a BAS ledger account number ('1930', '1932', …).
    * `null` would only be meaningful if "all accounts" were an option, which
@@ -50,6 +51,7 @@ interface Props {
  */
 export function CashAccountSelector({
   value,
+  accounts: suppliedAccounts,
   onChange,
   label = 'Konto',
   onReady,
@@ -57,62 +59,44 @@ export function CashAccountSelector({
 }: Props) {
   const { company } = useCompany()
   const triggerId = useId()
-  const [accounts, setAccounts] = useState<CashAccount[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const [localAccounts, setLocalAccounts] = useState<CashAccount[] | null>(null)
+  const managed = suppliedAccounts !== undefined
+  const source = managed ? suppliedAccounts : localAccounts
+  const loaded = source != null
+  const accounts = source ?? []
 
   useEffect(() => {
+    if (managed) return
     if (!company?.id) {
       onReady?.()
       return
     }
     let cancelled = false
     ;(async () => {
-      const res = await fetch('/api/cash-accounts')
-      if (!res.ok) {
-        if (!cancelled) {
-          setLoaded(true)
-          onReady?.()
-        }
-        return
+      try {
+        const res = await fetch('/api/cash-accounts')
+        if (!res.ok) throw new Error('Cash account service unavailable')
+        const { data } = await res.json()
+        if (cancelled) return
+        const fetched: CashAccount[] = Array.isArray(data) ? data : []
+        setLocalAccounts(fetched)
+        const selected = selectedCashAccount(company.id, fetched)
+        if (selected && selected.ledger_account !== value) onChange(selected.ledger_account)
+      } catch {
+        if (!cancelled) setLocalAccounts([])
+      } finally {
+        if (!cancelled) onReady?.()
       }
-      const { data } = await res.json()
-      if (cancelled) return
-
-      const fetched: CashAccount[] = data || []
-      // is_primary first (already ordered on the server), then by ledger code.
-      setAccounts(fetched)
-      setLoaded(true)
-
-      // Restore last selection or pick the primary as default.
-      if (typeof window !== 'undefined') {
-        const stored = window.sessionStorage.getItem(STORAGE_KEY_PREFIX + company.id)
-        const inFetched = (ledger: string) =>
-          fetched.some(a => a.ledger_account === ledger)
-
-        if (stored && inFetched(stored)) {
-          if (stored !== value) onChange(stored)
-        } else {
-          const primary = fetched.find(a => a.is_primary)
-          const fallback = primary ?? fetched[0]
-          if (fallback && fallback.ledger_account !== value) {
-            onChange(fallback.ledger_account)
-          }
-        }
-      }
-
-      onReady?.()
     })()
     return () => {
       cancelled = true
     }
   // onReady excluded — lifecycle callback, shouldn't retrigger on parent renders.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [company?.id])
+  }, [company?.id, managed])
 
   const handleChange = (next: string) => {
-    if (company?.id && typeof window !== 'undefined') {
-      window.sessionStorage.setItem(STORAGE_KEY_PREFIX + company.id, next)
-    }
+    if (company?.id) rememberCashAccount(company.id, next)
     onChange(next)
   }
 

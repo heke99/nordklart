@@ -1,3 +1,5 @@
+import { stockholmToday } from '@/lib/dates/stockholm'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import { agiReceipts } from '@/lib/salary/agi/receipts'
 import crypto from 'crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -50,7 +52,7 @@ import {
   SkattekontoMatchError,
 } from './lib/skattekonto-match'
 import { splitTransactions } from './lib/skattekonto-buckets'
-import type { SkattekontoBalanceSnapshot, SkatteverketUtkastResponse } from './types'
+import type { SkattekontoBalanceSnapshot, SkatteverketUtkastResponse, StoredSkattekontoTransaction } from './types'
 import type { VatPeriodType } from '@/types'
 
 /**
@@ -1832,52 +1834,54 @@ export const skatteverketExtension: Extension = {
           return NextResponse.json({ error: 'Extension context required' }, { status: 500 })
         }
         const url = new URL(request.url)
-        const from = url.searchParams.get('from')
+        const startDate = url.searchParams.get('from')
+        try {
+          const rows = await countedRows<StoredSkattekontoTransaction>(({ from, to }) => {
+            let query = ctx.supabase
+              .from('skattekonto_transactions')
+              .select('*, journal_entry:journal_entries!skattekonto_transactions_journal_entry_id_fkey(status)', { count: 'exact' })
+              .eq('company_id', ctx.companyId)
+              .eq('journal_entry.company_id', ctx.companyId)
+              .order('transaktionsdatum', { ascending: false }).order('id')
+            if (startDate) query = query.gte('transaktionsdatum', startDate)
+            return query.range(from, to)
+          })
 
-        let query = ctx.supabase
-          .from('skattekonto_transactions')
-          .select('*, journal_entry:journal_entries!skattekonto_transactions_journal_entry_id_fkey(status)')
-          .eq('company_id', ctx.companyId)
-          .eq('journal_entry.company_id', ctx.companyId)
-          .order('transaktionsdatum', { ascending: false })
+          const today = stockholmToday()
+          const { booked, overdue, upcoming } = splitTransactions(rows, today)
 
-        if (from) query = query.gte('transaktionsdatum', from)
+          // Enrich obokförda rader with a single-best-candidate suggestion.
+          // Only attached when there's exactly one match — avoids the UI
+          // confidently pointing at the wrong verifikat.
+          const suggestions = await findMatchSuggestionsBulk(
+            ctx.supabase,
+            ctx.companyId,
+            booked.map(r => ({
+              id: r.id,
+              transaktionsdatum: r.transaktionsdatum,
+              belopp_skatteverket: Number(r.belopp_skatteverket),
+              journal_entry_id: r.journal_entry_id,
+            })),
+          )
 
-        const { data, error } = await query
-        if (error) {
-          return NextResponse.json({ error: error.message }, { status: 500 })
+          const bookedEnriched = booked.map(r => ({
+            ...r,
+            match_suggestion: suggestions.get(r.id) ?? null,
+          }))
+
+          return NextResponse.json({
+            data: {
+              booked: bookedEnriched,
+              overdue,
+              upcoming,
+            },
+          })
+        } catch {
+          return NextResponse.json(
+            { error: 'Skattekontots transaktioner och matchningar kunde inte läsas fullständigt. Försök igen.' },
+            { status: 503 },
+          )
         }
-
-        const rows = data ?? []
-        const today = new Date().toISOString().slice(0, 10)
-        const { booked, overdue, upcoming } = splitTransactions(rows, today)
-
-        // Enrich obokförda rader with a single-best-candidate suggestion.
-        // Only attached when there's exactly one match — avoids the UI
-        // confidently pointing at the wrong verifikat.
-        const suggestions = await findMatchSuggestionsBulk(
-          ctx.supabase,
-          ctx.companyId,
-          booked.map(r => ({
-            id: r.id,
-            transaktionsdatum: r.transaktionsdatum,
-            belopp_skatteverket: Number(r.belopp_skatteverket),
-            journal_entry_id: r.journal_entry_id,
-          })),
-        )
-
-        const bookedEnriched = booked.map(r => ({
-          ...r,
-          match_suggestion: suggestions.get(r.id) ?? null,
-        }))
-
-        return NextResponse.json({
-          data: {
-            booked: bookedEnriched,
-            overdue,
-            upcoming,
-          },
-        })
       },
     },
 

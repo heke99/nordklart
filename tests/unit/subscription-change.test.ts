@@ -17,7 +17,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => db, createSe
 vi.mock('@/lib/billing/stripe', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/billing/stripe')>(),
   verifyStripeWebhookSignature: () => true,
-  retrieveStripeSubscription: async () => remote,
+  retrieveStripeSubscription: async (id: string) => id === 'sub' ? remote : addons.get(id),
   createStripeSubscriptionScheduleFromSubscription: () => newSchedule(),
 }))
 
@@ -30,11 +30,15 @@ const end = Date.parse(boundary) / 1000
 const newSchedule = vi.fn(() => ({ id: 'schedule' }))
 type Row = Record<string, unknown>
 let remote: Row
+const addons = new Map<string, Row>()
+const cancellations: string[] = []
+const beforeRead = vi.fn<(table: string) => void>()
 let tables: Record<string, Row[]>
 let submitted: URLSearchParams
 const db = {
   auth: { getUser: async () => ({ data: { user } }) },
   from(table: string) {
+    beforeRead(table)
     let rows = tables[table] ?? []
     const result = () => ({ data: rows, count: rows.length, error: null })
     return {
@@ -57,6 +61,12 @@ const db = {
     }
     if (name === 'platform_mark_subscription_change_request') {
       Object.assign(tables.company_subscription_change_requests[0], { status: p.p_status, effective_at: p.p_effective_at })
+      return { error: null }
+    }
+    if (name === 'platform_set_subscription_cancellation_state') {
+      Object.assign(tables.company_subscriptions[0], {
+        cancel_at_period_end: p.p_cancel_at_period_end, cancelled_at: p.p_effective_at,
+      })
       return { error: null }
     }
     if (name === 'stripe_sync_subscription_v3') {
@@ -84,8 +94,16 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(requestedAt))
   vi.stubEnv('STRIPE_SECRET_KEY', 'offline')
-  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+  addons.clear()
+  beforeRead.mockReset()
+  cancellations.length = 0
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     submitted = new URLSearchParams(String(init.body))
+    if (submitted.get('cancel_at_period_end') === 'true') {
+      const id = new URL(url).pathname.split('/').at(-1)!
+      cancellations.push(id)
+      return Response.json({ id, cancel_at_period_end: true })
+    }
     return Response.json({ id: 'schedule' })
   })
   newSchedule.mockClear()
@@ -112,9 +130,11 @@ async function customerView() {
   return renderToStaticMarkup(page).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 }
 
-async function submit() {
+async function submit(requestType: 'change_plan' | 'cancel_subscription' = 'change_plan') {
   const res = await requestChange(new Request('http://localhost/api/billing/subscription-changes', {
-    method: 'POST', body: JSON.stringify({ subscriptionId, requestType: 'change_plan', targetPlanVersionId: target }),
+    method: 'POST', body: JSON.stringify({
+      subscriptionId, requestType, targetPlanVersionId: requestType === 'change_plan' ? target : undefined,
+    }),
   }))
   expect(res.status).toBe(201)
   const data = new FormData()
@@ -183,6 +203,64 @@ it('does not silently defer a late review to a different period', async () => {
   vi.setSystemTime(new Date(boundary))
   await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/Faktureringsperioden har ändrats/)
   expect(newSchedule).not.toHaveBeenCalled()
+})
+
+function addItem(id: string, periodEnd = end) {
+  tables.company_subscription_items ??= []
+  tables.company_subscription_items.push({
+    id, subscription_id: subscriptionId, status: 'active', item_type: 'addon', external_provider: 'stripe',
+    external_subscription_item_id: id, current_period_end: boundary,
+  })
+  addons.set(id, {
+    id, status: 'active', current_period_start: Date.parse('2026-06-01T10:00:00Z') / 1000,
+    current_period_end: periodEnd, items: { data: [{ id: 'item-' + id }] },
+  })
+}
+
+it.each([false, true])('stops a cancellation reviewed after renewal, with add-on: %s', async withAddon => {
+  if (withAddon) addItem('addon')
+  const data = await submit('cancel_subscription')
+  vi.setSystemTime(new Date('2026-07-02T10:00:00Z'))
+  const next = '2026-07-31T22:00:00.000Z'
+  tables.company_subscriptions[0].current_period_end = next
+  Object.assign(remote, { current_period_start: end, current_period_end: Date.parse(next) / 1000 })
+  await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/Faktureringsperioden har ändrats/)
+  expect(cancellations).toEqual([])
+  expect(tables.company_subscriptions[0].cancel_at_period_end).toBeUndefined()
+  expect(tables.company_subscription_change_requests[0]).toMatchObject({ status: 'failed', effective_at: null })
+})
+
+it('checks all add-on dates before scheduling even the first cancellation', async () => {
+  addItem('first')
+  addItem('second', end + 86400)
+  const data = await submit('cancel_subscription')
+  await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/Faktureringsperioden har ändrats/)
+  expect(cancellations).toEqual([])
+  expect(tables.company_subscription_change_requests[0].status).toBe('failed')
+})
+
+it.each(['cancel_subscription', 'change_plan'] as const)(
+  'rechecks the boundary when the last database read for %s spans renewal', async type => {
+    const data = await submit(type)
+    const lastRead = type === 'cancel_subscription' ? 'company_subscription_items' : 'platform_plan_versions'
+    beforeRead.mockImplementation(table => {
+      if (table === lastRead) vi.setSystemTime(new Date(boundary))
+    })
+    await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/Faktureringsperioden har ändrats/)
+    expect(cancellations).toEqual([])
+    expect(newSchedule).not.toHaveBeenCalled()
+    expect(tables.company_subscription_change_requests[0].status).toBe('failed')
+  },
+)
+
+it('schedules the base and matching add-ons once at the requested boundary', async () => {
+  addItem('first')
+  addItem('second')
+  const data = await submit('cancel_subscription')
+  await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/notice=/)
+  expect(cancellations).toEqual(['first', 'second', 'sub'])
+  expect(tables.company_subscriptions[0]).toMatchObject({ cancel_at_period_end: true, cancelled_at: boundary })
+  expect(tables.company_subscription_change_requests[0]).toMatchObject({ status: 'scheduled', effective_at: boundary })
 })
 
 it('displays a request only for the current subscription', async () => {

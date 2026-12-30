@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // ============================================================
 
 let resultIdx: number
-let results: Array<{ data?: unknown; error?: unknown }>
+let results: Array<{ data?: unknown; error?: unknown; count?: number | null }>
 
 function makeBuilder() {
   const b: Record<string, unknown> = {}
@@ -16,7 +16,18 @@ function makeBuilder() {
   // Prior-period lookup uses .maybeSingle() — no prior period is a legitimate
   // null result, but a QUERY error must fail the export closed (I23).
   b.maybeSingle = vi.fn().mockImplementation(async () => results[resultIdx++] ?? { data: null, error: null })
-  b.then = (resolve: (v: unknown) => void) => resolve(results[resultIdx++] ?? { data: null, error: null })
+  b.then = (resolve: (v: unknown) => void) => {
+    const page = results[resultIdx++] ?? { data: null, error: null }
+    if (!Array.isArray(page.data)) return resolve(page)
+    // Model PostgREST metadata for single-page fixtures. Multi-page
+    // fixtures explicitly supply the total count and wide voucher count.
+    const data = page.data.map((row, i) => ({
+      id: `row-${resultIdx}-${i}`,
+      ...(row.lines ? { line_count: [{ count: row.lines.length }] } : {}),
+      ...row,
+    }))
+    return resolve({ count: data.length, ...page, data })
+  }
   return b
 }
 
@@ -71,9 +82,9 @@ describe('generateSIEExport', () => {
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' }, error: null },
       // 1: previous fiscal period (#RAR -1) via maybeSingle
       { data: null, error: null },
-      // 2: chart_of_accounts (empty — fetchAllRows ends on empty page)
+      // 2: chart_of_accounts (empty)
       { data: [], error: null },
-      // 3: journal_entries (empty — fetchAllRows ends on empty page)
+      // 3: journal_entries (empty)
       { data: [], error: null },
       // 4: cost_centers (empty)
       { data: [], error: null },
@@ -195,9 +206,8 @@ describe('generateSIEExport', () => {
   })
 
   it('exports every voucher when journal entries span multiple pagination pages (I21)', async () => {
-    // fetchAllRows keeps requesting ranges until a page returns fewer than
-    // 1000 rows — a period with more vouchers than PostgREST's default page
-    // must still export every #VER/#TRANS.
+    // A period with more vouchers than PostgREST's default page must
+    // still export every #VER/#TRANS.
     const makeEntry = (n: number) => ({
       id: `e${n}`,
       entry_date: '2024-06-15',
@@ -217,8 +227,8 @@ describe('generateSIEExport', () => {
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' }, error: null },
       { data: null, error: null }, // prevPeriod
       { data: [], error: null }, // accounts
-      { data: page1, error: null }, // journal_entries page 1 (full → keep going)
-      { data: page2, error: null }, // journal_entries page 2 (partial → stop)
+      { data: page1, count: 1001, error: null }, // journal_entries page 1 (full → keep going)
+      { data: page2, count: 1001, error: null }, // journal_entries page 2 (partial → stop)
       { data: [], error: null }, // cost_centers
       { data: [], error: null }, // projects
       { data: [], error: null }, // RPC fallback
@@ -569,7 +579,7 @@ describe('generateSIEExport', () => {
 
   it('reads #IB from explicit opening_balance_entry_id when set', async () => {
     // When opening_balance_entry_id is set, getOpeningBalances uses the
-    // journal_entry_lines path (fetchAllRows) instead of the RPC, so the
+    // journal_entry_lines path instead of the RPC, so the
     // queue here serves the line rows rather than RPC rows.
     results = [
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31', opening_balance_entry_id: 'ob-entry-1' }, error: null },
@@ -578,7 +588,7 @@ describe('generateSIEExport', () => {
       { data: [], error: null }, // journal_entries
       { data: [], error: null }, // cost_centers
       { data: [], error: null }, // projects
-      // fetchAllRows page 1 — explicit OB entry lines
+      // page 1 — explicit OB entry lines
       {
         data: [
           { account_number: '1930', debit_amount: 12000, credit_amount: 0 },
@@ -598,7 +608,7 @@ describe('generateSIEExport', () => {
 
   it('F72 counts the explicit opening voucher once', async () => {
     // When opening_balance_entry_id is set, getOpeningBalances uses the
-    // journal_entry_lines path (fetchAllRows) instead of the RPC, so the
+    // journal_entry_lines path instead of the RPC, so the
     // queue here serves the line rows rather than RPC rows.
     results = [
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31', opening_balance_entry_id: 'ob-entry-1' }, error: null },
@@ -616,7 +626,7 @@ describe('generateSIEExport', () => {
       },
       { data: [], error: null }, // cost_centers
       { data: [], error: null }, // projects
-      // fetchAllRows page 1 — explicit OB entry lines
+      // page 1 — explicit OB entry lines
       {
         data: [
           { account_number: '1930', debit_amount: 750, credit_amount: 0 },
@@ -769,7 +779,7 @@ describe('generateSIEExport', () => {
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
       { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
       ...Array.from({ length: 4 }, () => ({ data: [] })),
-      { data: balances }, { data: balances }, { data: [{ account_number: '2440', debit: 0, credit: 1000 }] },
+      { data: balances, count: 1001 }, { data: [{ account_number: '2440', debit: 0, credit: 1000 }], count: 1001 },
       { data: { row_count: 7000, movements } },
     ]
     const output = await generateSIEExport(supabase, 'company-1', baseOptions)
@@ -784,10 +794,10 @@ describe('generateSIEExport', () => {
     results = [
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
       { data: null }, { data: [] },
-      { data: [{ id: 'voucher', description: 'Wide', voucher_number: 1, entry_date: '2024-02-01', lines }] },
-      { data: lines }, { data: [{ account_number: '3001', debit_amount: 0, credit_amount: 1000 }] },
-      { data: Array.from({ length: 1000 }, (_, i) => ({ code: String(i), name: 'Cost center' })) },
-      { data: [{ code: '1000', name: 'Last' }] }, { data: [] }, { data: [] },
+      { data: [{ id: 'voucher', description: 'Wide', voucher_number: 1, entry_date: '2024-02-01', lines, line_count: [{ count: 1001 }] }] },
+      { data: lines, count: 1001 }, { data: [{ account_number: '3001', debit_amount: 0, credit_amount: 1000 }], count: 1001 },
+      { data: Array.from({ length: 1000 }, (_, i) => ({ code: String(i), name: 'Cost center' })), count: 1001 },
+      { data: [{ code: '1000', name: 'Last' }], count: 1001 }, { data: [] }, { data: [] },
     ]
     const output = await generateSIEExport(supabase, 'company-1', baseOptions)
     expect(output.match(/#TRANS /g)).toHaveLength(1001)
@@ -799,10 +809,10 @@ describe('generateSIEExport', () => {
     results = [
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
       { data: null }, { data: [] }, { data: [] },
-      { data: Array.from({ length: 1000 }, (_, i) => ({ code: String(i), name: 'Cost center' })) },
+      { data: Array.from({ length: 1000 }, (_, i) => ({ code: String(i), name: 'Cost center' })), count: 1001 },
       { data: null, error },
     ]
-    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/timeout|svar saknas/)
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/timeout|Svaret saknar registerdata/)
   })
 
   it('stops when the opening balance RPC response body is missing', async () => {

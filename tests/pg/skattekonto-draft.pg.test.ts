@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { getPool, withUserContext } from './setup'
-import { seedCompany, insertChartAccounts } from './fixtures'
+import { seedCompany, insertChartAccounts, insertDraftJournalEntry } from './fixtures'
 
 it('retains a removed skattekonto link marker until a new draft is linked', async () => {
   const { userId, companyId, fiscalPeriodId } = await seedCompany()
@@ -69,4 +69,26 @@ it('creates the linked draft in one transaction and rejects stale or closed-peri
   await db.query('UPDATE public.fiscal_periods SET locked_at=now() WHERE company_id=$1 AND id=$2',
     [companyId, fiscalPeriodId])
   await expect(create(14380.55)).rejects.toThrow('PERIOD_LOCKED')
+})
+
+it('F06 allows only one tax transaction per voucher even for two independent writes', async () => {
+  const seed = await seedCompany()
+  const db = getPool()
+  const voucher = await insertDraftJournalEntry({ ...seed, entryDate: '2026-03-01' })
+  const { rows } = await db.query<{ id: string }>(
+    `INSERT INTO public.skattekonto_transactions
+       (company_id, dedup_key, transaktionsdatum, transaktionstext, belopp_skatteverket, status)
+     SELECT $1, 'match-' || n, '2026-03-01', 'Inbetalning', 125, 'booked'
+     FROM generate_series(1,2) n RETURNING id`, [seed.companyId])
+  const link = (id: string) => db.query(
+    'UPDATE public.skattekonto_transactions SET journal_entry_id=$1 WHERE id=$2 AND journal_entry_id IS NULL',
+    [voucher, id])
+  const results = await Promise.allSettled(rows.map(row => link(row.id)))
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+  const rejected = results.findIndex(result => result.status === 'rejected')
+  expect(results[rejected]).toMatchObject({ reason: { code: '23505' } })
+  const release = await db.query(
+    'UPDATE public.skattekonto_transactions SET journal_entry_id=NULL WHERE journal_entry_id=$1', [voucher])
+  expect(release.rowCount).toBe(1)
+  expect((await link(rows[rejected].id)).rowCount).toBe(1)
 })

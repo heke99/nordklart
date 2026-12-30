@@ -1,3 +1,4 @@
+import { agencyBatches, mergeAgencyClients } from '@/lib/agency/batches'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -17,28 +18,33 @@ export default async function AgencyClientsPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const [{ data: memberships, error: membershipError }, accessibleCompanies] = await Promise.all([
-    supabase.from('agency_members')
-      .select('agency_id, role, agencies:agency_id(company_id, name)')
-      .eq('user_id', user.id).eq('status', 'active').order('agency_id'),
+  const [memberships, accessibleCompanies] = await Promise.all([
+    countedRows(({ from, to }) => supabase.from('agency_members')
+      .select('agency_id, role, agencies:agency_id(company_id, name)', { count: 'exact' })
+      .eq('user_id', user.id).eq('status', 'active').order('agency_id').range(from, to),
+      row => row.agency_id),
     listAccessibleCompanies(supabase),
   ])
-  if (membershipError) throw new Error('Byråerna kunde inte läsas.')
   const agencyIds = memberships.map(row => row.agency_id)
   if (!agencyIds.length) redirect('/app')
   // The bankgiro column in the overview performs a further subquery per
   // client. This page never displays it. Keep the two result sets complete.
-  const [overview, history] = await Promise.all([
+  const groups = await agencyBatches(agencyIds, ids => Promise.all([
     countedRows<ClientListRow>(({ from, to }) =>
       supabase.from('agency_client_overview_v')
         .select('agency_id, company_id, company_name, org_number, primary_accountant_name, bank_status, review_items_count, vat_status, year_end_status, invoice_status, supplier_invoice_status, next_deadline_at', { count: 'exact' })
-        .in('agency_id', agencyIds).eq('agency_client_status', 'active')
+        .in('agency_id', ids).eq('agency_client_status', 'active')
         .order('company_name').order('agency_id').order('company_id').range(from, to),
           row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
-    countedRows<{ id: string; agency_id: string; company_id: string; status: string; approved_at: string | null; ended_at: string | null }>(({ from, to }) =>
-      supabase.from('agency_clients').select('id, agency_id, company_id, status, approved_at, ended_at', { count: 'exact' })
-        .in('agency_id', agencyIds).order('created_at', { ascending: false }).order('id').range(from, to), row => row.id),
-  ])
+    countedRows<{ id: string; agency_id: string; company_id: string; status: string; created_at: string; approved_at: string | null; ended_at: string | null }>(({ from, to }) =>
+      supabase.from('agency_clients').select('id, agency_id, company_id, status, created_at, approved_at, ended_at', { count: 'exact' })
+        .in('agency_id', ids).order('created_at', { ascending: false }).order('id').range(from, to), row => row.id),
+  ]))
+  const overview = mergeAgencyClients(groups.map(group => group[0]))
+  const history = groups.flatMap(group => group[1])
+  if (groups.length > 1) {
+    history.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id))
+  }
   // A relationship can end between reading the view and the history.
   // Never offer a workspace action unless both reads still show it as active.
   const active = new Set(history.filter(link => link.status === 'active')

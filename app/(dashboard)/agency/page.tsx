@@ -1,3 +1,4 @@
+import { agencyBatches, mergeAgencyClients } from '@/lib/agency/batches'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -22,34 +23,34 @@ export default async function AgencyPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const { data: memberships, error: membershipError } = await supabase
-    .from('agency_members')
-    .select('agency_id, role, status, agencies:agency_id(id, name, status)')
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-
-  if (membershipError) throw new Error('Byråerna kunde inte läsas.')
-  const agencyIds = (memberships || []).map((m) => m.agency_id)
-  const [clientCount, activeClientCount, reviewCount, templateCount, overviewRows] = agencyIds.length
-    ? await Promise.all([
-        countOrThrow(supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).neq('status', 'ended')),
-        countOrThrow(supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).eq('status', 'active')),
-        countOrThrow(supabase.from('review_queue_items').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).in('status', ['open', 'in_review'])),
-        countOrThrow(supabase.from('agency_templates').select('*', { count: 'exact', head: true }).in('agency_id', agencyIds).eq('status', 'active')),
-        countedRows<AgencyClientOverviewRow>(({ from, to }) =>
-          supabase.from('agency_client_overview_v')
-            .select('agency_id, company_id, company_name, primary_accountant_name, bank_status, review_items_count, vat_status, invoice_status, supplier_invoice_status, next_deadline_at', { count: 'exact' })
-            .in('agency_id', agencyIds).eq('agency_client_status', 'active')
-            .order('company_name').order('agency_id').order('company_id').range(from, to),
-          row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
-      ])
-    : [0, 0, 0, 0, []] as const
-
-  const clients = [...overviewRows]
+  const memberships = await countedRows(({ from, to }) =>
+    supabase.from('agency_members')
+      .select('agency_id, role', { count: 'exact' })
+      .eq('user_id', user.id).eq('status', 'active')
+      .order('agency_id').range(from, to), row => row.agency_id)
+  const agencyIds = memberships.map((m) => m.agency_id)
+  const groups = await agencyBatches(agencyIds, ids => Promise.all([
+    countOrThrow(supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', ids).neq('status', 'ended')),
+    countOrThrow(supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', ids).eq('status', 'active')),
+    countOrThrow(supabase.from('review_queue_items').select('*', { count: 'exact', head: true }).in('agency_id', ids).in('status', ['open', 'in_review'])),
+    countOrThrow(supabase.from('agency_templates').select('*', { count: 'exact', head: true }).in('agency_id', ids).eq('status', 'active')),
+    countedRows<AgencyClientOverviewRow>(({ from, to }) =>
+      supabase.from('agency_client_overview_v')
+        .select('agency_id, company_id, company_name, primary_accountant_name, bank_status, review_items_count, vat_status, invoice_status, supplier_invoice_status, next_deadline_at', { count: 'exact' })
+        .in('agency_id', ids).eq('agency_client_status', 'active')
+        .order('company_name').order('agency_id').order('company_id').range(from, to),
+      row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
+  ]))
+  const total = (column: 0 | 1 | 2 | 3) => groups.reduce((sum, group) => sum + group[column], 0)
+  const clientCount = total(0)
+  const activeClientCount = total(1)
+  const reviewCount = total(2)
+  const templateCount = total(3)
+  const clients = mergeAgencyClients(groups.map(group => group[4]))
   const latestClients = clients.slice(0, 5)
   const workQueue = buildAgencyWorkQueue(clients)
 
-  const adminMembership = (memberships || []).find((m) =>
+  const adminMembership = memberships.find((m) =>
     (AGENCY_ADMIN_ROLES as readonly string[]).includes(m.role),
   )
 

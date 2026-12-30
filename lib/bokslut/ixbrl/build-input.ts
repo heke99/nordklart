@@ -353,7 +353,7 @@ export async function buildIxbrlInput(
     },
     period: { start: period.period_start, end: period.period_end },
     previousPeriod,
-    isFirstFiscalYear: previousPeriod === null,
+    isFirstFiscalYear: pdfData.framework_assessment?.history === 'first' && previousPeriod === null,
     sourceProblems,
     formalReportModelVersion: mapping.modelVersion,
     formalReportMappingVersion: mapping.mappingVersion,

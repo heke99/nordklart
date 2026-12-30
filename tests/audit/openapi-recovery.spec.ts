@@ -18,6 +18,7 @@ import {
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { getPool } from '@/tests/pg/setup'
 import {
+  insertAuthUser,
   seedCompany,
   insertChartAccounts,
   insertFiscalPeriod,
@@ -35,6 +36,8 @@ vi.mock('@/lib/supabase/server', () => ({
   createServiceClientNoCookies: () => service,
 }))
 let installed = false
+let actor: string
+let actorClient: SupabaseClient
 let service: SupabaseClient
 type Handler = (request: Request, ctx: unknown, params: unknown) => Promise<Response>
 // Internal handlers use the same local company, user and PostgREST connection.
@@ -132,6 +135,8 @@ beforeAll(async () => {
     })
   }
 
+  actor = await insertAuthUser()
+  actorClient = clientFor('authenticated', actor)
   service = clientFor('service_role')
   const supabase = service
   for (let i = 0; i < 30; i++) {
@@ -1174,6 +1179,21 @@ it('F05 preserves a newer VIES check and clears only a definitive negative for t
   expect((await read()).vat_number_validated).toBe(true)
 })
 
+it('F70 lists every accessible company in default order across PostgREST pages', async () => {
+  const { listAccessibleCompanies } = await import('@/lib/access/company')
+  const { rows } = await getPool().query(`
+    with c as (
+      insert into companies(name, entity_type, created_by, created_at)
+      select 'F70 ' || n, 'aktiebolag', $1, now() - n * interval '1 minute'
+      from generate_series(1,351) n returning id
+    )
+    insert into company_members(company_id, user_id, role)
+    select id, $1, 'owner' from c returning company_id`, [actor])
+  const companies = await listAccessibleCompanies(actorClient)
+  expect(companies.map(row => row.companyId).sort()).toEqual(rows.map(row => row.company_id).sort())
+  expect(companies[0].name).toBe('F70 351')
+})
+
 it('F17 reads every customer with an identical name despite a low PostgREST limit', async () => {
   const { registerList, registerExportRows } = await import('@/lib/api/register-list')
   const name = 'F17 paged fixture'
@@ -1201,4 +1221,95 @@ it('F17 reads every customer with an identical name despite a low PostgREST limi
   const bank = JSON.parse(await zip.file('data/transactions.json')!.async('string')) as { id:string; description:string }[]
   expect(customers.filter(row=>row.name===name).map(row=>row.id).sort()).toEqual(expected)
   expect(bank.filter(row=>row.description===name).map(row=>row.id).sort()).toEqual(transactions.map(r=>r.id).sort())
+})
+
+it('F17 exports all 352 lines of a balanced voucher through the SIE download', async () => {
+  const db = getPool()
+  const fiscalPeriodId = await insertFiscalPeriod({
+    ...seed, name: '2031', periodStart: '2031-01-01', periodEnd: '2031-12-31',
+  })
+  const id = await insertDraftJournalEntry({ ...seed, fiscalPeriodId, entryDate: '2031-06-02' })
+  await db.query(
+    `insert into journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount,sort_order,line_description)
+     select $1,case when i%2=1 then '1930' else '3001' end,i%2,1-i%2,i,'F17-L'||i
+     from generate_series(1,352) i`, [id])
+  await db.query('select commit_journal_entry($1,$2)', [companyId,id])
+  const { rows } = await db.query<{ label:string; amount:string }>(
+    `select line_description as label,(debit_amount-credit_amount)::numeric(10,2)::text as amount
+     from journal_entry_lines where journal_entry_id=$1 order by sort_order`, [id])
+  expect(rows).toHaveLength(352)
+  expect(rows.slice(0,350).reduce((sum,row) => sum + Number(row.amount),0)).toBe(0)
+  const { data, error } = await service.from('journal_entries')
+    .select('lines:journal_entry_lines(id), line_count:journal_entry_lines(count)')
+    .eq('company_id',companyId).eq('id',id).single()
+  expect(error).toBeNull()
+  expect(data?.line_count).toEqual([{ count: 352 }])
+  expect(data?.lines.length).toBe(process.env.AUDIT_SHORT_PAGES === '1' ? 350 : 352)
+  const url = new URL(prefix.replace('{companyId}',companyId) + 'reports/sie-export?period_id=' + fiscalPeriodId, origin)
+  const response = await fetch(url)
+  const sie = await response.text()
+  expect(response.status,sie.slice(0,500)).toBe(200)
+  expect(sie.match(/#VER /g)).toHaveLength(1)
+  expect(sie.match(/#TRANS /g)).toHaveLength(352)
+  const actual = [...sie.matchAll(/#TRANS \d+ \{\} ([-\d.]+) \d+ "(F17-L\d+)"/g)]
+    .map(([,amount,label]) => ({label,amount})).sort((a,b) => a.label.localeCompare(b.label))
+  expect(actual).toEqual(rows.sort((a,b) => a.label.localeCompare(b.label)))
+  expect(sie).toContain('#RES 0 3001 -176.00')
+})
+
+it('F06 reconciles every tax account transaction and candidate on short pages', async () => {
+  const { skatteverketExtension } = await import('@/extensions/general/skatteverket')
+  const entitlements = await import('@/lib/platform/entitlements')
+  const db = getPool()
+  const tax = await seedCompany()
+  const date = '2026-03-01'
+  await insertChartAccounts({ ...tax, accountNumbers: ['1630', '1930'] })
+  const voucher = await insertDraftJournalEntry({ ...tax, entryDate: date })
+  const other = await insertDraftJournalEntry({ ...tax, entryDate: date })
+  await db.query(
+    `insert into journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount)
+     select $1::uuid, '1630', i, 0 from generate_series(1,350) i
+     union all select $1::uuid, '1930', 0, 61425
+     union all select $2::uuid, '1630', 1, 0
+     union all select $2::uuid, '1930', 0, 1`, [voucher,other])
+  await db.query(
+    `insert into skattekonto_transactions(company_id,dedup_key,transaktionsdatum,forfallodatum,transaktionstext,belopp_skatteverket,status)
+     select $1::uuid, 'F06-'||i, $2::date, null::date, 'Test', i, 'booked' from generate_series(1,351) i
+     union all select $1::uuid,'overdue',$2::date,'2020-01-01'::date,'Test',25,'upcoming'
+     union all select $1::uuid,'future',$2::date,'2099-12-01'::date,'Test',50,'upcoming'
+     union all select $1::uuid,'excluded',$2::date - 1,null::date,'Test',75,'booked'`, [tax.companyId,date])
+  const { rows } = await db.query(
+    "select id from skattekonto_transactions where company_id=$1 and transaktionsdatum >= $2 and status='booked' order by id",
+    [tax.companyId,date])
+  expect(rows).toHaveLength(351)
+  const route = skatteverketExtension.apiRoutes!.find(r => r.path === '/skattekonto/transaktioner')!
+  const access = vi.spyOn(entitlements,'checkFeatureAccess').mockResolvedValueOnce({allowed:true})
+  try {
+    const response = await route.handler(new Request(origin + '/skattekonto/transaktioner?from=' + date),
+      { ...tax, supabase:service } as unknown as import('@/lib/extensions/types').ExtensionContext)
+    expect(response.status).toBe(200)
+    const { data } = await response.json()
+    expect(data.booked.map((r:{ id:string }) => r.id)).toEqual(rows.map(row => row.id))
+    expect(data.overdue).toMatchObject([{ dedup_key:'overdue' }])
+    expect(data.upcoming).toMatchObject([{ dedup_key:'future' }])
+    const suggestion = (n:number) => data.booked.find((r:{ belopp_skatteverket:number }) =>
+      r.belopp_skatteverket === n).match_suggestion
+    expect(suggestion(1)).toBeNull()
+    expect(suggestion(350)).toMatchObject({ journal_entry_id:voucher })
+    expect(suggestion(351)).toBeNull()
+    const { findMatchCandidates, matchSkattekontoToEntry } =
+      await import('@/extensions/general/skatteverket/lib/skattekonto-match')
+    const transaction = (amount: number) => data.booked.find(
+      (row: { belopp_skatteverket: number }) => row.belopp_skatteverket === amount,
+    ).id
+    const candidates = async () => (await findMatchCandidates(service, tax.companyId, transaction(1)))
+      .candidates.map(row => row.journal_entry_id).sort()
+    expect(await candidates()).toEqual([voucher, other].sort())
+    await matchSkattekontoToEntry(service, tax.companyId, transaction(350), voucher)
+    expect(await candidates()).toEqual([other])
+    await expect(matchSkattekontoToEntry(service, tax.companyId, transaction(1), voucher))
+      .rejects.toMatchObject({ code: 'ENTRY_ALREADY_LINKED' })
+  } finally {
+    access.mockRestore()
+  }
 })

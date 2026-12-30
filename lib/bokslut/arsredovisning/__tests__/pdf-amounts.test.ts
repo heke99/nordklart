@@ -99,3 +99,10 @@ it('Å4 rejects missing K2 source, deleted and extra rows while keeping the draf
     expect(() => ArsredovisningPDF({ data, isDraft: true })).not.toThrow()
   }
 })
+
+it('Å3/Å4 rejects a first-year claim despite a linked, verified comparative', () => {
+  const data = comparative()
+  data.framework_assessment!.history = 'first'
+  expect(runAnnualReportPreflight(data, state).issues.map(i => i.code)).toContain('K2_COMPARATIVE_HISTORY')
+  expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/första räkenskapsår/)
+})
