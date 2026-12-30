@@ -64,12 +64,85 @@ async function customer() {
       select gross_paid_minor::int as paid, refunded_minor::int as refunded,
         (gross_paid_minor-refunded_minor)::int as net, stripe_payment_intent_id as intent
       from billing_checkout_sessions where id=$1`, [id])).rows[0]
-    return { id, intent, gross, expire, pay, refund, balance }
+    const lateUnpaid = () => withServiceRole(client => client.query(`
+      select stripe_apply_one_time_purchase_event($1,'checkout.session.completed','2026-07-01 10:00Z',
+        $2,$3,null,null,'unpaid',null,null,'sek',null)`, ['evt_' + randomUUID(), sessionId, intent]))
+    return { id, intent, gross, expire, pay, refund, balance, lateUnpaid }
   }
   return { reserve, access, companyId }
 }
 
 describe('KÖP-6 / two distinct payments for one year', () => {
+  it('does not replace a confirmed payment with unpaid completion from the same second', async () => {
+    const { reserve, access, companyId } = await customer()
+    const original = await reserve()
+    await original.expire()
+    const replacement = await reserve(9500)
+    const { purchase_id } = await replacement.pay()
+    await original.pay()
+    const check = async () => {
+      const { rows } = await getPool().query(`
+        select c.status, c.payment_status, p.payment_status as linked
+        from billing_checkout_sessions c left join one_time_purchases p
+          on p.stripe_checkout_session_id=c.stripe_checkout_session_id
+        where c.company_id=$1 order by linked nulls last`, [companyId])
+      expect(rows).toEqual([
+        { status: 'completed', payment_status: 'paid', linked: 'paid' },
+        { status: 'completed', payment_status: 'paid', linked: null },
+      ])
+      expect(await access()).toEqual({ allowed: true, purchase_id })
+    }
+    await Promise.all([replacement.lateUnpaid(), original.lateUnpaid()])
+    await check()
+    await replacement.pay()
+    await original.pay()
+    await check()
+  })
+
+  it.each([
+    { linked: true, full: true, createdLate: false },
+    { linked: false, full: true, createdLate: false },
+    { linked: true, full: false, createdLate: true },
+    { linked: false, full: false, createdLate: true },
+  ])('reverses an updated refund, linked=$linked, full=$full, createdLate=$createdLate', async ({ linked, full, createdLate }) => {
+    const { reserve, access, companyId } = await customer()
+    const original = await reserve()
+    await original.expire()
+    const replacement = await reserve(9500)
+    const { purchase_id } = await replacement.pay()
+    await original.pay()
+    const target = linked ? replacement : original
+    const ref = 're_' + randomUUID()
+    const total = full ? target.gross : target.gross - 50000
+    const event = 'evt_' + randomUUID()
+    const create = () => target.refund(100000, 1, ref, 'succeeded', 'refund.created', event)
+    if (!createdLate) await create()
+    // The charge summary includes a second refund whose details are delayed.
+    await target.refund(total, 2, null)
+    expect((await access()).allowed).toBe(!linked || !full)
+    await target.refund(100000, 3, ref, 'succeeded', 'refund.updated')
+    if (createdLate) await create()
+    await target.refund(100000, 2, ref, 'failed', 'refund.failed')
+    expect((await target.balance()).refunded).toBe(total)
+    await target.refund(100000, 4, ref, 'failed', 'refund.failed')
+    expect((await target.balance()).refunded).toBe(total - 100000)
+    await target.refund(total, 2, null)
+    await target.refund(total - 100000, 2, 're_' + randomUUID())
+    await create()
+    await target.pay()
+    expect(await target.balance()).toEqual({
+      intent: target.intent, paid: target.gross, refunded: total - 100000, net: target.gross - total + 100000,
+    })
+    expect((await getPool().query(`
+      select id, refunded_minor::int as refunded from one_time_purchases where company_id=$1`, [companyId])).rows)
+      .toEqual([{ id: purchase_id, refunded: linked ? total - 100000 : 0 }])
+    expect(await access()).toEqual({ allowed: true, purchase_id })
+    if (!linked) {
+      await replacement.refund(replacement.gross, 5, 're_' + randomUUID())
+      await expect(reserve()).rejects.toMatchObject({ code: '23505', detail: 'STRIPE_UNRECONCILED_YEAR_END_PAYMENT' })
+    }
+  })
+
   it.each([true, false])('tracks individual refunds on the extra charge in either payment order, original first=%s', async originalFirst => {
     const { reserve, access } = await customer()
     const original = await reserve()

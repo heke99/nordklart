@@ -203,8 +203,42 @@ describe('POST /api/stripe/webhook', () => {
     expect(finalWrite).toBeTruthy()
   })
 
+  it.each(['offline', 'wrong id', 'missing status', 'other customer'])(
+    'keeps a subscription event retryable when the current subscription is unavailable (%s)', async failure => {
+      const delivery = { id: 'evt_late', type: 'customer.subscription.updated', created: 1790000000,
+        data: { object: { id: 'sub_1', customer: 'cus_1', status: 'active', cancel_at_period_end: false } } }
+      if (failure !== 'offline') retrieveSubscriptionMock.mockResolvedValueOnce({
+        id: failure === 'wrong id' ? 'sub_other' : 'sub_1',
+        customer: failure === 'other customer' ? 'cus_other' : 'cus_1',
+        status: failure === 'missing status' ? undefined : 'active',
+      })
+      expect((await POST(webhookRequest(delivery))).status).toBe(500)
+      expect(rpcCalls).toHaveLength(0)
+      expect(eventWrites.at(-1)?.status).toBe('failed')
+      existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+      retrieveSubscriptionMock.mockResolvedValueOnce({
+        id: 'sub_1', customer: 'cus_1', status: 'past_due', cancel_at_period_end: true,
+      })
+      expect((await POST(webhookRequest(delivery))).status).toBe(200)
+      expect(rpcCalls[0].args).toMatchObject({ p_stripe_status: 'past_due', p_cancel_at_period_end: true })
+      existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 2 }
+      expect((await POST(webhookRequest(delivery))).status).toBe(200)
+      expect(rpcCalls).toHaveLength(1)
+      expect(retrieveSubscriptionMock).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('accepts a terminal deletion without a subscription read', async () => {
+    const event = { id: 'evt_deleted', type: 'customer.subscription.deleted', created: 1790000000,
+      data: { object: { id: 'sub_1', customer: 'cus_1', status: 'canceled' } } }
+    expect((await POST(webhookRequest(event))).status).toBe(200)
+    expect(retrieveSubscriptionMock).not.toHaveBeenCalled()
+    expect(rpcCalls[0].args.p_stripe_status).toBe('canceled')
+  })
+
   it('routes subscription events through stripe_sync_subscription_v3 with the event time', async () => {
     rpcResult = { applied: true }
+    retrieveSubscriptionMock.mockResolvedValueOnce({ id: 'sub_1', customer: 'cus_1', status: 'incomplete' })
     const response = await POST(webhookRequest({
       id: 'evt_3',
       type: 'customer.subscription.updated',
@@ -240,6 +274,7 @@ describe('POST /api/stripe/webhook', () => {
 
   it('fails (so Stripe retries) when a Nordklart subscription is not recorded yet', async () => {
     rpcResult = { applied: false, reason: 'subscription_not_found' }
+    retrieveSubscriptionMock.mockResolvedValueOnce({ id: 'sub_9', status: 'active' })
     const response = await POST(webhookRequest({
       id: 'evt_5', type: 'customer.subscription.created',
       data: { object: { id: 'sub_9', status: 'active', metadata: { nordklart_company_id: '33333333-3333-4333-8333-333333333333' } } },
@@ -249,6 +284,7 @@ describe('POST /api/stripe/webhook', () => {
 
   it('ignores a subscription Nordklart never sold', async () => {
     rpcResult = { applied: false, reason: 'subscription_not_found' }
+    retrieveSubscriptionMock.mockResolvedValueOnce({ id: 'sub_9', status: 'active' })
     const response = await POST(webhookRequest({
       id: 'evt_6', type: 'customer.subscription.created',
       data: { object: { id: 'sub_9', status: 'active' } },

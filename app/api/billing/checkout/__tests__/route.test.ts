@@ -520,6 +520,45 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
       expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
     })
 
+  it.each([
+    ['same', {}, 200],
+    ['changed price reference', { stripe_price_id: 'price_old' }, 409],
+    ['changed amount', { price_excl_vat: '991.00' }, 409],
+    ['missing amount', { price_excl_vat: null }, 409],
+    ['changed tax treatment', { tax_behavior: 'exclusive' }, 409],
+    ['changed inclusive VAT', { vat_rate: 12 }, 409],
+    ['invalid quote', null, 409],
+    ['expired', { vat_rate: 12 }, 409],
+  ] as const)('Å1 compares a recovered year-end link with its saved price (%s)', async (mode, change, status) => {
+    const stripe = await import('@/lib/billing/stripe')
+    const quote = change && { stripe_price_id: 'price_1', price_excl_vat: '990.00', tax_behavior: 'inclusive', vat_rate: '25.00', trial_days: 0, ...change }
+    const prior = {
+      id: 'existing', status: 'open', updated_at: '2026-03-01T10:00:00Z', created_by: 'user-1',
+      checkout_kind: 'one_time', plan_version_id: VERSION_ID, fiscal_period_id: PERIOD_ID, parent_subscription_id: null,
+      stripe_customer_id: 'cus_1', stripe_checkout_session_id: 'cs_1', amount_excl_vat: 990, currency: 'SEK',
+      metadata: { checkout_quote: quote },
+    }
+    for (const data of [{ ...version, vat_rate: 25, stripe_tax_behavior: 'inclusive' }, plan, product,
+      { id: PERIOD_ID, period_end: '2024-12-31' }, null, { stripe_customer_id: 'cus_1' }, prior, { id: prior.id }]) {
+      enqueueService({ data })
+    }
+    vi.mocked(stripe.reconcileCheckout).mockReset().mockResolvedValueOnce(mode === 'expired'
+      ? { id: 'cs_1', status: 'expired' }
+      : { id: 'cs_1', status: 'open', url: 'https://stripe.test/same' })
+    const { response, insert, update } = await checkoutWithWrites({ planVersionId: VERSION_ID, fiscalPeriodId: PERIOD_ID })
+    expect(response.status).toBe(status)
+    const body = await response.json()
+    expect(body.url).toBe(status === 200 ? 'https://stripe.test/same' : undefined)
+    if (mode === 'expired') expect(update).toHaveBeenCalledWith({ status: 'expired', stripe_checkout_session_id: 'cs_1' })
+    else if (status !== 200) {
+      expect(body.error).toMatch(/Använd inte den tidigare betalningslänken/)
+      expect(update).not.toHaveBeenCalled()
+    }
+    expect(insert).not.toHaveBeenCalled()
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+    expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
+  })
+
   it.each(['open','completed','unavailable'])('does not expire a link another request may have used (%s)',async state=>{
     const stripe=await import('@/lib/billing/stripe')
     for(const data of [version,plan,product,{id:PERIOD_ID,period_end:'2024-12-31'},null,{stripe_customer_id:'cus_1'},null,null]) {
@@ -909,6 +948,54 @@ describe('POST /api/billing/checkout — base plans', () => {
     } else expect(update).not.toHaveBeenCalled()
   })
 
+  it.each(['paused', 'cancelled', 'trial shortened', 'renewed', 'price changed', 'unavailable'])(
+    'Å1 checks the current base after reconciling an open add-on (%s)', async mode => {
+      const stripe = await import('@/lib/billing/stripe')
+      const now = Date.now()
+      const parent = { id: 'parent', company_id: 'company-1', status: 'active', starts_at: new Date(now - 1000).toISOString(),
+        trial_ends_at: null, current_period_end: new Date(now + 3600000).toISOString() }
+      const profile = { stripe_customer_id: 'cus_1' }
+      const prior = {
+        id: 'existing', company_id: parent.company_id, status: 'open', updated_at: parent.starts_at,
+        checkout_kind: 'addon', plan_version_id: VERSION_ID, fiscal_period_id: null, parent_subscription_id: parent.id,
+        stripe_customer_id: profile.stripe_customer_id, stripe_checkout_session_id: 'cs_1', created_by: 'user-1',
+        amount_excl_vat: 199, currency: 'SEK', metadata: { checkout_quote: {
+          stripe_price_id: 'price_1', price_excl_vat: mode === 'price changed' ? 209 : 199,
+          tax_behavior: 'exclusive', vat_rate: 25, trial_days: 0,
+        } },
+      }
+      const refreshed = mode === 'trial shortened'
+        ? { ...parent, status: 'trialing', trial_ends_at: new Date(now + 300000).toISOString() }
+        : mode === 'renewed' ? { ...parent, current_period_end: new Date(now + 7200000).toISOString() }
+        : { ...parent, status: mode }
+      for (const data of [
+        { ...baseVersion, vat_rate: 25 }, { ...plan, code: 'bankgiro' }, { ...baseProduct, product_type: 'addon' },
+        parent, profile, prior,
+      ]) enqueueService({ data })
+      if (mode === 'unavailable') enqueueService({ error: { code: '57014' } })
+      else enqueueService({ data: refreshed })
+      if (mode === 'renewed') enqueueService({ data: { id: prior.id } })
+      else for (const data of [prior, profile, refreshed, { id: prior.id }]) enqueueService({ data })
+      const open = { id: 'cs_1', status: 'open' as const, url: 'https://stripe.test/same', expiresAt: now + 1800000 }
+      vi.mocked(stripe.reconcileCheckout).mockReset().mockResolvedValueOnce(open).mockResolvedValueOnce(open)
+      const expire = vi.mocked(stripe.expireStripeCheckoutSession)
+      let outcome!: Awaited<ReturnType<typeof checkoutWithWrites>>
+      await expire.withImplementation(async () => ({
+        id: 'cs_1', status: 'expired', url: null, payment_status: 'unpaid', customer: 'cus_1', subscription: null,
+      }), async () => { outcome = await checkoutWithWrites({ planVersionId: VERSION_ID }) })
+      expect(outcome.response.status).toBe(mode === 'renewed' ? 200 : mode === 'unavailable' ? 503 : 409)
+      expect((await outcome.response.json()).url).toBe(mode === 'renewed' ? open.url : undefined)
+      if (mode === 'cancelled' || mode === 'trial shortened') {
+        expect(expire).toHaveBeenCalledExactlyOnceWith(open.id)
+        expect(outcome.update).toHaveBeenCalledExactlyOnceWith({ status: 'expired', stripe_checkout_session_id: open.id })
+      } else {
+        expect(expire).not.toHaveBeenCalled()
+        if (mode !== 'renewed') expect(outcome.update).not.toHaveBeenCalled()
+      }
+      expect(outcome.insert).not.toHaveBeenCalled()
+      expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+    })
+
   it.each(['created', 'open'])('Å1 resumes a %s add-on without recreating the session or recalculating the expiry', async status => {
     const stripe = await import('@/lib/billing/stripe')
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -943,6 +1030,7 @@ describe('POST /api/billing/checkout — base plans', () => {
       enqueue()
       enqueueService({ data: { ...reservation, status, updated_at: new Date(now).toISOString(),
         stripe_checkout_session_id: status === 'created' ? null : 'cs_1' } })
+      enqueueService({ data: { ...parent, company_id: 'company-1' } })
       enqueueService({ data: { id: reservation.id } })
       vi.mocked(stripe.reconcileCheckout).mockReset().mockResolvedValueOnce({
         id: 'cs_1', status: 'open', url: 'https://stripe.test/session', expiresAt: now + 35 * 60 * 1000,

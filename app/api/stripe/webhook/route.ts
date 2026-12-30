@@ -8,9 +8,6 @@ import {
   verifyStripeWebhookSignature,
 } from '@/lib/billing/stripe'
 import { createServiceClient } from '@/lib/supabase/server'
-import { createLogger } from '@/lib/logger'
-
-const log = createLogger('api/stripe/webhook')
 
 /** A delivery still marked 'received' this long is treated as abandoned. */
 const IN_FLIGHT_STALE_MS = 5 * 60 * 1000
@@ -162,12 +159,15 @@ async function syncSubscription(
   let current: StripeObject = object
   if (event.type !== 'customer.subscription.deleted') {
     try {
-      current = await retrieveStripeSubscription(object.id!) as unknown as StripeObject
-    } catch (error) {
-      log.warn('could not refetch subscription; using the event payload', {
-        eventId: event.id,
-        error: error instanceof Error ? error.message : String(error),
-      })
+      current = await retrieveStripeSubscription(object.id!)
+    } catch {
+      // A stale event could re-enable access or undo a scheduled cancellation.
+      // Keep the delivery retryable until Stripe confirms the current state.
+      throw new Error('STRIPE_SUBSCRIPTION_READ_FAILED')
+    }
+    if (!current || current.id !== object.id || !current.status ||
+        (object.customer && current.customer !== object.customer)) {
+      throw new Error('STRIPE_SUBSCRIPTION_NOT_CONFIRMED')
     }
   }
   const period = stripeSubscriptionPeriod(current)

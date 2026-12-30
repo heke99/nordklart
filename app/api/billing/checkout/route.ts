@@ -35,6 +35,28 @@ type YearEndReview = YearEndConclusion & {
   period_end: string
 }
 
+// Settlement checks the saved quote. A matching live Stripe price alone
+// cannot make an inconsistent reservation safe to pay. Older reservations
+// without a quote still go through the normal provider checks.
+function matchesReservedPrice(quote: unknown, version: {
+  stripe_price_id: string
+  stripe_tax_behavior: string
+  price_excl_vat: number | string
+  vat_rate?: number | string | null
+}) {
+  if (quote === undefined) return true
+  if (!quote || typeof quote !== 'object' || Array.isArray(quote)) return false
+  const saved = quote as Record<string, unknown>
+  const matchesAmount = (value: unknown, expected: unknown) =>
+    (typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value))) &&
+    expected != null && Number.isFinite(Number(value)) && Number(value) === Number(expected)
+  return saved.stripe_price_id === version.stripe_price_id &&
+    saved.tax_behavior === version.stripe_tax_behavior &&
+    matchesAmount(saved.price_excl_vat, version.price_excl_vat) &&
+    // Only inclusive unit prices depend on the catalogue VAT rate.
+    (saved.tax_behavior !== 'inclusive' || matchesAmount(saved.vat_rate, version.vat_rate))
+}
+
 function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status })
 }
@@ -435,6 +457,10 @@ export async function POST(request: Request) {
         priceId:version.stripe_price_id, currency:version.currency, kind:checkoutKind, parentSubscriptionId,
       })
       if (!prior) return pending()
+      if (prior.status === 'open' && checkoutKind !== 'subscription' &&
+          !matchesReservedPrice(existingCheckout.metadata?.checkout_quote, version)) {
+        return jsonError('Det sparade prisunderlaget stämmer inte med den valda planen. Använd inte den tidigare betalningslänken. Kontakta Nordklart innan du försöker igen.', 409)
+      }
       // Older reservations have no decision. Recover the verified link as is,
       // never retroactively attach today's answers or create a second charge.
       const savedReview = existingCheckout.metadata?.year_end_review
@@ -448,6 +474,19 @@ export async function POST(request: Request) {
           if (prior.expiresAt <= Date.now()) return pending()
           if (baseEnd != null && prior.expiresAt > baseEnd) return closeInvalidAddon(existingCheckout.id)
         }
+        // A cancellation, pause or shorter trial may have arrived while
+        // looking up the open session. Check the original parent again.
+        const { data: current, error: parentError } = await service.from('company_subscriptions')
+          .select('id,company_id,status,starts_at,current_period_end,trial_ends_at')
+          .eq('company_id', companyId).eq('id', addonBase.id).maybeSingle()
+        if (parentError) return jsonError('Basabonnemanget kunde inte kontrolleras. Försök igen senare.', 503)
+        if (!current || current.company_id !== companyId || current.id !== addonBase.id) return pending()
+        const currentEnd = addonPeriodEnd(current)
+        if (!allowsAddonPurchase(current) || (currentEnd != null && prior.expiresAt != null && prior.expiresAt > currentEnd)) {
+          return closeInvalidAddon(existingCheckout.id)
+        }
+        if (currentEnd != null && prior.expiresAt == null) return pending()
+        addonBase = current
       }
       // A webhook may have won the race during the provider lookup.
       const {data:saved,error} = await service.from('billing_checkout_sessions')

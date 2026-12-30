@@ -32,15 +32,17 @@ type Row = Record<string, unknown>
 let remote: Row
 const addons = new Map<string, Row>()
 const cancellations: string[] = []
+const cancelReplies = new Map<string, Row>()
 const beforeRead = vi.fn<(table: string) => void>()
 let tables: Record<string, Row[]>
 let submitted: URLSearchParams
+let expectedAddonRows: number | undefined
 const db = {
   auth: { getUser: async () => ({ data: { user } }) },
   from(table: string) {
     beforeRead(table)
     let rows = tables[table] ?? []
-    const result = () => ({ data: rows, count: rows.length, error: null })
+    const result = () => ({ data: rows, count: table === 'company_subscription_items' ? expectedAddonRows ?? rows.length : rows.length, error: null })
     return {
       select() { return this }, not() { return this },
       order(key: string, options: { ascending: boolean }) {
@@ -106,6 +108,8 @@ beforeEach(() => {
   addons.clear()
   beforeRead.mockReset()
   cancellations.length = 0
+  cancelReplies.clear()
+  expectedAddonRows = undefined
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (new URL(url).pathname === '/v1/prices/new_price') {
       const row = tables.platform_plan_versions[1]
@@ -121,12 +125,12 @@ beforeEach(() => {
     if (submitted.get('cancel_at_period_end') === 'true') {
       const id = new URL(url).pathname.split('/').at(-1)!
       cancellations.push(id)
-      return Response.json({ id, cancel_at_period_end: true })
+      return Response.json({ id, cancel_at_period_end: true, current_period_end: end, ...cancelReplies.get(id) })
     }
     return Response.json({ id: 'schedule' })
   })
   newSchedule.mockClear()
-  remote = { status: 'active', items: { data: [{
+  remote = { id: 'sub', status: 'active', items: { data: [{
     quantity: 1, price: { id: 'old_price' }, current_period_start: Date.parse('2026-05-31T22:00:00Z') / 1000,
     current_period_end: end,
   }] } }
@@ -136,10 +140,10 @@ beforeEach(() => {
     company_subscription_change_requests: [],
     stripe_invoice_records: [],
     platform_plan_versions: [
-      { id: 'old', plan_id: 'current', status: 'retired', price_excl_vat: 199, currency: 'SEK', billing_interval: 'month' },
+      { id: 'old', plan_id: 'current', stripe_price_id: 'old_price', status: 'retired', price_excl_vat: 199, currency: 'SEK', billing_interval: 'month' },
       { id: target, plan_id: 'new', status: 'active', stripe_price_id: 'new_price',
         stripe_tax_behavior: 'exclusive', stripe_product_id: 'prod_plus',
-        plan: { status: 'active', product: { status: 'active', product_type: 'subscription', stripe_tax_code: 'txcd_10103001' } }, price_excl_vat: 349.60, currency: 'SEK', billing_interval: 'month' },
+        plan: { status: 'active', is_public: true, audience_type: 'company', product: { status: 'active', product_type: 'subscription', stripe_tax_code: 'txcd_10103001' } }, price_excl_vat: 349.60, currency: 'SEK', billing_interval: 'month' },
     ],
     platform_price_plans: [{ id: 'current', name: 'Start' }, { id: 'new', name: 'Plus' }],
   }
@@ -192,7 +196,7 @@ it.each([
   expect(tables.stripe_invoice_records).toHaveLength(0)
   vi.setSystemTime(new Date(boundary))
   const next = interval === 'year' ? '2027-07-01' : '2026-08-01'
-  remote = { status: 'active', items: { data: [{
+  remote = { id: 'sub', status: 'active', items: { data: [{
     price: { id: submitted.get('phases[1][items][0][price]') },
     current_period_start: end, current_period_end: Date.parse(next + 'T00:00:00+02:00') / 1000,
   }] } }
@@ -229,6 +233,33 @@ it.each([
   await expect(processSubscriptionChangeRequestAction(data)).rejects.toThrow(/error=/)
   expect(newSchedule).not.toHaveBeenCalled()
   expect(tables.company_subscription_change_requests[0].status).toBe('failed')
+})
+
+it.each(['unrelated_price', 'new_price', null])('Å1 refuses to overwrite a stale existing price binding %s', async price => {
+  const request = await submit()
+  tables.platform_plan_versions[0].stripe_price_id = price
+  await expect(processSubscriptionChangeRequestAction(request)).rejects.toThrow(/nuvarande pris/i)
+  expect(newSchedule).not.toHaveBeenCalled()
+  expect(tables.company_subscription_change_requests[0].status).toBe('failed')
+})
+
+it.each([{ is_public: false }, { audience_type: 'agency' }, { audience_type: 'internal' }])(
+  'Å1 rechecks that a target is still sold to this company %#', async patch => {
+    const request = await submit()
+    Object.assign(tables.platform_plan_versions[1].plan as Row, patch)
+    await expect(processSubscriptionChangeRequestAction(request)).rejects.toThrow(/inte tillgänglig/)
+    expect(newSchedule).not.toHaveBeenCalled()
+  },
+)
+
+it.each(['agency', 'both'])('Å1 permits an agency to switch from a retired price to %s', async audience => {
+  tables.agencies = [{ id: 'agency', company_id: 'company' }]
+  Object.assign(tables.platform_plan_versions[1].plan as Row, { audience_type: audience })
+  const request = await submit()
+  await expect(processSubscriptionChangeRequestAction(request)).rejects.toThrow(/notice=/)
+  expect(newSchedule).toHaveBeenCalledOnce()
+  expect(submitted.get('phases[0][items][0][price]')).toBe('old_price')
+  expect(submitted.get('phases[1][items][0][price]')).toBe('new_price')
 })
 
 it('does not silently defer a late review to a different period', async () => {
@@ -302,6 +333,22 @@ it.each(['cancel_subscription', 'change_plan'] as const)(
     expect(tables.company_subscription_change_requests[0].status).toBe('failed')
   },
 )
+
+it.each([
+  { id: 'first', patch: { cancel_at_period_end: false }, attempted: ['first'] },
+  { id: 'first', patch: { id: 'some_other_addon' }, attempted: ['first'] },
+  { id: 'second', patch: { current_period_end: end + 86400 }, attempted: ['first', 'second'] },
+  { id: 'sub', patch: { cancel_at_period_end: false }, attempted: ['first', 'second', 'sub'] },
+])('Å1 halts dependent cancellations on an unconfirmed reply for $id %#', async ({ id, patch, attempted }) => {
+  addItem('first')
+  addItem('second')
+  const request = await submit('cancel_subscription')
+  cancelReplies.set(id, patch)
+  await expect(processSubscriptionChangeRequestAction(request)).rejects.toThrow(/kunde inte bekräftas/)
+  expect(cancellations).toEqual(attempted)
+  expect(tables.company_subscriptions[0].cancel_at_period_end).toBeUndefined()
+  expect(tables.company_subscription_change_requests[0]).toMatchObject({ status: 'failed', effective_at: null })
+})
 
 it('schedules the base and matching add-ons once at the requested boundary', async () => {
   addItem('first')
@@ -592,4 +639,30 @@ it('Å1 an expired subscription allows a new base plan without repeating its tri
   expect(html).toContain('Välj plan')
   expect(html).toContain('Ingen provperiod')
   expect(html).not.toContain('kostnadsfri provperiod')
+})
+
+it('Å1 lists only actual add-ons after a base row and twenty ended agreements', async () => {
+  tables.platform_price_plans.push({ id: 'payments', name: 'Bankgiro' })
+  tables.platform_plan_versions.push({
+    id: 'historical', plan_id: 'payments', status: 'retired', price_excl_vat: 100.02, currency: 'SEK',
+    stripe_tax_behavior: 'inclusive', vat_rate: 25, billing_interval: 'year',
+  })
+  const common = { company_id: 'company', subscription_id: subscriptionId, quantity: 1, current_period_end: boundary }
+  tables.company_subscription_items = [
+    { ...common, id: 'base', plan_version_id: 'old', item_type: 'base_plan', status: 'active' },
+    ...Array.from({ length: 20 }, (_, i) => ({ ...common, id: 'ended-' + i, item_type: 'addon', status: 'cancelled' })),
+    { ...common, id: 'live', plan_version_id: 'historical', item_type: 'addon', status: 'active', quantity: '2.000' },
+  ]
+  const html = await customerView()
+  expect(html).toContain('Aktiva tillägg 1 Bankgiro')
+  expect(html).toContain('Antal 2 · Pris per enhet 125,03 kr inkl. moms · årsvis')
+  expect(html).not.toContain('Aktiva tillägg 1 Start')
+})
+
+it('Å1 does not claim there are no add-ons when the register is truncated', async () => {
+  expectedAddonRows = 1
+  const html = await customerView()
+  expect(html).toContain('Tilläggen kunde inte hämtas fullständigt')
+  expect(html).not.toContain('Inga aktiva tillägg')
+  expect(html).toContain('Begär uppsägning')
 })

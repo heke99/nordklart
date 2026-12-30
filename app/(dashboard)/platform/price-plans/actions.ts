@@ -1,6 +1,6 @@
 'use server'
 
-import { readChangeTarget } from '@/lib/billing/change-target'
+import { readChangeTarget, verifyCurrentPrice } from '@/lib/billing/change-target'
 import { validTrialDays } from '@/lib/billing/trial'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -539,13 +539,23 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
         reviewedPeriod(addon, item.current_period_end, periodEnd)
         addons.push({ id: item.id, subscriptionId: item.external_subscription_item_id })
       }
+      // A successful HTTP exchange does not by itself confirm the requested
+      // cancellation. Stop before updating another subscription on ambiguity.
+      const confirmCancellation = (reply: typeof stripeSubscription, expectedId: string) => {
+        if (reply.id !== expectedId || reply.cancel_at_period_end !== true ||
+            stripe.stripeSubscriptionPeriod(reply).end !== periodEnd ||
+            reply.items?.data?.some(item => item.current_period_end != null && item.current_period_end !== periodEnd)) {
+          throw new Error('Uppsägningen kunde inte bekräftas. Stäm av basabonnemang och tillägg i Stripe innan du försöker igen.')
+        }
+      }
       for (const item of addons) {
         requireOpenPeriod()
-        await stripe.scheduleStripeSubscriptionCancellation({
+        const reply = await stripe.scheduleStripeSubscriptionCancellation({
           subscriptionId: item.subscriptionId,
           metadata: { nordklart_change_request_id: request.id, nordklart_company_id: request.company_id, nordklart_parent_subscription_id: subscription.id },
           idempotencyKey: `nordklart-cancel-addon-${request.id}-${item.id}`,
         })
+        confirmCancellation(reply, item.subscriptionId)
       }
       requireOpenPeriod()
       const cancelled = await stripe.scheduleStripeSubscriptionCancellation({
@@ -553,6 +563,7 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
         metadata: { nordklart_change_request_id: request.id, nordklart_company_id: request.company_id },
         idempotencyKey: `nordklart-cancel-subscription-${request.id}`,
       })
+      confirmCancellation(cancelled, subscription.external_subscription_id)
       const { error: cancelStateError } = await supabase.rpc('platform_set_subscription_cancellation_state', {
         p_subscription_id: subscription.id,
         p_cancel_at_period_end: true,
@@ -562,7 +573,7 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
       await mark('scheduled', 'Uppsägning är schemalagd i Stripe. Beroende tillägg avslutas samtidigt.', null, cancelled.id, new Date(periodEnd * 1000).toISOString())
     } else {
       if (!request.target_plan_version_id) throw new Error('Målplan saknas.')
-      const target = await readChangeTarget(service, request.target_plan_version_id)
+      const target = await readChangeTarget(service, request.target_plan_version_id, request.company_id)
       const currentItem = stripeSubscription.items.data[0]
       const currentPriceId = currentItem?.price?.id
       if (!currentPriceId) throw new Error('Stripe-abonnemanget saknar prisdata och kan inte bytas säkert.')
@@ -575,6 +586,11 @@ export async function processSubscriptionChangeRequestAction(formData: FormData)
       const trial = stripeSubscription.status === 'trialing'
       if (trial && stripeSubscription.trial_end !== periodEnd) {
         throw new Error('Kontrollera provperiodens slutdatum före planbytet.')
+      }
+      requireOpenPeriod()
+      await verifyCurrentPrice(service, subscription.plan_version_id, currentPriceId)
+      if (currentPriceId === target.priceId) {
+        throw new Error('Abonnemanget har redan målplanens pris. Stäm av det befintliga avtalet före planbytet.')
       }
       requireOpenPeriod()
       const matches = await stripe.stripePriceMatchesPlan(target).catch(() => {
