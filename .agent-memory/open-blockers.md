@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-30 — omprov till och med 70171b7
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Migration 567 finns lokalt. Historisk version vid bokslutsstoppet är okänd. Nordklarts Supabase saknar fortsatt sju prisreferenser och liggarpost 20260925142001. Två databasregler har noll observerade avvikelser men saknar formell validering. Ingen separat testgren hittades. Stripe-testkontot gav noll i moms med not_collecting. Sju testkassor öppnades utan betalning. Se docs/audits/system/slutprov.md för samtliga 22 kvarstående ID. F100 och L1 kräver historisk avstämning och prov mot bank och Skatteverket. Behåll spärren vid flera aktiva lönekörningar per månad. Å1 kräver korrekt momsprov och isolerad koppling till nya prisutkast. Trafexa Nordic AB i testläge gav not_collecting. Inga testpriser får kopplas i drift. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och historikkontroll före utrullning.
+
 ## 2026-12-30 — omprov till och med 8b72dd2
 
 Inga skarpa betalningar, myndighetsinlämningar eller produktionsändringar. Inga nya migrationer i denna omgång. Migrationerna 565 och 566 krävs före utrullning av tidigare ändringar. Kontrollera samtidiga ärenden mot originalkvittenser före migrering. Två tidigare kända kollisioner i migrationsnumreringen kvarstår. K3 och NE är utkast. Se docs/audits/system/slutprov.md för samtliga 22 kvarstående ID. F100 och L1 kräver historisk avstämning och prov mot bank och Skatteverket. Behåll spärren vid flera aktiva lönekörningar per månad. Å1 kräver identifierat Stripe-testkonto och sju testpriser. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och historikkontroll före utrullning.

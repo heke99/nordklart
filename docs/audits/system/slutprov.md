@@ -1,6 +1,6 @@
 # Underlag för återstående slutprov
 
-Ögonblicksbild efter kodversion `8b72dd2` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
+Ögonblicksbild efter kodversion `70171b7` den 30 december 2026. Inget av nedanstående slutprov är godkänt i sin helhet. Föreslagna ansvariga är roller. Se [omprov och databasbelägg](slutprov-omgang-72.md), [senaste status per ID](plan-status.md) och [åtgärdsplanen](plan.md) för rättningar, regelunderlag och krav på oberoende granskning.
 
 Använd isolerade testkonton och syntetiska företag för tjänsteprov. För historisk avstämning behövs befintliga, vid behov avidentifierade, originalunderlag. Dokumentera version, miljö, testperiod, förväntat och faktiskt utfall, avvikelse och granskare. Registrera aldrig ny betalning eller skicka in en handling för att kontrollera en gammal händelse.
 
@@ -10,7 +10,7 @@ Använd isolerade testkonton och syntetiska företag för tjänsteprov. För his
 |---|---|---|
 | F100 | Lön och ekonomi | Stäm av tidigare löneunderlag, skatt, avgift, verifikation och bankfil. Kör december med januaribetalning. Varje krona ska kunna följas till samma redovisningsmånad och mottagare i AGI, gränssnitt, bokföring och bankens filkontroll. Utred avvikelse före varje nytt försök. |
 | L1 | Lön | Pröva original, rättelse, borttag och förmåner med kända FK570 i Skatteverkets testmiljö. En mottagare med flera utbetalningar får inte dubbelräknas. Behåll spärr för gemensam AGI vid flera aktiva körningar tills detta har självständigt stöd. Kontrollera underskrift och kvittens. |
-| Å1 | Produkt och ekonomi | Bekräfta vilket Stripe-testkonto som hör till Nordklart. Jämför sju prisversioner mot avtal, valuta, intervall och moms. Testa ett engångsköp samt Start, Plus och Pro för företag respektive byrå. Varje beställning ska ge exakt avtalad åtkomst och belopp. Verifiera fortsatt köpstopp utan pris. Publicering beslutas separat. |
+| Å1 | Produkt och ekonomi | Trafexa Nordic AB i testläge gav not_collecting. Stäm av momsregistrering och produktkoder och prova koppling till utkast i isolerad databas. Jämför sju prisversioner mot avtal, valuta, intervall och moms. Testa ett engångsköp samt Start, Plus och Pro för företag respektive byrå. Varje beställning ska ge exakt avtalad åtkomst och belopp. Verifiera fortsatt köpstopp utan pris. Publicering beslutas separat. |
 | B7 | Redovisningskunnig för EF | Stäm av fondhistorik, fördelningsunderlag, kvalificerat överskott i R28, R46 och individuella avdragsvillkor mot en oberoende beräkning för rätt år. Jämför arbetskopia, NE-rutor, INK1 och SRU, inklusive förlust och öresgränser. Behåll utkastläge. |
 | D2 | Årsredovisning och integration | Använd oberoende v2-testkvittenser från Bolagsverket för registrerad respektive avslutad utan registrering. Kontrollera även försenat och upprepat besked. Rätt version, ärende, status och tid ska vara identiska i databas och vy. Kontrollera historiska samtidiga ärenden innan migration 566. Se [kvittenserna](ars-kvittenser.md). |
 
@@ -38,5 +38,5 @@ Använd isolerade testkonton och syntetiska företag för tjänsteprov. För his
 | F09 | Prestanda | Separera lastgenerator och server. Upprepa hälsa isolerat och under blandad last med en respektive 50 användare på jämförbar databas. Redovisa P95 mot 500 ms samt tid före Node. |
 | F17 | Prestanda | Mät inloggade vyer, export och stor kundbas från separat maskin. Kontrollera svarstider, avbrott och fullständiga ID-listor vid samtidig ändring. |
 | F70 | Byrå | Upprepa blandad byrålast inklusive kundbyte för minst samma datamängd som ursprungsprovet. Jämför fördröjning och åtkomst till rätt bolag. |
-| Å2 | Drift och bokslut | Knyt YE_NOT_READY och YE_UNKNOWN till respektive körnings kontroll, tjänsteversion, migrering och logg. En lyckad senare stängning förklarar inte tidigare fel. |
+| Å2 | Drift och bokslut | Stäm av det äldre SIE-stoppet och omvärderingsfelet mot historiskt huvudboksläge, versionslogg och installerade funktioner. Båda felen har reproducerats lokalt. En lyckad senare stängning förklarar inte tidigare fel. |
 | R5 | Databas | Mät ändring per tidsintervall i temporära block och byte under jämförbar verksamhetslast. Särredovisa katalogfrågor, övervakning och återställningstider för statistik. Historiska 2,12 TB kräver eget belägg. |

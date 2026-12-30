@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 70171b7
+
+295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Bokslut Å2 ger nu rätt besked om differens efter bekräftat SIE-saldo och sparar kända kontrollkoder vid stopp. Det äldre valutafelet gick att återskapa även utan valutaposter. Den nuvarande funktionen klarade samma prov. D2 skiljer på uppladdning, avisering och bekräftad status. F100, F101, L1 och R2 omfattar rätt svensk bankfilsdag, beloppskontroll, rättelser och val av AGI-kvitto. KÖP-6 och KÖP-8 hanterar enskild återbetalning och begär omleverans av identifierbar faktura när företagskoppling saknas. Läsprov för Å1, R3 och R4 gav nya belägg. Å1 har nu sju separata testpriser och rättad automatisk moms på sessionsnivå. Å3 och B7 har nya kontroller av K2, koncern, R30 och R1/R2. Alla tretton kvarstår för slutprov.
+
 ## 2026-12-30 — omprov till och med 8b72dd2
 
 295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

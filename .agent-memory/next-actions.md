@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-30 — omprov till och med 70171b7
+
+Se docs/audits/system/slutprov.md för samtliga 22 kvarstående ID. F100 och L1 kräver historisk avstämning och prov mot bank och Skatteverket. Behåll spärren vid flera aktiva lönekörningar per månad. Å1 kräver korrekt momsprov och isolerad koppling till nya prisutkast. Trafexa Nordic AB i testläge gav not_collecting. Inga testpriser får kopplas i drift. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och historikkontroll före utrullning.
+
 ## 2026-12-30 — omprov till och med 8b72dd2
 
 Se docs/audits/system/slutprov.md för samtliga 22 kvarstående ID. F100 och L1 kräver historisk avstämning och prov mot bank och Skatteverket. Behåll spärren vid flera aktiva lönekörningar per månad. Å1 kräver identifierat Stripe-testkonto och sju testpriser. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och historikkontroll före utrullning.

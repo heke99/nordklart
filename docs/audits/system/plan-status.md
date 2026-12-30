@@ -12,7 +12,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 8b72dd2 den 30 december 2026
+## Verifiering till och med 70171b7 den 30 december 2026
+
+**295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [samtliga 22 slutprov](slutprov.md) och [omprov av bokslut, lön, köp och digital inlämning](slutprov-omgang-72.md).
+
+Bokslut Å2 ger nu rätt besked om differens efter bekräftat SIE-saldo och sparar kända kontrollkoder vid stopp. Det äldre valutafelet gick att återskapa även utan valutaposter. Den nuvarande funktionen klarade samma prov. D2 skiljer på uppladdning, avisering och bekräftad status. F100, F101, L1 och R2 omfattar rätt svensk bankfilsdag, beloppskontroll, rättelser och val av AGI-kvitto. KÖP-6 och KÖP-8 hanterar enskild återbetalning och begär omleverans av identifierbar faktura när företagskoppling saknas. Läsprov för Å1, R3 och R4 gav nya belägg. Å1 har nu sju separata testpriser och rättad automatisk moms på sessionsnivå. Å3 och B7 har nya kontroller av K2, koncern, R30 och R1/R2. Alla tretton kvarstår för slutprov.
+
+Breda körningar startade vid 5431ac8. 7 837 enhetsprov i 642 filer och 1 015 PostgreSQL-prov i 160 filer gick igenom. Bygget genererade 363 av 363 sidor med testinställningar. Hämtning av publika priser misslyckades i byggmiljön. De breda körningarna föregick de sista ändringarna. Efter migration 567 passerade 71 databasprov i fem filer på en andra lokal databas. Separata körningar omfattade 47 prov för bokslutsdiagnostik, 92 för bankfiler och skatt, 119 för AGI, 59 för digital inlämning, 86 för betalflöden, 209 för årsredovisning och kassa samt 80 för NE med angränsande flöden. Sviterna överlappar. Sju obetalda Stripe-testkassor öppnades direkt via API. Momsprovet gav not_collecting. Typkontroll, ESLint på ändrad kod och check:guards gick igenom.
+
+Se docs/audits/system/slutprov.md för samtliga 22 kvarstående ID. F100 och L1 kräver historisk avstämning och prov mot bank och Skatteverket. Behåll spärren vid flera aktiva lönekörningar per månad. Å1 kräver korrekt momsprov och isolerad koppling till nya prisutkast. Trafexa Nordic AB i testläge gav not_collecting. Inga testpriser får kopplas i drift. B7 kräver individuppgifter, fondhistorik och rätt års underlag för NE. D2 kräver oberoende v2-kvitto och historikkontroll före utrullning.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Migration 567 finns lokalt. Historisk version vid bokslutsstoppet är okänd. Nordklarts Supabase saknar fortsatt sju prisreferenser och liggarpost 20260925142001. Två databasregler har noll observerade avvikelser men saknar formell validering. Ingen separat testgren hittades. Stripe-testkontot gav noll i moms med not_collecting. Sju testkassor öppnades utan betalning.
+
+## Tidigare verifiering till och med 8b72dd2 den 30 december 2026
 
 **295 lokalt verifierade, 21 delvis verifierade och en blockerad. 22 återstår, varav fem P0, 14 P1, en P2 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

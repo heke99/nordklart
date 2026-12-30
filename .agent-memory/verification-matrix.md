@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med 70171b7
+
+Breda körningar startade vid 5431ac8. 7 837 enhetsprov i 642 filer och 1 015 PostgreSQL-prov i 160 filer gick igenom. Bygget genererade 363 av 363 sidor med testinställningar. Hämtning av publika priser misslyckades i byggmiljön. De breda körningarna föregick de sista ändringarna. Efter migration 567 passerade 71 databasprov i fem filer på en andra lokal databas. Separata körningar omfattade 47 prov för bokslutsdiagnostik, 92 för bankfiler och skatt, 119 för AGI, 59 för digital inlämning, 86 för betalflöden, 209 för årsredovisning och kassa samt 80 för NE med angränsande flöden. Sviterna överlappar. Sju obetalda Stripe-testkassor öppnades direkt via API. Momsprovet gav not_collecting. Typkontroll, ESLint på ändrad kod och check:guards gick igenom.
+
 ## 2026-12-30 — omprov till och med 8b72dd2
 
 Den breda enhetskörningen under arbetet gav 7 786 godkända prov i 641 filer. Den startade före de sista ändringarna i NE, iXBRL och moms. Därefter godkändes 217 riktade prov i 17 filer på 3658698. På baaf10a godkändes 1 013 PostgreSQL-prov i 160 filer med 566 migrationsfiler. Inga nya databasändringar sedan dess.

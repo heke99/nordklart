@@ -68,3 +68,15 @@ SELECT count(*) FILTER(WHERE current_step='executing') AS executing,
  (SELECT count(DISTINCT applied_at) FROM public.nordklart_schema_migrations WHERE version IN ('20260731163000_year_end_pgcrypto_search_path_repair.sql','20260731120000_year_end_execution_contract_repair.sql','20260730110000_canonical_historical_year_end_workpapers.sql')) AS distinct_migration_times
 FROM runs r;
 COMMIT;
+
+BEGIN READ ONLY;
+SET LOCAL statement_timeout='5s';
+SET LOCAL lock_timeout='500ms';
+SELECT now() AS checked,
+ (SELECT count(*) FROM public.agi_declarations) AS declarations,
+ (SELECT count(*) FROM public.agi_declarations WHERE tax_payment_file_generated_at IS NOT NULL) AS tax_file_marks,
+ (SELECT count(*) FROM public.agi_declarations WHERE tax_paid_at IS NOT NULL) AS paid_marks,
+ (SELECT count(*) FROM public.salary_runs WHERE payment_file_generated_at IS NOT NULL AND payment_file_format='bg_lb') AS lb_salary_marks,
+ (SELECT count(*) FROM public.annual_report_versions) AS annual_versions,
+ (SELECT count(*) FROM public.stripe_invoice_records) AS stripe_invoice_rows;
+COMMIT;
