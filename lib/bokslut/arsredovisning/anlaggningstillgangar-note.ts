@@ -14,17 +14,18 @@
  *
  *   Utgående redovisat värde = utgående anskaffningsvärde − utgående ack. avskrivningar
  *
- * Driven entirely off the assets table. Accumulated depreciation is
- * computed from the linear schedule (acquisition_date, useful_life_months,
- * salvage_value) at the relevant as-of date — we do not depend on
- * journal-derived avskrivningskonton because not all companies post
- * monthly avskrivningar.
+ * The K2 report uses booked depreciation linked to each asset. The K3
+ * draft and standalone projections still use a linear estimate when no
+ * posted source is supplied.
  */
 
 import { roundOre } from '@/lib/money'
+import { formatAnnualReportAmount } from './format'
 import type { NoteEntry } from './types'
 
 export interface AnlaggningAsset {
+  /** Supplied by the annual-report builder, including explicit zero when unposted. */
+  postedDepreciation?: { opening: number; current: number }
   bas_asset_account?: string
   category: string
   acquisition_date: string
@@ -139,6 +140,21 @@ function buildRollforward(
 
     const row = getRow(asset.category, asset.bas_asset_account)
 
+    if (asset.postedDepreciation) {
+      const { opening, current } = asset.postedDepreciation
+      if (acquiredBeforePeriod) {
+        row.ibAnskaffning += asset.acquisition_cost
+        row.ibAck += opening
+      }
+      if (acquiredDuringPeriod) row.tillkommande += asset.acquisition_cost
+      row.aretsAvskrivning += current
+      if (disposedDuringPeriod) {
+        row.avgaende += asset.acquisition_cost
+        row.avgaendeAck += opening + current
+      }
+      continue
+    }
+
     if (acquiredBeforePeriod) {
       // Was on the books at the start of the period
       row.ibAnskaffning += asset.acquisition_cost
@@ -193,7 +209,7 @@ function buildRollforward(
   return rows
 }
 
-const fmt = (n: number) => Math.round(n).toLocaleString('sv-SE')
+const fmt = (n: number) => formatAnnualReportAmount(n)
 
 /**
  * Build the anläggningstillgångar roll-forward note. Returns null when no
@@ -227,14 +243,14 @@ export function assetRollforwardBody(rows: CategoryRollforward[]): string {
     if (row.tillkommande !== 0)
       lines.push(`  Årets inköp: ${fmt(row.tillkommande)} kr`)
     if (row.avgaende !== 0)
-      lines.push(`  Årets försäljningar/utrangeringar: -${fmt(row.avgaende)} kr`)
+      lines.push(`  Årets försäljningar/utrangeringar: ${fmt(-row.avgaende)} kr`)
     lines.push(`  Utgående anskaffningsvärde: ${fmt(row.ubAnskaffning)} kr`)
-    lines.push(`  Ingående ackumulerade avskrivningar: -${fmt(row.ibAck)} kr`)
+    lines.push(`  Ingående ackumulerade avskrivningar: ${fmt(-row.ibAck)} kr`)
     if (row.aretsAvskrivning !== 0)
-      lines.push(`  Årets avskrivningar: -${fmt(row.aretsAvskrivning)} kr`)
+      lines.push(`  Årets avskrivningar: ${fmt(-row.aretsAvskrivning)} kr`)
     if (row.avgaendeAck !== 0)
       lines.push(`  Återförda avskrivningar på avgående: ${fmt(row.avgaendeAck)} kr`)
-    lines.push(`  Utgående ackumulerade avskrivningar: -${fmt(row.ubAck)} kr`)
+    lines.push(`  Utgående ackumulerade avskrivningar: ${fmt(-row.ubAck)} kr`)
     lines.push(`  Utgående redovisat värde: ${fmt(row.ubRedovisat)} kr`)
     lines.push('')
   }

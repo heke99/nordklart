@@ -10,6 +10,7 @@
  * balance, kassaflöde) so the test can plant deterministic inputs.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { createClient } from '@supabase/supabase-js'
 
 vi.mock('@/lib/reports/income-statement', () => ({
   generateIncomeStatement: vi.fn(),
@@ -553,4 +554,45 @@ it('Å4 uses the K3 statement balances for net sales, profit after financial ite
   expect(text).toContain('Resultat efter finansiella poster 384 000')
   expect(text).toContain('Resultat före skatt 354 000')
   expect(text).toContain('Årets resultat 300 000')
+})
+
+it('Å4 uses the actual K2 schedule amounts, methods and exact months in the asset notes', async () => {
+  const common = { salvage_value: 0, acquisition_date: '2025-01-01', disposed_at: null }
+  mockedListAssets.mockResolvedValueOnce([
+    { ...common, id: 'a', category: 'computer', depreciation_method: 'linear', acquisition_cost: 60_000, useful_life_months: 60 },
+    { ...common, id: 'b', category: 'vehicle', depreciation_method: 'declining_balance_30',
+      acquisition_date: '2024-01-01', acquisition_cost: 100_000, useful_life_months: 60 },
+    { ...common, id: 'c', category: 'equipment', depreciation_method: 'linear', acquisition_cost: 36_000, useful_life_months: 18 },
+  ] as never)
+  const { fetchAllRows: load } = await vi.importActual<typeof import('@/lib/supabase/fetch-all')>('@/lib/supabase/fetch-all')
+  vi.mocked(fetchAllRows).mockResolvedValueOnce([]).mockImplementationOnce(load)
+  const schedules = [
+    { asset_id: 'a', planned_depreciation: '12000.00', entry: { entry_date: '2025-12-31' } },
+    { asset_id: 'b', planned_depreciation: 30000, entry: [{ entry_date: '2024-12-31' }] },
+    { asset_id: 'b', planned_depreciation: 21000, entry: { entry_date: '2025-12-31' } },
+    { asset_id: 'c', planned_depreciation: 24000, entry: { entry_date: '2025-12-31' } },
+  ]
+  const transport = vi.fn(async (_url: string | Request | URL) => Response.json(schedules))
+  const local = createClient('http://127.0.0.1', 'synthetic', {
+    auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: transport },
+  })
+  const mock = makeSupabase({ accountingFramework: 'k2' })
+  const db = { from: (table: string) => table === 'depreciation_schedules' ? local.from(table) : mock.from(table) }
+  const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
+  expect(transport).toHaveBeenCalledOnce()
+  const filters = new URL(String(transport.mock.calls[0][0])).searchParams
+  expect(filters.get('select')).toContain('entry:journal_entries!inner')
+  expect(filters.get('company_id')).toBe('eq.co1')
+  expect(filters.get('entry.company_id')).toBe('eq.co1')
+  expect(filters.get('entry.status')).toBe('eq.posted')
+  expect(filters.get('entry.entry_date')).toBe('lte.2025-12-31')
+  expect(filters.get('order')).toBe('id.asc')
+  expect(data.noter.find(note => note.title === 'Anläggningstillgångar')!.body).not.toContain('-0 kr')
+  const policy = data.noter.find(note => note.title === 'Avskrivningar')!.body
+  expect.soft(policy).toContain('18 månader')
+  expect.soft(policy).toContain('30 %')
+  const rows = data.noter.find(note => note.title === 'Anläggningstillgångar')!.asset_rollforward!
+  expect.soft(rows.find(row => row.category === 'computer')).toMatchObject({ aretsAvskrivning: 12000, ubRedovisat: 48000 })
+  expect.soft(rows.find(row => row.category === 'vehicle')).toMatchObject({ ibAck: 30000, aretsAvskrivning: 21000, ubRedovisat: 49000 })
+  expect.soft(rows.find(row => row.category === 'equipment')).toMatchObject({ aretsAvskrivning: 24000, ubRedovisat: 12000 })
 })

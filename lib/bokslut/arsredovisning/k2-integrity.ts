@@ -76,7 +76,7 @@ export function columnProblems(model: Model, column: Column, year: string, overv
 
 export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
   const problems: Problem[] = []
-  const matching = notes.filter(note => note.asset_rollforward || note.title === 'Anläggningstillgångar')
+  const matching = notes.filter(note => note.asset_rollforward || (!note.annotation && note.title === 'Anläggningstillgångar'))
   const rows = matching[0]?.asset_rollforward ?? []
   if (matching.length && (matching.length !== 1 || !rows.length || matching[0].body !== assetRollforwardBody(rows))) {
     problems.push({ code: 'K2_ASSET_SOURCE', message: 'Anläggningsnoten saknar ett entydigt underlag för avstämning.' })
@@ -132,8 +132,8 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const varies = overview.some((row, i) => {
     const prior = overview[i - 1]
     if (!prior || row.data_missing || prior.data_missing) return false
-    const base = roundOre(prior.net_revenue)
-    const current = roundOre(row.net_revenue)
+    const base = roundOre(prior.net_revenue_before_rounding ?? prior.net_revenue)
+    const current = roundOre(row.net_revenue_before_rounding ?? row.net_revenue)
     return roundOre(Math.abs(current - base) * 10) > roundOre(Math.abs(base) * 3)
   })
   if (data.accounting_framework === 'k2' && varies && !data.forvaltningsberattelse.turnover_comment?.trim()) {

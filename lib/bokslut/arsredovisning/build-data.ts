@@ -761,6 +761,9 @@ export async function buildFlerarsoversikt(
       rows.push({
         year: period.name,
         net_revenue: roundAnnualReportAmount(currentModel.rr.Nettoomsattning.current),
+        ...(currentModel.sourceNetRevenue !== undefined && {
+          net_revenue_before_rounding: currentModel.sourceNetRevenue,
+        }),
         result_after_financial: roundAnnualReportAmount(totals.resultatEfterFinansiellaPoster.current),
         soliditet_pct: k2EquityRatio(totals.tillgangar.current, totals.egetKapital.current,
           totals.obeskattadeReserver.current),
@@ -844,36 +847,63 @@ async function buildK2Noter(
   // Avskrivningstider — derive from asset register (supplementary
   // disclosure; the statutory ÅRL 5:8 § roll-forward follows below).
   const assets = (await listAssets(supabase, companyId)).filter(asset => overlapsPeriod(asset, periodStart, periodEnd))
+  const posted = new Map<string, { opening: number; current: number }>()
   if (assets.length > 0) {
-    const byCategory = new Map<string, Set<number>>()
-    for (const a of assets) {
-      const years = Math.round(a.useful_life_months / 12)
-      if (!byCategory.has(a.category)) byCategory.set(a.category, new Set())
-      byCategory.get(a.category)!.add(years)
+    // Use the journal date, not the creation date of a proposal. A draft
+    // schedule, a reversed posting or a future year cannot supply this note.
+    const schedules = await fetchAllRows<{
+      asset_id: string
+      planned_depreciation: number | string
+      entry: { entry_date: string } | { entry_date: string }[]
+    }>(({ from, to }) => supabase
+      .from('depreciation_schedules')
+      .select('asset_id, planned_depreciation, entry:journal_entries!inner(company_id, status, entry_date)')
+      .eq('company_id', companyId)
+      .eq('entry.company_id', companyId)
+      .eq('entry.status', 'posted')
+      .lte('entry.entry_date', periodEnd)
+      .order('id')
+      .range(from, to))
+    for (const schedule of schedules) {
+      const row = posted.get(schedule.asset_id) ?? { opening: 0, current: 0 }
+      const amount = Number(schedule.planned_depreciation)
+      if (!Number.isFinite(amount) || amount < 0) throw new Error('Ogiltigt belopp i bokförd avskrivning.')
+      // A schedule points to exactly one voucher. Untyped Supabase clients
+      // also infer an array for an embedded many-to-one relation.
+      const linked = schedule.entry
+      const entry = Array.isArray(linked) ? (linked.length === 1 ? linked[0] : null) : linked
+      if (!entry?.entry_date || entry.entry_date > periodEnd) throw new Error('Avskrivningen saknar entydigt verifikationsdatum.')
+      const field = entry.entry_date < periodStart ? 'opening' : 'current'
+      row[field] = roundOre(row[field] + amount)
+      posted.set(schedule.asset_id, row)
     }
-    if (byCategory.size > 0) {
-      const lines: string[] = ['Avskrivningar görs linjärt över bedömd nyttjandeperiod:']
-      const categoryLabels: Record<string, string> = {
-        immaterial: 'Immateriella anläggningstillgångar',
-        building: 'Byggnader',
-        land_improvement: 'Markanläggningar',
-        machinery: 'Maskiner',
-        equipment: 'Inventarier',
-        vehicle: 'Fordon',
-        computer: 'Datorer',
-        other_tangible: 'Övriga materiella anläggningstillgångar',
-      }
-      for (const [cat, yearsSet] of byCategory.entries()) {
-        const yrs = Array.from(yearsSet).sort((a, b) => a - b)
-        const yrsLabel = yrs.length === 1 ? `${yrs[0]} år` : `${yrs[0]}–${yrs[yrs.length - 1]} år`
-        lines.push(`• ${categoryLabels[cat] ?? cat}: ${yrsLabel}`)
-      }
-      notes.push({
-        number: notes.length + 1,
-        title: 'Avskrivningar',
-        body: lines.join('\n'),
-      })
+    const categoryLabels: Record<string, string> = {
+      immaterial: 'Immateriella anläggningstillgångar',
+      building: 'Byggnader',
+      land_improvement: 'Markanläggningar',
+      machinery: 'Maskiner',
+      equipment: 'Inventarier',
+      vehicle: 'Fordon',
+      computer: 'Datorer',
+      other_tangible: 'Övriga materiella anläggningstillgångar',
     }
+    const policies = new Set<string>()
+    for (const asset of assets) {
+      const months = asset.useful_life_months
+      const life = months % 12 === 0 ? `${months / 12} år` : `${months} ${months === 1 ? 'månad' : 'månader'}`
+      const methods = {
+        linear: `linjär avskrivning över ${life}`,
+        declining_balance_30: 'degressiv avskrivning med 30 %',
+        declining_balance_20: 'degressiv avskrivning med 20 %',
+        restvardesavskrivning_25: 'restvärdesavskrivning med 25 %',
+      }
+      policies.add(`• ${categoryLabels[asset.category] ?? asset.category}: ${methods[asset.depreciation_method ?? 'linear']}`)
+    }
+    notes.push({
+      number: notes.length + 1,
+      title: 'Avskrivningar',
+      body: [...policies].sort((a, b) => a.localeCompare(b, 'sv')).join('\n'),
+    })
   }
 
   // Anläggningstillgångar roll-forward (ÅRL 5:8 §). Per-category IB →
@@ -885,6 +915,7 @@ async function buildK2Noter(
     assets: assets.map((a) => ({
       category: a.category,
       bas_asset_account: a.bas_asset_account,
+      postedDepreciation: posted.get(a.id) ?? { opening: 0, current: 0 },
       acquisition_date: a.acquisition_date,
       acquisition_cost: a.acquisition_cost,
       salvage_value: a.salvage_value,

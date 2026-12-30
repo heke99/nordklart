@@ -1,6 +1,8 @@
+import { validData } from './annual-fixture'
+import { annualIntegrityProblems } from '../k2-integrity'
 import { expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { buildK2FormalReportModel } from '../../formal-report/k2-model'
+import { applyVerifiedComparativeSnapshot, buildK2FormalReportModel, formalBalanceSheetLines, formalIncomeStatementLines } from '../../formal-report/k2-model'
 import { buildFlerarsoversikt } from '../build-data'
 import type { VerifiedComparativeSnapshot } from '../comparatives'
 
@@ -69,4 +71,36 @@ it.each([{soliditet_pct:20},{soliditet_pct:'27.9'},{data_missing:true},{net_reve
 )
 it('Å4 distinguishes unavailable history from missing data',async()=>{
   await expect(overview({},true)).rejects.toThrow('offline')
+})
+
+it.each([
+  [100, 130, false], [100, 130.01, true], [100, 70, false], [100, 69.99, true],
+  [100.40, 130.52, false], [100.40, 130.53, true], [100.40, 70.28, false], [100.40, 70.27, true],
+  [0, 0, false], [0, 0.01, true],
+] as const)('Å4 checks turnover %s → %s before rounding the two displayed years', async (before, after, required) => {
+  const balance = (revenue: number) => buildK2FormalReportModel({
+    preClosing: [row('3001', 0, revenue)],
+    full: [row('1930', 25000 + revenue, 0), row('2081', 0, 25000), row('2099', 0, revenue)],
+  }, null)
+  const prior = balance(before)
+  const current = balance(after)
+  const snapshot = {
+    ...source(2), formal_report_snapshot: prior,
+    overview_snapshot: [{ year: '2024', net_revenue: prior.rr.Nettoomsattning.current,
+      result_after_financial: prior.totals.resultatEfterFinansiellaPoster.current, soliditet_pct: 100 }],
+  }
+  const both = applyVerifiedComparativeSnapshot(current, prior)
+  const data = validData()
+  data.formal_report = both
+  data.resultatrakning = formalIncomeStatementLines(both)
+  data.balansrakning = formalBalanceSheetLines(both)
+  data.prior_period = { id: '2024', name: '2024', source_type: 'manually_verified' }
+  data.framework_assessment!.history = 'second'
+  const fb = data.forvaltningsberattelse
+  fb.flerarsoversikt = await buildFlerarsoversikt({} as SupabaseClient, 'company', '2025',
+    years.filter(year => ['2024', '2025'].includes(year.id)), 'k2', snapshot, both)
+  expect(fb.flerarsoversikt.map(row => row.net_revenue)).toEqual([Math.round(before), Math.round(after)])
+  expect(annualIntegrityProblems(data).map(issue => issue.code)).toEqual(required ? ['TURNOVER_COMMENT_REQUIRED'] : [])
+  fb.turnover_comment = 'En ny kund började beställa den 3 mars.'
+  expect(annualIntegrityProblems(data)).toEqual([])
 })

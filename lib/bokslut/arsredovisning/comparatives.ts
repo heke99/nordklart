@@ -53,12 +53,19 @@ export function overviewRowFromSnapshot(
   if (row.data_missing || (row.soliditet_pct != null && !Number.isFinite(row.soliditet_pct))) return null
   if (typeof row.net_revenue !== 'number' || typeof row.result_after_financial !== 'number') return null
   const netRevenue = Number(row.net_revenue)
+  // Printed snapshots may only contain whole SEK. Prefer the verified
+  // report model's source, then any precision retained in the overview.
+  const sourceRevenue = snapshot.formal_report_snapshot?.sourceNetRevenue ??
+    row.net_revenue_before_rounding ?? netRevenue
+  const printedRevenue = roundAnnualReportAmount(netRevenue)
+  if (!Number.isFinite(sourceRevenue) || Math.abs(sourceRevenue - printedRevenue) >= 1) return null
   const resultAfterFinancial = Number(row.result_after_financial)
   const soliditet = row.soliditet_pct == null ? null : Number(row.soliditet_pct)
   if (!Number.isFinite(netRevenue) || !Number.isFinite(resultAfterFinancial)) return null
   return {
     year: fallbackYear,
-    net_revenue: roundAnnualReportAmount(netRevenue),
+    net_revenue: printedRevenue,
+    ...(sourceRevenue !== printedRevenue && { net_revenue_before_rounding: sourceRevenue }),
     result_after_financial: roundAnnualReportAmount(resultAfterFinancial),
     soliditet_pct: soliditet !== null && Number.isFinite(soliditet) ? soliditet : null,
   }

@@ -369,7 +369,18 @@ export async function POST(request: Request) {
     amount_excl_vat: version.price_excl_vat,
     currency: version.currency,
     created_by: user.id,
-    metadata: { plan_code: plan.code, initiated_by: user.id },
+    // Keep the offer including the trial actually granted to this company.
+    // A delayed payment must not be evaluated against today's catalogue.
+    metadata: {
+      plan_code: plan.code, initiated_by: user.id, stripe_mode: checkoutKind === 'one_time' ? 'payment' : 'subscription',
+      checkout_quote: {
+        stripe_price_id: version.stripe_price_id,
+        price_excl_vat: version.price_excl_vat,
+        tax_behavior: version.stripe_tax_behavior,
+        vat_rate: version.vat_rate,
+        trial_days: trialPeriodDays,
+      },
+    },
   })
   if (checkoutInsertError?.code === '23505') {
     return jsonError('Det finns redan en pågående betalning för den här tjänsten. Avsluta eller avbryt den i Stripe innan du försöker igen.', 409)
@@ -406,7 +417,6 @@ export async function POST(request: Request) {
         stripe_checkout_session_id: stripeSession.id,
         stripe_customer_id: stripeCustomerId,
         status: 'open',
-        metadata: { plan_code: plan.code, initiated_by: user.id, stripe_mode: checkoutKind === 'one_time' ? 'payment' : 'subscription' },
       })
       .eq('company_id', companyId).eq('id', checkoutId)
       .eq('status', 'created')

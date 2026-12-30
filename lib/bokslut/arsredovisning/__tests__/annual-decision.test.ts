@@ -525,3 +525,20 @@ it('Å4 blocks a hidden öre in final PDF and iXBRL even when all printed totals
     .toEqual(expect.arrayContaining(['K2_YEAR_RESULT_MISMATCH', 'K2_BALANCE_DIFFERENCE']))
   expect(() => generateK2IxbrlDocument(ix)).toThrow(/0,01 kr/)
 })
+
+it('Å4 keeps a free note named Anläggningstillgångar separate from the asset register in both final documents', async () => {
+  const body = 'Verksamheten hyr hela maskinparken av Eken & Björken AB.'
+  const notes = attachAnnualAnnotations(data.noter, [
+    { target_type: 'year_end', target_id: 'Anläggningstillgångar', annotation_text: body },
+  ], data, new Set())
+  const annualReport = { ...data, noter: notes }
+  expect(runAnnualReportPreflight(annualReport, state).issues.filter(issue => issue.severity === 'blocking')).toEqual([])
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  const { xhtml } = generateK2IxbrlDocument(ix)
+  const pdf = await renderToBuffer(ArsredovisningPDF({ data: annualReport, isDraft: false }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  for (const rendered of [text, xhtml.replaceAll('&amp;', '&')]) {
+    expect(rendered.split(body)).toHaveLength(2)
+  }
+  expect(xhtml).not.toContain('href="#not-2"')
+})

@@ -146,16 +146,16 @@
       "last": "20260722233000_full_access_authoritative_resolver.sql"
     },
     "stripe_finalize_checkout_v2": {
-      "definitions": 1,
-      "last": "20260628190000_nordklart_commercial_go_live_hardening.sql"
+      "definitions": 2,
+      "last": "20261230090000_checkout_amounts.sql"
     },
     "stripe_sync_subscription_v2": {
       "definitions": 2,
       "last": "20260715140000_stripe_incomplete_no_access.sql"
     },
     "stripe_apply_one_time_purchase_event": {
-      "definitions": 3,
-      "last": "20261230070000_repurchase_corrections.sql"
+      "definitions": 4,
+      "last": "20261230090000_checkout_amounts.sql"
     },
     "write_audit_log": {
       "definitions": 5,

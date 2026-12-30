@@ -14,6 +14,8 @@ export interface FlerarsoversiktRow {
   /** Fiscal-year name (e.g. "2025"). */
   year: string
   net_revenue: number
+  /** Optional SEK with öre for the K2 turnover test. Both documents display whole SEK. */
+  net_revenue_before_rounding?: number
   result_after_financial: number
   /** Soliditet = eget kapital / totala tillgångar, in percent. */
   soliditet_pct: number | null

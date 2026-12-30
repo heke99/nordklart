@@ -146,6 +146,26 @@ describe('POST /api/stripe/webhook', () => {
     })
   })
 
+  it.each([
+    ['checkout.session.completed', 'CHECKOUT_AMOUNT_MISMATCH'],
+    ['checkout.session.async_payment_succeeded', 'CHECKOUT_AMOUNT_MISMATCH'],
+    ['charge.refunded', 'PURCHASE_AMOUNT_MISMATCH'],
+  ])('keeps %s pending reconciliation on a rejected amount', async (type, message) => {
+    const rejected = vi.spyOn(mockService, 'rpc').mockReturnValueOnce({
+      throwOnError: async () => { throw new Error(message) },
+    })
+    try {
+      const event = { ...completedEvent, type }
+      const response = await POST(webhookRequest(event))
+      expect(response.status).toBe(500)
+      expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: message })
+      expect(rejected).toHaveBeenCalledTimes(1)
+      expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+    } finally {
+      rejected.mockRestore()
+    }
+  })
+
   it('acknowledges a duplicate processed event WITHOUT re-running finalization', async () => {
     existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 1 }
 

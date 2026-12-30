@@ -1,4 +1,4 @@
-import { completeAgencyTable } from './agency-table.mjs'
+import { completeAgencyTable, completeCompanyChoices } from './agency-table.mjs'
 // Requires the disposable agency fixture and the 250 provisioned consultants.
 // Login and reference SQL are outside the timed interval. No retries on failure.
 import assert from 'node:assert/strict'
@@ -6,15 +6,19 @@ import { fixture, login, save, sql, uuid } from './local.mjs'
 
 const company = uuid(fixture.company)
 const period = uuid(sql(`select id from fiscal_periods where company_id='${company}' and period_start='2026-01-01'`))
-const names = sql(`select c.name from public.agency_clients a join public.companies c on c.id=a.company_id
-  join public.agencies g on g.id=a.agency_id where a.status='active' and g.company_id='${uuid(fixture.other)}'`).split('\n')
+const choices = new Map(sql(`select c.id, c.name from public.agency_clients a join public.companies c on c.id=a.company_id
+  join public.agencies g on g.id=a.agency_id where a.status='active' and g.company_id='${uuid(fixture.other)}'`).split('\n').map(line => line.split('|')))
+const names = Array.from(choices.values())
 assert.equal(names.length, 100)
 assert.equal(new Set(names).size, 100)
 assert(names.every(name => /^(Testbolag A|Testkund [1-9][0-9]?)$/.test(name)))
 const clientList = {
   label: 'Kundbolag', url: '/agency/clients',
   check(response) {
-    return completeAgencyTable(response.bytes.toString(), names)
+    const html = response.bytes.toString()
+    if (!completeAgencyTable(html, names)) return false
+    if (!completeCompanyChoices(html, choices)) throw new Error('incomplete-switcher')
+    return true
   },
 }
 function register(label, url, table, where = 'true', counted = false, firstTen = false) {
@@ -59,7 +63,7 @@ async function burst(profile, actions, n) {
       return { label: action.label, ms: response.ms, ok, outcome: ok ? 'ok' : response.redirect ? response.http + ' ' + response.redirect : String(response.http) }
     } catch (error) {
       return { label: action.label, ms: Math.round(performance.now() - start), ok: false,
-        outcome: error.name === 'TimeoutError' ? 'timeout' : 'error' }
+        outcome: error.name === 'TimeoutError' ? 'timeout' : error.message === 'incomplete-switcher' ? 'incomplete-switcher' : 'error' }
     }
   }))
   await sleep(1200)

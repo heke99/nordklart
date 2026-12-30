@@ -59,6 +59,29 @@ function checkoutRequest(body: Record<string, unknown>) {
   return createMockRequest('/api/billing/checkout', { method: 'POST', body })
 }
 
+// Record both local writes without bypassing the queued PostgREST responses.
+async function checkoutWithWrites(body: Record<string, unknown>) {
+  const from = mockServiceSupabase.from.getMockImplementation()!
+  const insert = vi.fn()
+  const update = vi.fn()
+  let response!: Response
+  await mockServiceSupabase.from.withImplementation((table: string) => {
+    const chain = from(table)
+    if (table !== 'billing_checkout_sessions') return chain
+    return new Proxy(chain, {
+      get(target, key) {
+        if (key !== 'insert' && key !== 'update') return Reflect.get(target, key)
+        return (value: unknown) => {
+          if (key === 'insert') insert(value)
+          else update(value)
+          return target[key](value)
+        }
+      },
+    })
+  }, async () => { response = await POST(checkoutRequest(body)) })
+  return { response, insert, update }
+}
+
 describe('POST /api/billing/checkout — year-end one-time', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -419,8 +442,16 @@ it.each(recordedPrices)('Å1 passes the selected %s v%s to checkout with its own
       ...(!oneTime ? [null] : []), // no previous trial
       null, { id: 'saved' }, // reservation and response
     ]) enqueueService({ data, error: null })
-    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID, ...(oneTime && { fiscalPeriodId: PERIOD_ID }) }))
+    const { response, insert, update } = await checkoutWithWrites({ planVersionId: VERSION_ID, ...(oneTime && { fiscalPeriodId: PERIOD_ID }) })
     expect(response.status).toBe(200)
+    expect(insert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      amount_excl_vat: amount, currency: 'SEK', plan_version_id: VERSION_ID,
+      metadata: expect.objectContaining({ checkout_quote: {
+        price_excl_vat: amount, stripe_price_id: priceId, tax_behavior: taxBehavior, vat_rate: 25, trial_days: Number(days),
+      } }),
+    }))
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update.mock.calls[0][0]).not.toHaveProperty('metadata')
     expect(stripe.stripePriceMatchesPlan).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       priceId, versionId: VERSION_ID, amount, interval, currency: 'SEK', taxCode, taxBehavior, vatRate: 25,
     }))
@@ -465,13 +496,14 @@ describe('POST /api/billing/checkout — base plans', () => {
     enqueueService({ data: null, error: null }) // insert
     enqueueService({ data: null, error: null }) // persist
 
-    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID }))
+    const { response, insert } = await checkoutWithWrites({ planVersionId: VERSION_ID })
     if (expected === null) {
       expect(response.status).toBe(409)
       expect(createStripeCheckoutSession).not.toHaveBeenCalled()
     } else {
       expect(response.status).toBe(200)
       expect(createStripeCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ trialPeriodDays: expected }))
+      expect(insert.mock.calls[0][0].metadata.checkout_quote.trial_days).toBe(expected)
     }
   })
 

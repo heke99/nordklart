@@ -2856,6 +2856,11 @@
       "file": "20261230070000_repurchase_corrections.sql",
       "version": "20261230070000",
       "sha256": "5d87aafe808ccea5929d558985d668468d0b3b7ab398dc8aaff54c6f1df41c10"
+    },
+    {
+      "file": "20261230090000_checkout_amounts.sql",
+      "version": "20261230090000",
+      "sha256": "37e475c05e61952b8d77f8853cc25497c123fea2eb29fc8f89166862f7263bdc"
     }
   ]
 }

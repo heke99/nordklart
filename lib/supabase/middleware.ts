@@ -423,12 +423,12 @@ async function resolveCompanyForMiddleware(
   if (prefs?.active_company_id) {
     const { data: access, error } = await supabase.rpc('resolve_company_access', {
       p_company_id: prefs.active_company_id,
-    })
+    }, { get: true })
     const row = Array.isArray(access) ? access[0] as { can_read?: boolean } | undefined : undefined
     if (!error && row?.can_read === true) return { companyId: prefs.active_company_id, locale }
   }
 
-  const { data: accessible, error: accessibleError } = await supabase.rpc('list_accessible_companies')
+  const { data: accessible, error: accessibleError } = await supabase.rpc('list_accessible_companies', {}, { get: true })
   const first = Array.isArray(accessible)
     ? accessible.find((row) => !(row as { archived_at?: string | null }).archived_at) as { company_id?: string } | undefined
     : undefined

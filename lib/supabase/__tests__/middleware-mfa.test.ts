@@ -112,6 +112,7 @@ describe('middleware MFA enforcement', () => {
     // them to /onboarding. Pinning the absence of a redirect would be pinning
     // the fixture, not the MFA decision.
     expect(res.headers.get('location') ?? '').not.toContain('/mfa/')
+    expect(rpc).toHaveBeenCalledWith('list_accessible_companies', {}, { get: true })
   })
 
   it('keeps /account/set-password reachable at AAL1', async () => {

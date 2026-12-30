@@ -11,3 +11,17 @@ export function completeAgencyTable(html, names = fixtureNames) {
   return html.includes('Kundbolag och status') && (html.match(/<td\b/g) ?? []).length === 8 * names.length &&
     matches(links) && matches(displayed)
 }
+
+// A complete HTML table is not sufficient. The switcher is hydrated from a
+// separate list in the layout. Decode only JSON string frames, never page JS.
+export function completeCompanyChoices(html, expected) {
+  const chunks = html.matchAll(/self\.__next_f\.push\((\[1,"(?:[^"\\]|\\.)*"\])\)/g)
+  const flight = Array.from(chunks, frame => JSON.parse(frame[1])[1]).join('')
+  const choices = /"companies":(\[.*?\]),"isTeamMember":/s.exec(flight)
+  if (!choices) return false
+  let rows
+  try { rows = JSON.parse(choices[1]) } catch { return false }
+  return rows.length === expected.size &&
+    new Set(rows.map(row => row.company?.id)).size === expected.size &&
+    rows.every(({company}) => company && expected.has(company.id) && expected.get(company.id) === company.name)
+}

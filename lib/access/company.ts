@@ -176,9 +176,11 @@ export async function resolveCompanyAccess(
   supabase: SupabaseClient,
   companyId: string,
 ): Promise<CompanyAccess | null> {
+  // Both access functions are STABLE reads. GET makes short-lived socket
+  // failures retryable by PostgREST before considering a legacy fallback.
   const { data, error } = await supabase.rpc('resolve_company_access', {
     p_company_id: companyId,
-  })
+  }, { get: true })
 
   if (!error) {
     const row = Array.isArray(data) ? data[0] : null
@@ -199,7 +201,7 @@ export async function listAccessibleCompanies(
   // The RPC orders companies by creation date. Its first result is the
   // default company when there is no saved preference.
   const page = (from: number, to: number) =>
-    supabase.rpc('list_accessible_companies', {}, { count: 'exact' }).range(from, to)
+    supabase.rpc('list_accessible_companies', {}, { get: true, count: 'exact' }).range(from, to)
   const first = await page(0, 999)
   if (first.error) {
     logResolverFallback('list_accessible_companies', first.error)
