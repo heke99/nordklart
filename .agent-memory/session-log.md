@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med 65b88689
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70 har omprov av avbrutna användaruppslag och tjänsteläsningar. SIE och bokslut skiljer ofullständigt besked från saknad åtkomst. Å1 och KÖP-6 följer upp öppna tilläggslänkar. Trafexa Nordic AB i testläge hade sju matchande priser, sju obetalda kassor och inga registreringar i Stripe Tax. Å4 har lokala omprov av noter vid nollsummeringar och periodnamn.
+
 ## 2026-12-30 — omprov till och med 1c028969
 
 307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

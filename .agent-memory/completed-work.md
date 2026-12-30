@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-30 — omprov till och med 65b88689
+
+F17 och F70 har omprov av avbrutna användaruppslag och tjänsteläsningar. SIE och bokslut skiljer ofullständigt besked från saknad åtkomst. Å1 och KÖP-6 följer upp öppna tilläggslänkar. Trafexa Nordic AB i testläge hade sju matchande priser, sju obetalda kassor och inga registreringar i Stripe Tax. Å4 har lokala omprov av noter vid nollsummeringar och periodnamn.
+
 ## 2026-12-30 — omprov till och med 1c028969
 
 F17 och F70 har lokala omprov av kundval utan omrendering av listan. Å1 förtydligar befintligt och kommande pris, planbyte, provtid och uppsägning. Å4 kontrollerar jämförelseperioden även när motposter ger noll i netto.
