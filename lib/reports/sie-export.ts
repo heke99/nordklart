@@ -13,18 +13,20 @@ type SieEntry = JournalEntry & { line_count: { count: number }[] }
 // A change can leave row counts unchanged, e.g. correcting the opening
 // voucher reference. Use the existing company audit triggers to detect
 // changes between the independent reads. Keep PostgreSQL's full precision.
-// This is not a transaction snapshot: an older transaction can commit late.
-async function auditStart(supabase: SupabaseClient, companyId: string): Promise<string | null> {
-  const { data, error } = await supabase.from('audit_log').select('created_at')
+// Read the count and marker in the SAME snapshot. The count covers the
+// entire append-only company log so Postgres can use the company index.
+async function auditStart(supabase: SupabaseClient, companyId: string) {
+  const { data, count, error } = await supabase.from('audit_log').select('created_at', { count: 'exact' })
     .eq('company_id', companyId).order('created_at', { ascending: false }).limit(1)
-  if (error || !Array.isArray(data) || data.length > 1 ||
+  if (error || !Array.isArray(data) || count == null || !Number.isSafeInteger(count) || count < 0 ||
+      data.length !== Math.min(count, 1) ||
       (data.length && (typeof data[0]?.created_at !== 'string' || !Number.isFinite(Date.parse(data[0].created_at))))) {
     throw new Error('SIE-exporten avbröts. Ändringshistoriken kunde inte kontrolleras.')
   }
-  return data[0]?.created_at ?? null
+  return { timestamp: data[0]?.created_at as string | undefined, count }
 }
 
-async function verifyExportReads(supabase: SupabaseClient, companyId: string, end: string, since: string | null) {
+async function verifyExportReads(supabase: SupabaseClient, companyId: string, end: string, since: Awaited<ReturnType<typeof auditStart>>) {
   type Change = {
     id: string
     table_name: string
@@ -38,11 +40,12 @@ async function verifyExportReads(supabase: SupabaseClient, companyId: string, en
   const changes = await countedRows<Change>(({ from, to }) => {
     let query = supabase.from('audit_log')
       .select('id,table_name,old_date:old_state->>entry_date,new_date:new_state->>entry_date,old_start:old_state->>period_start,new_start:new_state->>period_start', { count:'exact' })
-      .eq('company_id', companyId).in('table_name', ['journal_entries', 'fiscal_periods', 'chart_of_accounts'])
-    if (since) query = query.gt('created_at', since)
+      .eq('company_id', companyId)
+    if (since.timestamp) query = query.gt('created_at', since.timestamp)
     return query.order('created_at').order('id').range(from, to)
   })
   for (const change of changes) {
+    if (!['journal_entries', 'fiscal_periods', 'chart_of_accounts', 'cost_centers', 'projects', 'journal_entry_lines'].includes(change.table_name)) continue
     const dates = change.table_name === 'journal_entries' ? [change.old_date, change.new_date]
       : change.table_name === 'fiscal_periods' ? [change.old_start, change.new_start] : []
     const known = dates.filter((value): value is string => value != null)
@@ -50,6 +53,11 @@ async function verifyExportReads(supabase: SupabaseClient, companyId: string, en
       throw new SieExportConflict()
     }
   }
+  // now() reflects transaction start. A late commit with an earlier or equal
+  // timestamp is missing from changes. Count AFTER the last page, never
+  // before it, so another concurrent write cannot conceal that gap.
+  const final = await auditStart(supabase, companyId)
+  if (final.count !== since.count + changes.length) throw new SieExportConflict()
 }
 
 function withoutClosings(entries: SieEntry[]): SieEntry[] {

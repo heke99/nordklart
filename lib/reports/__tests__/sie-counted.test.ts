@@ -40,6 +40,24 @@ function cappedClient(tables: Record<string, unknown[]>, explicitOpening = false
   })
 }
 
+function markerRow(created_at: string | null, count = 1) {
+  return Response.json([{ created_at }], { headers: { 'Content-Range': '0-0/' + count } })
+}
+
+it.each([0, 1])('F17 catches late commits even with %i visible unrelated changes', async visible => {
+  let reads = 0
+  const client = cappedClient({ journal_entries: [voucher(1)] }, false, url => {
+    if (!url.pathname.endsWith('/audit_log')) return
+    if (url.searchParams.get('select') === 'created_at') {
+      return markerRow('2026-01-02T03:04:05Z', ++reads === 1 ? 10 : 11 + visible)
+    }
+    return Response.json(visible ? [{ id: 'other', table_name: 'articles' }] : [],
+      { headers: { 'Content-Range': visible ? '0-0/1' : '*/0' } })
+  })
+  await expect(generateSIEExport(client, 'company', options)).rejects.toThrow(/ändrades under exporten/)
+  expect(reads).toBe(2)
+})
+
 it.each([
   ['journal_entries', null, '2025-02-01'],
   ['journal_entries', '2024-12-31', '2026-01-01'],
@@ -53,7 +71,7 @@ it.each([
     if (url.pathname.endsWith('/compute_prior_opening_balances')) readingBalances = true
     if (!url.pathname.endsWith('/audit_log')) return
     probes.push(url)
-    if (!readingBalances) return Response.json([{ created_at: marker }])
+    if (!readingBalances) return markerRow(marker)
     return Response.json([{ id:'changed', table_name, old_date, new_date,
       old_start: old_date, new_start: new_date }], { headers:{ 'Content-Range':'0-0/1' } })
   })
@@ -65,10 +83,11 @@ it.each([
 })
 
 it('F17 allows a later year posting during export and does not read complete audit payloads', async () => {
+  let reads = 0
   const client = cappedClient({ journal_entries: [voucher(1)] }, false, url => {
     if (!url.pathname.endsWith('/audit_log')) return
     const select = url.searchParams.get('select')
-    if (select === 'created_at') return Response.json([{ created_at: '2026-01-01T10:00:00Z' }])
+    if (select === 'created_at') return markerRow('2026-01-01T10:00:00Z', ++reads)
     expect(select).toContain('new_date:new_state->>entry_date')
     expect(select).not.toContain('*')
     return Response.json([{ id:'later', table_name:'journal_entries', old_date:null, new_date:'2026-01-01' }],
@@ -83,7 +102,7 @@ it.each(['start', 'timestamp', 'finish', 'missing count', 'second page'])(
       if (!url.pathname.endsWith('/audit_log')) return
       if (url.searchParams.get('select') === 'created_at') {
         if (mode === 'start') return Response.json({ message:'unavailable' }, { status: 400 })
-        return Response.json([{ created_at: mode === 'timestamp' ? null : '2026-01-01T10:00:00Z' }])
+        return markerRow(mode === 'timestamp' ? null : '2026-01-01T10:00:00Z')
       }
       if (mode === 'finish') return Response.json({ message:'unavailable' }, { status: 400 })
       if (mode === 'second page') {
