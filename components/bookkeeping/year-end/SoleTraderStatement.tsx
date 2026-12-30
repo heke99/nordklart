@@ -147,7 +147,17 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
           setError('Årsbokslutet har ändrats. Granska de nya uppgifterna före utskrift.')
           return
         }
-        if (printButton.isConnected && printButton.closest('details')?.open) window.print()
+        const copy = document.getElementById('k1-print')
+        if (copy && printButton.isConnected && printButton.closest('details')?.open) {
+          // Browser menu printing cannot await a fresh read. Only the copy
+          // captured during this verified print call may omit the draft label.
+          copy.dataset.verified = 'true'
+          try {
+            window.print()
+          } finally {
+            delete copy.dataset.verified
+          }
+        }
         return
       }
       setData(body.data)
@@ -223,6 +233,10 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
                         {`@media print {
                           body > :not(#k1-print) { display:none!important }
                           #k1-print { display:block!important }
+                          #k1-print:not([data-verified="true"])::before {
+                            content:"UTKAST – Använd Skriv ut för underskrift för att kontrollera bokslutet.";
+                            display:block; font:bold 12pt sans-serif; margin-bottom:8pt
+                          }
                           #k1-print article { font:9pt/1.15 sans-serif; overflow-wrap:anywhere; padding:0 }
                           #k1-print article>* { margin:0 0 4pt }
                           #k1-print table { width:100%; border-collapse:collapse; text-align:left }

@@ -42,11 +42,21 @@ for(const width of [390,1280]){
  await page.getByText('Granska årsbokslutet').click()
  await page.getByText('Skriv ut för underskrift').waitFor()
  await page.getByText(/avancerad elektronisk underskrift/).waitFor()
- await page.evaluate(()=>{window.print=()=>{window.printed=!!document.querySelector('#k1-print')}})
+ const nativeText=async()=>execFileSync('pdftotext',['-','-'],{input:await page.pdf({format:'A4'}),encoding:'utf8'})
+ assert((await nativeText()).includes('UTKAST'))
+ await page.evaluate(()=>{window.print=()=>{
+   window.printed=true
+   window.signingCopy=document.querySelector('#k1-print').outerHTML
+ }})
  await page.getByText('Skriv ut för underskrift').click()
  assert.equal(await page.evaluate(()=>window.printed),true)
- const input=await page.pdf({format:'A4'})
+ assert((await nativeText()).includes('UTKAST'))
+ const snapshot=await browser.newPage()
+ await snapshot.setContent(await page.evaluate(()=>window.signingCopy))
+ const input=await snapshot.pdf({format:'A4'})
+ await snapshot.close()
  const printed=execFileSync('pdftotext',['-','-'],{input,encoding:'utf8'})
+ assert(!printed.includes('UTKAST'))
  assert.equal(printed.split('\f').filter(p=>p.trim()).length,1)
  for(const text of ['2026-01-01','2026-11-30','100,35','2026-12-01','Exempel Namn','Underskrift','Datum','Bevara det underskrivna','R11']) assert(printed.includes(text),text)
  for (const reason of ['reopened','changed']) {
