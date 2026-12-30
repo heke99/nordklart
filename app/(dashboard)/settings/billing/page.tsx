@@ -1,5 +1,5 @@
 import { catalogueVat, isStripeCheckoutConfigured, stripeCataloguePrice } from '@/lib/billing/stripe'
-import { validTrialDays } from '@/lib/billing/trial'
+import { allowsAddonPurchase, validTrialDays } from '@/lib/billing/trial'
 import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { purchaseFramework, purchaseSnapshot } from '@/lib/billing/year-end-purchase'
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic'
 type PlanRow = { id: string; product_id: string; code: string; name: string; description: string | null; status: string; is_public: boolean | null; audience_type: string | null }
 type ProductRow = { stripe_tax_code: string | null; id: string; code: string; product_type: 'subscription' | 'addon' | 'one_time'; status: string }
 type VersionRow = { vat_rate: number | string; stripe_tax_behavior: string; trial_days: number; id: string; plan_id: string; price_excl_vat: number | string; currency: string; billing_interval: string; stripe_price_id: string | null; stripe_product_id: string | null; status: string; effective_from: string; grace_days: number }
-type SubscriptionRow = { trial_ends_at: string | null; id: string; plan_version_id: string | null; status: string; current_period_end: string | null; grace_ends_at: string | null; external_provider: string | null; cancel_at_period_end: boolean }
+type SubscriptionRow = { starts_at: string; trial_ends_at: string | null; id: string; plan_version_id: string | null; status: string; current_period_end: string | null; grace_ends_at: string | null; external_provider: string | null; cancel_at_period_end: boolean }
 type ItemRow = { id: string; plan_version_id: string; status: string; current_period_end: string | null; grace_ends_at: string | null; quantity: number | string }
 type GrantRow = { id: string; grant_type: string; status: string; starts_at: string; expires_at: string | null }
 type PeriodRow = { id: string; name: string; period_start: string; period_end: string; arsredovisning_narratives: unknown }
@@ -42,9 +42,10 @@ function versionPrice(version: VersionRow) {
   return `${money(amount, version.currency)} ${vat?.inclusive ? 'inkl.' : 'exkl.'} moms · ${interval}`
 }
 
-function periodLabel(subscription: SubscriptionRow) {
+function periodLabel(subscription: SubscriptionRow, now: number) {
   const period = subscription.current_period_end
   if (subscription.status !== 'trialing') {
+    if (period && Date.parse(period) <= now) return `senast registrerade period slutade ${date(period)}`
     return period ? `nuvarande period slutar ${date(period)}` : 'periodens slutdatum behöver bekräftas'
   }
   // The Stripe sync records the trial boundary as current_period_end. Other
@@ -53,7 +54,10 @@ function periodLabel(subscription: SubscriptionRow) {
   if ((!trial && !period) || (trial && period && Date.parse(trial) !== Date.parse(period))) {
     return 'Provperiodens slutdatum behöver bekräftas. Kontakta Nordklart.'
   }
-  return `Provperioden slutar ${date(trial ?? period)}`
+  const end = trial ?? period
+  return end && Date.parse(end) <= now
+    ? `Provperioden slutade ${date(end)}. Kontrollera att abonnemanget har uppdaterats.`
+    : `Provperioden slutar ${date(end)}`
 }
 
 const statusLabel = (status?: string | null) => {
@@ -125,7 +129,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     yearEndAccess,
   ] = await Promise.all([
     supabase.from('company_subscriptions')
-      .select('id,plan_version_id,status,current_period_end,trial_ends_at,grace_ends_at,external_provider,cancel_at_period_end')
+      .select('id,plan_version_id,status,starts_at,current_period_end,trial_ends_at,grace_ends_at,external_provider,cancel_at_period_end')
       .eq('company_id', companyId).in('status', ['trialing', 'active', 'past_due', 'paused'])
       .order('created_at', { ascending: false }).limit(1),
     supabase.from('company_subscriptions').select('id').eq('company_id', companyId).limit(1),
@@ -178,6 +182,9 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const currentVersion = activeSubscription?.plan_version_id ? versionById.get(activeSubscription.plan_version_id) : null
   const currentPlan = currentVersion ? planById.get(currentVersion.plan_id) : null
   const activeBase = Boolean(activeSubscription && ['trialing', 'active'].includes(activeSubscription.status))
+  // Keep the existing contract and cancellation controls visible while a
+  // renewal event is pending. Only offers require the current time window.
+  const canOrderAddon = activeSubscription ? allowsAddonPurchase(activeSubscription, now) : false
   const activeItems = items.filter((item) => ['trialing', 'active', 'past_due'].includes(item.status))
   // Effective-window filtering is performed by PostgreSQL above. The base
   // capability itself comes from the authoritative resolver so a manual
@@ -338,7 +345,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
               {subscriptionsRes.error ? 'Ladda om sidan innan du väljer en plan.' : activeSubscription
-                ? `${currentVersion ? versionPrice(currentVersion) : 'Avtalspriset kunde inte hämtas'} · ${periodLabel(activeSubscription)}`
+                ? `${currentVersion ? versionPrice(currentVersion) : 'Avtalspriset kunde inte hämtas'} · ${periodLabel(activeSubscription, now)}`
                 : hasComplimentaryFullAccess
                   ? 'Alla ordinarie Nordklart-funktioner är aktiva utan abonnemangsplan. Bankgiro kräver separat åtkomst.'
                   : 'Välj en plan för löpande Nordklart-tjänster.'}
@@ -362,7 +369,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         </div>
       </section>
 
-      {canManageBilling ? <BillingActions key={companyId} companyEntity={companyRow?.entity_type} companyFramework={companyRow?.accounting_framework} plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || unavailable} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end, reportFramework: purchaseFramework(period.arsredovisning_narratives, companyRow?.accounting_framework) }))} cancelAtPeriodEnd={activeSubscription?.cancel_at_period_end} hasActiveBaseSubscription={activeBase} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequestsUnavailable={Boolean(changeRequestsRes.error)} changeRequests={changeRequests.filter(request => request.subscription_id === activeSubscription?.id).map(request => {
+      {canManageBilling ? <BillingActions key={companyId} companyEntity={companyRow?.entity_type} companyFramework={companyRow?.accounting_framework} plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || unavailable} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end, reportFramework: purchaseFramework(period.arsredovisning_narratives, companyRow?.accounting_framework) }))} cancelAtPeriodEnd={activeSubscription?.cancel_at_period_end} hasActiveBaseSubscription={activeBase} canOrderAddon={canOrderAddon} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequestsUnavailable={Boolean(changeRequestsRes.error)} changeRequests={changeRequests.filter(request => request.subscription_id === activeSubscription?.id).map(request => {
         const version = request.target_plan_version_id ? versionById.get(request.target_plan_version_id) : null
         const plan = version ? planById.get(version.plan_id) : null
         return {

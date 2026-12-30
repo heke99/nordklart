@@ -563,6 +563,73 @@ describe('POST /api/billing/checkout — base plans', () => {
     }
   })
 
+  it.each([
+    { status: 'trialing', trial: 0, period: 1, open: false },
+    { status: 'trialing', trial: null, period: 0, open: false },
+    { status: 'trialing', trial: -1, period: null, open: false },
+    { status: 'trialing', trial: null, period: null, open: true },
+    { status: 'trialing', trial: 1, period: null, open: true },
+    { status: 'active', trial: -1, period: 1, open: true },
+    { status: 'active', trial: null, period: -1, open: false },
+    { status: 'active', trial: null, period: 2, starts: 1, open: false },
+  ])('Å1 validates the add-on time window before Stripe or a reservation %#', async ({ status, trial, period, starts, open }) => {
+    const stripe = await import('@/lib/billing/stripe')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const now = Date.parse('2026-06-15T12:00:00Z')
+      vi.setSystemTime(now)
+      const instant = (ms: number | null) => ms == null ? null : new Date(now + ms).toISOString()
+      const parent = {
+        id: 'existing', status, starts_at: instant(starts ?? -1000),
+        trial_ends_at: instant(trial), current_period_end: instant(period),
+      }
+      for (const data of [
+        baseVersion, { ...plan, code: 'bankgiro' }, { ...baseProduct, product_type: 'addon' },
+        parent, { stripe_customer_id: 'cus_1' }, null, null, null,
+      ]) enqueueService({ data, error: null })
+      const { response, insert } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+      expect(response.status).toBe(open ? 200 : 409)
+      if (open) {
+        expect(insert).toHaveBeenCalledWith(expect.objectContaining({ parent_subscription_id: parent.id }))
+        expect(stripe.createStripeCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ trialPeriodDays: 0 }))
+      } else {
+        expect(insert).not.toHaveBeenCalled()
+        expect(stripe.stripePriceMatchesPlan).not.toHaveBeenCalled()
+        expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Å1 rejects expired add-ons if the period ends during the price comparison', async () => {
+    const stripe = await import('@/lib/billing/stripe')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const now = Date.parse('2026-06-15T12:00:00Z')
+      vi.setSystemTime(now)
+      vi.mocked(stripe.stripePriceMatchesPlan).mockImplementationOnce(async () => {
+        vi.setSystemTime(now + 1000)
+        return true
+      })
+      const parent = {
+        id: 'existing', status: 'trialing', starts_at: new Date(now).toISOString(),
+        trial_ends_at: null, current_period_end: new Date(now + 1000).toISOString(),
+      }
+      for (const data of [
+        baseVersion, { ...plan, code: 'bankgiro' }, { ...baseProduct, product_type: 'addon' },
+        parent, { stripe_customer_id: 'cus_1' }, null, null, null,
+      ]) enqueueService({ data, error: null })
+      const { response, insert } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+      expect(stripe.stripePriceMatchesPlan).toHaveBeenCalledOnce()
+      expect(response.status).toBe(409)
+      expect(insert).not.toHaveBeenCalled()
+      expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('Å1 rejects a subscription whose Stripe price no longer matches', async () => {
     const stripe = await import('@/lib/billing/stripe')
     vi.mocked(stripe.stripePriceMatchesPlan).mockResolvedValueOnce(false)

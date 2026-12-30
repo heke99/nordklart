@@ -1,5 +1,5 @@
 import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
-import { validTrialDays } from '@/lib/billing/trial'
+import { allowsAddonPurchase, validTrialDays, type AddonBasePeriod } from '@/lib/billing/trial'
 import { assessFramework, FrameworkAssessmentSchema } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { NextResponse } from 'next/server'
@@ -119,7 +119,6 @@ export async function POST(request: Request) {
     return jsonError('Planversionens provtid är ogiltig. Kontakta Nordklart.', 409)
   }
 
-  let parentSubscriptionId: string | null = null
   if (checkoutKind === 'subscription') {
     const { data: currentBase, error: currentBaseError } = await service
       .from('company_subscriptions')
@@ -138,19 +137,22 @@ export async function POST(request: Request) {
     }
   }
 
+  let addonBase: (AddonBasePeriod & { id: string }) | null = null
+  const addonUnavailable = () => jsonError('Ett aktivt basabonnemang krävs innan ett tillägg kan beställas. Kontrollera abonnemangsperioden eller kontakta Nordklart.', 409)
   if (checkoutKind === 'addon') {
     const { data: activeBase, error: activeBaseError } = await service
       .from('company_subscriptions')
-      .select('id')
+      .select('id,status,starts_at,current_period_end,trial_ends_at')
       .eq('company_id', companyId)
-      .in('status', ['trialing', 'active'])
+      .in('status', ['trialing', 'active', 'past_due', 'paused'])
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
     if (activeBaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
-    if (!activeBase) return jsonError('Ett aktivt basabonnemang krävs innan ett tillägg kan beställas.', 409)
-    parentSubscriptionId = activeBase.id
+    if (!activeBase || !allowsAddonPurchase(activeBase)) return addonUnavailable()
+    addonBase = activeBase
   }
+  const parentSubscriptionId = addonBase?.id ?? null
 
   // Check before creating a new fiscal period, customer or local reservation.
   try {
@@ -171,6 +173,9 @@ export async function POST(request: Request) {
   } catch {
     return jsonError('Priset och momsinställningen kunde inte verifieras hos Stripe. Försök igen senare.', 503)
   }
+
+  // A slow price lookup can cross the trial or renewal boundary.
+  if (addonBase && !allowsAddonPurchase(addonBase)) return addonUnavailable()
 
   let fiscalPeriodId: string | null = null
   if (checkoutKind === 'one_time' && product.code === 'year_end') {
@@ -316,6 +321,7 @@ export async function POST(request: Request) {
   }
   const { data: existingCheckout, error: existingCheckoutError } = await openCheckoutQuery.maybeSingle()
   if (existingCheckoutError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
+  if (addonBase && !allowsAddonPurchase(addonBase)) return addonUnavailable()
   if (existingCheckout) {
     const pending = () => jsonError('Det finns en pågående betalning. Kontrollera status på faktureringssidan eller kontakta Nordklart innan du försöker igen.', 409)
     if (existingCheckout.created_by !== user.id || existingCheckout.checkout_kind !== checkoutKind ||
@@ -339,6 +345,7 @@ export async function POST(request: Request) {
       if (error) return jsonError('Betalningsstatus kunde inte sparas. Försök igen senare.',503)
       if (!saved) return pending()
       if (prior.status === 'expired') return jsonError('Den tidigare betalningslänken har löpt ut. Du kan nu starta ett nytt köp.',409)
+      if (addonBase && !allowsAddonPurchase(addonBase)) return addonUnavailable()
       return NextResponse.json({url:prior.url})
     } catch {
       return jsonError('Den tidigare betalningen kunde inte kontrolleras. Försök igen senare.',503)

@@ -529,3 +529,38 @@ it('Å1 never describes a missing current price as an absent subscription', asyn
   expect(html).toContain('Avtalspriset kunde inte hämtas')
   expect(html).toContain('nuvarande period slutar 2026-07-01')
 })
+
+it.each([
+  { status: 'trialing', trial: requestedAt, period: boundary, open: false },
+  { status: 'trialing', trial: null, period: requestedAt, open: false },
+  { status: 'trialing', trial: requestedAt, period: null, open: false },
+  { status: 'trialing', trial: null, period: null, open: true },
+  { status: 'trialing', trial: boundary, period: null, open: true },
+  { status: 'active', trial: requestedAt, period: boundary, open: true },
+  { status: 'active', trial: null, period: requestedAt, open: false },
+  { status: 'active', trial: null, period: boundary, starts: boundary, open: false },
+])('Å1 checks the current subscription window before offering an add-on %#', async ({ status, trial, period, starts, open }) => {
+  await offerFixture('bankgiro', 299, 0, status)
+  tables.platform_products[0].product_type = 'addon'
+  Object.assign(tables.company_subscriptions[0], {
+    starts_at: starts ?? '2026-06-01T00:00:00Z', trial_ends_at: trial, current_period_end: period,
+  })
+  const html = await customerView()
+  expect(html.includes('Lägg till tjänst')).toBe(open)
+  if (status === 'trialing' && !trial && !period) expect(html).toContain('Provperiodens slutdatum behöver bekräftas')
+  if (status === 'trialing' && trial === requestedAt && !period) expect(html).toContain('Provperioden slutade 2026-06-15')
+  if (status === 'active' && period === requestedAt) expect(html).toContain('senast registrerade period slutade 2026-06-15')
+  if (!open) {
+    expect(html).toContain('Kräver aktivt basabonnemang')
+    expect(html).not.toContain('pausat eller saknar betalning')
+    expect(html).toContain('Begär uppsägning')
+  }
+})
+
+it('Å1 an expired subscription allows a new base plan without repeating its trial', async () => {
+  await offerFixture('company_start', 799, 14, 'expired')
+  const html = await customerView()
+  expect(html).toContain('Välj plan')
+  expect(html).toContain('Ingen provperiod')
+  expect(html).not.toContain('kostnadsfri provperiod')
+})

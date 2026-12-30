@@ -50,6 +50,7 @@ type Props = {
   fiscalPeriods: FiscalPeriod[]
   hasActiveBaseSubscription: boolean
   cancelAtPeriodEnd?: boolean
+  canOrderAddon?: boolean
   /** Includes access from grants. Add-ons require an actual active subscription. */
   hasBaseCommercialAccess: boolean
   hasComplimentaryFullAccess?: boolean
@@ -154,7 +155,7 @@ function SubscriptionReview({ periods, companyFramework }: { periods: FiscalPeri
   )
 }
 
-export function BillingActions({ companyEntity, companyFramework, plans, fiscalPeriods, hasActiveBaseSubscription, cancelAtPeriodEnd = false, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, changeRequestsUnavailable, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [], yearEndReservedPeriodIds = [] }: Props) {
+export function BillingActions({ companyEntity, companyFramework, plans, fiscalPeriods, hasActiveBaseSubscription, canOrderAddon = hasActiveBaseSubscription, cancelAtPeriodEnd = false, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, changeRequestsUnavailable, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [], yearEndReservedPeriodIds = [] }: Props) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -332,11 +333,14 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
         const isPreselected = plan.id === preselectedPlanVersionId
         const selectedPeriodPurchased = isYearEnd && Boolean(yearEndPeriodId) && yearEndPurchasedPeriodIds.includes(yearEndPeriodId)
         const reserved = isYearEnd && !selectedPeriodPurchased && yearEndReservedPeriodIds.includes(yearEndPeriodId)
-        const disabled = reserved || pending || !plan.stripeReady || (isAddon && !hasActiveBaseSubscription) || (isYearEnd && (!yearEndPeriodId || futureYear || selectedPeriodPurchased || (isAB && (reportFramework === 'unavailable' || (!external && !k2Ready))) || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
-        const label = reserved ? 'Kontrollera befintligt köp' : !plan.stripeReady ? 'Inte redo för betalning' : isAddon && !hasActiveBaseSubscription ? 'Kräver aktivt basabonnemang' : isYearEnd ? (selectedPeriodPurchased ? 'Redan köpt för räkenskapsåret' : 'Köp bokslut') : isAddon ? 'Lägg till tjänst' : 'Välj plan'
+        const disabled = reserved || pending || !plan.stripeReady || (isAddon && !canOrderAddon) || (isYearEnd && (!yearEndPeriodId || futureYear || selectedPeriodPurchased || (isAB && (reportFramework === 'unavailable' || (!external && !k2Ready))) || (yearEndPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
+        const label = reserved ? 'Kontrollera befintligt köp' : !plan.stripeReady ? 'Inte redo för betalning' : isAddon && !canOrderAddon ? 'Kräver aktivt basabonnemang' : isYearEnd ? (selectedPeriodPurchased ? 'Redan köpt för räkenskapsåret' : 'Köp bokslut') : isAddon ? 'Lägg till tjänst' : 'Välj plan'
         const anchorId = isYearEnd ? 'year-end' : plan.planCode.includes('bankgiro') ? 'bankgiro' : undefined
         return <article id={anchorId} key={plan.id} className={`scroll-mt-24 rounded-2xl border bg-background/70 p-5${isPreselected ? ' border-primary shadow-sm ring-1 ring-primary/30' : ''}`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{isYearEnd ? 'Engångsköp' : isAddon ? 'Tillägg' : isPreselected ? 'Ditt planval' : 'Abonnemang'}</p><h3 className="mt-2 text-xl font-semibold">{plan.name}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{isYearEnd ? yearEndDescription(companyEntity) : plan.description || 'Produktinformation saknas.'}</p><div className="mt-5 text-lg font-semibold tabular-nums">{formatPrice(plan)}</div>
           <OfferTerms plan={plan} />
+          {isAddon && hasActiveBaseSubscription && !canOrderAddon && (
+            <p className="mt-2 text-sm">Kontrollera basabonnemangets period eller <SupportLink /> för hjälp.</p>
+          )}
           {isBase && <p className="mt-3 text-sm leading-6">Om bokslut ingår i planen gäller följande. {subscriptionScope}</p>}
           {isYearEnd ? <fieldset disabled={pending} className="min-w-0">
           {companyName ? <p className="mt-3 text-sm"><span className="text-muted-foreground">Företag:</span> <strong>{companyName}</strong></p> : null}
