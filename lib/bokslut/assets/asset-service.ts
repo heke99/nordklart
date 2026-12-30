@@ -443,7 +443,7 @@ export async function disposeAsset(
 
   // The sale clears exactly what was booked through the disposal date.
   // Unlinked manual vouchers cannot be attributed to an individual asset.
-  const posted = await loadPostedDepreciation(supabase, companyId, [asset], asset.acquisition_date, input.disposed_at)
+  const posted = await loadPostedDepreciation(supabase, companyId, [asset], asset.acquisition_date, input.disposed_at, 'disposal')
   const movement = posted.get(assetId)
   const accumulated = movement ? round2(movement.opening + movement.current) : 0
   const acquisitionCost = Number(asset.acquisition_cost)

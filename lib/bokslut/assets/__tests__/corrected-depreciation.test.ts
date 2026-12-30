@@ -48,6 +48,17 @@ describe('Å4 – avskrivningsförslag och avyttring efter rättelse', () => {
     expect(proposal.items[0]).toMatchObject({ amount: 9000, netBookValueAfter: 51_000, existingJournalEntryId: 'v3' })
   })
 
+  it('stoppar en försäljning före rättelsedagen redan innan bokföringen', async () => {
+    const { supabase } = makeSupabaseForDispose(asset, schedules, [
+      reversal, { ...correction, entry_date: '2026-05-02' },
+    ])
+    const calls = vi.mocked(commitAssetDisposal).mock.calls.length
+    await expect(disposeAsset(supabase, 'co', 'u', 'a', {
+      disposed_at: '2026-05-01', disposed_proceeds: 50_000, fiscal_period_id: 'fp',
+    })).rejects.toThrow('senaste bokförda avskrivning')
+    expect(vi.mocked(commitAssetDisposal).mock.calls).toHaveLength(calls)
+  })
+
   it('skickar rättad ackumulerad avskrivning och rätt försäljningsresultat till bokföringen', async () => {
     const { supabase } = makeSupabaseForDispose(asset, schedules, [reversal, correction])
     const result = await disposeAsset(supabase, 'co', 'u', 'a', {

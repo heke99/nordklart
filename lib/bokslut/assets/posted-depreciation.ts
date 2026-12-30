@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Asset } from '@/types'
 import { roundOre, sumOre } from '@/lib/money'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { AssetInputError } from './amounts'
 
 type Voucher = {
   id: string
@@ -30,6 +31,7 @@ export async function loadPostedDepreciation(
   assets: Pick<Asset, 'id' | 'bas_accumulated_account'>[],
   periodStart: string,
   periodEnd: string,
+  purpose: 'period' | 'disposal' = 'period',
 ) {
   const totals = new Map<string, Movement>()
   if (!assets.length) return totals
@@ -45,11 +47,13 @@ export async function loadPostedDepreciation(
       .eq('company_id', companyId)
       .eq('entry.company_id', companyId)
       .in('entry.status', ['posted', 'reversed'])
-      .or(`entry_date.lte.${periodEnd},status.eq.reversed`, { referencedTable: 'entry' })
+    // A disposal must also detect later postings that would survive the sale.
+    if (purpose === 'period') query.or(`entry_date.lte.${periodEnd},status.eq.reversed`, { referencedTable: 'entry' })
     if (assets.length === 1) query.eq('asset_id', assets[0].id)
     return query.order('id').range(from, to)
   })
 
+  let latestDate = ''
   const seen = new Set<string>()
   const pending: Posting[] = []
   function book(posting: Posting) {
@@ -58,6 +62,7 @@ export async function loadPostedDepreciation(
       throw new Error('Avskrivningen saknar en entydig verifikationskedja.')
     }
     seen.add(voucher.id)
+    if (voucher.entry_date > latestDate) latestDate = voucher.entry_date
     if (!Number.isFinite(amount)) throw new Error('Ogiltigt belopp i bokförd avskrivning.')
     if (voucher.status === 'reversed') pending.push(posting)
     if (voucher.entry_date > periodEnd) return
@@ -106,6 +111,11 @@ export async function loadPostedDepreciation(
         book({ assetId, voucher: correction, amount: corrected })
       }
     }
+  }
+  if (purpose === 'disposal' && latestDate > periodEnd) {
+    throw new AssetInputError(
+      `Avyttringsdatum får inte vara tidigare än senaste bokförda avskrivning eller rättelse (${latestDate}).`,
+    )
   }
   return totals
 }
