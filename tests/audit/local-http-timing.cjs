@@ -16,6 +16,18 @@ http.Server.prototype.emit = function (kind, ...args) {
   if (kind === 'request') {
     const [req, res] = args
     const t = performance.now()
+    // The local Chromium driver shares the server clock. Stamp only the
+    // selection and destination responses, never the URL, cookie or body.
+    if ((req.method === 'POST' && req.url === '/agency/clients/switch') ||
+        (req.method === 'GET' && req.url === '/app')) {
+      const received = Date.now()
+      const writeHead = res.writeHead
+      res.writeHead = function (...head) {
+        this.setHeader('X-Audit-Received', String(received))
+        this.setHeader('X-Audit-Headers', String(Date.now()))
+        return writeHead.apply(this, head)
+      }
+    }
     const lag = Date.now() - Number(req.headers['x-audit-start'])
     if (Number.isFinite(lag) && ['/', '/login', '/priser', '/api/health'].includes(req.url)) {
       res.once('finish', () =>

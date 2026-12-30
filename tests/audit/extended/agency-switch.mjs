@@ -5,6 +5,23 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { origin, sql } from './local.mjs'
 
+// Optional local-http-timing.cjs stamps the first Node event and headers.
+// Playwright's browser clock and Node must run on this same machine.
+// Keep relative timings only. The driver also measures event delivery lag.
+async function localStages(response, click) {
+  const received = Number(await response.headerValue('x-audit-received'))
+  const headers = Number(await response.headerValue('x-audit-headers'))
+  assert(received && headers >= received, 'Preload local-http-timing.cjs on the loopback Next server')
+  const timing = response.request().timing()
+  assert(timing.startTime > 0 && timing.responseStart >= 0)
+  return {
+    dispatched: Math.round(timing.startTime - click),
+    received: received - click,
+    headers: headers - click,
+    browserHeaders: Math.round(timing.startTime + timing.responseStart - click),
+  }
+}
+
 const names = ['Testbolag A', ...Array.from({ length: 99 }, (_, i) => 'Testkund ' + (i + 1))]
 async function check(browser, width, actor, client, ready, round) {
   const mobile = width === 390
@@ -45,10 +62,12 @@ async function check(browser, width, actor, client, ready, round) {
       const returnMs = Math.round(performance.now() - returning)
       if (!index) await ready()
       const start = performance.now()
+      const click = Date.now()
       const actions = []
       let navigationStart, headersAt, appResponse
       let navigations = 0
       let switchStatus = null
+      let switchResponse
       const record = request => {
         if (request.method() === 'POST' && ['/agency/clients', '/agency/clients/switch'].includes(new URL(request.url()).pathname)) {
           actions.push(request)
@@ -60,7 +79,10 @@ async function check(browser, width, actor, client, ready, round) {
         }
       }
       const responseTime = response => {
-        if (actions.includes(response.request())) switchStatus = response.status()
+        if (actions.includes(response.request())) {
+          switchResponse = response
+          switchStatus = response.status()
+        }
         if (response.request().isNavigationRequest() && new URL(response.url()).pathname === '/app') {
           headersAt = performance.now()
           appResponse = response
@@ -97,7 +119,11 @@ async function check(browser, width, actor, client, ready, round) {
       assert(cookies.some(value => value.startsWith(`nordklart-company-id=${companyId};`) &&
         /; HttpOnly/i.test(value)), 'Missing current company cookie on /app')
       assert.equal(navigations, 1)
-      console.log(JSON.stringify({ round, width, name, elapsed, returnMs: index ? returnMs : null, navigations, switchStatus,
+      const stages = process.env.AUDIT_SWITCH_TIMING === '1' ? {
+        selection: await localStages(switchResponse, click),
+        destination: await localStages(appResponse, click),
+      } : undefined
+      console.log(JSON.stringify({ round, width, name, elapsed, stages, returnMs: index ? returnMs : null, navigations, switchStatus,
         beforeNavigationMs: Math.round(navigationStart - start),
         headersMs: Math.round(headersAt - navigationStart), domMs: Math.round(domAt - headersAt),
         visibleMs: Math.round(start + elapsed - domAt) }))
