@@ -178,7 +178,7 @@ async function handleUpdateSettings(
   }
 
   try {
-    return NextResponse.json({ data: await saveSettings(userId, filtered) })
+    return NextResponse.json({ data: await saveSettings(userId, filtered, ctx!.supabase) })
   } catch {
     return NextResponse.json({ error: 'Kunde inte spara aviseringsinställningar.' }, { status: 500 })
   }

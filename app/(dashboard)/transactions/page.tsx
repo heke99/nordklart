@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanWrite } from '@/lib/hooks/use-can-write'
 import { readSkv, type SkvReadError } from '@/lib/skatteverket/read-service'
 import { SkvReadNotice } from '@/components/skattekonto/SkvReadNotice'
 
@@ -94,6 +95,7 @@ interface QuickReviewState {
 
 export default function TransactionsPage() {
   const { company } = useCompany()
+  const { canWrite } = useCanWrite()
   const t = useTranslations('transactions')
   const [transactions, setTransactions] = useState<TransactionWithInvoice[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -200,7 +202,7 @@ export default function TransactionsPage() {
 
   // Source filter for the merged inbox. Defaults to 'all' so users see
   // both sources unless they want to narrow down.
-  const [sourceFilter, setSourceFilter] = useState<'all' | 'bank' | 'skatteverket'>('all')
+  const [selectedSource, setSourceFilter] = useState<'all' | 'bank' | 'skatteverket'>('all')
 
   const { toast } = useToast()
   const { dialogProps: confirmDialogProps, confirm } = useDestructiveConfirm()
@@ -232,6 +234,8 @@ export default function TransactionsPage() {
     | { source: 'skatteverket'; date: string; data: SkattekontoTransactionWithSuggestion }
 
   const skvUnmatched = skvRows.filter(r => !r.journal_entry_id)
+  const sourceFilter = skvUnmatched.length && uncategorizedTransactions.length ? selectedSource : 'all'
+  const inboxCount = (totalUncategorizedCount ?? uncategorizedTransactions.length) + skvUnmatched.length
 
   const bankToSkvHints = findBankSkvCounterparts({
     bankRows: uncategorizedTransactions.map(t => ({ id: t.id, date: t.date, amount: t.amount })),
@@ -1420,20 +1424,9 @@ export default function TransactionsPage() {
   }
 
   function handleSkvMatched() {
-    // After a successful match, drop the row from the inbox — it's now
-    // linked to a verifikat. Trigger an exit animation first.
-    if (skvMatchTarget) {
-      const id = skvMatchTarget.id
-      setExitingIds(prev => new Set(prev).add(id))
-      setTimeout(() => {
-        setSkvRows(prev => prev.filter(r => r.id !== id))
-        setExitingIds(prev => {
-          const next = new Set(prev)
-          next.delete(id)
-          return next
-        })
-      }, 350)
-    }
+    // Refresh the authoritative link and voucher status for history too.
+    if (skvMatchTarget) setSkvRows(prev => prev.filter(row => row.id !== skvMatchTarget.id))
+    void loadSkvRows()
   }
 
   function handleTransactionBooked(transactionId: string, journalEntryId: string) {
@@ -1733,7 +1726,8 @@ export default function TransactionsPage() {
     <div className="space-y-6">
       {/* Status bar */}
       <TransactionStatusBar
-        uncategorizedCount={totalUncategorizedCount ?? uncategorizedTransactions.length}
+        uncategorizedCount={inboxCount}
+        canSelectBankRows={uncategorizedTransactions.length > 0}
         invoiceMatchCount={transactionsWithMatches.length}
         mode={mode}
         onOpenCreateDialog={() => setIsDialogOpen(true)}
@@ -1752,6 +1746,7 @@ export default function TransactionsPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label="Sök transaktioner"
             placeholder="Sök transaktioner…"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -1762,7 +1757,7 @@ export default function TransactionsPage() {
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className="h-9 gap-1.5 px-3 text-sm">
               {mode === 'inbox'
-                ? `Att bokföra${(totalUncategorizedCount ?? uncategorizedTransactions.length) > 0 ? ` (${totalUncategorizedCount ?? uncategorizedTransactions.length})` : ''}`
+                ? `Att bokföra${inboxCount > 0 ? ` (${inboxCount})` : ''}`
                 : 'Alla transaktioner'}
               <ChevronDown className="h-3.5 w-3.5 opacity-50" />
             </Button>
@@ -1770,7 +1765,7 @@ export default function TransactionsPage() {
           <DropdownMenuContent align="end" className="min-w-[14rem]">
             <DropdownMenuRadioGroup value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
               <DropdownMenuRadioItem value="inbox">
-                {`Att bokföra${(totalUncategorizedCount ?? uncategorizedTransactions.length) > 0 ? ` (${totalUncategorizedCount ?? uncategorizedTransactions.length})` : ''}`}
+                {`Att bokföra${inboxCount > 0 ? ` (${inboxCount})` : ''}`}
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="history">Alla transaktioner</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
@@ -1778,7 +1773,7 @@ export default function TransactionsPage() {
         </DropdownMenu>
       </div>
 
-      {skvError && sourceFilter !== 'bank' && (
+      {skvError && (mode === 'history' || sourceFilter !== 'bank') && (
         <SkvReadNotice issue={skvError} label="Skattekontots transaktioner" loading={skvLoading} retry={loadSkvRows} />
       )}
       {/* Content based on mode */}
@@ -1797,7 +1792,11 @@ export default function TransactionsPage() {
         </DataList>
       ) : mode === 'inbox' ? (
         inboxItems.length === 0 && !searchTerm ? (
-          <InboxZeroState
+          skvLoading ? <p role="status">Hämtar skattekontots transaktioner…</p> :
+          skvError ? null :
+          skvRows.some(r => r.journal_entry_id && r.journal_entry?.status !== 'posted')
+            ? <p>Kontrollera länkade verifikat under Alla transaktioner.</p>
+            : <InboxZeroState
             hasTransactions={transactions.length > 0 || skvRows.length > 0}
             onCreateTransaction={() => setIsDialogOpen(true)}
           />
@@ -1871,6 +1870,7 @@ export default function TransactionsPage() {
                     row={item.data}
                     matchSuggestion={item.data.match_suggestion}
                     processing={skvProcessingId === item.data.id}
+                    disabled={!canWrite || skvProcessingId !== null}
                     onBokfor={handleSkvBokfor}
                     onMatch={r => setSkvMatchTarget(r)}
                   />
@@ -1887,8 +1887,8 @@ export default function TransactionsPage() {
           onOpenMatchDialog={openMatchDialog}
           onOpenCategoryDialog={openCategoryDialog}
           onDelete={handleDeleteTransaction}
-          onSkvBokfor={handleSkvBokfor}
-          onSkvMatch={r => setSkvMatchTarget(r)}
+          onSkvBokfor={canWrite && !skvProcessingId ? handleSkvBokfor : undefined}
+          onSkvMatch={canWrite && !skvProcessingId ? setSkvMatchTarget : undefined}
           hasMore={hasMore}
           isLoadingMore={isLoadingMore}
           onLoadMore={loadMoreTransactions}
@@ -2174,6 +2174,7 @@ export default function TransactionsPage() {
       />
 
       <SkattekontoMatchDialog
+        key={skvMatchTarget?.id}
         row={skvMatchTarget}
         open={!!skvMatchTarget}
         onClose={() => setSkvMatchTarget(null)}

@@ -1,4 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
+import Link from 'next/link'
+import { getCompanyWriteAccess } from '@/lib/access/route-guards'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { isAiConfigured } from '@/lib/agent/availability'
@@ -26,12 +28,24 @@ export default async function AgentOnboardingPage() {
   // build flow on this page would call TIC and the gated composer stream,
   // both of which 403. Send them back to the dashboard where the demo
   // assistant is already visible via the sheet preview.
-  const { data: settingsForSandbox } = await supabase
+  const { data: settingsForSandbox, error: sandboxError } = await supabase
     .from('company_settings')
     .select('is_sandbox')
     .eq('company_id', companyId)
     .maybeSingle()
   if (settingsForSandbox?.is_sandbox) redirect('/app')
+  const access = sandboxError ? null : await getCompanyWriteAccess(supabase, companyId)
+  if (!access) {
+    return (
+      <main className="mx-auto max-w-lg space-y-4 p-6">
+        <h1 className="text-xl font-semibold">Profilguiden är inte tillgänglig</h1>
+        <p>{sandboxError
+          ? 'Företagets inställningar kunde inte läsas. Försök igen senare.'
+          : 'Du behöver skrivbehörighet för att skapa eller bekräfta företagets assistentprofil.'}</p>
+        <Link href="/app" className="underline">Till översikten</Link>
+      </main>
+    )
+  }
 
   // Trigger the TIC live-fetch + cache before the field-resolving query
   // below. ensureTicSnapshot is fast on cache-hit (single SELECT) and

@@ -1277,6 +1277,7 @@
     "prefix_placeholder": "e.g. F-",
     "next_number_label": "Next invoice number",
     "default_days_label": "Payment terms (days)",
+    "default_our_reference_label": "Our reference on new invoices",
     "default_notes_label": "Default invoice text",
     "default_notes_placeholder": "E.g. payment terms, delivery info...",
     "default_notes_help": "Suggested automatically for new invoices."
@@ -2301,6 +2302,7 @@
     "create_customer_failed_title": "Could not create customer",
     "customer_created_title": "Customer created",
     "customer_created_description": "{name} has been added",
+    "load_defaults_failed": "Could not load invoice settings. Try again before continuing.",
     "load_customers_failed_title": "Could not load customers",
     "load_customers_failed_description": "Check your connection and try again.",
     "items_card_title": "Invoice lines",

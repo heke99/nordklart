@@ -1,3 +1,4 @@
+import { clearObsoleteTable, taxChangeError } from '@/lib/salary/employee-tax-change'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
@@ -76,15 +77,15 @@ export const PATCH = withRouteContext<{ params: Promise<{ id: string }> }>(
     if (merged.salary_type === 'hourly' && (!merged.hourly_rate || merged.hourly_rate <= 0)) {
       mergedErrors.push('Timlön krävs och måste vara större än 0 för timlöneform')
     }
-    if (merged.f_skatt_status === 'a_skatt' && !merged.is_sidoinkomst && !merged.tax_table_number) {
-      mergedErrors.push('Skattetabell krävs för A-skatt anställda')
-    }
+    const taxError = taxChangeError(existing, body)
+    if (taxError) mergedErrors.push(taxError.message)
     if (mergedErrors.length > 0) {
       return NextResponse.json({ error: mergedErrors.join('. ') }, { status: 400 })
     }
 
     // Build update object
     const updates: Record<string, unknown> = { ...body }
+    clearObsoleteTable(existing, updates)
 
     // Handle personnummer update if provided
     if (body.personnummer) {

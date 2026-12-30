@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useForm, useFieldArray, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { InvoiceDefaultsError, useInvoiceDefaults } from '@/components/invoices/useInvoiceDefaults'
 import { draftDueDate } from '@/lib/invoices/draft-due-date'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { Button } from '@/components/ui/button'
@@ -218,35 +219,31 @@ export default function NewInvoicePage() {
     if (!company?.id) return
     const controller = new AbortController()
     fetchCustomers(controller.signal)
-    fetchDefaultNotes()
     return () => controller.abort()
   }, [company?.id])
 
-  async function fetchDefaultNotes() {
-    if (!company?.id) return
-    const { data } = await supabase
-      .from('company_settings')
-      .select('invoice_default_days, invoice_default_notes, clearing_number, account_number, bankgiro, accounting_method, ore_rounding, logo_url, vat_registered')
-      .eq('company_id', company.id)
-      .single()
-    setCompanyDays(data?.invoice_default_days ?? null)
-    if (data?.invoice_default_notes && !getFieldState('notes').isDirty) {
+  const defaults = useInvoiceDefaults(supabase, company?.id, data => {
+    setCompanyDays(data.invoice_default_days ?? null)
+    if (data.invoice_default_notes && !getFieldState('notes').isDirty) {
       setValue('notes', data.invoice_default_notes)
     }
+    if (data.default_our_reference && !getFieldState('our_reference').isDirty) {
+      setValue('our_reference', data.default_our_reference)
+    }
     setHasBankDetails(
-      !!(data?.clearing_number && data?.account_number) || !!data?.bankgiro
+      !!(data.clearing_number && data.account_number) || !!data.bankgiro
     )
-    if (data?.accounting_method === 'cash' || data?.accounting_method === 'accrual') {
+    if (data.accounting_method === 'cash' || data.accounting_method === 'accrual') {
       setAccountingMethod(data.accounting_method)
     }
-    if (typeof data?.ore_rounding === 'boolean') {
+    if (typeof data.ore_rounding === 'boolean') {
       setOreRounding(data.ore_rounding)
     }
-    setLogoUrl(data?.logo_url ?? null)
-    if (typeof data?.vat_registered === 'boolean') {
+    setLogoUrl(data.logo_url ?? null)
+    if (typeof data.vat_registered === 'boolean') {
       setVatRegistered(data.vat_registered)
     }
-  }
+  })
 
   // First-invoice detection (issue #520): captured at page load so the
   // post-create flow can offer the logo prompt for genuinely first-time
@@ -720,7 +717,8 @@ export default function NewInvoicePage() {
     }
   }
 
-  if (isLoading) {
+  if (defaults.failed) return <InvoiceDefaultsError retry={defaults.retry} />
+  if (isLoading || defaults.loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

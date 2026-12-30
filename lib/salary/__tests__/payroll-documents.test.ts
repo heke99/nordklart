@@ -159,6 +159,11 @@ it('F33 keeps secondary employment when changing pay and rejects impossible date
     {supabase:db,companyId:'company',user:{id:'me'}},{params:Promise.resolve({id:'id'})})
   expect((await patch(contract,{salary_type:'monthly',monthly_salary:21000})).status).toBe(200)
   expect(employee).toMatchObject({salary_type:'monthly',monthly_salary:21000,is_sidoinkomst:true})
+  expect((await patch(contract,{is_sidoinkomst:false,tax_municipality:'Alingsås',tax_table_number:32})).status).toBe(200)
+  expect((await patch(contract,{tax_municipality:'Boden'})).status).toBe(400)
+  expect(employee).toMatchObject({tax_municipality:'Alingsås',tax_table_number:32})
+  expect((await patch(contract,{tax_municipality:'Boden',tax_table_number:34})).status).toBe(200)
+  expect(employee).toMatchObject({tax_municipality:'Boden',tax_table_number:34})
   for(const body of [null,{payment_date:'2026-09-31'},{voucher_series:'LL'}]){
     expect((await patch(date,body)).status).toBe(400)
     expect(run).toEqual({status:'draft'})

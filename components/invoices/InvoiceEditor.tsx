@@ -11,6 +11,7 @@ import { Reorder } from 'framer-motion'
 import { SortableRow } from '@/components/ui/sortable-row'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { InvoiceDefaultsError, useInvoiceDefaults } from '@/components/invoices/useInvoiceDefaults'
 import { draftDueDate } from '@/lib/invoices/draft-due-date'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { Button } from '@/components/ui/button'
@@ -403,7 +404,6 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     const controller = new AbortController()
     const signal = controller.signal
     fetchCustomers(signal)
-    fetchDefaultNotes()
     loadRegister<ArticleOption>('articles', company.id, signal).then(data => {
       if (!signal.aborted) setArticles(data ?? [])
     })
@@ -490,38 +490,32 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     }
   }
 
-  async function fetchDefaultNotes() {
-    if (!company?.id) return
-    const { data } = await supabase
-      .from('company_settings')
-      .select('invoice_default_days, invoice_default_notes, default_our_reference, clearing_number, account_number, bankgiro, accounting_method, ore_rounding, logo_url, vat_registered')
-      .eq('company_id', company.id)
-      .single()
-    setCompanyDays(data?.invoice_default_days ?? null)
-    if (!isEditMode && data?.invoice_default_notes && !getFieldState('notes').isDirty) {
+  const defaults = useInvoiceDefaults(supabase, company?.id, data => {
+    setCompanyDays(data.invoice_default_days ?? null)
+    if (!isEditMode && data.invoice_default_notes && !getFieldState('notes').isDirty) {
       setValue('notes', data.invoice_default_notes)
     }
     // Pre-fill "Vår referens" from the company default — only when creating a
     // fresh invoice, so an edited draft's own reference is never overwritten.
-    if (!isEditMode && data?.default_our_reference) {
+    if (!isEditMode && data.default_our_reference && !getFieldState('our_reference').isDirty) {
       setValue('our_reference', data.default_our_reference)
     }
     setHasBankDetails(
-      !!(data?.clearing_number && data?.account_number) || !!data?.bankgiro
+      !!(data.clearing_number && data.account_number) || !!data.bankgiro
     )
-    if (data?.accounting_method === 'cash' || data?.accounting_method === 'accrual') {
+    if (data.accounting_method === 'cash' || data.accounting_method === 'accrual') {
       setAccountingMethod(data.accounting_method)
     }
     // An explicit per-invoice flag (edit mode) wins; only fall back to the
     // company-wide setting when creating or when the draft never set one.
-    if (typeof data?.ore_rounding === 'boolean' && (!isEditMode || initial?.ore_rounding == null)) {
+    if (typeof data.ore_rounding === 'boolean' && (!isEditMode || initial?.ore_rounding == null)) {
       setOreRounding(data.ore_rounding)
     }
-    setLogoUrl(data?.logo_url ?? null)
-    if (typeof data?.vat_registered === 'boolean') {
+    setLogoUrl(data.logo_url ?? null)
+    if (typeof data.vat_registered === 'boolean') {
       setVatRegistered(data.vat_registered)
     }
-  }
+  })
 
   // First-invoice detection (issue #520): captured at page load so the
   // post-create flow can offer the logo prompt for genuinely first-time
@@ -1129,7 +1123,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
     }
   }
 
-  if (isLoading) {
+  if (defaults.failed) return <InvoiceDefaultsError retry={defaults.retry} />
+  if (isLoading || defaults.loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

@@ -38,7 +38,7 @@ vi.mock('@/lib/agent/tools/registry', () => ({
   },
 }))
 
-import { runChatTurn, stripThinking } from '../run-turn'
+import { runChatTurn, stripThinking, friendlyModelError } from '../run-turn'
 
 function fakeSupabase() {
   const passthrough: Record<string, unknown> = {}
@@ -160,4 +160,32 @@ describe('stripThinking', () => {
     const blocks = [{ type: 'text', text: 'x' }]
     expect(stripThinking(blocks)).toEqual(blocks)
   })
+})
+
+it.each(['history', 'user', 'assistant'])('F185 stops an interview if %s storage fails', async failing => {
+  const events: string[] = []
+  const fallback = fakeSupabase()
+  const storage = {
+    select() { return this },
+    eq() { return this },
+    order() { return { data: [], error: failing === 'history' ? { message: 'internal database detail' } : null } },
+    insert({ role }: { role: string }) { return { error: role === failing ? { message: 'internal database detail' } : null } },
+  }
+  const supabase = { from: (table: string) => table === 'agent_messages' ? storage : fallback.from(table) }
+  getManyMock.mockResolvedValue([])
+  if (failing === 'assistant') messagesCreate.mockResolvedValueOnce({
+    content: [{ type: 'text', text: 'Hej!' }], stop_reason: 'end_turn',
+  })
+  const error = await runChatTurn({
+    supabase: supabase as unknown as Parameters<typeof runChatTurn>[0]['supabase'],
+    userId: 'u', companyId: 'c', companyName: 'X', firstName: 'A',
+    intent: { ...baseIntent(), id: 'onboarding.intake' },
+    conversationId: 'conv', userMessage: 'Kontakt', userMessageHidden: true, persist: true,
+    emit: e => { events.push(e.kind); return true },
+  }).catch((err: unknown) => err)
+  expect(error).toBeInstanceOf(Error)
+  expect(friendlyModelError(error)).toContain(failing === 'history' ? 'kunde inte hämtas' : 'kunde inte sparas')
+  expect(friendlyModelError(error)).not.toContain('internal database detail')
+  expect(events).not.toContain('turn_complete')
+  expect(messagesCreate).toHaveBeenCalledTimes(failing === 'assistant' ? 1 : 0)
 })

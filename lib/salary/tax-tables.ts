@@ -337,6 +337,7 @@ export async function fetchKommunTaxRates(year: number): Promise<Array<{
   // kommunal + landstingsskatt, so the first row's rate is representative).
   const byKommun = new Map<string, number>()
   let offset = 0
+  let expected: number | undefined
 
   while (offset < MAX_ROWS) {
     const params = new URLSearchParams({
@@ -362,18 +363,30 @@ export async function fetchKommunTaxRates(year: number): Promise<Array<{
       }>
     }
 
+    if (data.resultCount !== undefined) {
+      if (!Number.isSafeInteger(data.resultCount) || data.resultCount < 0 ||
+          data.resultCount > MAX_ROWS || (expected !== undefined && expected !== data.resultCount)) {
+        throw new Error('Invalid municipality result count')
+      }
+      expected = data.resultCount
+    }
     for (const r of data.results) {
       const kommun = normalizeKommunName(r.kommun)
-      const rate = parseFloat(r['summa, exkl. kyrkoavgift'])
-      if (kommun && !byKommun.has(kommun)) {
-        byKommun.set(kommun, rate)
+      const raw = String(r['summa, exkl. kyrkoavgift']).trim()
+      const rate = Number(raw.replace(',', '.'))
+      const table = Math.ceil(rate - 0.5)
+      if (!kommun || !/^\d+(?:[.,]\d+)?$/.test(raw) || table < 29 || table > 42) {
+        throw new Error('Invalid municipality tax data')
       }
+      if (!byKommun.has(kommun)) byKommun.set(kommun, rate)
     }
 
     offset += data.results.length
-    // Stop when the page came back short or we've consumed the whole dataset.
-    if (data.results.length < PAGE_SIZE) break
-    if (typeof data.resultCount === 'number' && offset >= data.resultCount) break
+    if (expected !== undefined && (offset > expected || (data.results.length < PAGE_SIZE && offset < expected))) {
+      throw new Error('Incomplete municipality list')
+    }
+    if (offset === expected || data.results.length < PAGE_SIZE) break
+    if (offset >= MAX_ROWS) throw new Error('Municipality list exceeded page limit')
   }
 
   return Array.from(byKommun.entries()).map(([kommun, rate]) => ({

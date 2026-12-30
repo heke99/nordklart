@@ -18,6 +18,7 @@ import { readEmployeeIdentity } from '@/lib/salary/employee-identity'
  *          Hard delete is never exposed from v1.
  */
 
+import { clearObsoleteTable, taxChangeError } from '@/lib/salary/employee-tax-change'
 import { z } from 'zod'
 import { ok, noContent } from '@/lib/api/v1/response'
 import { dryRunPreview } from '@/lib/api/v1/dry-run'
@@ -191,7 +192,7 @@ registerEndpoint({
     'Contract changes return affected draft, review and approved runs to draft for recalculation. Paid and booked runs keep their snapshots.',
   ],
   example: {
-    request: { monthly_salary: 38000, tax_municipality: 'Göteborg' },
+    request: { monthly_salary: 38000, tax_municipality: 'Göteborg', tax_table_number: 33 },
     response: { data: { id: 'a8f1…', monthly_salary: 38000 } },
   },
   scope: 'payroll:write',
@@ -310,10 +311,11 @@ export const PATCH = withApiV1<{ params: Promise<{ companyId: string; id: string
       }
     }
 
-    const mergedContract = { ...(existing as Record<string, unknown>), ...updates }
-    if (mergedContract.f_skatt_status === 'a_skatt' && !mergedContract.is_sidoinkomst && !mergedContract.tax_table_number) {
+    clearObsoleteTable(existing as Record<string, unknown>, updates)
+    const taxError = taxChangeError(existing as Record<string, unknown>, updates)
+    if (taxError) {
       return v1ErrorResponseFromCode('VALIDATION_ERROR', ctx.log, {
-        requestId: ctx.requestId, details: {field:'tax_table_number', message:'Skattetabell krävs för A-skatt vid huvudinkomst.'},
+        requestId: ctx.requestId, details: taxError,
       })
     }
 

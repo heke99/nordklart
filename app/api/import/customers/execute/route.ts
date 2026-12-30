@@ -70,12 +70,21 @@ export const POST = withRouteContext(
 
       const byOrg = new Map<string, ExistingCustomer>()
       const byEmail = new Map<string, ExistingCustomer>()
-      for (const c of existing) {
+      function indexCustomer(c: ExistingCustomer, previous?: ExistingCustomer) {
+        // Later rows must match the new keys and must not overwrite this
+        // customer when another row reuses the old email or organisation number.
+        if (previous) {
+          const oldOrg = normalizeOrgNumber(previous.org_number)
+          const oldEmail = normalizeEmail(previous.email)
+          if (oldOrg && byOrg.get(oldOrg)?.id === previous.id) byOrg.delete(oldOrg)
+          if (oldEmail && byEmail.get(oldEmail)?.id === previous.id) byEmail.delete(oldEmail)
+        }
         const org = normalizeOrgNumber(c.org_number)
-        if (org) byOrg.set(org, c)
         const email = normalizeEmail(c.email)
+        if (org) byOrg.set(org, c)
         if (email) byEmail.set(email, c)
       }
+      for (const c of existing) indexCustomer(c)
 
       const created: Customer[] = []
       const updated: Customer[] = []
@@ -130,7 +139,10 @@ export const POST = withRouteContext(
             errors.push({ row_index: row.row_index, name: row.name, reason: error.message })
             continue
           }
-          if (data) updated.push(data as Customer)
+          if (data) {
+            updated.push(data as Customer)
+            indexCustomer(data as ExistingCustomer, match)
+          }
           continue
         }
 
@@ -168,12 +180,7 @@ export const POST = withRouteContext(
         }
         if (data) {
           created.push(data as Customer)
-          // Track newly inserted org/email so subsequent rows in the same batch
-          // dedup against them too.
-          const newOrg = normalizeOrgNumber(data.org_number)
-          if (newOrg) byOrg.set(newOrg, data as ExistingCustomer)
-          const newEmail = normalizeEmail(data.email)
-          if (newEmail) byEmail.set(newEmail, data as ExistingCustomer)
+          indexCustomer(data as ExistingCustomer)
         }
       }
 

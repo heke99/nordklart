@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -59,7 +59,10 @@ export function SkattekontoMatchDialog({
   const t = useTranslations('tx_skattekonto_match')
   const { toast } = useToast()
   const [candidates, setCandidates] = useState<MatchCandidate[] | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [readFailed, setReadFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const opener = useRef<HTMLElement | null>(null)
   const [submittingId, setSubmittingId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -78,16 +81,19 @@ export function SkattekontoMatchDialog({
     // directly within the effect body.
     const timer = setTimeout(() => {
       setLoading(true)
+      setReadFailed(false)
+      setCandidates(null)
       void loadCandidates()
     }, 0)
     async function loadCandidates() {
       try {
         const res = await fetch(
           `/api/extensions/ext/skatteverket/skattekonto/transaktioner/${rowId}/match-candidates`,
+          { signal: AbortSignal.timeout(15000) },
         )
         const json = await res.json()
         if (cancelled) return
-        if (!res.ok) {
+        if (!res.ok || !Array.isArray(json?.data?.candidates)) {
           throw new Error(json.error || t('search_failed_default'))
         }
         setCandidates(json.data.candidates as MatchCandidate[])
@@ -98,7 +104,7 @@ export function SkattekontoMatchDialog({
           description: err instanceof Error ? err.message : undefined,
           variant: 'destructive',
         })
-        onClose()
+        setReadFailed(true)
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -107,10 +113,10 @@ export function SkattekontoMatchDialog({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [open, row, toast, onClose, t])
+  }, [open, row, toast, retry, t])
 
   async function confirmMatch(journalEntryId: string) {
-    if (!row) return
+    if (!row || submittingId) return
     setSubmittingId(journalEntryId)
     try {
       const res = await fetch(
@@ -122,7 +128,7 @@ export function SkattekontoMatchDialog({
         },
       )
       const json = await res.json()
-      if (!res.ok) {
+      if (!res.ok || json?.data?.ok !== true) {
         throw new Error(json.error || t('match_failed_default'))
       }
       toast({ title: t('match_success_title') })
@@ -140,8 +146,19 @@ export function SkattekontoMatchDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+    <Dialog open={open} onOpenChange={o => !o && !submittingId && onClose()}>
+      <DialogContent
+        className="max-w-2xl grid-cols-1"
+        onOpenAutoFocus={() => {
+          if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement
+        }}
+        onCloseAutoFocus={event => {
+          if (opener.current?.isConnected) {
+            event.preventDefault()
+            opener.current.focus()
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>
@@ -156,6 +173,12 @@ export function SkattekontoMatchDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {readFailed && (
+          <div className="space-y-2" role="status">
+            <p>{t('fetch_candidates_failed_title')}</p>
+            <Button variant="outline" onClick={() => setRetry(n => n + 1)}>Försök igen</Button>
+          </div>
+        )}
         {loading && (
           <p className="py-6 text-center text-sm text-muted-foreground">
             {t('searching')}
@@ -208,7 +231,7 @@ export function SkattekontoMatchDialog({
                       <Button
                         size="sm"
                         onClick={() => confirmMatch(c.journal_entry_id)}
-                        disabled={submittingId === c.journal_entry_id}
+                        disabled={!!submittingId}
                       >
                         {submittingId === c.journal_entry_id ? t('linking') : t('link')}
                       </Button>
@@ -221,7 +244,7 @@ export function SkattekontoMatchDialog({
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" disabled={!!submittingId} onClick={onClose}>
             {t('cancel')}
           </Button>
         </DialogFooter>

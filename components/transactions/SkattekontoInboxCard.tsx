@@ -29,6 +29,7 @@ export default function SkattekontoInboxCard({
   row,
   matchSuggestion,
   processing,
+  disabled,
   onBokfor,
   onMatch,
   onAnimationComplete,
@@ -36,6 +37,7 @@ export default function SkattekontoInboxCard({
   row: StoredSkattekontoTransaction
   matchSuggestion?: SkattekontoMatchSuggestion | null
   processing: boolean
+  disabled: boolean
   onBokfor: (row: StoredSkattekontoTransaction) => void
   onMatch: (row: StoredSkattekontoTransaction) => void
   onAnimationComplete?: (id: string) => void
@@ -67,6 +69,7 @@ export default function SkattekontoInboxCard({
       }}
     >
       <DataListRow
+        rowClassName="max-md:flex-wrap max-md:[&>div:last-child]:w-full max-md:[&>div:last-child]:flex-wrap"
         leading={
           <span
             className={cn(
@@ -102,7 +105,7 @@ export default function SkattekontoInboxCard({
                   variant="default"
                   className="h-8 px-3 text-xs"
                   onClick={() => onMatch(row)}
-                  disabled={processing}
+                  disabled={disabled || processing}
                 >
                   <Link2 className="mr-1 h-3 w-3" />
                   {t('link_to_voucher')}
@@ -112,7 +115,7 @@ export default function SkattekontoInboxCard({
                   variant="ghost"
                   className="h-8 px-3 text-xs"
                   onClick={() => onBokfor(row)}
-                  disabled={processing}
+                  disabled={disabled || processing}
                 >
                   {processing && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                   {t('book_anyway')}
@@ -125,7 +128,7 @@ export default function SkattekontoInboxCard({
                   variant="default"
                   className="h-8 px-3 text-xs"
                   onClick={() => onBokfor(row)}
-                  disabled={processing}
+                  disabled={disabled || processing}
                 >
                   {processing && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                   {t('book')}
@@ -135,7 +138,7 @@ export default function SkattekontoInboxCard({
                   variant="outline"
                   className="h-8 px-3 text-xs"
                   onClick={() => onMatch(row)}
-                  disabled={processing}
+                  disabled={disabled || processing}
                 >
                   <Link2 className="mr-1 h-3 w-3" />
                   {t('match_to_voucher')}

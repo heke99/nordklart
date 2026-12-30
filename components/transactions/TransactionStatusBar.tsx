@@ -9,6 +9,7 @@ import type { ViewMode } from './transaction-types'
 
 interface TransactionStatusBarProps {
   uncategorizedCount: number
+  canSelectBankRows: boolean
   invoiceMatchCount: number
   mode: ViewMode
   onOpenCreateDialog: () => void
@@ -18,6 +19,7 @@ interface TransactionStatusBarProps {
 
 export default function TransactionStatusBar({
   uncategorizedCount,
+  canSelectBankRows,
   invoiceMatchCount,
   mode,
   onOpenCreateDialog,
@@ -53,7 +55,7 @@ export default function TransactionStatusBar({
             {t('action_import')}
           </Link>
         </Button>
-        {mode === 'inbox' && uncategorizedCount > 0 && canWrite && (
+        {mode === 'inbox' && (canSelectBankRows || isBatchMode) && canWrite && (
           <Button
             variant={isBatchMode ? 'default' : 'outline'}
             size="sm"

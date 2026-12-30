@@ -49,9 +49,14 @@ export default function EmployeeTaxCard({
   const [fSkatt, setFSkatt] = useState(initial?.f_skatt_status ?? 'a_skatt')
   const [sido, setSido] = useState(initial?.is_sidoinkomst ?? false)
   const [municipality, setMunicipality] = useState(initial?.tax_municipality ?? '')
-  const [tableNumber, setTableNumber] = useState<number | null>(initial?.tax_table_number ?? null)
-  const [rate, setRate] = useState<number | null>(null)
-  const [tableManual, setTableManual] = useState(false)
+  const [selected, setSelected] = useState({
+    year: incomeYear, table: initial?.tax_table_number ?? null, rate: null as number | null,
+  })
+  const [override, setOverride] = useState<{ year: number; table: number | null } | null>(null)
+  const tableManual = override?.year === incomeYear
+  const automatic = selected.year === incomeYear ? selected.table : null
+  const tableNumber = tableManual ? override.table : automatic
+  const rate = selected.year === incomeYear ? selected.rate : null
   const [column, setColumn] = useState(initial?.tax_column ?? 1)
   // Editing an existing employee: respect their saved column. New employee:
   // let the personnummer drive it until the user picks one.
@@ -139,23 +144,18 @@ export default function EmployeeTaxCard({
               <MunicipalityCombobox
                 id="tax_municipality"
                 value={municipality}
+                needsSelection={!tableManual && !automatic}
                 year={incomeYear}
                 disabled={disabled}
                 onChange={(value) => {
+                  if (tableManual && municipality && value !== municipality) setOverride({ year: incomeYear, table: null })
                   setMunicipality(value)
-                  // Clearing the field must clear the derived table/rate too —
-                  // otherwise we'd report an empty kommun alongside a stale
-                  // table number (an inconsistent pair). Manual entry keeps its
-                  // own value.
-                  if (!value && !tableManual) {
-                    setTableNumber(null)
-                    setRate(null)
-                  }
+                  setSelected({ year: incomeYear, table: null, rate: null })
                 }}
                 onSelect={(kommun, table, totalRate) => {
+                  setOverride(null)
                   setMunicipality(kommun)
-                  setRate(totalRate)
-                  if (!tableManual) setTableNumber(table)
+                  setSelected({ year: incomeYear, table, rate: totalRate })
                 }}
               />
             </div>
@@ -172,15 +172,16 @@ export default function EmployeeTaxCard({
                 {tableManual ? (
                   <Input
                     id="tax_table_number"
+                    required
                     type="number"
                     min="29"
                     max="42"
                     value={tableNumber ?? ''}
-                    onChange={(e) => setTableNumber(parseInt(e.target.value) || null)}
+                    onChange={(e) => setOverride({ year: incomeYear, table: Number(e.target.value) || null })}
                     disabled={disabled}
                   />
                 ) : tableNumber ? (
-                  <div className="flex items-baseline gap-2 rounded-md border border-input px-3 py-2">
+                  <output id="tax_table_number" className="flex items-baseline gap-2 rounded-md border border-input px-3 py-2">
                     <span className="font-sans text-xl tabular-nums">{tableNumber}</span>
                     {(municipality || rate != null) && (
                       <span className="text-xs text-muted-foreground">
@@ -188,17 +189,17 @@ export default function EmployeeTaxCard({
                         {rate != null ? ` · ${rate.toLocaleString('sv-SE')} %` : ''}
                       </span>
                     )}
-                  </div>
+                  </output>
                 ) : (
-                  <p className="rounded-md border border-dashed border-input px-3 py-2 text-sm text-muted-foreground">
+                  <output id="tax_table_number" className="block rounded-md border border-dashed border-input px-3 py-2 text-sm text-muted-foreground">
                     Välj kommun ovan
-                  </p>
+                  </output>
                 )}
 
                 {!disabled && (
                   <button
                     type="button"
-                    onClick={() => setTableManual((v) => !v)}
+                    onClick={() => setOverride(tableManual ? null : { year: incomeYear, table: automatic })}
                     className="text-xs text-primary hover:underline underline-offset-4"
                   >
                     {tableManual ? 'Använd kommunens tabell' : 'Ange tabell manuellt'}

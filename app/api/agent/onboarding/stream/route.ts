@@ -3,7 +3,7 @@ import { requireAuth } from '@/lib/auth/require-auth'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getActiveCompanyId } from '@/lib/company/context'
-import { getCompanyReadAccess } from '@/lib/access/route-guards'
+import { getCompanyWriteAccess } from '@/lib/access/route-guards'
 import { guardSandbox } from '@/lib/sandbox/guard'
 import { checkAgentRateLimit, agentRateLimitResponseBody } from '@/lib/rate-limits/agent'
 import { gatherComposerInputs, inputsToSourceSignals } from '@/lib/agent/composer/inputs'
@@ -96,9 +96,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'No active company' }, { status: 400 })
   }
 
-  const access = await getCompanyReadAccess(supabase, companyId)
+  const access = await getCompanyWriteAccess(supabase, companyId)
   if (!access) {
-    return NextResponse.json({ error: 'Not a member of this company' }, { status: 403 })
+    return NextResponse.json({ error: 'Du behöver skrivbehörighet för att skapa en assistentprofil.' }, { status: 403 })
   }
 
   // No live composer run for sandbox companies — they ship with a pre-built

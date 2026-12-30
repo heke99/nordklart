@@ -12,7 +12,7 @@ import { journalSourcePage } from '@/lib/reports/journal-source-page'
 import { generateARLedger } from '@/lib/reports/ar-ledger'
 import { generateSupplierLedger, supplierOpenInvoices } from '@/lib/reports/supplier-ledger'
 import {
-  customerPlan, insertCustomerInvoice, settleCustomerV2,
+  customerPlan, insertBankTransaction, insertCustomerInvoice, settleCustomerV2,
   insertSupplierInvoice, settleSupplierV2, supplierPlan,
 } from '@/tests/pg/settlement-fixtures'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
@@ -30,12 +30,22 @@ vi.mock('@/lib/init', () => ({ ensureInitialized: vi.fn() }))
 vi.mock('@/lib/events', () => ({ eventBus: { emit: vi.fn() } }))
 
 vi.mock('@/lib/supabase/server', () => ({
+  createClient: async () => service,
   createServiceClient: () => service,
   createServiceClientNoCookies: () => service,
 }))
 let installed = false
 let service: SupabaseClient
 type Handler = (request: Request, ctx: unknown, params: unknown) => Promise<Response>
+// Internal handlers use the same local company, user and PostgREST connection.
+// Never contact the VAT registry. Only the synthetic fixture has a positive reply.
+vi.mock('@/lib/vat/vies-client', () => ({
+  validateVatNumber: async (number: string) => ({ valid: number === 'DE000000001', vat_number: number }),
+}))
+vi.mock('@/lib/api/with-route-context', () => ({
+  withRouteContext: (_name: string, handler: Handler) =>
+    (req: Request, params: unknown) => handler(req, test.ctx, params),
+}))
 const handlers = vi.hoisted(() => new Map<string, Handler>())
 vi.mock('@/lib/api/v1/with-api-v1', () => ({
   withApiV1: (operation: string, handler: Handler) => {
@@ -211,7 +221,7 @@ const http = createServer(async (req, res) => {
       response = await handlers.get(op.operationId)!(
         new Request(url, {
           method: req.method,
-          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+          headers: { 'Content-Type': req.headers['content-type'] ?? 'application/json', 'Idempotency-Key': key },
           body: chunks.length ? Buffer.concat(chunks) : undefined,
         }),
         { ...test.ctx, idempotencyKey: key, dryRun: url.searchParams.get('dry_run') === 'true' },
@@ -247,8 +257,10 @@ async function request(path: string, method = 'get', id = entryId, body?: object
   if (dryRun) url.searchParams.set('dry_run', 'true')
   const response = await fetch(url, {
     method: method.toUpperCase(),
-    headers: { 'content-type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body instanceof FormData
+      ? { 'Idempotency-Key': crypto.randomUUID() }
+      : { 'content-type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+    body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
   })
   const text = await response.text()
   expect(response.status, text.slice(0, 800)).toBe(status)
@@ -896,4 +908,237 @@ it('F45 journals respect closed years for single and batch drafts', async () => 
   expect(rows).toEqual([])
   expect((await db.query('select 1 from voucher_sequences where company_id=$1 and fiscal_period_id=$2',
     [companyId, fiscalPeriodId])).rows).toEqual([])
+})
+
+it('F05 reads back the bank import counters and categorizes both CSV rows without reserving gap numbers', async () => {
+  const db = getPool()
+  const fiscalPeriodId = await settlementPeriod()
+  await insertChartAccounts({ ...seed, accountNumbers: ['6570'] })
+  const file = new FormData()
+  file.set('file', new File([
+    'Datum,Text,Belopp\n2026-03-16,F05 avgift A,-42.25\n2026-03-17,F05 avgift B,-87.50\n',
+  ], 'prov-f05.csv', { type: 'text/csv' }))
+  file.set('settlement_account', '1930')
+  const path = prefix + 'imports/bank?format=generic_csv'
+  const accepted = await request(path, 'post', entryId, file, 202)
+  const op = await request('/api/v1/operations/{id}', 'get', accepted.operation_id)
+  expect(op).toMatchObject({
+    status: 'succeeded', result: { transactions_imported: 2, transactions_duplicates: 0, transactions_errors: 0 },
+  })
+  const duplicate = await request(path, 'post', entryId, file, 409)
+  expect(duplicate.error.code).toBe('BANK_FILE_DUPLICATE')
+  const imports = await db.query(
+    `select status, imported_count, imported_rows, total_rows, duplicate_count, failed_rows,
+            settlement_account, updated_at is not null as has_update
+     from bank_file_imports where company_id=$1 and filename='prov-f05.csv'`, [companyId],
+  )
+  expect(imports.rows).toEqual([{ status: 'completed', imported_count: 2, imported_rows: 2,
+    total_rows: 2, duplicate_count: 0, failed_rows: 0, settlement_account: '1930', has_update: true }])
+  const transactions = async () => (await db.query(
+    `select id, amount::float8, category, journal_entry_id from transactions
+     where company_id=$1 and description like 'F05 avgift %' order by date`, [companyId],
+  )).rows
+  const tx = await transactions()
+  expect(tx).toMatchObject([{ amount: -42.25, journal_entry_id: null }, { amount: -87.50, journal_entry_id: null }])
+  const categorization = { category: 'expense_bank_fees', is_business: true }
+  const single = prefix + 'transactions/{id}/categorize'
+  const batch = prefix + 'transactions/batch-categorize'
+  const items = [{ transaction_id: tx[1].id, categorization }]
+  await request(single, 'post', tx[0].id, categorization, 200, true)
+  await request(batch, 'post', entryId, { items }, 200, true)
+  expect(await transactions()).toEqual(tx)
+  const first = await request(single, 'post', tx[0].id, categorization)
+  const second = await request(batch, 'post', entryId, { items })
+  expect(first.journal_entry_created).toBe(true)
+  expect(second.summary).toEqual({ total: 1, succeeded: 1, failed: 0 })
+  const ids = [first.journal_entry_id, second.results[0].data.journal_entry_id]
+  expect(await transactions()).toMatchObject(ids.map(journal_entry_id => ({ category: categorization.category, journal_entry_id })))
+  const posted = await db.query(
+    `select l.account_number, sum(l.debit_amount-l.credit_amount)::float8 as net from journal_entries e
+       join journal_entry_lines l on l.journal_entry_id=e.id where e.company_id=$1 and e.id=any($2)
+       and e.fiscal_period_id=$3 and e.status='posted' group by 1 order by 1`, [companyId, ids, fiscalPeriodId],
+  )
+  expect(posted.rows).toEqual([{ account_number: '1930', net: -129.75 }, { account_number: '6570', net: 129.75 }])
+  const gaps = await db.query('select 1 from voucher_gap_explanations where company_id=$1 and fiscal_period_id=$2',
+    [companyId, fiscalPeriodId])
+  expect(gaps.rows).toEqual([])
+})
+
+it('F05 supplier payment reversal restores the exact remaining balance and permits a rematch', async () => {
+  const db = getPool()
+  const fiscalPeriodId = await settlementPeriod()
+  await insertChartAccounts({ ...seed, accountNumbers: ['2440'] })
+  const amount = 1130.75
+  const invoiceId = await insertSupplierInvoice({ ...seed, total: amount })
+  const bankTransactionId = await insertBankTransaction({ ...seed, amount: -amount })
+  const settle = () => settleSupplierV2({
+    companyId, userId: seed.userId, invoiceId, amount, expectedRemaining: amount, bankTransactionId,
+    idempotencyKey: crypto.randomUUID(), plan: supplierPlan({ fiscalPeriodId, invoiceId, amount }),
+  })
+  const state = async () => (await db.query(
+    `select i.total::float8, i.paid_amount::float8 as paid, i.remaining_amount::float8 as remaining,
+       i.payment_journal_entry_id, t.journal_entry_id, t.supplier_invoice_id,
+       (select count(*)::int from supplier_invoice_payments p
+        where p.company_id=i.company_id and p.supplier_invoice_id=i.id) as payments,
+       (select sum(l.debit_amount-l.credit_amount)::float8 from journal_entries e
+        join journal_entry_lines l on l.journal_entry_id=e.id
+        where e.company_id=i.company_id and e.source_id=i.id and e.status in ('posted','reversed')
+          and l.account_number='2440') as ledger
+     from supplier_invoices i join transactions t on t.company_id=i.company_id
+      where i.company_id=$1 and i.id=$2 and t.id=$3`, [companyId, invoiceId, bankTransactionId],
+  )).rows[0]
+  await settle()
+  const paid = await state()
+  expect(paid).toMatchObject({ total: amount, paid: amount, remaining: 0, payments: 1, ledger: amount,
+    supplier_invoice_id: invoiceId, journal_entry_id: paid.payment_journal_entry_id })
+  await request(prefix + 'journal-entries/{id}/reverse', 'post', paid.journal_entry_id, { reversal_date: '2026-04-02' })
+  expect(await state()).toEqual({ total: amount, paid: 0, remaining: amount, payments: 0, ledger: 0,
+    supplier_invoice_id: null, payment_journal_entry_id: null, journal_entry_id: null })
+  await settle()
+  const matched = await state()
+  expect(matched).toMatchObject({ total: amount, paid: amount, remaining: 0, payments: 1, ledger: amount,
+    supplier_invoice_id: invoiceId, journal_entry_id: matched.payment_journal_entry_id })
+  expect(matched.journal_entry_id).not.toBe(paid.journal_entry_id)
+})
+
+it('F05 preserves the second address, VAT validation and explicit zero terms across customer editors and file merges', async () => {
+  const customers = await import('@/app/api/customers/route')
+  const customer = await import('@/app/api/customers/[id]/route')
+  const imports = await import('@/app/api/import/customers/execute/route')
+  const post = (body: object, method = 'POST') => new Request(origin, { method, body: JSON.stringify(body) })
+  const params = { params: Promise.resolve({}) }
+  const input = {
+    name: 'F05 prov', email: 'f05-fore@audit.example.org', customer_type: 'eu_business',
+    org_number: '5560000101', country: 'DE', address_line2: 'Plan 1', default_payment_terms: 0,
+    vat_number: 'DE000000001',
+  }
+  const response = await customers.POST(post(input), params)
+  expect(response.status).toBe(200)
+  const { data: created } = await response.json()
+  expect(created).toMatchObject({ ...input, vat_number_validated: true })
+  const id = created.id
+  const byId = { params: Promise.resolve({ id }) }
+  const patch = await customer.PATCH(post({ address_line2: 'Plan 2' }, 'PATCH'), byId)
+  expect(patch.status).toBe(200)
+  const detail = prefix + 'customers/{id}'
+  expect(await request(detail, 'get', id)).toMatchObject({ ...input, vat_number_validated: true, address_line2: 'Plan 2' })
+  const changed = await request(detail, 'patch', id, { vat_number: 'DE000000002' })
+  expect(changed.vat_number_validated).toBe(false)
+  const restored = await customer.PATCH(post({ vat_number: input.vat_number }, 'PATCH'), byId)
+  expect((await restored.json()).data.vat_number_validated).toBe(true)
+  const row = {
+    row_index: 1, name: input.name, org_number: input.org_number, email: 'f05-efter@audit.example.org',
+    customer_type: 'swedish_business', country: 'Sweden', default_payment_terms: 30,
+    phone: null, address_line1: null, address_line2: null, postal_code: null, city: null, vat_number: null, notes: null,
+    defaulted_fields: ['customer_type', 'country', 'default_payment_terms'],
+  }
+  const merged = await imports.POST(post({
+    rows: [row, { ...row, row_index: 2, org_number: null, notes: 'Andra raden' }],
+    update_duplicates: true,
+  }), params)
+  expect(merged.status).toBe(200)
+  expect.soft((await merged.json()).data).toMatchObject({ created: 0, updated: 2, failed: 0 })
+  const expected = { ...input, address_line2: 'Plan 2', email: row.email, notes: 'Andra raden', vat_number_validated: true }
+  expect.soft((await (await customer.GET(new Request(origin), byId)).json()).data).toMatchObject(expected)
+  const sql = await getPool().query(
+    `select id,name,email,org_number,customer_type,country,vat_number,address_line2,default_payment_terms,
+            notes,vat_number_validated,vat_number_validated_at is not null as validated
+       from customers where company_id=$1 and email=$2`, [companyId, row.email],
+  )
+  expect(sql.rows).toEqual([{ ...expected, id, validated: true }])
+})
+
+it('F05 stores customer proposals and v1 individual and batch inserts with zero terms', async () => {
+  const { commitPendingOperation } = await import('@/lib/pending-operations/commit')
+  const db = getPool()
+  const input = { name: 'F05', customer_type: 'eu_business', vat_number: 'DE000000001' }
+  const { rows: [proposal] } = await db.query(
+    `insert into pending_operations(user_id,company_id,title,params,preview_data,operation_type)
+     values ($1,$2,'Syntetisk kund',$3,'{}','create_customer') returning *`,
+    [seed.userId, companyId, { ...input, payment_terms: 0 }],
+  )
+  const result = await commitPendingOperation(service, seed.userId, companyId, proposal)
+  expect(result.status).toBe('committed')
+  const duplicate = await commitPendingOperation(service, seed.userId, companyId, proposal)
+  expect(duplicate.http_status).toBe(409)
+  const payload = { ...input, address_line2: 'Plan 3', default_payment_terms: 0 }
+  const single = await request(prefix + 'customers', 'post', entryId, payload, 201)
+  const batch = await request(prefix + 'customers/bulk-create', 'post', entryId, { customers: [payload] })
+  expect(batch.results[0].ok).toBe(true)
+  for (const id of [result.data?.customer_id, single.id, batch.results[0].data.id]) {
+    const expected = { ...input, default_payment_terms: 0, vat_number_validated: true,
+      address_line2: id === result.data?.customer_id ? null : 'Plan 3' }
+    expect(await request(prefix + 'customers/{id}', 'get', id)).toMatchObject(expected)
+    const sql = await db.query(
+      `select name,customer_type,vat_number,address_line2,default_payment_terms,vat_number_validated
+       from customers where company_id=$1 and id=$2`, [companyId, id],
+    )
+    expect(sql.rows).toEqual([expected])
+  }
+})
+
+it('F05 installs push settings and persists independent concurrent choices without resetting either', async () => {
+  const { pushNotificationsExtension: push, getSettings } = await import('@/extensions/general/push-notifications')
+  const { createExtensionContext } = await import('@/lib/extensions/context-factory')
+  const ctx = createExtensionContext(service, seed.userId, companyId, push.id)
+  await getPool().query(
+    `insert into extension_toggles (user_id,sector_slug,extension_slug,enabled)
+     values ($1,'general',$2,true) on conflict (user_id,sector_slug,extension_slug) do update set enabled=true`,
+    [seed.userId, push.id],
+  )
+  await push.onInstall!(ctx)
+  expect(await ctx.settings.get()).toMatchObject({ missingUnderlagEnabled: true })
+  const settings = async (choice?: object) => {
+    const method = choice ? 'PUT' : 'GET'
+    const route = push.apiRoutes!.find(r => r.method === method && r.path === '/settings')!
+    const response = await route.handler(new Request(origin, { method, body: JSON.stringify(choice) }), ctx)
+    expect(response.status).toBe(200)
+    return (await response.json()).data
+  }
+  await Promise.all([settings({ missingUnderlagEnabled: false }), settings({ receiptMatchedEnabled: false })])
+  await settings({ receiptExtractedEnabled: false })
+  const expected = { missingUnderlagEnabled: false, receiptMatchedEnabled: false, receiptExtractedEnabled: false }
+  expect(await settings()).toMatchObject(expected)
+  expect(await getSettings(seed.userId, ctx)).toMatchObject(expected)
+  const sql = await getPool().query(
+    `select missing_underlag_enabled,receipt_matched_enabled,receipt_extracted_enabled
+     from notification_settings where user_id=$1`, [seed.userId],
+  )
+  expect(sql.rows).toEqual([{ missing_underlag_enabled: false, receipt_matched_enabled: false, receipt_extracted_enabled: false }])
+})
+
+it('F05 reads back invoice defaults and recent activity from the installed schema', async () => {
+  const settings = await import('@/app/api/settings/route')
+  const { companyCurrentResource } = await import('@/extensions/general/mcp-server/resources/company-current')
+  const { recentActivityResource } = await import('@/extensions/general/mcp-server/resources/recent-activity')
+  const fields = {
+    invoice_default_days: 0, invoice_default_notes: 'F05 standardtext', default_our_reference: 'F05 referens',
+    clearing_number: '0000', account_number: '00000000', ore_rounding: false, accounting_method: 'accrual',
+  }
+  const params = { params: Promise.resolve({}) }
+  const updated = await settings.PUT(new Request(origin, { method: 'PUT', body: JSON.stringify(fields) }), params)
+  expect(updated.status).toBe(200)
+  expect.soft((await updated.json()).data).toMatchObject(fields)
+  const stored = await settings.GET(new Request(origin), params)
+  expect.soft((await stored.json()).data).toMatchObject(fields)
+  const sql = await getPool().query(
+    `select invoice_default_days,invoice_default_notes,default_our_reference,clearing_number,account_number,
+            ore_rounding,accounting_method from company_settings where company_id=$1`, [companyId],
+  )
+  expect.soft(sql.rows).toEqual([fields])
+  const { readInvoiceDefaults } = await import('@/components/invoices/useInvoiceDefaults')
+  expect(await readInvoiceDefaults(service, companyId, new AbortController().signal)).toMatchObject(fields)
+  const invoice = await insertCustomerInvoice({ ...seed, total: 1450.25 })
+  const at = '2026-03-15T12:00:00.000Z'
+  await getPool().query(
+    `insert into event_log(user_id,company_id,event_type,entity_id,created_at)
+     values ($1,$2,'invoice.sent',$3,$4)`, [seed.userId, companyId, invoice, at],
+  )
+  const ctx = { userId: seed.userId, companyId, supabase: service, scopes: [] }
+  const current = await companyCurrentResource.read(ctx) as { recent: { last_invoice_sent_at: string } }
+  expect(current).toMatchObject({ settings: { invoice_default_days: 0 } })
+  expect(new Date(current.recent.last_invoice_sent_at).toISOString()).toBe(at)
+  expect(await recentActivityResource.read(ctx)).toMatchObject({
+    invoices: expect.arrayContaining([expect.objectContaining({ id: invoice, total_amount: 1450.25 })]),
+  })
 })

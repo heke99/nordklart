@@ -145,7 +145,7 @@ export default function AgentOnboarding({
           </ol>
 
           {errorMessage && (
-            <div className="mt-6 flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm">
+            <div role="alert" className="mt-6 flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm">
               <AlertTriangle className="h-4 w-4 mt-0.5 text-destructive shrink-0" />
               <div>
                 <p className="font-medium">Något gick fel</p>
@@ -223,6 +223,7 @@ async function runStream(
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
+  let finished = false
 
   try {
     while (true) {
@@ -242,6 +243,7 @@ async function runStream(
             | { step: 'prewarm'; status: StepStatus }
 
           if (event.step === 'error') {
+            finished = true
             cbs.onError(event.message || 'Okänt fel under byggsekvensen.')
             continue
           }
@@ -254,7 +256,8 @@ async function runStream(
 
           cbs.setStatus(event.step, event.status as StepStatus)
 
-          if (event.step === 'finalize' && 'profile' in event) {
+          if (event.step === 'finalize' && event.status === 'success' && 'profile' in event && event.profile) {
+            finished = true
             cbs.onProfile(event.profile)
             cbs.onComplete()
           }
@@ -262,6 +265,9 @@ async function runStream(
           // Malformed JSON line — keep reading.
         }
       }
+    }
+    if (!finished && !signal.aborted) {
+      cbs.onError('Anslutningen avbröts innan profilen blev klar. Försök igen.')
     }
   } catch (err) {
     if (!signal.aborted) {

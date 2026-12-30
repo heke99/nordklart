@@ -1277,6 +1277,7 @@
     "prefix_placeholder": "t.ex. F-",
     "next_number_label": "Nästa fakturanummer",
     "default_days_label": "Betalningsvillkor (dagar)",
+    "default_our_reference_label": "Vår referens på nya fakturor",
     "default_notes_label": "Standardtext på fakturor",
     "default_notes_placeholder": "T.ex. betalningsvillkor, leveransinfo...",
     "default_notes_help": "Föreslås automatiskt vid ny faktura."
@@ -2301,6 +2302,7 @@
     "create_customer_failed_title": "Kunde inte skapa kund",
     "customer_created_title": "Kund skapad",
     "customer_created_description": "{name} har lagts till",
+    "load_defaults_failed": "Det gick inte att läsa fakturainställningarna. Försök igen innan du fortsätter.",
     "load_customers_failed_title": "Kunde inte ladda kunder",
     "load_customers_failed_description": "Kontrollera din anslutning och försök igen.",
     "items_card_title": "Fakturarader",

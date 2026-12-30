@@ -16,12 +16,16 @@ import { swedishToday } from '@/lib/utils'
 
 const log = createLogger('agent.chat.run-turn')
 
+// Only these fixed, local messages may pass through the model error handler.
+class ConversationStorageError extends Error {}
+
 /**
  * Normalize a model/transport error into a short, friendly Swedish message.
  * Raw AWS Bedrock SDK errors (throttling, timeouts, 5xx) are English and
  * technical; the chat surface renders this verbatim, so keep it human.
  */
 export function friendlyModelError(err: unknown): string {
+  if (err instanceof ConversationStorageError) return err.message
   const status = (err as { status?: number } | null)?.status
   const name = (err as { name?: string } | null)?.name ?? ''
   const raw = err instanceof Error ? err.message : ''
@@ -545,6 +549,7 @@ export async function runChatTurn(args: RunTurnArgs): Promise<void> {
         last_message_preview: preview.length > 0 ? preview : null,
       })
       .eq('id', conversationId)
+      .eq('company_id', companyId)
 
     // Update recency of the memories included in this turn's prompt block.
     // Errors are swallowed — a ranking-signal hiccup shouldn't fail the turn.
@@ -642,11 +647,13 @@ async function loadConversationMessages(
   supabase: SupabaseClient,
   conversationId: string,
 ): Promise<{ role: 'user' | 'assistant'; content: ContentBlock }[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('agent_messages')
     .select('role, content')
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true })
+
+  if (error) throw new ConversationStorageError('Samtalshistoriken kunde inte hämtas. Försök igen senare.')
 
   // role='tool' messages were written as user messages on the Anthropic side.
   return (data ?? []).map((m: { role: string; content: ContentBlock }) => {
@@ -667,12 +674,15 @@ async function persistMessage(
   // For text-only user/assistant messages we store the string; otherwise we
   // store the full Anthropic content array. This shape matches what
   // loadConversationMessages expects on read.
-  await supabase.from('agent_messages').insert({
+  const { error } = await supabase.from('agent_messages').insert({
     conversation_id: conversationId,
     role,
     content: typeof content === 'string' ? [{ type: 'text', text: content }] : content,
     hidden,
   })
+  // turn_complete causes the client to navigate to the persisted messages.
+  // Never claim completion if the database rejected part of this turn.
+  if (error) throw new ConversationStorageError('Meddelandet kunde inte sparas. Kontrollera samtalet innan du försöker igen.')
 }
 
 async function stampAgentMetadata(

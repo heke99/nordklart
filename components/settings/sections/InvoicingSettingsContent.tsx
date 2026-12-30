@@ -39,6 +39,7 @@ export function InvoicingSettingsContent() {
       invoice_prefix: (formData.get('invoice_prefix') as string) || null,
       next_invoice_number: parseInt(formData.get('next_invoice_number') as string) || 1,
       invoice_default_days: Number(formData.get('invoice_default_days') || 30),
+      default_our_reference: String(formData.get('default_our_reference') ?? '').trim() || null,
       invoice_default_notes: (formData.get('invoice_default_notes') as string) || null,
     }
     return {

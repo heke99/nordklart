@@ -87,11 +87,9 @@ export async function getSettings(userId: string, ctx?: ExtensionContext): Promi
 
 export async function saveSettings(
   userId: string,
-  partial: Partial<PushNotificationSettings>
+  partial: Partial<PushNotificationSettings>,
+  supabase: ExtensionContext['supabase'],
 ): Promise<PushNotificationSettings> {
-  const { createClient } = await import('@/lib/supabase/server')
-  const supabase = await createClient()
-
   // A read-merge-write would undo a concurrent opt-out from another tab.
   const changed: Record<string, boolean> = {}
   for (const key of settingKeys) {

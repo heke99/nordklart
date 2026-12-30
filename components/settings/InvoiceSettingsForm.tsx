@@ -51,6 +51,15 @@ export function InvoiceSettingsForm({ settings }: InvoiceSettingsFormProps) {
       </div>
 
       <div className="space-y-2">
+        <Label htmlFor="default_our_reference">{t('default_our_reference_label')}</Label>
+        <Input
+          id="default_our_reference"
+          name="default_our_reference"
+          defaultValue={settings.default_our_reference ?? ''}
+        />
+      </div>
+
+      <div className="space-y-2">
         <Label htmlFor="invoice_default_notes">{t('default_notes_label')}</Label>
         <Textarea
           id="invoice_default_notes"
