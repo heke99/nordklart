@@ -153,11 +153,27 @@ async function ensureLogTable(client) {
 }
 
 async function readApplied(client) {
-  await ensureLogTable(client)
   const result = await client.query(
     `select version, checksum from public.${MIGRATION_TABLE} order by version`,
   )
   return new Map(result.rows.map((row) => [row.version, row.checksum]))
+}
+
+// A missing suffix is work to do. A missing file before a recorded one
+// may have been deployed out of band. Replaying a seed could overwrite data.
+function checkHistory(migrations, applied) {
+  const last = migrations.findLastIndex(({ file }) => applied.has(file))
+  const errors = []
+  for (const migration of migrations.slice(0, last + 1)) {
+    if (!applied.has(migration.file)) {
+      errors.push(`Migration history gap: ${migration.file} is missing before ${migrations[last].file}`)
+    } else if (applied.get(migration.file) !== migration.checksum) {
+      errors.push(`Checksum mismatch for applied migration: ${migration.file}`)
+    }
+  }
+  if (errors.length) {
+    throw new Error(errors.join("\n") + "\nVerify deployment history and database contents before reconciling the ledger.")
+  }
 }
 
 async function withLock(client, fn) {
@@ -229,28 +245,15 @@ async function main() {
   const client = await connect()
 
   try {
-    await ensureLogTable(client)
-
     if (command === "status") {
-      const applied = await readApplied(client)
+      const table = await client.query("select to_regclass($1) as name", [`public.${MIGRATION_TABLE}`])
+      const applied = table.rows[0].name ? await readApplied(client) : new Map()
       console.log(`Migration directory: ${migrationDir}`)
       console.log(`Total files: ${migrations.length}`)
       console.log(`Logged as applied: ${applied.size}`)
+      checkHistory(migrations, applied)
       const next = migrations.find((migration) => !applied.has(migration.file))
       console.log(`Next migration: ${next ? `#${next.index} ${next.file}` : "none"}`)
-
-      const changed = migrations.filter((migration) => {
-        const existing = applied.get(migration.file)
-        return existing && existing !== migration.checksum
-      })
-
-      if (changed.length > 0) {
-        console.log("\nChecksum mismatches:")
-        for (const migration of changed) {
-          console.log(`- ${migration.file}`)
-        }
-        process.exitCode = 1
-      }
       return
     }
 
@@ -259,6 +262,7 @@ async function main() {
       const through = findMigration(migrations, fileArg)
 
       await withLock(client, async () => {
+        await ensureLogTable(client)
         const applied = await readApplied(client)
         for (const migration of migrations.slice(0, through.index)) {
           const existing = applied.get(migration.file)
@@ -289,13 +293,11 @@ async function main() {
 
     if (command === "up") {
       await withLock(client, async () => {
+        await ensureLogTable(client)
         const applied = await readApplied(client)
+        checkHistory(migrations, applied)
         for (const migration of migrations) {
-          const existing = applied.get(migration.file)
-          if (existing) {
-            if (existing !== migration.checksum) {
-              fail(`Checksum mismatch for applied migration: ${migration.file}`)
-            }
+          if (applied.has(migration.file)) {
             console.log(`✓ skipped #${migration.index} ${migration.file}`)
             continue
           }

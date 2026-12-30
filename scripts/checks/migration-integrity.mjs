@@ -235,8 +235,8 @@ async function compareDatabase(migrations) {
         console.error('but the ledger cannot prove what this database actually has:')
         for (const file of unrecorded) console.error(`  - ${file}`)
         console.error(
-          '\nReconcile with: npm run db:migrate:mark-through -- <lastAppliedFile>'
-          + '\nthen apply the remainder with: npm run db:migrate\n',
+          '\nCheck ordering with npm run db:migrate:status before applying pending files.'
+          + '\nFor gaps, verify deployment evidence and database contents before any ledger changes.\n',
         )
         errors.push(`${unrecorded.length} repository migration(s) missing from the runner registry`)
       }
