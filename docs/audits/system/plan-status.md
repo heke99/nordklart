@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med c4645934 den 30 december 2026
+## Verifiering till och med b9a18f50 den 30 december 2026
+
+**308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [nio öppna fynd och externa kontroller](slutprov.md) och [samtidiga bolagsval och mätning vid sparande](slutprov-omgang-113.md).
+
+F70 och F17. Osäkra läsningar stoppas innan ett standardbolag kan ersätta ett sparat val. En samtidig ändring skyddas med villkor vid skrivningen. Kundlistan läser menyuppgifter parallellt med inställningar. Klassificerade fel vid sparande kan jämföras med lokala gatewaytider.
+
+Bygget av b9a18f50 skapade 365 av 365 sidor och rutter. 8 701 av 8 701 enhetstester i 678 filer, typkontroll, ESLint och projektkontroller passerade. Sex lokala prov av val, avbrott och samtidighet samt fyra avbrottsfall i Chromium godkändes. Alla 2 976 läsningar hade rätt innehåll. Vid last lyckades 10 av 12 kundbyten med standardinställning och 12 av 12 med längre anslutningstid. Inget klarade tre sekunder. Två transportfel i standardserien. Alla 250 användare återställdes. Inga migreringar, produktionsändringar, skarpa betalningar eller inlämningar. Bank- och AI-tjänster saknade lokal konfiguration och verifierades inte.
+
+Se docs/audits/system/slutprov.md för nio öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag, Å2 och R3 mot historiska loggar samt F09, F17 och F70 med separat lastgenerator.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. Nordklart saknar sju prisreferenser. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp och registeravvikelser behöver kontrolleras mot ursprungliga underlag. Lastgenerator och server delade maskin.
+
+## Tidigare verifiering till och med c4645934 den 30 december 2026
 
 **308 lokalt verifierade, 8 delvis verifierade och en blockerad. 9 återstår, varav en P0, sju P1 och en utredning. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

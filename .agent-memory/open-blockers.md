@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-30 — omprov till och med b9a18f50
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. Nordklart saknar sju prisreferenser. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp och registeravvikelser behöver kontrolleras mot ursprungliga underlag. Lastgenerator och server delade maskin. Se docs/audits/system/slutprov.md för nio öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag, Å2 och R3 mot historiska loggar samt F09, F17 och F70 med separat lastgenerator.
+
 ## 2026-12-30 — omprov till och med c4645934
 
 Inga skarpa betalningar, inlämningar eller ändringar i drift. Ett ändrat beslut stänger inte en redan utdelad betalningslänk. Nordklart saknar sju prisreferenser. Momsregistrering och äldre reservationer behöver stämmas av. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp och registeravvikelser behöver kontrolleras mot ursprungliga underlag. Lastgenerator och server delade maskin. Se docs/audits/system/slutprov.md för nio öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag, Å2 och R3 mot historiska loggar samt F09, F17 och F70 med separat lastgenerator.

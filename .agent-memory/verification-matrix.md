@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med b9a18f50
+
+Bygget av b9a18f50 skapade 365 av 365 sidor och rutter. 8 701 av 8 701 enhetstester i 678 filer, typkontroll, ESLint och projektkontroller passerade. Sex lokala prov av val, avbrott och samtidighet samt fyra avbrottsfall i Chromium godkändes. Alla 2 976 läsningar hade rätt innehåll. Vid last lyckades 10 av 12 kundbyten med standardinställning och 12 av 12 med längre anslutningstid. Inget klarade tre sekunder. Två transportfel i standardserien. Alla 250 användare återställdes. Inga migreringar, produktionsändringar, skarpa betalningar eller inlämningar. Bank- och AI-tjänster saknade lokal konfiguration och verifierades inte.
+
 ## 2026-12-30 — omprov till och med c4645934
 
 Bygget av c4645934 skapade 365 av 365 sidor och rutter. 8 656 av 8 656 enhetstester i 676 filer, typkontroll, ESLint och projektkontroller passerade. Fyra avbrottsfall i Chromium godkändes. Alla 1 488 samtidiga läsningar över sex serier godkändes för innehåll. 11 av 12 kundbyten under last lyckades och inget klarade tre sekunder. Ett återbyte gav 503. Alla 250 syntetiska användare återställdes efter ett separat nytt försök. Ingen migrering ändrades. Bank- och AI-tjänster saknade lokal konfiguration och verifierades inte. Inga produktionsändringar, skarpa betalningar eller inlämningar.
