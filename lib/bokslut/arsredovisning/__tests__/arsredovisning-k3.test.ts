@@ -576,7 +576,7 @@ it('Å4 uses the actual K2 schedule amounts, methods and exact months in the ass
   const local = createClient('http://127.0.0.1', 'synthetic', {
     auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: transport },
   })
-  const mock = makeSupabase({ accountingFramework: 'k2' })
+  const mock = makeSupabase({ accountingFramework: 'k2' }) as unknown as Parameters<typeof buildArsredovisningData>[0]
   const db = { from: (table: string) => table === 'depreciation_schedules' ? local.from(table) : mock.from(table) }
   const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
   expect(transport).toHaveBeenCalledOnce()
