@@ -10,7 +10,7 @@ import {createRoot} from 'react-dom/client'
 import {SoleTraderStatement} from './components/bookkeeping/year-end/SoleTraderStatement'
 const balance=Object.fromEntries(Array.from({length:16},(_,i)=>['B'+(i+1),0]))
 const income=Object.fromEntries(Array.from({length:11},(_,i)=>['R'+(i+1),0]))
-window.fetch=async()=>({ok:true,json:async()=>({data:{company:{companyName:'Nord',orgNumber:'Test'},year:{id:'p',start:window.matchingYear?'2026-01-01':'2026-02-01',end:'2026-11-30'},balance:{...balance,B9:100.35,B10:100.35},income:{...income,R1:100.35,R11:100.35},assets:100.35,funds:100.35}})})
+window.fetch=async()=>window.reopened?{ok:false,json:async()=>({error:"Året har öppnats igen."})}:({ok:true,json:async()=>({data:{company:{companyName:window.changed?'Ny firma':'Nord',orgNumber:'Test'},year:{id:'p',start:window.matchingYear?'2026-01-01':'2026-02-01',end:'2026-11-30'},balance:{...balance,B9:100.35,B10:100.35},income:{...income,R1:100.35,R11:100.35},assets:100.35,funds:100.35}})})
 createRoot(document.body).render(<main><SoleTraderStatement acknowledged companyId="c" periodId="p" periodStart="2026-01-01" periodEnd="2026-11-30"/></main>)`}})
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium'})
 try{
@@ -49,6 +49,16 @@ for(const width of [390,1280]){
  const printed=execFileSync('pdftotext',['-','-'],{input,encoding:'utf8'})
  assert.equal(printed.split('\f').filter(p=>p.trim()).length,1)
  for(const text of ['2026-01-01','2026-11-30','100,35','2026-12-01','Exempel Namn','Underskrift','Datum','Bevara det underskrivna','R11']) assert(printed.includes(text),text)
+ for (const reason of ['reopened','changed']) {
+   await page.evaluate(reason=>{window[reason]=true;window.printed=false},reason)
+   await page.getByText('Skriv ut för underskrift').click()
+   await page.getByRole('alert').waitFor()
+   assert.equal(await page.evaluate(()=>window.printed),false)
+   assert.equal(await page.locator('#k1-print').count(),0)
+   await page.evaluate(reason=>{window[reason]=false},reason)
+   await page.getByText('Granska årsbokslutet').click()
+   await page.getByText('Skriv ut för underskrift').waitFor()
+ }
  await page.locator('summary').last().click()
  await page.locator('#k1-print').waitFor({state:'detached'})
  await page.locator('summary').last().click()

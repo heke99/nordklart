@@ -128,7 +128,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
     business.trim() &&
     validDate
   const sheet = valid && data && <Sheet data={data} name={name} date={date} business={business} />
-  async function load() {
+  async function load(printButton?: HTMLButtonElement) {
     setLoading(true)
     setError('')
     try {
@@ -136,11 +136,23 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
       const res = await fetch('/api/reports/ne-bilaga?' + params, { cache: 'no-store' })
       const body = await res.json()
       if (!res.ok || body.data?.year?.id !== periodId || body.data.year.start !== periodStart || body.data.year.end !== periodEnd) {
+        setData(undefined)
         setError(typeof body.error === 'string' ? body.error : 'Kontrollera uppgifterna och försök igen.')
+        return
+      }
+      if (printButton) {
+        // A reopened year or changed amounts must not leave the old signing copy available.
+        if (JSON.stringify(body.data) !== JSON.stringify(data)) {
+          setData(undefined)
+          setError('Årsbokslutet har ändrats. Granska de nya uppgifterna före utskrift.')
+          return
+        }
+        if (printButton.isConnected && printButton.closest('details')?.open) window.print()
         return
       }
       setData(body.data)
     } catch {
+      setData(undefined)
       setError('Årsbokslutet kunde inte hämtas. Försök igen.')
     } finally {
       setLoading(false)
@@ -164,7 +176,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
       </details>
       {k1PeriodValid(periodStart, periodEnd) ? <details onToggle={event => setExpanded(event.currentTarget.open)}>
         <summary>Förenklat årsbokslut enligt K1 för år som börjar 2026 eller senare</summary>
-        <div className="grid gap-3 pt-3 [&_input]:border [&_input]:rounded [&_input]:p-1">
+        <fieldset disabled={loading} className="grid min-w-0 gap-3 pt-3 [&_input]:border [&_input]:rounded [&_input]:p-1">
           <label>
             Normal årlig nettoomsättning i kr, högst 3 000 000{' '}
             <input inputMode="decimal" value={turnover} onChange={(e) => setTurnover(e.target.value)} />
@@ -195,7 +207,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
               {date && !validDate && <p role="alert">Ange verkligt datum från och med balansdagen till och med i dag.</p>}
               {validDate && date > deadline && <p role="status">Datumet är efter sexmånadersfristen. Ange ändå det faktiska datumet för upprättandet.</p>}
               {!data && (
-                <Button type="button" disabled={!valid || loading} onClick={load}>
+                <Button type="button" disabled={!valid || loading} onClick={() => load()}>
                   Granska årsbokslutet
                 </Button>
               )}
@@ -204,7 +216,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
                 <>
                   {sheet}
                   <p>Du ansvarar för att skriva under, datera underskriften och spara handlingen tillsammans med bokslutsunderlagen. Skriv under på papper. En elektronisk handling kräver en avancerad elektronisk underskrift utanför Nordklart.</p>
-                  <Button type="button" onClick={() => window.print()}>Skriv ut för underskrift</Button>
+                  <Button type="button" disabled={loading} onClick={event => load(event.currentTarget)}>Skriv ut för underskrift</Button>
                   {expanded && createPortal(
                     <div id="k1-print" className="hidden">
                       <style>
@@ -230,7 +242,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
               )}
             </>
           )}
-        </div>
+        </fieldset>
       </details> : <p>K1-utskrift saknas för den här perioden. Färdigställ årsbokslutet externt.</p>}
     </section>
   )

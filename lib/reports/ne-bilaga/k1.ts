@@ -19,6 +19,46 @@ export function k1IdentityValid(value: string | null) {
   return !/^0+$/.test(digits) && luhnValidate(digits)
 }
 
+interface ClosingLine {
+  account_number: string
+  debit_amount: number | string
+  credit_amount: number | string
+}
+
+// A matching transfer to 2010 alone cannot prove that each income and expense
+// account was closed. Compare with the statement breakdown at öre precision.
+export function k1ClosingResult(statement: NEDeclaration, lines: ClosingLine[]) {
+  const offsets = new Map<string, number>()
+  let result = 0
+  for (const line of lines) {
+    const debit = Number(line.debit_amount)
+    const credit = Number(line.credit_amount)
+    if (!Number.isFinite(debit) || !Number.isFinite(credit) || debit < 0 || credit < 0 ||
+        (debit > 0) === (credit > 0)) {
+      throw new Error('Kontrollera beloppen i bokslutsverifikationen.')
+    }
+    const account = line.account_number
+    if (account === '2010') {
+      result = roundOre(result + credit - debit)
+    } else {
+      offsets.set(account, roundOre((offsets.get(account) ?? 0) + debit - credit))
+    }
+  }
+
+  for (const [row, { accounts }] of Object.entries(statement.breakdown)) {
+    // The presentation uses positive amounts for both revenue and expenses.
+    const sign = /^R[1-4]$/.test(row) ? 1 : -1
+    for (const { accountNumber, amount } of accounts) {
+      if (offsets.get(accountNumber) !== sign * amount) {
+        throw new Error(`Bokslutsverifikationen nollställer inte konto ${accountNumber}. Kontrollera bokslutet.`)
+      }
+      offsets.delete(accountNumber)
+    }
+  }
+  if (offsets.size) throw new Error('Bokslutsverifikationen innehåller resultatkonton som saknas i årsbokslutet.')
+  return result
+}
+
 export function k1Figures(d: NEDeclaration, bookedResult: number) {
   const b = d.balance
   const r = d.rutor

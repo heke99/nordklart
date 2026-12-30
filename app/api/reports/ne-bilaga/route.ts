@@ -1,4 +1,4 @@
-import { k1Figures, k1PeriodValid } from '@/lib/reports/ne-bilaga/k1'
+import { k1ClosingResult, k1Figures, k1PeriodValid } from '@/lib/reports/ne-bilaga/k1'
 import { NextResponse } from 'next/server'
 import JSZip from 'jszip'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
@@ -51,12 +51,13 @@ export const GET = withRouteContext(
         if (companyError) throw companyError
         if (company.entity_type !== 'enskild_firma')
           return NextResponse.json({ error: 'K1-valet gäller endast enskild firma.' }, { status: 422 })
-        const { data: period, error } = await supabase
+        const readPeriod = () => supabase
           .from('fiscal_periods')
           .select('closing_entry_id, period_start, period_end, is_closed, ledger_locked')
           .eq('id', periodId)
           .eq('company_id', companyId)
           .single()
+        const { data: period, error } = await readPeriod()
         if (error) throw error
         if (!period.is_closed || !period.ledger_locked || !k1PeriodValid(period.period_start, period.period_end))
           return NextResponse.json({ error: 'Välj ett stängt och låst räkenskapsår med start 2026 eller senare.' }, { status: 422 })
@@ -78,19 +79,19 @@ export const GET = withRouteContext(
               line.account_number !== '2010' && !/^[3-8]\d{3}$/.test(line.account_number))) {
           return NextResponse.json({ error: 'Kontrollera bokslutsverifikationen och resultatöverföringen till 2010.' }, { status: 422 })
         }
-        const result = entry.journal_entry_lines.reduce(
-          (sum: number, line: { account_number: string; credit_amount: number; debit_amount: number }) =>
-            line.account_number === '2010'
-              ? sum + Number(line.credit_amount) - Number(line.debit_amount)
-              : sum,
-          0,
-        )
         const statement = await generateNEDeclaration(supabase, companyId, periodId, 'statement', period.closing_entry_id)
-        if (statement.fiscalYear.id !== periodId || statement.fiscalYear.start !== period.period_start ||
+        // The ledger and chart are separate reads. Detect a reopening or
+        // replacement close that happened while generating the statement.
+        const { data: latest, error: lockError } = await readPeriod()
+        if (lockError) throw lockError
+        if (!latest?.is_closed || !latest.ledger_locked || latest.closing_entry_id !== period.closing_entry_id ||
+            latest.period_start !== period.period_start || latest.period_end !== period.period_end ||
+            statement.fiscalYear.id !== periodId || statement.fiscalYear.start !== period.period_start ||
             statement.fiscalYear.end !== period.period_end || !statement.fiscalYear.isClosed) {
           return NextResponse.json({ error: 'Räkenskapsåret har ändrats. Läs in bokslutet igen.' }, { status: 409 })
         }
         try {
+          const result = k1ClosingResult(statement, entry.journal_entry_lines)
           return NextResponse.json(
             { data: k1Figures(statement, result) },
             { headers: { 'Cache-Control': 'private, no-store' } },

@@ -30,6 +30,7 @@ const nets = new Map<string, number>()
 beforeEach(() => {
   vi.clearAllMocks()
   db.single.mockReset().mockResolvedValueOnce({ data: settings }).mockResolvedValueOnce({ data: period })
+    .mockResolvedValue({ data: period })
   db.maybeSingle.mockReset().mockResolvedValue({ data: { journal_entry_lines: [
     { account_number: '2010', debit_amount: 0, credit_amount: 80.25 },
     { account_number: '3001', debit_amount: 80.25, credit_amount: 0 },
@@ -117,3 +118,41 @@ it.each([{ ledger_locked: false }, { closing_entry_id: 'changed' }])(
     expect((await read()).status).toBe(409)
   },
 )
+
+it.each([{ ledger_locked: false }, { is_closed: false }, { closing_entry_id: 'reclosed' }, { period_end: '2026-12-31' }])(
+  'checks the period again after account reads before releasing the signing copy %o', async change => {
+    db.single.mockResolvedValueOnce({ data: period }).mockResolvedValueOnce({ data: settings })
+      .mockResolvedValueOnce({ data: { ...period, ...change } })
+    expect((await read()).status).toBe(409)
+  },
+)
+
+it('does not release figures if the final lock check fails', async () => {
+  db.single.mockResolvedValueOnce({ data: period }).mockResolvedValueOnce({ data: settings })
+    .mockResolvedValueOnce({ error: new Error('offline') })
+  expect((await read()).status).toBe(500)
+})
+
+it('rejects a balanced voucher that offsets the wrong income account even when 2010 matches', async () => {
+  db.single.mockResolvedValueOnce({ data: period }).mockResolvedValueOnce({ data: settings })
+    .mockResolvedValueOnce({ data: period })
+  db.maybeSingle.mockResolvedValueOnce({ data: { journal_entry_lines: [
+    { account_number: '2010', debit_amount: 0, credit_amount: 80.25 },
+    { account_number: '3004', debit_amount: 80.25, credit_amount: 0 },
+  ] } })
+  expect((await read()).status).toBe(422)
+})
+
+it('allows a genuine zero result without a synthetic equity line', async () => {
+  nets.clear()
+  nets.set('3001', -80.25).set('5010', 80.25)
+  db.single.mockResolvedValueOnce({ data: period }).mockResolvedValueOnce({ data: settings })
+    .mockResolvedValueOnce({ data: period })
+  db.maybeSingle.mockResolvedValueOnce({ data: { journal_entry_lines: [
+    { account_number: '3001', debit_amount: 80.25, credit_amount: 0 },
+    { account_number: '5010', debit_amount: 0, credit_amount: 80.25 },
+  ] } })
+  const response = await read()
+  expect(response.status).toBe(200)
+  expect((await response.json()).data.income.R11).toBe(0)
+})
