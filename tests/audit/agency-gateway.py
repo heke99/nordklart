@@ -1,0 +1,57 @@
+"""Validate and summarize local switch traces. No browser identifiers are exported."""
+import csv
+import json
+from pathlib import Path
+import statistics
+import sys
+
+
+def read_trace(event):
+    assert event['navigations'] == 1 and event['switchStatus'] == 200
+    selection = event['stages']['selection']
+    destination = event['stages']['destination']
+    spans = selection['gateway']
+    assert [s['kind'] for s in spans] == ['auth', 'preferences', 'access', 'auth', 'access', 'save']
+    duration = selection['headers'] - selection['received']
+    previous = 0
+    queue = wire = 0
+    per_call = []
+    for span in spans:
+        assert 'error' not in span
+        assert previous <= span['created'] <= span['sent'] <= span['headers'] <= span['done'] <= duration
+        queue += span['sent'] - span['created']
+        wire += span['done'] - span['sent']
+        per_call.append(span['done'] - span['created'])
+        previous = span['done']
+    gap = duration - wire - queue
+    assert gap >= 0
+    return [
+        event['width'], 'retur' if event['returnMs'] is not None else 'första',
+        selection['received'] - selection['dispatched'], duration, *per_call, queue, wire, gap,
+        destination['headers'] - destination['received'], event['elapsed'],
+    ]
+
+
+def summarize(directory, tags, output):
+    rows = []
+    for tag in tags:
+        events = [json.loads(line) for line in (directory / (tag+'.log')).read_text().splitlines()
+                  if line.startswith('{"round":0,')]
+        assert sorted((e['width'], e['returnMs'] is None) for e in events) == [
+            (390, False), (390, True), (1440, False), (1440, True)]
+        rows.extend([[tag, *read_trace(event)] for event in events])
+    with output.open('w') as stream:
+        writer = csv.writer(stream, delimiter='\t', lineterminator='\n')
+        writer.writerow(('serie bredd riktning före_node_ms post_node_ms session_ms preferens_ms '
+                         'tidigare_åtkomst_ms ny_session_ms målåtkomst_ms spara_ms '
+                         'varav_före_sändning_ms varav_sänt_till_klart_ms övrigt_node_ms '
+                         'startsida_node_ms totalt_ms').split())
+        writer.writerows(rows)
+    for direction in ('första', 'retur'):
+        subset = [row for row in rows if row[2] == direction]
+        print(direction, len(subset), 'within 3s:', sum(row[-1] <= 3000 for row in subset),
+              'medians:', [statistics.median(column) for column in list(zip(*subset))[3:]])
+
+
+if __name__ == '__main__':
+    summarize(Path(sys.argv[1]), sys.argv[3:], Path(sys.argv[2]))

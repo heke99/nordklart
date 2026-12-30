@@ -60,32 +60,35 @@ async function check(browser, width, actor, targetName) {
         }
         if (request.isNavigationRequest() && request.frame() === page.mainFrame()) events.push('navigate ' + url.pathname)
       }
-      const intercept = async route => {
+      // Pause Chromium itself, so the real same-origin POST is sent exactly
+      // once with its original browser context. Drop either the request or
+      // the response before JavaScript can consume it.
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Fetch.enable', { patterns: [
+        { urlPattern: switchUrl, requestStage: committed ? 'Response' : 'Request' },
+      ] })
+      cdp.on('Fetch.requestPaused', async event => {
         try {
-          const request = route.request()
-          assert.equal(request.method(), 'POST')
-          assert(request.postDataJSON()?.companyId === target, 'Unexpected switch target')
-          if (committed) {
-            const response = await route.fetch({ maxRedirects: 0, timeout: 45000 })
-            assert.equal(response.status(), 200)
-            assert((await response.json()).companyId === target, 'Unexpected POST result')
-          }
+          assert.equal(event.request.method, 'POST')
+          assert(JSON.parse(event.request.postData).companyId === target, 'Unexpected switch target')
+          if (committed) assert.equal(event.responseStatusCode, 200)
           assert(active() === expected, 'Unexpected preference before the browser sees a lost response')
         } catch (error) {
           failure = error
         } finally {
-          await route.abort('failed')
+          await cdp.send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'Failed' })
         }
-      }
+      })
       let failure
       page.on('request', record)
-      await page.route(switchUrl, intercept)
       try {
         const read = page.waitForResponse(r => r.url() === selectionUrl && r.request().method() === 'GET')
           .then(async response => {
+            if (failure) throw failure
             assert.equal(response.status(), 200)
             assert.match((await response.headerValue('cache-control')) ?? '', /no-store/i)
-            assert((await response.json()).companyId === expected, 'GET did not return the saved preference')
+            // On success navigation can discard the body. Check the visible company and DB below.
+            if (!committed) assert((await response.json()).companyId === expected, 'GET did not return the saved preference')
           })
         await Promise.all([read, press(button)])
         if (failure) throw failure
@@ -108,7 +111,7 @@ async function check(browser, width, actor, targetName) {
           events, selectionMatches: true, persistentAlert: !committed }))
       } finally {
         page.off('request', record)
-        await page.unroute(switchUrl, intercept)
+        await cdp.detach()
       }
     }
 
