@@ -567,10 +567,10 @@ it('Å4 uses the actual K2 schedule amounts, methods and exact months in the ass
   const { fetchAllRows: load } = await vi.importActual<typeof import('@/lib/supabase/fetch-all')>('@/lib/supabase/fetch-all')
   vi.mocked(fetchAllRows).mockResolvedValueOnce([]).mockImplementationOnce(load)
   const schedules = [
-    { asset_id: 'a', planned_depreciation: '12000.00', entry: { entry_date: '2025-12-31' } },
-    { asset_id: 'b', planned_depreciation: 30000, entry: [{ entry_date: '2024-12-31' }] },
-    { asset_id: 'b', planned_depreciation: 21000, entry: { entry_date: '2025-12-31' } },
-    { asset_id: 'c', planned_depreciation: 24000, entry: { entry_date: '2025-12-31' } },
+    { asset_id: 'a', planned_depreciation: '12000.00', entry: { id: 'entry0', status: 'posted', reversed_by_id: null, entry_date: '2025-12-31' } },
+    { asset_id: 'b', planned_depreciation: 30000, entry: [{ id: 'entry1', status: 'posted', reversed_by_id: null, entry_date: '2024-12-31' }] },
+    { asset_id: 'b', planned_depreciation: 21000, entry: { id: 'entry2', status: 'posted', reversed_by_id: null, entry_date: '2025-12-31' } },
+    { asset_id: 'c', planned_depreciation: 24000, entry: { id: 'entry3', status: 'posted', reversed_by_id: null, entry_date: '2025-12-31' } },
   ]
   const transport = vi.fn(async (_url: string | Request | URL) => Response.json(schedules))
   const local = createClient('http://127.0.0.1', 'synthetic', {
@@ -584,8 +584,8 @@ it('Å4 uses the actual K2 schedule amounts, methods and exact months in the ass
   expect(filters.get('select')).toContain('entry:journal_entries!inner')
   expect(filters.get('company_id')).toBe('eq.co1')
   expect(filters.get('entry.company_id')).toBe('eq.co1')
-  expect(filters.get('entry.status')).toBe('eq.posted')
-  expect(filters.get('entry.entry_date')).toBe('lte.2025-12-31')
+  expect(filters.get('entry.status')).toBe('in.(posted,reversed)')
+  expect(filters.get('entry.or')).toBe('(entry_date.lte.2025-12-31,status.eq.reversed)')
   expect(filters.get('order')).toBe('id.asc')
   expect(data.noter.find(note => note.title === 'Anläggningstillgångar')!.body).not.toContain('-0 kr')
   const policy = data.noter.find(note => note.title === 'Avskrivningar')!.body

@@ -7,6 +7,7 @@ import { generateIncomeStatement } from '@/lib/reports/income-statement'
 import { generateBalanceSheet } from '@/lib/reports/balance-sheet'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { generateKassaflodesanalys } from '@/lib/reports/kassaflodesanalys'
+import { loadPostedDepreciation } from '@/lib/bokslut/assets/posted-depreciation'
 import { listAssets } from '@/lib/bokslut/assets/asset-service'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { getNarrative, type NarrativeRow } from './narrative-service'
@@ -847,36 +848,8 @@ async function buildK2Noter(
   // Avskrivningstider — derive from asset register (supplementary
   // disclosure; the statutory ÅRL 5:8 § roll-forward follows below).
   const assets = (await listAssets(supabase, companyId)).filter(asset => overlapsPeriod(asset, periodStart, periodEnd))
-  const posted = new Map<string, { opening: number; current: number }>()
+  const posted = await loadPostedDepreciation(supabase, companyId, assets, periodStart, periodEnd)
   if (assets.length > 0) {
-    // Use the journal date, not the creation date of a proposal. A draft
-    // schedule, a reversed posting or a future year cannot supply this note.
-    const schedules = await fetchAllRows<{
-      asset_id: string
-      planned_depreciation: number | string
-      entry: { entry_date: string } | { entry_date: string }[]
-    }>(({ from, to }) => supabase
-      .from('depreciation_schedules')
-      .select('asset_id, planned_depreciation, entry:journal_entries!inner(company_id, status, entry_date)')
-      .eq('company_id', companyId)
-      .eq('entry.company_id', companyId)
-      .eq('entry.status', 'posted')
-      .lte('entry.entry_date', periodEnd)
-      .order('id')
-      .range(from, to))
-    for (const schedule of schedules) {
-      const row = posted.get(schedule.asset_id) ?? { opening: 0, current: 0 }
-      const amount = Number(schedule.planned_depreciation)
-      if (!Number.isFinite(amount) || amount < 0) throw new Error('Ogiltigt belopp i bokförd avskrivning.')
-      // A schedule points to exactly one voucher. Untyped Supabase clients
-      // also infer an array for an embedded many-to-one relation.
-      const linked = schedule.entry
-      const entry = Array.isArray(linked) ? (linked.length === 1 ? linked[0] : null) : linked
-      if (!entry?.entry_date || entry.entry_date > periodEnd) throw new Error('Avskrivningen saknar entydigt verifikationsdatum.')
-      const field = entry.entry_date < periodStart ? 'opening' : 'current'
-      row[field] = roundOre(row[field] + amount)
-      posted.set(schedule.asset_id, row)
-    }
     const categoryLabels: Record<string, string> = {
       immaterial: 'Immateriella anläggningstillgångar',
       building: 'Byggnader',

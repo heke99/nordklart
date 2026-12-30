@@ -1,4 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { loadPostedDepreciation } from './posted-depreciation'
 import { commitAssetDisposal } from './commit-asset-disposal'
 import { AssetInputError, disposalVatError } from './amounts'
 import { assessJamkningEligibility, computeJamkningAmount } from './jamkning'
@@ -148,19 +150,16 @@ export async function listAssets(
   companyId: string,
   options: { activeOnly?: boolean } = {},
 ): Promise<Asset[]> {
-  let query = supabase
-    .from('assets')
-    .select('*')
-    .eq('company_id', companyId)
-    .order('acquisition_date', { ascending: true })
-
-  if (options.activeOnly) {
-    query = query.is('disposed_at', null)
-  }
-
-  const { data, error } = await query
-  if (error) throw new Error(`Failed to list assets: ${error.message}`)
-  return (data ?? []) as Asset[]
+  return fetchAllRows<Asset>(({ from, to }) => {
+    const query = supabase
+      .from('assets')
+      .select('*')
+      .eq('company_id', companyId)
+      .order('acquisition_date')
+      .order('id')
+    if (options.activeOnly) query.is('disposed_at', null)
+    return query.range(from, to)
+  })
 }
 
 export async function getAsset(
@@ -442,14 +441,15 @@ export async function disposeAsset(
     throw new AssetInputError('Avyttring får ske tidigast på anskaffningsdagen.')
   }
 
-  // Derive accumulated depreciation server-side from posted
-  // depreciation_schedules so a malicious or buggy caller cannot inflate the
-  // book-value calculation. Limitation: manual avskrivningsverifikationer
-  // posted outside the engine aren't captured here. Phase 5+ can replace
-  // this with a trial-balance scan on bas_accumulated_account.
-  const accumulated = await sumPostedDepreciation(supabase, companyId, assetId)
-
+  // The sale clears exactly what was booked through the disposal date.
+  // Unlinked manual vouchers cannot be attributed to an individual asset.
+  const posted = await loadPostedDepreciation(supabase, companyId, [asset], asset.acquisition_date, input.disposed_at)
+  const movement = posted.get(assetId)
+  const accumulated = movement ? round2(movement.opening + movement.current) : 0
   const acquisitionCost = Number(asset.acquisition_cost)
+  if (accumulated < 0 || accumulated > acquisitionCost) {
+    throw new AssetInputError('Kontrollera bokförda avskrivningar före avyttringen.')
+  }
   const proceedsGross = round2(Number(input.disposed_proceeds))
   const proceedsVat = round2(Number(input.proceeds_vat ?? 0))
   const proceedsNet = round2(proceedsGross - proceedsVat)
@@ -647,34 +647,6 @@ function vatRateLabel(treatment: VatTreatment): string {
 }
 
 /**
- * Sum every posted depreciation_schedules row for an asset to get accumulated
- * depreciation as of "now". Used by disposeAsset so the caller cannot
- * influence the book-value calculation.
- */
-async function sumPostedDepreciation(
-  supabase: SupabaseClient,
-  companyId: string,
-  assetId: string,
-): Promise<number> {
-  const { data, error } = await supabase
-    .from('depreciation_schedules')
-    .select('planned_depreciation')
-    .eq('company_id', companyId)
-    .eq('asset_id', assetId)
-    .not('journal_entry_id', 'is', null)
-
-  if (error) {
-    throw new Error(`Failed to sum depreciation for asset ${assetId}: ${error.message}`)
-  }
-
-  type Row = { planned_depreciation: number | string }
-  return ((data ?? []) as Row[]).reduce(
-    (sum, row) => sum + (Number(row.planned_depreciation) || 0),
-    0,
-  )
-}
-
-/**
  * Sum prior depreciation booked against an asset's 78xx avskrivningskonto
  * up to and including `asOfDate`. Reads from journal_entry_lines so manually-
  * posted avskrivningsverifikationer (i.e. not driven by depreciation_schedules)
@@ -691,7 +663,7 @@ async function sumPostedDepreciation(
  * the accumulated account (12x9) may aggregate across assets in the same
  * category. Limitation: when multiple assets share the same bas_expense_account
  * we cannot disambiguate at the journal line level. The depreciation_schedules
- * sum (see `sumPostedDepreciation`) is the safer fallback in that case.
+ * sum (see `loadPostedDepreciation`) is the safer fallback in that case.
  * Callers that need exact per-asset accuracy should prefer the schedules sum.
  */
 export async function getAccumulatedDepreciationAsOf(
@@ -720,7 +692,7 @@ export async function getAccumulatedDepreciationAsOf(
     )
     .eq('account_number', asset.bas_expense_account)
     .eq('journal_entries.company_id', asset.company_id)
-    .eq('journal_entries.status', 'posted')
+    .in('journal_entries.status', ['posted', 'reversed'])
     .lte('journal_entries.entry_date', asOfDate)
 
   if (error) {

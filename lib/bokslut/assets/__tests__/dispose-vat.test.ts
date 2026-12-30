@@ -1,3 +1,4 @@
+import { makeSupabaseForDispose } from '@/lib/bokslut/assets/__tests__/depreciation-fixture'
 import { parseAssetAmount, disposalVat } from '../amounts'
 import { validateAssetPropertyRules } from '../property-rules'
 import { describe, it, expect, vi } from 'vitest'
@@ -50,58 +51,12 @@ interface CapturedLine {
   line_description?: string
 }
 
-function makeSupabaseForDispose(asset: Asset, schedules: Array<{ planned_depreciation: number }>) {
-  const builders = {
-    getBuilder: {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: asset, error: null }),
-    },
-    schedulesBuilder: (() => {
-      const b: Record<string, unknown> = {
-        select: vi.fn(),
-        eq: vi.fn(),
-        not: vi.fn(),
-        then: undefined,
-      }
-      ;(b.select as ReturnType<typeof vi.fn>).mockReturnValue(b)
-      ;(b.eq as ReturnType<typeof vi.fn>).mockReturnValue(b)
-      ;(b.not as ReturnType<typeof vi.fn>).mockReturnValue(b)
-      b.then = (resolve: (v: { data: unknown; error: unknown }) => void) =>
-        resolve({ data: schedules, error: null })
-      return b as {
-        select: ReturnType<typeof vi.fn>
-        eq: ReturnType<typeof vi.fn>
-        not: ReturnType<typeof vi.fn>
-      }
-    })(),
-    updateBuilder: {
-      update: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      single: vi.fn().mockResolvedValue({
-        data: { ...asset, disposed_at: '2026-05-26' },
-        error: null,
-      }),
-    },
-  }
-  let calls = 0
-  const supabase = {
-    from: vi.fn((table: string) => {
-      calls++
-      if (table === 'depreciation_schedules') return builders.schedulesBuilder
-      return calls === 1 ? builders.getBuilder : builders.updateBuilder
-    }),
-  }
-  return { supabase, builders } as const
-}
-
 async function captureLines(asset: Asset, schedules: Array<{ planned_depreciation: number }>, input: Parameters<typeof disposeAsset>[4]): Promise<{ lines: CapturedLine[]; updateArgs: Record<string, unknown> }> {
   const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
   vi.mocked(commitAssetDisposal).mockClear()
   const { supabase } = makeSupabaseForDispose(asset, schedules)
   await disposeAsset(
-    supabase as unknown as Parameters<typeof disposeAsset>[0],
+    supabase,
     'co',
     'u',
     'asset-1',
@@ -222,7 +177,7 @@ describe('disposeAsset — VAT on proceeds', () => {
     vi.mocked(commitAssetDisposal).mockClear()
     const { supabase } = makeSupabaseForDispose(makeAsset(), [{ planned_depreciation: 40_000 }])
     await expect(
-      disposeAsset(supabase as unknown as Parameters<typeof disposeAsset>[0], 'co', 'u', 'asset-1', {
+      disposeAsset(supabase, 'co', 'u', 'asset-1', {
         disposed_at: '2026-05-26',
         disposed_proceeds: 100_000,
         proceeds_vat: 20_000,
@@ -236,7 +191,7 @@ describe('disposeAsset — VAT on proceeds', () => {
     vi.mocked(commitAssetDisposal).mockClear()
     const { supabase } = makeSupabaseForDispose(makeAsset(), [{ planned_depreciation: 40_000 }])
     await expect(
-      disposeAsset(supabase as unknown as Parameters<typeof disposeAsset>[0], 'co', 'u', 'asset-1', {
+      disposeAsset(supabase, 'co', 'u', 'asset-1', {
         disposed_at: '2026-05-26',
         disposed_proceeds: 80_000,
         proceeds_vat: 5_000,

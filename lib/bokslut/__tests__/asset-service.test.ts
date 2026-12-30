@@ -1,3 +1,4 @@
+import { makeSupabaseForDispose } from '@/lib/bokslut/assets/__tests__/depreciation-fixture'
 import { describe, it, expect, vi } from 'vitest'
 import { DEFAULT_ACCOUNTS_BY_CATEGORY, disposeAsset } from '../assets/asset-service'
 import type { Asset } from '@/types'
@@ -77,53 +78,6 @@ describe('disposeAsset — gain/loss account selection', () => {
     }
   }
 
-  function makeSupabaseForDispose(asset: Asset, schedules: Array<{ planned_depreciation: number }>) {
-    // Three from() calls happen inside disposeAsset:
-    //   1. getAsset (.maybeSingle on 'assets')
-    //   2. sumPostedDepreciation (.then on 'depreciation_schedules' — server-derived
-    //      accumulated_depreciation; replaces the previously client-supplied value)
-    //   3. update (.single on 'assets', returning the disposed row)
-    const builders = {
-      getBuilder: {
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({ data: asset, error: null }),
-      },
-      schedulesBuilder: (() => {
-        const b: Record<string, unknown> = {
-          select: vi.fn(),
-          eq: vi.fn(),
-          not: vi.fn(),
-          then: undefined,
-        }
-        ;(b.select as ReturnType<typeof vi.fn>).mockReturnValue(b)
-        ;(b.eq as ReturnType<typeof vi.fn>).mockReturnValue(b)
-        ;(b.not as ReturnType<typeof vi.fn>).mockReturnValue(b)
-        b.then = (resolve: (v: { data: unknown; error: unknown }) => void) =>
-          resolve({ data: schedules, error: null })
-        return b as { select: ReturnType<typeof vi.fn>; eq: ReturnType<typeof vi.fn>; not: ReturnType<typeof vi.fn> }
-      })(),
-      updateBuilder: {
-        update: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        select: vi.fn().mockReturnThis(),
-        single: vi.fn().mockResolvedValue({
-          data: { ...asset, disposed_at: '2025-06-30', disposed_proceeds: 50_000 },
-          error: null,
-        }),
-      },
-    }
-    let calls = 0
-    const supabase = {
-      from: vi.fn((table: string) => {
-        calls++
-        if (table === 'depreciation_schedules') return builders.schedulesBuilder
-        return calls === 1 ? builders.getBuilder : builders.updateBuilder
-      }),
-    }
-    return { supabase, builders } as const
-  }
-
   it('uses 3973 / 7973 for tangible asset disposal (equipment)', async () => {
     const { commitAssetDisposal } = await import('@/lib/bokslut/assets/commit-asset-disposal')
     vi.mocked(commitAssetDisposal).mockClear()
@@ -135,7 +89,7 @@ describe('disposeAsset — gain/loss account selection', () => {
     ])
 
     await disposeAsset(
-      supabase as unknown as Parameters<typeof disposeAsset>[0],
+      supabase,
       'co',
       'u',
       'asset-1',
@@ -169,7 +123,7 @@ describe('disposeAsset — gain/loss account selection', () => {
     const { supabase } = makeSupabaseForDispose(asset, [{ planned_depreciation: 50_000 }])
 
     await disposeAsset(
-      supabase as unknown as Parameters<typeof disposeAsset>[0],
+      supabase,
       'co',
       'u',
       'asset-1',
@@ -202,7 +156,7 @@ describe('disposeAsset — gain/loss account selection', () => {
     const { supabase } = makeSupabaseForDispose(asset, [{ planned_depreciation: 500_000 }])
 
     await disposeAsset(
-      supabase as unknown as Parameters<typeof disposeAsset>[0],
+      supabase,
       'co',
       'u',
       'asset-1',
@@ -234,7 +188,7 @@ describe('disposeAsset — gain/loss account selection', () => {
     const { supabase } = makeSupabaseForDispose(asset, [{ planned_depreciation: 20_000 }])
 
     await disposeAsset(
-      supabase as unknown as Parameters<typeof disposeAsset>[0],
+      supabase,
       'co',
       'u',
       'asset-1',
@@ -263,7 +217,7 @@ describe('disposeAsset — gain/loss account selection', () => {
     const { supabase } = makeSupabaseForDispose(asset, [{ planned_depreciation: 30_000 }])
 
     await disposeAsset(
-      supabase as unknown as Parameters<typeof disposeAsset>[0],
+      supabase,
       'co',
       'u',
       'asset-1',
