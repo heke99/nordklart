@@ -6,24 +6,26 @@ import assert from 'node:assert/strict'
 import { origin, sql } from './local.mjs'
 
 const names = ['Testbolag A', ...Array.from({ length: 99 }, (_, i) => 'Testkund ' + (i + 1))]
-async function check(browser, width, actor, client, ready) {
+async function check(browser, width, actor, client, ready, round) {
   const mobile = width === 390
   const email = 'labconsultant' + actor + '@audit.example.org'
   const active = () => sql(`select c.name from public.user_preferences p join auth.users u on u.id=p.user_id
     join public.companies c on c.id=p.active_company_id where u.email='${email}'`)
   const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: mobile, serviceWorkers: 'block' })
   page.setDefaultTimeout(45000)
-  await page.route('**/*', route => {
-    const target = new URL(route.request().url())
-    return [origin, process.env.NEXT_PUBLIC_SUPABASE_URL].includes(target.origin) ? route.continue() : route.abort()
-  })
   try {
     await page.goto(origin + '/login?next=/agency/clients')
     await page.locator('[name=email]').fill(email)
     await page.locator('[name=password]').fill(process.env.NKPW)
     await page.locator('form button[type=submit]').last().click()
     await page.waitForURL(u => u.pathname !== '/login', { waitUntil: 'domcontentloaded' })
-    for (const name of [client, 'Testbolag A']) {
+    const targets = round
+      ? Array.from({ length: 99 }, (_, i) => names[1 + (names.indexOf(client) - 1 + 31 * (round - 1) + (mobile ? 98 : 1) * i) % 99])
+      : [client]
+    targets.push('Testbolag A')
+    assert.equal(new Set(targets).size, targets.length)
+    for (const [index, name] of targets.entries()) {
+      const returning = performance.now()
       if (new URL(page.url()).pathname !== '/agency/clients') {
         await page.goto(origin + '/agency/clients', { waitUntil: 'domcontentloaded' })
       }
@@ -33,7 +35,8 @@ async function check(browser, width, actor, client, ready) {
       assert.deepEqual(labels, names.map(n => 'Öppna ' + n).sort())
       const button = page.getByRole('button', { name: 'Öppna ' + name, exact: true })
       await button.scrollIntoViewIfNeeded()
-      if (name === client) await ready()
+      const returnMs = Math.round(performance.now() - returning)
+      if (!index) await ready()
       const start = performance.now()
       let navigations = 0
       const record = request => {
@@ -43,12 +46,13 @@ async function check(browser, width, actor, client, ready) {
       if (mobile) await button.tap()
       else await button.click()
       await page.waitForURL(u => u.pathname === '/app', { waitUntil: 'domcontentloaded', timeout: 90000 })
-      assert.equal(active(), name)
       if (mobile) await page.getByRole('button', { name: 'Öppna meny' }).tap()
       await page.locator('aside:visible button:visible').filter({ has: page.getByText(name, { exact: true }) }).first().waitFor()
+      const elapsed = Math.round(performance.now() - start)
+      assert.equal(active(), name)
       page.off('request', record)
       assert.equal(navigations, 1)
-      console.log(width, name, 'OK', Math.round(performance.now()-start), 'ms')
+      console.log(JSON.stringify({ round, width, name, elapsed, returnMs: index ? returnMs : null, navigations }))
     }
   } finally {
     await page.close()
@@ -56,8 +60,14 @@ async function check(browser, width, actor, client, ready) {
 }
 // Wait for both browsers before starting optional simultaneous list reads.
 // The browsers use accounts 248 and 249, separate from the 248 list readers.
-export async function runSwitchTest(load = async () => {}) {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
+export async function runSwitchTest(load = async () => {}, round = 0) {
+  // Reject off-host connections without turning off Chromium's HTTP cache.
+  assert.equal(new URL(origin).hostname, '127.0.0.1')
+  assert.equal(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname, '127.0.0.1')
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' },
+  })
   const gate = Promise.withResolvers()
   let waiting = 0
   let traffic
@@ -71,7 +81,7 @@ export async function runSwitchTest(load = async () => {}) {
   }
   async function actor(...args) {
     try {
-      await check(browser, ...args, ready)
+      await check(browser, ...args, ready, round)
     } catch (error) {
       // Release a waiting peer if a browser never reaches the barrier.
       gate.resolve()
@@ -88,4 +98,8 @@ export async function runSwitchTest(load = async () => {}) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await runSwitchTest()
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes('--all')) {
+    for (const round of [1, 2, 3]) await runSwitchTest(undefined, round)
+  } else await runSwitchTest()
+}
