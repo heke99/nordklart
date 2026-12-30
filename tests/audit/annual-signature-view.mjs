@@ -45,6 +45,14 @@ const bundle = await build({
         if(opts?.method === 'PATCH') return Response.json({data:{...signed, ...window.changes}})
         return Response.json({data:[{...signed, ...window.changes}]})
       }
+      if (url.includes('/approve')) {
+        return Response.json({message:'Beslut sparat',data:{request_id:'abc',status:'failed'}},{status:409})
+      }
+      if (url.includes('/reopen') && opts?.method === 'POST') {
+        return window.allowRequest
+          ? Response.json({data:{status:'requested',id:'abc',reason:'Prov begäran',designated_approver_name:'Hanna'}},{status:201})
+          : Response.json({message:'Konflikt'},{status:409})
+      }
       if(url.includes('/reopen')) return Response.json({data:[]})
       return Response.json({data:validData()})
     }
@@ -95,4 +103,31 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log('F140 annual report signature UI passed:',cases.length)
+
+  // An HTTP conflict alone must never acknowledge a new reopen request.
+  const page = await browser.newPage()
+  page.setDefaultTimeout(15000)
+  page.on('pageerror', err => { throw err })
+  await page.route('**/*', route => route.abort())
+  await page.setContent('<main></main>')
+  await page.addScriptTag({ content: bundle.outputFiles[0].text })
+  await page.fill('#reopen-reason', 'Kontrollera år')
+  await page.fill('#reopen-changes', 'Ny post')
+  await page.fill('#reopen-approver', 'Hanna')
+  const submit = page.getByText('Skapa återöppningsbegäran')
+  await submit.click()
+  await page.waitForFunction(() => window.messages.length === 1)
+  assert.equal(await page.inputValue('#reopen-reason'), 'Kontrollera år')
+  assert.equal(await page.inputValue('#reopen-changes'), 'Ny post')
+  assert.equal(await page.inputValue('#reopen-approver'), 'Hanna')
+  assert.equal(await page.evaluate(() => window.messages[0]), 'Återöppningsbegäran kunde inte bekräftas')
+  await page.evaluate(() => { window.allowRequest = true })
+  await submit.click()
+  const approval = page.getByText('Godkänn och återöppna')
+  await approval.click()
+  await page.getByText('Beslut sparat').waitFor()
+  assert.equal(await approval.count(), 0)
+  assert.equal(await page.inputValue('#reopen-reason'), '')
+  await page.close()
+  console.log('Å2 unconfirmed request, retry and failed approval passed')
 } finally { await browser.close() }
