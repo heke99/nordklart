@@ -241,6 +241,34 @@ describe('POST /api/billing/checkout — base plans', () => {
     canManageBillingMock.mockResolvedValue(true)
   })
 
+  it.each([
+    { days: 0, prior: false, expected: 0 },
+    { days: 7, prior: false, expected: 7 },
+    { days: 7, prior: true, expected: 0 },
+    { days: 731, prior: false, expected: null },
+  ])('uses the selected version trial of $days days, prior=$prior', async ({ days, prior, expected }) => {
+    const { createStripeCheckoutSession } = await import('@/lib/billing/stripe')
+    enqueueService({ data: { ...baseVersion, trial_days: days }, error: null })
+    enqueueService({ data: { ...plan, code: 'company_start', is_public: true, audience_type: 'company', trial_days: 14 }, error: null })
+    enqueueService({ data: baseProduct, error: null })
+    enqueueService({ data: null, error: null }) // no agency
+    enqueueService({ data: null, error: null }) // no current base
+    enqueueService({ data: { stripe_customer_id: 'cus_1' }, error: null })
+    enqueueService({ data: null, error: null }) // no open session
+    if (days > 0) enqueueService({ data: prior ? { id: 'old' } : null, error: null })
+    enqueueService({ data: null, error: null }) // insert
+    enqueueService({ data: null, error: null }) // persist
+
+    const response = await POST(checkoutRequest({ planVersionId: VERSION_ID }))
+    if (expected === null) {
+      expect(response.status).toBe(409)
+      expect(createStripeCheckoutSession).not.toHaveBeenCalled()
+    } else {
+      expect(response.status).toBe(200)
+      expect(createStripeCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ trialPeriodDays: expected }))
+    }
+  })
+
   it('refuses a plan that is not public', async () => {
     enqueueService({ data: baseVersion, error: null })
     enqueueService({ data: { ...plan, code: 'company_secret', is_public: false, audience_type: 'company', trial_days: 0 }, error: null })

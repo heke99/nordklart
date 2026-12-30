@@ -213,6 +213,9 @@ export async function createPricePlanAction(formData: FormData) {
   const price = numberValue(formData, 'price_excl_vat', 0)!
   const vatRate = numberValue(formData, 'vat_rate', 25)!
   const trialDays = numberValue(formData, 'trial_days', 0)!
+  if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 730) {
+    redirectWith('error', 'Provtiden måste vara ett heltal mellan 0 och 730 dagar.')
+  }
   const includedClients = numberValue(formData, 'monthly_included_clients')
   const graceDays = numberValue(formData, 'grace_days', 7)!
   if (graceDays < 0 || graceDays > 90) redirectWith('error', 'Grace-perioden måste vara mellan 0 och 90 dagar.')
@@ -225,7 +228,7 @@ export async function createPricePlanAction(formData: FormData) {
     p_description: description,
     p_billing_interval: billingInterval,
     p_currency: currency,
-    p_trial_days: Math.round(trialDays),
+    p_trial_days: trialDays,
     p_monthly_included_clients: includedClients === null ? null : Math.round(includedClients),
     p_sort_order: 100,
   })
@@ -238,7 +241,7 @@ export async function createPricePlanAction(formData: FormData) {
     p_vat_rate: vatRate,
     p_currency: currency,
     p_billing_interval: billingInterval,
-    p_trial_days: Math.round(trialDays),
+    p_trial_days: trialDays,
     p_monthly_included_clients: includedClients === null ? null : Math.round(includedClients),
     p_effective_from: new Date().toISOString(),
     p_metadata: { created_via: 'platform_pricing_console' },
@@ -269,6 +272,9 @@ export async function createPlanVersionAction(formData: FormData) {
   const interval = text(formData, 'billing_interval', true)!
   const currency = (text(formData, 'currency') || 'SEK').toUpperCase()
   const trialDays = numberValue(formData, 'trial_days', 0)!
+  if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 730) {
+    redirectWith('error', 'Provtiden måste vara ett heltal mellan 0 och 730 dagar.')
+  }
   const includedClients = numberValue(formData, 'monthly_included_clients')
   const graceDays = numberValue(formData, 'grace_days', 7)!
   if (graceDays < 0 || graceDays > 90) redirectWith('error', 'Grace-perioden måste vara mellan 0 och 90 dagar.')
@@ -280,7 +286,7 @@ export async function createPlanVersionAction(formData: FormData) {
     p_vat_rate: vatRate,
     p_currency: currency,
     p_billing_interval: interval,
-    p_trial_days: Math.round(trialDays),
+    p_trial_days: trialDays,
     p_monthly_included_clients: includedClients === null ? null : Math.round(includedClients),
     p_effective_from: effectiveFrom,
     p_metadata: { created_via: 'platform_pricing_console' },

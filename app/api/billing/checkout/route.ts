@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   const service = createServiceClient()
   const { data: version, error: versionError } = await service
     .from('platform_plan_versions')
-    .select('id, plan_id, status, price_excl_vat, currency, billing_interval, stripe_price_id')
+    .select('id, plan_id, status, price_excl_vat, currency, billing_interval, stripe_price_id, trial_days')
     .eq('id', parsed.data.planVersionId)
     .eq('status', 'active')
     .maybeSingle()
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
 
   const { data: plan, error: planError } = await service
     .from('platform_price_plans')
-    .select('id, code, name, product_id, status, is_public, audience_type, trial_days')
+    .select('id, code, name, product_id, status, is_public, audience_type')
     .eq('id', version.plan_id)
     .maybeSingle()
   if (planError || !plan || plan.status !== 'active') return jsonError('Planen är inte tillgänglig.', 409)
@@ -105,6 +105,12 @@ export async function POST(request: Request) {
     if (plan.is_public !== true || (plan.audience_type !== buyerAudience && plan.audience_type !== 'both')) {
       return jsonError('Planen är inte tillgänglig för det här företaget.', 409)
     }
+  }
+
+  // Trial terms belong to the purchased version. A catalog default can
+  // differ after publication and must never override an explicit zero.
+  if (checkoutKind === 'subscription' && (!Number.isInteger(version.trial_days) || version.trial_days < 0 || version.trial_days > 730)) {
+    return jsonError('Planversionens provtid är ogiltig. Kontakta Nordklart.', 409)
   }
 
   let parentSubscriptionId: string | null = null
@@ -287,7 +293,7 @@ export async function POST(request: Request) {
   // A trial is offered once per company: not to someone who already had a
   // base subscription.
   let trialPeriodDays = 0
-  if (checkoutKind === 'subscription' && Number(plan.trial_days) > 0) {
+  if (checkoutKind === 'subscription' && version.trial_days > 0) {
     const { data: priorBase, error: priorBaseError } = await service
       .from('company_subscriptions')
       .select('id')
@@ -295,7 +301,7 @@ export async function POST(request: Request) {
       .limit(1)
       .maybeSingle()
     if (priorBaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
-    if (!priorBase) trialPeriodDays = Math.min(Number(plan.trial_days), 730)
+    if (!priorBase) trialPeriodDays = version.trial_days
   }
 
   const checkoutId = crypto.randomUUID()
