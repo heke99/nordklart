@@ -1,3 +1,4 @@
+import { reopenFailureMessage } from '../../feedback'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -33,13 +34,19 @@ export const POST = withRouteContext(
         requireWrite: true,
       })
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
-      const { data: reopenRequest } = await supabase
+      const { data: reopenRequest, error: lookupError } = await supabase
         .from('fiscal_period_reopen_requests')
         .select('id, company_id, fiscal_period_id, status')
         .eq('id', reopenRequestId)
         .eq('company_id', companyId)
         .eq('fiscal_period_id', id)
         .maybeSingle()
+      if (lookupError) {
+        return errorResponseFromCode('DATABASE_QUERY_FAILED', log, {
+          requestId, status: 503, reason: lookupError.message,
+          messageSv: 'Begäran kunde inte läsas. Försök igen om en stund.',
+        })
+      }
       if (!reopenRequest) return errorResponseFromCode('NOT_FOUND', log, { requestId })
       if (reopenRequest.status !== 'requested') {
         return errorResponseFromCode('YEAR_END_REOPEN_REQUEST_NOT_PENDING', log, { requestId })
@@ -54,12 +61,22 @@ export const POST = withRouteContext(
       }
       if (error) throw error
       const result = data as {
+        request_id?: string
         status?: string
         error_code?: string
         error_message?: string
       } | null
-      if (result?.status === 'blocked' || result?.status === 'failed') {
-        return NextResponse.json({ data: result }, { status: 409 })
+      if (result?.request_id !== reopenRequestId || !['blocked', 'failed', 'reopened'].includes(result.status ?? '')) {
+        return errorResponseFromCode('INTERNAL_ERROR', log, {
+          requestId, status: 502,
+          messageSv: 'Återöppningen kunde inte bekräftas. Uppdatera sidan och kontrollera beslutet.',
+        })
+      }
+      if (result.status === 'blocked' || result.status === 'failed') {
+        const message = reopenFailureMessage(result.status, result.error_message)
+        return NextResponse.json({
+          data: { ...result, error_message: message }, message, request_id: requestId,
+        }, { status: 409 })
       }
       return NextResponse.json({ data: result })
     } catch (error) {

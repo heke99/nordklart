@@ -1,3 +1,4 @@
+import { overviewCells } from './overview'
 import { unnotedSubsequentEvent } from './disclosure-checks'
 import { labelWithNotes } from './note-references'
 import { annualPdfDates, signatureCaption } from './annual-deadlines'
@@ -309,11 +310,7 @@ export function ArsredovisningPDF({
         {data.forvaltningsberattelse.flerarsoversikt.map((row) => (
           <View key={row.year} style={styles.tableRow}>
             <Text style={styles.colLabel}>{clean(row.year)}</Text>
-            <Text style={styles.colAmount}>{row.data_missing ? 'Saknas' : fmt(row.net_revenue)}</Text>
-            <Text style={styles.colAmount}>{row.data_missing ? 'Saknas' : fmt(row.result_after_financial)}</Text>
-            <Text style={styles.colAmount}>
-              {row.data_missing ? 'Saknas' : row.soliditet_pct === null ? '—' : row.soliditet_pct.toFixed(1)}
-            </Text>
+            {overviewCells(row).map((value, i) => <Text key={i} style={styles.colAmount}>{value}</Text>)}
           </View>
         ))}
 

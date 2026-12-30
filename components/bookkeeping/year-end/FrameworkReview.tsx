@@ -40,6 +40,14 @@ export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = 
             delete next.groupConsolidated
             delete next.preparesGroupAccounts
           }
+          // ÅRL 1:3 uses different turnover and balance thresholds before
+          // and after eliminations. Preserve headcounts and the separate
+          // ABL audit figures, never reinterpret old amounts on a new basis.
+          if (field === 'groupConsolidated' && next.groupConsolidated !== value.groupConsolidated) {
+            for (const year of ['groupPrevious', 'groupPenultimate'] as const) {
+              if (value[year]) next[year] = { employees: value[year].employees }
+            }
+          }
           if (next.groupHistory !== 'established') {
             delete next.groupPenultimate
             delete next.auditGroupPenultimate
@@ -53,7 +61,7 @@ export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = 
         <option value="">Ej angivet</option>
         {Object.entries(choices).map(([v,text]) => (
           <option key={v} value={v} disabled={field === 'history' &&
-            ((hasPrior && v === 'first') || (hasTwoPrior && v === 'second'))}>{text}</option>
+            (((hasPrior || hasTwoPrior) && v === 'first') || (hasTwoPrior && v === 'second'))}>{text}</option>
         ))}
       </select>
     </label>
@@ -90,7 +98,7 @@ export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = 
       {history}
       {select('regulatedMarket','Handlas företagets värdepapper på en reglerad eller motsvarande marknad?')}
       {select('specialRegulated','Gäller särskilda redovisningsregler, exempelvis för bank eller försäkring?')}
-      {select('groupRole','Koncernroll',{standalone:'Fristående bolag',parent:'Moderföretag',subsidiary:'Dotterföretag'})}
+      {select('groupRole','Koncernroll',{standalone:'Fristående bolag',parent:'Moderföretag, även i en underkoncern',subsidiary:'Dotterföretag som inte är moderföretag'})}
       {value.history && value.history !== 'first' && figures('previous','Föregående räkenskapsår')}
       {value.history === 'established' && figures('penultimate','Året dessförinnan')}
       {parent && <>
@@ -98,7 +106,15 @@ export function FrameworkReview({ value, onChange, framework = 'k2', hasPrior = 
         {select('groupRegulatedMarket','Finns ett koncernföretag på reglerad marknad?')}
         {select('groupSpecialRegulated','Finns särskilt reglerade koncernföretag?')}
         {select('preparesGroupAccounts','Upprättar bolaget koncernredovisning?')}
-        {select('groupConsolidated','Har koncerninterna poster eliminerats i beloppen nedan?')}
+        {select('groupConsolidated','Har koncerninterna poster eliminerats i koncernens jämförelsetal?')}
+        {value.groupHistory && value.groupHistory !== 'first' && (
+          <div className="space-y-1">
+            <p>Enligt 1 kap. 3 § årsredovisningslagen är gränserna för balansomslutning och nettoomsättning
+              40 respektive 80 miljoner kronor efter eliminering och 48 respektive 96 miljoner kronor utan eliminering.</p>
+            <p>Om du byter metod behöver du fylla i koncernens belopp igen. Revisionsprövningen enligt 9 kap. 1 §
+              aktiebolagslagen använder alltid separata belopp efter eliminering.</p>
+          </div>
+        )}
         {value.groupHistory && value.groupHistory !== 'first' && figures('groupPrevious','Koncernen föregående år')}
         {value.groupHistory === 'established' && figures('groupPenultimate','Koncernen året dessförinnan')}
         {value.groupHistory && value.groupHistory !== 'first' && figures('auditGroupPrevious','Revisionsprövning efter eliminering föregående år')}

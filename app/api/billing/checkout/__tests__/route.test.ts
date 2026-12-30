@@ -568,8 +568,8 @@ describe('POST /api/billing/checkout — base plans', () => {
     { status: 'trialing', trial: null, period: 0, open: false },
     { status: 'trialing', trial: -1, period: null, open: false },
     { status: 'trialing', trial: null, period: null, open: true },
-    { status: 'trialing', trial: 1, period: null, open: true },
-    { status: 'active', trial: -1, period: 1, open: true },
+    { status: 'trialing', trial: 1800000, period: null, open: true },
+    { status: 'active', trial: -1, period: 1801000, open: true },
     { status: 'active', trial: null, period: -1, open: false },
     { status: 'active', trial: null, period: 2, starts: 1, open: false },
   ])('Å1 validates the add-on time window before Stripe or a reservation %#', async ({ status, trial, period, starts, open }) => {
@@ -587,6 +587,10 @@ describe('POST /api/billing/checkout — base plans', () => {
         baseVersion, { ...plan, code: 'bankgiro' }, { ...baseProduct, product_type: 'addon' },
         parent, { stripe_customer_id: 'cus_1' }, null, null, null,
       ]) enqueueService({ data, error: null })
+      if (open) vi.mocked(stripe.createStripeCheckoutSession).mockResolvedValueOnce({
+        id: 'cs_1', customer: 'cus_1', subscription: null, status: 'open', url: 'https://stripe.test/session',
+        expires_at: (now + (period ?? trial ?? 86400000)) / 1000,
+      })
       const { response, insert } = await checkoutWithWrites({ planVersionId: VERSION_ID })
       expect(response.status).toBe(open ? 200 : 409)
       if (open) {
@@ -701,7 +705,7 @@ describe('POST /api/billing/checkout — base plans', () => {
       vi.setSystemTime(now)
       const parent = {
         id: 'existing', status: 'active', starts_at: new Date(now - 1000).toISOString(),
-        trial_ends_at: null, current_period_end: new Date(now + 15 * 60 * 1000).toISOString(),
+        trial_ends_at: null, current_period_end: new Date(now + 35 * 60 * 1000).toISOString(),
       }
       const enqueue = () => {
         for (const data of [
@@ -712,20 +716,24 @@ describe('POST /api/billing/checkout — base plans', () => {
       enqueue()
       for (let i = 0; i < 3; i++) enqueueService({ data: null })
       if (status === 'created') vi.mocked(stripe.createStripeCheckoutSession).mockRejectedValueOnce(Error('lost response'))
+      else vi.mocked(stripe.createStripeCheckoutSession).mockResolvedValueOnce({
+        id: 'cs_1', customer: 'cus_1', subscription: null, status: 'open', url: 'https://stripe.test/session',
+        expires_at: now / 1000 + 35 * 60,
+      })
       const first = await checkoutWithWrites({ planVersionId: VERSION_ID })
       expect(first.response.status).toBe(status === 'created' ? 502 : 200)
       const reservation = first.insert.mock.calls[0][0]
       expect(stripe.createStripeCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
-        idempotencyKey: `nordklart-checkout-${reservation.id}`, addonPeriodEnd: now + 15 * 60 * 1000,
+        idempotencyKey: `nordklart-checkout-${reservation.id}`, addonPeriodEnd: now + 35 * 60 * 1000,
       }))
-      vi.setSystemTime(now + 5 * 60 * 1000)
+      vi.setSystemTime(now + 34 * 60 * 1000)
       resetService()
       enqueue()
       enqueueService({ data: { ...reservation, status, updated_at: new Date(now).toISOString(),
         stripe_checkout_session_id: status === 'created' ? null : 'cs_1' } })
       enqueueService({ data: { id: reservation.id } })
       vi.mocked(stripe.reconcileCheckout).mockReset().mockResolvedValueOnce({
-        id: 'cs_1', status: 'open', url: 'https://stripe.test/session',
+        id: 'cs_1', status: 'open', url: 'https://stripe.test/session', expiresAt: now + 35 * 60 * 1000,
       })
       const retry = await checkoutWithWrites({ planVersionId: VERSION_ID })
       expect(retry.response.status).toBe(200)
@@ -739,6 +747,108 @@ describe('POST /api/billing/checkout — base plans', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it.each([
+    { trial: null, period: 1 }, { trial: 1, period: null }, { trial: 15 * 60_000, period: 3600_000 },
+    { trial: 3600_000, period: 1799_999 }, { trial: null, period: 1799_000, noCustomer: true },
+  ])('Å1 stops only a new link that cannot expire before the end %#', async ({ trial, period, noCustomer }) => {
+    const stripe = await import('@/lib/billing/stripe')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const now = Date.parse('2026-06-15T12:00:00Z')
+      vi.setSystemTime(now)
+      const parent = {
+        id: 'base', status: trial ? 'trialing' : 'active', starts_at: new Date(now - 1000).toISOString(),
+        current_period_end: period && new Date(now + period).toISOString(),
+        trial_ends_at: trial && new Date(now + trial).toISOString(),
+      }
+      for (const data of [
+        baseVersion, { ...plan, code: 'bankgiro' }, { ...baseProduct, product_type: 'addon' },
+        parent, noCustomer ? null : { stripe_customer_id: 'cus_1' }, null, null, null,
+      ]) enqueueService({ data })
+      const { response, insert } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+      expect(response.status).toBe(409)
+      expect((await response.json()).error).toMatch(/30 minuter.*nästa.*period/i)
+      expect(insert).not.toHaveBeenCalled()
+      expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+      expect(stripe.createStripeCustomer).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers() }
+  })
+
+  it.each(['overlong', 'unknown', 'renewed', 'expired', 'payment-race', 'ended'])(
+    'KÖP-6 handles a previous link with one minute remaining (%s)', async scenario => {
+      const stripe = await import('@/lib/billing/stripe')
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        const now = Date.parse('2026-06-15T12:00:00Z')
+        vi.setSystemTime(now)
+        const parent = { id: 'base', company_id: 'company-1', status: 'active', starts_at: new Date(now - 1000).toISOString(),
+          current_period_end: new Date(now + 60000).toISOString(), trial_ends_at: null }
+        const profile = { stripe_customer_id: 'cus_1' }
+        const pending = {
+          id: 'reservation', company_id: parent.company_id, status: 'open', updated_at: parent.starts_at,
+          checkout_kind: 'addon', plan_version_id: VERSION_ID, fiscal_period_id: null, parent_subscription_id: parent.id,
+          stripe_customer_id: profile.stripe_customer_id, stripe_checkout_session_id: 'cs_1', created_by: 'user-1',
+          amount_excl_vat: 199, currency: 'SEK',
+        }
+        const refreshed = scenario === 'renewed' ? { ...parent, current_period_end: new Date(now + 86400000).toISOString() } : parent
+        for (const data of [
+          baseVersion, { ...plan, code: 'bankgiro' }, { ...baseProduct, product_type: 'addon' },
+          parent, profile, pending, pending, profile, refreshed, { id: pending.id },
+        ]) enqueueService({ data })
+        const prior = {
+          id: 'cs_1', status: 'open' as const, url: 'https://stripe.test/session',
+          expiresAt: scenario === 'unknown' ? undefined : scenario === 'ended' ? now : now + 61000,
+        }
+        const reconcile = vi.mocked(stripe.reconcileCheckout).mockReset()
+        reconcile.mockResolvedValueOnce(scenario === 'expired' ? { id: 'cs_1', status: 'expired' } : prior)
+        reconcile.mockResolvedValueOnce(scenario === 'payment-race' ? null : prior)
+        const expire = vi.mocked(stripe.expireStripeCheckoutSession)
+        let outcome!: Awaited<ReturnType<typeof checkoutWithWrites>>
+        await expire.withImplementation(async () => ({
+          id: 'cs_1', status: 'expired', url: null, payment_status: 'unpaid', customer: 'cus_1', subscription: null,
+        }), async () => { outcome = await checkoutWithWrites({ planVersionId: VERSION_ID }) })
+        const body = await outcome.response.json()
+        expect(outcome.response.status).toBe(409)
+        expect(body.url).toBeUndefined()
+        expect(outcome.insert).not.toHaveBeenCalled()
+        expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+        if (scenario === 'overlong') {
+          expect(expire).toHaveBeenCalledExactlyOnceWith('cs_1')
+          expect(outcome.update).toHaveBeenCalledWith({ status: 'expired', stripe_checkout_session_id: 'cs_1' })
+          expect(body.error).toMatch(/nästa.*period/i)
+        } else expect(expire).not.toHaveBeenCalled()
+        if (scenario === 'expired') expect(body.error).toMatch(/nästa.*period/i)
+        if (!['expired', 'overlong'].includes(scenario)) expect(outcome.update).not.toHaveBeenCalled()
+      } finally { vi.useRealTimers() }
+    })
+
+  it.each(['missing', 'past', 'overlong', 'valid'])('Å1 checks the returned expiry after a delayed response near 24 hours (%s)', async mode => {
+    const stripe = await import('@/lib/billing/stripe')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const now = 1800000000
+      vi.setSystemTime(now * 1000)
+      const parent = { id: 'existing', status: 'active', starts_at: new Date((now - 1) * 1000).toISOString(),
+        current_period_end: new Date((now + 86401) * 1000).toISOString(), trial_ends_at: null }
+      for (const data of [
+        baseVersion, { ...plan, code: 'bankgiro' }, { ...baseProduct, product_type: 'addon' },
+        parent, { stripe_customer_id: 'cus_1' }, null, null, null,
+      ]) enqueueService({ data })
+      vi.mocked(stripe.createStripeCheckoutSession).mockImplementationOnce(async () => {
+        vi.setSystemTime((now + 2) * 1000)
+        return {
+          id: 'cs_1', customer: 'cus_1', subscription: null, status: 'open', url: 'https://stripe.test/session',
+          expires_at: mode === 'missing' ? undefined : mode === 'past' ? now + 1 : mode === 'overlong' ? now + 86402 : now + 86400,
+        }
+      })
+      const { response } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+      expect(response.status).toBe(mode === 'valid' ? 200 : 409)
+      expect((await response.json()).url).toBe(mode === 'valid' ? 'https://stripe.test/session' : undefined)
+      expect(stripe.createStripeCheckoutSession).toHaveBeenCalledTimes(1)
+      expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers() }
   })
 
   it('Å1 rejects a subscription whose Stripe price no longer matches', async () => {

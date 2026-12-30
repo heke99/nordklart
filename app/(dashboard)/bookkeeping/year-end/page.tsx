@@ -270,6 +270,8 @@ function YearEndWizard() {
   const goToPreview = useCallback(async () => {
     if (!selectedPeriodId) return
     setPreviewLoading(true)
+    setPreview(null)
+    setExecuteError(null)
     setPreviewError(null)
     setStep('preview')
     try {
@@ -294,7 +296,7 @@ function YearEndWizard() {
   const reportPeriodName = report?.period.name
   const executeYearEnd = useCallback(async () => {
     if (!selectedPeriodId || !preview?.previewId) {
-      setExecuteError('Förhandsgranskningen saknar ett giltigt preview-ID. Skapa om förhandsgranskningen.')
+      setPreviewError('Förhandsgranskningen saknar ett giltigt preview-ID. Skapa om förhandsgranskningen.')
       setStep('preview')
       return
     }
@@ -320,11 +322,11 @@ function YearEndWizard() {
         // body.error.message is the localized Swedish message picked by
         // the structured-error registry. Do NOT interpolate raw details
         // here — they can contain DB-sourced strings (V2.3 finding).
-        setExecuteError(getYearEndApiErrorMessage(
+        const message = getYearEndApiErrorMessage(
           body,
           'Bokslutet kunde inte verkställas',
           res.status,
-        ))
+        )
         if ([
           'YE_PREVIEW_NOT_FOUND',
           'YE_PREVIEW_STALE',
@@ -334,9 +336,10 @@ function YearEndWizard() {
           'YE_ADJUSTMENTS_CHANGED',
         ].includes(body?.error?.code)) {
           setPreview(null)
-          // Return to the final editable step. Moving to preview with a cleared
-          // payload rendered an empty screen and could not generate a fresh ID.
-          setStep('dispositions')
+          setPreviewError(message)
+          setStep('preview')
+        } else {
+          setExecuteError(message)
         }
         return
       }

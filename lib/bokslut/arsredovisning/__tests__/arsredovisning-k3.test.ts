@@ -550,7 +550,7 @@ it('Å4 uses the K3 statement balances for net sales, profit after financial ite
   const pdf = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true }))
   const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
   // pdftotext can interleave the diagonal UTKAST watermark with the year.
-  expect(text).toContain('490 000 384 000 100.0')
+  expect(text).toContain('490 000 384 000 100,0')
   expect(text).toContain('Resultat efter finansiella poster 384 000')
   expect(text).toContain('Resultat före skatt 354 000')
   expect(text).toContain('Årets resultat 300 000')

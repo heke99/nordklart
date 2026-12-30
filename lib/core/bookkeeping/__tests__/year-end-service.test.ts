@@ -553,12 +553,62 @@ describe('Å2 – record a failed readiness check', () => {
       { error: { code: '55000', message: 'YE_NOT_READY', details: JSON.stringify({
         code: 'YE_NOT_READY', ...details, technical_error: 'not a control code',
       }) } },
-      { data: null, error: null },
+      { data: '11111111-1111-4111-8111-111111111111', error: null },
     ]
     await expect(executeYearEndClosing(client as never, 'company', 'user', 'period', { previewId: 'preview' }))
       .rejects.toMatchObject({ code: 'YE_NOT_READY' })
     expect(client.rpc).toHaveBeenLastCalledWith('record_year_end_failure', expect.objectContaining({
       p_technical_error: message, p_error_code: 'YE_NOT_READY', p_company_id: 'company', p_fiscal_period_id: 'period',
     }))
+  })
+})
+
+describe('Å2 – interrupted close', () => {
+  const options = { previewId: '55555555-5555-4555-8555-555555555555', correlationId: 'req-a' }
+  const offline = { code: '', message: 'TypeError: fetch failed' }
+  const run = (client: ReturnType<typeof makeClient>) =>
+    executeYearEndClosing(client as never, 'company', 'user', 'period', options)
+
+  it('distinguishes an unavailable fiscal period lookup from an absent period', async () => {
+    const client = makeClient()
+    results = [{ error: offline }, { error: { code: 'PGRST116', message: 'No rows' } }]
+    await expect(run(client)).rejects.toMatchObject({ code: 'YE_DATABASE_UNAVAILABLE', retryable: true })
+    await expect(run(client)).rejects.toMatchObject({ code: 'YE_PERIOD_NOT_FOUND' })
+    expect(client.rpc).not.toHaveBeenCalled()
+  })
+
+  it('checks the saved run after losing the close response before recording failure', async () => {
+    const client = makeClient()
+    const committed = {
+      run_id: '11111111-1111-4111-8111-111111111111',
+      closing_entry_id: '22222222-2222-4222-8222-222222222222',
+      opening_balance_entry_id: '33333333-3333-4333-8333-333333333333',
+      next_period_id: '44444444-4444-4444-8444-444444444444',
+      opening_balance_created: true, next_period_created: true, preview_id: options.previewId,
+      revaluation_entry_id: null, revaluation_reversal_entry_id: null,
+      ledger_hash: 'ledger', readiness_hash: 'readiness', adjustment_hash: 'adjustment',
+      ruleset_version: 'test', idempotent: false,
+    }
+    results = [
+      { data: makeFiscalPeriod() }, { error: offline }, { data: { result_payload: committed } },
+      { error: offline }, { error: offline }, { error: offline },
+    ]
+    await expect(run(client)).resolves.toMatchObject({
+      resultViewComplete: false, status: 'executed', runId: committed.run_id,
+    })
+    expect(client.rpc).toHaveBeenCalledTimes(1)
+    expect(client.rpc).toHaveBeenCalledWith('execute_year_end_closing', expect.anything())
+  })
+
+  it('does not claim the failure was saved without a returned run ID', async () => {
+    const client = makeClient()
+    results = [
+      { data: makeFiscalPeriod() },
+      { error: { code: '55000', message: 'YE_NOT_READY', details: '{"code":"YE_NOT_READY"}' } },
+      { data: null, error: null },
+    ]
+    await expect(run(client)).rejects.toMatchObject({
+      code: 'YE_FAILURE_RECORDING_FAILED', details: { originalCode: 'YE_NOT_READY' },
+    })
   })
 })

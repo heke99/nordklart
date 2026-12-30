@@ -1,5 +1,5 @@
 import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
-import { addonPeriodEnd, allowsAddonPurchase, validTrialDays, type AddonBasePeriod } from '@/lib/billing/trial'
+import { ADDON_SHORT_WINDOW_MESSAGE, addonPeriodEnd, addonWindowTooShort, allowsAddonPurchase, validTrialDays, type AddonBasePeriod } from '@/lib/billing/trial'
 import { assessFramework, FrameworkAssessmentSchema } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { NextResponse } from 'next/server'
@@ -138,6 +138,7 @@ export async function POST(request: Request) {
   }
 
   let addonBase: (AddonBasePeriod & { id: string }) | null = null
+  const shortWindow = () => jsonError(ADDON_SHORT_WINDOW_MESSAGE, 409)
   const addonUnavailable = () => jsonError('Ett aktivt basabonnemang krävs innan ett tillägg kan beställas. Kontrollera abonnemangsperioden eller kontakta Nordklart.', 409)
   const priceMatches = () => stripePriceMatchesPlan({
     priceId: version.stripe_price_id,
@@ -152,7 +153,7 @@ export async function POST(request: Request) {
   })
   // The buyer may already have the URL. A local timeout or period boundary
   // is never enough to release a reservation or infer a failed payment.
-  const closeEndedAddon = async (expectedId?: string) => {
+  const closeInvalidAddon = async (expectedId?: string) => {
     const pending = () => jsonError('Kontrollera status för den tidigare tilläggsbetalningen med Nordklart innan du beställer igen.', 409)
     try {
       const { data: row, error } = await service.from('billing_checkout_sessions')
@@ -160,7 +161,7 @@ export async function POST(request: Request) {
         .eq('company_id', companyId).eq('created_by', user.id).eq('checkout_kind', 'addon')
         .eq('plan_version_id', version.id).is('fiscal_period_id', null).in('status', ['created', 'open']).maybeSingle()
       if (error) return pending()
-      if (!row) return addonUnavailable()
+      if (!row) return expectedId ? pending() : addonUnavailable()
       if (!row.id || (expectedId && row.id !== expectedId) || !row.updated_at || row.company_id !== companyId || row.created_by !== user.id ||
           !['created', 'open'].includes(row.status) || row.checkout_kind !== 'addon' ||
           row.plan_version_id !== version.id || row.fiscal_period_id !== null ||
@@ -186,9 +187,11 @@ export async function POST(request: Request) {
         .select('id,company_id,status,starts_at,current_period_end,trial_ends_at')
         .eq('company_id', companyId).eq('id', row.parent_subscription_id).maybeSingle()
       if (parentError || parent?.company_id !== companyId || parent.id !== row.parent_subscription_id) return pending()
+      const end = addonPeriodEnd(parent)
       if (prior.status === 'open') {
-        const end = addonPeriodEnd(parent)
-        if (!['expired', 'cancelled'].includes(parent.status) && !(end != null && end <= Date.now())) return pending()
+        const overlong = end != null && prior.expiresAt != null && prior.expiresAt > end
+        const ended = ['expired', 'cancelled'].includes(parent.status) || (end != null && end <= Date.now())
+        if (!ended && !overlong) return pending()
         const result = await expireStripeCheckoutSession(prior.id)
         if (result.id !== prior.id || result.status !== 'expired' || result.payment_status !== 'unpaid' ||
             result.customer !== row.stripe_customer_id) return pending()
@@ -198,6 +201,10 @@ export async function POST(request: Request) {
         .eq('company_id', companyId).eq('id', row.id).eq('parent_subscription_id', parent.id)
         .eq('status', row.status).eq('updated_at', row.updated_at).select('id').maybeSingle()
       if (saved.error || saved.data?.id !== row.id) return pending()
+      if (allowsAddonPurchase(parent)) {
+        if (addonWindowTooShort(end)) return shortWindow()
+        return jsonError('Den tidigare länken är inte längre giltig. Du kan nu starta ett nytt tilläggsköp.', 409)
+      }
       return jsonError('Den tidigare betalningslänken för tillägget har löpt ut. Kontrollera basabonnemanget innan du beställer igen.', 409)
     } catch {
       return jsonError('Den tidigare tilläggsbetalningen kunde inte kontrolleras. Kontrollera status innan du försöker igen.', 503)
@@ -215,9 +222,10 @@ export async function POST(request: Request) {
       .maybeSingle()
     if (activeBaseError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
     addonBase = activeBase
-    if (!addonBase || !allowsAddonPurchase(addonBase)) return closeEndedAddon()
+    if (!addonBase || !allowsAddonPurchase(addonBase)) return closeInvalidAddon()
   }
   const parentSubscriptionId = addonBase?.id ?? null
+  const baseEnd = addonBase ? addonPeriodEnd(addonBase) : undefined
 
   // Check before creating a new fiscal period, customer or local reservation.
   try {
@@ -230,7 +238,7 @@ export async function POST(request: Request) {
   }
 
   // A slow price lookup can cross the trial or renewal boundary.
-  if (addonBase && !allowsAddonPurchase(addonBase)) return closeEndedAddon()
+  if (addonBase && !allowsAddonPurchase(addonBase)) return closeInvalidAddon()
 
   let fiscalPeriodId: string | null = null
   if (checkoutKind === 'one_time' && product.code === 'year_end') {
@@ -335,6 +343,7 @@ export async function POST(request: Request) {
 
   let stripeCustomerId = existingProfile?.stripe_customer_id || null
   if (!stripeCustomerId) {
+    if (addonWindowTooShort(baseEnd)) return shortWindow()
     try {
       const customer = await createStripeCustomer({
         email: existingProfile?.billing_email || user.email || null,
@@ -376,7 +385,7 @@ export async function POST(request: Request) {
   }
   const { data: existingCheckout, error: existingCheckoutError } = await openCheckoutQuery.maybeSingle()
   if (existingCheckoutError) return jsonError('Betalningsunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
-  if (addonBase && !allowsAddonPurchase(addonBase)) return closeEndedAddon(existingCheckout?.id)
+  if (addonBase && !allowsAddonPurchase(addonBase)) return closeInvalidAddon(existingCheckout?.id)
   if (existingCheckout) {
     const pending = () => jsonError('Det finns en pågående betalning. Kontrollera status på faktureringssidan eller kontakta Nordklart innan du försöker igen.', 409)
     if (existingCheckout.created_by !== user.id || existingCheckout.checkout_kind !== checkoutKind ||
@@ -391,6 +400,13 @@ export async function POST(request: Request) {
         priceId:version.stripe_price_id, currency:version.currency, kind:checkoutKind, parentSubscriptionId,
       })
       if (!prior) return pending()
+      if (prior.status === 'open' && addonBase) {
+        if (baseEnd != null && prior.expiresAt == null) return pending()
+        if (prior.expiresAt != null) {
+          if (prior.expiresAt <= Date.now()) return pending()
+          if (baseEnd != null && prior.expiresAt > baseEnd) return closeInvalidAddon(existingCheckout.id)
+        }
+      }
       // A webhook may have won the race during the provider lookup.
       const {data:saved,error} = await service.from('billing_checkout_sessions')
         .update({status:prior.status, stripe_checkout_session_id:prior.id})
@@ -399,13 +415,19 @@ export async function POST(request: Request) {
         .select('id').maybeSingle()
       if (error) return jsonError('Betalningsstatus kunde inte sparas. Försök igen senare.',503)
       if (!saved) return pending()
+      if (prior.status === 'expired' && addonWindowTooShort(baseEnd)) return shortWindow()
       if (prior.status === 'expired') return jsonError('Den tidigare betalningslänken har löpt ut. Du kan nu starta ett nytt köp.',409)
-      if (addonBase && !allowsAddonPurchase(addonBase)) return closeEndedAddon(existingCheckout?.id)
+      if (addonBase && !allowsAddonPurchase(addonBase)) return closeInvalidAddon(existingCheckout.id)
+      if (prior.expiresAt != null && prior.expiresAt <= Date.now()) return pending()
       return NextResponse.json({url:prior.url})
     } catch {
       return jsonError('Den tidigare betalningen kunde inte kontrolleras. Försök igen senare.',503)
     }
   }
+
+  // Only new links need a full 30-minute window. A previous link with a
+  // verified earlier expiry remains usable until that instant.
+  if (addonWindowTooShort(baseEnd)) return shortWindow()
 
   // A trial is offered once per company: not to someone who already had a
   // base subscription.
@@ -452,11 +474,11 @@ export async function POST(request: Request) {
   }
   if (checkoutInsertError) return jsonError('Betalningen kunde inte förberedas.', 500)
 
-  if (addonBase && !allowsAddonPurchase(addonBase)) {
+  if (addonBase && (!allowsAddonPurchase(addonBase) || addonWindowTooShort(baseEnd))) {
     // This local reservation has never been sent to Stripe.
     await service.from('billing_checkout_sessions').update({ status: 'failed' })
       .eq('company_id', companyId).eq('id', checkoutId).eq('status', 'created').is('stripe_checkout_session_id', null)
-    return addonUnavailable()
+    return allowsAddonPurchase(addonBase) ? shortWindow() : addonUnavailable()
   }
 
   const origin = billingAppOrigin(request)
@@ -471,7 +493,7 @@ export async function POST(request: Request) {
       cancelUrl: `${origin}/settings/billing?checkout=cancelled&checkout_id=${checkoutId}`,
       clientReferenceId: checkoutId,
       trialPeriodDays,
-      addonPeriodEnd: addonBase ? addonPeriodEnd(addonBase) : undefined,
+      addonPeriodEnd: baseEnd,
       metadata: {
         nordklart_checkout_id: checkoutId,
         nordklart_company_id: companyId,
@@ -485,6 +507,14 @@ export async function POST(request: Request) {
 
 
     createdAtStripe = true
+    const addonLinkInvalid = () => {
+      if (!addonBase) return false
+      if (!allowsAddonPurchase(addonBase)) return true
+      const expiry = stripeSession.expires_at
+      if (expiry == null) return baseEnd != null
+      return !Number.isSafeInteger(expiry) || expiry * 1000 <= Date.now() ||
+        (baseEnd != null && expiry * 1000 > baseEnd)
+    }
     const { error: sessionUpdateError } = await service
       .from('billing_checkout_sessions')
       .update({
@@ -503,7 +533,7 @@ export async function POST(request: Request) {
           .select('status,stripe_checkout_session_id').eq('company_id',companyId).eq('id',checkoutId).maybeSingle()
         if (error) return jsonError('Betalningsstatus kunde inte kontrolleras. Försök igen senare.',503)
         if (current?.status === 'open' && current.stripe_checkout_session_id === stripeSession.id) {
-          if (addonBase && !allowsAddonPurchase(addonBase)) return closeEndedAddon(checkoutId)
+          if (addonLinkInvalid()) return closeInvalidAddon(checkoutId)
           return NextResponse.json({url:stripeSession.url})
         }
         if (current && current.status !== 'created') return jsonError('Betalningsstatus har ändrats. Kontrollera faktureringssidan.',409)
@@ -517,11 +547,12 @@ export async function POST(request: Request) {
       return jsonError('Betalningslänken kunde inte sparas. Kontrollera betalningsstatus.', 500)
     }
 
-    if (addonBase && !allowsAddonPurchase(addonBase)) return closeEndedAddon(checkoutId)
+    if (addonLinkInvalid()) return closeInvalidAddon(checkoutId)
     return NextResponse.json({ url: stripeSession.url })
   } catch (error) {
     // A timeout may leave a payable session. Only release definitive rejections.
-    if (!createdAtStripe && error instanceof StripeRequestError && [400, 401, 403, 404, 422].includes(error.status)) {
+    if (!createdAtStripe && error instanceof StripeRequestError &&
+        ([400, 401, 403, 404, 422].includes(error.status) || error.code === 'addon_window_too_short')) {
       await service.from('billing_checkout_sessions').update({ status: 'failed' })
         .eq('company_id', companyId).eq('id', checkoutId).eq('status', 'created')
     }

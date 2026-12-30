@@ -27,3 +27,11 @@ export function addonPeriodEnd(base: AddonBasePeriod) {
     .map(value => Date.parse(value))
   return limits.length ? Math.min(...limits) : undefined
 }
+
+// Stripe takes whole Unix seconds and requires at least 30 minutes at creation.
+// Existing sessions may be resumed with less time left until their own expiry.
+export function addonWindowTooShort(endMs: number | undefined, now = Date.now()) {
+  return endMs != null && Math.floor(endMs / 1000) < Math.ceil(now / 1000) + 30 * 60
+}
+
+export const ADDON_SHORT_WINDOW_MESSAGE = 'En ny betalningslänk för tillägget måste gälla i minst 30 minuter. Försök igen när nästa period för basabonnemanget visas på faktureringssidan. Kontakta Nordklart om abonnemanget inte förnyas.'

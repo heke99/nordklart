@@ -1,8 +1,9 @@
+import { reopenFailureMessage } from './feedback'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { validateBody } from '@/lib/api/validate'
-import { errorResponse } from '@/lib/errors/get-structured-error'
+import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { stripAnnualReportControlCharacters } from '@/lib/bokslut/arsredovisning/format'
 
@@ -42,7 +43,10 @@ export const GET = withRouteContext(
         .eq('fiscal_period_id', id)
         .order('requested_at', { ascending: false })
       if (error) throw error
-      return NextResponse.json({ data: data ?? [] })
+      const requests = (data ?? []).map(row => row.status === 'failed' || row.status === 'blocked'
+        ? { ...row, error_message: reopenFailureMessage(row.status, row.error_message) }
+        : row)
+      return NextResponse.json({ data: requests }, { headers: { 'Cache-Control': 'private, no-store' } })
     } catch (error) {
       return errorResponse(error, log, { requestId })
     }
@@ -76,7 +80,13 @@ export const POST = withRouteContext(
         p_designated_approver_name: validation.data.designated_approver_name,
       } as never)
       if (error) throw error
-      const result = data as unknown as { status?: string } | null
+      const result = data as unknown as { id?: string; status?: string } | null
+      if (!result?.id || (result.status !== 'requested' && result.status !== 'blocked')) {
+        return errorResponseFromCode('INTERNAL_ERROR', log, {
+          requestId, status: 502,
+          messageSv: 'Begäran kunde inte bekräftas. Uppdatera sidan och kontrollera om den sparades.',
+        })
+      }
       return NextResponse.json({ data }, { status: result?.status === 'blocked' ? 409 : 201 })
     } catch (error) {
       return errorResponse(error, log, { requestId })

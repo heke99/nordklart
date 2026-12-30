@@ -1,3 +1,5 @@
+import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
+import { missingOverviewRow, hasDigitalOverviewValues } from './overview'
 import { annualPeriodLabel, roundAnnualReportAmount } from './format'
 import { annotationProblems, assetPostFor, assetPosts } from './note-references'
 import { k2EquityRatio } from './k2-equity-ratio'
@@ -121,7 +123,7 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const problems: Problem[] = annotationProblems(data.noter)
   // 'established' explicitly confirms at least two completed financial years.
   // An incomplete import must not reduce the required history to a single year.
-  if (rows.some(row => row.data_missing) ||
+  if (rows.some(missingOverviewRow) ||
       (data.accounting_framework === 'k2' && data.framework_assessment?.history === 'established' && rows.length < 3)) {
     problems.push({ code: 'MULTI_YEAR_DATA_MISSING', message:
       'Flerårsöversikten saknar verifierat underlag för ett eller flera räkenskapsår.' })
@@ -139,7 +141,7 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const overview = data.forvaltningsberattelse.flerarsoversikt.slice(-4)
   const varies = overview.some((row, i) => {
     const prior = overview[i - 1]
-    if (!prior || row.data_missing || prior.data_missing) return false
+    if (!prior || missingOverviewRow(row) || missingOverviewRow(prior)) return false
     const base = roundOre(prior.net_revenue_before_rounding ?? prior.net_revenue)
     const current = roundOre(row.net_revenue_before_rounding ?? row.net_revenue)
     return roundOre(Math.abs(current - base) * 10) > roundOre(Math.abs(base) * 3)
@@ -217,7 +219,19 @@ export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Probl
   // A zero total still represents a comparison year. Without period1 and
   // balans1 the writer would omit even nonzero items that cancel each other.
   const prior = input.previousPeriod
-  const range = input.forvaltningsberattelse.flerarsPerioder[1]
+  const periods = input.forvaltningsberattelse.flerarsPerioder
+  const range = periods[1]
+  if (rows.some(row => !hasDigitalOverviewValues(row))) {
+    problems.push({ code: 'MULTI_YEAR_DATA_MISSING', message: 'Flerårsöversikten saknar verifierat underlag för ett eller flera räkenskapsår.' })
+  }
+  if (periods.length !== rows.length || rows.some((_, index) => {
+    const year = periods[index]
+    if (!year || fiscalPeriodProblem(year.start, year.end)) return true
+    if (index === 0) return year.start !== input.period.start || year.end !== input.period.end
+    return year.end >= periods[index - 1].start
+  })) {
+    problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Kontrollera datum och ordningsföljd för samtliga år i flerårsöversikten.' })
+  }
   const validComparison = input.isFirstFiscalYear
     ? !prior && !range && rows.length <= 1 && input.totals.tillgangar.previous == null && input.totals.aretsResultat.previous == null
     : prior && range && prior.start === range.start && prior.end === range.end &&
@@ -229,7 +243,7 @@ export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Probl
     if (column === 'previous' && input.isFirstFiscalYear && !input.previousPeriod) continue
     const row = rows[column === 'current' ? 0 : 1]
     problems.push(...columnProblems(input, column, row?.year ?? (column === 'current' ? 'Räkenskapsår' : 'Jämförelseår'),
-      row && { year: row.year, net_revenue: row.nettoomsattning, result_after_financial: row.resultatEfterFinansiellaPoster, soliditet_pct: row.soliditetPct }))
+      row && hasDigitalOverviewValues(row) ? { year: row.year, net_revenue: row.nettoomsattning, result_after_financial: row.resultatEfterFinansiellaPoster, soliditet_pct: row.soliditetPct } : undefined))
   }
   if (input.noter.some(note => note.staff_average !== undefined && note.staff_average !== input.medelantalAnstallda.current)) {
     problems.push({ code: 'K2_STAFF_MISMATCH', message: 'Medelantalet anställda avviker från personalnoten.' })

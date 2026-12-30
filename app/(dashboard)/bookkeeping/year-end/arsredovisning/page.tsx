@@ -34,6 +34,7 @@ import { FiscalYearSelector } from '@/components/common/FiscalYearSelector'
 import type { ArsredovisningData } from '@/lib/bokslut/arsredovisning/types'
 import type { SignatureRequest } from '@/lib/bokslut/arsredovisning/signature-service'
 import { ConsentSigningDialog } from '@/components/bankid/ConsentSigningDialog'
+import { confirmedReopenRequest, reopenDecision } from '@/lib/year-end/reopen-receipt'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 import { ComparativeReview } from '@/components/bookkeeping/year-end/ComparativeReview'
 import PriorPeriodCorrectionCard from '@/components/bookkeeping/year-end/PriorPeriodCorrectionCard'
@@ -648,16 +649,16 @@ function AnnualPeriod() {
         },
       )
       const body = await response.json()
-      if (!response.ok && response.status !== 409) {
+      const request = body?.data as FiscalPeriodReopenRequest | undefined
+      if (!request || !confirmedReopenRequest(response.status, request)) {
         toast({
-          title: 'Återöppningsbegäran kunde inte sparas',
+          title: 'Återöppningsbegäran kunde inte bekräftas',
           description: getYearEndApiErrorMessage(body, 'Åtgärden misslyckades.', response.status),
           variant: 'destructive',
         })
         return
       }
-      const request = body?.data as FiscalPeriodReopenRequest | undefined
-      if (request) setReopenRequests((current) => [request, ...current])
+      setReopenRequests((current) => [request, ...current.filter(row => row.id !== request.id)])
       setReopenReason('')
       setReopenChanges('')
       setReopenApprover('')
@@ -669,10 +670,10 @@ function AnnualPeriod() {
             : request?.error_message ?? 'Begäran är sparad och kan godkännas av behörig person.',
         variant: request?.status === 'blocked' ? 'destructive' : 'default',
       })
-    } catch (requestError) {
+    } catch {
       toast({
-        title: 'Återöppningsbegäran kunde inte sparas',
-        description: requestError instanceof Error ? requestError.message : 'Okänt fel',
+        title: 'Återöppningsbegäran kunde inte bekräftas',
+        description: 'Uppdatera sidan och kontrollera om begäran sparades innan du försöker igen.',
         variant: 'destructive',
       })
     } finally {
@@ -704,20 +705,27 @@ function AnnualPeriod() {
         },
       )
       const body = await response.json()
-      if (!response.ok) {
+      const decision = reopenDecision(response.status, requestId, body?.data)
+      if (decision !== 'reopened') {
+        const description = getYearEndApiErrorMessage(body, 'Uppdatera sidan och kontrollera beslutet.', response.status)
+        if (decision) {
+          setReopenRequests(current => current.map(row => row.id === requestId
+            ? { ...row, status: decision, error_message: description }
+            : row))
+        }
         toast({
           title: 'Räkenskapsåret kunde inte återöppnas',
-          description: getYearEndApiErrorMessage(body, body?.data?.error_message ?? 'Åtgärden misslyckades.', response.status),
+          description,
           variant: 'destructive',
         })
         return
       }
       toast({ title: 'Räkenskapsåret har återöppnats för kontrollerad rättelse' })
       window.location.reload()
-    } catch (approvalError) {
+    } catch {
       toast({
-        title: 'Räkenskapsåret kunde inte återöppnas',
-        description: approvalError instanceof Error ? approvalError.message : 'Okänt fel',
+        title: 'Återöppningen kunde inte bekräftas',
+        description: 'Uppdatera sidan och kontrollera beslutet innan du försöker igen.',
         variant: 'destructive',
       })
     } finally {

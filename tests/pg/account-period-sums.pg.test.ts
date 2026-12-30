@@ -137,3 +137,58 @@ it.each([false, true])('F74 records the requested changes atomically, filed=%s',
     requested_changes: ['bank'],
   })
 })
+
+it.each([false, true])('confirms the reopen receipt and ledger state, counter collision=%s', async (collision) => {
+  const s = await seedCompany()
+  const db = getPool()
+  // The directly inserted fixture deliberately leaves the counter behind.
+  // Normal posting consumes the first voucher number before the reversal.
+  const closingId = collision
+    ? await insertDraftJournalEntry({ ...s, status: 'posted', voucherNumber: 1 })
+    : (await db.query(
+        "select public.__ye_post_entry($1,$2,$3,'2026-12-31','Prov','year_end','A',$4) id",
+        [s.companyId, s.userId, s.fiscalPeriodId, JSON.stringify([
+          { account_number: '3001', debit_amount: 1000, credit_amount: 0 },
+          { account_number: '2099', debit_amount: 0, credit_amount: 1000 },
+        ])],
+      )).rows[0].id
+  await db.query(
+    'update fiscal_periods set is_closed=true,closed_at=now(),ledger_locked=true,closing_entry_id=$1 where id=$2',
+    [closingId, s.fiscalPeriodId],
+  )
+  await withUserContext(s.userId, async c => {
+    const request = await c.query(
+      "select request_fiscal_period_reopen($1,$2,$3,'Rätta avstämningsdifferens',array['bank'],false,false,'Test AB') result",
+      [s.companyId, s.fiscalPeriodId, s.userId],
+    )
+    const { id, status } = request.rows[0].result
+    expect(status).toBe('requested')
+    expect(id).toBeTruthy()
+    const approval = await c.query(
+      "select approve_fiscal_period_reopen($1,$2,'Avstämningen behöver uppdateras') result",
+      [id, s.userId],
+    )
+    const result = approval.rows[0].result
+    if (collision) {
+      expect(result).toMatchObject({ request_id: id, status: 'failed', error_code: '23505' })
+      const failed = await c.query(
+        `select r.status, p.is_closed, p.ledger_locked, p.closing_entry_id, r.closing_reversal_entry_id
+         from fiscal_period_reopen_requests r join fiscal_periods p on p.id=r.fiscal_period_id
+         where r.company_id=$1 and p.id=$2 and r.id=$3`,
+        [s.companyId, s.fiscalPeriodId, id],
+      )
+      expect(failed.rows).toEqual([{ status: 'failed', is_closed: true, ledger_locked: true,
+        closing_entry_id: closingId, closing_reversal_entry_id: null }])
+      return
+    }
+    expect(result, result.error_message).toMatchObject({ request_id: id, status: 'reopened' })
+    const saved = await c.query(
+      `select r.status, p.is_closed, p.ledger_locked, e.status as reversal_status
+        from fiscal_period_reopen_requests r join fiscal_periods p on p.id=r.fiscal_period_id
+        join journal_entries e on e.id=r.closing_reversal_entry_id and e.company_id=r.company_id
+        where r.company_id=$1 and p.id=$2 and r.id=$3 and e.id=$4`,
+      [s.companyId, s.fiscalPeriodId, id, result.closing_reversal_entry_id],
+    )
+    expect(saved.rows).toEqual([{ status: 'reopened', is_closed: false, ledger_locked: false, reversal_status: 'posted' }])
+  })
+})

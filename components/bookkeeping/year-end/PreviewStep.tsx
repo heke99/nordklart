@@ -36,17 +36,18 @@ export function PreviewStep({ preview, isLoading, error, onBack, onContinue }: P
     )
   }
 
-  if (error) {
+  if (error || !preview?.previewId) {
     return (
       <Card>
-        <CardContent className="p-6">
-          <p className="text-destructive">{error}</p>
+        <CardContent className="space-y-4 p-6">
+          <p role="alert" className="text-destructive">
+            {error || 'Förhandsgranskningen saknas. Gå tillbaka och skapa en ny.'}
+          </p>
+          <Button variant="outline" onClick={onBack}>Tillbaka till dispositioner</Button>
         </CardContent>
       </Card>
     )
   }
-
-  if (!preview) return null
 
   const isProfit = preview.netResult > 0
   const isLoss = preview.netResult < 0

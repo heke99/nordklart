@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { addonWindowTooShort, ADDON_SHORT_WINDOW_MESSAGE } from './trial'
 import { roundOre } from '@/lib/money'
 import { createHmac, timingSafeEqual } from 'crypto'
 
@@ -367,15 +368,17 @@ export async function stripePriceMatchesPlan(input: StripePlanPrice & { priceId:
     price.recurring.interval_count === 1 && price.recurring.usage_type === 'licensed'
 }
 
-// Stripe accepts 30 minutes to 24 hours from creation. Leave a minute for
-// transport and clock skew near the minimum. No API can shorten an already
-// issued link by updating expires_at, so stale links need explicit expiry.
+// Never lengthen an add-on link past the base agreement. Repeat the check
+// here in case a reservation crossed the minimum while being persisted.
 function addonCheckoutExpiry(endMs: number | undefined) {
   if (endMs == null) return undefined
-  const now = Math.floor(Date.now() / 1000)
+  const now = Date.now()
+  if (addonWindowTooShort(endMs, now)) {
+    throw new StripeRequestError(ADDON_SHORT_WINDOW_MESSAGE, 409, 'addon_window_too_short')
+  }
   const end = Math.floor(endMs / 1000)
-  if (end > now + 24 * 60 * 60) return undefined
-  return Math.max(now + 31 * 60, end)
+  // The provider default starts at provider creation time, after transit.
+  return Math.min(end, Math.floor(now / 1000) + 24 * 60 * 60)
 }
 
 export async function createStripeCheckoutSession(input: {
@@ -611,5 +614,7 @@ export async function reconcileCheckout(input: {
       session.line_items.data[0].quantity !== 1 || session.line_items.data[0].price?.id !== input.priceId) return null
   if (session.status === 'expired') return {id,status:'expired' as const}
   if (session.status !== 'open' || !session.url) return null
-  return {id,status:'open' as const,url:session.url}
+  const expiresAt = input.kind === 'addon' && session.expires_at != null && Number.isSafeInteger(session.expires_at)
+    ? session.expires_at * 1000 : undefined
+  return {id,status:'open' as const,url:session.url, ...(expiresAt != null && { expiresAt })}
 }

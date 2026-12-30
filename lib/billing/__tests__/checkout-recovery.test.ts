@@ -67,7 +67,7 @@ describe('KÖP-5 read-only Checkout reconciliation',()=>{
     'Å1 validates the precise add-on reservation before permitting an expiry (%s)', async scenario => {
       const expected = { ...input, kind: 'addon' as const, periodId: null, sessionId: session.id, parentSubscriptionId: 'base' }
       respond({
-        ...session, mode: 'subscription',
+        ...session, mode: 'subscription', expires_at: 1800000001,
         status: scenario.startsWith('expired') ? 'expired' : ['paid', 'async'].includes(scenario) ? 'complete' : 'open',
         customer: scenario === 'customer' ? 'other' : input.customerId,
         payment_status: scenario === 'paid' ? 'paid' : 'unpaid',
@@ -84,7 +84,7 @@ describe('KÖP-5 read-only Checkout reconciliation',()=>{
       })
       const result = await reconcileCheckout(expected)
       if (scenario === 'expired') expect(result).toEqual({ id: session.id, status: 'expired' })
-      else if (['open', 'legacy'].includes(scenario)) expect(result).toMatchObject({ status: 'open', url: session.url })
+      else if (['open', 'legacy'].includes(scenario)) expect(result).toMatchObject({ status: 'open', url: session.url, expiresAt: 1800000001000 })
       else expect(result).toBeNull()
       expect(http).toHaveBeenCalledTimes(1)
     })

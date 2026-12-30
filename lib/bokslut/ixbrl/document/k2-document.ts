@@ -1,3 +1,4 @@
+import { hasDigitalOverviewValues } from '../../arsredovisning/overview'
 import { normalizeAnnualReportText, roundAnnualReportAmount } from '../../arsredovisning/format'
 import { noteNumbers } from '../../arsredovisning/note-references'
 import { runPreflightChecks } from '../validate/rules'
@@ -21,7 +22,7 @@ import { runPreflightChecks } from '../validate/rules'
 
 import { getEntryPoint } from '../taxonomy/entry-points'
 import { getRegistry, getConcept } from '../taxonomy/registry'
-import type { IxbrlArsredovisningInput, ConceptAmount } from '../types'
+import type { IxbrlArsredovisningInput, ConceptAmount, FlerarsRow } from '../types'
 import { FactWriter } from './ix'
 import { el, selfClosing, escapeText, escapeAttr, paragraphs, formatSekAbs } from './xml'
 
@@ -337,7 +338,7 @@ export function generateK2IxbrlDocument(
       }
       const rowFor = (
         label: string,
-        emit: (ctxId: string, index: number) => string,
+        emit: (ctxId: string, row: Exclude<FlerarsRow, { data_missing: true }>) => string,
         kind: 'period' | 'balans',
       ): string =>
         el(
@@ -345,9 +346,9 @@ export function generateK2IxbrlDocument(
           {},
           el('th', {}, escapeText(label)) +
             fb.flerarsoversikt
-              .map((_, index) => {
+              .map((row, index) => {
                 const ctxId = factCtx(index, kind)
-                return el('td', { class: 'num' }, ctxId ? emit(ctxId, index) : '')
+                return el('td', { class: 'num' }, ctxId && hasDigitalOverviewValues(row) ? emit(ctxId, row) : 'Saknas')
               })
               .join(''),
         )
@@ -358,25 +359,25 @@ export function generateK2IxbrlDocument(
           header +
             rowFor(
               'Nettoomsättning',
-              (ctxId, index) =>
-                writer.money('Nettoomsattning', ctxId, fb.flerarsoversikt[index].nettoomsattning),
+              (ctxId, row) =>
+                writer.money('Nettoomsattning', ctxId, row.nettoomsattning),
               'period',
             ) +
             rowFor(
               'Resultat efter finansiella poster',
-              (ctxId, index) =>
+              (ctxId, row) =>
                 writer.money(
                   'ResultatEfterFinansiellaPoster',
                   ctxId,
-                  fb.flerarsoversikt[index].resultatEfterFinansiellaPoster,
+                  row.resultatEfterFinansiellaPoster,
                 ),
               'period',
             ) +
             rowFor(
               'Soliditet (%)',
-              (ctxId, index) => {
-                const value = fb.flerarsoversikt[index].soliditetPct
-                return value === null ? '' : writer.percent('Soliditet', ctxId, value)
+              (ctxId, row) => {
+                const value = row.soliditetPct
+                return value === null ? '—' : writer.percent('Soliditet', ctxId, value)
               },
               'balans',
             ),

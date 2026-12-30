@@ -19,7 +19,8 @@ export interface ConceptAmount {
 
 export type ConceptAmounts = Record<string, ConceptAmount>
 
-export interface FlerarsRow {
+export type FlerarsRow = { year: string; data_missing: true } | {
+  data_missing?: false
   /** Label for the column, e.g. "2025". */
   year: string
   nettoomsattning: number

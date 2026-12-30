@@ -92,6 +92,45 @@ try {
         await voluntary.selectOption('true')
         await status.getByText(/hänvisa till revisionsberättelsen/).waitFor()
         await status.getByText(/K2 kan användas enligt lämnade uppgifter/).waitFor()
+        // A net group at 45/90 MSEK exceeds both net thresholds. Switching
+        // basis without entering gross amounts must not silently enable K2.
+        await form.getByLabel('Koncernroll').selectOption('parent')
+        await form.getByLabel('Koncernens räkenskapsår').selectOption('established')
+        for (const label of [/Finns ett koncernföretag/, /Finns särskilt reglerade/, /Upprättar bolaget/]) {
+          await form.getByLabel(label).selectOption('false')
+        }
+        const basis = form.getByLabel(/Har koncerninterna poster eliminerats/)
+        await basis.selectOption('true')
+        const amounts = form.locator('fieldset').filter({ hasText: /Koncernen föregående|Koncernen året/ })
+        const audit = form.locator('fieldset').filter({ hasText: /Revisionsprövning/ })
+        const enter = async () => {
+          for (const year of await amounts.all()) {
+            await year.getByLabel(/Medelantal/).fill('10')
+            await year.getByLabel(/Balansomslutning/).fill('45000000')
+            await year.getByLabel(/Nettoomsättning/).fill('90000000')
+          }
+        }
+        await audit.first().getByLabel(/Balansomslutning/).fill('1600000')
+        await enter()
+        assert.match(await status.innerText(), /K2 kan inte användas/)
+        if (buy) assert(await buy.isDisabled())
+        for (const method of ['false', '', 'true']) {
+          await basis.selectOption(method)
+          assert.match(await status.innerText(), /Komplettera uppgifterna för K2/)
+          if (buy) assert(await buy.isDisabled())
+          for (const year of await amounts.all()) {
+            assert.equal(await year.getByLabel(/Balansomslutning/).inputValue(), '')
+            assert.equal(await year.getByLabel(/Nettoomsättning/).inputValue(), '')
+            assert.equal(await year.getByLabel(/Medelantal/).inputValue(), '10')
+          }
+          assert.equal(await audit.first().getByLabel(/Balansomslutning/).inputValue(), '1600000')
+          if (method === 'false') {
+            await enter()
+            assert.match(await status.innerText(), /K2 kan användas enligt lämnade uppgifter/)
+            if (buy) assert(await buy.isEnabled())
+          }
+        }
+        await form.getByLabel('Koncernroll').selectOption('standalone')
       }
       await reviewAudit(page.locator('details').filter({ has: review }).first())
       await period.selectOption('2026')

@@ -140,6 +140,7 @@ export class FactWriter {
     }
     this.resolveContext(contextRef, concept, name)
     this.usedUnits.add('procent')
+    const rounded = roundAnnualReportAmount(valuePct, 1)
     const attrs: Attrs = {
       contextRef,
       name: this.qname(concept, name),
@@ -147,10 +148,10 @@ export class FactWriter {
       decimals: '3',
       scale: '-2',
       format: 'ixt:numspacecomma',
-      sign: valuePct < 0 ? '-' : null,
+      sign: rounded < 0 ? '-' : null,
     }
-    const markup = el('ix:nonFraction', attrs, formatPercentAbs(valuePct))
-    return valuePct < 0 ? `-${markup}` : markup
+    const markup = el('ix:nonFraction', attrs, formatPercentAbs(rounded))
+    return rounded < 0 ? `-${markup}` : markup
   }
 
   /** Antal-fact (medelantal anställda) per TA §2.14, one decimal. */

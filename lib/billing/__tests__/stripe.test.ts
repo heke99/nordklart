@@ -68,7 +68,7 @@ describe('Stripe Checkout form', () => {
   })
 
   it.each([
-    [3600, 3600], [120, 1860], [1800, 1860], [86400, 86400], [86401, null], [null, null],
+    [3600, 3600], [1801, 1801], [1800, 1800], [86400, 86400], [86401, 86400], [864000, 86400], [null, null],
   ] as const)('Å1 caps Checkout lifetime in seconds for a remaining base period of %s', async (left, expected) => {
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fixture')
     vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
@@ -90,6 +90,21 @@ describe('Stripe Checkout form', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it.each([1, 120000, 1799999])('Å1 refuses to extend a %s ms base window to Stripe minimum', async left => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fixture')
+    vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
+    vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
+    const request = vi.fn(async () => Response.json({ id: 'cs_test' }))
+    vi.stubGlobal('fetch', request)
+    await expect(createStripeCheckoutSession({
+      customerId: 'cus_test', priceId: 'price_test', mode: 'subscription',
+      successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
+      clientReferenceId: 'reference', metadata: { nordklart_checkout_kind: 'addon' },
+      addonPeriodEnd: Date.now() + left,
+    })).rejects.toMatchObject({ status: 409 })
+    expect(request).not.toHaveBeenCalled()
   })
 
   it.each(['subscription', 'payment'] as const)('sets automatic tax only at session level for %s', async mode => {

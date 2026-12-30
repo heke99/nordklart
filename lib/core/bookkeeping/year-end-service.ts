@@ -561,7 +561,7 @@ export async function executeYearEndClosing(
       || error.code === 'YE_DUPLICATE_CLOSING_ENTRY'
       || (error.code === 'YE_NEXT_PERIOD_HAS_CONFLICTING_OB'
         && existingOpeningBalanceCount > 1)
-    const { error: recordError } = await supabase.rpc('record_year_end_failure', {
+    const { data: recordedId, error: recordError } = await supabase.rpc('record_year_end_failure', {
       p_company_id: companyId,
       p_fiscal_period_id: fiscalPeriodId,
       p_actor_user_id: userId,
@@ -574,12 +574,12 @@ export async function executeYearEndClosing(
       p_recovery_required: recoveryRequired,
       p_retryable: error.retryable,
     })
-    if (recordError) {
+    if (recordError || !recordedId) {
       throw new YearEndExecutionError({
         code: 'YE_FAILURE_RECORDING_FAILED',
         correlationId,
         technicalMessage:
-          `Year-end failure persistence failed: ${recordError.message}; original: ${error.message}`,
+          `Year-end failure persistence failed: ${recordError?.message ?? 'missing run ID'}; original: ${error.message}`,
         details: { failurePersistence: 'failed', originalCode: error.code },
         cause: recordError,
       })
@@ -596,6 +596,9 @@ export async function executeYearEndClosing(
       .eq('company_id', companyId)
       .single()
 
+    if (periodError && periodError.code !== 'PGRST116') {
+      throw mapYearEndDatabaseError(periodError, correlationId)
+    }
     if (periodError || !period) {
       throw new YearEndExecutionError({
         code: 'YE_PERIOD_NOT_FOUND',

@@ -1,3 +1,4 @@
+import { missingOverviewRow } from '../arsredovisning/overview'
 import { noteNumbers } from '../arsredovisning/note-references'
 import { annualPeriodLabel, roundAnnualReportAmount } from '../arsredovisning/format'
 import { unnotedSubsequentEvent } from '../arsredovisning/disclosure-checks'
@@ -165,10 +166,9 @@ export async function buildIxbrlInput(
   const flerarsoversikt: FlerarsRow[] = []
   const flerarsPerioder: Array<{ start: string; end: string }> = []
   for (const row of [...pdfData.forvaltningsberattelse.flerarsoversikt].reverse()) {
-    if (row.data_missing) continue
     const match = findPeriod(row.year)
     if (!match) continue // can't tag a year without a known period range
-    flerarsoversikt.push({
+    flerarsoversikt.push(missingOverviewRow(row) ? { year: row.year, data_missing: true } : {
       year: row.year,
       nettoomsattning: roundAnnualReportAmount(row.net_revenue),
       resultatEfterFinansiellaPoster: roundAnnualReportAmount(row.result_after_financial),
