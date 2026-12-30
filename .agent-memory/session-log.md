@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-30 — omprov till och med e38d5894
+
+307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 och KÖP-6 begränsar nya tilläggslänkar vid periodslut. Å2 har kontroller av kvittenser för stängning och återöppning. Å3 hindrar att belopp jämförs med fel gränsvärden när koncernens beräkningsmetod ändras. Å4 behåller saknade jämförelseår i rätt kolumn och avrundar negativ soliditet konsekvent.
+
 ## 2026-12-30 — omprov till och med 8de36b6e
 
 307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

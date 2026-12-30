@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 8de36b6e den 30 december 2026
+## Verifiering till och med e38d5894 den 30 december 2026
+
+**307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [tio öppna fynd och externa kontroller](slutprov.md) och [tilläggsköp, återöppning, K2 och flerårsöversikt](slutprov-omgang-108.md).
+
+Å1 och KÖP-6 begränsar nya tilläggslänkar vid periodslut. Å2 har kontroller av kvittenser för stängning och återöppning. Å3 hindrar att belopp jämförs med fel gränsvärden när koncernens beräkningsmetod ändras. Å4 behåller saknade jämförelseår i rätt kolumn och avrundar negativ soliditet konsekvent.
+
+Bygget av e38d5894 skapade 364 av 364 sidor och rutter. 8 592 av 8 592 enhetstester i 673 filer, typkontroll, ESLint och projektkontroller passerade. 19 av 19 riktade PostgreSQL-prov passerade. Ingen SQL-migrering ändrades. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610. Chromium kontrollerade köpformulären och årsredovisningssidan, inklusive kvittensprovet i 6dc9c41f. Bygget varnade för saknad lokal konfiguration av bank- och AI-tjänster. Dessa integrationer prövades inte externt.
+
+Se docs/audits/system/slutprov.md för tio öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag, Å2 och R3 mot historiska loggar samt F09, F17 och F70 med separat lastgenerator.
+
+Inga skarpa betalningar, inlämningar eller ändringar i drift. Avtalspriser, momsregistrering och äldre reservationer behöver separat avstämning. Revisorns hänvisning och revisionsberättelse hanteras utanför Nordklart. Bolagsverkets filkrav är inte verifierade. K3 är ett utkast. Historiska stopp, registeravvikelse och temporära skrivningar saknar fullständig förklaring. Lastgenerator och server delade maskin.
+
+## Tidigare verifiering till och med 8de36b6e den 30 december 2026
 
 **307 lokalt verifierade, 9 delvis verifierade och en blockerad. 10 återstår, varav en P0, sju P1 och två utredningar. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

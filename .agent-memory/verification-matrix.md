@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-30 — omprov till och med e38d5894
+
+Bygget av e38d5894 skapade 364 av 364 sidor och rutter. 8 592 av 8 592 enhetstester i 673 filer, typkontroll, ESLint och projektkontroller passerade. 19 av 19 riktade PostgreSQL-prov passerade. Ingen SQL-migrering ändrades. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610. Chromium kontrollerade köpformulären och årsredovisningssidan, inklusive kvittensprovet i 6dc9c41f. Bygget varnade för saknad lokal konfiguration av bank- och AI-tjänster. Dessa integrationer prövades inte externt.
+
 ## 2026-12-30 — omprov till och med 8de36b6e
 
 Slutbygget 8de36b6e skapade 364 av 364 sidor och rutter. 8 540 av 8 540 enhetstester i 670 filer, typkontroll, ESLint och projektkontroller passerade. Testmiljön uppdaterades i 83fce224. Samtliga 33 avbrottsprov gav förväntat resultat. Under last passerade 744 läsningar och tolv byten, men inget första byte klarade tre sekunder. Ingen SQL ändrades. Senaste fullständiga PostgreSQL-prov var 1 066 av 1 066 med 577 migreringar vid 75f06610.
