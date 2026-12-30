@@ -48,6 +48,7 @@ async function check(browser, width, actor, client, ready, round) {
       const actions = []
       let navigationStart, headersAt, appResponse
       let navigations = 0
+      let switchStatus = null
       const record = request => {
         if (request.method() === 'POST' && ['/agency/clients', '/agency/clients/switch'].includes(new URL(request.url()).pathname)) {
           actions.push(request)
@@ -59,6 +60,7 @@ async function check(browser, width, actor, client, ready, round) {
         }
       }
       const responseTime = response => {
+        if (actions.includes(response.request())) switchStatus = response.status()
         if (response.request().isNavigationRequest() && new URL(response.url()).pathname === '/app') {
           headersAt = performance.now()
           appResponse = response
@@ -68,7 +70,16 @@ async function check(browser, width, actor, client, ready, round) {
       page.on('response', responseTime)
       if (mobile) await button.tap()
       else await button.click()
-      await page.waitForURL(u => u.pathname === '/app', { waitUntil: 'domcontentloaded', timeout: 90000 })
+      try {
+        await page.waitForURL(u => u.pathname === '/app', { waitUntil: 'domcontentloaded', timeout: 90000 })
+      } catch (error) {
+        // Keep failed clicks in the evidence even when a peer completed its switch.
+        // Never log headers, response bodies or account identifiers.
+        console.log(JSON.stringify({ failedSwitch: true, round, width, name, switchStatus,
+          posts: actions.length, navigations, saved: active() === name,
+          retryEnabled: await button.isEnabled({ timeout: 1500 }).catch(() => null) }))
+        throw error
+      }
       const domAt = performance.now()
       if (mobile) await page.getByRole('button', { name: 'Öppna meny' }).tap()
       await page.locator('aside:visible button:visible').filter({ has: page.getByText(name, { exact: true }) }).first().waitFor()
@@ -77,6 +88,7 @@ async function check(browser, width, actor, client, ready, round) {
       page.off('request', record)
       page.off('response', responseTime)
       assert.equal(actions.length, 1)
+      assert.equal(switchStatus, 200)
       assert(start <= navigationStart && navigationStart <= headersAt && headersAt <= domAt)
       const companyId = sql(`select active_company_id from public.user_preferences p join auth.users u on u.id=p.user_id where u.email='${email}'`)
       // Chromium filters Secure cookies on the laboratory HTTP origin.
@@ -85,7 +97,7 @@ async function check(browser, width, actor, client, ready, round) {
       assert(cookies.some(value => value.startsWith(`nordklart-company-id=${companyId};`) &&
         /; HttpOnly/i.test(value)), 'Missing current company cookie on /app')
       assert.equal(navigations, 1)
-      console.log(JSON.stringify({ round, width, name, elapsed, returnMs: index ? returnMs : null, navigations,
+      console.log(JSON.stringify({ round, width, name, elapsed, returnMs: index ? returnMs : null, navigations, switchStatus,
         beforeNavigationMs: Math.round(navigationStart - start),
         headersMs: Math.round(headersAt - navigationStart), domMs: Math.round(domAt - headersAt),
         visibleMs: Math.round(start + elapsed - domAt) }))
