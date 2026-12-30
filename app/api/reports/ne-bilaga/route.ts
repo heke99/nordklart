@@ -85,7 +85,7 @@ export const GET = withRouteContext(
               : sum,
           0,
         )
-        const statement = await generateNEDeclaration(supabase, companyId, periodId, 'statement')
+        const statement = await generateNEDeclaration(supabase, companyId, periodId, 'statement', period.closing_entry_id)
         if (statement.fiscalYear.id !== periodId || statement.fiscalYear.start !== period.period_start ||
             statement.fiscalYear.end !== period.period_end || !statement.fiscalYear.isClosed) {
           return NextResponse.json({ error: 'Räkenskapsåret har ändrats. Läs in bokslutet igen.' }, { status: 409 })
@@ -174,6 +174,9 @@ export const GET = withRouteContext(
 
       return NextResponse.json({ data: declaration })
     } catch (err) {
+      if (format === 'k1' && err instanceof Error && 'code' in err && err.code === 'NE_STATEMENT_CHANGED') {
+        return NextResponse.json({ error: err.message }, { status: 409 })
+      }
       if (format === 'k1' && err instanceof Error && 'code' in err && err.code === 'NE_STATEMENT_IMBALANCE') {
         return NextResponse.json({ error: err.message }, { status: 422 })
       }

@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { agmDeadline } from '@/lib/bokslut/arsredovisning/disclosure-checks'
+import { agmDeadline, isCalendarDate } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { k1Allowed, k1PeriodValid, type k1Figures } from '@/lib/reports/ne-bilaga/k1'
 import { NE_BALANCE_LABELS, NE_RUTA_LABELS } from '@/lib/reports/ne-bilaga/types'
 import { Button } from '@/components/ui/button'
@@ -116,16 +116,17 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
   const [date, setDate] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState('')
+  const [expanded, setExpanded] = useState(false)
   const [loading, setLoading] = useState(false)
   const allowed = acknowledged && k1Allowed(turnover, confirmed)
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
   const deadline = agmDeadline(periodEnd)
+  const validDate = isCalendarDate(date) && date >= periodEnd && date <= today
   const valid =
     allowed &&
     name.trim() &&
     business.trim() &&
-    date >= periodEnd &&
-    date <= today
+    validDate
   const sheet = valid && data && <Sheet data={data} name={name} date={date} business={business} />
   async function load() {
     setLoading(true)
@@ -161,7 +162,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
           om årsredovisning krävs.
         </p>
       </details>
-      {k1PeriodValid(periodStart, periodEnd) ? <details>
+      {k1PeriodValid(periodStart, periodEnd) ? <details onToggle={event => setExpanded(event.currentTarget.open)}>
         <summary>Förenklat årsbokslut enligt K1 för år som börjar 2026 eller senare</summary>
         <div className="grid gap-3 pt-3 [&_input]:border [&_input]:rounded [&_input]:p-1">
           <label>
@@ -191,8 +192,8 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
                 Datum för upprättande{' '}
                 <input type="date" min={periodEnd} max={today} value={date} onChange={(e) => setDate(e.target.value)} />
               </label>
-              {date && (date < periodEnd || date > today) && <p role="alert">Ange verkligt datum från och med balansdagen till och med i dag.</p>}
-              {date > deadline && date <= today && <p role="status">Datumet är efter sexmånadersfristen. Ange ändå det faktiska datumet för upprättandet.</p>}
+              {date && !validDate && <p role="alert">Ange verkligt datum från och med balansdagen till och med i dag.</p>}
+              {validDate && date > deadline && <p role="status">Datumet är efter sexmånadersfristen. Ange ändå det faktiska datumet för upprättandet.</p>}
               {!data && (
                 <Button type="button" disabled={!valid || loading} onClick={load}>
                   Granska årsbokslutet
@@ -202,9 +203,9 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
               {sheet && (
                 <>
                   {sheet}
-                  <p>Du ansvarar för att skriva under, datera underskriften och spara handlingen tillsammans med bokslutsunderlagen. Utskriften signeras inte i Nordklart.</p>
+                  <p>Du ansvarar för att skriva under, datera underskriften och spara handlingen tillsammans med bokslutsunderlagen. Skriv under på papper. En elektronisk handling kräver en avancerad elektronisk underskrift utanför Nordklart.</p>
                   <Button type="button" onClick={() => window.print()}>Skriv ut för underskrift</Button>
-                  {createPortal(
+                  {expanded && createPortal(
                     <div id="k1-print" className="hidden">
                       <style>
                         {`@media print {

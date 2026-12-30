@@ -14,7 +14,8 @@ import type { EfDeclarationPreviewInput } from '@/lib/bokslut/enskild-firma/ef-i
 interface EfDeclarationSectionProps {
   fiscalPeriodId: string
   companyId?: string | null
-  bookedSurplus: number
+  periodStart: string
+  periodEnd: string
   fiscalYear: number
 }
 
@@ -115,10 +116,10 @@ function downloadWorkingCopy(preview: EfDeclarationPreview, values: Overrides) {
 }
 
 export function EfDeclarationSection(props: EfDeclarationSectionProps) {
-  return <EfForm key={`${props.companyId}-${props.fiscalPeriodId}-${props.fiscalYear}`} {...props} />
+  return <EfForm key={`${props.companyId}-${props.fiscalPeriodId}-${props.periodStart}-${props.periodEnd}`} {...props} />
 }
 
-function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps) {
+function EfForm({fiscalPeriodId,companyId,fiscalYear,periodStart,periodEnd}: EfDeclarationSectionProps) {
   const storageKey = `ef-declaration-overrides:${fiscalPeriodId}`
   const [showBasis,setShowBasis] = useState(false)
   const [values,setValues] = useState<Overrides | null>(null)
@@ -151,6 +152,11 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
             !body.data.rutor || !body.data.balance || !Array.isArray(body.data?.items) || !Array.isArray(body.data?.inputWarnings)) {
           setError('NE-underlaget är ofullständigt. Försök igen.')
         } else {
+          const period = body.data.fiscalPeriod
+          if (period.period_start !== periodStart || period.period_end !== periodEnd) {
+            setError('Räkenskapsåret har ändrats. Läs in bokslutet igen.')
+            return
+          }
           setPreview(body.data)
         }
       } catch {
@@ -159,7 +165,7 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear}: EfDeclarationSectionProps
     }
     const timer = setTimeout(read,350)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [companyId,fiscalPeriodId,values])
+  }, [companyId,fiscalPeriodId,periodStart,periodEnd,values])
 
   function update(key: keyof Overrides, value: string) {
     const next = {...values,[key]:value}

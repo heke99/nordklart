@@ -208,7 +208,8 @@ export function DispositionsStep({
         <EfDeclarationSection
           fiscalPeriodId={periodId}
           companyId={companyId}
-          bookedSurplus={proposal.netResultBefore}
+          periodStart={proposal.fiscalPeriod.period_start}
+          periodEnd={proposal.fiscalPeriod.period_end}
           fiscalYear={fiscalYear}
         />
         <div className="flex justify-between">

@@ -58,6 +58,10 @@ function fmtRange(start: string, end: string): string {
   return `${start} – ${end}`
 }
 
+function hasAmount(amount: ConceptAmount | undefined): boolean {
+  return (amount?.current ?? 0) !== 0 || (amount?.previous ?? 0) !== 0
+}
+
 /** Two-amount row where the concept is tagged in both year columns. */
 function moneyRow(
   writer: FactWriter,
@@ -69,7 +73,7 @@ function moneyRow(
 ): string {
   const current = amount?.current ?? 0
   const previous = amount?.previous ?? null
-  if (!opts.alwaysShow && current === 0 && (previous === null || previous === 0)) return ''
+  if (!opts.alwaysShow && !hasAmount(amount)) return ''
   const refs = noteNumbers(ctx.notes, concept).map(n => el('a', { href: '#not-' + n }, 'Not ' + n))
   const cells = [
     el('th', { scope: 'row', style: opts.indent ? 'padding-left:1.2em' : null },
@@ -803,52 +807,54 @@ export function generateK2IxbrlDocument(
         { rowClass: 'subtotal', alwaysShow: true },
       ),
     )
-    const hasDispositioner =
-      totals.bokslutsdispositioner.current !== 0 ||
-      (totals.bokslutsdispositioner.previous ?? 0) !== 0
-    if (hasDispositioner) {
-      rows.push(sectionRow('Bokslutsdispositioner'))
+    const dispositions = [
+      moneyRow(
+        writer,
+        'Erhållna koncernbidrag',
+        'ErhallnaKoncernbidrag',
+        rr['ErhallnaKoncernbidrag'],
+        yearCtx,
+        { indent: true },
+      ),
+      moneyRow(
+        writer,
+        'Lämnade koncernbidrag',
+        'LamnadeKoncernbidrag',
+        rr['LamnadeKoncernbidrag'],
+        yearCtx,
+        { indent: true, displayMinus: true },
+      ),
+      moneyRow(
+        writer,
+        'Förändring av periodiseringsfonder',
+        'ForandringPeriodiseringsfond',
+        rr['ForandringPeriodiseringsfond'],
+        yearCtx,
+        { indent: true },
+      ),
+      moneyRow(
+        writer,
+        'Förändring av överavskrivningar',
+        'ForandringOveravskrivningar',
+        rr['ForandringOveravskrivningar'],
+        yearCtx,
+        { indent: true },
+      ),
+      moneyRow(
+        writer,
+        'Övriga bokslutsdispositioner',
+        'OvrigaBokslutsdispositioner',
+        rr['OvrigaBokslutsdispositioner'],
+        yearCtx,
+        { indent: true },
+      ),
+    ]
+    // Offsetting items can net to zero. Retain the individual facts and
+    // references whenever either year has a visible line, just as in PDF.
+    if (dispositions.some(Boolean) || hasAmount(totals.bokslutsdispositioner)) {
       rows.push(
-        moneyRow(
-          writer,
-          'Erhållna koncernbidrag',
-          'ErhallnaKoncernbidrag',
-          rr['ErhallnaKoncernbidrag'],
-          yearCtx,
-          { indent: true },
-        ),
-        moneyRow(
-          writer,
-          'Lämnade koncernbidrag',
-          'LamnadeKoncernbidrag',
-          rr['LamnadeKoncernbidrag'],
-          yearCtx,
-          { indent: true, displayMinus: true },
-        ),
-        moneyRow(
-          writer,
-          'Förändring av periodiseringsfonder',
-          'ForandringPeriodiseringsfond',
-          rr['ForandringPeriodiseringsfond'],
-          yearCtx,
-          { indent: true },
-        ),
-        moneyRow(
-          writer,
-          'Förändring av överavskrivningar',
-          'ForandringOveravskrivningar',
-          rr['ForandringOveravskrivningar'],
-          yearCtx,
-          { indent: true },
-        ),
-        moneyRow(
-          writer,
-          'Övriga bokslutsdispositioner',
-          'OvrigaBokslutsdispositioner',
-          rr['OvrigaBokslutsdispositioner'],
-          yearCtx,
-          { indent: true },
-        ),
+        sectionRow('Bokslutsdispositioner'),
+        ...dispositions,
         moneyRow(
           writer,
           'Summa bokslutsdispositioner',
@@ -908,62 +914,54 @@ export function generateK2IxbrlDocument(
     const subtotal = (label: string, concept: string, amountValue: ConceptAmount): string =>
       moneyRow(writer, label, concept, amountValue, balCtx, { rowClass: 'subtotal', alwaysShow: true })
 
+    const appendGroup = (
+      rows: string[], heading: string, lines: string[], label: string, concept: string, amount: ConceptAmount,
+    ) => {
+      if (lines.some(Boolean) || hasAmount(amount) || (concept === 'LangfristigaSkulder' && noteNumbers(input.noter, concept).length > 0)) {
+        rows.push(heading, ...lines, subtotal(label, concept, amount))
+      }
+    }
+
     const assetRows: string[] = [head('Balansräkning — Tillgångar (kr)')]
     assetRows.push(
       moneyRow(writer, 'Tecknat men ej inbetalt kapital', 'TecknatEjInbetaltKapital', br['TecknatEjInbetaltKapital'], balCtx, {}),
     )
     assetRows.push(sectionRow('Anläggningstillgångar'))
-    if (totals.immateriellaAnlaggningstillgangar.current !== 0 || (totals.immateriellaAnlaggningstillgangar.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Immateriella anläggningstillgångar', 'subsection'))
-      assetRows.push(
-        post('Koncessioner, patent, licenser, varumärken samt liknande rättigheter', 'KoncessionerPatentLicenserVarumarkenLiknandeRattigheter'),
-        post('Hyresrätter och liknande rättigheter', 'HyresratterLiknandeRattigheter'),
-        post('Goodwill', 'Goodwill'),
-        post('Förskott avseende immateriella anläggningstillgångar', 'ForskottImmateriellaAnlaggningstillgangar'),
-        subtotal('Summa immateriella anläggningstillgångar', 'ImmateriellaAnlaggningstillgangar', totals.immateriellaAnlaggningstillgangar),
-      )
-    }
-    if (totals.materiellaAnlaggningstillgangar.current !== 0 || (totals.materiellaAnlaggningstillgangar.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Materiella anläggningstillgångar', 'subsection'))
-      assetRows.push(
-        post('Byggnader och mark', 'ByggnaderMark'),
-        post('Maskiner och andra tekniska anläggningar', 'MaskinerAndraTekniskaAnlaggningar'),
-        post('Inventarier, verktyg och installationer', 'InventarierVerktygInstallationer'),
-        post('Förbättringsutgifter på annans fastighet', 'ForbattringsutgifterAnnansFastighet'),
-        post('Övriga materiella anläggningstillgångar', 'OvrigaMateriellaAnlaggningstillgangar'),
-        post('Pågående nyanläggningar och förskott avseende materiella anläggningstillgångar', 'PagaendeNyanlaggningarForskottMateriellaAnlaggningstillgangar'),
-        subtotal('Summa materiella anläggningstillgångar', 'MateriellaAnlaggningstillgangar', totals.materiellaAnlaggningstillgangar),
-      )
-    }
-    if (totals.finansiellaAnlaggningstillgangar.current !== 0 || (totals.finansiellaAnlaggningstillgangar.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Finansiella anläggningstillgångar', 'subsection'))
-      assetRows.push(
-        post('Andelar i koncernföretag', 'AndelarKoncernforetag'),
-        post('Fordringar hos koncernföretag', 'FordringarKoncernforetagLangfristiga'),
-        post('Andelar i intresseföretag och gemensamt styrda företag', 'AndelarIntresseforetagGemensamtStyrdaForetag'),
-        post('Fordringar hos intresseföretag och gemensamt styrda företag', 'FordringarIntresseforetagGemensamtStyrdaForetagLangfristiga'),
-        post('Ägarintressen i övriga företag', 'AgarintressenOvrigaForetag'),
-        post('Fordringar hos övriga företag som det finns ett ägarintresse i', 'FordringarOvrigaForetagAgarintresseLangfristiga'),
-        post('Andra långfristiga värdepappersinnehav', 'AndraLangfristigaVardepappersinnehav'),
-        post('Lån till delägare eller närstående', 'LanDelagareNarstaende'),
-        post('Andra långfristiga fordringar', 'AndraLangfristigaFordringar'),
-        subtotal('Summa finansiella anläggningstillgångar', 'FinansiellaAnlaggningstillgangar', totals.finansiellaAnlaggningstillgangar),
-      )
-    }
+    appendGroup(assetRows, sectionRow('Immateriella anläggningstillgångar', 'subsection'), [
+      post('Koncessioner, patent, licenser, varumärken samt liknande rättigheter', 'KoncessionerPatentLicenserVarumarkenLiknandeRattigheter'),
+      post('Hyresrätter och liknande rättigheter', 'HyresratterLiknandeRattigheter'),
+      post('Goodwill', 'Goodwill'),
+      post('Förskott avseende immateriella anläggningstillgångar', 'ForskottImmateriellaAnlaggningstillgangar'),
+    ], 'Summa immateriella anläggningstillgångar', 'ImmateriellaAnlaggningstillgangar', totals.immateriellaAnlaggningstillgangar)
+    appendGroup(assetRows, sectionRow('Materiella anläggningstillgångar', 'subsection'), [
+      post('Byggnader och mark', 'ByggnaderMark'),
+      post('Maskiner och andra tekniska anläggningar', 'MaskinerAndraTekniskaAnlaggningar'),
+      post('Inventarier, verktyg och installationer', 'InventarierVerktygInstallationer'),
+      post('Förbättringsutgifter på annans fastighet', 'ForbattringsutgifterAnnansFastighet'),
+      post('Övriga materiella anläggningstillgångar', 'OvrigaMateriellaAnlaggningstillgangar'),
+      post('Pågående nyanläggningar och förskott avseende materiella anläggningstillgångar', 'PagaendeNyanlaggningarForskottMateriellaAnlaggningstillgangar'),
+    ], 'Summa materiella anläggningstillgångar', 'MateriellaAnlaggningstillgangar', totals.materiellaAnlaggningstillgangar)
+    appendGroup(assetRows, sectionRow('Finansiella anläggningstillgångar', 'subsection'), [
+      post('Andelar i koncernföretag', 'AndelarKoncernforetag'),
+      post('Fordringar hos koncernföretag', 'FordringarKoncernforetagLangfristiga'),
+      post('Andelar i intresseföretag och gemensamt styrda företag', 'AndelarIntresseforetagGemensamtStyrdaForetag'),
+      post('Fordringar hos intresseföretag och gemensamt styrda företag', 'FordringarIntresseforetagGemensamtStyrdaForetagLangfristiga'),
+      post('Ägarintressen i övriga företag', 'AgarintressenOvrigaForetag'),
+      post('Fordringar hos övriga företag som det finns ett ägarintresse i', 'FordringarOvrigaForetagAgarintresseLangfristiga'),
+      post('Andra långfristiga värdepappersinnehav', 'AndraLangfristigaVardepappersinnehav'),
+      post('Lån till delägare eller närstående', 'LanDelagareNarstaende'),
+      post('Andra långfristiga fordringar', 'AndraLangfristigaFordringar'),
+    ], 'Summa finansiella anläggningstillgångar', 'FinansiellaAnlaggningstillgangar', totals.finansiellaAnlaggningstillgangar)
     assetRows.push(subtotal('Summa anläggningstillgångar', 'Anlaggningstillgangar', totals.anlaggningstillgangar))
     assetRows.push(sectionRow('Omsättningstillgångar'))
-    if (totals.varulager.current !== 0 || (totals.varulager.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Varulager m.m.', 'subsection'))
-      assetRows.push(
-        post('Råvaror och förnödenheter', 'LagerRavarorFornodenheter'),
-        post('Varor under tillverkning', 'LagerVarorUnderTillverkning'),
-        post('Färdiga varor och handelsvaror', 'LagerFardigaVarorHandelsvaror'),
-        post('Pågående arbete för annans räkning', 'PagaendeArbetenAnnansRakningOmsattningstillgangar'),
-        post('Förskott till leverantörer', 'ForskottTillLeverantorer'),
-        post('Övriga lagertillgångar', 'OvrigaLagertillgangar'),
-        subtotal('Summa varulager m.m.', 'VarulagerMm', totals.varulager),
-      )
-    }
+    appendGroup(assetRows, sectionRow('Varulager m.m.', 'subsection'), [
+      post('Råvaror och förnödenheter', 'LagerRavarorFornodenheter'),
+      post('Varor under tillverkning', 'LagerVarorUnderTillverkning'),
+      post('Färdiga varor och handelsvaror', 'LagerFardigaVarorHandelsvaror'),
+      post('Pågående arbete för annans räkning', 'PagaendeArbetenAnnansRakningOmsattningstillgangar'),
+      post('Förskott till leverantörer', 'ForskottTillLeverantorer'),
+      post('Övriga lagertillgångar', 'OvrigaLagertillgangar'),
+    ], 'Summa varulager m.m.', 'VarulagerMm', totals.varulager)
     assetRows.push(sectionRow('Kortfristiga fordringar', 'subsection'))
     assetRows.push(
       post('Kundfordringar', 'Kundfordringar'),
@@ -975,14 +973,10 @@ export function generateK2IxbrlDocument(
       post('Förutbetalda kostnader och upplupna intäkter', 'ForutbetaldaKostnaderUpplupnaIntakter'),
       subtotal('Summa kortfristiga fordringar', 'KortfristigaFordringar', totals.kortfristigaFordringar),
     )
-    if (totals.kortfristigaPlaceringar.current !== 0 || (totals.kortfristigaPlaceringar.previous ?? 0) !== 0) {
-      assetRows.push(sectionRow('Kortfristiga placeringar', 'subsection'))
-      assetRows.push(
-        post('Andelar i koncernföretag', 'AndelarKoncernforetagKortfristiga'),
-        post('Övriga kortfristiga placeringar', 'OvrigaKortfristigaPlaceringar'),
-        subtotal('Summa kortfristiga placeringar', 'KortfristigaPlaceringar', totals.kortfristigaPlaceringar),
-      )
-    }
+    appendGroup(assetRows, sectionRow('Kortfristiga placeringar', 'subsection'), [
+      post('Andelar i koncernföretag', 'AndelarKoncernforetagKortfristiga'),
+      post('Övriga kortfristiga placeringar', 'OvrigaKortfristigaPlaceringar'),
+    ], 'Summa kortfristiga placeringar', 'KortfristigaPlaceringar', totals.kortfristigaPlaceringar)
     assetRows.push(sectionRow('Kassa och bank', 'subsection'))
     assetRows.push(
       post('Kassa och bank', 'KassaBankExklRedovisningsmedel', { alwaysShow: true }),
@@ -1014,38 +1008,25 @@ export function generateK2IxbrlDocument(
       subtotal('Summa fritt eget kapital', 'FrittEgetKapital', totals.frittEgetKapital),
       subtotal('Summa eget kapital', 'EgetKapital', totals.egetKapital),
     )
-    if (totals.obeskattadeReserver.current !== 0 || (totals.obeskattadeReserver.previous ?? 0) !== 0) {
-      eqRows.push(sectionRow('Obeskattade reserver'))
-      eqRows.push(
-        post('Periodiseringsfonder', 'Periodiseringsfonder'),
-        post('Ackumulerade överavskrivningar', 'AckumuleradeOveravskrivningar'),
-        post('Övriga obeskattade reserver', 'OvrigaObeskattadeReserver'),
-        subtotal('Summa obeskattade reserver', 'ObeskattadeReserver', totals.obeskattadeReserver),
-      )
-    }
-    if (totals.avsattningar.current !== 0 || (totals.avsattningar.previous ?? 0) !== 0) {
-      eqRows.push(sectionRow('Avsättningar'))
-      eqRows.push(
-        post('Avsättningar för pensioner och liknande förpliktelser enligt lag', 'AvsattningarPensionerLiknandeForpliktelserEnligtLag'),
-        post('Övriga avsättningar för pensioner och liknande förpliktelser', 'OvrigaAvsattningarPensionerLiknandeForpliktelser'),
-        post('Övriga avsättningar', 'OvrigaAvsattningar'),
-        subtotal('Summa avsättningar', 'Avsattningar', totals.avsattningar),
-      )
-    }
-    if (totals.langfristigaSkulder.current !== 0 || (totals.langfristigaSkulder.previous ?? 0) !== 0
-        || noteNumbers(input.noter, 'LangfristigaSkulder').length > 0) {
-      eqRows.push(sectionRow('Långfristiga skulder'))
-      eqRows.push(
-        post('Obligationslån', 'Obligationslan'),
-        post('Checkräkningskredit', 'CheckrakningskreditLangfristig'),
-        post('Övriga skulder till kreditinstitut', 'OvrigaLangfristigaSkulderKreditinstitut'),
-        post('Skulder till koncernföretag', 'SkulderKoncernforetagLangfristiga'),
-        post('Skulder till intresseföretag och gemensamt styrda företag', 'SkulderIntresseforetagGemensamtStyrdaForetagLangfristiga'),
-        post('Skulder till övriga företag som det finns ett ägarintresse i', 'SkulderOvrigaForetagAgarintresseLangfristiga'),
-        post('Övriga skulder', 'OvrigaLangfristigaSkulder'),
-        subtotal('Summa långfristiga skulder', 'LangfristigaSkulder', totals.langfristigaSkulder),
-      )
-    }
+    appendGroup(eqRows, sectionRow('Obeskattade reserver'), [
+      post('Periodiseringsfonder', 'Periodiseringsfonder'),
+      post('Ackumulerade överavskrivningar', 'AckumuleradeOveravskrivningar'),
+      post('Övriga obeskattade reserver', 'OvrigaObeskattadeReserver'),
+    ], 'Summa obeskattade reserver', 'ObeskattadeReserver', totals.obeskattadeReserver)
+    appendGroup(eqRows, sectionRow('Avsättningar'), [
+      post('Avsättningar för pensioner och liknande förpliktelser enligt lag', 'AvsattningarPensionerLiknandeForpliktelserEnligtLag'),
+      post('Övriga avsättningar för pensioner och liknande förpliktelser', 'OvrigaAvsattningarPensionerLiknandeForpliktelser'),
+      post('Övriga avsättningar', 'OvrigaAvsattningar'),
+    ], 'Summa avsättningar', 'Avsattningar', totals.avsattningar)
+    appendGroup(eqRows, sectionRow('Långfristiga skulder'), [
+      post('Obligationslån', 'Obligationslan'),
+      post('Checkräkningskredit', 'CheckrakningskreditLangfristig'),
+      post('Övriga skulder till kreditinstitut', 'OvrigaLangfristigaSkulderKreditinstitut'),
+      post('Skulder till koncernföretag', 'SkulderKoncernforetagLangfristiga'),
+      post('Skulder till intresseföretag och gemensamt styrda företag', 'SkulderIntresseforetagGemensamtStyrdaForetagLangfristiga'),
+      post('Skulder till övriga företag som det finns ett ägarintresse i', 'SkulderOvrigaForetagAgarintresseLangfristiga'),
+      post('Övriga skulder', 'OvrigaLangfristigaSkulder'),
+    ], 'Summa långfristiga skulder', 'LangfristigaSkulder', totals.langfristigaSkulder)
     eqRows.push(sectionRow('Kortfristiga skulder'))
     eqRows.push(
       post('Förskott från kunder', 'ForskottFranKunder'),

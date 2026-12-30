@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { generateNEDeclaration } from '../ne-engine'
 import { GET } from '@/app/api/reports/ne-bilaga/route'
 
 vi.mock('server-only', () => ({}))
@@ -33,6 +34,7 @@ beforeEach(() => {
     { account_number: '2010', debit_amount: 0, credit_amount: 80.25 },
     { account_number: '3001', debit_amount: 80.25, credit_amount: 0 },
   ] } })
+  nets.clear()
   nets.set('1930', 80.25).set('3001', -80.25)
 })
 
@@ -68,3 +70,34 @@ it('keeps settings read errors separate from unbalanced statements', async () =>
   db.single.mockResolvedValueOnce({ data: period }).mockResolvedValueOnce({ error: new Error('offline') })
   expect((await read()).status).toBe(500)
 })
+
+it('retains a one-öre loss when two account totals nearly cancel', async () => {
+  const net = 1000.01 - 1000
+  nets.clear()
+  nets.set('5010', net).set('2440', -net)
+  db.maybeSingle.mockResolvedValueOnce({ data: { journal_entry_lines: [
+    { account_number: '2010', debit_amount: 0.01, credit_amount: 0 },
+    { account_number: '5010', debit_amount: 0, credit_amount: 0.01 },
+  ] } })
+  db.single.mockResolvedValueOnce({ data: period }).mockResolvedValueOnce({ data: settings })
+  const response = await read()
+  expect(response.status).toBe(200)
+  expect((await response.json()).data).toMatchObject({
+    balance: { B10: -0.01, B15: 0.01 }, income: { R6: 0.01, R11: -0.01 },
+  })
+})
+
+it('truncates the whole-krona NE rows only after removing floating point drift', async () => {
+  const net = 1.15 - 0.15
+  nets.set('1930', net).set('3001', -net)
+  db.single.mockReset().mockResolvedValueOnce({ data: period }).mockResolvedValueOnce({ data: settings })
+  const declaration = await generateNEDeclaration(db as never, 'company', 'p')
+  expect(declaration).toMatchObject({ balance: { B9: 1, B10: 1 }, rutor: { R1: 1, R11: 1 } })
+})
+
+it.each([{ ledger_locked: false }, { closing_entry_id: 'changed' }])(
+  'blocks a changed closing state even if the date range still matches %o', async change => {
+    db.single.mockResolvedValueOnce({ data: { ...period, ...change } }).mockResolvedValueOnce({ data: settings })
+    expect((await read()).status).toBe(409)
+  },
+)

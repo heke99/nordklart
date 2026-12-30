@@ -15,7 +15,7 @@ import { NE_ACCOUNT_MAPPINGS, NE_BALANCE_MAPPINGS, findNEMapping } from './accou
 
 /** Whole kronor, truncated toward zero like INK2 (SRU amounts carry no öre). */
 function toKrona(value: number): number {
-  return value >= 0 ? Math.floor(value) : Math.ceil(value)
+  return Math.trunc(roundOre(value))
 }
 
 function emptyRutor(): NEDeclarationRutor {
@@ -37,6 +37,7 @@ export async function generateNEDeclaration(
   companyId: string,
   fiscalPeriodId: string,
   precision: 'sru' | 'statement' = 'sru',
+  expectedClosingEntryId?: string,
 ): Promise<NEDeclaration> {
 
   const amountForForm = precision === 'statement' ? roundOre : toKrona
@@ -49,6 +50,13 @@ export async function generateNEDeclaration(
 
   if (periodError || !period) {
     throw new Error('Fiscal period not found')
+  }
+
+  if (precision === 'statement' && expectedClosingEntryId &&
+      (!period.ledger_locked || period.closing_entry_id !== expectedClosingEntryId)) {
+    throw Object.assign(new Error('Bokslutet har ändrats. Läs in bokslutet igen.'), {
+      code: 'NE_STATEMENT_CHANGED',
+    })
   }
 
   const { data: settings, error: settingsError } = await supabase
@@ -105,8 +113,10 @@ export async function generateNEDeclaration(
   const warnings: string[] = []
   let equityAccounts = 0
 
-  for (const [accountNumber, net] of accountBalances) {
-    if (Math.abs(net) < 0.01) continue
+  for (const [accountNumber, rawNet] of accountBalances) {
+    // Debit minus credit may be slightly below one öre even for an exact cent.
+    const net = roundOre(rawNet)
+    if (net === 0) continue
     const cls = accountNumber.charAt(0)
 
     if (cls === '1' || cls === '2') {

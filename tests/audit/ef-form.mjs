@@ -12,7 +12,7 @@ const bundle = await build({
     contents:`
       import { EfDeclarationSection } from '@/components/bookkeeping/year-end/EfDeclarationSection'
       import {createRoot} from 'react-dom/client'
-      createRoot(document.querySelector('main')).render(<EfDeclarationSection companyId="c" fiscalPeriodId="p" bookedSurplus={0} fiscalYear={2025}/>)
+      createRoot(document.querySelector('main')).render(<EfDeclarationSection companyId="c" fiscalPeriodId="p" periodStart="2025-01-01" periodEnd="2025-12-31" fiscalYear={2025}/>)
     `,
   },
   define:{'process.env.NODE_ENV':'"production"'},
@@ -53,6 +53,7 @@ try {
   for (const width of [390,1280]) {
     const page=await browser.newPage({viewport:{width,height:900}})
     page.setDefaultTimeout(60000)
+    let changedDate=false
     const requests=[]
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
@@ -67,6 +68,7 @@ try {
       if(!parsed) return route.fulfill({status:400,json:{error:'Ogiltigt belopp'}})
       const data = await api.exports.computeEfDeclarationPreview(db,'c','p',parsed)
       assert.equal(data.taxAnalysis.blockerCount > 0,true)
+      if(changedDate) data.fiscalPeriod.period_start='2025-02-01'
       return route.fulfill({json:{data}})
     })
     await page.goto('http://ef.invalid/')
@@ -162,6 +164,11 @@ try {
     await page.getByText('Ogiltigt belopp').waitFor()
     assert.equal(await page.getByText('R43 · Egenavgifter').count(),0)
     assert.equal(await button.count(),0)
+    changedDate=true
+    await page.locator('#ef-pfondDesiredAmount').fill('0')
+    await page.getByText('Räkenskapsåret har ändrats. Läs in bokslutet igen.').waitFor()
+    assert.equal(await button.count(),0)
+    assert.equal(await page.getByText('Bokfört resultat R11').count(),0)
     assert.deepEqual(errors,[])
     console.log('B6 UI OK',width)
     await page.close()

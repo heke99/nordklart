@@ -348,3 +348,46 @@ it('D2 preserves a prior generation day when comparing a later export to the sig
   later.faststallelseintyg.genereratDatum = day!
   expect(generateK2IxbrlDocument(later).xhtml).toBe(original)
 })
+
+it('Å4 keeps offsetting closing appropriations and their note references even when the subtotal is zero', async () => {
+  const report = buildK2FormalReportModel({
+    preClosing: [bank, shares, line('3001'), line('8820'), { ...line('8830'), closing_debit: 100, closing_credit: 0 }],
+    full: [bank, shares, line('2099')],
+  }, null)
+  const statements = {
+    ...data, formal_report: report, resultatrakning: formalIncomeStatementLines(report),
+    balansrakning: formalBalanceSheetLines(report),
+  }
+  const noter = attachAnnualAnnotations(data.noter, [
+    { target_type: 'account', target_id: '8820', annotation_text: 'Erhållet bidrag.' },
+    { target_type: 'account', target_id: '8830', annotation_text: 'Lämnat bidrag.' },
+  ], statements, new Set(['8820', '8830']))
+  const annualReport = { ...statements, noter }
+  const ix = await buildIxbrlInput(db as unknown as Parameters<typeof buildIxbrlInput>[0], 'c', 'p', { todayIso, annualReport })
+  expect(ix.totals.bokslutsdispositioner.current).toBe(0)
+  const pdf = await renderToBuffer(ArsredovisningPDF({ data: annualReport, isDraft: false, draftBlockers: [] }))
+  const text = execFileSync('/usr/bin/pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain('Erhållna koncernbidrag (Not 2) 100')
+  expect(text).toContain('Lämnade koncernbidrag (Not 3) -100')
+  const { xhtml } = generateK2IxbrlDocument(ix)
+  expect(xhtml).toContain('Erhållna koncernbidrag (<a href="#not-2">Not 2</a>)')
+  expect(xhtml).toContain('Lämnade koncernbidrag (<a href="#not-3">Not 3</a>)')
+  expect(xhtml).toContain('Summa bokslutsdispositioner')
+})
+
+it('Å4 retains offsetting comparative rows in an otherwise empty balance group', async () => {
+  const ix = await input()
+  ix.previousPeriod = { start: '2024-01-01', end: '2024-12-31' }
+  ix.isFirstFiscalYear = false
+  ix.br = {
+    ...ix.br,
+    Periodiseringsfonder: { current: 0, previous: 100 },
+    OvrigaObeskattadeReserver: { current: 0, previous: -100 },
+  }
+  ix.totals = { ...ix.totals, obeskattadeReserver: { current: 0, previous: 0 } }
+  const { xhtml } = generateK2IxbrlDocument(ix, { isDraft: true })
+  expect(xhtml).toContain('Periodiseringsfonder')
+  expect(xhtml).toContain('Övriga obeskattade reserver')
+  expect(xhtml).toContain('Summa obeskattade reserver')
+  expect(xhtml).not.toContain('Summa bokslutsdispositioner')
+})
