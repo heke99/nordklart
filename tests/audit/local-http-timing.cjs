@@ -62,6 +62,7 @@ if (process.env.AUDIT_GATEWAY_TIMING === '1') {
     })
   }
 }
+if (process.env.AUDIT_HEALTH_STALLS === '1') require('./health-stalls.cjs')
 const emit = http.Server.prototype.emit
 http.Server.prototype.emit = function (kind, ...args) {
   if (kind === 'request') {

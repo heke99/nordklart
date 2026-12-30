@@ -328,8 +328,7 @@ export async function generateSIEExport(
   }
 
   // === Chart of accounts ===
-  for (const account of accounts) {
-    if (account.is_active === false && !usedAccounts.has(account.account_number)) continue
+  function declareAccount(account: Pick<SieAccount, 'account_number' | 'account_name' | 'sru_code'>) {
     lines.push(`#KONTO ${account.account_number} "${escapeQuotes(account.account_name)}"`)
 
     // #KTYP derived from BAS class: 1 = Tillgång, 2 = Skuld/Eget kapital,
@@ -347,6 +346,21 @@ export async function generateSIEExport(
     if (sru) {
       lines.push(`#SRU ${account.account_number} ${sru}`)
     }
+  }
+
+  for (const account of accounts) {
+    if (account.is_active === false && !usedAccounts.has(account.account_number)) continue
+    declareAccount(account)
+    usedAccounts.delete(account.account_number)
+  }
+  // A deleted account leaves its number on historical lines, but no name.
+  // Only after a complete, counted chart read, use the same neutral label as
+  // the trial balance for references still missing a #KONTO declaration.
+  for (const number of [...usedAccounts].sort()) {
+    if (typeof number !== 'string' || !/^[1-9]\d{3}$/.test(number)) {
+      throw new Error('SIE-exporten avbröts. Ett kontonummer utanför kontoplanen är ogiltigt.')
+    }
+    declareAccount({ account_number: number, account_name: `Konto ${number}`, sru_code: null })
   }
 
   for (const [accountNumber, amount] of openingBalancesByAccount) {

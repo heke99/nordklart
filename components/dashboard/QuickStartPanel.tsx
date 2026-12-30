@@ -46,7 +46,7 @@ export default function QuickStartPanel({ companyId: _companyId }: { companyId: 
         {actions.filter(action => action.href !== '/onboarding/agent' || showAgent).map((action) => {
           const Icon = action.icon
           return (
-            <Link key={action.href} href={action.href} className="group">
+            <Link key={action.href} prefetch={false} href={action.href} className="group">
               <Card className="h-full transition hover:border-primary/50 hover:shadow-md">
                 <CardContent className="p-4">
                   <Icon className="h-5 w-5 text-primary" />

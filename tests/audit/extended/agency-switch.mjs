@@ -32,11 +32,22 @@ async function check(browser, width, actor, client, gates, round) {
     join public.companies c on c.id=p.active_company_id where u.email='${email}'`)
   const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: mobile, serviceWorkers: 'block' })
   const prefetch = new Map()
+  // Only count known local destinations. Never log query strings, full
+  // referrers or dynamic path segments from application data.
+  const prefetchBySource = {}
+  const known = new Set(['/agency', '/agency/team', '/app', '/invoices', '/invoices/new', '/bank-automation',
+    '/import', '/bookkeeping', '/onboarding/agent', '/transactions', '/pending', '/supplier-invoices',
+    '/deadlines', '/settings/banking', '/e/general/invoice-inbox', '/reports', '/select-company'])
   const posts = []
   page.on('request', request => {
     const url = new URL(request.url())
     if (url.origin !== origin || !request.headers()['next-router-prefetch']) return
     prefetch.set(url.pathname, (prefetch.get(url.pathname) ?? 0) + 1)
+    const sourcePath = new URL(request.headers().referer || '/', origin).pathname
+    const source = sourcePath === '/app' ? 'dashboard' : sourcePath === '/agency/clients' ? 'directory' : 'other'
+    const counts = prefetchBySource[source] ??= {}
+    const target = known.has(url.pathname) ? url.pathname : 'other'
+    counts[target] = (counts[target] ?? 0) + 1
   })
   page.setDefaultTimeout(45000)
   try {
@@ -134,6 +145,7 @@ async function check(browser, width, actor, client, gates, round) {
         visibleMs: Math.round(start + elapsed - domAt) }))
     }
     assert.deepEqual(posts, targets.map(() => '/agency/clients/switch'))
+    if (process.env.AUDIT_PREFETCH === '1') console.log(JSON.stringify({ width, prefetchBySource }))
     const teamPrefetch = prefetch.get('/agency/team') ?? 0
     console.log(JSON.stringify({ width, teamPrefetch, totalPrefetch: [...prefetch.values()].reduce((a, b) => a + b, 0) }))
     if (process.argv.includes('--menu') && !mobile) {

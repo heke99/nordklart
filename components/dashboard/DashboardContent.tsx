@@ -158,7 +158,7 @@ export default function DashboardContent({
            agent_profile. Takes the hero slot so existing/migrated users get a
            clear prompt instead of a full-screen onboarding takeover. */
         <section>
-          <Link href="/onboarding/agent" className="block group">
+          <Link prefetch={false} href="/onboarding/agent" className="block group">
             <Card className="transition-colors hover:border-primary/50">
               <CardContent className="p-6 flex items-center gap-5">
                 <div className="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center bg-foreground text-background">
@@ -183,7 +183,7 @@ export default function DashboardContent({
       ) : slim ? (
         /* Next best action — single hero card */
         <section>
-          <Link href={nextBestAction.href} className="block group">
+          <Link prefetch={false} href={nextBestAction.href} className="block group">
             <Card className={cn(
               'transition-colors',
               nextBestAction.tone === 'destructive' && 'border-destructive/30 hover:bg-destructive/[0.03]',
@@ -240,7 +240,7 @@ export default function DashboardContent({
             </CardContent>
           </Card>
 
-          <Link href="/invoices?status=unpaid">
+          <Link prefetch={false} href="/invoices?status=unpaid">
             <Card className="h-full hover:border-primary/50 transition-colors cursor-pointer">
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
@@ -291,7 +291,7 @@ export default function DashboardContent({
               </CardContent>
             </Card>
           ) : (
-            <Link href="/bank-automation">
+            <Link prefetch={false} href="/bank-automation">
               <Card className="h-full hover:border-primary/50 transition-colors cursor-pointer">
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between">

@@ -312,6 +312,60 @@ describe('generateSIEExport', () => {
     expect(parseSIEFile(output).issues.filter(i => i.severity === 'error')).toEqual([])
   })
 
+  it('F17 declares missing voucher, opening and prior-only accounts once, without borrowing descriptions', async () => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
+      { data: [{ account_number: '1930', account_name: 'Eget banknamn', is_active: false }] },
+      { data: [{ id: 'v1', description: 'Hyra', voucher_number: 1, entry_date: '2024-03-01', lines: [
+        { account_number: '5010', debit_amount: 10, credit_amount: 0, line_description: 'Mars' },
+        { account_number: '1930', debit_amount: 0, credit_amount: 10 },
+      ] }] },
+      { data: [] }, { data: [] },
+      { data: [{ account_number: '1930', debit: 100, credit: 0 }, { account_number: '2081', debit: 0, credit: 100 }] },
+      { data: { row_count: 3, movements: { '3001': '-90', '5010': '90', '3999': '0' } } },
+    ]
+    const output = await generateSIEExport(supabase, 'company-1', baseOptions)
+    expect(output.match(/^#KONTO .+$/gm)?.sort()).toEqual([
+      '#KONTO 1930 "Eget banknamn"', '#KONTO 2081 "Konto 2081"',
+      '#KONTO 3001 "Konto 3001"', '#KONTO 5010 "Konto 5010"',
+    ])
+    expect(output).toContain('#KTYP 2081 S')
+    expect(output).toContain('#KTYP 3001 I')
+    expect(output).toContain('#KTYP 5010 K')
+    expect(output).toMatch(/^#SRU 3001 \d+$/m)
+    expect(output).toContain('#IB 0 2081 -100.00')
+    expect(output).toContain('#UB -1 2081 -100.00')
+    expect(output).toContain('#RES -1 3001 -90.00')
+    expect(output).toContain('#TRANS 5010 {} 10.00')
+    const parsed = parseSIEFile(output)
+    expect(parsed.accounts.map(a => a.name).sort()).toEqual(['Eget banknamn', 'Konto 2081', 'Konto 3001', 'Konto 5010'])
+    expect(parsed.issues.filter(issue => issue.message.includes('not in #KONTO'))).toEqual([])
+  })
+
+  it.each(['', 'abc', '19 30', '12'])('F17 refuses a fallback for an invalid account code %#', async account_number => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null }, { data: [] },
+      { data: [{ id: 'v1', description: 'Test', voucher_number: 1, entry_date: '2024-01-01', lines: [
+        { account_number, debit_amount: 10, credit_amount: 0 },
+        { account_number: '1930', debit_amount: 0, credit_amount: 10 },
+      ] }] },
+      { data: [] }, { data: [] }, { data: [] },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/kontonummer/)
+  })
+
+  it.each([{ message: 'timeout' }, null])('F17 does not substitute missing accounts on a failed or incomplete chart read %#', async error => {
+    results = [
+      { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
+      { data: null },
+      { data: [{ account_number: '1930', account_name: 'Bank' }], count: 2 },
+      { data: [], count: 2, error },
+    ]
+    await expect(generateSIEExport(supabase, 'company-1', baseOptions)).rejects.toThrow(/timeout|Antalet registerposter/)
+  })
+
   it('does not declare inactive objects or accounts used only by an excluded closing', async () => {
     results = [
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
