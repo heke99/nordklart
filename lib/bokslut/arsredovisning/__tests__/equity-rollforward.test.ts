@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildK2EquityRollforward } from '../equity-rollforward'
-import type { K2FormalReportModel } from '@/lib/bokslut/formal-report/k2-model'
+import { applyVerifiedComparativeSnapshot, buildK2FormalReportModel, type K2FormalReportModel } from '@/lib/bokslut/formal-report/k2-model'
 
 function mockModel(): K2FormalReportModel {
   return {
@@ -85,12 +85,20 @@ describe('K2 presentation of a posted 2099/2098 transfer without an equity event
     }
   }
 
-  async function report(opening2099: number, entries: unknown[], events: unknown[] = [], count = entries.length) {
-    const model = mockModel()
-    const previous = Math.sign(opening2099) * 10001
-    model.br.Aktiekapital = { current: 25000, previous: 25000 }
-    model.br.AretsResultatEgetKapital = { current: 2000, previous }
-    model.totals.egetKapital = { current: 27000 + previous, previous: 25000 + previous }
+  function year(result: number, retained: number) {
+    const row = (account_number: string, net: number) => ({
+      account_number, account_name: account_number, closing_debit: Math.max(0, net), closing_credit: Math.max(0, -net),
+    })
+    return {
+      preClosing: [row('3001', -5000), row('6110', 5000 - result)],
+      full: [row('1930', 25000 + retained + result), row('2081', -25000), row('2098', -retained), row('2099', -result)],
+    }
+  }
+
+  async function report(opening2099: number, entries: unknown[], events: unknown[] = [], count = entries.length,
+    previous = Math.sign(opening2099) * 10000.50) {
+    const prior = buildK2FormalReportModel(year(previous, 0), null)
+    const model = applyVerifiedComparativeSnapshot(buildK2FormalReportModel(year(2000, opening2099), null), prior)
     const filters = vi.fn().mockReturnThis()
     const query = {
       select: vi.fn().mockReturnThis(), eq: filters, in: vi.fn().mockReturnThis(),
@@ -105,14 +113,19 @@ describe('K2 presentation of a posted 2099/2098 transfer without an equity event
       }
     })
     const result = await buildK2EquityRollforward({ from } as never, 'c', 'p', model, { opening2099 })
-    return { result, filters, from }
+    return { result, filters, from, model, prior }
   }
 
   it.each([10000.50, -10000.50])('checks signed IB %s to the öre and moves only the displayed columns', async amount => {
-    const { result, filters } = await report(amount, [voucher(amount)])
+    const { result, filters, model, prior } = await report(amount, [voucher(amount)])
     const previous = Math.sign(amount) * 10001
     expect(result.reconciled).toBe(true)
     expect(result.warnings).toEqual([])
+    expect(prior.dispositionBasis?.result).toBe(amount)
+    expect(model.dispositionBasis?.equity).toBe(amount + 2000)
+    expect(model.br.BalanseratResultat.current).toBe(previous)
+    expect(model.totals.tillgangar.current).toBe(27000 + previous)
+    expect(model.totals.egetKapitalSkulder.current).toBe(model.totals.tillgangar.current)
     expect(result.rows).toMatchObject([
       { row_kind: 'opening', amount: 25000 + previous },
       { label: 'Omföring av föregående års resultat', balanserat_resultat: previous, arets_resultat: -previous, amount: 0 },
@@ -122,6 +135,20 @@ describe('K2 presentation of a posted 2099/2098 transfer without an equity event
     expect(filters).toHaveBeenCalledWith('company_id', 'c')
     expect(filters).toHaveBeenCalledWith('fiscal_period_id', 'p')
     expect(filters).toHaveBeenCalledWith('source_type', 'result_appropriation')
+  })
+
+  it.each([
+    { prior: 10000.50, ib: 10000.51, linked: false },
+    { prior: -10000.51, ib: -10000.52, linked: false },
+    { prior: 10000.50, ib: 10000.51, linked: true },
+    { prior: 10000, ib: 10000.01, linked: true },
+    { prior: 0.02, ib: 0.01, linked: false },
+  ])('keeps an IB difference of one öre open for review ($prior to $ib, linked $linked)', async ({ prior, ib, linked }) => {
+    const events = linked ? [{ event_type: 'prior_year_result_transfer', amount: Math.abs(ib), journal_entry_id: 'transfer' }] : []
+    const { result } = await report(ib, [voucher(ib)], events, 1, prior)
+    expect(result.reconciled).toBe(false)
+    expect(result.rows.some(row => /manuell granskning/i.test(row.label))).toBe(true)
+    expect(result.warnings.join(' ')).toContain('2099')
   })
 
   const booked = voucher(10000.50)
@@ -142,6 +169,8 @@ describe('K2 presentation of a posted 2099/2098 transfer without an equity event
     expect(result.reconciled).toBe(false)
     expect(result.rows.some(row => row.label.startsWith('Omföring'))).toBe(false)
     expect(result.warnings.join(' ')).toContain('ingen verifierad omföringshändelse')
+    expect(result.warnings.join(' ')).toContain('omfördelningen mellan kolumnerna')
+    expect(result.warnings.join(' ')).not.toContain('restpost på 0.00 kr')
   })
 
   it('does not infer a transfer when the rounded comparison disagrees with IB', async () => {

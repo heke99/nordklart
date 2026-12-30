@@ -125,10 +125,12 @@ it('Å4 distinguishes the new mapping and reads historical negative half-kronor 
   })
   expect(prior.result_after_financial).toBe(-120.5)
   const current = report()
-  expect(current.mappingVersion).toBe('k2-bas-2026-v2')
-  const historical = { ...report(), mappingVersion: 'k2-bas-2026-v1' as const }
-  expect(applyVerifiedComparativeSnapshot(current, historical).mappingVersion).toBe(current.mappingVersion)
-  expect(historical.mappingVersion).toBe('k2-bas-2026-v1')
+  expect(current.mappingVersion).toBe('k2-bas-2026-v3')
+  for (const mappingVersion of ['k2-bas-2026-v1', 'k2-bas-2026-v2'] as const) {
+    const historical = { ...report(), mappingVersion }
+    expect(applyVerifiedComparativeSnapshot(current, historical).mappingVersion).toBe(current.mappingVersion)
+    expect(historical.mappingVersion).toBe(mappingVersion)
+  }
 })
 
 it('Å4 rejects blank or visually duplicate period labels in saved comparisons', () => {
