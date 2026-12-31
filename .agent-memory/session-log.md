@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 2ba9cdd5
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Migrering 593 återanvänder företagslistan för registerläsningar. Kundlistans SQL-median med 100 kunder sjönk från 49 till 24 ms. Bolagsväljaren skickar färre fält. Äldre betalningsreturer stäms av mot sparat utfall. Externa slutprov kvarstår.
+
 ## 2026-12-31 — omprov till och med 3b10348d
 
 313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

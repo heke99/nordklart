@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med 2ba9cdd5
+
+Migrering 593 återanvänder företagslistan för registerläsningar. Kundlistans SQL-median med 100 kunder sjönk från 49 till 24 ms. Bolagsväljaren skickar färre fält. Äldre betalningsreturer stäms av mot sparat utfall. Externa slutprov kvarstår.
+
 ## 2026-12-31 — omprov till och med 3b10348d
 
 Kassa och betalportal stoppar avvikande bolagsval. Parallella uppslag i kundlistan provades och togs bort efter mätning. Två ytterligare klienter för tjänsteanrop lämnar inga kvarvarande sessionstimers i proven. Inga av 15 aktiva prisversioner har prisreferens. F09, F17 och F70 behöver separat lastvärd och driftslik testdatabas.
