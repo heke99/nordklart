@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 912b6398
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 i PR 31. Samlade företagsuppgifter på kundlistan. 4 000 läsningar, 13 anrop per kundlista mot tidigare 16. P95 sjönk från 2,95 till 2,54 sekunder. Alla läsningar godkända efter 33 misslyckade vid lägre anslutningsgräns.
+
 ## 2026-12-31 — omprov till och med f18b9280
 
 315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
