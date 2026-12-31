@@ -5,6 +5,7 @@ import { ArsredovisningPDF } from '../../arsredovisning/arsredovisning-pdf'
 import { GET as pdf } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf/route'
 import { buildK2EquityRollforward } from '../../arsredovisning/equity-rollforward'
 import { validData } from '../../arsredovisning/__tests__/annual-fixture'
+import { runAnnualReportPreflight } from '../../arsredovisning/preflight'
 import { attachAnnualAnnotations } from '../../arsredovisning/note-references'
 import { applyVerifiedComparativeSnapshot } from '../../formal-report/k2-model'
 import { GET } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/route'
@@ -510,4 +511,54 @@ it.each([
   expect(generateK2IxbrlDocument(input, { isDraft: true }).xhtml).not.toContain('Summa 2025-06-30:')
   const altered = { ...report, formal_report: { ...model, assetBasis: input.assetBasis } }
   expect(() => ArsredovisningPDF({ data: altered, isDraft: false })).toThrow(/ingående värde.*före avrundning/)
+})
+
+it.each([
+  { ore: 0, comment: null, blocked: false },
+  { ore: 0.01, comment: null, blocked: true },
+  { ore: 0.01, comment: '\u200B', blocked: true },
+  { ore: 0.01, comment: ' \u200D\u00AD ', blocked: true },
+  { ore: 0.01, comment: 'Försäljningen ökade tack vare ett nytt avtal.', blocked: false },
+])('Å4 applies the turnover threshold to a whole-krona overview plus $ore with comment "$comment"', async ({ ore, comment, blocked }) => {
+  const report = validData()
+  const row = (account_number: string, value: number) => ({
+    account_number, account_name: account_number, closing_debit: Math.max(value, 0), closing_credit: Math.max(-value, 0),
+  })
+  // 16 400 * 1.30 = 21 320. With no comment only the model retains the extra öre.
+  const model = buildK2FormalReportModel({
+    preClosing: [row('3001', -21320 - ore), row('6110', 1476 + ore)],
+    full: [row('1930', 25150), row('2099', -19844), row('2091', -5306)],
+  }, {
+    preClosing: [row('3001', -16400), row('6110', 16400)],
+    full: [row('1930', 5306), row('2091', -5306)],
+  })
+  report.formal_report = model
+  report.fiscal_period = periods[0]
+  report.prior_period = { ...periods[1], source_type: 'manually_verified' }
+  report.framework_assessment!.history = 'second'
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  report.forvaltningsberattelse.turnover_comment = comment
+  report.forvaltningsberattelse.flerarsoversikt = [
+    { year: '2024', net_revenue: 16400, result_after_financial: 0, soliditet_pct: 100 },
+    { year: '2025', net_revenue: 21320, result_after_financial: 19844, soliditet_pct: 100,
+      ...(comment !== null && { net_revenue_before_rounding: 21320 + ore }) },
+  ]
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  signatures.mockResolvedValueOnce(report.signatures.map(s => ({ ...s, signer_name: s.name })))
+  const input = await buildIxbrlInput(db as never, 'company', '2025', { annualReport: report, todayIso: '2026-06-01' })
+  const pdfCheck = runAnnualReportPreflight(report, {
+    ledger_locked: true, period_closed: true, closing_entry_id: 'entry',
+    final_pdf_requested: true, pdf_ixbrl_match: true, pdf_text_contains_draft: false,
+  })
+  const expected = blocked ? ['TURNOVER_COMMENT_REQUIRED'] : []
+  expect.soft(pdfCheck.issues.filter(p => p.severity === 'blocking').map(p => p.code)).toEqual(expected)
+  expect.soft(runPreflightChecks(input, '2026-06-01').errors.map(p => p.code)).toEqual(expected)
+  for (const generate of [
+    () => ArsredovisningPDF({ data: report, isDraft: false }),
+    () => generateK2IxbrlDocument(input, { isDraft: false }),
+  ]) {
+    if (blocked) expect.soft(generate).toThrow(/nettoomsättningen/)
+    else expect.soft(generate).not.toThrow()
+  }
 })

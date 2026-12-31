@@ -1,3 +1,6 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
 import { describe, expect, it } from 'vitest'
 import { assessFramework, FrameworkAssessmentSchema, type FrameworkAssessmentInput } from '../framework-assessment'
 
@@ -326,4 +329,37 @@ it.each(['employees', 'balance', 'turnover'] as const)('Å3 blocks unsafe intege
   const decision = run({ previous })
   expect(decision).toMatchObject({ status: 'missing', auditRequired: null, version: null })
   expect(FrameworkAssessmentSchema.safeParse({ ...base, previous }).success).toBe(false)
+})
+
+describe('Å3 — review the gross and audit balances for the same year without changing the decision', () => {
+  const high = { employees: 51, balance: 48_000_000.01, turnover: 3_000_000 }
+  const boundary = { ...high, balance: 48_000_000 }
+  const figures = {
+    ...base, ...parent, groupConsolidated: false, groupPrevious: high, groupPenultimate: high,
+    auditGroupPrevious: high, auditGroupPenultimate: high,
+  }
+  it.each([
+    ['2025-07-01', '2026-12-31', 'previous', 'groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår', 'Abonnemang'],
+    ['2026-01-01', '2026-12-31', 'new', 'groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan', 'Engångsköp'],
+  ] as const)('shows a review prompt for %s (%s, %s)', (periodStart, periodEnd, version, sizeKey, auditKey, label, type) => {
+    const value = { ...figures, periodStart, periodEnd, [sizeKey]: boundary }
+    const result = run(value)
+    const equal = run({ ...value, [auditKey]: boundary })
+    expect(result).toMatchObject({ status: 'eligible', groupSize: 'small', auditRequired: true, version, missing: [] })
+    const prompt = 'Kontrollera koncernens balansomslutning för ' + label
+    expect(result.reasons.at(-1)).toContain(prompt)
+    expect({ ...result, reasons: result.reasons.slice(0, -1) }).toEqual(equal)
+    expect(run({ ...value, [sizeKey]: high })).toMatchObject({ status: 'ineligible', groupSize: 'large' })
+    // ÅRL and ABL have different net amounts. Do not compare them.
+    const net = run({ ...value, groupConsolidated: true, [sizeKey]: { ...boundary, balance: 40_000_000 } })
+    expect(net).toEqual(equal)
+    for (const purchase of [undefined, { type, company: 'Test AB' }]) {
+      const html = renderToStaticMarkup(createElement(FrameworkReview, { value, purchase, onChange: () => {} }))
+      const status = html.split('role="status"')[1].split('</div>')[0]
+      expect(status).toContain(prompt)
+      expect(status).toContain('K2 kan användas enligt lämnade uppgifter')
+      expect(status).toContain('Revision krävs')
+      if (purchase) expect(decodeURIComponent(html.split('charset=utf-8,')[1])).toContain(prompt)
+    }
+  })
 })

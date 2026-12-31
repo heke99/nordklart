@@ -29,19 +29,6 @@ export const NEEDS_DOC_SOURCE_TYPES = [
   'import',
 ] as const
 
-/**
- * Upper bound on the unconsumed-inbox scan in countInboxDocuments. An inbox
- * with more than this many unhandled items is pathological; the count clamps
- * there rather than scanning unbounded rows on every badge render.
- */
-const INBOX_SCAN_CAP = 1000
-
-/**
- * Max ids per PostgREST .in() filter. Ids travel in the GET query string;
- * 150 UUIDs ≈ 5.6 KB, comfortably under common 8 KB proxy URL limits.
- */
-const IN_CLAUSE_CHUNK = 150
-
 function logAndZero(
   category: string,
   companyId: string,
@@ -85,42 +72,31 @@ export async function countInboxDocuments(
   supabase: SupabaseClient,
   companyId: string,
 ): Promise<number> {
-  const { data: rows, error } = await supabase
-    .from('invoice_inbox_items')
-    .select('id, document_id')
-    .eq('company_id', companyId)
-    .not('document_id', 'is', null)
-    .is('created_supplier_invoice_id', null)
-    .is('created_journal_entry_id', null)
-    .is('matched_transaction_id', null)
-    .limit(INBOX_SCAN_CAP)
-  if (error) return logAndZero('inbox_document', companyId, error)
-
-  const docIds = [
-    ...new Set(
-      (rows ?? [])
-        .map((r) => r.document_id as string | null)
-        .filter((id): id is string => !!id),
-    ),
-  ]
-  if (docIds.length === 0) return 0
-
-  // PostgREST serialises .in() into the GET query string — chunk the id list
-  // so a large inbox can't push the URL past proxy limits (HTTP 414, which
-  // would silently zero the badge via the error branch).
-  let total = 0
-  for (let i = 0; i < docIds.length; i += IN_CLAUSE_CHUNK) {
-    const { count, error: docError } = await supabase
+  // Start from the documents so several inbox items referencing one
+  // attachment count once. The empty embed with not.is.null is an EXISTS
+  // condition. Exact count is evaluated before the response row limit.
+  try {
+    const { count, error } = await supabase
       .from('document_attachments')
-      .select('id', { count: 'exact', head: true })
+      .select('id,inbox:invoice_inbox_items!invoice_inbox_items_document_id_fkey()', {
+        count: 'exact', head: true,
+      })
       .eq('company_id', companyId)
-      .in('id', docIds.slice(i, i + IN_CLAUSE_CHUNK))
-      .is('journal_entry_id', null)
       .eq('is_current_version', true)
-    if (docError) return logAndZero('inbox_document', companyId, docError)
-    total += count ?? 0
+      .is('journal_entry_id', null)
+      .eq('inbox.company_id', companyId)
+      .is('inbox.created_supplier_invoice_id', null)
+      .is('inbox.created_journal_entry_id', null)
+      .is('inbox.matched_transaction_id', null)
+      .not('inbox', 'is', null)
+      .limit(1)
+    if (error || count == null) {
+      return logAndZero('inbox_document', companyId, error ?? { message: 'Missing exact count' })
+    }
+    return count
+  } catch (error) {
+    return logAndZero('inbox_document', companyId, error instanceof Error ? error : null)
   }
-  return total
 }
 
 /** Shared predicate for transactions carrying a match hint. */

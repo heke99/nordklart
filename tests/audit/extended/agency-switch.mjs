@@ -13,9 +13,11 @@ async function localStages(response, click) {
   const headers = Number(await response.headerValue('x-audit-headers'))
   assert(received && headers >= received, 'Preload local-http-timing.cjs on the loopback Next server')
   const gateway = await response.headerValue('x-audit-gateway')
+  const traceId = await response.headerValue('x-audit-destination')
   const timing = response.request().timing()
   assert(timing.startTime > 0 && timing.responseStart >= 0)
   return {
+    ...(traceId && { traceId: Number(traceId) }),
     ...(gateway && { gateway: JSON.parse(gateway) }),
     dispatched: Math.round(timing.startTime - click),
     received: received - click,

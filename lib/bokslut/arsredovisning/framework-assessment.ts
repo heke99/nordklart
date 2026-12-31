@@ -195,6 +195,7 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
   }
   const i = parsed.data
   const missing: string[] = []
+  const reminders: string[] = []
   // ÅRL 1:3 and ABL 9:1 have different monetary eliminations, but use
   // the same average headcount for the same group and comparison year.
   // On the parsed copy only, set disputed counts aside in both tests.
@@ -212,6 +213,13 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
       if (i.groupConsolidated === false && parentBalance != null && groupBalance != null && groupBalance < parentBalance) {
         missing.push(`Koncernens balansomslutning före eliminering för ${label} är lägre än moderföretagets. Kontrollera beloppen och vald metod.`)
         i[sizeYear] = { ...i[sizeYear], balance: undefined }
+      }
+      // ABL 9:1 and BFNAR 2006:11, 12A b use different bases. A larger
+      // audit amount warrants a review, not a ruling on consolidation
+      // adjustments. Never compare two net amounts or alter either test.
+      const auditBalance = i[auditYear]?.balance
+      if (i.groupConsolidated === false && groupBalance != null && auditBalance != null && auditBalance > groupBalance) {
+        reminders.push(`Kontrollera koncernens balansomslutning för ${label}. Beloppet efter eliminering i revisionsprövningen är högre än beloppet före eliminering i storleksprövningen. Kontrollera att båda avser samma år och koncern.`)
       }
       const sizeCount = i[sizeYear]?.employees
       const auditCount = i[auditYear]?.employees
@@ -296,5 +304,5 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
     reasons.push('Mindre företag enligt ÅRL 1 kap. 3 § utan tillämpligt K2-hinder.')
     if (exception) reasons.push(exception)
   }
-  return { status, version, versionReason, size, groupSize, auditRequired, reasons, missing }
+  return { status, version, versionReason, size, groupSize, auditRequired, reasons: [...reasons, ...reminders], missing }
 }

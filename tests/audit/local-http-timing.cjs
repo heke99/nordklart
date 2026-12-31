@@ -17,6 +17,18 @@ const { AsyncLocalStorage } = require('node:async_hooks')
 const { channel } = require('node:diagnostics_channel')
 const traces = new AsyncLocalStorage()
 const spans = new WeakMap()
+// Destination traces stay in the local server log. Never echo the route,
+// search string, actor, company, tokens or body in the timing data.
+let nextTrace = 0
+const destinationReads = new Map([
+  ['rpc/list_accessible_companies', 'directory'], ['rpc/account_period_sums', 'totals'],
+  ...['companies', 'company_settings', 'agency_members', 'platform_roles', 'profiles',
+    'bank_connections', 'customers', 'transactions', 'deadlines', 'fiscal_periods',
+    'invoices', 'journal_entries', 'pending_operations', 'receipts', 'sie_imports',
+    'skatteverket_connections_v', 'one_time_purchases', 'company_feature_access',
+    'supplier_invoices', 'chart_of_accounts', 'invoice_inbox_items', 'document_attachments']
+    .map(name => [name, name]),
+].map(([path, label]) => ['/rest/v1/' + path, label]))
 if (process.env.AUDIT_GATEWAY_TIMING === '1') {
   const transportCodes = new Set([
     'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT',
@@ -29,7 +41,8 @@ if (process.env.AUDIT_GATEWAY_TIMING === '1') {
     const path = request.path.split('?')[0]
     const kind = path === '/auth/v1/user' ? 'auth' :
       path === '/rest/v1/user_preferences' ? (request.method === 'POST' ? 'save' : 'preferences') :
-      path === '/rest/v1/rpc/resolve_company_access' ? 'access' : 'other'
+      path === '/rest/v1/rpc/resolve_company_access' ? 'access' :
+      (trace.id && destinationReads.get(path)) || 'other'
     const span = { kind, created: Date.now() - trace.start }
     trace.calls.push(span)
     spans.set(request, { span, start: trace.start })
@@ -73,11 +86,18 @@ http.Server.prototype.emit = function (kind, ...args) {
     if ((req.method === 'POST' && req.url === '/agency/clients/switch') ||
         (req.method === 'GET' && req.url === '/app')) {
       const received = Date.now()
-      const trace = process.env.AUDIT_GATEWAY_TIMING === '1' && req.method === 'POST'
-        ? { start: received, calls: [] } : null
+      const destination = req.method === 'GET' && process.env.AUDIT_DESTINATION_TIMING === '1'
+      const trace = process.env.AUDIT_GATEWAY_TIMING === '1' && (req.method === 'POST' || destination)
+        ? { start: received, calls: [], id: destination ? ++nextTrace : null } : null
+      if (trace?.id) {
+        res.once('finish', () => console.log('DESTINATION', JSON.stringify({
+          id: trace.id, finish: Date.now() - received, calls: trace.calls,
+        })))
+      }
       const writeHead = res.writeHead
       res.writeHead = function (...head) {
-        if (trace) this.setHeader('X-Audit-Gateway', JSON.stringify(trace.calls))
+        if (trace?.id) this.setHeader('X-Audit-Destination', String(trace.id))
+        else if (trace) this.setHeader('X-Audit-Gateway', JSON.stringify(trace.calls))
         this.setHeader('X-Audit-Received', String(received))
         this.setHeader('X-Audit-Headers', String(Date.now()))
         return writeHead.apply(this, head)

@@ -225,10 +225,15 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
     const prior = overview[i - 1]
     if (!prior || missingOverviewRow(row) || missingOverviewRow(prior)) return false
     const base = roundOre(prior.net_revenue_before_rounding ?? prior.net_revenue)
-    const current = roundOre(row.net_revenue_before_rounding ?? row.net_revenue)
+    // A saved overview may only contain whole kronor. The model's source
+    // amount belongs to the current year only, never a historical comparison.
+    const source = i === overview.length - 1 ? model.sourceNetRevenue : undefined
+    const current = roundOre(source ?? row.net_revenue_before_rounding ?? row.net_revenue)
     return roundOre(Math.abs(current - base) * 10) > roundOre(Math.abs(base) * 3)
   })
-  if (data.accounting_framework === 'k2' && varies && !data.forvaltningsberattelse.turnover_comment?.trim()) {
+  // Formatting characters alone can pass trim() but print an empty paragraph.
+  const comment = data.forvaltningsberattelse.turnover_comment?.replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '')
+  if (varies && !disclosureText(comment)) {
     problems.push({ code: 'TURNOVER_COMMENT_REQUIRED', message:
       'Kommentera varför nettoomsättningen varierar med mer än 30 procent mellan åren i flerårsöversikten.',
     })
