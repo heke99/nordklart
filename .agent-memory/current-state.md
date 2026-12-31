@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2026-12-31 — omprov till och med b355579d
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Migreringarna 581–608 är endast körda i test. Inga produktionsändringar, skarpa betalningar eller inlämningar. Stäm av tidigare stängda år, ingående balanser och historiska avstämningar mot företagsunderlag. Kontrollera rättelser efter omföring och motsatta tecken vid avrundning.
+
 ## 2026-12-31 — omprov till och med 866be068
 
 315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Migreringarna 581–607 är endast körda i test. Inga produktionsändringar, skarpa betalningar eller inlämningar. Stäm av tidigare stängda år, ingående balanser och historiska avstämningar mot företagsunderlag. Kontrollera rättelser efter omföring och motsatta tecken vid avrundning.

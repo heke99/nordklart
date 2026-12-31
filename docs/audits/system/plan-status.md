@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sju formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 866be068 den 31 december 2026
+## Verifiering till och med b355579d den 31 december 2026
+
+**315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [två öppna fynd och externa kontroller](slutprov.md) och [Menyåtkomst och bekräftade nollköp](slutprov-omgang-170.md).
+
+Å1 och KÖP-5 i PR 31. Kontrollerar nollköp och kräver bekräftad stängning av rätt obetalda kassa. F17 samlar tre menyläsningar. P95 sjönk från 2 537 till 2 406,5 ms vid 250 samtidiga kundlistor. Återanvändning av anslutningar räckte inte för att nå två sekunder.
+
+583 betalningsprov, 101 layoutprov, 55 + 121 PostgreSQL-prov, sju webbläsarprov och 23 prov av lastverktygen godkända. Typkontroll, kodkontroller och funktionspolicy godkända.
+
+Se docs/audits/system/slutprov.md för två öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 behöver kortare tid vid 250 samtidiga kundlistor. Kontrollera extern webbläsare och export före kapacitetsbeslut.
+
+Migreringarna 581–608 är endast körda i test. Inga produktionsändringar, skarpa betalningar eller inlämningar. Stäm av tidigare stängda år, ingående balanser och historiska avstämningar mot företagsunderlag. Kontrollera rättelser efter omföring och motsatta tecken vid avrundning.
+
+## Tidigare verifiering till och med 866be068 den 31 december 2026
 
 **315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 

@@ -1,4 +1,4 @@
-"""Reconcile local, driver and worker measurements from rounds 165, 167, 168 and 169."""
+"""Reconcile local, driver and worker measurements from rounds 165 and 167–170."""
 import csv
 from pathlib import Path
 from statistics import median
@@ -29,9 +29,11 @@ def verify(series, modes, mixed, run=165):
             assert int(step["antal"]) == (50 if j else 250)
             assert 0 < int(step["nya"]) <= int(step["antal"])
             assert 0 < float(step["aktiv_procent"]) <= 100 and int(step["cpu_ms"]) > 0
-            summary = series in ("medlemskap", "bolagsval") or (series == "bolagsdata" and variant == "B")
+            summary = series in ("medlemskap", "bolagsval", "menydata") or (series == "bolagsdata" and variant == "B")
             calls = (1450 if j else 3250) if summary else (1600 if j else 4000)
-            if series == "bolagsval" and variant == "B":
+            if series == "menydata":
+                calls -= int(step["antal"]) * (3 if variant == "B" else 1)
+            elif series == "bolagsval" and variant == "B":
                 calls -= int(step["antal"])
             assert int(local["sql_anrop"]) == int(local["postgrest_svar"]) == calls
             for record in [local, control]:
@@ -83,13 +85,18 @@ def verify_reads(series, run):
         group = [r for r in reads if int(r["steg"]) == index]
         total = int(step["antal"])
         assert len({r["anrop"] for r in group}) == len(group)
-        combined = series == "bolagsval" and step["variant"] == "B"
-        assert sum(int(r["antal"]) for r in group) == (12 if combined else 13) * total
-        if series == "bolagsval":
+        compact = series == "menydata" and step["variant"] == "B"
+        combined = series == "menydata" or (series == "bolagsval" and step["variant"] == "B")
+        assert sum(int(r["antal"]) for r in group) == (10 if compact else 12 if combined else 13) * total
+        if series in ("bolagsval", "menydata"):
             counts = {r["anrop"]: int(r["antal"]) for r in group}
             assert counts.get("agency_company_selection", 0) == (total if combined else 0)
             for name in ("resolve_company_access", "user_preferences"):
                 assert counts.get(name, 0) == (0 if combined else total)
+            if series == "menydata":
+                assert counts.get("agency_navigation", 0) == (total if compact else 0)
+                for name in ("agency_dashboard_summary", "company_menu_feature_access_catalog", "one_time_purchases"):
+                    assert counts.get(name, 0) == (0 if compact else total)
         assert sum(int(r["sist"]) for r in group) >= total
         for row in group:
             assert step["variant"] == row["variant"]
@@ -100,3 +107,26 @@ def verify_reads(series, run):
 
 verify_reads("medlemskap", 168)
 verify_reads("bolagsval", 169)
+verify_reads("menydata", 170)
+
+
+def verify_pairs():
+    app, remote, stages = [rows("upprepad", kind, 170) for kind in ("app", "styrning", "steg")]
+    assert len(app) == len(remote) == len(stages) == 16
+    for i, (local, control, step) in enumerate(zip(app, remote, stages)):
+        assert int(local["fas"]) == i // 2 and int(control["steg"]) == int(step["steg"]) == i
+        assert local["variant"] == step["variant"] == "B" and int(step["processer"]) == 6
+        assert int(step["antal"]) == 250 and 0 <= int(step["nya"]) <= 250
+        assert int(local["sql_anrop"]) == int(local["postgrest_svar"]) == 2500
+        assert abs(int(local["p95"]) - int(step["hela"])) <= 2
+        for row in (local, control):
+            assert row["lista"] == "Kundbolag"
+            assert int(row["antal"]) == int(row["godkända"]) == 250
+            assert 0 <= int(row["p50"]) <= int(row["p95"]) <= int(row["max"])
+    for i in (0, 1):
+        print("upprepad", i + 1, "nya", median(int(r["nya"]) for r in stages[i::2]),
+              "p95", median(int(r["p95"]) for r in app[i::2]),
+              "external", median(int(r["p95"]) for r in remote[i::2]))
+
+
+verify_pairs()

@@ -79,11 +79,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const records = (file, label) => readFileSync(file, 'utf8').split('\n')
     .filter(line => line.startsWith(label + ' ')).map(line => JSON.parse(line.slice(label.length + 1)))
   const [, , app, driver, comparison] = process.argv
-  const expected = comparison === '--company-summary' ? { A: 16, B: 13 } : undefined
+  const expected = {
+    '--company-summary': { A: 16, B: 13 },
+    '--membership': { A: 13, B: 13 },
+    '--selection': { A: 13, B: 12 },
+    '--navigation': { A: 12, B: 10 },
+  }[comparison]
   const pages = records(app, 'AGENCY')
   const steps = records(driver, 'AGENCY_CLIENT')
   const summary = summarize(pages, records(app, 'LOOP'), steps,
-    comparison === '--selection' ? { A: 13, B: 12 } : comparison === '--membership' ? { A: 13, B: 13 } : expected)
+    expected)
   for (const row of process.argv.includes('--reads') ? readTimings(pages, steps) : summary) {
     console.log(row.join('\t'))
   }

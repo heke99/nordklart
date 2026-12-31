@@ -36,7 +36,7 @@ const destinationReads = new Map([
 ].map(([path, label]) => ['/rest/v1/' + path, label]))
 const agencyReads = new Map([
   ...destinationReads,
-  ...['agency_company_selection', 'dashboard_user_context', 'company_menu_feature_access_catalog', 'agency_dashboard_summary',
+  ...['agency_navigation', 'agency_company_selection', 'dashboard_user_context', 'company_menu_feature_access_catalog', 'agency_dashboard_summary',
     'resolve_company_access'].map(name => ['/rest/v1/rpc/' + name, name]),
   ...['agency_active_directory_v', 'agency_client_history_v', 'agencies', 'user_preferences',
     'agency_clients', 'rpc/pending_legal_documents']
