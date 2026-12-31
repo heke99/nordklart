@@ -21,6 +21,7 @@ const spans = new WeakMap()
 // search string, actor, company, tokens or body in the timing data.
 let nextTrace = 0
 const destinationReads = new Map([
+  ['rpc/dashboard_workspace', 'workspace'],
   ['rpc/list_accessible_companies', 'directory'], ['rpc/account_period_sums', 'totals'],
   ...['companies', 'company_settings', 'agency_members', 'platform_roles', 'profiles',
     'bank_connections', 'customers', 'transactions', 'deadlines', 'fiscal_periods',

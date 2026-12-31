@@ -2936,6 +2936,11 @@
       "file": "20261231040000_reuse_journal_line_membership.sql",
       "version": "20261231040000",
       "sha256": "55be483aece538da1a43ee751380b3a7ebb13871578f207da49d8816ae780a95"
+    },
+    {
+      "file": "20261231051500_dashboard_workspace.sql",
+      "version": "20261231051500",
+      "sha256": "8b5d4c5e6142694137fa0c94e52976bce1767fd570035aa9dc21c8c57a8e8bb1"
     }
   ]
 }

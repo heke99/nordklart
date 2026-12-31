@@ -57,7 +57,7 @@ function asBoolean(value: unknown): boolean {
   return value === true
 }
 
-function normalizeAccess(row: Record<string, unknown>): CompanyAccess {
+export function normalizeAccess(row: Record<string, unknown>): CompanyAccess {
   return {
     companyId: String(row.company_id),
     accessSource: row.access_source as AccessSource,

@@ -37,17 +37,21 @@ def collect(server, logs):
             assert all(c['status'] in (200, 206) and
                        0 <= c['created'] <= c['sent'] <= c['headers'] <= c['done'] <= trace['finish']
                        for c in calls)
-            access = [c for c in calls if c['kind'] == 'access']
-            assert len(access) == 2
+            access = [c for c in calls if c['kind'] in ('access', 'workspace')]
+            assert [c['kind'] for c in access] in (['access', 'access'], ['access', 'workspace'])
+            auth = [c for c in calls if c['kind'] == 'auth']
+            assert len(auth) == 2
             last = max(calls, key=lambda c: c['done'])
             yield (mode, series, *key, row['elapsed'], stage['headers'] - stage['received'],
-                   trace['finish'], len(calls), access[-1]['done'], last['done'], last['kind'])
+                   trace['finish'], len(calls), access[-1]['done'], last['done'], last['kind'],
+                   access[-1]['kind'], auth[-1]['created'], auth[-1]['sent'], auth[-1]['done'],
+                   access[-1]['created'], access[-1]['sent'])
         assert seen == {(leg, width) for leg in (1, 2) for width in (390, 1440)}
 
 
 if __name__ == '__main__':
     rows = list(collect(sys.argv[1], sys.argv[2:]))
-    print('profil serie riktning bredd totalt_ms svarshuvuden_ms klart_ms anrop åtkomst2_ms sista_ms sist'.replace(' ', '\t'))
+    print('profil serie riktning bredd totalt_ms svarshuvuden_ms klart_ms anrop åtkomst2_ms sista_ms sist kontrolltyp auth2_skapad auth2_skickad auth2_klar kontroll2_skapad kontroll2_skickad'.replace(' ', '\t'))
     for row in rows:
         print(*row, sep='\t')
     for mode in ('två', 'blandad'):
