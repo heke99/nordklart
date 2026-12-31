@@ -320,3 +320,10 @@ describe('Å3 — group assets before eliminations (BFNAR 2006:11, 12A b)', () =
     expect(decision.missing.filter(reason => reason.includes('balansomslutning före eliminering'))).toHaveLength(2)
   })
 })
+
+it.each(['employees', 'balance', 'turnover'] as const)('Å3 blocks unsafe integer precision for %s before deciding K2 or audit', key => {
+  const previous = { ...lower, [key]: Number.MAX_SAFE_INTEGER + 1 }
+  const decision = run({ previous })
+  expect(decision).toMatchObject({ status: 'missing', auditRequired: null, version: null })
+  expect(FrameworkAssessmentSchema.safeParse({ ...base, previous }).success).toBe(false)
+})

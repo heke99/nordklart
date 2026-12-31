@@ -179,26 +179,52 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
     vi.unstubAllGlobals()
   })
 
-  // Redacted sandbox observations. Keep the two creation events ahead of
-  // checkout and rebase all timestamps together to keep the trial current.
-  it('applies trial and add-on limits once and removes each on cancellation', async () => {
+  // The first row replays the sandbox pair. Other rows reuse its event
+  // ordering with synthetic orders and the prices from stripe-test-133.tsv.
+  // Local seed versions can predate a price change. The checkout quote
+  // holds the agreed amount, while the plan version supplies the features.
+  it.each([
+    ['company_start', 799, 'extra_company_user', 79, 'company.users', 1, 2],
+    ['company_plus', 999, 'extra_external_advisor', 49, 'external.advisors', 2, 3],
+    ['company_pro', 1399, 'extra_payroll_5_employees', 149, 'payroll.employees', 25, 30],
+    ['agency_start', 799, 'extra_agency_staff', 199, 'agency.staff', 2, 3],
+    ['agency_plus', 1999, 'extra_agency_10_clients', 499, 'agency.clients', 25, 35],
+    ['agency_pro', 3999, 'extra_agency_10_clients', 499, 'agency.clients', 100, 110],
+    ['company_start', 799, 'ai_automation', 199, 'ai.assistant', false, true],
+    ['company_plus', 999, 'api_webhooks', 299, 'api.webhooks', false, true],
+    ['company_start', 799, 'bankgiro_operations', 99, 'bankgiro.application', false, true],
+  ] as const)('applies trial and add-on limits once for %s (%i) + %s, then cancels both', async (
+    plan, basePrice, extra, addonPrice, feature, before, after,
+  ) => {
     const { companyId } = await seedCompany()
     const customer = 'cus_' + randomUUID()
     const start = Math.floor(Date.now() / 1000) - 170
     const db = getPool()
-    const seats = async () => (await withServiceRole(client => client.query(
-      "select limit_value::int as seats from company_commercial_limit($1,'company.users')", [companyId],
-    ))).rows[0].seats
+    const check = async (expected: boolean | number) => {
+      const result = (await withServiceRole(client => client.query(
+        'select allowed, limit_value::int as capacity from company_commercial_limit($1,$2)', [companyId, feature],
+      ))).rows[0]
+      if (typeof expected === 'number') expect(result.capacity).toBe(expected)
+      else expect(result).toMatchObject({ allowed: expected, capacity: null })
+      if (feature === 'bankgiro.application') {
+        const operations = (await withServiceRole(client => client.query(
+          "select allowed, reason from company_feature_access($1,'bankgiro.operations')", [companyId],
+        ))).rows[0]
+        expect(operations.allowed).toBe(false)
+        if (expected) expect(operations.reason).toBe('provisioning_pending')
+        else expect(operations.reason).not.toBe('provisioning_pending')
+      }
+    }
     const event = (type: string, object: object, offset: number) =>
       delivery(type, object, start + offset - deliveryEpoch, '2026-07-29.dahlia')
     const buy = async (parent?: string) => {
       const kind = parent ? 'addon' : 'subscription'
-      const price = parent ? 79 : 799
-      const amount = parent ? 7900 : 0
+      const price = parent ? addonPrice : basePrice
+      const amount = parent ? price * 100 : 0
       const version = (await db.query(`
         select pv.id from platform_plan_versions pv join platform_price_plans pp on pp.id=pv.plan_id
         where pp.code=$1 and pv.status='active' order by pv.version_number desc limit 1`,
-      [parent ? 'addon_extra_company_user' : 'company_start'])).rows[0].id
+      [parent ? 'addon_' + extra : plan])).rows[0].id
       const checkout = randomUUID()
       const session = 'cs_' + randomUUID()
       const id = 'sub_' + randomUUID()
@@ -244,15 +270,15 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
     const { rows } = await db.query('select id,status from company_subscriptions where company_id=$1 and external_subscription_id=$2',
       [companyId, base.id])
     expect(rows[0].status).toBe('trialing')
-    expect(await seats()).toBe(1)
+    await check(before)
     const addon = await buy(rows[0].id)
-    expect(await seats()).toBe(2)
+    await check(after)
     expect((await addon.canceled.send()).status).toBe(200)
     expect((await addon.completed.send()).status).toBe(200)
-    expect(await seats()).toBe(1)
+    await check(before)
     expect((await base.canceled.send()).status).toBe(200)
     expect((await base.completed.send()).status).toBe(200)
-    expect(await seats()).toBeNull()
+    await check(false)
     expect((await withServiceRole(client => client.query(
       "select allowed from company_feature_access($1,'bookkeeping.core')", [companyId],
     ))).rows[0].allowed).toBe(false)

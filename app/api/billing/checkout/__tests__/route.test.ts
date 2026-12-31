@@ -103,6 +103,26 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
   const figures = { employees: 1, balance: 123456, turnover: 234567 }
   const established = { ...assessment, history: 'established', previous: figures, penultimate: figures }
 
+  it.each([
+    [false, 'provisioning_pending', 409, 'aktivering'],
+    [true, null, 409, 'redan'],
+    [false, 'database_error', 503, 'kontrolleras'],
+    [false, 'unauthorized', 403, 'behörighet'],
+    [false, 'disabled', 409, 'avstängd'],
+  ] as const)('does not resell Bankgiro for allowed=%s reason=%s', async (allowed, reason, status, message) => {
+    for (const data of [
+      { ...version, billing_interval: 'month' }, { ...plan, code: 'addon_bankgiro_operations' },
+      { ...product, product_type: 'addon', code: 'commercial_addons' },
+    ]) enqueueService({ data })
+    featureAccess.mockResolvedValueOnce({ allowed, reason })
+    const { response, insert } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+    expect(response.status).toBe(status)
+    expect(await response.text()).toContain(message)
+    expect(featureAccess).toHaveBeenCalledWith(mockUserSupabase, 'company-1', 'bankgiro.operations')
+    expect(insert).not.toHaveBeenCalled()
+    expect((await import('@/lib/billing/stripe')).createStripeCheckoutSession).not.toHaveBeenCalled()
+  })
+
   it('Å3 rejects simultaneous external completion and K2 before creating a year', async () => {
     resetUser()
     enqueueUser({ data: { entity_type: 'aktiebolag', accounting_framework: 'k2' } })
@@ -1085,8 +1105,9 @@ describe('POST /api/billing/checkout — base plans', () => {
         trial_ends_at: null, current_period_end: new Date(now + 35 * 60 * 1000).toISOString(),
       }
       const enqueue = () => {
+        featureAccess.mockResolvedValueOnce({ allowed: false, reason: status === 'created' ? 'expired' : 'missing_entitlement' })
         for (const data of [
-          baseVersion, { ...plan, code: 'bankgiro' }, { ...baseProduct, product_type: 'addon' },
+          baseVersion, { ...plan, code: 'addon_bankgiro_operations' }, { ...baseProduct, product_type: 'addon' },
           parent, { stripe_customer_id: 'cus_1' },
         ]) enqueueService({ data })
       }

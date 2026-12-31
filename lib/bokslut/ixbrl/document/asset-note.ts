@@ -12,26 +12,36 @@ export function k2NoteBody(
   note: IxbrlNote,
   model: Pick<IxbrlArsredovisningInput, 'br' | 'assetBasis'> | null | undefined,
   balanceDate: string,
+  previousBalanceDate?: string | null,
 ): string {
   const rows = note.asset_rollforward
-  if (!model?.assetBasis || !rows || rows.length < 2) return note.body
+  if (!model?.assetBasis || !rows?.length) return note.body
   const parts = [note.body]
   for (const post of assetPosts) {
-    const values = rows.filter(row => assetPostFor(row) === post).map(row => row.ubRedovisat)
-    if (values.length < 2) continue
-    const exact = sumOre(values)
-    const total = roundAnnualReportAmount(exact)
-    if (exact !== model.assetBasis[post.concept]?.current || total !== model.br[post.concept]?.current) continue
-    const printed = values.reduce((sum, value) => sum + roundAnnualReportAmount(value), 0)
-    if (printed === total) continue
-    const registry = getRegistry(K2_AB_RISBS_2024_09_12.registryId)
-    const label = getConcept(registry, post.concept)?.label ?? post.concept
-    parts.push([
-      label,
-      'Summa avrundade delposter: ' + formatAnnualReportAmount(printed) + ' kr',
-      'Avrundningsdifferens: ' + formatAnnualReportAmount(total - printed) + ' kr',
-      'Summa ' + balanceDate + ': ' + formatAnnualReportAmount(total) + ' kr',
-    ].join('\n'))
+    const group = rows.filter(row => assetPostFor(row) === post)
+    if (!group.length) continue
+    for (const column of ['previous', 'current'] as const) {
+      const opening = column === 'previous'
+      const date = opening ? previousBalanceDate : balanceDate
+      if (!date) continue
+      // The note prints opening cost and depreciation separately, even
+      // for a single asset. At closing it prints net values by category.
+      const values = opening ? group.flatMap(row => [row.ibAnskaffning, -row.ibAck])
+        : group.map(row => row.ubRedovisat)
+      const exact = sumOre(values)
+      const total = roundAnnualReportAmount(exact)
+      if (exact !== model.assetBasis[post.concept]?.[column] || total !== model.br[post.concept]?.[column]) continue
+      const printed = values.reduce((sum, value) => sum + roundAnnualReportAmount(value), 0)
+      if (printed === total) continue
+      const registry = getRegistry(K2_AB_RISBS_2024_09_12.registryId)
+      const label = getConcept(registry, post.concept)?.label ?? post.concept
+      parts.push([
+        opening ? label + ' (ingående värde)' : label,
+        'Summa avrundade delposter: ' + formatAnnualReportAmount(printed) + ' kr',
+        'Avrundningsdifferens: ' + formatAnnualReportAmount(total - printed) + ' kr',
+        'Summa ' + date + ': ' + formatAnnualReportAmount(total) + ' kr',
+      ].join('\n'))
+    }
   }
   return parts.join('\n\n')
 }

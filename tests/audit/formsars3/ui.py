@@ -37,6 +37,22 @@ with sync_playwright() as pw:
   choose('Har bolaget haft en filial','false')
   choose('Vilket räkenskapsår','second')
   assert p.locator('fieldset').count()==1
+  # Real key events catch browsers that silently drop a decimal comma.
+  fields=p.get_by_role('group',name='Föregående räkenskapsår',exact=True)
+  employees=fields.get_by_label('Medelantal anställda')
+  employees.press_sequentially('2,99')
+  assert p.evaluate("answers.previous.employees")==2.99,p.evaluate("answers.previous.employees")
+  turnover=fields.get_by_label('Nettoomsättning')
+  turnover.press_sequentially('3 000 000,01')
+  assert p.evaluate("answers.previous.turnover")==3000000.01,p.evaluate("answers.previous.turnover")
+  for invalid in ['3,','3.0000000000000001','2e4','9007199254740993','3,4,0','12 34']:
+   turnover.fill(invalid)
+   assert turnover.input_value()==invalid
+   assert turnover.get_attribute('aria-invalid')=='true'
+   check('Kontrollera')
+   assert 'K2 kan användas' not in p.get_by_role('status').inner_text()
+  turnover.fill('')
+  assert p.evaluate("answers.previous.turnover===undefined")
   figures('Föregående räkenskapsår',[4,1500001,3000000])
   check('K2 kan användas')
   choose('Vilket räkenskapsår','established')
@@ -45,9 +61,13 @@ with sync_playwright() as pw:
   check('Revision krävs')
   choose('väsentlig uppskjuten','false')
   choose('Tillämpade bolaget K2','false')
-  p.get_by_role('spinbutton',name='Andel av nettoomsättningen').fill('74.99')
+  building=p.get_by_label('Andel av nettoomsättningen')
+  building.press_sequentially('74,99')
+  assert p.evaluate('answers.buildingRevenuePercent')==74.99
   check('K2 kan användas')
-  p.get_by_role('spinbutton',name='Andel av nettoomsättningen').fill('75')
+  building.fill('74.99')
+  check('K2 kan användas')
+  building.fill('75')
   check('K2 kan inte användas')
   choose('Tillämpade bolaget K2','true')
   choose('Ligger bolaget normalt','true')

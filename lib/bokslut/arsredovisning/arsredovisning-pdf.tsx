@@ -424,7 +424,9 @@ export function ArsredovisningPDF({
             <Text style={{ fontFamily: 'Helvetica-Bold', marginBottom: 4 }}>
               Not {note.number} - {clean(note.title)}
             </Text>
-            <Text style={styles.noteBody}>{clean(k2NoteBody(note, data.formal_report, data.fiscal_period.period_end))}</Text>
+            <Text style={styles.noteBody}>
+              {clean(k2NoteBody(note, data.formal_report, data.fiscal_period.period_end, data.prior_period?.period_end))}
+            </Text>
           </View>
         ))}
       </Page>

@@ -1102,7 +1102,7 @@ export function generateK2IxbrlDocument(
         ),
       )
       const isPrinciples = !note.annotation && /redovisnings.*principer/i.test(note.title)
-      const noteBody = paragraphs(normalizeAnnualReportText(k2NoteBody(note, input, input.period.end)))
+      const noteBody = paragraphs(normalizeAnnualReportText(k2NoteBody(note, input, input.period.end, input.previousPeriod?.end)))
       const isMedelantal = note === staffNote
       if (isPrinciples) {
         parts.push(

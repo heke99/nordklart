@@ -5,7 +5,9 @@ import { z } from 'zod'
 // company/group, never the number of years imported into the application.
 const history = z.enum(['first', 'second', 'established']).nullish()
 const flag = z.boolean().nullish()
-const amount = z.number().nonnegative().finite().nullish()
+// Keep decimal averages and annualised turnover, but reject integers that
+// cannot be represented reliably by the browser or a JSON number.
+const amount = z.number().nonnegative().finite().max(Number.MAX_SAFE_INTEGER).nullish()
 const figures = z.object({
   employees: amount, // annual average
   balance: amount,   // SEK

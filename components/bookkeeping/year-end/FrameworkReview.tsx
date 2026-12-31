@@ -1,11 +1,55 @@
 'use client'
 
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { assessFramework, FrameworkAssessmentSchema, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 
 type Answers = FrameworkAssessmentInput
 const histories = { first:'Första året', second:'Andra året', established:'Tredje året eller senare' }
 const binary = { true:'Ja', false:'Nej' }
+
+// Native number inputs can drop a typed comma before React receives it.
+// Keep malformed edits outside the schema even after JSON serialization
+// (NaN would turn into null, which means an unanswered question).
+const invalidFigure = -1
+const decimal = new Intl.NumberFormat('sv-SE', { useGrouping: false, maximumSignificantDigits: 21 })
+
+function readFigure(raw: string): number | undefined {
+  const text = raw.trim().replace(/^[,.]/, '0$&')
+  if (!text) return undefined
+  if (!/^(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[,.]\d+)?$/.test(text)) return invalidFigure
+  const [whole, fraction = ''] = text.replace(/[ \u00a0\u202f]/g, '').split(/[,.]/)
+  const significant = fraction.replace(/0+$/, '')
+  const canonical = whole.replace(/^0+(?=\d)/, '') + (significant ? ',' + significant : '')
+  const number = Number(canonical.replace(',', '.'))
+  // Do not turn e.g. 3.0000000000000001 into exactly 3 at the audit limit.
+  return number <= Number.MAX_SAFE_INTEGER && decimal.format(number) === canonical ? number : invalidFigure
+}
+
+function FigureInput({ value, onChange, hint, percent = false }: {
+  value?: number | null
+  onChange: (number: number | undefined) => void
+  hint?: string
+  percent?: boolean
+}) {
+  const [edit, setEdit] = useState<{ raw: string; number?: number }>()
+  const errorId = useId()
+  const invalid = value != null && (!Number.isFinite(value) || value < 0 || value > (percent ? 100 : Number.MAX_SAFE_INTEGER))
+  const shown = edit && edit.number === value ? edit.raw : value == null || value === invalidFigure ? '' : decimal.format(value)
+  return <>
+    <input type="text" inputMode="decimal" aria-invalid={invalid}
+      aria-describedby={[hint, invalid && errorId].filter(Boolean).join(' ') || undefined}
+      className="block w-full min-w-0 rounded border bg-background p-2"
+      value={shown} onChange={event => {
+        const raw = event.target.value
+        const number = readFigure(raw)
+        setEdit({raw, number})
+        onChange(number)
+      }} />
+    {invalid && <span id={errorId} className="block text-destructive">
+      {percent ? 'Ange ett tal från 0 till 100.' : 'Kontrollera talet och antalet siffror.'} Använd komma eller punkt som decimaltecken.
+    </span>}
+  </>
+}
 
 export function FrameworkReview({ purchase, value, onChange, framework = 'k2', hasPrior = false, hasTwoPrior = false }: {
   value: Answers
@@ -84,9 +128,8 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
       <legend className="font-medium">{title}</legend>
       {(['employees','balance','turnover'] as const).map(field=><label key={field}>
         {{employees:'Medelantal anställda',balance:'Balansomslutning i kr',turnover:'Nettoomsättning omräknad till tolv månader i kr'}[field]}
-        <input type="number" min={0} step="any" aria-describedby={field === 'turnover' ? turnoverHelp : undefined}
-          className="block w-full min-w-0 rounded border bg-background p-2"
-          value={value[key]?.[field] ?? ''} onChange={e=>onChange({...value,[key]:{...value[key],[field]:e.target.value === '' ? undefined : e.target.valueAsNumber}})}/>
+        <FigureInput value={value[key]?.[field]} hint={field === 'turnover' ? turnoverHelp : undefined}
+          onChange={number=>onChange({...value,[key]:{...value[key],[field]:number}})} />
       </label>)}
     </fieldset>
   )
@@ -153,8 +196,8 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
       {newRules && value.history === 'established' && <>
         {select('materialDeferredTax','Finns en väsentlig uppskjuten skatteskuld enligt K2 punkt 1.1B i den senast färdigställda årsredovisningen?')}
         <label>Andel av nettoomsättningen från byggnader i procent enligt senast färdigställd årsredovisning
-          <input type="number" min={0} max={100} step="any" className="block w-full rounded border p-2" value={value.buildingRevenuePercent ?? ''}
-            onChange={e=>onChange({...value,buildingRevenuePercent:e.target.value===''?undefined:e.target.valueAsNumber})}/>
+          <FigureInput value={value.buildingRevenuePercent} percent
+            onChange={number=>onChange({...value,buildingRevenuePercent:number})} />
         </label>
         {select('priorK2','Tillämpade bolaget K2 föregående år?')}
         {value.priorK2 && select('normallyOutside1B','Ligger bolaget normalt utanför begränsningarna i K2 punkt 1.1B?')}

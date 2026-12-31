@@ -1,3 +1,4 @@
+import { bankgiroPurchaseProblem, isBankgiroOffer } from '@/lib/billing/bankgiro-offer'
 import { isDeepStrictEqual } from 'node:util'
 import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
 import { ADDON_SHORT_WINDOW_MESSAGE, addonPeriodEnd, addonWindowTooShort, allowsAddonPurchase, validTrialDays, type AddonBasePeriod } from '@/lib/billing/trial'
@@ -135,6 +136,11 @@ export async function POST(request: Request) {
     : product.product_type === 'addon'
       ? 'addon'
       : 'one_time'
+
+  if (checkoutKind === 'addon' && isBankgiroOffer(plan.code)) {
+    const problem = bankgiroPurchaseProblem(await checkFeatureAccess(supabase, companyId, 'bankgiro.operations'))
+    if (problem) return jsonError(problem.message, problem.status)
+  }
 
   // Same rule as the billing page: base plans are sold only when public and
   // meant for this buyer (an agency's own company buys agency plans).

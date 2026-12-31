@@ -1,3 +1,4 @@
+import { bankgiroPurchaseProblem, isBankgiroOffer } from '@/lib/billing/bankgiro-offer'
 import { catalogueVat, isStripeCheckoutConfigured, stripeCataloguePrice } from '@/lib/billing/stripe'
 import { allowsAddonPurchase, validTrialDays } from '@/lib/billing/trial'
 import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
@@ -129,6 +130,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     invoicesRes,
     baseFeatureAccess,
     yearEndAccess,
+    bankgiroAccess,
     reviewRes,
   ] = await Promise.all([
     supabase.from('company_subscriptions')
@@ -168,6 +170,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     supabase.from('stripe_invoice_records').select('id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,hosted_invoice_url,invoice_pdf_url,invoice_date').eq('company_id', companyId).order('invoice_date', { ascending: false }).limit(20),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.bookkeepingCore),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.yearEndProjects),
+    checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.bankgiroOperations),
     canManageBilling ? supabase.from('billing_checkout_sessions').select('id')
       .eq('company_id', companyId).eq('base_replacement_review', true).limit(1) : null,
   ])
@@ -228,6 +231,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const companyName = (companyRow as { name?: string } | null)?.name ?? null
 
   const checkoutConfigured = isStripeCheckoutConfigured()
+  const bankgiroProblem = bankgiroPurchaseProblem(bankgiroAccess)
   const purchasablePlans = versions
     .map((version) => {
       const plan = planById.get(version.plan_id)
@@ -236,6 +240,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       // Only currently sold plans are purchasable — archived/paused plans
       // remain loaded above solely so existing subscriptions render names.
       if (plan.status !== 'active') return null
+      if (product.product_type === 'addon' && isBankgiroOffer(plan.code) && bankgiroProblem) return null
       if (product.product_type === 'subscription') {
         // Public base plans matching the buyer's audience. Plans without an
         // audience (legacy/internal) are not self-service purchasable.
@@ -279,8 +284,9 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   let requestedFeatureName: string | null = null
   let requestedPlanVersionId: string | null = null
   if (requestedFeatureCode) {
-    const currentAccess = await checkFeatureAccess(supabase, companyId, requestedFeatureCode)
-    if (!currentAccess.allowed && currentAccess.reason !== 'database_error') {
+    const currentAccess = requestedFeatureCode === NORDKLART_FEATURES.bankgiroOperations
+      ? bankgiroAccess : await checkFeatureAccess(supabase, companyId, requestedFeatureCode)
+    if (!currentAccess.allowed && currentAccess.reason !== 'database_error' && currentAccess.reason !== 'provisioning_pending') {
       const { data: feature } = await supabase
         .from('platform_features')
         .select('id,name')
@@ -395,6 +401,12 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
           <div className="rounded-2xl border bg-background/70 p-5"><p className="text-sm text-muted-foreground">Särskild åtkomst</p><p className="mt-1 text-lg font-semibold">{activeGrants.length ? 'Aktiv' : 'Ordinarie plan'}</p><p className="mt-2 text-sm text-muted-foreground">{activeGrants.length ? activeGrants.map((grant) => grantLabel(grant.grant_type)).join(', ') : 'Bankgiro hanteras som separat tillägg.'}</p></div>
         </div>
       </section>
+
+      {bankgiroProblem && <div id="bankgiro" role="status" className="scroll-mt-24 rounded-2xl border bg-card p-5 text-sm">
+        {bankgiroProblem.message}
+        {(bankgiroAccess.allowed || bankgiroAccess.reason === 'provisioning_pending') &&
+          <Link className="ml-2 underline" href="/payments/bankgiro">Visa Bankgiro</Link>}
+      </div>}
 
       {canManageBilling ? <BillingActions key={companyId} companyEntity={companyRow?.entity_type} companyFramework={companyRow?.accounting_framework} plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || unavailable} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end, reportFramework: purchaseFramework(period.arsredovisning_narratives, companyRow?.accounting_framework) }))} cancelAtPeriodEnd={activeSubscription?.cancel_at_period_end} hasActiveBaseSubscription={activeBase} canOrderAddon={canOrderAddon} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequestsUnavailable={Boolean(changeRequestsRes.error)} changeRequests={changeRequests.filter(request => request.subscription_id === activeSubscription?.id).map(request => {
         const version = request.target_plan_version_id ? versionById.get(request.target_plan_version_id) : null
