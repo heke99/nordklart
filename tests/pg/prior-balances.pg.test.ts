@@ -43,3 +43,24 @@ it('carries all lines of the first opening voucher, with no later duplicate or P
     {account_number:'2440',debit:0,credit:25},
   ])
 })
+
+it('returns a single ordered snapshot of 1502 balance accounts under the calling role', async () => {
+  const s = await seedCompany()
+  const other = await seedCompany()
+  await getPool().query(`
+    with voucher as (
+      insert into public.journal_entries
+        (user_id,company_id,fiscal_period_id,voucher_number,voucher_series,entry_date,description,source_type,status)
+      values ($1,$2,$3,1,'A','2026-01-02','Wide chart','manual','posted') returning id
+    )
+    insert into public.journal_entry_lines(journal_entry_id,account_number,debit_amount,credit_amount)
+    select id,n::text,case when n < 2501 then 0.01 else 0 end,case when n = 2501 then 15.01 else 0 end
+    from voucher cross join generate_series(1000,2501) n`, [s.userId,s.companyId,s.fiscalPeriodId])
+  const read = (user: string) => withUserContext(user, async client =>
+    (await client.query("select public.compute_prior_opening_balances_snapshot($1,'2027-01-01') as balances", [s.companyId])).rows[0].balances)
+  const rows = await read(s.userId)
+  expect(rows).toHaveLength(1502)
+  expect(rows[0]).toEqual({ account_number: '1000', debit: 0.01, credit: 0 })
+  expect(rows.at(-1)).toEqual({ account_number: '2501', debit: 0, credit: 15.01 })
+  expect(await read(other.userId)).toEqual([])
+})

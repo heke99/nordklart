@@ -20,6 +20,9 @@ function cappedClient(tables: Record<string, unknown[]>, explicitOpening = false
       const observed = observe?.(url)
       if (observed) return observed
       const table = url.pathname.split('/').at(-1)!
+      if (table === 'compute_prior_opening_balances_snapshot') {
+        return Response.json({ code: 'PGRST202', message: 'Older schema' }, { status: 404 })
+      }
       const params = url.searchParams
       if (table === 'fiscal_periods') {
         return Response.json(params.has('id')
@@ -297,4 +300,17 @@ it.each(['no changes', 'next year only', 'unavailable audit'])('F17 preserves an
       { headers: { 'Content-Range': '0-0/1' } })
   })
   await expect(generateSIEExport(client, 'company', options)).rejects.toThrow('historical lookup failed')
+})
+
+it.each([true, false])('reads a full opening balance for regular reports despite a 350-row cap (explicit %s)', async explicit => {
+  const { getOpeningBalances } = await import('../opening-balances')
+  const rows = Array.from({ length: 351 }, (_, n) => ({
+    id: String(n), account_number: String(1000 + n), debit: 1, credit: 0, debit_amount: 1, credit_amount: 0,
+  }))
+  const db = cappedClient({ journal_entry_lines: rows, compute_prior_opening_balances: rows }, explicit)
+  const { balances } = await getOpeningBalances(db, 'company', {
+    period_start: '2025-01-01', opening_balance_entry_id: explicit ? 'ob' : null,
+  })
+  expect(balances.size).toBe(351)
+  expect(balances.get('1350')).toEqual({ debit: 1, credit: 0 })
 })

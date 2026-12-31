@@ -20,7 +20,13 @@ function makeBuilder(tableName: string) {
     return queue.shift()!
   }
   b.single = vi.fn().mockImplementation(async () => consume())
-  b.then = (resolve: (v: unknown) => void) => resolve(consume())
+  b.then = (resolve: (v: unknown) => void) => {
+    const page = consume()
+    if (tableName === 'journal_entry_lines' && Array.isArray(page.data)) {
+      page.data = page.data.map((line, i) => ({ id: String(i), ...line }))
+    }
+    resolve({ count: Array.isArray(page.data) ? page.data.length : null, ...page })
+  }
   return b
 }
 
@@ -126,7 +132,7 @@ describe('generateTrialBalance', () => {
       fiscal_periods: [
         { data: { period_start: '2025-01-01', opening_balance_entry_id: null }, error: null },
       ],
-      'rpc:compute_prior_opening_balances': [
+      'rpc:compute_prior_opening_balances_snapshot': [
         {
           data: [
             { account_number: '1930', debit: 10000, credit: 0 },
@@ -631,7 +637,7 @@ it.each([1, -1])('F73 shows the independently computed unclosed result once, sig
     if (closed) opening.push(line('2099', -100))
     mockResults = {
       fiscal_periods: [{ data: { period_start: '2026-01-01', period_end: '2026-12-31', opening_balance_entry_id: closed ? 'ob' : null } }],
-      'rpc:compute_prior_opening_balances': [{ data: opening.map(r => ({ account_number: r.account_number, debit: r.debit_amount, credit: r.credit_amount })) }],
+      'rpc:compute_prior_opening_balances_snapshot': [{ data: opening.map(r => ({ account_number: r.account_number, debit: r.debit_amount, credit: r.credit_amount })) }],
       'rpc:unclosed_prior_result': [{data: sign * 100}],
       journal_entry_lines: [...(closed ? [{data:opening}] : []), {data:[line('1930',125),line('2611',-25),line('3001',-100)]}],
       chart_of_accounts: [{ data: [] }],

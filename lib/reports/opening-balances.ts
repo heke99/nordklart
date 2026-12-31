@@ -1,13 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { countedRows } from '@/lib/supabase/counted-rows'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
 
 /**
  * Get opening balances (ingående balans) for a fiscal period.
  *
  * Uses the opening_balance_entry set by year-end closing when available
  * (O(accounts) — typically ~50 rows). Falls back to a server-side
- * aggregate via the compute_prior_opening_balances RPC when no OB entry
+ * aggregate via the compute_prior_opening_balances_snapshot RPC when no OB entry
  * is set, which returns one row per balance-sheet account (class 1-2)
  * regardless of how many prior journal lines there are.
  *
@@ -38,21 +37,19 @@ export async function getOpeningBalances(
 
   if (obEntryId) {
     // Use the explicit opening balance entry (set by year-end closing).
-    // A strict export must check the count even for a short first page.
+    // Every report must check the count even for a short first page.
     const readLines = async ({ from, to }: { from: number; to: number }) => {
       const page = await supabase
         .from('journal_entry_lines')
         .select('id, account_number, debit_amount, credit_amount, journal_entries!inner(company_id)',
-          period.require_complete ? { count: 'exact' } : {})
+          { count: 'exact' })
         .eq('journal_entry_id', obEntryId)
         .eq('journal_entries.company_id', companyId)
         .order('id', { ascending: true }).range(from, to)
       if (!page.error && !Array.isArray(page.data)) throw new Error('Svar saknas för ingående balans.')
       return page
     }
-    const obLines = period.require_complete
-      ? await countedRows(readLines)
-      : await fetchAllRows(readLines)
+    const obLines = await countedRows(readLines)
     if (period.require_complete && !obLines.length) throw new Error('Ingående balans saknar verifikationsrader.')
 
     for (const line of obLines) {
@@ -73,25 +70,32 @@ export async function getOpeningBalances(
     type PriorRow = { account_number: string; debit: number | string; credit: number | string }
     const readPrior = async ({ from, to }: { from: number; to: number }) => {
       const page = await supabase.rpc('compute_prior_opening_balances', args,
-        period.require_complete ? { count: 'exact' } : {})
+        { count: 'exact' })
         .order('account_number').range(from, to)
       if (!page.error && !Array.isArray(page.data)) throw new Error('Svar saknas för ingående balans.')
       return page
     }
+    const snapshot = await supabase.rpc('compute_prior_opening_balances_snapshot', args)
     let allRows: PriorRow[]
-    if (period.require_complete) {
+    if (snapshot.error?.code === 'PGRST202' || snapshot.error?.code === '42883') {
+      // Older database during rollout. Short pages are not proof of completeness.
       allRows = await countedRows<PriorRow>(readPrior, row => row.account_number)
     } else {
-      const { data: priorRows, error } = await supabase.rpc('compute_prior_opening_balances', args)
-      if (error) throw new Error(error.message)
-      allRows = priorRows?.length >= 1000 ? await fetchAllRows<PriorRow>(readPrior) : priorRows ?? []
+      if (snapshot.error) throw new Error(snapshot.error.message)
+      if (!Array.isArray(snapshot.data)) throw new Error('Svar saknas för ingående balans.')
+      allRows = snapshot.data
     }
 
     for (const row of allRows) {
-      balances.set(row.account_number, {
-        debit: Number(row.debit) || 0,
-        credit: Number(row.credit) || 0,
-      })
+      if (!row?.account_number || balances.has(row.account_number)) {
+        throw new Error('Ingående balans saknar kontonummer eller innehåller samma konto flera gånger.')
+      }
+      if (![row.debit, row.credit].every(value =>
+        (typeof value === 'number' || (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value))) &&
+        Number.isFinite(Number(value)))) {
+        throw new Error('Ingående balans innehåller ett ogiltigt belopp.')
+      }
+      balances.set(row.account_number, { debit: Number(row.debit), credit: Number(row.credit) })
     }
   }
 

@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/supabase/fetch-all', () => ({
-  fetchAllRows: vi.fn(),
+vi.mock('@/lib/supabase/counted-rows', () => ({
+  countedRows: vi.fn(),
 }))
 
 import { getOpeningBalances } from '../opening-balances'
-import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { countedRows } from '@/lib/supabase/counted-rows'
 
-const mockFetchAllRows = vi.mocked(fetchAllRows)
+const mockCountedRows = vi.mocked(countedRows)
 
 function createSupabaseWithRpc(
   rpcImpl: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>
@@ -40,7 +40,7 @@ describe('getOpeningBalances', () => {
     it('returns balances from the OB entry lines', async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const supabase = {} as any
-      mockFetchAllRows.mockResolvedValue([
+      mockCountedRows.mockResolvedValue([
         { account_number: '1930', debit_amount: 50000, credit_amount: 0 },
         { account_number: '2440', debit_amount: 0, credit_amount: 10000 },
       ])
@@ -55,7 +55,7 @@ describe('getOpeningBalances', () => {
     it('aggregates multiple lines for the same account', async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const supabase = {} as any
-      mockFetchAllRows.mockResolvedValue([
+      mockCountedRows.mockResolvedValue([
         { account_number: '1930', debit_amount: 30000, credit_amount: 0 },
         { account_number: '1930', debit_amount: 20000, credit_amount: 0 },
       ])
@@ -68,7 +68,7 @@ describe('getOpeningBalances', () => {
     it('returns the obEntryId string', async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const supabase = {} as any
-      mockFetchAllRows.mockResolvedValue([])
+      mockCountedRows.mockResolvedValue([])
 
       const { obEntryId } = await getOpeningBalances(supabase, 'company-1', period)
 
@@ -82,13 +82,13 @@ describe('getOpeningBalances', () => {
       opening_balance_entry_id: null,
     }
 
-    it('calls compute_prior_opening_balances RPC with the right args', async () => {
+    it('calls compute_prior_opening_balances_snapshot RPC with the right args', async () => {
       const supabase = createSupabaseWithRpc(async () => ({ data: [], error: null }))
 
       await getOpeningBalances(supabase, 'company-1', period)
 
       expect(supabase.rpc).toHaveBeenCalledTimes(1)
-      expect(supabase.rpc).toHaveBeenCalledWith('compute_prior_opening_balances', {
+      expect(supabase.rpc).toHaveBeenCalledWith('compute_prior_opening_balances_snapshot', {
         p_company_id: 'company-1',
         p_period_start: '2025-01-01',
       })
@@ -97,7 +97,7 @@ describe('getOpeningBalances', () => {
     it('does NOT call the RPC when an OB entry is present', async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const supabase = { rpc: vi.fn() } as any
-      mockFetchAllRows.mockResolvedValue([])
+      mockCountedRows.mockResolvedValue([])
 
       await getOpeningBalances(supabase, 'company-1', {
         period_start: '2025-01-01',
@@ -133,12 +133,9 @@ describe('getOpeningBalances', () => {
       expect(balances.size).toBe(0)
     })
 
-    it('handles RPC returning null data', async () => {
+    it('refuses missing data instead of reporting zero opening balances', async () => {
       const supabase = createSupabaseWithRpc(async () => ({ data: null, error: null }))
-
-      const { balances } = await getOpeningBalances(supabase, 'company-1', period)
-
-      expect(balances.size).toBe(0)
+      await expect(getOpeningBalances(supabase, 'company-1', period)).rejects.toThrow('Svar saknas')
     })
 
     it('coerces string-typed numerics (Postgres numeric) to numbers', async () => {
@@ -150,6 +147,19 @@ describe('getOpeningBalances', () => {
       const { balances } = await getOpeningBalances(supabase, 'company-1', period)
 
       expect(balances.get('1930')).toEqual({ debit: 12345.67, credit: 0 })
+    })
+
+    it.each([null, '', 'NaN', 'Infinity', false])('rejects invalid snapshot amounts (%s)', async debit => {
+      const supabase = createSupabaseWithRpc(async () => ({
+        data: [{ account_number: '1930', debit, credit: 0 }], error: null,
+      }))
+      await expect(getOpeningBalances(supabase, 'company-1', period)).rejects.toThrow('ogiltigt belopp')
+    })
+
+    it('rejects a repeated account instead of overwriting its first balance', async () => {
+      const row = { account_number: '1930', debit: 1, credit: 0 }
+      const supabase = createSupabaseWithRpc(async () => ({ data: [row, row], error: null }))
+      await expect(getOpeningBalances(supabase, 'company-1', period)).rejects.toThrow('samma konto')
     })
 
     it('throws when the RPC returns an error', async () => {
@@ -170,7 +180,7 @@ describe('getOpeningBalances', () => {
       opening_balance_entry_id: 'ob-entry-1',
     }
 
-    mockFetchAllRows.mockResolvedValue([
+    mockCountedRows.mockResolvedValue([
       { account_number: '1930', debit_amount: null, credit_amount: undefined },
     ])
 

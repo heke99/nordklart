@@ -6,14 +6,14 @@ it.each([null, 'opening-voucher'])('preserves formal monthly and annual results 
   const lines = [
     { account_number:'1930', debit_amount:25000, credit_amount:0 },
     { account_number:'2099', debit_amount:0, credit_amount:25000 },
-  ]
+  ].map((line, i) => ({ ...line, id: String(i) }))
   const from = (table: string) => ({
     select() { return this }, eq() { return this }, order() { return this },
     async single() { return { data:period } },
-    async range() { return { data:table === 'journal_entry_lines' ? lines : [] } },
+    async range() { return { count: lines.length, data:table === 'journal_entry_lines' ? lines : [] } },
   })
   const rpc = vi.fn(async (name: string, args: Record<string,unknown>) => {
-    if (name === 'compute_prior_opening_balances') return { data: lines.map(l => ({
+    if (name === 'compute_prior_opening_balances_snapshot') return { data: lines.map(l => ({
       account_number:l.account_number, debit:l.debit_amount, credit:l.credit_amount,
     })) }
     expect(name).toBe('account_period_sums')

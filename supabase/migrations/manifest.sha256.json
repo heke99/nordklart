@@ -2951,6 +2951,11 @@
       "file": "20261231052500_reserve_capacity_addon.sql",
       "version": "20261231052500",
       "sha256": "f43684640db09c3a54cf29d02eff0c79cf19e6233a75724cf74f7bf0aa0d01a2"
+    },
+    {
+      "file": "20261231054500_prior_balance_snapshot.sql",
+      "version": "20261231054500",
+      "sha256": "5806f0c12b6d6711d600ca07b033d2e7fc8457d305bdaa1213eda87df30823b7"
     }
   ]
 }
