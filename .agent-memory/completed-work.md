@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med 77d7f64e
+
+F09 verifierat på två separata testmaskiner. Samtliga 18 delserier klarade hälsomålet på 500 ms. Blandad last med 50 användare och två företag gav som högst p95 388,40 ms för hela hälsokontrollen.
+
 ## 2026-12-31 — omprov till och med 43be228f
 
 Å1. VIES bekräftade Trafexa Nordic AB och bolagets momsnummer för EU-handel. Kontrollbelopp för svensk företagskund med 25 procent moms finns för 15 testpriser. Produktklassning och externt slutprov återstår.
