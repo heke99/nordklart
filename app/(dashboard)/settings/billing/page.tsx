@@ -89,6 +89,8 @@ const grantLabel = (grantType: string) => {
   return 'Särskild åtkomst'
 }
 
+const invoicesPerPage = 20
+
 function invoiceLabel(invoice: StripeInvoiceRow) {
   if (invoice.status === 'draft') return 'Utkast'
   const labels: Record<string, string> = {
@@ -183,7 +185,7 @@ function checkoutReturnMessage(row: CheckoutReturn, leftCheckout: boolean) {
   return 'Vi väntar på besked om beställningen. Ladda om sidan för att kontrollera status innan du betalar igen.'
 }
 
-export default async function BillingSettingsPage({ searchParams }: { searchParams: Promise<{ checkout?: string; checkout_id?: string; feature?: string; return_to?: string }> }) {
+export default async function BillingSettingsPage({ searchParams }: { searchParams: Promise<{ checkout?: string; checkout_id?: string; feature?: string; return_to?: string; invoice_page?: string }> }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -197,6 +199,15 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const requestedFeatureCode = typeof query.feature === 'string' && /^[a-z0-9_.-]{1,120}$/i.test(query.feature)
     ? query.feature
     : null
+  const invoicePage = typeof query.invoice_page === 'string' && /^[1-9]\d{0,7}$/.test(query.invoice_page)
+    ? Number(query.invoice_page)
+    : 1
+  const invoiceOffset = (invoicePage - 1) * invoicesPerPage
+  const invoiceHref = (page: number) => {
+    const params = new URLSearchParams({ invoice_page: String(page) })
+    if (requestedFeatureCode) params.set('feature', requestedFeatureCode)
+    return `/settings/billing?${params}#fakturor`
+  }
 
   const [
     subscriptionsRes,
@@ -252,7 +263,14 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     supabase.from('platform_price_plans').select('id,product_id,code,name,description,status,is_public,audience_type').order('sort_order', { ascending: true }),
     supabase.from('platform_products').select('id,code,product_type,status,stripe_tax_code').eq('status', 'active').order('sort_order', { ascending: true }),
     supabase.from('platform_plan_versions').select('id,plan_id,price_excl_vat,vat_rate,currency,billing_interval,stripe_price_id,stripe_product_id,stripe_tax_behavior,trial_days,status,effective_from,grace_days').in('status', ['active', 'scheduled', 'retired']).order('effective_from', { ascending: false }),
-    supabase.from('stripe_invoice_records').select('id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,hosted_invoice_url,invoice_pdf_url,invoice_date').eq('company_id', companyId).order('invoice_date', { ascending: false }).limit(20),
+    // Match the company/date index. Use one extra row to detect another
+    // page, with a stable tie-breaker for simultaneous invoices.
+    canManageBilling ? supabase.from('stripe_invoice_records')
+      .select('id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,hosted_invoice_url,invoice_pdf_url,invoice_date')
+      .eq('company_id', companyId)
+      .order('invoice_date', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(invoiceOffset, invoiceOffset + invoicesPerPage) : null,
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.bookkeepingCore),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.yearEndProjects),
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.bankgiroOperations),
@@ -279,7 +297,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const plans = (plansRes.data ?? []) as PlanRow[]
   const products = (productsRes.data ?? []) as ProductRow[]
   const versions = (versionsRes.data ?? []) as VersionRow[]
-  const invoices = (invoicesRes.data ?? []) as StripeInvoiceRow[]
+  const invoices = invoicesRes?.error ? null : invoicesRes?.data as StripeInvoiceRow[] | null | undefined
 
   const planById = new Map(plans.map((plan) => [plan.id, plan]))
   const productById = new Map(products.map((product) => [product.id, product]))
@@ -556,7 +574,45 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Bankgiro och Autogiro</h2></div><div className="mt-4 rounded-2xl border bg-background/60 p-4"><p className="font-medium">{bankgiro ? `Ansökan: ${statusLabel(bankgiro.status)}` : 'Ingen ansökan ännu'}</p><p className="mt-1 text-sm text-muted-foreground">{bankgiro ? `Underlag: ${statusLabel(bankgiro.documents_status)} · Aktivering: ${statusLabel(bankgiro.provider_setup_status)}` : 'Bankgiro är ett separat tillägg. Bokföringsplanen aktiverar inte Bankgiro automatiskt.'}</p><Button className="mt-4" asChild variant="secondary"><Link href="/payments/bankgiro">Visa Bankgiro</Link></Button></div></section>
       </div>
 
-      <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Fakturor och moms</h2></div><div className="mt-4 space-y-3">{invoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background/60 p-4"><div><p className="font-medium">{invoiceLabel(invoice)}</p><p className="mt-1 text-xs text-muted-foreground">Exkl. moms {invoice.amount_excl_vat === null ? '–' : money(invoice.amount_excl_vat, invoice.currency)} · Moms {invoice.tax_amount === null ? '–' : money(invoice.tax_amount, invoice.currency)} · Inkl. moms {invoice.amount_incl_vat === null ? '–' : money(invoice.amount_incl_vat, invoice.currency)}</p></div><div className="flex gap-2">{invoice.hosted_invoice_url ? <Button size="sm" variant="outline" asChild><a href={invoice.hosted_invoice_url} target="_blank" rel="noreferrer">Visa</a></Button> : null}{invoice.invoice_pdf_url ? <Button size="sm" variant="outline" asChild><a href={invoice.invoice_pdf_url} target="_blank" rel="noreferrer">PDF</a></Button> : null}</div></div>)}{invoicesRes.error ? <p role="alert">Fakturorna kunde inte hämtas. Ladda om sidan.</p> : invoices.length === 0 ? <p className="text-sm text-muted-foreground">Inga fakturor ännu.</p> : null}</div></section>
+      <section id="fakturor" className="scroll-mt-24 rounded-3xl border bg-card p-5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <ReceiptText className="h-5 w-5 text-primary" />
+          <h2 className="text-xl font-semibold">Fakturor och moms</h2>
+        </div>
+        <div className="mt-4 space-y-3">
+          {!canManageBilling ? (
+            <p className="text-sm text-muted-foreground">Du behöver behörighet att hantera företagets fakturering för att se fakturorna.</p>
+          ) : !invoices ? (
+            <p role="alert">Fakturorna kunde inte hämtas. Ladda om sidan.</p>
+          ) : invoices.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {invoicePage === 1 ? 'Inga fakturor ännu.' : <>Sidan saknar fakturor. <Link href={invoiceHref(1)} className="underline">Till första sidan</Link></>}
+            </p>
+          ) : <>
+            {invoices.slice(0, invoicesPerPage).map(invoice => (
+              <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background/60 p-4">
+                <div>
+                  <p className="font-medium">{invoiceLabel(invoice)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Exkl. moms {invoice.amount_excl_vat === null ? '–' : money(invoice.amount_excl_vat, invoice.currency)} · Moms {invoice.tax_amount === null ? '–' : money(invoice.tax_amount, invoice.currency)} · Inkl. moms {invoice.amount_incl_vat === null ? '–' : money(invoice.amount_incl_vat, invoice.currency)}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  {invoice.hosted_invoice_url && <Button size="sm" variant="outline" asChild><a href={invoice.hosted_invoice_url} target="_blank" rel="noreferrer">Visa</a></Button>}
+                  {invoice.invoice_pdf_url && <Button size="sm" variant="outline" asChild><a href={invoice.invoice_pdf_url} target="_blank" rel="noreferrer">PDF</a></Button>}
+                </div>
+              </div>
+            ))}
+            {(invoicePage > 1 || invoices.length > invoicesPerPage) && (
+              <nav aria-label="Fakturasidor" className="flex flex-wrap items-center gap-3 text-sm">
+                {invoicePage > 1 && <Link prefetch={false} className="underline" href={invoiceHref(invoicePage - 1)}>Nyare fakturor</Link>}
+                <span>Sida {invoicePage}</span>
+                {invoices.length > invoicesPerPage && <Link prefetch={false} className="underline" href={invoiceHref(invoicePage + 1)}>Äldre fakturor</Link>}
+              </nav>
+            )}
+          </>}
+        </div>
+      </section>
 
       <section className="rounded-3xl border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-2">

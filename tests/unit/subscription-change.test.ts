@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw Error(dec
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuth: async () => ({ user, supabase: db }) }))
 vi.mock('@/lib/auth/platform', () => ({ requirePlatformAdmin: async () => ({ user, supabase: db }) }))
 vi.mock('@/lib/company/context', () => ({ getActiveCompanyId: async () => 'company' }))
-vi.mock('@/lib/billing/access', () => ({ canManageCompanyBilling: async () => true }))
+vi.mock('@/lib/billing/access', () => ({ canManageCompanyBilling: async () => billingManager }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => db, createServiceClient: () => db }))
 vi.mock('@/lib/billing/stripe', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/billing/stripe')>(),
@@ -39,13 +39,19 @@ let submitted: URLSearchParams
 let expectedAddonRows: number | undefined
 let checkoutReadError = false
 let eventRead: 'ok' | 'error' | 'missing' = 'ok'
+let invoiceRead: 'ok' | 'error' | 'missing' = 'ok'
+let billingManager = true
 const db = {
   auth: { getUser: async () => ({ data: { user } }) },
   from(table: string) {
     beforeRead(table)
     let rows = tables[table] ?? []
     let selected = ''
+    const order: Array<(a: Row, b: Row) => number> = []
     const result = () => {
+      if (table === 'stripe_invoice_records' && invoiceRead !== 'ok') {
+        return { data: null, error: invoiceRead === 'error' ? { message: 'Unavailable' } : null }
+      }
       if (table === 'billing_events' && eventRead !== 'ok') {
         return { data: null, error: eventRead === 'error' ? { message: 'Unavailable' } : null }
       }
@@ -56,13 +62,26 @@ const db = {
     }
     return {
       select(columns: string) { selected = columns; return this }, not() { return this },
-      order(key: string, options: { ascending: boolean }) {
+      order(key: string, options: { ascending: boolean; nullsFirst?: boolean }) {
+        if (table === 'stripe_invoice_records') {
+          // PostgreSQL DESC defaults to NULLS FIRST. Keep each order term
+          // ahead of subsequent terms, as PostgREST does.
+          const nullFirst = options.nullsFirst ?? !options.ascending
+          order.push((a, b) => {
+            if (a[key] === b[key]) return 0
+            if (a[key] == null) return nullFirst ? -1 : 1
+            if (b[key] == null) return nullFirst ? 1 : -1
+            return String(a[key]).localeCompare(String(b[key])) * (options.ascending ? 1 : -1)
+          })
+          rows = [...rows].sort((a, b) => order.reduce((result, compare) => result || compare(a, b), 0))
+        }
         if (key === 'requested_at' && !options.ascending) {
           rows = [...rows].sort((a, b) => Date.parse(String(b[key])) - Date.parse(String(a[key])))
         }
         return this
       },
       limit(n: number) { rows = rows.slice(0, n); return this },
+      range(start: number, end: number) { rows = rows.slice(start, end + 1); return this },
       lte() { return this }, or() { return this }, update() { return this },
       insert: async () => ({ error: null }),
       eq(key: string, value: unknown) { rows = rows.filter(r => r[key] === value); return this },
@@ -129,6 +148,8 @@ beforeEach(() => {
   expectedAddonRows = undefined
   checkoutReadError = false
   eventRead = 'ok'
+  invoiceRead = 'ok'
+  billingManager = true
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (new URL(url).pathname === '/v1/prices/new_price') {
       const row = tables.platform_plan_versions[1]
@@ -276,6 +297,68 @@ it('Å1 reads the cumulative refund for the linked purchase once, independently 
   expect(text.match(/−200,00 kr/g)).toHaveLength(1)
   tables.one_time_purchases[0].refunded_minor = 0
   expect(await customerView()).not.toContain('Efter återbetalning')
+})
+
+async function invoiceSection(invoice_page?: string) {
+  const page = await BillingPage({ searchParams: Promise.resolve({ invoice_page }) })
+  return renderToStaticMarkup(page).split('Fakturor och moms')[1].split('</section>')[0].replace(/\s+/g, ' ')
+}
+
+it('Å1 keeps the newest dated invoice ahead of undated drafts and makes all older rows reachable', async () => {
+  const invoice = {
+    company_id: 'company', currency: 'SEK', created_at: requestedAt, invoice_date: boundary, status: 'paid',
+    amount_excl_vat: 100, tax_amount: 25, amount_incl_vat: 125,
+  }
+  tables.stripe_invoice_records = [
+    ...Array.from({ length: 20 }, (_, i) => ({
+      ...invoice, id: String(i), status: 'draft', invoice_date: null, amount_incl_vat: null,
+    })),
+    { ...invoice, id: 'current', invoice_pdf_url: 'https://example.invalid/current.pdf' },
+    { ...invoice, id: 'other', company_id: 'other', invoice_pdf_url: 'https://example.invalid/other.pdf' },
+  ]
+  const first = await invoiceSection()
+  expect(first).toContain('Betald · Fakturadatum 2026-07-01')
+  expect(first).toContain('https://example.invalid/current.pdf')
+  expect(first).not.toContain('other.pdf')
+  expect(first.match(/Utkast/g)).toHaveLength(19)
+  expect(first).toContain('href="/settings/billing?invoice_page=2#fakturor"')
+  const second = await invoiceSection('2')
+  expect(second.match(/Utkast/g)).toHaveLength(1)
+  expect(second).not.toMatch(/\.pdf|Fakturadatum|Äldre fakturor/)
+  expect(second).toContain('Nyare fakturor')
+  const missing = await invoiceSection('3')
+  expect(missing).not.toContain('Inga fakturor ännu')
+  expect(missing).toContain('Till första sidan')
+})
+
+it('Å1 sorts equal issue dates by record time and id before paging', async () => {
+  tables.stripe_invoice_records = Array.from({ length: 21 }, (_, index) => ({
+    company_id: 'company', id: String(100 + index), currency: 'SEK', invoice_date: boundary,
+    status: 'paid', created_at: index === 0 ? boundary : requestedAt,
+    invoice_pdf_url: 'https://example.invalid/' + index + '.pdf',
+    amount_excl_vat: null, tax_amount: null, amount_incl_vat: null,
+  }))
+  const first = await invoiceSection('-1')
+  expect(first.indexOf('/0.pdf')).toBeLessThan(first.indexOf('/20.pdf'))
+  expect(first).not.toContain('/1.pdf')
+  const next = await invoiceSection('2')
+  expect(next).toContain('/1.pdf')
+  expect(next).not.toMatch(/\/0\.pdf|\/20\.pdf|0,00 kr/)
+})
+
+it.each(['error', 'missing', 'ok'] as const)('Å1 distinguishes missing invoice data from an empty list (%s)', async outcome => {
+  invoiceRead = outcome
+  const section = await invoiceSection()
+  expect(section.includes('Fakturorna kunde inte hämtas')).toBe(outcome !== 'ok')
+  expect(section.includes('Inga fakturor ännu')).toBe(outcome === 'ok')
+})
+
+it('Å1 does not report empty invoice history when the viewer cannot manage billing', async () => {
+  billingManager = false
+  const section = await invoiceSection()
+  expect(section).toContain('behörighet')
+  expect(section).not.toContain('Inga fakturor ännu')
+  expect(beforeRead).not.toHaveBeenCalledWith('stripe_invoice_records')
 })
 
 it.each([
