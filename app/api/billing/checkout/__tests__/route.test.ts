@@ -512,6 +512,108 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     expect(body.error).toContain('pågående betalning')
   })
 
+  describe.each(['one_time', 'subscription', 'addon'] as const)('Å1 earlier %s price version', kind => {
+    it.each(['expired', 'lost-id', 'open', 'paid', 'processing', 'price', 'customer', 'owner', 'quote', 'race', 'read-error'])(
+      'releases only a confirmed expired, unpaid session (%s)', async scenario => {
+        const stripe = await import('@/lib/billing/stripe')
+        const actual = await vi.importActual<typeof import('@/lib/billing/stripe')>('@/lib/billing/stripe')
+        const once = kind === 'one_time'
+        const parent = kind === 'addon' ? 'base' : null
+        const options = { planVersionId: VERSION_ID, ...(once && { fiscalPeriodId: PERIOD_ID }) }
+        const current = { ...version, billing_interval: once ? 'one_time' : 'month', trial_days: 0 }
+        const old = { ...current, id: 'previous', status: 'retired', stripe_price_id: 'price_old', price_excl_vat: 799 }
+        const prior = {
+          id: 'reservation', company_id: 'company-1', plan_version_id: old.id, stripe_customer_id: 'cus_1',
+          created_by: scenario === 'owner' ? 'other' : 'user-1', updated_at: '2026-03-01T10:00:00Z',
+          checkout_kind: kind, fiscal_period_id: once ? PERIOD_ID : null, parent_subscription_id: parent,
+          stripe_checkout_session_id: scenario === 'lost-id' ? null : 'cs_old', status: scenario === 'lost-id' ? 'created' : 'open',
+          amount_excl_vat: 799, currency: 'SEK', metadata: { checkout_quote: {
+            stripe_price_id: scenario === 'quote' ? 'price_another' : old.stripe_price_id,
+            price_excl_vat: 799, tax_behavior: 'exclusive', trial_days: 0,
+          } },
+        }
+        const setup = () => {
+          enqueueUser({ data: { entity_type: 'enskild_firma' } })
+          for (const data of [
+            current, { ...plan, is_public: true, audience_type: 'company',
+              code: once ? plan.code : parent ? 'addon_extra_company_user' : 'company_start' },
+            { ...product, product_type: kind },
+            ...(once ? [{ id: PERIOD_ID, period_end: '2024-12-31' }, null]
+              : parent ? [{ id: parent, status: 'active', starts_at: '2020-01-01', current_period_end: null }] : [null, null]),
+            { stripe_customer_id: 'cus_1' },
+          ]) enqueueService({ data })
+        }
+        setup()
+        enqueueService(scenario === 'read-error' ? { error: { code: 'timeout' } } : { data: old })
+        const object = {
+          id: 'cs_old', customer: scenario === 'customer' ? 'cus_other' : 'cus_1', client_reference_id: prior.id,
+          mode: once ? 'payment' : 'subscription', payment_status: scenario === 'paid' ? 'paid' : 'unpaid',
+          status: scenario === 'open' ? 'open' : scenario === 'processing' ? 'complete' : 'expired',
+          url: 'https://stripe.test/old', currency: 'sek', automatic_tax: { enabled: true },
+          billing_address_collection: 'required', tax_id_collection: { enabled: true },
+          metadata: { nordklart_checkout_id: prior.id, nordklart_company_id: 'company-1', nordklart_checkout_kind: kind,
+            nordklart_plan_version_id: old.id, ...(once && { nordklart_fiscal_period_id: PERIOD_ID }),
+            ...(parent && { nordklart_parent_subscription_id: parent }) },
+          line_items: { has_more: false, data: [{ quantity: 1, price: { id: scenario === 'price' ? 'price_1' : old.stripe_price_id } }] },
+        }
+        const http = vi.fn(async (url: string, init: RequestInit) => {
+          expect(init.method).toBe('GET')
+          if (url.includes('/checkout/sessions?')) return Response.json({ has_more: false, data: [object] })
+          expect(url).toContain('/checkout/sessions/cs_old?expand[]=line_items')
+          return Response.json(object)
+        })
+        vi.stubGlobal('fetch', http)
+        vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_local')
+        const update = vi.fn()
+        const insert = vi.fn()
+        const from = mockServiceSupabase.from.getMockImplementation()!
+        let result!: Response
+        try {
+          await vi.mocked(stripe.reconcileCheckout).withImplementation(actual.reconcileCheckout, async () => {
+            await mockServiceSupabase.from.withImplementation((table: string) => {
+              if (table !== 'billing_checkout_sessions') return from(table)
+              // Apply the real equality filters. Filtering by today's version
+              // alone would miss yesterday's still-reserved fiscal year.
+              let match = true
+              return {
+                select() { return this }, limit() { return this }, in() { return this }, is() { return this },
+                eq(k: string, value: unknown) {
+                  if (k in prior && prior[k as keyof typeof prior] !== value) match = false
+                  return this
+                },
+                update(value: object) { update(value); return this },
+                insert(value: object) { insert(value); return { error: { code: '23505' } } },
+                maybeSingle: async () => ({ data: match && !(scenario === 'race' && update.mock.calls.length) ? prior : null }),
+              }
+            }, async () => { result = await POST(checkoutRequest(options)) })
+          })
+        } finally {
+          vi.unstubAllEnvs()
+          vi.unstubAllGlobals()
+        }
+        expect(result.status).toBe(scenario === 'read-error' ? 503 : 409)
+        const body = await result.json()
+        expect(body.url).toBeUndefined()
+        expect(insert).not.toHaveBeenCalled()
+        expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+        expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
+        if (['owner', 'quote', 'read-error'].includes(scenario)) expect(http).not.toHaveBeenCalled()
+        else expect(http).toHaveBeenCalledTimes(scenario === 'lost-id' ? 2 : 1)
+        if (['expired', 'lost-id', 'race'].includes(scenario)) {
+          expect(update).toHaveBeenCalledExactlyOnceWith({ status: 'expired', stripe_checkout_session_id: 'cs_old' })
+        } else expect(update).not.toHaveBeenCalled()
+        if (scenario === 'expired' || scenario === 'lost-id') {
+          expect(body.error).toMatch(/löpt ut.*nytt köp/i)
+          setup()
+          for (const data of [null, null, { id: 'saved' }]) enqueueService({ data })
+          const retry = await checkoutWithWrites(options)
+          expect(retry.response.status).toBe(200)
+          expect(retry.insert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ plan_version_id: VERSION_ID }))
+          expect(stripe.createStripeCheckoutSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ priceId: 'price_1' }))
+        } else expect(body.error).not.toContain('nytt köp')
+      })
+  })
+
   it.each(['open','expired','changed','unknown','db','offline','price','owner'] as const)(
     'reconciles the existing reservation without a second checkout (%s)',async scenario=>{
       const stripe = await import('@/lib/billing/stripe')

@@ -624,6 +624,7 @@ export async function reconcileCheckout(input: {
   priceId: string
   currency: string
   forAddonExpiry?: boolean
+  requireExpiredPrice?: boolean
 }) {
   type Snapshot = StripeCheckoutSession & {
     client_reference_id: string
@@ -668,7 +669,7 @@ export async function reconcileCheckout(input: {
   if (session.payment_status !== 'unpaid') return null
   if (input.kind === 'addon' && meta.nordklart_parent_subscription_id != null &&
       meta.nordklart_parent_subscription_id !== input.parentSubscriptionId) return null
-  if (session.status === 'expired' && input.kind !== 'addon') return {id,status:'expired' as const}
+  if (session.status === 'expired' && input.kind !== 'addon' && !input.requireExpiredPrice) return {id,status:'expired' as const}
   if (session.currency?.toLowerCase() !== input.currency.toLowerCase() ||
       session.line_items?.has_more !== false || session.line_items.data.length !== 1 ||
       session.line_items.data[0].quantity !== 1 || session.line_items.data[0].price?.id !== input.priceId) return null

@@ -486,6 +486,9 @@ export async function POST(request: Request) {
     // link while a different price version of the same offer is still open.
     openCheckoutQuery = openCheckoutQuery.eq('checkout_kind', 'addon')
       .in('platform_plan_versions.platform_price_plans.code', equivalentAddonCodes(plan.code))
+  } else if (fiscalPeriodId) {
+    // The unique reservation covers the year, including retired prices.
+    openCheckoutQuery = openCheckoutQuery.eq('checkout_kind', 'one_time')
   } else {
     openCheckoutQuery = openCheckoutQuery.eq('plan_version_id', version.id)
   }
@@ -500,18 +503,40 @@ export async function POST(request: Request) {
   if (existingCheckout) {
     const pending = () => jsonError('Det finns en pågående betalning. Kontrollera status på faktureringssidan eller kontakta Nordklart innan du försöker igen.', 409)
     if (existingCheckout.created_by !== user.id || existingCheckout.checkout_kind !== checkoutKind ||
-        existingCheckout.plan_version_id !== version.id || existingCheckout.stripe_customer_id !== stripeCustomerId ||
-        existingCheckout.fiscal_period_id !== fiscalPeriodId || existingCheckout.parent_subscription_id !== parentSubscriptionId ||
-        Number(existingCheckout.amount_excl_vat) !== Number(version.price_excl_vat) ||
-        existingCheckout.currency !== version.currency) return pending()
+        existingCheckout.stripe_customer_id !== stripeCustomerId || existingCheckout.fiscal_period_id !== fiscalPeriodId ||
+        existingCheckout.parent_subscription_id !== parentSubscriptionId) return pending()
+
+    const differentVersion = existingCheckout.plan_version_id !== version.id
+    const quote = existingCheckout.metadata?.checkout_quote
+    let reservedPriceId = version.stripe_price_id
+    if (differentVersion) {
+      // A missed expiry webhook must not strand the reservation indefinitely.
+      // Compare against the original offer. Never reissue its URL as today's offer.
+      if (!existingCheckout.plan_version_id || !existingCheckout.id || !existingCheckout.updated_at ||
+          !['created', 'open'].includes(existingCheckout.status)) return pending()
+      const { data: original, error } = await service.from('platform_plan_versions')
+        .select('id,price_excl_vat,vat_rate,currency,billing_interval,stripe_price_id,stripe_tax_behavior')
+        .eq('id', existingCheckout.plan_version_id).maybeSingle()
+      if (error) return jsonError('Det tidigare prisunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
+      if (!original || original.id !== existingCheckout.plan_version_id || !original.stripe_price_id?.trim() ||
+          (original.billing_interval === 'one_time') !== (checkoutKind === 'one_time') ||
+          existingCheckout.currency !== original.currency ||
+          Number(existingCheckout.amount_excl_vat) !== Number(original.price_excl_vat) ||
+          !matchesReservedPrice(quote, original)) return pending()
+      reservedPriceId = original.stripe_price_id
+    } else if (Number(existingCheckout.amount_excl_vat) !== Number(version.price_excl_vat) ||
+               existingCheckout.currency !== version.currency) return pending()
     try {
       const prior = await reconcileCheckout({
         checkoutId:existingCheckout.id, sessionId:existingCheckout.stripe_checkout_session_id,
-        customerId:stripeCustomerId, companyId, planVersionId:version.id, periodId:fiscalPeriodId,
-        priceId:version.stripe_price_id, currency:version.currency, kind:checkoutKind, parentSubscriptionId,
+        customerId:stripeCustomerId, companyId, planVersionId:existingCheckout.plan_version_id, periodId:fiscalPeriodId,
+        priceId:reservedPriceId, currency:existingCheckout.currency, kind:checkoutKind, parentSubscriptionId,
+        ...(differentVersion && { requireExpiredPrice: true }),
       })
       if (!prior) return pending()
-      const quote = existingCheckout.metadata?.checkout_quote
+      if (differentVersion && prior.status === 'open') {
+        return jsonError('Den tidigare betalningslänken gäller en annan plan eller prisversion. Vänta tills länken löpt ut eller kontakta Nordklart innan du beställer igen.', 409)
+      }
       if (prior.status === 'open' && !matchesReservedPrice(quote, version)) {
         return jsonError('Det sparade prisunderlaget stämmer inte med den valda planen. Använd inte den tidigare betalningslänken. Kontakta Nordklart innan du försöker igen.', 409)
       }
@@ -563,6 +588,7 @@ export async function POST(request: Request) {
       const {data:saved,error} = await service.from('billing_checkout_sessions')
         .update({status:prior.status, stripe_checkout_session_id:prior.id})
         .eq('company_id',companyId).eq('id',existingCheckout.id)
+        .eq('plan_version_id',existingCheckout.plan_version_id)
         .eq('status',existingCheckout.status).eq('updated_at',existingCheckout.updated_at)
         .select('id').maybeSingle()
       if (error) return jsonError('Betalningsstatus kunde inte sparas. Försök igen senare.',503)
