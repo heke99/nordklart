@@ -1175,15 +1175,49 @@ describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
     expect((await item.read()).stripe_subscription_id).toBeNull()
   })
 
-  it('Å1 requires the same customer even when the subscription owner can be resolved', async () => {
+  async function knownSubscriptionInvoice() {
     const item = await invoiceCase()
-    const other = await invoiceCase()
     const { versionId } = await activePlanVersion('company_start')
     const saved = await getPool().query(`insert into company_subscriptions(
       company_id,plan_id,plan_version_id,status,external_provider,external_subscription_id)
       select $1,plan_id,id,'active','stripe',$2 from platform_plan_versions where id=$3`,
     [item.companyId, item.subscription, versionId])
     expect(saved.rowCount).toBe(1)
+    return item
+  }
+
+  it.each([['open', 'paid'], ['paid', 'draft']])(
+    'Å1 fills a missing customer on the same known subscription (%s then %s)', async (first, next) => {
+      const item = await knownSubscriptionInvoice()
+      await item.record(item.subscription, first, null)
+      const initial = await item.read()
+      expect(initial).toMatchObject({
+        company_id: item.companyId, stripe_customer_id: null, stripe_subscription_id: item.subscription, status: first,
+      })
+      const other = await invoiceCase()
+      await expect(item.record(item.subscription, 'void', other.customer)).rejects.toMatchObject({ code: '23514' })
+      expect(await item.read()).toEqual(initial)
+
+      await item.record(item.subscription, next, item.customer)
+      await item.record(item.subscription, next, item.customer)
+      expect(await item.read()).toEqual({
+        company_id: item.companyId, stripe_customer_id: item.customer, stripe_subscription_id: item.subscription,
+        status: 'paid', amount_excl_vat: 100, tax_amount: 25, amount_incl_vat: 125, invoice_pdf_url: 'paid.pdf',
+      })
+    },
+  )
+
+  it('Å1 rejects an unknown customer on the first invoice when the company has another billing profile', async () => {
+    const item = await knownSubscriptionInvoice()
+    await expect(item.record(item.subscription, 'open', 'cus_' + randomUUID())).rejects.toMatchObject({ code: '23514' })
+    expect(await item.read()).toBeUndefined()
+    await item.record(item.subscription)
+    expect(await item.read()).toMatchObject({ stripe_customer_id: item.customer, status: 'paid' })
+  })
+
+  it('Å1 requires the same customer even when the subscription owner can be resolved', async () => {
+    const item = await knownSubscriptionInvoice()
+    const other = await invoiceCase()
     await item.record(null)
     const before = await item.read()
     await expect(item.record(item.subscription, 'void', null)).rejects.toMatchObject({ code: '23514' })
