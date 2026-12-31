@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med b0974a12
+
+Stripe Tax för 15 produkter och 20 fakturaförhandsvisningar verifierade med tests/audit/stripe-tax.py. Inga pengar har dragits.
+
 ## 2026-12-31 — omprov till och med 3cf51707
 
 196 riktade PostgreSQL-prov godkända. Sju av dem kördes även separat. Migreringskontroll, typkontroll, ESLint, projektkontroller och funktionspolicy godkända.
