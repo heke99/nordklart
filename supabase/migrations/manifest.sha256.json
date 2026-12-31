@@ -2961,6 +2961,11 @@
       "file": "20261231071500_agency_overdue_indicator.sql",
       "version": "20261231071500",
       "sha256": "7f4fcf61f309b2f39f8ac79f00725df43f71c37a48e3735d48b2e2ec3c7888a4"
+    },
+    {
+      "file": "20261231081000_company_ids_from_directory.sql",
+      "version": "20261231081000",
+      "sha256": "5b124e4bd616950f9702a7ad5d1606273f768a5a155fc4a9f668e9d3d7e35af3"
     }
   ]
 }

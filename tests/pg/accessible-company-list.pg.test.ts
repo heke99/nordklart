@@ -75,6 +75,18 @@ async function compare(user: string, ids: string[], platform = false) {
     const actual = await listed()
     expect(actual).toEqual(expected)
     expect(await listed()).toEqual(expected)
+    // Compare the IDs used for register reads to both the per-company
+    // resolver above and the previous non-archived membership predicate.
+    const { rows: idRows } = await client.query('SELECT public.user_company_ids() AS id ORDER BY id')
+    const actualIds = idRows.map(row => row.id)
+    const { rows: previous } = await client.query(
+      'SELECT id FROM unnest($1::uuid[]) AS t(id) WHERE public.user_can_access_company_v2(id) ORDER BY id',
+      [companies.filter(company => !company.archived_at).map(company => company.company_id)],
+    )
+    const scoped = platform ? actualIds.filter(id => ids.includes(id)) : actualIds
+    expect(scoped).toEqual(previous.map(row => row.id))
+    expect(scoped).toEqual(expected.filter(row => row.can_read).map(row => row.company_id).sort())
+    expect(new Set(actualIds).size).toBe(actualIds.length)
     return actual
   })
 }

@@ -118,8 +118,8 @@
       "last": "20261230111600_specialize_company_list.sql"
     },
     "user_company_ids": {
-      "definitions": 6,
-      "last": "20261229201200_company_list_candidates.sql"
+      "definitions": 7,
+      "last": "20261231081000_company_ids_from_directory.sql"
     },
     "user_can_write_company": {
       "definitions": 1,
