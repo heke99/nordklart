@@ -2921,6 +2921,11 @@
       "file": "20261231001000_reconcile_opening_once.sql",
       "version": "20261231001000",
       "sha256": "44ecf931b9e2d7d2acebaf75991155727e6459eb4d30299f7f37dc2887616d21"
+    },
+    {
+      "file": "20261231003500_reconcile_failed_refund_order.sql",
+      "version": "20261231003500",
+      "sha256": "da290b4252a5c77fe29f148fccba634f44f21129495c5264a9bffcb0ae4ae4fb"
     }
   ]
 }

@@ -171,6 +171,30 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
     vi.unstubAllGlobals()
   })
 
+  it.each(['012', '021', '102', '120', '201', '210'])('reconciles a failed full refund in delivery order %s', async order => {
+    const { reserve, access } = await customer()
+    const paid = await reserve(9500)
+    expect((await delivery('checkout.session.completed', paid.object, 0).send()).status).toBe(200)
+    const active = await access()
+    expect(active.allowed).toBe(true)
+    const refund = { object: 'refund', id: 're_' + randomUUID(), payment_intent: paid.intent, charge: paid.charge,
+      currency: 'sek', amount: paid.gross }
+    const events = [
+      delivery('refund.created', { ...refund, status: 'succeeded' }, 1),
+      delivery('charge.refunded', { object: 'charge', id: paid.charge, payment_intent: paid.intent, amount: paid.gross,
+        currency: 'sek', amount_refunded: paid.gross, refunded: true, status: 'succeeded' }, 2),
+      delivery('refund.failed', { ...refund, status: 'failed' }, 3),
+    ]
+    for (const index of order) expect((await events[Number(index)].send()).status).toBe(200)
+    expect(await paid.balance()).toEqual({ intent: paid.intent, paid: 300000, refunded: 0, net: 300000 })
+    expect(await access()).toEqual(active)
+    const row = await getPool().query(`
+      select r.status, p.refunded_minor::int as refunded, p.revocation_reason
+      from stripe_one_time_refunds r join one_time_purchases p on p.id=r.purchase_id where r.stripe_refund_id=$1`,
+    [refund.id])
+    expect(row.rows).toEqual([{ status: 'failed', refunded: 0, revocation_reason: null }])
+  })
+
   it('claims a simultaneous delivery once and acknowledges a later replay', async () => {
     const { reserve, access, companyId } = await customer()
     const original = await reserve()
@@ -291,6 +315,37 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
 })
 
 describe('KÖP-6 / two distinct payments for one year', () => {
+  it.each([
+    '120', '201', '210',
+    // Include a repeated success with a later timestamp, in all 24 orders.
+    '0123', '0132', '0213', '0231', '0312', '0321',
+    '1023', '1032', '1203', '1230', '1302', '1320',
+    '2013', '2031', '2103', '2130', '2301', '2310',
+    '3012', '3021', '3102', '3120', '3201', '3210',
+  ])('preserves the other partial refund on a duplicate payment in delivery order %s', async order => {
+    const { reserve, access } = await customer()
+    const extra = await reserve()
+    await extra.expire()
+    const retained = await reserve(9500)
+    const { purchase_id } = await retained.pay()
+    await extra.pay()
+    const ref = 're_' + randomUUID()
+    const events = [
+      () => extra.refund(100000, 1, ref, 'succeeded', 'refund.created'),
+      () => extra.refund(extra.gross, 2, null),
+      () => extra.refund(100000, 4, ref, 'failed', 'refund.failed'),
+      () => extra.refund(100000, 3, ref, 'succeeded', 'refund.updated'),
+    ]
+    for (const index of order) await events[Number(index)]()
+    // The aggregate includes a second refund whose individual event is delayed.
+    const expected = { intent: extra.intent, paid: extra.gross, refunded: extra.gross - 100000, net: 100000 }
+    expect(await extra.balance()).toEqual(expected)
+    for (const replay of events) await replay()
+    expect(await extra.balance()).toEqual(expected)
+    expect(await retained.balance()).toEqual({ intent: retained.intent, paid: 300000, refunded: 0, net: 300000 })
+    expect(await access()).toEqual({ allowed: true, purchase_id })
+  })
+
   it('does not replace a confirmed payment with unpaid completion from the same second', async () => {
     const { reserve, access, companyId } = await customer()
     const original = await reserve()
