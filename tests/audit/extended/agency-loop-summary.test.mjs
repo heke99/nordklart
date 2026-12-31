@@ -23,3 +23,12 @@ test('rejects duplicate or missing traces and incomplete worker windows', () => 
   assert.throws(() => summarize([page], sample.slice(0, 1), [step]))
   assert.throws(() => summarize([{ ...page, failed: 1 }], sample, [step]))
 })
+
+test('checks the exact REST count of each summary variant', () => {
+  const calls = { A: 16, B: 13 }
+  const compact = { ...page, calls: 13 }
+  const after = [{ ...step, profile: 'B' }]
+  assert.throws(() => summarize([page], sample, after, calls))
+  assert.throws(() => summarize([compact], sample, [step], calls))
+  assert.equal(summarize([compact], sample, after, calls).length, 1)
+})

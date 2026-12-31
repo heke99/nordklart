@@ -143,6 +143,7 @@ try {
    return {auth:{getUser:async()=>({data:{user:{id:'me'}}})},
    rpc(name,args) {
      if(name==='dashboard_user_context')return {data:[{user_id:'me',full_name:'Kim',team_id:null,team:null,can_manage_platform:!!state.platform}],error:null}
+     if(name==='agency_dashboard_summary')return {data:accessible.filter(row=>row.company_id===args.p_company_id).map(row=>({company_id:row.company_id,settings:null,agent:null,unbooked:0,pending:0})),error:null}
      if(name==='dashboard_workspace')return {data:[{...state,user_id:'me',company_access:accessible.find(row=>row.company_id===active)??null}],error:null}
      if(name==='resolve_company_access')return {data:accessible.filter(row=>row.company_id===args.p_company_id)}
      if(name==='list_accessible_companies')return {

@@ -3,7 +3,7 @@
 > Genererad av `node scripts/checks/migration-integrity.mjs --write`.
 > Ändra inte filen manuellt.
 
-Antal SQL-migreringar: **604**.
+Antal SQL-migreringar: **605**.
 
 ## Kända versionskollisioner som måste reconcileras framåtriktat
 
@@ -628,3 +628,4 @@ Verktyget jämför både `supabase_migrations.schema_migrations` och Nordklarts 
 | 602 | 20261231142500 | `20261231142500_agency_directory_role_initplan.sql` | `b897861fea58189779efd60243359b87fbc2d59b03d4c21dc84bb605559c3354` |
 | 603 | 20261231144500 | `20261231144500_company_menu_feature_access.sql` | `cc1ae9f151c448adad120c93620da3949880b0d835a2ad88bd52fb07e20c733a` |
 | 604 | 20261231150500 | `20261231150500_dashboard_user_context.sql` | `0d27bddf43a7b4ef927980a40b49d886941fe06ff632f8aad58691b1d354d6c7` |
+| 605 | 20261231161000 | `20261231161000_agency_dashboard_summary.sql` | `f19f43ae424b868dd7257ed93a0be4e90d120ea6e54ee1df91177edd3faf9b4f` |

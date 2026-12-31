@@ -108,6 +108,43 @@ async function readLegacyProfile(supabase: SupabaseClient, userId: string) {
   }
 }
 
+const agencySummaryRows = z.tuple([z.object({
+  company_id: z.string(),
+  settings: z.object({
+    company_name: z.string().nullable(),
+    is_sandbox: z.boolean().nullable(),
+    ore_rounding: z.boolean().nullable(),
+  }).nullable(),
+  agent: z.object({
+    display_name: z.string().nullable(),
+    avatar_id: z.string().nullable(),
+    verified_at: z.iso.datetime({ offset: true }).nullable(),
+  }).nullable(),
+  unbooked: z.int().nonnegative(),
+  pending: z.int().nonnegative(),
+})])
+
+async function readDashboardSummary(supabase: SupabaseClient, companyId: string, useAgencySummary: boolean) {
+  if (useAgencySummary) {
+    const read = async () => supabase.rpc('agency_dashboard_summary', { p_company_id: companyId }, { get: true })
+    const response = await read().catch(() => null)
+    if (response && !response.error) {
+      const rows = agencySummaryRows.safeParse(response.data)
+      if (rows.success && rows.data[0].company_id === companyId) return rows.data[0]
+    }
+  }
+
+  // Other pages share these reads with the layout. Keep their individual
+  // error handling if the directory's combined query is unavailable.
+  const [settings, unbooked, pending, agent] = await Promise.all([
+    dashboardSettings(supabase, companyId),
+    countUnbookedTransactions(supabase, companyId),
+    countPendingOperations(supabase, companyId),
+    dashboardAgentIdentity(supabase, companyId),
+  ])
+  return { settings, unbooked, pending, agent }
+}
+
 export default async function DashboardLayout({
   children,
   settingsModal,
@@ -290,25 +327,15 @@ export default async function DashboardLayout({
       .in('status', ['paid', 'active', 'fulfilled']),
   ])
 
+  const useAgencySummary = pathname === '/agency/clients' && activeAccess.canRead && Boolean(routeMembership?.data)
   const [
-    settings,
-    uncategorizedCount,
-    pendingOpsCount,
-    agentProfileIdentity,
+    { settings, unbooked: uncategorizedCount, pending: pendingOpsCount, agent: agentProfileIdentity },
     { fullName, canManagePlatform },
     { data: agencyMembership },
     menuAccess,
     accessibleCompanies,
   ] = await Promise.all([
-    dashboardSettings(supabase, companyId),
-    // Shared worklist predicates (lib/worklist) — the badge must show the
-    // same number as every other "att göra" surface. Notably this excludes
-    // is_ignored rows, which the old inline query here did not.
-    countUnbookedTransactions(supabase, companyId),
-    countPendingOperations(supabase, companyId),
-    // Agent identity — name + avatar — surfaced on the FAB and chat
-    // surfaces. Null when no agent_profile exists yet (banner CTA path).
-    dashboardAgentIdentity(supabase, companyId),
+    readDashboardSummary(supabase, companyId, useAgencySummary),
     dashboardUser.profile ?? readLegacyProfile(supabase, user.id),
     routeMembership ?? readAgency(),
     // Both agency pages and the destination after a client switch need

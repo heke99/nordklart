@@ -1,4 +1,4 @@
-"""Reconcile local, driver and worker measurements from round 165."""
+"""Reconcile local, driver and worker measurements from rounds 165 and 167."""
 import csv
 from pathlib import Path
 from statistics import median
@@ -6,13 +6,13 @@ from statistics import median
 root = Path(__file__).resolve().parents[2] / "docs/audits/system/underlag"
 
 
-def rows(series, kind):
-    with (root / f"{series}-{kind}-165.tsv").open(encoding="utf8") as file:
+def rows(series, kind, run):
+    with (root / f"{series}-{kind}-{run}.tsv").open(encoding="utf8") as file:
         return list(csv.DictReader(file, delimiter="\t"))
 
 
-def verify(series, modes, mixed):
-    app, remote, stages = [rows(series, kind) for kind in ("app", "styrning", "steg")]
+def verify(series, modes, mixed, run=165):
+    app, remote, stages = [rows(series, kind, run) for kind in ("app", "styrning", "steg")]
     assert len(app) == len(remote) == len(modes) * (6 if mixed else 1)
     assert len(stages) == len(modes) * (2 if mixed else 1)
     expected = ["Kundbolag"]
@@ -25,11 +25,13 @@ def verify(series, modes, mixed):
             local, control, step = app[pos], remote[pos], stages[leg]
             assert local["variant"] == step["variant"] == variant and int(local["fas"]) == phase
             assert int(step["steg"]) == int(control["steg"]) == leg
-            assert int(step["processer"]) == (1 if mixed and variant == "A" else 6)
+            assert int(step["processer"]) == (1 if series == "process" and variant == "A" else 6)
             assert int(step["antal"]) == (50 if j else 250)
             assert 0 < int(step["nya"]) <= int(step["antal"])
             assert 0 < float(step["aktiv_procent"]) <= 100 and int(step["cpu_ms"]) > 0
-            assert int(local["sql_anrop"]) == int(local["postgrest_svar"]) == (1600 if j else 4000)
+            summary = series == "bolagsdata" and variant == "B"
+            calls = (1450 if j else 3250) if summary else (1600 if j else 4000)
+            assert int(local["sql_anrop"]) == int(local["postgrest_svar"]) == calls
             for record in [local, control]:
                 assert record["lista"] == label
                 assert record["antal"] == record["godkända"] == step["antal"]
@@ -51,3 +53,4 @@ def verify(series, modes, mixed):
 
 verify("process", "ABBAABBA", True)
 verify("kodning", "ABBA", False)
+verify("bolagsdata", "ABBAABBA", True, 167)

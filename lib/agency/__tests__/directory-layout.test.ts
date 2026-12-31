@@ -6,6 +6,7 @@ import AgencyTeamPage from '@/app/(dashboard)/agency/team/page'
 const mocks = vi.hoisted(() => ({
   pathname: '/agency/clients', from: vi.fn(), rpc: vi.fn(), company: vi.fn(), directory: vi.fn(), resolve: vi.fn(),
   settings: vi.fn(), pending: vi.fn(), transactions: vi.fn(), catalog: vi.fn(), check: vi.fn(),
+  summary: vi.fn(), identity: vi.fn(), seedAgent: vi.fn(),
   nav: vi.fn((_props: unknown, _workspace: string) => 'menu'), members: vi.fn(), context: vi.fn(),
 }))
 vi.mock('next/headers', () => ({ headers: async () => ({ get: () => mocks.pathname }) }))
@@ -39,7 +40,14 @@ vi.mock('@/components/dashboard/DashboardNav', async () => {
 })
 vi.mock('@/components/dashboard/CompanyTabSync', () => ({ default: () => null }))
 vi.mock('@/components/agent/AgentTrigger', () => ({ default: () => null }))
-vi.mock('@/components/agent/AgentSheetProvider', () => ({ AgentSheetProvider: ({ children }: { children: unknown }) => children }))
+vi.mock('@/components/dashboard/SandboxBanner', () => ({ SandboxBanner: () => 'Sandlåda' }))
+vi.mock('@/lib/sandbox/ensure-agent', () => ({ ensureSandboxAgentProfile: mocks.seedAgent }))
+vi.mock('@/components/agent/AgentSheetProvider', () => ({
+  AgentSheetProvider: ({ children, identity }: { children: unknown; identity: unknown }) => {
+    mocks.identity(identity)
+    return children
+  },
+}))
 vi.mock('@/components/dashboard/MainContainer', () => ({ MainContainer: () => null }))
 vi.mock('@/components/common/CommandPalette', () => ({ default: () => null }))
 vi.mock('@/components/settings/SettingsHotkey', () => ({ SettingsHotkey: () => null }))
@@ -54,6 +62,11 @@ const team = {
   created_at: '2026-01-01T12:00:00+00:00', updated_at: '2026-12-01T12:00:00+00:00',
 }
 const userRow = { user_id: 'consultant', full_name: 'Test Konsult', can_manage_platform: true, team_id: team.id, team }
+const summary = {
+  company_id: 'company', settings: { company_name: 'Valt kundbolag', is_sandbox: false, ore_rounding: true },
+  agent: { display_name: 'Hjälp', avatar_id: 'test', verified_at: '2026-01-02T12:00:00+00:00' },
+  unbooked: 11, pending: 7,
+}
 const contextTables = ['team_members', 'teams', 'profiles', 'platform_roles']
 const contextReads = () => mocks.from.mock.calls.map(([table]) => table).filter(name => contextTables.includes(name))
 const menuCodes = [
@@ -63,7 +76,10 @@ const menuCodes = [
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.pathname = '/agency/clients'
-  mocks.rpc.mockResolvedValue({ data: [{ user_id: 'consultant', full_name: null, can_manage_platform: false, team_id: null, team: null }], error: null })
+  mocks.summary.mockResolvedValue({ data: [summary], error: null })
+  mocks.rpc.mockImplementation(async (name, args, options) => name === 'agency_dashboard_summary'
+    ? mocks.summary(args, options)
+    : { data: [{ user_id: 'consultant', full_name: null, can_manage_platform: false, team_id: null, team: null }], error: null })
   mocks.company.mockResolvedValue(company)
   mocks.resolve.mockResolvedValue(access)
   mocks.members.mockResolvedValue([{ agency_id: 'agency' }])
@@ -166,7 +182,101 @@ it('F70 ignores an invalid platform role and an unrelated team on the legacy pat
   expect(mocks.nav.mock.calls.at(-1)).toEqual([expect.objectContaining({ userName: null }), 'company'])
 })
 
+it('F17 reads one confirmed company summary in parallel with commercial access and keeps the sandbox identity', async () => {
+  const gate = Promise.withResolvers<unknown>()
+  mocks.summary.mockReturnValueOnce(gate.promise)
+  const rendering = layout()
+  await new Promise(resolve => setImmediate(resolve))
+  const concurrent = mocks.catalog.mock.calls.length === 1 && mocks.summary.mock.calls.length === 1 &&
+    mocks.from.mock.calls.some(([table]) => table === 'one_time_purchases')
+  gate.resolve({ data: [{ ...summary, settings: { ...summary.settings, is_sandbox: true }, pending: 21, unbooked: 42 }], error: null })
+  expect(renderToStaticMarkup(await rendering)).toContain('Sandlåda')
+  expect(concurrent).toBe(true)
+  expect(mocks.resolve).toHaveBeenCalledBefore(mocks.summary)
+  expect(mocks.members).toHaveBeenCalledBefore(mocks.summary)
+  expect(mocks.summary).toHaveBeenCalledExactlyOnceWith({ p_company_id: 'company' }, { get: true })
+  expect(mocks.settings).not.toHaveBeenCalled()
+  expect(mocks.transactions).not.toHaveBeenCalled()
+  expect(mocks.pending).not.toHaveBeenCalled()
+  expect(mocks.from).not.toHaveBeenCalledWith('agent_profiles')
+  expect(mocks.seedAgent).not.toHaveBeenCalled()
+  expect(mocks.identity).toHaveBeenCalledWith({ displayName: 'Hjälp', avatarId: 'test', isVerified: true })
+  expect(mocks.nav.mock.calls[0][0]).toMatchObject({
+    companyName: 'Valt kundbolag', uncategorizedTransactionCount: 42, pendingOperationsCount: 21, isSandbox: true,
+    enabledFeatures: ['bookkeeping.core'], hasYearEndAccess: true,
+  })
+})
+
+it.each([
+  { settings: null, agent: null },
+  { settings: { company_name: null, is_sandbox: null, ore_rounding: null }, agent: { display_name: null, avatar_id: null, verified_at: null } },
+])('F17 accepts missing rows and nullable fields without reading the company twice', async fields => {
+  mocks.summary.mockResolvedValueOnce({ data: [{ ...summary, ...fields, pending: 0, unbooked: 0 }], error: null })
+  renderToStaticMarkup(await layout())
+  expect(mocks.nav.mock.calls[0][0]).toMatchObject({
+    companyName: 'Kund', isSandbox: false, pendingOperationsCount: 0, uncategorizedTransactionCount: 0,
+  })
+  expect(mocks.settings).not.toHaveBeenCalled()
+  expect(mocks.from).not.toHaveBeenCalledWith('agent_profiles')
+})
+
+it('F17 still provisions and reloads a missing sandbox agent after the summary', async () => {
+  mocks.summary.mockResolvedValueOnce({ data: [{ ...summary, settings: { ...summary.settings, is_sandbox: true }, agent: null }], error: null })
+  renderToStaticMarkup(await layout())
+  expect(mocks.seedAgent).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company')
+  expect(mocks.from.mock.calls.filter(([table]) => table === 'agent_profiles')).toHaveLength(1)
+})
+
+it.each([
+  ['empty', []], ['duplicate', [summary, summary]], ['wrong company', [{ ...summary, company_id: 'other' }]],
+  ['negative', [{ ...summary, pending: -1 }]], ['fractional', [{ ...summary, unbooked: 1.5 }]],
+  ['unsafe', [{ ...summary, pending: Number.MAX_SAFE_INTEGER + 1 }]], ['string', [{ ...summary, unbooked: '1' }]],
+  ['settings', [{ ...summary, settings: { ...summary.settings, is_sandbox: 'true' } }]],
+  ['partial agent', [{ ...summary, agent: { display_name: 'Hjälp' } }]],
+  ['time', [{ ...summary, agent: { ...summary.agent, verified_at: 'bad date' } }]],
+  ['RPC error', [summary]], ['transport', null],
+])('F17 keeps all four company reads on a failed or invalid summary (%s)', async (reason, data) => {
+  if (reason === 'transport') mocks.summary.mockRejectedValueOnce(new Error('fetch failed'))
+  else mocks.summary.mockResolvedValueOnce({ data, error: reason === 'RPC error' ? { code: '57014' } : null })
+  renderToStaticMarkup(await layout())
+  expect(mocks.summary).toHaveBeenCalledOnce()
+  for (const read of [mocks.settings, mocks.pending, mocks.transactions]) {
+    expect(read).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company')
+  }
+  expect(mocks.from.mock.calls.filter(([table]) => table === 'agent_profiles')).toHaveLength(1)
+  expect(mocks.nav.mock.calls[0][0]).toMatchObject({ companyName: 'Kund', isSandbox: false })
+  expect(mocks.identity).toHaveBeenCalledWith({ displayName: null, avatarId: null, isVerified: false })
+})
+
+it('F17 propagates a settings failure when the summary is not deployed', async () => {
+  mocks.summary.mockResolvedValueOnce({ data: null, error: { code: 'PGRST202' } })
+  mocks.settings.mockRejectedValueOnce(new Error('Företagsinställningarna kunde inte läsas.'))
+  await expect(layout()).rejects.toThrow('Företagsinställningarna kunde inte läsas.')
+  expect(mocks.nav).not.toHaveBeenCalled()
+})
+
+it.each(['/agency', '/agency/team', '/app', '/agency/clients/switch'])('F17 keeps shared reads for %s', async pathname => {
+  mocks.pathname = pathname
+  await layout()
+  expect(mocks.summary).not.toHaveBeenCalled()
+  expect(mocks.settings).toHaveBeenCalledOnce()
+  expect(mocks.from).toHaveBeenCalledWith('agent_profiles')
+})
+
+it.each(['company', 'agency'])('F17 waits for confirmed %s access before using the summary', async scope => {
+  const gate = Promise.withResolvers<unknown>()
+  if (scope === 'company') mocks.resolve.mockReturnValueOnce(gate.promise)
+  else mocks.members.mockReturnValueOnce(gate.promise)
+  const rendering = layout()
+  await new Promise(resolve => setImmediate(resolve))
+  expect(mocks.summary).not.toHaveBeenCalled()
+  gate.resolve(scope === 'company' ? { ...access, canRead: false } : [])
+  await rendering
+  expect(mocks.summary).not.toHaveBeenCalled()
+})
+
 it('F17 starts independent menu reads while directory settings are pending and keeps company navigation data', async () => {
+  mocks.summary.mockResolvedValueOnce({ data: [], error: null })
   const started = Promise.withResolvers<void>()
   const gate = Promise.withResolvers<null>()
   mocks.settings.mockImplementationOnce(() => { started.resolve(); return gate.promise })
@@ -308,6 +418,7 @@ it.each(['/agency', '/agency/team', '/agency/clients'])('F17 keeps a membership 
   mocks.members.mockResolvedValue(null)
   expect(renderToStaticMarkup(await layout())).toContain('byråtillhörighet')
   expect(mocks.nav).not.toHaveBeenCalled()
+  expect(mocks.summary).not.toHaveBeenCalled()
   expect(mocks.catalog).not.toHaveBeenCalled()
   expect(mocks.from).not.toHaveBeenCalledWith('one_time_purchases')
 })
@@ -320,6 +431,7 @@ it.each(['/agency/clients', '/app'])('F17/F70 does not load products or counters
   expect(mocks.catalog).not.toHaveBeenCalled()
   expect(mocks.from).not.toHaveBeenCalledWith('one_time_purchases')
   expect(mocks.transactions).not.toHaveBeenCalled()
+  expect(mocks.summary).not.toHaveBeenCalled()
 })
 
 it.each(['/app', '/agency/clients'])('F70 starts the verified menu before a slow directory on %s', async pathname => {
@@ -355,7 +467,7 @@ it.each([
     effectiveRole: ['company_owner', 'company_admin', 'accountant', 'read_only'][i % 4],
   }))
   mocks.directory.mockResolvedValueOnce(directory)
-  mocks.settings.mockResolvedValueOnce({ company_name: 'Valt kundbolag', is_sandbox: false })
+  mocks.settings.mockResolvedValue({ company_name: 'Valt kundbolag', is_sandbox: false })
   if (!active) mocks.resolve.mockResolvedValueOnce(null)
   renderToStaticMarkup(await layout())
   const context = mocks.context.mock.calls[0][0]

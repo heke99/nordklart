@@ -9,7 +9,7 @@ const pct = (values, p) => {
 
 // Match by both clock and sequence since login sessions are recreated
 // between runs. Keep worker IDs, timestamps and individual traces local.
-export function summarize(servers, samples, clients) {
+export function summarize(servers, samples, clients, callsByProfile = { A: 16, B: 16 }) {
   const pages = new Map(servers.map(row => [row.start + ':' + row.id, row]))
   const used = new Set()
   return clients.map((step, index) => {
@@ -17,7 +17,7 @@ export function summarize(servers, samples, clients) {
     const rows = step.timings.map(t => {
       const key = t.start + ':' + t.id
       const s = pages.get(key)
-      assert(s && !used.has(key) && s.status === 200 && s.calls === 16 && !s.pending && !s.failed)
+      assert(s && !used.has(key) && s.status === 200 && Object.hasOwn(callsByProfile, step.profile) && s.calls === callsByProfile[step.profile] && !s.pending && !s.failed)
       used.add(key)
       assert(Number.isInteger(s.worker) && Number.isFinite(s.connection) && typeof s.reused === 'boolean')
       workers.add(s.worker)
@@ -54,8 +54,9 @@ export function summarize(servers, samples, clients) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const records = (file, label) => readFileSync(file, 'utf8').split('\n')
     .filter(line => line.startsWith(label + ' ')).map(line => JSON.parse(line.slice(label.length + 1)))
-  const [, , app, driver] = process.argv
-  for (const row of summarize(records(app, 'AGENCY'), records(app, 'LOOP'), records(driver, 'AGENCY_CLIENT'))) {
+  const [, , app, driver, comparison] = process.argv
+  const expected = comparison === '--company-summary' ? { A: 16, B: 13 } : undefined
+  for (const row of summarize(records(app, 'AGENCY'), records(app, 'LOOP'), records(driver, 'AGENCY_CLIENT'), expected)) {
     console.log(row.join('\t'))
   }
 }

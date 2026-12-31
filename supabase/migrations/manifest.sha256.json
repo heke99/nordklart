@@ -3021,6 +3021,11 @@
       "file": "20261231150500_dashboard_user_context.sql",
       "version": "20261231150500",
       "sha256": "0d27bddf43a7b4ef927980a40b49d886941fe06ff632f8aad58691b1d354d6c7"
+    },
+    {
+      "file": "20261231161000_agency_dashboard_summary.sql",
+      "version": "20261231161000",
+      "sha256": "f19f43ae424b868dd7257ed93a0be4e90d120ea6e54ee1df91177edd3faf9b4f"
     }
   ]
 }
