@@ -115,7 +115,6 @@ function BankFileImportWizard() {
   const [detectedFormat, setDetectedFormat] = useState<string | null>(null)
   const [detectedFormatName, setDetectedFormatName] = useState<string | null>(null)
   const [fileHash, setFileHash] = useState<string>('')
-  const [filename, setFilename] = useState<string>('')
   const [rawFileContent, setRawFileContent] = useState<string>('')
 
   // Import result
@@ -195,7 +194,6 @@ function BankFileImportWizard() {
       setDetectedFormat(data.data.detected_format)
       setDetectedFormatName(data.data.detected_format_name)
       setFileHash(data.data.file_hash)
-      setFilename(data.data.filename)
 
       // Read raw file content for CSV preview
       const text = await file.text()
@@ -281,7 +279,6 @@ function BankFileImportWizard() {
     setDetectedFormat(null)
     setDetectedFormatName(null)
     setFileHash('')
-    setFilename('')
     setIngestResult(null)
     setBankError(null)
     setBankErrorTitle(null)
