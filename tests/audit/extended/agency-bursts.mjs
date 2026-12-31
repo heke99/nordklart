@@ -23,17 +23,23 @@ const clientList = {
     return true
   },
 }
+const journal = process.argv.includes('--journal')
+const added = { ids: new Set(), next: journal ? 1 + Number(sql(`select count(*) from journal_entries where company_id='${company}' and fiscal_period_id='${period}' and voucher_series='Z'`)) : 0 }
 function register(label, url, table, where = 'true', counted = false, firstTen = false) {
   const values = sql(`select id from public.${table} where company_id='${company}' and ${where}`)
   assert(values.length > 0, label)
   const expected = new Set(values.split('\n'))
   return {
     label, url,
-    check(response) {
+    check(response, committedBefore = 0) {
       const rows = response.json?.data
+      // A read can see either side of the current commit, never an older snapshot.
+      const current = firstTen && journal ? [...added.ids] : []
+      const visible = response.json?.count - expected.size
+      if (current.length && (!Number.isInteger(visible) || visible < committedBefore || visible > current.length)) return false
       const length = firstTen ? Math.min(10, expected.size) : expected.size
       return Array.isArray(rows) && rows.length === length && new Set(rows.map(r => r.id)).size === length &&
-        rows.every(r => r.company_id === company && expected.has(r.id)) && (!counted || response.json.count === expected.size)
+        rows.every(r => r.company_id === company && (expected.has(r.id) || current.slice(0, visible).includes(r.id))) && (!counted || current.length > 0 || visible === 0)
     },
   }
 }
@@ -60,8 +66,9 @@ async function burst(profile, actions, n) {
     const action = actions[i % actions.length]
     const start = performance.now()
     try {
+      const committedBefore = added.ids.size
       const response = await session.send(action.url)
-      const ok = response.http === 200 && action.check(response)
+      const ok = response.http === 200 && action.check(response, committedBefore)
       return { label: action.label, ms: response.ms, ok, outcome: ok ? 'ok' : response.redirect ? response.http + ' ' + response.redirect : String(response.http) }
     } catch (error) {
       return { label: action.label, ms: Math.round(performance.now() - start), ok: false,
@@ -135,6 +142,7 @@ try {
   assert(!withExport || switching, '--sie requires --switch')
   const writes = process.argv.includes('--writes')
   assert(!writes || withExport, '--writes requires --switch --sie')
+  assert(!journal || writes, '--journal requires --writes')
   const readers = writes ? 42 : withExport ? 47 : switching ? 248 : 250
   const users = readers + (writes ? 5 : 0)
   for (let i=0; i<users; i+=5) {
@@ -153,6 +161,7 @@ try {
     const read = index => burst(index === 0 ? 'kundbyte' : 'återbyte', mixed, readers)
     if (withExport) {
       const { exportPrevious } = await import('./sie-previous.mjs')
+      const download = journal ? (await import('./agency-journal.mjs')).overlapJournal : exportPrevious
       const writers = writes ? selectionWriters(sessions.slice(readers)) : null
       const owner = await login()
       const probe = writes ? new Worker(new URL('./agency-health.mjs', import.meta.url)) : null
@@ -169,7 +178,7 @@ try {
           'Select Testbolag A for the fixture owner before exporting')
         await measure('alone')
         await runSwitchTest(async index => {
-          const results = await Promise.allSettled([measure(index), exportPrevious(owner,index+1), read(index), writers?.write(index)])
+          const results = await Promise.allSettled([measure(index), download(owner,index+1,added), read(index), writers?.write(index)])
           for (const result of results) if (result.status === 'rejected') throw result.reason
         }, 0, true)
       } finally {
