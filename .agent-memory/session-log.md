@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 9374f1c4
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F70 och F17 i PR 31. Fortsätt till arbetsytan efter sparat bolagsval utan en ny skrivning. Sena flikkontroller avbryts. SIE-exportens kontroll av ändrade ingående saldon omfattar nu fel under sidläsningen. F09, F17 och F70 mättes tillsammans med 50 inloggade användare lokalt.
+
 ## 2026-12-31 — omprov till och med aacfdac3
 
 311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
