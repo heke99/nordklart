@@ -37,14 +37,16 @@ const beforeRead = vi.fn<(table: string) => void>()
 let tables: Record<string, Row[]>
 let submitted: URLSearchParams
 let expectedAddonRows: number | undefined
+let checkoutReadError = false
 const db = {
   auth: { getUser: async () => ({ data: { user } }) },
   from(table: string) {
     beforeRead(table)
     let rows = tables[table] ?? []
+    let selected = ''
     const result = () => ({ data: rows, count: table === 'company_subscription_items' ? expectedAddonRows ?? rows.length : rows.length, error: null })
     return {
-      select() { return this }, not() { return this },
+      select(columns: string) { selected = columns; return this }, not() { return this },
       order(key: string, options: { ascending: boolean }) {
         if (key === 'requested_at' && !options.ascending) {
           rows = [...rows].sort((a, b) => Date.parse(String(b[key])) - Date.parse(String(a[key])))
@@ -56,7 +58,13 @@ const db = {
       insert: async () => ({ error: null }),
       eq(key: string, value: unknown) { rows = rows.filter(r => r[key] === value); return this },
       in(key: string, values: unknown[]) { rows = rows.filter(r => values.includes(r[key])); return this },
-      maybeSingle: async () => ({ data: rows[0], error: null }),
+      maybeSingle: async () => {
+        if (table !== 'billing_checkout_sessions') return { data: rows[0], error: null }
+        if (checkoutReadError) return { data: null, error: { message: 'Unavailable' } }
+        // The return handler must request the actual payment state from the database.
+        const data = rows[0] && Object.fromEntries(selected.split(',').map(k => [k.trim(), rows[0][k.trim()]]))
+        return { data, error: null }
+      },
       then: (resolve: (v: unknown) => void) => resolve(result()),
     }
   },
@@ -110,6 +118,7 @@ beforeEach(() => {
   cancellations.length = 0
   cancelReplies.clear()
   expectedAddonRows = undefined
+  checkoutReadError = false
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (new URL(url).pathname === '/v1/prices/new_price') {
       const row = tables.platform_plan_versions[1]
@@ -711,29 +720,34 @@ it('Å1 does not claim there are no add-ons when the register is truncated', asy
   expect(html).toContain('Begär uppsägning')
 })
 
-it('Å1 distinguishes a checkout awaiting reconciliation from successful activation, even outside the last twelve events', async () => {
+const checkoutRow = {
+  id: target, company_id: 'company', status: 'open', payment_status: null,
+  gross_paid_minor: 0, refunded_minor: 0, base_replacement_review: false,
+}
+
+async function checkoutReturn(checkout: string, checkout_id: string | undefined) {
+  return renderToStaticMarkup(await BillingPage({ searchParams: Promise.resolve({ checkout, checkout_id }) }))
+}
+
+it('Å1 prioritizes a checkout awaiting reconciliation even outside the last twelve events', async () => {
   tables.billing_events = Array.from({ length: 14 }, (_, i) => ({
     id: 'event-' + i, company_id: 'company', event_type: 'invoice_paid', created_at: requestedAt,
   }))
-  const returned = async () => renderToStaticMarkup(await BillingPage({
-    searchParams: Promise.resolve({ checkout: 'success', checkout_id: target }),
-  }))
+  const returned = () => checkoutReturn('success', target)
   tables.billing_checkout_sessions = [
-    { id: target, company_id: 'company', status: 'open', base_replacement_review: false },
+    { ...checkoutRow, status: 'completed', payment_status: 'paid', gross_paid_minor: 100 },
     { company_id: 'other', base_replacement_review: true },
   ]
-  expect(await returned()).toContain('Tjänsten aktiveras')
+  expect(await returned()).toContain('Betalningen är registrerad')
   tables.billing_checkout_sessions.push({ id: 'review', company_id: 'company', base_replacement_review: true })
-  expect(await returned()).not.toContain('Tjänsten aktiveras')
+  expect(await returned()).not.toContain('Betalningen är registrerad')
   expect(await returned()).toContain('Ett abonnemangsköp behöver stämmas av')
   expect(await customerView()).toContain('Kontakta Nordklart innan du betalar igen')
 })
 
 it.each(['success', 'cancelled'])('Å1 shows a checkout return only for the active company (%s)', async checkout => {
-  const returned = async (checkout_id?: string) => renderToStaticMarkup(await BillingPage({
-    searchParams: Promise.resolve({ checkout, checkout_id }),
-  }))
-  tables.billing_checkout_sessions = [{ id: target, company_id: 'other', status: 'open' }]
+  const returned = (id?: string) => checkoutReturn(checkout, id)
+  tables.billing_checkout_sessions = [{ ...checkoutRow, company_id: 'other' }]
   for (const id of [undefined, 'invalid', target]) {
     const html = await returned(id)
     expect(html).toContain('kunde inte kopplas till det aktiva företaget')
@@ -741,5 +755,52 @@ it.each(['success', 'cancelled'])('Å1 shows a checkout return only for the acti
   }
   tables.billing_checkout_sessions[0].company_id = 'company'
   const html = await returned(target)
-  expect(html).toContain(checkout === 'success' ? 'Tjänsten aktiveras' : 'Du lämnade betalningen')
+  expect(html).toContain(checkout === 'success' ? 'Vi väntar på besked' : 'Du lämnade betalningen')
+})
+
+for (const checkout of ['success', 'cancelled']) {
+  it.each([
+    ['created', null, 0, 0, 'Vi väntar på besked'],
+    ['open', 'unpaid', 0, 0, 'Vi väntar på besked'],
+    ['completed', 'paid', 100, 0, 'Betalningen är registrerad'],
+    ['completed', 'no_payment_required', 0, 0, 'Ingen betalning krävdes i kassan'],
+    ['completed', 'paid', '100', '100', 'Hela beloppet har återbetalats'],
+    ['completed', 'paid', 100, 99, 'En del av beloppet har återbetalats'],
+    ['expired', null, 0, 0, 'Betalningslänken har löpt ut'],
+    ['failed', 'unpaid', 0, 0, 'Betalningsförsöket misslyckades'],
+    ['failed', 'paid', 100, 0, 'Betalningsstatus kunde inte kontrolleras'],
+    ['expired', null, 100, 0, 'Betalningsstatus kunde inte kontrolleras'],
+    ['completed', 'paid', 100, 101, 'Betalningsstatus kunde inte kontrolleras'],
+    ['completed', 'paid', 100, null, 'Betalningsstatus kunde inte kontrolleras'],
+    ['completed', 'no_payment_required', 100, 0, 'Betalningsstatus kunde inte kontrolleras'],
+    ['completed', null, 0, 0, 'Betalningsstatus kunde inte kontrolleras'],
+    ['unknown', null, 0, 0, 'Betalningsstatus kunde inte kontrolleras'],
+  ] as const)('Å1 uses stored checkout state on ' + checkout + ' (%s, %s, %s, %s)', async (
+    status, payment_status, gross_paid_minor, refunded_minor, message,
+  ) => {
+    tables.billing_checkout_sessions = [{ ...checkoutRow, status, payment_status, gross_paid_minor, refunded_minor }]
+    const html = await checkoutReturn(checkout, target)
+    expect(html).toContain(message)
+    expect(html).not.toMatch(/Tjänsten aktiveras|Du lämnade betalningen|återupptas/)
+  })
+
+  it('Å1 keeps the result uncertain on a lookup error for ' + checkout, async () => {
+    checkoutReadError = true
+    const html = await checkoutReturn(checkout, target)
+    expect(html).toContain('Betalningsstatus kunde inte kontrolleras')
+    expect(html).not.toMatch(/kunde inte kopplas|Tjänsten aktiveras|Du lämnade betalningen/)
+  })
+}
+
+it('Å1 rereads an old cancellation after the same link was used, paid and refunded', async () => {
+  const visit = () => checkoutReturn('cancelled', target)
+  const row: Row = { ...checkoutRow }
+  tables.billing_checkout_sessions = [row]
+  expect(await visit()).toContain('Du lämnade betalningen')
+  row.payment_status = 'unpaid'
+  expect(await visit()).toContain('Vi väntar på besked')
+  Object.assign(row, { status: 'completed', payment_status: 'paid', gross_paid_minor: 100 })
+  expect(await visit()).toContain('Betalningen är registrerad')
+  row.refunded_minor = 100
+  expect(await visit()).toContain('Hela beloppet har återbetalats')
 })

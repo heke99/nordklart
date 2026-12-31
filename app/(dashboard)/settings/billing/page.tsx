@@ -103,6 +103,54 @@ const billingEventLabel = (eventType: string) => {
   return labels[eventType] ?? 'Betalningshändelse'
 }
 
+type CheckoutReturn = {
+  status: string
+  payment_status: string | null
+  gross_paid_minor: number | string
+  refunded_minor: number | string
+}
+
+const uncertainPayment = 'Betalningsstatus kunde inte kontrolleras. Ladda om sidan innan du betalar igen.'
+
+function minorUnits(amount: number | string) {
+  const value = typeof amount === 'string' && /^\d+$/.test(amount) ? Number(amount) : amount
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+}
+
+// An old cancellation tab can outlive a successful retry on the same link.
+// Report only this checkout's latest settlement, never infer current access.
+function checkoutReturnMessage(row: CheckoutReturn, leftCheckout: boolean) {
+  const gross = minorUnits(row.gross_paid_minor)
+  const refunded = minorUnits(row.refunded_minor)
+  if (gross === null || refunded === null || refunded > gross) return uncertainPayment
+
+  if (row.status === 'completed') {
+    if (row.payment_status === 'no_payment_required' && gross === 0) {
+      return 'Beställningen är registrerad. Ingen betalning krävdes i kassan. Kontrollera villkoren för beställningen.'
+    }
+    if (row.payment_status !== 'paid' || gross === 0) return uncertainPayment
+    if (refunded === gross) return 'Hela beloppet har återbetalats enligt det senaste beskedet.'
+    if (refunded > 0) return 'En del av beloppet har återbetalats enligt det senaste beskedet.'
+    return 'Betalningen är registrerad. Kontrollera beställningen nedan. Kontakta Nordklart om den saknas.'
+  }
+
+  if (gross > 0) return uncertainPayment
+  const unpaid = row.payment_status === null || row.payment_status === 'unpaid'
+  if (row.status === 'failed' && (unpaid || row.payment_status === 'failed')) {
+    return 'Betalningsförsöket misslyckades. Kontrollera om du redan har gjort ett nytt köp innan du försöker igen.'
+  }
+  if (!unpaid) return uncertainPayment
+  if (row.status === 'expired') return 'Betalningslänken har löpt ut. Kontrollera om du redan har gjort ett nytt köp innan du försöker igen.'
+  if (row.status !== 'open' && row.status !== 'created') return uncertainPayment
+
+  // 'unpaid' can mean an asynchronous payment was submitted. Do not
+  // suggest resuming it while waiting for the final provider event.
+  if (leftCheckout && row.status === 'open' && row.payment_status === null) {
+    return 'Du lämnade betalningen. Kontrollera först om du redan har betalat. Om ingen betalning pågår kan du välja samma tjänst igen för att se om köpet kan återupptas. Vid bokslutsköp väljer du också samma räkenskapsår.'
+  }
+  return 'Vi väntar på besked om beställningen. Ladda om sidan för att kontrollera status innan du betalar igen.'
+}
+
 export default async function BillingSettingsPage({ searchParams }: { searchParams: Promise<{ checkout?: string; checkout_id?: string; feature?: string; return_to?: string }> }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -179,7 +227,8 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     canManageBilling ? supabase.from('billing_checkout_sessions').select('id')
       .eq('company_id', companyId).eq('base_replacement_review', true).limit(1) : null,
     // A return URL alone establishes neither the active company nor payment.
-    canManageBilling && checkoutId ? supabase.from('billing_checkout_sessions').select('id')
+    canManageBilling && checkoutId ? supabase.from('billing_checkout_sessions')
+      .select('status,payment_status,gross_paid_minor,refunded_minor,base_replacement_review')
       .eq('company_id', companyId).eq('id', checkoutId).maybeSingle() : null,
   ])
 
@@ -364,20 +413,23 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {reviewRes?.data?.length ? (
+      {reviewRes?.data?.length || returnedCheckout?.data?.base_replacement_review ? (
         <div role="alert" className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">
           Ett abonnemangsköp behöver stämmas av eftersom ett annat abonnemang redan finns. Kontakta Nordklart innan du betalar igen.
         </div>
-      ) : reviewRes?.error ? (
+      ) : reviewRes?.error || returnedCheckout?.error ? (
         <div role="alert" className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">
-          Betalningsstatus kunde inte kontrolleras. Ladda om sidan innan du betalar igen.
+          {uncertainPayment}
         </div>
-      ) : checkoutReturn && (returnedCheckout?.error || !returnedCheckout?.data) ? (
+      ) : checkoutReturn && !returnedCheckout?.data ? (
         <div role="alert" className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">
           Betalningen kunde inte kopplas till det aktiva företaget. Kontrollera företaget och betalningsstatus innan du försöker igen.
         </div>
-      ) : query.checkout === 'success' ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">Tack. Tjänsten aktiveras när beställningen har bekräftats. Om du har en provperiod ser du villkoren i din beställning.</div>
-        : query.checkout === 'cancelled' ? <div className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">Du lämnade betalningen. Välj samma tjänst och eventuellt räkenskapsår igen för att kontrollera om betalningen kan återupptas.</div> : null}
+      ) : returnedCheckout?.data ? (
+        <div role="status" className="rounded-2xl border bg-muted px-5 py-4 text-sm">
+          {checkoutReturnMessage(returnedCheckout.data, query.checkout === 'cancelled')}
+        </div>
+      ) : null}
 
       <section className="rounded-[1.75rem] border bg-card p-6 shadow-sm md:p-8">
         <p className="text-sm font-medium text-primary">Plan och tjänster</p>
