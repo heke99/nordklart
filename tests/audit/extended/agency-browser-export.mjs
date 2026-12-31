@@ -27,18 +27,34 @@ export async function browserExport() {
     const button = panel.getByRole('button', { name: 'Ladda ner SIE' })
     const progress = panel.getByRole('button', { name: 'Skapar SIE-fil…' })
     const warning = panel.getByRole('alert').filter({ hasText: 'Bokföringen ändrades' })
-    // Observe the bytes available to the app. The debugging protocol
-    // is recorded separately so a mismatch can be attributed to the right step.
-    await page.evaluate(path => {
-      const send = window.fetch.bind(window)
-      window.fetch = async (...args) => {
-        const result = await send(...args)
-        if (args[0] === path && result.ok) {
-          window.sieBytes = result.clone().arrayBuffer().then(buffer => Array.from(new Uint8Array(buffer)))
-        }
-        return result
+    // Reading Playwright's response.body() can reissue the GET. Compare
+    // the saved file with the exact Blob the application handed to Chrome.
+    const diagnostic = process.argv.includes('--inspect-body')
+    const cdp = diagnostic ? await page.context().newCDPSession(page) : null
+    let requestId
+    if (cdp) {
+      await cdp.send('Network.enable')
+      cdp.on('Network.responseReceived', event => {
+        if (event.response.url === origin + path && event.response.status === 200) requestId = event.requestId
+      })
+    }
+    await page.evaluate(({path, diagnostic}) => {
+      const create = URL.createObjectURL.bind(URL)
+      URL.createObjectURL = file => {
+        window.sieBlob = file
+        return create(file)
       }
-    }, path)
+      if (diagnostic) {
+        const send = window.fetch.bind(window)
+        window.fetch = async (...args) => {
+          const result = await send(...args)
+          if (args[0] === path && result.ok && window.copyResponse) {
+            window.sieCopy = result.clone().arrayBuffer().then(buffer => Array.from(new Uint8Array(buffer)))
+          }
+          return result
+        }
+      }
+    }, {path, diagnostic})
     const downloads = []
     let requests = 0
     page.on('download', download => downloads.push(download))
@@ -52,6 +68,13 @@ export async function browserExport() {
         const before = requests
         const files = downloads.length
         await page.setViewportSize({width, height: 900})
+        const copy = diagnostic && (width === 1440) !== process.argv.includes('--copy-first')
+        requestId = undefined
+        await page.evaluate(copy => {
+          window.sieBlob = null
+          window.sieCopy = null
+          window.copyResponse = copy
+        }, copy)
         if (retry) assert(await warning.isVisible())
         const start = Date.now()
         const [response, file] = await Promise.all([
@@ -71,10 +94,17 @@ export async function browserExport() {
           assert.equal(http, 200)
           assert.equal(file.suggestedFilename(), 'export_' + period + '.se')
           bytes = await readFile(await file.path())
-          const original = Buffer.from(await page.evaluate(() => window.sieBytes))
+          const original = Buffer.from(await page.evaluate(async () =>
+            Array.from(new Uint8Array(await window.sieBlob.arrayBuffer()))))
           assert(bytes.length && bytes.equals(original))
-          const protocolBytes = await response.body()
-          console.log(JSON.stringify({downloadBytes:bytes.length, protocolBytes:protocolBytes.length, identical:bytes.equals(protocolBytes)}))
+          if (cdp) {
+            if (copy) assert(bytes.equals(Buffer.from(await page.evaluate(() => window.sieCopy))))
+            assert(requestId)
+            const body = await cdp.send('Network.getResponseBody', {requestId})
+            const observed = Buffer.from(body.body, body.base64Encoded ? 'base64' : 'utf8')
+            console.log(JSON.stringify({width, copy, downloadBytes: bytes.length,
+              protocolBytes: observed.length, identical: bytes.equals(observed)}))
+          }
           assert.equal(await warning.count(), 0)
         } else {
           assert.equal(http, 409)
