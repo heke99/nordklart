@@ -46,5 +46,5 @@ for (const row of ['#UB 0 1930 12500000.00', '#UB 0 2611 -2500000.00', '#RES 0 3
   assert(sie.includes(row + '\r\n'), row)
 }
 if (mode === 'before') writeFileSync(reference, file, { flag: 'wx', mode: 0o600 })
-else if (mode === 'after') assert(file.equals(readFileSync(reference)), 'Export differs from reference')
+else if (mode === 'after') assert(Buffer.from(file).equals(readFileSync(reference)), 'Export differs from reference')
 console.log(JSON.stringify({ mode, pages, keyPages, bytes, pc8: file.length, ms }))
