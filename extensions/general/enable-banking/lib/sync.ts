@@ -107,7 +107,23 @@ export async function syncAccountTransactions(
     strategy: syncOptions?.strategy,
   })
 
-  const bankTransactions = transactions.map(tx => convertTransaction(tx, account.currency))
+  // Archive raw PSD2 API responses as räkenskapsinformation (BFL 7 kap).
+  // Archive failures are COUNTED (K09): the caller must summarize the sync
+  // as partial, never as a clean success, when raw underlag is missing.
+  let archiveErrors = 0
+  for (let i = 0; i < rawPages.length; i++) {
+    try {
+      const fileName = `psd2-response_${connectionId}_${account.uid}_${new Date().toISOString().replace(/[:.]/g, '-')}_p${i + 1}.json`
+      const buffer = new TextEncoder().encode(rawPages[i]).buffer as ArrayBuffer
+      await uploadDocument(supabase, userId, companyId,
+        { name: fileName, buffer, type: 'application/json' },
+        { upload_source: 'api' }
+      )
+    } catch (archiveError) {
+      archiveErrors++
+      console.error(`[enable-banking] Failed to archive raw response page ${i + 1}:`, archiveError)
+    }
+  }
 
   // Only ingest BOOKED transactions — those the ASPSP returned with a real
   // booking_date. Pending entries are intentionally skipped: a pending row is
@@ -121,23 +137,23 @@ export async function syncAccountTransactions(
   // removes the drift at the source, and leaves booked rows' ids byte-identical
   // (so the existing rows are NOT re-orphaned).
   //
-  // booking_date is read from the RAW transaction (transactions[i]), index-
-  // aligned with bankTransactions: convertTransaction's booking_date already
-  // falls back to value_date/today, so it cannot tell booked from pending.
-  const bookedEntries = bankTransactions.flatMap((tx, i) => {
-    const bookingDate = transactions[i]?.booking_date
+  // Check raw booking_date before converting. Pending entries must never
+  // block a sync. A malformed booked amount rejects the whole account before
+  // ingest, so retrying the corrected page preserves occurrence-based IDs.
+  const bookedEntries = transactions.flatMap(raw => {
+    const bookingDate = raw.booking_date
     return typeof bookingDate === 'string' && bookingDate.trim() !== ''
-      ? [{ tx, bookingDate: bookingDate.trim() }]
+      ? [{ tx: convertTransaction(raw, account.currency), bookingDate: bookingDate.trim() }]
       : []
   })
 
-  const skippedPending = bankTransactions.length - bookedEntries.length
+  const skippedPending = transactions.length - bookedEntries.length
   if (skippedPending > 0) {
     console.log('[enable-banking] Skipped pending transactions (no booking_date)', {
       connectionId,
       accountUid: account.uid,
       skippedPending,
-      total: bankTransactions.length,
+      total: transactions.length,
     })
   }
 
@@ -203,27 +219,9 @@ export async function syncAccountTransactions(
     errors: ingestResult.errors,
   })
 
-  // Archive raw PSD2 API responses as räkenskapsinformation (BFL 7 kap).
-  // Archive failures are COUNTED (K09): the caller must summarize the sync
-  // as partial, never as a clean success, when raw underlag is missing.
-  let archiveErrors = 0
-  for (let i = 0; i < rawPages.length; i++) {
-    try {
-      const fileName = `psd2-response_${connectionId}_${account.uid}_${new Date().toISOString().replace(/[:.]/g, '-')}_p${i + 1}.json`
-      const buffer = new TextEncoder().encode(rawPages[i]).buffer as ArrayBuffer
-      await uploadDocument(supabase, userId, companyId,
-        { name: fileName, buffer, type: 'application/json' },
-        { upload_source: 'api' }
-      )
-    } catch (archiveError) {
-      archiveErrors++
-      console.error(`[enable-banking] Failed to archive raw response page ${i + 1}:`, archiveError)
-    }
-  }
-
   // Update account balance
   try {
-    const balance = await getAccountBalance(account.uid)
+    const balance = await getAccountBalance(account.uid, account.currency)
     account.balance = balance.amount
     account.balance_updated_at = new Date().toISOString()
   } catch {

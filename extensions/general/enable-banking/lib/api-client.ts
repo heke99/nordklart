@@ -442,13 +442,28 @@ export async function getAccountBalances(accountUid: string): Promise<Balance[]>
   return data.balances || []
 }
 
+// Bank API amounts are complete decimal strings. Partial parsing can corrupt
+// both the amount booked and the stable ID used to deduplicate later imports.
+function parseBankAmount(raw: unknown): number | null {
+  if (typeof raw !== 'string' || !/^[+-]?\d+(?:\.\d+)?$/.test(raw)) return null
+  const amount = Number(raw)
+  if (!Number.isFinite(amount) || (amount === 0 && /[1-9]/.test(raw))) return null
+  return amount
+}
+
 /**
- * Get account balance (returns booked balance amount)
+ * Prefer a booked balance in the account's currency. An unavailable balance
+ * must leave the last successful refresh intact, including its timestamp.
  */
 export async function getAccountBalance(
-  accountUid: string
+  accountUid: string,
+  accountCurrency: string
 ): Promise<{ amount: number; date: string }> {
-  const balances = await getAccountBalances(accountUid)
+  if (typeof accountCurrency !== 'string' || !/^[A-Z]{3}$/.test(accountCurrency)) {
+    throw new Error('Invalid account currency')
+  }
+  const balances = (await getAccountBalances(accountUid))
+    .filter(b => b?.balance_amount?.currency === accountCurrency)
 
   // Prefer closingBooked, then expected, then first available
   const balance =
@@ -456,12 +471,11 @@ export async function getAccountBalance(
     balances.find(b => b.balance_type === 'expected') ||
     balances[0]
 
-  if (!balance) {
-    return { amount: 0, date: new Date().toISOString().split('T')[0] }
-  }
+  const amount = parseBankAmount(balance?.balance_amount.amount)
+  if (amount === null) throw new Error('Missing or invalid account balance')
 
   return {
-    amount: parseFloat(balance.balance_amount.amount),
+    amount,
     date: balance.reference_date || new Date().toISOString().split('T')[0]
   }
 }
@@ -624,11 +638,18 @@ export async function getAllTransactionsWithRaw(
   return { transactions: allTransactions, rawPages }
 }
 
+export class InvalidBankTransactionAmount extends Error {
+  constructor() {
+    super('Banken skickade ett ogiltigt transaktionsbelopp. Försök synkronisera igen.')
+  }
+}
+
 /**
  * Convert Enable Banking transaction to legacy format
  */
 export function convertTransaction(tx: Transaction, accountCurrency: string): BankTransaction {
-  const rawAmount = parseFloat(tx.transaction_amount.amount)
+  const rawAmount = parseBankAmount(tx.transaction_amount?.amount)
+  if (rawAmount === null) throw new InvalidBankTransactionAmount()
 
   // Use credit_debit_indicator to determine sign
   // CRDT = credit (money in) = positive
