@@ -37,6 +37,7 @@ try {
   page.on('download', () => downloads.push(Date.now()))
   const path = origin + '/api/reports/sie-export?period_id=' + period
   for (const [status, contentType, body, text] of [
+    [409, 'application/json', JSON.stringify({ error: { code: 'CONFLICT' } }), 'Det gick inte'],
     [409, 'application/json', '{}', 'Bokföringen ändrades'],
     [200, 'text/html', '<html>Login</html>', 'Det gick inte'],
     [200, 'application/octet-stream', '', 'Det gick inte'],

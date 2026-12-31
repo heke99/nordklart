@@ -143,6 +143,8 @@ try {
   const writes = process.argv.includes('--writes')
   assert(!writes || withExport, '--writes requires --switch --sie')
   assert(!journal || writes, '--journal requires --writes')
+  const browserExport = process.argv.includes('--browser-export')
+  assert(!browserExport || journal, '--browser-export requires --journal')
   const readers = writes ? 42 : withExport ? 47 : switching ? 248 : 250
   const users = readers + (writes ? 5 : 0)
   for (let i=0; i<users; i+=5) {
@@ -164,6 +166,7 @@ try {
       const download = journal ? (await import('./agency-journal.mjs')).overlapJournal : exportPrevious
       const writers = writes ? selectionWriters(sessions.slice(readers)) : null
       const owner = await login()
+      let exporter
       const probe = writes ? new Worker(new URL('./agency-health.mjs', import.meta.url)) : null
       async function measure(leg) {
         if (!probe) return
@@ -176,13 +179,14 @@ try {
       try {
         assert(sql(`select active_company_id from user_preferences where user_id='${uuid(owner.id)}'`) === company,
           'Select Testbolag A for the fixture owner before exporting')
+        if (browserExport) exporter = await (await import('./agency-browser-export.mjs')).browserExport()
         await measure('alone')
         await runSwitchTest(async index => {
-          const results = await Promise.allSettled([measure(index), download(owner,index+1,added), read(index), writers?.write(index)])
+          const results = await Promise.allSettled([measure(index), download(exporter ?? owner,index+1,added), read(index), writers?.write(index)])
           for (const result of results) if (result.status === 'rejected') throw result.reason
         }, 0, true)
       } finally {
-        await probe?.terminate()
+        await Promise.allSettled([probe?.terminate(), exporter?.close()])
         try { await writers?.restore() } finally { await owner.close() }
       }
     } else await runSwitchTest(read, 0, both)
