@@ -49,6 +49,10 @@ const access = { effectiveRole: 'reviewer', canRead: true, canWrite: false }
 const company = { companyId: 'company', access: null, workspacePrefs: { active_workspace_type: 'agency' } }
 const purchase = { status: 'paid', paid_at: '2025-01-01', access_revoked_at: null, permanent_access: true, access_starts_at: null }
 const layout = () => DashboardLayout({ children: 'content', settingsModal: null })
+const menuCodes = [
+  'bookkeeping.core', 'invoicing.core', 'reports.core', 'skatteverket.submissions',
+  'year_end.projects', 'bankgiro.application', 'bookkeeping.automation', 'ai.assistant',
+]
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.pathname = '/agency/clients'
@@ -96,7 +100,21 @@ it('F17 starts independent menu reads while directory settings are pending and k
 it('F17 preserves commercial checks on a shared destination reached from the agency menu', async () => {
   mocks.pathname = '/reports'
   await expect(layout()).rejects.toThrow('redirect:/settings/billing?feature=reports.core')
+  expect(mocks.catalog).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company', menuCodes)
   expect(mocks.check).toHaveBeenCalledWith(expect.anything(), 'company', 'reports.core')
+})
+
+it.each([false, true])('F17 includes a route-only feature and rechecks degraded decisions (degraded=%s)', async degraded => {
+  mocks.pathname = '/bank-automation'
+  mocks.catalog.mockResolvedValueOnce([{ feature_code: 'bank.automation', enabled: true, degraded }])
+  if (degraded) {
+    await expect(layout()).rejects.toThrow('redirect:/settings/billing?feature=bank.automation')
+    expect(mocks.check).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company', 'bank.automation')
+  } else {
+    renderToStaticMarkup(await layout())
+    expect(mocks.check).not.toHaveBeenCalled()
+  }
+  expect(mocks.catalog).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company', [...menuCodes, 'bank.automation'])
 })
 
 it('F70 starts the app menu after access but before settings resolve, and uses the selected company name', async () => {
@@ -111,7 +129,7 @@ it('F70 starts the app menu after access but before settings resolve, and uses t
   settings.resolve({ company_name: 'Valt kundbolag', is_sandbox: false })
   renderToStaticMarkup(await rendering)
   expect(mocks.resolve).toHaveBeenCalledBefore(mocks.catalog)
-  expect(mocks.catalog).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company')
+  expect(mocks.catalog).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company', menuCodes)
   expect(mocks.nav.mock.calls.at(-1)).toEqual([
     expect.objectContaining({ companyName: 'Valt kundbolag', pendingOperationsCount: 7,
       uncategorizedTransactionCount: 11, enabledFeatures: ['bookkeeping.core'], hasYearEndAccess: true }),
@@ -139,7 +157,7 @@ it('F17 keeps the transaction badge and purchase state when the same layout beco
     'company',
   ])
   expect(mocks.members).toHaveBeenCalledOnce()
-  expect(mocks.catalog).toHaveBeenCalledOnce()
+  expect(mocks.catalog).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company', menuCodes)
 })
 
 it.each(['/agency', '/agency/team', '/agency/clients'])('F70 shares the agency layout membership lookup on %s', async pathname => {

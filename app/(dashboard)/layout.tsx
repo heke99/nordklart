@@ -26,6 +26,7 @@ import { PLATFORM_ROLES } from '@/lib/auth/platform'
 import { checkFeatureAccess, listCompanyFeatureAccess } from '@/lib/platform/entitlements'
 import { hasActiveOneTimePurchase, type OneTimePurchaseRow } from '@/lib/year-end/period-access'
 import { featureForDashboardPath, purchaseHrefForFeature } from '@/lib/navigation/feature-access-routing'
+import { buildNavGroups } from '@/lib/navigation/nav-builder'
 import { resolveWorkspaceType } from '@/lib/workspace/resolve'
 import { isAiConfigured } from '@/lib/agent/availability'
 import type { Company, CompanyRole, Team } from '@/types'
@@ -36,6 +37,18 @@ import type { Company, CompanyRole, Team } from '@/types'
  * no-company allowlist.
  */
 const NO_COMPANY_ALLOWED_PATHS = ['/settings/account']
+
+// The same layout can become a company menu after client-side navigation.
+// Derive the possible locks once from the menus, without any user data.
+const menuFeatureCodes = new Set<string>()
+for (const workspaceType of ['company', 'agency', 'platform'] as const) {
+  const groups = buildNavGroups({
+    workspaceType, hasCompany: true, canManageAgency: true, canManagePlatform: true, enabledFeatures: null,
+  })
+  for (const { items } of groups) {
+    for (const { feature } of items) if (feature) menuFeatureCodes.add(feature)
+  }
+}
 
 // Only the selected company has a full record. The switcher needs a label
 // and a role for each choice, even when a consultant has hundreds of clients.
@@ -225,8 +238,11 @@ export default async function DashboardLayout({
   // Feature-aware navigation: enabled feature codes drive which sidebar items
   // render locked (with an upgrade CTA). Year-end additionally honours
   // fiscal-period-bound one-time purchases, which the feature view cannot see.
+  const requiredRouteFeature = featureForDashboardPath(pathname)
+  const featureCodes = [...menuFeatureCodes]
+  if (requiredRouteFeature && !menuFeatureCodes.has(requiredRouteFeature)) featureCodes.push(requiredRouteFeature)
   const loadMenuAccess = () => Promise.all([
-    listCompanyFeatureAccess(supabase, companyId),
+    listCompanyFeatureAccess(supabase, companyId, featureCodes),
     supabase
       .from('one_time_purchases')
       .select('id, fiscal_period_id, permanent_access, access_starts_at, access_expires_at, paid_at, access_revoked_at, status')
@@ -286,7 +302,6 @@ export default async function DashboardLayout({
   // missing feature is routed to a purchase surface that knows which exact
   // plan, add-on or one-time product contains the requested feature. Full
   // Access is resolved by company_feature_access(), so it never needs a plan.
-  const requiredRouteFeature = featureForDashboardPath(pathname)
   if (!isSandbox && requiredRouteFeature) {
     const periodBoundYearEndRoute = requiredRouteFeature === 'year_end.projects'
       || pathname === '/import'

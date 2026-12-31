@@ -3011,6 +3011,11 @@
       "file": "20261231142500_agency_directory_role_initplan.sql",
       "version": "20261231142500",
       "sha256": "b897861fea58189779efd60243359b87fbc2d59b03d4c21dc84bb605559c3354"
+    },
+    {
+      "file": "20261231144500_company_menu_feature_access.sql",
+      "version": "20261231144500",
+      "sha256": "cc1ae9f151c448adad120c93620da3949880b0d835a2ad88bd52fb07e20c733a"
     }
   ]
 }
