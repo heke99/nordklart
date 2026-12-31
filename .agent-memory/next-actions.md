@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-31 — omprov till och med 890acdcd
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
 ## 2026-12-31 — omprov till och med 2ba9cdd5
 
 Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
