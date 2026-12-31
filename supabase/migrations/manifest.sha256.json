@@ -3031,6 +3031,11 @@
       "file": "20261231163500_agency_membership_set.sql",
       "version": "20261231163500",
       "sha256": "f895152d98011041bbba74daaa24372bb8a7d46786b67c77882b15d387144f62"
+    },
+    {
+      "file": "20261231165000_agency_company_selection.sql",
+      "version": "20261231165000",
+      "sha256": "ca0582be3b4023a444c811cc44cbf847768fc3ec49e3e1d1acf9d2de38f1e937"
     }
   ]
 }

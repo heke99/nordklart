@@ -24,6 +24,8 @@ import {
   verifyLegalAck,
 } from '@/lib/legal/acceptance-gate'
 
+const companyIdPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
+
 export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
@@ -207,14 +209,15 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Resolved once per request: the MFA gate and the company context below both
-  // need it, and each resolution is two round trips.
+  // need it. A readable saved directory selection takes one round trip.
   const cookieCompanyId = request.cookies.get('nordklart-company-id')?.value
   const selectingCompany = pathname === '/agency/clients/switch' && request.method === 'POST'
   const hint = pathname === '/app' && request.method === 'GET' && cookieCompanyId &&
-    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(cookieCompanyId) ? cookieCompanyId : undefined
+    companyIdPattern.test(cookieCompanyId) ? cookieCompanyId : undefined
+  const directory = pathname === '/agency/clients' && request.method === 'GET'
   let resolvedCompany: Awaited<ReturnType<typeof resolveCompanyForMiddleware>> | null = null
   const getResolvedCompany = async () =>
-    (resolvedCompany ??= await resolveCompanyForMiddleware(supabase, user.id, hint).catch(() => null))
+    (resolvedCompany ??= await resolveCompanyForMiddleware(supabase, user.id, hint, directory).catch(() => null))
   function companyUnavailable() {
     return new NextResponse('Bolagsvalet kunde inte bekräftas. Försök igen om en stund.', {
       status: 503,
@@ -423,8 +426,26 @@ export async function updateSession(request: NextRequest) {
 async function resolveCompanyForMiddleware(
   supabase: ReturnType<typeof createServerClient>,
   userId: string,
-  hint?: string,
+  hint: string | undefined,
+  directory: boolean,
 ): Promise<{ companyId: string | null; locale: string | null } | null> {
+  if (directory) {
+    // The RPC only returns a selection the caller can currently read.
+    // Re-resolve absent or revoked choices below, just as on older schemas.
+    const { data, error } = await supabase.rpc('agency_company_selection', {}, { get: true })
+    if (error) {
+      if (!['PGRST202', '42883'].includes(error.code)) return null
+    } else {
+      if (!Array.isArray(data) || data.length > 1) return null
+      if (data.length === 1) {
+        const row = data[0]
+        if (row?.user_id !== userId || !isLocale(row.locale) ||
+          typeof row.active_company_id !== 'string' || !companyIdPattern.test(row.active_company_id)) return null
+        return { companyId: row.active_company_id, locale: row.locale }
+      }
+    }
+  }
+
   // Start the user's normal access read early. Only the stored selection
   // determines which response counts. A stale hint can fail independently.
   const readAccess = async (id: string) => supabase.rpc('resolve_company_access', {

@@ -174,8 +174,47 @@ it.each(['preference', 'matched', 'new'])('F70 never substitutes a hint for fail
   expect(upsert).not.toHaveBeenCalled()
 })
 
-it.each([['/app', 'invalid'], ['/agency/clients', previous]])('F70 avoids speculative access on %s with %s', async (path, hint) => {
+it.each([['/app', 'invalid']])('F70 avoids speculative access on %s with %s', async (path, hint) => {
   rpc.mockResolvedValueOnce({ data: [{ can_read: true }] })
   expect((await withHint(path,hint)).status).toBe(200)
   expect(rpc).toHaveBeenCalledExactlyOnceWith('resolve_company_access', { p_company_id: 'chosen' }, { get: true })
+})
+
+const selection = { user_id: 'consultant', active_company_id: selected, locale: 'en' }
+it('F17 reads the verified directory selection once, ignoring a stale cookie and preserving locale', async () => {
+  rpc.mockResolvedValueOnce({ data: [selection] })
+  const response = await withHint('/agency/clients')
+  expect(response.status).toBe(200)
+  expect(response.cookies.get('nordklart-company-id')?.value).toBe(selected)
+  expect(response.cookies.get('nordklart-locale')?.value).toBe('en')
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('agency_company_selection', {}, { get: true })
+  expect(read).not.toHaveBeenCalled()
+  expect(update).not.toHaveBeenCalled()
+  expect(upsert).not.toHaveBeenCalled()
+})
+
+it.each([{ data: [] }, { error: { code: 'PGRST202' } }, { error: { code: '42883' } }])(
+  'F17 checks saved preferences without trusting hints on an absent selection or older schema %j', async result => {
+    rpc.mockResolvedValueOnce(result).mockResolvedValueOnce({ data: [{ can_read: true }] })
+    const response = await withHint('/agency/clients')
+    expect(response.status).toBe(200)
+    expect(read).toHaveBeenCalledOnce()
+    expect(rpc.mock.calls).toEqual([
+      ['agency_company_selection', {}, { get: true }],
+      ['resolve_company_access', { p_company_id: 'chosen' }, { get: true }],
+    ])
+  },
+)
+
+it.each([
+  { error: { code: '57014' } }, { data: null }, { data: [null] }, { data: [selection, selection] },
+  { data: [{ ...selection, user_id: 'other' }] }, { data: [{ ...selection, locale: 'bad' }] },
+  { data: [{ ...selection, active_company_id: 'bad' }] }, 'offline',
+])('F17 keeps preferences intact on an unconfirmed directory selection %j', async result => {
+  if (result === 'offline') rpc.mockRejectedValueOnce(Error('offline'))
+  else rpc.mockResolvedValueOnce(result)
+  expect((await withHint('/agency/clients')).status).toBe(503)
+  expect(read).not.toHaveBeenCalled()
+  expect(update).not.toHaveBeenCalled()
+  expect(upsert).not.toHaveBeenCalled()
 })
