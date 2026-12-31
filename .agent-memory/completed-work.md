@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med f72ef920
+
+Kundlistan mättes med växlande räknemetod i samma testbygge. Rätt knapp och företags-id kontrollerades för varje kund. Köphistoriken visar återbetalade belopp. Alla 15 testpriser stämmer med katalogen men kopplingar saknas. Externa slutprov kvarstår.
+
 ## 2026-12-31 — omprov till och med 890acdcd
 
 Migrering 594 räknar och läser aktiva kunder i samma fråga för en byrå. SQL-medianen med 100 kunder sjönk från 48 till 26 ms. Betalningshistoriken skiljer läsfel från tomt resultat och visar tvister och återbetalningsbesked. Externa slutprov kvarstår.

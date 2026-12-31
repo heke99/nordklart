@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med f72ef920
+
+930 riktade prov i Europe/Stockholm och 816 i ett överlappande urval i UTC godkända. 118 PostgreSQL-prov och fyra tester av kundlistans svarskontroll godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Växlande mätning i isolerat bygge av byrålistan. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-31 — omprov till och med 890acdcd
 
 908 riktade prov i Europe/Stockholm och 794 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. 43 riktade PostgreSQL-prov, bygge och lastprov i lokal testmiljö godkända avseende funktion. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.

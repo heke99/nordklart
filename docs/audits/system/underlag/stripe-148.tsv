@@ -1,0 +1,16 @@
+plan	lookup_key	valuta	pris_öre	period	stripe_skatt	katalog_moms_procent	pris_kopplat	matchar
+addon_ai_automation	nordklart_test_addon_ai_automation_v1	SEK	19900	month	exclusive	25.00	false	true
+addon_api_webhooks	nordklart_test_addon_api_webhooks_v1	SEK	29900	month	exclusive	25.00	false	true
+addon_bankgiro_operations	nordklart_test_addon_bankgiro_operations_v1	SEK	9900	month	exclusive	25.00	false	true
+addon_extra_agency_10_clients	nordklart_test_addon_extra_agency_10_clients_v1	SEK	49900	month	exclusive	25.00	false	true
+addon_extra_agency_staff	nordklart_test_addon_extra_agency_staff_v1	SEK	19900	month	exclusive	25.00	false	true
+addon_extra_company_user	nordklart_test_addon_extra_company_user_v1	SEK	7900	month	exclusive	25.00	false	true
+addon_extra_external_advisor	nordklart_test_addon_extra_external_advisor_v1	SEK	4900	month	exclusive	25.00	false	true
+addon_extra_payroll_5_employees	nordklart_test_addon_extra_payroll_5_employees_v1	SEK	14900	month	exclusive	25.00	false	true
+agency_plus	nordklart_test_agency_plus_v1	SEK	199900	month	exclusive	25.00	false	true
+agency_pro	nordklart_test_agency_pro_v1	SEK	399900	month	exclusive	25.00	false	true
+agency_start	nordklart_test_agency_start_v1	SEK	79900	month	exclusive	25.00	false	true
+company_plus	nordklart_test_company_plus_v2	SEK	99900	month	exclusive	25.00	false	true
+company_pro	nordklart_test_company_pro_v2	SEK	139900	month	exclusive	25.00	false	true
+company_start	nordklart_test_company_start_v2	SEK	79900	month	exclusive	25.00	false	true
+year_end_one_time	nordklart_test_year_end_one_time_v1	SEK	249500	one_time	exclusive	25.00	false	true
