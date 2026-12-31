@@ -198,16 +198,25 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
   // On the parsed copy only, set disputed counts aside in both tests.
   // Independent grounds (e.g. two financial criteria) still apply.
   if (i.groupRole === 'parent' && i.groupHistory === 'established') {
-    for (const [sizeYear, auditYear, label] of [
-      ['groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår'],
-      ['groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan'],
+    for (const [companyYear, sizeYear, auditYear, label] of [
+      ['previous', 'groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår'],
+      ['penultimate', 'groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan'],
     ] as const) {
       const sizeCount = i[sizeYear]?.employees
       const auditCount = i[auditYear]?.employees
-      if (sizeCount == null || auditCount == null || sizeCount === auditCount) continue
-      missing.push(`Koncernens medelantal anställda för ${label} skiljer sig åt. Kontrollera antalet i både storleksprövningen och revisionsprövningen.`)
-      i[sizeYear] = { ...i[sizeYear], employees: undefined }
-      i[auditYear] = { ...i[auditYear], employees: undefined }
+      // Even two matching entries can omit the parent. Check the same
+      // comparison year only. Do not equate financial amounts across methods.
+      const parentCount = i[companyYear]?.employees
+      const groupCount = sizeCount ?? auditCount
+      if (sizeCount != null && auditCount != null && sizeCount !== auditCount) {
+        missing.push(`Koncernens medelantal anställda för ${label} skiljer sig åt. Kontrollera antalet i både storleksprövningen och revisionsprövningen.`)
+      } else if (parentCount != null && groupCount != null && groupCount < parentCount) {
+        missing.push(`Koncernens medelantal anställda för ${label} är lägre än moderföretagets. Kontrollera att moderföretaget ingår i koncernens underlag.`)
+      } else {
+        continue
+      }
+      if (i[sizeYear]) i[sizeYear] = { ...i[sizeYear], employees: undefined }
+      if (i[auditYear]) i[auditYear] = { ...i[auditYear], employees: undefined }
     }
   }
   const { version, versionReason } = selectVersion(i)

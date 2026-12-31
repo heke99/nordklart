@@ -379,6 +379,10 @@ export const K2_BR_MAPPINGS: PostMapping[] = [
   },
 ]
 
+export const K2_ASSET_NOTE_MAPPINGS = K2_BR_MAPPINGS.filter(mapping =>
+  mapping.ranges.some(range => range.start >= '1000' && range.start < '1300'),
+)
+
 /** Accounts that map to a "nearest" post and deserve a manual-review nudge. */
 const RECLASSIFIED_ACCOUNTS: Record<string, string> = {
   '2083': 'Medlemsinsatser (2083) redovisas under Reservfond — granska klassificeringen.',
@@ -388,6 +392,8 @@ const RECLASSIFIED_ACCOUNTS: Record<string, string> = {
 }
 
 export interface K2MappingResult {
+  /** Fixed asset balances in öre precision for checking the asset note. */
+  assetBasis?: ConceptAmounts
   /** Current-year sales in SEK before presentation rounding, when different. */
   sourceNetRevenue?: number
   /** Before rounding and residual allocation, for matching an approved proposal. */
@@ -595,6 +601,7 @@ export function mapTrialBalancesToK2(
   }
 
   return { rr, br, totals, warnings, unmappedAccounts,
+    assetBasis: Object.fromEntries(K2_ASSET_NOTE_MAPPINGS.map(({ concept }) => [concept, exactBr[concept]])),
     ...(exactRr.Nettoomsattning.current !== rr.Nettoomsattning.current
       ? { sourceNetRevenue: exactRr.Nettoomsattning.current } : {}),
     // Keep the basis even for whole amounts: a future comparison must

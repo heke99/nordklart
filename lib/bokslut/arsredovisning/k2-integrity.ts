@@ -13,7 +13,7 @@ import type { IxbrlArsredovisningInput } from '../ixbrl/types'
 import { assetRollforwardBody } from './anlaggningstillgangar-note'
 import type { ArsredovisningData, FlerarsoversiktRow, NoteEntry } from './types'
 
-type Model = Pick<K2MappingResult, 'rr' | 'br' | 'totals' | 'sourceDifferences'>
+type Model = Pick<K2MappingResult, 'rr' | 'br' | 'totals' | 'sourceDifferences' | 'assetBasis'>
 type Column = 'current' | 'previous'
 type Problem = { code: string; message: string }
 const kr = (n: number) => n.toLocaleString('sv-SE').replace(/\s/g, ' ') + ' kr'
@@ -103,15 +103,21 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
   for (const post of assetPosts) {
     const matchingRows = rows.filter(row => assetPostFor(row) === post)
     const accounts = post.ranges.map(r => `${r.start}–${r.end}`).join(', ')
-    const ib = roundAnnualReportAmount(sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck)))
-    const ub = roundAnnualReportAmount(sumOre(matchingRows.map(row => row.ubRedovisat)))
+    const ib = sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck))
+    const ub = sumOre(matchingRows.map(row => row.ubRedovisat))
     for (const column of ['current', 'previous'] as const) {
       if (column === 'previous' && model.totals.tillgangar.previous == null) continue
       const balance = model.br[post.concept]?.[column] ?? 0
-      const value = column === 'current' ? ub : ib
-      if (balance !== value) {
+      const source = model.assetBasis?.[post.concept]?.[column]
+      const exact = column === 'current' ? ub : ib
+      const value = roundAnnualReportAmount(exact)
+      const label = column === 'current' ? 'utgående' : 'ingående'
+      if (source != null && source !== exact) {
         problems.push({ code: 'K2_ASSET_BALANCE_MISMATCH', message:
-          `Anläggningsnot ${accounts}, ${column === 'current' ? 'utgående' : 'ingående'} värde ${kr(value)} mot balansräkningens ${kr(balance)}. Differens ${kr(value - balance)}.` })
+          `Anläggningsnot ${accounts}, ${label} värde ${kr(exact)} mot balansräkningens ${kr(source)} före avrundning. Differens ${kr(roundOre(exact - source))}.` })
+      } else if (balance !== value) {
+        problems.push({ code: 'K2_ASSET_BALANCE_MISMATCH', message:
+          `Anläggningsnot ${accounts}, ${label} värde ${kr(value)} mot balansräkningens ${kr(balance)}. Differens ${kr(value - balance)}.` })
       }
     }
   }

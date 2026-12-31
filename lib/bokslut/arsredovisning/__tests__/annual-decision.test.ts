@@ -190,18 +190,18 @@ it('F140 rejects a future signature and omits the invalid day in the draft PDF',
   expect(text).toContain('ogiltig underskriftsdag')
 })
 
-it('Å4 links generated notes to the same statement rows and amounts in PDF and iXBRL', async () => {
+it.each([0, 0.4])('Å4 links generated notes to the same statement rows and amounts in PDF and iXBRL (fraction %s)', async fraction => {
   const account = (number: string, value: number) => ({
     ...line(number), closing_credit: Math.max(0, -value), closing_debit: Math.max(0, value),
   })
-  const balance = [account('1930', 32100), account('1220', 3200), account('1229', -200), shares, account('2350', -10000)]
+  const balance = [account('1930', 32100 - fraction), account('1220', 3200 + fraction), account('1229', -200), shares, account('2350', -10000)]
   const report = buildK2FormalReportModel({
     preClosing: [...balance, account('3001', -1800), account('7010', 1500), account('7832', 200)],
     full: [...balance, line('2099')],
   }, null)
   const assets = [{
-    category: 'equipment', account: '1220', ibAnskaffning: 0, tillkommande: 3200, avgaende: 0,
-    ubAnskaffning: 3200, ibAck: 0, aretsAvskrivning: 200, avgaendeAck: 0, ubAck: 200, ubRedovisat: 3000,
+    category: 'equipment', account: '1220', ibAnskaffning: 0, tillkommande: 3200 + fraction, avgaende: 0,
+    ubAnskaffning: 3200 + fraction, ibAck: 0, aretsAvskrivning: 200, avgaendeAck: 0, ubAck: 200, ubRedovisat: 3000 + fraction,
   }]
   const notes = prepareGeneratedNotes([
     { number: 1, title: 'Redovisnings- och värderingsprinciper', body: 'K2.' },
@@ -255,6 +255,11 @@ it('Å4 links generated notes to the same statement rows and amounts in PDF and 
   for (const fragment of ['Medelantalet anställda är 1.', 'Efter fem år förfaller 4 000 kr.', 'Aktiekapitalet är 25 000 kr.']) {
     expect(text).toContain(fragment)
     expect(xhtml).toContain(fragment)
+  }
+  for (const output of [text, xhtml]) {
+    const body = output.replace(/\s+/g, ' ')
+    expect(body).toContain(fraction ? 'Utgående redovisat värde: 3 000,40 kr' : 'Utgående redovisat värde: 3 000 kr')
+    if (fraction) expect(body).toContain('Beloppen i denna not anges i kronor och ören.')
   }
 })
 

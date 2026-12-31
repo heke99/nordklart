@@ -46,6 +46,7 @@ export interface K2FormalReportModel {
   br: K2MappingResult['br']
   totals: K2MappingResult['totals']
   sourceNetRevenue?: number
+  assetBasis?: K2MappingResult['assetBasis']
   dispositionBasis?: K2MappingResult['dispositionBasis']
   previousResultBeforeRounding?: number
   sourceDifferences?: K2MappingResult['sourceDifferences']
@@ -444,6 +445,7 @@ export function buildK2FormalReportModel(
     rr: mapping.rr,
     br: mapping.br,
     totals: mapping.totals,
+    assetBasis: mapping.assetBasis,
     ...(mapping.sourceNetRevenue !== undefined && { sourceNetRevenue: mapping.sourceNetRevenue }),
     ...(mapping.dispositionBasis && { dispositionBasis: mapping.dispositionBasis }),
     ...(mapping.previousResultBeforeRounding != null && { previousResultBeforeRounding: mapping.previousResultBeforeRounding }),
@@ -542,6 +544,10 @@ export function applyVerifiedComparativeSnapshot(
   ) as K2FormalReportModel['totals']
 
   const model: K2FormalReportModel = { ...currentModel, nodes, rr, br, totals }
+  if (currentModel.assetBasis) {
+    model.assetBasis = Object.fromEntries(Object.entries(currentModel.assetBasis).map(([concept, basis]) =>
+      [concept, { current: basis.current, previous: priorModel.assetBasis?.[concept]?.current ?? null }]))
+  }
   // A printed or legacy snapshot may only carry the displayed whole SEK.
   // Never reuse the precision of a different comparison year.
   if (priorModel.dispositionBasis) model.previousResultBeforeRounding = priorModel.dispositionBasis.result

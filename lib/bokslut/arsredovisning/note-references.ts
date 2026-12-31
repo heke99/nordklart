@@ -1,6 +1,6 @@
 import type { NoteEntry, ArsredovisningData } from './types'
 import type { CategoryRollforward } from './anlaggningstillgangar-note'
-import { K2_BR_MAPPINGS, K2_RR_MAPPINGS } from '../ixbrl/k2-mapper'
+import { K2_ASSET_NOTE_MAPPINGS, K2_BR_MAPPINGS, K2_RR_MAPPINGS } from '../ixbrl/k2-mapper'
 
 // The checks and both renderers must agree on which post contains each asset.
 // Older registers lack an explicit BAS account.
@@ -14,9 +14,7 @@ const defaultAccounts: Record<string, string> = {
   computer: '1250',
   other_tangible: '1280',
 }
-export const assetPosts = K2_BR_MAPPINGS.filter((m) =>
-  m.ranges.some((r) => r.start >= '1000' && r.start < '1300'),
-)
+export const assetPosts = K2_ASSET_NOTE_MAPPINGS
 const assetAccount = (row: CategoryRollforward) => row.account || defaultAccounts[row.category]
 export function assetPostFor(row: CategoryRollforward) {
   const account = assetAccount(row)

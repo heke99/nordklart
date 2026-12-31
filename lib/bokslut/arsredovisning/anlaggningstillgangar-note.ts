@@ -209,8 +209,6 @@ function buildRollforward(
   return rows
 }
 
-const fmt = (n: number) => formatAnnualReportAmount(n)
-
 /**
  * Build the anläggningstillgångar roll-forward note. Returns null when no
  * assets fall within the period — the caller should skip the note.
@@ -234,7 +232,11 @@ export function buildAnlaggningstillgangarNote(params: {
 }
 
 export function assetRollforwardBody(rows: CategoryRollforward[]): string {
-  const lines: string[] = []
+  // Rounding every line independently can make purchases, disposals and
+  // depreciation add up to a different closing amount in the printed note.
+  const hasOre = rows.some(row => Object.values(row).some(value => typeof value === 'number' && !Number.isInteger(value)))
+  const fmt = (n: number) => formatAnnualReportAmount(n, { decimals: hasOre ? 2 : 0 })
+  const lines: string[] = hasOre ? ['Beloppen i denna not anges i kronor och ören.', ''] : []
   for (const row of rows) {
     const label = CATEGORY_LABELS[row.category] ?? row.category
     lines.push(rows.some(other => other !== row && other.category === row.category) && row.account

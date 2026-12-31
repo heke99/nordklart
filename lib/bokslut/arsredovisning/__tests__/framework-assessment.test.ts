@@ -224,3 +224,53 @@ it('Å3 does not interpret two sets of figures as an answer to a missing history
   expect(run({...parent,groupHistory:null,auditGroupPrevious:lower,auditGroupPenultimate:lower}))
     .toMatchObject({status:'missing',auditRequired:null})
 })
+
+describe('Å3 — reconcile parent and group employee counts for each comparison year', () => {
+  const company = { employees: 4, balance: 1_000_000, turnover: 2_500_000 }
+  const group = { ...company, balance: 1_600_000 }
+  const input = {
+    ...parent, previous: company, penultimate: company, groupPrevious: group, groupPenultimate: group,
+    auditGroupPrevious: group, auditGroupPenultimate: group,
+  }
+
+  it.each([
+    ['2025', 'previous', 'groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår'],
+    ['2026', 'penultimate', 'groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan'],
+  ] as const)('checks the %s parent even when both group forms agree', (year, own, size, audit, label) => {
+    const three = { ...group, employees: 3 }
+    for (const groupConsolidated of [true, false]) {
+      const valid = { ...input, groupConsolidated, periodStart: year + '-01-01', periodEnd: year + '-12-31' }
+      const invalid = { ...valid, [size]: three, [audit]: three }
+      expect(run(invalid)).toMatchObject({ status: 'missing', auditRequired: null })
+      expect(run(invalid).missing.join(' ')).toContain(label)
+      expect(run(invalid).missing.join(' ')).toContain('moderföretagets')
+      expect(run({ ...invalid, registeredAuditorAtYearEnd: true }).auditRequired).toBe(true)
+      expect(run({ ...invalid, [own]: { ...company, employees: 3 } })).toMatchObject({ status: 'eligible', auditRequired: false })
+      expect(run(valid)).toMatchObject({ status: 'eligible', auditRequired: true })
+      expect(three.employees).toBe(3)
+    }
+  })
+
+  it('retains independently established group audit or K2 size grounds', () => {
+    const revised = { employees: 3, balance: 1_600_000, turnover: 3_000_001 }
+    const invalid = {
+      ...input, groupPrevious: revised, groupPenultimate: revised,
+      auditGroupPrevious: revised, auditGroupPenultimate: revised,
+    }
+    expect(run(invalid)).toMatchObject({ status: 'missing', auditRequired: true })
+    const large = { ...revised, balance: 40_000_001, turnover: 80_000_001 }
+    expect(run({ ...invalid, groupPrevious: large, groupPenultimate: large })).toMatchObject({
+      status: 'ineligible', groupSize: 'large', auditRequired: true,
+    })
+  })
+
+  it('checks a single populated group count without guessing the other one', () => {
+    const small = { ...group, employees: 3 }
+    expect(run({ ...input, groupPrevious: small, auditGroupPrevious: null })).toMatchObject({
+      status: 'missing', auditRequired: null,
+    })
+    expect(run({ ...input, groupPrevious: null, auditGroupPrevious: small })).toMatchObject({
+      status: 'missing', auditRequired: null,
+    })
+  })
+})
