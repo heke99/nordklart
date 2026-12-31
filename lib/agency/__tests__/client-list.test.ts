@@ -1,4 +1,4 @@
-import { it, expect, vi } from 'vitest'
+import { afterEach, it, expect, vi } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 import { renderToStaticMarkup } from 'react-dom/server'
 import AgencyClientsPage from '@/app/(dashboard)/agency/clients/page'
@@ -106,7 +106,10 @@ it('accepts an empty first page confirmed by history', async () => {
 
 const historyFields = 'id,agency_id,company_id,status,created_at,approved_at,ended_at'
 
+afterEach(() => { vi.unstubAllEnvs() })
+
 async function historyPage(mode: string) {
+  vi.stubEnv('AGENCY_HISTORY_WINDOW', mode === 'default' ? undefined : mode === 'disabled' ? 'false' : 'true')
   const reads: Record<string, string>[] = []
   const client = createClient('http://127.0.0.1', 'synthetic', {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -160,9 +163,9 @@ it('F70 pages all engagement history using the scoped window total and stable or
   expect(html).toContain('Avslutad utan godkännande')
 })
 
-it.each(['PGRST205', '42P01', 'multiple'])('F70 keeps the exact history read for %s', async mode => {
+it.each(['PGRST205', '42P01', 'multiple', 'default', 'disabled'])('F70 keeps the exact history read for %s', async mode => {
   const { reads, html } = await historyPage(mode)
-  expect(reads).toHaveLength(mode === 'multiple' ? 1 : 2)
+  expect(reads).toHaveLength(['PGRST205', '42P01'].includes(mode) ? 2 : 1)
   expect(reads.at(-1)).toEqual({
     table: 'agency_clients', agency_id: mode === 'multiple' ? 'in.(a,b)' : 'in.(a)', count: 'exact',
     select: historyFields, order: 'created_at.desc,id.asc', offset: '0', limit: '1000',

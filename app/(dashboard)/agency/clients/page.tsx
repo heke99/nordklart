@@ -92,7 +92,9 @@ async function readClients(supabase: SupabaseClient, agencyIds: string[], admini
         row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
       countedRows<ClientLink>(async ({ from, to }) => {
         const fields = 'id, agency_id, company_id, status, created_at, approved_at, ended_at'
-        if (ids.length === 1) {
+        // Cheaper in SQL, but slower at peak load in the local comparison.
+        // Keep the existing path until the separate load test confirms a gain.
+        if (ids.length === 1 && process.env.AGENCY_HISTORY_WINDOW === 'true') {
           const view = 'agency_client_history_v'
           const page = await supabase.from(view).select(`${fields}, agency_total`)
             .eq('agency_id', ids[0]).order('created_at', { ascending: false }).order('id').range(from, to)
