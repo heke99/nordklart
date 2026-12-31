@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 3cf51707
+
+316 lokalt verifierade och en blockerad. Å1 är enda öppna fyndet och har prioritet P0. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1. Migrering 612 avvisar fakturor och kassor med motstridiga uppgifter om bolag, kund eller abonnemang. En faktura för fel abonnemang gav tidigare HTTP 200 vid slutförd tilläggskassa. Efter rättningen förblir reservationen öppen utan tilläggsåtkomst. Direktprovet mot Stripe återstår.
+
 ## 2026-12-31 — omprov till och med 112240a8
 
 316 lokalt verifierade och en blockerad. Å1 är enda öppna fyndet och har prioritet P0. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
