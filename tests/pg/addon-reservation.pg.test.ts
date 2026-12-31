@@ -22,7 +22,11 @@ async function buyer() {
   }
 }
 
-it.each(['addon_ai_automation', 'addon_api_webhooks', 'addon_bankgiro_operations'])(
+it.each([
+  'addon_ai_automation', 'addon_api_webhooks', 'addon_bankgiro_operations',
+  'addon_extra_company_user', 'addon_extra_external_advisor', 'addon_extra_payroll_5_employees',
+  'addon_extra_agency_staff', 'addon_extra_agency_10_clients',
+])(
   'Å1 reserves %s once across competing requests and releases expired reservations',
   async code => {
     const reserve = await buyer()
@@ -42,11 +46,11 @@ it.each(['addon_ai_automation', 'addon_api_webhooks', 'addon_bankgiro_operations
   },
 )
 
-it('Å1 keeps different services separate and permits repeated capacity additions', async () => {
+it('Å1 allows simultaneous reservations for different services', async () => {
   const reserve = await buyer()
   const ids = await Promise.all([
     reserve('addon_ai_automation'), reserve('addon_api_webhooks'),
-    reserve('addon_extra_company_user'), reserve('addon_extra_company_user'),
+    reserve('addon_extra_company_user'), reserve('addon_extra_external_advisor'),
   ])
   expect(new Set(ids).size).toBe(4)
 })
