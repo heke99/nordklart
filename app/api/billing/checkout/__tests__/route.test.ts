@@ -1470,6 +1470,37 @@ describe('POST /api/billing/checkout — base plans', () => {
     expect(response.status).toBe(409)
   })
 
+  for (const kind of ['subscription', 'one_time']) {
+    it.each(['confirmed', 'wrong session', 'wrong customer', 'paid', 'unknown payment', 'open'])(
+      'Å1 keeps the ' + kind + ' reservation after a failed save unless Stripe confirms expiry (%s)', async scenario => {
+        const stripe = await import('@/lib/billing/stripe')
+        const subscription = kind === 'subscription'
+        const offer = subscription
+          ? [{ ...baseVersion, trial_days: 0 }, { ...plan, code: 'company_start', is_public: true, audience_type: 'company' },
+              baseProduct, null, null]
+          : [version, plan, product, { id: PERIOD_ID, period_end: '2024-12-31' }, null]
+        for (const data of [...offer, { stripe_customer_id: 'cus_1' }, null, null]) enqueueService({ data })
+        enqueueService({ data: null, error: { message: 'save failed' } })
+        enqueueService({ data: { status: 'created', stripe_checkout_session_id: null } })
+        enqueueService({ data: null })
+        vi.mocked(stripe.expireStripeCheckoutSession).mockResolvedValueOnce({
+          id: scenario === 'wrong session' ? 'cs_other' : 'cs_1',
+          customer: scenario === 'wrong customer' ? 'cus_other' : 'cus_1',
+          status: scenario === 'open' ? 'open' : 'expired',
+          payment_status: scenario === 'paid' ? 'paid' : scenario === 'unknown payment' ? undefined : 'unpaid',
+          url: null, subscription: null,
+        })
+        const { response, update } = await checkoutWithWrites({
+          planVersionId: VERSION_ID, ...(!subscription && { fiscalPeriodId: PERIOD_ID }),
+        })
+        expect(response.status).toBe(500)
+        expect((await response.json()).url).toBeUndefined()
+        expect(stripe.expireStripeCheckoutSession).toHaveBeenCalledExactlyOnceWith('cs_1')
+        expect(update).toHaveBeenCalledTimes(scenario === 'confirmed' ? 2 : 1)
+        if (scenario === 'confirmed') expect(update).toHaveBeenLastCalledWith({ status: 'expired', stripe_checkout_session_id: 'cs_1' })
+      })
+  }
+
   it.each(['included', 'lookup', 'persist'] as const)('handles %s without leaving a second payable link', async scenario => {
     const stripe = await import('@/lib/billing/stripe')
     for (const data of [version, plan, product, { id: PERIOD_ID, period_end: '2024-12-31' }]) enqueueService({ data, error: null })

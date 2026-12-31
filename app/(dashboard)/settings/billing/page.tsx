@@ -151,6 +151,7 @@ const billingEventLabels: Record<string, string> = {
 type CheckoutReturn = {
   status: string
   payment_status: string | null
+  amount_incl_vat: number | string | null
   gross_paid_minor: number | string
   refunded_minor: number | string
 }
@@ -165,10 +166,15 @@ function checkoutReturnMessage(row: CheckoutReturn, leftCheckout: boolean) {
   if (gross === null || refunded === null || refunded > gross) return uncertainPayment
 
   if (row.status === 'completed') {
-    if (row.payment_status === 'no_payment_required' && gross === 0) {
+    // A free trial or full discount can settle as 'paid'. The gross
+    // counter defaults to zero, so corroborate it with the final total.
+    const total = row.amount_incl_vat
+    const zeroTotal = total === 0 || (typeof total === 'string' && /^0(?:\.0{1,2})?$/.test(total))
+    if (gross === 0 && ((row.payment_status === 'paid' && zeroTotal) ||
+        (row.payment_status === 'no_payment_required' && (total == null || zeroTotal)))) {
       return 'Beställningen är registrerad. Ingen betalning krävdes i kassan. Kontrollera villkoren för beställningen.'
     }
-    if (row.payment_status !== 'paid' || gross === 0) return uncertainPayment
+    if (row.payment_status !== 'paid' || gross === 0 || zeroTotal) return uncertainPayment
     if (refunded === gross) return 'Hela beloppet har återbetalats enligt det senaste beskedet.'
     if (refunded > 0) return 'En del av beloppet har återbetalats enligt det senaste beskedet.'
     return 'Betalningen är registrerad. Kontrollera beställningen nedan. Kontakta Nordklart om den saknas.'
@@ -284,7 +290,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       .eq('company_id', companyId).eq('base_replacement_review', true).limit(1) : null,
     // A return URL alone establishes neither the active company nor payment.
     canManageBilling && checkoutId ? supabase.from('billing_checkout_sessions')
-      .select('status,payment_status,gross_paid_minor,refunded_minor,base_replacement_review')
+      .select('status,payment_status,amount_incl_vat,gross_paid_minor,refunded_minor,base_replacement_review')
       .eq('company_id', companyId).eq('id', checkoutId).maybeSingle() : null,
   ])
 

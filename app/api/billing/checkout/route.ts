@@ -73,6 +73,11 @@ function paymentReviewRequired() {
   return jsonError('En tidigare betalning för räkenskapsåret behöver stämmas av. Kontakta Nordklart innan du köper på nytt.', 409)
 }
 
+function confirmedExpiry(session: Awaited<ReturnType<typeof expireStripeCheckoutSession>>, sessionId: string, customerId: string) {
+  return Boolean(sessionId && customerId) && session?.id === sessionId && session.customer === customerId &&
+    session.status === 'expired' && session.payment_status === 'unpaid'
+}
+
 function billingAppOrigin(request: Request) {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_URL?.trim()
   if (configured) {
@@ -286,8 +291,7 @@ export async function POST(request: Request) {
         const ended = ['expired', 'cancelled'].includes(parent.status) || (end != null && end <= Date.now())
         if (!ended && !overlong) return pending()
         const result = await expireStripeCheckoutSession(prior.id)
-        if (result.id !== prior.id || result.status !== 'expired' || result.payment_status !== 'unpaid' ||
-            result.customer !== row.stripe_customer_id) return pending()
+        if (!confirmedExpiry(result, prior.id, row.stripe_customer_id)) return pending()
       }
       const saved = await service.from('billing_checkout_sessions')
         .update({ status: 'expired', stripe_checkout_session_id: prior.id })
@@ -718,7 +722,7 @@ export async function POST(request: Request) {
       }
       // Only a confirmed expiry releases this attempt for another checkout.
       const expired = await expireStripeCheckoutSession(stripeSession.id)
-      if (expired.status === 'expired') {
+      if (confirmedExpiry(expired, stripeSession.id, stripeCustomerId)) {
         await service.from('billing_checkout_sessions').update({ status: 'expired', stripe_checkout_session_id: stripeSession.id })
           .eq('company_id', companyId).eq('id', checkoutId).in('status', ['created', 'open'])
       }

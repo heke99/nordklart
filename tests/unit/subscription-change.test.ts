@@ -989,6 +989,27 @@ it.each(['success', 'cancelled'])('Å1 shows a checkout return only for the acti
 })
 
 for (const checkout of ['success', 'cancelled']) {
+  // Stripe may mark the zero-total first checkout as paid, as in the
+  // signed trial replay in duplicate-checkout-refunds.pg.test.ts.
+  it.each([
+    ['paid', 0, '0', true],
+    ['paid', '0.00', '0', true],
+    ['paid', null, '0', false],
+    ['paid', '', '0', false],
+    ['paid', '0.01', '0', false],
+    ['paid', 0, '1', false],
+    ['no_payment_required', 799, '0', false],
+  ] as const)('Å1 confirms a zero checkout on ' + checkout + ' only with consistent totals (%s, %s, %s)',
+    async (payment_status, amount_incl_vat, gross_paid_minor, confirmed) => {
+      tables.billing_checkout_sessions = [{
+        ...checkoutRow, status: 'completed', payment_status, amount_incl_vat, gross_paid_minor, refunded_minor: '0',
+      }]
+      const html = await checkoutReturn(checkout, target)
+      expect(html.includes('Ingen betalning krävdes i kassan')).toBe(confirmed)
+      expect(html.includes('Betalningsstatus kunde inte kontrolleras')).toBe(!confirmed)
+      expect(html).not.toMatch(/Betalningen är registrerad|Hela beloppet har återbetalats|Du lämnade betalningen/)
+    })
+
   it.each([
     ['created', null, 0, 0, 'Vi väntar på besked'],
     ['open', 'unpaid', 0, 0, 'Vi väntar på besked'],
