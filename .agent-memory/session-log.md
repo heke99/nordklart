@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 5fe99fdb
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Migrering 596 kompletterar saknad kund på fakturor för bekräftat abonnemang och kundprofil. SIE-avvikelsen återskapades i felsökningsgränssnittet. Filen var korrekt i omprovet. Externa slutprov kvarstår.
+
 ## 2026-12-31 — omprov till och med 086030c9
 
 313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

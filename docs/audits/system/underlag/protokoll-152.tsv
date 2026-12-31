@@ -1,0 +1,13 @@
+kodning	ram	svarskopia	fil_byte	playwright_byte	lika	anrop	annat_svar
+none	chunk	0	18005	0	0	2	0
+none	chunk	1	18005	18005	1	2	0
+none	fixed	0	18005	18005	0	3	1
+none	fixed	1	18005	18005	1	2	0
+gzip	chunk	0	18005	0	0	2	0
+gzip	chunk	1	18005	18005	1	2	0
+gzip	fixed	0	18005	18005	0	3	1
+gzip	fixed	1	18005	18005	1	2	0
+br	chunk	0	18005	0	0	2	0
+br	chunk	1	18005	18005	1	2	0
+br	fixed	0	18005	18005	0	3	1
+br	fixed	1	18005	18005	1	2	0
