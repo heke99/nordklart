@@ -3,7 +3,7 @@
 > Genererad av `node scripts/checks/migration-integrity.mjs --write`.
 > Ändra inte filen manuellt.
 
-Antal SQL-migreringar: **596**.
+Antal SQL-migreringar: **597**.
 
 ## Kända versionskollisioner som måste reconcileras framåtriktat
 
@@ -620,3 +620,4 @@ Verktyget jämför både `supabase_migrations.schema_migrations` och Nordklarts 
 | 594 | 20261231084000 | `20261231084000_active_agency_directory.sql` | `9f1e3adfa06bd9bfd8958b24ed92bbbc38e4c22c1e526dd053ee843d3d09a69b` |
 | 595 | 20261231090000 | `20261231090000_reconcile_invoice_subscription.sql` | `a3085eefd5f3e27a6aa3ac1180f60c370b342f3cf217f5050692a0a5e2bcd745` |
 | 596 | 20261231102000 | `20261231102000_reconcile_invoice_customer.sql` | `a4111f23309fcdd0f5e1a4b6e56c81186e2eba0aeea488748175dd2d2b71c282` |
+| 597 | 20261231104000 | `20261231104000_dashboard_activity.sql` | `99dd7287b881942ddde37b82d04d3bc3ad9f10065f16fe4723cc61ad79dd6f56` |

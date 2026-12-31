@@ -1,4 +1,5 @@
 import { dashboardBankBalance } from '@/lib/dashboard/bank-balance'
+import { dashboardActivity } from '@/lib/dashboard/activity'
 import { dashboardCompany, dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
 import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
@@ -42,43 +43,23 @@ export default async function DashboardPage() {
   const [
     { ytd, mtd, fiscalYearStart, resultError },
     settings,
-    { data: customerActivity },
-    { data: invoiceActivity },
-    { data: receiptActivity },
-    { data: transactionActivity },
+    activity,
     unpaidInvoicesResult,
     bankConnectionsResult,
     { data: deadlines },
-    { data: sieImportActivity },
     { count: staleUncategorizedCount },
-    { data: skatteverketTokenActivity },
     agentProfile,
-    { data: postedActivity },
     { worklist, suggestedMatches },
   ] = await Promise.all([
     dashboardResults(supabase, companyId, today, startOfMonthStr),
     settingsRequest,
-    // Workspace progress needs presence only. Stop at one matching row,
-    // keeping the exact count below for the visible stale transaction badge.
-    supabase.from('customers').select('company_id').eq('company_id', companyId).limit(1),
-    supabase.from('invoices').select('company_id').eq('company_id', companyId).limit(1),
-    supabase.from('receipts').select('company_id').eq('company_id', companyId).limit(1),
-    supabase.from('transactions').select('company_id').eq('company_id', companyId).limit(1),
+    dashboardActivity(supabase, companyId),
     dashboardReceivables(supabase, companyId, settingsRequest),
     supabase.from('bank_connections').select('id, accounts_data, status, consent_expires, bank_name').eq('company_id', companyId).eq('status', 'active'),
     supabase.from('deadlines').select('*, customer:customers(id, name)').eq('company_id', companyId).eq('is_completed', false)
       .or(`due_date.lt.${today},due_date.lte.${nextWeek}`).order('due_date', { ascending: true }),
-    supabase.from('sie_imports').select('company_id').eq('company_id', companyId).eq('status', 'completed').limit(1),
     supabase.from('transactions').select('*', { count: 'exact', head: true }).eq('company_id', companyId).is('journal_entry_id', null).eq('is_ignored', false).is('is_business', null).lt('date', new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]),
-    // Skatteverket connection status is COMPANY-scoped: the token authorizes
-    // filings for this company's org number (unique per company_id since the
-    // multi-tenant refactor). Filtering by user_id showed "connected" for the
-    // wrong company when a user works across multiple companies. Reads go
-    // through the metadata view — the token table itself is service-role only.
-    supabase.from('skatteverket_connections_v').select('company_id').eq('company_id', companyId).limit(1),
     dashboardAgentIdentity(supabase, companyId),
-    // Workspace state only needs to know whether any posted entry exists.
-    supabase.from('journal_entries').select('id').eq('company_id', companyId).eq('status', 'posted').limit(1),
     // Pending-work counts + suggested matches come from lib/worklist — the
     // same source as the sidebar badges, so the numbers can never diverge.
     getDashboardWorklist(supabase, companyId, 5),
@@ -94,14 +75,8 @@ export default async function DashboardPage() {
   // routing gates. Keep the state in one helper so UI and progress cards do
   // not drift apart.
   const workspaceState = resolveDashboardWorkspaceState({
-    customerCount: customerActivity?.length ?? null,
-    invoiceCount: invoiceActivity?.length ?? null,
-    receiptCount: receiptActivity?.length ?? null,
-    transactionCount: transactionActivity?.length ?? null,
-    postedEntriesCount: postedActivity?.length ?? null,
-    sieImportCount: sieImportActivity?.length ?? null,
+    ...activity,
     bankConnectionCount: bankConnectionsResult.data?.length ?? 0,
-    skatteverketTokenCount: skatteverketTokenActivity?.length ?? null,
   })
 
   // Load errors are surfaced as errors, never silently rendered as 0 kr (R20).

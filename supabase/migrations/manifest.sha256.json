@@ -2981,6 +2981,11 @@
       "file": "20261231102000_reconcile_invoice_customer.sql",
       "version": "20261231102000",
       "sha256": "a4111f23309fcdd0f5e1a4b6e56c81186e2eba0aeea488748175dd2d2b71c282"
+    },
+    {
+      "file": "20261231104000_dashboard_activity.sql",
+      "version": "20261231104000",
+      "sha256": "99dd7287b881942ddde37b82d04d3bc3ad9f10065f16fe4723cc61ad79dd6f56"
     }
   ]
 }

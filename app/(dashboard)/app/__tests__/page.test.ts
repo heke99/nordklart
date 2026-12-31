@@ -23,6 +23,8 @@ function setup(mode: 'normal' | 'first-month' | 'empty-month' | 'credit-month' |
     period_end: '2026-06-30', opening_balance_entry_id: 'opening',
   }
   const reads: string[] = []
+  const activityRpc = vi.fn((_method: string | undefined, _params: Record<string, string>) =>
+    Response.json({ code: 'PGRST202' }, { status: 404 }))
   const activityReads: unknown[] = []
   const presenceReads: unknown[] = []
   const suggestionReads: unknown[] = []
@@ -38,6 +40,7 @@ function setup(mode: 'normal' | 'first-month' | 'empty-month' | 'credit-month' |
         const url = new URL(String(input))
         const table = url.pathname.split('/').at(-1)!
         reads.push(table)
+        if (table === 'dashboard_activity') return activityRpc(init?.method, Object.fromEntries(url.searchParams))
         if (table === 'transactions' && url.searchParams.has('or')) {
           suggestionReads.push({
             ...Object.fromEntries(url.searchParams), method: init?.method, prefer: new Headers(init?.headers).get('prefer'),
@@ -92,8 +95,49 @@ function setup(mode: 'normal' | 'first-month' | 'empty-month' | 'credit-month' |
   })
   mocks.session.mockResolvedValue({ user: { id: 'user' }, supabase })
   mocks.settings.mockImplementation(async () => { await settingsGate; return null })
-  return { reads, windows, activityReads, presenceReads, suggestionReads, periodReady: () => releasePeriod(), settingsReady: () => releaseSettings() }
+  return { reads, windows, activityRpc, activityReads, presenceReads, suggestionReads, periodReady: () => releasePeriod(), settingsReady: () => releaseSettings() }
 }
+
+const emptyActivity = {
+  customers: false, invoices: false, receipts: false, transactions: false,
+  posted: false, sie_imports: false, skatteverket: false,
+}
+
+it.each([null, ...Object.keys(emptyActivity)])('F70 uses one scoped activity read for %s', async key => {
+  const db = setup('empty')
+  db.activityRpc.mockReturnValueOnce(Response.json(key ? { ...emptyActivity, [key]: true } : emptyActivity))
+  db.periodReady()
+  db.settingsReady()
+  const { props } = await DashboardPage()
+  expect(db.activityRpc).toHaveBeenCalledExactlyOnceWith('GET', { p_company_id: 'company' })
+  expect(db.activityReads).toEqual([])
+  expect(db.presenceReads).toEqual([])
+  expect(props.isEmptyWorkspace).toBe(key === null || key === 'skatteverket')
+  expect(props.onboardingProgress).toEqual({
+    hasCustomers: key === 'customers', hasInvoices: key === 'invoices', hasBankConnected: false,
+    hasSIEImport: key === 'sie_imports', hasSkatteverketConnected: key === 'skatteverket',
+  })
+})
+
+it.each([
+  ['partial', { customers: true }, 200],
+  ['false string', { ...emptyActivity, customers: 'false' }, 200],
+  ['null flag', { ...emptyActivity, posted: null }, 200],
+  ['array', [emptyActivity], 200],
+  ['null', null, 200],
+  ['error', { message: 'activity unavailable' }, 403],
+] as const)('F70 falls back to all seven scoped reads on %s without mixing sources', async (_name, body, status) => {
+  const db = setup('empty', 'many', 'sie_imports')
+  db.activityRpc.mockReturnValueOnce(Response.json(body, { status }))
+  db.periodReady()
+  db.settingsReady()
+  const { props } = await DashboardPage()
+  expect(db.activityRpc).toHaveBeenCalledOnce()
+  expect(db.activityReads).toHaveLength(1)
+  expect(db.presenceReads).toHaveLength(6)
+  expect(props.isEmptyWorkspace).toBe(false)
+  expect(props.onboardingProgress).toMatchObject({ hasCustomers: false, hasSIEImport: true })
+})
 
 it('F70 reads the five latest suggestions and the exact badge in a single request, including zero', async () => {
   const db = setup('empty')
@@ -132,7 +176,7 @@ it('F70 starts independent reads before the fiscal period returns and completes 
   const reports = db.windows.slice()
   db.settingsReady()
   const { props: { summary } } = await rendering
-  expect(early).toEqual(expect.arrayContaining(['fiscal_periods', 'customers', 'bank_connections', 'deadlines']))
+  expect(early).toEqual(expect.arrayContaining(['fiscal_periods', 'dashboard_activity', 'customers', 'bank_connections', 'deadlines']))
   // Only YTD and MTD. No roll-forward of prior months into an unused opening balance.
   expect(reports).toHaveLength(2)
   expect(reports).toContainEqual(expect.objectContaining({
