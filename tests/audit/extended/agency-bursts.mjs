@@ -2,6 +2,8 @@ import { agencyResponseIssue } from './agency-table.mjs'
 // Requires the disposable agency fixture and the 250 provisioned consultants.
 // Login and reference SQL are outside the timed interval. No retries on failure.
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { Worker } from 'node:worker_threads'
 import { fixture, login, save, sql, uuid } from './local.mjs'
 
 const company = uuid(fixture.company)
@@ -81,6 +83,48 @@ async function burst(profile, actions, n) {
   if (rows.some(row => !row.ok)) process.exitCode = 1
   await sleep(4000)
 }
+// Five dedicated fixture accounts switch to distinct clients while the
+// browser actors switch and the owner exports. Check the stored preferences
+// outside the request timer. Never reset an unrelated user's selection.
+function selectionWriters(writers) {
+  const targets = Array.from({ length: 5 }, (_, i) =>
+    uuid([...choices].find(([, name]) => name === 'Testkund ' + (i + 2))?.[0]))
+  assert.equal(writers.length, targets.length)
+  const ids = writers.map(s => uuid(s.id))
+  const stored = () => sql(`select p.active_company_id from unnest(array[${ids.map(id => "'" + id + "'").join(',')}]::uuid[])
+    with ordinality as users(id,n) join public.user_preferences p on p.user_id=users.id order by users.n`).split('\n')
+  const original = writers.map(() => company)
+  const matches = expected => {
+    const actual = stored()
+    return actual.length === expected.length && actual.every((id, i) => id === expected[i])
+  }
+  assert(matches(original), 'Unexpected starting selections')
+  const select = async (session, companyId) => {
+    const response = await session.send('/agency/clients/switch', 'POST', { companyId })
+    assert(response.http === 200 && response.json?.companyId === companyId, 'Selection failed')
+    return response.ms
+  }
+  return {
+    async write(index) {
+      const expected = index ? original : targets
+      const outcomes = await Promise.allSettled(writers.map((session, i) => select(session, expected[i])))
+      const times = outcomes.map(result => result.status === 'fulfilled' ? result.value : null)
+      const committed = matches(expected)
+      console.log(JSON.stringify({ leg: index, writesMs: times, committed }))
+      assert(committed && !times.includes(null), 'Selection response or stored preference mismatch')
+    },
+    async restore() {
+      const current = stored()
+      assert.equal(current.length, original.length)
+      await Promise.all(writers.map(async (session, i) => {
+        if (current[i] === company) return
+        assert(current[i] === targets[i], 'Unexpected selection during cleanup')
+        await select(session, company)
+      }))
+      assert(matches(original), 'Incomplete selection cleanup')
+    },
+  }
+}
 try {
   const peak = process.argv.includes('--peak')
   const switching = process.argv.includes('--switch')
@@ -88,11 +132,14 @@ try {
   // 47 readers, two actual browser switches and a full SIE download.
   const withExport = process.argv.includes('--sie')
   assert(!withExport || switching, '--sie requires --switch')
-  const readers = withExport ? 47 : switching ? 248 : 250
-  for (let i=0; i<readers; i+=5) {
-    sessions.push(...await Promise.all(Array.from({length:Math.min(5, readers-i)}, (_, j) => login('labconsultant' + (i+j)))))
+  const writes = process.argv.includes('--writes')
+  assert(!writes || withExport, '--writes requires --switch --sie')
+  const readers = writes ? 42 : withExport ? 47 : switching ? 248 : 250
+  const users = readers + (writes ? 5 : 0)
+  for (let i=0; i<users; i+=5) {
+    sessions.push(...await Promise.all(Array.from({length:Math.min(5, users-i)}, (_, j) => login('labconsultant' + (i+j)))))
   }
-  assert.equal(new Set(sessions.map(s => s.id)).size, readers)
+  assert.equal(new Set(sessions.map(s => s.id)).size, users)
   for (const action of mixed) {
     const response = await sessions[0].send(action.url)
     assert.equal(response.http, 200, action.label)
@@ -105,13 +152,27 @@ try {
     const read = index => burst(index === 0 ? 'kundbyte' : 'återbyte', mixed, readers)
     if (withExport) {
       const { exportPrevious } = await import('./sie-previous.mjs')
+      const writers = writes ? selectionWriters(sessions.slice(readers)) : null
       const owner = await login()
+      const probe = writes ? new Worker(new URL('./agency-health.mjs', import.meta.url)) : null
+      async function measure(leg) {
+        if (!probe) return
+        const result = once(probe, 'message', { signal: AbortSignal.timeout(30000) })
+        probe.postMessage(leg)
+        const [row] = await result
+        console.log(JSON.stringify(row))
+        assert(row.leg === leg && row.health.length === 10 && row.health.every(sample => sample.ok))
+      }
       try {
+        await measure('alone')
         await runSwitchTest(async index => {
-          const results = await Promise.allSettled([exportPrevious(owner,index+1),read(index)])
+          const results = await Promise.allSettled([measure(index), exportPrevious(owner,index+1), read(index), writers?.write(index)])
           for (const result of results) if (result.status === 'rejected') throw result.reason
         }, 0, true)
-      } finally { await owner.close() }
+      } finally {
+        await probe?.terminate()
+        try { await writers?.restore() } finally { await owner.close() }
+      }
     } else await runSwitchTest(read, 0, both)
   } else {
     for (const n of peak ? [250] : [1,10,50,100,250]) await burst('byrå', [clientList], n)

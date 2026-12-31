@@ -342,6 +342,16 @@ export async function generateSIEExport(
       period_start: period.period_start,
       opening_balance_entry_id: period.opening_balance_entry_id ?? null,
       require_complete: true,
+    }).catch(async (readError: unknown) => {
+      // A changed page count can interrupt the opening-balance scan
+      // before the final audit check. Return the usual retryable conflict
+      // only when the change check confirms it. Preserve other read errors.
+      try {
+        await verifyExportReads(supabase, companyId, period.period_end, since)
+      } catch (verificationError) {
+        if (verificationError instanceof SieExportConflict) throw verificationError
+      }
+      throw readError
     }),
     prevPeriod ? supabase.rpc('sie_comparative_result', {
       p_company_id: companyId,

@@ -1,6 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { generateSIEExport } from '../sie-export'
+import { GET as download } from '@/app/api/reports/sie-export/route'
+
+vi.mock('@/lib/api/with-route-context', () => ({
+  withRouteContext: (_operation: string, handler: unknown) => handler,
+}))
 
 const limit = 350
 const options = { fiscal_period_id: 'period', company_name: 'Test AB', org_number: null }
@@ -217,4 +222,79 @@ it('F17 keeps gaps and starts a fresh interval on a series change', async () => 
   const sie = await generateSIEExport(client, 'company', options)
   expect(ranges).toEqual([['eq.A', 'gte.1', 'lte.3'], ['eq.B', 'gte.5', 'lte.6']])
   expect(sie.match(/^#VER "[AB]" \d+/gm)).toEqual(['#VER "A" 1', '#VER "A" 3', '#VER "B" 5', '#VER "B" 6'])
+})
+
+it.each(['insert', 'remove', 'replace', 'late commit'] as const)(
+  'F17 reports an opening-balance conflict when a prior posting changes between pages (%s)', async mode => {
+    const balances = (n: number) => [
+      ...Array.from({ length: n }, (_, i) => ({ account_number: String(1000 + i), debit: 1, credit: 0 })),
+      { account_number: '2440', debit: 0, credit: n },
+    ]
+    const tables = { compute_prior_opening_balances: balances(351) }
+    const offsets: number[] = []
+    let committed = false
+    let checking = false
+    const client = cappedClient(tables, false, url => {
+      const table = url.pathname.split('/').at(-1)
+      if (table === 'company_settings') return Response.json({ company_name: 'Test AB', org_number: null })
+      if (table === 'fiscal_periods' && !url.searchParams.has('id')) {
+        return Response.json([{ id: 'prior', period_start: '2024-01-01', period_end: '2024-12-31' }])
+      }
+      if (table === 'sie_comparative_result') return Response.json({ row_count: 0, movements: {} })
+      if (table === 'compute_prior_opening_balances') {
+        offsets.push(Number(url.searchParams.get('offset')))
+        if (!committed && offsets.at(-1) === limit) {
+          committed = true
+          if (mode === 'replace') {
+            tables.compute_prior_opening_balances[0].debit = 2
+            tables.compute_prior_opening_balances.at(-1)!.credit = 352
+          } else tables.compute_prior_opening_balances = balances(mode === 'remove' ? 350 : 352)
+        }
+      }
+      if (table !== 'audit_log') return
+      if (url.searchParams.get('select') === 'created_at') {
+        checking = !committed
+        return markerRow('2026-01-02T03:04:05.123456Z', committed ? 11 : 10)
+      }
+      if (checking && committed && mode !== 'late commit') {
+        return Response.json([{ id: 'prior-posting', table_name: 'journal_entries',
+          old_date: mode === 'insert' ? null : '2024-01-01', new_date: mode === 'remove' ? null : '2024-01-01' }],
+          { headers: { 'Content-Range': '0-0/1' } })
+      }
+    })
+    const request = () => download(new Request('http://local.invalid/api/reports/sie-export?period_id=period'), {
+      supabase: client, companyId: 'company', requestId: 'test', log: { child: () => ({ error: vi.fn() }) },
+    } as never)
+    const conflict = await request()
+    expect(conflict.status).toBe(409)
+    expect(await conflict.json()).toMatchObject({ error: { code: 'SIE_EXPORT_CHANGED' } })
+    expect(conflict.headers.has('Content-Disposition')).toBe(false)
+    expect(offsets).toEqual([0, limit])
+    const downloaded = await request()
+    expect(downloaded.status).toBe(200)
+    expect(downloaded.headers.get('Content-Disposition')).toContain('attachment')
+    const retry = await downloaded.text()
+    const n = mode === 'remove' ? 350 : mode === 'replace' ? 351 : 352
+    for (const tag of ['#IB 0', '#UB -1', '#UB 0']) {
+      const rows = retry.split('\r\n').filter(line => line.startsWith(tag + ' '))
+      expect(rows).toHaveLength(n + 1)
+      expect(rows).toContain(tag + ' 2440 -' + (mode === 'replace' ? 352 : n) + '.00')
+      expect(rows.reduce((sum, line) => sum + Number(line.split(' ')[3]), 0)).toBe(0)
+    }
+  },
+)
+
+it.each(['no changes', 'next year only', 'unavailable audit'])('F17 preserves an opening balance read error with %s', async mode => {
+  let reads = 0
+  const client = cappedClient({}, false, url => {
+    if (url.pathname.endsWith('/compute_prior_opening_balances')) {
+      return Response.json({ message: 'historical lookup failed' }, { status: 400 })
+    }
+    if (mode === 'no changes' || !url.pathname.endsWith('/audit_log')) return
+    if (url.searchParams.get('select') === 'created_at') return markerRow('2026-01-02T03:04:05Z', ++reads)
+    if (mode === 'unavailable audit') return Response.json({ message: 'audit unavailable' }, { status: 400 })
+    return Response.json([{ id: 'later', table_name: 'journal_entries', new_date: '2026-01-01' }],
+      { headers: { 'Content-Range': '0-0/1' } })
+  })
+  await expect(generateSIEExport(client, 'company', options)).rejects.toThrow('historical lookup failed')
 })

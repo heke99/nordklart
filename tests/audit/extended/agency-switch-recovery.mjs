@@ -118,6 +118,37 @@ async function check(browser, width, actor, targetName) {
     // Ordinary user action after removing interception. Verify the reset in
     // both the rendered client menu and the local database.
     await page.goto(clientsUrl)
+    if (process.argv.includes('--cancel-navigation')) {
+      // The write succeeds. A user dismisses the browser's leave-page
+      // confirmation and must then be able to proceed without another POST.
+      const back = open('Testbolag A')
+      await back.waitFor()
+      const posts = []
+      page.on('request', request => {
+        if (request.url() === switchUrl && request.method() === 'POST') posts.push(request)
+      })
+      await page.evaluate(() => {
+        window.addEventListener('beforeunload', event => {
+          event.preventDefault()
+          event.returnValue = true
+        }, { once: true })
+      })
+      const dialog = page.waitForEvent('dialog').then(async prompt => {
+        await prompt.dismiss()
+        assert.equal(prompt.type(), 'beforeunload')
+      })
+      await Promise.all([dialog, press(back)])
+      assert.equal(page.url(), clientsUrl)
+      assert(active() === original, 'Expected committed switch despite canceled navigation')
+      const next = page.getByRole('link', { name: 'Fortsätt till aktiv arbetsyta' })
+      await next.waitFor({ timeout: 5000 })
+      assert(await back.isDisabled())
+      await press(next)
+      await verifyDashboard('Testbolag A', original)
+      assert.equal(posts.length, 1)
+      console.log(JSON.stringify({ width, phase: 'navigation-canceled', posts: posts.length, restored: true }))
+      return
+    }
     await press(open('Testbolag A'))
     await verifyDashboard('Testbolag A', original)
     console.log(JSON.stringify({ width, restored: true }))
