@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med dccb8e44
+
+314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. Rollkontroll per frågedel i migrering 602. Alla 4 000 läsningar godkända och SQL-tid 32 procent kortare vid 250 kundlistor. Medianen för p95 steg från 6,77 till 6,95 sekunder. Båda fynden kvarstår.
+
 ## 2026-12-31 — omprov till och med 527007cf
 
 314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

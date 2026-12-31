@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med dccb8e44
+
+F17 och F70. Rollkontroll per frågedel i migrering 602. Alla 4 000 läsningar godkända och SQL-tid 32 procent kortare vid 250 kundlistor. Medianen för p95 steg från 6,77 till 6,95 sekunder. Båda fynden kvarstår.
+
 ## 2026-12-31 — omprov till och med 527007cf
 
 F17 och F70. 6 156 kompletta läsningar, 36 korrekta byten, 18 stoppade exporter och 18 korrekta filer vid manuella omförsök. Vid 250 samtidiga konton och bokföring klarade inga listor tvåsekundersmålet med en eller två approcesser. Inloggning och Chromium låg på appmaskinen. Separat maskin startade läsningar.

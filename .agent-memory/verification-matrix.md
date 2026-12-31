@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med dccb8e44
+
+30 PostgreSQL-test i sju filer och 13 test av belastningsverktygen godkända. Typkontroll, migreringskontroller, ESLint och verifiering av mätserier godkända.
+
 ## 2026-12-31 — omprov till och med 527007cf
 
 13 prov av testverktygen, typkontroll och projektkontroller godkända. Next-bygge och 601 migreringar i test. Båda maskinernas resultat, 16 SQL-mätningar och 139 verifikationer avstämda. Testmaskinerna stoppade.
