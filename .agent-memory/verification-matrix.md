@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 868950e9
+
+1105 riktade prov i Europe/Stockholm och 238 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Sex fullständiga nedladdningar av behandlingshistorik. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-31 — omprov till och med d2ee5d80
 
 1911 riktade enhetstester och 57 PostgreSQL-tester godkända. Databasen i migreringsprovet hade 591 migreringar. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Sex byteidentiska SIE-filer i en separat lokal testmiljö. Inga skarpa betalningar, inlämningar eller produktionsändringar.

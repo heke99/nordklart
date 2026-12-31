@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 868950e9
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å3 och Å4 är lokalt verifierade för de prövade fallen enligt 5.01 efter förnyade prov och oberoende kodgranskning. Företagsspecifik bedömning kvarstår. Å4 stoppar ofullständiga moderföretagsnoter och motstridiga uppgifter om föregående K2-slutversion. Å1 saknar fortfarande prisbindningar. F17 gav sex fullständiga nedladdningar efter avbrott, 111 570 poster vardera.
+
 ## 2026-12-31 — omprov till och med d2ee5d80
 
 311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

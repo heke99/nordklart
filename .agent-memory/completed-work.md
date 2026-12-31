@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med 868950e9
+
+Å3 och Å4 är lokalt verifierade för de prövade fallen enligt 5.01 efter förnyade prov och oberoende kodgranskning. Företagsspecifik bedömning kvarstår. Å4 stoppar ofullständiga moderföretagsnoter och motstridiga uppgifter om föregående K2-slutversion. Å1 saknar fortfarande prisbindningar. F17 gav sex fullständiga nedladdningar efter avbrott, 111 570 poster vardera.
+
 ## 2026-12-31 — omprov till och med d2ee5d80
 
 Å1 i PR 31. Utgångna länkar vid prisbyte kontrolleras mot ursprungligt pris före nytt köp. Å4 har upplysning om övergång till K2 i båda köpvägarna. F17 hämtar härledd ingående balans i en fråga. Två prov som gav 350 av 351 konton före rättningen ger nu samtliga konton. Sex SIE-filer var identiska.
