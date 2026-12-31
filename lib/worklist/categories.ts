@@ -105,12 +105,14 @@ function suggestedTransactions(
   companyId: string,
   mode: 'count' | 'list' | 'both',
 ) {
-  return supabase
-    .from('transactions')
-    .select(
-      mode === 'count' ? 'id' : 'id, date, description, amount, currency, potential_invoice_id, potential_supplier_invoice_id',
-      mode === 'list' ? {} : { count: 'exact', head: mode === 'count' },
-    )
+  const transactions = supabase.from('transactions')
+  const query = mode === 'count'
+    ? transactions.select('id', { count: 'exact', head: true })
+    : transactions.select(
+        'id, date, description, amount, currency, potential_invoice_id, potential_supplier_invoice_id',
+        mode === 'list' ? {} : { count: 'exact', head: false },
+      )
+  return query
     .eq('company_id', companyId)
     .is('is_business', null)
     .eq('is_ignored', false)
