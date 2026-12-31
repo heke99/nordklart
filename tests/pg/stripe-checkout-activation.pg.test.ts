@@ -384,6 +384,61 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
           extract(epoch from (current_period_end-current_period_start))::int duration from company_subscriptions where company_id=$1`,
         [companyId])).rows).toEqual([{ status: 'trialing', plan_version_id: offer.id,
           external_subscription_id: subscriptionId, duration: days * 86400 }])
+        if (!addon) {
+          // The sandbox preview covers the free trial only. Model the first
+          // monthly renewal with synthetic 25% VAT, not a Stripe Tax decision.
+          expect(offer.interval).toBe('month')
+          const renewal = new Date(end * 1000)
+          const anchorDay = renewal.getUTCDate()
+          renewal.setUTCMonth(renewal.getUTCMonth() + 2, 0)
+          renewal.setUTCDate(Math.min(anchorDay, renewal.getUTCDate()))
+          const nextEnd = renewal.getTime() / 1000
+          const invoiceId = 'in_' + randomUUID()
+          const active = {
+            ...subscription, status: 'active', latest_invoice: invoiceId,
+            items: { data: [{ ...subscription.items.data[0], current_period_start: end, current_period_end: nextEnd }] },
+          }
+          reads.set('/v1/subscriptions/' + subscriptionId, active)
+          const updated = signedEvent('customer.subscription.updated', active, end, sandbox.api_version)
+          expect((await updated()).status).toBe(200)
+          const net = offer.amount
+          const tax = net / 4
+          const total = net + tax
+          const issued = end + 3600
+          const pdf = 'https://invoice.stripe.com/i/' + invoiceId + '/pdf'
+          const paid = signedEvent('invoice.paid', {
+            object: 'invoice', id: invoiceId, customer, currency: 'sek', status: 'paid', billing_reason: 'subscription_cycle',
+            parent: { type: 'subscription_details', subscription_details: { subscription: subscriptionId, metadata } },
+            created: end, status_transitions: { finalized_at: issued, paid_at: issued + 1 }, invoice_pdf: pdf,
+            lines: { data: [{ amount: net, period: { start: end, end: nextEnd } }], has_more: false },
+            automatic_tax: { enabled: true, status: 'complete' }, subtotal: net, total_excluding_tax: net,
+            total_taxes: [{ amount: tax, tax_behavior: 'exclusive', taxability_reason: 'standard_rated' }],
+            total, amount_due: total, amount_paid: total, amount_remaining: 0,
+          }, issued + 1, sandbox.api_version)
+          expect((await paid()).status).toBe(200)
+          expect(await (await paid()).json()).toEqual({ received: true, duplicate: true })
+          expect((await db.query(`select status, plan_version_id, external_subscription_id,
+            extract(epoch from current_period_start)::int as period_start, extract(epoch from current_period_end)::int as period_end
+            from company_subscriptions where company_id=$1`, [companyId])).rows).toEqual([{
+            status: 'active', plan_version_id: offer.id, external_subscription_id: subscriptionId, period_start: end, period_end: nextEnd,
+          }])
+          const { data: invoices } = await actor.supabase.from('stripe_invoice_records')
+            .select('stripe_invoice_id,stripe_customer_id,stripe_subscription_id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,invoice_date,invoice_pdf_url')
+            .eq('company_id', companyId).throwOnError()
+          expect(invoices).toEqual([{
+            stripe_invoice_id: invoiceId, stripe_customer_id: customer, stripe_subscription_id: subscriptionId, status: 'paid',
+            currency: 'SEK', amount_excl_vat: net / 100, tax_amount: tax / 100, amount_incl_vat: total / 100,
+            invoice_date: expect.any(String), invoice_pdf_url: pdf,
+          }])
+          expect(Date.parse(invoices[0].invoice_date)).toBe(issued * 1000)
+          expect((await db.query(`select (amount_excl_vat * 100)::int as net, currency, metadata
+            from billing_events where company_id=$1 and event_type='stripe.invoice.paid'`, [companyId])).rows)
+            .toMatchObject([{ net, currency: 'SEK', metadata: { stripe_invoice_id: invoiceId,
+              stripe_subscription_id: subscriptionId, tax_amount: tax / 100, amount_incl_vat: total / 100 } }])
+          expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'completed', amount_tax: 0, gross_paid_minor: 0 }])
+          expect(await access()).toBe(true)
+          expect(stripeForms).toHaveLength(1)
+        }
       }
       return { start, cancel: async () => {
         const cancel = signedEvent('customer.subscription.deleted', { ...subscription, status: 'canceled' }, now + 3, sandbox.api_version)
