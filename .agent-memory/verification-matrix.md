@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med c893be7e
+
+490 tester av årsredovisning, formella rapporter och iXBRL i 28 filer, 18 tester av översikt och betalningsurval samt 115 PostgreSQL-tester i fem köpsviter passerade. Beloppen i anläggningsnoten har provats i PDF och iXBRL i hela kronor. ESLint för ändrade filer och projektkontroller passerade. Registret omfattar 585 migreringar.
+
 ## 2026-12-31 — omprov till och med 2b4e90ae
 
 56 av 56 riktade PostgreSQL-prov i sex filer passerade. Testdatabasen verifierade 584 migreringsfiler. Båda inloggade Chromiumproven klarade avbryt, bekräftelse, kontroll av verifikationsrader och omläsning av huvudbokssaldot. Bygget genererade 365 av 365 sidor och rutter. ESLint och projektkontroller passerade.
