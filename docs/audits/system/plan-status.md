@@ -13,7 +13,21 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 - Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sju formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med 6e905150 den 31 december 2026
+## Verifiering till och med 086030c9 den 31 december 2026
+
+**313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [fyra öppna fynd och externa kontroller](slutprov.md) och [SIE i webbläsaren och sena fakturabesked](slutprov-omgang-151.md).
+
+SIE-nedladdning i Chromium vid samtidig bokföring. Separat hantering av andra konflikter än ändrad bokföring. Migrering 595 kompletterar saknad abonnemangskoppling på fakturor efter ett senare matchande besked. Externa slutprov kvarstår.
+
+1061 riktade prov i Europe/Stockholm och 946 i ett överlappande urval i UTC godkända. Fem tester av hälsoprovets tider och kundlistans svar godkända. Lokalt Next-bygge, typkontroll, ESLint på ändrade filer och projektkontroller godkända. 122 PostgreSQL-prov samt separat körning av fem fakturaprov godkända. Blandad last med samtidig bokföring i isolerad databaskopia. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+Migreringarna 581–595 är endast körda i test. Inga produktionsändringar, skarpa betalningar eller inlämningar. Stäm av tidigare stängda år, ingående balanser och historiska avstämningar mot företagsunderlag. Kontrollera rättelser efter omföring och motsatta tecken vid avrundning.
+
+## Tidigare verifiering till och med 6e905150 den 31 december 2026
 
 **313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 
