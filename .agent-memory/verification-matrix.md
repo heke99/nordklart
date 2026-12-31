@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med d2ee5d80
+
+1911 riktade enhetstester och 57 PostgreSQL-tester godkända. Databasen i migreringsprovet hade 591 migreringar. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Sex byteidentiska SIE-filer i en separat lokal testmiljö. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-31 — omprov till och med 5346da57
 
 1439 riktade enhetstester och 263 PostgreSQL-tester med 589 migreringar passerade. Efter migrering 590 passerade 25 riktade PostgreSQL-prov, varav 20 ingår även i det tidigare urvalet. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Inloggade Chromium-prov på 06f4a9b6. Inga skarpa betalningar, inlämningar eller produktionsändringar.
