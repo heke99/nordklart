@@ -17,6 +17,7 @@ const { AsyncLocalStorage } = require('node:async_hooks')
 const { channel } = require('node:diagnostics_channel')
 const traces = new AsyncLocalStorage()
 const spans = new WeakMap()
+const agencyTiming = process.env.AUDIT_AGENCY_TIMING === '1'
 // Destination traces stay in the local server log. Never echo the route,
 // search string, actor, company, tokens or body in the timing data.
 let nextTrace = 0
@@ -30,7 +31,7 @@ const destinationReads = new Map([
     'supplier_invoices', 'chart_of_accounts', 'invoice_inbox_items', 'document_attachments']
     .map(name => [name, name]),
 ].map(([path, label]) => ['/rest/v1/' + path, label]))
-if (process.env.AUDIT_GATEWAY_TIMING === '1') {
+if (agencyTiming || process.env.AUDIT_GATEWAY_TIMING === '1') {
   const transportCodes = new Set([
     'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT',
     'UND_ERR_BODY_TIMEOUT', 'UND_ERR_ABORTED', 'ECONNRESET', 'ECONNREFUSED',
@@ -40,6 +41,14 @@ if (process.env.AUDIT_GATEWAY_TIMING === '1') {
     const trace = traces.getStore()
     if (!trace || String(request.origin) !== 'http://127.0.0.1:58488') return
     const path = request.path.split('?')[0]
+    if (trace.agency) {
+      if (path.startsWith('/rest/v1/')) {
+        trace.agency.calls++
+        trace.agency.pending++
+        spans.set(request, { agency: trace.agency, failed: false })
+      }
+      return
+    }
     const kind = path === '/auth/v1/user' ? 'auth' :
       path === '/rest/v1/user_preferences' ? (request.method === 'POST' ? 'save' : 'preferences') :
       path === '/rest/v1/rpc/resolve_company_access' ? 'access' :
@@ -55,6 +64,19 @@ if (process.env.AUDIT_GATEWAY_TIMING === '1') {
     channel('undici:' + event).subscribe(({ request, response, error }) => {
       const current = spans.get(request)
       if (!current) return
+      if (current.agency) {
+        const { agency } = current
+        if (field === 'headers') current.failed = response.statusCode >= 400
+        if (field === 'done' || field === 'error') {
+          spans.delete(request)
+          agency.pending--
+          if (current.failed || field === 'error') agency.failed++
+          // Trailers mark the complete PostgREST response, even if the
+          // server has already started streaming the page to the reader.
+          if (field === 'done') agency.lastDb = Date.now()
+        }
+        return
+      }
       const { span, start } = current
       span[field] = Date.now() - start
       if (field === 'error') {
@@ -82,6 +104,32 @@ http.Server.prototype.emit = function (kind, ...args) {
   if (kind === 'request') {
     const [req, res] = args
     const t = performance.now()
+    // Loopback driver and server share the clock. beforeNode includes the
+    // client's dispatch and socket waits, not just the server accept queue.
+    if (agencyTiming && req.method === 'GET' && req.url === '/agency/clients') {
+      const received = Date.now()
+      const sample = req.headers['x-audit-agency-id']
+      const timestamp = req.headers['x-audit-start']
+      if (/^[1-9]\d{0,15}$/.test(sample) && Number.isSafeInteger(Number(sample)) &&
+          /^[1-9]\d{12}$/.test(timestamp) && Number(timestamp) <= received) {
+        const id = Number(sample)
+        const start = Number(timestamp)
+        const agency = {
+          id, start, received, beforeNode: received - start, headers: null, lastDb: null,
+          calls: 0, failed: 0, pending: 0,
+        }
+        const writeHead = res.writeHead
+        res.writeHead = function (...head) {
+          this.setHeader('X-Audit-Agency-Id', String(id))
+          agency.headers = Date.now()
+          return writeHead.apply(this, head)
+        }
+        res.once('finish', () => console.log('AGENCY', JSON.stringify({
+          ...agency, finish: Date.now(), status: res.statusCode,
+        })))
+        return traces.run({ agency }, () => emit.apply(this, [kind, ...args]))
+      }
+    }
     // The local Chromium driver shares the server clock. Stamp only the
     // selection and destination responses, never the URL, cookie or body.
     if ((req.method === 'POST' && req.url === '/agency/clients/switch') ||

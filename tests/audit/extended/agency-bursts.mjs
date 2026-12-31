@@ -69,12 +69,16 @@ async function burst(profile, actions, n) {
       const committedBefore = added.ids.size
       const response = await session.send(action.url)
       const ok = response.http === 200 && action.check(response, committedBefore)
-      return { label: action.label, ms: response.ms, ok, outcome: ok ? 'ok' : response.redirect ? response.http + ' ' + response.redirect : String(response.http) }
+      return { label: action.label, timing: response.agencyTiming, ms: response.ms, ok, outcome: ok ? 'ok' : response.redirect ? response.http + ' ' + response.redirect : String(response.http) }
     } catch (error) {
       return { label: action.label, ms: Math.round(performance.now() - start), ok: false,
         outcome: error.name === 'TimeoutError' ? 'timeout' : error instanceof AgencyReadError ? error.message : 'error' }
     }
   }))
+  if (process.env.AUDIT_AGENCY_TIMING === '1') {
+    const timings = rows.filter(row => row.timing).map(row => row.timing)
+    if (timings.length) console.log('AGENCY_CLIENT ' + JSON.stringify({ profile, n, timings }))
+  }
   await sleep(1200)
   const delta = database().map((value, i) => value - before[i])
   for (const { label } of actions) {
