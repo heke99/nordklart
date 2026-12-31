@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 112240a8
+
+189 riktade PostgreSQL-prov godkända. Migreringskontroll, typkontroll, ESLint, projektkontroller, funktionspolicy och avstämning av 15 testpriser godkända.
+
 ## 2026-12-31 — omprov till och med de2563d1
 
 232 enhetsprov för byråflöden, 624 enhetsprov för betalningar, 60 databasprov för byrå och bolagsval, 15 för kassan och 23 prov av lastverktygen godkända. Typkontroll, kodkontroller och funktionspolicy godkända.

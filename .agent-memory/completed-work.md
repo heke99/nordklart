@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med 112240a8
+
+Å1. Migrering 611 avvisar valutaavvikelser mellan kassa och faktura även vid samtidiga besked. Alla åtta tillägg och engångsköpet är provade lokalt med syntetisk moms. Stripe Tax visade not_collecting för samtliga 15 testpriser. Direktprovet återstår.
+
 ## 2026-12-31 — omprov till och med de2563d1
 
 F17 lokalt verifierat. Efter begränsning av Auth i testmiljön klarade 4 000 läsningar innehållskontrollen. P95 för 250 samtidiga kundlistor med migrering 610 var 1 389–1 628 ms. Vid samtidig bokföring klarades 968 läsningar och fyra omförsök efter ändrad SIE-export. Å1 har rättad beloppskontroll och spärr för fel vid förnyelse. Direktprov mot Stripe återstår.

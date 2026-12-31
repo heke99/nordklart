@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2026-12-31 — omprov till och med 112240a8
+
+Migreringarna 581–611 är endast körda i test. Inga produktionsändringar, skarpa betalningar eller inlämningar. Stäm av tidigare stängda år, ingående balanser och historiska avstämningar mot företagsunderlag. Kontrollera rättelser efter omföring och motsatta tecken vid avrundning. Se docs/audits/system/slutprov.md för ett öppet fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. Kontrollera hela sidan i extern webbläsare och följ upp de två transaktionsåterställningarna före kapacitetsbeslut.
+
 ## 2026-12-31 — omprov till och med de2563d1
 
 Migreringarna 581–610 är endast körda i test. Inga produktionsändringar, skarpa betalningar eller inlämningar. Stäm av tidigare stängda år, ingående balanser och historiska avstämningar mot företagsunderlag. Kontrollera rättelser efter omföring och motsatta tecken vid avrundning. Se docs/audits/system/slutprov.md för ett öppet fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. Kontrollera hela sidan i extern webbläsare och följ upp de två transaktionsåterställningarna före kapacitetsbeslut.
