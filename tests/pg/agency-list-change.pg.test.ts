@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { confirmedAgencyClients } from '@/lib/agency/batches'
-import { insertAuthUser, insertCompany } from './fixtures'
+import { insertAuthUser, insertCompany, insertCompanyMember } from './fixtures'
 import { getPool, withUserContext } from './setup'
 
 type Client = { agency_id: string; company_id: string }
@@ -79,5 +79,57 @@ it('counts active clients separately per agency before paging', async () => {
     const expected = await client.query(`select company_id from public.agency_client_overview_v
       where agency_id=$1 and agency_client_status='active' order by company_name,agency_id,company_id`, [agencies[1]])
     expect(second.rows).toEqual([{ ...expected.rows[1], agency_total: 2 }])
+  })
+})
+
+it('checks the platform role once per directory scan and refreshes access on the next statement', async () => {
+  const db = getPool()
+  const owner = await insertAuthUser()
+  const actor = await insertAuthUser()
+  const agency = randomUUID()
+  await db.query("insert into agencies(id,name,created_by) values($1,'Kundlista',$2)", [agency, owner])
+  await db.query(`with customers as (
+    insert into companies(name,entity_type,created_by)
+    select 'Kund ' || n,'aktiebolag',$1 from generate_series(1,12) n returning id
+  ) insert into agency_clients(agency_id,company_id,status,access_level)
+    select $2,id,'active','bookkeeping' from customers`, [owner, agency])
+
+  await withUserContext(actor, async client => {
+    const history = 'select company_id from agency_clients where agency_id=$1 order by company_id'
+    const directory = 'select company_id from agency_active_directory_v where agency_id=$1 order by company_id'
+    const read = async () => (await client.query(history, [agency])).rows
+    expect(await read()).toEqual([])
+    await db.query("insert into platform_roles(user_id,role) values($1,'platform_admin')", [actor])
+    const all = await read()
+    expect(all).toHaveLength(12)
+    await db.query("update platform_roles set revoked_at=now() where user_id=$1 and role='platform_admin'", [actor])
+    expect(await read()).toEqual([])
+    await db.query("insert into agency_members(agency_id,user_id,role,status) values($1,$2,'accountant','active')",
+      [agency, actor])
+    expect((await client.query(directory, [agency])).rows).toEqual(all)
+    type Plan = {
+      Plans?: Plan[]
+      Output?: string[]
+      'Parent Relationship'?: string
+      'Actual Loops': number
+    }
+    const flatten = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(flatten)]
+    for (const sql of [history, directory]) {
+      const { rows } = await client.query('explain (analyze, verbose, timing off, format json) ' + sql, [agency])
+      const checks = flatten(rows[0]['QUERY PLAN'][0].Plan).filter(plan =>
+        plan['Parent Relationship'] === 'InitPlan' &&
+        plan.Output?.some(field => field.includes('is_platform_admin()')))
+      // History has the policy predicate. The directory also has the view predicate.
+      expect(checks.filter(plan => plan['Actual Loops'] === 1).length).toBeGreaterThanOrEqual(sql === history ? 1 : 2)
+    }
+
+    await db.query("delete from agency_members where user_id=$1 and agency_id=$2", [actor, agency])
+    expect(await read()).toEqual([])
+    expect((await client.query(directory, [agency])).rows).toEqual([])
+    await insertCompanyMember({ companyId: all[0].company_id, userId: actor, role: 'owner' })
+    await insertCompanyMember({ companyId: all[1].company_id, userId: actor, role: 'admin' })
+    await insertCompanyMember({ companyId: all[2].company_id, userId: actor, role: 'viewer' })
+    expect(await read()).toEqual(all.slice(0, 2))
+    expect((await client.query(directory, [agency])).rows).toEqual(all.slice(0, 2))
   })
 })

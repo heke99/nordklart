@@ -3006,6 +3006,11 @@
       "file": "20261231115500_require_checkout_settlement_amounts.sql",
       "version": "20261231115500",
       "sha256": "4849115d0a79931816db930fa17dda62d9d9414c8eb555378140dcc144ea7255"
+    },
+    {
+      "file": "20261231142500_agency_directory_role_initplan.sql",
+      "version": "20261231142500",
+      "sha256": "b897861fea58189779efd60243359b87fbc2d59b03d4c21dc84bb605559c3354"
     }
   ]
 }
