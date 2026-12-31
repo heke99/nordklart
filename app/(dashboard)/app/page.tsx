@@ -3,7 +3,7 @@ import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
 import DashboardContent from '@/components/dashboard/DashboardContent'
 import { roundOre, sumOre } from '@/lib/money'
-import { sumReceivablesSek } from '@/lib/invoices/outstanding'
+import { dashboardReceivables } from '@/lib/dashboard/receivables'
 import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
 import { getWorklistCounts, listSuggestedMatches } from '@/lib/worklist'
 import { resolveDashboardWorkspaceState } from '@/lib/dashboard/workspace-state'
@@ -34,6 +34,8 @@ export default async function DashboardPage() {
   const startOfMonthStr = stockholmStartOfMonth(now)
   const nextWeek = stockholmToday(new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000))
 
+  const settingsRequest = dashboardSettings(supabase, companyId)
+
   // Only the result reports depend on the fiscal period. Start the rest
   // immediately and allow the reports to finish while slower reads wait.
   const [
@@ -55,20 +57,14 @@ export default async function DashboardPage() {
     suggestedMatches,
   ] = await Promise.all([
     dashboardResults(supabase, companyId, today, startOfMonthStr),
-    dashboardSettings(supabase, companyId),
+    settingsRequest,
     // Workspace progress needs presence only. Stop at one matching row,
     // keeping the exact count below for the visible stale transaction badge.
     supabase.from('customers').select('company_id').eq('company_id', companyId).limit(1),
     supabase.from('invoices').select('company_id').eq('company_id', companyId).limit(1),
     supabase.from('receipts').select('company_id').eq('company_id', companyId).limit(1),
     supabase.from('transactions').select('company_id').eq('company_id', companyId).limit(1),
-    // Unpaid AR (R18): every open status, remaining_amount not invoice total.
-    supabase
-      .from('invoices')
-      .select('total, total_sek, paid_amount, remaining_amount, currency, exchange_rate, vat_amount, vat_amount_sek, status, ore_rounding')
-      .eq('company_id', companyId)
-      .in('status', ['sent', 'overdue', 'partially_paid', 'disputed', 'collection_ready'])
-      .is('credited_invoice_id', null).eq('document_type', 'invoice'),
+    dashboardReceivables(supabase, companyId, settingsRequest),
     supabase.from('bank_connections').select('id, accounts_data, status, consent_expires, bank_name, last_synced_at').eq('company_id', companyId).eq('status', 'active'),
     supabase.from('deadlines').select('*, customer:customers(id, name)').eq('company_id', companyId).eq('is_completed', false)
       .or(`due_date.lt.${today},due_date.lte.${nextWeek}`).order('due_date', { ascending: true }),
@@ -126,22 +122,7 @@ export default async function DashboardPage() {
 
   if (resultError) dataErrors.result = resultError
 
-  // Unpaid AR (R18): remaining_amount per open invoice, converted to SEK.
-  const unpaidInvoices = unpaidInvoicesResult.data
-  if (unpaidInvoicesResult.error) {
-    dataErrors.invoices = 'Kundfordringarna kunde inte laddas'
-  }
-  const unpaidTotal = sumReceivablesSek(unpaidInvoices ?? [], settings)
-  if (unpaidTotal === null) dataErrors.invoices = 'Kontrollera valutakursen för obetalda fakturor.'
-
-  const unpaidVatTotal = (unpaidInvoices || []).reduce(
-    (sum, inv) => sum + Number(inv.vat_amount_sek || inv.vat_amount || 0),
-    0
-  )
-
-  const overdueCount = (unpaidInvoices || []).filter(
-    (inv) => inv.status === 'overdue'
-  ).length
+  if ('error' in unpaidInvoicesResult) dataErrors.invoices = unpaidInvoicesResult.error
 
   // Bank liquidity (R19): dedupe accounts across (re)connected connections by
   // IBAN/uid so a reconnect never double-counts, and surface freshness.
@@ -217,10 +198,10 @@ export default async function DashboardPage() {
         mtd,
         fiscalYearStart,
         dataErrors,
-        unpaidInvoicesCount: (unpaidInvoices || []).length,
-        unpaidInvoicesTotal: unpaidTotal ?? 0,
-        unpaidVatTotal,
-        overdueInvoicesCount: overdueCount,
+        ...('error' in unpaidInvoicesResult ? {
+          unpaidInvoicesCount: 0, unpaidInvoicesTotal: 0,
+          overdueInvoicesCount: 0, overdueInvoicesTotal: 0,
+        } : unpaidInvoicesResult),
         bankBalance,
         bankBalanceStale,
         bankBalanceAsOf,

@@ -34,7 +34,7 @@ interface DashboardContentProps {
     dataErrors?: { result?: string; invoices?: string; bank?: string }
     unpaidInvoicesCount: number
     unpaidInvoicesTotal: number
-    unpaidVatTotal: number
+    overdueInvoicesTotal: number
     overdueInvoicesCount: number
     bankBalance: number | null
     /** Balance freshness (R19). */
@@ -100,7 +100,7 @@ export default function DashboardContent({
       return {
         href: '/invoices?status=unpaid',
         title: 'Förfallna fakturor',
-        body: `${summary.overdueInvoicesCount} st · ${formatCurrency(summary.unpaidInvoicesTotal)}`,
+        body: `${summary.overdueInvoicesCount} st · ${formatCurrency(summary.overdueInvoicesTotal)}`,
         cta: 'Gå till fakturor',
         tone: 'destructive' as const,
         icon: Receipt,

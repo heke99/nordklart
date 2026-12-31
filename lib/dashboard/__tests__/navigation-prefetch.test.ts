@@ -17,7 +17,7 @@ vi.mock('next/link', async importOriginal => {
   } }
 })
 
-it.each(['empty', 'viewer', 'worklist', 'setup'])('F70 keeps dashboard targets without automatic route fetches for %s', mode => {
+it.each(['empty', 'viewer', 'worklist', 'setup', 'overdue'])('F70 keeps dashboard targets without automatic route fetches for %s', mode => {
   const busy = mode === 'worklist'
   state.canWrite = mode !== 'viewer'
   state.aiAvailable = mode === 'setup'
@@ -27,7 +27,8 @@ it.each(['empty', 'viewer', 'worklist', 'setup'])('F70 keeps dashboard targets w
     companyId: 'company', agentBuilt: false, isEmptyWorkspace: mode === 'empty' || mode === 'viewer',
     summary: {
       ytd: result, mtd: result, bankBalance: null, deadlines: [], staleUncategorizedCount: 0,
-      overdueInvoicesCount: 0, unpaidInvoicesCount: 0, unpaidInvoicesTotal: 0, unpaidVatTotal: 0,
+      overdueInvoicesCount: mode === 'overdue' ? 1 : 0, overdueInvoicesTotal: 47,
+      unpaidInvoicesCount: mode === 'overdue' ? 2 : 0, unpaidInvoicesTotal: 123,
     },
     worklist: { counts, total: busy ? 7 : 0 },
     suggestedMatches: busy ? [{
@@ -43,6 +44,9 @@ it.each(['empty', 'viewer', 'worklist', 'setup'])('F70 keeps dashboard targets w
     expect(links).toEqual(expect.arrayContaining(['/invoices/new', '/bookkeeping', '/import', '/import?mode=sie']))
   } else if (mode === 'viewer') {
     expect(links).toEqual(['/invoices?status=unpaid', '/bank-automation'])
+  } else if (mode === 'overdue') {
+    expect(html).toContain('1 st · 47')
+    expect(html).not.toContain('1 st · 123')
   } else if (busy) {
     expect(links).toEqual(expect.arrayContaining(['/supplier-invoices', '/transactions?highlight=sample',
       '/transactions', '/pending', '/bookkeeping?missingUnderlag=true', '/deadlines', '/e/general/invoice-inbox']))
