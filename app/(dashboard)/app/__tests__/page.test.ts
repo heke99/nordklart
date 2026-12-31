@@ -10,7 +10,6 @@ vi.mock('@/lib/supabase/dashboard-session', () => ({
 }))
 vi.mock('@/components/dashboard/DashboardContent', () => ({ default: () => null }))
 vi.mock('@/components/dashboard/SessionUnavailable', () => ({ SessionUnavailable: () => null }))
-vi.mock('@/lib/worklist', () => ({ getWorklistCounts: async () => ({}), listSuggestedMatches: async () => [] }))
 vi.mock('@/lib/sandbox/ensure-agent', () => ({ ensureSandboxAgentProfile: vi.fn() }))
 
 afterEach(() => vi.useRealTimers())
@@ -26,6 +25,7 @@ function setup(mode: 'normal' | 'first-month' | 'empty-month' | 'credit-month' |
   const reads: string[] = []
   const activityReads: unknown[] = []
   const presenceReads: unknown[] = []
+  const suggestionReads: unknown[] = []
   const windows: Record<string, unknown>[] = []
   let releasePeriod: () => void
   let releaseSettings: () => void
@@ -38,6 +38,13 @@ function setup(mode: 'normal' | 'first-month' | 'empty-month' | 'credit-month' |
         const url = new URL(String(input))
         const table = url.pathname.split('/').at(-1)!
         reads.push(table)
+        if (table === 'transactions' && url.searchParams.has('or')) {
+          suggestionReads.push({
+            ...Object.fromEntries(url.searchParams), method: init?.method, prefer: new Headers(init?.headers).get('prefer'),
+          })
+          return Response.json([], { headers: { 'Content-Range': '*/0' } })
+        }
+        if (init?.method === 'HEAD') return new Response(null, { headers: { 'Content-Range': '*/0' } })
         if (table === 'bank_connections') return Response.json(banks)
         if (['customers', 'invoices', 'receipts', 'transactions', 'sie_imports', 'skatteverket_connections_v'].includes(table)
           && !url.searchParams.has('journal_entry_id') && !url.searchParams.has('document_type')) {
@@ -85,8 +92,23 @@ function setup(mode: 'normal' | 'first-month' | 'empty-month' | 'credit-month' |
   })
   mocks.session.mockResolvedValue({ user: { id: 'user' }, supabase })
   mocks.settings.mockImplementation(async () => { await settingsGate; return null })
-  return { reads, windows, activityReads, presenceReads, periodReady: () => releasePeriod(), settingsReady: () => releaseSettings() }
+  return { reads, windows, activityReads, presenceReads, suggestionReads, periodReady: () => releasePeriod(), settingsReady: () => releaseSettings() }
 }
+
+it('F70 reads the five latest suggestions and the exact badge in a single request, including zero', async () => {
+  const db = setup('empty')
+  db.periodReady()
+  db.settingsReady()
+  const { props } = await DashboardPage()
+  expect(props.worklist.counts.suggested_match).toBe(0)
+  expect(props.suggestedMatches).toEqual([])
+  expect(db.suggestionReads).toEqual([{
+    method: 'GET', prefer: 'count=exact', company_id: 'eq.company', is_business: 'is.null', is_ignored: 'eq.false',
+    or: '(potential_invoice_id.not.is.null,potential_supplier_invoice_id.not.is.null)',
+    select: 'id,date,description,amount,currency,potential_invoice_id,potential_supplier_invoice_id',
+    order: 'date.desc', limit: '5',
+  }])
+})
 
 it.each(['none', 'many', 'error'] as const)('F70 checks for posted activity without counting the ledger (%s)', async posted => {
   const db = setup('empty', posted)

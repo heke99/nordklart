@@ -6,7 +6,7 @@ import DashboardContent from '@/components/dashboard/DashboardContent'
 import { roundOre, sumOre } from '@/lib/money'
 import { dashboardReceivables } from '@/lib/dashboard/receivables'
 import { dashboardAgentIdentity, resolveDashboardAgentIdentity } from '@/lib/dashboard/agent-identity'
-import { getWorklistCounts, listSuggestedMatches } from '@/lib/worklist'
+import { getDashboardWorklist } from '@/lib/worklist'
 import { resolveDashboardWorkspaceState } from '@/lib/dashboard/workspace-state'
 import { generateResultatrapport, createResultKpiContext } from '@/lib/reports/resultatrapport'
 import { stockholmToday, stockholmStartOfMonth } from '@/lib/dates/stockholm'
@@ -54,8 +54,7 @@ export default async function DashboardPage() {
     { data: skatteverketTokenActivity },
     agentProfile,
     { data: postedActivity },
-    worklist,
-    suggestedMatches,
+    { worklist, suggestedMatches },
   ] = await Promise.all([
     dashboardResults(supabase, companyId, today, startOfMonthStr),
     settingsRequest,
@@ -82,8 +81,7 @@ export default async function DashboardPage() {
     supabase.from('journal_entries').select('id').eq('company_id', companyId).eq('status', 'posted').limit(1),
     // Pending-work counts + suggested matches come from lib/worklist — the
     // same source as the sidebar badges, so the numbers can never diverge.
-    getWorklistCounts(supabase, companyId),
-    listSuggestedMatches(supabase, companyId, 5),
+    getDashboardWorklist(supabase, companyId, 5),
   ])
 
   const resolvedAgentIdentity = await resolveDashboardAgentIdentity(

@@ -9,6 +9,7 @@ import {
   countSupplierInvoicesAwaitingApproval,
   countUnbookedTransactions,
   countVerifikatMissingDocument,
+  listSuggestedMatchesWithCount,
 } from './categories'
 
 /**
@@ -24,10 +25,28 @@ export async function getWorklistCounts(
   supabase: SupabaseClient,
   companyId: string,
 ): Promise<WorklistCounts> {
+  const { worklist } = await loadWorklist(supabase, companyId)
+  return worklist
+}
+
+/** Load the dashboard preview alongside all independent head counts. */
+export function getDashboardWorklist(
+  supabase: SupabaseClient,
+  companyId: string,
+  limit: number,
+) {
+  return loadWorklist(supabase, companyId, limit)
+}
+
+async function loadWorklist(
+  supabase: SupabaseClient,
+  companyId: string,
+  previewLimit?: number,
+) {
   const [
     bookTransaction,
     inboxDocument,
-    suggestedMatch,
+    { count: suggestedMatch, matches: suggestedMatches },
     supplierInvoiceApproval,
     verifikatMissingDocument,
     overdueInvoice,
@@ -36,7 +55,9 @@ export async function getWorklistCounts(
   ] = await Promise.all([
     countUnbookedTransactions(supabase, companyId),
     countInboxDocuments(supabase, companyId),
-    countSuggestedMatches(supabase, companyId),
+    previewLimit === undefined
+      ? countSuggestedMatches(supabase, companyId).then(count => ({ count, matches: [] }))
+      : listSuggestedMatchesWithCount(supabase, companyId, previewLimit),
     countSupplierInvoicesAwaitingApproval(supabase, companyId),
     countVerifikatMissingDocument(supabase, companyId),
     countOverdueInvoices(supabase, companyId),
@@ -44,7 +65,7 @@ export async function getWorklistCounts(
     countPendingOperations(supabase, companyId),
   ])
 
-  return {
+  const worklist: WorklistCounts = {
     counts: {
       book_transaction: bookTransaction,
       inbox_document: inboxDocument,
@@ -64,4 +85,5 @@ export async function getWorklistCounts(
       deadlineAction +
       pendingOperations,
   }
+  return { worklist, suggestedMatches }
 }
