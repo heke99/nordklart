@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med f0b0481f
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 och Å4 i PR 31. Stopp för prisvalutor med oförenlig beloppsskala och glapp eller överlapp i K2:s flerårsöversikt. Banksaldot kräver fullständiga SEK-uppgifter och bokförda transaktioner med ogiltiga belopp stoppas före import. F70 delar period och kontoplan inom sidladdningen. 0 av tolv byten klarade tre sekunder. F09 och F17 gav 90 korrekta hälsosvar och sex korrekta SIE-filer.
+
 ## 2026-12-31 — omprov till och med ee177081
 
 311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
