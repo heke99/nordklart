@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med ee177081
+
+F70 i PR 31. Bolagsbyte gör fyra anrop i stället för sex. Menyn kan laddas medan kundlistan hämtas och startsidan slipper en extra summering samt visar 0 kr för tomma månader. Sex avbrottsprov godkända. Tolv korrekta byten men inget inom tre sekunder. F17 gav 252 korrekta registerläsningar och sex korrekta SIE-filer. F09 gav 90 korrekta svar men P95 före byte var 666 ms.
+
 ## 2026-12-31 — omprov till och med b96b33d3
 
 F17 i PR 31. Migrering 587 låter PostgreSQL återanvända bolagslistan vid läsning av verifikationsrader. 300 381 oförändrade rader. Median för SIE vid blandad last 6 441 ms mot tidigare 12 116 ms. F70 delar medlemsläsningen inom en sidladdning. Inget av tolv byten klarade tre sekunder i det separata databasprovet. F09 gav 90 korrekta hälsosvar men överskred tidsmålet före byten.
