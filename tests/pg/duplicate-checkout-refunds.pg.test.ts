@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST } from '@/app/api/stripe/webhook/route'
+import replay from './stripe-checkout-replay.json'
 import { seedCompany } from './fixtures'
 import { getPool, withServiceRole } from './setup'
 
@@ -138,9 +139,10 @@ function localService() {
   })
 }
 
-function delivery(type: string, object: object, second: number) {
+const deliveryEpoch = 1782900000
+function delivery(type: string, object: object, second: number, apiVersion?: string) {
   const id = 'evt_' + randomUUID()
-  const body = JSON.stringify({ id, type, object: 'event', created: 1782900000 + second, livemode: false, data: { object } })
+  const body = JSON.stringify({ id, type, object: 'event', created: deliveryEpoch + second, api_version: apiVersion, livemode: false, data: { object } })
   const send = () => {
     const now = Math.floor(Date.now() / 1000)
     const signature = createHmac('sha256', 'whsec_local_test').update(`${now}.${body}`).digest('hex')
@@ -169,6 +171,57 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
+  })
+
+  // Six redacted sandbox events, newest first. Identifiers are rebound to
+  // the local orders, signatures are local, and the expiry is simulated.
+  it('replays two Dahlia payments and one refund newest first, then retries the early credits', async () => {
+    const { reserve, access, companyId } = await customer()
+    const first = await reserve()
+    await first.expire()
+    const second = await reserve()
+    const refund = 're_' + randomUUID()
+    const deliveries = replay.map(({ type, created, api_version, payment, fields, livemode }) => {
+      expect(livemode).toBe(false)
+      const order = payment === 'first' ? first : second
+      const { kind, ...amounts } = fields
+      const identifiers = fields.object === 'checkout.session' ? {
+        id: order.object.id, customer: order.object.customer, client_reference_id: order.id,
+        metadata: { ...order.object.metadata, nordklart_checkout_kind: kind },
+      } : fields.object === 'refund' ? { id: refund, charge: order.charge } : { id: order.charge }
+      return delivery(type, { ...amounts, ...identifiers, payment_intent: order.intent }, created - deliveryEpoch, api_version)
+    })
+    expect(deliveries).toHaveLength(6)
+    const credits = deliveries.slice(0, 4)
+    for (const credit of credits) {
+      expect((await credit.send()).status).toBe(500)
+      expect(await credit.record()).toMatchObject({ processing_error: 'STRIPE_PURCHASE_NOT_READY' })
+    }
+    expect((await access()).allowed).toBe(false)
+    const [, , , , paid, late] = deliveries
+    expect((await paid.send()).status).toBe(200)
+    const active = await access()
+    expect(active.allowed).toBe(true)
+    expect((await late.send()).status).toBe(500)
+    expect(await late.record()).toMatchObject({ processing_error: 'STRIPE_PAID_CHECKOUT_WITHOUT_PURCHASE' })
+    for (const credit of credits) {
+      expect((await credit.send()).status).toBe(200)
+      expect(await credit.record()).toEqual({ status: 'processed', processing_error: null, attempt_count: 2 })
+      expect(await (await credit.send()).json()).toEqual({ received: true, duplicate: true })
+      expect(await access()).toEqual(active)
+    }
+    expect(await (await paid.send()).json()).toEqual({ received: true, duplicate: true })
+    expect(await first.balance()).toEqual({ intent: first.intent, paid: 249500, refunded: 249500, net: 0 })
+    expect(await second.balance()).toEqual({ intent: second.intent, paid: 249500, refunded: 0, net: 249500 })
+    // A paid checkout with no entitlement of its own stays flagged for
+    // review. Redelivery cannot move the surviving purchase to its intent.
+    expect((await late.send()).status).toBe(500)
+    expect(await late.record()).toMatchObject({ status: 'failed', attempt_count: 2,
+      processing_error: 'STRIPE_PAID_CHECKOUT_WITHOUT_PURCHASE' })
+    expect(await access()).toEqual(active)
+    expect((await getPool().query(
+      'select id,stripe_payment_intent_id from one_time_purchases where company_id=$1', [companyId])).rows)
+      .toEqual([{ id: active.purchase_id, stripe_payment_intent_id: second.intent }])
   })
 
   it.each(['012', '021', '102', '120', '201', '210'])('reconciles a failed full refund in delivery order %s', async order => {
@@ -209,6 +262,48 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
     const receipts = await getPool().query(`select source_id from billing_events
       where company_id=$1 and event_type='stripe.checkout.completed'`, [companyId])
     expect(receipts.rows).toEqual([{ source_id: original.id }])
+  })
+
+  it.each([
+    { extra: true, first: 100000 }, { extra: true, first: 311875 },
+    { extra: false, first: 100000 }, { extra: false, first: 300000 },
+  ])('keeps a later full charge credit after a delayed failure, extra=$extra first=$first', async ({ extra, first }) => {
+    const { reserve, access } = await customer()
+    const original = await reserve()
+    await original.expire()
+    const retained = await reserve(9500)
+    expect((await delivery('checkout.session.completed', retained.object, 2).send()).status).toBe(200)
+    const active = await access()
+    const late = delivery('checkout.session.async_payment_succeeded', original.object, 1)
+    expect((await late.send()).status).toBe(500)
+    const target = extra ? original : retained
+    // The creation time of a Charge or Refund is not the event time. The
+    // newer aggregate covers a replacement refund whose own event is late.
+    const charge = { id: target.charge, object: 'charge', amount: target.gross, amount_captured: target.gross,
+      currency: 'sek', payment_intent: target.intent, created: 1782900001, status: 'succeeded', paid: true }
+    const refund = { id: 're_' + randomUUID(), object: 'refund', amount: first, charge: target.charge,
+      currency: 'sek', payment_intent: target.intent, created: 1782900010, status: 'succeeded', reason: 'duplicate' }
+    const failure = delivery('refund.failed', { ...refund, status: 'failed',
+      failure_reason: 'declined', failure_balance_transaction: 'txn_' + randomUUID() }, 20)
+    const total = delivery('charge.refunded', { ...charge, amount_refunded: target.gross, refunded: true }, 31)
+    const check = async () => {
+      expect(await target.balance()).toEqual({ intent: target.intent, paid: target.gross, refunded: target.gross, net: 0 })
+      if (extra) expect(await access()).toEqual(active)
+      else expect((await access()).allowed).toBe(false)
+      expect((await (extra ? retained : original).balance()).refunded).toBe(0)
+    }
+    const credit = delivery('refund.created', refund, 10)
+    expect((await credit.send()).status).toBe(extra && first < target.gross ? 500 : 200)
+    expect((await total.send()).status).toBe(200)
+    await check()
+    expect((await failure.send()).status).toBe(extra ? 500 : 200)
+    await check()
+    expect((await total.send()).status).toBe(200)
+    expect((await late.send()).status).toBe(500)
+    await check()
+    const replacement = { ...refund, id: 're_' + randomUUID(), amount: target.gross, created: 1782900030 }
+    expect((await delivery('refund.created', replacement, 30).send()).status).toBe(200)
+    await check()
   })
 
   it('retries a committed checkout and an early refund without reviving access on late success', async () => {
@@ -315,6 +410,49 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
 })
 
 describe('KÖP-6 / two distinct payments for one year', () => {
+  it.each([
+    { time: 4, expected: 0 },
+    { time: 5, expected: 200000 },
+  ])('does not infer a replacement credit from a same-second charge total, minute $time', async ({ time, expected }) => {
+    const { reserve, access } = await customer()
+    const charged = await reserve(9500)
+    const { purchase_id } = await charged.pay()
+    const ref = 're_' + randomUUID()
+    await charged.refund(300000, 1, ref, 'succeeded', 'refund.created')
+    await charged.refund(200000, time, null)
+    await charged.refund(300000, 4, ref, 'failed', 'refund.failed')
+    expect((await charged.balance()).refunded).toBe(expected)
+    expect(await access()).toEqual({ allowed: true, purchase_id })
+  })
+
+  it('deducts a different confirmed reversal from the later total even on delayed failure', async () => {
+    const { reserve } = await customer()
+    const paid = await reserve(9500)
+    await paid.pay()
+    const earlier = 're_' + randomUUID()
+    const later = 're_' + randomUUID()
+    await paid.refund(50000, 1, earlier, 'succeeded', 'refund.created')
+    await paid.refund(100000, 4, later, 'succeeded', 'refund.created')
+    await paid.refund(300000, 5, null)
+    await paid.refund(100000, 6, later, 'failed', 'refund.failed')
+    expect((await paid.balance()).refunded).toBe(200000)
+    await paid.refund(50000, 2, earlier, 'failed', 'refund.failed')
+    expect((await paid.balance()).refunded).toBe(200000)
+  })
+
+  it('uses the corrected partial total when the original success arrives last', async () => {
+    const { reserve, access } = await customer()
+    const paid = await reserve(9500)
+    const { purchase_id } = await paid.pay()
+    const ref = 're_' + randomUUID()
+    await paid.refund(300000, 2, null)
+    await paid.refund(300000, 3, ref, 'failed', 'refund.failed')
+    await paid.refund(200000, 5, null)
+    await paid.refund(300000, 1, ref, 'succeeded', 'refund.created')
+    expect((await paid.balance()).refunded).toBe(200000)
+    expect(await access()).toEqual({ allowed: true, purchase_id })
+  })
+
   it.each([
     '120', '201', '210',
     // Include a repeated success with a later timestamp, in all 24 orders.

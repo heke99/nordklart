@@ -202,6 +202,15 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
       ['previous', 'groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår'],
       ['penultimate', 'groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan'],
     ] as const) {
+      // BFNAR 2006:11, 12A b. Before eliminations, group assets
+      // include the parent's full balance. The separate ABL figures and
+      // the net method (12 b) can legitimately be lower.
+      const parentBalance = i[companyYear]?.balance
+      const groupBalance = i[sizeYear]?.balance
+      if (i.groupConsolidated === false && parentBalance != null && groupBalance != null && groupBalance < parentBalance) {
+        missing.push(`Koncernens balansomslutning före eliminering för ${label} är lägre än moderföretagets. Kontrollera beloppen och vald metod.`)
+        i[sizeYear] = { ...i[sizeYear], balance: undefined }
+      }
       const sizeCount = i[sizeYear]?.employees
       const auditCount = i[auditYear]?.employees
       // Even two matching entries can omit the parent. Check the same

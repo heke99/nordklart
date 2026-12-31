@@ -200,6 +200,27 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
     expect(check()).toBe(false)
   })
 
+  it('Å3 saves disputed gross assets for correction but blocks finalization and preserves the audit warning', async () => {
+    const own = { ...limit, balance: 48_000_001 }
+    const gross = { ...own, employees: 51 }
+    const net = { ...gross, balance: 40_000_000 }
+    const answers = {
+      ...first, ...parent, history: 'established', previous: own, penultimate: own,
+      groupConsolidated: false, groupPrevious: { ...gross, balance: 48_000_000 }, groupPenultimate: gross,
+      auditGroupPrevious: net, auditGroupPenultimate: net,
+    }
+    const response = await post({ report_framework: 'k2', framework_assessment: answers }, year, false, 2)
+    expect(response.status).toBe(200)
+    const { data } = await response.json()
+    expect(data.framework_assessment).toEqual(answers)
+    const report = validData()
+    report.framework_assessment = data.framework_assessment
+    const state = { period_closed: true, ledger_locked: true, closing_entry_id: 'closed' }
+    const issues = runAnnualReportPreflight(report, state).issues
+    expect(issues).toContainEqual(expect.objectContaining({ code: 'AUDIT_REPORT_EXTERNAL', severity: 'warning' }))
+    expect(issues).toContainEqual(expect.objectContaining({ code: 'FRAMEWORK_ASSESSMENT_REQUIRED', severity: 'blocking' }))
+  })
+
   it('rejects first year with a linked earlier period', async () => {
     const response = await post({ report_framework: 'k2', framework_assessment: first }, { ...year, previous_period_id: 'prior' })
     expect(response.status).toBe(422)

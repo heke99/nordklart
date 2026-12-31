@@ -2926,6 +2926,11 @@
       "file": "20261231003500_reconcile_failed_refund_order.sql",
       "version": "20261231003500",
       "sha256": "da290b4252a5c77fe29f148fccba634f44f21129495c5264a9bffcb0ae4ae4fb"
+    },
+    {
+      "file": "20261231005500_preserve_later_charge_refund.sql",
+      "version": "20261231005500",
+      "sha256": "c043d77512cfd02f5722dc735adf5f161cb20df7bf16847f4956d7f2adb32b77"
     }
   ]
 }

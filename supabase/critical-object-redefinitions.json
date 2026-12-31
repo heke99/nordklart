@@ -154,8 +154,8 @@
       "last": "20260715140000_stripe_incomplete_no_access.sql"
     },
     "stripe_apply_one_time_purchase_event": {
-      "definitions": 7,
-      "last": "20261231003500_reconcile_failed_refund_order.sql"
+      "definitions": 8,
+      "last": "20261231005500_preserve_later_charge_refund.sql"
     },
     "write_audit_log": {
       "definitions": 5,

@@ -54,6 +54,18 @@ describe('ÅRL 1:3 and ABL 9:1', () => {
     expect(run({}).auditRequired).toBe(false)
     expect(run({ ...newBusiness, regulatedMarket: true })).toMatchObject({ size: 'large', status: 'ineligible' })
   })
+  it('Å3 compares the already annualised turnover once for the 18-month first year in BFNAR 2006:11 p. 5', () => {
+    // The form requests twelve-month figures. BFN's example converts
+    // SEK 120m for 18 months to exactly SEK 80m for the size comparison.
+    const previous = { ...higher, employees: 51, turnover: 80_000_001 }
+    const assess = (firstYearTurnover: number) => run({
+      ...medium, buildingRevenuePercent: 0, previous,
+      penultimate: { ...previous, turnover: firstYearTurnover * 12 / 18 },
+    })
+    expect(assess(120_000_000)).toMatchObject({ status: 'eligible', size: 'small', auditRequired: true })
+    expect(assess(120_000_000.01)).toMatchObject({ status: 'ineligible', size: 'large', auditRequired: true })
+  })
+
   it('does not silently substitute zero for missing prior years', () => {
     expect(run(newBusiness)).toMatchObject({ status: 'eligible', size: 'small' })
     expect(run({ history: 'second', penultimate: null }).status).toBe('eligible')
@@ -272,5 +284,39 @@ describe('Å3 — reconcile parent and group employee counts for each comparison
     expect(run({ ...input, groupPrevious: null, auditGroupPrevious: small })).toMatchObject({
       status: 'missing', auditRequired: null,
     })
+  })
+})
+
+describe('Å3 — group assets before eliminations (BFNAR 2006:11, 12A b)', () => {
+  const own = { ...lower, balance: 48_000_000.01 }
+  const gross = { ...own, employees: 51 }
+  const net = { ...gross, balance: 40_000_000 }
+  const input = {
+    ...parent, previous: own, penultimate: own, groupConsolidated: false,
+    groupPrevious: gross, groupPenultimate: gross, auditGroupPrevious: net, auditGroupPenultimate: net,
+  }
+
+  it.each([
+    ['2025-07-01', '2026-12-31', 'previous', 'groupPrevious', 'föregående räkenskapsår'],
+    ['2026-02-01', '2027-01-31', 'new', 'groupPenultimate', 'året dessförinnan'],
+  ] as const)('checks the uneliminated balance for %s to %s (%s)', (periodStart, periodEnd, version, year, description) => {
+    const valid = { ...input, periodStart, periodEnd }
+    const invalid = { ...valid, [year]: { ...gross, balance: 48_000_000 } }
+    const decision = run(invalid)
+    expect(decision).toMatchObject({ status: 'missing', version, groupSize: null, auditRequired: true })
+    expect(decision.missing.join(' ')).toContain(description)
+    expect(decision.missing.join(' ')).toContain('balansomslutning före eliminering')
+    expect(invalid[year].balance).toBe(48_000_000)
+    expect(run(valid)).toMatchObject({ status: 'ineligible', groupSize: 'large', auditRequired: true })
+    expect(run({ ...valid, groupConsolidated: true, groupPrevious: net, groupPenultimate: net })).toMatchObject({
+      status: 'eligible', groupSize: 'small', auditRequired: true,
+    })
+  })
+
+  it('retains the independent employee and turnover grounds even if the group assets are disputed', () => {
+    const other = { ...gross, balance: 48_000_000, turnover: 96_000_000.01 }
+    const decision = run({ ...input, groupPrevious: other, groupPenultimate: other })
+    expect(decision).toMatchObject({ status: 'ineligible', groupSize: 'large', auditRequired: true })
+    expect(decision.missing.filter(reason => reason.includes('balansomslutning före eliminering'))).toHaveLength(2)
   })
 })
