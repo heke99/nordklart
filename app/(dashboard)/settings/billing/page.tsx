@@ -89,18 +89,43 @@ const grantLabel = (grantType: string) => {
   return 'Särskild åtkomst'
 }
 
-const billingEventLabel = (eventType: string) => {
-  const labels: Record<string, string> = {
-    checkout_session_completed: 'Betalning bekräftad',
-    'stripe.checkout.base_replacement_review': 'Abonnemangsköp markerat för avstämning',
-    customer_subscription_created: 'Abonnemang startat',
-    customer_subscription_updated: 'Abonnemang uppdaterat',
-    customer_subscription_deleted: 'Abonnemang avslutat',
-    invoice_paid: 'Faktura betald',
-    invoice_payment_failed: 'Fakturabetalning misslyckades',
-    one_time_purchase_paid: 'Engångsköp betalt',
-  }
-  return labels[eventType] ?? 'Betalningshändelse'
+// billing_events mixes earlier internal names, normalized subscription
+// and invoice statuses and original provider events. A notification in this
+// timeline does not determine the current refund balance or access rights.
+const billingEventLabels: Record<string, string> = {
+  checkout_session_completed: 'Betalning bekräftad',
+  customer_subscription_created: 'Abonnemang startat',
+  customer_subscription_updated: 'Abonnemang uppdaterat',
+  customer_subscription_deleted: 'Abonnemang avslutat',
+  invoice_paid: 'Faktura betald',
+  invoice_payment_failed: 'Fakturabetalning misslyckades',
+  one_time_purchase_paid: 'Engångsköp betalt',
+  'stripe.checkout.base_replacement_review': 'Abonnemangsköp markerat för avstämning',
+  'stripe.checkout.completed': 'Beställning registrerad',
+  'stripe.checkout.expired': 'Betalningslänk utgången',
+  'checkout.session.completed': 'Kassans status uppdaterad',
+  'checkout.session.async_payment_failed': 'Fördröjd betalning misslyckades',
+  'checkout.session.async_payment_succeeded': 'Fördröjd betalning bekräftad',
+  'refund.created': 'Återbetalning skapad',
+  'refund.updated': 'Återbetalning uppdaterad',
+  'refund.failed': 'Återbetalning misslyckades',
+  'charge.refund.updated': 'Återbetalning uppdaterad',
+  'charge.refunded': 'Besked om återbetalning',
+  'charge.dispute.created': 'Betalningstvist öppnad',
+  'charge.dispute.closed': 'Betalningstvist avslutad',
+  'stripe.invoice.draft': 'Fakturautkast',
+  'stripe.invoice.open': 'Öppen faktura',
+  'stripe.invoice.paid': 'Faktura betald',
+  'stripe.invoice.payment_failed': 'Fakturabetalning misslyckades',
+  'stripe.invoice.void': 'Faktura makulerad',
+  'stripe.invoice.uncollectible': 'Faktura markerad som osäker fordran',
+  'stripe.invoice.updated': 'Faktura uppdaterad',
+  'stripe.subscription.trialing': 'Provperiod pågår',
+  'stripe.subscription.active': 'Aktivt abonnemang',
+  'stripe.subscription.past_due': 'Förfallen abonnemangsbetalning',
+  'stripe.subscription.paused': 'Abonnemang pausat',
+  'stripe.subscription.cancelled': 'Abonnemang avslutat',
+  'stripe.subscription.expired': 'Abonnemang utgånget',
 }
 
 type CheckoutReturn = {
@@ -242,7 +267,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const { purchased, reserved, now } = purchaseSnapshot(purchases)
   const unavailable = Boolean(purchasesRes.error || periodsRes.error || purchasesRes.count !== purchases.length)
   const periods = (periodsRes.data ?? []) as PeriodRow[]
-  const events = (eventsRes.data ?? []) as BillingEventRow[]
+  const events = eventsRes.error ? null : eventsRes.data as BillingEventRow[] | null
   const bankgiro = ((bankgiroRes.data ?? []) as BankgiroRow[])[0] ?? null
   const plans = (plansRes.data ?? []) as PlanRow[]
   const products = (productsRes.data ?? []) as ProductRow[]
@@ -526,7 +551,31 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
 
       <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Fakturor och moms</h2></div><div className="mt-4 space-y-3">{invoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background/60 p-4"><div><p className="font-medium">{invoice.status === 'draft' ? 'Utkast' : `Fakturadatum ${date(invoice.invoice_date)}`}</p><p className="mt-1 text-xs text-muted-foreground">Exkl. moms {invoice.amount_excl_vat === null ? '–' : money(invoice.amount_excl_vat, invoice.currency)} · Moms {invoice.tax_amount === null ? '–' : money(invoice.tax_amount, invoice.currency)} · Inkl. moms {invoice.amount_incl_vat === null ? '–' : money(invoice.amount_incl_vat, invoice.currency)}</p></div><div className="flex gap-2">{invoice.hosted_invoice_url ? <Button size="sm" variant="outline" asChild><a href={invoice.hosted_invoice_url} target="_blank" rel="noreferrer">Visa</a></Button> : null}{invoice.invoice_pdf_url ? <Button size="sm" variant="outline" asChild><a href={invoice.invoice_pdf_url} target="_blank" rel="noreferrer">PDF</a></Button> : null}</div></div>)}{invoicesRes.error ? <p role="alert">Fakturorna kunde inte hämtas. Ladda om sidan.</p> : invoices.length === 0 ? <p className="text-sm text-muted-foreground">Inga fakturor ännu.</p> : null}</div></section>
 
-      <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><CircleAlert className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Senaste betalningshändelser</h2></div><div className="mt-4 space-y-3">{events.map((event) => <div key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background/60 p-4"><div><span className="text-sm font-medium">{billingEventLabel(event.event_type)}</span><p className="mt-1 text-xs text-muted-foreground">{date(event.created_at)}</p></div><span className="text-sm font-medium">{event.amount_excl_vat === null ? '–' : money(event.amount_excl_vat, event.currency)}</span></div>)}{events.length === 0 ? <p className="text-sm text-muted-foreground">Inga betalningshändelser ännu.</p> : null}</div></section>
+      <section className="rounded-3xl border bg-card p-5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <CircleAlert className="h-5 w-5 text-primary" />
+          <h2 className="text-xl font-semibold">Senaste betalningshändelser</h2>
+        </div>
+        <div className="mt-4 space-y-3">
+          {!events ? (
+            <p role="alert">Betalningshändelserna kunde inte hämtas. Ladda om sidan.</p>
+          ) : events.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Inga betalningshändelser ännu.</p>
+          ) : events.map(event => (
+            <div key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background/60 p-4">
+              <div>
+                <span className="text-sm font-medium">
+                  {Object.hasOwn(billingEventLabels, event.event_type) ? billingEventLabels[event.event_type] : 'Betalningshändelse'}
+                </span>
+                <p className="mt-1 text-xs text-muted-foreground">Registrerad {date(event.created_at)}</p>
+              </div>
+              <span className="text-sm font-medium">
+                {event.amount_excl_vat === null ? '–' : money(event.amount_excl_vat, event.currency) + ' exkl. moms'}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

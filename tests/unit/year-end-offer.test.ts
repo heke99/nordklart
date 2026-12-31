@@ -99,6 +99,17 @@ it.each([
   expect(history(row)).not.toMatch(/>Aktiv<|Öppna bokslut/)
 })
 
+it.each([
+  ['stripe_dispute_open', 'Pågående betalningstvist'],
+  ['stripe_dispute_lost', 'Avslutad betalningstvist'],
+])('KÖP-6 distinguishes %s from an ordinary cancellation and from a refund', (revocation_reason, message) => {
+  const html = history({ ...paid, status: 'cancelled', access_revoked_at: '2026-01-10T00:00:00Z', revocation_reason })
+  expect(html).toContain(message)
+  expect(html).toContain('Åtkomst återkallad')
+  expect(html).not.toMatch(/Återbetald|Öppna bokslut|>Aktiv<|>Avbruten</)
+  expect(history({ ...paid, revocation_reason: null })).toContain('Öppna bokslut')
+})
+
 it('KÖP-6 shows a reversed payment for review without offering another checkout or claiming a refund', () => {
   const review = { ...paid, status: 'cancelled', access_revoked_at: '2026-01-01T10:00:00Z', revocation_reason: 'stripe_repurchase_review' }
   const html = history(review)

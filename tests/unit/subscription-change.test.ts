@@ -38,13 +38,19 @@ let tables: Record<string, Row[]>
 let submitted: URLSearchParams
 let expectedAddonRows: number | undefined
 let checkoutReadError = false
+let eventRead: 'ok' | 'error' | 'missing' = 'ok'
 const db = {
   auth: { getUser: async () => ({ data: { user } }) },
   from(table: string) {
     beforeRead(table)
     let rows = tables[table] ?? []
     let selected = ''
-    const result = () => ({ data: rows, count: table === 'company_subscription_items' ? expectedAddonRows ?? rows.length : rows.length, error: null })
+    const result = () => {
+      if (table === 'billing_events' && eventRead !== 'ok') {
+        return { data: null, error: eventRead === 'error' ? { message: 'Unavailable' } : null }
+      }
+      return { data: rows, count: table === 'company_subscription_items' ? expectedAddonRows ?? rows.length : rows.length, error: null }
+    }
     return {
       select(columns: string) { selected = columns; return this }, not() { return this },
       order(key: string, options: { ascending: boolean }) {
@@ -119,6 +125,7 @@ beforeEach(() => {
   cancelReplies.clear()
   expectedAddonRows = undefined
   checkoutReadError = false
+  eventRead = 'ok'
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (new URL(url).pathname === '/v1/prices/new_price') {
       const row = tables.platform_plan_versions[1]
@@ -803,4 +810,54 @@ it('Å1 rereads an old cancellation after the same link was used, paid and refun
   expect(await visit()).toContain('Betalningen är registrerad')
   row.refunded_minor = 100
   expect(await visit()).toContain('Hela beloppet har återbetalats')
+})
+
+// These are the stored billing_events names, not necessarily the original
+// webhook names. In particular an invoice can remain open after a failed attempt.
+const billingEvent = (event_type: string) => ({
+  id: event_type, company_id: 'company', event_type, created_at: requestedAt, amount_excl_vat: null, currency: 'SEK',
+})
+const eventList = async () => (await customerView()).split('Senaste betalningshändelser')[1]
+
+it.each([
+  ['refund.created', 'Återbetalning skapad'],
+  ['refund.updated', 'Återbetalning uppdaterad'],
+  ['charge.refund.updated', 'Återbetalning uppdaterad'],
+  ['refund.failed', 'Återbetalning misslyckades'],
+  ['charge.refunded', 'Besked om återbetalning'],
+  ['charge.dispute.created', 'Betalningstvist öppnad'],
+  ['charge.dispute.closed', 'Betalningstvist avslutad'],
+  ['checkout.session.completed', 'Kassans status uppdaterad'],
+  ['checkout.session.async_payment_failed', 'Fördröjd betalning misslyckades'],
+  ['checkout.session.async_payment_succeeded', 'Fördröjd betalning bekräftad'],
+  ['stripe.checkout.completed', 'Beställning registrerad'],
+  ['stripe.checkout.expired', 'Betalningslänk utgången'],
+  ['stripe.invoice.paid', 'Faktura betald'],
+  ['stripe.invoice.payment_failed', 'Fakturabetalning misslyckades'],
+  ['stripe.invoice.open', 'Öppen faktura'],
+  ['stripe.subscription.past_due', 'Förfallen abonnemangsbetalning'],
+  ['invoice_paid', 'Faktura betald'],
+  ['unknown', 'Betalningshändelse'],
+])('Å1 shows the stored event %s without inferring another outcome', async (name, expected) => {
+  tables.billing_events = [billingEvent(name)]
+  const list = await eventList()
+  expect(list).toContain(expected)
+  expect(list).not.toMatch(/tvisten vanns|tvisten förlorades|Hela beloppet|Återbetald|Åtkomst återkallad/i)
+  if (name === 'stripe.invoice.open') expect(list).not.toContain('misslyckades')
+})
+
+it.each(['error', 'missing', 'ok'] as const)('Å1 distinguishes unreadable billing history from an empty list (%s)', async outcome => {
+  eventRead = outcome
+  tables.billing_events = [{ ...billingEvent('refund.failed'), company_id: 'other' }]
+  const list = await eventList()
+  expect(list.includes('Betalningshändelserna kunde inte hämtas')).toBe(outcome !== 'ok')
+  expect(list.includes('Inga betalningshändelser ännu')).toBe(outcome === 'ok')
+  expect(list).not.toContain('Återbetalning misslyckades')
+})
+
+it('Å1 labels a stored net amount and leaves events without amounts unpriced', async () => {
+  tables.billing_events = [{ ...billingEvent('stripe.checkout.completed'), amount_excl_vat: 100.02 }, billingEvent('refund.updated')]
+  const list = await eventList()
+  expect(list).toContain('100,02 kr exkl. moms')
+  expect(list).not.toContain('0,00 kr')
 })
