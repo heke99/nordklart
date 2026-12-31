@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 011abc4a
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Migrering 597 samlar sju aktivitetskontroller på startsidan i en fråga med reservväg. Företagsbyten, kundlistor och SIE-filer omprovade med samtidig bokföring. Externa slutprov kvarstår.
+
 ## 2026-12-31 — omprov till och med 5fe99fdb
 
 313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
