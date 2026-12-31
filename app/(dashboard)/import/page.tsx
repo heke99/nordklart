@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
@@ -99,6 +99,7 @@ const BANK_STEP_LABELS: Record<BankFileStep, string> = {
 }
 
 function BankFileImportWizard() {
+  const locale = useLocale() === 'en' ? 'en' : 'sv'
   const { toast } = useToast()
   const tTx = useTranslations('transactions')
   const { company } = useCompany()
@@ -254,7 +255,7 @@ function BankFileImportWizard() {
       const data = await res.json()
 
       if (!res.ok) {
-        setBankError(data.error || 'Importen misslyckades')
+        setBankError(getErrorMessage(data, { locale, statusCode: res.status }))
         return
       }
 
@@ -265,12 +266,14 @@ function BankFileImportWizard() {
         title: 'Import genomförd',
         description: `${data.data.imported} transaktioner importerades`,
       })
-    } catch (err) {
-      setBankError(err instanceof Error ? err.message : 'Importen misslyckades')
+    } catch {
+      setBankError(locale === 'en'
+        ? 'Could not confirm the import. Check your transactions before retrying.'
+        : 'Importen kunde inte bekräftas. Kontrollera transaktionerna innan du försöker igen.')
     } finally {
       setBankIsLoading(false)
     }
-  }, [parseResult, columnMapping, fileHash, toast])
+  }, [parseResult, columnMapping, fileHash, locale, toast])
 
   const handleNewImport = () => {
     setBankStep('upload')
@@ -370,6 +373,7 @@ function BankFileImportWizard() {
           parseResult={parseResult}
           onExecute={handleExecuteImport}
           onBack={() => {
+            setBankError(null)
             if (parseResult.format === 'generic_csv') {
               setBankStep('column_mapping')
             } else {
@@ -378,6 +382,10 @@ function BankFileImportWizard() {
           }}
           isLoading={bankIsLoading}
         />
+      )}
+
+      {bankStep === 'confirm' && bankError && (
+        <p role="alert" className="text-sm text-destructive">{bankError}</p>
       )}
 
       {bankStep === 'result' && ingestResult && (
