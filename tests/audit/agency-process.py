@@ -54,3 +54,21 @@ def verify(series, modes, mixed, run=165):
 verify("process", "ABBAABBA", True)
 verify("kodning", "ABBA", False)
 verify("bolagsdata", "ABBAABBA", True, 167)
+
+
+def verify_connection_limit():
+    app, remote = [rows("anslutningar", kind, 167) for kind in ("app", "styrning")]
+    assert len(app) == len(remote) == 48
+    for i, (local, control) in enumerate(zip(app, remote)):
+        phase, offset = divmod(i, 6)
+        assert int(local["fas"]) == phase and local["variant"] == "ABBAABBA"[phase]
+        assert int(control["steg"]) == phase * 2 + int(offset > 0)
+        assert local["lista"] == control["lista"]
+        total = 50 if offset else 250
+        assert int(local["antal"]) == int(control["antal"]) == total
+        passed = 217 if (phase, offset) == (4, 0) else total
+        assert int(local["godkända"]) == int(control["godkända"]) == passed
+    print("anslutningar", sum(int(r["godkända"]) for r in app), "av 4000")
+
+
+verify_connection_limit()

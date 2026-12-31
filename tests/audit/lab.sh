@@ -2,6 +2,12 @@
 # Run in a clean shell without real service credentials. This creates a new, private lab only.
 set -euo pipefail
 umask 077
+# The peak run shares this temporary cluster between Auth and PostgREST.
+case ${AUDIT_PEAK_LAB:-0} in
+  0) connections=175 ;;
+  1) connections=320 ;;
+  *) echo 'AUDIT_PEAK_LAB must be 0 or 1' >&2; exit 2 ;;
+esac
 unset PGSERVICE PGSERVICEFILE PGHOSTADDR
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -31,7 +37,7 @@ export GOTRUE_DB_MIGRATIONS_PATH="$AUTH_MIGRATIONS"
 # Refuse to attach to an existing lab.
 node -e 'for(const port of [3420,58431,58433,58434,58435,58436,58437]) require("node:net").createServer().listen(port,"127.0.0.1",function(){this.close()})'
 initdb -U postgres -D "$lab/pg" --auth-host=scram-sha-256 --auth-local=trust --pwfile=<(echo "$PGPASS") -E UTF8 --locale=C.UTF-8
-pg_ctl -D "$lab/pg" -o "-h 127.0.0.1 -p 58433 -k $lab -c shared_preload_libraries=pg_cron -c cron.launch_active_jobs=off -c wal_level=logical -c jit=off -c max_connections=175" -l "$lab/pg.log" start
+pg_ctl -D "$lab/pg" -o "-h 127.0.0.1 -p 58433 -k $lab -c shared_preload_libraries=pg_cron -c cron.launch_active_jobs=off -c wal_level=logical -c jit=off -c max_connections=$connections" -l "$lab/pg.log" start
 processes=()
 cleanup(){
   for pid in "${processes[@]}"; do kill "$pid" 2>/dev/null || true; done
