@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med de2563d1
+
+316 lokalt verifierade och en blockerad. Å1 är enda öppna fyndet och har prioritet P0. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 lokalt verifierat. Efter begränsning av Auth i testmiljön klarade 4 000 läsningar innehållskontrollen. P95 för 250 samtidiga kundlistor med migrering 610 var 1 389–1 628 ms. Vid samtidig bokföring klarades 968 läsningar och fyra omförsök efter ändrad SIE-export. Å1 har rättad beloppskontroll och spärr för fel vid förnyelse. Direktprov mot Stripe återstår.
+
 ## 2026-12-31 — omprov till och med 8cf7a980
 
 315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

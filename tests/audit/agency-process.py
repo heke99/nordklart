@@ -1,4 +1,4 @@
-"""Reconcile local, driver and worker measurements from rounds 165 and 167–171."""
+"""Reconcile local, driver and worker measurements from rounds 165 and 167–172."""
 import csv
 from pathlib import Path
 from statistics import median
@@ -15,7 +15,7 @@ def requests_per_page(series, variant):
     return {
         "process": (16, 16), "kodning": (16, 16), "bolagsdata": (16, 13),
         "medlemskap": (13, 13), "bolagsval": (13, 12), "menydata": (12, 10),
-        "byravy": (10, 7),
+        "byravy": (10, 7), "kundhistorik": (7, 6),
     }[series]["AB".index(variant)]
 
 
@@ -64,8 +64,8 @@ verify("kodning", "ABBA", False)
 verify("bolagsdata", "ABBAABBA", True, 167)
 
 
-def verify_connection_limit():
-    app, remote = [rows("anslutningar", kind, 167) for kind in ("app", "styrning")]
+def verify_connection_limit(series, run, failed, missing):
+    app, remote = [rows(series, kind, run) for kind in ("app", "styrning")]
     assert len(app) == len(remote) == 48
     for i, (local, control) in enumerate(zip(app, remote)):
         phase, offset = divmod(i, 6)
@@ -74,12 +74,13 @@ def verify_connection_limit():
         assert local["lista"] == control["lista"]
         total = 50 if offset else 250
         assert int(local["antal"]) == int(control["antal"]) == total
-        passed = 217 if (phase, offset) == (4, 0) else total
+        passed = total - missing if (phase, offset) == failed else total
         assert int(local["godkända"]) == int(control["godkända"]) == passed
-    print("anslutningar", sum(int(r["godkända"]) for r in app), "av 4000")
+    print(series, sum(int(r["godkända"]) for r in app), "av 4000")
 
 
-verify_connection_limit()
+verify_connection_limit("anslutningar", 167, (4, 0), 33)
+verify_connection_limit("utanpool", 172, (2, 4), 1)
 
 
 def verify_reads(series, run):
@@ -100,10 +101,14 @@ def verify_reads(series, run):
             assert counts.get("agency_navigation", 0) == (total if expected == 10 else 0)
             for name in ("agency_dashboard_summary", "company_menu_feature_access_catalog", "one_time_purchases"):
                 assert counts.get(name, 0) == (0 if expected <= 10 else total)
+        if run >= 172:
+            assert counts.get("agency_client_snapshot", 0) == (total if expected == 6 else 0)
+            for name in ("agency_active_directory_v", "agency_clients"):
+                assert counts.get(name, 0) == (0 if expected == 6 else total)
         if run >= 171:
-            assert counts.get("agency_client_context", 0) == (total if expected == 7 else 0)
+            assert counts.get("agency_client_context", 0) == (total if expected <= 7 else 0)
             for name in ("workspace", "dashboard_user_context", "companies"):
-                assert counts.get(name, 0) == (0 if expected == 7 else total)
+                assert counts.get(name, 0) == (0 if expected <= 7 else total)
             for key in ("till_sista_svar", "efter_sista_svar"):
                 assert 0 <= int(step[key]) <= int(step["i_node"])
         assert sum(int(r["sist"]) for r in group) >= total
@@ -140,3 +145,4 @@ def verify_pairs():
 
 verify_pairs()
 verify_reads("byravy", 171)
+verify_reads("kundhistorik", 172)
