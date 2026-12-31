@@ -1,0 +1,4232 @@
+{
+  "A": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Kundfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 409,
+        "p95": 849,
+        "max": 849,
+        "databaseDelta": [
+          929,
+          0,
+          17507924
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Leverantörsfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 400,
+        "p95": 1267,
+        "max": 1267,
+        "databaseDelta": [
+          929,
+          0,
+          17507924
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Kontoplan",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 929,
+        "p95": 1169,
+        "max": 1169,
+        "databaseDelta": [
+          929,
+          0,
+          17507924
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Verifikationer",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 639,
+        "p95": 795,
+        "max": 795,
+        "databaseDelta": [
+          929,
+          0,
+          17507924
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Kundbolag",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 1284,
+        "p95": 1356,
+        "max": 1356,
+        "databaseDelta": [
+          929,
+          0,
+          17507924
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Kundfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 625,
+        "p95": 939,
+        "max": 939,
+        "databaseDelta": [
+          681,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Leverantörsfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 475,
+        "p95": 927,
+        "max": 927,
+        "databaseDelta": [
+          681,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Kontoplan",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 381,
+        "p95": 795,
+        "max": 795,
+        "databaseDelta": [
+          681,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Verifikationer",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 498,
+        "p95": 950,
+        "max": 950,
+        "databaseDelta": [
+          681,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Kundbolag",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 973,
+        "p95": 1005,
+        "max": 1005,
+        "databaseDelta": [
+          681,
+          0,
+          17511330
+        ]
+      }
+    ],
+    "switches": [
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 1197,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 271,
+        "headersMs": 575,
+        "domMs": 170,
+        "visibleMs": 181,
+        "fromClick": 81,
+        "postHeaders": 241,
+        "destProcess": 525,
+        "trace": 1
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1333,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 304,
+        "headersMs": 553,
+        "domMs": 167,
+        "visibleMs": 309,
+        "fromClick": 79,
+        "postHeaders": 289,
+        "destProcess": 480,
+        "trace": 2
+      },
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 924,
+        "returnMs": 793,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 284,
+        "headersMs": 368,
+        "domMs": 235,
+        "visibleMs": 37,
+        "fromClick": 42,
+        "postHeaders": 219,
+        "destProcess": 387,
+        "trace": 3
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1124,
+        "returnMs": 445,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 285,
+        "headersMs": 392,
+        "domMs": 192,
+        "visibleMs": 255,
+        "fromClick": 49,
+        "postHeaders": 234,
+        "destProcess": 392,
+        "trace": 4
+      }
+    ],
+    "exports": [
+      [
+        1798725371833,
+        1,
+        1247,
+        964,
+        958,
+        2,
+        17908,
+        122,
+        365
+      ],
+      [
+        1798725378052,
+        2,
+        1381,
+        991,
+        1007,
+        2,
+        18010,
+        123,
+        367
+      ]
+    ],
+    "checks": [
+      {
+        "leg": 0,
+        "writesMs": [
+          103,
+          124,
+          124,
+          160,
+          160
+        ],
+        "committed": true
+      },
+      {
+        "width": 390,
+        "retry": false,
+        "http": 409,
+        "ms": 2413,
+        "files": 0
+      },
+      {
+        "leg": 1,
+        "number": 1,
+        "overlap": true,
+        "status": 409,
+        "ms": 2413,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 390,
+        "copy": false,
+        "downloadBytes": 17908,
+        "protocolBytes": 0,
+        "identical": false
+      },
+      {
+        "width": 390,
+        "retry": true,
+        "http": 200,
+        "ms": 1247,
+        "files": 1
+      },
+      {
+        "leg": 1,
+        "writesMs": [
+          140,
+          179,
+          190,
+          142,
+          224
+        ],
+        "committed": true
+      },
+      {
+        "width": 1440,
+        "retry": false,
+        "http": 409,
+        "ms": 1918,
+        "files": 0
+      },
+      {
+        "leg": 2,
+        "number": 2,
+        "overlap": true,
+        "status": 409,
+        "ms": 1918,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 1440,
+        "copy": true,
+        "downloadBytes": 18010,
+        "protocolBytes": 18010,
+        "identical": true
+      },
+      {
+        "width": 1440,
+        "retry": true,
+        "http": 200,
+        "ms": 1381,
+        "files": 1
+      }
+    ],
+    "health": [
+      [
+        47,
+        4,
+        3,
+        3,
+        3,
+        4,
+        3,
+        3,
+        3,
+        4
+      ],
+      [
+        4,
+        59,
+        24,
+        41,
+        3,
+        9,
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        10,
+        16,
+        54,
+        3,
+        3,
+        2,
+        3,
+        3,
+        2,
+        3
+      ]
+    ]
+  },
+  "B": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Kundfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 437,
+        "p95": 623,
+        "max": 623,
+        "databaseDelta": [
+          917,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Leverantörsfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 447,
+        "p95": 623,
+        "max": 623,
+        "databaseDelta": [
+          917,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Kontoplan",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 291,
+        "p95": 588,
+        "max": 588,
+        "databaseDelta": [
+          917,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Verifikationer",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 466,
+        "p95": 600,
+        "max": 600,
+        "databaseDelta": [
+          917,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Kundbolag",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 719,
+        "p95": 877,
+        "max": 877,
+        "databaseDelta": [
+          917,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Kundfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 395,
+        "p95": 685,
+        "max": 685,
+        "databaseDelta": [
+          616,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Leverantörsfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 402,
+        "p95": 664,
+        "max": 664,
+        "databaseDelta": [
+          616,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Kontoplan",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 228,
+        "p95": 644,
+        "max": 644,
+        "databaseDelta": [
+          616,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Verifikationer",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 514,
+        "p95": 696,
+        "max": 696,
+        "databaseDelta": [
+          616,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Kundbolag",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 896,
+        "p95": 931,
+        "max": 931,
+        "databaseDelta": [
+          616,
+          0,
+          17511330
+        ]
+      }
+    ],
+    "switches": [
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 936,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 163,
+        "headersMs": 514,
+        "domMs": 123,
+        "visibleMs": 137,
+        "fromClick": 45,
+        "postHeaders": 146,
+        "destProcess": 486,
+        "trace": 5
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1164,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 397,
+        "headersMs": 424,
+        "domMs": 182,
+        "visibleMs": 160,
+        "fromClick": 110,
+        "postHeaders": 379,
+        "destProcess": 384,
+        "trace": 6
+      },
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 973,
+        "returnMs": 451,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 248,
+        "headersMs": 426,
+        "domMs": 191,
+        "visibleMs": 108,
+        "fromClick": 51,
+        "postHeaders": 226,
+        "destProcess": 402,
+        "trace": 7
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1052,
+        "returnMs": 409,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 261,
+        "headersMs": 430,
+        "domMs": 147,
+        "visibleMs": 215,
+        "fromClick": 71,
+        "postHeaders": 235,
+        "destProcess": 390,
+        "trace": 8
+      }
+    ],
+    "exports": [
+      [
+        1798725407526,
+        1,
+        1294,
+        942,
+        947,
+        2,
+        18112,
+        124,
+        369
+      ],
+      [
+        1798725413659,
+        2,
+        1179,
+        927,
+        947,
+        2,
+        18214,
+        125,
+        371
+      ]
+    ],
+    "checks": [
+      {
+        "leg": 0,
+        "writesMs": [
+          63,
+          59,
+          100,
+          124,
+          99
+        ],
+        "committed": true
+      },
+      {
+        "width": 390,
+        "retry": false,
+        "http": 409,
+        "ms": 1954,
+        "files": 0
+      },
+      {
+        "leg": 1,
+        "number": 3,
+        "overlap": true,
+        "status": 409,
+        "ms": 1954,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 390,
+        "copy": true,
+        "downloadBytes": 18112,
+        "protocolBytes": 18112,
+        "identical": true
+      },
+      {
+        "width": 390,
+        "retry": true,
+        "http": 200,
+        "ms": 1294,
+        "files": 1
+      },
+      {
+        "leg": 1,
+        "writesMs": [
+          164,
+          96,
+          160,
+          148,
+          83
+        ],
+        "committed": true
+      },
+      {
+        "width": 1440,
+        "retry": false,
+        "http": 409,
+        "ms": 1868,
+        "files": 0
+      },
+      {
+        "leg": 2,
+        "number": 4,
+        "overlap": true,
+        "status": 409,
+        "ms": 1868,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 1440,
+        "copy": false,
+        "downloadBytes": 18214,
+        "protocolBytes": 0,
+        "identical": false
+      },
+      {
+        "width": 1440,
+        "retry": true,
+        "http": 200,
+        "ms": 1179,
+        "files": 1
+      }
+    ],
+    "health": [
+      [
+        43,
+        4,
+        3,
+        3,
+        4,
+        3,
+        3,
+        3,
+        4,
+        3
+      ],
+      [
+        6,
+        30,
+        28,
+        4,
+        4,
+        3,
+        3,
+        3,
+        2,
+        2
+      ],
+      [
+        6,
+        29,
+        15,
+        4,
+        3,
+        2,
+        3,
+        3,
+        3,
+        3
+      ]
+    ]
+  },
+  "C": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Kundfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 317,
+        "p95": 763,
+        "max": 763,
+        "databaseDelta": [
+          810,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Leverantörsfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 363,
+        "p95": 763,
+        "max": 763,
+        "databaseDelta": [
+          810,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Kontoplan",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 394,
+        "p95": 764,
+        "max": 764,
+        "databaseDelta": [
+          810,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Verifikationer",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 372,
+        "p95": 655,
+        "max": 655,
+        "databaseDelta": [
+          810,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 42,
+        "label": "Kundbolag",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 803,
+        "p95": 867,
+        "max": 867,
+        "databaseDelta": [
+          810,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Kundfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 446,
+        "p95": 737,
+        "max": 737,
+        "databaseDelta": [
+          690,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Leverantörsfakturor",
+        "total": 9,
+        "pass": 9,
+        "outcomes": {
+          "ok": 9
+        },
+        "p50": 345,
+        "p95": 684,
+        "max": 684,
+        "databaseDelta": [
+          690,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Kontoplan",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 442,
+        "p95": 751,
+        "max": 751,
+        "databaseDelta": [
+          690,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Verifikationer",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 492,
+        "p95": 763,
+        "max": 763,
+        "databaseDelta": [
+          690,
+          0,
+          17511330
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 42,
+        "label": "Kundbolag",
+        "total": 8,
+        "pass": 8,
+        "outcomes": {
+          "ok": 8
+        },
+        "p50": 779,
+        "p95": 839,
+        "max": 839,
+        "databaseDelta": [
+          690,
+          0,
+          17511330
+        ]
+      }
+    ],
+    "switches": [
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 877,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 176,
+        "headersMs": 425,
+        "domMs": 231,
+        "visibleMs": 45,
+        "fromClick": 32,
+        "postHeaders": 115,
+        "destProcess": 464,
+        "trace": 9
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1143,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 176,
+        "headersMs": 470,
+        "domMs": 206,
+        "visibleMs": 290,
+        "fromClick": 70,
+        "postHeaders": 141,
+        "destProcess": 465,
+        "trace": 10
+      },
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 967,
+        "returnMs": 405,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 184,
+        "headersMs": 549,
+        "domMs": 164,
+        "visibleMs": 69,
+        "fromClick": 42,
+        "postHeaders": 164,
+        "destProcess": 537,
+        "trace": 11
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1114,
+        "returnMs": 413,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 262,
+        "headersMs": 512,
+        "domMs": 141,
+        "visibleMs": 199,
+        "fromClick": 57,
+        "postHeaders": 232,
+        "destProcess": 450,
+        "trace": 12
+      }
+    ],
+    "exports": [
+      [
+        1798725441060,
+        1,
+        1169,
+        916,
+        908,
+        2,
+        18316,
+        126,
+        373
+      ],
+      [
+        1798725447190,
+        2,
+        1327,
+        965,
+        983,
+        2,
+        18418,
+        127,
+        375
+      ]
+    ],
+    "checks": [
+      {
+        "leg": 0,
+        "writesMs": [
+          64,
+          133,
+          80,
+          133,
+          134
+        ],
+        "committed": true
+      },
+      {
+        "width": 390,
+        "retry": false,
+        "http": 409,
+        "ms": 1966,
+        "files": 0
+      },
+      {
+        "leg": 1,
+        "number": 5,
+        "overlap": true,
+        "status": 409,
+        "ms": 1966,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 390,
+        "copy": false,
+        "downloadBytes": 18316,
+        "protocolBytes": 0,
+        "identical": false
+      },
+      {
+        "width": 390,
+        "retry": true,
+        "http": 200,
+        "ms": 1169,
+        "files": 1
+      },
+      {
+        "leg": 1,
+        "writesMs": [
+          72,
+          143,
+          129,
+          97,
+          63
+        ],
+        "committed": true
+      },
+      {
+        "width": 1440,
+        "retry": false,
+        "http": 409,
+        "ms": 1886,
+        "files": 0
+      },
+      {
+        "leg": 2,
+        "number": 6,
+        "overlap": true,
+        "status": 409,
+        "ms": 1886,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 1440,
+        "copy": true,
+        "downloadBytes": 18418,
+        "protocolBytes": 18418,
+        "identical": true
+      },
+      {
+        "width": 1440,
+        "retry": true,
+        "http": 200,
+        "ms": 1327,
+        "files": 1
+      }
+    ],
+    "health": [
+      [
+        40,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        4,
+        80,
+        23,
+        10,
+        3,
+        3,
+        3,
+        4,
+        3,
+        3
+      ],
+      [
+        6,
+        24,
+        16,
+        4,
+        3,
+        3,
+        3,
+        3,
+        7,
+        3
+      ]
+    ]
+  },
+  "P": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "byrå",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 250,
+        "pass": 250,
+        "outcomes": {
+          "ok": 250
+        },
+        "p50": 4316,
+        "p95": 7280,
+        "max": 7308,
+        "databaseDelta": [
+          6922,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1065,
+        "p95": 1871,
+        "max": 2040,
+        "databaseDelta": [
+          2831,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Leverantörsfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 976,
+        "p95": 1940,
+        "max": 1960,
+        "databaseDelta": [
+          2831,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kontoplan",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1189,
+        "p95": 1816,
+        "max": 2058,
+        "databaseDelta": [
+          2831,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Verifikationer",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1230,
+        "p95": 1882,
+        "max": 2035,
+        "databaseDelta": [
+          2831,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1256,
+        "p95": 2116,
+        "max": 2118,
+        "databaseDelta": [
+          2831,
+          0,
+          0
+        ]
+      }
+    ],
+    "switches": [],
+    "exports": [],
+    "checks": [],
+    "health": []
+  },
+  "D": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 2263,
+        "p95": 3422,
+        "max": 3545,
+        "databaseDelta": [
+          2998,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 2163,
+        "p95": 3356,
+        "max": 3547,
+        "databaseDelta": [
+          2998,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2192,
+        "p95": 3459,
+        "max": 3512,
+        "databaseDelta": [
+          2998,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2326,
+        "p95": 3444,
+        "max": 3544,
+        "databaseDelta": [
+          2998,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2523,
+        "p95": 3579,
+        "max": 3588,
+        "databaseDelta": [
+          2998,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1974,
+        "p95": 3098,
+        "max": 3213,
+        "databaseDelta": [
+          3426,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1820,
+        "p95": 3136,
+        "max": 3212,
+        "databaseDelta": [
+          3426,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1882,
+        "p95": 2930,
+        "max": 3091,
+        "databaseDelta": [
+          3426,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1990,
+        "p95": 3000,
+        "max": 3234,
+        "databaseDelta": [
+          3426,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2153,
+        "p95": 3351,
+        "max": 3354,
+        "databaseDelta": [
+          3426,
+          0,
+          35022660
+        ]
+      }
+    ],
+    "switches": [
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 590,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 137,
+        "headersMs": 165,
+        "domMs": 195,
+        "visibleMs": 93,
+        "fromClick": 44,
+        "postHeaders": 101,
+        "destProcess": 186,
+        "trace": 1
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 819,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 157,
+        "headersMs": 223,
+        "domMs": 263,
+        "visibleMs": 177,
+        "fromClick": 84,
+        "postHeaders": 136,
+        "destProcess": 213,
+        "trace": 2
+      },
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 624,
+        "returnMs": 1185,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 177,
+        "headersMs": 210,
+        "domMs": 190,
+        "visibleMs": 48,
+        "fromClick": 39,
+        "postHeaders": 92,
+        "destProcess": 273,
+        "trace": 3
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 862,
+        "returnMs": 1072,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 176,
+        "headersMs": 348,
+        "domMs": 189,
+        "visibleMs": 148,
+        "fromClick": 54,
+        "postHeaders": 99,
+        "destProcess": 384,
+        "trace": 4
+      }
+    ],
+    "exports": [
+      [
+        1798725533378,
+        1,
+        1890,
+        1154,
+        1189,
+        2,
+        18520,
+        128,
+        377
+      ],
+      [
+        1798725542790,
+        2,
+        1812,
+        1120,
+        1163,
+        2,
+        18622,
+        129,
+        379
+      ]
+    ],
+    "checks": [
+      {
+        "leg": 0,
+        "writesMs": [
+          86,
+          97,
+          109,
+          85,
+          103
+        ],
+        "committed": true
+      },
+      {
+        "width": 390,
+        "retry": false,
+        "http": 409,
+        "ms": 2358,
+        "files": 0
+      },
+      {
+        "leg": 1,
+        "number": 7,
+        "overlap": true,
+        "status": 409,
+        "ms": 2358,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 390,
+        "copy": false,
+        "downloadBytes": 18520,
+        "protocolBytes": 0,
+        "identical": false
+      },
+      {
+        "width": 390,
+        "retry": true,
+        "http": 200,
+        "ms": 1890,
+        "files": 1
+      },
+      {
+        "leg": 1,
+        "writesMs": [
+          53,
+          96,
+          99,
+          85,
+          54
+        ],
+        "committed": true
+      },
+      {
+        "width": 1440,
+        "retry": false,
+        "http": 409,
+        "ms": 2234,
+        "files": 0
+      },
+      {
+        "leg": 2,
+        "number": 8,
+        "overlap": true,
+        "status": 409,
+        "ms": 2234,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 1440,
+        "copy": true,
+        "downloadBytes": 18622,
+        "protocolBytes": 18622,
+        "identical": true
+      },
+      {
+        "width": 1440,
+        "retry": true,
+        "http": 200,
+        "ms": 1812,
+        "files": 1
+      }
+    ],
+    "health": [
+      [
+        43,
+        4,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        4,
+        130,
+        29,
+        36,
+        66,
+        18,
+        18,
+        10,
+        14,
+        19
+      ],
+      [
+        12,
+        13,
+        24,
+        7,
+        22,
+        29,
+        19,
+        10,
+        25,
+        7
+      ]
+    ]
+  },
+  "E": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 2168,
+        "p95": 3267,
+        "max": 3293,
+        "databaseDelta": [
+          3234,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 2294,
+        "p95": 3215,
+        "max": 3311,
+        "databaseDelta": [
+          3234,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2262,
+        "p95": 3143,
+        "max": 3311,
+        "databaseDelta": [
+          3234,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2255,
+        "p95": 3268,
+        "max": 3313,
+        "databaseDelta": [
+          3234,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2357,
+        "p95": 3325,
+        "max": 3346,
+        "databaseDelta": [
+          3234,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1585,
+        "p95": 2859,
+        "max": 3011,
+        "databaseDelta": [
+          3423,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1636,
+        "p95": 2908,
+        "max": 3007,
+        "databaseDelta": [
+          3423,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1763,
+        "p95": 2876,
+        "max": 3032,
+        "databaseDelta": [
+          3423,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1796,
+        "p95": 2778,
+        "max": 3029,
+        "databaseDelta": [
+          3423,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2153,
+        "p95": 3079,
+        "max": 3080,
+        "databaseDelta": [
+          3423,
+          0,
+          35022660
+        ]
+      }
+    ],
+    "switches": [
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 570,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 141,
+        "headersMs": 143,
+        "domMs": 61,
+        "visibleMs": 224,
+        "fromClick": 81,
+        "postHeaders": 124,
+        "destProcess": 136,
+        "trace": 5
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 869,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 146,
+        "headersMs": 271,
+        "domMs": 249,
+        "visibleMs": 202,
+        "fromClick": 82,
+        "postHeaders": 132,
+        "destProcess": 252,
+        "trace": 6
+      },
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 587,
+        "returnMs": 1108,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 127,
+        "headersMs": 253,
+        "domMs": 129,
+        "visibleMs": 78,
+        "fromClick": 46,
+        "postHeaders": 99,
+        "destProcess": 257,
+        "trace": 8
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 750,
+        "returnMs": 1167,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 127,
+        "headersMs": 229,
+        "domMs": 132,
+        "visibleMs": 262,
+        "fromClick": 42,
+        "postHeaders": 96,
+        "destProcess": 237,
+        "trace": 7
+      }
+    ],
+    "exports": [
+      [
+        1798725587099,
+        1,
+        1847,
+        1186,
+        1217,
+        2,
+        18724,
+        130,
+        381
+      ],
+      [
+        1798725596321,
+        2,
+        1734,
+        1050,
+        1013,
+        2,
+        18827,
+        131,
+        383
+      ]
+    ],
+    "checks": [
+      {
+        "leg": 0,
+        "writesMs": [
+          90,
+          82,
+          49,
+          120,
+          115
+        ],
+        "committed": true
+      },
+      {
+        "width": 390,
+        "retry": false,
+        "http": 409,
+        "ms": 2196,
+        "files": 0
+      },
+      {
+        "leg": 1,
+        "number": 9,
+        "overlap": true,
+        "status": 409,
+        "ms": 2196,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 390,
+        "copy": false,
+        "downloadBytes": 18724,
+        "protocolBytes": 0,
+        "identical": false
+      },
+      {
+        "width": 390,
+        "retry": true,
+        "http": 200,
+        "ms": 1847,
+        "files": 1
+      },
+      {
+        "leg": 1,
+        "writesMs": [
+          83,
+          90,
+          56,
+          82,
+          82
+        ],
+        "committed": true
+      },
+      {
+        "width": 1440,
+        "retry": false,
+        "http": 409,
+        "ms": 2136,
+        "files": 0
+      },
+      {
+        "leg": 2,
+        "number": 10,
+        "overlap": true,
+        "status": 409,
+        "ms": 2136,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 1440,
+        "copy": true,
+        "downloadBytes": 18827,
+        "protocolBytes": 18827,
+        "identical": true
+      },
+      {
+        "width": 1440,
+        "retry": true,
+        "http": 200,
+        "ms": 1734,
+        "files": 1
+      }
+    ],
+    "health": [
+      [
+        41,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        5,
+        88,
+        43,
+        50,
+        36,
+        26,
+        20,
+        17,
+        15,
+        13
+      ],
+      [
+        8,
+        23,
+        32,
+        17,
+        20,
+        33,
+        23,
+        14,
+        12,
+        3
+      ]
+    ]
+  },
+  "F": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 2109,
+        "p95": 3400,
+        "max": 3540,
+        "databaseDelta": [
+          2827,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 2107,
+        "p95": 3483,
+        "max": 3540,
+        "databaseDelta": [
+          2827,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2083,
+        "p95": 3431,
+        "max": 3484,
+        "databaseDelta": [
+          2827,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2128,
+        "p95": 3379,
+        "max": 3483,
+        "databaseDelta": [
+          2827,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2395,
+        "p95": 3559,
+        "max": 3562,
+        "databaseDelta": [
+          2827,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1985,
+        "p95": 3243,
+        "max": 3280,
+        "databaseDelta": [
+          3651,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1921,
+        "p95": 3056,
+        "max": 3302,
+        "databaseDelta": [
+          3651,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1932,
+        "p95": 3218,
+        "max": 3259,
+        "databaseDelta": [
+          3651,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1885,
+        "p95": 3192,
+        "max": 3302,
+        "databaseDelta": [
+          3651,
+          0,
+          35022660
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2087,
+        "p95": 3340,
+        "max": 3343,
+        "databaseDelta": [
+          3651,
+          0,
+          35022660
+        ]
+      }
+    ],
+    "switches": [
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 495,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 113,
+        "headersMs": 130,
+        "domMs": 131,
+        "visibleMs": 121,
+        "fromClick": 44,
+        "postHeaders": 105,
+        "destProcess": 116,
+        "trace": 9
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 733,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 157,
+        "headersMs": 116,
+        "domMs": 101,
+        "visibleMs": 359,
+        "fromClick": 95,
+        "postHeaders": 151,
+        "destProcess": 88,
+        "trace": 10
+      },
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 605,
+        "returnMs": 1265,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 103,
+        "headersMs": 181,
+        "domMs": 235,
+        "visibleMs": 86,
+        "fromClick": 34,
+        "postHeaders": 78,
+        "destProcess": 183,
+        "trace": 11
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 886,
+        "returnMs": 1311,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 109,
+        "headersMs": 409,
+        "domMs": 166,
+        "visibleMs": 202,
+        "fromClick": 53,
+        "postHeaders": 96,
+        "destProcess": 377,
+        "trace": 12
+      }
+    ],
+    "exports": [
+      [
+        1798725631744,
+        1,
+        2059,
+        1288,
+        1331,
+        2,
+        18930,
+        132,
+        385
+      ],
+      [
+        1798725641394,
+        2,
+        2010,
+        1099,
+        1244,
+        2,
+        19033,
+        133,
+        387
+      ]
+    ],
+    "checks": [
+      {
+        "leg": 0,
+        "writesMs": [
+          72,
+          73,
+          94,
+          93,
+          71
+        ],
+        "committed": true
+      },
+      {
+        "width": 390,
+        "retry": false,
+        "http": 409,
+        "ms": 2196,
+        "files": 0
+      },
+      {
+        "leg": 1,
+        "number": 11,
+        "overlap": true,
+        "status": 409,
+        "ms": 2196,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 390,
+        "copy": false,
+        "downloadBytes": 18930,
+        "protocolBytes": 0,
+        "identical": false
+      },
+      {
+        "width": 390,
+        "retry": true,
+        "http": 200,
+        "ms": 2059,
+        "files": 1
+      },
+      {
+        "leg": 1,
+        "writesMs": [
+          61,
+          67,
+          60,
+          60,
+          78
+        ],
+        "committed": true
+      },
+      {
+        "width": 1440,
+        "retry": false,
+        "http": 409,
+        "ms": 2226,
+        "files": 0
+      },
+      {
+        "leg": 2,
+        "number": 12,
+        "overlap": true,
+        "status": 409,
+        "ms": 2226,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 1440,
+        "copy": true,
+        "downloadBytes": 19033,
+        "protocolBytes": 19033,
+        "identical": true
+      },
+      {
+        "width": 1440,
+        "retry": true,
+        "http": 200,
+        "ms": 2010,
+        "files": 1
+      }
+    ],
+    "health": [
+      [
+        42,
+        4,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        12,
+        56,
+        74,
+        38,
+        14,
+        35,
+        9,
+        9,
+        20,
+        36
+      ],
+      [
+        8,
+        32,
+        36,
+        13,
+        25,
+        31,
+        8,
+        23,
+        21,
+        9
+      ]
+    ]
+  },
+  "Q": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "byrå",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 250,
+        "pass": 250,
+        "outcomes": {
+          "ok": 250
+        },
+        "p50": 4238,
+        "p95": 7254,
+        "max": 7290,
+        "databaseDelta": [
+          6849,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "byrå",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 250,
+        "pass": 250,
+        "outcomes": {
+          "ok": 250
+        },
+        "p50": 3678,
+        "p95": 6596,
+        "max": 6629,
+        "databaseDelta": [
+          6841,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1015,
+        "p95": 1863,
+        "max": 2018,
+        "databaseDelta": [
+          3387,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Leverantörsfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 929,
+        "p95": 1973,
+        "max": 2016,
+        "databaseDelta": [
+          3387,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kontoplan",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 879,
+        "p95": 1946,
+        "max": 2011,
+        "databaseDelta": [
+          3387,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Verifikationer",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 949,
+        "p95": 1814,
+        "max": 2019,
+        "databaseDelta": [
+          3387,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1375,
+        "p95": 2069,
+        "max": 2070,
+        "databaseDelta": [
+          3387,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 989,
+        "p95": 1745,
+        "max": 1822,
+        "databaseDelta": [
+          3334,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Leverantörsfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 884,
+        "p95": 1821,
+        "max": 1920,
+        "databaseDelta": [
+          3334,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kontoplan",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 927,
+        "p95": 1871,
+        "max": 1895,
+        "databaseDelta": [
+          3334,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Verifikationer",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1033,
+        "p95": 1746,
+        "max": 1896,
+        "databaseDelta": [
+          3334,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1153,
+        "p95": 1971,
+        "max": 1977,
+        "databaseDelta": [
+          3334,
+          0,
+          0
+        ]
+      }
+    ],
+    "switches": [],
+    "exports": [],
+    "checks": [],
+    "health": []
+  },
+  "R": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "byrå",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 250,
+        "pass": 250,
+        "outcomes": {
+          "ok": 250
+        },
+        "p50": 4082,
+        "p95": 6028,
+        "max": 6057,
+        "databaseDelta": [
+          6822,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "byrå",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 250,
+        "pass": 250,
+        "outcomes": {
+          "ok": 250
+        },
+        "p50": 3074,
+        "p95": 5037,
+        "max": 5054,
+        "databaseDelta": [
+          7202,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "byrå",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 250,
+        "pass": 250,
+        "outcomes": {
+          "ok": 250
+        },
+        "p50": 3241,
+        "p95": 5106,
+        "max": 5136,
+        "databaseDelta": [
+          7464,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1006,
+        "p95": 1701,
+        "max": 1845,
+        "databaseDelta": [
+          3056,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Leverantörsfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 920,
+        "p95": 1879,
+        "max": 1926,
+        "databaseDelta": [
+          3056,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kontoplan",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1040,
+        "p95": 1848,
+        "max": 1898,
+        "databaseDelta": [
+          3056,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Verifikationer",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1118,
+        "p95": 1883,
+        "max": 1923,
+        "databaseDelta": [
+          3056,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1356,
+        "p95": 1950,
+        "max": 1957,
+        "databaseDelta": [
+          3056,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 979,
+        "p95": 1845,
+        "max": 1888,
+        "databaseDelta": [
+          3324,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Leverantörsfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 909,
+        "p95": 1846,
+        "max": 1917,
+        "databaseDelta": [
+          3324,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kontoplan",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 925,
+        "p95": 1772,
+        "max": 1898,
+        "databaseDelta": [
+          3324,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Verifikationer",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1088,
+        "p95": 1853,
+        "max": 1900,
+        "databaseDelta": [
+          3324,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1428,
+        "p95": 1962,
+        "max": 1967,
+        "databaseDelta": [
+          3324,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 917,
+        "p95": 1743,
+        "max": 1805,
+        "databaseDelta": [
+          3294,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Leverantörsfakturor",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1012,
+        "p95": 1761,
+        "max": 1793,
+        "databaseDelta": [
+          3294,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kontoplan",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1011,
+        "p95": 1801,
+        "max": 1819,
+        "databaseDelta": [
+          3294,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Verifikationer",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 943,
+        "p95": 1724,
+        "max": 1752,
+        "databaseDelta": [
+          3294,
+          0,
+          0
+        ]
+      },
+      {
+        "profile": "blandad",
+        "n": 250,
+        "label": "Kundbolag",
+        "total": 50,
+        "pass": 50,
+        "outcomes": {
+          "ok": 50
+        },
+        "p50": 1289,
+        "p95": 1849,
+        "max": 1851,
+        "databaseDelta": [
+          3294,
+          0,
+          0
+        ]
+      }
+    ],
+    "switches": [],
+    "exports": [],
+    "checks": [],
+    "health": []
+  },
+  "S": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 2089,
+        "p95": 2807,
+        "max": 2833,
+        "databaseDelta": [
+          3230,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 2159,
+        "p95": 2826,
+        "max": 2883,
+        "databaseDelta": [
+          3230,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1813,
+        "p95": 2775,
+        "max": 2781,
+        "databaseDelta": [
+          3230,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2060,
+        "p95": 2797,
+        "max": 2801,
+        "databaseDelta": [
+          3230,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2742,
+        "p95": 3019,
+        "max": 3025,
+        "databaseDelta": [
+          3230,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1493,
+        "p95": 2376,
+        "max": 2531,
+        "databaseDelta": [
+          3540,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1455,
+        "p95": 2420,
+        "max": 2434,
+        "databaseDelta": [
+          3540,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1391,
+        "p95": 2367,
+        "max": 2550,
+        "databaseDelta": [
+          3540,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1515,
+        "p95": 2524,
+        "max": 2532,
+        "databaseDelta": [
+          3540,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1928,
+        "p95": 2605,
+        "max": 2636,
+        "databaseDelta": [
+          3540,
+          0,
+          17513040
+        ]
+      }
+    ],
+    "switches": [
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 824,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 175,
+        "headersMs": 235,
+        "domMs": 330,
+        "visibleMs": 85,
+        "fromClick": 103,
+        "postHeaders": 164,
+        "destProcess": 223,
+        "trace": 1
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1163,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 211,
+        "headersMs": 251,
+        "domMs": 254,
+        "visibleMs": 447,
+        "fromClick": 79,
+        "postHeaders": 198,
+        "destProcess": 219,
+        "trace": 1
+      },
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 1096,
+        "returnMs": 1700,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 127,
+        "headersMs": 588,
+        "domMs": 232,
+        "visibleMs": 149,
+        "fromClick": 47,
+        "postHeaders": 86,
+        "destProcess": 599,
+        "trace": 2
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1299,
+        "returnMs": 1487,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 127,
+        "headersMs": 588,
+        "domMs": 190,
+        "visibleMs": 394,
+        "fromClick": 56,
+        "postHeaders": 93,
+        "destProcess": 584,
+        "trace": 3
+      }
+    ],
+    "exports": [
+      [
+        1798725853011,
+        1,
+        1730,
+        882,
+        896,
+        2,
+        19136,
+        134,
+        389
+      ],
+      [
+        1798725862327,
+        2,
+        1290,
+        962,
+        979,
+        2,
+        19239,
+        135,
+        391
+      ]
+    ],
+    "checks": [
+      {
+        "leg": 0,
+        "writesMs": [
+          185,
+          43,
+          177,
+          170,
+          168
+        ],
+        "committed": true
+      },
+      {
+        "width": 390,
+        "retry": false,
+        "http": 409,
+        "ms": 2897,
+        "files": 0
+      },
+      {
+        "leg": 1,
+        "number": 13,
+        "overlap": true,
+        "status": 409,
+        "ms": 2897,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 390,
+        "copy": false,
+        "downloadBytes": 19136,
+        "protocolBytes": 0,
+        "identical": false
+      },
+      {
+        "width": 390,
+        "retry": true,
+        "http": 200,
+        "ms": 1730,
+        "files": 1
+      },
+      {
+        "leg": 1,
+        "writesMs": [
+          44,
+          74,
+          43,
+          84,
+          55
+        ],
+        "committed": true
+      },
+      {
+        "width": 1440,
+        "retry": false,
+        "http": 409,
+        "ms": 3232,
+        "files": 0
+      },
+      {
+        "leg": 2,
+        "number": 14,
+        "overlap": true,
+        "status": 409,
+        "ms": 3232,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 1440,
+        "copy": true,
+        "downloadBytes": 19239,
+        "protocolBytes": 19239,
+        "identical": true
+      },
+      {
+        "width": 1440,
+        "retry": true,
+        "http": 200,
+        "ms": 1290,
+        "files": 1
+      }
+    ],
+    "health": [
+      [
+        43,
+        4,
+        3,
+        3,
+        3,
+        3,
+        4,
+        3,
+        3,
+        3
+      ],
+      [
+        4,
+        58,
+        82,
+        88,
+        58,
+        110,
+        56,
+        34,
+        38,
+        28
+      ],
+      [
+        16,
+        36,
+        10,
+        24,
+        31,
+        29,
+        23,
+        26,
+        3,
+        3
+      ]
+    ]
+  },
+  "T": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1732,
+        "p95": 2950,
+        "max": 2970,
+        "databaseDelta": [
+          2998,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1776,
+        "p95": 2869,
+        "max": 2986,
+        "databaseDelta": [
+          2998,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1561,
+        "p95": 2872,
+        "max": 2977,
+        "databaseDelta": [
+          2998,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1690,
+        "p95": 2871,
+        "max": 2964,
+        "databaseDelta": [
+          2998,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2517,
+        "p95": 3054,
+        "max": 3071,
+        "databaseDelta": [
+          2998,
+          0,
+          35026080
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1343,
+        "p95": 2199,
+        "max": 2220,
+        "databaseDelta": [
+          3839,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1388,
+        "p95": 2144,
+        "max": 2319,
+        "databaseDelta": [
+          3839,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1223,
+        "p95": 2247,
+        "max": 2278,
+        "databaseDelta": [
+          3839,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1366,
+        "p95": 2252,
+        "max": 2303,
+        "databaseDelta": [
+          3839,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1792,
+        "p95": 2432,
+        "max": 2472,
+        "databaseDelta": [
+          3839,
+          0,
+          17513040
+        ]
+      }
+    ],
+    "switches": [
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 437,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 100,
+        "headersMs": 104,
+        "domMs": 111,
+        "visibleMs": 122,
+        "fromClick": 41,
+        "postHeaders": 89,
+        "destProcess": 99,
+        "trace": 2
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1080,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 167,
+        "headersMs": 418,
+        "domMs": 177,
+        "visibleMs": 317,
+        "fromClick": 103,
+        "postHeaders": 143,
+        "destProcess": 299,
+        "trace": 4
+      },
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 750,
+        "returnMs": 2033,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 113,
+        "headersMs": 394,
+        "domMs": 132,
+        "visibleMs": 111,
+        "fromClick": 56,
+        "postHeaders": 93,
+        "destProcess": 357,
+        "trace": 3
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1231,
+        "returnMs": 1786,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 113,
+        "headersMs": 751,
+        "domMs": 126,
+        "visibleMs": 241,
+        "fromClick": 65,
+        "postHeaders": 95,
+        "destProcess": 672,
+        "trace": 5
+      }
+    ],
+    "exports": [
+      [
+        1798725889168,
+        1,
+        1531,
+        978,
+        995,
+        2,
+        19342,
+        136,
+        393
+      ],
+      [
+        1798725898074,
+        2,
+        1309,
+        949,
+        968,
+        2,
+        19445,
+        137,
+        395
+      ]
+    ],
+    "checks": [
+      {
+        "leg": 0,
+        "writesMs": [
+          71,
+          48,
+          51,
+          43,
+          69
+        ],
+        "committed": true
+      },
+      {
+        "width": 390,
+        "retry": false,
+        "http": 409,
+        "ms": 3375,
+        "files": 0
+      },
+      {
+        "leg": 1,
+        "number": 15,
+        "overlap": true,
+        "status": 409,
+        "ms": 3375,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 390,
+        "copy": false,
+        "downloadBytes": 19342,
+        "protocolBytes": 0,
+        "identical": false
+      },
+      {
+        "width": 390,
+        "retry": true,
+        "http": 200,
+        "ms": 1531,
+        "files": 1
+      },
+      {
+        "leg": 1,
+        "writesMs": [
+          52,
+          73,
+          73,
+          60,
+          55
+        ],
+        "committed": true
+      },
+      {
+        "width": 1440,
+        "retry": false,
+        "http": 409,
+        "ms": 3100,
+        "files": 0
+      },
+      {
+        "leg": 2,
+        "number": 16,
+        "overlap": true,
+        "status": 409,
+        "ms": 3100,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 1440,
+        "copy": true,
+        "downloadBytes": 19445,
+        "protocolBytes": 19445,
+        "identical": true
+      },
+      {
+        "width": 1440,
+        "retry": true,
+        "http": 200,
+        "ms": 1309,
+        "files": 1
+      }
+    ],
+    "health": [
+      [
+        44,
+        4,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        10,
+        21,
+        74,
+        51,
+        37,
+        29,
+        91,
+        64,
+        32,
+        12
+      ],
+      [
+        9,
+        21,
+        64,
+        61,
+        34,
+        19,
+        17,
+        17,
+        3,
+        3
+      ]
+    ]
+  },
+  "U": {
+    "passed": true,
+    "lists": [
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1717,
+        "p95": 2953,
+        "max": 3041,
+        "databaseDelta": [
+          3397,
+          0,
+          30464592
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1568,
+        "p95": 3010,
+        "max": 3048,
+        "databaseDelta": [
+          3397,
+          0,
+          30464592
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1753,
+        "p95": 2970,
+        "max": 2989,
+        "databaseDelta": [
+          3397,
+          0,
+          30464592
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1625,
+        "p95": 2950,
+        "max": 3076,
+        "databaseDelta": [
+          3397,
+          0,
+          30464592
+        ]
+      },
+      {
+        "profile": "kundbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 2564,
+        "p95": 3126,
+        "max": 3178,
+        "databaseDelta": [
+          3397,
+          0,
+          30464592
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1597,
+        "p95": 2508,
+        "max": 2511,
+        "databaseDelta": [
+          3335,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Leverantörsfakturor",
+        "total": 49,
+        "pass": 49,
+        "outcomes": {
+          "ok": 49
+        },
+        "p50": 1598,
+        "p95": 2461,
+        "max": 2570,
+        "databaseDelta": [
+          3335,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kontoplan",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1377,
+        "p95": 2544,
+        "max": 2561,
+        "databaseDelta": [
+          3335,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Verifikationer",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1487,
+        "p95": 2464,
+        "max": 2534,
+        "databaseDelta": [
+          3335,
+          0,
+          17513040
+        ]
+      },
+      {
+        "profile": "återbyte",
+        "n": 242,
+        "label": "Kundbolag",
+        "total": 48,
+        "pass": 48,
+        "outcomes": {
+          "ok": 48
+        },
+        "p50": 1913,
+        "p95": 2578,
+        "max": 2598,
+        "databaseDelta": [
+          3335,
+          0,
+          17513040
+        ]
+      }
+    ],
+    "switches": [
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 839,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 187,
+        "headersMs": 343,
+        "domMs": 223,
+        "visibleMs": 86,
+        "fromClick": 70,
+        "postHeaders": 171,
+        "destProcess": 311,
+        "trace": 6
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1123,
+        "returnMs": null,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 203,
+        "headersMs": 458,
+        "domMs": 301,
+        "visibleMs": 161,
+        "fromClick": 87,
+        "postHeaders": 190,
+        "destProcess": 433,
+        "trace": 7
+      },
+      {
+        "round": 0,
+        "width": 1440,
+        "elapsed": 1175,
+        "returnMs": 1609,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 104,
+        "headersMs": 607,
+        "domMs": 369,
+        "visibleMs": 95,
+        "fromClick": 49,
+        "postHeaders": 91,
+        "destProcess": 558,
+        "trace": 8
+      },
+      {
+        "round": 0,
+        "width": 390,
+        "elapsed": 1424,
+        "returnMs": 1303,
+        "navigations": 1,
+        "switchStatus": 200,
+        "beforeNavigationMs": 128,
+        "headersMs": 573,
+        "domMs": 368,
+        "visibleMs": 355,
+        "fromClick": 43,
+        "postHeaders": 106,
+        "destProcess": 544,
+        "trace": 9
+      }
+    ],
+    "exports": [
+      [
+        1798725925008,
+        1,
+        1235,
+        936,
+        954,
+        2,
+        19548,
+        138,
+        397
+      ],
+      [
+        1798725933503,
+        2,
+        1329,
+        987,
+        978,
+        2,
+        19651,
+        139,
+        399
+      ]
+    ],
+    "checks": [
+      {
+        "leg": 0,
+        "writesMs": [
+          121,
+          109,
+          156,
+          164,
+          131
+        ],
+        "committed": true
+      },
+      {
+        "width": 390,
+        "retry": false,
+        "http": 409,
+        "ms": 3636,
+        "files": 0
+      },
+      {
+        "leg": 1,
+        "number": 17,
+        "overlap": true,
+        "status": 409,
+        "ms": 3636,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 390,
+        "copy": false,
+        "downloadBytes": 19548,
+        "protocolBytes": 0,
+        "identical": false
+      },
+      {
+        "width": 390,
+        "retry": true,
+        "http": 200,
+        "ms": 1235,
+        "files": 1
+      },
+      {
+        "leg": 1,
+        "writesMs": [
+          37,
+          72,
+          38,
+          42,
+          42
+        ],
+        "committed": true
+      },
+      {
+        "width": 1440,
+        "retry": false,
+        "http": 409,
+        "ms": 3091,
+        "files": 0
+      },
+      {
+        "leg": 2,
+        "number": 18,
+        "overlap": true,
+        "status": 409,
+        "ms": 3091,
+        "code": "SIE_EXPORT_CHANGED"
+      },
+      {
+        "width": 1440,
+        "copy": true,
+        "downloadBytes": 19651,
+        "protocolBytes": 19651,
+        "identical": true
+      },
+      {
+        "width": 1440,
+        "retry": true,
+        "http": 200,
+        "ms": 1329,
+        "files": 1
+      }
+    ],
+    "health": [
+      [
+        40,
+        3,
+        4,
+        3,
+        3,
+        3,
+        3,
+        4,
+        3,
+        4
+      ],
+      [
+        4,
+        59,
+        32,
+        39,
+        36,
+        29,
+        65,
+        47,
+        11,
+        15
+      ],
+      [
+        9,
+        75,
+        56,
+        34,
+        37,
+        26,
+        23,
+        54,
+        3,
+        3
+      ]
+    ]
+  }
+}
