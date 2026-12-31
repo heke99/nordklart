@@ -108,7 +108,7 @@ async function readLegacyProfile(supabase: SupabaseClient, userId: string) {
   }
 }
 
-const agencySummaryRows = z.tuple([z.object({
+const agencySummary = z.object({
   company_id: z.string(),
   settings: z.object({
     company_name: z.string().nullable(),
@@ -122,7 +122,36 @@ const agencySummaryRows = z.tuple([z.object({
   }).nullable(),
   unbooked: z.int().nonnegative(),
   pending: z.int().nonnegative(),
+})
+const agencySummaryRows = z.tuple([agencySummary])
+const purchaseTime = z.iso.datetime({ offset: true }).nullable()
+const navigationRows = z.tuple([agencySummary.extend({
+  features: z.array(z.object({ feature_code: z.string(), enabled: z.boolean() })),
+  purchases: z.array(z.object({
+    id: z.uuid(),
+    fiscal_period_id: z.uuid().nullable(),
+    status: z.enum(['paid', 'active', 'fulfilled']),
+    permanent_access: z.boolean().nullable(),
+    paid_at: purchaseTime,
+    access_starts_at: purchaseTime,
+    access_expires_at: purchaseTime,
+    access_revoked_at: purchaseTime,
+  })),
 })])
+
+async function readAgencyNavigation(supabase: SupabaseClient, companyId: string, codes: string[]) {
+  const read = async () => supabase.rpc('agency_navigation', {
+    p_company_id: companyId, p_feature_codes: codes,
+  }, { get: true })
+  const response = await read().catch(() => null)
+  if (!response || response.error) return null
+  const rows = navigationRows.safeParse(response.data)
+  if (!rows.success) return null
+  const [row] = rows.data
+  const remaining = new Set(codes)
+  if (row.company_id !== companyId || row.features.some(f => !remaining.delete(f.feature_code))) return null
+  return row
+}
 
 async function readDashboardSummary(supabase: SupabaseClient, companyId: string, useAgencySummary: boolean) {
   if (useAgencySummary) {
@@ -328,25 +357,37 @@ export default async function DashboardLayout({
   ])
 
   const useAgencySummary = pathname === '/agency/clients' && activeAccess.canRead && Boolean(routeMembership?.data)
+  // The compact flags are for navigation only. A gated destination still
+  // needs the complete resolver result, including its degradation state.
+  const navigation = async () => {
+    if (useAgencySummary && !requiredRouteFeature) {
+      const row = await readAgencyNavigation(supabase, companyId, featureCodes)
+      if (row) return {
+        summary: row,
+        menu: [row.features.map(f => ({ ...f, degraded: false })), { data: row.purchases }] as const,
+      }
+    }
+    const [summary, menu] = await Promise.all([
+      readDashboardSummary(supabase, companyId, useAgencySummary),
+      routeMembership?.data || pathname === '/app' ? loadMenuAccess() : null,
+    ])
+    return { summary, menu }
+  }
   const [
-    { settings, unbooked: uncategorizedCount, pending: pendingOpsCount, agent: agentProfileIdentity },
+    { summary, menu },
     { fullName, canManagePlatform },
     { data: agencyMembership },
-    menuAccess,
     accessibleCompanies,
   ] = await Promise.all([
-    readDashboardSummary(supabase, companyId, useAgencySummary),
+    navigation(),
     dashboardUser.profile ?? readLegacyProfile(supabase, user.id),
     routeMembership ?? readAgency(),
-    // Both agency pages and the destination after a client switch need
-    // the company menu. Access is verified above, independently of settings.
-    routeMembership?.data || pathname === '/app' ? loadMenuAccess() : null,
     readDirectory(),
   ])
 
+  const { settings, unbooked: uncategorizedCount, pending: pendingOpsCount, agent: agentProfileIdentity } = summary
   const isSandbox = settings?.is_sandbox === true
-
-  const [featureAccessList, { data: yearEndPurchaseRows }] = menuAccess ?? await loadMenuAccess()
+  const [featureAccessList, { data: yearEndPurchaseRows }] = menu ?? await loadMenuAccess()
   const enabledFeatures = featureAccessList.length > 0
     ? featureAccessList.filter((f) => f.enabled).map((f) => f.feature_code)
     : null

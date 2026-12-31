@@ -3036,6 +3036,11 @@
       "file": "20261231165000_agency_company_selection.sql",
       "version": "20261231165000",
       "sha256": "ca0582be3b4023a444c811cc44cbf847768fc3ec49e3e1d1acf9d2de38f1e937"
+    },
+    {
+      "file": "20261231171500_agency_navigation.sql",
+      "version": "20261231171500",
+      "sha256": "e0b1c7402fe4e6b5b5fe138c5967b70723b64f9ed1030f76f9752ebe68ee85ce"
     }
   ]
 }

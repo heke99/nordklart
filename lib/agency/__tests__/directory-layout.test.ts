@@ -6,7 +6,7 @@ import AgencyTeamPage from '@/app/(dashboard)/agency/team/page'
 const mocks = vi.hoisted(() => ({
   pathname: '/agency/clients', from: vi.fn(), rpc: vi.fn(), company: vi.fn(), directory: vi.fn(), resolve: vi.fn(),
   settings: vi.fn(), pending: vi.fn(), transactions: vi.fn(), catalog: vi.fn(), check: vi.fn(),
-  summary: vi.fn(), identity: vi.fn(), seedAgent: vi.fn(),
+  navigation: vi.fn(), summary: vi.fn(), identity: vi.fn(), seedAgent: vi.fn(),
   nav: vi.fn((_props: unknown, _workspace: string) => 'menu'), members: vi.fn(), context: vi.fn(),
 }))
 vi.mock('next/headers', () => ({ headers: async () => ({ get: () => mocks.pathname }) }))
@@ -55,7 +55,11 @@ vi.mock('@/components/RecaptIdentify', () => ({ RecaptIdentify: () => null }))
 
 const access = { effectiveRole: 'reviewer', canRead: true, canWrite: false }
 const company = { companyId: 'company', access: null, workspacePrefs: { active_workspace_type: 'agency' } }
-const purchase = { status: 'paid', paid_at: '2025-01-01', access_revoked_at: null, permanent_access: true, access_starts_at: null }
+const purchase = {
+  id: '06d6faf0-0021-46f8-8c68-aa9075238fa3', fiscal_period_id: '0db3f9b0-2d49-4a3d-8284-08657ddf63cf',
+  status: 'paid', paid_at: '2025-01-01T12:00:00+00:00', access_revoked_at: null,
+  permanent_access: true, access_starts_at: null, access_expires_at: null,
+}
 const layout = () => DashboardLayout({ children: 'content', settingsModal: null })
 const team = {
   id: '069d2733-99c4-4875-b1e0-f5eb97a1385c', name: 'Testbyrån', created_by: '6afcc939-f4bc-44a9-bdcd-703178e5d81f',
@@ -73,13 +77,24 @@ const menuCodes = [
   'bookkeeping.core', 'invoicing.core', 'reports.core', 'skatteverket.submissions',
   'year_end.projects', 'bankgiro.application', 'bookkeeping.automation', 'ai.assistant',
 ]
+const features = menuCodes.map(feature_code => ({ feature_code, enabled: feature_code === 'invoicing.core' }))
+const navigation = { ...summary, features, purchases: [purchase], pending: 12, unbooked: 23 }
+const expired = { ...purchase, permanent_access: false, access_expires_at: '2025-02-01T00:00:00Z' }
+const otherPeriod = {
+  ...purchase, id: '7a47ea3f-6c0a-40f5-87c2-6cec67341b17', fiscal_period_id: '33adaaa0-12dd-4940-abc0-a5059367ba76',
+  status: 'fulfilled', permanent_access: false, access_starts_at: '2025-04-01T00:00:00Z', access_expires_at: '2099-12-31T12:00:00Z',
+}
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.pathname = '/agency/clients'
+  // Exercise the existing three reads on installations without the new RPC.
+  mocks.navigation.mockResolvedValue({ data: null, error: { code: 'PGRST202' } })
   mocks.summary.mockResolvedValue({ data: [summary], error: null })
-  mocks.rpc.mockImplementation(async (name, args, options) => name === 'agency_dashboard_summary'
-    ? mocks.summary(args, options)
-    : { data: [{ user_id: 'consultant', full_name: null, can_manage_platform: false, team_id: null, team: null }], error: null })
+  mocks.rpc.mockImplementation(async (name, args, options) => {
+    if (name === 'agency_navigation') return mocks.navigation(args, options)
+    if (name === 'agency_dashboard_summary') return mocks.summary(args, options)
+    return { data: [{ user_id: 'consultant', full_name: null, can_manage_platform: false, team_id: null, team: null }], error: null }
+  })
   mocks.company.mockResolvedValue(company)
   mocks.resolve.mockResolvedValue(access)
   mocks.members.mockResolvedValue([{ agency_id: 'agency' }])
@@ -182,6 +197,72 @@ it('F70 ignores an invalid platform role and an unrelated team on the legacy pat
   expect(mocks.nav.mock.calls.at(-1)).toEqual([expect.objectContaining({ userName: null }), 'company'])
 })
 
+it.each([
+  ['no purchase', [], false, false],
+  ['paid', [purchase], false, true],
+  ['paid but not assigned a fiscal period yet', [{ ...purchase, fiscal_period_id: null }], false, true],
+  ['active with permanent access', [{ ...expired, status: 'active', permanent_access: true }], false, true],
+  ['unpaid', [{ ...purchase, paid_at: null }], false, false],
+  ['revoked', [{ ...purchase, access_revoked_at: '2025-02-01T00:00:00Z' }], false, false],
+  ['expired', [expired], false, false],
+  ['future', [{ ...purchase, access_starts_at: '2099-01-01T00:00:00Z' }], false, false],
+  ['expired and fulfilled in another period', [expired, otherPeriod], false, true],
+  ['subscription only', [], true, true],
+  ['subscription with expired purchase', [expired], true, true],
+] as const)('F17 reads one agency menu and preserves year-end access for %s', async (_name, purchases, subscription, expected) => {
+  const codes = features.map(f => f.feature_code === 'year_end.projects' ? { ...f, enabled: subscription } : f)
+  mocks.navigation.mockResolvedValueOnce({ data: [{ ...navigation, features: codes, purchases }], error: null })
+  const shell = await layout()
+  renderToStaticMarkup(shell)
+  expect(mocks.resolve).toHaveBeenCalledBefore(mocks.navigation)
+  expect(mocks.members).toHaveBeenCalledBefore(mocks.navigation)
+  expect(mocks.navigation).toHaveBeenCalledExactlyOnceWith({ p_company_id: 'company', p_feature_codes: menuCodes }, { get: true })
+  expect(mocks.summary).not.toHaveBeenCalled()
+  expect(mocks.catalog).not.toHaveBeenCalled()
+  expect(mocks.from).not.toHaveBeenCalledWith('one_time_purchases')
+  expect(mocks.settings).not.toHaveBeenCalled()
+  expect(mocks.nav.mock.calls.at(-1)?.[1]).toBe('agency')
+  // The same shell can become a company menu after client-side navigation.
+  mocks.pathname = '/transactions'
+  renderToStaticMarkup(shell)
+  expect(mocks.nav.mock.calls.at(-1)).toEqual([
+    expect.objectContaining({
+      companyName: 'Valt kundbolag', pendingOperationsCount: 12, uncategorizedTransactionCount: 23,
+      enabledFeatures: subscription ? ['invoicing.core', 'year_end.projects'] : ['invoicing.core'], hasYearEndAccess: expected,
+    }),
+    'company',
+  ])
+})
+
+it.each([
+  ['transport', null], ['RPC error', [navigation]], ['null', null], ['empty', []], ['multiple rows', [navigation, navigation]],
+  ['wrong company', [{ ...navigation, company_id: 'other' }]], ['negative count', [{ ...navigation, unbooked: -1 }]],
+  ['missing settings field', [{ ...navigation, settings: { is_sandbox: true } }]],
+  ['invalid agent', [{ ...navigation, agent: { ...summary.agent, verified_at: 'bad' } }]],
+  ['null features', [{ ...navigation, features: null }]],
+  ['nonboolean feature', [{ ...navigation, features: [{ ...features[0], enabled: 'false' }, ...features.slice(1)] }]],
+  ['duplicate feature', [{ ...navigation, features: [...features, features[0]] }]],
+  ['unrequested feature', [{ ...navigation, features: [...features, { feature_code: 'bank.automation', enabled: true }] }]],
+  ['null purchases', [{ ...navigation, purchases: null }]],
+  ...Object.entries({
+    id: 'bad', fiscal_period_id: 'bad', status: 'refunded', permanent_access: 'true', paid_at: 'bad',
+    access_starts_at: 'bad', access_expires_at: 'bad', access_revoked_at: 'bad',
+  }).map(([key, value]) => [key, [{ ...navigation, purchases: [{ ...purchase, [key]: value }] }]] as const),
+  ['missing purchase field', [{ ...navigation, purchases: [{ ...purchase, access_expires_at: undefined }] }]],
+] as const)('F17 rejects a broken agency navigation snapshot (%s) and re-reads all three sources', async (reason, data) => {
+  if (reason === 'transport') mocks.navigation.mockRejectedValueOnce(new Error('fetch failed'))
+  else mocks.navigation.mockResolvedValueOnce({ data, error: reason === 'RPC error' ? { code: '57014' } : null })
+  renderToStaticMarkup(await layout())
+  expect(mocks.navigation).toHaveBeenCalledOnce()
+  expect(mocks.navigation).toHaveBeenCalledBefore(mocks.summary)
+  expect(mocks.summary).toHaveBeenCalledExactlyOnceWith({ p_company_id: 'company' }, { get: true })
+  expect(mocks.catalog).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company', menuCodes)
+  expect(mocks.from.mock.calls.filter(([table]) => table === 'one_time_purchases')).toHaveLength(1)
+  expect(mocks.nav.mock.calls[0][0]).toMatchObject({
+    pendingOperationsCount: 7, uncategorizedTransactionCount: 11, enabledFeatures: ['bookkeeping.core'], hasYearEndAccess: true,
+  })
+})
+
 it('F17 reads one confirmed company summary in parallel with commercial access and keeps the sandbox identity', async () => {
   const gate = Promise.withResolvers<unknown>()
   mocks.summary.mockReturnValueOnce(gate.promise)
@@ -192,6 +273,7 @@ it('F17 reads one confirmed company summary in parallel with commercial access a
   gate.resolve({ data: [{ ...summary, settings: { ...summary.settings, is_sandbox: true }, pending: 21, unbooked: 42 }], error: null })
   expect(renderToStaticMarkup(await rendering)).toContain('Sandlåda')
   expect(concurrent).toBe(true)
+  expect(mocks.navigation).toHaveBeenCalledBefore(mocks.summary)
   expect(mocks.resolve).toHaveBeenCalledBefore(mocks.summary)
   expect(mocks.members).toHaveBeenCalledBefore(mocks.summary)
   expect(mocks.summary).toHaveBeenCalledExactlyOnceWith({ p_company_id: 'company' }, { get: true })
@@ -258,6 +340,7 @@ it('F17 propagates a settings failure when the summary is not deployed', async (
 it.each(['/agency', '/agency/team', '/app', '/agency/clients/switch'])('F17 keeps shared reads for %s', async pathname => {
   mocks.pathname = pathname
   await layout()
+  expect(mocks.navigation).not.toHaveBeenCalled()
   expect(mocks.summary).not.toHaveBeenCalled()
   expect(mocks.settings).toHaveBeenCalledOnce()
   expect(mocks.from).toHaveBeenCalledWith('agent_profiles')
@@ -269,9 +352,11 @@ it.each(['company', 'agency'])('F17 waits for confirmed %s access before using t
   else mocks.members.mockReturnValueOnce(gate.promise)
   const rendering = layout()
   await new Promise(resolve => setImmediate(resolve))
+  expect(mocks.navigation).not.toHaveBeenCalled()
   expect(mocks.summary).not.toHaveBeenCalled()
   gate.resolve(scope === 'company' ? { ...access, canRead: false } : [])
   await rendering
+  expect(mocks.navigation).not.toHaveBeenCalled()
   expect(mocks.summary).not.toHaveBeenCalled()
 })
 
@@ -300,6 +385,7 @@ it('F17 starts independent menu reads while directory settings are pending and k
 it('F17 preserves commercial checks on a shared destination reached from the agency menu', async () => {
   mocks.pathname = '/reports'
   await expect(layout()).rejects.toThrow('redirect:/settings/billing?feature=reports.core')
+  expect(mocks.navigation).not.toHaveBeenCalled()
   expect(mocks.catalog).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company', menuCodes)
   expect(mocks.check).toHaveBeenCalledWith(expect.anything(), 'company', 'reports.core')
 })
@@ -418,6 +504,7 @@ it.each(['/agency', '/agency/team', '/agency/clients'])('F17 keeps a membership 
   mocks.members.mockResolvedValue(null)
   expect(renderToStaticMarkup(await layout())).toContain('byråtillhörighet')
   expect(mocks.nav).not.toHaveBeenCalled()
+  expect(mocks.navigation).not.toHaveBeenCalled()
   expect(mocks.summary).not.toHaveBeenCalled()
   expect(mocks.catalog).not.toHaveBeenCalled()
   expect(mocks.from).not.toHaveBeenCalledWith('one_time_purchases')
@@ -432,6 +519,7 @@ it.each(['/agency/clients', '/app'])('F17/F70 does not load products or counters
   expect(mocks.from).not.toHaveBeenCalledWith('one_time_purchases')
   expect(mocks.transactions).not.toHaveBeenCalled()
   expect(mocks.summary).not.toHaveBeenCalled()
+  expect(mocks.navigation).not.toHaveBeenCalled()
 })
 
 it.each(['/app', '/agency/clients'])('F70 starts the verified menu before a slow directory on %s', async pathname => {
