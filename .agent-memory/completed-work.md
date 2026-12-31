@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med 752635dd
+
+Å1 i PR 31. Alla 15 testpriser stämde. Stripe tog inte ut moms i de 20 fakturaförhandsvisningarna. Två testabonnemang avslutades. Lokal uppspelning gav rätt användargräns. Å3 förklarar omräkning till tolv månader. Å4 visar avrundningsdifferens i tillgångsnoten för PDF och iXBRL och bevarar kontrollen på öresnivå.
+
 ## 2026-12-31 — omprov till och med 6fa9039a
 
 KÖP-6 lokalt verifierad i PR 31. Två betalda kassor och en återbetalning i Stripe-testläge. Händelserna gav samma saldo och ett aktivt köp vid lokal omvänd uppspelning. 586 rättar äldre misslyckanden efter ny återbetalning. Å3 kräver komplettering vid motstridig koncernstorlek före eliminering. Å1 har fortsatt köpstopp.
