@@ -82,7 +82,11 @@ async function runHealthCheck(): Promise<CheckResult> {
   }
 
   try {
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+    // This probe has no user session. The SDK's default refresh interval
+    // would otherwise keep a new client alive after every cache miss.
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    })
     const { error } = await withReadDeadline(PROBE_TIMEOUT_MS, signal => supabase
       .from('fiscal_periods')
       // Probe reachability only. An exact count scans every fiscal period.
