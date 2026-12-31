@@ -1,4 +1,4 @@
-import { describe, beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { updateSession } from '../middleware'
 
@@ -127,7 +127,7 @@ it.each(['matching', 'revoked', 'missing', 'unavailable'])(
   },
 )
 
-it.each(['/app', '/agency/clients'])('F70 overlaps matching company reads on %s', async path => {
+it.each(['/app'])('F70 overlaps matching company reads on %s', async path => {
   const started = Promise.withResolvers<void>()
   const pending = Promise.withResolvers<{ data: { active_company_id: string } }>()
   read.mockImplementationOnce(() => { started.resolve(); return pending.promise })
@@ -143,40 +143,38 @@ it.each(['/app', '/agency/clients'])('F70 overlaps matching company reads on %s'
   expect(update).not.toHaveBeenCalled()
 })
 
-describe.each(['/app', '/agency/clients'])('F70 company lookup on %s', path => {
-  it.each(['granted', 'failed', 'unavailable'])('F70 ignores a stale hint even if its lookup is %s', async mode => {
-    read.mockResolvedValueOnce({ data: { active_company_id: selected } })
-    rpc.mockImplementation(async (_name: string, args: { p_company_id: string }) => {
-      if (args.p_company_id === previous) {
-        if (mode === 'failed') throw Error('offline')
-        if (mode === 'unavailable') return { error: { code: '57014' } }
-      }
-      return { data: [{ can_read: true }] }
-    })
-    const response = await withHint(path)
-    expect(response.status).toBe(200)
-    expect(response.cookies.get('nordklart-company-id')?.value).toBe(selected)
-    expect(rpc.mock.calls.map(call => call[1].p_company_id)).toEqual([previous, selected])
-    expect(upsert).not.toHaveBeenCalled()
-    expect(update).not.toHaveBeenCalled()
+it.each(['granted', 'failed', 'unavailable'])('F70 ignores a stale hint even if its lookup is %s', async mode => {
+  read.mockResolvedValueOnce({ data: { active_company_id: selected } })
+  rpc.mockImplementation(async (_name: string, args: { p_company_id: string }) => {
+    if (args.p_company_id === previous) {
+      if (mode === 'failed') throw Error('offline')
+      if (mode === 'unavailable') return { error: { code: '57014' } }
+    }
+    return { data: [{ can_read: true }] }
   })
-
-  it.each(['preference', 'matched', 'new'])('F70 never substitutes a hint for failed %s verification', async mode => {
-    read.mockResolvedValueOnce(mode === 'preference' ? { error: { code: '57014' } }
-      : { data: { active_company_id: mode === 'new' ? selected : previous } })
-    rpc.mockImplementation(async (_name: string, args: { p_company_id: string }) => {
-      if (mode === 'matched' || args.p_company_id === selected) throw Error('offline')
-      return { data: [{ can_read: true }] }
-    })
-    const response = await withHint(path)
-    expect(response.status).toBe(503)
-    expect(response.cookies.has('nordklart-company-id')).toBe(false)
-    expect(update).not.toHaveBeenCalled()
-    expect(upsert).not.toHaveBeenCalled()
-  })
+  const response = await withHint()
+  expect(response.status).toBe(200)
+  expect(response.cookies.get('nordklart-company-id')?.value).toBe(selected)
+  expect(rpc.mock.calls.map(call => call[1].p_company_id)).toEqual([previous, selected])
+  expect(upsert).not.toHaveBeenCalled()
+  expect(update).not.toHaveBeenCalled()
 })
 
-it.each([['/app', 'invalid'], ['/agency/clients', 'invalid'], ['/agency', previous]])('F70 avoids speculative access on %s with %s', async (path, hint) => {
+it.each(['preference', 'matched', 'new'])('F70 never substitutes a hint for failed %s verification', async mode => {
+  read.mockResolvedValueOnce(mode === 'preference' ? { error: { code: '57014' } }
+    : { data: { active_company_id: mode === 'new' ? selected : previous } })
+  rpc.mockImplementation(async (_name: string, args: { p_company_id: string }) => {
+    if (mode === 'matched' || args.p_company_id === selected) throw Error('offline')
+    return { data: [{ can_read: true }] }
+  })
+  const response = await withHint()
+  expect(response.status).toBe(503)
+  expect(response.cookies.has('nordklart-company-id')).toBe(false)
+  expect(update).not.toHaveBeenCalled()
+  expect(upsert).not.toHaveBeenCalled()
+})
+
+it.each([['/app', 'invalid'], ['/agency/clients', previous]])('F70 avoids speculative access on %s with %s', async (path, hint) => {
   rpc.mockResolvedValueOnce({ data: [{ can_read: true }] })
   expect((await withHint(path,hint)).status).toBe(200)
   expect(rpc).toHaveBeenCalledExactlyOnceWith('resolve_company_access', { p_company_id: 'chosen' }, { get: true })

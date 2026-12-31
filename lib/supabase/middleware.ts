@@ -210,7 +210,7 @@ export async function updateSession(request: NextRequest) {
   // need it, and each resolution is two round trips.
   const cookieCompanyId = request.cookies.get('nordklart-company-id')?.value
   const selectingCompany = pathname === '/agency/clients/switch' && request.method === 'POST'
-  const hint = (pathname === '/app' || pathname === '/agency/clients') && request.method === 'GET' && cookieCompanyId &&
+  const hint = pathname === '/app' && request.method === 'GET' && cookieCompanyId &&
     /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(cookieCompanyId) ? cookieCompanyId : undefined
   let resolvedCompany: Awaited<ReturnType<typeof resolveCompanyForMiddleware>> | null = null
   const getResolvedCompany = async () =>
