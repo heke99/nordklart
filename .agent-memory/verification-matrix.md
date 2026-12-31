@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 3b10348d
+
+842 riktade prov i Europe/Stockholm och 728 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. 83 PostgreSQL-prov för köp och återbetalningar samt 28 köpfall i Chromium godkända. Lokalt bygge och lastprov av försöksversionen. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-31 — omprov till och med 0dd7faf4
 
 276 riktade prov i Europe/Stockholm och 158 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Bygge, tre PostgreSQL-prov, navigeringsprov i Chromium och lastprov i lokal testmiljö genomförda. Inga skarpa betalningar, inlämningar eller produktionsändringar.
