@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 43be228f
+
+VIES, mervärdesskattelagen, Skatteverkets vägledning och Stripes kodlista kontrollerade. 15 kontrollbelopp omräknade med heltalsören och decimaler. Sju huvudpriser jämförda mot tidigare underlag. Inga betalningar eller inlämningar.
+
 ## 2026-12-31 — omprov till och med 23a0befc
 
 203 PostgreSQL-prov godkända i nio filer efter utökningen av sex fall. Typkontroll, ESLint och projektkontroller godkända. Inga produktionsändringar, skarpa betalningar eller inlämningar.
