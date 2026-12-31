@@ -1119,6 +1119,80 @@ describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
     expect(rows[0].access_revoked_at).not.toBeNull()
   })
 
+  async function invoiceCase() {
+    const { companyId } = await seedCompany()
+    const customer = 'cus_' + randomUUID()
+    const subscription = 'sub_' + randomUUID()
+    const invoice = 'in_' + randomUUID()
+    const db = getPool()
+    await db.query(`insert into company_billing_profiles(company_id,stripe_customer_id) values ($1,$2)
+      on conflict (company_id) do update set stripe_customer_id=excluded.stripe_customer_id`, [companyId, customer])
+    const record = (sub: string | null, status = 'paid', customerId: string | null = customer) =>
+      withServiceRole(client => client.query(
+        'select stripe_record_invoice_event_v2($1,$2,$3,$4,$5,$6,$7,$8,$9,null,$10)',
+        ['evt_' + randomUUID(), invoice, customerId, sub, status,
+          ...(status === 'paid' ? [10000, 2500, 12500, 'sek', 'paid.pdf'] : [8000, 2000, 10000, 'sek', null])],
+      ))
+    const read = async () => (await db.query(`select company_id,stripe_customer_id,stripe_subscription_id,status,
+      amount_excl_vat::int,tax_amount::int,amount_incl_vat::int,invoice_pdf_url from stripe_invoice_records
+      where stripe_invoice_id=$1`, [invoice])).rows[0]
+    return { companyId, customer, invoice, subscription, record, read }
+  }
+
+  it.each(['paid', 'draft'])('Å1 links a missing subscription on a later %s notification while retaining paid evidence', async status => {
+    const item = await invoiceCase()
+    await item.record(null)
+    expect((await item.read()).stripe_subscription_id).toBeNull()
+    await item.record(item.subscription, status)
+    await item.record(item.subscription, status)
+    expect(await item.read()).toEqual({
+      company_id: item.companyId, stripe_customer_id: item.customer, stripe_subscription_id: item.subscription,
+      status: 'paid', amount_excl_vat: 100, tax_amount: 25, amount_incl_vat: 125, invoice_pdf_url: 'paid.pdf',
+    })
+  })
+
+  it('Å1 rejects a different subscription or a conflicting customer without moving the invoice or billing history', async () => {
+    const item = await invoiceCase()
+    const other = await invoiceCase()
+    await item.record(item.subscription)
+    const before = await item.read()
+    await expect(item.record(other.subscription, 'void')).rejects.toMatchObject({ code: '23514' })
+    await expect(item.record(item.subscription, 'void', other.customer)).rejects.toMatchObject({ code: '23514' })
+    expect(await item.read()).toEqual(before)
+    const { rows } = await getPool().query(
+      "select company_id from billing_events where metadata->>'stripe_invoice_id'=$1", [item.invoice])
+    expect(rows).toEqual([{ company_id: item.companyId }])
+  })
+
+  it('Å1 does not attach a subscription to a known one-time checkout for the same customer', async () => {
+    const item = await invoiceCase()
+    const { versionId } = await activePlanVersion('year_end_one_time')
+    await getPool().query(`insert into billing_checkout_sessions(
+      company_id,plan_version_id,checkout_kind,stripe_customer_id,stripe_invoice_id,status,amount_excl_vat)
+      values ($1,$2,'one_time',$3,$4,'completed',100)`, [item.companyId, versionId, item.customer, item.invoice])
+    await item.record(null)
+    await expect(item.record(item.subscription)).rejects.toMatchObject({ code: '23514' })
+    expect((await item.read()).stripe_subscription_id).toBeNull()
+  })
+
+  it('Å1 requires the same customer even when the subscription owner can be resolved', async () => {
+    const item = await invoiceCase()
+    const other = await invoiceCase()
+    const { versionId } = await activePlanVersion('company_start')
+    const saved = await getPool().query(`insert into company_subscriptions(
+      company_id,plan_id,plan_version_id,status,external_provider,external_subscription_id)
+      select $1,plan_id,id,'active','stripe',$2 from platform_plan_versions where id=$3`,
+    [item.companyId, item.subscription, versionId])
+    expect(saved.rowCount).toBe(1)
+    await item.record(null)
+    const before = await item.read()
+    await expect(item.record(item.subscription, 'void', null)).rejects.toMatchObject({ code: '23514' })
+    await expect(item.record(item.subscription, 'void', other.customer)).rejects.toMatchObject({ code: '23514' })
+    expect(await item.read()).toEqual(before)
+    await item.record(item.subscription)
+    expect((await item.read()).stripe_subscription_id).toBe(item.subscription)
+  })
+
   it('shows why a paid subscription invoice needs retry if the company is not yet attached', async () => {
     const { companyId } = await seedCompany()
     const customer = 'cus_' + randomUUID()

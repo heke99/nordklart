@@ -2971,6 +2971,11 @@
       "file": "20261231084000_active_agency_directory.sql",
       "version": "20261231084000",
       "sha256": "9f1e3adfa06bd9bfd8958b24ed92bbbc38e4c22c1e526dd053ee843d3d09a69b"
+    },
+    {
+      "file": "20261231090000_reconcile_invoice_subscription.sql",
+      "version": "20261231090000",
+      "sha256": "a3085eefd5f3e27a6aa3ac1180f60c370b342f3cf217f5050692a0a5e2bcd745"
     }
   ]
 }
