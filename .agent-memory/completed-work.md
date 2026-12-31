@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med b81599be
+
+Å4 i PR 31. Aktiekapital, förfall efter fem år och resultatdisposition visas i hela kronor. Ett tidigare genererat förslag som avviker från det godkända stoppas vid slutexport. Den aktuella texten kan jämföras och väljas före sparning. Stripe saknar testleverans och Railway visar bara produktion.
+
 ## 2026-12-31 — omprov till och med c893be7e
 
 F17, Å3, Å4 och KÖP-6 i PR 31. Översikten räknar kundfordringar över flera sidor och skiljer förfallna belopp från samtliga obetalda. Koncernens personalunderlag jämförs med moderbolagets. K2-noten bevarar ören och kontrolleras mot båda årens belopp. Försenade Stripe-besked om en misslyckad återbetalning hanteras i ny migrering.

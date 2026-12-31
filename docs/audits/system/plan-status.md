@@ -10,10 +10,24 @@ De senaste resultaten per ID står i [grundflöden](bevis-1.md), [ekonomi](bevis
 
 - Kör `python3 tests/audit/plan-status.py --export ../` från projektroten för att kontrollera unika ID, arbetsnummer och obligatoriska fält samt skapa ett sökbart HTML-register och semikolonseparerade CSV-filer. `Nordklart-kvar.csv` innehåller bara delvis verifierade och blockerade fynd i prioritetsordning. Kontrollen avser täckning. Den avgör inte om rättningen är ekonomiskt riktig.
 - Kör `python3 tests/audit/plan-browser.py` efter export för att kontrollera filtrering och att underlagen öppnas utan nätanslutning i Chromium.
-- Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sex formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
+- Kör `python3 tests/audit/forms.py` med Python Playwright, Chromium och installerade projektberoenden för att bygga och prova sju formulärgrupper lokalt. En grupp kan anges som argument, exempelvis `formsars3` för K2. Testerna använder simulerade svar. Ange vid behov sökvägen till Chromium med `CHROMIUM`.
 - Behåll tidigare röda prov, externa hinder och manuella kontroller i bedömningen. Rapportera separat resultat för riktade prov och hela sviter. Lägg inte ihop överlappande körningar.
 
-## Verifiering till och med c893be7e den 31 december 2026
+## Verifiering till och med b81599be den 31 december 2026
+
+**310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
+
+Se [sju öppna fynd och externa kontroller](slutprov.md) och [K2-noter och sparad resultatdisposition](slutprov-omgang-129.md).
+
+Å4 i PR 31. Aktiekapital, förfall efter fem år och resultatdisposition visas i hela kronor. Ett tidigare genererat förslag som avviker från det godkända stoppas vid slutexport. Den aktuella texten kan jämföras och väljas före sparning. Stripe saknar testleverans och Railway visar bara produktion.
+
+514 tester i 29 filer passerade. Chromium vid 390 och 1 280 px provade K2-val och jämförelse av resultatdisposition i isolerade formulär. Förhandsvisning, låst formulär, tangentbordsval, belopp och utebliven automatisk sparning kontrollerades. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. Kör `python3 tests/audit/forms.py formsars3 formsdisposition` för formulärproven.
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+Migreringarna 581–585 är endast körda i test. Inga produktionsändringar, skarpa betalningar eller inlämningar. Stäm av tidigare stängda år, ingående balanser och historiska avstämningar mot företagsunderlag. Kontrollera rättelser efter omföring och motsatta tecken vid avrundning.
+
+## Tidigare verifiering till och med c893be7e den 31 december 2026
 
 **310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet.**
 
