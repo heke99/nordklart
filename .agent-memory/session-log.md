@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med a018daff
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Kundlistan delar den dekorativa pilen mellan knapparna. HTML för 100 kunder minskade med 29 900 byte. Tre jämförelser med 250 användare per version och nya prov av val, export och hälsa. F09, F17 och F70 behöver fortfarande en separat lastvärd och driftslik testdatabas.
+
 ## 2026-12-31 — omprov till och med 868950e9
 
 313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
