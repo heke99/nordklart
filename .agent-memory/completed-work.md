@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med 6e905150
+
+Hela köphistoriken och perioderna kontrolleras före köpbeslut. Startsidan hämtar antal och matchningsförslag samtidigt. SIE-export under samtidig bokföring provades i separat databaskopia. Externa slutprov kvarstår.
+
 ## 2026-12-31 — omprov till och med 172d97cc
 
 Fakturavyn visar nu även äldre fakturor och sorterar odaterade sist. 82 syntetiska fakturor i två företag provades i PostgreSQL. Startförsening redovisas separat vid blandad last med klient och server på olika kärnor. Externa slutprov kvarstår.
