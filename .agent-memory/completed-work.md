@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med 2b4e90ae
+
+Å4 i PR 31. Bokslut stoppas när tidigare saldon annars skulle utelämnas vid stängning. Avstämningar räknar överförda saldon en gång. Omföring utan utdelning provades i Chromium med engångsköp och abonnemang mot lokal PostgreSQL.
+
 ## 2026-12-31 — omprov till och med 49424151
 
 Å4 i PR 31. Bokslutet erbjuder granskning och bekräftelse av en omföring mellan 2099 och 2098 vid verifierad ingående balans. Vinst och förlust provades med engångsköp och abonnemang. Samtidiga försök gav en enda bokning.

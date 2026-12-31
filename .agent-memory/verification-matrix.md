@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 2b4e90ae
+
+56 av 56 riktade PostgreSQL-prov i sex filer passerade. Testdatabasen verifierade 584 migreringsfiler. Båda inloggade Chromiumproven klarade avbryt, bekräftelse, kontroll av verifikationsrader och omläsning av huvudbokssaldot. Bygget genererade 365 av 365 sidor och rutter. ESLint och projektkontroller passerade.
+
 ## 2026-12-31 — omprov till och med 49424151
 
 22 av 22 PostgreSQL-prov av bokslut och 94 av 94 riktade enhetsprov, däribland 32 nya API-prov, godkändes. Chromiumprovet med simulerade svar, typkontroll, ESLint på ändrade filer samt projektkontroller passerade. Testdatabasen verifierade 582 migreringsfiler.
