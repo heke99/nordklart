@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 0dd7faf4
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Hälsokontrollen lämnar inga nya sessionstimers efter tre hämtningar. Migrering 592 tillför en förseningsindikator för kundlistan. SQL-medianen i testet med 100 kunder sjönk från 101 till 59 ms. F09, F17 och F70 behöver fortfarande en separat lastvärd och driftslik testdatabas.
+
 ## 2026-12-31 — omprov till och med a018daff
 
 313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
