@@ -3001,6 +3001,11 @@
       "file": "20261231112500_agency_client_history.sql",
       "version": "20261231112500",
       "sha256": "a087b1c77790d445148ae39f3674efa270a329a1d141bafa1a29ef1bac225879"
+    },
+    {
+      "file": "20261231115500_require_checkout_settlement_amounts.sql",
+      "version": "20261231115500",
+      "sha256": "4849115d0a79931816db930fa17dda62d9d9414c8eb555378140dcc144ea7255"
     }
   ]
 }

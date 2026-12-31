@@ -237,7 +237,7 @@ describe('add-on purchases grant only their features', () => {
       [companyId, baseVersionId, baseSession],
     )
     await withRole({ role: 'service_role' }, (client) =>
-      client.query(`SELECT public.stripe_finalize_checkout_v2($1, $2, $3, $4, 'paid', 19900, null, null, 'sek', null)`, [
+      client.query(`SELECT public.stripe_finalize_checkout_v2($1, $2, $3, $4, 'paid', 19900, 4975, 24875, 'sek', null)`, [
         `evt_${randomUUID()}`, baseSession, `cus_${randomUUID()}`, `sub_${randomUUID()}`,
       ]),
     )
@@ -263,7 +263,7 @@ describe('add-on purchases grant only their features', () => {
       [companyId, addonVersionId, parentSubscriptionId, addonSession],
     )
     await withRole({ role: 'service_role' }, (client) =>
-      client.query(`SELECT public.stripe_finalize_checkout_v2($1, $2, $3, $4, 'paid', 29900, null, null, 'sek', null)`, [
+      client.query(`SELECT public.stripe_finalize_checkout_v2($1, $2, $3, $4, 'paid', 29900, 7475, 37375, 'sek', null)`, [
         `evt_${randomUUID()}`, addonSession, `cus_${randomUUID()}`, `sub_${randomUUID()}`,
       ]),
     )

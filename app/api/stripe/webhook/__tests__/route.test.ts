@@ -79,10 +79,11 @@ function webhookRequest(event: Record<string, unknown>) {
   })
 }
 
+const settledAmounts = { currency: 'sek', amount_total: 12500, total_details: { amount_tax: 2500 } }
 const completedEvent = {
   id: 'evt_1',
   type: 'checkout.session.completed',
-  data: { object: { id: 'cs_1', customer: 'cus_1', payment_status: 'paid', metadata: { nordklart_company_id: '33333333-3333-4333-8333-333333333333' } } },
+  data: { object: { id: 'cs_1', customer: 'cus_1', payment_status: 'paid', ...settledAmounts, metadata: { nordklart_company_id: '33333333-3333-4333-8333-333333333333' } } },
 }
 
 describe('POST /api/stripe/webhook', () => {
@@ -174,7 +175,11 @@ describe('POST /api/stripe/webhook', () => {
   it('acknowledges a duplicate processed event WITHOUT re-running finalization', async () => {
     existingEventRow = { id: 'row-1', status: 'processed', attempt_count: 1 }
 
-    const response = await POST(webhookRequest(completedEvent))
+    // A previously processed legacy event can lack totals. A repeat
+    // delivery must leave its existing agreement intact.
+    const response = await POST(webhookRequest({
+      ...completedEvent, data: { object: { id: 'cs_1', customer: 'cus_1', payment_status: 'paid' } },
+    }))
     const { status, body } = await parseJsonResponse<{ duplicate?: boolean }>(response)
 
     expect(status).toBe(200)
@@ -319,7 +324,7 @@ describe('POST /api/stripe/webhook', () => {
     await POST(webhookRequest({
       id: 'evt_7', type: 'checkout.session.completed',
       data: { object: {
-        id: 'cs_2', customer: 'cus_1', payment_status: 'paid', subscription: 'sub_new',
+        id: 'cs_2', customer: 'cus_1', payment_status: 'paid', subscription: 'sub_new', ...settledAmounts,
         metadata: { nordklart_company_id: '33333333-3333-4333-8333-333333333333', nordklart_checkout_kind: 'subscription' },
       } },
     }))
@@ -343,7 +348,7 @@ describe('payment corrections', () => {
   })
   const checkout = (payment_status:string) => webhookRequest({
     id:'evt_sub',type:'checkout.session.completed',data:{object:{
-      id:'cs_2',payment_status,subscription:'sub_new',
+      id:'cs_2',payment_status,subscription:'sub_new', ...settledAmounts,
       metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'subscription'},
     }},
   })
@@ -470,11 +475,55 @@ describe('payment corrections', () => {
     { amount_subtotal: 79900, total_details: { amount_tax: 14382 } },
   ])('Å1 holds partial checkout totals instead of substituting the list price %#', async fields => {
     const response = await POST(webhookRequest({ id: 'evt_missing_tax', type: 'checkout.session.completed', data: { object: {
-      id: 'cs_discount', payment_status: 'paid', ...fields,
+      id: 'cs_discount', payment_status: 'paid', currency: 'sek', ...fields,
     } } }))
     expect(response.status).toBe(500)
     expect(rpcCalls).toHaveLength(0)
     expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_CHECKOUT_TAX_UNRESOLVED' })
+  })
+
+  it.each([
+    ['checkout.session.completed', 'paid'],
+    ['checkout.session.async_payment_succeeded', 'paid'],
+    ['checkout.session.completed', 'no_payment_required'],
+  ])('Å1 keeps a legacy %s without amounts retryable before changing any plan (%s)', async (type, payment_status) => {
+    const response = await POST(webhookRequest({ id: 'evt_no_amounts', type, data: { object: {
+      id: 'cs_legacy', payment_status, subscription: 'sub_new', currency: 'sek',
+      metadata: { nordklart_company_id: companyId, nordklart_checkout_kind: 'subscription' },
+    } } }))
+    expect(response.status).toBe(500)
+    expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_CHECKOUT_TAX_UNRESOLVED' })
+    expect(rpcCalls).toHaveLength(0)
+    expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { amount_total: null, total_details: { amount_tax: null } },
+    { amount_total: -1 }, { amount_total: 100.5 }, { amount_total: Number.MAX_SAFE_INTEGER + 1 },
+    { amount_total: '12500' }, { total_details: { amount_tax: -1 } }, { total_details: { amount_tax: 0.5 } },
+    { total_details: { amount_tax: Number.MAX_SAFE_INTEGER + 1 } },
+    { total_details: { amount_tax: 12501 } }, { total_details: { amount_tax: '2500' } },
+    { payment_status: 'no_payment_required' }, { currency: null }, { currency: 'se' }, { currency: 'sekr' },
+    { currency: '12s' }, { currency: ['sek'] },
+  ])('Å1 requires a coherent settlement and a three-letter currency before activating a purchase %#', async fields => {
+    const object = { id: 'cs_legacy', mode: 'payment', payment_status: 'paid', ...settledAmounts, ...fields }
+    const response = await POST(webhookRequest({ id: 'evt_invalid', type: 'checkout.session.completed', data: { object } }))
+    expect(response.status).toBe(500)
+    expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_CHECKOUT_TAX_UNRESOLVED' })
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it.each([
+    ['paid', 89888, 17978], ['paid', 0, 0], ['no_payment_required', 0, 0],
+  ] as const)('Å1 keeps a complete legacy %s checkout for %i without a pre-discount subtotal', async (payment_status, total, tax) => {
+    const response = await POST(webhookRequest({ id: 'evt_legacy', type: 'checkout.session.completed', data: { object: {
+      id: 'cs_legacy', mode: 'payment', payment_status, currency: 'SEK', amount_total: total, total_details: { amount_tax: tax },
+    } } }))
+    expect(response.status).toBe(200)
+    expect(rpcCalls[0]).toMatchObject({ fn: 'stripe_finalize_checkout_v2', args: {
+      p_amount_subtotal_minor: total - tax, p_amount_tax_minor: tax, p_amount_total_minor: total, p_currency: 'SEK',
+    } })
+    expect(rpcCalls[1].args.p_gross_paid_minor).toBe(total)
   })
 
   it.each([
@@ -572,7 +621,7 @@ describe('payment corrections', () => {
     'keeps a second paid year-end checkout visible for reconciliation (%s)',async type=>{
       rpcResult={applied:false,reason:'purchase_not_found'}
       const response=await POST(webhookRequest({id:'evt_second',type,data:{object:{
-        id:'cs_second',payment_status:'paid',customer:'cus_1',
+        id:'cs_second',payment_status:'paid',customer:'cus_1', ...settledAmounts,
         metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'one_time'},
       }}}))
       expect(response.status).toBe(500)
@@ -643,7 +692,7 @@ describe('payment corrections', () => {
     const response = await POST(webhookRequest({
       id: 'evt_trial', type: 'checkout.session.completed', data: { object: {
         id: 'cs_trial', subscription: 'sub_trial', mode: 'subscription', payment_status: 'no_payment_required',
-        amount_subtotal: 0, amount_total: 0, total_details: { amount_tax: 0 },
+        currency: 'sek', amount_subtotal: 0, amount_total: 0, total_details: { amount_tax: 0 },
         metadata: { nordklart_company_id: '33333333-3333-4333-8333-333333333333', nordklart_checkout_kind: 'subscription' },
       } },
     }))
@@ -665,7 +714,7 @@ describe('payment corrections', () => {
   })
   it.each([12500, 10000])('Å1 records net after discounts for checkout subtotal %i', async subtotal => {
     await POST(webhookRequest({ id: 'evt_net', type: 'checkout.session.completed', data: { object: {
-      id: 'cs_net', amount_subtotal: subtotal, amount_total: 11250, total_details: { amount_tax: 2250 },
+      id: 'cs_net', currency: 'sek', amount_subtotal: subtotal, amount_total: 11250, total_details: { amount_tax: 2250 },
       payment_status: 'paid',
     } } }))
     expect(rpcCalls[0].args).toMatchObject({

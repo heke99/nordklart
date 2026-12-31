@@ -320,12 +320,13 @@ export async function POST(request: Request) {
           object.automatic_tax.status === 'requires_location_inputs')) {
         throw new Error('STRIPE_CHECKOUT_TAX_UNRESOLVED')
       }
-      // Legacy sessions can fall back to the original catalogue price in
-      // SQL. Never let that substitute for missing post-discount evidence.
+      // Older checkouts may lack a pre-discount subtotal. They still need
+      // the actual total and tax, including explicit zeroes for a free trial.
       const tax = object.total_details?.amount_tax
       const total = object.amount_total
-      if ((total != null || object.amount_subtotal != null || tax != null) &&
-          (!Number.isSafeInteger(total) || !Number.isSafeInteger(tax))) {
+      if (total == null || tax == null || !Number.isSafeInteger(total) || !Number.isSafeInteger(tax) ||
+          tax < 0 || tax > total || (object.payment_status === 'no_payment_required' && total !== 0) ||
+          typeof object.currency !== 'string' || !/^[a-z]{3}$/i.test(object.currency)) {
         throw new Error('STRIPE_CHECKOUT_TAX_UNRESOLVED')
       }
       const newSubscriptionId = subscriptionIdFromObject(object)
@@ -337,10 +338,10 @@ export async function POST(request: Request) {
         p_stripe_subscription_id: subscriptionIdFromObject(object),
         p_payment_status: object.payment_status || null,
         // Stripe's subtotal may include tax and precedes discounts. This RPC stores net.
-        p_amount_subtotal_minor: total != null && tax != null ? total - tax : null,
-        p_amount_tax_minor: tax ?? null,
-        p_amount_total_minor: total ?? null,
-        p_currency: object.currency || null,
+        p_amount_subtotal_minor: total - tax,
+        p_amount_tax_minor: tax,
+        p_amount_total_minor: total,
+        p_currency: object.currency,
         p_stripe_invoice_id: typeof object.invoice === 'string' ? object.invoice : null,
       }).throwOnError()
       if (isBaseCheckout) {
