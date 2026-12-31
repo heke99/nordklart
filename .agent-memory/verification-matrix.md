@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med f18b9280
+
+21 tester av lastverktygen godkända. Sex omgångar med 250 konton på sex approcesser, 12 överlappande bokningar och 60 sparade bolagsval. Chromium-filerna stämde med varje konteringsrad och förväntade saldon.
+
 ## 2026-12-31 — omprov till och med cfa8d8ed
 
 21 tester av lastverktyg, tidsstämplar och beräkningar godkända. Testbygget med 604 migreringar slutfördes. Alla sparade mätserier kontrollerades mot tidssteg och styrmaskin.

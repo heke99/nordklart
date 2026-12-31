@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med f18b9280
+
+F70 lokalt verifierat. 2 904 läsningar, 60 godkända blandade listmätningar på appmaskinen och 24 korrekta byten. Sex styrmätningar över två sekunder. F17 fick 12 korrekta SIE-filer efter avbrott vid bokning i 2025 respektive 2026. 250 samtidiga kundlistor återstår.
+
 ## 2026-12-31 — omprov till och med cfa8d8ed
 
 F17 och F70. En respektive sex processer i test med åtta virtuella processorer. 5 000 godkända läsningar. Medianen för p95 vid 250 kundlistor sjönk från 5,96 till 2,94 sekunder. 20 av 20 blandade listmätningar med sex processer klarade två sekunder utan samtidig bokföring.

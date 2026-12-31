@@ -24,7 +24,10 @@ const clientList = {
   },
 }
 const journal = process.argv.includes('--journal')
-const added = { ids: new Set(), next: journal ? 1 + Number(sql(`select count(*) from journal_entries where company_id='${company}' and fiscal_period_id='${period}' and voucher_series='Z'`)) : 0 }
+const previousJournal = process.argv.includes('--previous-journal')
+assert(!previousJournal || journal, '--previous-journal requires --journal')
+const postingPeriod = previousJournal ? uuid(fixture.previous) : period
+const added = { ids: new Set(), next: journal ? 1 + Number(sql(`select count(*) from journal_entries where company_id='${company}' and fiscal_period_id='${postingPeriod}' and voucher_series='Z'`)) : 0 }
 function register(label, url, table, where = 'true', counted = false, firstTen = false) {
   const values = sql(`select id from public.${table} where company_id='${company}' and ${where}`)
   assert(values.length > 0, label)
@@ -151,7 +154,9 @@ try {
   assert(!journal || writes, '--journal requires --writes')
   const browserExport = process.argv.includes('--browser-export')
   assert(!browserExport || journal, '--browser-export requires --journal')
-  const readers = writes ? 42 : withExport ? 47 : switching ? 248 : 250
+  const peakWrites = process.argv.includes('--peak-writes')
+  assert(!peakWrites || writes, '--peak-writes requires --writes')
+  const readers = writes ? (peakWrites ? 242 : 42) : withExport ? 47 : switching ? 248 : 250
   const users = readers + (writes ? 5 : 0)
   for (let i=0; i<users; i+=5) {
     sessions.push(...await Promise.all(Array.from({length:Math.min(5, users-i)}, (_, j) => login('labconsultant' + (i+j)))))
