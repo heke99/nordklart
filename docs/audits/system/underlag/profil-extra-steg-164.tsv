@@ -1,0 +1,5 @@
+steg	variant	antal	anrop_min	anrop_max	fel_min	fel_max	väntande_min	väntande_max	skicka_p50	skicka_p95	till_node_p50	till_node_p95	före_node_p50	före_node_p95	till_sista_rest_p50	till_sista_rest_p95	efter_rest_p50	efter_rest_p95	efter_svar_p50	efter_svar_p95	hela_p50	hela_p95
+0	B	250	16	16	0	0	0	0	1	6	3150	6020	3150	6021	438	749	305	543	2	9	3856	6639
+1	B	50	16	16	0	0	0	0	1	2	1380	2397	1380	2397	180	283	116	191	1	5	1655	2619
+2	B	250	16	16	0	0	0	0	0	1	2833	5717	2834	5718	422	510	303	367	2	8	3575	6323
+3	B	50	16	16	0	0	0	0	0	1	841	1803	842	1803	205	384	127	260	1	6	1142	2039

@@ -13,7 +13,7 @@ function sample() {
   let clock = start
   Date.now = () => clock
   const server = http.createServer(async (req, res) => {
-    const make = (path, origin = 'http://127.0.0.1:58488') => {
+    const make = (path, origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:58488') => {
       const request = { origin, path, method: 'GET' }
       publish('create', request)
       return request
@@ -59,11 +59,11 @@ function sample() {
   dispatch(9007199254740992)
 }
 
-function capture(agencyTiming, gatewayTiming) {
+function capture(agencyTiming, gatewayTiming, origin, sampleOrigin = origin) {
   const text = execFileSync(process.execPath, ['-r', require.resolve('./local-http-timing.cjs'),
     '-e', '(' + sample.toString() + ')()'], {
     encoding: 'utf8',
-    env: { HOSTNAME: '127.0.0.1', PORT: '3420', AUDIT_AGENCY_TIMING: agencyTiming, AUDIT_GATEWAY_TIMING: gatewayTiming },
+    env: { NEXT_PUBLIC_SUPABASE_URL: origin, TEST_ORIGIN: sampleOrigin, HOSTNAME: '127.0.0.1', PORT: '3420', AUDIT_AGENCY_TIMING: agencyTiming, AUDIT_GATEWAY_TIMING: gatewayTiming },
   })
   assert(!text.includes('private'))
   const lines = text.trim().split('\n')
@@ -91,3 +91,11 @@ for (const gateway of ['0', '1']) {
     ])
   })
 }
+
+test('matches the standard local gateway and excludes unrelated origins', () => {
+  const local = 'http://127.0.0.1:58431'
+  const other = 'http://127.0.0.1:58488'
+  assert.deepEqual(capture('1', '0', local).events.map(row => row.calls), [4, 2])
+  assert.deepEqual(capture('1', '0', local, other).events.map(row => row.calls), [0, 0])
+  assert.deepEqual(capture('1', '0', 'https://other.invalid').events.map(row => row.calls), [0, 0])
+})

@@ -17,6 +17,9 @@ const { AsyncLocalStorage } = require('node:async_hooks')
 const { channel } = require('node:diagnostics_channel')
 const traces = new AsyncLocalStorage()
 const spans = new WeakMap()
+// The original isolated build used 58488. lab.sh uses 58431.
+const gatewayOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:58488'
+const localGateway = ['http://127.0.0.1:58431', 'http://127.0.0.1:58488'].includes(gatewayOrigin)
 const agencyTiming = process.env.AUDIT_AGENCY_TIMING === '1'
 // Destination traces stay in the local server log. Never echo the route,
 // search string, actor, company, tokens or body in the timing data.
@@ -39,7 +42,7 @@ if (agencyTiming || process.env.AUDIT_GATEWAY_TIMING === '1') {
   ])
   channel('undici:request:create').subscribe(({ request }) => {
     const trace = traces.getStore()
-    if (!trace || String(request.origin) !== 'http://127.0.0.1:58488') return
+    if (!trace || !localGateway || String(request.origin) !== gatewayOrigin) return
     const path = request.path.split('?')[0]
     if (trace.agency) {
       if (path.startsWith('/rest/v1/')) {

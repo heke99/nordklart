@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med c373aea6
+
+18 PostgreSQL-test i fyra filer, 78 riktade enhetstest, 18 test av mätverktyg och sju navigationsprov i Chromium godkända. Typkontroll, ESLint för berörd TypeScript, skyddskontroller, funktionsregler och testbygge godkända.
+
 ## 2026-12-31 — omprov till och med 5c9bb550
 
 26 PostgreSQL-test, 62 riktade enhetstest och sju Chromium-prov godkända. Navigationstestet gav först HTTP 500 när testdubbeln saknade dashboard_workspace. Efter rättning fungerade byrå, företag, plattform, historik, tangentbord och nekat byte. Typkontroll, ESLint för berörda appfiler, skyddskontroller och funktionsregler godkända.

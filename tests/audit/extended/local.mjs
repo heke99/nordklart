@@ -54,6 +54,8 @@ export async function provision(name) {
   if (error) throw Error('Local test account creation failed ' + error.status)
   return uuid(data.user.id)
 }
+const dispatch = process.env.AUDIT_AGENCY_TIMING === '1'
+  ? (await import('./agency-dispatch.mjs')).observeDispatch(origin) : null
 let agencySequence = 0
 
 export async function login(name = 'owner') {
@@ -86,17 +88,19 @@ export async function login(name = 'owner') {
       headers['x-audit-agency-id'] = String(++agencySequence)
       headers['x-audit-start'] = String(Date.now())
     }
-    const response = await fetch(origin + path, {
+    const trace = {}
+    const request = () => fetch(origin + path, {
       method,
       headers,
       body: form ? body : JSON.stringify(body),
       redirect: 'manual',
       signal: AbortSignal.timeout(path.startsWith('/api/reports/sie-export?') ? 240000 : 90000),
     })
+    const response = timed ? await dispatch(trace, request) : await request()
     const bytes = Buffer.from(await response.arrayBuffer())
     const ms = Math.round(performance.now() - start)
     const agencyTiming = timed ? {
-      id: Number(headers['x-audit-agency-id']), start: Number(headers['x-audit-start']), end: Date.now(),
+      id: Number(headers['x-audit-agency-id']), ...trace, start: Number(headers['x-audit-start']), end: Date.now(),
     } : undefined
     if (timed && response.headers.get('x-audit-agency-id') !== headers['x-audit-agency-id']) {
       throw Error('Missing agency timing confirmation')
