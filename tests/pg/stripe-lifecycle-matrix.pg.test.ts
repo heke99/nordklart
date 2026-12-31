@@ -1139,6 +1139,47 @@ describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
     return { companyId, customer, invoice, subscription, record, read }
   }
 
+  it('Å1 distinguishes unknown invoice tax from zero and accepts later evidence for the same paid total', async () => {
+    const item = await invoiceCase()
+    const incomplete = () => withServiceRole(client => client.query(
+      "select stripe_record_invoice_event_v2($1,$2,$3,null,'paid',null,null,12500,'sek')",
+      ['evt_' + randomUUID(), item.invoice, item.customer],
+    ))
+    await incomplete()
+    expect(await item.read()).toMatchObject({ amount_excl_vat: null, tax_amount: null, amount_incl_vat: 125 })
+    await item.record(null)
+    expect(await item.read()).toMatchObject({ amount_excl_vat: 100, tax_amount: 25, amount_incl_vat: 125 })
+    await incomplete()
+    expect(await item.read()).toMatchObject({ amount_excl_vat: 100, tax_amount: 25, amount_incl_vat: 125 })
+    await withServiceRole(client => client.query(
+      "select stripe_record_invoice_event_v2($1,$2,$3,null,'paid',null,null,null,'sek')",
+      ['evt_' + randomUUID(), item.invoice, item.customer],
+    ))
+    expect(await item.read()).toMatchObject({
+      amount_excl_vat: 100, tax_amount: 25, amount_incl_vat: 125, invoice_pdf_url: 'paid.pdf',
+    })
+  })
+
+  it.each([
+    [null, null, 12000, 'sek'],
+    [null, null, 12500, 'eur'],
+    [11000, 1500, 12500, 'sek'],
+    [10000, 0, 12500, 'sek'],
+  ])('Å1 refuses conflicting paid invoice evidence %#', async (net, tax, total, currency) => {
+    const item = await invoiceCase()
+    await item.record(null)
+    const event = 'evt_' + randomUUID()
+    await expect(withServiceRole(client => client.query(
+      "select stripe_record_invoice_event_v2($1,$2,$3,null,'paid',$4,$5,$6,$7)",
+      [event, item.invoice, item.customer, net, tax, total, currency],
+    ))).rejects.toMatchObject({ code: '23514' })
+    expect(await item.read()).toMatchObject({
+      amount_excl_vat: 100, tax_amount: 25, amount_incl_vat: 125, invoice_pdf_url: 'paid.pdf',
+    })
+    expect((await getPool().query("select 1 from billing_events where company_id=$1 and metadata->>'stripe_event_id'=$2",
+      [item.companyId, event])).rowCount).toBe(0)
+  })
+
   it.each(['paid', 'draft'])('Å1 links a missing subscription on a later %s notification while retaining paid evidence', async status => {
     const item = await invoiceCase()
     await item.record(null)

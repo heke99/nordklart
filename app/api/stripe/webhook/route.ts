@@ -65,6 +65,27 @@ type StripeEvent = {
   data?: { object?: StripeObject }
 }
 
+// Stripe subtotals precede discounts and can include VAT. Customer credit
+// also affects amount_due. Only use post-discount totals and explicit taxes.
+function invoiceAmounts(object: StripeObject) {
+  const unresolved = () => { throw new Error('STRIPE_INVOICE_AMOUNTS_UNRESOLVED') }
+  const minor = (value: number) => Number.isSafeInteger(value) ? value : unresolved()
+  const total = object.total ?? object.amount_total ?? null
+  const net = object.total_excluding_tax ?? null
+  if (total != null) minor(total)
+  if (net != null) minor(net)
+
+  const reported = [object.tax, object.total_details?.amount_tax]
+  for (const rows of [object.total_taxes, object.total_tax_amounts]) {
+    if (rows?.length) reported.push(rows.reduce((sum, row) => minor(sum + minor(row.amount)), 0))
+  }
+  if (total != null && net != null) reported.push(minor(total - net))
+  const taxes = reported.filter(value => value != null)
+  const tax = taxes[0] ?? null
+  if (taxes.some(value => minor(value) !== tax)) unresolved()
+  return { total, tax, net: net ?? (total != null && tax != null ? minor(total - tax) : null) }
+}
+
 function companyIdFromMetadata(metadata?: Record<string, string | undefined>) {
   const candidate = metadata?.nordklart_company_id || null
   return candidate && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate)
@@ -299,6 +320,14 @@ export async function POST(request: Request) {
           object.automatic_tax.status === 'requires_location_inputs')) {
         throw new Error('STRIPE_CHECKOUT_TAX_UNRESOLVED')
       }
+      // Legacy sessions can fall back to the original catalogue price in
+      // SQL. Never let that substitute for missing post-discount evidence.
+      const tax = object.total_details?.amount_tax
+      const total = object.amount_total
+      if ((total != null || object.amount_subtotal != null || tax != null) &&
+          (!Number.isSafeInteger(total) || !Number.isSafeInteger(tax))) {
+        throw new Error('STRIPE_CHECKOUT_TAX_UNRESOLVED')
+      }
       const newSubscriptionId = subscriptionIdFromObject(object)
       const isBaseCheckout = object.metadata?.nordklart_checkout_kind === 'subscription' && companyId && newSubscriptionId
       await service.rpc('stripe_finalize_checkout_v2', {
@@ -308,11 +337,9 @@ export async function POST(request: Request) {
         p_stripe_subscription_id: subscriptionIdFromObject(object),
         p_payment_status: object.payment_status || null,
         // Stripe's subtotal may include tax and precedes discounts. This RPC stores net.
-        p_amount_subtotal_minor: object.amount_total != null && object.total_details?.amount_tax != null
-          ? object.amount_total - object.total_details.amount_tax
-          : object.amount_subtotal ?? null,
-        p_amount_tax_minor: object.total_details?.amount_tax ?? null,
-        p_amount_total_minor: object.amount_total ?? null,
+        p_amount_subtotal_minor: total != null && tax != null ? total - tax : null,
+        p_amount_tax_minor: tax ?? null,
+        p_amount_total_minor: total ?? null,
         p_currency: object.currency || null,
         p_stripe_invoice_id: typeof object.invoice === 'string' ? object.invoice : null,
       }).throwOnError()
@@ -356,21 +383,15 @@ export async function POST(request: Request) {
       ignored = lifecycle?.reason === 'subscription_invoice'
     } else if (event.type.startsWith('invoice.') && !invoicePreview) {
       const subscriptionId = subscriptionIdFromObject(object)
-      const taxes = object.total_taxes ?? object.total_tax_amounts
-      const total = object.total ?? object.amount_total
-      // Older invoice snapshots carry a scalar tax. Derive a missing tax
-      // only from the two post-discount totals, never from amount_due.
-      const tax = taxes?.reduce((sum, item) => sum + item.amount, 0) ?? object.total_details?.amount_tax ??
-        object.tax ?? (total != null && object.total_excluding_tax != null ? total - object.total_excluding_tax : null)
+      const { total, tax, net } = invoiceAmounts(object)
       await service.rpc('stripe_record_invoice_event_v2', {
         p_stripe_event_id: event.id,
         p_stripe_invoice_id: object.id,
         p_stripe_customer_id: object.customer || null,
         p_stripe_subscription_id: subscriptionId,
         p_invoice_status: object.status || event.type.replace('invoice.', ''),
-        p_amount_subtotal_minor: object.total_excluding_tax ??
-          (total != null && tax != null ? total - tax : object.subtotal ?? object.amount_subtotal ?? null),
-        p_amount_tax_minor: tax ?? null,
+        p_amount_subtotal_minor: net,
+        p_amount_tax_minor: tax,
         // amount_due may include customer credits and earlier balances.
         p_amount_total_minor: total ?? null,
         p_currency: object.currency || null,

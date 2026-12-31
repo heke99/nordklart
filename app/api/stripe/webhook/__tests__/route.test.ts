@@ -433,6 +433,51 @@ describe('payment corrections', () => {
   })
 
   it.each([
+    { fields: {}, net: null, tax: null },
+    { fields: { total_taxes: [] }, net: null, tax: null },
+    { fields: { total_taxes: [], total_excluding_tax: 57528 }, net: 57528, tax: 14382 },
+    { fields: { total_taxes: [], total_tax_amounts: [{ amount: 14382 }] }, net: 57528, tax: 14382 },
+    { fields: { total_tax_amounts: [], tax: 14382 }, net: 57528, tax: 14382 },
+    { fields: { tax: 0 }, net: 71910, tax: 0 },
+    { fields: { total_taxes: [{ amount: 0 }] }, net: 71910, tax: 0 },
+  ])('Å1 distinguishes missing invoice tax from zero after discounts %#', async ({ fields, net, tax }) => {
+    const response = await POST(webhookRequest({ id: 'evt_discount', type: 'invoice.paid', data: { object: {
+      id: 'in_discount', subtotal: 79900, total: 71910, total_discount_amounts: [{ amount: 7990 }], ...fields,
+    } } }))
+    expect(response.status).toBe(200)
+    expect(rpcCalls[0].args).toMatchObject({
+      p_amount_subtotal_minor: net, p_amount_tax_minor: tax, p_amount_total_minor: 71910,
+    })
+  })
+
+  it.each([
+    { total_excluding_tax: 57528, tax: 0 },
+    { total_taxes: [{ amount: 14382 }], total_tax_amounts: [{ amount: 0 }] },
+    { total_taxes: [{ amount: null }] },
+    { total: 71910.5 },
+  ])('Å1 holds inconsistent invoice amounts for review %#', async fields => {
+    const response = await POST(webhookRequest({ id: 'evt_bad', type: 'invoice.paid', data: { object: {
+      id: 'in_bad', total: 71910, ...fields,
+    } } }))
+    expect(response.status).toBe(500)
+    expect(rpcCalls).toHaveLength(0)
+    expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_INVOICE_AMOUNTS_UNRESOLVED' })
+  })
+
+  it.each([
+    { amount_subtotal: 79900, amount_total: 71910 },
+    { amount_total: 71910, total_details: { amount_tax: null } },
+    { amount_subtotal: 79900, total_details: { amount_tax: 14382 } },
+  ])('Å1 holds partial checkout totals instead of substituting the list price %#', async fields => {
+    const response = await POST(webhookRequest({ id: 'evt_missing_tax', type: 'checkout.session.completed', data: { object: {
+      id: 'cs_discount', payment_status: 'paid', ...fields,
+    } } }))
+    expect(response.status).toBe(500)
+    expect(rpcCalls).toHaveLength(0)
+    expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_CHECKOUT_TAX_UNRESOLVED' })
+  })
+
+  it.each([
     { tax: 17978 }, { total_excluding_tax: 71910 },
     { total_tax_amounts: [{ amount: 17978 }] }, { total_taxes: [{ amount: 17500 }, { amount: 478 }] },
   ])('Å1 reconciles an invoice after discount with the tax fields in snapshot %#', async taxes => {

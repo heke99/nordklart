@@ -145,10 +145,11 @@ const db = {
       return { throwOnError: async () => ({ data: { applied: true } }) }
     }
     if (name === 'stripe_record_invoice_event_v2') {
+      const invoiceAmount = (minor: unknown) => minor == null ? null : Number(minor) / 100
       tables.stripe_invoice_records.push({
         id: p.p_stripe_invoice_id, company_id: 'company', invoice_date: p.p_invoice_date,
-        status: p.p_invoice_status, currency: 'SEK', amount_excl_vat: Number(p.p_amount_subtotal_minor) / 100,
-        tax_amount: Number(p.p_amount_tax_minor) / 100, amount_incl_vat: Number(p.p_amount_total_minor) / 100,
+        status: p.p_invoice_status, currency: 'SEK', amount_excl_vat: invoiceAmount(p.p_amount_subtotal_minor),
+        tax_amount: invoiceAmount(p.p_amount_tax_minor), amount_incl_vat: invoiceAmount(p.p_amount_total_minor),
       })
       return { throwOnError: async () => ({ error: null }) }
     }
@@ -388,6 +389,22 @@ async function invoiceSection(invoice_page?: string) {
   const page = await BillingPage({ searchParams: Promise.resolve({ invoice_page }) })
   return renderToStaticMarkup(page).split('Fakturor och moms')[1].split('</section>')[0].replace(/\s+/g, ' ')
 }
+
+it.each([
+  { net: null, tax: null, total: 71910, expected: 'Exkl. moms – · Moms – · Inkl. moms 719,10 kr' },
+  { net: 71910, tax: 0, total: 71910, expected: 'Exkl. moms 719,10 kr · Moms 0,00 kr · Inkl. moms 719,10 kr' },
+  { net: 0, tax: 0, total: 0, expected: 'Exkl. moms 0,00 kr · Moms 0,00 kr · Inkl. moms 0,00 kr' },
+  { net: null, tax: null, total: null, expected: 'Exkl. moms – · Moms – · Inkl. moms –' },
+])('Å1 distinguishes unknown invoice amounts from confirmed zero in the customer view %#', async ({ net, tax, total, expected }) => {
+  db.rpc('stripe_record_invoice_event_v2', {
+    p_stripe_invoice_id: 'invoice', p_invoice_status: 'paid', p_invoice_date: boundary,
+    p_amount_subtotal_minor: net, p_amount_tax_minor: tax, p_amount_total_minor: total,
+  })
+  const section = await invoiceSection()
+  expect(section).toContain(expected)
+  expect(section).not.toContain('NaN')
+  if (tax === null) expect(section).not.toContain('0,00 kr')
+})
 
 it('Å1 keeps the newest dated invoice ahead of undated drafts and makes all older rows reachable', async () => {
   const invoice = {
