@@ -358,7 +358,14 @@ export async function POST(request: Request) {
         if (checkout.base_replacement_review) throw new Error('STRIPE_BASE_REPLACEMENT_REVIEW')
         for (const id of checkout.superseded_stripe_ids ?? []) {
           if (!id || id === newSubscriptionId) continue
-          await cancelStripeSubscription({ subscriptionId: id, idempotencyKey: `nordklart-supersede-${id}` })
+          // A previous DELETE may already have succeeded even if its reply
+          // was lost. Confirm the same subscription on every delivery.
+          const previous = await cancelStripeSubscription({
+            subscriptionId: id, idempotencyKey: `nordklart-supersede-${id}`,
+          }).catch(() => retrieveStripeSubscription(id))
+          if (previous?.id !== id || previous.status !== 'canceled') {
+            throw new Error('STRIPE_CANCELLATION_NOT_CONFIRMED')
+          }
         }
       }
       await applyOneTimeLifecycle(service, event, object)

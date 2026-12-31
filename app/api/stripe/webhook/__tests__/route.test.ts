@@ -96,7 +96,7 @@ describe('POST /api/stripe/webhook', () => {
     liveBaseSubscriptions = []
     rpcResult = null
     retrieveSubscriptionMock.mockRejectedValue(new Error('offline'))
-    cancelSubscriptionMock.mockResolvedValue({})
+    cancelSubscriptionMock.mockResolvedValue({ id: 'sub_old', status: 'canceled' })
     rpcCalls.length = 0
     eventWrites.length = 0
     verifySignatureMock.mockReturnValue(true)
@@ -338,6 +338,8 @@ describe('payment corrections', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     verifySignatureMock.mockReturnValue(true)
+    retrieveSubscriptionMock.mockRejectedValue(new Error('offline'))
+    cancelSubscriptionMock.mockResolvedValue({ id: 'sub_old', status: 'canceled' })
     liveBaseSubscriptions = [{ external_subscription_id:'sub_old' }]
     existingEventRow = null
     recordedSubscription = 'sub_1'
@@ -704,13 +706,36 @@ describe('payment corrections', () => {
     expect(rpcCalls[1].args.p_gross_paid_minor).toBe(0)
   })
   it('BET-4 keeps a failed cancellation retryable', async () => {
-    cancelSubscriptionMock.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({})
+    cancelSubscriptionMock.mockRejectedValueOnce(new Error('timeout'))
     expect((await POST(checkout('paid'))).status).toBe(500)
     expect(eventWrites.at(-1)?.status).toBe('failed')
     existingEventRow={id:'row',status:'failed',attempt_count:1}
     expect((await POST(checkout('paid'))).status).toBe(200)
     expect(cancelSubscriptionMock).toHaveBeenCalledTimes(2)
     expect(cancelSubscriptionMock.mock.calls[0]).toEqual(cancelSubscriptionMock.mock.calls[1])
+  })
+  it.each([
+    ['empty response', {}],
+    ['wrong subscription', { id: 'sub_new', status: 'canceled' }],
+    ['scheduled cancellation', { id: 'sub_old', status: 'active', cancel_at_period_end: true }],
+  ])('Å1 / BET-4 keeps an unconfirmed cancellation retryable (%s)', async (_, result) => {
+    cancelSubscriptionMock.mockResolvedValueOnce(result)
+    expect((await POST(checkout('paid'))).status).toBe(500)
+    expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_CANCELLATION_NOT_CONFIRMED' })
+    expect(rpcCalls.map(call => call.fn)).toEqual(['stripe_finalize_checkout_v2'])
+  })
+  it.each([
+    ['sub_old', 'canceled', 200],
+    ['sub_new', 'canceled', 500],
+    ['sub_old', 'active', 500],
+  ] as const)('Å1 / BET-4 checks a lost cancellation response against %s (%s)', async (id, status, expected) => {
+    cancelSubscriptionMock.mockRejectedValueOnce(new Error('timeout'))
+    retrieveSubscriptionMock.mockResolvedValueOnce({ id, status })
+    const response = await POST(checkout('paid'))
+    expect(response.status).toBe(expected)
+    expect(retrieveSubscriptionMock).toHaveBeenCalledExactlyOnceWith('sub_old')
+    expect(eventWrites.at(-1)?.status).toBe(expected === 200 ? 'processed' : 'failed')
+    expect(rpcCalls.some(call => call.fn === 'stripe_apply_one_time_purchase_event')).toBe(expected === 200)
   })
   it.each([12500, 10000])('Å1 records net after discounts for checkout subtotal %i', async subtotal => {
     await POST(webhookRequest({ id: 'evt_net', type: 'checkout.session.completed', data: { object: {
