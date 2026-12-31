@@ -60,12 +60,15 @@ export function readTimings(servers, clients) {
     for (const t of step.timings) {
       const page = pages.get(t.start + ':' + t.id)
       assert(page.reads.length === page.calls)
+      // Older probes sampled the clock twice around the same completion.
+      const last = Math.max(...page.reads.map(r => r.done))
+      assert(last + page.received <= page.lastDb)
       for (const read of page.reads) {
         const { kind, start, sent, headers, done } = read
         assert(0 <= start && start <= sent && sent <= headers && headers <= done)
         if (!groups.has(kind)) groups.set(kind, [])
         groups.get(kind).push([start, sent - start, headers - sent, done - headers, done - start,
-          Number(done + page.received === page.lastDb)])
+          Number(done === last)])
       }
     }
     return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([kind, rows]) => [

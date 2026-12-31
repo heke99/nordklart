@@ -91,7 +91,7 @@ if (agencyTiming || process.env.AUDIT_GATEWAY_TIMING === '1') {
           }
           // Trailers mark the complete PostgREST response, even if the
           // server has already started streaming the page to the reader.
-          if (field === 'done') agency.lastDb = Date.now()
+          if (field === 'done') agency.lastDb = agency.received + read.done
         }
         return
       }

@@ -37,6 +37,7 @@ test('attributes overlapping gateway reads and keeps ties for last response', ()
   const read = { kind: 'directory', start: 0, sent: 1, headers: 3, done: 5 }
   const record = { ...page, calls: 2, reads: [read, { ...read, start: 1 }] }
   assert.deepEqual(readTimings([record], [step]), [[0, 'A', 'directory', 2, 1, 1, 2, 2, 5, 2]])
+  assert.deepEqual(readTimings([{ ...record, lastDb: 21 }], [step]), readTimings([record], [step]))
   assert.throws(() => readTimings([{ ...record, calls: 3 }], [step]))
   assert.throws(() => readTimings([{ ...record, reads: [read, { ...read, headers: 6 }] }], [step]))
 })
