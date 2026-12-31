@@ -1,6 +1,6 @@
 import { equivalentAddonCodes, isFeatureAddon } from '@/lib/billing/addon-offer'
 import { bankgiroPurchaseProblem, isBankgiroOffer } from '@/lib/billing/bankgiro-offer'
-import { catalogueVat, isStripeCheckoutConfigured, stripeCataloguePrice } from '@/lib/billing/stripe'
+import { amountToMinorUnits, catalogueVat, isStripeCheckoutConfigured, stripeCataloguePrice } from '@/lib/billing/stripe'
 import { allowsAddonPurchase, validTrialDays } from '@/lib/billing/trial'
 import { minorUnits, PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -166,15 +166,17 @@ function checkoutReturnMessage(row: CheckoutReturn, leftCheckout: boolean) {
   if (gross === null || refunded === null || refunded > gross) return uncertainPayment
 
   if (row.status === 'completed') {
-    // A free trial or full discount can settle as 'paid'. The gross
-    // counter defaults to zero, so corroborate it with the final total.
+    // Unlike the cumulative refund, the stored gross must still match
+    // the original settlement (numeric(12,2)), down to the last öre.
     const total = row.amount_incl_vat
-    const zeroTotal = total === 0 || (typeof total === 'string' && /^0(?:\.0{1,2})?$/.test(total))
-    if (gross === 0 && ((row.payment_status === 'paid' && zeroTotal) ||
-        (row.payment_status === 'no_payment_required' && (total == null || zeroTotal)))) {
+    if (total != null && (!/^\d{1,10}(?:\.\d{1,2})?$/.test(String(total)) || amountToMinorUnits(total) !== gross)) {
+      return uncertainPayment
+    }
+    // The gross counter defaults to zero. A 'paid' trial needs a confirmed total.
+    if (gross === 0 && (row.payment_status === 'no_payment_required' || (row.payment_status === 'paid' && total != null))) {
       return 'Beställningen är registrerad. Ingen betalning krävdes i kassan. Kontrollera villkoren för beställningen.'
     }
-    if (row.payment_status !== 'paid' || gross === 0 || zeroTotal) return uncertainPayment
+    if (row.payment_status !== 'paid' || gross === 0) return uncertainPayment
     if (refunded === gross) return 'Hela beloppet har återbetalats enligt det senaste beskedet.'
     if (refunded > 0) return 'En del av beloppet har återbetalats enligt det senaste beskedet.'
     return 'Betalningen är registrerad. Kontrollera beställningen nedan. Kontakta Nordklart om den saknas.'

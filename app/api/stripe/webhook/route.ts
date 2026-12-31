@@ -115,6 +115,11 @@ function isSettledCheckout(event: StripeEvent, object: StripeObject) {
     (object.payment_status === 'paid' || object.payment_status === 'no_payment_required')
 }
 
+function automaticTaxFailed(object: StripeObject) {
+  const tax = object.automatic_tax
+  return tax?.enabled && (tax.status === 'failed' || tax.status === 'requires_location_inputs')
+}
+
 async function applyOneTimeLifecycle(
   service: ReturnType<typeof createServiceClient>,
   event: StripeEvent,
@@ -316,8 +321,7 @@ export async function POST(request: Request) {
     if (isSettledCheckout(event, object)) {
       // A reported zero tax can be correct. An explicit calculation failure
       // needs reconciliation before granting access or replacing a plan.
-      if (object.automatic_tax?.enabled && (object.automatic_tax.status === 'failed' ||
-          object.automatic_tax.status === 'requires_location_inputs')) {
+      if (automaticTaxFailed(object)) {
         throw new Error('STRIPE_CHECKOUT_TAX_UNRESOLVED')
       }
       // Older checkouts may lack a pre-discount subtotal. They still need
@@ -412,6 +416,14 @@ export async function POST(request: Request) {
     } else if (event.type.startsWith('invoice.') && !invoicePreview) {
       const subscriptionId = subscriptionIdFromObject(object)
       const { total, tax, net } = invoiceAmounts(object)
+      const paid = object.status === 'paid' || event.type === 'invoice.paid' || event.type === 'invoice.payment_succeeded'
+      // Do not let the RPC default a missing currency to SEK. A draft can
+      // still need customer details, but a paid invoice must be reconciled.
+      if ((paid || total != null || tax != null || net != null) &&
+          (typeof object.currency !== 'string' || !/^[a-z]{3}$/i.test(object.currency))) {
+        throw new Error('STRIPE_INVOICE_CURRENCY_UNRESOLVED')
+      }
+      if (paid && automaticTaxFailed(object)) throw new Error('STRIPE_INVOICE_TAX_UNRESOLVED')
       await service.rpc('stripe_record_invoice_event_v2', {
         p_stripe_event_id: event.id,
         p_stripe_invoice_id: object.id,

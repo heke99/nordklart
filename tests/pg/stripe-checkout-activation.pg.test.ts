@@ -406,7 +406,7 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
           const total = net + tax
           const issued = end + 3600
           const pdf = 'https://invoice.stripe.com/i/' + invoiceId + '/pdf'
-          const paid = signedEvent('invoice.paid', {
+          const invoice = {
             object: 'invoice', id: invoiceId, customer, currency: 'sek', status: 'paid', billing_reason: 'subscription_cycle',
             parent: { type: 'subscription_details', subscription_details: { subscription: subscriptionId, metadata } },
             created: end, status_transitions: { finalized_at: issued, paid_at: issued + 1 }, invoice_pdf: pdf,
@@ -414,7 +414,27 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
             automatic_tax: { enabled: true, status: 'complete' }, subtotal: net, total_excluding_tax: net,
             total_taxes: [{ amount: tax, tax_behavior: 'exclusive', taxability_reason: 'standard_rated' }],
             total, amount_due: total, amount_paid: total, amount_remaining: 0,
-          }, issued + 1, sandbox.api_version)
+          }
+          // Neither incomplete delivery may establish a currency or tax
+          // allocation that would conflict with later confirmed evidence.
+          for (const fields of [
+            { currency: null },
+            { automatic_tax: { enabled: true, status: 'failed' }, total_taxes: [{ amount: 0 }],
+              total: net, amount_paid: net, amount_due: net },
+          ]) {
+            const incomplete = signedEvent('invoice.paid', { ...invoice, ...fields }, issued + 1, sandbox.api_version)
+            expect((await incomplete()).status).toBe(500)
+          }
+          expect((await db.query(`select status, processing_error from stripe_webhook_events
+            where company_id=$1 and event_type='invoice.paid' order by processing_error`, [companyId])).rows)
+            .toEqual([
+              { status: 'failed', processing_error: 'STRIPE_INVOICE_CURRENCY_UNRESOLVED' },
+              { status: 'failed', processing_error: 'STRIPE_INVOICE_TAX_UNRESOLVED' },
+            ])
+          expect((await db.query('select id from stripe_invoice_records where company_id=$1', [companyId])).rows).toEqual([])
+          expect((await db.query(`select id from billing_events
+            where company_id=$1 and event_type='stripe.invoice.paid'`, [companyId])).rows).toEqual([])
+          const paid = signedEvent('invoice.paid', invoice, issued + 2, sandbox.api_version)
           expect((await paid()).status).toBe(200)
           expect(await (await paid()).json()).toEqual({ received: true, duplicate: true })
           expect((await db.query(`select status, plan_version_id, external_subscription_id,

@@ -485,6 +485,39 @@ describe('payment corrections', () => {
   })
 
   it.each([
+    ['invoice.paid', 'sek', 'failed'],
+    ['invoice.payment_succeeded', 'sek', 'requires_location_inputs'],
+    ['invoice.updated', 'sek', 'failed'],
+    ['invoice.paid', null, 'complete'],
+    ['invoice.paid', '  ', 'complete'],
+    ['invoice.updated', 'EUR1', 'complete'],
+    ['invoice.payment_succeeded', 123, 'complete'],
+  ] as const)('Å1 holds a paid renewal with unresolved evidence (%s, %s, %s)', async (type, currency, status) => {
+    const response = await POST(webhookRequest({ id: 'evt_renewed', type, data: { object: {
+      id: 'in_renewal', status: 'paid', customer: 'cus_1', subscription: 'sub_1', billing_reason: 'subscription_cycle',
+      automatic_tax: { enabled: true, status }, currency, total: 79900, total_excluding_tax: 79900,
+      total_taxes: [{ amount: 0 }], subscription_details: { metadata },
+    } } }))
+    expect(response.status).toBe(500)
+    expect(rpcCalls).toHaveLength(0)
+    expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: status === 'complete'
+      ? 'STRIPE_INVOICE_CURRENCY_UNRESOLVED' : 'STRIPE_INVOICE_TAX_UNRESOLVED' })
+  })
+
+  it.each([
+    ['invoice.paid', 'paid', 'complete'],
+    ['invoice.created', 'draft', 'requires_location_inputs'],
+  ])('Å1 accepts a renewal with an explicit currency and appropriate tax state (%s)', async (type, status, taxStatus) => {
+    const response = await POST(webhookRequest({ id: 'evt_renewed', type, data: { object: {
+      id: 'in_renewal', status, customer: 'cus_1', subscription: 'sub_1', billing_reason: 'subscription_cycle',
+      automatic_tax: { enabled: true, status: taxStatus }, currency: 'eur', total: 79900, total_excluding_tax: 79900,
+      total_taxes: [{ amount: 0 }], subscription_details: { metadata },
+    } } }))
+    expect(response.status).toBe(200)
+    expect(rpcCalls[0].args).toMatchObject({ p_amount_total_minor: 79900, p_amount_tax_minor: 0, p_currency: 'eur' })
+  })
+
+  it.each([
     { fields: {}, net: null, tax: null },
     { fields: { total_taxes: [] }, net: null, tax: null },
     { fields: { total_taxes: [], total_excluding_tax: 57528 }, net: 57528, tax: 14382 },
@@ -494,7 +527,7 @@ describe('payment corrections', () => {
     { fields: { total_taxes: [{ amount: 0 }] }, net: 71910, tax: 0 },
   ])('Å1 distinguishes missing invoice tax from zero after discounts %#', async ({ fields, net, tax }) => {
     const response = await POST(webhookRequest({ id: 'evt_discount', type: 'invoice.paid', data: { object: {
-      id: 'in_discount', subtotal: 79900, total: 71910, total_discount_amounts: [{ amount: 7990 }], ...fields,
+      id: 'in_discount', currency: 'sek', subtotal: 79900, total: 71910, total_discount_amounts: [{ amount: 7990 }], ...fields,
     } } }))
     expect(response.status).toBe(200)
     expect(rpcCalls[0].args).toMatchObject({
@@ -794,7 +827,7 @@ describe('payment corrections', () => {
   })
   it('BET-5 records invoice value before customer credit', async () => {
     await POST(webhookRequest({id:'evt_in',type:'invoice.paid',data:{object:{
-      id:'in_1',subtotal:10000,total:12500,total_taxes:[{amount:2500}],amount_due:7500,
+      id:'in_1',currency:'sek',subtotal:10000,total:12500,total_taxes:[{amount:2500}],amount_due:7500,
     }}}))
     expect(rpcCalls[0].args).toMatchObject({p_amount_subtotal_minor:10000,p_amount_total_minor:12500,p_amount_tax_minor:2500})
   })
@@ -913,7 +946,7 @@ describe('payment corrections', () => {
       ? { subscription: 'sub_1', subscription_details: { metadata } }
       : { parent: { subscription_details: { subscription: 'sub_1', metadata } } }
     const invoice = { id: 'evt_in', type: 'invoice.paid', data: { object: {
-      id: 'in_1', customer: 'cus_1', status: 'paid', total: 12500, ...details,
+      id: 'in_1', customer: 'cus_1', status: 'paid', currency: 'sek', total: 12500, ...details,
     } } }
     recordedSubscription = null
     expect((await POST(webhookRequest(invoice))).status).toBe(500)

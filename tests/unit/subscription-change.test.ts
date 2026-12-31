@@ -989,6 +989,24 @@ it.each(['success', 'cancelled'])('Å1 shows a checkout return only for the acti
 })
 
 for (const checkout of ['success', 'cancelled']) {
+  it.each([
+    ['998.75', '99875', 0, 'Betalningen är registrerad'],
+    [998.75, 99875, 99875, 'Hela beloppet har återbetalats'],
+    [998.75, 99874, 99874, null],
+    ['998.75', 99876, 25, null],
+    ['3118.75', 249500, 0, null],
+    ['125.005', 12501, 0, null],
+    ['not a total', 100, 0, null],
+  ] as const)('Å1 checks returned payments against the original total on ' + checkout + ' (%s, %s, %s)',
+    async (amount_incl_vat, gross_paid_minor, refunded_minor, message) => {
+      tables.billing_checkout_sessions = [{
+        ...checkoutRow, status: 'completed', payment_status: 'paid', amount_incl_vat, gross_paid_minor, refunded_minor,
+      }]
+      const html = await checkoutReturn(checkout, target)
+      expect(html).toContain(message ?? 'Betalningsstatus kunde inte kontrolleras')
+      if (!message) expect(html).not.toMatch(/Betalningen är registrerad|har återbetalats|Du lämnade betalningen/)
+    })
+
   // Stripe may mark the zero-total first checkout as paid, as in the
   // signed trial replay in duplicate-checkout-refunds.pg.test.ts.
   it.each([
