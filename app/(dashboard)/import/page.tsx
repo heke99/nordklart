@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { useState, useCallback, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -1691,9 +1692,8 @@ function CSVDataImportWizard() {
 
 function PSD2ConnectWizard() {
   const { toast } = useToast()
-  const supabase = createClient()
   const { dialogProps, confirm } = useDestructiveConfirm()
-  const { company } = useCompany()
+  const companyId = useCompany().company?.id
 
   const [bankConnections, setBankConnections] = useState<BankConnection[]>([])
   const [syncingConnectionId, setSyncingConnectionId] = useState<string | null>(null)
@@ -1701,26 +1701,39 @@ function PSD2ConnectWizard() {
   const [connectingBankName, setConnectingBankName] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  useEffect(() => {
-    fetchConnections()
-  }, [])
-
-  async function fetchConnections() {
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [revision, setRevision] = useState(0)
+  function fetchConnections() {
     setIsLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-
-    if (!company) return
-
-    const { data: connections } = await supabase
-      .from('bank_connections')
-      .select('*')
-      .eq('company_id', company.id)
-      .order('created_at', { ascending: false })
-
-    setBankConnections(connections || [])
-    setIsLoading(false)
+    setRevision(value => value + 1)
   }
+
+  useEffect(() => {
+    let cancelled = false
+    async function readConnections() {
+      if (!companyId) throw new Error('Missing company')
+      const supabase = createClient()
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      if (authError || !user) throw new Error('Missing user')
+      const { data, error } = await supabase
+        .from('bank_connections')
+        .select('*')
+        .eq('company_id', companyId)
+        .order('created_at', { ascending: false })
+      if (error || !data) throw new Error('Bank connections unavailable')
+      return data
+    }
+    readConnections().then(connections => {
+      if (cancelled) return
+      setBankConnections(connections)
+      setLoadFailed(false)
+    }).catch(() => {
+      if (!cancelled) setLoadFailed(true)
+    }).finally(() => {
+      if (!cancelled) setIsLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [companyId, revision])
 
   async function handleConnectBank(bank: Bank) {
     setIsConnecting(true)
@@ -1827,6 +1840,15 @@ function PSD2ConnectWizard() {
     )
   }
 
+  if (loadFailed) {
+    return (
+      <div className="space-y-3">
+        <p role="alert">Det gick inte att läsa bankanslutningarna.</p>
+        <Button type="button" onClick={fetchConnections}>Försök igen</Button>
+      </div>
+    )
+  }
+
   const activeConnections = bankConnections.filter((c) => c.status === 'active')
 
   return (
@@ -1880,34 +1902,25 @@ function PSD2ConnectWizard() {
 type ImportMode = null | 'psd2' | 'bank' | 'sie' | 'csv_data' | 'migration'
 
 export default function ImportPage() {
-  const { company } = useCompany()
+  const { company, isSandbox } = useCompany()
   const [mode, setMode] = useState<ImportMode>(null)
   const [view, setView] = useState<'import' | 'export'>('import')
   const [userId, setUserId] = useState('')
-  const [isSandbox, setIsSandbox] = useState(false)
   const [exportPeriodId, setExportPeriodId] = useState<string | null>(null)
   const [exportExcludeClosing, setExportExcludeClosing] = useState(true)
   const t = useTranslations('import')
   const router = useRouter()
   const hasCloudBackup = ENABLED_EXTENSION_IDS.has('cloud-backup')
 
-  // Fetch authenticated user ID and sandbox status
+  // The dashboard already resolves sandbox status for the active company.
   useEffect(() => {
-    const supabase = createClient()
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return
-      setUserId(user.id)
-      if (!company) return
-      supabase
-        .from('company_settings')
-        .select('is_sandbox')
-        .eq('company_id', company.id)
-        .single()
-        .then(({ data }) => {
-          if (data?.is_sandbox) setIsSandbox(true)
-        })
+    if (isSandbox) return
+    let cancelled = false
+    createClient().auth.getUser().then(({ data: { user } }) => {
+      if (!cancelled && user) setUserId(user.id)
     })
-  }, [])
+    return () => { cancelled = true }
+  }, [isSandbox])
 
   // Sync mode + view from URL search params (reacts to client-side navigation changes)
   const searchParams = useSearchParams()
@@ -2061,7 +2074,7 @@ export default function ImportPage() {
                     { name: 'Briox', logo: '/logos/Briox_logo.png' },
                   ] as const).map(provider => (
                     <div key={provider.name} className="flex items-center gap-1.5 rounded border border-border/60 bg-muted/30 px-2 py-1">
-                      <img src={provider.logo} alt={provider.name} className="h-4 w-4 shrink-0 rounded-sm object-contain" />
+                      <Image src={provider.logo} width={16} height={16} alt="" className="h-4 w-4 shrink-0 rounded-sm object-contain" />
                       <span className="text-[11px] font-medium text-muted-foreground">{provider.name}</span>
                     </div>
                   ))}
@@ -2241,7 +2254,7 @@ export default function ImportPage() {
         </Button>
       )}
 
-      {mode === 'psd2' && <PSD2ConnectWizard />}
+      {mode === 'psd2' && <PSD2ConnectWizard key={company?.id} />}
       {mode === 'bank' && <BankFileImportWizard />}
       {mode === 'sie' && <SIEImportWizard />}
       {mode === 'csv_data' && <CSVDataImportWizard />}

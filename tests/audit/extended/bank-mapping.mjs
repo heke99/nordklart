@@ -50,6 +50,23 @@ try {
   assert.equal(submissions[1].file_hash, '2')
   assert(!('column_mapping' in submissions[1]))
   console.log('CSV mapping only sent for the first file')
+
+  // An unavailable connection list must not look like a new bank setup.
+  let attempts = 0
+  await page.route('**/rest/v1/bank_connections*', route => {
+    if (route.request().method() === 'OPTIONS') return route.continue()
+    const headers = { 'access-control-allow-origin': origin }
+    attempts++
+    return attempts === 1
+      ? route.fulfill({ status: 400, json: { message: 'Unavailable' }, headers })
+      : route.fulfill({ status: 200, json: [], headers })
+  })
+  await page.goto(origin + '/import?mode=psd2')
+  await page.getByRole('alert').filter({ hasText: 'Det gick inte att läsa bankanslutningarna' }).waitFor({ timeout: 8000 })
+  await click('Försök igen')
+  await page.getByText('Anslut din bank', { exact: true }).first().waitFor({ timeout: 8000 })
+  assert.equal(attempts, 2)
+  console.log('Connection list recovered on retry')
 } finally {
   await browser.close()
 }
