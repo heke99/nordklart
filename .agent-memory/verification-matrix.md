@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 6fa9039a
+
+901 riktade enhetstester och 163 PostgreSQL-tester i tio PG-sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister godkända. Två genomförda Stripe-testbetalningar och en full återbetalning stämde mot lokala saldon efter omvänd uppspelning. Direkt webhookleverans och webbläsarretur återstår under Å1.
+
 ## 2026-12-31 — omprov till och med ee545363
 
 1 247 riktade tester i 46 filer passerade. Delsviterna ingår i totalsiffran. Typkontroll, ESLint på ändrade filer, projektkontroller och bygge av 365 sidor passerade. Chromium på ee545363 visade fel och återhämtning för banklistan, avgränsade kolumnval till rätt fil och hämtade SIE-filen på 66 809 ms med samma 14 588 971 jämförda byte. Bankimportens svar simulerades. SIE-exporten gick mot lokal PostgreSQL.
