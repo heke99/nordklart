@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 5346da57
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 i PR 31. Alla åtta tillägg omprovade med simulerad Stripe-leverans. Samtidiga reservationer för samma tillägg stoppas och avslutade kapacitetsköp tillåter påfyllning. Å4 skiljer tredje räkenskapsåret från en ofullständig fyraårsöversikt vid slutlig export. F70 hämtar vald arbetsyta och behörighet i en gemensam fråga. Med två konsulter klarade 12 av 12 byten tre sekunder. Vid blandad last klarade 0 av 12 målet. F09 och F17 kvarstår.
+
 ## 2026-12-31 — omprov till och med 65140b67
 
 311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
