@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 91f5a752
+
+549 riktade betalningstester, 51 PostgreSQL-tester, 23 tester av lastverktygen samt typkontroll, kodkontroller och funktionspolicy godkända.
+
 ## 2026-12-31 — omprov till och med 912b6398
 
 101 riktade kodtester, 24 databastester, sju webbläsarprov och 22 prov av mätverktygen godkända. Typkontroll, kodkontroller och funktionspolicy godkända.

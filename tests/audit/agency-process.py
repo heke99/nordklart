@@ -1,4 +1,4 @@
-"""Reconcile local, driver and worker measurements from rounds 165 and 167."""
+"""Reconcile local, driver and worker measurements from rounds 165, 167 and 168."""
 import csv
 from pathlib import Path
 from statistics import median
@@ -29,7 +29,7 @@ def verify(series, modes, mixed, run=165):
             assert int(step["antal"]) == (50 if j else 250)
             assert 0 < int(step["nya"]) <= int(step["antal"])
             assert 0 < float(step["aktiv_procent"]) <= 100 and int(step["cpu_ms"]) > 0
-            summary = series == "bolagsdata" and variant == "B"
+            summary = series == "medlemskap" or (series == "bolagsdata" and variant == "B")
             calls = (1450 if j else 3250) if summary else (1600 if j else 4000)
             assert int(local["sql_anrop"]) == int(local["postgrest_svar"]) == calls
             for record in [local, control]:
@@ -72,3 +72,22 @@ def verify_connection_limit():
 
 
 verify_connection_limit()
+
+
+def verify_reads():
+    verify("medlemskap", "ABBAABBA", True, 168)
+    reads = rows("medlemskap", "anrop", 168)
+    for index, step in enumerate(rows("medlemskap", "steg", 168)):
+        group = [r for r in reads if int(r["steg"]) == index]
+        total = int(step["antal"])
+        assert len({r["anrop"] for r in group}) == len(group)
+        assert sum(int(r["antal"]) for r in group) == 13 * total
+        assert sum(int(r["sist"]) for r in group) >= total
+        for row in group:
+            assert step["variant"] == row["variant"]
+            assert 0 <= int(row["sist"]) <= int(row["antal"])
+            assert 0 <= max(int(row[k]) for k in ("kö", "svarshuvud", "kropp")) <= int(row["totalt"])
+    assert all(0 <= int(row["steg"]) < 16 for row in reads)
+
+
+verify_reads()

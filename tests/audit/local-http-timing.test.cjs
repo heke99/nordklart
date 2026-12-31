@@ -21,7 +21,7 @@ function sample() {
     make('/auth/v1/user')
     make('/rest/v1/private', 'http://127.0.0.1:1234')
     const first = make('/rest/v1/private?private')
-    const second = make('/rest/v1/rpc/private')
+    const second = make('/rest/v1/rpc/agency_dashboard_summary?private')
     if (req.headers['x-audit-agency-id'] === '1') await Promise.resolve()
     clock += 10
     publish('headers', second)
@@ -83,7 +83,13 @@ for (const gateway of ['0', '1']) {
     const { events, echoes } = capture('1', gateway)
     assert.deepEqual(echoes, ['2', '-', '-', '-', '-', '-', '1'])
     const start = 1798716000000
-    assert.deepEqual(events, [
+    assert.deepEqual(events[0].reads, [
+      { kind: 'other', start: 0, headers: 18, done: 18 },
+      { kind: 'agency_dashboard_summary', start: 0, headers: 10, done: 10 },
+      { kind: 'other', start: 18, error: 18 },
+      { kind: 'other', start: 18 },
+    ])
+    assert.deepEqual(events.map(({ reads: _reads, ...record }) => record), [
       { id: 2, start, received: start + 4, beforeNode: 4, headers: start + 19, lastDb: start + 22,
         finish: start + 26, status: 200, calls: 4, failed: 2, pending: 1, failures: { http_403: 1, other: 1 } },
       { id: 1, start, received: start + 2, beforeNode: 2, headers: start + 161, lastDb: start + 164,

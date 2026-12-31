@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 91f5a752
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 och BET-4 i PR 31. Webhooken verifierar att rätt abonnemang har avslutats även vid förlorat svar. F17 fick en gemensam medlemskontroll per villkor. P95 sjönk från 2 834,5 till 2 518 ms vid 250 samtidiga kundlistor.
+
 ## 2026-12-31 — omprov till och med 912b6398
 
 315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

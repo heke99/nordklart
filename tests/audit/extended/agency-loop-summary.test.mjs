@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { summarize } from './agency-loop-summary.mjs'
+import { summarize, readTimings } from './agency-loop-summary.mjs'
 
 const page = { id: 1, start: 5, connection: 12, received: 15, lastDb: 20, finish: 28,
   worker: 4, reused: false, calls: 16, pending: 0, failed: 0, status: 200 }
@@ -31,4 +31,12 @@ test('checks the exact REST count of each summary variant', () => {
   assert.throws(() => summarize([page], sample, after, calls))
   assert.throws(() => summarize([compact], sample, [step], calls))
   assert.equal(summarize([compact], sample, after, calls).length, 1)
+})
+
+test('attributes overlapping gateway reads and keeps ties for last response', () => {
+  const read = { kind: 'directory', start: 0, sent: 1, headers: 3, done: 5 }
+  const record = { ...page, calls: 2, reads: [read, { ...read, start: 1 }] }
+  assert.deepEqual(readTimings([record], [step]), [[0, 'A', 'directory', 2, 1, 1, 2, 2, 5, 2]])
+  assert.throws(() => readTimings([{ ...record, calls: 3 }], [step]))
+  assert.throws(() => readTimings([{ ...record, reads: [read, { ...read, headers: 6 }] }], [step]))
 })

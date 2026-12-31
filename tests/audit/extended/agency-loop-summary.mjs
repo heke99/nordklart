@@ -51,12 +51,40 @@ export function summarize(servers, samples, clients, callsByProfile = { A: 16, B
   })
 }
 
+// Aggregate only fixed labels from the local probe. Parallel reads overlap.
+export function readTimings(servers, clients) {
+  const pages = new Map(servers.map(row => [row.start + ':' + row.id, row]))
+  return clients.flatMap((step, index) => {
+    const groups = new Map()
+    for (const t of step.timings) {
+      const page = pages.get(t.start + ':' + t.id)
+      assert(page.reads.length === page.calls)
+      for (const read of page.reads) {
+        const { kind, start, sent, headers, done } = read
+        assert(0 <= start && start <= sent && sent <= headers && headers <= done)
+        if (!groups.has(kind)) groups.set(kind, [])
+        groups.get(kind).push([start, sent - start, headers - sent, done - headers, done - start,
+          Number(done + page.received === page.lastDb)])
+      }
+    }
+    return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([kind, rows]) => [
+      index, step.profile, kind, rows.length,
+      ...[0, 1, 2, 3, 4].map(i => pct(rows.map(row => row[i]), .95)),
+      rows.reduce((sum, row) => sum + row[5], 0),
+    ])
+  })
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const records = (file, label) => readFileSync(file, 'utf8').split('\n')
     .filter(line => line.startsWith(label + ' ')).map(line => JSON.parse(line.slice(label.length + 1)))
   const [, , app, driver, comparison] = process.argv
   const expected = comparison === '--company-summary' ? { A: 16, B: 13 } : undefined
-  for (const row of summarize(records(app, 'AGENCY'), records(app, 'LOOP'), records(driver, 'AGENCY_CLIENT'), expected)) {
+  const pages = records(app, 'AGENCY')
+  const steps = records(driver, 'AGENCY_CLIENT')
+  const summary = summarize(pages, records(app, 'LOOP'), steps,
+    comparison === '--membership' ? { A: 13, B: 13 } : expected)
+  for (const row of process.argv.includes('--reads') ? readTimings(pages, steps) : summary) {
     console.log(row.join('\t'))
   }
 }

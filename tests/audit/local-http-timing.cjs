@@ -34,6 +34,14 @@ const destinationReads = new Map([
     'supplier_invoices', 'chart_of_accounts', 'invoice_inbox_items', 'document_attachments']
     .map(name => [name, name]),
 ].map(([path, label]) => ['/rest/v1/' + path, label]))
+const agencyReads = new Map([
+  ...destinationReads,
+  ...['dashboard_user_context', 'company_menu_feature_access_catalog', 'agency_dashboard_summary',
+    'resolve_company_access'].map(name => ['/rest/v1/rpc/' + name, name]),
+  ...['agency_active_directory_v', 'agency_client_history_v', 'agencies', 'user_preferences',
+    'agency_clients', 'rpc/pending_legal_documents']
+    .map(name => ['/rest/v1/' + name, name]),
+])
 if (agencyTiming || process.env.AUDIT_GATEWAY_TIMING === '1') {
   const transportCodes = new Set([
     'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT',
@@ -48,7 +56,9 @@ if (agencyTiming || process.env.AUDIT_GATEWAY_TIMING === '1') {
       if (path.startsWith('/rest/v1/')) {
         trace.agency.calls++
         trace.agency.pending++
-        spans.set(request, { agency: trace.agency, failed: false })
+        const read = { kind: agencyReads.get(path) || 'other', start: Date.now() - trace.agency.received }
+        trace.agency.reads.push(read)
+        spans.set(request, { agency: trace.agency, failed: false, read })
       }
       return
     }
@@ -68,7 +78,8 @@ if (agencyTiming || process.env.AUDIT_GATEWAY_TIMING === '1') {
       const current = spans.get(request)
       if (!current) return
       if (current.agency) {
-        const { agency } = current
+        const { agency, read } = current
+        read[field] = Date.now() - agency.received
         if (field === 'headers' && response.statusCode >= 400) current.failed = 'http_' + response.statusCode
         if (field === 'done' || field === 'error') {
           spans.delete(request)
@@ -126,7 +137,7 @@ http.Server.prototype.emit = function (kind, ...args) {
         const start = Number(timestamp)
         const agency = {
           id, start, received, beforeNode: received - start, headers: null, lastDb: null,
-          calls: 0, failed: 0, pending: 0, failures: {},
+          reads: [], calls: 0, failed: 0, pending: 0, failures: {},
         }
         const writeHead = res.writeHead
         res.writeHead = function (...head) {
