@@ -73,9 +73,10 @@ it('Å4 reconciles the opening and closing asset note before rounding, without i
     })),
   })!
   const body = note.body.replace(/\s+/g, ' ')
-  expect.soft(body).toContain('Ingående anskaffningsvärde: 10 000,40 kr')
-  expect.soft(body).toContain('Årets inköp: 1 000,40 kr')
-  expect.soft(body).toContain('Utgående redovisat värde: 11 000,80 kr')
+  expect.soft(body).toContain('Ingående anskaffningsvärde: 10 000 kr')
+  expect.soft(body).toContain('Årets inköp: 1 000 kr')
+  expect.soft(body).toContain('Avrundningsdifferens: 1 kr')
+  expect.soft(body).toContain('Utgående redovisat värde: 11 001 kr')
   const exact = buildK2FormalReportModel(year(11000.80), year(10000.40))
   expect(assetProblems(exact, [note])).toEqual([])
   const wrongYear = buildK2FormalReportModel(year(10000.41), null)

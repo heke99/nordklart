@@ -20,7 +20,7 @@
  */
 
 import { roundOre } from '@/lib/money'
-import { formatAnnualReportAmount } from './format'
+import { formatAnnualReportAmount, roundAnnualReportAmount } from './format'
 import type { NoteEntry } from './types'
 
 export interface AnlaggningAsset {
@@ -232,11 +232,16 @@ export function buildAnlaggningstillgangarNote(params: {
 }
 
 export function assetRollforwardBody(rows: CategoryRollforward[]): string {
-  // Rounding every line independently can make purchases, disposals and
-  // depreciation add up to a different closing amount in the printed note.
-  const hasOre = rows.some(row => Object.values(row).some(value => typeof value === 'number' && !Number.isInteger(value)))
-  const fmt = (n: number) => formatAnnualReportAmount(n, { decimals: hasOre ? 2 : 0 })
-  const lines: string[] = hasOre ? ['Beloppen i denna not anges i kronor och ören.', ''] : []
+  // BFNAR 2016:10 3.9. Show whole SEK even when the underlying note
+  // has öre. Never explain a real source mismatch as presentation rounding.
+  const fmt = (n: number) => formatAnnualReportAmount(n)
+  const lines: string[] = []
+  function showRounding(total: number, ...parts: number[]) {
+    if (roundOre(parts.reduce((sum, n) => sum + n, 0)) !== roundOre(total)) return
+    const difference = roundAnnualReportAmount(total)
+      - parts.reduce((sum, n) => sum + roundAnnualReportAmount(n), 0)
+    if (difference) lines.push(`  Avrundningsdifferens: ${fmt(difference)} kr`)
+  }
   for (const row of rows) {
     const label = CATEGORY_LABELS[row.category] ?? row.category
     lines.push(rows.some(other => other !== row && other.category === row.category) && row.account
@@ -246,13 +251,16 @@ export function assetRollforwardBody(rows: CategoryRollforward[]): string {
       lines.push(`  Årets inköp: ${fmt(row.tillkommande)} kr`)
     if (row.avgaende !== 0)
       lines.push(`  Årets försäljningar/utrangeringar: ${fmt(-row.avgaende)} kr`)
+    showRounding(row.ubAnskaffning, row.ibAnskaffning, row.tillkommande, -row.avgaende)
     lines.push(`  Utgående anskaffningsvärde: ${fmt(row.ubAnskaffning)} kr`)
     lines.push(`  Ingående ackumulerade avskrivningar: ${fmt(-row.ibAck)} kr`)
     if (row.aretsAvskrivning !== 0)
       lines.push(`  Årets avskrivningar: ${fmt(-row.aretsAvskrivning)} kr`)
     if (row.avgaendeAck !== 0)
       lines.push(`  Återförda avskrivningar på avgående: ${fmt(row.avgaendeAck)} kr`)
+    showRounding(-row.ubAck, -row.ibAck, -row.aretsAvskrivning, row.avgaendeAck)
     lines.push(`  Utgående ackumulerade avskrivningar: ${fmt(-row.ubAck)} kr`)
+    showRounding(row.ubRedovisat, row.ubAnskaffning, -row.ubAck)
     lines.push(`  Utgående redovisat värde: ${fmt(row.ubRedovisat)} kr`)
     lines.push('')
   }

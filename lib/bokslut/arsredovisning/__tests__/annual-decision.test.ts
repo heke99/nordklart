@@ -200,7 +200,7 @@ it.each([0, 0.4])('Å4 links generated notes to the same statement rows and amou
     full: [...balance, line('2099')],
   }, null)
   const assets = [{
-    category: 'equipment', account: '1220', ibAnskaffning: 0, tillkommande: 3200 + fraction, avgaende: 0,
+    category: 'equipment', account: '1220', ibAnskaffning: 0, tillkommande: fraction ? 3200.7 : 3200, avgaende: fraction ? 0.3 : 0,
     ubAnskaffning: 3200 + fraction, ibAck: 0, aretsAvskrivning: 200, avgaendeAck: 0, ubAck: 200, ubRedovisat: 3000 + fraction,
   }]
   const notes = prepareGeneratedNotes([
@@ -258,8 +258,10 @@ it.each([0, 0.4])('Å4 links generated notes to the same statement rows and amou
   }
   for (const output of [text, xhtml]) {
     const body = output.replace(/\s+/g, ' ')
-    expect(body).toContain(fraction ? 'Utgående redovisat värde: 3 000,40 kr' : 'Utgående redovisat värde: 3 000 kr')
-    if (fraction) expect(body).toContain('Beloppen i denna not anges i kronor och ören.')
+    expect(body).toContain('Utgående redovisat värde: 3 000 kr')
+    expect(body).not.toContain('3 000,40 kr')
+    if (fraction) expect(body).toContain('Avrundningsdifferens: -1 kr')
+    else expect(body).not.toContain('Avrundningsdifferens:')
   }
 })
 
