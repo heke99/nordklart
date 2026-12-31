@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med b96b33d3
+
+462 riktade enhetstester och 115 PostgreSQL-tester i 22 sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 587 filer godkända. Separat prov med Reacts serverrenderare godkänt. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-31 — omprov till och med 9374f1c4
 
 450 riktade enhetstester och 81 PostgreSQL-tester i fjorton sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 586 filer godkända. Separat prov av kundlistans innehåll och lokalt Next-bygge godkända. Inga skarpa betalningar, inlämningar eller produktionsändringar.
