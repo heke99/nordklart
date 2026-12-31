@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med b3d1c54b
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1. Okänd moms efter rabatt skiljs från bekräftad nollmoms. Migrering 598 och 599 hindrar att senare besked raderar bekräftade belopp på betalda fakturor. Externa slutprov kvarstår.
+
 ## 2026-12-31 — omprov till och med 011abc4a
 
 313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
