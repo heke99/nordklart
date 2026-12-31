@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 527007cf
+
+13 prov av testverktygen, typkontroll och projektkontroller godkända. Next-bygge och 601 migreringar i test. Båda maskinernas resultat, 16 SQL-mätningar och 139 verifikationer avstämda. Testmaskinerna stoppade.
+
 ## 2026-12-31 — omprov till och med 77d7f64e
 
 1 990 godkända svar varav 760 hälsosvar. Båda resultattabellerna återskapade med tests/audit/health-separated.py. Kontroll av saknade och dubbla sidor godkänd. Inga produktionsändringar, skarpa betalningar eller inlämningar.
