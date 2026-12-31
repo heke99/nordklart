@@ -29,7 +29,9 @@ import { featureForDashboardPath, purchaseHrefForFeature } from '@/lib/navigatio
 import { buildNavGroups } from '@/lib/navigation/nav-builder'
 import { resolveWorkspaceType } from '@/lib/workspace/resolve'
 import { isAiConfigured } from '@/lib/agent/availability'
-import type { Company, CompanyRole, Team } from '@/types'
+import type { Company, CompanyRole } from '@/types'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { z } from 'zod'
 
 /**
  * Routes inside the dashboard group that must remain reachable when the
@@ -57,6 +59,53 @@ function switcherCompanies(directory: AccessibleCompany[], active?: Pick<Company
     company: { id: item.companyId, name: active?.id === item.companyId ? active.name : item.name },
     role: legacyRoleFromEffectiveRole(item.effectiveRole),
   }))
+}
+
+const teamRow = z.object({
+  id: z.guid(), name: z.string(), created_by: z.guid(),
+  created_at: z.iso.datetime({ offset: true }), updated_at: z.iso.datetime({ offset: true }),
+})
+const userRows = z.tuple([z.object({
+  user_id: z.string().min(1), full_name: z.string().nullable(), can_manage_platform: z.boolean(),
+  team_id: z.guid().nullable(), team: teamRow.nullable(),
+})])
+
+async function readDashboardUser(supabase: SupabaseClient, userId: string) {
+  const read = async () => supabase.rpc('dashboard_user_context', {}, { get: true })
+  const response = await read().catch(() => ({ error: true, data: null }))
+  if (!response?.error) {
+    const parsed = userRows.safeParse(response?.data)
+    if (!parsed.success) return null
+    const [row] = parsed.data
+    if (row.user_id !== userId || (row.team && row.team.id !== row.team_id)) return null
+    return {
+      isTeamMember: row.team_id !== null,
+      team: row.team,
+      profile: { fullName: row.full_name, canManagePlatform: row.can_manage_platform },
+    }
+  }
+
+  // Keep the old reads for deployments without the RPC and for transport
+  // errors. The profile and role still wait for a verified company below.
+  const { data: membership } = await supabase.from('team_members').select('team_id')
+    .eq('user_id', userId).order('joined_at').order('team_id').limit(1).maybeSingle()
+  const teamId = membership?.team_id
+  const team = teamId
+    ? teamRow.safeParse((await supabase.from('teams').select('*').eq('id', teamId).single()).data)
+    : null
+  return { isTeamMember: Boolean(teamId), team: team?.success && team.data.id === teamId ? team.data : null, profile: null }
+}
+
+async function readLegacyProfile(supabase: SupabaseClient, userId: string) {
+  const [profile, platform] = await Promise.all([
+    supabase.from('profiles').select('full_name').eq('id', userId).maybeSingle(),
+    supabase.from('platform_roles').select('role').eq('user_id', userId).in('role', PLATFORM_ROLES)
+      .is('revoked_at', null).limit(1).maybeSingle(),
+  ])
+  return {
+    fullName: typeof profile.data?.full_name === 'string' ? profile.data.full_name : null,
+    canManagePlatform: !platform.error && PLATFORM_ROLES.includes(platform.data?.role),
+  }
 }
 
 export default async function DashboardLayout({
@@ -89,31 +138,21 @@ export default async function DashboardLayout({
       .eq('user_id', user.id).eq('status', 'active').order('agency_id').limit(1).maybeSingle()
   }
 
-  // Team membership is user-scoped and independent of the selected company.
+  // The user context and the active company are independent reads.
   const [
     { companyId, access, workspacePrefs },
-    { data: teamMembership },
+    dashboardUser,
   ] = await Promise.all([
     dashboardCompany(supabase, user.id),
-    supabase.from('team_members').select('team_id, role').eq('user_id', user.id).limit(1).maybeSingle(),
+    readDashboardUser(supabase, user.id),
   ])
+  if (!dashboardUser) return <SessionUnavailable />
+  const { isTeamMember, team } = dashboardUser
 
   // Read the pathname forwarded by middleware so we can branch on it.
   const isNoCompanyAllowed = NO_COMPANY_ALLOWED_PATHS.some((p) =>
     pathname.startsWith(p)
   )
-
-  let team: Team | null = null
-  if (teamMembership?.team_id) {
-    const { data: teamRow } = await supabase
-      .from('teams')
-      .select('*')
-      .eq('id', teamMembership.team_id)
-      .single()
-    team = teamRow
-  }
-
-  const isTeamMember = !!teamMembership
 
   // No companies — redirect to onboarding, except for allowed escape-hatch
   // routes (so the user can still reach /settings/account to delete their
@@ -256,8 +295,7 @@ export default async function DashboardLayout({
     uncategorizedCount,
     pendingOpsCount,
     agentProfileIdentity,
-    { data: userProfile },
-    { data: platformRole },
+    { fullName, canManagePlatform },
     { data: agencyMembership },
     menuAccess,
     accessibleCompanies,
@@ -271,11 +309,7 @@ export default async function DashboardLayout({
     // Agent identity — name + avatar — surfaced on the FAB and chat
     // surfaces. Null when no agent_profile exists yet (banner CTA path).
     dashboardAgentIdentity(supabase, companyId),
-    // The signed-in user's profile — shown in the bottom-left account
-    // popover (full_name + initial) so it's clear which user is logged
-    // in, distinct from the active company shown at the top.
-    supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-    supabase.from('platform_roles').select('role').eq('user_id', user.id).in('role', PLATFORM_ROLES).is('revoked_at', null).limit(1).maybeSingle(),
+    dashboardUser.profile ?? readLegacyProfile(supabase, user.id),
     routeMembership ?? readAgency(),
     // Both agency pages and the destination after a client switch need
     // the company menu. Access is verified above, independently of settings.
@@ -345,7 +379,6 @@ export default async function DashboardLayout({
     supabase, companyId, isSandbox, agentProfileIdentity,
   )
 
-  const canManagePlatform = Boolean(platformRole)
   const canManageAgency = Boolean(agencyMembership)
   // URL wins over the saved preference: company-only routes always render the
   // company sidebar (see lib/workspace/resolve.ts for the full rule).
@@ -405,7 +438,7 @@ export default async function DashboardLayout({
             pendingOperationsCount={pendingOpsCount}
             isSandbox={isSandbox}
             extensionNavItems={getExtensionNavItems()}
-            userName={userProfile?.full_name ?? null}
+            userName={fullName}
             userEmail={user.email ?? null}
             enabledFeatures={enabledFeatures}
             hasYearEndAccess={hasYearEndAccess}

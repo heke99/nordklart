@@ -4,7 +4,7 @@ import DashboardLayout from '@/app/(dashboard)/layout'
 import AgencyTeamPage from '@/app/(dashboard)/agency/team/page'
 
 const mocks = vi.hoisted(() => ({
-  pathname: '/agency/clients', from: vi.fn(), company: vi.fn(), directory: vi.fn(), resolve: vi.fn(),
+  pathname: '/agency/clients', from: vi.fn(), rpc: vi.fn(), company: vi.fn(), directory: vi.fn(), resolve: vi.fn(),
   settings: vi.fn(), pending: vi.fn(), transactions: vi.fn(), catalog: vi.fn(), check: vi.fn(),
   nav: vi.fn((_props: unknown, _workspace: string) => 'menu'), members: vi.fn(), context: vi.fn(),
 }))
@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => mocks.pathname,
 }))
 vi.mock('@/lib/supabase/dashboard-session', () => ({
-  dashboardSession: async () => ({ supabase: { from: mocks.from }, user: { id: 'consultant' } }),
+  dashboardSession: async () => ({ supabase: { from: mocks.from, rpc: mocks.rpc }, user: { id: 'consultant' } }),
   dashboardCompany: mocks.company, dashboardCompanies: mocks.directory, dashboardSettings: mocks.settings,
 }))
 vi.mock('@/components/agency/InviteStaffDialog', () => ({ InviteStaffDialog: () => 'Bjud in' }))
@@ -49,6 +49,13 @@ const access = { effectiveRole: 'reviewer', canRead: true, canWrite: false }
 const company = { companyId: 'company', access: null, workspacePrefs: { active_workspace_type: 'agency' } }
 const purchase = { status: 'paid', paid_at: '2025-01-01', access_revoked_at: null, permanent_access: true, access_starts_at: null }
 const layout = () => DashboardLayout({ children: 'content', settingsModal: null })
+const team = {
+  id: '069d2733-99c4-4875-b1e0-f5eb97a1385c', name: 'Testbyrån', created_by: '6afcc939-f4bc-44a9-bdcd-703178e5d81f',
+  created_at: '2026-01-01T12:00:00+00:00', updated_at: '2026-12-01T12:00:00+00:00',
+}
+const userRow = { user_id: 'consultant', full_name: 'Test Konsult', can_manage_platform: true, team_id: team.id, team }
+const contextTables = ['team_members', 'teams', 'profiles', 'platform_roles']
+const contextReads = () => mocks.from.mock.calls.map(([table]) => table).filter(name => contextTables.includes(name))
 const menuCodes = [
   'bookkeeping.core', 'invoicing.core', 'reports.core', 'skatteverket.submissions',
   'year_end.projects', 'bankgiro.application', 'bookkeeping.automation', 'ai.assistant',
@@ -56,6 +63,7 @@ const menuCodes = [
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.pathname = '/agency/clients'
+  mocks.rpc.mockResolvedValue({ data: [{ user_id: 'consultant', full_name: null, can_manage_platform: false, team_id: null, team: null }], error: null })
   mocks.company.mockResolvedValue(company)
   mocks.resolve.mockResolvedValue(access)
   mocks.members.mockResolvedValue([{ agency_id: 'agency' }])
@@ -74,6 +82,88 @@ beforeEach(() => {
     }
     return q
   })
+})
+
+it('F17/F70 starts one user GET alongside the active company and skips the four user tables', async () => {
+  mocks.pathname = '/platform'
+  const selected = Promise.withResolvers<typeof company>()
+  const account = Promise.withResolvers<{ data: typeof userRow[]; error: null }>()
+  mocks.company.mockReturnValueOnce(selected.promise)
+  mocks.rpc.mockReturnValueOnce(account.promise)
+  const rendering = layout()
+  await new Promise(resolve => setImmediate(resolve))
+  const inParallel = mocks.company.mock.calls.length === 1 && mocks.rpc.mock.calls.length === 1
+  selected.resolve(company)
+  account.resolve({ data: [userRow], error: null })
+  renderToStaticMarkup(await rendering)
+  expect(inParallel).toBe(true)
+  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('dashboard_user_context', {}, { get: true })
+  expect(contextReads()).toEqual([])
+  expect(mocks.context).toHaveBeenCalledWith(expect.objectContaining({ team, isTeamMember: true, canManagePlatform: true }))
+  expect(mocks.nav.mock.calls.at(-1)).toEqual([expect.objectContaining({ userName: 'Test Konsult' }), 'platform'])
+})
+
+it.each([null, team.id])('F17 preserves a nullable team for team_id %s and does not grant a platform menu', async teamId => {
+  mocks.pathname = '/platform'
+  mocks.rpc.mockResolvedValueOnce({ data: [{ ...userRow, full_name: null, team_id: teamId, team: null, can_manage_platform: false }], error: null })
+  renderToStaticMarkup(await layout())
+  expect(contextReads()).toEqual([])
+  expect(mocks.context).toHaveBeenCalledWith(expect.objectContaining({ team: null, isTeamMember: teamId !== null, canManagePlatform: false }))
+  expect(mocks.nav.mock.calls.at(-1)).toEqual([expect.objectContaining({ userName: null }), 'company'])
+})
+
+it.each([
+  ['missing', []], ['duplicate', [userRow, userRow]], ['wrong user', [{ ...userRow, user_id: 'other' }]],
+  ['invalid name', [{ ...userRow, full_name: 123 }]], ['invalid role flag', [{ ...userRow, can_manage_platform: 'false' }]],
+  ['mismatched team', [{ ...userRow, team_id: team.created_by }]], ['team without membership', [{ ...userRow, team_id: null }]],
+  ['invalid team id', [{ ...userRow, team_id: '', team: null }]], ['incomplete team', [{ ...userRow, team: { id: team.id } }]],
+])('F17 rejects a malformed dashboard user response (%s) before showing account details', async (_case, data) => {
+  mocks.pathname = '/platform'
+  mocks.rpc.mockResolvedValueOnce({ data, error: null })
+  expect(renderToStaticMarkup(await layout())).toContain('Inloggningstjänsten')
+  expect(mocks.nav).not.toHaveBeenCalled()
+  expect(mocks.context).not.toHaveBeenCalled()
+  expect(contextReads()).toEqual([])
+})
+
+it.each(['PGRST202', '57014', 'transport'])('F70 retains the individual user reads on %s', async code => {
+  mocks.pathname = '/platform'
+  if (code === 'transport') mocks.rpc.mockRejectedValueOnce(new Error('fetch failed'))
+  else mocks.rpc.mockResolvedValueOnce({ error: { code }, data: null })
+  const original = mocks.from.getMockImplementation()!
+  const order: string[] = []
+  const rows = new Map<string, unknown>([
+    ['team_members', { team_id: team.id, role: 'member' }], ['teams', team],
+    ['profiles', { full_name: 'Äldre Profil' }], ['platform_roles', { role: 'platform_support' }],
+  ])
+  mocks.from.mockImplementation((table: string) => {
+    const q = original(table)
+    if (table === 'team_members') q.order = (field: string) => { order.push(field); return q }
+    if (rows.has(table)) q.maybeSingle = q.single = () => ({ data: rows.get(table), error: null })
+    return q
+  })
+  renderToStaticMarkup(await layout())
+  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('dashboard_user_context', {}, { get: true })
+  expect(order).toEqual(['joined_at', 'team_id'])
+  expect(contextReads().sort()).toEqual([...contextTables].sort())
+  expect(mocks.context).toHaveBeenCalledWith(expect.objectContaining({ team, isTeamMember: true, canManagePlatform: true }))
+  expect(mocks.nav.mock.calls.at(-1)).toEqual([expect.objectContaining({ userName: 'Äldre Profil' }), 'platform'])
+})
+
+it('F70 ignores an invalid platform role and an unrelated team on the legacy path', async () => {
+  mocks.pathname = '/platform'
+  mocks.rpc.mockResolvedValueOnce({ error: { code: 'PGRST202' }, data: [userRow] })
+  const original = mocks.from.getMockImplementation()!
+  mocks.from.mockImplementation((table: string) => {
+    const q = original(table)
+    if (table === 'team_members') q.maybeSingle = () => ({ data: { team_id: team.id } })
+    if (table === 'teams') q.single = () => ({ data: { ...team, id: team.created_by } })
+    if (table === 'platform_roles') q.maybeSingle = () => ({ data: { role: 'unknown' } })
+    return q
+  })
+  renderToStaticMarkup(await layout())
+  expect(mocks.context).toHaveBeenCalledWith(expect.objectContaining({ team: null, canManagePlatform: false }))
+  expect(mocks.nav.mock.calls.at(-1)).toEqual([expect.objectContaining({ userName: null }), 'company'])
 })
 
 it('F17 starts independent menu reads while directory settings are pending and keeps company navigation data', async () => {

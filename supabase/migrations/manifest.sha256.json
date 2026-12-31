@@ -3016,6 +3016,11 @@
       "file": "20261231144500_company_menu_feature_access.sql",
       "version": "20261231144500",
       "sha256": "cc1ae9f151c448adad120c93620da3949880b0d835a2ad88bd52fb07e20c733a"
+    },
+    {
+      "file": "20261231150500_dashboard_user_context.sql",
+      "version": "20261231150500",
+      "sha256": "0d27bddf43a7b4ef927980a40b49d886941fe06ff632f8aad58691b1d354d6c7"
     }
   ]
 }
