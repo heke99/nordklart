@@ -1,4 +1,4 @@
-"""Reconcile local, driver and worker measurements from rounds 165, 167 and 168."""
+"""Reconcile local, driver and worker measurements from rounds 165, 167, 168 and 169."""
 import csv
 from pathlib import Path
 from statistics import median
@@ -29,8 +29,10 @@ def verify(series, modes, mixed, run=165):
             assert int(step["antal"]) == (50 if j else 250)
             assert 0 < int(step["nya"]) <= int(step["antal"])
             assert 0 < float(step["aktiv_procent"]) <= 100 and int(step["cpu_ms"]) > 0
-            summary = series == "medlemskap" or (series == "bolagsdata" and variant == "B")
+            summary = series in ("medlemskap", "bolagsval") or (series == "bolagsdata" and variant == "B")
             calls = (1450 if j else 3250) if summary else (1600 if j else 4000)
+            if series == "bolagsval" and variant == "B":
+                calls -= int(step["antal"])
             assert int(local["sql_anrop"]) == int(local["postgrest_svar"]) == calls
             for record in [local, control]:
                 assert record["lista"] == label
@@ -74,14 +76,20 @@ def verify_connection_limit():
 verify_connection_limit()
 
 
-def verify_reads():
-    verify("medlemskap", "ABBAABBA", True, 168)
-    reads = rows("medlemskap", "anrop", 168)
-    for index, step in enumerate(rows("medlemskap", "steg", 168)):
+def verify_reads(series, run):
+    verify(series, "ABBAABBA", True, run)
+    reads = rows(series, "anrop", run)
+    for index, step in enumerate(rows(series, "steg", run)):
         group = [r for r in reads if int(r["steg"]) == index]
         total = int(step["antal"])
         assert len({r["anrop"] for r in group}) == len(group)
-        assert sum(int(r["antal"]) for r in group) == 13 * total
+        combined = series == "bolagsval" and step["variant"] == "B"
+        assert sum(int(r["antal"]) for r in group) == (12 if combined else 13) * total
+        if series == "bolagsval":
+            counts = {r["anrop"]: int(r["antal"]) for r in group}
+            assert counts.get("agency_company_selection", 0) == (total if combined else 0)
+            for name in ("resolve_company_access", "user_preferences"):
+                assert counts.get(name, 0) == (0 if combined else total)
         assert sum(int(r["sist"]) for r in group) >= total
         for row in group:
             assert step["variant"] == row["variant"]
@@ -90,4 +98,5 @@ def verify_reads():
     assert all(0 <= int(row["steg"]) < 16 for row in reads)
 
 
-verify_reads()
+verify_reads("medlemskap", 168)
+verify_reads("bolagsval", 169)

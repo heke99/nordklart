@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 866be068
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1, BET-3 och BET-4 i PR 31. Kontrollerar att ett nytt basabonnemang är aktivt eller i provperiod före bytet. F17 fick en samlad läsning av bolagsval, behörighet och språk. P95 sjönk från 2 771 till 2 400 ms vid 250 samtidiga kundlistor. Den summerade SQL-tiden steg med 10 procent.
+
 ## 2026-12-31 — omprov till och med 91f5a752
 
 315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

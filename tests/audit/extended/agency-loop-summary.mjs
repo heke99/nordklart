@@ -83,7 +83,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const pages = records(app, 'AGENCY')
   const steps = records(driver, 'AGENCY_CLIENT')
   const summary = summarize(pages, records(app, 'LOOP'), steps,
-    comparison === '--membership' ? { A: 13, B: 13 } : expected)
+    comparison === '--selection' ? { A: 13, B: 12 } : comparison === '--membership' ? { A: 13, B: 13 } : expected)
   for (const row of process.argv.includes('--reads') ? readTimings(pages, steps) : summary) {
     console.log(row.join('\t'))
   }
