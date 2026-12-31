@@ -25,6 +25,7 @@ export function summarize(servers, samples, clients, callsByProfile = { A: 16, B
       assert(s.received <= s.lastDb && s.lastDb <= s.finish)
       return { reused: s.reused, dispatch: t.dispatch - t.start,
         accept: Math.max(s.connection - t.dispatch, 0), handler: s.received - Math.max(t.dispatch, s.connection),
+        lastRead: s.lastDb - s.received, afterRead: s.finish - s.lastDb,
         before: s.received - t.dispatch, inside: s.finish - s.received, total: t.end - t.start }
     })
     const start = Math.min(...step.timings.map(t => t.start))
@@ -44,7 +45,7 @@ export function summarize(servers, samples, clients, callsByProfile = { A: 16, B
     const fresh = rows.filter(r => !r.reused)
     return [index, step.profile, rows.length, workers.size, fresh.length, Math.round(cpu),
       Math.round(1000 * active / elapsed) / 10, gap,
-      ...['dispatch','accept','handler','before','inside','total'].map(key => {
+      ...['dispatch','accept','handler','before','inside','total','lastRead','afterRead'].map(key => {
         const selected = key === 'accept' ? fresh : rows
         return selected.length ? pct(selected.map(row => row[key]), .95) : '-'
       })]
@@ -84,6 +85,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     '--membership': { A: 13, B: 13 },
     '--selection': { A: 13, B: 12 },
     '--navigation': { A: 12, B: 10 },
+    '--context': { A: 10, B: 7 },
   }[comparison]
   const pages = records(app, 'AGENCY')
   const steps = records(driver, 'AGENCY_CLIENT')

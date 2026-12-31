@@ -6,7 +6,7 @@ import AgencyTeamPage from '@/app/(dashboard)/agency/team/page'
 const mocks = vi.hoisted(() => ({
   pathname: '/agency/clients', from: vi.fn(), rpc: vi.fn(), company: vi.fn(), directory: vi.fn(), resolve: vi.fn(),
   settings: vi.fn(), pending: vi.fn(), transactions: vi.fn(), catalog: vi.fn(), check: vi.fn(),
-  navigation: vi.fn(), summary: vi.fn(), identity: vi.fn(), seedAgent: vi.fn(),
+  clientContext: vi.fn(), navigation: vi.fn(), summary: vi.fn(), identity: vi.fn(), seedAgent: vi.fn(),
   nav: vi.fn((_props: unknown, _workspace: string) => 'menu'), members: vi.fn(), context: vi.fn(),
 }))
 vi.mock('next/headers', () => ({ headers: async () => ({ get: () => mocks.pathname }) }))
@@ -79,6 +79,22 @@ const menuCodes = [
 ]
 const features = menuCodes.map(feature_code => ({ feature_code, enabled: feature_code === 'invoicing.core' }))
 const navigation = { ...summary, features, purchases: [purchase], pending: 12, unbooked: 23 }
+const companyAccess = {
+  company_id: 'company', access_source: 'agency', agency_id: 'agency', effective_role: 'reviewer',
+  can_read: true, can_write: false, can_review: true,
+  can_manage_company: false, can_manage_agency: false, can_manage_platform: false,
+}
+const workspace = {
+  user_id: 'consultant', active_company_id: 'company', active_agency_id: 'agency', active_workspace_type: 'agency',
+  company_access: companyAccess,
+}
+const clientContext = {
+  workspace, actor: { ...userRow, can_manage_platform: false }, navigation,
+  company: {
+    id: 'company', name: 'Kund', entity_type: 'aktiebolag', accounting_framework: 'k3', org_number: '5560000001',
+    team_id: team.id, created_by: team.created_by, created_at: team.created_at, updated_at: team.updated_at, archived_at: null,
+  },
+}
 const expired = { ...purchase, permanent_access: false, access_expires_at: '2025-02-01T00:00:00Z' }
 const otherPeriod = {
   ...purchase, id: '7a47ea3f-6c0a-40f5-87c2-6cec67341b17', fiscal_period_id: '33adaaa0-12dd-4940-abc0-a5059367ba76',
@@ -87,10 +103,12 @@ const otherPeriod = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.pathname = '/agency/clients'
-  // Exercise the existing three reads on installations without the new RPC.
+  // Keep both earlier deployment paths under test when the combined reads are unavailable.
+  mocks.clientContext.mockResolvedValue({ data: null, error: { code: 'PGRST202' } })
   mocks.navigation.mockResolvedValue({ data: null, error: { code: 'PGRST202' } })
   mocks.summary.mockResolvedValue({ data: [summary], error: null })
   mocks.rpc.mockImplementation(async (name, args, options) => {
+    if (name === 'agency_client_context') return mocks.clientContext(args, options)
     if (name === 'agency_navigation') return mocks.navigation(args, options)
     if (name === 'agency_dashboard_summary') return mocks.summary(args, options)
     return { data: [{ user_id: 'consultant', full_name: null, can_manage_platform: false, team_id: null, team: null }], error: null }
@@ -113,6 +131,97 @@ beforeEach(() => {
     }
     return q
   })
+})
+
+function expectOnlyClientContext() {
+  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('agency_client_context', { p_feature_codes: menuCodes }, { get: true })
+  for (const read of [mocks.company, mocks.resolve, mocks.navigation, mocks.summary, mocks.settings,
+    mocks.transactions, mocks.pending, mocks.catalog, mocks.check, mocks.from]) {
+    expect(read).not.toHaveBeenCalled()
+  }
+}
+
+it('F17 starts the client context and agency membership together and reuses the entire result', async () => {
+  const snapshot = Promise.withResolvers<unknown>()
+  const membership = Promise.withResolvers<unknown>()
+  mocks.clientContext.mockReturnValueOnce(snapshot.promise)
+  mocks.members.mockReturnValueOnce(membership.promise)
+  const rendering = layout()
+  await new Promise(resolve => setImmediate(resolve))
+  const concurrent = mocks.members.mock.calls.length === 1 && mocks.clientContext.mock.calls.length === 1 &&
+    mocks.directory.mock.calls.length === 1
+  membership.resolve([{ agency_id: 'agency' }])
+  snapshot.resolve({ data: [clientContext], error: null })
+  renderToStaticMarkup(await rendering)
+  expect(concurrent).toBe(true)
+  expectOnlyClientContext()
+  expect(mocks.members).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'consultant')
+  expect(mocks.directory).toHaveBeenCalledOnce()
+  expect(mocks.context.mock.calls[0][0]).toMatchObject({
+    company: { ...clientContext.company, name: 'Valt kundbolag' },
+    canWrite: false, role: 'member', team, isTeamMember: true, agencyId: 'agency', canManagePlatform: false,
+  })
+  expect(mocks.nav.mock.calls[0]).toEqual([
+    expect.objectContaining({ userName: 'Test Konsult', companyName: 'Valt kundbolag', pendingOperationsCount: 12,
+      uncategorizedTransactionCount: 23, enabledFeatures: ['invoicing.core'], hasYearEndAccess: true }),
+    'agency',
+  ])
+  expect(mocks.identity).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Hjälp', avatarId: 'test' }))
+})
+
+it.each([false, true])('F17 uses the subscription with an expired purchase (year-end enabled=%s)', async enabled => {
+  const codes = features.map(f => f.feature_code === 'year_end.projects' ? { ...f, enabled } : f)
+  mocks.clientContext.mockResolvedValueOnce({ data: [{
+    ...clientContext, navigation: { ...navigation, features: codes, purchases: [expired], settings: null, agent: null },
+  }], error: null })
+  renderToStaticMarkup(await layout())
+  expectOnlyClientContext()
+  expect(mocks.nav.mock.calls[0][0]).toMatchObject({ companyName: 'Kund', hasYearEndAccess: enabled })
+})
+
+it.each(['PGRST202', '42883', 'empty'])('F17 retains the earlier company and menu lookups for %s', async code => {
+  mocks.clientContext.mockResolvedValueOnce(code === 'empty' ? { data: [], error: null } : { data: null, error: { code } })
+  mocks.navigation.mockResolvedValueOnce({ data: [navigation], error: null })
+  renderToStaticMarkup(await layout())
+  expect(mocks.clientContext).toHaveBeenCalledExactlyOnceWith({ p_feature_codes: menuCodes }, { get: true })
+  expect(mocks.clientContext).toHaveBeenCalledBefore(mocks.company)
+  expect(mocks.company).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'consultant')
+  expect(mocks.rpc).toHaveBeenCalledWith('dashboard_user_context', {}, { get: true })
+  expect(mocks.from).toHaveBeenCalledWith('companies')
+  expect(mocks.resolve).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company')
+  expect(mocks.members).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'consultant')
+  expect(mocks.navigation).toHaveBeenCalledExactlyOnceWith({ p_company_id: 'company', p_feature_codes: menuCodes }, { get: true })
+  expect(mocks.nav.mock.calls[0][0]).toMatchObject({ companyName: 'Valt kundbolag', hasYearEndAccess: true })
+})
+
+it.each([
+  ['transport', null], ['database', [clientContext]], ['null', null], ['duplicates', [clientContext, clientContext]],
+  ['wrong actor', [{ ...clientContext, actor: { ...clientContext.actor, user_id: 'other' } }]],
+  ['wrong workspace user', [{ ...clientContext, workspace: { ...workspace, user_id: 'other' } }]],
+  ['same foreign user', [{ ...clientContext, workspace: { ...workspace, user_id: 'other' }, actor: { ...userRow, user_id: 'other' } }]],
+  ['team mismatch', [{ ...clientContext, actor: { ...userRow, team_id: team.created_by } }]],
+  ['wrong company', [{ ...clientContext, company: { ...clientContext.company, id: 'other' } }]],
+  ['wrong selection', [{ ...clientContext, workspace: { ...workspace, active_company_id: 'other' } }]],
+  ['missing company', [{ ...clientContext, company: null }]],
+  ['unknown entity', [{ ...clientContext, company: { ...clientContext.company, entity_type: 'unknown' } }]],
+  ['no access row', [{ ...clientContext, workspace: { ...workspace, company_access: null } }]],
+  ...Object.entries({
+    company_id: 'other', can_read: false, can_write: 'false', can_review: null, can_manage_company: 1,
+    can_manage_agency: undefined, can_manage_platform: 'true', access_source: 'unknown', effective_role: 'unknown',
+  }).map(([key, value]) => [key, [{ ...clientContext, workspace: {
+    ...workspace, company_access: { ...companyAccess, [key]: value },
+  } }]] as const),
+  ['wrong menu company', [{ ...clientContext, navigation: { ...navigation, company_id: 'other' } }]],
+  ['repeated feature', [{ ...clientContext, navigation: { ...navigation, features: [...features, features[0]] } }]],
+  ['unrequested feature', [{ ...clientContext, navigation: { ...navigation, features: [{ feature_code: 'bank.automation', enabled: true }] } }]],
+  ['invalid purchase', [{ ...clientContext, navigation: { ...navigation, purchases: [{ ...purchase, fiscal_period_id: 'wrong' }] } }]],
+] as const)('F17 stops an invalid client context before using any separate company reads (%s)', async (reason, data) => {
+  if (reason === 'transport') mocks.clientContext.mockRejectedValueOnce(new Error('fetch failed'))
+  else mocks.clientContext.mockResolvedValueOnce({ data, error: reason === 'database' ? { code: '57014' } : null })
+  expect(renderToStaticMarkup(await layout())).toContain('Inloggningstjänsten')
+  expectOnlyClientContext()
+  expect(mocks.context).not.toHaveBeenCalled()
+  expect(mocks.nav).not.toHaveBeenCalled()
 })
 
 it('F17/F70 starts one user GET alongside the active company and skips the four user tables', async () => {
@@ -340,6 +449,7 @@ it('F17 propagates a settings failure when the summary is not deployed', async (
 it.each(['/agency', '/agency/team', '/app', '/agency/clients/switch'])('F17 keeps shared reads for %s', async pathname => {
   mocks.pathname = pathname
   await layout()
+  expect(mocks.clientContext).not.toHaveBeenCalled()
   expect(mocks.navigation).not.toHaveBeenCalled()
   expect(mocks.summary).not.toHaveBeenCalled()
   expect(mocks.settings).toHaveBeenCalledOnce()
@@ -385,6 +495,7 @@ it('F17 starts independent menu reads while directory settings are pending and k
 it('F17 preserves commercial checks on a shared destination reached from the agency menu', async () => {
   mocks.pathname = '/reports'
   await expect(layout()).rejects.toThrow('redirect:/settings/billing?feature=reports.core')
+  expect(mocks.clientContext).not.toHaveBeenCalled()
   expect(mocks.navigation).not.toHaveBeenCalled()
   expect(mocks.catalog).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'company', menuCodes)
   expect(mocks.check).toHaveBeenCalledWith(expect.anything(), 'company', 'reports.core')

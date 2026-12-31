@@ -18,7 +18,7 @@ import { MaintenanceBanner } from '@/components/dashboard/MaintenanceBanner'
 import { getMaintenanceMode, getMaintenanceMessage } from '@/lib/ops/maintenance'
 import { getExtensionNavItems } from '@/lib/extensions/sectors'
 import { CompanyProvider } from '@/contexts/CompanyContext'
-import { legacyRoleFromEffectiveRole, resolveCompanyAccess, type AccessibleCompany } from '@/lib/access/company'
+import { legacyRoleFromEffectiveRole, normalizeAccess, resolveCompanyAccess, type AccessibleCompany } from '@/lib/access/company'
 import { getBranding } from '@/lib/branding/service'
 import { dashboardAgentIdentity, resolveDashboardAgentIdentity } from '@/lib/dashboard/agent-identity'
 import { countPendingOperations, countUnbookedTransactions } from '@/lib/worklist'
@@ -65,10 +65,20 @@ const teamRow = z.object({
   id: z.guid(), name: z.string(), created_by: z.guid(),
   created_at: z.iso.datetime({ offset: true }), updated_at: z.iso.datetime({ offset: true }),
 })
-const userRows = z.tuple([z.object({
+const actorRow = z.object({
   user_id: z.string().min(1), full_name: z.string().nullable(), can_manage_platform: z.boolean(),
   team_id: z.guid().nullable(), team: teamRow.nullable(),
-})])
+})
+const userRows = z.tuple([actorRow])
+
+function dashboardActor(row: z.infer<typeof actorRow>, userId: string) {
+  if (row.user_id !== userId || (row.team && row.team.id !== row.team_id)) return null
+  return {
+    isTeamMember: row.team_id !== null,
+    team: row.team,
+    profile: { fullName: row.full_name, canManagePlatform: row.can_manage_platform },
+  }
+}
 
 async function readDashboardUser(supabase: SupabaseClient, userId: string) {
   const read = async () => supabase.rpc('dashboard_user_context', {}, { get: true })
@@ -76,13 +86,7 @@ async function readDashboardUser(supabase: SupabaseClient, userId: string) {
   if (!response?.error) {
     const parsed = userRows.safeParse(response?.data)
     if (!parsed.success) return null
-    const [row] = parsed.data
-    if (row.user_id !== userId || (row.team && row.team.id !== row.team_id)) return null
-    return {
-      isTeamMember: row.team_id !== null,
-      team: row.team,
-      profile: { fullName: row.full_name, canManagePlatform: row.can_manage_platform },
-    }
+    return dashboardActor(parsed.data[0], userId)
   }
 
   // Keep the old reads for deployments without the RPC and for transport
@@ -125,7 +129,7 @@ const agencySummary = z.object({
 })
 const agencySummaryRows = z.tuple([agencySummary])
 const purchaseTime = z.iso.datetime({ offset: true }).nullable()
-const navigationRows = z.tuple([agencySummary.extend({
+const navigationRow = agencySummary.extend({
   features: z.array(z.object({ feature_code: z.string(), enabled: z.boolean() })),
   purchases: z.array(z.object({
     id: z.uuid(),
@@ -137,7 +141,57 @@ const navigationRows = z.tuple([agencySummary.extend({
     access_expires_at: purchaseTime,
     access_revoked_at: purchaseTime,
   })),
+})
+const navigationRows = z.tuple([navigationRow])
+
+function checkedNavigation(row: z.infer<typeof navigationRow>, companyId: string, codes: string[]) {
+  const remaining = new Set(codes)
+  if (row.company_id !== companyId || row.features.some(f => !remaining.delete(f.feature_code))) return null
+  return row
+}
+
+const clientContextRows = z.tuple([z.object({
+  workspace: z.object({
+    user_id: z.string(),
+    active_company_id: z.string().min(1),
+    active_workspace_type: z.enum(['company', 'agency', 'platform']),
+    active_agency_id: z.string().nullable(),
+    company_access: z.object({
+      company_id: z.string(),
+      access_source: z.enum(['direct', 'agency', 'platform']),
+      agency_id: z.string().nullable(),
+      effective_role: z.enum(['platform_admin', 'company_owner', 'company_admin', 'accountant',
+        'reviewer', 'client_user', 'read_only', 'auditor']),
+      can_read: z.literal(true), can_write: z.boolean(), can_review: z.boolean(),
+      can_manage_company: z.boolean(), can_manage_agency: z.boolean(), can_manage_platform: z.boolean(),
+    }),
+  }),
+  actor: actorRow,
+  company: z.looseObject({ id: z.string(), name: z.string(), entity_type: z.enum(['aktiebolag', 'enskild_firma']) }),
+  navigation: navigationRow,
 })])
+
+// A missing selection can legitimately require the default-company flow.
+// Inconsistent responses must never choose another company.
+async function readClientContext(supabase: SupabaseClient, userId: string) {
+  const codes = [...menuFeatureCodes]
+  const read = async () => supabase.rpc('agency_client_context', { p_feature_codes: codes }, { get: true })
+  const response = await read().catch(() => null)
+  if (!response) return null
+  if (response.error) return ['PGRST202', '42883'].includes(response.error.code) ? undefined : null
+  if (Array.isArray(response.data) && response.data.length === 0) return undefined
+
+  const result = clientContextRows.safeParse(response.data)
+  if (!result.success) return null
+  const [{ workspace, actor, company, navigation }] = result.data
+  const companyId = workspace.active_company_id
+  const access = normalizeAccess(workspace.company_access)
+  const dashboardUser = dashboardActor(actor, userId)
+  const menu = checkedNavigation(navigation, companyId, codes)
+  if (!dashboardUser || !menu || workspace.user_id !== userId ||
+      company.id !== companyId || access.companyId !== companyId) return null
+  return { selected: { companyId, access, workspacePrefs: workspace }, dashboardUser, company, menu }
+}
 
 async function readAgencyNavigation(supabase: SupabaseClient, companyId: string, codes: string[]) {
   const read = async () => supabase.rpc('agency_navigation', {
@@ -147,10 +201,7 @@ async function readAgencyNavigation(supabase: SupabaseClient, companyId: string,
   if (!response || response.error) return null
   const rows = navigationRows.safeParse(response.data)
   if (!rows.success) return null
-  const [row] = rows.data
-  const remaining = new Set(codes)
-  if (row.company_id !== companyId || row.features.some(f => !remaining.delete(f.feature_code))) return null
-  return row
+  return checkedNavigation(rows.data[0], companyId, codes)
 }
 
 async function readDashboardSummary(supabase: SupabaseClient, companyId: string, useAgencySummary: boolean) {
@@ -204,13 +255,24 @@ export default async function DashboardLayout({
       .eq('user_id', user.id).eq('status', 'active').order('agency_id').limit(1).maybeSingle()
   }
 
+  const requiredRouteFeature = featureForDashboardPath(pathname)
+  const useClientContext = pathname === '/agency/clients' && !requiredRouteFeature
+  // The switcher is user-scoped. It does not depend on the selected
+  // company. Observe its failure even if the context prevents rendering.
+  const earlyDirectory = useClientContext ? Promise.allSettled([dashboardCompanies(supabase)]) : null
+  const [context, membership] = useClientContext
+    ? await Promise.all([readClientContext(supabase, user.id), readAgency()])
+    : [undefined, null] as const
+  if (context === null) return <SessionUnavailable />
+  if (membership?.error || (context && !membership?.data)) return <AgencyUnavailable />
+
   // The user context and the active company are independent reads.
   const [
     { companyId, access, workspacePrefs },
     dashboardUser,
   ] = await Promise.all([
-    dashboardCompany(supabase, user.id),
-    readDashboardUser(supabase, user.id),
+    context?.selected ?? dashboardCompany(supabase, user.id),
+    context?.dashboardUser ?? readDashboardUser(supabase, user.id),
   ])
   if (!dashboardUser) return <SessionUnavailable />
   const { isTeamMember, team } = dashboardUser
@@ -224,7 +286,7 @@ export default async function DashboardLayout({
   // routes (so the user can still reach /settings/account to delete their
   // account after archiving their last company).
   if (!companyId) {
-    const { data: agencyMembership, error: membershipError } = await readAgency()
+    const { data: agencyMembership, error: membershipError } = membership ?? await readAgency()
     if (membershipError && !isNoCompanyAllowed) return <AgencyUnavailable />
     if (!isNoCompanyAllowed) {
       if (!agencyMembership) redirect('/onboarding')
@@ -278,7 +340,7 @@ export default async function DashboardLayout({
   // The directory can span several pages. Start it with the company check
   // but don't hold up the verified company's menu. Observe early failures
   // even when an access error prevents us from rendering the directory.
-  const directory = Promise.allSettled([dashboardCompanies(supabase)])
+  const directory = earlyDirectory ?? Promise.allSettled([dashboardCompanies(supabase)])
   async function readDirectory() {
     const [result] = await directory
     if (result.status === 'rejected') throw result.reason
@@ -293,9 +355,9 @@ export default async function DashboardLayout({
     activeAccess,
     routeMembership,
   ] = await Promise.all([
-    supabase.from('companies').select('*').eq('id', companyId).single(),
+    context ? { data: context.company } : supabase.from('companies').select('*').eq('id', companyId).single(),
     access ?? resolveCompanyAccess(supabase, companyId),
-    isAgencyRoute ? readAgency() : null,
+    isAgencyRoute ? membership ?? readAgency() : null,
   ])
 
   if (!companyRow || !activeAccess) {
@@ -343,7 +405,6 @@ export default async function DashboardLayout({
   // Feature-aware navigation: enabled feature codes drive which sidebar items
   // render locked (with an upgrade CTA). Year-end additionally honours
   // fiscal-period-bound one-time purchases, which the feature view cannot see.
-  const requiredRouteFeature = featureForDashboardPath(pathname)
   const featureCodes = [...menuFeatureCodes]
   if (requiredRouteFeature && !menuFeatureCodes.has(requiredRouteFeature)) featureCodes.push(requiredRouteFeature)
   const loadMenuAccess = () => Promise.all([
@@ -361,7 +422,7 @@ export default async function DashboardLayout({
   // needs the complete resolver result, including its degradation state.
   const navigation = async () => {
     if (useAgencySummary && !requiredRouteFeature) {
-      const row = await readAgencyNavigation(supabase, companyId, featureCodes)
+      const row = context?.menu ?? await readAgencyNavigation(supabase, companyId, featureCodes)
       if (row) return {
         summary: row,
         menu: [row.features.map(f => ({ ...f, degraded: false })), { data: row.purchases }] as const,

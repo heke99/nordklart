@@ -73,11 +73,18 @@ try {
     }),
   )
   file('next.config.mjs', 'export default {devIndicators:false,experimental:{cpus:1}}')
+  file(
+    'app/Ready.tsx',
+    `'use client'
+    import {useEffect} from 'react'
+    export function Ready(){useEffect(()=>{document.body.dataset.ready='true'},[]);return null}`,
+  )
   file('intl.ts', 'export const useTranslations=()=>key=>key')
   file(
     'app/layout.tsx',
     `import './site.css'
-  export default function Layout({children}){return <html lang="sv"><body>{children}</body></html>}`,
+  import {Ready} from './Ready'
+  export default function Layout({children}){return <html lang="sv"><body>{children}<Ready/></body></html>}`,
   )
   file(
     'proxy.ts',
@@ -142,6 +149,14 @@ try {
    }
    return {auth:{getUser:async()=>({data:{user:{id:'me'}}})},
    rpc(name,args) {
+     if(name==='agency_client_context'){
+       if(!active||!state.agency)return {data:[],error:null}
+       const workspace={...state,active_agency_id:state.active_agency_id??null,company_access:{...accessible.find(r=>r.company_id===active),agency_id:null,can_review:false,can_manage_company:role==='owner',can_manage_agency:false,can_manage_platform:false}}
+       const actor=this.rpc('dashboard_user_context',{}).data[0]
+       const navigation=this.rpc('agency_navigation',{...args,p_company_id:active}).data[0]
+       if(state.wrongSnapshot)navigation.company_id='B'
+       return {data:[{workspace,actor,navigation,company:companies.find(c=>c.id===active)}],error:null}
+     }
      if(name==='dashboard_user_context')return {data:[{user_id:'me',full_name:'Kim',team_id:null,team:null,can_manage_platform:!!state.platform}],error:null}
      if(name==='agency_navigation')return {data:accessible.filter(row=>row.company_id===args.p_company_id).map(row=>({company_id:row.company_id,settings:null,agent:null,unbooked:0,pending:0,features:args.p_feature_codes.map(feature_code=>({feature_code,enabled:true})),purchases:[]})),error:null}
      if(name==='agency_dashboard_summary')return {data:accessible.filter(row=>row.company_id===args.p_company_id).map(row=>({company_id:row.company_id,settings:null,agent:null,unbooked:0,pending:0})),error:null}
@@ -308,6 +323,21 @@ try {
   await page.waitForFunction(() => document.activeElement?.ariaLabel === 'Öppna meny')
   assert.deepEqual(errors, [])
   console.log('PASS client navigation and failed company switch inside menu')
+  reset({ active_workspace_type: 'agency', active_agency_id: 'firm', wrongSnapshot: true })
+  await page.goto(origin + '/agency/clients')
+  await page.getByRole('alert').filter({ hasText: 'Inloggningstjänsten' }).waitFor()
+  assert.equal(await opener.count(), 0)
+  assert.equal(prefs().active_company_id, 'A')
+  reset({ active_workspace_type: 'agency', active_agency_id: 'firm' })
+  await page.locator('body[data-ready=true]').waitFor()
+  await Promise.all([page.waitForEvent('load'), button('Försök igen').click()])
+  await page.locator('body[data-ready=true]').waitFor()
+  await page.getByRole('heading', { name: 'Test agency/clients', exact: true }).waitFor()
+  await open()
+  assert.equal(await link('Team').count(), 1)
+  await page.keyboard.press('Escape')
+  assert.deepEqual(errors, [])
+  console.log('PASS directory rejects another company, then reloads the verified agency menu')
 } finally {
   await browser?.close()
   if (server && server.exitCode === null) {

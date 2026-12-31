@@ -1,4 +1,4 @@
-"""Reconcile local, driver and worker measurements from rounds 165 and 167–170."""
+"""Reconcile local, driver and worker measurements from rounds 165 and 167–171."""
 import csv
 from pathlib import Path
 from statistics import median
@@ -9,6 +9,14 @@ root = Path(__file__).resolve().parents[2] / "docs/audits/system/underlag"
 def rows(series, kind, run):
     with (root / f"{series}-{kind}-{run}.tsv").open(encoding="utf8") as file:
         return list(csv.DictReader(file, delimiter="\t"))
+
+
+def requests_per_page(series, variant):
+    return {
+        "process": (16, 16), "kodning": (16, 16), "bolagsdata": (16, 13),
+        "medlemskap": (13, 13), "bolagsval": (13, 12), "menydata": (12, 10),
+        "byravy": (10, 7),
+    }[series]["AB".index(variant)]
 
 
 def verify(series, modes, mixed, run=165):
@@ -29,12 +37,8 @@ def verify(series, modes, mixed, run=165):
             assert int(step["antal"]) == (50 if j else 250)
             assert 0 < int(step["nya"]) <= int(step["antal"])
             assert 0 < float(step["aktiv_procent"]) <= 100 and int(step["cpu_ms"]) > 0
-            summary = series in ("medlemskap", "bolagsval", "menydata") or (series == "bolagsdata" and variant == "B")
-            calls = (1450 if j else 3250) if summary else (1600 if j else 4000)
-            if series == "menydata":
-                calls -= int(step["antal"]) * (3 if variant == "B" else 1)
-            elif series == "bolagsval" and variant == "B":
-                calls -= int(step["antal"])
+            # The other 200 reads in the mixed burst account for 800 calls.
+            calls = requests_per_page(series, variant) * int(step["antal"]) + (800 if j else 0)
             assert int(local["sql_anrop"]) == int(local["postgrest_svar"]) == calls
             for record in [local, control]:
                 assert record["lista"] == label
@@ -85,18 +89,23 @@ def verify_reads(series, run):
         group = [r for r in reads if int(r["steg"]) == index]
         total = int(step["antal"])
         assert len({r["anrop"] for r in group}) == len(group)
-        compact = series == "menydata" and step["variant"] == "B"
-        combined = series == "menydata" or (series == "bolagsval" and step["variant"] == "B")
-        assert sum(int(r["antal"]) for r in group) == (10 if compact else 12 if combined else 13) * total
-        if series in ("bolagsval", "menydata"):
-            counts = {r["anrop"]: int(r["antal"]) for r in group}
-            assert counts.get("agency_company_selection", 0) == (total if combined else 0)
+        expected = requests_per_page(series, step["variant"])
+        assert sum(int(r["antal"]) for r in group) == expected * total
+        counts = {r["anrop"]: int(r["antal"]) for r in group}
+        if run >= 169:
+            assert counts.get("agency_company_selection", 0) == (total if expected <= 12 else 0)
             for name in ("resolve_company_access", "user_preferences"):
-                assert counts.get(name, 0) == (0 if combined else total)
-            if series == "menydata":
-                assert counts.get("agency_navigation", 0) == (total if compact else 0)
-                for name in ("agency_dashboard_summary", "company_menu_feature_access_catalog", "one_time_purchases"):
-                    assert counts.get(name, 0) == (0 if compact else total)
+                assert counts.get(name, 0) == (0 if expected <= 12 else total)
+        if run >= 170:
+            assert counts.get("agency_navigation", 0) == (total if expected == 10 else 0)
+            for name in ("agency_dashboard_summary", "company_menu_feature_access_catalog", "one_time_purchases"):
+                assert counts.get(name, 0) == (0 if expected <= 10 else total)
+        if run >= 171:
+            assert counts.get("agency_client_context", 0) == (total if expected == 7 else 0)
+            for name in ("workspace", "dashboard_user_context", "companies"):
+                assert counts.get(name, 0) == (0 if expected == 7 else total)
+            for key in ("till_sista_svar", "efter_sista_svar"):
+                assert 0 <= int(step[key]) <= int(step["i_node"])
         assert sum(int(r["sist"]) for r in group) >= total
         for row in group:
             assert step["variant"] == row["variant"]
@@ -130,3 +139,4 @@ def verify_pairs():
 
 
 verify_pairs()
+verify_reads("byravy", 171)
