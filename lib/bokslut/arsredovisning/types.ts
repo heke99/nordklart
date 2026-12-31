@@ -165,6 +165,9 @@ export interface ArsredovisningData {
   prior_period?: {
     id: string
     name: string
+    /** Reports saved before date capture have only the label and id. */
+    period_start?: string
+    period_end?: string
     source_type?: 'established_annual_report' | 'final_report_snapshot' | 'manually_verified' | null
     source_label?: string | null
     verified_at?: string | null

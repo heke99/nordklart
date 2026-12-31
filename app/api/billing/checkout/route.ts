@@ -595,6 +595,7 @@ export async function POST(request: Request) {
     const stripeSession = await createStripeCheckoutSession({
       customerId: stripeCustomerId,
       priceId: version.stripe_price_id,
+      currency: version.currency,
       mode: checkoutKind === 'one_time' ? 'payment' : 'subscription',
       successUrl: `${origin}/settings/billing?checkout=success`,
       // A browser return does not establish that the payment expired.

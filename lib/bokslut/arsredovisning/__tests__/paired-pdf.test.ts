@@ -205,7 +205,7 @@ it('Å4 reconciles every PDF row and iXBRL fact over two years from SIE4 and sub
     const balancePages = raw.split('\f').filter(page => page.includes('Balansräkning · Sida'))
     expect(balancePages.length).toBeGreaterThan(1)
     for (const page of balancePages) {
-      expect(page.replace(/\s+/g, ' ')).toContain('Post 2025-12-31 2024')
+      expect(page.replace(/\s+/g, ' ')).toContain('Post 2025-12-31 2024-12-31')
     }
     const text = raw
       // React-PDF may hyphenate a Swedish word at the column edge.
@@ -223,7 +223,7 @@ it('Å4 reconciles every PDF row and iXBRL fact over two years from SIE4 and sub
     const facts = [...body.matchAll(/(-?)<ix:nonFraction ([^>]+)>([^<]+)<\/ix:nonFraction>/g)]
     expect(facts).toHaveLength(244)
     expect(text).toContain('Post 2025 2024')
-    expect(text).toContain('Post 2025-12-31 2024')
+    expect(text).toContain('Post 2025-12-31 2024-12-31')
     const rows = model.nodes.filter(node => node.taxonomyConcept)
     expect(rows).toHaveLength(122)
     let offset = text.indexOf('Post 2025 2024')

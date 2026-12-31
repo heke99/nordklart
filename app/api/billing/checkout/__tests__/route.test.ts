@@ -735,7 +735,7 @@ it.each(recordedPrices)('Å1 passes the selected %s v%s to checkout with its own
       priceId, versionId: VERSION_ID, amount, interval, currency: 'SEK', taxCode, taxBehavior, vatRate: 25,
     }))
     expect(stripe.createStripeCheckoutSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      priceId, mode, trialPeriodDays: Number(days), customerId: 'cus_1',
+      priceId, mode, trialPeriodDays: Number(days), customerId: 'cus_1', currency: 'SEK',
       metadata: {
         nordklart_company_id: 'company-1', nordklart_checkout_id: expect.any(String),
         nordklart_plan_version_id: VERSION_ID, nordklart_checkout_kind: kind,
@@ -925,7 +925,7 @@ describe('POST /api/billing/checkout — base plans', () => {
       if (open) {
         expect(insert).toHaveBeenCalledWith(expect.objectContaining({ parent_subscription_id: parent.id }))
         expect(stripe.createStripeCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
-          trialPeriodDays: 0,
+          trialPeriodDays: 0, currency: 'SEK',
           addonPeriodEnd: period != null ? now + period : trial != null ? now + trial : undefined,
           metadata: expect.objectContaining({ nordklart_parent_subscription_id: parent.id }),
         }))

@@ -1120,11 +1120,11 @@ export function generateK2IxbrlDocument(
               'tr',
               {},
               el('th', {}, '') +
-                el('th', { class: 'num' }, escapeText(input.period.end.slice(0, 4))) +
+                el('th', { class: 'num' }, escapeText(fmtRange(input.period.start, input.period.end))) +
                 el(
                   'th',
                   { class: 'num' },
-                  input.previousPeriod ? escapeText(input.previousPeriod.end.slice(0, 4)) : '',
+                  input.previousPeriod ? escapeText(fmtRange(input.previousPeriod.start, input.previousPeriod.end)) : '',
                 ),
             ) +
               el(

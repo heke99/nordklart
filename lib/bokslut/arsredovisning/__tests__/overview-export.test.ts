@@ -80,6 +80,43 @@ it('Å4 keeps four non-calendar years, zeros and signed halves in both documents
   expect(xhtml).not.toMatch(/contextRef="balans3" name="[^"]+:Soliditet"/)
 })
 
+it('Å4 identifies the actual comparative ranges and both balance dates for a non-calendar year', async () => {
+  const data = fixture()
+  const text = await pdfText(data)
+  const { xhtml } = generateK2IxbrlDocument(await digital(data))
+  expect.soft(text).toContain('Post 2024-07-01 - 2025-06-30 2023-07-01 - 2024-06-30')
+  expect.soft(text).toContain('Post 2025-06-30 2024-06-30')
+  expect(xhtml).toContain('2023-07-01 – 2024-06-30')
+  expect(xhtml).toContain('>2024-06-30</th>')
+})
+
+it('Å4 does not retag saved figures when a prior year keeps its id and name but changes its start', async () => {
+  const data = fixture()
+  data.prior_period = { ...periods[1], source_type: 'manually_verified', period_start: '2023-08-01' }
+  const ix = await digital(data)
+  expect.soft(runPreflightChecks(ix).errors.map(issue => issue.code)).toContain('K2_COMPARATIVE_PERIOD')
+  expect.soft(() => generateK2IxbrlDocument(ix)).toThrow(/jämförelseperiod/i)
+  expect.soft(ix.previousPeriod).toBeNull()
+  expect(generateK2IxbrlDocument(ix, { isDraft: true }).xhtml).not.toContain('contextRef="period1"')
+})
+
+it.each(['2024-06-29', '2024-07-01', '2024-06-31', undefined])(
+  'Å4 rejects a missing, invalid or non-adjacent prior end %s in a dated saved report', async end => {
+    const data = fixture()
+    data.prior_period = { ...periods[1], source_type: 'manually_verified', period_end: end }
+    expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/jämförelseperiod/i)
+    expect(await pdfText(data, true)).toContain('UTKAST')
+  },
+)
+
+it('Å4 rechecks a gap between the comparison and current year at digital generation', async () => {
+  const ix = await digital(fixture())
+  ix.previousPeriod!.end = '2024-06-29'
+  ix.forvaltningsberattelse.flerarsPerioder[1].end = '2024-06-29'
+  expect(runPreflightChecks(ix).errors.map(issue => issue.code)).toContain('K2_COMPARATIVE_PERIOD')
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/jämförelseperiod/i)
+})
+
 it.each([['net_revenue', null], ['result_after_financial', NaN], ['soliditet_pct', undefined], ['data_missing', true]] as const)(
   'Å4 shows an unavailable older year as missing in both drafts without publishing facts for %s', async (key, value) => {
     const data = fixture()

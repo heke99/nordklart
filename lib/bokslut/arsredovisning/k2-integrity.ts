@@ -172,6 +172,13 @@ function staleGeneratedProposal(data: ArsredovisningData) {
   return comparable !== monetaryText(expected)
 }
 
+// ÅRL 3:5 and K2 3.10 concern the immediately preceding fiscal year.
+// ISO calendar dates use UTC so leap days and DST do not change adjacency.
+function directlyPrecedes(start: string | undefined, end: string | undefined, currentStart: string): boolean {
+  return !!start && !!end && !fiscalPeriodProblem(start, end)
+    && Date.parse(currentStart) - Date.parse(end) === 86_400_000
+}
+
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
   const rows = data.forvaltningsberattelse.flerarsoversikt
@@ -249,6 +256,12 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
     problems.push({ code: 'K2_COMPARATIVE_HISTORY', message:
       'Koppla föregående räkenskapsår och verifiera jämförelsetalen innan årsredovisningen färdigställs.' })
   }
+  const prior = data.prior_period
+  if (prior && (prior.period_start !== undefined || prior.period_end !== undefined)
+      && !directlyPrecedes(prior.period_start, prior.period_end, data.fiscal_period.period_start)) {
+    problems.push({ code: 'K2_COMPARATIVE_PERIOD', message:
+      'Kontrollera jämförelseperiodens datum. Den ska sluta dagen före det aktuella räkenskapsåret.' })
+  }
   if (data.prior_period || hasComparison) {
     problems.push(...columnProblems(model, 'previous', data.prior_period?.name ?? 'Jämförelseår', rows.at(-2)))
   }
@@ -309,7 +322,7 @@ export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Probl
   const validComparison = input.isFirstFiscalYear
     ? !prior && !range && rows.length <= 1 && !hasPriorAmounts(input) && input.medelantalAnstallda.previous == null
     : prior && range && prior.start === range.start && prior.end === range.end &&
-      prior.start <= prior.end && prior.end < input.period.start
+      directlyPrecedes(prior.start, prior.end, input.period.start)
   if (!validComparison && !problems.some(problem => problem.code === 'K2_COMPARATIVE_PERIOD')) {
     problems.push({ code: 'K2_COMPARATIVE_PERIOD', message: 'Kontrollera jämförelseperioden och dess datum i flerårsöversikten före inlämning.' })
   }

@@ -149,7 +149,7 @@ async function applyOneTimeLifecycle(
       if (chargeRefunded || refundSucceeded) return result
     }
     const charge = event.type === 'charge.refunded' ? object.id : chargeIdFromObject(object)
-    const invoice = object.invoice || (charge ? await retrieveStripeChargeInvoice(charge) : null)
+    const invoice = object.invoice || (charge ? await retrieveStripeChargeInvoice(charge, object.payment_intent) : null)
     if (invoice) {
       const { data: record, error } = await service.from('stripe_invoice_records')
         .select('stripe_subscription_id').eq('stripe_invoice_id', invoice).maybeSingle()

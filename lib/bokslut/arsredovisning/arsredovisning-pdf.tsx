@@ -89,6 +89,7 @@ const styles = StyleSheet.create({
   colLabel: { flex: 1 },
   colLabelIndent: { flex: 1, paddingLeft: 12 },
   colAmount: { width: 100, textAlign: 'right' },
+  colPeriod: { width: 100, textAlign: 'right', fontSize: 8 },
   equityLabel: { flex: 1 },
   equityAmount: { width: 78, textAlign: 'right' },
   signatureLine: {
@@ -111,6 +112,12 @@ function fmt(amount: number): string {
 
 function clean(value: string | null | undefined): string {
   return normalizeAnnualReportText(value ?? '')
+}
+
+function incomePeriod({ name, period_start: start, period_end: end }: NonNullable<ArsredovisningData['prior_period']>): string {
+  if (!start || !end) return clean(name)
+  const year = start.slice(0, 4)
+  return start === year + '-01-01' && end === year + '-12-31' ? year : clean(start + ' - ' + end)
 }
 
 function comparisonSource(data: ArsredovisningData): string | null {
@@ -343,8 +350,8 @@ export function ArsredovisningPDF({
         {comparison ? <Text style={styles.sourceText}>{comparison}</Text> : null}
         <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
-          <Text style={styles.colAmount}>{clean(data.fiscal_period.name)}</Text>
-          {data.prior_period ? <Text style={styles.colAmount}>{clean(data.prior_period.name)}</Text> : null}
+          <Text style={styles.colPeriod}>{incomePeriod(data.fiscal_period)}</Text>
+          {data.prior_period ? <Text style={styles.colPeriod}>{incomePeriod(data.prior_period)}</Text> : null}
         </View>
         {data.resultatrakning.map((line, index) => (
           <View key={`${line.label}-${index}`} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
@@ -364,7 +371,7 @@ export function ArsredovisningPDF({
         <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{clean(data.fiscal_period.period_end)}</Text>
-          {data.prior_period ? <Text style={styles.colAmount}>{clean(data.prior_period.name)}</Text> : null}
+          {data.prior_period ? <Text style={styles.colAmount}>{clean(data.prior_period.period_end ?? data.prior_period.name)}</Text> : null}
         </View>
         {data.balansrakning.assets.map((line, index) => (
           <View key={`${line.label}-${index}`} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>

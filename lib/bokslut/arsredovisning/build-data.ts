@@ -182,7 +182,7 @@ export async function buildArsredovisningData(
   if (period.previous_period_id) {
     const { data: priorPeriodRow, error: priorError } = await supabase
       .from('fiscal_periods')
-      .select('id, name')
+      .select('id, name, period_start, period_end')
       .eq('id', period.previous_period_id)
       .eq('company_id', companyId)
       .maybeSingle()
@@ -208,6 +208,8 @@ export async function buildArsredovisningData(
       priorPeriodMeta = {
         id: priorPeriodRow.id as string,
         name: priorPeriodRow.name as string,
+        period_start: priorPeriodRow.period_start as string,
+        period_end: priorPeriodRow.period_end as string,
         source_type: columnSource?.source_type ?? null,
         source_label: columnSource?.source_label ?? null,
         verified_at: columnSource?.verified_at ?? null,

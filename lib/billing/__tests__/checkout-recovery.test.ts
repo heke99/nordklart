@@ -57,6 +57,25 @@ describe('KÖP-5 read-only Checkout reconciliation',()=>{
     expect(await reconcileCheckout({...input,sessionId:session.id})).toEqual({id:session.id,status:'expired'})
   })
 
+  it.each(['one_time', 'subscription', 'addon'] as const)(
+    'Å1 only reopens a %s link in the offered currency', async kind => {
+      const oneTime = kind === 'one_time'
+      const checkout = { ...input, kind, sessionId: session.id, periodId: oneTime ? input.periodId : null }
+      const snapshot = { ...session, mode: oneTime ? 'payment' : 'subscription', metadata: {
+        ...meta, nordklart_checkout_kind: kind, nordklart_fiscal_period_id: oneTime ? input.periodId : undefined,
+      } }
+      respond({ ...snapshot, currency: 'eur' })
+      expect(await reconcileCheckout(checkout)).toBeNull()
+      respond({ ...snapshot, adaptive_pricing: { enabled: true } })
+      expect(await reconcileCheckout(checkout)).toBeNull()
+      respond({ ...snapshot, adaptive_pricing: { enabled: false } })
+      expect(await reconcileCheckout(checkout)).toMatchObject({ status: 'open', url: session.url })
+      if (kind === 'addon') {
+        respond({ ...snapshot, adaptive_pricing: { enabled: true } })
+        expect(await reconcileCheckout({ ...checkout, forAddonExpiry: true })).toMatchObject({ id: session.id })
+      }
+    })
+
   it.each([[],[session,{...session,id:'cs_duplicate'}]])('does not infer a link from an absent or ambiguous list %#', async (...items)=>{
     respond({has_more:false,data:items})
     expect(await reconcileCheckout(input)).toBeNull()

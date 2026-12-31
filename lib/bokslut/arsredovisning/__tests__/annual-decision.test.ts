@@ -642,6 +642,23 @@ it.each(['missing', 'switched', 'wrong-end', 'ambiguous', 'renamed', 'padded'] a
   expect(generateK2IxbrlDocument(ix, { isDraft: true }).xhtml).toContain('UTKAST')
 })
 
+it('Å4 distinguishes two fiscal years ending in the same year in the iXBRL staff note', async () => {
+  const { ix } = await netZeroComparison()
+  ix.period = { start: '2025-07-01', end: '2025-12-31' }
+  ix.previousPeriod = { start: '2024-07-01', end: '2025-06-30' }
+  ix.forvaltningsberattelse.flerarsPerioder = [ix.period, ix.previousPeriod]
+  ix.forvaltningsberattelse.flerarsoversikt[0].year = '2025 andra halvåret'
+  ix.forvaltningsberattelse.flerarsoversikt[1].year = '2024/25'
+  ix.noter.push({ number: 2, title: 'Medelantal anställda', body: 'Medelantalet anställda är 1.', staff_average: 1 })
+  ix.medelantalAnstallda = { current: 1, previous: 2 }
+  const { xhtml } = generateK2IxbrlDocument(ix)
+  const staff = xhtml.split('id="not-2"')[1].split('</table>')[0]
+  expect(staff).toMatch(/contextRef="period0"[^>]*>1</)
+  expect(staff).toMatch(/contextRef="period1"[^>]*>2</)
+  expect(staff).toContain('2025-07-01 – 2025-12-31')
+  expect(staff).toContain('2024-07-01 – 2025-06-30')
+})
+
 it('Å4 checks zero-net comparison contexts again at the time of generation', async () => {
   const { ix } = await netZeroComparison()
   ix.previousPeriod = null

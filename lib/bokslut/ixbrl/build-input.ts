@@ -160,8 +160,13 @@ export async function buildIxbrlInput(
     const match = periodByName.get(annualPeriodLabel(name))
     return match?.name === name ? match : null
   }
-  const previous = pdfData.prior_period && findPeriod(pdfData.prior_period.name)
-  const priorMismatch = priorId !== (period.previous_period_id ?? null) ||
+  const savedPrior = pdfData.prior_period
+  const previous = savedPrior && findPeriod(savedPrior.name)
+  // Two live queries can agree with one another even after the linked
+  // period was edited. Compare them to the dates retained by the report.
+  const datesChanged = savedPrior && (savedPrior.period_start !== undefined || savedPrior.period_end !== undefined) &&
+    (savedPrior.period_start !== previousPeriod?.start || savedPrior.period_end !== previousPeriod?.end)
+  const priorMismatch = datesChanged || priorId !== (period.previous_period_id ?? null) ||
     (priorId !== null && (!previous || previous.id !== priorId ||
       previous.period_start !== previousPeriod?.start || previous.period_end !== previousPeriod?.end))
   if (priorMismatch) previousPeriod = null

@@ -638,8 +638,11 @@ it('Å4 skiljer ett avstämt K2-nyckeltal från en verifierad K3-kolumn och beh�
         }
         if (pathname.endsWith('/annual_report_comparative_snapshots')) return Response.json(snapshots)
         if (pathname.endsWith('/fiscal_periods')) {
-          return searchParams.get('id') === 'eq.fp0' ? Response.json([years[0]]) :
-            Response.json({ ...years[1], is_closed: true, ledger_locked: true, closing_entry_id: 'closing' })
+          if (searchParams.get('id') === 'eq.fp0') {
+            const columns = searchParams.get('select')?.split(',') ?? []
+            return Response.json([Object.fromEntries(Object.entries(years[0]).filter(([key]) => columns.includes(key)))])
+          }
+          return Response.json({ ...years[1], is_closed: true, ledger_locked: true, closing_entry_id: 'closing' })
         }
         throw new Error('Oväntad tabell')
       },
@@ -654,7 +657,7 @@ it('Å4 skiljer ett avstämt K2-nyckeltal från en verifierad K3-kolumn och beh�
   vi.mocked(fetchAllRows).mockResolvedValueOnce(years)
   const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
   expect(data.forvaltningsberattelse.flerarsoversikt[0]).toEqual(priorOverview)
-  expect(data.prior_period).toMatchObject({ name: '2024', source_type: null, verified_at: null, verified_by: null })
+  expect(data.prior_period).toMatchObject({ name: '2024', period_start: '2024-01-01', period_end: '2024-12-31', source_type: null, verified_at: null, verified_by: null })
   expect(data.resultatrakning.every(row => row.prior_amount == null)).toBe(true)
   expect(data.warnings).toContainEqual(expect.stringContaining('K3-utkastet saknar fullständiga jämförelsetal för 2024'))
   expect(mockedIncomeStatement).toHaveBeenCalledOnce()

@@ -637,6 +637,49 @@ describe('payment corrections', () => {
     await POST(webhookRequest({id:'evt_dp',type:'charge.dispute.created',data:{object:{id:'dp_1',charge:'ch_1',amount:2500}}}))
     expect(rpcCalls[0].args).toMatchObject({p_charge_id:'ch_1',p_gross_paid_minor:null})
   })
+  it.each(['legacy', 'basil', 'missing', 'wrong intent', 'wrong charge', 'unpaid', 'ambiguous', 'incomplete'])(
+    'KÖP-6 / BET-8 only acknowledges a delayed subscription credit with a confirmed invoice (%s)', async scenario => {
+      const stripe = await import('@/lib/billing/stripe')
+      const actual = await vi.importActual<typeof stripe>('@/lib/billing/stripe')
+      vi.mocked(stripe.retrieveStripeChargeInvoice).mockImplementationOnce(actual.retrieveStripeChargeInvoice)
+      rpcResult = { applied: false, reason: 'purchase_not_found' }
+      const payment = {
+        invoice: 'in_1', status: scenario === 'unpaid' ? 'open' : 'paid',
+        payment: { type: 'payment_intent', payment_intent: scenario === 'wrong intent' ? 'pi_other' : 'pi_1' },
+      }
+      const request = vi.fn()
+        .mockResolvedValueOnce(Response.json({
+          id: scenario === 'wrong charge' ? 'ch_other' : 'ch_1', payment_intent: 'pi_1',
+          ...(scenario === 'legacy' && { invoice: 'in_1' }),
+        }))
+        .mockResolvedValueOnce(Response.json({
+          has_more: scenario === 'incomplete', data: scenario === 'missing' ? [] :
+            scenario === 'ambiguous' ? [payment, { ...payment, invoice: 'in_other' }] : [payment],
+        }))
+      vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_local')
+      vi.stubGlobal('fetch', request)
+      try {
+        const response = await POST(webhookRequest({
+          id: 'evt_late_credit', type: 'refund.updated', data: { object: {
+            id: 're_1', charge: 'ch_1', payment_intent: 'pi_1', amount: 2500, status: 'succeeded',
+          } },
+        }))
+        const known = scenario === 'legacy' || scenario === 'basil'
+        expect(response.status).toBe(known ? 200 : 500)
+        expect(eventWrites.at(-1)?.status).toBe(known ? 'ignored' : 'failed')
+        expect(request).toHaveBeenCalledTimes(['legacy', 'wrong charge'].includes(scenario) ? 1 : 2)
+        if (scenario === 'basil') {
+          const url = new URL(request.mock.calls[1][0])
+          expect(url.pathname).toBe('/v1/invoice_payments')
+          expect(url.searchParams.get('payment[type]')).toBe('payment_intent')
+          expect(url.searchParams.get('payment[payment_intent]')).toBe('pi_1')
+        }
+      } finally {
+        vi.unstubAllEnvs()
+        vi.unstubAllGlobals()
+      }
+    })
+
   it.each(['refund.created', 'refund.updated', 'charge.refund.updated'])(
     'BET-8 distinguishes a known subscription invoice from a missing purchase for %s', async (type) => {
       rpcResult = { applied: false, reason: 'purchase_not_found' }
