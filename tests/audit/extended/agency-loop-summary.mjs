@@ -89,6 +89,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     '--selection': { A: 13, B: 12 },
     '--navigation': { A: 12, B: 10 },
     '--context': { A: 10, B: 7 },
+    '--snapshot': { A: 7, B: 6 },
   }[comparison]
   const pages = records(app, 'AGENCY')
   const steps = records(driver, 'AGENCY_CLIENT')

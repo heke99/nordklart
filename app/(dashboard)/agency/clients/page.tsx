@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { createLogger } from '@/lib/logger'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { agencyMemberships } from '@/lib/agency/memberships'
@@ -54,7 +55,54 @@ function agencyPage<Row extends { agency_id: string; agency_total: number }>(
   }
 }
 
-async function readClients(supabase: SupabaseClient, agencyIds: string[], administrator: boolean) {
+const snapshotRows = z.tuple([z.object({
+  agency_id: z.string().min(1),
+  clients: z.array(z.object({
+    agency_id: z.string(), company_id: z.guid(), company_name: z.string(), org_number: z.string().nullable(),
+    primary_accountant_name: z.string().nullable(), bank_status: z.string(), review_items_count: z.int().nonnegative(),
+    vat_status: z.string(), year_end_status: z.string(), next_deadline_at: z.string().nullable(),
+    has_overdue_invoice: z.boolean(),
+  })).max(200),
+  history: z.array(z.object({
+    id: z.guid(), agency_id: z.string(), company_id: z.guid(), status: z.string().min(1),
+    created_at: z.string(), approved_at: z.string().nullable(), ended_at: z.string().nullable(),
+  })).max(200),
+})])
+
+// No caller-supplied agency. Only use the result after matching the separate
+// membership read. An empty set delegates multi-agency and large lists to paging.
+async function clientSnapshot(supabase: SupabaseClient) {
+  if (!supabase.rpc) return undefined
+  const { data, error } = await supabase.rpc('agency_client_snapshot', {}, { get: true })
+  if (error) return ['PGRST202', '42883'].includes(error.code) ? undefined : null
+  if (Array.isArray(data) && data.length === 0) return undefined
+  const parsed = snapshotRows.safeParse(data)
+  return parsed.success ? parsed.data[0] : null
+}
+
+async function readClients(
+  supabase: SupabaseClient, agencyIds: string[], administrator: boolean,
+  snapshot: Awaited<ReturnType<typeof clientSnapshot>>,
+) {
+  if (snapshot === null) throw new Error('Kundlistan kunde inte bekräftas.')
+  if (snapshot) {
+    const { agency_id, clients, history } = snapshot
+    if (agencyIds.length !== 1 || agencyIds[0] !== agency_id ||
+        clients.some(c => c.agency_id !== agency_id) || history.some(h => h.agency_id !== agency_id) ||
+        new Set(clients.map(c => c.company_id)).size !== clients.length ||
+        new Set(history.map(h => h.id)).size !== history.length) {
+      throw new Error('Kundlistans identiteter kunde inte bekräftas.')
+    }
+    const active = history.filter(h => h.status === 'active')
+    const companies = new Set(active.map(h => h.company_id))
+    if (companies.size === active.length && companies.size === clients.length &&
+        clients.every(c => companies.has(c.company_id))) {
+      const otherLinks = history.filter(h => h.status !== 'active')
+      const accessibleCompanies = administrator || otherLinks.length ? await dashboardCompanies(supabase) : []
+      return { clients, complete: true, history, otherLinks, accessibleCompanies }
+    }
+    // Retry inconsistent active links using the existing confirmation path.
+  }
   // The bankgiro column in the overview performs a further subquery per
   // client. This page never displays it. Keep the two result sets complete.
   // The active overview already has company names. Only invitations and
@@ -123,13 +171,16 @@ export default async function AgencyClientsPage() {
   if (unavailable) return <SessionUnavailable />
   if (!user) redirect('/login')
 
-  const memberships = await agencyMemberships(supabase, user.id)
+  const [memberships, snapshot] = await Promise.all([
+    agencyMemberships(supabase, user.id),
+    clientSnapshot(supabase).catch(() => null),
+  ])
   if (memberships === null) return <AgencyUnavailable />
   const adminMemberships = memberships.filter(m => AGENCY_ADMIN_ROLES.some(role => m.role === role))
   const agencyIds = memberships.map(row => row.agency_id)
   if (!agencyIds.length) redirect('/app')
 
-  const result = await readClients(supabase, agencyIds, adminMemberships.length > 0).catch(() => {
+  const result = await readClients(supabase, agencyIds, adminMemberships.length > 0, snapshot).catch(() => {
     log.warn('Byråns kundlista kunde inte läsas.')
     return null
   })

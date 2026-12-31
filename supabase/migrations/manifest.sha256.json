@@ -3046,6 +3046,11 @@
       "file": "20261231173500_agency_client_context.sql",
       "version": "20261231173500",
       "sha256": "56b4828a8277462a603fc33a5fd312295f9a80e232da46d1bb009928f173e86b"
+    },
+    {
+      "file": "20261231175500_agency_client_snapshot.sql",
+      "version": "20261231175500",
+      "sha256": "644339e396eeef84df56f573837bcab065c314b3b40bde85f6eda5c3dbf8ed5d"
     }
   ]
 }
