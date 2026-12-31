@@ -344,7 +344,9 @@ export function validateScopes(scopes: unknown): ApiKeyScope[] | null {
 export function createServiceClientNoCookies() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    // Leave no session refresh interval behind when a request finishes.
+    { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } },
   )
 }
 
