@@ -2996,6 +2996,11 @@
       "file": "20261231111000_check_paid_invoice_evidence.sql",
       "version": "20261231111000",
       "sha256": "bbcd2652706e3a26589466eccff7219617b7775a26c39eb5d06abca40309bacb"
+    },
+    {
+      "file": "20261231112500_agency_client_history.sql",
+      "version": "20261231112500",
+      "sha256": "a087b1c77790d445148ae39f3674efa270a329a1d141bafa1a29ef1bac225879"
     }
   ]
 }

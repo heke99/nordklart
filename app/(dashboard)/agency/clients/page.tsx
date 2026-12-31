@@ -19,6 +19,41 @@ export const dynamic = 'force-dynamic'
 
 const log = createLogger('agency-clients')
 
+type ClientLink = {
+  id: string
+  agency_id: string
+  company_id: string
+  status: string
+  created_at: string
+  approved_at: string | null
+  ended_at: string | null
+}
+
+// Both views count the visible rows for one agency before pagination.
+// countedRows also checks totals across pages, row identities and completeness.
+function agencyPage<Row extends { agency_id: string; agency_total: number }>(
+  view: 'agency_active_directory_v' | 'agency_client_history_v',
+  agencyId: string,
+  from: number,
+  { data, error }: { data: Row[] | null; error: { code: string; message: string } | null },
+) {
+  if (error) {
+    // Only fall back during rollout when this specific view is missing.
+    if (['PGRST205', '42P01'].includes(error.code) && error.message.split(/\W+/).includes(view)) return null
+    throw new Error(error.message)
+  }
+  const total = data?.length === 0 && from === 0 ? 0 : data?.[0]?.agency_total
+  if (!Array.isArray(data) || typeof total !== 'number' || !Number.isSafeInteger(total) ||
+      data.some(row => row.agency_total !== total || row.agency_id !== agencyId)) {
+    throw new Error('Kundlistans antal kunde inte bekräftas.')
+  }
+  return {
+    data: data.map(({ agency_total: _count, ...row }) => row),
+    count: total,
+    error: null,
+  }
+}
+
 async function readClients(supabase: SupabaseClient, agencyIds: string[], administrator: boolean) {
   // The bankgiro column in the overview performs a further subquery per
   // client. This page never displays it. Keep the two result sets complete.
@@ -31,28 +66,13 @@ async function readClients(supabase: SupabaseClient, agencyIds: string[], admini
         const overview = () => supabase.from('agency_client_overview_v')
         const fields = 'agency_id, company_id, company_name, org_number, primary_accountant_name, bank_status, review_items_count, vat_status, year_end_status, next_deadline_at'
         if (ids.length === 1) {
-          // The total is per agency, before pagination. Multiple agencies
-          // still use the exact count across the whole batch below.
-          const page = await supabase.from('agency_active_directory_v')
+          const view = 'agency_active_directory_v'
+          const page = await supabase.from(view)
             .select(`${fields}, has_overdue_invoice, agency_total`)
             .eq('agency_id', ids[0])
             .order('company_name').order('agency_id').order('company_id').range(from, to)
-          if (!page.error) {
-            const rows = page.data
-            const total = rows?.length === 0 && from === 0 ? 0 : rows?.[0]?.agency_total
-            if (!Array.isArray(rows) || !Number.isSafeInteger(total) ||
-                rows.some(row => row.agency_total !== total || row.agency_id !== ids[0])) {
-              throw new Error('Kundlistans antal kunde inte bekräftas.')
-            }
-            return {
-              data: rows.map(({ agency_total: _count, ...client }) => client),
-              count: total,
-              error: null,
-            }
-          }
-          // Only fall back during rollout if this specific view is absent.
-          if (!['PGRST205', '42P01'].includes(page.error.code) ||
-              !page.error.message.includes('agency_active_directory_v')) throw new Error(page.error.message)
+          const result = agencyPage(view, ids[0], from, page)
+          if (result) return result
         }
         const result = await overview().select(`${fields}, has_overdue_invoice`, { count: 'exact' })
           .in('agency_id', ids).eq('agency_client_status', 'active')
@@ -70,9 +90,18 @@ async function readClients(supabase: SupabaseClient, agencyIds: string[], admini
         }
       },
         row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
-      countedRows<{ id: string; agency_id: string; company_id: string; status: string; created_at: string; approved_at: string | null; ended_at: string | null }>(({ from, to }) =>
-        supabase.from('agency_clients').select('id, agency_id, company_id, status, created_at, approved_at, ended_at', { count: 'exact' })
-          .in('agency_id', ids).order('created_at', { ascending: false }).order('id').range(from, to), row => row.id),
+      countedRows<ClientLink>(async ({ from, to }) => {
+        const fields = 'id, agency_id, company_id, status, created_at, approved_at, ended_at'
+        if (ids.length === 1) {
+          const view = 'agency_client_history_v'
+          const page = await supabase.from(view).select(`${fields}, agency_total`)
+            .eq('agency_id', ids[0]).order('created_at', { ascending: false }).order('id').range(from, to)
+          const result = agencyPage(view, ids[0], from, page)
+          if (result) return result
+        }
+        return supabase.from('agency_clients').select(fields, { count: 'exact' })
+          .in('agency_id', ids).order('created_at', { ascending: false }).order('id').range(from, to)
+      }, row => row.id),
     ]))),
     administrator ? dashboardCompanies(supabase) : null,
   ])

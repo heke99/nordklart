@@ -20,6 +20,10 @@ function prepare(failure = '', mode = 'error') {
     const directoryPage = table === 'agency_active_directory_v'
     if (directoryPage && failure !== table) table = 'agency_client_overview_v'
     const read = async (start = 0) => {
+      // These recovery cases exercise the exact-count history fallback.
+      if (table === 'agency_client_history_v') {
+        return { data: null, error: { code: 'PGRST205', message: 'missing agency_client_history_v' } }
+      }
       if (directoryPage && failure === 'agency_active_directory_v') {
         const row = values.agency_client_overview_v[0] as Record<string, unknown>
         if (mode === 'unavailable') return { data: null, error: { code: '57014', message: 'Unavailable' } }

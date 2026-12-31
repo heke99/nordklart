@@ -135,7 +135,9 @@ function selectionWriters(writers) {
 try {
   const peak = process.argv.includes('--peak')
   const switching = process.argv.includes('--switch')
-  const compare = process.argv.includes('--compare')
+  const history = process.argv.includes('--compare-history')
+  assert(!history || !process.argv.includes('--compare'), 'Choose a single projection to compare')
+  const compare = history || process.argv.includes('--compare')
   assert([peak, switching, compare].filter(Boolean).length <= 1, 'Choose one load profile')
   // 47 readers, two actual browser switches and a full SIE download.
   const withExport = process.argv.includes('--sie')
@@ -194,12 +196,14 @@ try {
     // Isolated lab build only. Both branches read this same marker before
     // choosing between the previous exact count and the new window count.
     const { writeFileSync } = await import('node:fs')
-    const marker = '/tmp/nordklart-148-mode'
-    const counters = () => sql(`select coalesce(sum(calls) filter (where query ilike '%agency_client_overview_v%'),0),
-      coalesce(sum(calls) filter (where query ilike '%agency_active_directory_v%'),0),
+    const marker = history ? '/tmp/nordklart-155-mode' : '/tmp/nordklart-148-mode'
+    const legacy = history ? '%agency_clients%approved_at%' : '%agency_client_overview_v%has_overdue_invoice%'
+    const projected = history ? '%agency_client_history_v%' : '%agency_active_directory_v%'
+    const counters = () => sql(`select coalesce(sum(calls) filter (where query ilike '${legacy}'),0),
+      coalesce(sum(calls) filter (where query ilike '${projected}'),0),
       coalesce(sum(shared_blks_hit),0), coalesce(sum(total_exec_time),0)
       from extensions.pg_stat_statements where query ilike 'WITH pgrst_source%'
-      and (query ilike '%agency_active_directory_v%' or query ilike '%agency_client_overview_v%has_overdue_invoice%')`)
+      and (query ilike '${projected}' or query ilike '${legacy}')`)
       .split('|').map(Number)
     const measurements = []
     async function measure(pair, mode, size) {
