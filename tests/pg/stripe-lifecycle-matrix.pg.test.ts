@@ -1229,6 +1229,67 @@ describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
     expect((await item.read()).stripe_subscription_id).toBeNull()
   })
 
+  it.each(['first', 'last'])('Å1 rejects a different currency when the checkout arrives %s', async order => {
+    const item = await invoiceCase()
+    const { versionId } = await activePlanVersion('company_start')
+    const db = getPool()
+    const checkout = (currency: string) => db.query(`insert into billing_checkout_sessions(
+      company_id,plan_version_id,checkout_kind,stripe_customer_id,stripe_subscription_id,
+      stripe_invoice_id,status,amount_excl_vat,currency)
+      values ($1,$2,'subscription',$3,$4,$5,'completed',100,$6)`,
+    [item.companyId, versionId, item.customer, item.subscription, item.invoice, currency])
+    const foreign = () => withServiceRole(client => client.query(
+      "select stripe_record_invoice_event_v2($1,$2,$3,$4,'paid',10000,2500,12500,'eur')",
+      ['evt_' + randomUUID(), item.invoice, item.customer, item.subscription],
+    ))
+    const conflict = { code: '23514', message: 'STRIPE_INVOICE_CHECKOUT_CURRENCY_CONFLICT' }
+    if (order === 'first') {
+      await checkout('SEK')
+      await expect(foreign()).rejects.toMatchObject(conflict)
+      expect(await item.read()).toBeUndefined()
+      await item.record(item.subscription)
+    } else {
+      await item.record(item.subscription)
+      await expect(checkout('EUR')).rejects.toMatchObject(conflict)
+      await checkout('SEK')
+    }
+    await expect(db.query("update billing_checkout_sessions set currency='EUR' where stripe_invoice_id=$1",
+      [item.invoice])).rejects.toMatchObject(conflict)
+    await expect(db.query("update stripe_invoice_records set currency='EUR' where stripe_invoice_id=$1",
+      [item.invoice])).rejects.toMatchObject(conflict)
+    expect((await db.query(`select i.currency, c.currency as checkout from stripe_invoice_records i
+      join billing_checkout_sessions c using (stripe_invoice_id) where i.stripe_invoice_id=$1`,
+    [item.invoice])).rows).toEqual([{ currency: 'SEK', checkout: 'SEK' }])
+  })
+
+  it('Å1 waits for an uncommitted SEK checkout before accepting an invoice currency', async () => {
+    const item = await invoiceCase()
+    const { versionId } = await activePlanVersion('company_start')
+    const first = await openServiceRoleTx()
+    const second = await openServiceRoleTx()
+    try {
+      await first.client.query(`insert into billing_checkout_sessions(
+        company_id,plan_version_id,checkout_kind,stripe_customer_id,stripe_subscription_id,
+        stripe_invoice_id,status,amount_excl_vat,currency)
+        values ($1,$2,'subscription',$3,$4,$5,'completed',100,'SEK')`,
+      [item.companyId, versionId, item.customer, item.subscription, item.invoice])
+      const pid = await backendPid(second.client)
+      const result = second.client.query(
+        "select stripe_record_invoice_event_v2($1,$2,$3,$4,'paid',10000,2500,12500,'eur')",
+        ['evt_' + randomUUID(), item.invoice, item.customer, item.subscription],
+      ).catch(error => error)
+      expect(await waitUntilBlocked(pid)).toBe(true)
+      await first.commit()
+      expect(await result).toMatchObject({ code: '23514', message: 'STRIPE_INVOICE_CHECKOUT_CURRENCY_CONFLICT' })
+    } finally {
+      await first.rollback()
+      await second.rollback()
+    }
+    expect(await item.read()).toBeUndefined()
+    await item.record(item.subscription)
+    expect(await item.read()).toMatchObject({ status: 'paid' })
+  })
+
   async function knownSubscriptionInvoice() {
     const item = await invoiceCase()
     const { versionId } = await activePlanVersion('company_start')

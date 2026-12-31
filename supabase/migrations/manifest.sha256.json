@@ -3051,6 +3051,11 @@
       "file": "20261231175500_agency_client_snapshot.sql",
       "version": "20261231175500",
       "sha256": "644339e396eeef84df56f573837bcab065c314b3b40bde85f6eda5c3dbf8ed5d"
+    },
+    {
+      "file": "20261231182000_match_checkout_invoice_currency.sql",
+      "version": "20261231182000",
+      "sha256": "34d1cec2c669d998e6e97c6225329f9db2e219d615a1b1319fd8729e5ae5a543"
     }
   ]
 }

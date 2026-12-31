@@ -115,6 +115,8 @@ function localClient(db: PoolClient, userId?: string) {
 
 const offers = readFileSync('docs/audits/system/underlag/stripe-test-133.tsv', 'utf8')
   .trim().split('\n').slice(1).map(row => row.split('\t'))
+const vatExamples = readFileSync('docs/audits/system/underlag/moms-159.tsv', 'utf8')
+  .trim().split('\n').slice(1).map(row => row.split('\t'))
 
 async function publish(db: PoolClient, admin: string, code: string, days: number) {
   const [, kind, lookup, currency, minor, interval] = offers.find(row => row[0] === code && Number(row[6]) === days)!
@@ -158,6 +160,10 @@ it.each([
   await exerciseCheckout(code, days)
 })
 
+it('Å1 applies synthetic domestic VAT to just the purchased year-end period', async () => {
+  await exerciseCheckout('year_end_one_time', 0, undefined, true)
+})
+
 const addons = [
   ['company_start', 'addon_extra_company_user', 'company.users', 1, 2],
   ['company_plus', 'addon_extra_external_advisor', 'external.advisors', 2, 3],
@@ -175,9 +181,18 @@ it.each(addons)('Å1 buys %s then %s through the checkout API and applies the ad
   await exerciseCheckout(code, 14, { extra, feature, before, after })
 })
 
-type Addon = { extra: string; feature: string; before: number | boolean; after: number | boolean }
+// Keep the sandbox's zero-tax cases above. These two delivery orders use
+// synthetic domestic 25% VAT and the independently tabulated amounts in öre.
+for (const invoiceOrder of ['before', 'after'] as const) {
+  it.each(addons)(`Å1 %s and %s with 25% VAT and invoice.paid ${invoiceOrder} checkout.session.completed`,
+    async (code, extra, feature, before, after) => {
+      await exerciseCheckout(code, 14, { extra, feature, before, after, invoiceOrder })
+    })
+}
 
-async function exerciseCheckout(code: string, days: number, addon?: Addon) {
+type Addon = { extra: string; feature: string; before: number | boolean; after: number | boolean; invoiceOrder?: 'before' | 'after' }
+
+async function exerciseCheckout(code: string, days: number, addon?: Addon, domesticOneTime = false) {
   const { userId, companyId, fiscalPeriodId: otherPeriod } = await seedCompany()
   const fiscalPeriodId = await insertFiscalPeriod({ userId, companyId, name: '2024', periodStart: '2024-01-01', periodEnd: '2024-12-31' })
   const admin = await insertAuthUser()
@@ -314,7 +329,9 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
       })
       if (!single) for (const [k, v] of Object.entries(metadata)) expect(form.get('subscription_data[metadata][' + k + ']')).toBe(v)
       const checkoutRows = async () => (await db.query(`select id, status, plan_version_id, fiscal_period_id, parent_subscription_id, stripe_checkout_session_id,
-          stripe_customer_id,metadata,gross_paid_minor::int,amount_tax::int from billing_checkout_sessions where company_id=$1 and plan_version_id=$2`,
+          stripe_customer_id,stripe_invoice_id,stripe_subscription_id,metadata,gross_paid_minor::int,
+          (amount_excl_vat*100)::int as net_minor,(amount_tax*100)::int as tax_minor,(amount_incl_vat*100)::int as total_minor
+          from billing_checkout_sessions where company_id=$1 and plan_version_id=$2`,
       [companyId, offer.id])).rows
       const reserved = {
         id, plan_version_id: offer.id, stripe_checkout_session_id: session, stripe_customer_id: customer,
@@ -347,13 +364,58 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
       const intent = 'pi_' + randomUUID()
       // Only the one-time checkout replays a redacted provider event.
       // Model the subscriptions and add-ons from their sandbox invoice previews.
-      const amount = parent ? offer.amount : 0
+      const amount = single || parent ? offer.amount : 0
+      const order = parent ? addon?.invoiceOrder : undefined
+      const taxMinor = order || domesticOneTime ? amount / 4 : 0
+      const gross = amount + taxMinor
+      if (order || domesticOneTime) {
+        const expected = vatExamples.find(([code]) => code === plan)
+        expect(expected?.slice(2, 5).map(Number)).toEqual([amount, taxMinor, gross])
+      }
       const end = now + (parent ? 31 : days) * 86400
+      const firstInvoice = 'in_' + randomUUID()
       const completed = signedEvent(sandbox.type, {
         ...recorded, id: session, customer, client_reference_id: id, mode, metadata,
-        ...(single ? { payment_intent: intent } : { amount_subtotal: amount, amount_total: amount, payment_intent: null,
-          subscription: subscriptionId, invoice: 'in_' + randomUUID() }),
+        ...(single ? {
+          payment_intent: intent,
+          ...(domesticOneTime && { amount_subtotal: amount, amount_total: gross,
+            total_details: { ...recorded.total_details, amount_tax: taxMinor } }),
+        } : { amount_subtotal: amount, amount_total: gross, payment_intent: null,
+          total_details: { ...recorded.total_details, amount_tax: taxMinor }, subscription: subscriptionId, invoice: firstInvoice }),
       }, single ? sandbox.created : now + 1, sandbox.api_version)
+      function invoiceObject(invoiceId: string, start: number, finish: number, issued: number, reason: 'subscription_create' | 'subscription_cycle') {
+        const net = offer.amount
+        const tax = net / 4
+        const total = net + tax
+        return {
+          object: 'invoice', id: invoiceId, customer, currency: 'sek', status: 'paid', billing_reason: reason,
+          parent: { type: 'subscription_details', subscription_details: { subscription: subscriptionId, metadata } },
+          created: start, status_transitions: { finalized_at: issued, paid_at: issued + 1 },
+          invoice_pdf: 'https://invoice.stripe.com/i/' + invoiceId + '/pdf',
+          lines: { data: [{ amount: net, period: { start, end: finish } }], has_more: false },
+          automatic_tax: { enabled: true, status: 'complete' }, subtotal: net, total_excluding_tax: net,
+          total_taxes: [{ amount: tax, tax_behavior: 'exclusive', taxability_reason: 'standard_rated' }],
+          total, amount_due: total, amount_paid: total, amount_remaining: 0,
+        }
+      }
+      async function checkInvoice(invoice: ReturnType<typeof invoiceObject>) {
+        const net = offer.amount
+        const tax = net / 4
+        const total = net + tax
+        const { data: invoices } = await actor.supabase.from('stripe_invoice_records')
+          .select('stripe_invoice_id,stripe_customer_id,stripe_subscription_id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,invoice_date,invoice_pdf_url')
+          .eq('company_id', companyId).throwOnError()
+        expect(invoices).toEqual([{
+          stripe_invoice_id: invoice.id, stripe_customer_id: customer, stripe_subscription_id: subscriptionId, status: 'paid',
+          currency: 'SEK', amount_excl_vat: net / 100, tax_amount: tax / 100, amount_incl_vat: total / 100,
+          invoice_date: expect.any(String), invoice_pdf_url: invoice.invoice_pdf,
+        }])
+        expect(Date.parse(invoices[0].invoice_date)).toBe(invoice.status_transitions.finalized_at * 1000)
+        expect((await db.query(`select (amount_excl_vat * 100)::int as net, currency, metadata
+          from billing_events where company_id=$1 and event_type='stripe.invoice.paid'`, [companyId])).rows)
+          .toMatchObject([{ net, currency: 'SEK', metadata: { stripe_invoice_id: invoice.id,
+            stripe_subscription_id: subscriptionId, tax_amount: tax / 100, amount_incl_vat: total / 100 } }])
+      }
       const subscription = {
         object: 'subscription', id: subscriptionId, status: parent ? 'active' : 'trialing', customer, metadata, currency: 'sek',
         trial_start: parent ? null : now, trial_end: parent ? null : end, cancel_at_period_end: false,
@@ -363,17 +425,44 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
       reads.set('/v1/subscriptions/' + subscriptionId, subscription)
       const created = signedEvent('customer.subscription.created', subscription, now, sandbox.api_version)
       if (!single) expect((await created()).status).toBe(500)
+      const addonInvoice = order ? invoiceObject(firstInvoice, now, end, now, 'subscription_create') : null
+      const paidAddon = addonInvoice ? signedEvent('invoice.paid', addonInvoice, now + 1, sandbox.api_version) : null
+      if (paidAddon && addonInvoice && order === 'before') {
+        expect((await paidAddon()).status).toBe(200)
+        await checkInvoice(addonInvoice)
+        // An invoice can be linked via the base customer's profile. It
+        // must not complete the reservation or grant the add-on itself.
+        expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'open' }])
+        expect((await db.query(`select id from company_subscription_items
+          where company_id=$1 and item_type='addon'`, [companyId])).rows).toEqual([])
+      }
       expect((await completed()).status).toBe(200)
       if (!single) expect((await created()).status).toBe(200)
       expect(await (await completed()).json()).toEqual({ received: true, duplicate: true })
-      expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'completed', amount_tax: 0, gross_paid_minor: single ? offer.amount : amount }])
+      if (paidAddon && addonInvoice) {
+        if (order === 'after') {
+          expect((await db.query('select id from stripe_invoice_records where company_id=$1', [companyId])).rows).toEqual([])
+          expect((await paidAddon()).status).toBe(200)
+        }
+        expect(await (await paidAddon()).json()).toEqual({ received: true, duplicate: true })
+        await checkInvoice(addonInvoice)
+        expect((await db.query(`select (amount_excl_vat * 100)::int as net, currency, metadata
+          from billing_events where company_id=$1 and source_id=$2 and event_type='stripe.checkout.completed'`, [companyId, id])).rows)
+          .toMatchObject([{ net: amount, currency: 'SEK', metadata: { stripe_invoice_id: firstInvoice,
+            stripe_checkout_session_id: session, tax_amount: taxMinor / 100, amount_incl_vat: gross / 100 } }])
+      }
+      expect(await checkoutRows()).toMatchObject([{
+        ...reserved, status: 'completed', tax_minor: taxMinor, net_minor: amount,
+        total_minor: gross, gross_paid_minor: gross,
+        ...(!single && { stripe_subscription_id: subscriptionId, stripe_invoice_id: firstInvoice }),
+      }])
       expect(await access()).toBe(true)
       if (!parent || typeof addon?.after === 'boolean') expect((await start()).status).toBe(409)
       expect(stripeForms).toHaveLength(1)
       if (single) {
         expect(await access(otherPeriod)).toBe(false)
-        expect((await db.query(`select fiscal_period_id, stripe_payment_intent_id from one_time_purchases where company_id=$1`,
-          [companyId])).rows).toEqual([{ fiscal_period_id: fiscalPeriodId, stripe_payment_intent_id: intent }])
+        expect((await db.query(`select fiscal_period_id, stripe_payment_intent_id, gross_paid_minor::int from one_time_purchases where company_id=$1`,
+          [companyId])).rows).toEqual([{ fiscal_period_id: fiscalPeriodId, stripe_payment_intent_id: intent, gross_paid_minor: gross }])
       } else if (parent) {
         expect((await db.query(`select status, plan_version_id, subscription_id, external_subscription_item_id,
           quantity::int from company_subscription_items where company_id=$1 and item_type='addon'`, [companyId])).rows)
@@ -402,19 +491,8 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
           const updated = signedEvent('customer.subscription.updated', active, end, sandbox.api_version)
           expect((await updated()).status).toBe(200)
           const net = offer.amount
-          const tax = net / 4
-          const total = net + tax
           const issued = end + 3600
-          const pdf = 'https://invoice.stripe.com/i/' + invoiceId + '/pdf'
-          const invoice = {
-            object: 'invoice', id: invoiceId, customer, currency: 'sek', status: 'paid', billing_reason: 'subscription_cycle',
-            parent: { type: 'subscription_details', subscription_details: { subscription: subscriptionId, metadata } },
-            created: end, status_transitions: { finalized_at: issued, paid_at: issued + 1 }, invoice_pdf: pdf,
-            lines: { data: [{ amount: net, period: { start: end, end: nextEnd } }], has_more: false },
-            automatic_tax: { enabled: true, status: 'complete' }, subtotal: net, total_excluding_tax: net,
-            total_taxes: [{ amount: tax, tax_behavior: 'exclusive', taxability_reason: 'standard_rated' }],
-            total, amount_due: total, amount_paid: total, amount_remaining: 0,
-          }
+          const invoice = invoiceObject(invoiceId, end, nextEnd, issued, 'subscription_cycle')
           // Neither incomplete delivery may establish a currency or tax
           // allocation that would conflict with later confirmed evidence.
           for (const fields of [
@@ -442,20 +520,8 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
             from company_subscriptions where company_id=$1`, [companyId])).rows).toEqual([{
             status: 'active', plan_version_id: offer.id, external_subscription_id: subscriptionId, period_start: end, period_end: nextEnd,
           }])
-          const { data: invoices } = await actor.supabase.from('stripe_invoice_records')
-            .select('stripe_invoice_id,stripe_customer_id,stripe_subscription_id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,invoice_date,invoice_pdf_url')
-            .eq('company_id', companyId).throwOnError()
-          expect(invoices).toEqual([{
-            stripe_invoice_id: invoiceId, stripe_customer_id: customer, stripe_subscription_id: subscriptionId, status: 'paid',
-            currency: 'SEK', amount_excl_vat: net / 100, tax_amount: tax / 100, amount_incl_vat: total / 100,
-            invoice_date: expect.any(String), invoice_pdf_url: pdf,
-          }])
-          expect(Date.parse(invoices[0].invoice_date)).toBe(issued * 1000)
-          expect((await db.query(`select (amount_excl_vat * 100)::int as net, currency, metadata
-            from billing_events where company_id=$1 and event_type='stripe.invoice.paid'`, [companyId])).rows)
-            .toMatchObject([{ net, currency: 'SEK', metadata: { stripe_invoice_id: invoiceId,
-              stripe_subscription_id: subscriptionId, tax_amount: tax / 100, amount_incl_vat: total / 100 } }])
-          expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'completed', amount_tax: 0, gross_paid_minor: 0 }])
+          await checkInvoice(invoice)
+          expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'completed', tax_minor: 0, gross_paid_minor: 0 }])
           expect(await access()).toBe(true)
           expect(stripeForms).toHaveLength(1)
         }
