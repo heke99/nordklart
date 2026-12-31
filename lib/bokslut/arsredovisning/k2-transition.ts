@@ -30,6 +30,14 @@ export function transitionNoteProblem(notes: NoteEntry[], expected: string) {
 export function k2TransitionProblem(data: ArsredovisningData) {
   const answers = data.framework_assessment
   if (answers?.history !== 'second' && answers?.history !== 'established') return
+  // The stored final version used for comparisons is K2. It may differ
+  // from what the company ultimately adopted, so do not override the answer.
+  if (answers.priorK2 === false && data.prior_period?.source_type === 'final_report_snapshot') {
+    return {
+      code: 'K2_TRANSITION',
+      message: 'Du har svarat nej om K2 föregående år, men jämförelsetalen kommer från en K2-slutversion. Kontrollera regelvalet och använd jämförelsetal från den fastställda årsredovisningen.',
+    }
+  }
   // A verified K2 mapping of an external report does not establish which
   // framework the company actually applied in that report.
   if (answers.priorK2 == null && (data.prior_period?.source_type === 'manually_verified' ||

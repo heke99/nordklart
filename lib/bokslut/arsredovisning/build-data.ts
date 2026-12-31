@@ -23,6 +23,7 @@ import {
 } from './k3-noter-builder'
 import { buildAnlaggningstillgangarNote, overlapsPeriod } from './anlaggningstillgangar-note'
 import { formatProfitDispositionText, type DispositionAmounts } from './disposition'
+import { parentNoteBody, parentNoteTitle } from './parent-disclosure'
 import { agmDeadline, disclosureText, eventNote, staffingNote } from './disclosure-checks'
 import { roundOre, sumOre } from '@/lib/money'
 import { YEAR_END_CLOSING_SOURCE_TYPES } from '@/lib/reports/period-account-nets'
@@ -973,21 +974,8 @@ async function buildK2Noter(
     body: disclosureText(narrative?.contingent_liabilities) ?? '[Eventualförpliktelser har inte verifierats.]',
   })
 
-  // Koncernförhållanden (BFNAR 2016:10 kap. 19). Emitted only when a parent
-  // company is configured — companies without a parent skip this note.
-  const parentName = narrative?.parent_company_name?.trim()
-  if (parentName) {
-    const parts: string[] = [`Moderföretag: ${parentName}.`]
-    if (narrative?.parent_company_org_number)
-      parts.push(`Organisationsnummer: ${narrative.parent_company_org_number}.`)
-    if (narrative?.parent_company_city)
-      parts.push(`Säte: ${narrative.parent_company_city}.`)
-    notes.push({
-      number: notes.length + 1,
-      title: 'Koncernförhållanden',
-      body: parts.join(' '),
-    })
-  }
+  const parentBody = parentNoteBody(narrative, narrative?.framework_assessment?.hasConsolidatingParent)
+  if (parentBody) notes.push({ number: notes.length + 1, title: parentNoteTitle, body: parentBody })
 
   return { notes: prepareGeneratedNotes(notes), warnings }
 }
@@ -1184,21 +1172,8 @@ async function buildK3Noter(
     body: disclosureText(narrative?.securities_pledged) ?? '[Ställda säkerheter har inte verifierats.]',
   })
 
-  // 9. Koncernförhållanden (BFNAR 2012:1 kap. 8 — moderföretagets namn,
-  // organisationsnummer och säte). Emitted only when configured.
-  const parentName = narrative?.parent_company_name?.trim()
-  if (parentName) {
-    const parts: string[] = [`Moderföretag: ${parentName}.`]
-    if (narrative?.parent_company_org_number)
-      parts.push(`Organisationsnummer: ${narrative.parent_company_org_number}.`)
-    if (narrative?.parent_company_city)
-      parts.push(`Säte: ${narrative.parent_company_city}.`)
-    notes.push({
-      number: notes.length + 1,
-      title: 'Koncernförhållanden',
-      body: parts.join(' '),
-    })
-  }
+  const parentBody = parentNoteBody(narrative, narrative?.framework_assessment?.hasConsolidatingParent)
+  if (parentBody) notes.push({ number: notes.length + 1, title: parentNoteTitle, body: parentBody })
 
   return { notes: prepareGeneratedNotes(notes), warnings }
 }

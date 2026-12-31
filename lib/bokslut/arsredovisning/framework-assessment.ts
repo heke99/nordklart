@@ -27,6 +27,7 @@ export const FrameworkAssessmentSchema = z.object({
   previous: figures,
   penultimate: figures,
   groupRole: z.enum(['standalone', 'parent', 'subsidiary']).nullish(),
+  hasConsolidatingParent: flag, // ÅRL 5:21, disclosure only, independent of K2 eligibility
   groupHistory: history,
   groupRegulatedMarket: flag, // parent or any subsidiary
   groupSpecialRegulated: flag, // subsidiary subject to ÅRKL or ÅRFL

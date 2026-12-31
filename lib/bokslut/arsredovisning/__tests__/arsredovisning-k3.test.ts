@@ -51,6 +51,7 @@ interface ChainableMock {
 function makeSupabase(opts: {
   accountingFramework: 'k2' | 'k3' | null
   liquidation?: boolean | null
+  parentFields?: Record<string, unknown>
   savedFramework?: 'k2' | 'k3'
   entityType?: string
   agmDate?: string | null
@@ -120,8 +121,9 @@ function makeSupabase(opts: {
             eq: () => ({
               maybeSingle: () =>
                 Promise.resolve({
-                  data: opts.agmDate || opts.savedFramework || opts.liquidation !== undefined
+                  data: opts.parentFields || opts.agmDate || opts.savedFramework || opts.liquidation !== undefined
                     ? {
+                        ...opts.parentFields,
                         in_liquidation: opts.liquidation,
                         report_framework: opts.savedFramework,
                         framework_version: opts.savedFramework ? 'previous' : null,
@@ -518,6 +520,18 @@ it.each([true, false, null, undefined])('Å4 preserves the liquidation answer fo
   const db = makeSupabase({ accountingFramework: 'k3', liquidation })
   const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
   expect(data.company.in_liquidation).toBe(liquidation ?? null)
+})
+
+it.each(['k2', 'k3'] as const)('Å4 shows partial parent details in a %s draft and omits them on no', async accountingFramework => {
+  for (const hasConsolidatingParent of [undefined, true, false]) {
+    const db = makeSupabase({ accountingFramework, parentFields: {
+      parent_company_org_number: '556012-5790', parent_company_city: 'Lund',
+      framework_assessment: { periodStart: '2025-01-01', periodEnd: '2025-12-31', groupRole: 'subsidiary', hasConsolidatingParent },
+    } })
+    const data = await buildArsredovisningData(db as never, 'co1', 'fp1')
+    const note = data.noter.find(item => item.title === 'Koncernförhållanden')
+    expect(note?.body).toBe(hasConsolidatingParent === false ? undefined : 'Organisationsnummer: 556012-5790. Säte: Lund.')
+  }
 })
 
 it('Å4 links manual K3 account notes in statement order and preserves unrelated annotations', async () => {

@@ -147,7 +147,7 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
   const both = { ...limit, balance: 1_500_000.01, turnover: 3_000_000.01 }
   const changed = { ...limit, employees: 3.01, turnover: 3_000_000.01 }
   const parent = {
-    groupRole: 'parent', groupHistory: 'established', groupRegulatedMarket: false, groupSpecialRegulated: false,
+    groupRole: 'parent', hasConsolidatingParent: false, groupHistory: 'established', groupRegulatedMarket: false, groupSpecialRegulated: false,
     groupConsolidated: true, groupPrevious: limit, groupPenultimate: limit, preparesGroupAccounts: false,
     auditGroupPrevious: both,
   }

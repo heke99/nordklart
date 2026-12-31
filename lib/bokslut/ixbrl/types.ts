@@ -87,6 +87,7 @@ export interface IxbrlSigner {
 
 export interface IxbrlArsredovisningInput {
   k2Transition?: string | null
+  parentDisclosure?: string | null
   sourceProblems?: Array<{ code: string; message: string }>
   company: {
     name: string

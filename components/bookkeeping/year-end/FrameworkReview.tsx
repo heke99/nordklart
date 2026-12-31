@@ -94,6 +94,7 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', o
           }
           if (field==='priorK2' && choice!=='false') delete next.firstK2Application
           if (field==='priorK2' && choice!=='true') delete next.normallyOutside1B
+          if (field === 'groupRole' && choice !== value.groupRole) delete next.hasConsolidatingParent
           if (field==='groupRole' && choice!=='parent') {
             delete next.groupHistory
             delete next.groupRegulatedMarket

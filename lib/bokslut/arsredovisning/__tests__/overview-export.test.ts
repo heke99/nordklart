@@ -209,3 +209,19 @@ it('Å4 checks overview history again when a fourth year appears before digital 
   expect(() => generateK2IxbrlDocument(input)).toThrow(/flerårsöversikten/i)
   expect(() => generateK2IxbrlDocument(input, { isDraft: true })).not.toThrow()
 })
+
+it('Å4 verifies the smallest consolidating parent in the final PDF and iXBRL', async () => {
+  const data = fixture()
+  Object.assign(data.framework_assessment!, { groupRole: 'subsidiary', hasConsolidatingParent: true })
+  Object.assign(data.disclosures, {
+    parent_company_name: 'Holding AB', parent_company_org_number: '556012-5790', parent_company_city: 'Lund',
+  })
+  const body = 'Moderföretag: Holding AB. Organisationsnummer: 556012-5790. Säte: Lund.'
+  data.noter.push({ number: data.noter.length + 1, title: 'Koncernförhållanden', body })
+  const ix = await digital(data)
+  expect(await pdfText(data)).toContain(body)
+  expect(generateK2IxbrlDocument(ix).xhtml).toContain(body)
+  ix.noter.pop()
+  expect(runPreflightChecks(ix).errors.map(issue => issue.code)).toContain('PARENT_DISCLOSURE')
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/moderföretag/i)
+})

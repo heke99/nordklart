@@ -602,3 +602,35 @@ it.each(['one_time_purchase', 'feature_entitlement'])('Å4 carries the K2 transi
   expect(runPreflightChecks(ix, '2026-06-01').errors.map(error => error.code)).toContain('K2_TRANSITION')
   expect(() => generateK2IxbrlDocument(ix, { isDraft: false })).toThrow(/jämförbarhet/)
 })
+
+it.each(['one_time_purchase', 'feature_entitlement'])('Å4 tags the same parent disclosure shown in PDF via %s', async source => {
+  const report = validData()
+  const model = applyVerifiedComparativeSnapshot(report.formal_report!, report.formal_report!)
+  report.formal_report = model
+  report.fiscal_period = periods[0]
+  report.prior_period = { ...periods[1], source_type: 'manually_verified' }
+  report.framework_assessment = { ...report.framework_assessment!, history: 'second', priorK2: true, groupRole: 'subsidiary', hasConsolidatingParent: true }
+  report.forvaltningsberattelse.flerarsoversikt.unshift({
+    ...report.forvaltningsberattelse.flerarsoversikt[0], year: '2024',
+  })
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  Object.assign(report.disclosures, {
+    parent_company_name: 'Holding AB', parent_company_org_number: '556012-5790', parent_company_city: 'Lund',
+  })
+  const disclosure = 'Moderföretag: Holding AB. Organisationsnummer: 556012-5790. Säte: Lund.'
+  report.noter.push({ number: 2, title: 'Koncernförhållanden', body: disclosure })
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  const read = async (handler: typeof GET) => {
+    rpc.mockResolvedValueOnce({ data: [{ allowed: true, access_source: source }] })
+    loadReport.mockResolvedValueOnce(report)
+    const result = await handler(new Request('http://localhost/annual'), { params: Promise.resolve({ id: '2025' }) })
+    expect(result.status).toBe(200)
+    return result
+  }
+  const file = Buffer.from(await (await read(pdf)).arrayBuffer())
+  const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: file, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain(disclosure)
+  const xhtml = await (await read(GET)).text()
+  expect(xhtml.match(/:NotUpplysningModerforetag"[^>]*>([\s\S]*?)<\/ix:nonNumeric>/)?.[1]).toContain(disclosure)
+})

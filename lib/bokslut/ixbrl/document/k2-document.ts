@@ -1,3 +1,4 @@
+import { parentNoteTitle } from '../../arsredovisning/parent-disclosure'
 import { k2NoteBody } from './asset-note'
 import { hasDigitalOverviewValues } from '../../arsredovisning/overview'
 import { normalizeAnnualReportText, roundAnnualReportAmount } from '../../arsredovisning/format'
@@ -1108,6 +1109,9 @@ export function generateK2IxbrlDocument(
         parts.push(
           writer.textHtml('RedovisningsVarderingsprinciper', 'period0', noteBody),
         )
+      } else if (input.parentDisclosure && !note.annotation && note.title === parentNoteTitle &&
+                 note.body === input.parentDisclosure) {
+        parts.push(writer.textHtml('NotUpplysningModerforetag', 'period0', noteBody))
       } else if (isMedelantal) {
         // Render the FTE figure as tagged facts (TA §2.14) for both years.
         const medel = input.medelantalAnstallda

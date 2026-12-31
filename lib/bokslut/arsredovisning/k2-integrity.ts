@@ -1,5 +1,6 @@
 import { dispositionProblem, formatProfitDispositionText } from './disposition'
 import { k2TransitionProblem, transitionNoteProblem } from './k2-transition'
+import { parentDisclosureProblem, parentNoteProblem } from './parent-disclosure'
 import { disclosureText } from './disclosure-checks'
 import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { missingOverviewRow, hasDigitalOverviewValues } from './overview'
@@ -222,6 +223,8 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
       'Flerårsöversikten innehåller fyra år. Kontrollera uppgiften om tredje räkenskapsåret.' })
   }
   if (data.accounting_framework !== 'k2') return problems
+  const parent = parentDisclosureProblem(data)
+  if (parent) problems.push(parent)
   const transition = k2TransitionProblem(data)
   if (transition) problems.push(transition)
   if (!model) return [...problems, {
@@ -321,6 +324,10 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
 export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Problem[] {
   const rows = input.forvaltningsberattelse.flerarsoversikt
   const problems: Problem[] = [...(input.sourceProblems ?? []), ...periodLabelProblems(rows)]
+  if (input.parentDisclosure !== undefined && !problems.some(p => p.code === 'PARENT_DISCLOSURE')) {
+    const parent = parentNoteProblem(input.noter, input.parentDisclosure)
+    if (parent) problems.push(parent)
+  }
   if (input.k2Transition && !problems.some(p => p.code === 'K2_TRANSITION')) {
     const transition = transitionNoteProblem(input.noter, input.k2Transition)
     if (transition) problems.push(transition)
