@@ -29,6 +29,7 @@ function comparative() {
   data.balansrakning = formalBalanceSheetLines(model)
   data.prior_period = { id: 'prev', name: '2024', source_type: 'manually_verified' }
   data.framework_assessment!.history = 'second'
+  data.framework_assessment!.priorK2 = true
   data.forvaltningsberattelse.flerarsoversikt.unshift({
     year: '2024', net_revenue: 20000, result_after_financial: 17000, soliditet_pct: 100,
   })
@@ -143,4 +144,17 @@ it.each([1, -1, 0.01, -0.01])('Å4 leaves a genuine %s kr discrepancy visible to
   expect.soft(model.br.Aktiekapital.current).toBe(25000)
   expect(runAnnualReportPreflight(data, state).issues.map(i => i.code))
     .toEqual(expect.arrayContaining(['K2_YEAR_RESULT_MISMATCH', 'K2_BALANCE_DIFFERENCE']))
+})
+
+it('Å4 blocks an unresolved K2 transition and a missing disclosure, preserving drafts', () => {
+  const data = comparative()
+  const check = () => runAnnualReportPreflight(data, state).issues.map(i => i.code)
+  delete data.framework_assessment!.priorK2
+  expect.soft(check()).toContain('K2_TRANSITION')
+  data.framework_assessment!.priorK2 = false
+  expect.soft(check()).toContain('K2_TRANSITION')
+  expect.soft(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/jämförbarhet/)
+  expect(() => ArsredovisningPDF({ data, isDraft: true })).not.toThrow()
+  data.framework_assessment!.priorK2 = true
+  expect(check()).not.toContain('K2_TRANSITION')
 })

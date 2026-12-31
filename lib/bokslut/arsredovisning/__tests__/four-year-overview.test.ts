@@ -152,6 +152,7 @@ it.each([
   data.balansrakning = formalBalanceSheetLines(both)
   data.prior_period = { id: '2024', name: '2024', source_type: 'manually_verified' }
   data.framework_assessment!.history = 'second'
+  data.framework_assessment!.priorK2 = true
   const fb = data.forvaltningsberattelse
   fb.flerarsoversikt = await buildFlerarsoversikt({} as SupabaseClient, 'company', '2025',
     years.filter(year => ['2024', '2025'].includes(year.id)), 'k2', snapshot, both)

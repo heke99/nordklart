@@ -40,7 +40,7 @@ function fixture() {
   data.prior_period = { ...periods[1], source_type: 'manually_verified' }
   const size = { employees: 0, balance: 25150, turnover: 21300 }
   data.framework_assessment = {
-    ...data.framework_assessment!, history: 'established', previous: size, penultimate: size,
+    ...data.framework_assessment!, priorK2: true, history: 'established', previous: size, penultimate: size,
     periodStart: periods[0].period_start, periodEnd: periods[0].period_end,
   }
   data.signatures[0].signed_at = '2025-09-10'

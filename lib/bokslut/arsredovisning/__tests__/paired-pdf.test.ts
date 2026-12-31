@@ -158,6 +158,7 @@ it('Å4 reconciles every PDF row and iXBRL fact over two years from SIE4 and sub
     report.fiscal_period = periods[0]
     report.prior_period = { ...periods[1], source_type: 'manually_verified' }
     report.framework_assessment!.history = 'second'
+    report.framework_assessment!.priorK2 = true
     report.formal_report = model
     report.resultatrakning = formalIncomeStatementLines(model)
     report.balansrakning = formalBalanceSheetLines(model)

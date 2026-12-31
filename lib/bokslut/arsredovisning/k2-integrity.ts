@@ -1,4 +1,5 @@
 import { dispositionProblem, formatProfitDispositionText } from './disposition'
+import { k2TransitionProblem, transitionNoteProblem } from './k2-transition'
 import { disclosureText } from './disclosure-checks'
 import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { missingOverviewRow, hasDigitalOverviewValues } from './overview'
@@ -221,6 +222,8 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
       'Flerårsöversikten innehåller fyra år. Kontrollera uppgiften om tredje räkenskapsåret.' })
   }
   if (data.accounting_framework !== 'k2') return problems
+  const transition = k2TransitionProblem(data)
+  if (transition) problems.push(transition)
   if (!model) return [...problems, {
     code: 'K2_PDF_ROWS', message: 'Rapportmodellen för K2 saknas. PDF-beloppen kan inte verifieras.',
   }]
@@ -318,6 +321,10 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
 export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Problem[] {
   const rows = input.forvaltningsberattelse.flerarsoversikt
   const problems: Problem[] = [...(input.sourceProblems ?? []), ...periodLabelProblems(rows)]
+  if (input.k2Transition && !problems.some(p => p.code === 'K2_TRANSITION')) {
+    const transition = transitionNoteProblem(input.noter, input.k2Transition)
+    if (transition) problems.push(transition)
+  }
   // A zero total still represents a comparison year. Without period1 and
   // balans1 the writer would omit even nonzero items that cancel each other.
   const prior = input.previousPeriod

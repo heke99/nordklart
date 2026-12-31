@@ -377,3 +377,17 @@ it('Å4 asks about overview history only when preparing a K2 report with ambiguo
     expect(html).not.toContain('annual-overview-history')
   }
 })
+
+it('Å4 distinguishes first K2 application from a return without changing the prior-year assessment', async () => {
+  const { k2TransitionText } = await import('../k2-transition')
+  const prior = { ...base, priorK2: false, periodStart: '2025-01-01', periodEnd: '2025-12-31' }
+  expect(k2TransitionText(prior, 'previous')).toBeNull()
+  for (const firstK2Application of [true, false]) {
+    const value = FrameworkAssessmentSchema.parse({ ...prior, firstK2Application })
+    expect(assessFramework(value)).toEqual(assessFramework(prior))
+    expect(k2TransitionText(value, 'previous')).toContain(firstK2Application ? 'för första gången' : 'återgått')
+    expect(k2TransitionText(value, 'new')).toContain('övergått')
+    const html = renderToStaticMarkup(createElement(FrameworkReview, { value, overviewYears: 3, onChange: () => {} }))
+    expect(html).toContain('Är det första gången bolaget tillämpar K2?')
+  }
+})

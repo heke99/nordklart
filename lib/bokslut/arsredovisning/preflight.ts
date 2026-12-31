@@ -95,7 +95,7 @@ export function runAnnualReportPreflight(
       add(issue(problem.code, 'blocking', 'annual_report', problem.message, []))
       continue
     }
-    if (['FRAMEWORK_ASSESSMENT_REQUIRED','TURNOVER_COMMENT_REQUIRED',
+    if (['FRAMEWORK_ASSESSMENT_REQUIRED','TURNOVER_COMMENT_REQUIRED','K2_TRANSITION',
       'LIQUIDATION_STATUS_REQUIRED','LIQUIDATION_MANUAL_REVIEW'].includes(problem.code)) {
       add(issue(problem.code, 'blocking', 'annual_report', problem.message,
         [{ id: 'edit_narrative', label: 'Komplettera årsredovisningen' }]))

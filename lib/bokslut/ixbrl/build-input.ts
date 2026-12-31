@@ -6,6 +6,7 @@ import { annualPeriodLabel, normalizeAnnualReportText, roundAnnualReportAmount }
 import { unnotedSubsequentEvent } from '../arsredovisning/disclosure-checks'
 import { validSignatureDay } from '../arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
+import { k2TransitionText } from '../arsredovisning/k2-transition'
 import { annualIntegrityProblems } from '../arsredovisning/k2-integrity'
 /**
  * Assemble IxbrlArsredovisningInput for a fiscal period.
@@ -423,6 +424,7 @@ export async function buildIxbrlInput(
     previousPeriod,
     isFirstFiscalYear: pdfData.framework_assessment?.history === 'first' && previousPeriod === null,
     sourceProblems,
+    k2Transition: k2TransitionText(pdfData.framework_assessment, pdfData.framework_version),
     formalReportModelVersion: mapping.modelVersion,
     formalReportMappingVersion: mapping.mappingVersion,
     rr: mapping.rr,

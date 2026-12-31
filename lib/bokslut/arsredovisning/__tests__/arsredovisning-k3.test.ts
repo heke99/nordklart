@@ -768,6 +768,24 @@ describe('Å3 saved annual decisions after a company default change', () => {
     expect(note?.body.replace(/\s+/g, ' ')).toContain(account2080 ? 'uppgår till 49 000 kr.' : 'uppgår till 50 001 kr.')
   })
 
+  it.each(['2025', '2026'])('Å4 reports a K2 transition in the principles note for %s', async year => {
+    const { save, read, answers, version } = await scenario(year, 'k2')
+    const note = async () => (await read()).noter[0]
+    expect((await note()).body).not.toContain('bristande jämförbarhet')
+    for (const priorK2 of [true, false]) {
+      await save({ report_framework: 'k2', framework_version: version,
+        framework_assessment: { ...answers, history: 'second', priorK2 } })
+      const { body, title } = await note()
+      expect(title).toMatch(/Redovisnings.*principer/)
+      expect(body.includes('bristande jämförbarhet')).toBe(!priorK2)
+      if (!priorK2) {
+        expect(body).toContain(year === '2025' ? 'för första gången' : 'övergått till')
+        expect(body).toContain('närmast föregående räkenskapsåret')
+        expect(body).not.toMatch(/bilaga|räknats om/)
+      }
+    }
+  })
+
   it.each(['2025', '2026'])('Å4 prints whole SEK in generated K2 notes for %s without changing disclosures', async year => {
     plantStandardReports(50_000.49)
     const { save, read } = await scenario(year, 'k2')

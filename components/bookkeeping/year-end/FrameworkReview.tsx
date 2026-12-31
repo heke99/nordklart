@@ -84,6 +84,7 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', o
             delete next.penultimate
             delete next.materialDeferredTax
             delete next.buildingRevenuePercent
+            delete next.firstK2Application
             delete next.priorK2
             delete next.normallyOutside1B
             if (choice!=='second') delete next.previous
@@ -91,6 +92,7 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', o
           if ((field === 'articlesRequireAudit' || field === 'registeredAuditorAtYearEnd') && choice !== 'false') {
             delete next.voluntaryAuditorForYear
           }
+          if (field==='priorK2' && choice!=='false') delete next.firstK2Application
           if (field==='priorK2' && choice!=='true') delete next.normallyOutside1B
           if (field==='groupRole' && choice!=='parent') {
             delete next.groupHistory
@@ -217,8 +219,17 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', o
           <FigureInput value={value.buildingRevenuePercent} percent
             onChange={number=>onChange({...value,buildingRevenuePercent:number})} />
         </label>
+      </>}
+      {((newRules && value.history === 'established') ||
+        (overviewYears !== undefined && (value.history === 'second' || value.history === 'established'))) && <>
         {select('priorK2','Tillämpade bolaget K2 föregående år?')}
-        {value.priorK2 && select('normallyOutside1B','Ligger bolaget normalt utanför begränsningarna i K2 punkt 1.1B?')}
+        {newRules && value.history === 'established' && value.priorK2 &&
+          select('normallyOutside1B','Ligger bolaget normalt utanför begränsningarna i K2 punkt 1.1B?')}
+        {overviewYears !== undefined && value.priorK2 === false && <>
+          {!newRules && value.history === 'established' &&
+            select('firstK2Application','Är det första gången bolaget tillämpar K2?')}
+          <p>Vid byte från K3 till K2 behöver du kontrollera att bytet är tillåtet, stämma av ingående balans och jämförelsetal samt bedöma om ytterligare upplysningar behövs. Nordklart beskriver bytet och möjlig bristande jämförbarhet i noten om redovisningsprinciper.</p>
+        </>}
       </>}
       {select('articlesRequireAudit','Kräver bolagsordningen revision? Svara nej endast om den medger att revisor saknas.')}
       {select('registeredAuditorAtYearEnd','Fanns en registrerad revisor vid årets slut?')}

@@ -43,6 +43,7 @@ export const FrameworkAssessmentSchema = z.object({
   materialDeferredTax: flag,
   buildingRevenuePercent: z.number().min(0).max(100).nullish(),
   priorK2: flag,
+  firstK2Application: flag,
   normallyOutside1B: flag,
   articlesRequireAudit: flag, // false only when the articles allow opting out
   registeredAuditorAtYearEnd: flag,

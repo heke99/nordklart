@@ -506,7 +506,7 @@ it('Å4 preserves opposite half-kronor in both statements and both years without
     ...data, formal_report: report, resultatrakning: formalIncomeStatementLines(report),
     balansrakning: formalBalanceSheetLines(report),
     prior_period: { id: 'prior', name: '2024', source_type: 'manually_verified' as const },
-    framework_assessment: { ...data.framework_assessment!, history: 'second' as const },
+    framework_assessment: { ...data.framework_assessment!, priorK2: true, history: 'second' as const },
     forvaltningsberattelse: {
       ...data.forvaltningsberattelse,
       flerarsoversikt: [{ ...fb.flerarsoversikt[0], year: '2024' }, ...fb.flerarsoversikt],
@@ -589,7 +589,7 @@ async function netZeroComparison(mode: 'ok' | 'missing' | 'switched' | 'wrong-en
     ...data, formal_report: report, resultatrakning: formalIncomeStatementLines(report),
     balansrakning: formalBalanceSheetLines(report),
     prior_period: { id: previous.id, name: previous.name, source_type: 'manually_verified' },
-    framework_assessment: { ...data.framework_assessment!, history: 'second' },
+    framework_assessment: { ...data.framework_assessment!, priorK2: true, history: 'second' },
     forvaltningsberattelse: {
       ...data.forvaltningsberattelse,
       turnover_comment: 'Försäljningen startade under året.',

@@ -1,5 +1,6 @@
 import { formatAnnualReportAmount, roundAnnualReportAmount } from './format'
 import { prepareGeneratedNotes, attachAnnualAnnotations, type AnnualAnnotation } from './note-references'
+import { k2TransitionText } from './k2-transition'
 import { columnProblems, directlyPrecedes, hasPriorAmounts } from './k2-integrity'
 import { assessFramework } from './framework-assessment'
 import { k2EquityRatio } from './k2-equity-ratio'
@@ -857,13 +858,14 @@ async function buildK2Noter(
   // Note 1: framework. Only claim K2 explicitly when we know the company is
   // an AB and using K2 — otherwise emit a generic principles note so the
   // ÅR doesn't falsely assert a framework the company isn't on.
-  // K3 election isn't yet tracked separately; we treat any non-AB as not-K2.
   const isAbK2 = entityType === 'aktiebolag'
+  const transition = k2TransitionText(narrative?.framework_assessment, narrative?.framework_version)
   notes.push({
     number: 1,
     title: 'Redovisnings- och värderingsprinciper',
     body: isAbK2
-      ? 'Årsredovisningen är upprättad i enlighet med Årsredovisningslagen och Bokföringsnämndens allmänna råd BFNAR 2016:10 Årsredovisning i mindre företag (K2).'
+      ? ['Årsredovisningen är upprättad i enlighet med Årsredovisningslagen och Bokföringsnämndens allmänna råd BFNAR 2016:10 Årsredovisning i mindre företag (K2).',
+          transition].filter(Boolean).join('\n\n')
       : 'Årsredovisningen är upprättad i enlighet med Årsredovisningslagen och Bokföringsnämndens allmänna råd.',
   })
 
