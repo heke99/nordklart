@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med ee545363
+
+Å1, Å4, BET-8, KÖP-6, F17 och F70 i PR 31. Valutakontroll i kassan och fakturauppslag efter Stripe Basil. Sparade jämförelsedatum och tydligare perioder för K2. Kontroll av byråkundantal per grupp. SIE-knappen visar väntan och fel. Bankimport visar fel vid bekräftelse och rensar kolumnval för nästa fil.
+
 ## 2026-12-31 — omprov till och med f76aef5c
 
 Å1, F09, F17 och F70 i PR 31. SIE hämtar nycklar före avgränsade detaljfrågor och kontrollerar identitet och nummer. Företagsprofil delas under en rendering. Hälsa och priser har tidsgräns även om avbrott ignoreras.

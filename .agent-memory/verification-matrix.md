@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med ee545363
+
+1 247 riktade tester i 46 filer passerade. Delsviterna ingår i totalsiffran. Typkontroll, ESLint på ändrade filer, projektkontroller och bygge av 365 sidor passerade. Chromium på ee545363 visade fel och återhämtning för banklistan, avgränsade kolumnval till rätt fil och hämtade SIE-filen på 66 809 ms med samma 14 588 971 jämförda byte. Bankimportens svar simulerades. SIE-exporten gick mot lokal PostgreSQL.
+
 ## 2026-12-31 — omprov till och med f76aef5c
 
 579 tester i 49 filer passerade. Separat volymkörning med SIE_VOLUME_ROWS=100000 gav 25 godkända tester. Den inloggade exporten av 100 000 verifikationer och 300 000 rader gav en byteidentisk PC8-fil på 14 589 062 byte. Tolv av tolv företagsbyten efter ändringen tog högst tre sekunder. Typkontroll, ESLint på ändrade filer, projektkontroller och bygge av 365 sidor passerade. Lastproven gäller den lokala miljön.
