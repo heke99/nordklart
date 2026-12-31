@@ -49,7 +49,10 @@ const db = {
       if (table === 'billing_events' && eventRead !== 'ok') {
         return { data: null, error: eventRead === 'error' ? { message: 'Unavailable' } : null }
       }
-      return { data: rows, count: table === 'company_subscription_items' ? expectedAddonRows ?? rows.length : rows.length, error: null }
+      const data = table === 'one_time_purchases' || table === 'stripe_invoice_records'
+        ? rows.map(row => Object.fromEntries(selected.split(',').map(key => [key.trim(), row[key.trim()]])))
+        : rows
+      return { data, count: table === 'company_subscription_items' ? expectedAddonRows ?? rows.length : rows.length, error: null }
     }
     return {
       select(columns: string) { selected = columns; return this }, not() { return this },
@@ -237,7 +240,42 @@ it.each([
   expect(tables.stripe_invoice_records).toEqual([expect.objectContaining({
     invoice_date: boundary, amount_excl_vat: price / 100, tax_amount: tax / 100, amount_incl_vat: gross / 100,
   })])
-  expect(await customerView()).toContain(`Fakturadatum 2026-07-01 Exkl. moms ${label} kr`)
+  expect(await customerView()).toContain(`Betald · Fakturadatum 2026-07-01 Exkl. moms ${label} kr`)
+})
+
+it.each([
+  ['draft', 'Utkast'], ['open', 'Öppen'], ['paid', 'Betald'], ['void', 'Makulerad'],
+  ['uncollectible', 'Osäker fordran'], [null, 'Status okänd'], ['updated', 'Status okänd'],
+])('Å1 distinguishes stored invoice status %s without changing amounts or following a stale notification', async (status, label) => {
+  tables.stripe_invoice_records = [{
+    id: 'invoice', company_id: 'company', status, invoice_date: boundary, currency: 'SEK',
+    amount_excl_vat: '100.00', tax_amount: '25.00', amount_incl_vat: '125.00',
+  }]
+  tables.billing_events = [{
+    id: 'late', company_id: 'company', event_type: 'stripe.invoice.draft', created_at: boundary,
+    amount_excl_vat: '80.00', currency: 'SEK',
+  }]
+  const text = await customerView()
+  expect(text).toContain(`Fakturor och moms ${label}${status === 'draft' ? '' : ' · Fakturadatum 2026-07-01'} Exkl. moms 100,00 kr · Moms 25,00 kr · Inkl. moms 125,00 kr`)
+  expect(text).toContain('Fakturautkast')
+})
+
+it('Å1 reads the cumulative refund for the linked purchase once, independently of its event history', async () => {
+  tables.one_time_purchases = [{
+    id: 'purchase', company_id: 'company', purchase_type: 'year_end', status: 'paid',
+    paid_at: requestedAt, created_at: requestedAt, price_excl_vat: '792.00', currency: 'SEK',
+    gross_paid_minor: '99000', refunded_minor: '20000',
+    access_starts_at: null, access_expires_at: null, access_revoked_at: null, permanent_access: false,
+  }]
+  tables.billing_events = ['refund.created', 'refund.updated', 'charge.refunded'].map(event_type => ({
+    id: event_type, event_type, company_id: 'company', amount_excl_vat: null, currency: 'SEK', created_at: boundary,
+  }))
+  const text = await customerView()
+  expect(text).toContain('792,00 kr exkl. moms')
+  expect(text).toContain('Debiterat 990,00 kr · Återbetalat −200,00 kr · Efter återbetalning 790,00 kr')
+  expect(text.match(/−200,00 kr/g)).toHaveLength(1)
+  tables.one_time_purchases[0].refunded_minor = 0
+  expect(await customerView()).not.toContain('Efter återbetalning')
 })
 
 it.each([

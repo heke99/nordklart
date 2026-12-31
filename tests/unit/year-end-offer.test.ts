@@ -67,6 +67,7 @@ it('KÖP-8 a recommended plan is a request, not an activation after a new paymen
 const paid: PurchaseRow = {
   id: 'purchase', fiscal_period_id: 'period', purchase_type: 'year_end', status: 'paid',
   created_at: '2025-12-30T12:00:00Z', paid_at: '2025-12-31T23:30:00Z', price_excl_vat: 990, currency: 'SEK',
+  gross_paid_minor: 0, refunded_minor: 0,
   permanent_access: false, access_revoked_at: null, access_starts_at: null, access_expires_at: null,
 }
 const now = Date.parse('2026-02-01T00:00:00Z')
@@ -87,6 +88,38 @@ it('KÖP-7 uses the Swedish payment date, period, net price and document limitat
   expect(html).toContain('href="/bookkeeping/year-end?period=period&amp;company_id=company"')
   expect(history({ ...paid, fiscal_period_id:'unavailable' })).not.toContain('Öppna bokslut')
   expect(history(paid,true)).not.toContain('Öppna bokslut')
+})
+
+it.each([
+  ['SEK', 123750, 1, '1 237,50', '0,01', '1 237,49'],
+  ['JPY', 990, 200, '990', '200', '790'],
+  ['KWD', 123450, 12250, '123,450', '12,250', '111,200'],
+  ['ISK', 99000, 20000, '990', '200', '790'],
+  ['UGX', 99000, 20000, '990', '200', '790'],
+] as const)('Å1 keeps partial refunds separate from access and uses the payment unit for %s',
+  (currency, gross_paid_minor, refunded_minor, gross, refund, balance) => {
+    const text = history({ ...paid, price_excl_vat: null, currency, gross_paid_minor, refunded_minor }).replace(/\s+/g, ' ')
+    expect(text).toContain('>Aktiv<')
+    expect(text).toContain('Öppna bokslut')
+    expect(text).toContain(`Debiterat ${gross} `)
+    expect(text).toContain(`Återbetalat −${refund} `)
+    expect(text).toContain(`Efter återbetalning ${balance} `)
+    expect(text).not.toContain('exkl. moms')
+  })
+
+it('Å1 shows a full refund without offering access or a negative zero balance', () => {
+  const text = history({ ...paid, status: 'refunded', gross_paid_minor: 123750, refunded_minor: 123750 }).replace(/\s+/g, ' ')
+  expect(text).toContain('Återbetalat −1 237,50 kr · Efter återbetalning 0,00 kr')
+  expect(text).not.toContain('Öppna bokslut')
+})
+
+it.each([
+  {}, { gross_paid_minor: 100 }, { gross_paid_minor: 100, refunded_minor: 101 },
+  { gross_paid_minor: 100, refunded_minor: '0.5' }, { gross_paid_minor: '9007199254740993', refunded_minor: 1 },
+  { gross_paid_minor: 100, refunded_minor: 1, currency: 'ISK' }, { gross_paid_minor: 100, refunded_minor: 1, paid_at: null },
+  { gross_paid_minor: 100, refunded_minor: 1, currency: 'bad-code' },
+])('Å1 does not invent a refund breakdown for incomplete, unsettled or inconsistent amounts %j', fields => {
+  expect(history({ ...paid, ...fields })).not.toMatch(/Debiterat|Återbetalat −|Efter återbetalning|NaN/)
 })
 
 it.each([

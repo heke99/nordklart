@@ -9,11 +9,39 @@ import { stockholmToday } from '@/lib/dates/stockholm'
 export type PurchaseRow = PeriodPurchase & {
   purchase_type: string
   price_excl_vat: number | string | null
+  gross_paid_minor: number | string
+  refunded_minor: number | string
   currency: string
   created_at: string
 }
 
 type Period = { id: string; name: string; period_start: string; period_end: string }
+
+export function minorUnits(amount: number | string) {
+  const value = typeof amount === 'string' && /^\d+$/.test(amount) ? Number(amount) : amount
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+}
+
+const currencies = new Set(Intl.supportedValuesOf('currency'))
+
+function refundSummary(row: PurchaseRow, money: Intl.NumberFormat) {
+  // These are cumulative amounts for this payment. Notifications may repeat
+  // or reverse a credit and do not establish a VAT breakdown for it.
+  const gross = minorUnits(row.gross_paid_minor)
+  const refunded = minorUnits(row.refunded_minor)
+  if (!gross || !refunded || refunded > gross) return null
+  const { currency, maximumFractionDigits } = money.resolvedOptions()
+  if (maximumFractionDigits == null) return null
+  // Stripe represents whole ISK and UGX in hundredths on the wire.
+  const wholeHundredths = currency === 'ISK' || currency === 'UGX'
+  if (wholeHundredths && (gross % 100 !== 0 || refunded % 100 !== 0)) return null
+  const scale = wholeHundredths ? 100 : 10 ** maximumFractionDigits
+  return (
+    <p>
+      Debiterat {money.format(gross / scale)} · Återbetalat {money.format(-refunded / scale)} · Efter återbetalning {money.format((gross - refunded) / scale)}
+    </p>
+  )
+}
 
 function purchaseLabel(row: PurchaseRow, now: number) {
   if (row.status === 'refunded') return 'Återbetald'
@@ -51,9 +79,9 @@ export function PurchaseHistory({ purchases, periods, companyId, companyName, en
           const yearEnd = row.purchase_type === 'year_end'
           const active = activeYearEndPurchase(row, now)
           const paid = row.paid_at && Number.isFinite(Date.parse(row.paid_at)) ? row.paid_at : null
-          const amount = row.price_excl_vat === null ? null : new Intl.NumberFormat('sv-SE', {
-            style: 'currency', currency: row.currency, maximumFractionDigits: 2,
-          }).format(Number(row.price_excl_vat))
+          const currency = row.currency?.toUpperCase()
+          const money = currencies.has(currency) ? new Intl.NumberFormat('sv-SE', { style: 'currency', currency }) : null
+          const amount = row.price_excl_vat === null ? null : money?.format(Number(row.price_excl_vat))
           return (
             <article key={row.id} className="space-y-2 break-words rounded-2xl border bg-background/60 p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -68,6 +96,7 @@ export function PurchaseHistory({ purchases, periods, companyId, companyName, en
                 <p>Det finns ett annat köp för samma räkenskapsår. Kontakta Nordklart för att stämma av betalningen innan du köper på nytt.</p>
               )}
               <p>{paid ? 'Betalt' : 'Skapat'} {stockholmToday(new Date(paid ?? row.created_at))}{amount && ' · ' + amount + ' exkl. moms'}</p>
+              {paid && money && refundSummary(row, money)}
               {yearEnd && active && period && !unavailable && <>
                 <p>{yearEndDescription(entity)}</p>
                 {entity === 'enskild_firma' && <p>{soleTraderScope(period.period_start)}</p>}

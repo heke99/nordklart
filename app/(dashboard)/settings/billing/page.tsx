@@ -2,7 +2,7 @@ import { equivalentAddonCodes, isFeatureAddon } from '@/lib/billing/addon-offer'
 import { bankgiroPurchaseProblem, isBankgiroOffer } from '@/lib/billing/bankgiro-offer'
 import { catalogueVat, isStripeCheckoutConfigured, stripeCataloguePrice } from '@/lib/billing/stripe'
 import { allowsAddonPurchase, validTrialDays } from '@/lib/billing/trial'
-import { PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
+import { minorUnits, PurchaseHistory, type PurchaseRow } from '@/components/billing/PurchaseHistory'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { purchaseFramework, purchaseSnapshot } from '@/lib/billing/year-end-purchase'
 import { redirect } from 'next/navigation'
@@ -89,6 +89,18 @@ const grantLabel = (grantType: string) => {
   return 'Särskild åtkomst'
 }
 
+function invoiceLabel(invoice: StripeInvoiceRow) {
+  if (invoice.status === 'draft') return 'Utkast'
+  const labels: Record<string, string> = {
+    open: 'Öppen',
+    paid: 'Betald',
+    void: 'Makulerad',
+    uncollectible: 'Osäker fordran',
+  }
+  const status = invoice.status && Object.hasOwn(labels, invoice.status) ? labels[invoice.status] : 'Status okänd'
+  return invoice.invoice_date ? `${status} · Fakturadatum ${date(invoice.invoice_date)}` : status
+}
+
 // billing_events mixes earlier internal names, normalized subscription
 // and invoice statuses and original provider events. A notification in this
 // timeline does not determine the current refund balance or access rights.
@@ -136,11 +148,6 @@ type CheckoutReturn = {
 }
 
 const uncertainPayment = 'Betalningsstatus kunde inte kontrolleras. Ladda om sidan innan du betalar igen.'
-
-function minorUnits(amount: number | string) {
-  const value = typeof amount === 'string' && /^\d+$/.test(amount) ? Number(amount) : amount
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
-}
 
 // An old cancellation tab can outlive a successful retry on the same link.
 // Report only this checkout's latest settlement, never infer current access.
@@ -231,7 +238,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       .or('expires_at.is.null,expires_at.gt.now')
       .order('created_at', { ascending: false })
       .limit(20),
-    supabase.from('one_time_purchases').select('id,paid_at,purchase_type,status,access_starts_at,access_expires_at,permanent_access,access_revoked_at,revocation_reason,price_excl_vat,currency,fiscal_period_id,created_at', { count: 'exact' }).eq('company_id', companyId).order('created_at', { ascending: false }),
+    supabase.from('one_time_purchases').select('id,paid_at,purchase_type,status,access_starts_at,access_expires_at,permanent_access,access_revoked_at,revocation_reason,price_excl_vat,gross_paid_minor,refunded_minor,currency,fiscal_period_id,created_at', { count: 'exact' }).eq('company_id', companyId).order('created_at', { ascending: false }),
     supabase.from('fiscal_periods')
       .select('id,name,period_start,period_end,arsredovisning_narratives(report_framework)')
       .eq('company_id', companyId).eq('arsredovisning_narratives.company_id', companyId)
@@ -549,7 +556,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Bankgiro och Autogiro</h2></div><div className="mt-4 rounded-2xl border bg-background/60 p-4"><p className="font-medium">{bankgiro ? `Ansökan: ${statusLabel(bankgiro.status)}` : 'Ingen ansökan ännu'}</p><p className="mt-1 text-sm text-muted-foreground">{bankgiro ? `Underlag: ${statusLabel(bankgiro.documents_status)} · Aktivering: ${statusLabel(bankgiro.provider_setup_status)}` : 'Bankgiro är ett separat tillägg. Bokföringsplanen aktiverar inte Bankgiro automatiskt.'}</p><Button className="mt-4" asChild variant="secondary"><Link href="/payments/bankgiro">Visa Bankgiro</Link></Button></div></section>
       </div>
 
-      <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Fakturor och moms</h2></div><div className="mt-4 space-y-3">{invoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background/60 p-4"><div><p className="font-medium">{invoice.status === 'draft' ? 'Utkast' : `Fakturadatum ${date(invoice.invoice_date)}`}</p><p className="mt-1 text-xs text-muted-foreground">Exkl. moms {invoice.amount_excl_vat === null ? '–' : money(invoice.amount_excl_vat, invoice.currency)} · Moms {invoice.tax_amount === null ? '–' : money(invoice.tax_amount, invoice.currency)} · Inkl. moms {invoice.amount_incl_vat === null ? '–' : money(invoice.amount_incl_vat, invoice.currency)}</p></div><div className="flex gap-2">{invoice.hosted_invoice_url ? <Button size="sm" variant="outline" asChild><a href={invoice.hosted_invoice_url} target="_blank" rel="noreferrer">Visa</a></Button> : null}{invoice.invoice_pdf_url ? <Button size="sm" variant="outline" asChild><a href={invoice.invoice_pdf_url} target="_blank" rel="noreferrer">PDF</a></Button> : null}</div></div>)}{invoicesRes.error ? <p role="alert">Fakturorna kunde inte hämtas. Ladda om sidan.</p> : invoices.length === 0 ? <p className="text-sm text-muted-foreground">Inga fakturor ännu.</p> : null}</div></section>
+      <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Fakturor och moms</h2></div><div className="mt-4 space-y-3">{invoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background/60 p-4"><div><p className="font-medium">{invoiceLabel(invoice)}</p><p className="mt-1 text-xs text-muted-foreground">Exkl. moms {invoice.amount_excl_vat === null ? '–' : money(invoice.amount_excl_vat, invoice.currency)} · Moms {invoice.tax_amount === null ? '–' : money(invoice.tax_amount, invoice.currency)} · Inkl. moms {invoice.amount_incl_vat === null ? '–' : money(invoice.amount_incl_vat, invoice.currency)}</p></div><div className="flex gap-2">{invoice.hosted_invoice_url ? <Button size="sm" variant="outline" asChild><a href={invoice.hosted_invoice_url} target="_blank" rel="noreferrer">Visa</a></Button> : null}{invoice.invoice_pdf_url ? <Button size="sm" variant="outline" asChild><a href={invoice.invoice_pdf_url} target="_blank" rel="noreferrer">PDF</a></Button> : null}</div></div>)}{invoicesRes.error ? <p role="alert">Fakturorna kunde inte hämtas. Ladda om sidan.</p> : invoices.length === 0 ? <p className="text-sm text-muted-foreground">Inga fakturor ännu.</p> : null}</div></section>
 
       <section className="rounded-3xl border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-2">
