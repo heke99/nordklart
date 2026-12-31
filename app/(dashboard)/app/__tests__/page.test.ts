@@ -15,7 +15,7 @@ vi.mock('@/lib/sandbox/ensure-agent', () => ({ ensureSandboxAgentProfile: vi.fn(
 
 afterEach(() => vi.useRealTimers())
 
-function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums-error' = 'normal',
+function setup(mode: 'normal' | 'first-month' | 'empty-month' | 'credit-month' | 'empty' | 'period-error' | 'sums-error' = 'normal',
   posted: 'none' | 'many' | 'error' = 'none', presence: string | null = null) {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-03-31T22:30:00Z')) // April 1 in Stockholm
@@ -46,6 +46,9 @@ function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums
           if (presence !== table) return Response.json([], { headers: { 'Content-Range': '*/0' } })
           return Response.json([{ company_id: 'company' }], { headers: { 'Content-Range': '0-0/100000' } })
         }
+        if (table === 'invoices' && url.searchParams.has('document_type')) {
+          return Response.json([], { headers: { 'Content-Range': '*/0' } })
+        }
         if (table === 'journal_entries') {
           const prefer = new Headers(init?.headers).get('prefer') ?? ''
           activityReads.push({ ...Object.fromEntries(url.searchParams), count: prefer.includes('count='), method: init?.method })
@@ -64,6 +67,10 @@ function setup(mode: 'normal' | 'first-month' | 'empty' | 'period-error' | 'sums
           windows.push(args)
           if (mode === 'sums-error') return Response.json({ message: 'sums' }, { status: 400 })
           const month = args.p_from_date === '2026-04-01' || mode === 'first-month'
+          if (month && mode === 'empty-month') return Response.json([], { headers: { 'Content-Range': '*/0' } })
+          if (month && mode === 'credit-month') return Response.json([
+            { account_number: '5010', debit: 0, credit: 28.75 },
+          ], { headers: { 'Content-Range': '0-0/1' } })
           return Response.json([
             { account_number: '3001', debit: 0, credit: month ? 100 : 850 },
             { account_number: '5010', debit: 40.25, credit: 0 },
@@ -103,7 +110,12 @@ it('F70 starts independent reads before the fiscal period returns and completes 
   db.settingsReady()
   const { props: { summary } } = await rendering
   expect(early).toEqual(expect.arrayContaining(['fiscal_periods', 'customers', 'bank_connections', 'deadlines']))
-  expect(reports).toHaveLength(3)
+  // Only YTD and MTD. No roll-forward of prior months into an unused opening balance.
+  expect(reports).toHaveLength(2)
+  expect(reports).toContainEqual(expect.objectContaining({
+    p_company_id: 'company', p_fiscal_period_id: 'period', p_exclude_entry_id: 'opening',
+    p_from_date: null, p_to_date: '2026-04-01',
+  }))
   expect(reports).toContainEqual(expect.objectContaining({
     p_company_id: 'company', p_fiscal_period_id: 'period', p_exclude_entry_id: 'opening',
     p_from_date: '2026-04-01', p_to_date: '2026-04-01',
@@ -113,6 +125,26 @@ it('F70 starts independent reads before the fiscal period returns and completes 
     ytd: { income: 850, expenses: 39, net: 811 },
     mtd: { income: 100, expenses: 39, net: 61 },
   })
+})
+
+it('F70 does not carry earlier balances into an empty month or load a second chart', async () => {
+  const db = setup('empty-month')
+  db.periodReady()
+  db.settingsReady()
+  const { props: { summary } } = await DashboardPage()
+  expect(summary.ytd).toEqual({ income: 850, expenses: 39, net: 811 })
+  expect(summary.mtd).toEqual({ income: 0, expenses: 0, net: 0 })
+  expect(summary.dataErrors).toEqual({})
+  expect(db.windows).toHaveLength(2)
+  expect(db.reads.filter(name => name === 'chart_of_accounts')).toHaveLength(1)
+})
+
+it('F70 preserves a real credit to expenses when normalizing zero', async () => {
+  const db = setup('credit-month')
+  db.periodReady()
+  db.settingsReady()
+  const { props: { summary } } = await DashboardPage()
+  expect(summary.mtd).toEqual({ income: 0, expenses: -28.75, net: 28.75 })
 })
 
 it('F17 reads one report when the month and fiscal year have the same window', async () => {

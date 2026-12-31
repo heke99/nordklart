@@ -148,22 +148,31 @@ export default async function DashboardLayout({
     )
   }
 
+  // The directory can span several pages. Start it with the company check
+  // but don't hold up the verified company's menu. Observe early failures
+  // even when an access error prevents us from rendering the directory.
+  const directory = Promise.allSettled([dashboardCompanies(supabase)])
+  async function readDirectory() {
+    const [result] = await directory
+    if (result.status === 'rejected') throw result.reason
+    return result.value
+  }
+
   // Resolve company access centrally. Agency staff and platform admins are
   // legitimate company contexts even when they do not have a direct
   // company_members row.
   const [
     { data: companyRow },
     activeAccess,
-    accessibleCompanies,
     routeMembership,
   ] = await Promise.all([
     supabase.from('companies').select('*').eq('id', companyId).single(),
     access ?? resolveCompanyAccess(supabase, companyId),
-    dashboardCompanies(supabase),
     isAgencyRoute ? readAgency() : null,
   ])
 
   if (!companyRow || !activeAccess) {
+    const accessibleCompanies = await readDirectory()
     const companyContextValue = {
       company: null,
       role: null,
@@ -240,6 +249,7 @@ export default async function DashboardLayout({
     { data: platformRole },
     { data: agencyMembership },
     menuAccess,
+    accessibleCompanies,
   ] = await Promise.all([
     dashboardSettings(supabase, companyId),
     // Shared worklist predicates (lib/worklist) — the badge must show the
@@ -259,6 +269,7 @@ export default async function DashboardLayout({
     // Both agency pages and the destination after a client switch need
     // the company menu. Access is verified above, independently of settings.
     routeMembership?.data || pathname === '/app' ? loadMenuAccess() : null,
+    readDirectory(),
   ])
 
   const isSandbox = settings?.is_sandbox === true

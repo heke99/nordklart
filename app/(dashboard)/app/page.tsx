@@ -216,9 +216,11 @@ function resultTotals(report: ResultReport) {
         .filter(group => classes.includes(group.class))
         .map(group => group.subtotal_current),
     )
+  const expenses = roundOre(-sumClasses([4, 5, 6, 7, 8]))
   return {
     income: sumClasses([3]),
-    expenses: roundOre(-sumClasses([4, 5, 6, 7, 8])),
+    // Reversing the sign on an empty period would display −0 kr.
+    expenses: expenses === 0 ? 0 : expenses,
     net: report.net_result_current,
   }
 }

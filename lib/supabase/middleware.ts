@@ -209,9 +209,8 @@ export async function updateSession(request: NextRequest) {
   // Resolved once per request: the MFA gate and the company context below both
   // need it, and each resolution is two round trips.
   const cookieCompanyId = request.cookies.get('nordklart-company-id')?.value
-  const switchPath = (pathname === '/agency/clients/switch' && request.method === 'POST')
-    || (pathname === '/app' && request.method === 'GET')
-  const hint = switchPath && cookieCompanyId &&
+  const selectingCompany = pathname === '/agency/clients/switch' && request.method === 'POST'
+  const hint = pathname === '/app' && request.method === 'GET' && cookieCompanyId &&
     /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(cookieCompanyId) ? cookieCompanyId : undefined
   let resolvedCompany: Awaited<ReturnType<typeof resolveCompanyForMiddleware>> | null = null
   const getResolvedCompany = async () =>
@@ -237,14 +236,13 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(new URL('/mfa/verify', request.url))
     }
 
-    // MFA required but user has no factor enrolled yet → force enrollment
-    // Skip for users with no companies (still setting up)
-    const selection = await getResolvedCompany()
-    if (!selection) return companyUnavailable()
-    const companyIdForMfa = selection.companyId
+    // An explicit switch always requires a factor when MFA is enforced.
+    // Only ordinary pages can qualify for the first-company onboarding exception.
+    const selection = selectingCompany ? null : await getResolvedCompany()
+    if (!selectingCompany && !selection) return companyUnavailable()
     // Agency staff without a client company still hold access to client data
     // through the agency view, so they are not "still setting up".
-    const needsFactor = companyIdForMfa
+    const needsFactor = (selectingCompany || selection?.companyId)
       ? true
       : Boolean((await supabase
           .from('agency_members')
@@ -301,6 +299,12 @@ export async function updateSession(request: NextRequest) {
   // Forward the pathname so server layouts can branch on it (e.g. render a
   // no-company shell for /settings/account).
   supabaseResponse.headers.set('x-pathname', pathname)
+
+  // The switch handler authenticates the user, checks the requested company
+  // and sets its cookie only after saving. Resolving the outgoing company
+  // here could write a fallback or emit an old cookie even on a failed switch.
+  // The destination request will load the confirmed selection and locale.
+  if (selectingCompany) return supabaseResponse
 
   // Company context resolution
   const selection = await getResolvedCompany()

@@ -6,6 +6,14 @@ import { YEAR_END_CLOSING_SOURCE_TYPES } from './period-account-nets'
 import { getOpeningBalances } from './opening-balances'
 import type { TrialBalanceRow } from '@/types'
 
+// Only used by the dashboard's bounded P&L movement reports. Opening
+// amounts cannot contribute to period_credit - period_debit. Keep the
+// voucher exclusion and fail if the period vanished during the read.
+export const readOpeningForResultKpis: typeof getOpeningBalances = async (_db, _company, period) => {
+  if (!period) throw new Error('Räkenskapsåret kunde inte läsas.')
+  return { balances: new Map(), obEntryId: period.opening_balance_entry_id }
+}
+
 /**
  * Generate trial balance (Saldobalans) for a fiscal period or a date range
  * inside one.
@@ -69,8 +77,11 @@ export async function generateTrialBalance(
   // "opening" of that window must include all activity since the period
   // started. We additively fold those lines into openingBalances so the
   // downstream IB/period split stays correct without changing call sites.
+  // The dashboard's movement-only reader deliberately omits opening
+  // balances. Fetching earlier months to rebuild them is unnecessary.
   if (
     options?.fromDate &&
+    options.readOpening !== readOpeningForResultKpis &&
     period?.period_start &&
     options.fromDate > period.period_start
   ) {

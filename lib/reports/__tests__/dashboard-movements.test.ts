@@ -30,10 +30,16 @@ it.each([null, 'opening-voucher'])('preserves formal monthly and annual results 
   for (const fromDate of ['2026-02-01', undefined]) {
     const window = { fromDate, toDate:'2026-02-28' }
     const full = await generateResultatrapport(db,'c','p',window)
+    // The full report still computes opening balances for sub-periods.
+    expect(rpc.mock.calls.filter(([name]) => name === 'account_period_sums')).toHaveLength(fromDate ? 2 : 1)
     rpc.mockClear()
     const kpi = await generateResultatrapport(db,'c','p',{ ...window, readOpening:readOpeningForResultKpis })
     expect(kpi).toEqual(full)
     expect(kpi.net_result_current).toBe(fromDate ? 151.25 : 901.25)
-    expect(rpc.mock.calls.every(([name]) => name === 'account_period_sums')).toBe(true)
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('account_period_sums', expect.objectContaining({
+      p_from_date: fromDate ?? null, p_to_date: '2026-02-28',
+      p_exclude_entry_id: opening, p_exclude_source_types: expect.arrayContaining(['year_end', 'year_end_closing']),
+    }), expect.anything())
+    rpc.mockClear()
   }
 })

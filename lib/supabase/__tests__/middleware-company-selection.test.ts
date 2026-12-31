@@ -112,7 +112,22 @@ function withHint(path = '/app', hint = previous) {
   }))
 }
 
-it.each(['/app', '/agency/clients/switch'])('F70 overlaps matching company reads on %s', async path => {
+it.each(['matching', 'revoked', 'missing', 'unavailable'])(
+  'F70 never writes a default or a stale cookie before an explicit switch (%s)', async mode => {
+    read.mockResolvedValue(mode === 'unavailable' ? { error: { code: '57014' } } :
+      { data: mode === 'missing' ? null : { active_company_id: previous } })
+    if (mode === 'matching') rpc.mockResolvedValue({ data: [{ can_read: true }] })
+    const response = await withHint('/agency/clients/switch')
+    expect(response.status).toBe(200)
+    expect(response.cookies.has('nordklart-company-id')).toBe(false)
+    expect(read).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
+    expect(upsert).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  },
+)
+
+it.each(['/app'])('F70 overlaps matching company reads on %s', async path => {
   const started = Promise.withResolvers<void>()
   const pending = Promise.withResolvers<{ data: { active_company_id: string } }>()
   read.mockImplementationOnce(() => { started.resolve(); return pending.promise })

@@ -211,3 +211,24 @@ it.each(['/agency/clients', '/app'])('F17/F70 does not load products or counters
   expect(mocks.from).not.toHaveBeenCalledWith('one_time_purchases')
   expect(mocks.transactions).not.toHaveBeenCalled()
 })
+
+it.each(['/app', '/agency/clients'])('F70 starts the verified menu before a slow directory on %s', async pathname => {
+  mocks.pathname = pathname
+  const started = Promise.withResolvers<void>()
+  const directory = Promise.withResolvers<never[]>()
+  mocks.directory.mockImplementationOnce(() => { started.resolve(); return directory.promise })
+  const rendering = layout()
+  await started.promise
+  await new Promise(resolve => setImmediate(resolve))
+  const menuStarted = mocks.catalog.mock.calls.length
+  directory.resolve([])
+  renderToStaticMarkup(await rendering)
+  expect(menuStarted).toBe(1)
+  expect(mocks.directory).toHaveBeenCalledTimes(1)
+})
+
+it('F70 propagates a failed company directory instead of rendering a partial menu', async () => {
+  mocks.pathname = '/app'
+  mocks.directory.mockRejectedValueOnce(new Error('directory unavailable'))
+  await expect(layout()).rejects.toThrow('directory unavailable')
+})
