@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { canManageCompanyBilling } from '@/lib/billing/access'
 import { createStripePortalSession, isStripeConfigured, StripeRequestError } from '@/lib/billing/stripe'
 import { getActiveCompanyId } from '@/lib/company/context'
@@ -26,7 +27,14 @@ export async function POST(request: Request) {
   const { supabase, user } = auth
   if (!isStripeConfigured()) return NextResponse.json({ error: 'Betalningsportalen är inte konfigurerad.' }, { status: 503 })
 
+  const payload = z.object({ companyId: z.string().uuid() }).safeParse(await request.json().catch(() => null))
+  if (!payload.success) {
+    return NextResponse.json({ error: 'Ladda om sidan och kontrollera valt företag innan du fortsätter.' }, { status: 422 })
+  }
   const companyId = await getActiveCompanyId(supabase, user.id)
+  if (companyId && payload.data.companyId !== companyId) {
+    return NextResponse.json({ error: 'Du har bytt aktivt företag. Ladda om sidan och kontrollera företaget innan du fortsätter.' }, { status: 409 })
+  }
   if (!companyId || !await canManageCompanyBilling(supabase, user.id, companyId)) {
     return NextResponse.json({ error: 'Endast företagets ägare eller administratör kan hantera abonnemang.' }, { status: 403 })
   }

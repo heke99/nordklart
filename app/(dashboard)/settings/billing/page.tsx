@@ -6,6 +6,7 @@ import { PurchaseHistory, type PurchaseRow } from '@/components/billing/Purchase
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { purchaseFramework, purchaseSnapshot } from '@/lib/billing/year-end-purchase'
 import { redirect } from 'next/navigation'
+import { z } from 'zod'
 import { CheckCircle2, CircleAlert, ReceiptText } from 'lucide-react'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getActiveCompanyId } from '@/lib/company/context'
@@ -111,6 +112,8 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   if (!companyId) redirect('/onboarding')
   const canManageBilling = await canManageCompanyBilling(supabase, user.id, companyId)
   const query = await searchParams
+  const checkoutReturn = query.checkout === 'success' || query.checkout === 'cancelled'
+  const checkoutId = checkoutReturn ? z.string().uuid().safeParse(query.checkout_id).data : null
   const requestedFeatureCode = typeof query.feature === 'string' && /^[a-z0-9_.-]{1,120}$/i.test(query.feature)
     ? query.feature
     : null
@@ -133,6 +136,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     yearEndAccess,
     bankgiroAccess,
     reviewRes,
+    returnedCheckout,
   ] = await Promise.all([
     supabase.from('company_subscriptions')
       .select('id,plan_version_id,status,starts_at,current_period_end,trial_ends_at,grace_ends_at,external_provider,cancel_at_period_end')
@@ -174,6 +178,9 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     checkFeatureAccess(supabase, companyId, NORDKLART_FEATURES.bankgiroOperations),
     canManageBilling ? supabase.from('billing_checkout_sessions').select('id')
       .eq('company_id', companyId).eq('base_replacement_review', true).limit(1) : null,
+    // A return URL alone establishes neither the active company nor payment.
+    canManageBilling && checkoutId ? supabase.from('billing_checkout_sessions').select('id')
+      .eq('company_id', companyId).eq('id', checkoutId).maybeSingle() : null,
   ])
 
   const activeSubscription = (subscriptionsRes.data?.[0] ?? null) as SubscriptionRow | null
@@ -344,6 +351,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       .from('signup_drafts')
       .select('selected_plan_version_id')
       .eq('claimed_by_user_id', user.id)
+      .eq('provisioned_company_id', companyId)
       .not('selected_plan_version_id', 'is', null)
       .order('updated_at', { ascending: false })
       .limit(1)
@@ -364,8 +372,12 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
         <div role="alert" className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">
           Betalningsstatus kunde inte kontrolleras. Ladda om sidan innan du betalar igen.
         </div>
-      ) : query.checkout === 'success' ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">Tack. Tjänsten aktiveras när beställningen har bekräftats. Om du har en provperiod ser du villkoren i din beställning.</div> : null}
-      {query.checkout === 'cancelled' ? <div className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">Du lämnade betalningen. Välj samma tjänst och eventuellt räkenskapsår igen för att kontrollera om betalningen kan återupptas.</div> : null}
+      ) : checkoutReturn && (returnedCheckout?.error || !returnedCheckout?.data) ? (
+        <div role="alert" className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">
+          Betalningen kunde inte kopplas till det aktiva företaget. Kontrollera företaget och betalningsstatus innan du försöker igen.
+        </div>
+      ) : query.checkout === 'success' ? <div className="rounded-2xl border border-success/30 bg-success/10 px-5 py-4 text-sm text-success">Tack. Tjänsten aktiveras när beställningen har bekräftats. Om du har en provperiod ser du villkoren i din beställning.</div>
+        : query.checkout === 'cancelled' ? <div className="rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4 text-sm text-warning-foreground">Du lämnade betalningen. Välj samma tjänst och eventuellt räkenskapsår igen för att kontrollera om betalningen kan återupptas.</div> : null}
 
       <section className="rounded-[1.75rem] border bg-card p-6 shadow-sm md:p-8">
         <p className="text-sm font-medium text-primary">Plan och tjänster</p>
@@ -417,7 +429,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
           <Link className="ml-2 underline" href="/payments/bankgiro">Visa Bankgiro</Link>}
       </div>}
 
-      {canManageBilling ? <BillingActions key={companyId} companyEntity={companyRow?.entity_type} companyFramework={companyRow?.accounting_framework} plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || unavailable} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end, reportFramework: purchaseFramework(period.arsredovisning_narratives, companyRow?.accounting_framework) }))} cancelAtPeriodEnd={activeSubscription?.cancel_at_period_end} hasActiveBaseSubscription={activeBase} canOrderAddon={canOrderAddon} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequestsUnavailable={Boolean(changeRequestsRes.error)} changeRequests={changeRequests.filter(request => request.subscription_id === activeSubscription?.id).map(request => {
+      {canManageBilling ? <BillingActions key={companyId} companyId={companyId} companyEntity={companyRow?.entity_type} companyFramework={companyRow?.accounting_framework} plans={purchasablePlans} yearEndIncluded={yearEndAccess.allowed} yearEndUnavailable={yearEndAccess.reason === 'database_error' || unavailable} fiscalPeriods={periods.map((period) => ({ id: period.id, name: period.name, periodStart: period.period_start, periodEnd: period.period_end, reportFramework: purchaseFramework(period.arsredovisning_narratives, companyRow?.accounting_framework) }))} cancelAtPeriodEnd={activeSubscription?.cancel_at_period_end} hasActiveBaseSubscription={activeBase} canOrderAddon={canOrderAddon} hasBaseCommercialAccess={hasBaseCommercialAccess} hasComplimentaryFullAccess={hasComplimentaryFullAccess} hasStripeCustomer={Boolean(profileRes.data?.stripe_customer_id)} activeSubscriptionId={activeSubscription?.id ?? null} activePlanVersionId={activeSubscription?.plan_version_id ?? null} preselectedPlanVersionId={preselectedPlanVersionId} requestedFeatureName={requestedFeatureName} changeRequestsUnavailable={Boolean(changeRequestsRes.error)} changeRequests={changeRequests.filter(request => request.subscription_id === activeSubscription?.id).map(request => {
         const version = request.target_plan_version_id ? versionById.get(request.target_plan_version_id) : null
         const plan = version ? planById.get(version.plan_id) : null
         return {

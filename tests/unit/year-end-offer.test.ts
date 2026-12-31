@@ -13,6 +13,7 @@ vi.mock('@/components/marketing/MarketingInfoPage', () => ({
 
 function offer(props: Partial<ComponentProps<typeof BillingActions>>) {
   return renderToStaticMarkup(createElement(BillingActions, {
+    companyId: 'company',
     plans: [{id:'p', name:'Bokslut', description:null, productCode:'year_end', planCode:'year_end_one_time',
       price:2495, currency:'SEK', stripeReady:true, productType:'one_time', billingInterval:'one_time'}],
     fiscalPeriods:[], hasActiveBaseSubscription:false, hasBaseCommercialAccess:false, hasStripeCustomer:false,

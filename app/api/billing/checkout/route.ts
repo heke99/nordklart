@@ -20,6 +20,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const CheckoutRequest = z.object({
+  companyId: z.string().uuid(),
   planVersionId: z.string().uuid(),
   externalCompletion: z.literal(true).optional(),
   frameworkAssessment: FrameworkAssessmentSchema.optional(),
@@ -98,10 +99,15 @@ export async function POST(request: Request) {
   if (!isStripeConfigured()) return jsonError('Betalning är inte konfigurerad ännu. Kontakta Nordklart.', 503)
 
   const parsed = CheckoutRequest.safeParse(await request.json().catch(() => ({})))
-  if (!parsed.success) return jsonError('Kontrollera vald plan och försök igen.', 422)
+  if (!parsed.success) return jsonError('Kontrollera valt företag och vald plan. Ladda om sidan och försök igen.', 422)
 
   const companyId = await getActiveCompanyId(supabase, user.id)
   if (!companyId) return jsonError('Välj ett företag innan du startar betalning.', 409)
+  // The same owner can switch active company on another device. The
+  // submitted id is a precondition, never a way to select the billing target.
+  if (parsed.data.companyId !== companyId) {
+    return jsonError('Du har bytt aktivt företag. Ladda om sidan och kontrollera företaget innan du fortsätter.', 409)
+  }
   if (!await canManageCompanyBilling(supabase, user.id, companyId)) {
     return jsonError('Endast företagets ägare eller administratör kan hantera abonnemang.', 403)
   }
@@ -660,7 +666,7 @@ export async function POST(request: Request) {
       priceId: version.stripe_price_id,
       currency: version.currency,
       mode: checkoutKind === 'one_time' ? 'payment' : 'subscription',
-      successUrl: `${origin}/settings/billing?checkout=success`,
+      successUrl: `${origin}/settings/billing?checkout=success&checkout_id=${checkoutId}`,
       // A browser return does not establish that the payment expired.
       cancelUrl: `${origin}/settings/billing?checkout=cancelled&checkout_id=${checkoutId}`,
       clientReferenceId: checkoutId,

@@ -42,7 +42,7 @@ const bundle = await build({
     const root=createRoot(document.getElementById('host'))
     const {view,periods}=window.opts
     if(view==='overview') Overview().then(ui=>root.render(ui))
-    else if(view==='billing') root.render(<BillingActions plans={[{id:'p',name:'Bokslut',productType:'one_time',productCode:'year_end',planCode:'year_end_one_time',billingInterval:'one_time',price:2495,currency:'SEK',stripeReady:true}]} fiscalPeriods={periods.map(p=>({id:p.id,name:p.name,periodStart:p.period_start,periodEnd:p.period_end}))} hasActiveBaseSubscription={false} hasBaseCommercialAccess={false} hasStripeCustomer={true} changeRequests={[]} />)
+    else if(view==='billing') root.render(<BillingActions companyId="company" plans={[{id:'p',name:'Bokslut',productType:'one_time',productCode:'year_end',planCode:'year_end_one_time',billingInterval:'one_time',price:2495,currency:'SEK',stripeReady:true}]} fiscalPeriods={periods.map(p=>({id:p.id,name:p.name,periodStart:p.period_start,periodEnd:p.period_end}))} hasActiveBaseSubscription={false} hasBaseCommercialAccess={false} hasStripeCustomer={true} changeRequests={[]} />)
     else root.render(<Wizard/>)
   `},
   plugins:[{name:'synthetic',setup(b){

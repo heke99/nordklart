@@ -19,6 +19,7 @@ import { isPurchaseActive } from '@/lib/year-end/period-access'
 vi.mock('server-only', () => ({}))
 function card(subscriber:boolean, purchased:boolean, periods=true,ready=true) {
   const html = renderToStaticMarkup(React.createElement(BillingActions,{
+    companyId:COMPANY_ID,
     plans:[{id:VERSION_ID,name:'Bokslut',description:null,productType:'one_time',productCode:'year_end',planCode:'year_end_one_time',billingInterval:'one_time',price:2495,currency:'SEK',stripeReady:ready}],
     fiscalPeriods: periods ? [{id:PERIOD_ID,name:'2025',periodStart:'2025-01-01',periodEnd:'2025-12-31'}] : [],
     hasActiveBaseSubscription:subscriber,hasBaseCommercialAccess:subscriber,hasStripeCustomer:true,

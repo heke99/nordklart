@@ -264,9 +264,16 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
         if (init?.method === 'GET' && reads.has(path)) return Response.json(reads.get(path))
         throw new Error('Unexpected provider request: ' + path)
       })
-      const start = () => checkout(new Request('http://localhost/api/billing/checkout', {
-        method: 'POST', body: JSON.stringify({ planVersionId: offer.id, ...(single && { fiscalPeriodId, externalCompletion: true }) }),
+      const start = (displayedCompany = companyId) => checkout(new Request('http://localhost/api/billing/checkout', {
+        method: 'POST', body: JSON.stringify({ companyId: displayedCompany, planVersionId: offer.id, ...(single && { fiscalPeriodId, externalCompletion: true }) }),
       }))
+      // A stale tab must not acquire a reservation for the new company.
+      const stale = await start(randomUUID())
+      expect(stale.status).toBe(409)
+      expect((await stale.json()).error).toMatch(/aktivt företag/i)
+      expect(stripeForms).toHaveLength(0)
+      expect((await db.query('select id from billing_checkout_sessions where company_id=$1 and plan_version_id=$2',
+        [companyId, offer.id])).rows).toHaveLength(0)
       if (parent) {
         // An older checkout need not contain metadata.plan_code. It still
         // belongs to the same service through its retired plan version.
@@ -287,6 +294,9 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon) {
       expect(stripeForms).toHaveLength(1)
       const [form] = stripeForms
       const id = form.get('client_reference_id')
+      for (const key of ['success_url', 'cancel_url']) {
+        expect(new URL(form.get(key)!).searchParams.get('checkout_id')).toBe(id)
+      }
       expect(form.get('mode')).toBe(mode)
       expect(form.get('customer')).toBe(customer)
       expect(form.get('currency')).toBe('sek')

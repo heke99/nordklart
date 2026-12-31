@@ -45,6 +45,7 @@ import { annualReportScope, yearEndDescription, soleTraderScope } from '@/lib/bi
 import { assessFramework, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 
 type Props = {
+  companyId: string
   companyEntity?: string | null
   companyFramework?: string | null
   plans: PurchasablePlan[]
@@ -161,7 +162,7 @@ function SubscriptionReview({ periods, companyName, companyFramework }: { compan
   )
 }
 
-export function BillingActions({ companyEntity, companyFramework, plans, fiscalPeriods, hasActiveBaseSubscription, canOrderAddon = hasActiveBaseSubscription, cancelAtPeriodEnd = false, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, changeRequestsUnavailable, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [], yearEndReservedPeriodIds = [] }: Props) {
+export function BillingActions({ companyId, companyEntity, companyFramework, plans, fiscalPeriods, hasActiveBaseSubscription, canOrderAddon = hasActiveBaseSubscription, cancelAtPeriodEnd = false, hasBaseCommercialAccess, hasComplimentaryFullAccess = false, hasStripeCustomer, activeSubscriptionId, activePlanVersionId, preselectedPlanVersionId = null, requestedFeatureName = null, changeRequests, changeRequestsUnavailable, companyName = null, yearEndIncluded = false, yearEndUnavailable = false, yearEndPurchasedPeriodIds = [], yearEndReservedPeriodIds = [] }: Props) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -204,7 +205,7 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   const openCheckout = (planVersionId: string, fiscalPeriodId?: string) => {
     setError(null); setNotice(null)
     startTransition(async () => {
-      const response = await fetch('/api/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planVersionId,
+      const response = await fetch('/api/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ companyId, planVersionId,
         ...(fiscalPeriodId && isAB ? (external ? { externalCompletion: true } : { frameworkAssessment: assessment }) : {}),
         ...(fiscalPeriodId === 'new'
         ? {newFiscalPeriod:{start:yearStart,end:yearEnd,confirmCreation:confirmYear}}
@@ -222,7 +223,13 @@ export function BillingActions({ companyEntity, companyFramework, plans, fiscalP
   const openPortal = () => {
     setError(null); setNotice(null)
     startTransition(async () => {
-      const response = await fetch('/api/billing/portal', { method: 'POST' })
+      const response = await fetch('/api/billing/portal', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ companyId }),
+      }).catch(() => null)
+      if (!response) {
+        setError('Kundportalen kunde inte öppnas. Kontrollera anslutningen och försök igen.')
+        return
+      }
       const body = await response.json().catch(() => ({})) as { url?: string; error?: string }
       if (!response.ok || !body.url) { setError(body.error || 'Kundportalen kunde inte öppnas.'); return }
       window.location.assign(body.url)

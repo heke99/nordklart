@@ -517,9 +517,17 @@ it('Å1 preserves subscription controls when a legacy agreement has an invalid c
   expect(html).toContain('Begär uppsägning')
 })
 
+it('Å1 keeps registration choices with the provisioned company', async () => {
+  for (const provisioned_company_id of ['other', null, 'company']) {
+    await offerFixture('company_start', 799, 14)
+    tables.signup_drafts = [{ claimed_by_user_id: user.id, provisioned_company_id, selected_plan_version_id: target }]
+    expect((await customerView()).includes('vid registreringen')).toBe(provisioned_company_id === 'company')
+  }
+})
+
 it('Å1 links blocked offers to support and does not advertise an unavailable checkout for the signup selection', async () => {
   await offerFixture('company_start', 799, 14)
-  tables.signup_drafts = [{ claimed_by_user_id: user.id, selected_plan_version_id: target }]
+  tables.signup_drafts = [{ claimed_by_user_id: user.id, provisioned_company_id: 'company', selected_plan_version_id: target }]
   tables.platform_plan_versions[1].stripe_price_id = null
   const html = renderToStaticMarkup(await BillingPage({ searchParams: Promise.resolve({}) }))
   expect(html).toContain('href="mailto:hej@nordklart.se"')
@@ -708,10 +716,10 @@ it('Å1 distinguishes a checkout awaiting reconciliation from successful activat
     id: 'event-' + i, company_id: 'company', event_type: 'invoice_paid', created_at: requestedAt,
   }))
   const returned = async () => renderToStaticMarkup(await BillingPage({
-    searchParams: Promise.resolve({ checkout: 'success' }),
+    searchParams: Promise.resolve({ checkout: 'success', checkout_id: target }),
   }))
   tables.billing_checkout_sessions = [
-    { company_id: 'company', base_replacement_review: false },
+    { id: target, company_id: 'company', status: 'open', base_replacement_review: false },
     { company_id: 'other', base_replacement_review: true },
   ]
   expect(await returned()).toContain('Tjänsten aktiveras')
@@ -719,4 +727,19 @@ it('Å1 distinguishes a checkout awaiting reconciliation from successful activat
   expect(await returned()).not.toContain('Tjänsten aktiveras')
   expect(await returned()).toContain('Ett abonnemangsköp behöver stämmas av')
   expect(await customerView()).toContain('Kontakta Nordklart innan du betalar igen')
+})
+
+it.each(['success', 'cancelled'])('Å1 shows a checkout return only for the active company (%s)', async checkout => {
+  const returned = async (checkout_id?: string) => renderToStaticMarkup(await BillingPage({
+    searchParams: Promise.resolve({ checkout, checkout_id }),
+  }))
+  tables.billing_checkout_sessions = [{ id: target, company_id: 'other', status: 'open' }]
+  for (const id of [undefined, 'invalid', target]) {
+    const html = await returned(id)
+    expect(html).toContain('kunde inte kopplas till det aktiva företaget')
+    expect(html).not.toMatch(/Tjänsten aktiveras|Du lämnade betalningen/)
+  }
+  tables.billing_checkout_sessions[0].company_id = 'company'
+  const html = await returned(target)
+  expect(html).toContain(checkout === 'success' ? 'Tjänsten aktiveras' : 'Du lämnade betalningen')
 })
