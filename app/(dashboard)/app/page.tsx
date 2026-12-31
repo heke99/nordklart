@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import DashboardContent from '@/components/dashboard/DashboardContent'
 import { roundOre, sumOre } from '@/lib/money'
 import { dashboardReceivables } from '@/lib/dashboard/receivables'
-import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
+import { dashboardAgentIdentity, resolveDashboardAgentIdentity } from '@/lib/dashboard/agent-identity'
 import { getWorklistCounts, listSuggestedMatches } from '@/lib/worklist'
 import { resolveDashboardWorkspaceState } from '@/lib/dashboard/workspace-state'
 import { generateResultatrapport, readOpeningForResultKpis } from '@/lib/reports/resultatrapport'
@@ -51,7 +51,7 @@ export default async function DashboardPage() {
     { data: sieImportActivity },
     { count: staleUncategorizedCount },
     { data: skatteverketTokenActivity },
-    { data: agentProfile },
+    agentProfile,
     { data: postedActivity },
     worklist,
     suggestedMatches,
@@ -76,7 +76,7 @@ export default async function DashboardPage() {
     // wrong company when a user works across multiple companies. Reads go
     // through the metadata view — the token table itself is service-role only.
     supabase.from('skatteverket_connections_v').select('company_id').eq('company_id', companyId).limit(1),
-    supabase.from('agent_profiles').select('verified_at').eq('company_id', companyId).maybeSingle(),
+    dashboardAgentIdentity(supabase, companyId),
     // Workspace state only needs to know whether any posted entry exists.
     supabase.from('journal_entries').select('id').eq('company_id', companyId).eq('status', 'posted').limit(1),
     // Pending-work counts + suggested matches come from lib/worklist — the
@@ -85,22 +85,10 @@ export default async function DashboardPage() {
     listSuggestedMatches(supabase, companyId, 5),
   ])
 
-  // Sandbox sessions that pre-date the agent_profile seeding step would
-  // otherwise still see the optional "Bygg din bokföringsassistent" hero.
-  // Backfill here so the next render sees a verified profile and treats the
-  // sandbox as fully set up.
-  let effectiveAgentVerified = agentProfile?.verified_at ?? null
-  if (settings?.is_sandbox === true && !effectiveAgentVerified) {
-    await ensureSandboxAgentProfile(supabase, companyId)
-    const { data: refreshed } = await supabase
-      .from('agent_profiles')
-      .select('verified_at')
-      .eq('company_id', companyId)
-      .maybeSingle()
-    effectiveAgentVerified = refreshed?.verified_at ?? null
-  }
-
-  const agentBuilt = Boolean(effectiveAgentVerified)
+  const resolvedAgentIdentity = await resolveDashboardAgentIdentity(
+    supabase, companyId, settings?.is_sandbox === true, agentProfile,
+  )
+  const agentBuilt = Boolean(resolvedAgentIdentity?.verified_at)
 
   // A provisioned company should always land on /app. Bank, SIE,
   // Skatteverket and assistant setup are optional dashboard actions, not

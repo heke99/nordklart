@@ -37,9 +37,33 @@ function makeBuilder() {
 }
 
 function makeClient() {
+  const vouchers: Array<{ id: string, voucher_series?: string, voucher_number?: number }> = []
   return {
     from: vi.fn().mockImplementation((table: string) => {
       const query = makeBuilder()
+      if (table === 'journal_entries') {
+        const queued = query.then
+        let projection = ''
+        let group = vouchers
+        query.select = vi.fn((fields: string) => { projection = fields; return query })
+        query.in = vi.fn((key: string, ids: string[]) => {
+          if (key === 'id') group = group.filter(v => ids.includes(v.id))
+          return query
+        })
+        query.eq = vi.fn((key: string, value: string) => {
+          if (key === 'voucher_series') group = group.filter(v => v.voucher_series === value)
+          return query
+        })
+        query.gte = vi.fn((_: string, n: number) => { group = group.filter(v => v.voucher_number! >= n); return query })
+        query.lte = vi.fn((_: string, n: number) => { group = group.filter(v => v.voucher_number! <= n); return query })
+        query.then = (resolve: (v: unknown) => void) => {
+          if (projection.includes('lines:')) return resolve({ data: group, count: group.length, error: null })
+          return (queued as (cb: (v: { data?: typeof vouchers }) => void) => void)(page => {
+            if (page.data) vouchers.push(...page.data)
+            resolve(page)
+          })
+        }
+      }
       if (table === 'audit_log') query.then = (resolve: (v: unknown) => void) => resolve({ data: [], count: 0 })
       return query
     }),

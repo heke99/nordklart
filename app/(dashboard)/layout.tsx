@@ -20,7 +20,7 @@ import { getExtensionNavItems } from '@/lib/extensions/sectors'
 import { CompanyProvider } from '@/contexts/CompanyContext'
 import { legacyRoleFromEffectiveRole, resolveCompanyAccess } from '@/lib/access/company'
 import { getBranding } from '@/lib/branding/service'
-import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
+import { dashboardAgentIdentity, resolveDashboardAgentIdentity } from '@/lib/dashboard/agent-identity'
 import { countPendingOperations, countUnbookedTransactions } from '@/lib/worklist'
 import { PLATFORM_ROLES } from '@/lib/auth/platform'
 import { checkFeatureAccess, listCompanyFeatureAccess } from '@/lib/platform/entitlements'
@@ -234,7 +234,7 @@ export default async function DashboardLayout({
     settings,
     uncategorizedCount,
     pendingOpsCount,
-    { data: agentProfileIdentity },
+    agentProfileIdentity,
     { data: userProfile },
     { data: platformRole },
     { data: agencyMembership },
@@ -248,11 +248,7 @@ export default async function DashboardLayout({
     countPendingOperations(supabase, companyId),
     // Agent identity — name + avatar — surfaced on the FAB and chat
     // surfaces. Null when no agent_profile exists yet (banner CTA path).
-    supabase
-      .from('agent_profiles')
-      .select('display_name, avatar_id, verified_at')
-      .eq('company_id', companyId)
-      .maybeSingle(),
+    dashboardAgentIdentity(supabase, companyId),
     // The signed-in user's profile — shown in the bottom-left account
     // popover (full_name + initial) so it's clear which user is logged
     // in, distinct from the active company shown at the top.
@@ -323,22 +319,9 @@ export default async function DashboardLayout({
 
   const entityType = companyEntityTypeFromRow(companyId, companyRow.entity_type)
 
-  // Backfill a verified agent_profile for sandbox sessions that pre-date the
-  // seed change. Without this an old anonymous session shows the "Bygg din
-  // bokföringsassistent" CTA in multiple places (dashboard hero and /chat
-  // layout redirect) and the user can still kick off a build
-  // flow that the server now 403s. Best-effort; doesn't block the layout
-  // even if the insert fails.
-  let resolvedAgentIdentity = agentProfileIdentity
-  if (isSandbox && !agentProfileIdentity?.verified_at) {
-    await ensureSandboxAgentProfile(supabase, companyId)
-    const { data: refreshed } = await supabase
-      .from('agent_profiles')
-      .select('display_name, avatar_id, verified_at')
-      .eq('company_id', companyId)
-      .maybeSingle()
-    resolvedAgentIdentity = refreshed ?? agentProfileIdentity
-  }
+  const resolvedAgentIdentity = await resolveDashboardAgentIdentity(
+    supabase, companyId, isSandbox, agentProfileIdentity,
+  )
 
   const canManagePlatform = Boolean(platformRole)
   const canManageAgency = Boolean(agencyMembership)

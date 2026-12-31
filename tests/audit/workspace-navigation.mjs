@@ -33,6 +33,7 @@ try {
     'lib/company/context.ts',
     'lib/company/entity-type.ts',
     'lib/company/switch-channel.ts',
+    'lib/dashboard/agent-identity.ts',
     'lib/logger.ts',
     'lib/supabase/counted-rows.ts',
     'lib/supabase/dashboard-session.ts',

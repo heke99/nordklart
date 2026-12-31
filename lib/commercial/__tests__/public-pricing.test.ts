@@ -1,11 +1,20 @@
 import { expect, it, vi } from 'vitest'
-import { listPublicPricePlans } from '../public-pricing'
+import { getPublicPricePlan, listPublicPricePlans } from '../public-pricing'
 
+const signals: AbortSignal[] = []
 const { read } = vi.hoisted(() => ({ read: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({
   createServiceClient: () => ({
     from: (table: string) => ({
-      select: () => ({ order: () => ({ order: () => read(table) }) }),
+      select: () => ({
+        order: () => ({ order: () => ({ abortSignal: (signal: AbortSignal) => {
+          signals.push(signal)
+          return read(table)
+        } }) }),
+        eq: (field: string, id: string) => ({ abortSignal: (signal: AbortSignal) => ({
+          maybeSingle: () => read(table, field, id, signal),
+        }) }),
+      }),
     }),
   }),
 }))
@@ -41,4 +50,47 @@ it('Å1 never advertises incomplete prices as free, or compares them with valid 
     { ...plan, monthly_price_ex_vat: null }, { ...plan, monthly_price_ex_vat: ' ' }, plan,
   ] })
   expect((await listPublicPricePlans()).map(row => row.monthly_price_ex_vat)).toEqual([0])
+})
+
+it('F09 releases 50 visitors after a stuck read, ignoring a delayed result during recovery', async () => {
+  vi.useFakeTimers()
+  read.mockClear()
+  signals.length = 0
+  const plans = (price: number) => ({ data: [{ monthly_price_ex_vat: price, currency: 'SEK', billing_interval: 'month' }] })
+  let finishOld!: () => void
+  let finishNew!: () => void
+  read.mockReturnValueOnce(new Promise(resolve => { finishOld = () => resolve(plans(100)) }))
+    .mockReturnValueOnce(new Promise(resolve => { finishNew = () => resolve(plans(200)) }))
+  try {
+    const seen: number[] = []
+    const calls = Array.from({ length: 50 }, () => listPublicPricePlans().then(rows => seen.push(rows.length)))
+    await vi.advanceTimersByTimeAsync(3100)
+    expect.soft(seen).toEqual(Array(50).fill(0))
+    expect.soft(signals[0]?.aborted).toBe(true)
+    const fresh = listPublicPricePlans()
+    finishOld()
+    await Promise.all(calls)
+    const concurrent = listPublicPricePlans()
+    finishNew()
+    const result = await Promise.all([fresh, concurrent])
+    expect(result.map(rows => rows[0].monthly_price_ex_vat)).toEqual([200, 200])
+    expect(read).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('Å1 distinguishes unavailable registration prices from unpublished plans and recovers', async () => {
+  vi.useFakeTimers()
+  try {
+    read.mockClear().mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce({ data: null })
+    const stuck = getPublicPricePlan('version')
+    await vi.advanceTimersByTimeAsync(3100)
+    expect(await stuck).toEqual({ ok: false })
+    expect(read).toHaveBeenCalledWith('public_price_plans_v', 'plan_version_id', 'version', expect.any(AbortSignal))
+    expect(read.mock.calls[0][3].aborted).toBe(true)
+    expect(await getPublicPricePlan('version')).toEqual({ ok: true, plan: null })
+  } finally {
+    vi.useRealTimers()
+  }
 })

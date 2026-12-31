@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { afterEach, expect, it, vi } from 'vitest'
 import { userLookupFetch } from '../user-lookup-fetch'
 import { dashboardSession } from '../dashboard-session'
@@ -5,6 +7,11 @@ import { dashboardSession } from '../dashboard-session'
 const getUser = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase/server', () => ({ createClient: () => ({ auth: { getUser } }) }))
 afterEach(() => vi.unstubAllGlobals())
+
+it('F70 shares dashboard reads within the current React server render only', () => {
+  const probe = fileURLToPath(new URL('../../../tests/audit/dashboard-render.mjs', import.meta.url))
+  execFileSync(process.execPath, ['--conditions=react-server', '--import', 'tsx', '--test', probe], { timeout: 20_000 })
+}, 25_000)
 
 const url = 'http://localhost/auth/v1/user'
 const closed = new TypeError('fetch failed', { cause: { code: 'UND_ERR_SOCKET' } })

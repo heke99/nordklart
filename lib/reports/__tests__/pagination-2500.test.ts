@@ -26,6 +26,15 @@ function pagingSupabase(tables: Record<string, unknown[]>, rpcs: Record<string, 
     ]) {
       builder[m] = chain
     }
+    for (const op of ['gte', 'lte']) {
+      builder[op] = (key: string, value: number) => {
+        if (key === 'voucher_number') rows = rows.filter(row => {
+          const n = (row as { voucher_number: number }).voucher_number
+          return op === 'gte' ? n >= value : n <= value
+        })
+        return builder
+      }
+    }
     builder.range = (from: number, to: number) => {
       state.from = from
       state.to = to

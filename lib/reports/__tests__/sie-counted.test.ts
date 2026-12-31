@@ -21,7 +21,11 @@ function cappedClient(tables: Record<string, unknown[]>, explicitOpening = false
           ? { ...period, opening_balance_entry_id: explicitOpening ? 'ob' : null }
           : [])
       }
-      const rows = tables[table] ?? []
+      let rows = tables[table] ?? []
+      if (table === 'journal_entries' && params.has('id')) {
+        const ids = params.get('id')!.slice(4, -1).split(',')
+        rows = rows.filter(row => ids.includes((row as { id: string }).id))
+      }
       const offset = Number(params.get('offset') ?? 0)
       const size = Math.min(Number(params.get('limit') ?? limit), limit)
       const page = rows.slice(offset, offset + size)
@@ -143,9 +147,24 @@ it('exports 351 vouchers even if a gateway serves only 350 at a time', async () 
 
 it('recovers all 352 lines even when the first 350 are balanced', async () => {
   const entry = voucher(1, 352)
-  const client = cappedClient({ journal_entries: [entry], journal_entry_lines: entry.lines })
+  Object.assign(entry.lines[351], { cost_center: 'K', project: 'P', dimensions: { 8: 'Extra' } })
+  const projections = new Map<string, string>()
+  const client = cappedClient({
+    journal_entries: [entry], journal_entry_lines: entry.lines,
+    cost_centers: [{ id: 'cost', code: 'K', name: 'Kontor' }],
+    projects: [{ id: 'project', code: 'P', name: 'Projekt' }],
+  }, false, url => {
+    projections.set(url.pathname.split('/').at(-1)!, url.searchParams.get('select') ?? '')
+    return undefined
+  })
   const sie = await generateSIEExport(client, 'company', options)
+  for (const table of ['journal_entries', 'journal_entry_lines']) {
+    expect(projections.get(table)).not.toContain('*')
+    for (const field of ['cost_center', 'project', 'dimensions']) expect(projections.get(table)).toContain(field)
+  }
+  expect(projections.get('journal_entry_lines')?.split(',')).toContain('id')
   expect(sie.match(/#TRANS /g)?.length).toBe(352)
+  expect(sie).toContain('#TRANS 3001 {1 "K" 6 "P" 8 "Extra"} -1.00')
   expect(sie).toContain('#UB 0 1930 176.00')
 })
 
@@ -166,4 +185,36 @@ it.each([true, false])('keeps all 351 opening balances with explicit voucher = %
   const sie = await generateSIEExport(client, 'company', options)
   expect(sie.match(/#IB /g)?.length).toBe(351)
   expect(sie).toContain('#UB 0 2440 -350.00')
+})
+
+it.each(['id', 'voucher_series', 'voucher_number', 'missing'])('F17 aborts when the detail page changes %s', async field => {
+  const entry = { ...voucher(1), voucher_series: 'A' }
+  const client = cappedClient({ journal_entries: [entry] }, false, url => {
+    const params = url.searchParams
+    if (!params.get('select')?.includes('lines:journal_entry_lines')) return
+    expect(params.get('company_id')).toBe('eq.company')
+    expect(params.get('fiscal_period_id')).toBe('eq.period')
+    expect(params.get('voucher_series')).toBe('eq.A')
+    expect(params.getAll('voucher_number')).toEqual(['gte.1', 'lte.1'])
+    if (field === 'missing') return Response.json([], { headers: { 'Content-Range': '*/0' } })
+    return Response.json([{ ...entry, [field]: field === 'voucher_number' ? 2 : 'B', line_count: [{ count: 2 }] }],
+      { headers: { 'Content-Range': '0-0/1' } })
+  })
+  await expect(generateSIEExport(client, 'company', options)).rejects.toThrow(/ändrades under exporten/)
+})
+
+it('F17 keeps gaps and starts a fresh interval on a series change', async () => {
+  const rows = [1, 3, 5, 6].map((n, i) => ({ ...voucher(n), voucher_series: i < 2 ? 'A' : 'B' }))
+  const ranges: string[][] = []
+  const client = cappedClient({ journal_entries: rows }, false, url => {
+    const q = url.searchParams
+    if (!q.get('select')?.includes('lines:journal_entry_lines')) return
+    const series = q.get('voucher_series')!
+    ranges.push([series, ...q.getAll('voucher_number')])
+    return Response.json(rows.filter(row => 'eq.' + row.voucher_series === series)
+      .map(row => ({ ...row, line_count: [{ count: 2 }] })), { headers: { 'Content-Range': '0-1/2' } })
+  })
+  const sie = await generateSIEExport(client, 'company', options)
+  expect(ranges).toEqual([['eq.A', 'gte.1', 'lte.3'], ['eq.B', 'gte.5', 'lte.6']])
+  expect(sie.match(/^#VER "[AB]" \d+/gm)).toEqual(['#VER "A" 1', '#VER "A" 3', '#VER "B" 5', '#VER "B" 6'])
 })
