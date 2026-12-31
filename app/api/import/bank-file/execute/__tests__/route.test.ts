@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { describe, expect, it, vi, beforeAll, beforeEach } from 'vitest'
 import { createMockRequest, parseJsonResponse } from '@/tests/helpers'
 
 /**
@@ -140,16 +140,16 @@ const supabaseMock = {
   },
 }
 
-async function loadRoute() {
-  const mod = await import('../route')
-  return mod.POST as unknown as (req: Request) => Promise<Response>
-}
-
-// The real hash of FILE_CONTENT (route recomputes and compares).
-async function realHash(): Promise<string> {
+// Resolve the real route after the mock state has been initialized. A cold
+// module import in the first test can time out and consume the next test's
+// mock response when it resumes.
+let POST: (req: Request) => Promise<Response>
+let hash: string
+beforeAll(async () => {
   const { generateFileHash } = await import('@/lib/import/bank-file/parser')
-  return generateFileHash(FILE_CONTENT)
-}
+  hash = await generateFileHash(FILE_CONTENT)
+  POST = (await import('../route')).POST as unknown as typeof POST
+})
 
 const COLUMN_MAPPING = {
   date: 0,
@@ -169,7 +169,6 @@ beforeEach(() => {
 
 describe('POST /api/import/bank-file/execute', () => {
   it('row 501 failing in a 600-row file finalizes as PARTIAL, and a retry only processes the failed row (K04)', async () => {
-    const hash = await realHash()
     state.importRecord = {
       id: 'import-1',
       filename: 'bank.csv',
@@ -207,7 +206,6 @@ describe('POST /api/import/bank-file/execute', () => {
       },
     )
 
-    const POST = await loadRoute()
     const res = await POST(
       createMockRequest('http://test/api/import/bank-file/execute', {
         method: 'POST',
@@ -271,7 +269,6 @@ describe('POST /api/import/bank-file/execute', () => {
   })
 
   it('auto_categorize=false disables automation end-to-end (K01)', async () => {
-    const hash = await realHash()
     state.importRecord = {
       id: 'import-2',
       filename: 'bank.csv',
@@ -293,7 +290,6 @@ describe('POST /api/import/bank-file/execute', () => {
       row_results: [],
     })
 
-    const POST = await loadRoute()
     await POST(
       createMockRequest('http://test/api/import/bank-file/execute', {
         method: 'POST',
@@ -312,7 +308,6 @@ describe('POST /api/import/bank-file/execute', () => {
   })
 
   it('skip_duplicates=false blocks the import when duplicates are found (K02)', async () => {
-    const hash = await realHash()
     state.importRecord = {
       id: 'import-3',
       filename: 'bank.csv',
@@ -341,7 +336,6 @@ describe('POST /api/import/bank-file/execute', () => {
       }),
     )
 
-    const POST = await loadRoute()
     const res = await POST(
       createMockRequest('http://test/api/import/bank-file/execute', {
         method: 'POST',
@@ -360,7 +354,6 @@ describe('POST /api/import/bank-file/execute', () => {
   })
 
   it('rejects a client-supplied hash that does not match the archived original (K03)', async () => {
-    const hash = await realHash()
     const wrongHash = 'a'.repeat(64)
     state.importRecord = {
       id: 'import-4',
@@ -372,7 +365,6 @@ describe('POST /api/import/bank-file/execute', () => {
     }
     void hash
 
-    const POST = await loadRoute()
     const res = await POST(
       createMockRequest('http://test/api/import/bank-file/execute', {
         method: 'POST',
