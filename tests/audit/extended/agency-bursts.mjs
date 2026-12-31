@@ -159,10 +159,10 @@ try {
       async function measure(leg) {
         if (!probe) return
         const result = once(probe, 'message', { signal: AbortSignal.timeout(30000) })
-        probe.postMessage(leg)
+        probe.postMessage({ leg, scheduled: performance.now() })
         const [row] = await result
         console.log(JSON.stringify(row))
-        assert(row.leg === leg && row.health.length === 10 && row.health.every(sample => sample.ok))
+        assert(row.leg === leg && row.health.length === 10 && row.health.every(sample => sample.ok && Number.isFinite(sample.lagMs)))
       }
       try {
         assert(sql(`select active_company_id from user_preferences where user_id='${uuid(owner.id)}'`) === company,
