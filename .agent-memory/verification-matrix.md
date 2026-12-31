@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med a3a063f2
+
+1106 riktade prov i Europe/Stockholm och 1059 i ett överlappande urval i UTC godkända. Lokalt Next-bygge med testmarkör, fem prov av lastmätningen, typkontroll, ESLint på ändrade filer och projektkontroller godkända. 9 PostgreSQL-prov godkända. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-31 — omprov till och med b3d1c54b
 
 1093 riktade prov i Europe/Stockholm och 1046 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. 132 PostgreSQL-prov godkända. Inga skarpa betalningar, inlämningar eller produktionsändringar.

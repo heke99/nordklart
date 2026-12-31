@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med a3a063f2
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. Migrering 600 räknar synlig kundhistorik per byrå i samma fråga som raderna. Tidigare exakt räkning kvar som standard efter 4 800 svar. Den nya frågan sparar SQL-tid men gav längre väntan vid hög last. Externa slutprov kvarstår.
+
 ## 2026-12-31 — omprov till och med b3d1c54b
 
 313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
