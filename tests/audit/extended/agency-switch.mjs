@@ -74,6 +74,14 @@ async function check(browser, width, actor, client, gates, round) {
       assert.deepEqual(labels, names.map(n => 'Öppna ' + n).sort())
       const button = page.getByRole('button', { name: 'Öppna ' + name, exact: true })
       await button.scrollIntoViewIfNeeded()
+      if (index === 0) {
+        const arrow = await button.evaluate(element => {
+          const style = getComputedStyle(element, '::before')
+          return style.content === '""' && style.maskImage.includes('image/svg+xml') &&
+            parseFloat(style.width) > 0 && parseFloat(style.height) > 0
+        })
+        assert(arrow, 'Missing workspace arrow')
+      }
       const returnMs = Math.round(performance.now() - returning)
       if (gates[index]) await gates[index].ready()
       const start = performance.now()
