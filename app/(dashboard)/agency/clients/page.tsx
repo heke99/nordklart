@@ -30,6 +30,30 @@ async function readClients(supabase: SupabaseClient, agencyIds: string[], admini
       countedRows<ClientListRow & { has_overdue_invoice: boolean }>(async ({ from, to }) => {
         const overview = () => supabase.from('agency_client_overview_v')
         const fields = 'agency_id, company_id, company_name, org_number, primary_accountant_name, bank_status, review_items_count, vat_status, year_end_status, next_deadline_at'
+        if (ids.length === 1) {
+          // The total is per agency, before pagination. Multiple agencies
+          // still use the exact count across the whole batch below.
+          const page = await supabase.from('agency_active_directory_v')
+            .select(`${fields}, has_overdue_invoice, agency_total`)
+            .eq('agency_id', ids[0])
+            .order('company_name').order('agency_id').order('company_id').range(from, to)
+          if (!page.error) {
+            const rows = page.data
+            const total = rows?.length === 0 && from === 0 ? 0 : rows?.[0]?.agency_total
+            if (!Array.isArray(rows) || !Number.isSafeInteger(total) ||
+                rows.some(row => row.agency_total !== total || row.agency_id !== ids[0])) {
+              throw new Error('Kundlistans antal kunde inte bekräftas.')
+            }
+            return {
+              data: rows.map(({ agency_total: _count, ...client }) => client),
+              count: total,
+              error: null,
+            }
+          }
+          // Only fall back during rollout if this specific view is absent.
+          if (!['PGRST205', '42P01'].includes(page.error.code) ||
+              !page.error.message.includes('agency_active_directory_v')) throw new Error(page.error.message)
+        }
         const result = await overview().select(`${fields}, has_overdue_invoice`, { count: 'exact' })
           .in('agency_id', ids).eq('agency_client_status', 'active')
           .order('company_name').order('agency_id').order('company_id').range(from, to)

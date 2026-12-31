@@ -2966,6 +2966,11 @@
       "file": "20261231081000_company_ids_from_directory.sql",
       "version": "20261231081000",
       "sha256": "5b124e4bd616950f9702a7ad5d1606273f768a5a155fc4a9f668e9d3d7e35af3"
+    },
+    {
+      "file": "20261231084000_active_agency_directory.sql",
+      "version": "20261231084000",
+      "sha256": "9f1e3adfa06bd9bfd8958b24ed92bbbc38e4c22c1e526dd053ee843d3d09a69b"
     }
   ]
 }

@@ -17,8 +17,18 @@ function prepare(failure = '', mode = 'error') {
   }
   if (mode === 'history') values.agency_clients.push({ agency_id: 'a', company_id: 'old', id: 'm', status: 'ended' })
   from.mockImplementation((table: string) => {
+    const directoryPage = table === 'agency_active_directory_v'
+    if (directoryPage && failure !== table) table = 'agency_client_overview_v'
     const read = async (start = 0) => {
-      const data = values[table]
+      if (directoryPage && failure === 'agency_active_directory_v') {
+        const row = values.agency_client_overview_v[0] as Record<string, unknown>
+        if (mode === 'unavailable') return { data: null, error: { code: '57014', message: 'Unavailable' } }
+        if (mode === 'empty-page' && start > 0) return { data: [], error: null }
+        return { data: mode === 'mismatch'
+          ? [{ ...row, agency_total: 2 }, { ...row, company_id: 'd', agency_total: 1 }]
+          : [{ ...row, agency_total: mode === 'empty-page' ? 2 : null }], error: null }
+      }
+      const data = directoryPage ? values[table].map(row => ({ ...row as object, agency_total: mode === 'second-page' ? 2 : 1 })) : values[table]
       if (table !== failure) return { data, count: data.length, error: null }
       if (mode === 'second-page' && start === 0) return { data, count: 2, error: null }
       if (mode === 'throw') throw new TypeError('internal network detail')
@@ -65,6 +75,8 @@ it.each(['error', 'throw', 'second-page', 'nocount'])('F70 recovers agency membe
 })
 
 it.each([
+  ['agency_active_directory_v', 'mismatch'], ['agency_active_directory_v', 'empty-page'],
+  ['agency_active_directory_v', 'unavailable'], ['agency_active_directory_v', 'nocount'],
   ['agency_client_overview_v', 'throw'], ['agency_clients', 'error'],
   ['agency_client_overview_v', 'second-page'], ['agency_clients', 'second-page'],
   ['directory', 'error'], ['directory', 'history'],

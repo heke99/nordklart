@@ -11,17 +11,20 @@ vi.mock('@/lib/company/actions', () => ({ switchCompany: vi.fn() }))
 vi.mock('@/lib/agency/commercial', () => ({ AGENCY_ADMIN_ROLES: [] }))
 vi.mock('@/components/agency/AddClientDialog', () => ({}))
 
-function reads(overview: string[][], history: string[][], projection?: string[], legacy = false) {
+function reads(overview: string[][], history: string[][], projection?: string[], legacy = false, cap = 1000) {
   const calls = { overview: 0, history: 0 }
   from.mockImplementation((table: string) => {
+    const directory = table === 'agency_active_directory_v'
+    if (directory) table = 'agency_client_overview_v'
     let fields = ''
     const query = {
       select: (columns: string) => {
         fields = columns
-        if (table === 'agency_client_overview_v') projection?.push(columns)
+        if (table === 'agency_client_overview_v' && !(directory && legacy)) projection?.push(columns)
         return query
       }, in: () => query, eq: () => query, order: () => query,
-      range: () => {
+      range: (start: number) => {
+        if (legacy && directory) return { error: { code: 'PGRST205', message: 'missing agency_active_directory_v' } }
         if (legacy && fields.includes('has_overdue_invoice')) {
           return { data: null, error: { code: '42703', message: 'column has_overdue_invoice does not exist' } }
         }
@@ -37,7 +40,10 @@ function reads(overview: string[][], history: string[][], projection?: string[],
             : history[calls.history++].map(id => ({
               id: 'link' + id, agency_id: 'a', company_id: id, status: 'active',
             }))
-        return { data, error: null, count: data.length }
+        const page = data.slice(start, start + cap)
+        return directory
+          ? { data: page.map(row => ({ ...row, agency_total: data.length })), error: null, count: null }
+          : { data: page, error: null, count: data.length }
       },
     }
     return query
@@ -79,4 +85,19 @@ it.each([false, true])('counts overdue customers once with legacy view %s', asyn
   expect(projection[0]).toContain('has_overdue_invoice')
   expect(projection[0]).not.toContain('invoice_status')
   if (legacy) expect(projection[1]).toContain('invoice_status, supplier_invoice_status')
+})
+
+it('continues after a gateway-capped page with no HTTP total', async () => {
+  const ids = Array.from({ length: 351 }, (_, i) => String(i))
+  const calls = reads([ids, ids], [ids, ids], [], false, 350)
+  const html = renderToStaticMarkup(await AgencyClientsPage())
+  expect(html.match(/aria-label="Öppna Kund/g)).toHaveLength(351)
+  expect(calls).toEqual({ overview: 2, history: 2 })
+})
+
+it('accepts an empty first page confirmed by history', async () => {
+  const calls = reads([[]], [[]])
+  const html = renderToStaticMarkup(await AgencyClientsPage())
+  expect(html).toContain('Inga byråkunder hittades')
+  expect(calls).toEqual({ overview: 1, history: 1 })
 })
