@@ -1,0 +1,5 @@
+steg	variant	antal	processer	nya	cpu_ms	aktiv_procent	största_intervall	utskick	anslutning	hanterare	före_node	i_node	hela
+0	A	250	6	225	12856	81.9	390	8	1093	220	1307	2782	3247
+1	B	250	6	222	9794	81	255	5	848	145	854	2014	2629
+2	B	250	6	225	8875	77.6	314	5	786	148	837	2084	2586
+3	A	250	6	225	9157	77.7	266	10	765	147	816	2107	2540

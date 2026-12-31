@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med cfa8d8ed
+
+F17 och F70. En respektive sex processer i test med åtta virtuella processorer. 5 000 godkända läsningar. Medianen för p95 vid 250 kundlistor sjönk från 5,96 till 2,94 sekunder. 20 av 20 blandade listmätningar med sex processer klarade två sekunder utan samtidig bokföring.
+
 ## 2026-12-31 — omprov till och med c373aea6
 
 F17 och F70. Migrering 604 samlar profil, team och plattformsmeny. 5 000 korrekta läsningar. Kundlistan använder 16 REST-anrop mot 18 tidigare. Två extra mätningar gav p95 5,72–6,02 sekunder mellan utskick och HTTP-hanterare. Å1 fortsatt utan skatteregistrering och mottagare i test.

@@ -1,0 +1,53 @@
+"""Reconcile local, driver and worker measurements from round 165."""
+import csv
+from pathlib import Path
+from statistics import median
+
+root = Path(__file__).resolve().parents[2] / "docs/audits/system/underlag"
+
+
+def rows(series, kind):
+    with (root / f"{series}-{kind}-165.tsv").open(encoding="utf8") as file:
+        return list(csv.DictReader(file, delimiter="\t"))
+
+
+def verify(series, modes, mixed):
+    app, remote, stages = [rows(series, kind) for kind in ("app", "styrning", "steg")]
+    assert len(app) == len(remote) == len(modes) * (6 if mixed else 1)
+    assert len(stages) == len(modes) * (2 if mixed else 1)
+    expected = ["Kundbolag"]
+    if mixed:
+        expected += ["Kundfakturor", "Leverantörsfakturor", "Kontoplan", "Verifikationer", "Kundbolag"]
+    for phase, variant in enumerate(modes):
+        for j, label in enumerate(expected):
+            pos = phase * len(expected) + j
+            leg = phase * (2 if mixed else 1) + int(j > 0)
+            local, control, step = app[pos], remote[pos], stages[leg]
+            assert local["variant"] == step["variant"] == variant and int(local["fas"]) == phase
+            assert int(step["steg"]) == int(control["steg"]) == leg
+            assert int(step["processer"]) == (1 if mixed and variant == "A" else 6)
+            assert int(step["antal"]) == (50 if j else 250)
+            assert 0 < int(step["nya"]) <= int(step["antal"])
+            assert 0 < float(step["aktiv_procent"]) <= 100 and int(step["cpu_ms"]) > 0
+            assert int(local["sql_anrop"]) == int(local["postgrest_svar"]) == (1600 if j else 4000)
+            for record in [local, control]:
+                assert record["lista"] == label
+                assert record["antal"] == record["godkända"] == step["antal"]
+                assert 0 <= int(record["p50"]) <= int(record["p95"]) <= int(record["max"])
+            if label == "Kundbolag":
+                assert abs(int(local["p95"]) - int(step["hela"])) <= 2
+    print(series, sum(int(r["godkända"]) for r in app))
+    for variant in "AB":
+        for size in (["250", "50"] if mixed else ["250"]):
+            select = [i for i, row in enumerate(app) if row["variant"] == variant and
+                      row["antal"] == size and row["lista"] == "Kundbolag"]
+            traces = [stages[int(remote[i]["steg"])] for i in select]
+            print(variant, size, "p95", [app[i]["p95"] for i in select],
+                  "median", median(int(app[i]["p95"]) for i in select),
+                  "external", median(int(remote[i]["p95"]) for i in select),
+                  {key: median(float(t[key]) for t in traces) for key in
+                   ["aktiv_procent", "cpu_ms", "anslutning", "hanterare", "i_node"]})
+
+
+verify("process", "ABBAABBA", True)
+verify("kodning", "ABBA", False)

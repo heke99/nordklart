@@ -106,6 +106,9 @@ if (agencyTiming || process.env.AUDIT_GATEWAY_TIMING === '1') {
   }
 }
 if (process.env.AUDIT_HEALTH_STALLS === '1') require('./health-stalls.cjs')
+const loop = agencyTiming && process.env.AUDIT_LOOP_TIMING === '1'
+  ? require('./agency-loop.cjs').observeLoop(http.Server.prototype, row => console.log('LOOP', JSON.stringify(row)))
+  : null
 const emit = http.Server.prototype.emit
 http.Server.prototype.emit = function (kind, ...args) {
   if (kind === 'request') {
@@ -132,7 +135,7 @@ http.Server.prototype.emit = function (kind, ...args) {
           return writeHead.apply(this, head)
         }
         res.once('finish', () => console.log('AGENCY', JSON.stringify({
-          ...agency, finish: Date.now(), status: res.statusCode,
+          ...agency, ...loop?.timing(req), finish: Date.now(), status: res.statusCode,
         })))
         return traces.run({ agency }, () => emit.apply(this, [kind, ...args]))
       }

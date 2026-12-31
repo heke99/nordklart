@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+
+const pct = (values, p) => {
+  const sorted = values.slice().sort((a, b) => a - b)
+  return sorted[Math.ceil(sorted.length * p) - 1]
+}
+
+// Match by both clock and sequence since login sessions are recreated
+// between runs. Keep worker IDs, timestamps and individual traces local.
+export function summarize(servers, samples, clients) {
+  const pages = new Map(servers.map(row => [row.start + ':' + row.id, row]))
+  const used = new Set()
+  return clients.map((step, index) => {
+    const workers = new Set()
+    const rows = step.timings.map(t => {
+      const key = t.start + ':' + t.id
+      const s = pages.get(key)
+      assert(s && !used.has(key) && s.status === 200 && s.calls === 16 && !s.pending && !s.failed)
+      used.add(key)
+      assert(Number.isInteger(s.worker) && Number.isFinite(s.connection) && typeof s.reused === 'boolean')
+      workers.add(s.worker)
+      assert(t.start <= t.dispatch && t.dispatch <= s.received && s.connection <= s.received)
+      assert(s.received <= s.lastDb && s.lastDb <= s.finish)
+      return { reused: s.reused, dispatch: t.dispatch - t.start,
+        accept: Math.max(s.connection - t.dispatch, 0), handler: s.received - Math.max(t.dispatch, s.connection),
+        before: s.received - t.dispatch, inside: s.finish - s.received, total: t.end - t.start }
+    })
+    const start = Math.min(...step.timings.map(t => t.start))
+    const end = Math.max(...step.timings.map(t => t.end))
+    let cpu = 0, active = 0, elapsed = 0, gap = 0
+    for (const worker of workers) {
+      const trace = samples.filter(row => row.worker === worker).sort((a, b) => a.at - b.at)
+      const a = trace.findLastIndex(row => row.at <= start)
+      const b = trace.findIndex(row => row.at >= end)
+      assert(a >= 0 && b > a, 'Incomplete worker sample window')
+      for (let i = a + 1; i <= b; i++) gap = Math.max(gap, trace[i].at - trace[i-1].at)
+      const work = trace[b].active - trace[a].active
+      cpu += trace[b].cpu - trace[a].cpu
+      active += work
+      elapsed += work + trace[b].idle - trace[a].idle
+    }
+    const fresh = rows.filter(r => !r.reused)
+    return [index, step.profile, rows.length, workers.size, fresh.length, Math.round(cpu),
+      Math.round(1000 * active / elapsed) / 10, gap,
+      ...['dispatch','accept','handler','before','inside','total'].map(key => {
+        const selected = key === 'accept' ? fresh : rows
+        return selected.length ? pct(selected.map(row => row[key]), .95) : '-'
+      })]
+  })
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const records = (file, label) => readFileSync(file, 'utf8').split('\n')
+    .filter(line => line.startsWith(label + ' ')).map(line => JSON.parse(line.slice(label.length + 1)))
+  const [, , app, driver] = process.argv
+  for (const row of summarize(records(app, 'AGENCY'), records(app, 'LOOP'), records(driver, 'AGENCY_CLIENT'))) {
+    console.log(row.join('\t'))
+  }
+}

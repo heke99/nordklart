@@ -1,0 +1,5 @@
+fas	variant	lista	antal	godkända	p50	p95	max	transaktioner	återrullade	temp_byte	sql_anrop	blockträffar	sql_ms	postgrest_svar
+0	A	Kundbolag	250	250	2671	3246	3333	6724	0	0	4000	716766	8279	4000
+1	B	Kundbolag	250	250	2114	2629	2684	6687	0	0	4000	716766	7195	4000
+2	B	Kundbolag	250	250	2109	2586	2608	6622	0	0	4000	716766	7303	4000
+3	A	Kundbolag	250	250	1979	2540	2576	6616	0	0	4000	716766	7083	4000
