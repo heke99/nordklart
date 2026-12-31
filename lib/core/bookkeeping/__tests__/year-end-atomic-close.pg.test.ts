@@ -260,6 +260,16 @@ describe('execute_year_end_closing (atomic close)', () => {
       await expect(confirm(amount, date)).rejects.toThrow('PRIOR_RESULT_REVIEW')
     }
     expect(await blocked()).toBe(0)
+    // Prior activity is already contained in the next period's linked opening.
+    // Count that opening once, including the transfer made on its first day.
+    const snapshots = await pool.query(
+      `SELECT eq.ledger_balance::float8 AS equity, wp.ledger_amount::float8 AS workpaper,
+              cash.ledger_balance::float8 AS cash
+       FROM public.__year_end_control_ledger_snapshot($1,'equity_accounts','2026-06-30') eq
+       CROSS JOIN public.__year_end_workpaper_category_snapshot($1,$2,'equity') wp
+       CROSS JOIN public.__year_end_cash_ledger_snapshot($1,'1930','2026-06-30') cash`, [companyId, next],
+    )
+    expect(snapshots.rows).toEqual([{ equity: net, workpaper: net, cash: 500 + Math.max(net, 0) }])
     const preview = await pool.query(
       `SELECT public.create_year_end_preview($1,$2,$3,'{}'::jsonb) AS result`, [companyId,next,userId],
     )
