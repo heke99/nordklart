@@ -1,7 +1,9 @@
 // KÖP-8. Exercise the request, admin decision, schedule payload, invoice
 // ingestion and customer view. No network or provider account is used.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Children, isValidElement, type ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { BillingActions } from '@/components/billing/BillingActions'
 import { POST as requestChange } from '@/app/api/billing/subscription-changes/route'
 import { processSubscriptionChangeRequestAction } from '@/app/(dashboard)/platform/price-plans/actions'
 import { POST as recordEvent } from '@/app/api/stripe/webhook/route'
@@ -41,12 +43,18 @@ let checkoutReadError = false
 let eventRead: 'ok' | 'error' | 'missing' = 'ok'
 let invoiceRead: 'ok' | 'error' | 'missing' = 'ok'
 let billingManager = true
+let historyCap = 1000
+let interruptedHistory: 'fiscal_periods' | 'one_time_purchases' | null = null
 const db = {
   auth: { getUser: async () => ({ data: { user } }) },
   from(table: string) {
     beforeRead(table)
     let rows = tables[table] ?? []
     let selected = ''
+    const history = table === 'fiscal_periods' || table === 'one_time_purchases'
+    let exact = false
+    let from = 0
+    let to = Number.MAX_SAFE_INTEGER
     const order: Array<(a: Row, b: Row) => number> = []
     const result = () => {
       if (table === 'stripe_invoice_records' && invoiceRead !== 'ok') {
@@ -55,15 +63,18 @@ const db = {
       if (table === 'billing_events' && eventRead !== 'ok') {
         return { data: null, error: eventRead === 'error' ? { message: 'Unavailable' } : null }
       }
+      if (table === interruptedHistory && from > 0) return { data: null, count: null, error: { message: 'Unavailable' } }
+      const page = history ? rows.slice(from, Math.min(from + historyCap, to + 1)) : rows
       const data = table === 'one_time_purchases' || table === 'stripe_invoice_records'
-        ? rows.map(row => Object.fromEntries(selected.split(',').map(key => [key.trim(), row[key.trim()]])))
-        : rows
+        ? page.map(row => Object.fromEntries(selected.split(',').map(key => [key.trim(), row[key.trim()]])))
+        : page
+      if (history) return { data, count: exact ? rows.length : null, error: null }
       return { data, count: table === 'company_subscription_items' ? expectedAddonRows ?? rows.length : rows.length, error: null }
     }
     return {
-      select(columns: string) { selected = columns; return this }, not() { return this },
+      select(columns: string, options?: { count?: string }) { selected = columns; exact = options?.count === 'exact'; return this }, not() { return this },
       order(key: string, options: { ascending: boolean; nullsFirst?: boolean }) {
-        if (table === 'stripe_invoice_records') {
+        if (table === 'stripe_invoice_records' || history) {
           // PostgreSQL DESC defaults to NULLS FIRST. Keep each order term
           // ahead of subsequent terms, as PostgREST does.
           const nullFirst = options.nullsFirst ?? !options.ascending
@@ -81,10 +92,19 @@ const db = {
         return this
       },
       limit(n: number) { rows = rows.slice(0, n); return this },
-      range(start: number, end: number) { rows = rows.slice(start, end + 1); return this },
-      lte() { return this }, or() { return this }, update() { return this },
+      range(start: number, end: number) {
+        if (history) { from = start; to = end } else rows = rows.slice(start, end + 1)
+        return this
+      },
+      lte(key: string, value: string) {
+        if (table === 'fiscal_periods') rows = rows.filter(r => String(r[key]) <= value)
+        return this
+      }, or() { return this }, update() { return this },
       insert: async () => ({ error: null }),
-      eq(key: string, value: unknown) { rows = rows.filter(r => r[key] === value); return this },
+      eq(key: string, value: unknown) {
+        if (key !== 'arsredovisning_narratives.company_id') rows = rows.filter(r => r[key] === value)
+        return this
+      },
       in(key: string, values: unknown[]) { rows = rows.filter(r => values.includes(r[key])); return this },
       maybeSingle: async () => {
         if (table !== 'billing_checkout_sessions') return { data: rows[0], error: null }
@@ -150,6 +170,8 @@ beforeEach(() => {
   eventRead = 'ok'
   invoiceRead = 'ok'
   billingManager = true
+  historyCap = 1000
+  interruptedHistory = null
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (new URL(url).pathname === '/v1/prices/new_price') {
       const row = tables.platform_plan_versions[1]
@@ -297,6 +319,69 @@ it('Å1 reads the cumulative refund for the linked purchase once, independently 
   expect(text.match(/−200,00 kr/g)).toHaveLength(1)
   tables.one_time_purchases[0].refunded_minor = 0
   expect(await customerView()).not.toContain('Efter återbetalning')
+})
+
+function purchaseRecords(newer: number) {
+  const purchase = {
+    company_id: 'company', purchase_type: 'year_end', created_at: requestedAt, paid_at: requestedAt,
+    currency: 'SEK', price_excl_vat: '990.00', gross_paid_minor: 123750, refunded_minor: 0,
+    access_revoked_at: null, access_starts_at: null, access_expires_at: null, permanent_access: false,
+  }
+  tables.one_time_purchases = [
+    { ...purchase, id: '0000', status: 'paid', fiscal_period_id: 'older' },
+    ...Array.from({ length: newer }, (_, index) => ({
+      ...purchase, id: String(index + 1).padStart(4, '0'), status: index === 0 ? 'pending_payment' : 'failed',
+      fiscal_period_id: 'recent', paid_at: null, gross_paid_minor: 0,
+    })),
+  ]
+  tables.fiscal_periods = ['older', 'recent', 'future'].map((id, index) => ({
+    company_id: 'company', id, name: id, arsredovisning_narratives: [],
+    period_start: (2024 + index) + '-01-01', period_end: (2024 + index) + '-12-31',
+  }))
+}
+
+async function purchaseSection(purchase_page?: string) {
+  const page = await BillingPage({ searchParams: Promise.resolve({ purchase_page }) })
+  const actions = Children.toArray(page.props.children).find(child =>
+    isValidElement(child) && child.type === BillingActions)
+  if (!isValidElement<ComponentProps<typeof BillingActions>>(actions)) throw Error('Missing billing actions')
+  const html = renderToStaticMarkup(page).split('Köp och fakturering')[1].split('</section>')[0]
+  return { html, props: actions.props }
+}
+
+it('Å1 keeps a paid year and a pending reservation in checkout even beyond 1,000 newer purchases', async () => {
+  purchaseRecords(1001)
+  const { html, props } = await purchaseSection()
+  expect(props.yearEndUnavailable).toBe(false)
+  expect(props.yearEndPurchasedPeriodIds).toEqual(['older'])
+  expect(props.yearEndReservedPeriodIds).toEqual(['recent'])
+  expect(html.match(/<article/g)).toHaveLength(20)
+  expect(html).toContain('href="/settings/billing?purchase_page=2#kop"')
+  const last = await purchaseSection('51')
+  expect(last.html.match(/<article/g)).toHaveLength(2)
+  expect(last.html).toContain('Väntar på betalning')
+  expect(last.html).toContain('href="/bookkeeping/year-end?period=older&amp;company_id=company"')
+  expect(last.html).toContain('Nyare köp')
+  expect(last.html).not.toContain('Äldre köp')
+})
+
+it('Å1 reads the older fiscal period even when a gateway returns only one row', async () => {
+  purchaseRecords(0)
+  historyCap = 1
+  const { html, props } = await purchaseSection()
+  expect(props.fiscalPeriods.map(period => period.id)).toEqual(['recent', 'older'])
+  expect(html).toContain('2024-01-01 – 2024-12-31')
+  expect(html).toContain('Öppna bokslut 2024')
+})
+
+it.each(['one_time_purchases', 'fiscal_periods'] as const)('Å1 treats a missing second %s page as incomplete', async table => {
+  purchaseRecords(1)
+  historyCap = 1
+  interruptedHistory = table
+  const { html, props } = await purchaseSection()
+  expect(props.yearEndUnavailable).toBe(true)
+  expect(html).toContain('Köphistoriken kunde inte hämtas i sin helhet')
+  expect(html).not.toMatch(/Inga engångsköp ännu|Öppna bokslut/)
 })
 
 async function invoiceSection(invoice_page?: string) {

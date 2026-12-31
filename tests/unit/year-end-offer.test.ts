@@ -86,8 +86,8 @@ it('KÖP-7 uses the Swedish payment date, period, net price and document limitat
   expect(html).toContain('äldre räkenskapsår')
   expect(html).not.toMatch(/INK2|K1-utskrift/)
   expect(html).toContain('href="/bookkeeping/year-end?period=period&amp;company_id=company"')
-  expect(history({ ...paid, fiscal_period_id:'unavailable' })).not.toContain('Öppna bokslut')
-  expect(history(paid,true)).not.toContain('Öppna bokslut')
+  expect(history({ ...paid, fiscal_period_id:'unavailable' })).not.toMatch(/>Aktiv<|Öppna bokslut/)
+  expect(history(paid,true)).not.toMatch(/>Aktiv<|Öppna bokslut/)
 })
 
 it.each([

@@ -9,6 +9,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { CheckCircle2, CircleAlert, ReceiptText } from 'lucide-react'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { countedRows } from '@/lib/supabase/counted-rows'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { canManageCompanyBilling } from '@/lib/billing/access'
 import { BillingActions } from '@/components/billing/BillingActions'
@@ -90,6 +91,11 @@ const grantLabel = (grantType: string) => {
 }
 
 const invoicesPerPage = 20
+const purchasesPerPage = 20
+
+function historyPage(value?: string) {
+  return typeof value === 'string' && /^[1-9]\d{0,7}$/.test(value) ? Number(value) : 1
+}
 
 function invoiceLabel(invoice: StripeInvoiceRow) {
   if (invoice.status === 'draft') return 'Utkast'
@@ -185,7 +191,7 @@ function checkoutReturnMessage(row: CheckoutReturn, leftCheckout: boolean) {
   return 'Vi väntar på besked om beställningen. Ladda om sidan för att kontrollera status innan du betalar igen.'
 }
 
-export default async function BillingSettingsPage({ searchParams }: { searchParams: Promise<{ checkout?: string; checkout_id?: string; feature?: string; return_to?: string; invoice_page?: string }> }) {
+export default async function BillingSettingsPage({ searchParams }: { searchParams: Promise<{ checkout?: string; checkout_id?: string; feature?: string; return_to?: string; invoice_page?: string; purchase_page?: string }> }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -199,15 +205,9 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const requestedFeatureCode = typeof query.feature === 'string' && /^[a-z0-9_.-]{1,120}$/i.test(query.feature)
     ? query.feature
     : null
-  const invoicePage = typeof query.invoice_page === 'string' && /^[1-9]\d{0,7}$/.test(query.invoice_page)
-    ? Number(query.invoice_page)
-    : 1
+  const invoicePage = historyPage(query.invoice_page)
   const invoiceOffset = (invoicePage - 1) * invoicesPerPage
-  const invoiceHref = (page: number) => {
-    const params = new URLSearchParams({ invoice_page: String(page) })
-    if (requestedFeatureCode) params.set('feature', requestedFeatureCode)
-    return `/settings/billing?${params}#fakturor`
-  }
+  const throughDate = stockholmToday()
 
   const [
     subscriptionsRes,
@@ -249,11 +249,17 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       .or('expires_at.is.null,expires_at.gt.now')
       .order('created_at', { ascending: false })
       .limit(20),
-    supabase.from('one_time_purchases').select('id,paid_at,purchase_type,status,access_starts_at,access_expires_at,permanent_access,access_revoked_at,revocation_reason,price_excl_vat,gross_paid_minor,refunded_minor,currency,fiscal_period_id,created_at', { count: 'exact' }).eq('company_id', companyId).order('created_at', { ascending: false }),
-    supabase.from('fiscal_periods')
-      .select('id,name,period_start,period_end,arsredovisning_narratives(report_framework)')
+    // Both the purchase decision and prior-year review need the complete
+    // company history, independently of which page of receipts is visible.
+    countedRows<PurchaseRow>(({ from, to }) => supabase.from('one_time_purchases')
+      .select('id,paid_at,purchase_type,status,access_starts_at,access_expires_at,permanent_access,access_revoked_at,revocation_reason,price_excl_vat,gross_paid_minor,refunded_minor,currency,fiscal_period_id,created_at', { count: 'exact' })
+      .eq('company_id', companyId).order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(from, to)).catch(() => null),
+    countedRows<PeriodRow>(({ from, to }) => supabase.from('fiscal_periods')
+      .select('id,name,period_start,period_end,arsredovisning_narratives(report_framework)', { count: 'exact' })
       .eq('company_id', companyId).eq('arsredovisning_narratives.company_id', companyId)
-      .lte('period_end', stockholmToday()).order('period_end', { ascending: false }),
+      .lte('period_end', throughDate).order('period_end', { ascending: false }).order('id', { ascending: false })
+      .range(from, to)).catch(() => null),
     supabase.from('billing_events').select('id,event_type,amount_excl_vat,currency,created_at').eq('company_id', companyId).order('created_at', { ascending: false }).limit(12),
     supabase.from('bankgiro_applications').select('id,status,provider_setup_status,documents_status,updated_at').eq('company_id', companyId).order('updated_at', { ascending: false }).limit(1),
     supabase.from('company_billing_profiles').select('stripe_customer_id').eq('company_id', companyId).maybeSingle(),
@@ -288,10 +294,21 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   const itemsUnavailable = Boolean(itemsRes.error || !itemsRes.data || itemsRes.count !== currentItems.length)
   const itemWarning = 'Tilläggen kunde inte hämtas fullständigt. Ladda om sidan.'
   const grants = (grantsRes.data ?? []) as GrantRow[]
-  const purchases = (purchasesRes.data ?? []) as PurchaseRow[]
+  const purchases = purchasesRes ?? []
   const { purchased, reserved, now } = purchaseSnapshot(purchases)
-  const unavailable = Boolean(purchasesRes.error || periodsRes.error || purchasesRes.count !== purchases.length)
-  const periods = (periodsRes.data ?? []) as PeriodRow[]
+  const unavailable = purchasesRes === null || periodsRes === null
+  const periods = periodsRes ?? []
+  const purchasePages = Math.max(1, Math.ceil(purchases.length / purchasesPerPage))
+  const purchasePage = Math.min(historyPage(query.purchase_page), purchasePages)
+  const purchaseOffset = (purchasePage - 1) * purchasesPerPage
+  const historyHref = (anchor: 'fakturor' | 'kop', receipts: number, invoices: number) => {
+    const params = new URLSearchParams()
+    if (invoices > 1) params.set('invoice_page', String(invoices))
+    if (receipts > 1) params.set('purchase_page', String(receipts))
+    if (requestedFeatureCode) params.set('feature', requestedFeatureCode)
+    return `/settings/billing${params.size ? '?' + params : ''}#${anchor}`
+  }
+  const invoiceHref = (page: number) => historyHref('fakturor', purchasePage, page)
   const events = eventsRes.error ? null : eventsRes.data as BillingEventRow[] | null
   const bankgiro = ((bankgiroRes.data ?? []) as BankgiroRow[])[0] ?? null
   const plans = (plansRes.data ?? []) as PlanRow[]
@@ -570,7 +587,14 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       </div></div><div className="rounded-2xl border bg-background/60 p-4"><p className="font-medium">Gratis- och partneråtkomst</p><div className="mt-3 space-y-2">{activeGrants.map((grant) => <div key={grant.id} className="flex items-center justify-between gap-3 text-sm"><span>{grantLabel(grant.grant_type)}</span><span className="text-muted-foreground">{grant.expires_at ? `Gäller till ${date(grant.expires_at)}` : 'Utan slutdatum'}</span></div>)}{activeGrants.length === 0 ? <p className="text-sm text-muted-foreground">Ingen separat kostnadsfri åtkomst.</p> : null}</div></div></div></section>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <PurchaseHistory purchases={purchases} periods={periods} companyId={companyId} companyName={companyName} entity={companyRow?.entity_type} unavailable={unavailable} now={now} />
+        <PurchaseHistory purchases={purchases.slice(purchaseOffset, purchaseOffset + purchasesPerPage)}
+          periods={periods} companyId={companyId} companyName={companyName} entity={companyRow?.entity_type}
+          unavailable={unavailable} now={now}
+          pagination={purchasePages > 1 ? {
+            current: purchasePage, pages: purchasePages,
+            newer: purchasePage > 1 ? historyHref('kop', purchasePage - 1, invoicePage) : null,
+            older: purchasePage < purchasePages ? historyHref('kop', purchasePage + 1, invoicePage) : null,
+          } : undefined} />
         <section className="rounded-3xl border bg-card p-5 shadow-sm"><div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Bankgiro och Autogiro</h2></div><div className="mt-4 rounded-2xl border bg-background/60 p-4"><p className="font-medium">{bankgiro ? `Ansökan: ${statusLabel(bankgiro.status)}` : 'Ingen ansökan ännu'}</p><p className="mt-1 text-sm text-muted-foreground">{bankgiro ? `Underlag: ${statusLabel(bankgiro.documents_status)} · Aktivering: ${statusLabel(bankgiro.provider_setup_status)}` : 'Bankgiro är ett separat tillägg. Bokföringsplanen aktiverar inte Bankgiro automatiskt.'}</p><Button className="mt-4" asChild variant="secondary"><Link href="/payments/bankgiro">Visa Bankgiro</Link></Button></div></section>
       </div>
 

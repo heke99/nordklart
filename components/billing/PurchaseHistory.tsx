@@ -58,7 +58,7 @@ function purchaseLabel(row: PurchaseRow, now: number) {
   return 'Kontrollera köpstatus'
 }
 
-export function PurchaseHistory({ purchases, periods, companyId, companyName, entity, unavailable, now }: {
+export function PurchaseHistory({ purchases, periods, companyId, companyName, entity, unavailable, now, pagination }: {
   purchases: PurchaseRow[]
   periods: Period[]
   companyId: string
@@ -66,10 +66,11 @@ export function PurchaseHistory({ purchases, periods, companyId, companyName, en
   entity?: string | null
   unavailable: boolean
   now: number
+  pagination?: { current: number; pages: number; newer: string | null; older: string | null }
 }) {
   const byId = new Map(periods.map(period => [period.id, period]))
   return (
-    <section className="min-w-0 rounded-3xl border bg-card p-5 shadow-sm">
+    <section id="kop" className="min-w-0 scroll-mt-24 rounded-3xl border bg-card p-5 shadow-sm">
       <div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Köp och fakturering</h2></div>
       <div className="mt-4 space-y-3">
         {unavailable && <p role="alert">Köphistoriken kunde inte hämtas i sin helhet. Ladda om sidan.</p>}
@@ -77,7 +78,7 @@ export function PurchaseHistory({ purchases, periods, companyId, companyName, en
         {purchases.map(row => {
           const period = row.fiscal_period_id ? byId.get(row.fiscal_period_id) : null
           const yearEnd = row.purchase_type === 'year_end'
-          const active = activeYearEndPurchase(row, now)
+          const active = activeYearEndPurchase(row, now) && (!yearEnd || Boolean(period && !unavailable))
           const paid = row.paid_at && Number.isFinite(Date.parse(row.paid_at)) ? row.paid_at : null
           const currency = row.currency?.toUpperCase()
           const money = currencies.has(currency) ? new Intl.NumberFormat('sv-SE', { style: 'currency', currency }) : null
@@ -107,6 +108,13 @@ export function PurchaseHistory({ purchases, periods, companyId, companyName, en
             </article>
           )
         })}
+        {pagination && (
+          <nav aria-label="Köphistorik" className="flex flex-wrap items-center gap-3 text-sm">
+            {pagination.newer && <Link prefetch={false} className="underline" href={pagination.newer}>Nyare köp</Link>}
+            <span>Sida {pagination.current} av {pagination.pages}</span>
+            {pagination.older && <Link prefetch={false} className="underline" href={pagination.older}>Äldre köp</Link>}
+          </nav>
+        )}
       </div>
     </section>
   )
