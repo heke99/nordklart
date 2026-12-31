@@ -82,7 +82,7 @@ it('counts active clients separately per agency before paging', async () => {
   })
 })
 
-it('checks the platform role once per directory scan and refreshes access on the next statement', async () => {
+it('checks platform role and active agency memberships once per predicate and refreshes access on the next statement', async () => {
   const db = getPool()
   const owner = await insertAuthUser()
   const actor = await insertAuthUser()
@@ -106,21 +106,30 @@ it('checks the platform role once per directory scan and refreshes access on the
     expect(await read()).toEqual([])
     await db.query("insert into agency_members(agency_id,user_id,role,status) values($1,$2,'accountant','active')",
       [agency, actor])
+    expect(await read()).toEqual(all)
     expect((await client.query(directory, [agency])).rows).toEqual(all)
     type Plan = {
       Plans?: Plan[]
       Output?: string[]
+      Alias?: string
+      'Relation Name'?: string
       'Parent Relationship'?: string
       'Actual Loops': number
     }
     const flatten = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(flatten)]
     for (const sql of [history, directory]) {
       const { rows } = await client.query('explain (analyze, verbose, timing off, format json) ' + sql, [agency])
-      const checks = flatten(rows[0]['QUERY PLAN'][0].Plan).filter(plan =>
+      const nodes = flatten(rows[0]['QUERY PLAN'][0].Plan)
+      const checks = nodes.filter(plan =>
         plan['Parent Relationship'] === 'InitPlan' &&
         plan.Output?.some(field => field.includes('is_platform_admin()')))
       // History has the policy predicate. The directory also has the view predicate.
       expect(checks.filter(plan => plan['Actual Loops'] === 1).length).toBeGreaterThanOrEqual(sql === history ? 1 : 2)
+      // PostgreSQL can suffix the second alias when expanding the invoker view.
+      // Count actual table scans, independent of the index chosen for the fixture.
+      const memberships = nodes.filter(plan =>
+        plan['Relation Name'] === 'agency_members' && /^am(?:_\d+)?$/.test(plan.Alias ?? ''))
+      expect(memberships.map(plan => plan['Actual Loops'])).toEqual(sql === history ? [1] : [1, 1])
     }
 
     await db.query("delete from agency_members where user_id=$1 and agency_id=$2", [actor, agency])

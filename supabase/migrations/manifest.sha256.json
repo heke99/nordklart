@@ -3026,6 +3026,11 @@
       "file": "20261231161000_agency_dashboard_summary.sql",
       "version": "20261231161000",
       "sha256": "f19f43ae424b868dd7257ed93a0be4e90d120ea6e54ee1df91177edd3faf9b4f"
+    },
+    {
+      "file": "20261231163500_agency_membership_set.sql",
+      "version": "20261231163500",
+      "sha256": "f895152d98011041bbba74daaa24372bb8a7d46786b67c77882b15d387144f62"
     }
   ]
 }
