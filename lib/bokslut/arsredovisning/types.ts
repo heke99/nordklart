@@ -174,6 +174,8 @@ export interface ArsredovisningData {
    *  Non-empty blocks the FINAL document — standard texts asserting facts
    *  require active user confirmation. */
   unconfirmed_defaults: string[]
+  /** Current proposal for reviewing a saved narrative. Never replaces user text on load. */
+  generated_disposition_text?: string | null
   approved_disposition?: import('./disposition').DispositionAmounts | null
   /** Pre-download blockers / warnings the UI surfaces so the user knows the
    *  PDF is not yet Bolagsverket-fileable as-is. Examples: aktiekapital

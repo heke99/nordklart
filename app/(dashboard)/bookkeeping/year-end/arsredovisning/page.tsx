@@ -5,6 +5,7 @@ import { AnnualReceipt, type AnnualReceiptDetails } from '@/components/bookkeepi
 import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlines'
 import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
+import { DispositionReview } from '@/components/bookkeeping/year-end/DispositionReview'
 import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
 import { assessmentForPeriod, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { useCallback, useEffect, useState } from 'react'
@@ -1140,15 +1141,12 @@ function AnnualPeriod() {
               placeholder="Exempel: Div3rsa AB"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ar-rd">Resultatdisposition</Label>
-            <Textarea
-              id="ar-rd"
-              value={resultatdisposition}
-              onChange={(e) => setResultatdisposition(e.target.value)}
-              rows={3}
-            />
-          </div>
+          <DispositionReview
+            value={resultatdisposition}
+            onChange={setResultatdisposition}
+            proposal={data.accounting_framework === 'k2' ? data.generated_disposition_text : null}
+            saving={savingNarrative}
+          />
           <div className="space-y-1.5">
             <Label htmlFor="ar-report-date">Årsredovisningens datum</Label>
             <Input id="ar-report-date" type="date" max={stockholmToday()} value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="max-w-[220px]" />

@@ -1,4 +1,4 @@
-import { dispositionProblem } from './disposition'
+import { dispositionProblem, formatProfitDispositionText } from './disposition'
 import { disclosureText } from './disclosure-checks'
 import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { missingOverviewRow, hasDigitalOverviewValues } from './overview'
@@ -146,6 +146,32 @@ export function liquidationProblem(data: ArsredovisningData): Problem | null {
   }
 }
 
+// A saved narrative takes precedence over the live proposal. Compare the
+// generated monetary sentences, without parsing arbitrary Swedish prose or
+// confusing the board's statement with the separate AGM decision.
+function staleGeneratedProposal(data: ArsredovisningData) {
+  const proposal = data.approved_disposition
+  const model = data.formal_report
+  if (data.accounting_framework !== 'k2') return false
+  const monetaryText = (text: string) => annualPeriodLabel(text).split(' Styrelsens yttrande över den föreslagna vinstutdelningen:')[0]
+  const saved = monetaryText(data.forvaltningsberattelse.resultatdisposition ?? '')
+  if (!saved.startsWith('Till årsstämmans förfogande står följande medel (kr):')) return false
+  if (!proposal || !model) return true
+  if (data.generated_disposition_text && saved !== monetaryText(data.generated_disposition_text)) return true
+  const expected = formatProfitDispositionText({
+    currentYearResult: proposal.current_year_result,
+    availableFunds: proposal.free_equity,
+    dividend: proposal.proposed_dividend,
+    carriedForward: proposal.carried_forward,
+    overkursfond: model.br.Overkursfond?.current ?? 0,
+    amountPerShare: null,
+    boardStatement: null,
+  }, model)
+  // Older snapshots only contain the approved totals, not a per-share rate.
+  const comparable = saved.replace(/ \([0-9 ]+ kr per aktie\) delas ut/, ' delas ut')
+  return comparable !== monetaryText(expected)
+}
+
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
   const rows = data.forvaltningsberattelse.flerarsoversikt
@@ -162,6 +188,12 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   if (data.approved_disposition && model) {
     const message = dispositionProblem(data.approved_disposition, model)
     if (message) problems.push({ code: 'ACC-DISP', message })
+  }
+  if (staleGeneratedProposal(data)) {
+    problems.push({
+      code: 'ACC-DISP',
+      message: 'Den sparade resultatdispositionen kan inte stämmas av mot ett godkänt förslag i hela kronor. Kontrollera förslaget och spara rätt text.',
+    })
   }
   // 'established' explicitly confirms at least two completed financial years.
   // An incomplete import must not reduce the required history to a single year.

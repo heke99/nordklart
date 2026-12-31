@@ -33,6 +33,7 @@ vi.mock('@/lib/supabase/fetch-all', () => ({
 
 import { execFileSync } from 'node:child_process'
 import { renderToBuffer } from '@react-pdf/renderer'
+import { ArsredovisningPDF } from '../arsredovisning-pdf'
 import { ArsredovisningK3PDF } from '../arsredovisning-k3-pdf'
 import { annualIntegrityProblems } from '../k2-integrity'
 import { buildArsredovisningData } from '../build-data'
@@ -203,16 +204,16 @@ const mockedTrialBalance = vi.mocked(generateTrialBalance)
 const mockedKassaflode = vi.mocked(generateKassaflodesanalys)
 const mockedListAssets = vi.mocked(listAssets)
 
-function plantStandardReports() {
+function plantStandardReports(shareCapital = 50_000, annualResult = 300_000, account2080 = 0) {
   mockedIncomeStatement.mockResolvedValue({
     revenue_sections: [
       {
         title: 'Rörelsens intäkter',
-        rows: [{ account_number: '3001', account_name: 'Försäljning 25%', amount: 500_000 }],
-        subtotal: 500_000,
+        rows: [{ account_number: '3001', account_name: 'Försäljning 25%', amount: annualResult + 200_000 }],
+        subtotal: annualResult + 200_000,
       },
     ],
-    total_revenue: 500_000,
+    total_revenue: annualResult + 200_000,
     expense_sections: [
       {
         title: 'Rörelsens kostnader',
@@ -223,7 +224,7 @@ function plantStandardReports() {
     total_expenses: 200_000,
     financial_sections: [],
     total_financial: 0,
-    net_result: 300_000,
+    net_result: annualResult,
     period: { start: '2025-01-01', end: '2025-12-31' },
   })
   mockedBalanceSheet.mockResolvedValue({
@@ -239,9 +240,10 @@ function plantStandardReports() {
       {
         title: 'Eget kapital',
         rows: [
-          { account_number: '2081', account_name: 'Aktiekapital', amount: 50_000 },
-          { account_number: '2099', account_name: 'Årets resultat', amount: 300_000 },
-          { account_number: '2098', account_name: 'Balanserade vinstmedel', amount: 250_000 },
+          ...(account2080 ? [{ account_number: '2080', account_name: 'Bundet eget kapital', amount: account2080 }] : []),
+          { account_number: '2081', account_name: 'Aktiekapital', amount: shareCapital },
+          { account_number: '2099', account_name: 'Årets resultat', amount: annualResult },
+          { account_number: '2098', account_name: 'Balanserade vinstmedel', amount: 600_000 - annualResult - shareCapital - account2080 },
         ],
         subtotal: 600_000,
       },
@@ -720,6 +722,70 @@ describe('Å3 saved annual decisions after a company default change', () => {
     settings.accountingFramework = initialFramework === 'k2' ? 'k3' : 'k2'
     return { save, read, blocked, row, answers, version, writes, period, db } as const
   }
+
+  it.each([0, 1000])('Å4 keeps the 2081 note and proposal consistent with rounding when 2080 is %i', async account2080 => {
+    const shareCapital = 50_000.49 - account2080
+    plantStandardReports(shareCapital, 300_000.02, account2080)
+    const { db } = await scenario('2026', 'k2')
+    const proposal = {
+      current_year_result: 300_000.02, free_equity: 549_999.51, proposed_dividend: 500.5,
+      carried_forward: 549_499.01, narrative_override: 'Eget förslag till disposition.',
+    }
+    const source = { from(table: string) {
+      if (!['year_end_profit_dispositions', 'dividend_proposals'].includes(table)) return db.from(table)
+      return {
+        select() { return this }, eq() { return this }, neq() { return this }, in() { return this },
+        maybeSingle: async () => ({ data: table === 'year_end_profit_dispositions'
+          ? proposal : { amount_per_share: 0.5, prudence_assessment: 'Likviditeten är god.' } }),
+      }
+    } } as typeof db
+    const row = (account_number: string, credit: number) => ({
+      account_number, account_name: account_number, account_class: Number(account_number[0]),
+      opening_debit: 0, opening_credit: 0, period_debit: Math.max(-credit, 0), period_credit: Math.max(credit, 0),
+      closing_debit: Math.max(-credit, 0), closing_credit: Math.max(credit, 0),
+    })
+    const common = [row('1930', -600_000), row('2080', account2080), row('2081', shareCapital), row('2098', 249_999.49)]
+    mockedTrialBalance.mockResolvedValueOnce({
+      rows: [...common, row('2099', 300_000.02)],
+      totalDebit: 600_000, totalCredit: 600_000, isBalanced: true,
+    }).mockResolvedValueOnce({
+      rows: [...common, row('3001', 300_000.02)],
+      totalDebit: 600_000, totalCredit: 600_000, isBalanced: true,
+    })
+    const data = await buildArsredovisningData(source, 'co1', 'fp1')
+    expect(data.formal_report?.br.Aktiekapital.current).toBe(50_001)
+    expect(data.forvaltningsberattelse.resultatdisposition).toBe(proposal.narrative_override)
+    expect(data.approved_disposition?.carried_forward).toBe(549_499.01)
+    const generated = data.generated_disposition_text?.replace(/\s+/g, ' ')
+    expect(generated).toContain('balanserat resultat 249 999, årets resultat 300 000, totalt 549 999.')
+    expect(generated).toContain('501 kr delas ut till aktieägarna och att 549 498 kr balanseras')
+    expect(generated).toContain('Likviditeten är god.')
+    expect(generated).not.toContain('kr per aktie')
+    const note = data.noter.find(n => n.title === 'Aktiekapital')
+    expect(note?.body.replace(/\s+/g, ' ')).toContain(account2080 ? 'uppgår till 49 000 kr.' : 'uppgår till 50 001 kr.')
+  })
+
+  it.each(['2025', '2026'])('Å4 prints whole SEK in generated K2 notes for %s without changing disclosures', async year => {
+    plantStandardReports(50_000.49)
+    const { save, read } = await scenario(year, 'k2')
+    const manual = 'Företagsinteckning om 125,55 kr.'
+    await save({ long_term_debt_over_five_years: 2345.5, securities_pledged: manual })
+    const data = await read()
+    expect(data.disclosures?.long_term_debt_over_five_years).toBe(2345.5)
+    expect(data.noter.find(n => n.title === 'Ställda säkerheter')?.body).toBe(manual)
+    const input = await renderToBuffer(ArsredovisningPDF({ data, isDraft: true }))
+    const pdf = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input, encoding: 'utf8' })
+    for (const text of [data.noter.map(n => n.body).join(' '), pdf]) {
+      const printed = text.replace(/\s+/g, ' ')
+      expect.soft(printed).toContain('uppgår till 50 000 kr.')
+      expect.soft(printed).toContain('förfaller 2 346 kr till betalning')
+    }
+    await save({ long_term_debt_over_five_years: 0.49 })
+    const smallDebt = (await read()).noter.find(n => n.title === 'Långfristiga skulder')
+    expect(smallDebt?.body).toContain('förfaller 0 kr')
+    await save({ long_term_debt_over_five_years: 0 })
+    expect((await read()).noter.find(n => n.title === 'Långfristiga skulder')?.body).toMatch(/^Inga skulder/)
+  })
 
   it.each([
     ['2025', 'k2'], ['2026', 'k2'], ['2025', 'k3'], ['2026', 'k3'],
