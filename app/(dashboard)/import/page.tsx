@@ -7,9 +7,10 @@ import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
+import { SieDownloadButton } from '@/components/import/SieDownloadButton'
 import { useToast } from '@/components/ui/use-toast'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
-import { ArrowLeftRight, ArrowRightLeft, FileText, ArrowLeft, Landmark, Loader2, Info, ChevronRight, FileSpreadsheet, Download, AlertTriangle } from 'lucide-react'
+import { ArrowLeftRight, ArrowRightLeft, FileText, ArrowLeft, Landmark, Loader2, Info, ChevronRight, FileSpreadsheet, AlertTriangle } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { cn, formatDate } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -146,6 +147,7 @@ function BankFileImportWizard() {
   const progress = ((currentStepIndex + 1) / steps.length) * 100
 
   const handleFileSelect = useCallback(async (file: File, formatOverride?: BankFileFormatId) => {
+    setColumnMapping(null)
     setBankError(null)
     setBankErrorTitle(null)
     setBankIsLoading(true)
@@ -218,7 +220,7 @@ function BankFileImportWizard() {
     } finally {
       setBankIsLoading(false)
     }
-  }, [toast, columnMapping])
+  }, [toast])
 
   const handleColumnMappingConfirm = useCallback(async (mapping: GenericCSVColumnMapping) => {
     // Re-parse with mapping via the generic CSV parser (preview only — the
@@ -244,7 +246,7 @@ function BankFileImportWizard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           file_hash: fileHash,
-          ...(columnMapping ? { column_mapping: columnMapping } : {}),
+          ...(parseResult.format === 'generic_csv' && columnMapping ? { column_mapping: columnMapping } : {}),
           ...options,
         }),
       })
@@ -268,7 +270,7 @@ function BankFileImportWizard() {
     } finally {
       setBankIsLoading(false)
     }
-  }, [parseResult, filename, fileHash, toast])
+  }, [parseResult, columnMapping, fileHash, toast])
 
   const handleNewImport = () => {
     setBankStep('upload')
@@ -2205,20 +2207,12 @@ export default function ImportPage() {
                         />
                         <span>{t('export_sie_exclude_closing_label')}</span>
                       </label>
-                      <Button
-                        onClick={() => {
-                          if (exportPeriodId) {
-                            const params = new URLSearchParams({ period_id: exportPeriodId })
-                            if (exportExcludeClosing) params.set('exclude_closing', 'true')
-                            window.open(`/api/reports/sie-export?${params.toString()}`, '_blank')
-                          }
-                        }}
-                        disabled={!exportPeriodId || isSandbox}
-                        className="w-full sm:w-auto"
-                      >
-                        <Download className="mr-2 h-4 w-4" />
-                        {t('export_sie_button')}
-                      </Button>
+                      <SieDownloadButton
+                        key={JSON.stringify([company?.id, exportPeriodId, exportExcludeClosing])}
+                        periodId={exportPeriodId}
+                        excludeClosing={exportExcludeClosing}
+                        disabled={isSandbox || !company}
+                      />
                     </div>
                   </div>
                 </div>
