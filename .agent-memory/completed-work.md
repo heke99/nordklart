@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2026-12-31 — omprov till och med dca858c7
+
+F09, F17 och F70. Rätt bolag i 600 byten och 12 vid blandad last. P95 klarades för två konsulter men överskreds vid blandad last. Sex korrekta SIE-filer efter omförsök. Externa slutprov kvarstår.
+
 ## 2026-12-31 — omprov till och med 12bae3a2
 
 Å1 och F70. Webhook och migrering 601 stoppar ofullständiga belopp även för äldre kassasessioner. Anslutningsfel mätta separat för kundlistan i lokal testmiljö. Externa slutprov kvarstår.
