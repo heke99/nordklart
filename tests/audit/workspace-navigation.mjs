@@ -142,6 +142,7 @@ try {
    }
    return {auth:{getUser:async()=>({data:{user:{id:'me'}}})},
    rpc(name,args) {
+     if(name==='dashboard_workspace')return {data:[{...state,user_id:'me',company_access:accessible.find(row=>row.company_id===active)??null}],error:null}
      if(name==='resolve_company_access')return {data:accessible.filter(row=>row.company_id===args.p_company_id)}
      if(name==='list_accessible_companies')return {
        range:(from,to)=>({data:accessible.slice(from,to+1),count:accessible.length,error:null})

@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med 5c9bb550
+
+314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. Migrering 603 väljer ut åtta menyfunktioner samt sidans eventuella extra krav. Alla 4 000 läsningar godkända. Vid 250 kundlistor var medianen för p95 6,90 sekunder. Å1 saknar fortsatt direkt mottagare och skatteregistrering i test.
+
 ## 2026-12-31 — omprov till och med dccb8e44
 
 314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

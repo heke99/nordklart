@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med 5c9bb550
+
+26 PostgreSQL-test, 62 riktade enhetstest och sju Chromium-prov godkända. Navigationstestet gav först HTTP 500 när testdubbeln saknade dashboard_workspace. Efter rättning fungerade byrå, företag, plattform, historik, tangentbord och nekat byte. Typkontroll, ESLint för berörda appfiler, skyddskontroller och funktionsregler godkända.
+
 ## 2026-12-31 — omprov till och med dccb8e44
 
 30 PostgreSQL-test i sju filer och 13 test av belastningsverktygen godkända. Typkontroll, migreringskontroller, ESLint och verifiering av mätserier godkända.

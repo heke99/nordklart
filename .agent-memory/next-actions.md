@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2026-12-31 — omprov till och med 5c9bb550
+
+Se docs/audits/system/slutprov.md för tre öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 och F70 behöver kortare listtider med 250 användare och kontroll med extern webbläsare.
+
 ## 2026-12-31 — omprov till och med dccb8e44
 
 Se docs/audits/system/slutprov.md för tre öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 och F70 behöver kortare listtider med 250 användare och kontroll med extern webbläsare.
