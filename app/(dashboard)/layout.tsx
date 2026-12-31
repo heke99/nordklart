@@ -55,10 +55,11 @@ export default async function DashboardLayout({
     redirect('/login')
   }
 
-  // The directory, agency layout and shell share a single request-scoped
-  // membership read. Other pages need only the first active agency.
+  // All agency routes render AgencyLayout, which needs the full list too.
+  // Other routes only need the first active agency.
+  const isAgencyRoute = pathname === '/agency' || pathname.startsWith('/agency/')
   const readAgency = async () => {
-    if (pathname === '/agency/clients') {
+    if (isAgencyRoute) {
       const memberships = await agencyMemberships(supabase, user.id)
       return { data: memberships?.[0], error: memberships === null }
     }
@@ -100,7 +101,7 @@ export default async function DashboardLayout({
     if (membershipError && !isNoCompanyAllowed) return <AgencyUnavailable />
     if (!isNoCompanyAllowed) {
       if (!agencyMembership) redirect('/onboarding')
-      if (!pathname.startsWith('/agency')) redirect('/agency')
+      if (!isAgencyRoute) redirect('/agency')
     }
 
     return (
@@ -154,12 +155,12 @@ export default async function DashboardLayout({
     { data: companyRow },
     activeAccess,
     accessibleCompanies,
-    directoryMembership,
+    routeMembership,
   ] = await Promise.all([
     supabase.from('companies').select('*').eq('id', companyId).single(),
     access ?? resolveCompanyAccess(supabase, companyId),
     dashboardCompanies(supabase),
-    pathname === '/agency/clients' ? readAgency() : null,
+    isAgencyRoute ? readAgency() : null,
   ])
 
   if (!companyRow || !activeAccess) {
@@ -215,7 +216,7 @@ export default async function DashboardLayout({
     )
   }
 
-  if (directoryMembership?.error) return <AgencyUnavailable />
+  if (routeMembership?.error) return <AgencyUnavailable />
 
   // Feature-aware navigation: enabled feature codes drive which sidebar items
   // render locked (with an upgrade CTA). Year-end additionally honours
@@ -254,10 +255,10 @@ export default async function DashboardLayout({
     // in, distinct from the active company shown at the top.
     supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
     supabase.from('platform_roles').select('role').eq('user_id', user.id).in('role', PLATFORM_ROLES).is('revoked_at', null).limit(1).maybeSingle(),
-    directoryMembership ?? readAgency(),
-    // Both the directory and the destination after a client switch need
+    routeMembership ?? readAgency(),
+    // Both agency pages and the destination after a client switch need
     // the company menu. Access is verified above, independently of settings.
-    directoryMembership?.data || pathname === '/app' ? loadMenuAccess() : null,
+    routeMembership?.data || pathname === '/app' ? loadMenuAccess() : null,
   ])
 
   const isSandbox = settings?.is_sandbox === true

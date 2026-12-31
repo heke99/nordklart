@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import DashboardLayout from '@/app/(dashboard)/layout'
+import AgencyTeamPage from '@/app/(dashboard)/agency/team/page'
 
 const mocks = vi.hoisted(() => ({
   pathname: '/agency/clients', from: vi.fn(), company: vi.fn(), directory: vi.fn(), resolve: vi.fn(),
@@ -16,6 +17,8 @@ vi.mock('@/lib/supabase/dashboard-session', () => ({
   dashboardSession: async () => ({ supabase: { from: mocks.from }, user: { id: 'consultant' } }),
   dashboardCompany: mocks.company, dashboardCompanies: mocks.directory, dashboardSettings: mocks.settings,
 }))
+vi.mock('@/components/agency/InviteStaffDialog', () => ({ InviteStaffDialog: () => 'Bjud in' }))
+vi.mock('@/components/agency/PendingStaffInvites', () => ({ PendingStaffInvites: () => null }))
 vi.mock('@/lib/agency/memberships', () => ({ agencyMemberships: mocks.members }))
 vi.mock('@/lib/access/company', () => ({
   resolveCompanyAccess: mocks.resolve, legacyRoleFromEffectiveRole: () => 'viewer',
@@ -137,7 +140,61 @@ it('F17 keeps the transaction badge and purchase state when the same layout beco
   expect(mocks.catalog).toHaveBeenCalledOnce()
 })
 
-it('F17 keeps a membership outage distinct from an empty directory', async () => {
+it.each(['/agency', '/agency/team', '/agency/clients'])('F70 shares the agency layout membership lookup on %s', async pathname => {
+  mocks.pathname = pathname
+  await layout()
+  expect(mocks.members).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'consultant')
+  expect(mocks.from).not.toHaveBeenCalledWith('agency_members')
+})
+
+it.each(['/app', '/agency-other'])('F70 keeps the lightweight first membership read on %s', async pathname => {
+  mocks.pathname = pathname
+  await layout()
+  expect(mocks.members).not.toHaveBeenCalled()
+  expect(mocks.from).toHaveBeenCalledWith('agency_members')
+})
+
+it.each(['/agency', '/agency/team'])('F70 uses the shared membership lookup without an active company on %s', async pathname => {
+  mocks.pathname = pathname
+  mocks.company.mockResolvedValue({ companyId: null })
+  await layout()
+  expect(mocks.members).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'consultant')
+  expect(mocks.from).not.toHaveBeenCalledWith('agency_members')
+  expect(mocks.resolve).not.toHaveBeenCalled()
+  mocks.members.mockResolvedValueOnce(null)
+  expect(renderToStaticMarkup(await layout())).toContain('byråtillhörighet')
+  mocks.members.mockResolvedValueOnce([])
+  await expect(layout()).rejects.toThrow('redirect:/onboarding')
+})
+
+it.each(['agency_owner', 'accountant'])('F70 shares the team membership lookup but still loads staff as %s', async role => {
+  mocks.members.mockResolvedValue([{ agency_id: 'a', role, agencies: [{ name: 'Byrå Ett' }] }])
+  const filter = vi.fn()
+  const staff = {
+    select: () => staff, in: filter, eq: () => staff, order: () => staff,
+    range: () => ({ data: [{ id: 'm', agency_id: 'a', user_id: 'consultant', role }] }),
+  }
+  filter.mockReturnValue(staff)
+  mocks.from.mockReturnValueOnce(staff)
+  const html = renderToStaticMarkup(await AgencyTeamPage())
+  expect(html).toContain('Byrå Ett')
+  expect(html).toContain('1 aktiva medarbetare')
+  expect(html.includes('Bjud in')).toBe(role === 'agency_owner')
+  expect(staff.in).toHaveBeenCalledWith('agency_id', ['a'])
+  expect(mocks.members).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'consultant')
+  expect(mocks.from.mock.calls).toEqual([['agency_members'], ['profiles']])
+})
+
+it('F70 does not query staff or redirect on a failed team membership lookup', async () => {
+  mocks.members.mockResolvedValue(null)
+  expect(renderToStaticMarkup(await AgencyTeamPage())).toContain('byråtillhörighet')
+  expect(mocks.from).not.toHaveBeenCalled()
+  mocks.members.mockResolvedValue([])
+  await expect(AgencyTeamPage()).rejects.toThrow('redirect:/app')
+})
+
+it.each(['/agency', '/agency/team', '/agency/clients'])('F17 keeps a membership outage distinct from an empty directory on %s', async pathname => {
+  mocks.pathname = pathname
   mocks.members.mockResolvedValue(null)
   expect(renderToStaticMarkup(await layout())).toContain('byråtillhörighet')
   expect(mocks.nav).not.toHaveBeenCalled()
