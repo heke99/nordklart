@@ -144,7 +144,7 @@ async function check(browser, width, actor, targetName) {
       assert(active() === original, 'Expected committed switch despite canceled navigation')
       const next = page.getByRole('link', { name: 'Fortsätt till aktiv arbetsyta' })
       await next.waitFor({ timeout: 5000 })
-      assert(await back.isDisabled())
+      assert(await page.getByRole('button', { name: 'Valt Testbolag A', exact: true }).isDisabled())
       await press(next)
       await verifyDashboard('Testbolag A', original)
       assert.equal(posts.length, 1)

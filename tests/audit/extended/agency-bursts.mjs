@@ -164,6 +164,8 @@ try {
         assert(row.leg === leg && row.health.length === 10 && row.health.every(sample => sample.ok))
       }
       try {
+        assert(sql(`select active_company_id from user_preferences where user_id='${uuid(owner.id)}'`) === company,
+          'Select Testbolag A for the fixture owner before exporting')
         await measure('alone')
         await runSwitchTest(async index => {
           const results = await Promise.allSettled([measure(index), exportPrevious(owner,index+1), read(index), writers?.write(index)])
