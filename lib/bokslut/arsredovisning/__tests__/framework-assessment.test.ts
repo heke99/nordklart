@@ -363,3 +363,17 @@ describe('Å3 — review the gross and audit balances for the same year without 
     }
   })
 })
+
+it('Å4 asks about overview history only when preparing a K2 report with ambiguous or conflicting years', () => {
+  const view = (overviewYears?: number, answer?: FrameworkAssessmentInput['overviewHistory'], framework?: 'k2' | 'k3') =>
+    renderToStaticMarkup(createElement(FrameworkReview, {
+      value: { ...base, overviewHistory: answer }, overviewYears, framework, onChange: () => {},
+    }))
+  expect(view(3)).toContain('Tredje räkenskapsåret')
+  expect(view(3)).toContain('Fjärde räkenskapsåret eller senare')
+  expect(view(3, 'third')).toMatch(/value="third" selected=""/)
+  expect(view(4, 'third')).toMatch(/value="third" disabled=""/)
+  for (const html of [view(), view(2), view(4), view(3, undefined, 'k3')]) {
+    expect(html).not.toContain('annual-overview-history')
+  }
+})

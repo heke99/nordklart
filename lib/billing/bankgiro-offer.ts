@@ -2,8 +2,10 @@ import type { FeatureAccessResult } from '@/lib/platform/entitlements'
 
 // These identifiers select the offer. Only the company's operations
 // decision establishes access, including grants and pending provisioning.
+export const bankgiroOfferCodes: readonly string[] = ['addon_bankgiro_operations', 'bankgiro_addon_monthly']
+
 export function isBankgiroOffer(code: string) {
-  return code === 'addon_bankgiro_operations' || code === 'bankgiro_addon_monthly'
+  return bankgiroOfferCodes.includes(code)
 }
 
 export function bankgiroPurchaseProblem(access: FeatureAccessResult) {

@@ -186,3 +186,24 @@ it('Å4 bevarar avstämda nyckeltal vid byte av regelverk och brutet år', async
     source(2, { year: prev }), undefined, current)
   expect(rows).toEqual([{ ...expected[2], year: prev }, current])
 })
+
+it.each(['column', 'overview'] as const)('Å4 detects older overview history in a verified %s despite a third-year answer', async evidence => {
+  const oldest = source(1)
+  const prior = source(2)
+  if (evidence === 'column') {
+    oldest.formal_report_snapshot = applyVerifiedComparativeSnapshot(model(1), buildK2FormalReportModel({ full: [], preClosing: [] }, null))
+  } else {
+    prior.overview_snapshot = expected.slice(0, 3)
+  }
+  const db = { from() {
+    const q = { select: () => q, eq: () => q, is: () => q, maybeSingle: () => ({ data: oldest }) }
+    return q
+  } }
+  const data = validData()
+  Object.assign(data.framework_assessment!, { history: 'established', overviewHistory: 'third' })
+  const rows = await buildFlerarsoversikt(db as never, 'company', '2025',
+    years.filter(p => p.id >= '2023'), 'k2', prior, model(3))
+  data.forvaltningsberattelse.flerarsoversikt = rows
+  expect(rows.map(r => r.net_revenue)).toEqual([11000, 12000, 13000])
+  expect(annualIntegrityProblems(data).map(p => p.code)).toContain('MULTI_YEAR_DATA_MISSING')
+})

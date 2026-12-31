@@ -19,6 +19,9 @@ export const FrameworkAssessmentSchema = z.object({
   periodEnd: z.iso.date(),
   entity: z.enum(['private_ab', 'public_ab', 'sole_trader', 'estate', 'housing', 'other']).nullish(),
   history,
+  // K2 5.5 needs one more year than the two-year size and audit tests.
+  // Optional for drafts, purchase reviews and assessments saved before this field.
+  overviewHistory: z.enum(['third', 'fourth_or_later']).nullish(),
   regulatedMarket: flag, // includes equivalent markets outside the EEA
   specialRegulated: flag, // entities subject to ÅRKL or ÅRFL
   previous: figures,

@@ -51,6 +51,27 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
   })
 
   it.each([
+    ['2025-01-01', '2025-12-31', 'previous'],
+    ['2026-01-01', '2026-09-30', 'new'],
+  ] as const)('Å4 saves overview history independently of K2 eligibility for %s to %s', async (periodStart, periodEnd, version) => {
+    const figures = { employees: 1, balance: 25150, turnover: 21300 }
+    const base = { ...first, periodStart, periodEnd, foreignBranch: false,
+      history: 'established', previous: figures, penultimate: figures } as const
+    const eligibility = assessFramework(base)
+    expect(eligibility).toMatchObject({ status: 'eligible', auditRequired: false, version })
+    for (const overviewHistory of [undefined, 'third', 'fourth_or_later'] as const) {
+      const answers = { ...base, ...(overviewHistory && { overviewHistory }) }
+      const response = await post({ report_framework: 'k2', framework_assessment: answers },
+        { period_start: periodStart, period_end: periodEnd }, false, 2)
+      expect(response.status).toBe(200)
+      const { data } = await response.json()
+      expect(data.framework_assessment).toEqual(answers)
+      expect(assessFramework(data.framework_assessment)).toEqual(eligibility)
+      expect(data.framework_version).toBe(version)
+    }
+  })
+
+  it.each([
     ['2025-01-01', '2025-12-31', 'previous', 'eligible'],
     ['2025-07-01', '2026-12-31', 'new', 'ineligible'],
     ['2026-01-01', '2026-12-31', 'new', 'ineligible'],

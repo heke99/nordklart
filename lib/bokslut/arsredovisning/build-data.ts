@@ -1,6 +1,6 @@
 import { formatAnnualReportAmount, roundAnnualReportAmount } from './format'
 import { prepareGeneratedNotes, attachAnnualAnnotations, type AnnualAnnotation } from './note-references'
-import { columnProblems, directlyPrecedes } from './k2-integrity'
+import { columnProblems, directlyPrecedes, hasPriorAmounts } from './k2-integrity'
 import { assessFramework } from './framework-assessment'
 import { k2EquityRatio } from './k2-equity-ratio'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -750,7 +750,16 @@ export async function buildFlerarsoversikt(
         // even when the new report is a K3 draft after a framework switch.
         const model = snapshot?.formal_report_snapshot
         try {
-          if (!model || columnProblems(model, 'current', period.name, verifiedRow).length) verifiedRow = null
+          if (!model || columnProblems(model, 'current', period.name, verifiedRow).length) {
+            verifiedRow = null
+          } else if (accountingFramework === 'k2' && slice.length === 3 && (
+            (index === 0 && hasPriorAmounts(model)) ||
+            (Array.isArray(snapshot?.overview_snapshot) && snapshot.overview_snapshot.length > index + 1)
+          )) {
+            // Keep verified figures visible in drafts even when the source
+            // report proves that an earlier year is missing from this import.
+            verifiedRow.earlier_year_missing = true
+          }
         } catch {
           verifiedRow = null
         }

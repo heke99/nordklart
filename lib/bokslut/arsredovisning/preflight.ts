@@ -81,6 +81,11 @@ export function runAnnualReportPreflight(
         [{ id: 'regenerate_report', label: 'Generera om rapporten' }]))
       continue
     }
+    if (problem.code === 'K2_OVERVIEW_HISTORY') {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message,
+        [{ id: 'confirm_overview_history', label: 'Kontrollera antal år' }]))
+      continue
+    }
     if (problem.code === 'MULTI_YEAR_DATA_MISSING') {
       add(issue(problem.code, 'blocking', 'annual_report', problem.message,
         [{ id: 'complete_multi_year_overview', label: 'Komplettera flerårsöversikten' }]))

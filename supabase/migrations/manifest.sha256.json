@@ -2941,6 +2941,11 @@
       "file": "20261231051500_dashboard_workspace.sql",
       "version": "20261231051500",
       "sha256": "8b5d4c5e6142694137fa0c94e52976bce1767fd570035aa9dc21c8c57a8e8bb1"
+    },
+    {
+      "file": "20261231052000_reserve_feature_addon.sql",
+      "version": "20261231052000",
+      "sha256": "20e679ac1045b9becf503ae9a8ab3f10032038a2fa693852a5fd96fa36521ed1"
     }
   ]
 }

@@ -641,6 +641,42 @@ it('Å1 an expired subscription allows a new base plan without repeating its tri
   expect(html).not.toContain('kostnadsfri provperiod')
 })
 
+it.each([
+  ['addon_ai_automation', 'active', false],
+  ['addon_api_webhooks', 'past_due', false],
+  ['addon_api_webhooks', 'paused', false],
+  ['addon_api_webhooks', 'cancelled', true],
+  ['addon_extra_company_user', 'active', true],
+] as const)('Å1 applies repeat purchase rules to %s with a %s earlier version', async (code, status, available) => {
+  await offerFixture(code, 199, 0, 'active')
+  tables.platform_products[0].product_type = 'addon'
+  tables.company_subscriptions[0].starts_at = '2026-06-01T00:00:00Z'
+  tables.platform_plan_versions.push({ ...tables.platform_plan_versions[1], id: 'previous', status: 'retired' })
+  tables.company_subscription_items = [{ id: 'addon', item_type: 'addon', company_id: 'company', plan_version_id: 'previous',
+    status, quantity: 1, current_period_end: boundary }]
+  const html = await customerView()
+  expect(html.includes('Lägg till tjänst')).toBe(available)
+  if (status === 'paused') {
+    expect(html).toContain('Pausat. Kontakta Nordklart')
+    expect(html).toContain('Aktiva tillägg 0')
+  } else if (status !== 'cancelled') expect(html).toContain('Aktiva tillägg 1 ' + code)
+})
+
+it.each(['active', 'cancelled'])('Å1 recognises the former Bankgiro plan when %s', async status => {
+  await offerFixture('addon_bankgiro_operations', 99, 0, 'active')
+  const { checkFeatureAccess } = await import('@/lib/platform/entitlements')
+  vi.mocked(checkFeatureAccess).mockResolvedValueOnce({ allowed: false, reason: 'missing_entitlement' })
+  tables.platform_products[0].product_type = 'addon'
+  tables.company_subscriptions[0].starts_at = '2026-06-01T00:00:00Z'
+  tables.platform_price_plans.push({ id: 'legacy', name: 'Äldre Bankgiro', code: 'bankgiro_addon_monthly', status: 'archived' })
+  tables.platform_plan_versions.push({ ...tables.platform_plan_versions[1], id: 'previous', plan_id: 'legacy', status: 'retired' })
+  tables.company_subscription_items = [{ id: 'addon', item_type: 'addon', company_id: 'company', plan_version_id: 'previous',
+    status, quantity: 1, current_period_end: boundary }]
+  const html = await customerView()
+  expect(html.includes('Lägg till tjänst')).toBe(status === 'cancelled')
+  if (status === 'active') expect(html).toContain('Aktiva tillägg 1 Äldre Bankgiro')
+})
+
 it('Å1 lists only actual add-ons after a base row and twenty ended agreements', async () => {
   tables.platform_price_plans.push({ id: 'payments', name: 'Bankgiro' })
   tables.platform_plan_versions.push({

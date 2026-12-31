@@ -20,7 +20,7 @@ const kr = (n: number) => n.toLocaleString('sv-SE').replace(/\s/g, ' ') + ' kr'
 
 // An incomplete comparison can have empty totals but populated detail lines.
 // Even an explicit zero requires a prior period in the final report.
-function hasPriorAmounts(model: Model): boolean {
+export function hasPriorAmounts(model: Model): boolean {
   return [model.rr, model.br, model.totals].some(rows =>
     Object.values(rows).some(amount => amount?.previous != null))
 }
@@ -203,12 +203,22 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
       message: 'Den sparade resultatdispositionen kan inte stämmas av mot ett godkänt förslag i hela kronor. Kontrollera förslaget och spara rätt text.',
     })
   }
-  // 'established' explicitly confirms at least two completed financial years.
-  // An incomplete import must not reduce the required history to a single year.
-  if (rows.some(missingOverviewRow) ||
-      (data.accounting_framework === 'k2' && data.framework_assessment?.history === 'established' && rows.length < 3)) {
+  // K2 5.5 requires up to three prior years. The two-year eligibility
+  // review alone cannot distinguish a third year from an incomplete import.
+  const answers = data.framework_assessment
+  const established = data.accounting_framework === 'k2' && answers?.history === 'established'
+  const needsFourth = established && (answers.overviewHistory === 'fourth_or_later' || rows.some(row => row.earlier_year_missing))
+  if (rows.some(missingOverviewRow) || (established && rows.length < (needsFourth ? 4 : 3))) {
     problems.push({ code: 'MULTI_YEAR_DATA_MISSING', message:
-      'Flerårsöversikten saknar verifierat underlag för ett eller flera räkenskapsår. Kontrollera jämförelsetalen och att åren följer på varandra utan glapp eller överlapp.' })
+      needsFourth && rows.length < 4
+        ? 'Flerårsöversikten ska innehålla årets och de tre föregående årens nyckeltal. Komplettera de tidigare räkenskapsåren och verifiera jämförelsetalen.'
+        : 'Flerårsöversikten saknar verifierat underlag för ett eller flera räkenskapsår. Kontrollera jämförelsetalen och att åren följer på varandra utan glapp eller överlapp.' })
+  } else if (established && rows.length === 3 && answers.overviewHistory !== 'third') {
+    problems.push({ code: 'K2_OVERVIEW_HISTORY', message:
+      'Flerårsöversikten innehåller tre år. Ange om detta är bolagets tredje räkenskapsår eller ett senare år.' })
+  } else if (established && rows.length >= 4 && answers.overviewHistory === 'third') {
+    problems.push({ code: 'K2_OVERVIEW_HISTORY', message:
+      'Flerårsöversikten innehåller fyra år. Kontrollera uppgiften om tredje räkenskapsåret.' })
   }
   if (data.accounting_framework !== 'k2') return problems
   if (!model) return [...problems, {
@@ -240,7 +250,6 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   }
 
   // Legacy snapshots can omit the entire assessment. Require a fresh decision.
-  const answers = data.framework_assessment
   const decision = answers && assessFramework(answers)
   if (!answers?.history || answers.entity !== 'private_ab' || decision?.status !== 'eligible'
       || decision.auditRequired === null || decision.version !== data.framework_version

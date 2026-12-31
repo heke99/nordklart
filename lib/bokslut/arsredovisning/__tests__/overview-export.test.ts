@@ -173,3 +173,39 @@ it('Å4 keeps the verified negative reserve-adjusted ratio in the PDF and the pr
   const { xhtml } = generateK2IxbrlDocument(await digital(data))
   expect(xhtml).toMatch(/contextRef="balans1" name="[^"]+:Soliditet"[^>]*sign="-"[^>]*>0,1</)
 })
+
+it.each([
+  { years: 3, answer: undefined, expected: 'K2_OVERVIEW_HISTORY' },
+  { years: 3, answer: 'third', expected: null },
+  { years: 3, answer: 'fourth_or_later', expected: 'MULTI_YEAR_DATA_MISSING' },
+  { years: 4, answer: 'third', expected: 'K2_OVERVIEW_HISTORY' },
+  { years: 4, answer: undefined, expected: null },
+  { years: 4, answer: 'fourth_or_later', expected: null },
+] as const)('Å4 checks overview history for $years rows and answer $answer in both final files', async ({ years, answer, expected }) => {
+  const data = fixture()
+  data.framework_assessment!.overviewHistory = answer
+  data.forvaltningsberattelse.flerarsoversikt = data.forvaltningsberattelse.flerarsoversikt.slice(-years)
+  const db = { from: (table: string) => Object.assign(source.from(table), {
+    order: () => ({ data: periods.slice(0, years) }),
+  }) }
+  const input = await buildIxbrlInput(db as never, 'company', '2024', { annualReport: data })
+  expect(runPreflightChecks(input).errors.map(p => p.code)).toEqual(expected ? [expected] : [])
+  for (const generate of [
+    (isDraft: boolean) => ArsredovisningPDF({ data, isDraft }),
+    (isDraft: boolean) => generateK2IxbrlDocument(input, { isDraft }),
+  ]) {
+    expect(() => generate(true)).not.toThrow()
+    if (expected) expect(() => generate(false)).toThrow(/flerårsöversikten/i)
+    else expect(() => generate(false)).not.toThrow()
+  }
+})
+
+it('Å4 checks overview history again when a fourth year appears before digital export', async () => {
+  const data = fixture()
+  data.framework_assessment!.overviewHistory = 'third'
+  data.forvaltningsberattelse.flerarsoversikt.shift()
+  const input = await digital(data)
+  expect(runPreflightChecks(input).errors.map(p => p.code)).toContain('K2_OVERVIEW_HISTORY')
+  expect(() => generateK2IxbrlDocument(input)).toThrow(/flerårsöversikten/i)
+  expect(() => generateK2IxbrlDocument(input, { isDraft: true })).not.toThrow()
+})

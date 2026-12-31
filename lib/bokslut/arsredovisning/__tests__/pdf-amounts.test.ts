@@ -119,6 +119,10 @@ it('Å4 rejects a two-row overview for a company with two known prior years', ()
   expect(report().issues.filter(issue => issue.code === 'MULTI_YEAR_DATA_MISSING')).toHaveLength(1)
   expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/flerårsöversikten/i)
   older.data_missing = false
+  expect(report().issues).toContainEqual(expect.objectContaining({
+    code: 'K2_OVERVIEW_HISTORY', severity: 'blocking', requires_reopen: false,
+  }))
+  data.framework_assessment!.overviewHistory = 'third'
   expect(report().blocking_issue_count).toBe(0)
 })
 

@@ -777,6 +777,26 @@ describe('POST /api/billing/checkout — base plans', () => {
     canManageBillingMock.mockResolvedValue(true)
   })
 
+  it.each(['existing', 'unavailable', 'settled-during-checkout', 'second-read-error'])(
+    'Å1 checks feature add-on contracts before creating a Stripe link (%s)', async scenario => {
+      const delayed = scenario === 'settled-during-checkout' || scenario === 'second-read-error'
+      const unavailable = scenario === 'unavailable' || scenario === 'second-read-error'
+      if (delayed) enqueueFor('company_subscription_items', { data: null })
+      enqueueFor('company_subscription_items', unavailable ? { error: { code: 'timeout' } } : { data: { id: 'existing' } })
+      for (const data of [
+        baseVersion, { ...plan, code: 'addon_api_webhooks' }, { ...baseProduct, product_type: 'addon' },
+        { id: 'base', status: 'active', starts_at: '2021-01-01', current_period_end: null },
+        { stripe_customer_id: 'cus_1' }, null, null, null,
+      ]) enqueueService({ data })
+      const { response, insert, update } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+      expect(response.status).toBe(unavailable ? 503 : 409)
+      expect((await response.json()).error).toMatch(unavailable ? /kontrolleras/ : /redan ett avtal/)
+      expect(insert).toHaveBeenCalledTimes(delayed ? 1 : 0)
+      if (delayed) expect(update).toHaveBeenCalledWith({ status: 'failed' })
+      else expect(update).not.toHaveBeenCalled()
+      expect((await import('@/lib/billing/stripe')).createStripeCheckoutSession).not.toHaveBeenCalled()
+    })
+
   it.each([true, false])('Å1 rechecks bookkeeping before returning a reserved link, access granted=%s', async granted => {
     const stripe = await import('@/lib/billing/stripe')
     featureAccess.mockResolvedValueOnce(granted
@@ -1105,6 +1125,7 @@ describe('POST /api/billing/checkout — base plans', () => {
         trial_ends_at: null, current_period_end: new Date(now + 35 * 60 * 1000).toISOString(),
       }
       const enqueue = () => {
+        enqueueFor('company_subscription_items', { data: null })
         featureAccess.mockResolvedValueOnce({ allowed: false, reason: status === 'created' ? 'expired' : 'missing_entitlement' })
         for (const data of [
           baseVersion, { ...plan, code: 'addon_bankgiro_operations' }, { ...baseProduct, product_type: 'addon' },

@@ -203,6 +203,15 @@ export async function buildIxbrlInput(
   // Never rewrite the verified annual overview only in iXBRL. Inconsistent
   // source amounts must remain visible in drafts and block both final files.
   const sourceProblems = annualIntegrityProblems(pdfData)
+  // Older history can arrive after the PDF data was built. A saved third-year
+  // answer cannot explain an extra fiscal year in the company's current list.
+  if (pdfData.framework_assessment?.history === 'established' &&
+      pdfData.framework_assessment.overviewHistory === 'third' &&
+      pdfData.forvaltningsberattelse.flerarsoversikt.length === 3 &&
+      ((allPeriods ?? []) as Period[]).filter(p => p.period_end < period.period_start).length >= 3) {
+    sourceProblems.push({ code: 'K2_OVERVIEW_HISTORY', message:
+      'Det finns ett tidigare räkenskapsår som saknas i flerårsöversikten. Läs in årsredovisningen igen och kontrollera historiken.' })
+  }
   if (priorMismatch) {
     sourceProblems.push({ code: 'K2_COMPARATIVE_PERIOD', message: 'Jämförelseperioden i PDF-underlaget stämmer inte med iXBRL. Kontrollera föregående räkenskapsår och dess datum.' })
   }

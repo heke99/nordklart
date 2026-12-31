@@ -1,3 +1,4 @@
+import { equivalentAddonCodes, isFeatureAddon } from '@/lib/billing/addon-offer'
 import { bankgiroPurchaseProblem, isBankgiroOffer } from '@/lib/billing/bankgiro-offer'
 import { catalogueVat, isStripeCheckoutConfigured, stripeCataloguePrice } from '@/lib/billing/stripe'
 import { allowsAddonPurchase, validTrialDays } from '@/lib/billing/trial'
@@ -142,7 +143,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
     // fetching so ended agreements cannot displace an older active add-on.
     supabase.from('company_subscription_items')
       .select('id,plan_version_id,status,current_period_end,grace_ends_at,quantity', { count: 'exact' })
-      .eq('company_id', companyId).eq('item_type', 'addon').in('status', ['trialing', 'active', 'past_due'])
+      .eq('company_id', companyId).eq('item_type', 'addon').in('status', ['trialing', 'active', 'past_due', 'paused'])
       .order('created_at', { ascending: false }).order('id', { ascending: true }),
     supabase
       .from('commercial_access_grants')
@@ -176,8 +177,9 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   ])
 
   const activeSubscription = (subscriptionsRes.data?.[0] ?? null) as SubscriptionRow | null
-  const activeItems = (itemsRes.data ?? []) as ItemRow[]
-  const itemsUnavailable = Boolean(itemsRes.error || !itemsRes.data || itemsRes.count !== activeItems.length)
+  const currentItems = (itemsRes.data ?? []) as ItemRow[]
+  const activeItems = currentItems.filter(item => item.status !== 'paused')
+  const itemsUnavailable = Boolean(itemsRes.error || !itemsRes.data || itemsRes.count !== currentItems.length)
   const itemWarning = 'Tilläggen kunde inte hämtas fullständigt. Ladda om sidan.'
   const grants = (grantsRes.data ?? []) as GrantRow[]
   const purchases = (purchasesRes.data ?? []) as PurchaseRow[]
@@ -240,7 +242,14 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       // Only currently sold plans are purchasable — archived/paused plans
       // remain loaded above solely so existing subscriptions render names.
       if (plan.status !== 'active') return null
-      if (product.product_type === 'addon' && isBankgiroOffer(plan.code) && bankgiroProblem) return null
+      if (product.product_type === 'addon' && isFeatureAddon(plan.code)) {
+        if (isBankgiroOffer(plan.code) && bankgiroProblem) return null
+        const codes = equivalentAddonCodes(plan.code)
+        if (itemsUnavailable || currentItems.some(item => {
+          const contract = versionById.get(item.plan_version_id)
+          return contract && codes.includes(planById.get(contract.plan_id)?.code ?? '')
+        })) return null
+      }
       if (product.product_type === 'subscription') {
         // Public base plans matching the buyer's audience. Plans without an
         // audience (legacy/internal) are not self-service purchasable.
@@ -424,7 +433,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       })} companyName={companyName} yearEndPurchasedPeriodIds={purchased} yearEndReservedPeriodIds={reserved} /> : <section className="rounded-2xl border bg-card p-5 text-sm text-muted-foreground">Endast företagets ägare eller administratör kan ändra abonnemang och betalning.</section>}
 
       <section className="rounded-3xl border bg-card p-5 shadow-sm"><h2 className="text-xl font-semibold">Aktiva tjänster och åtkomst</h2><div className="mt-4 grid gap-3 lg:grid-cols-2"><div className="rounded-2xl border bg-background/60 p-4"><p className="font-medium">Tillägg</p><div className="mt-3 space-y-2">
-        {itemsUnavailable ? <p className="text-sm text-muted-foreground">{itemWarning}</p> : activeItems.map(item => {
+        {itemsUnavailable ? <p className="text-sm text-muted-foreground">{itemWarning}</p> : currentItems.map(item => {
           const version = versionById.get(item.plan_version_id)
           const plan = version ? planById.get(version.plan_id) : null
           return (
@@ -436,12 +445,14 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
                     ? `Pris per enhet ${versionPrice(version)}` : 'Avtalspriset kunde inte hämtas'}
                 </p>
               </div>
-              <span className="text-muted-foreground">{item.status === 'past_due' && item.grace_ends_at
+              <span className="text-muted-foreground">{item.status === 'paused'
+                ? 'Pausat. Kontakta Nordklart för att återuppta tillägget.'
+                : item.status === 'past_due' && item.grace_ends_at
                 ? `Tillgång till ${date(item.grace_ends_at)}` : `Period till ${date(item.current_period_end)}`}</span>
             </div>
           )
         })}
-        {!itemsUnavailable && activeItems.length === 0 ? <p className="text-sm text-muted-foreground">Inga aktiva tillägg.</p> : null}
+        {!itemsUnavailable && currentItems.length === 0 ? <p className="text-sm text-muted-foreground">Inga aktiva tillägg.</p> : null}
       </div></div><div className="rounded-2xl border bg-background/60 p-4"><p className="font-medium">Gratis- och partneråtkomst</p><div className="mt-3 space-y-2">{activeGrants.map((grant) => <div key={grant.id} className="flex items-center justify-between gap-3 text-sm"><span>{grantLabel(grant.grant_type)}</span><span className="text-muted-foreground">{grant.expires_at ? `Gäller till ${date(grant.expires_at)}` : 'Utan slutdatum'}</span></div>)}{activeGrants.length === 0 ? <p className="text-sm text-muted-foreground">Ingen separat kostnadsfri åtkomst.</p> : null}</div></div></div></section>
 
       <div className="grid gap-5 lg:grid-cols-2">

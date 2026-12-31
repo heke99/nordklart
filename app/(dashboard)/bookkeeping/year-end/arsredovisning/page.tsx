@@ -843,6 +843,13 @@ function AnnualPeriod() {
   }, [periodId, companySuffix, refreshAnnualReportState, toast])
 
   const focusIssueAction = useCallback((actionId: string, requiresReopen: boolean) => {
+    if (actionId === 'confirm_overview_history') {
+      const field = document.getElementById('annual-overview-history')
+      const review = field?.closest('details')
+      if (review) review.open = true
+      field?.focus()
+      return
+    }
     const target = requiresReopen || actionId === 'request_reopen'
       ? 'controlled-reopen'
       : actionId === 'manage_signatures'
@@ -1072,7 +1079,8 @@ function AnnualPeriod() {
           )}
           {assessment && chosenFramework && (
             <FrameworkReview framework={chosenFramework} value={assessment} onChange={setAssessment}
-              hasPrior={hasPrior} hasTwoPrior={hasTwoPrior} />
+              hasPrior={hasPrior} hasTwoPrior={hasTwoPrior}
+              overviewYears={data.forvaltningsberattelse.flerarsoversikt.length} />
           )}
           {chosenFramework === 'k3' && <p>K3 behöver färdigställas externt. Kontrollera ingångsbalans, jämförelsetal och övergångsupplysningar enligt kapitel 35 vid första tillämpning.</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

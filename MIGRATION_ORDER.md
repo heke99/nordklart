@@ -3,7 +3,7 @@
 > Genererad av `node scripts/checks/migration-integrity.mjs --write`.
 > Ändra inte filen manuellt.
 
-Antal SQL-migreringar: **588**.
+Antal SQL-migreringar: **589**.
 
 ## Kända versionskollisioner som måste reconcileras framåtriktat
 
@@ -612,3 +612,4 @@ Verktyget jämför både `supabase_migrations.schema_migrations` och Nordklarts 
 | 586 | 20261231005500 | `20261231005500_preserve_later_charge_refund.sql` | `c043d77512cfd02f5722dc735adf5f161cb20df7bf16847f4956d7f2adb32b77` |
 | 587 | 20261231040000 | `20261231040000_reuse_journal_line_membership.sql` | `55be483aece538da1a43ee751380b3a7ebb13871578f207da49d8816ae780a95` |
 | 588 | 20261231051500 | `20261231051500_dashboard_workspace.sql` | `8b5d4c5e6142694137fa0c94e52976bce1767fd570035aa9dc21c8c57a8e8bb1` |
+| 589 | 20261231052000 | `20261231052000_reserve_feature_addon.sql` | `20e679ac1045b9becf503ae9a8ab3f10032038a2fa693852a5fd96fa36521ed1` |

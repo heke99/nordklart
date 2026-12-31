@@ -11,6 +11,8 @@ export interface FlerarsoversiktRow {
   /** True when the underlying data could not be loaded (R09) — the row's
    *  numbers are unavailable, NOT zero. Blocks the final document. */
   data_missing?: boolean
+  /** A verified comparison shows that a year before the first imported one is missing. */
+  earlier_year_missing?: boolean
   /** Fiscal-year name (e.g. "2025"). */
   year: string
   net_revenue: number

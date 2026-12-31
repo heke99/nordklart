@@ -57,7 +57,14 @@ function localClient(db: PoolClient, userId?: string) {
             if (k === 'order' && op === 'created_at.desc') order = ' order by created_at desc'
             else if (k === 'order' && op === 'revocation_reason.desc.nullslast') order = ' order by revocation_reason desc nulls last'
             else if (k === 'limit' && op === '1') limit = ' limit 1'
-            else if (k === 'arsredovisning_narratives.company_id' && table === 'fiscal_periods' && op.startsWith('eq.')) {
+            else if (k === 'platform_plan_versions.platform_price_plans.code' && op.startsWith('in.(') &&
+                ['company_subscription_items', 'billing_checkout_sessions'].includes(table)) {
+              const join = ',platform_plan_versions!inner(platform_price_plans!inner(code))'
+              expect(select.endsWith(join)).toBe(true)
+              select = select.slice(0, -join.length)
+              where.push(`plan_version_id in (select v.id from platform_plan_versions v
+                join platform_price_plans p on p.id=v.plan_id where p.code in (${op.slice(4, -1).split(',').map(bind)}))`)
+            } else if (k === 'arsredovisning_narratives.company_id' && table === 'fiscal_periods' && op.startsWith('eq.')) {
               expect(select).toBe('id,period_start,period_end,previous_period_id,arsredovisning_narratives(report_framework)')
               select = `id,period_start::text,period_end::text,previous_period_id,
                 (select jsonb_agg(jsonb_build_object('report_framework',n.report_framework)) from arsredovisning_narratives n
@@ -114,7 +121,6 @@ async function publish(db: PoolClient, admin: string, code: string, days: number
   const price = 'price_' + lookup
   const product = 'prod_' + lookup
   const { rows: [plan] } = await db.query('select id, product_id from platform_price_plans where code=$1', [code])
-  await db.query("insert into platform_roles(user_id,role) values ($1,'platform_admin')", [admin])
   await db.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",
     [admin, JSON.stringify({ sub: admin, role: 'authenticated' })])
   await db.query('set local role authenticated')
@@ -149,6 +155,29 @@ it.each([
   ['company_plus', 14], ['company_pro', 14],
   ['agency_start', 14], ['agency_plus', 14], ['agency_pro', 14],
 ] as const)('Å1 starts %s in the checkout API and applies the Dahlia delivery to that exact reservation', async (code, days) => {
+  await exerciseCheckout(code, days)
+})
+
+const addons = [
+  ['company_start', 'addon_extra_company_user', 'company.users', 1, 2],
+  ['company_plus', 'addon_extra_external_advisor', 'external.advisors', 2, 3],
+  ['company_pro', 'addon_extra_payroll_5_employees', 'payroll.employees', 25, 30],
+  ['agency_start', 'addon_extra_agency_staff', 'agency.staff', 2, 3],
+  ['agency_plus', 'addon_extra_agency_10_clients', 'agency.clients', 25, 35],
+  ['company_start', 'addon_ai_automation', 'ai.assistant', false, true],
+  ['company_plus', 'addon_api_webhooks', 'api.webhooks', false, true],
+  ['company_start', 'addon_bankgiro_operations', 'bankgiro.application', false, true],
+] as const
+
+it.each(addons)('Å1 buys %s then %s through the checkout API and applies the add-on only once', async (
+  code, extra, feature, before, after,
+) => {
+  await exerciseCheckout(code, 14, { extra, feature, before, after })
+})
+
+type Addon = { extra: string; feature: string; before: number | boolean; after: number | boolean }
+
+async function exerciseCheckout(code: string, days: number, addon?: Addon) {
   const { userId, companyId, fiscalPeriodId: otherPeriod } = await seedCompany()
   const fiscalPeriodId = await insertFiscalPeriod({ userId, companyId, name: '2024', periodStart: '2024-01-01', periodEnd: '2024-12-31' })
   const admin = await insertAuthUser()
@@ -160,134 +189,199 @@ it.each([
     }
     await db.query(`insert into user_preferences(user_id,active_company_id) values ($1,$2)
       on conflict (user_id) do update set active_company_id=excluded.active_company_id`, [userId, companyId])
-    const offer = await publish(db, admin, code, days)
-    const single = offer.kind === 'one_time'
+    await db.query("insert into platform_roles(user_id,role) values ($1,'platform_admin')", [admin])
     const customer = 'cus_' + randomUUID()
-    const session = 'cs_' + randomUUID()
-    const subscriptionId = 'sub_' + randomUUID()
-    const mode = single ? 'payment' : 'subscription'
-    const link = 'https://stripe.test/' + session
-    const stripeForms: URLSearchParams[] = []
-    const reads = new Map<string, object>()
-    actor = { user: { id: userId, email: 'owner@test.invalid' }, supabase: localClient(db, userId) }
-    service = localClient(db)
-    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_local')
-    vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_local_test')
-    vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
-    vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
-    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost')
-    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
-      const path = new URL(input).pathname
-      if (init?.method === 'GET' && path === '/v1/prices/' + offer.price) {
-        return Response.json({
-          id: offer.price, active: true, livemode: false, type: single ? 'one_time' : 'recurring',
-          product: { id: offer.product, active: true, tax_code: 'txcd_10103001' },
-          currency: 'sek', unit_amount: offer.amount, tax_behavior: 'exclusive', billing_scheme: 'per_unit',
-          recurring: single ? null : { interval: offer.interval, interval_count: 1, usage_type: 'licensed' },
-        })
+    await buy(code, days)
+    if (addon) {
+      const currentBase = async () => (await db.query(`select id, status, plan_version_id, external_subscription_id,
+        current_period_end from company_subscriptions where company_id=$1`, [companyId])).rows
+      const base = await currentBase()
+      const entitlement = async () => {
+        const { data: [limit] } = await service.rpc('company_commercial_limit', {
+          p_company_id: companyId, p_feature_code: addon.feature,
+        }, { get: true }).throwOnError()
+        return typeof addon.before === 'number' ? Number(limit.limit_value) : limit.allowed
       }
-      if (init?.method === 'POST' && path === '/v1/customers') {
-        return Response.json({ id: customer, email: actor.user.email, name: null })
+      expect(await entitlement()).toBe(addon.before)
+      const { cancel, start } = await buy(addon.extra, 0, base[0].id)
+      expect(await entitlement()).toBe(addon.after)
+      expect(await currentBase()).toEqual(base)
+      if (addon.feature === 'bankgiro.application') {
+        const { data: [operations] } = await actor.supabase.rpc('company_feature_access', {
+          p_company_id: companyId, p_feature_code: 'bankgiro.operations',
+        }, { get: true }).throwOnError()
+        expect(operations).toMatchObject({ allowed: false, reason: 'provisioning_pending' })
       }
-      if (init?.method === 'POST' && path === '/v1/checkout/sessions') {
-        stripeForms.push(new URLSearchParams(String(init.body)))
-        return Response.json({ id: session, customer, url: link, status: 'open', payment_status: 'unpaid',
-          currency: 'sek', adaptive_pricing: { enabled: false } })
+      if (typeof addon.after === 'boolean') {
+        await cancel()
+        expect(await entitlement()).toBe(addon.before)
+        expect(await currentBase()).toEqual(base)
       }
-      if (init?.method === 'GET' && reads.has(path)) return Response.json(reads.get(path))
-      throw new Error('Unexpected provider request: ' + path)
-    })
-    const start = () => checkout(new Request('http://localhost/api/billing/checkout', {
-      method: 'POST', body: JSON.stringify({ planVersionId: offer.id, ...(single && { fiscalPeriodId, externalCompletion: true }) }),
-    }))
-    const result = await start()
-    const answer = await result.json()
-    expect(result.status, JSON.stringify(answer)).toBe(200)
-    expect(answer).toEqual({ url: link })
-    expect(stripeForms).toHaveLength(1)
-    const [form] = stripeForms
-    const id = form.get('client_reference_id')
-    expect(form.get('mode')).toBe(mode)
-    expect(form.get('customer')).toBe(customer)
-    expect(form.get('currency')).toBe('sek')
-    expect(form.get('automatic_tax[enabled]')).toBe('true')
-    expect(form.get('adaptive_pricing[enabled]')).toBe('false')
-    expect(form.get('line_items[0][price]')).toBe(offer.price)
-    expect(form.get('line_items[0][quantity]')).toBe('1')
-    expect(form.get('subscription_data[trial_period_days]')).toBe(single ? null : String(days))
-    const metadata = Object.fromEntries([...form].filter(([key]) => key.startsWith('metadata['))
-      .map(([key, value]) => [key.slice(9, -1), value]))
-    expect(metadata).toEqual({
-      nordklart_checkout_id: id, nordklart_company_id: companyId, nordklart_plan_version_id: offer.id,
-      nordklart_checkout_kind: offer.kind, ...(single && { nordklart_fiscal_period_id: fiscalPeriodId }),
-    })
-    if (!single) for (const [k, v] of Object.entries(metadata)) expect(form.get('subscription_data[metadata][' + k + ']')).toBe(v)
-    const checkoutRows = async () => (await db.query(`select id, status, plan_version_id, fiscal_period_id, stripe_checkout_session_id,
-        stripe_customer_id,metadata,gross_paid_minor::int,amount_tax::int from billing_checkout_sessions where company_id=$1`,
-    [companyId])).rows
-    const reserved = {
-      id, plan_version_id: offer.id, stripe_checkout_session_id: session, stripe_customer_id: customer,
-      fiscal_period_id: single ? fiscalPeriodId : null,
-      metadata: { checkout_quote: { price_excl_vat: offer.amount / 100, stripe_price_id: offer.price,
-        vat_rate: 25, tax_behavior: 'exclusive', trial_days: days },
-      ...(single && { year_end_review: { period_id: fiscalPeriodId, completion: 'external' } }) },
+      // Capacity packs can be bought again immediately. A feature offer
+      // is only available again after its previous contract terminates.
+      expect((await start()).status).toBe(200)
+      expect(await entitlement()).toBe(typeof addon.after === 'boolean' ? addon.before : addon.after)
     }
-    expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'open' }])
-    const access = async (period = fiscalPeriodId) => single
-      ? (await service.rpc('resolve_year_end_period_capability_for_user', {
-        p_user_id: userId, p_company_id: companyId, p_fiscal_period_id: period, p_require_write: true,
-      }, { get: true }).throwOnError()).data[0].allowed
-      : (await actor.supabase.rpc('company_feature_access', { p_company_id: companyId, p_feature_code: 'bookkeeping.core' },
-        { get: true }).throwOnError()).data[0].allowed
-    expect(await access()).toBe(false)
-    reads.set('/v1/checkout/sessions/' + session, {
-      id: session, mode, customer, client_reference_id: id, metadata, currency: 'sek', status: 'open',
-      payment_status: 'unpaid', url: link, automatic_tax: { enabled: true, status: 'requires_location_inputs' },
-      tax_id_collection: { enabled: true }, billing_address_collection: 'required', adaptive_pricing: { enabled: false },
-      line_items: { has_more: false, data: [{ quantity: 1, price: { id: offer.price } }] },
-    })
-    const resumed = await start()
-    expect(await resumed.json()).toEqual({ url: link })
-    expect(stripeForms).toHaveLength(1)
-    const sandbox = replay.find(e => e.payment === 'second' && e.type === 'checkout.session.completed')!
-    const now = Math.floor(Date.now() / 1000) - 60
-    const { kind: _kind, ...recorded } = sandbox.fields
-    const intent = 'pi_' + randomUUID()
-    // Only the one-time checkout replays a redacted provider event.
-    // Model Start and the other trials from their sandbox invoice previews.
-    const completed = signedEvent(sandbox.type, {
-      ...recorded, id: session, customer, client_reference_id: id, mode, metadata,
-      ...(single ? { payment_intent: intent } : { amount_subtotal: 0, amount_total: 0, payment_intent: null,
-        subscription: subscriptionId, invoice: 'in_' + randomUUID() }),
-    }, single ? sandbox.created : now + 1, sandbox.api_version)
-    const subscription = {
-      object: 'subscription', id: subscriptionId, status: 'trialing', customer, metadata, currency: 'sek',
-      trial_start: now, trial_end: now + days * 86400, cancel_at_period_end: false,
-      items: { data: [{ quantity: 1, current_period_start: now, current_period_end: now + days * 86400,
-        price: { id: offer.price, unit_amount: offer.amount, currency: 'sek' } }] },
-    }
-    reads.set('/v1/subscriptions/' + subscriptionId, subscription)
-    const created = signedEvent('customer.subscription.created', subscription, now, sandbox.api_version)
-    if (!single) expect((await created()).status).toBe(500)
-    expect((await completed()).status).toBe(200)
-    if (!single) expect((await created()).status).toBe(200)
-    expect(await (await completed()).json()).toEqual({ received: true, duplicate: true })
-    expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'completed', amount_tax: 0, gross_paid_minor: single ? offer.amount : 0 }])
-    expect(await access()).toBe(true)
-    expect((await start()).status).toBe(409)
-    expect(stripeForms).toHaveLength(1)
-    if (single) {
-      expect(await access(otherPeriod)).toBe(false)
-      expect((await db.query(`select fiscal_period_id, stripe_payment_intent_id from one_time_purchases where company_id=$1`,
-        [companyId])).rows).toEqual([{ fiscal_period_id: fiscalPeriodId, stripe_payment_intent_id: intent }])
-    } else {
-      expect((await db.query(`select status, plan_version_id, external_subscription_id,
-        extract(epoch from (current_period_end-current_period_start))::int duration from company_subscriptions where company_id=$1`,
-      [companyId])).rows).toEqual([{ status: 'trialing', plan_version_id: offer.id,
-        external_subscription_id: subscriptionId, duration: days * 86400 }])
+
+    async function buy(plan: string, days: number, parent?: string) {
+      const offer = await publish(db, admin, plan, days)
+      const single = offer.kind === 'one_time'
+      expect(offer.kind).toBe(parent ? 'addon' : single ? 'one_time' : 'subscription')
+      const session = 'cs_' + randomUUID()
+      const subscriptionId = 'sub_' + randomUUID()
+      const mode = single ? 'payment' : 'subscription'
+      const link = 'https://stripe.test/' + session
+      const stripeForms: URLSearchParams[] = []
+      const reads = new Map<string, object>()
+      actor = { user: { id: userId, email: 'owner@test.invalid' }, supabase: localClient(db, userId) }
+      service = localClient(db)
+      vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_local')
+      vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_local_test')
+      vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
+      vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
+      vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost')
+      vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+        const path = new URL(input).pathname
+        if (init?.method === 'GET' && path === '/v1/prices/' + offer.price) {
+          return Response.json({
+            id: offer.price, active: true, livemode: false, type: single ? 'one_time' : 'recurring',
+            product: { id: offer.product, active: true, tax_code: 'txcd_10103001' },
+            currency: 'sek', unit_amount: offer.amount, tax_behavior: 'exclusive', billing_scheme: 'per_unit',
+            recurring: single ? null : { interval: offer.interval, interval_count: 1, usage_type: 'licensed' },
+          })
+        }
+        if (!parent && init?.method === 'POST' && path === '/v1/customers') {
+          return Response.json({ id: customer, email: actor.user.email, name: null })
+        }
+        if (init?.method === 'POST' && path === '/v1/checkout/sessions') {
+          const form = new URLSearchParams(String(init.body))
+          stripeForms.push(form)
+          const nextSession = stripeForms.length === 1 ? session : 'cs_' + randomUUID()
+          return Response.json({ id: nextSession, customer, url: 'https://stripe.test/' + nextSession, status: 'open', payment_status: 'unpaid',
+            currency: 'sek', adaptive_pricing: { enabled: false },
+            ...(parent && { expires_at: Number(form.get('expires_at')) }) })
+        }
+        if (init?.method === 'GET' && reads.has(path)) return Response.json(reads.get(path))
+        throw new Error('Unexpected provider request: ' + path)
+      })
+      const start = () => checkout(new Request('http://localhost/api/billing/checkout', {
+        method: 'POST', body: JSON.stringify({ planVersionId: offer.id, ...(single && { fiscalPeriodId, externalCompletion: true }) }),
+      }))
+      if (parent) {
+        // An older checkout need not contain metadata.plan_code. It still
+        // belongs to the same service through its retired plan version.
+        const { rows: [previous] } = await db.query(`insert into billing_checkout_sessions
+          (company_id, plan_version_id, checkout_kind, parent_subscription_id, status, amount_excl_vat)
+          select $1, id, 'addon', $2, 'open', price_excl_vat from platform_plan_versions
+          where plan_id=(select id from platform_price_plans where code=$3) and id<>$4
+          order by version_number desc limit 1 returning id`, [companyId, parent,
+          plan === 'addon_bankgiro_operations' ? 'bankgiro_addon_monthly' : plan, offer.id])
+        expect((await start()).status).toBe(409)
+        expect(stripeForms).toHaveLength(0)
+        await db.query("update billing_checkout_sessions set status='expired' where id=$1", [previous.id])
+      }
+      const result = await start()
+      const answer = await result.json()
+      expect(result.status, JSON.stringify(answer)).toBe(200)
+      expect(answer).toEqual({ url: link })
+      expect(stripeForms).toHaveLength(1)
+      const [form] = stripeForms
+      const id = form.get('client_reference_id')
+      expect(form.get('mode')).toBe(mode)
+      expect(form.get('customer')).toBe(customer)
+      expect(form.get('currency')).toBe('sek')
+      expect(form.get('automatic_tax[enabled]')).toBe('true')
+      expect(form.get('adaptive_pricing[enabled]')).toBe('false')
+      expect(form.get('line_items[0][price]')).toBe(offer.price)
+      expect(form.get('line_items[0][quantity]')).toBe('1')
+      expect(form.get('subscription_data[trial_period_days]')).toBe(days ? String(days) : null)
+      const metadata = Object.fromEntries([...form].filter(([key]) => key.startsWith('metadata['))
+        .map(([key, value]) => [key.slice(9, -1), value]))
+      expect(metadata).toEqual({
+        nordklart_checkout_id: id, nordklart_company_id: companyId, nordklart_plan_version_id: offer.id,
+        ...(parent && { nordklart_parent_subscription_id: parent }),
+        nordklart_checkout_kind: offer.kind, ...(single && { nordklart_fiscal_period_id: fiscalPeriodId }),
+      })
+      if (!single) for (const [k, v] of Object.entries(metadata)) expect(form.get('subscription_data[metadata][' + k + ']')).toBe(v)
+      const checkoutRows = async () => (await db.query(`select id, status, plan_version_id, fiscal_period_id, parent_subscription_id, stripe_checkout_session_id,
+          stripe_customer_id,metadata,gross_paid_minor::int,amount_tax::int from billing_checkout_sessions where company_id=$1 and plan_version_id=$2`,
+      [companyId, offer.id])).rows
+      const reserved = {
+        id, plan_version_id: offer.id, stripe_checkout_session_id: session, stripe_customer_id: customer,
+        fiscal_period_id: single ? fiscalPeriodId : null, parent_subscription_id: parent ?? null,
+        metadata: { checkout_quote: { price_excl_vat: offer.amount / 100, stripe_price_id: offer.price,
+          vat_rate: 25, tax_behavior: 'exclusive', trial_days: days },
+        ...(single && { year_end_review: { period_id: fiscalPeriodId, completion: 'external' } }) },
+      }
+      expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'open' }])
+      const access = async (period = fiscalPeriodId) => single
+        ? (await service.rpc('resolve_year_end_period_capability_for_user', {
+          p_user_id: userId, p_company_id: companyId, p_fiscal_period_id: period, p_require_write: true,
+        }, { get: true }).throwOnError()).data[0].allowed
+        : (await actor.supabase.rpc('company_feature_access', { p_company_id: companyId, p_feature_code: 'bookkeeping.core' },
+          { get: true }).throwOnError()).data[0].allowed
+      expect(await access()).toBe(Boolean(parent))
+      reads.set('/v1/checkout/sessions/' + session, {
+        id: session, mode, customer, client_reference_id: id, metadata, currency: 'sek', status: 'open',
+        ...(parent && { expires_at: Number(form.get('expires_at')) }),
+        payment_status: 'unpaid', url: link, automatic_tax: { enabled: true, status: 'requires_location_inputs' },
+        tax_id_collection: { enabled: true }, billing_address_collection: 'required', adaptive_pricing: { enabled: false },
+        line_items: { has_more: false, data: [{ quantity: 1, price: { id: offer.price } }] },
+      })
+      const resumed = await start()
+      expect(await resumed.json()).toEqual({ url: link })
+      expect(stripeForms).toHaveLength(1)
+      const sandbox = replay.find(e => e.payment === 'second' && e.type === 'checkout.session.completed')!
+      const now = Math.floor(Date.now() / 1000) - 60
+      const { kind: _kind, ...recorded } = sandbox.fields
+      const intent = 'pi_' + randomUUID()
+      // Only the one-time checkout replays a redacted provider event.
+      // Model the subscriptions and add-ons from their sandbox invoice previews.
+      const amount = parent ? offer.amount : 0
+      const end = now + (parent ? 31 : days) * 86400
+      const completed = signedEvent(sandbox.type, {
+        ...recorded, id: session, customer, client_reference_id: id, mode, metadata,
+        ...(single ? { payment_intent: intent } : { amount_subtotal: amount, amount_total: amount, payment_intent: null,
+          subscription: subscriptionId, invoice: 'in_' + randomUUID() }),
+      }, single ? sandbox.created : now + 1, sandbox.api_version)
+      const subscription = {
+        object: 'subscription', id: subscriptionId, status: parent ? 'active' : 'trialing', customer, metadata, currency: 'sek',
+        trial_start: parent ? null : now, trial_end: parent ? null : end, cancel_at_period_end: false,
+        items: { data: [{ quantity: 1, current_period_start: now, current_period_end: end,
+          price: { id: offer.price, unit_amount: offer.amount, currency: 'sek' } }] },
+      }
+      reads.set('/v1/subscriptions/' + subscriptionId, subscription)
+      const created = signedEvent('customer.subscription.created', subscription, now, sandbox.api_version)
+      if (!single) expect((await created()).status).toBe(500)
+      expect((await completed()).status).toBe(200)
+      if (!single) expect((await created()).status).toBe(200)
+      expect(await (await completed()).json()).toEqual({ received: true, duplicate: true })
+      expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'completed', amount_tax: 0, gross_paid_minor: single ? offer.amount : amount }])
+      expect(await access()).toBe(true)
+      if (!parent || typeof addon?.after === 'boolean') expect((await start()).status).toBe(409)
+      expect(stripeForms).toHaveLength(1)
+      if (single) {
+        expect(await access(otherPeriod)).toBe(false)
+        expect((await db.query(`select fiscal_period_id, stripe_payment_intent_id from one_time_purchases where company_id=$1`,
+          [companyId])).rows).toEqual([{ fiscal_period_id: fiscalPeriodId, stripe_payment_intent_id: intent }])
+      } else if (parent) {
+        expect((await db.query(`select status, plan_version_id, subscription_id, external_subscription_item_id,
+          quantity::int from company_subscription_items where company_id=$1 and item_type='addon'`, [companyId])).rows)
+          .toEqual([{ status: 'active', plan_version_id: offer.id, subscription_id: parent,
+            external_subscription_item_id: subscriptionId, quantity: 1 }])
+      } else {
+        expect((await db.query(`select status, plan_version_id, external_subscription_id,
+          extract(epoch from (current_period_end-current_period_start))::int duration from company_subscriptions where company_id=$1`,
+        [companyId])).rows).toEqual([{ status: 'trialing', plan_version_id: offer.id,
+          external_subscription_id: subscriptionId, duration: days * 86400 }])
+      }
+      return { start, cancel: async () => {
+        const cancel = signedEvent('customer.subscription.deleted', { ...subscription, status: 'canceled' }, now + 3, sandbox.api_version)
+        expect((await cancel()).status).toBe(200)
+      } }
     }
   } finally {
     await db.query('rollback')
     db.release()
   }
-})
+}

@@ -51,10 +51,11 @@ function FigureInput({ value, onChange, hint, percent = false }: {
   </>
 }
 
-export function FrameworkReview({ purchase, value, onChange, framework = 'k2', hasPrior = false, hasTwoPrior = false }: {
+export function FrameworkReview({ purchase, value, onChange, framework = 'k2', overviewYears, hasPrior = false, hasTwoPrior = false }: {
   value: Answers
   purchase?: { company: string, type: 'Abonnemang' | 'Engångsköp' }
   framework?: 'k2' | 'k3'
+  overviewYears?: number
   hasPrior?: boolean
   hasTwoPrior?: boolean
   onChange: (input: Answers) => void
@@ -79,6 +80,7 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
           const choice = event.target.value
           const next = {...value,[field]:choice === '' ? undefined : choices === binary ? choice === 'true' : choice}
           if (field==='history' && choice!=='established') {
+            delete next.overviewHistory
             delete next.penultimate
             delete next.materialDeferredTax
             delete next.buildingRevenuePercent
@@ -155,6 +157,22 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
       <p>Utgå från företagets verkliga räkenskapsår, även om äldre år saknas i Nordklart.</p>
       {select('entity','Typ av aktiebolag',{private_ab:'Privat aktiebolag',public_ab:'Publikt aktiebolag'})}
       {history}
+      {value.history === 'established' && overviewYears !== undefined &&
+        (overviewYears === 3 || (overviewYears >= 4 && value.overviewHistory === 'third')) && (
+          <label className="grid gap-1">
+            Vilket år gäller flerårsöversikten?
+            <select id="annual-overview-history" className="w-full min-w-0 rounded border bg-background p-2"
+              value={value.overviewHistory ?? ''} onChange={event => {
+                const answer = event.target.value
+                onChange({ ...value, overviewHistory: answer === 'third' || answer === 'fourth_or_later' ? answer : undefined })
+              }}>
+              <option value="">Ej angivet</option>
+              <option value="third" disabled={overviewYears >= 4}>Tredje räkenskapsåret</option>
+              <option value="fourth_or_later">Fjärde räkenskapsåret eller senare</option>
+            </select>
+            <span>Räkna även förkortade och förlängda räkenskapsår. Från det fjärde året krävs nyckeltal för årets och de tre föregående årens räkenskaper.</span>
+          </label>
+        )}
       {select('regulatedMarket','Handlas företagets värdepapper på en reglerad eller motsvarande marknad?')}
       {select('specialRegulated','Gäller särskilda redovisningsregler, exempelvis för bank eller försäkring?')}
       {select('groupRole','Koncernroll',{standalone:'Fristående bolag',parent:'Moderföretag, även i en underkoncern',subsidiary:'Dotterföretag som inte är moderföretag'})}

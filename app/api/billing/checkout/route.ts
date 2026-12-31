@@ -1,3 +1,4 @@
+import { equivalentAddonCodes, isFeatureAddon } from '@/lib/billing/addon-offer'
 import { bankgiroPurchaseProblem, isBankgiroOffer } from '@/lib/billing/bankgiro-offer'
 import { isDeepStrictEqual } from 'node:util'
 import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
@@ -140,6 +141,24 @@ export async function POST(request: Request) {
   if (checkoutKind === 'addon' && isBankgiroOffer(plan.code)) {
     const problem = bankgiroPurchaseProblem(await checkFeatureAccess(supabase, companyId, 'bankgiro.operations'))
     if (problem) return jsonError(problem.message, problem.status)
+  }
+
+  // A new price version cannot make an existing feature add-on stackable.
+  // Check the contract even when its entitlement has temporarily lapsed.
+  const featureAddon = checkoutKind === 'addon' && isFeatureAddon(plan.code)
+  const addonPurchaseProblem = async () => {
+    const { data: item, error } = await service.from('company_subscription_items')
+      .select('id,platform_plan_versions!inner(platform_price_plans!inner(code))')
+      .eq('company_id', companyId).eq('item_type', 'addon')
+      .in('platform_plan_versions.platform_price_plans.code', equivalentAddonCodes(plan.code))
+      .in('status', ['trialing', 'active', 'past_due', 'paused']).limit(1).maybeSingle()
+    if (error) return jsonError('Företagets tillägg kunde inte kontrolleras. Försök igen senare.', 503)
+    if (item) return jsonError('Företaget har redan ett avtal för det här tillägget. Kontrollera tilläggen på faktureringssidan eller kontakta Nordklart.', 409)
+    return null
+  }
+  if (featureAddon) {
+    const problem = await addonPurchaseProblem()
+    if (problem) return problem
   }
 
   // Same rule as the billing page: base plans are sold only when public and
@@ -452,15 +471,24 @@ export async function POST(request: Request) {
 
   // One open payment per service. For base plans that means any base plan:
   // two parallel checkouts for different plans would both bill the company.
-  let openCheckoutQuery = service
-    .from('billing_checkout_sessions')
-    .select('id,created_by,updated_at,status,checkout_kind,stripe_checkout_session_id,stripe_customer_id,plan_version_id,parent_subscription_id,fiscal_period_id,amount_excl_vat,currency,metadata')
-    .eq('company_id', companyId)
+  const reservationFields = 'id,created_by,updated_at,status,checkout_kind,stripe_checkout_session_id,stripe_customer_id,plan_version_id,parent_subscription_id,fiscal_period_id,amount_excl_vat,currency,metadata' as const
+  const sessions = service.from('billing_checkout_sessions')
+  const reservations = checkoutKind === 'addon'
+    ? sessions.select(`${reservationFields},platform_plan_versions!inner(platform_price_plans!inner(code))`)
+    : sessions.select(reservationFields)
+  let openCheckoutQuery = reservations.eq('company_id', companyId)
     .in('status', ['created', 'open'])
     .limit(1)
-  openCheckoutQuery = checkoutKind === 'subscription'
-    ? openCheckoutQuery.eq('checkout_kind', 'subscription')
-    : openCheckoutQuery.eq('plan_version_id', version.id)
+  if (checkoutKind === 'subscription') {
+    openCheckoutQuery = openCheckoutQuery.eq('checkout_kind', 'subscription')
+  } else if (checkoutKind === 'addon') {
+    // Older links may predate metadata.plan_code. Never send a new payment
+    // link while a different price version of the same offer is still open.
+    openCheckoutQuery = openCheckoutQuery.eq('checkout_kind', 'addon')
+      .in('platform_plan_versions.platform_price_plans.code', equivalentAddonCodes(plan.code))
+  } else {
+    openCheckoutQuery = openCheckoutQuery.eq('plan_version_id', version.id)
+  }
   if (checkoutKind !== 'subscription') {
     openCheckoutQuery = fiscalPeriodId
       ? openCheckoutQuery.eq('fiscal_period_id', fiscalPeriodId)
@@ -588,11 +616,14 @@ export async function POST(request: Request) {
   }
   if (checkoutInsertError) return jsonError('Betalningen kunde inte förberedas.', 500)
 
-  if (addonBase && (!allowsAddonPurchase(addonBase) || addonWindowTooShort(baseEnd))) {
+  // A previous payment could have settled between the first read and
+  // obtaining our own reservation. Recheck before sending it to Stripe.
+  const addonProblem = featureAddon ? await addonPurchaseProblem() : null
+  if (addonProblem || (addonBase && (!allowsAddonPurchase(addonBase) || addonWindowTooShort(baseEnd)))) {
     // This local reservation has never been sent to Stripe.
     await service.from('billing_checkout_sessions').update({ status: 'failed' })
       .eq('company_id', companyId).eq('id', checkoutId).eq('status', 'created').is('stripe_checkout_session_id', null)
-    return allowsAddonPurchase(addonBase) ? shortWindow() : addonUnavailable()
+    return addonProblem ?? (addonBase && allowsAddonPurchase(addonBase) ? shortWindow() : addonUnavailable())
   }
 
   const origin = billingAppOrigin(request)
