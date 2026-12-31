@@ -190,7 +190,20 @@ for (const invoiceOrder of ['before', 'after'] as const) {
     })
 }
 
-type Addon = { extra: string; feature: string; before: number | boolean; after: number | boolean; invoiceOrder?: 'before' | 'after' }
+it('Å1 keeps the add-on checkout open when the same paid SEK invoice belongs to another subscription', async () => {
+  await exerciseCheckout('company_plus', 14, {
+    extra: 'addon_api_webhooks', feature: 'api.webhooks', before: false, after: true,
+    invoiceOrder: 'before-wrong-subscription',
+  })
+})
+
+type Addon = {
+  extra: string
+  feature: string
+  before: number | boolean
+  after: number | boolean
+  invoiceOrder?: 'before' | 'after' | 'before-wrong-subscription'
+}
 
 async function exerciseCheckout(code: string, days: number, addon?: Addon, domesticOneTime = false) {
   const { userId, companyId, fiscalPeriodId: otherPeriod } = await seedCompany()
@@ -218,7 +231,19 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon, domes
         return typeof addon.before === 'number' ? Number(limit.limit_value) : limit.allowed
       }
       expect(await entitlement()).toBe(addon.before)
-      const { cancel, start } = await buy(addon.extra, 0, base[0].id)
+      const purchase = await buy(addon.extra, 0, base[0].id)
+      if (!purchase) {
+        expect(addon.invoiceOrder).toBe('before-wrong-subscription')
+        expect(await entitlement()).toBe(false)
+        expect(await currentBase()).toEqual(base)
+        const { data: [access] } = await actor.supabase.rpc('company_feature_access', {
+          p_company_id: companyId, p_feature_code: addon.feature,
+        }, { get: true }).throwOnError()
+        expect(access.allowed).toBe(false)
+        return
+      }
+      expect(addon.invoiceOrder).not.toBe('before-wrong-subscription')
+      const { cancel, start } = purchase
       expect(await entitlement()).toBe(addon.after)
       expect(await currentBase()).toEqual(base)
       if (addon.feature === 'bankgiro.application') {
@@ -398,7 +423,7 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon, domes
           total, amount_due: total, amount_paid: total, amount_remaining: 0,
         }
       }
-      async function checkInvoice(invoice: ReturnType<typeof invoiceObject>) {
+      async function checkInvoice(invoice: ReturnType<typeof invoiceObject>, expectedSubscription = subscriptionId) {
         const net = offer.amount
         const tax = net / 4
         const total = net + tax
@@ -406,7 +431,7 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon, domes
           .select('stripe_invoice_id,stripe_customer_id,stripe_subscription_id,status,currency,amount_excl_vat,tax_amount,amount_incl_vat,invoice_date,invoice_pdf_url')
           .eq('company_id', companyId).throwOnError()
         expect(invoices).toEqual([{
-          stripe_invoice_id: invoice.id, stripe_customer_id: customer, stripe_subscription_id: subscriptionId, status: 'paid',
+          stripe_invoice_id: invoice.id, stripe_customer_id: customer, stripe_subscription_id: expectedSubscription, status: 'paid',
           currency: 'SEK', amount_excl_vat: net / 100, tax_amount: tax / 100, amount_incl_vat: total / 100,
           invoice_date: expect.any(String), invoice_pdf_url: invoice.invoice_pdf,
         }])
@@ -414,7 +439,7 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon, domes
         expect((await db.query(`select (amount_excl_vat * 100)::int as net, currency, metadata
           from billing_events where company_id=$1 and event_type='stripe.invoice.paid'`, [companyId])).rows)
           .toMatchObject([{ net, currency: 'SEK', metadata: { stripe_invoice_id: invoice.id,
-            stripe_subscription_id: subscriptionId, tax_amount: tax / 100, amount_incl_vat: total / 100 } }])
+            stripe_subscription_id: expectedSubscription, tax_amount: tax / 100, amount_incl_vat: total / 100 } }])
       }
       const subscription = {
         object: 'subscription', id: subscriptionId, status: parent ? 'active' : 'trialing', customer, metadata, currency: 'sek',
@@ -426,15 +451,34 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon, domes
       const created = signedEvent('customer.subscription.created', subscription, now, sandbox.api_version)
       if (!single) expect((await created()).status).toBe(500)
       const addonInvoice = order ? invoiceObject(firstInvoice, now, end, now, 'subscription_create') : null
+      const invoiceSubscription = order === 'before-wrong-subscription' ? 'sub_other_' + randomUUID() : subscriptionId
+      if (addonInvoice) addonInvoice.parent.subscription_details.subscription = invoiceSubscription
       const paidAddon = addonInvoice ? signedEvent('invoice.paid', addonInvoice, now + 1, sandbox.api_version) : null
-      if (paidAddon && addonInvoice && order === 'before') {
+      if (paidAddon && addonInvoice && order !== 'after') {
         expect((await paidAddon()).status).toBe(200)
-        await checkInvoice(addonInvoice)
+        await checkInvoice(addonInvoice, invoiceSubscription)
         // An invoice can be linked via the base customer's profile. It
         // must not complete the reservation or grant the add-on itself.
         expect(await checkoutRows()).toMatchObject([{ ...reserved, status: 'open' }])
         expect((await db.query(`select id from company_subscription_items
           where company_id=$1 and item_type='addon'`, [companyId])).rows).toEqual([])
+        if (order === 'before-wrong-subscription') {
+          // Only the subscription differs. Keep the invoice as evidence and
+          // leave the unconfirmed purchase retryable without granting access.
+          expect((await completed()).status).toBe(500)
+          expect(await checkoutRows()).toMatchObject([{
+            ...reserved, status: 'open', stripe_invoice_id: null, stripe_subscription_id: null,
+          }])
+          await checkInvoice(addonInvoice, invoiceSubscription)
+          expect((await db.query(`select id from company_subscription_items
+            where company_id=$1 and item_type='addon'`, [companyId])).rows).toEqual([])
+          expect((await db.query(`select id from billing_events
+            where company_id=$1 and source_id=$2 and event_type='stripe.checkout.completed'`, [companyId, id])).rows).toEqual([])
+          expect((await db.query(`select status from stripe_webhook_events
+            where company_id=$1 and event_type='checkout.session.completed'
+              and payload #>> '{data,object,id}'=$2`, [companyId, session])).rows).toEqual([{ status: 'failed' }])
+          return null
+        }
       }
       expect((await completed()).status).toBe(200)
       if (!single) expect((await created()).status).toBe(200)

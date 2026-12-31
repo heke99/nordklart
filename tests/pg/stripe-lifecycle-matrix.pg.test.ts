@@ -1262,7 +1262,7 @@ describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
     [item.invoice])).rows).toEqual([{ currency: 'SEK', checkout: 'SEK' }])
   })
 
-  it('Å1 waits for an uncommitted SEK checkout before accepting an invoice currency', async () => {
+  it.each(['currency', 'subscription'])('Å1 waits for the checkout before accepting the invoice %s', async field => {
     const item = await invoiceCase()
     const { versionId } = await activePlanVersion('company_start')
     const first = await openServiceRoleTx()
@@ -1275,12 +1275,16 @@ describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
       [item.companyId, versionId, item.customer, item.subscription, item.invoice])
       const pid = await backendPid(second.client)
       const result = second.client.query(
-        "select stripe_record_invoice_event_v2($1,$2,$3,$4,'paid',10000,2500,12500,'eur')",
-        ['evt_' + randomUUID(), item.invoice, item.customer, item.subscription],
+        "select stripe_record_invoice_event_v2($1,$2,$3,$4,'paid',10000,2500,12500,$5)",
+        ['evt_' + randomUUID(), item.invoice, item.customer,
+          field === 'currency' ? item.subscription : 'sub_' + randomUUID(), field === 'currency' ? 'eur' : 'sek'],
       ).catch(error => error)
       expect(await waitUntilBlocked(pid)).toBe(true)
       await first.commit()
-      expect(await result).toMatchObject({ code: '23514', message: 'STRIPE_INVOICE_CHECKOUT_CURRENCY_CONFLICT' })
+      expect(await result).toMatchObject({
+        code: '23514',
+        message: field === 'currency' ? 'STRIPE_INVOICE_CHECKOUT_CURRENCY_CONFLICT' : 'STRIPE_INVOICE_CHECKOUT_CONFLICT',
+      })
     } finally {
       await first.rollback()
       await second.rollback()
@@ -1288,6 +1292,46 @@ describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
     expect(await item.read()).toBeUndefined()
     await item.record(item.subscription)
     expect(await item.read()).toMatchObject({ status: 'paid' })
+  })
+
+  it.each(['company', 'customer', 'subscription', 'one_time'] as const)(
+    'Å1 rejects an early invoice with a conflicting %s link even when both use SEK', async mismatch => {
+      const item = await invoiceCase()
+      const other = await invoiceCase()
+      const { versionId } = await activePlanVersion(mismatch === 'one_time' ? 'year_end_one_time' : 'company_start')
+      await item.record(item.subscription)
+      const before = await item.read()
+      await expect(getPool().query(`insert into billing_checkout_sessions(
+        company_id,plan_version_id,checkout_kind,stripe_customer_id,stripe_subscription_id,
+        stripe_invoice_id,status,amount_excl_vat,currency)
+        values ($1,$2,$3,$4,$5,$6,'completed',100,'SEK')`, [
+        mismatch === 'company' ? other.companyId : item.companyId, versionId,
+        mismatch === 'one_time' ? 'one_time' : 'subscription',
+        mismatch === 'customer' ? other.customer : item.customer,
+        mismatch === 'one_time' ? null : mismatch === 'subscription' ? other.subscription : item.subscription,
+        item.invoice,
+      ])).rejects.toMatchObject({ code: '23514', message: 'STRIPE_INVOICE_CHECKOUT_CONFLICT' })
+      expect(await item.read()).toEqual(before)
+    },
+  )
+
+  it('Å1 rechecks links on late invoice details without discarding a compatible partial invoice', async () => {
+    const item = await invoiceCase()
+    const { versionId } = await activePlanVersion('company_start')
+    const db = getPool()
+    await item.record(null)
+    await db.query(`insert into billing_checkout_sessions(
+      company_id,plan_version_id,checkout_kind,stripe_customer_id,stripe_subscription_id,
+      stripe_invoice_id,status,amount_excl_vat,currency)
+      values ($1,$2,'subscription',$3,$4,$5,'completed',100,'SEK')`,
+    [item.companyId, versionId, item.customer, item.subscription, item.invoice])
+    const conflict = { code: '23514', message: 'STRIPE_INVOICE_CHECKOUT_CONFLICT' }
+    await expect(db.query('update stripe_invoice_records set stripe_subscription_id=$1 where stripe_invoice_id=$2',
+      ['sub_' + randomUUID(), item.invoice])).rejects.toMatchObject(conflict)
+    await item.record(item.subscription)
+    await expect(db.query('update billing_checkout_sessions set stripe_customer_id=$1 where stripe_invoice_id=$2',
+      ['cus_' + randomUUID(), item.invoice])).rejects.toMatchObject(conflict)
+    expect(await item.read()).toMatchObject({ stripe_subscription_id: item.subscription, stripe_customer_id: item.customer })
   })
 
   async function knownSubscriptionInvoice() {
