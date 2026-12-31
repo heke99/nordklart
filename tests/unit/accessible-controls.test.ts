@@ -30,7 +30,7 @@ describe('Accessible controls', () => {
     expect(html.match(/Ej startad/g)).toHaveLength(100)
     // Keep all 100 rows in the HTML without repeating lengthy utility
     // classes and icon markup for each of the 300 badges and 100 buttons.
-    expect(Buffer.byteLength(html)).toBeLessThan(110_000)
+    expect(Buffer.byteLength(html)).toBeLessThan(75_000)
     for (const client of clients) expect(html).toContain(`aria-label="Öppna ${client.company_name}"`)
   })
 

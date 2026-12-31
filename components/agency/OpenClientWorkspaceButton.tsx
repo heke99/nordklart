@@ -3,7 +3,7 @@
 import { announceCompanySwitch } from '@/lib/company/switch-channel'
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import { createWorkspaceSwitch, selectWorkspaceCompany } from '@/lib/agency/workspace-switch'
-import { ArrowUpRight, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from '@/components/ui/use-toast'
 
 type SwitchWarning = { companyId: string; message: string }
@@ -69,11 +69,7 @@ export function OpenClientWorkspaceButton({ companyId, companyName }: { companyI
     <>
       <button type="button" aria-label={companyName ? `${confirmed ? 'Valt' : 'Öppna'} ${companyName}` : undefined}
         aria-describedby={message ? warningId : undefined} onClick={openWorkspace} disabled={pending !== null}>
-        {pending === companyId && !confirmed ? (
-          <Loader2 className="animate-spin" />
-        ) : (
-          <ArrowUpRight />
-        )}
+        {pending === companyId && !confirmed && <Loader2 className="animate-spin" />}
         {confirmed ? 'Valt' : 'Öppna'}
       </button>
       {confirmed && (
