@@ -119,25 +119,27 @@ async function check(browser, width, actor, targetName) {
     // both the rendered client menu and the local database.
     await page.goto(clientsUrl)
     if (process.argv.includes('--cancel-navigation')) {
-      // The write succeeds. A user dismisses the browser's leave-page
-      // confirmation and must then be able to proceed without another POST.
+      // HTTP 204 keeps the old document mounted after a successful save.
+      // The user must be able to proceed without another POST.
       const back = open('Testbolag A')
       await back.waitFor()
       const posts = []
       page.on('request', request => {
         if (request.url() === switchUrl && request.method() === 'POST') posts.push(request)
       })
-      await page.evaluate(() => {
-        window.addEventListener('beforeunload', event => {
-          event.preventDefault()
-          event.returnValue = true
-        }, { once: true })
-      })
-      const dialog = page.waitForEvent('dialog').then(async prompt => {
-        await prompt.dismiss()
-        assert.equal(prompt.type(), 'beforeunload')
-      })
-      await Promise.all([dialog, press(back)])
+      const canceled = Promise.withResolvers()
+      const intercept = async route => {
+        if (!route.request().isNavigationRequest()) return route.continue()
+        await route.fulfill({ status: 204 })
+        canceled.resolve(true)
+      }
+      await page.route(appUrl, intercept)
+      try {
+        await press(back)
+        assert.equal(await Promise.race([canceled.promise, page.waitForTimeout(15000)]), true)
+      } finally {
+        await page.unroute(appUrl, intercept)
+      }
       assert.equal(page.url(), clientsUrl)
       assert(active() === original, 'Expected committed switch despite canceled navigation')
       const next = page.getByRole('link', { name: 'Fortsätt till aktiv arbetsyta' })
