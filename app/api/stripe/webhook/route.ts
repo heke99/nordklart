@@ -330,12 +330,38 @@ export async function POST(request: Request) {
         throw new Error('STRIPE_CHECKOUT_TAX_UNRESOLVED')
       }
       const newSubscriptionId = subscriptionIdFromObject(object)
-      const isBaseCheckout = object.metadata?.nordklart_checkout_kind === 'subscription' && companyId && newSubscriptionId
+      const isBaseCheckout = object.metadata?.nordklart_checkout_kind === 'subscription'
+      const completedBase = async () => {
+        if (!companyId || !newSubscriptionId || !object.customer) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        const { data, error } = await service.from('billing_checkout_sessions')
+          .select('superseded_stripe_ids,base_replacement_review')
+          .eq('company_id', companyId)
+          .eq('stripe_checkout_session_id', object.id)
+          .eq('stripe_subscription_id', newSubscriptionId)
+          .eq('stripe_customer_id', object.customer)
+          .eq('checkout_kind', 'subscription')
+          .eq('status', 'completed')
+          .maybeSingle()
+        if (error) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        return data
+      }
+      // A delayed paid event can describe a replacement already canceled at
+      // Stripe. Verify it before the RPC retires the existing local base.
+      // After a committed A -> B, still finish A's cancellation even if B
+      // itself was later replaced by C. The stored targets belong to A -> B.
+      const committed = isBaseCheckout ? await completedBase() : null
+      if (isBaseCheckout && !committed) {
+        const current = await retrieveStripeSubscription(newSubscriptionId!).catch(() => null)
+        if (!current || current.id !== newSubscriptionId || current.customer !== object.customer ||
+            (current.status !== 'active' && current.status !== 'trialing')) {
+          throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        }
+      }
       await service.rpc('stripe_finalize_checkout_v2', {
         p_stripe_event_id: event.id,
         p_stripe_checkout_session_id: object.id,
         p_stripe_customer_id: object.customer || null,
-        p_stripe_subscription_id: subscriptionIdFromObject(object),
+        p_stripe_subscription_id: newSubscriptionId,
         p_payment_status: object.payment_status || null,
         // Stripe's subtotal may include tax and precedes discounts. This RPC stores net.
         p_amount_subtotal_minor: total - tax,
@@ -347,14 +373,8 @@ export async function POST(request: Request) {
       if (isBaseCheckout) {
         // Only cancel subscriptions captured when this specific checkout replaced them.
         // On failure the stored event is retryable with the same cancellation targets.
-        const { data: checkout, error } = await service.from('billing_checkout_sessions')
-          .select('superseded_stripe_ids,base_replacement_review')
-          .eq('company_id', companyId)
-          .eq('stripe_checkout_session_id', object.id)
-          .eq('stripe_subscription_id', newSubscriptionId)
-          .eq('status', 'completed')
-          .maybeSingle()
-        if (error || !checkout) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        const checkout = committed ?? await completedBase()
+        if (!checkout) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
         if (checkout.base_replacement_review) throw new Error('STRIPE_BASE_REPLACEMENT_REVIEW')
         for (const id of checkout.superseded_stripe_ids ?? []) {
           if (!id || id === newSubscriptionId) continue

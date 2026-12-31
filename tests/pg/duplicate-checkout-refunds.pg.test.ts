@@ -99,9 +99,11 @@ function localService() {
           return (await db.query(`select public.${rpc}(${args.join(',')}) as result`, values)).rows[0].result
         }
         if (pathname === '/rest/v1/billing_checkout_sessions' && init?.method === 'GET') {
-          const filters = ['company_id', 'stripe_checkout_session_id', 'stripe_subscription_id', 'status']
+          const filters = ['company_id', 'stripe_checkout_session_id', 'stripe_subscription_id', 'status',
+            'stripe_customer_id', 'checkout_kind']
           return (await db.query(`select superseded_stripe_ids,base_replacement_review from billing_checkout_sessions
-            where company_id=$1 and stripe_checkout_session_id=$2 and stripe_subscription_id=$3 and status=$4`,
+            where company_id=$1 and stripe_checkout_session_id=$2 and stripe_subscription_id=$3 and status=$4
+              and stripe_customer_id=$5 and checkout_kind=$6`,
           filters.map(key => searchParams.get(key)?.replace(/^eq\./, '')))).rows
         }
         if (pathname !== '/rest/v1/stripe_webhook_events') throw new Error('Unexpected table')
@@ -260,7 +262,29 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
         total_details: { amount_discount: 0, amount_tax: 0, amount_shipping: 0 },
       }, parent ? 126 : 2)
       expect((await created.send()).status).toBe(500)
+      const delayedBase = !parent && extra === 'extra_company_user'
+      if (delayedBase) {
+        // Only the provider lookup changes. Replay the very same signed
+        // checkout after correcting the simulated provider response.
+        subscription.status = 'canceled'
+        expect((await completed.send()).status).toBe(500)
+        expect(await completed.record()).toEqual({
+          status: 'failed', attempt_count: 1, processing_error: 'STRIPE_REPLACEMENT_NOT_CONFIRMED',
+        })
+        expect((await db.query(`select status, completed_at, stripe_subscription_id
+          from billing_checkout_sessions where company_id=$1 and id=$2`, [companyId, checkout])).rows)
+          .toEqual([{ status: 'open', completed_at: null, stripe_subscription_id: null }])
+        expect((await db.query(`select id from company_subscriptions
+          where company_id=$1 and external_subscription_id=$2`, [companyId, id])).rows).toEqual([])
+        subscription.status = 'trialing'
+      }
       expect((await completed.send()).status, JSON.stringify(await completed.record())).toBe(200)
+      if (delayedBase) {
+        expect(await completed.record()).toEqual({ status: 'processed', attempt_count: 2, processing_error: null })
+        expect((await db.query(`select status, stripe_subscription_id
+          from billing_checkout_sessions where company_id=$1 and id=$2`, [companyId, checkout])).rows)
+          .toEqual([{ status: 'completed', stripe_subscription_id: id }])
+      }
       expect((await created.send()).status, JSON.stringify(await created.record())).toBe(200)
       expect((await completed.send()).status).toBe(200)
       const canceled = event('customer.subscription.deleted', { ...subscription, status: 'canceled' }, parent ? 161 : 164)

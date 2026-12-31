@@ -28,6 +28,7 @@ let existingEventRow: Record<string, unknown> | null = null
 let recordedSubscription: string | null = 'sub_1'
 let claimSucceeds = true
 let baseReplacementReview = false
+let checkoutCompleted = false
 let liveBaseSubscriptions: Array<{ external_subscription_id: string }> = []
 let rpcResult: unknown = null
 const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = []
@@ -40,7 +41,7 @@ const mockService = {
     chain.eq = () => chain
     chain.in = async () => ({ data: table === 'company_subscriptions' ? liveBaseSubscriptions : [], error: null })
     chain.maybeSingle = async () => ({ data: table === 'stripe_webhook_events' ? existingEventRow
-      : table === 'billing_checkout_sessions' ? {
+      : table === 'billing_checkout_sessions' && checkoutCompleted ? {
         base_replacement_review: baseReplacementReview,
         superseded_stripe_ids: liveBaseSubscriptions.map(row => row.external_subscription_id),
       }
@@ -63,6 +64,7 @@ const mockService = {
   },
   rpc: (fn: string, args: Record<string, unknown>) => {
     rpcCalls.push({ fn, args })
+    if (fn === 'stripe_finalize_checkout_v2') checkoutCompleted = true
     return { throwOnError: async () => ({ data: rpcResult, error: null }) }
   },
 }
@@ -92,6 +94,7 @@ describe('POST /api/stripe/webhook', () => {
     existingEventRow = null
     recordedSubscription = 'sub_1'
     baseReplacementReview = false
+    checkoutCompleted = false
     claimSucceeds = true
     liveBaseSubscriptions = []
     rpcResult = null
@@ -321,6 +324,7 @@ describe('POST /api/stripe/webhook', () => {
 
   it('cancels a superseded base subscription in Stripe after a new base checkout', async () => {
     liveBaseSubscriptions = [{ external_subscription_id: 'sub_old' }]
+    retrieveSubscriptionMock.mockResolvedValueOnce({ id: 'sub_new', customer: 'cus_1', status: 'active' })
     await POST(webhookRequest({
       id: 'evt_7', type: 'checkout.session.completed',
       data: { object: {
@@ -338,19 +342,23 @@ describe('payment corrections', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     verifySignatureMock.mockReturnValue(true)
-    retrieveSubscriptionMock.mockRejectedValue(new Error('offline'))
+    retrieveSubscriptionMock.mockReset().mockImplementation(async (id: string) => {
+      if (id === 'sub_old') throw new Error('offline')
+      return { id, customer: 'cus_1', status: id === 'sub_trial' ? 'trialing' : 'active' }
+    })
     cancelSubscriptionMock.mockResolvedValue({ id: 'sub_old', status: 'canceled' })
     liveBaseSubscriptions = [{ external_subscription_id:'sub_old' }]
     existingEventRow = null
     recordedSubscription = 'sub_1'
     baseReplacementReview = false
+    checkoutCompleted = false
     rpcResult = null
     rpcCalls.length = 0
     eventWrites.length = 0
   })
   const checkout = (payment_status:string) => webhookRequest({
     id:'evt_sub',type:'checkout.session.completed',data:{object:{
-      id:'cs_2',payment_status,subscription:'sub_new', ...settledAmounts,
+      id:'cs_2',customer:'cus_1',payment_status,subscription:'sub_new', ...settledAmounts,
       metadata:{nordklart_company_id:'33333333-3333-4333-8333-333333333333',nordklart_checkout_kind:'subscription'},
     }},
   })
@@ -367,6 +375,43 @@ describe('payment corrections', () => {
     amount_subtotal: 79900, amount_total: 89888,
     total_details: { amount_discount: 7990, amount_tax: 17978, amount_shipping: 0 },
   }
+
+  it.each([
+    ['checkout.session.completed', { id: 'sub_new', customer: 'cus_1', status: 'canceled' }],
+    ['checkout.session.async_payment_succeeded', { id: 'sub_new', customer: 'cus_1', status: 'canceled' }],
+    ['checkout.session.completed', { id: 'sub_new', customer: 'cus_1', status: 'incomplete_expired' }],
+    ['checkout.session.completed', { id: 'sub_new', customer: 'cus_1', status: 'unpaid' }],
+    ['checkout.session.completed', { id: 'sub_new', customer: 'cus_other', status: 'active' }],
+    ['checkout.session.completed', { id: 'sub_other', customer: 'cus_1', status: 'active' }],
+    ['checkout.session.completed', null],
+  ] as const)('Å1 / BET-3 holds a delayed %s before replacing the existing base when Stripe returns %o', async (type, current) => {
+    if (current) retrieveSubscriptionMock.mockResolvedValueOnce(current)
+    else retrieveSubscriptionMock.mockRejectedValueOnce(new Error('offline'))
+    const deliver = () => POST(webhookRequest({ id: 'evt_delayed_base', type, data: { object: session } }))
+    expect((await deliver()).status).toBe(500)
+    expect(eventWrites.at(-1)).toMatchObject({ status: 'failed', processing_error: 'STRIPE_REPLACEMENT_NOT_CONFIRMED' })
+    expect(rpcCalls.map(call => call.fn)).toEqual(['stripe_recover_checkout_reference'])
+    expect(cancelSubscriptionMock).not.toHaveBeenCalled()
+    if (!current) {
+      existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+      expect((await deliver()).status).toBe(200)
+      expect(cancelSubscriptionMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ subscriptionId: 'sub_old' }))
+    }
+  })
+
+  it('Å1 / BET-4 finishes a committed replacement even after the next base has superseded it', async () => {
+    const deliver = () => POST(webhookRequest({ id: 'evt_ab', type: 'checkout.session.completed', data: { object: session } }))
+    cancelSubscriptionMock.mockRejectedValueOnce(new Error('offline'))
+    expect((await deliver()).status).toBe(500)
+    expect(checkoutCompleted).toBe(true)
+    existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 1 }
+    // B has since been superseded by C. Only the saved A cancellation remains.
+    retrieveSubscriptionMock.mockResolvedValue({ id: 'sub_new', customer: 'cus_1', status: 'canceled' })
+    expect((await deliver()).status).toBe(200)
+    expect(retrieveSubscriptionMock.mock.calls).toEqual([['sub_new'], ['sub_old']])
+    expect(cancelSubscriptionMock.mock.calls.map(([args]) => args.subscriptionId)).toEqual(['sub_old', 'sub_old'])
+    expect(eventWrites.at(-1)?.status).toBe('processed')
+  })
 
   it.each(['checkout.session.completed', 'checkout.session.async_payment_succeeded'])(
     'Å1 stops before cancelling any base subscription while a late checkout is under review (%s)', async type => {
@@ -693,7 +738,7 @@ describe('payment corrections', () => {
   it('Å1 still finalizes a zero-due trial with no payment required', async () => {
     const response = await POST(webhookRequest({
       id: 'evt_trial', type: 'checkout.session.completed', data: { object: {
-        id: 'cs_trial', subscription: 'sub_trial', mode: 'subscription', payment_status: 'no_payment_required',
+        id: 'cs_trial', customer: 'cus_1', subscription: 'sub_trial', mode: 'subscription', payment_status: 'no_payment_required',
         currency: 'sek', amount_subtotal: 0, amount_total: 0, total_details: { amount_tax: 0 },
         metadata: { nordklart_company_id: '33333333-3333-4333-8333-333333333333', nordklart_checkout_kind: 'subscription' },
       } },
@@ -729,6 +774,7 @@ describe('payment corrections', () => {
     ['sub_new', 'canceled', 500],
     ['sub_old', 'active', 500],
   ] as const)('Å1 / BET-4 checks a lost cancellation response against %s (%s)', async (id, status, expected) => {
+    checkoutCompleted = true
     cancelSubscriptionMock.mockRejectedValueOnce(new Error('timeout'))
     retrieveSubscriptionMock.mockResolvedValueOnce({ id, status })
     const response = await POST(checkout('paid'))
