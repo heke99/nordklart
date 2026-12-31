@@ -24,3 +24,13 @@ test('rejects incomplete, duplicated and mismatched timing records', () => {
   assert.throws(() => phases(driver, sample(1)))
   assert.throws(() => phases(driver, sample(1) + sample(1) + sample(2)))
 })
+
+test('retains failed attempts only when each response has the requested count of successful reads', () => {
+  const log = sample(1, { calls: 7, failed: 2 }) + sample(2)
+  assert.throws(() => phases(driver, log))
+  assert.throws(() => phases(driver, log, 4))
+  const [row] = phases(driver, log, 5)
+  assert.equal(row.failures, 2)
+  assert.equal(row.affected, 1)
+  assert.equal(row.calls_p95, 7)
+})

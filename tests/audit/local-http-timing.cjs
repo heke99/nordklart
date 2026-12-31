@@ -66,11 +66,15 @@ if (agencyTiming || process.env.AUDIT_GATEWAY_TIMING === '1') {
       if (!current) return
       if (current.agency) {
         const { agency } = current
-        if (field === 'headers') current.failed = response.statusCode >= 400
+        if (field === 'headers' && response.statusCode >= 400) current.failed = 'http_' + response.statusCode
         if (field === 'done' || field === 'error') {
           spans.delete(request)
           agency.pending--
-          if (current.failed || field === 'error') agency.failed++
+          if (current.failed || field === 'error') {
+            const reason = current.failed || (transportCodes.has(error?.code) ? error.code : 'other')
+            agency.failed++
+            agency.failures[reason] = (agency.failures[reason] ?? 0) + 1
+          }
           // Trailers mark the complete PostgREST response, even if the
           // server has already started streaming the page to the reader.
           if (field === 'done') agency.lastDb = Date.now()
@@ -116,7 +120,7 @@ http.Server.prototype.emit = function (kind, ...args) {
         const start = Number(timestamp)
         const agency = {
           id, start, received, beforeNode: received - start, headers: null, lastDb: null,
-          calls: 0, failed: 0, pending: 0,
+          calls: 0, failed: 0, pending: 0, failures: {},
         }
         const writeHead = res.writeHead
         res.writeHead = function (...head) {

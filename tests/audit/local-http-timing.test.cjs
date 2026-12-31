@@ -85,9 +85,9 @@ for (const gateway of ['0', '1']) {
     const start = 1798716000000
     assert.deepEqual(events, [
       { id: 2, start, received: start + 4, beforeNode: 4, headers: start + 19, lastDb: start + 22,
-        finish: start + 26, status: 200, calls: 4, failed: 2, pending: 1 },
+        finish: start + 26, status: 200, calls: 4, failed: 2, pending: 1, failures: { http_403: 1, other: 1 } },
       { id: 1, start, received: start + 2, beforeNode: 2, headers: start + 161, lastDb: start + 164,
-        finish: start + 168, status: 200, calls: 2, failed: 0, pending: 0 },
+        finish: start + 168, status: 200, calls: 2, failed: 0, pending: 0, failures: {} },
     ])
   })
 }
