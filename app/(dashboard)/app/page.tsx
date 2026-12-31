@@ -1,3 +1,4 @@
+import { dashboardBankBalance } from '@/lib/dashboard/bank-balance'
 import { dashboardCompany, dashboardSession, dashboardSettings } from '@/lib/supabase/dashboard-session'
 import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
 import { redirect } from 'next/navigation'
@@ -7,7 +8,7 @@ import { dashboardReceivables } from '@/lib/dashboard/receivables'
 import { dashboardAgentIdentity, resolveDashboardAgentIdentity } from '@/lib/dashboard/agent-identity'
 import { getWorklistCounts, listSuggestedMatches } from '@/lib/worklist'
 import { resolveDashboardWorkspaceState } from '@/lib/dashboard/workspace-state'
-import { generateResultatrapport, readOpeningForResultKpis } from '@/lib/reports/resultatrapport'
+import { generateResultatrapport, createResultKpiContext } from '@/lib/reports/resultatrapport'
 import { stockholmToday, stockholmStartOfMonth } from '@/lib/dates/stockholm'
 import type { Deadline } from '@/types'
 
@@ -65,7 +66,7 @@ export default async function DashboardPage() {
     supabase.from('receipts').select('company_id').eq('company_id', companyId).limit(1),
     supabase.from('transactions').select('company_id').eq('company_id', companyId).limit(1),
     dashboardReceivables(supabase, companyId, settingsRequest),
-    supabase.from('bank_connections').select('id, accounts_data, status, consent_expires, bank_name, last_synced_at').eq('company_id', companyId).eq('status', 'active'),
+    supabase.from('bank_connections').select('id, accounts_data, status, consent_expires, bank_name').eq('company_id', companyId).eq('status', 'active'),
     supabase.from('deadlines').select('*, customer:customers(id, name)').eq('company_id', companyId).eq('is_completed', false)
       .or(`due_date.lt.${today},due_date.lte.${nextWeek}`).order('due_date', { ascending: true }),
     supabase.from('sie_imports').select('company_id').eq('company_id', companyId).eq('status', 'completed').limit(1),
@@ -123,41 +124,12 @@ export default async function DashboardPage() {
   let bankBalanceStale = false
   let bankBalanceAsOf: string | null = null
   if (bankConnections && bankConnections.length > 0) {
-    type AccountData = {
-      uid?: string
-      iban?: string
-      balance?: number
-      currency?: string
-      balance_updated_at?: string
-      enabled?: boolean
-    }
-    const seen = new Map<string, AccountData & { last_synced_at: string | null }>()
-    for (const conn of bankConnections) {
-      const accounts = (conn.accounts_data as AccountData[] | null) || []
-      for (const acc of accounts) {
-        if (acc.enabled === false) continue
-        const key = (acc.iban?.replace(/\s+/g, '').toUpperCase() || acc.uid || '') as string
-        if (!key) continue
-        const existing = seen.get(key)
-        const candidate = { ...acc, last_synced_at: (conn.last_synced_at as string | null) ?? null }
-        if (
-          !existing ||
-          (candidate.balance_updated_at ?? '') > (existing.balance_updated_at ?? '')
-        ) {
-          seen.set(key, candidate)
-        }
-      }
-    }
-    if (seen.size > 0) {
-      bankBalance = [...seen.values()].reduce((sum, acc) => sum + (acc.balance || 0), 0)
-      const updatedDates = [...seen.values()]
-        .map((a) => a.balance_updated_at ?? a.last_synced_at)
-        .filter((d): d is string => Boolean(d))
-      bankBalanceAsOf = updatedDates.length > 0 ? updatedDates.reduce((a, b) => (a < b ? a : b)) : null
-      // Cached balance older than 48h is flagged stale.
-      bankBalanceStale =
-        bankBalanceAsOf !== null &&
-        nowMs - new Date(bankBalanceAsOf).getTime() > 48 * 60 * 60 * 1000
+    const result = dashboardBankBalance(bankConnections, nowMs)
+    if ('error' in result) dataErrors.bank = result.error
+    else {
+      bankBalance = result.total
+      bankBalanceAsOf = result.asOf
+      bankBalanceStale = result.stale
     }
   }
 
@@ -235,7 +207,7 @@ async function dashboardResults(
   // which may be broken (brutet) — not the calendar year.
   const { data: activePeriod, error: activePeriodError } = await supabase
     .from('fiscal_periods')
-    .select('id, period_start, period_end')
+    .select('id, company_id, period_start, period_end, opening_balance_entry_id')
     .eq('company_id', companyId)
     .lte('period_start', today)
     .order('period_start', { ascending: false })
@@ -250,8 +222,8 @@ async function dashboardResults(
 
   const fiscalYearStart = activePeriod.period_start as string
   const toDate = today <= activePeriod.period_end ? today : activePeriod.period_end as string
-  const options = { readOpening: readOpeningForResultKpis, toDate }
   try {
+    const options = { kpi: createResultKpiContext(supabase, activePeriod), toDate }
     const year = generateResultatrapport(supabase, companyId, activePeriod.id, options)
     // In the first month of a fiscal year both windows start on the same
     // date. Reuse the same result, including for a mid-month incorporation.

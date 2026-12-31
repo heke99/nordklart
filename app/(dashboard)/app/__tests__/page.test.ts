@@ -16,11 +16,11 @@ vi.mock('@/lib/sandbox/ensure-agent', () => ({ ensureSandboxAgentProfile: vi.fn(
 afterEach(() => vi.useRealTimers())
 
 function setup(mode: 'normal' | 'first-month' | 'empty-month' | 'credit-month' | 'empty' | 'period-error' | 'sums-error' = 'normal',
-  posted: 'none' | 'many' | 'error' = 'none', presence: string | null = null) {
+  posted: 'none' | 'many' | 'error' = 'none', presence: string | null = null, banks: unknown[] = []) {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-03-31T22:30:00Z')) // April 1 in Stockholm
   const period = {
-    id: 'period', period_start: mode === 'first-month' ? '2026-04-01' : '2025-07-01',
+    id: 'period', company_id: 'company', period_start: mode === 'first-month' ? '2026-04-01' : '2025-07-01',
     period_end: '2026-06-30', opening_balance_entry_id: 'opening',
   }
   const reads: string[] = []
@@ -38,6 +38,7 @@ function setup(mode: 'normal' | 'first-month' | 'empty-month' | 'credit-month' |
         const url = new URL(String(input))
         const table = url.pathname.split('/').at(-1)!
         reads.push(table)
+        if (table === 'bank_connections') return Response.json(banks)
         if (['customers', 'invoices', 'receipts', 'transactions', 'sie_imports', 'skatteverket_connections_v'].includes(table)
           && !url.searchParams.has('journal_entry_id') && !url.searchParams.has('document_type')) {
           const prefer = new Headers(init?.headers).get('prefer') ?? ''
@@ -192,3 +193,47 @@ it.each(['customers', 'invoices', 'receipts', 'transactions', 'sie_imports', 'sk
       })
     }
   })
+
+async function bankSummary(...accounts: unknown[]) {
+  const db = setup('empty', 'none', null, accounts.map(account => ({ accounts_data: [account] })))
+  db.periodReady()
+  db.settingsReady()
+  return (await DashboardPage()).props.summary
+}
+
+it.each([
+  { uid: 'two', currency: 'EUR', balance: 50 },
+  { uid: 'two', balance: 50 },
+  { uid: 'two', currency: 'SEK' },
+  { uid: 'two', currency: 'SEK', balance: '12x' },
+])('does not present a partial or mixed bank total as SEK (%j)', async account => {
+  const summary = await bankSummary({ uid: 'one', currency: 'SEK', balance: 100 }, account)
+  expect(summary.bankBalance).toBeNull()
+  expect(summary.dataErrors.bank).toBeTruthy()
+})
+
+it('compares reconnect timestamps by instant, excludes disabled accounts and sums in öre', async () => {
+  const summary = await bankSummary(
+    { iban: 'se 01', currency: 'SEK', balance: 80, balance_updated_at: '2026-03-31T23:00:00+02:00' },
+    { iban: 'SE01', currency: 'SEK', balance: 0.1, balance_updated_at: '2026-03-31T22:00:00Z' },
+    { uid: 'two', currency: 'SEK', balance: 0.2, balance_updated_at: '2026-03-28T22:00:00Z' },
+    { uid: 'other', currency: 'EUR', balance: 500, enabled: false },
+  )
+  expect(summary.bankBalance).toBe(0.3)
+  expect(summary.bankBalanceStale).toBe(true)
+  expect(summary.dataErrors.bank).toBeUndefined()
+  expect((await bankSummary({ uid: 'one', currency: 'SEK', balance: 0 })).bankBalance).toBe(0)
+})
+
+it('F70 shares one period and one account chart per render and reads both again on reload', async () => {
+  const db = setup()
+  db.periodReady()
+  db.settingsReady()
+  for (const n of [1, 2]) {
+    const { props: { summary } } = await DashboardPage()
+    expect(summary.ytd.net).toBe(811)
+    expect(summary.mtd.net).toBe(61)
+    expect(db.reads.filter(name => name === 'fiscal_periods')).toHaveLength(n)
+    expect(db.reads.filter(name => name === 'chart_of_accounts')).toHaveLength(n)
+  }
+})

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { generateResultatrapport, readOpeningForResultKpis } from '../resultatrapport'
+import { generateResultatrapport, createResultKpiContext } from '../resultatrapport'
 
 it.each([null, 'opening-voucher'])('preserves formal monthly and annual results without prior balances (%s)', async opening => {
   const period = { period_start:'2026-01-01', period_end:'2026-12-31', opening_balance_entry_id:opening }
@@ -33,7 +33,7 @@ it.each([null, 'opening-voucher'])('preserves formal monthly and annual results 
     // The full report still computes opening balances for sub-periods.
     expect(rpc.mock.calls.filter(([name]) => name === 'account_period_sums')).toHaveLength(fromDate ? 2 : 1)
     rpc.mockClear()
-    const kpi = await generateResultatrapport(db,'c','p',{ ...window, readOpening:readOpeningForResultKpis })
+    const kpi = await generateResultatrapport(db,'c','p',{ ...window, kpi: createResultKpiContext(db, { ...period, id: 'p', company_id: 'c' }) })
     expect(kpi).toEqual(full)
     expect(kpi.net_result_current).toBe(fromDate ? 151.25 : 901.25)
     expect(rpc).toHaveBeenCalledExactlyOnceWith('account_period_sums', expect.objectContaining({
@@ -41,5 +41,17 @@ it.each([null, 'opening-voucher'])('preserves formal monthly and annual results 
       p_exclude_entry_id: opening, p_exclude_source_types: expect.arrayContaining(['year_end', 'year_end_closing']),
     }), expect.anything())
     rpc.mockClear()
+  }
+})
+
+it('rejects a KPI context for a different client, company or year', async () => {
+  const db = {} as never
+  const kpi = createResultKpiContext(db, {
+    id: 'p', company_id: 'c', period_start: '2026-01-01', period_end: '2026-12-31',
+    opening_balance_entry_id: null,
+  })
+  const window = { toDate: '2026-02-28', kpi }
+  for (const [client, company, year] of [[db, 'c', 'old'], [db, 'other', 'p'], [{} as never, 'c', 'p']] as const) {
+    await expect(generateResultatrapport(client, company, year, window)).rejects.toThrow('Räkenskapsåret')
   }
 })

@@ -287,6 +287,10 @@ export default function DashboardContent({
                   <p className="text-xs text-warning-foreground mt-1">
                     Cachelagrat saldo från {new Date(summary.bankBalanceAsOf).toLocaleDateString('sv-SE')} — synka banken för aktuellt saldo
                   </p>
+                ) : !summary.bankBalanceAsOf ? (
+                  <p className="text-xs text-warning-foreground mt-1">
+                    Saldots uppdateringstid saknas. Synka banken för aktuellt saldo.
+                  </p>
                 ) : null}
               </CardContent>
             </Card>
