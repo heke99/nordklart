@@ -1139,6 +1139,19 @@ describe('KÖP-6 / KÖP-8 reversed payment notifications', () => {
     return { companyId, customer, invoice, subscription, record, read }
   }
 
+  it('Å1 preserves a balanced paid split on a status update only for an unchanged gross amount', async () => {
+    const item = await invoiceCase()
+    await item.record(null)
+    const update = (gross: number) => getPool().query(
+      `update stripe_invoice_records set status='paid', amount_excl_vat=null, tax_amount=null, amount_incl_vat=$3
+       where company_id=$1 and stripe_invoice_id=$2`, [item.companyId, item.invoice, gross],
+    )
+    await update(125)
+    expect(await item.read()).toMatchObject({ amount_excl_vat: 100, tax_amount: 25, amount_incl_vat: 125 })
+    await update(120)
+    expect(await item.read()).toMatchObject({ amount_excl_vat: null, tax_amount: null, amount_incl_vat: 120 })
+  })
+
   it('Å1 distinguishes unknown invoice tax from zero and accepts later evidence for the same paid total', async () => {
     const item = await invoiceCase()
     const incomplete = () => withServiceRole(client => client.query(
