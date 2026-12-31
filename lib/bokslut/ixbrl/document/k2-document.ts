@@ -1,3 +1,4 @@
+import { k2NoteBody } from './asset-note'
 import { hasDigitalOverviewValues } from '../../arsredovisning/overview'
 import { normalizeAnnualReportText, roundAnnualReportAmount } from '../../arsredovisning/format'
 import { noteNumbers } from '../../arsredovisning/note-references'
@@ -1101,7 +1102,7 @@ export function generateK2IxbrlDocument(
         ),
       )
       const isPrinciples = !note.annotation && /redovisnings.*principer/i.test(note.title)
-      const noteBody = paragraphs(normalizeAnnualReportText(note.body))
+      const noteBody = paragraphs(normalizeAnnualReportText(k2NoteBody(note, input, input.period.end)))
       const isMedelantal = note === staffNote
       if (isPrinciples) {
         parts.push(

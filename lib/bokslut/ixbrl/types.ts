@@ -111,6 +111,8 @@ export interface IxbrlArsredovisningInput {
   rr: ConceptAmounts
   /** BR concept-keyed amounts (risbs posts). */
   br: ConceptAmounts
+  /** Asset balances before whole-SEK rounding, including comparative amounts. */
+  assetBasis?: ConceptAmounts
   /** Computed subtotals/totals from the mapper (same orientation rules). */
   totals: import('./k2-mapper').K2MappingResult['totals']
 

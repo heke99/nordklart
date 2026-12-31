@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { assessFramework, FrameworkAssessmentSchema, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 
 type Answers = FrameworkAssessmentInput
@@ -14,6 +15,7 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
   hasTwoPrior?: boolean
   onChange: (input: Answers) => void
 }) {
+  const turnoverHelp = useId()
   const parsed = FrameworkAssessmentSchema.safeParse(value)
   const assessment = parsed.success ? assessFramework(parsed.data) : null
   const lines = assessment ? [
@@ -81,8 +83,9 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
     <fieldset className="grid gap-2 sm:grid-cols-3">
       <legend className="font-medium">{title}</legend>
       {(['employees','balance','turnover'] as const).map(field=><label key={field}>
-        {{employees:'Medelantal anställda',balance:'Balansomslutning i kr',turnover:'Nettoomsättning för tolv månader i kr'}[field]}
-        <input type="number" min={0} step="any" className="block w-full min-w-0 rounded border bg-background p-2"
+        {{employees:'Medelantal anställda',balance:'Balansomslutning i kr',turnover:'Nettoomsättning omräknad till tolv månader i kr'}[field]}
+        <input type="number" min={0} step="any" aria-describedby={field === 'turnover' ? turnoverHelp : undefined}
+          className="block w-full min-w-0 rounded border bg-background p-2"
           value={value[key]?.[field] ?? ''} onChange={e=>onChange({...value,[key]:{...value[key],[field]:e.target.value === '' ? undefined : e.target.valueAsNumber}})}/>
       </label>)}
     </fieldset>
@@ -100,6 +103,8 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
     </div>
   }
   const parent = value.groupRole === 'parent'
+  const hasTurnover = (value.history && value.history !== 'first') ||
+    (parent && value.groupHistory && value.groupHistory !== 'first')
   const newRules = value.periodStart >= '2026-01-01' || (value.history==='first' && value.periodStart > '2025-06-30' && value.periodEnd >= '2026-12-31')
   return <details className="rounded-lg border p-3 text-sm">
     <summary className="cursor-pointer font-semibold">Kontrollera K2 för {value.periodStart} – {value.periodEnd}</summary>
@@ -110,6 +115,14 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
       {select('regulatedMarket','Handlas företagets värdepapper på en reglerad eller motsvarande marknad?')}
       {select('specialRegulated','Gäller särskilda redovisningsregler, exempelvis för bank eller försäkring?')}
       {select('groupRole','Koncernroll',{standalone:'Fristående bolag',parent:'Moderföretag, även i en underkoncern',subsidiary:'Dotterföretag som inte är moderföretag'})}
+      {hasTurnover && (
+        <div id={turnoverHelp} className="space-y-1 rounded bg-muted p-3">
+          <p><strong>Räkna om nettoomsättningen för varje jämförelseår.</strong> Multiplicera periodens nettoomsättning
+            med 12 och dela med antalet månader i den perioden. Nordklart använder beloppet du anger direkt.</p>
+          <p>För 12 månader eller ett redan omräknat belopp anger du summan som den är.
+            Både 1 500 000 kr på 6 månader och 4 500 000 kr på 18 månader ger 3 000 000 kr för ett år.</p>
+        </div>
+      )}
       {value.history && value.history !== 'first' && figures('previous','Föregående räkenskapsår')}
       {value.history === 'established' && figures('penultimate','Året dessförinnan')}
       {parent && <>
@@ -162,6 +175,7 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
             'Nordklart – preliminär K2-bedömning före köp',
             purchase.type, purchase.company.replace(/[\r\n]+/g, ' '),
             `${value.periodStart} – ${value.periodEnd}`, '', ...lines, '',
+            ...(hasTurnover ? ['Prövningen utgår från nettoomsättning omräknad till tolv månader för varje jämförelseår.', ''] : []),
             'Gör den slutliga prövningen i årsredovisningen. K3 är endast ett utkast i Nordklart och måste färdigställas externt.',
           ].join('\n'))}`}>
           Hämta preliminär K2-bedömning

@@ -1,6 +1,11 @@
 -- Isolated local PostgreSQL only. No provider calls. All rows roll back.
 \set ON_ERROR_STOP on
+\if :{?test_refs}
+\else
+\set test_refs '{}'
+\endif
 begin;
+create temporary table audit_refs as select :'test_refs'::jsonb as ids;
 set local statement_timeout = '20s';
 do $$ begin
   if inet_server_addr() is not null or current_setting('port') <> '58494'
@@ -19,6 +24,8 @@ declare
   r record;
   draft uuid;
   price text;
+  product text;
+  refs jsonb;
   n integer := 0;
   before_features jsonb;
   after_features jsonb;
@@ -34,12 +41,17 @@ begin
     -- The product code is illustrative and has no effect outside this transaction.
     perform platform_set_product_tax_settings(r.product_id,'txcd_10103001',r.behavior);
     draft := platform_create_price_plan_version(r.plan_id,r.amount_minor/100.0,r.vat_rate,r.currency,r.period,r.trial);
-    price := 'price_fixture_'||r.plan;
-    perform platform_bind_stripe_price(draft,'prod_fixture_'||r.plan,price);
+    select ids->r.plan into refs from audit_refs;
+    if (select ids <> '{}'::jsonb from audit_refs)
+      and (nullif(refs->>'price','') is null or nullif(refs->>'product','') is null)
+      then raise exception 'Missing test reference for %',r.plan; end if;
+    price := coalesce(refs->>'price','price_fixture_'||r.plan);
+    product := coalesce(refs->>'product','prod_fixture_'||r.plan);
+    perform platform_bind_stripe_price(draft,product,price);
     perform platform_publish_price_plan_version(draft,now());
     if (select count(*) from platform_plan_versions where plan_id=r.plan_id and status='active')<>1
        or not exists(select from platform_plan_versions v where v.id=draft and v.status='active'
-         and v.stripe_price_id=price and v.price_excl_vat*100=r.amount_minor and v.currency=r.currency
+         and v.stripe_price_id=price and v.stripe_product_id=product and v.price_excl_vat*100=r.amount_minor and v.currency=r.currency
          and v.billing_interval=r.period and v.vat_rate=r.vat_rate and v.trial_days=r.trial
          and v.stripe_tax_behavior=r.behavior)
       then raise exception 'Wrong price for %',r.plan; end if;

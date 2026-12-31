@@ -6,6 +6,10 @@
 \endif
 begin;
 set local statement_timeout='10s';
+do $$ begin
+  if inet_server_addr() is not null or current_setting('port') <> '58494'
+    then raise exception 'Expected the disposable socket fixture'; end if;
+end $$;
 create temporary table audit_prices (
  plan text primary key, version int, lookup_key text, amount int, period text, trial int,
  behavior text, tax_code text, mode text, subtotal int, auto_tax boolean, session_status text,
@@ -28,6 +32,9 @@ begin
   for r in select a.*, p.id as plan_id, p.product_id from audit_prices a
     join platform_price_plans p on p.code=a.plan order by a.plan loop
     select ids->r.plan into refs from audit_refs;
+    if (select ids <> '{}'::jsonb from audit_refs)
+      and (nullif(refs->>'price','') is null or nullif(refs->>'product','') is null)
+      then raise exception 'Missing test reference for %',r.plan; end if;
     price := coalesce(refs->>'price','price_test_'||r.plan);
     product := coalesce(refs->>'product','prod_test_'||r.plan);
     perform platform_set_product_tax_settings(r.product_id,r.tax_code,r.behavior);

@@ -418,6 +418,7 @@ export async function buildIxbrlInput(
     formalReportMappingVersion: mapping.mappingVersion,
     rr: mapping.rr,
     br: mapping.br,
+    assetBasis: mapping.assetBasis,
     totals: mapping.totals,
     forvaltningsberattelse: {
       allmantOmVerksamheten: allmant,

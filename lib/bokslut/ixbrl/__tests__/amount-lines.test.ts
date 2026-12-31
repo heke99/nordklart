@@ -377,3 +377,57 @@ it.each([true, false, null, undefined])('Å4 requires a confirmed no for final K
     expect(output).not.toMatch(/likvidation|UTKAST/i)
   }
 })
+
+it.each([
+  { value: 1000.50, shown: '1 001', difference: -1, total: 2001 },
+  { value: 1000.40, shown: '1 000', difference: 1, total: 2001 },
+  { value: 1000, shown: '1 000', difference: 0, total: 2000 },
+])('Å4 reconciles categories rounded separately within one asset post ($value)', async ({ value, shown, difference, total }) => {
+  const { buildAnlaggningstillgangarNote } = await import('../../arsredovisning/anlaggningstillgangar-note')
+  const report = validData()
+  const balance = (account_number: string, value: number) => ({
+    account_number, account_name: account_number, closing_debit: Math.max(value, 0), closing_credit: Math.max(-value, 0),
+  })
+  const model = buildK2FormalReportModel({
+    preClosing: [balance('3001', -21300), balance('6110', 1456)],
+    full: [balance('1930', 25150 - 2 * value), balance('1220', value), balance('1250', value),
+      balance('2099', -19844), balance('2091', -5306)],
+  }, null)
+  report.formal_report = model
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  report.noter = [buildAnlaggningstillgangarNote({
+    noteNumber: 1, periodStart: '2025-01-01', periodEnd: '2025-12-31',
+    assets: ['equipment', 'computer'].map((category, i) => ({
+      category, bas_asset_account: i ? '1250' : '1220', acquisition_date: '2025-12-01',
+      acquisition_cost: value, salvage_value: 0, useful_life_months: 60,
+      disposed_at: null, postedDepreciation: { opening: 0, current: 0 },
+    })),
+  })!]
+  report.noter[0].generated = true
+  const source = { from: (table: string) => Object.assign(db.from(table), { single: () => ({ data: report.fiscal_period }) }) }
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  signatures.mockResolvedValueOnce(report.signatures.map(s => ({ ...s, signer_name: s.name })))
+  const input = await buildIxbrlInput(source as never, 'company', 'period', { annualReport: report, todayIso: '2026-06-01' })
+  const xhtml = generateK2IxbrlDocument(input).xhtml
+  const bytes = await renderToBuffer(ArsredovisningPDF({ data: report, isDraft: false }))
+  const pdfText = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: bytes, encoding: 'utf8' })
+  expect(model.br.InventarierVerktygInstallationer.current).toBe(total)
+  for (const raw of [pdfText, xhtml.split('id="not-1"')[1].split('id="ar-page-6"')[0].replace(/<[^>]+>/g, ' ')]) {
+    const text = raw.replace(/\s+/g, ' ')
+    expect(text.split('Utgående redovisat värde: ' + shown + ' kr')).toHaveLength(3)
+    if (!difference) expect(text).not.toContain('Avrundningsdifferens')
+    else {
+      expect.soft(text).toContain('Avrundningsdifferens: ' + difference + ' kr')
+      expect.soft(text).toContain('Summa 2025-12-31: 2 001 kr')
+    }
+  }
+  // The rounded totals remain identical after a one-öre edit.
+  const { assetRollforwardBody } = await import('../../arsredovisning/anlaggningstillgangar-note')
+  const rows = structuredClone(input.noter[0].asset_rollforward!)
+  rows[0].tillkommande = rows[0].ubAnskaffning = rows[0].ubRedovisat = value + 0.01
+  input.noter[0] = { ...input.noter[0], asset_rollforward: rows, body: assetRollforwardBody(rows) }
+  expect(runPreflightChecks(input).errors.map(issue => issue.code)).toContain('K2_ASSET_BALANCE_MISMATCH')
+  expect(() => generateK2IxbrlDocument(input)).toThrow(/före avrundning/)
+
+})

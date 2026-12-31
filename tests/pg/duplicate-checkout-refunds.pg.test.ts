@@ -87,7 +87,7 @@ function localService() {
     global: { fetch: async (input, init) => {
       const { pathname, searchParams } = new URL(String(input))
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
-      const rpc = pathname.match(/^\/rest\/v1\/rpc\/(stripe_(?:recover_checkout_reference|mark_checkout_expired|finalize_checkout_v2|apply_one_time_purchase_event))$/)?.[1]
+      const rpc = pathname.match(/^\/rest\/v1\/rpc\/(stripe_(?:recover_checkout_reference|sync_subscription_v3|mark_checkout_expired|finalize_checkout_v2|apply_one_time_purchase_event))$/)?.[1]
       const keys = Object.keys(body)
       if (keys.some(key => !/^[a-z_]+$/.test(key))) throw new Error('Unexpected field')
       const values = Object.values(body)
@@ -97,6 +97,12 @@ function localService() {
         if (rpc && init?.method === 'POST') {
           const args = keys.map((key, i) => `${key} => $${i + 1}`)
           return (await db.query(`select public.${rpc}(${args.join(',')}) as result`, values)).rows[0].result
+        }
+        if (pathname === '/rest/v1/billing_checkout_sessions' && init?.method === 'GET') {
+          const filters = ['company_id', 'stripe_checkout_session_id', 'stripe_subscription_id', 'status']
+          return (await db.query(`select superseded_stripe_ids,base_replacement_review from billing_checkout_sessions
+            where company_id=$1 and stripe_checkout_session_id=$2 and stripe_subscription_id=$3 and status=$4`,
+          filters.map(key => searchParams.get(key)?.replace(/^eq\./, '')))).rows
         }
         if (pathname !== '/rest/v1/stripe_webhook_events') throw new Error('Unexpected table')
         if (init?.method === 'GET' && event) {
@@ -171,6 +177,85 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
+  })
+
+  // Redacted sandbox observations. Keep the two creation events ahead of
+  // checkout and rebase all timestamps together to keep the trial current.
+  it('applies trial and add-on limits once and removes each on cancellation', async () => {
+    const { companyId } = await seedCompany()
+    const customer = 'cus_' + randomUUID()
+    const start = Math.floor(Date.now() / 1000) - 170
+    const db = getPool()
+    const seats = async () => (await withServiceRole(client => client.query(
+      "select limit_value::int as seats from company_commercial_limit($1,'company.users')", [companyId],
+    ))).rows[0].seats
+    const event = (type: string, object: object, offset: number) =>
+      delivery(type, object, start + offset - deliveryEpoch, '2026-07-29.dahlia')
+    const buy = async (parent?: string) => {
+      const kind = parent ? 'addon' : 'subscription'
+      const price = parent ? 79 : 799
+      const amount = parent ? 7900 : 0
+      const version = (await db.query(`
+        select pv.id from platform_plan_versions pv join platform_price_plans pp on pp.id=pv.plan_id
+        where pp.code=$1 and pv.status='active' order by pv.version_number desc limit 1`,
+      [parent ? 'addon_extra_company_user' : 'company_start'])).rows[0].id
+      const checkout = randomUUID()
+      const session = 'cs_' + randomUUID()
+      const id = 'sub_' + randomUUID()
+      const priceId = 'price_' + randomUUID()
+      const metadata = { nordklart_company_id: companyId, nordklart_checkout_id: checkout,
+        nordklart_checkout_kind: kind, nordklart_plan_version_id: version,
+        ...(parent && { nordklart_parent_subscription_id: parent }) }
+      await db.query(`insert into billing_checkout_sessions
+        (id,company_id,plan_version_id,checkout_kind,stripe_checkout_session_id,stripe_customer_id,status,
+         amount_excl_vat,metadata,parent_subscription_id) values ($1,$2,$3,$4,$5,$6,'open',$7,$8,$9)`,
+      [checkout, companyId, version, kind, session, customer, price, { checkout_quote: {
+        stripe_price_id: priceId, price_excl_vat: price, vat_rate: 25, tax_behavior: 'exclusive', trial_days: parent ? 0 : 14,
+      } }, parent ?? null])
+      const period = start + (parent ? 123 : 0)
+      const end = period + (parent ? 31 : 14) * 86400
+      const subscription = { id, customer, metadata, object: 'subscription', currency: 'sek',
+        status: parent ? 'active' : 'trialing', cancel_at_period_end: false,
+        trial_start: parent ? null : period, trial_end: parent ? null : end,
+        items: { data: [{ quantity: 1, current_period_start: period, current_period_end: end,
+          price: { id: priceId, unit_amount: price * 100, currency: 'sek' } }] } }
+      vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+        if (input !== 'https://api.stripe.com/v1/subscriptions/' + id || init?.method !== 'GET') {
+          throw new Error('Unexpected provider request')
+        }
+        return Response.json(subscription)
+      })
+      const created = event('customer.subscription.created', subscription, parent ? 125 : 1)
+      const completed = event('checkout.session.completed', {
+        object: 'checkout.session', id: session, mode: 'subscription', customer, client_reference_id: checkout,
+        metadata, status: 'complete', invoice: 'in_' + randomUUID(), subscription: id, payment_intent: null,
+        payment_status: 'paid', amount_subtotal: amount, amount_total: amount, currency: 'sek',
+        automatic_tax: { enabled: true, status: 'complete' }, adaptive_pricing: { enabled: false },
+        total_details: { amount_discount: 0, amount_tax: 0, amount_shipping: 0 },
+      }, parent ? 126 : 2)
+      expect((await created.send()).status).toBe(500)
+      expect((await completed.send()).status, JSON.stringify(await completed.record())).toBe(200)
+      expect((await created.send()).status, JSON.stringify(await created.record())).toBe(200)
+      expect((await completed.send()).status).toBe(200)
+      const canceled = event('customer.subscription.deleted', { ...subscription, status: 'canceled' }, parent ? 161 : 164)
+      return { id, canceled, completed }
+    }
+    const base = await buy()
+    const { rows } = await db.query('select id,status from company_subscriptions where company_id=$1 and external_subscription_id=$2',
+      [companyId, base.id])
+    expect(rows[0].status).toBe('trialing')
+    expect(await seats()).toBe(1)
+    const addon = await buy(rows[0].id)
+    expect(await seats()).toBe(2)
+    expect((await addon.canceled.send()).status).toBe(200)
+    expect((await addon.completed.send()).status).toBe(200)
+    expect(await seats()).toBe(1)
+    expect((await base.canceled.send()).status).toBe(200)
+    expect((await base.completed.send()).status).toBe(200)
+    expect(await seats()).toBeNull()
+    expect((await withServiceRole(client => client.query(
+      "select allowed from company_feature_access($1,'bookkeeping.core')", [companyId],
+    ))).rows[0].allowed).toBe(false)
   })
 
   // Six redacted sandbox events, newest first. Identifiers are rebound to
