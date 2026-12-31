@@ -1,3 +1,4 @@
+import { agencyLogin } from './agency-login.mjs'
 // Local agency fixture. Two consultants open different clients, then return
 // to the original company. Check both rendered names and committed preferences.
 import { pathToFileURL } from 'node:url'
@@ -53,11 +54,7 @@ async function check(browser, width, actor, client, gates, round) {
   })
   page.setDefaultTimeout(45000)
   try {
-    await page.goto(origin + '/login?next=/agency/clients')
-    await page.locator('[name=email]').fill(email)
-    await page.locator('[name=password]').fill(process.env.NKPW)
-    await page.locator('form button[type=submit]').last().click()
-    await page.waitForURL(u => u.pathname !== '/login', { waitUntil: 'domcontentloaded' })
+    await agencyLogin(page, origin, email, '/agency/clients')
     const targets = round
       ? Array.from({ length: 99 }, (_, i) => names[1 + (names.indexOf(client) - 1 + 31 * (round - 1) + (mobile ? 98 : 1) * i) % 99])
       : [client]
@@ -207,7 +204,7 @@ export async function runSwitchTest(load = async () => {}, round = 0, bothDirect
       await check(browser, ...args, gates, round)
     } catch (error) {
       // Release a waiting peer if a browser never reaches the barrier.
-      for (const gate of gates) gate.release(bothDirections ? error : undefined)
+      for (const gate of gates) gate.release(error)
       throw error
     }
   }

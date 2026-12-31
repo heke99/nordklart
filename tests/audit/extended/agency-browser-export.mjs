@@ -1,3 +1,4 @@
+import { agencyLogin } from './agency-login.mjs'
 // Real clicks and browser downloads against the loopback-only volume lab.
 // One conflict and one explicit retry per direction. No response interception.
 import assert from 'node:assert/strict'
@@ -14,11 +15,7 @@ export async function browserExport() {
     const period = uuid(fixture.period)
     const path = '/api/reports/sie-export?period_id=' + period
     const page = await browser.newPage({ acceptDownloads: true })
-    await page.goto(origin + '/login?next=/import')
-    await page.locator('[name=email]').fill('owner@audit.example.org')
-    await page.locator('[name=password]').fill(process.env.NKPW)
-    await page.locator('form button[type=submit]').last().click()
-    await page.waitForURL(u => u.pathname !== '/login', { waitUntil: 'domcontentloaded' })
+    await agencyLogin(page, origin, 'owner@audit.example.org', '/import')
     await page.goto(origin + '/import?view=export')
     const panel = page.locator('#sie-export')
     await panel.getByRole('combobox').click()
