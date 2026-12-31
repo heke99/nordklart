@@ -30,7 +30,12 @@ export function SieDownloadButton({ periodId, excludeClosing, disabled }: {
       })
       if (controller.signal.aborted) return
       if (response.status === 409) {
-        setError('export_sie_changed')
+        const body = await response.json()
+        if (controller.signal.aborted) return
+        // Preserve the status-only response while respecting explicit conflicts
+        // from the route wrapper that do not indicate a changed ledger.
+        const code = body?.code ?? body?.error?.code
+        setError(code == null || code === 'SIE_EXPORT_CHANGED' ? 'export_sie_changed' : 'export_sie_failed')
         return
       }
       if (response.status !== 200 || response.headers.get('content-type')?.split(';')[0] !== 'application/octet-stream') {
