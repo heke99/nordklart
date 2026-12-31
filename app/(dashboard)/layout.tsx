@@ -18,7 +18,7 @@ import { MaintenanceBanner } from '@/components/dashboard/MaintenanceBanner'
 import { getMaintenanceMode, getMaintenanceMessage } from '@/lib/ops/maintenance'
 import { getExtensionNavItems } from '@/lib/extensions/sectors'
 import { CompanyProvider } from '@/contexts/CompanyContext'
-import { legacyRoleFromEffectiveRole, resolveCompanyAccess } from '@/lib/access/company'
+import { legacyRoleFromEffectiveRole, resolveCompanyAccess, type AccessibleCompany } from '@/lib/access/company'
 import { getBranding } from '@/lib/branding/service'
 import { dashboardAgentIdentity, resolveDashboardAgentIdentity } from '@/lib/dashboard/agent-identity'
 import { countPendingOperations, countUnbookedTransactions } from '@/lib/worklist'
@@ -28,7 +28,7 @@ import { hasActiveOneTimePurchase, type OneTimePurchaseRow } from '@/lib/year-en
 import { featureForDashboardPath, purchaseHrefForFeature } from '@/lib/navigation/feature-access-routing'
 import { resolveWorkspaceType } from '@/lib/workspace/resolve'
 import { isAiConfigured } from '@/lib/agent/availability'
-import type { CompanyRole, Team } from '@/types'
+import type { Company, CompanyRole, Team } from '@/types'
 
 /**
  * Routes inside the dashboard group that must remain reachable when the
@@ -36,6 +36,15 @@ import type { CompanyRole, Team } from '@/types'
  * no-company allowlist.
  */
 const NO_COMPANY_ALLOWED_PATHS = ['/settings/account']
+
+// Only the selected company has a full record. The switcher needs a label
+// and a role for each choice, even when a consultant has hundreds of clients.
+function switcherCompanies(directory: AccessibleCompany[], active?: Pick<Company, 'id' | 'name'>) {
+  return directory.map(item => ({
+    company: { id: item.companyId, name: active?.id === item.companyId ? active.name : item.name },
+    role: legacyRoleFromEffectiveRole(item.effectiveRole),
+  }))
+}
 
 export default async function DashboardLayout({
   children,
@@ -177,21 +186,7 @@ export default async function DashboardLayout({
       company: null,
       role: null,
       canWrite: false,
-      companies: accessibleCompanies.map((item) => ({
-        company: {
-          id: item.companyId,
-          name: item.name,
-          org_number: item.orgNumber,
-          entity_type: item.entityType,
-          accounting_framework: 'k2',
-          created_by: '',
-          team_id: null,
-          archived_at: item.archivedAt,
-          created_at: '',
-          updated_at: '',
-        } as import('@/types').Company,
-        role: legacyRoleFromEffectiveRole(item.effectiveRole),
-      })),
+      companies: switcherCompanies(accessibleCompanies),
       isTeamMember,
       team,
       isSandbox: false,
@@ -350,21 +345,7 @@ export default async function DashboardLayout({
     company: companyWithName,
     role: legacyRoleFromEffectiveRole(activeAccess.effectiveRole) as CompanyRole,
     canWrite: activeAccess.canWrite,
-    companies: accessibleCompanies.map((item) => {
-      const c = {
-        id: item.companyId,
-        name: item.companyId === companyId ? displayName : item.name,
-        org_number: item.orgNumber,
-        entity_type: item.entityType,
-        accounting_framework: 'k2',
-        created_by: '',
-        team_id: null,
-        archived_at: item.archivedAt,
-        created_at: '',
-        updated_at: '',
-      } as import('@/types').Company
-      return { company: c, role: legacyRoleFromEffectiveRole(item.effectiveRole) as CompanyRole }
-    }),
+    companies: switcherCompanies(accessibleCompanies, { id: companyId, name: displayName }),
     isTeamMember,
     team,
     isSandbox,

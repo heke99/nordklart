@@ -6,7 +6,7 @@ import AgencyTeamPage from '@/app/(dashboard)/agency/team/page'
 const mocks = vi.hoisted(() => ({
   pathname: '/agency/clients', from: vi.fn(), company: vi.fn(), directory: vi.fn(), resolve: vi.fn(),
   settings: vi.fn(), pending: vi.fn(), transactions: vi.fn(), catalog: vi.fn(), check: vi.fn(),
-  nav: vi.fn((_props: unknown, _workspace: string) => 'menu'), members: vi.fn(),
+  nav: vi.fn((_props: unknown, _workspace: string) => 'menu'), members: vi.fn(), context: vi.fn(),
 }))
 vi.mock('next/headers', () => ({ headers: async () => ({ get: () => mocks.pathname }) }))
 vi.mock('next/navigation', () => ({
@@ -20,8 +20,8 @@ vi.mock('@/lib/supabase/dashboard-session', () => ({
 vi.mock('@/components/agency/InviteStaffDialog', () => ({ InviteStaffDialog: () => 'Bjud in' }))
 vi.mock('@/components/agency/PendingStaffInvites', () => ({ PendingStaffInvites: () => null }))
 vi.mock('@/lib/agency/memberships', () => ({ agencyMemberships: mocks.members }))
-vi.mock('@/lib/access/company', () => ({
-  resolveCompanyAccess: mocks.resolve, legacyRoleFromEffectiveRole: () => 'viewer',
+vi.mock('@/lib/access/company', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/access/company')>(), resolveCompanyAccess: mocks.resolve,
 }))
 vi.mock('@/lib/platform/entitlements', () => ({
   checkFeatureAccess: mocks.check, listCompanyFeatureAccess: mocks.catalog,
@@ -32,7 +32,9 @@ vi.mock('@/lib/worklist', () => ({
 vi.mock('@/components/dashboard/DashboardNav', async () => {
   const { useCompany } = await import('@/contexts/CompanyContext')
   return { default: function Navigation(props: unknown) {
-    return mocks.nav(props, useCompany().workspaceType)
+    const context = useCompany()
+    mocks.context(context)
+    return mocks.nav(props, context.workspaceType)
   } }
 })
 vi.mock('@/components/dashboard/CompanyTabSync', () => ({ default: () => null }))
@@ -62,7 +64,7 @@ beforeEach(() => {
   mocks.from.mockImplementation((table: string) => {
     const q = {
       select: () => q, eq: () => q, in: () => q, limit: () => q, is: () => q, order: () => q,
-      single: () => ({ data: { id: 'company', entity_type: 'aktiebolag', name: 'Kund' } }),
+      single: () => ({ data: { id: 'company', entity_type: 'aktiebolag', name: 'Kund', accounting_framework: 'k3' } }),
       maybeSingle: () => ({ data: table === 'agency_members' ? { agency_id: 'agency' } : null }),
       data: table === 'one_time_purchases' ? [purchase] : [],
     }
@@ -231,4 +233,36 @@ it('F70 propagates a failed company directory instead of rendering a partial men
   mocks.pathname = '/app'
   mocks.directory.mockRejectedValueOnce(new Error('directory unavailable'))
   await expect(layout()).rejects.toThrow('directory unavailable')
+})
+
+it.each([
+  { pathname: '/agency/clients', active: true },
+  { pathname: '/app', active: true },
+  { pathname: '/app', active: false },
+])('F70 sends only switcher fields for 100 companies on $pathname (active: $active)', async ({ pathname, active }) => {
+  mocks.pathname = pathname
+  const directory = Array.from({ length: 100 }, (_, i) => ({
+    companyId: i === 56 ? 'company' : '00000000-0000-4000-8000-' + String(i).padStart(12, '0'),
+    name: 'Testkund ' + i, orgNumber: '5560000001', entityType: 'aktiebolag', archivedAt: null,
+    effectiveRole: ['company_owner', 'company_admin', 'accountant', 'read_only'][i % 4],
+  }))
+  mocks.directory.mockResolvedValueOnce(directory)
+  mocks.settings.mockResolvedValueOnce({ company_name: 'Valt kundbolag', is_sandbox: false })
+  if (!active) mocks.resolve.mockResolvedValueOnce(null)
+  renderToStaticMarkup(await layout())
+  const context = mocks.context.mock.calls[0][0]
+  expect(mocks.directory).toHaveBeenCalledOnce()
+  expect(context.canWrite).toBe(false)
+  if (active) {
+    expect(context.company).toMatchObject({
+      id: 'company', name: 'Valt kundbolag', entity_type: 'aktiebolag', accounting_framework: 'k3',
+    })
+  } else {
+    expect(context.company).toBeNull()
+  }
+  expect(Buffer.byteLength(JSON.stringify(context.companies))).toBeLessThan(11_000)
+  expect(context.companies).toStrictEqual(directory.map((row, i) => ({
+    company: { id: row.companyId, name: active && row.companyId === 'company' ? 'Valt kundbolag' : row.name },
+    role: ['owner', 'admin', 'member', 'viewer'][i % 4],
+  })))
 })

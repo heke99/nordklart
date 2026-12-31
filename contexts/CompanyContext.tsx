@@ -15,7 +15,7 @@ interface CompanyContextValue {
    * memberships — keep UI gating in sync with the API/RLS layers.
    */
   canWrite: boolean
-  companies: { company: Company; role: CompanyRole }[]
+  companies: { company: Pick<Company, 'id' | 'name'>; role: CompanyRole }[]
   isTeamMember: boolean
   team: Team | null
   isSandbox: boolean
